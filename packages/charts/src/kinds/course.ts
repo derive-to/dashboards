@@ -1,4 +1,4 @@
-import { checkInput } from "../data/clean";
+import { checkInput, keysOf } from "../data/clean";
 import type { Env, TimeTable } from "../data/types";
 import { bare } from "../layout/frame";
 import type { Scene } from "../scene/types";
@@ -25,9 +25,12 @@ export type CourseOptions = {
 	slot?: number;
 };
 
+/** The keys courseChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<CourseOptions>({ shape: true, slot: true });
+
 /** A course of the table's first series over time, alone in its box. */
 export function courseChart(given: TimeTable | undefined, options: CourseOptions, env: Env): Scene {
-	checkInput({ what: "course", data: given }, options, env);
+	checkInput({ what: "course", data: given }, options, env, { known: KEYS, needs: [] });
 	const drawn = courseOf(given);
 	const shape = shapeOf(drawn?.series, options.shape);
 	const layout = drawn === undefined || !anyValue(drawn) ? undefined : layoutOf(drawn, shape, env);

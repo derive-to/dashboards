@@ -1,9 +1,9 @@
-import type { DimensionId, Op, RelativeRange } from "derive-dashboards/core";
+import type { DimensionId, Op } from "derive-dashboards/core";
 import type { acmeModel } from "../model.ts";
 
 /** The windows every Acme dashboard reads: whole days, and weeks and months with the one running. */
 export const LAST_30_DAYS = { last: 30, unit: "day" } as const;
-export const LAST_90_DAYS = { last: 90, unit: "day" } as const;
+const LAST_90_DAYS = { last: 90, unit: "day" } as const;
 export const LAST_12_WEEKS = { last: 12, unit: "week", includeCurrent: true } as const;
 export const LAST_6_MONTHS = { last: 6, unit: "month", includeCurrent: true } as const;
 
@@ -26,21 +26,18 @@ export const pickList = (
 	multi: true,
 });
 
-/**
- * The period: a viewer's pick replaces each tile's own window, on the tile's own date. A preset
- * names `includeCurrent` itself: only a query's range takes the default.
- */
+/** The period: a viewer's pick replaces each tile's own window, on the tile's own date. */
 export const PERIOD = {
 	id: "range",
 	label: "Period",
 	kind: "date_range" as const,
 	presets: [
-		{ last: 7, unit: "day", includeCurrent: false },
-		{ ...LAST_30_DAYS, includeCurrent: false },
-		{ ...LAST_90_DAYS, includeCurrent: false },
+		{ last: 7, unit: "day" },
+		LAST_30_DAYS,
+		LAST_90_DAYS,
 		{ last: 1, unit: "quarter", includeCurrent: true },
 		{ last: 1, unit: "year", includeCurrent: true },
-	] satisfies RelativeRange[],
+	] as const,
 };
 
 export const HOURS = {

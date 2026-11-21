@@ -1,4 +1,4 @@
-import { checkSize } from "../data/clean";
+import { checkSize, keysOf, knownKeys } from "../data/clean";
 import { defs, ids } from "./defs";
 import { type Attrs, attrs, escapeText, pathRound, round, stamp } from "./markup";
 import { paintCss, SURFACE } from "./paint";
@@ -32,6 +32,9 @@ export type SvgOptions = {
 	font?: string;
 };
 
+/** The keys a picture is written with: any other is refused, with the one it most likely meant. */
+const SVG = keysOf<SvgOptions>({ markKeys: true, id: true, theme: true, font: true });
+
 /** The width of the surface ring behind a text that asks for a halo. */
 const HALO = 3;
 
@@ -57,6 +60,7 @@ const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
  * them: for a layer drawn over a picture, such as what lights at a hover stop.
  */
 export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {}): string {
+	knownKeys(options, SVG);
 	const all = flat(nodes);
 	const fillDefs = all.flatMap((n) => ("fill" in n && isFade(n.fill) ? [n.fill] : []));
 	const clipDefs = all.flatMap((n) => (n.kind === "group" && n.clip !== undefined ? [n.clip] : []));

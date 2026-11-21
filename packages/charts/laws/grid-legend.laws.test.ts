@@ -8,6 +8,7 @@ import {
 	pairKey,
 	type Scene,
 	type SceneNode,
+	type Value,
 } from "../src/index";
 import { measures, numbers, roomyEnvs, settled, values } from "./arbitraries";
 import { grids } from "./grid-cases";
@@ -39,7 +40,7 @@ function legendOf(scene: Scene) {
 }
 
 /** The ends the shade runs between: the range given when both its ends are finite, else the data's own. */
-function endsOf(data: GridData, range: GridOptions["range"]): [number, number] | undefined {
+function endsOf(data: GridData<Value>, range: GridOptions["range"]): [number, number] | undefined {
 	if (range?.every((end) => Number.isFinite(end)) === true)
 		return [Math.min(...range), Math.max(...range)];
 	const all = data.values.flat().flatMap((value) => {
@@ -86,7 +87,7 @@ const endsGrids = fc
 	})
 	.map(({ rows, columns, cells, range, ...options }) => {
 		const columnNames = Array.from({ length: columns }, (_v, c) => ({ label: `C${String(c)}` }));
-		const given: GridData = {
+		const given: GridData<Value> = {
 			rows: Array.from({ length: rows }, (_v, r) => ({ label: `R${String(r)}` })),
 			columns: columnNames,
 			values: Array.from({ length: rows }, (_v, r) =>

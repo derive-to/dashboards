@@ -3,7 +3,7 @@ import { fold } from "../../value/casefold";
 import { refuseNaN } from "../nan";
 import type { Level, LevelRead, Reads } from "../reader";
 import type { Decoded } from "../shape";
-import { type Asking, checked } from "./ask";
+import { type Asking, answer } from "./ask";
 import { decodedFrom, inColumn, intOf, keptCells, plainOf } from "./cells";
 import { emptyCell, type Planned } from "./measures";
 import type { Query } from "./query";
@@ -121,11 +121,7 @@ export async function levelOf(
 	};
 	const request = requestOf(q, level, shape);
 	const counts: ReadMeasure[] = nan === undefined ? [] : [{ kind: "count", where: nanWhere(nan) }];
-	checked(ask);
-	const answered = await ask.source.answer(
-		{ ...request, measures: [...request.measures, ...counts] },
-		ask.context,
-	);
+	const answered = await answer(ask, { ...request, measures: [...request.measures, ...counts] });
 	const width = (shape.bucket ? 1 : 0) + shape.keys + request.measures.length + counts.length;
 	if (answered.some((row) => row.length !== width))
 		throw new EngineError(
@@ -154,10 +150,10 @@ export async function levelOf(
  */
 export async function checkNaN(ask: Asking, q: Query, columns: readonly string[]): Promise<void> {
 	const { bucket: _bucket, ...base } = q.base;
-	checked(ask);
-	const [row] = await ask.source.answer(
-		{ ...base, dimensions: [], measures: [{ kind: "count", where: nanWhere(columns) }] },
-		ask.context,
-	);
+	const [row] = await answer(ask, {
+		...base,
+		dimensions: [],
+		measures: [{ kind: "count", where: nanWhere(columns) }],
+	});
 	refuseNaN(row === undefined ? 0 : intOf(row[0]));
 }

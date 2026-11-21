@@ -1,3 +1,4 @@
+import { EngineError } from "../error/refusal";
 import type { Calendar, DateRange } from "../query/types";
 import { bucketStart, shiftBucket } from "./bucket";
 import { MICROS_PER_SECOND, type Micros, parseDate } from "./instant";
@@ -52,7 +53,10 @@ export function requestInstant(now: Moment, quantumSeconds?: number): Micros {
 	if (quantumSeconds === undefined) return at;
 	// The options schema refuses any other quantum at start (`schema/options.ts`); this only guards a caller.
 	if (!isQuantum(quantumSeconds))
-		throw new RangeError("`cache.quantum` is a whole number of seconds, 1 or more.");
+		throw new EngineError(
+			"QUANTUM_INVALID",
+			"`cache.quantum` is a whole number of seconds, 1 or more.",
+		);
 	const quantum = BigInt(quantumSeconds) * MICROS_PER_SECOND;
 	return at - (((at % quantum) + quantum) % quantum);
 }

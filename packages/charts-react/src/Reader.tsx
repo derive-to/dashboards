@@ -116,21 +116,29 @@ function valuesAt(stop: HoverStop, saying: Saying) {
 
 /**
  * What the live region says: nothing for a stop the pointer lit, so a mouse is silent; the stop
- * a key moved to, then every value of its row in the table (`noValue` where a series has none,
- * as the table writes it); or, when a key across the way the stops run chose another value in
- * it, that value. The value chosen is said in its spoken form when it has one (`said`: what a
- * screen reader hears for a value that opens, which names it and says it opens), and then last,
- * so what it says to do comes after every value, not between two.
+ * a key moved to, then every value of its row in the table, in the table's order, the legend's
+ * (`noValue` where a series has none, as the table writes it); or, when a key across the way
+ * the stops run chose another value in it, that value. The value chosen is said in its spoken
+ * form when it has one (`said`: what a screen reader hears for a value that opens, which names
+ * it and says it opens), and last, so what it says to do comes after every value, not between
+ * two: in its place when it is the row's last value, else after the row, which keeps its order.
  */
 export function liveText(lit: Lit | undefined, stop: HoverStop | undefined, saying: Saying = {}) {
 	if (lit?.via !== "key" || stop === undefined) return "";
 	const chosen = stop.items[lit.item];
 	if (lit.moved === "item" && chosen !== undefined) return saying.said ?? itemText(chosen);
-	const spoken = saying.said === undefined || chosen === undefined ? [] : [saying.said];
-	const values = valuesAt(stop, saying).filter(
-		(value) => spoken.length === 0 || value.key !== chosen?.key,
-	);
-	return sentences([headOf(stop), ...values.map((value) => value.phrase), ...spoken]);
+	return sentences([headOf(stop), ...rowSaid(valuesAt(stop, saying), chosen, saying.said)]);
+}
+
+/** A row's phrases, the chosen value's spoken form last: in its place when it ends the row, else after it. */
+function rowSaid(
+	values: readonly { key: string; phrase: string }[],
+	chosen: HoverItem | undefined,
+	said: string | undefined,
+): string[] {
+	if (said === undefined || chosen === undefined) return values.map((value) => value.phrase);
+	const row = values.at(-1)?.key === chosen.key ? values.slice(0, -1) : values;
+	return [...row.map((value) => value.phrase), said];
 }
 
 /** The polite live region a chart says its keyboard moves in. */

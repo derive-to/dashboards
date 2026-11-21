@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Calendar, Grain, ResultColumn } from "../src/index";
-import { timeAxis } from "../src/result/time-axis";
+import { bucketWithin, timeAxis } from "../src/result/time-axis";
 import { bucketLabel, bucketLabels } from "../src/time/bucket";
 import { formatTextTime, MICROS_PER_HOUR, type Micros } from "../src/time/instant";
 import { at } from "./time-setup";
@@ -127,6 +127,20 @@ describe("the time axis of an answer", () => {
 					const end = c.span.to < b.end;
 					const expected = start && end ? "both" : start ? "start" : end ? "end" : undefined;
 					expect(b.partial).toBe(expected);
+				}
+			}),
+		);
+	});
+
+	it("reads one bucket as the axis does: marked alike, its range the part of it the range covers", () => {
+		fc.assert(
+			fc.property(cases, (c) => {
+				const range = { from: formatTextTime(c.span.from), to: formatTextTime(c.span.to) };
+				for (const b of axisOf(c).buckets) {
+					const read = bucketWithin({ from: b.from, to: b.to }, range);
+					expect(read.partial).toBe(b.partial);
+					expect(at(read.from)).toBe(b.start > c.span.from ? b.start : c.span.from);
+					expect(at(read.to)).toBe(b.end < c.span.to ? b.end : c.span.to);
 				}
 			}),
 		);

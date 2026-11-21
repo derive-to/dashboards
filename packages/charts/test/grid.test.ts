@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { fromJanuary } from "../laws/every-kind-cases";
-import { ChartInputError, gridChart, type Named, type Scene, type TimeX } from "../src/index";
+import {
+	ChartInputError,
+	gridChart,
+	measure,
+	type Named,
+	type Scene,
+	type TimeX,
+} from "../src/index";
 import { LINE, RULE, TEXT } from "../src/theme";
-import { count, env, first, of, sized, usd } from "./helpers";
+import { count, env, first, of, sized, stopsOf, table, texts, usd } from "./helpers";
 
 // One case for each rule a grid keeps that a law over all data cannot say: what its summary
 // says of rows that do not fit, how the size column is set, columns too many to give a cell its
@@ -33,6 +40,17 @@ describe("rows that do not fit", () => {
 		);
 	});
 
+	it("say how tall the grid would draw them all, which a box that can grow takes", () => {
+		const rows = labelled(Array.from({ length: 13 }, (_v, i) => `Person ${String(i)}`));
+		const data = { rows, columns: labelled(["1", "2"]), values: rows.map((_r, i) => [i, i + 1]) };
+		const cut = gridChart(data, { measure: usd }, sized(375, 200));
+		expect(count(cut, "name")).toBeLessThan(13);
+		const grown = gridChart(data, { measure: usd }, sized(375, Number(cut.wants)));
+		expect(count(grown, "name")).toBe(13);
+		// The same at the height it asked for: a box that grew to it keeps it.
+		expect(grown.wants).toBe(cut.wants);
+	});
+
 	it("with no room for any are not said: the summary describes the data, not the room", () => {
 		const scene = gridChart(
 			{ rows: labelled(["a", "b"]), columns: labelled(["1"]), values: [[1], [2]] },
@@ -46,7 +64,7 @@ describe("rows that do not fit", () => {
 });
 
 describe("a grid's highest and lowest cells in its summary", () => {
-	const cells = (texts?: (string | undefined)[][]) =>
+	const cells = (written?: (string | undefined)[][]) =>
 		gridChart(
 			{
 				rows: labelled(["a", "b"]),
@@ -55,7 +73,7 @@ describe("a grid's highest and lowest cells in its summary", () => {
 					[1, 2],
 					[3, 4],
 				],
-				...(texts === undefined ? {} : { texts }),
+				...(written === undefined ? {} : { texts: written }),
 			},
 			{ measure: usd },
 			env,
@@ -93,7 +111,7 @@ describe("a grid's highest and lowest cells in its summary", () => {
 
 describe("the numbers in a grid's cells", () => {
 	// $1,000,001, $1,000,400, $1,000,200 and $1,000,300 all write "$1M" short: four cells of four
-	// values read the same, in a tile with room to tell them apart.
+	// values read the same. With room they are written in full; short only where full does not fit.
 	const close = (at = sized(900, 300)) =>
 		of(
 			gridChart(
@@ -112,21 +130,12 @@ describe("the numbers in a grid's cells", () => {
 			"text",
 		).map((node) => node.text);
 
-	it("are written in full where short two values would read alike and every cell has the room", () => {
+	it("are written in full, as the table writes them, where every cell has the room", () => {
 		expect(close()).toEqual([1_000_001, 1_000_400, 1_000_200, 1_000_300].map((v) => usd.text(v)));
 	});
 
 	it("stay short where a cell has no room for its number in full", () => {
 		expect(new Set(close(sized(130, 300)))).toEqual(new Set([usd.tick(1_000_001)]));
-	});
-
-	it("stay short where short they read apart", () => {
-		const scene = gridChart(
-			{ rows: labelled(["a"]), columns: labelled(["x", "y"]), values: [[1_200_000, 3_400_000]] },
-			{ measure: usd },
-			sized(900, 300),
-		);
-		expect(of(scene, "value", "text").map((node) => node.text)).toEqual(["$1.2M", "$3.4M"]);
 	});
 });
 
@@ -272,14 +281,14 @@ describe("a grid's legend where its ends are close", () => {
 			.map((node) => node.text);
 
 	it("writes them in full, so they read apart", () => {
-		const texts = words(
+		const ends = words(
 			close([
 				[1001, 1002],
 				[1003, 1004],
 			]),
 		);
-		expect(texts.slice(0, 2)).toEqual([usd.text(1001), usd.text(1004)]);
-		expect(texts[0]).not.toBe(texts[1]);
+		expect(ends.slice(0, 2)).toEqual([usd.text(1001), usd.text(1004)]);
+		expect(ends[0]).not.toBe(ends[1]);
 	});
 
 	it("frames its ramp with a hairline, so the palest step is seen on any surface", () => {
@@ -410,5 +419,32 @@ describe("a grid's column names where they do not fit their columns", () => {
 		const plans = months.buckets.map((bucket) => `${bucket.label} of the year`);
 		const drawn = names(byPlan(plans, months));
 		expect(drawn.length).toBeLessThanOrEqual(2);
+	});
+});
+
+describe("a cell's number", () => {
+	it("is written as its row of the table writes it: one writer for the picture and the table", () => {
+		const scene = gridChart(
+			{ rows: labelled(["a"]), columns: labelled(["1", "2"]), values: [[0.125, 0.5]] },
+			{ measure: measure("Rate") },
+			env,
+		);
+		const cells = texts(scene, "value");
+		expect(cells).toHaveLength(2);
+		expect(cells).toEqual(stopsOf(scene).map((stop) => first(stop.items).value));
+	});
+});
+
+describe("a column whose period is still running", () => {
+	it("says so far to a pointer and in the table's head", () => {
+		const { x } = table([[1, 2, 3]], { running: true });
+		const columns = x.buckets.map((bucket) => ({ label: bucket.label }));
+		const scene = gridChart(
+			{ rows: labelled(["a"]), columns, values: [[1, 2, 3]] },
+			{ measure: usd, time: x },
+			env,
+		);
+		expect(stopsOf(scene).map((stop) => stop.note)).toEqual([undefined, undefined, "so far"]);
+		expect(scene.hover?.matrix?.columns.at(-1)?.label).toContain("so far");
 	});
 });

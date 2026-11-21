@@ -10,6 +10,9 @@ export type Writable = number | `${number}`;
 /** Intl's number format for a style, made once by whoever holds the cache. */
 export type Formats = (style: Intl.NumberFormatOptions) => Intl.NumberFormat;
 
+/** Every number's sign rule, and a tie rounded half away from zero, as exact values are (`exact/decimal.ts`). */
+const EVERY_FORMAT = { signDisplay: "negative", roundingMode: "halfExpand" } as const;
+
 /**
  * Number formats in one locale, each made once: making one costs fifty times a format, and a
  * table or a chart would make one for every cell. The cache is the caller's, never the module's.
@@ -18,8 +21,7 @@ export function formatsIn(locale: string | undefined): Formats {
 	const made = new Map<string, Intl.NumberFormat>();
 	return (style) => {
 		const key = JSON.stringify(style);
-		const format =
-			made.get(key) ?? new Intl.NumberFormat(locale, { signDisplay: "negative", ...style });
+		const format = made.get(key) ?? new Intl.NumberFormat(locale, { ...EVERY_FORMAT, ...style });
 		made.set(key, format);
 		return format;
 	};
@@ -46,9 +48,12 @@ export function writeStyled(
 	return parts.map((p) => (isSign(p.type) ? p.value.replace("-", MINUS) : p.value)).join("");
 }
 
+/** The ISO 4217 codes the runtime knows. Three capitals alone (RPM, SKU) are no currency. */
+const CURRENCIES: readonly string[] = Object.freeze(Intl.supportedValuesOf("currency"));
+
 /** A unit that is an ISO 4217 currency code ("USD"); undefined for any other unit. */
 export function currencyOf(unit: string | undefined): string | undefined {
-	return unit !== undefined && /^[A-Z]{3}$/u.test(unit) ? unit : undefined;
+	return unit !== undefined && CURRENCIES.includes(unit) ? unit : undefined;
 }
 
 /**

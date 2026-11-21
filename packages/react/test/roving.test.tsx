@@ -10,7 +10,7 @@ import { fakeClient } from "./fake";
 // The keyboard model of a tile, as React Aria's grid has it: a tile's marks are one tab stop.
 // Tab reaches the tile's marks once and leaves them on the next press; arrow keys move between
 // them (Up and Down by row in a table, Left and Right along a row), Home and End go to the first
-// and last, and the mark last moved to is the one Tab comes back to.
+// and last of a row (Ctrl for the table's), and the mark last moved to is the one Tab comes back to.
 
 afterEach(cleanup);
 
@@ -76,15 +76,19 @@ describe("a tile's marks are one tab stop", () => {
 		expect(document.activeElement).toBe(first);
 	});
 
-	it("goes to the first and last with Home and End, and stays put at either end", () => {
+	it("goes to the row's ends with Home and End, the table's with Ctrl, and stays put at either end", () => {
 		table();
 		const first = mark("Ada, Hours 12");
 		first.focus();
 		fireEvent.keyDown(first, { key: "End" });
+		expect(document.activeElement).toBe(mark("Ada, Tasks 3"));
+		fireEvent.keyDown(document.activeElement as Element, { key: "Home" });
+		expect(document.activeElement).toBe(first);
+		fireEvent.keyDown(first, { key: "End", ctrlKey: true });
 		expect(document.activeElement).toBe(mark("Cy, Tasks 2"));
 		fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown" });
 		expect(document.activeElement).toBe(mark("Cy, Tasks 2"));
-		fireEvent.keyDown(document.activeElement as Element, { key: "Home" });
+		fireEvent.keyDown(document.activeElement as Element, { key: "Home", ctrlKey: true });
 		expect(document.activeElement).toBe(first);
 	});
 
@@ -116,5 +120,28 @@ describe("a dashboard", () => {
 			{ tile: "byStatus", marks: 2, stops: 1 },
 			{ tile: "revenue", marks: 0, stops: 0 },
 		]);
+	});
+
+	it("keeps a tile's Rows and CSV in its one tab stop, the line after its data", async () => {
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		await screen.findByRole("button", { name: /^open, 3\. Open what is behind it\.$/u });
+		const tile = '.dd-tile[data-widget="byStatus"]';
+		// Its marks, Rows and CSV: past the column heads' sort buttons, the tile is one stop.
+		const marks = [...document.querySelectorAll<HTMLElement>(`${tile} [data-roving]`)];
+		expect(marks.filter((m) => m.matches(".dd-tile-rows"))).toHaveLength(2);
+		expect(marks.filter((m) => m.tabIndex === 0)).toHaveLength(1);
+		const data = [...document.querySelectorAll<HTMLElement>(`${tile} [data-roving][data-drill]`)];
+		const last = data.at(-1) as HTMLElement;
+		last.focus();
+		fireEvent.keyDown(last, { key: "ArrowDown" });
+		expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Rows behind/u);
+		fireEvent.keyDown(document.activeElement as Element, { key: "ArrowRight" });
+		expect(document.activeElement?.getAttribute("aria-label")).toMatch(/CSV/u);
+		fireEvent.keyDown(document.activeElement as Element, { key: "Home", ctrlKey: true });
+		expect(document.activeElement).toBe(data[0]);
 	});
 });

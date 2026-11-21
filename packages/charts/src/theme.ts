@@ -53,7 +53,8 @@ export const LINE = {
  * strong a band's tint, a partial fill and a background wash are; how strong the hue is in a
  * gridline is beside a border in the same colour, so a host's heavy border leaves a plot quiet; how strong the hue is in a
  * heat grid's palest cell and its deepest (with its number on it, in the palette's first two
- * colours and in any of them, and with no number); and the dashes: of a line the data is read against, of a
+ * colours and in any of them, and with no number), and the power a cell's shade is eased by on
+ * the way there (`kinds/grid-marks.ts`); and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
  * line, and of a step into or out of a period that is not whole.
  */
@@ -73,6 +74,7 @@ export const MARK = {
 	deepest: 0.72,
 	deepestAny: 0.44,
 	deepestBare: 0.9,
+	heatEase: 0.6,
 	partialFill: 0.55,
 	wash: 0.2,
 	dash: "4 4",

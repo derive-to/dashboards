@@ -1,6 +1,8 @@
+import { isRunning } from "@derive-to/dashboards-core";
 import { textAt } from "../data/format";
+import { lastAt } from "../data/rows";
 import type { Bucket, Env, Series, TimeTable } from "../data/types";
-import { type AllWords, wordsOf } from "../data/words";
+import { type AllWords, periodNote, wordsOf } from "../data/words";
 import { lazyStop } from "../scene/lazy";
 import type { Box, HoverItem, HoverStop, Paint } from "../scene/types";
 import { paintAt } from "../theme";
@@ -23,11 +25,20 @@ export type StopPlace = {
 	band?: number;
 	/** What the kind says beside a bucket's name, by the bucket's place: that its column is an average. */
 	noteAt?: ((bucket: number) => string | undefined) | undefined;
+	/** The series are stacked: their items are listed from the top of the stack down, as it reads. */
+	topFirst?: boolean | undefined;
 };
 
-/** What a stop says of a bucket the data covers only part of. */
-const partOf = (partial: Bucket["partial"], words: AllWords) =>
-	partial === undefined ? undefined : partial === "start" ? words.partial : words.soFar;
+/**
+ * A series' last value as it is written beside its name (an end label, a legend, a panel's
+ * head), "so far" after one whose period is still running, as a pointer and the summary say it.
+ */
+export function lastSaid(series: Series, buckets: readonly Bucket[], words: AllWords) {
+	const last = lastAt(series.values);
+	const text = textAt(series, last);
+	const running = text !== undefined && isRunning(buckets[last]);
+	return { last, running, value: running ? `${text} ${words.soFar}` : text };
+}
 
 /** What a stop says beside its bucket's name: that the data covers only part of it, then what the kind says of it. */
 function noteOf(said: readonly (string | undefined)[]): { note?: string } {
@@ -47,7 +58,7 @@ const foundAt = (series: Series, index: number, at: StopPlace): { x: number; y: 
 
 /** The series that have a value at a bucket, each as a stop's item. */
 function itemsAt(table: TimeTable, i: number, at: StopPlace & { words: AllWords }): HoverItem[] {
-	return table.series.flatMap((series, s): HoverItem[] => {
+	const items = table.series.flatMap((series, s): HoverItem[] => {
 		const value = textAt(series, i);
 		if (value === undefined) return [];
 		const before = series.previous?.[i] ?? null;
@@ -62,6 +73,7 @@ function itemsAt(table: TimeTable, i: number, at: StopPlace & { words: AllWords 
 			},
 		];
 	});
+	return at.topFirst === true ? items.toReversed() : items;
 }
 
 /** A stop's own fields, set by a kind that places its stops apart (a panel's): none to leave the bucket out. */
@@ -86,7 +98,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace, shape?: Sha
 			y: at.plot.y,
 			title: at.titles[i] ?? bucket.label,
 			...(span === undefined ? {} : { span }),
-			...noteOf([partOf(bucket.partial, words), at.noteAt?.(i)]),
+			...noteOf([periodNote(bucket, words), at.noteAt?.(i)]),
 			...(at.band === undefined ? {} : { band: bandAt(x, at.band, at.plot) }),
 		};
 		const shaped = shape === undefined ? fields : shape(fields, i);

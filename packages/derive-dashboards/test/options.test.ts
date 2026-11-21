@@ -23,23 +23,27 @@ function refusal(extra: Record<string, unknown>): string {
 
 describe("deriveDashboards' options", () => {
 	it.each([
-		["secrt", "x".repeat(48), /^Unknown key "secrt"\. Did you mean "secret"\?/mu],
+		["secrt", "x".repeat(48), /^secrt: Unknown key "secrt"\. Did you mean "secret"\?/mu],
 		["dashbaords", [{ key: "tasks", document: doc }], /Did you mean "dashboards"\?/u],
-		["cache", { tll: 5 }, /^cache: Unknown key "tll"\. Did you mean "ttl"\?/mu],
-		["query", { maxrows: 5 }, /^query: Unknown key "maxrows"\. Did you mean "maxRows"\?/mu],
+		["cache", { tll: 5 }, /^cache\.tll: Unknown key "tll"\. Did you mean "ttl"\?/mu],
+		[
+			"query",
+			{ maxrows: 5 },
+			/^query\.maxrows: Unknown key "maxrows"\. Did you mean "maxRows"\?/mu,
+		],
 		[
 			"access",
 			{ can: () => true, sensitve: () => false },
 			/Unknown key "sensitve"\. Did you mean "sensitive"\?/u,
 		],
-		["time", { timeZone: "UTC" }, /^time: .*Did you mean "timezone"\?/mu],
-		["advanced", { background: {} }, /^advanced: Unknown key "background"\./mu],
+		["time", { timeZone: "UTC" }, /^time\.timeZone: .*Did you mean "timezone"\?/mu],
+		["advanced", { background: {} }, /^advanced\.background: Unknown key "background"\./mu],
 		[
 			"advanced",
 			{ backgroundTasks: { handlr: () => null } },
-			/^advanced\.backgroundTasks: Unknown key "handlr"\. Did you mean "handler"\?/mu,
+			/^advanced\.backgroundTasks\.handlr: Unknown key "handlr"\. Did you mean "handler"\?/mu,
 		],
-		["compose", { unfitt: "refuse" }, /^compose: .*Did you mean "unfit"\?/mu],
+		["compose", { unfitt: "refuse" }, /^compose\.unfitt: .*Did you mean "unfit"\?/mu],
 	])(
 		"refuses %s with a misspelt key, naming the option it most likely meant",
 		(key, value, says) => {

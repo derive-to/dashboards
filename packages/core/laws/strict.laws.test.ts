@@ -108,11 +108,11 @@ describe("a misplaced or misspelt lock in a document", () => {
 	const base = { ...fullDocument, scope: { bySource: {} } };
 	const lock = fullDocument.scope.lock;
 	it.each([
-		["a lock at the root", { ...base, lock }, [], 'Unknown key "lock".'],
+		["a lock at the root", { ...base, lock }, ["lock"], 'Unknown key "lock".'],
 		[
 			"scope.locks",
 			{ ...base, scope: { bySource: {}, locks: lock } },
-			["scope"],
+			["scope", "locks"],
 			'Did you mean "lock"?',
 		],
 	])("refuses %s, naming it where it is", (_name, doc, path, says) => {

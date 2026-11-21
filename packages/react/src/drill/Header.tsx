@@ -1,5 +1,6 @@
-import type { DrillCrumb, DrillSummary } from "@derive-to/dashboards-core";
+import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboards-core";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
 import { formatFull, formatHeadline } from "../headline";
@@ -144,7 +145,7 @@ export function crumbText(c: DrillCrumb, format: Format, timeZone: string | unde
 		// then the step is named by its field, never by a day read in the reader's own zone.
 		if (timeZone === undefined) return c.label;
 		const date = formatInstantAt(c.value, c.grain ?? "day", format.locale, timeZone);
-		return c.grain === "week" ? messages.drillWeekOf(date) : date;
+		return bucketName(c.grain === "week" ? messages.drillWeekOf(date) : date, c.bucket, messages);
 	}
 	return formatCell(c.value, {}, format);
 }
@@ -232,13 +233,22 @@ function Headline({ shown, full }: { shown: string; full: string }) {
 	);
 }
 
-/** The value, the rows behind it when they differ, its share, and what the viewer should know about it. */
+/** The range of the time step a path reads in, the last one: the bucket's own, so far. */
+export const pathPeriod = (path: readonly DrillCrumb[]): ResolvedRange | undefined =>
+	path.flatMap((c) => [c, ...(c.parts ?? [])]).findLast((c) => c.bucket !== undefined)?.bucket;
+
+/**
+ * The value, the rows behind it when they differ, its share, and what the viewer should know
+ * about it. It is dated by `period` when it is one time step's (`pathPeriod`), else the tile's.
+ */
 export function Value({
 	summary,
+	period,
 	parent,
 	onRefresh,
 }: {
 	summary: DrillSummary;
+	period?: ResolvedRange | undefined;
 	parent: string | undefined;
 	onRefresh: () => void;
 }) {
@@ -259,7 +269,7 @@ export function Value({
 			</p>
 			{rows !== undefined && !counted ? <p>{rows}</p> : null}
 			{share === null ? null : <p>{share}</p>}
-			<Notes summary={summary} value={value} onRefresh={onRefresh} />
+			<Notes summary={summary} period={period} value={value} onRefresh={onRefresh} />
 		</div>
 	);
 }

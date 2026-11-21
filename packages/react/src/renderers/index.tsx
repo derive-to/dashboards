@@ -1,6 +1,5 @@
 import {
 	displayOf,
-	isMark,
 	type LibraryWidgetKind,
 	type ResultCell,
 	type ResultColumn,
@@ -8,7 +7,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { type CSSProperties, type ReactNode, useId } from "react";
 import { isValue } from "../columns";
-import { formatCell, formatTick, plotValue } from "../format";
+import { formatCell, formatTick, isTotal, plotValue } from "../format";
 import { formatFull, headlineWriterOf } from "../headline";
 import { answerIds } from "./entries";
 import { ListTile } from "./list";
@@ -17,12 +16,9 @@ import { figuresAnswer } from "./number-whole";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
-export { exactDigits } from "./exact";
 export { fitted } from "./props";
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
-
-const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
 /**
  * The column a number tile shows large: the entry its widget names, else a calc that is not a
@@ -97,7 +93,7 @@ const sizedTo = (shown: string): CSSProperties & Record<"--dd-chars", number> =>
  */
 function headlineOf(props: TileRendererProps, index: number) {
 	const { answer } = props;
-	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
+	const row = answer.rows.find((cells) => cells.some((cell) => isTotal(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const shown = headlineWriterOf(props.widget)(cell, column, props);

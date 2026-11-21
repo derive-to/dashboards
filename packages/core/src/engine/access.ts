@@ -1,5 +1,5 @@
 import { EngineError } from "../error/refusal";
-import { policyBinding, tenantBinding, tenantKeys } from "../model/defaults";
+import { policyBinding, tenantBinding, tenantEntry, tenantKeys } from "../model/defaults";
 import type { Model, SourceDef } from "../model/types";
 import { bindPolicy, grantsNothingYet, namedPolicy } from "../policy/bind";
 import type { LockEntry } from "../query/compose";
@@ -49,8 +49,8 @@ const tenantTerms: TermsOf = (input, name) => {
 	return tenantKeys(input.model).map((key) => ({
 		kind: "tenant",
 		key,
-		column: tenant.columns[key] ?? "",
-		value: values[key] ?? "",
+		column: tenantEntry(tenant.columns, key) ?? "",
+		value: tenantEntry(values, key) ?? "",
 	}));
 };
 

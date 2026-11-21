@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { didYouMean } from "../model/validate/fields";
+import { RESERVED_KEY } from "../model/validate/issues";
 import { unionError } from "./union-error";
 
 /**
@@ -28,6 +29,16 @@ const unknownKeys: z.core.$ZodErrorMap = (issue) => {
 	const named = issue.keys.map((key) => unknownKey(key, known)).join(" ");
 	return known.length === 0 ? named : `${named} The keys here are ${sentence(known)}.`;
 };
+
+/**
+ * Where a problem is, as every schema of input reports it: its path, and for one unknown key
+ * the key itself, so a key unknown at the root is not at `[]`. Several keys stay at their object.
+ */
+export function pathOf(problem: z.core.$ZodIssue): (string | number)[] {
+	const path = problem.path.map((key) => (typeof key === "number" ? key : String(key)));
+	if (problem.code !== "unrecognized_keys" || problem.keys.length !== 1) return path;
+	return [...path, ...problem.keys];
+}
 
 /** An object of exactly these keys: an unknown one is refused, by name, with the key it most likely meant. */
 export function strict<const S extends z.core.$ZodLooseShape>(shape: S) {
@@ -61,9 +72,6 @@ export function either<const T extends readonly [z.core.SomeType, ...z.core.Some
 ) {
 	return z.union(options, { error: unionError(distinguishing(options)) });
 }
-
-/** Names JavaScript objects reserve: as a key they would set or shadow an object's prototype. */
-export const RESERVED_KEY = /^(?:__proto__|constructor|prototype)$/u;
 
 const reserved = (text: string) => `"${text}" is reserved and cannot be a key; pick another name.`;
 

@@ -13,6 +13,7 @@ import {
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	type Value,
 } from "../src/index";
 
 // Benchmark guards: the large charts the perf audit measured grow no faster than their data.
@@ -70,7 +71,7 @@ function days(series: number, count: number): TimeTable {
 	};
 }
 
-function grid(rows: number, columns: number): GridData {
+function grid(rows: number, columns: number): GridData<Value> {
 	const all = numbers(rows * columns, 5);
 	return {
 		rows: Array.from({ length: rows }, (_r, r) => ({ key: `r${r}`, label: `Row ${r}` })),

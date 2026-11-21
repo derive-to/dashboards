@@ -633,6 +633,28 @@
 			contain: none;
 			min-height: 116px;
 		}
+		/*
+		 * A tile whose height is its rows (a table, a list, a chart of rows) or a short state (a
+		 * refusal, no data) is as tall as what it draws, up to the rows it was given, as it is on a
+		 * phone: a row of such tiles is no taller than its tallest, and what is longer scrolls. A
+		 * tile still waiting for its first answer keeps its rows, so the page does not jump.
+		 */
+		.dd-dashboard[data-editing="false"]
+			.dd-cell:is(
+				[data-kind="table"],
+				[data-kind="list"],
+				:has(.dd-chart[data-rows]),
+				:has(.dd-tile-state:not([aria-busy]))
+			):not(:has(.dd-tile-state[aria-busy="true"])) {
+			contain: none;
+			min-height: 0;
+			max-height: calc(
+				var(--dd-at-rows, 1) *
+				(var(--dd-track) + var(--dd-between)) -
+				var(--dd-between)
+			);
+			--dd-chart-grow: 1;
+		}
 	}
 	/*
 	 * A tile whose answer sizes itself is as tall as what it holds, and its row on the grid with
@@ -704,11 +726,9 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* A metric has a label and a value, set from the top of its cell, read or edited: a row of
+	   numbers starts its titles on one line, whether or not each says a change under it. */
 	.dd-cell[data-kind="number"] .dd-tile {
-		justify-content: center;
-	}
-	/* A metric has a label and a value, set from the top of its cell. */
-	.dd-dashboard[data-editing="false"] .dd-cell[data-kind="number"] .dd-tile {
 		justify-content: start;
 	}
 	.dd-cell[data-kind="number"] .dd-tile-body {
@@ -1283,6 +1303,23 @@
 		margin-inline-start: 0;
 		text-align: start;
 	}
+	/*
+	 * A value that opens its records is a button: in a card it takes the rest of its name's line,
+	 * not the whole width, so an opening value sits opposite its name as a plain one does, and
+	 * goes to the next line only when the two do not fit.
+	 */
+	.dd-table[data-layout="cards"] .dd-cell-mark {
+		display: flex;
+		flex: 1 1 auto;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 2px 16px;
+		inline-size: auto;
+	}
+	.dd-table[data-layout="cards"] tbody :is(td, th[scope="row"]):first-child .dd-cell-mark {
+		justify-content: flex-start;
+	}
 	/* A card has the room to write its words whole: they break over lines, and none is cut, since a tap shows no title. */
 	.dd-table[data-layout="cards"] .dd-table-text {
 		overflow: visible;
@@ -1444,13 +1481,20 @@
 		.dd-dashboard[data-editing="true"] .dd-resize {
 			display: none;
 		}
-		/* Tall enough that a chart keeps a plot under its title, its dates and its names. */
+		/*
+		 * Tall enough that a chart keeps a plot under its title, its dates and its names; and a
+		 * chart of rows (ranked bars, a heatmap) grows until it draws every row: a phone scrolls
+		 * down, and a stacked tile has no neighbour to keep in line with.
+		 */
 		.dd-cell {
 			grid-column: 1 / -1;
 			grid-row: auto;
 			min-height: calc(var(--dd-row) * 4);
+			--dd-chart-grow: 1;
 		}
-		.dd-cell[data-kind="number"] {
+		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
+		.dd-cell[data-kind="number"],
+		.dd-cell:has(.dd-tile-state:not([aria-busy])) {
 			min-height: 0;
 		}
 		.dd-number {

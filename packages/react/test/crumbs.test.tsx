@@ -95,6 +95,26 @@ describe("a breadcrumb step over several fields", () => {
 	});
 });
 
+describe("a breadcrumb step for a week", () => {
+	const week = {
+		label: "Week",
+		value: "2026-11-09T00:00:00Z",
+		kind: "time",
+		grain: "week",
+	} as const;
+	const bucket = { from: "2026-11-09T00:00:00Z", to: "2026-11-16T00:00:00Z" };
+	it("says so far while it is still running, as the chart names it", () => {
+		expect(crumbText({ ...week, bucket }, format, "UTC")).toBe("Week of Nov 9");
+		expect(
+			crumbText(
+				{ ...week, bucket: { ...bucket, to: "2026-11-12T00:00:00Z", partial: "end" } },
+				format,
+				"UTC",
+			),
+		).toBe("Week of Nov 9 (so far)");
+	});
+});
+
 describe("a count, wherever it shows", () => {
 	it("reads in full up to 10,000, and as 10,000+ past it", () => {
 		expect(countText({ t: "int", v: "9876" }, format)).toBe("9,876");

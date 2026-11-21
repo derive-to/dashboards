@@ -13,4 +13,4 @@ that read alike none is named, as no chart names a highest among equals. The leg
 numbers are written short, as an axis tick is, or in full where short they would read alike
 (1,001 and 1,004 are both "1K"); it is not drawn for a range of one value, or in a tile too
 narrow for its numbers. Where it does not fit beside the row names it starts at the picture's
-edge, under them, so a phone's grid keeps its key. `gridChart` checks `columnTitle` as it checks `rowTitle`. The table a screen reader is given is headed as the picture is: the field down in its corner, the field across over its columns. The legend's ramp has a hairline frame, so its palest step is seen on a dark tile. Where short two cells of different values would read alike ("$1M" for $1,000,001 and $1,000,400) and every cell has the room, the cells' numbers are written in full.
+edge, under them, so a phone's grid keeps its key. `gridChart` checks `columnTitle` as it checks `rowTitle`. The table a screen reader is given is headed as the picture is: the field down in its corner, the field across over its columns. The legend's ramp has a hairline frame, so its palest step is seen on a dark tile.

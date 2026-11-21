@@ -1,4 +1,4 @@
-import type { Scene } from "@derive-to/dashboards-charts";
+import { pairKey, type Scene } from "@derive-to/dashboards-charts";
 
 // How far a column reaches, read against the axis's own written numbers: the scale the ticks
 // fit, never the chart's. For the column laws, and for a scratch check that they can fail.
@@ -39,7 +39,7 @@ function axisOf(scene: Scene) {
 /** Each value a stop says, by its column's key: a series' key, then the stop's. */
 function valuesOf(scene: Scene) {
 	const pairs = (scene.hover?.stops ?? []).flatMap((stop) =>
-		stop.items.map((item) => [JSON.stringify([item.key, stop.key]), numberOf(item.value)] as const),
+		stop.items.map((item) => [pairKey(item.key, stop.key), numberOf(item.value)] as const),
 	);
 	return new Map(pairs);
 }

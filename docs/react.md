@@ -24,7 +24,7 @@ const client = createDashboardsClient<typeof dashboards>();
 | `baseURL` | Where the handler is mounted. Default `"/api/dashboards"`. |
 | `fetch` | The `fetch` it calls, for a runtime or test that brings its own. Default the global one. |
 | `headers` | `() => ({ authorization: ... })`: headers sent with every request, for a host that signs in by header. |
-| `schemas` | `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`: check every answer against the contract before reading it. Off by default, so the schema library stays out of the bundle. |
+| `schemas` | `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`: check every answer of the library's endpoints against the contract before reading it, through its named methods and `call` alike (a plugin's answer is typed from its endpoint, not checked). Off by default, so the schema library stays out of the bundle. |
 | `onSignedOut` | `() => void`, called when a request finds the viewer signed out: the handler's own 401 (your `viewer` found no one), or something in front of the handler turning them away (a sign-in layer's redirect, its 401 or 403). Once, until a request is answered again; never for a stopped request or the handler's own 403. Send the viewer to sign in here. |
 
 `<Dashboard>` gives editors Edit, the edit bar (change count, Undo and Redo, Discard, Review
@@ -53,19 +53,28 @@ cover it.
 Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
 over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
 at once, on the server as in the browser (React 18 and 19); the browser reads it again when it
-mounts. Tile answers are not server-rendered: in the server's HTML every tile says "Loading",
-and each fills in once the browser has read it. For a picture in the server's HTML (an email, a
-report), draw it with the chart functions and `renderSvg`, below.
+mounts. Give it the tile answers you read too (`tiles`, by dashboard id) and each of those tiles
+is drawn with its answer in the server's HTML, and the browser takes them over as they are,
+with no request for them; a tile you leave out says "Loading" until the browser reads it. The
+answers are for the view the page opens with: the published dashboard, its first tab, no picks.
+For a picture outside a dashboard (an email, a report), draw it with the chart functions and
+`renderSvg`, below.
 
 ```tsx
-// On the server, with the request the page is for, so the read is that viewer's:
-const read = await dashboards.api.getDashboard({
-	body: { dashboardId: "default:overview" },
-	request,
-});
+// On the server, with the request the page is for, so each read is that viewer's:
+const dashboardId = "default:overview";
+const read = await dashboards.api.getDashboard({ body: { dashboardId }, request });
+const widgetIds = read.document.tabs[0]?.layout.map((item) => item.widget) ?? [];
+const answers = await Promise.all(
+	widgetIds.map((widgetId) => dashboards.api.tile({ body: { dashboardId, widgetId }, request })),
+);
 
-<DashboardsProvider client={client} dashboards={{ "default:overview": read }}>
-	<Dashboard id="default:overview" />
+<DashboardsProvider
+	client={client}
+	dashboards={{ [dashboardId]: read }}
+	tiles={{ [dashboardId]: answers }}
+>
+	<Dashboard id={dashboardId} />
 </DashboardsProvider>;
 ```
 
@@ -368,9 +377,11 @@ A tile's marks are one tab stop together, as a grid is in React Aria, whatever d
 table, a list, a number and its period before, or a renderer of your own that spreads
 `drill.props`. Tab reaches one mark and leaves the tile on the next press; the arrow keys move
 between marks (Up and Down by row in a table, Left and Right along it), Home and End go to the
-first and the last, Enter or Space opens one, and Tab comes back to the mark last moved to. The
-tile's body does this (`Roving`, exported for a page of your own); each mark comes with
-`tabIndex: -1` and the body makes one of them reachable.
+first and the last of a table row (Ctrl+Home and Ctrl+End to the table's), Enter or Space opens
+one, and Tab comes back to the mark last moved to. The tile's Rows and CSV buttons are its last
+line, one arrow press past its data, so a tile is one tab stop. The tile does this (`Roving`,
+exported for a page of your own); each mark comes with `tabIndex: -1` and the tile makes one of
+them reachable.
 
 ```tsx
 function MyBars({ answer, drill }: TileRendererProps) {
@@ -404,9 +415,9 @@ Helpers for that, all from `derive-dashboards/react`:
 - `pointText(answer, drawn, { point, series }, format)` is the answer's own cell behind a point,
   written as its column writes it; `pointCell(answer, drawn, { point, series })` is the cell
   itself. Both are undefined where no row stands behind the point.
-- `exactDigits(cell)` gives a cell's digits when they are exact ("12.50"): an exact cell written
-  as a plain decimal, or a whole number a float holds. Undefined for any other float. Use it to
-  add cells up without a float.
+- `cellDigits(cell)`, from `derive-dashboards/core`, gives a cell's number as plain decimal text
+  ("12.50"): an exact cell's digits, a float's shortest digits, or a driver's decimal text.
+  Undefined for a cell that is no number. Use it to add cells up without a float.
 - `toSeries(answer).xAt(point)` is a point's raw x cell (what the point is of, however it
   reads), and `.isOther(point)` says whether the point is the values a limit folded together,
   to draw it grey and last.
@@ -612,7 +623,10 @@ function MyEditor({ id }: { id: string }) {
 | `publish()` | Publish exactly what the preview showed. If someone published in between, the preview refreshes in place and `moved` says so. |
 
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,
-`VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`.
+`VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`. The
+editing parts (`EditBar`, `ReviewPanel`, `HistoryPanel`, `VersionBar`, `WidgetBuilder`) and
+`DrillPanel` load their code on first mount, so a viewer who only reads never downloads them:
+each draws nothing on the server or until its code arrives.
 
 `WidgetBuilder` also sets how a tile looks, under Options: a number's main and second figure,
 a table's bars, shading and closer rows, a list row's parts and link, a bar's mark to read
@@ -753,6 +767,7 @@ is a change of: +3.2%, +2.32, +$340.03, and nothing as 0. An answer's column say
 `signed: true`, beside its `format` and not inside it, so a column of your own writes a change
 with `formatCell(2.32, { ...column, signed: true }, props)`.
 `formatCell`, `formatTick` and `formatHeadline` follow both rules.
+A tie rounds half away from zero (0.125 at two places reads "0.13", −0.125 "−0.13"), on screen and in every exact quotient the server computes.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.
@@ -949,7 +964,7 @@ What a chart does not draw is named under it, never dropped without a word: a va
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
-The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers short, or in full where short two different values would read alike and every cell has the room. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers in full, as its table does, where every cell has the room, else short. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an

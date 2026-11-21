@@ -12,15 +12,13 @@ import { seed } from "../src/seed.ts";
  * to get an expected value.
  *
  * Now is 2026-11-11 12:00Z; the dashboard's zone is New York. "Last 30 days" is whole days, so it
- * ends where today starts: [2026-10-12 00:00 New York, 2026-11-11 00:00 New York). "Last 90 days"
- * starts on 2026-08-13.
+ * ends where today starts: [2026-10-12 00:00 New York, 2026-11-11 00:00 New York).
  */
 const NOW = new Date(Date.UTC(2026, 10, 11, 12));
 const NEW_YORK = (day: string) => `(timestamp '${day} 00:00' AT TIME ZONE 'America/New_York')`;
 const opened = (from: string) =>
 	`t.created_at >= ${NEW_YORK(from)} AND t.created_at < ${NEW_YORK("2026-11-11")}`;
 const LAST_30 = opened("2026-10-12");
-const LAST_90 = opened("2026-08-13");
 /** Ada sees every Acme project; Grace sees the design team's. */
 const ADA = "p.org_id = 'acme'";
 const GRACE = "p.org_id = 'acme' AND p.team = 'design'";
@@ -60,12 +58,14 @@ async function one(text: string, params: unknown[] = []): Promise<unknown[]> {
 }
 
 const rowsOf = async (person: string, at: string) => (await tile(person, at)).rows;
-const int = (v: unknown) => ({ t: "int", v: String(v) });
-/** An exact amount a hand query returned, or none: written out before the check for none, while it is still any value. */
-function dec(v: unknown) {
-	const text = String(v);
-	return v === null ? null : { t: "decimal", v: text };
+/** A hand query's number as its digits: Postgres sends a count or a numeric as text or a number. */
+function digits(v: unknown): string {
+	if (typeof v === "string" || typeof v === "number" || typeof v === "bigint") return String(v);
+	throw new Error(`Expected a number from the hand query, not ${typeof v}.`);
 }
+
+const int = (v: unknown) => ({ t: "int", v: digits(v) });
+const dec = (v: unknown) => (v === null ? null : { t: "decimal", v: digits(v) });
 const TASKS = "task t JOIN project p ON p.id = t.project_id";
 const ALL = { mark: "all" };
 
@@ -113,17 +113,17 @@ describe("Acme's dashboards equal hand-written SQL", () => {
 		expect(await rowsOf("grace", "delivery.funnel")).toEqual([steps.map((n) => int(n))]);
 	});
 
-	it("people for Ada, last 90 days: every assignee by hours, None among them, and the total", async () => {
+	it("people for Ada, last 30 days: every assignee by hours, None among them, and the total", async () => {
 		const groups = await sql(
 			`SELECT a.name, a.team, count(*) FILTER (WHERE t.status <> 'done'), count(*) FILTER (WHERE t.status = 'done'),
 			   sum(t.hours)::text, round(sum(t.hours) / count(t.hours), 6)::text
-			 FROM ${TASKS} LEFT JOIN person a ON a.id = t.assignee_id WHERE ${ADA} AND ${LAST_90}
+			 FROM ${TASKS} LEFT JOIN person a ON a.id = t.assignee_id WHERE ${ADA} AND ${LAST_30}
 			 GROUP BY a.name, a.team ORDER BY sum(t.hours) DESC NULLS LAST, a.name COLLATE "C" NULLS LAST`,
 		);
 		const total = await one(
 			`SELECT count(*) FILTER (WHERE t.status <> 'done'), count(*) FILTER (WHERE t.status = 'done'),
 			   sum(t.hours)::text, round(sum(t.hours) / count(t.hours), 6)::text
-			 FROM ${TASKS} WHERE ${ADA} AND ${LAST_90}`,
+			 FROM ${TASKS} WHERE ${ADA} AND ${LAST_30}`,
 		);
 		const values = ([open, done, hours, avg]: unknown[]) => [
 			int(open),
@@ -141,10 +141,10 @@ describe("Acme's dashboards equal hand-written SQL", () => {
 	it("projects for Grace: her team's projects by open work, each one's share of it", async () => {
 		const groups = await sql(
 			`SELECT p.name, p.team, count(*) FILTER (WHERE t.status <> 'done') FROM ${TASKS}
-			 WHERE ${GRACE} AND ${LAST_90} GROUP BY p.name, p.team
+			 WHERE ${GRACE} AND ${LAST_30} GROUP BY p.name, p.team
 			 ORDER BY 3 DESC, p.name COLLATE "C"`,
 		);
-		const whole = groups.reduce((sum, [, , n]) => sum + BigInt(String(n)), 0n);
+		const whole = groups.reduce((sum, [, , n]) => sum + BigInt(digits(n)), 0n);
 		const got = await rowsOf("grace", "projects.projects");
 		// The name, team, open tasks and share columns; the rate and the 90th percentile are
 		// checked by the engine's own laws.
@@ -154,7 +154,7 @@ describe("Acme's dashboards equal hand-written SQL", () => {
 				name,
 				team,
 				int(n),
-				dec(sharePercent(BigInt(String(n)), whole)),
+				dec(sharePercent(BigInt(digits(n)), whole)),
 			]),
 			[ALL, ALL, int(whole), dec("100.000000")],
 		]);

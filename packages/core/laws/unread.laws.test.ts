@@ -5,11 +5,12 @@ import { fixtureDatabase, session } from "../conformance/pglite";
 import { runQuery } from "../src/engine/index";
 import { defineModel, formatTextTime, type WireQuery } from "../src/index";
 import type { DataRow } from "../src/oracle/index";
+import { unreadWarnings } from "../src/result/index";
 import { INSTANTS } from "../src/time/text-time";
 import { customAnswer, oracleAnswer } from "./custom-engine";
 
 // One reader for every stored time value (`time/stored.ts`): the oracle, the reference memory
-// source and the SQL engine leave out exactly the same values and count them by column, so no
+// source and the SQL engine read exactly the same values as no value and count them by column, so no
 // value drops out of an answer silently. The texts cover the whole documented range, years 1
 // to 9999, every separator (RFC 3339's lower-case `t` and `z` too), fractions past the
 // microsecond, Postgres's whole-hour offsets, and what is not a time at all.
@@ -93,7 +94,7 @@ const inputOf = (data: Record<string, DataRow[]>, query: WireQuery) => ({
 });
 
 describe("a stored time value that does not read", () => {
-	it("is left out and counted by its column, alike by the oracle and the memory source", async () => {
+	it("is read as no value and counted by its column, alike by the oracle and the memory source", async () => {
 		await fc.assert(
 			fc.asyncProperty(rows, fc.constantFrom(...queries), async (list, query) => {
 				const input = inputOf(toData(list), query);
@@ -128,6 +129,15 @@ describe("a stored time value that does not read", () => {
 			rows: [[{ t: "int", v: "1" }]],
 			unread: [{ source: "ev", column: "at", count: 3 }],
 		});
+		// Read as no value, never said to be left out: their rows stay in the answer.
+		const unread = "unread" in answer ? answer.unread : undefined;
+		expect(unreadWarnings(unread)).toEqual([
+			{
+				code: "VALUE_UNREAD",
+				message: '3 values of "ev.at" did not read as its storage and are read as no value.',
+				path: ["ev", "at"],
+			},
+		]);
 	});
 });
 
@@ -274,7 +284,7 @@ describe("a stored exact value past the proven bound", () => {
 	});
 	afterAll(() => db.close());
 
-	it("is left out and counted, alike by the oracle, the memory source and the SQL engine", async () => {
+	it("is read as no value and counted, alike by the oracle, the memory source and the SQL engine", async () => {
 		for (const query of asked) {
 			const oracle = oracleAnswer(input(query));
 			// oxlint-disable-next-line no-await-in-loop -- one session, one statement at a time

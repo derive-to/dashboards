@@ -1,8 +1,7 @@
-import { addsUp } from "@derive-to/dashboards-core";
+import { addsUp, isRunning } from "@derive-to/dashboards-core";
 import {
 	type Drawn,
 	fitted,
-	isRunning,
 	type TileRendererProps,
 	useTapPreview,
 } from "@derive-to/dashboards-react";

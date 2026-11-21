@@ -13,7 +13,7 @@ import {
 } from "./document";
 import { withNullOpValues } from "./null-ops";
 import { idSchema } from "./query";
-import { strict } from "./strict";
+import { pathOf, strict } from "./strict";
 
 const commandId = nameSchema;
 
@@ -130,7 +130,7 @@ export function parseCommands(input: unknown): ParsedCommands {
 		issues: result.error.issues.map((problem) => ({
 			code: "DOCUMENT_INVALID",
 			message: problem.message,
-			path: problem.path.map((key) => (typeof key === "number" ? key : String(key))),
+			path: pathOf(problem),
 		})),
 	};
 }

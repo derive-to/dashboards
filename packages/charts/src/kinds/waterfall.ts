@@ -1,11 +1,11 @@
-import { checkInput } from "../data/clean";
+import { checkInput, HEADER, keysOf } from "../data/clean";
 import type { Points } from "../data/format";
-import type { Env, Header, Measure } from "../data/types";
+import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, sizingOf } from "./row-chart";
-import { cleaned, type WaterfallStep, walked } from "./waterfall-data";
+import { hasRoom, leftOf, leftOut, rowsMore, rowsZero, sizingOf, wantsOf } from "./row-chart";
+import { cleaned, type WaterfallStep as Given, walked } from "./waterfall-data";
 import { layoutOf } from "./waterfall-layout";
 import { joinNodes, rowNodes, type WaterfallAt } from "./waterfall-marks";
 import { describeWaterfall, stopOf } from "./waterfall-words";
@@ -22,7 +22,8 @@ import { describeWaterfall, stopOf } from "./waterfall-words";
 // just before a closing total are left out, a line says how many, and the closing total is kept
 // under it, with no hairline across the gap.
 
-export type { WaterfallStep } from "./waterfall-data";
+/** A step of a waterfall as a host gives it: its value a number, decimal text, or null. */
+export type WaterfallStep<V extends ValueIn = ValueIn> = Given<V>;
 
 export type WaterfallOptions = Header & {
 	measure: Measure;
@@ -35,13 +36,16 @@ export type WaterfallOptions = Header & {
 	points?: Points;
 };
 
+/** The keys waterfallChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<WaterfallOptions>({ ...HEADER, measure: true, slot: true, points: true });
+
 /** A waterfall of totals and the changes between them. */
 export function waterfallChart(
 	given: readonly WaterfallStep[],
 	options: WaterfallOptions,
 	env: Env,
 ): Scene {
-	checkInput({ what: "steps", data: given }, options, env, ["measure"]);
+	checkInput({ what: "steps", data: given }, options, env, { known: KEYS, needs: ["measure"] });
 	const { measure } = options;
 	const rows = walked(cleaned(given));
 	if (env.sizing === true) {
@@ -70,6 +74,7 @@ export function waterfallChart(
 		natural: frame.natural,
 		summary,
 		...leftOf(left),
+		...wantsOf(frame),
 		nodes: [
 			...headerNodes(env, options),
 			...joinNodes(kept, at),

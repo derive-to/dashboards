@@ -93,6 +93,12 @@ describe("small multiples", () => {
 		]);
 	});
 
+	it("says so far beside a panel's last value whose period is still running", () => {
+		const running = multiplesChart(table(TWO, { running: true }), {}, wide);
+		expect(texts(running, "value")).toEqual(["$5 so far", "$2 so far"]);
+		expect(texts(multiplesChart(table(TWO), {}, wide), "value")).toEqual(["$5", "$2"]);
+	});
+
 	it("tells a pointer the comparison period's value", () => {
 		const scene = multiplesChart(compared(table(TWO)), {}, wide);
 		const asides = stopsOf(scene).flatMap((s) => s.items.map((i) => i.aside));

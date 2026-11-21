@@ -1,4 +1,4 @@
-import { keyOf, type ScatterPoint, type Scene } from "../src/index";
+import { keyOf, type ScatterPoint, type Scene, type Value } from "../src/index";
 import { plottable } from "./scatter-dots";
 import { texts } from "./scene";
 import { type Painted, paintsOff, palette } from "./scene-reads";
@@ -7,10 +7,10 @@ import { type Painted, paintsOff, palette } from "./scene-reads";
 // groups are told apart, the chart's own where they are not.
 
 /** Whether a point asks for a colour: one of its own, or a place in the palette. */
-const asks = (p: ScatterPoint) => p.color !== undefined || p.slot !== undefined;
+const asks = (p: ScatterPoint<Value>) => p.color !== undefined || p.slot !== undefined;
 
 /** The keys that are one point's own: a key two points share cannot say which dot is whose. */
-function ownKeys(points: readonly ScatterPoint[]): Set<string> {
+function ownKeys(points: readonly ScatterPoint<Value>[]): Set<string> {
 	const keys = points.map((p) => keyOf(p));
 	return new Set(keys.filter((key) => keys.filter((other) => other === key).length === 1));
 }
@@ -20,7 +20,7 @@ function ownKeys(points: readonly ScatterPoint[]): Set<string> {
  * paints: a group's dots are its points' (those whose key is their own), and the first of its
  * points that asks for a colour decides it.
  */
-function groupsIn(points: readonly ScatterPoint[], own: ReadonlySet<string>): Painted[] {
+function groupsIn(points: readonly ScatterPoint<Value>[], own: ReadonlySet<string>): Painted[] {
 	const names = [...new Set(points.flatMap((p) => (p.group === undefined ? [] : [p.group])))];
 	return names.map((name) => {
 		const first = points.find((p) => p.group === name && asks(p));
@@ -38,7 +38,7 @@ function groupsIn(points: readonly ScatterPoint[], own: ReadonlySet<string>): Pa
  */
 export function paintsAstray(
 	scene: Scene,
-	points: readonly ScatterPoint[],
+	points: readonly ScatterPoint<Value>[],
 	slot: number | undefined,
 ): string[] {
 	const placed = plottable(points);
@@ -61,6 +61,6 @@ export function paintsAstray(
  * can be plotted owe a legend, so the colours a law holds its dots to are never the chart's
  * choice alone.
  */
-export const groupsUntold = (scene: Scene, points: readonly ScatterPoint[]): boolean =>
+export const groupsUntold = (scene: Scene, points: readonly ScatterPoint<Value>[]): boolean =>
 	new Set(plottable(points).flatMap((p) => (p.group === undefined ? [] : [p.group]))).size > 1 &&
 	texts(scene, "legend").length === 0;

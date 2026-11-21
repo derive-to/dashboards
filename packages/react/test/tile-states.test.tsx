@@ -1,4 +1,4 @@
-import type { Doc } from "@derive-to/dashboards-core";
+import type { Doc, TileResult, TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -52,6 +52,56 @@ describe("the first load", () => {
 		expect(html.match(/class="dd-tile-state"[^>]*aria-busy="true"[^>]*>Loading</gu)).toHaveLength(
 			3,
 		);
+	});
+});
+
+describe("tile answers read on the server", () => {
+	/** The answers the fake client gives, as a host's server read them for the page. */
+	const answers = async () => {
+		const results: TileResult[] = [];
+		const widgets = ["open", "byStatus", "revenue"];
+		for await (const line of fakeClient([]).tiles({ dashboardId: "default:acme", tiles: [] })) {
+			if ("done" in line) continue;
+			const widgetId = widgets[line.i] ?? "";
+			results.push(line.ok ? line.result : { widgetId, error: line.error });
+		}
+		return results;
+	};
+
+	it("are drawn in the server's HTML, and the browser takes them over without asking again", async () => {
+		const tiles = { "default:acme": await answers() };
+		const page = (client: DashboardsClient) => (
+			<DashboardsProvider
+				client={client}
+				locale="en-US"
+				dashboards={{ "default:acme": read }}
+				tiles={tiles}
+			>
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>
+		);
+		const html = renderToString(page(waiting()));
+		expect(html).toContain("1,234");
+		expect(html).not.toMatch(/class="dd-tile-state"[^>]*aria-busy="true"/u);
+		const host = document.createElement("div");
+		host.innerHTML = html;
+		document.body.append(host);
+		const calls: TilesRequest[] = [];
+		const mismatched = vi.fn<(error: unknown) => void>();
+		const errors = vi.spyOn(console, "error").mockReturnValue();
+		render(page(fakeClient(calls)), {
+			container: host,
+			hydrate: true,
+			onRecoverableError: mismatched,
+		});
+		await new Promise((resolve) => {
+			setTimeout(resolve, 20);
+		});
+		expect(host.textContent).toContain("1,234");
+		expect(calls).toEqual([]);
+		expect([mismatched.mock.calls, errors.mock.calls]).toEqual([[], []]);
+		errors.mockRestore();
+		host.remove();
 	});
 });
 

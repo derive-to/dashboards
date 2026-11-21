@@ -104,6 +104,9 @@ const millisOf = (micros: Micros): number => Number(micros / 1000n) - Number(mic
 /** A date with no time, as a `date` column gives it (`2026-09-30`). */
 export const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
+/** Whether text is a date with no time (`DATE_ONLY`): a calendar day, not an instant. */
+export const isDateOnly = (text: string): boolean => DATE_ONLY.test(text);
+
 /**
  * Text as milliseconds a browser can place, by the grammar alone: a text time's instant, or the
  * wall time a naive time or a date (its midnight) names, held as if it were UTC, with `wall` set
@@ -139,4 +142,65 @@ export function lastIncludedMillisecond(range: { from: string; to: string }): nu
 	const until = parseRangeEnd(range.to);
 	if (from === undefined || until === undefined || from >= until) return undefined;
 	return millisOf(until - 1n);
+}
+
+/**
+ * A calendar day's midnight as milliseconds held as if UTC, by counting, for any year (`Date.UTC`
+ * reads years 0 to 99 as 1900 to 1999). A day that is not real is held to the last of its
+ * month: 31 February is 28 or 29 February. Months past 12 run into the years after.
+ */
+export function dateMillis(year: number, month: number, date: number): number {
+	const months = year * 12 + month - 1;
+	const [y, m] = [Math.floor(months / 12), (months % 12) + 1];
+	const last = [31, 30, 29, 28].find((day) => isRealDay(y, m, day)) ?? 28;
+	return daysFromEpoch(y, m, Math.min(date, last)) * DAY_MS;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * A zone's offset from UTC at an instant, in ms east, from Intl's `GMT±hh:mm` or `GMT±hh:mm:ss`
+ * (a local mean time keeps its seconds: Africa/Monrovia was 44:30 behind until 1972). Intl
+ * writes a zero offset as `GMT` alone. A zone the runtime does not know throws a RangeError.
+ */
+function offsetIn(zone: string): (ms: number) => number {
+	const format = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" });
+	return (ms) => {
+		const name = format.formatToParts(ms).find((p) => p.type === "timeZoneName")?.value;
+		const found = /^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/u.exec(name ?? "");
+		if (found === null) return 0;
+		const seconds = (Number(found[2]) * 60 + Number(found[3])) * 60 + Number(found[4] ?? "0");
+		return (found[1] === "-" ? -1000 : 1000) * seconds;
+	};
+}
+
+/**
+ * Wall time in a zone by Intl alone, so a browser places a bucket without the calendar library
+ * (`resolveNaive`, `startOfDate`). A wall time is ms held as if UTC. `instant` is the instant it
+ * names as a column with `earlier` and `shift_forward` reads it: a time a clock change repeats is
+ * its first, one it skips is moved on by the gap. `dayStart` is a midnight's day's first instant,
+ * as `startOfDate` has it. The charts' `laws/buckets` holds both to the calendar library's.
+ */
+export function wallClock(zone: string): {
+	instant: (wall: number) => number;
+	dayStart: (midnight: number) => number;
+} {
+	const offset = offsetIn(zone);
+	const named = (wall: number) => [wall - offset(wall - DAY_MS), wall - offset(wall + DAY_MS)];
+	const real = (wall: number) => named(wall).filter((ms) => ms + offset(ms) === wall);
+	const instant = (wall: number) => {
+		const found = real(wall);
+		return found.length > 0 ? Math.min(...found) : Math.max(...named(wall));
+	};
+	return {
+		instant,
+		dayStart: (midnight) => {
+			const found = real(midnight);
+			const [first, again] = [Math.min(...found), Math.max(...found)];
+			if (found.length === 0 || first === again) return instant(midnight);
+			// Midnight comes twice: the day starts at the second when the first is the day before's.
+			const before = again - 1 + offset(again - 1);
+			return Math.floor(before / DAY_MS) === Math.floor(midnight / DAY_MS) ? first : again;
+		},
+	};
 }

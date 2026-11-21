@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type DumbbellRow, dumbbellChart, keyOf } from "../src/index";
+import { type DumbbellRow, dumbbellChart, keyOf, type Value } from "../src/index";
 import {
 	anySlots,
 	envs,
@@ -43,7 +43,7 @@ import { acrossZero } from "./scene-reads";
  * as its way and the better way owe, keys every hover item by its end, counts the rows with no
  * value and those with an end missing, and with no value to draw is its header alone.
  */
-const rows: fc.Arbitrary<DumbbellRow[]> = keyed(
+const rows: fc.Arbitrary<DumbbellRow<Value>[]> = keyed(
 	rowsOf(
 		fc.record({
 			label: names,
@@ -100,7 +100,7 @@ const settledRows = (given: Given) =>
 	given.rows.map((r) => ({ ...r, from: settled(r.from), to: settled(r.to) }));
 
 /** The rows given that have both ends. */
-const bothEnds = (list: readonly DumbbellRow[]) =>
+const bothEnds = (list: readonly DumbbellRow<Value>[]) =>
 	list.filter((r) => settled(r.from) !== null && settled(r.to) !== null);
 
 /** What the rows' way, arrows and colours are read by, worked out apart from the chart. */
@@ -111,17 +111,17 @@ const readOf = (given: Given) => ({
 });
 
 /** Every other row moved by a nudge too small to show, so some rows read as unchanged. */
-const nudged = (list: readonly DumbbellRow[], nudge: number) =>
+const nudged = (list: readonly DumbbellRow<Value>[], nudge: number) =>
 	list.map((r, i) => (i % 2 === 1 || r.from === null ? r : { ...r, to: r.from + nudge }));
 
 /** The item keys a row given should have: `from` and `to`, each when that end has a value. */
-const endsOf = (row: DumbbellRow) => [
+const endsOf = (row: DumbbellRow<Value>) => [
 	...(settled(row.from) === null ? [] : ["from"]),
 	...(settled(row.to) === null ? [] : ["to"]),
 ];
 
 /** Whether any row given has a finite value at either end: a dot to draw. */
-const anyEnd = (list: readonly DumbbellRow[]) =>
+const anyEnd = (list: readonly DumbbellRow<Value>[]) =>
 	list.some((r) => settled(r.from) !== null || settled(r.to) !== null);
 
 describe("a dumbbell", () => {

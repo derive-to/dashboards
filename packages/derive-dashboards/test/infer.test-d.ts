@@ -244,6 +244,21 @@ describe("code dashboards are typed from the model", () => {
 		expectTypeOf(document.widgets["n"]?.kind).toEqualTypeOf<LibraryWidgetKind | undefined>();
 	});
 
+	it("takes a date range control's presets and bounds without includeCurrent, as a query's range", () => {
+		const period = {
+			id: "range",
+			label: "Period",
+			kind: "date_range",
+			presets: [
+				{ last: 7, unit: "day" },
+				{ last: 1, unit: "quarter", includeCurrent: true },
+			],
+			min: { last: 2, unit: "year" },
+		} as const;
+		const document = defineDashboard(model, { ...base, controls: [period], widgets: {} });
+		expectTypeOf(document).toHaveProperty("controls");
+	});
+
 	it("does not compile a misspelt lock member, a time that is not a time, or a layout entry for no widget", () => {
 		const lock = <const T extends string>(member: T) =>
 			[{ id: "L", on: "task", filter: { id: "f", member, op: "equals", values: ["o"] } }] as const;
@@ -340,9 +355,18 @@ describe("code dashboards are typed from the model", () => {
 			// @ts-expect-error a bar has no option `agaist` (`against` is)
 			widgets: { b: { kind: "bar", title: "B", display: { agaist: "n" }, queries: { main } } },
 		});
-		const gauge = defineDashboard<typeof model, "gauge">(model, {
+		const gauge = defineDashboard(
+			model,
+			{
+				...base,
+				widgets: { g: { kind: "gauge", title: "G", display: { needle: "n" }, queries: {} } },
+			},
+			{ widgetKinds: ["gauge"] },
+		);
+		defineDashboard(model, {
 			...base,
-			widgets: { g: { kind: "gauge", title: "G", display: { needle: "n" }, queries: {} } },
+			// @ts-expect-error a kind of your own compiles only once `widgetKinds` names it
+			widgets: { g: { kind: "gauge", title: "G", queries: {} } },
 		});
 		expectTypeOf(bar).toHaveProperty("widgets");
 		expectTypeOf(gauge).toHaveProperty("widgets");
@@ -350,7 +374,7 @@ describe("code dashboards are typed from the model", () => {
 
 	it("takes a host's own kind once widgetKinds names it", () => {
 		const widgets = { g: { kind: "gauge", title: "G", queries: {} } } as const;
-		const document = defineDashboard<typeof model, "gauge">(model, { ...base, widgets });
+		const document = defineDashboard(model, { ...base, widgets }, { widgetKinds: ["gauge"] });
 		const withGauge = deriveDashboards({
 			...options,
 			widgetKinds: ["gauge"],

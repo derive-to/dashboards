@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type BarRow, barChart, keyOf, type Scene } from "../src/index";
+import { type BarRow, barChart, keyOf, type Scene, type Value } from "../src/index";
 import { numbers, roomyEnvs, settled } from "./arbitraries";
 import { bars, settledRow } from "./bars-cases";
 import { farNumbers, highestOff } from "./bars-marks";
@@ -32,7 +32,7 @@ describe("a ranked bar chart", () => {
 	);
 
 	/** The rows' keys in the order given, every row where it came, with only Other moved last. */
-	const asGiven = (given: readonly BarRow[]) =>
+	const asGiven = (given: readonly BarRow<Value>[]) =>
 		[
 			...given.filter((row) => row.other !== true),
 			...given.filter((row) => row.other === true),
@@ -131,7 +131,7 @@ describe("a ranked bar chart", () => {
 });
 
 /** How many rows have no value. */
-const missing = (given: readonly BarRow[]) =>
+const missing = (given: readonly BarRow<Value>[]) =>
 	given.filter((row) => settled(row.value) === null).length;
 
 /** The numbers written on the other side of the zero line from where their bar ends. */

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DRILL_REASONS, type DrillReason } from "../error/codes";
 import type { DrillAnswer } from "../types/drill-api";
-import { cell, column, receipt, recordColumn, result } from "./answer-parts";
+import { bucketRange, cell, column, receipt, recordColumn, result } from "./answer-parts";
 import { drillStateSchema } from "./drill";
 import { grain, primitive } from "./query";
 
@@ -140,6 +140,7 @@ const crumbPart = z.looseObject({
 	value: cell,
 	kind: z.enum(["group", "time", "other", "total", "search"]).exactOptional(),
 	grain: grain.exactOptional(),
+	bucket: bucketRange.exactOptional(),
 	previous: z.literal(true).exactOptional(),
 });
 const crumb = crumbPart.extend({ parts: z.array(crumbPart).exactOptional() });

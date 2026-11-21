@@ -48,7 +48,7 @@ function whereOf(ctx: Ctx, def: { where?: WireFilter }): { where?: ReadFilter } 
 	return { where: parts.length === 1 ? only : { all: parts } };
 }
 
-const count = ([c]: readonly HostCell[]): Cell => ({ t: "int", v: intOf(c ?? 0).toString() });
+const count = ([c]: readonly HostCell[]): Cell => ({ t: "int", v: intOf(c).toString() });
 const float = ([c]: readonly HostCell[]): Cell => floatOf(c);
 
 const exact =
@@ -62,7 +62,7 @@ const exact =
 const average =
 	(numeric: Numeric) =>
 	([s, c]: readonly HostCell[]): Cell => {
-		const n = intOf(c ?? 0);
+		const n = intOf(c);
 		if (numeric === "float") {
 			const sum = floatOf(s);
 			return sum === null || n === 0n ? null : sum / Number(n);
@@ -96,8 +96,7 @@ function ofPlan(ctx: Ctx, def: Exclude<OfMeasure, { kind: "ratio" }>): Plan {
 	if (def.kind !== "sum" || numeric === "float" || !ctx.counted)
 		return { aggregates: [aggregate], decode, ranks: true };
 	const aggregates: ReadMeasure[] = [aggregate, { kind: "count", of, numeric, ...where }];
-	const counted = ([s, c]: readonly HostCell[]) =>
-		intOf(c ?? 0) === 0n ? null : decode([s ?? null]);
+	const counted = ([s, c]: readonly HostCell[]) => (intOf(c) === 0n ? null : decode([s ?? null]));
 	return { aggregates, decode: counted, ranks: true, less: sumLess(numeric.scale) };
 }
 

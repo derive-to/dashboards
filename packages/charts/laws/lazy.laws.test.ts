@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	areaChart,
+	barChart,
 	columnChart,
 	courseChart,
 	type GridData,
@@ -9,11 +10,23 @@ import {
 	type Measure,
 	measure,
 	multiplesChart,
+	renderSvg,
 	type Scene,
+	scatterChart,
+	type TextMeasurer,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	type Value,
 } from "../src/index";
+import { lazyStop } from "../src/scene/lazy";
+
+// Every stop made is counted: a scene that makes its stops only when they are read makes none.
+vi.mock("../src/scene/lazy", async (real) => {
+	const lazy = await real<typeof import("../src/scene/lazy")>();
+	return { ...lazy, lazyStop: vi.fn<typeof lazy.lazyStop>(lazy.lazyStop) };
+});
+const made = vi.mocked(lazyStop);
 
 // Law: building a chart writes no value a pointer has not reached. Drawing a picture of N
 // buckets writes as many values as it draws words for (ticks, ends, the summary), not N: a
@@ -75,7 +88,7 @@ describe("law: building a chart over time writes no stop's value", () => {
 
 describe("law: building a heatmap writes no cell's value", () => {
 	it("a grid ten times the size writes no more to draw", () => {
-		const grid = (rows: number): GridData => ({
+		const grid = (rows: number): GridData<Value> => ({
 			rows: Array.from({ length: rows }, (_r, r) => ({ key: `r${r}`, label: `Row ${r}` })),
 			columns: Array.from({ length: 40 }, (_c, c) => ({ key: `c${c}`, label: `C${c}` })),
 			values: Array.from({ length: rows }, (_r, r) =>
@@ -88,5 +101,97 @@ describe("law: building a heatmap writes no cell's value", () => {
 			return written();
 		};
 		expect(built(400)).toBeLessThanOrEqual(built(40) + 3);
+	});
+});
+
+// Law: building a chart does work for what it draws, not for all it was given. Ten times the
+// rows, dots or panels costs about ten times as much at most, never a hundred, and a picture
+// writes each mark's key in about as many characters as the key has.
+
+describe("law: building a chart does work for what it draws", () => {
+	it("ranked bars: ten times the rows left out measures about ten times the text, not a hundred", () => {
+		const measured = (rows: number) => {
+			let letters = 0;
+			const tallied: TextMeasurer = (text, font) => {
+				letters += text.length;
+				return tableMeasure(text, font);
+			};
+			const data = Array.from({ length: rows }, (_r, i) => ({
+				key: `k${String(i)}`,
+				label: `Row number ${String(i)}`,
+				value: rows - i,
+			}));
+			barChart(data, { measure: measure("Visits") }, { ...env, measure: tallied });
+			return letters;
+		};
+		expect(measured(4000)).toBeLessThan(measured(400) * 15);
+	});
+
+	it("time buckets: placing ten times the rows takes about ten times as long, not a hundred", async () => {
+		// A zone's edges cost far more than placing a row; UTC read as itself leaves the rows to time.
+		vi.resetModules();
+		vi.doMock("@derive-to/dashboards-core", async (real) => ({
+			...(await real<object>()),
+			wallClock: () => ({ instant: (ms: number) => ms, dayStart: (ms: number) => ms }),
+		}));
+		const { timeBuckets: bucketsIn } = await import("../src/data/buckets");
+		const took = (count: number) => {
+			const rows = Array.from({ length: count }, (_r, i) => ({
+				day: new Date(Date.UTC(2024, 0, 1) + i * 86_400_000),
+			}));
+			const times = [0, 1, 2].map(() => {
+				const start = performance.now();
+				bucketsIn("2024-01-01", { grain: "day", count, rows, at: "day", series: {} });
+				return performance.now() - start;
+			});
+			return times.toSorted((a, b) => a - b)[1] ?? 0;
+		};
+		took(1000);
+		const ratio = took(20_000) / took(2000);
+		vi.doUnmock("@derive-to/dashboards-core");
+		vi.resetModules();
+		expect(ratio).toBeLessThan(30);
+	});
+
+	it("small multiples: building one makes no stop until its stops are read", () => {
+		made.mockClear();
+		const scene = multiplesChart(days(12, 400, measure("Visits")), {}, env);
+		expect(made).not.toHaveBeenCalled();
+		expect(scene.hover?.stops.length).toBeGreaterThan(0);
+		expect(made).toHaveBeenCalled();
+	});
+
+	it("scatter: piling twenty thousand dots keys none of them with JSON", () => {
+		const dots = Array.from({ length: 20_000 }, (_d, i) => ({
+			key: `p${String(i)}`,
+			label: `Point ${String(i)}`,
+			x: (i * 7919) % 1000,
+			y: (i * 104_729) % 1000,
+		}));
+		const json = vi.spyOn(JSON, "stringify");
+		scatterChart(dots, { x: measure("X"), y: measure("Y") }, env);
+		const calls = json.mock.calls.length;
+		json.mockRestore();
+		expect(calls).toBeLessThan(dots.length / 10);
+	});
+
+	it("a heatmap's picture keys each cell in about as many characters as its row's and column's keys", () => {
+		const data: GridData<Value> = {
+			rows: Array.from({ length: 20 }, (_r, r) => ({
+				key: `r${String(r)}`,
+				label: `Row ${String(r)}`,
+			})),
+			columns: Array.from({ length: 40 }, (_c, c) => ({
+				key: `c${String(c)}`,
+				label: `C${String(c)}`,
+			})),
+			values: Array.from({ length: 20 }, (_r, r) => Array.from({ length: 40 }, (_c, c) => r + c)),
+		};
+		const svg = renderSvg(
+			gridChart(data, { measure: measure("Visits") }, { ...env, height: 2000 }),
+		);
+		const keys = [...svg.matchAll(/data-part="cell" data-key="([^"]*)"/gu)].map((m) => m[1] ?? "");
+		expect(keys.length).toBe(800);
+		for (const key of keys) expect(key.length).toBeLessThanOrEqual("r19".length + "c39".length + 4);
 	});
 });

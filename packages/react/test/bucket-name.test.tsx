@@ -1,7 +1,7 @@
-import type { TileAnswer } from "@derive-to/dashboards-core";
+import { isRunning, type TileAnswer } from "@derive-to/dashboards-core";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { bucketName, isRunning } from "../src/bucket-name";
+import { bucketName } from "../src/bucket-name";
 import { tileDrill } from "../src/drill/props";
 import { ENGLISH } from "../src/messages";
 import { TableTile } from "../src/renderers/index";

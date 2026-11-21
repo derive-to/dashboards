@@ -5,6 +5,7 @@ import {
 	type Measure,
 	type Scene,
 	type TextMeasurer,
+	type Value,
 } from "../src/index";
 import { settled } from "./arbitraries";
 import { type Bounds, closed, of, textBoxes } from "./scene";
@@ -61,7 +62,11 @@ export function farNumbers(scene: Scene, measure: TextMeasurer): string[] {
  * else Other's grey; else its slot's place among the rows with slots (two rows a palette apart
  * never share one); else the chart's own. Rows' keys must be their own.
  */
-export const offPaint = (scene: Scene, rows: readonly BarRow[], options: BarOptions): string[] =>
+export const offPaint = (
+	scene: Scene,
+	rows: readonly BarRow<Value>[],
+	options: BarOptions,
+): string[] =>
 	paintsOff(
 		scene,
 		rows.map((row) => ({
@@ -78,7 +83,7 @@ export const offPaint = (scene: Scene, rows: readonly BarRow[], options: BarOpti
  * The row a bar chart owes as its highest, worked out from the rows given: of two rows or more
  * with a value (Other aside), the one with the largest; none when the two largest read alike.
  */
-function highestOwed(rows: readonly BarRow[], measure: Measure) {
+function highestOwed(rows: readonly BarRow<Value>[], measure: Measure) {
 	const valued = rows.flatMap((row) => {
 		const value = settled(row.value);
 		return row.other === true || value === null ? [] : [{ row, value }];
@@ -93,7 +98,11 @@ function highestOwed(rows: readonly BarRow[], measure: Measure) {
  * Every way a summary names the highest row other than its data owes: a row named where none
  * is owed, or the one owed not named once, with its value as the host or the measure writes it.
  */
-export function highestOff(summary: string, rows: readonly BarRow[], measure: Measure): string[] {
+export function highestOff(
+	summary: string,
+	rows: readonly BarRow<Value>[],
+	measure: Measure,
+): string[] {
 	const owed = highestOwed(rows, measure);
 	const count = summary.split("Highest: ").length - 1;
 	if (owed === undefined) return count === 0 ? [] : [summary];

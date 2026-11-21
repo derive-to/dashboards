@@ -5,7 +5,8 @@ import { downloadCsv } from "./download";
 
 /**
  * A tile's button that saves its answer as a CSV file named by the tile's title: the rows and
- * columns the tile shows, as data. Not drawn where the provider turns exports off.
+ * columns the tile shows, as data. Not drawn where the provider turns exports off. It is one of
+ * the tile's roving stops (`data-roving`), reached by the arrow keys past its data.
  */
 export function ExportButton({ title, answer }: { title: string; answer: TileAnswer }) {
 	const { messages, csv } = useDashboards();
@@ -14,6 +15,8 @@ export function ExportButton({ title, answer }: { title: string; answer: TileAns
 		<button
 			type="button"
 			className="dd-tile-rows"
+			data-roving=""
+			tabIndex={-1}
 			aria-label={messages.csvLabel(title)}
 			onClick={() => {
 				downloadCsv(title, csvOf(answer, messages));

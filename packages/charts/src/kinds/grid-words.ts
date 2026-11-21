@@ -1,18 +1,14 @@
-import { said, topAsWritten } from "../data/format";
+import { topAsWritten } from "../data/format";
 import { keyOf, type Named } from "../data/rows";
 import type { Measure } from "../data/types";
 import { counted, noValue, shownOf, summary } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverStop } from "../scene/types";
-import type { GridData } from "./grid-data";
+import { cellText, type GridData } from "./grid-data";
 import type { Cell, GridLayout, Spot } from "./grid-layout";
 import { colorOf, type GridAt } from "./grid-marks";
 
 // What a grid says: the summary for a reader who cannot see it, and what a pointer finds on a cell.
-
-/** A cell's value as the host writes it, where it gave its own text for it. */
-const writtenAt = (data: GridData, at: { row: number; column: number }) =>
-	said(data.texts?.[at.row]?.[at.column]);
 
 /**
  * What a pointer finds on a place in the grid: its row and column, as the data names them, and
@@ -40,7 +36,7 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 					{
 						key: "value",
 						label: at.measure.label,
-						value: writtenAt(data, place) ?? at.measure.text(value.value),
+						value: cellText(data, at.measure, value),
 						color: colorOf(value, at),
 						...middle,
 					},
@@ -87,7 +83,8 @@ function endOf(
 	if (end === undefined) return undefined;
 	// A cell is written in the host's own words where it gives them, and it is by what is written
 	// that a cell reads alone: among cells written alike none is named, whatever their values.
-	const written = (cell: Valued[number]) => writtenAt(data, cell.at) ?? measure.text(cell.value);
+	const written = (cell: Valued[number]) =>
+		cellText(data, measure, { ...cell.at, value: cell.value });
 	const words = written(end);
 	if (cells.some((cell) => cell !== end && written(cell) === words)) return undefined;
 	return `${way > 0 ? "Highest" : "Lowest"}: ${end.row.label} · ${end.column.label}, ${words}`;

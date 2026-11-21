@@ -28,7 +28,8 @@ const field = (text: string) => (/[",\r\n]/u.test(text) ? `"${text.replaceAll('"
 
 /** A column's heading: its label, with the unit its numbers are in when the digits alone would lose it. */
 function headingOf(column: ResultColumn): string {
-	if (column.format === "duration") return guarded(`${column.label} (seconds)`);
+	// A duration counts seconds, or the microseconds of an elapsed: its unit says which.
+	if (column.format === "duration") return guarded(`${column.label} (${column.unit ?? "second"}s)`);
 	if (column.format === "percent" || column.unit === undefined) return guarded(column.label);
 	return guarded(`${column.label} (${column.unit})`);
 }

@@ -432,4 +432,34 @@ describe("the change line's words", () => {
 		expect(moved?.textContent).toBe("17");
 		expect(moved?.previousSibling?.textContent).toBe("gegenüber −17: ");
 	});
+
+	it("writes the period before in the headline's places, so the two read as one kind of number", () => {
+		// "1,981" over "from 1,732.31" read as two ways of writing: what it was is whole when the
+		// headline is, whatever its own size.
+		const { text, moved } = said(REVENUE, decimal("1980.84"), { was: decimal("932.31") });
+		expect(text).toBe("↑ up 112% from 932");
+		expect(moved?.title).toBe("+1,048.53");
+	});
+
+	it("writes a change too large for a share as an amount in the headline's places", () => {
+		const { text } = said(REVENUE, decimal("250000.40"), { was: decimal("12.10") });
+		expect(text).toBe("↑ up 249,988 from 12");
+	});
+
+	it("writes a duration's change in the unit of the value it stands beside", () => {
+		const day = 86_400_000_000;
+		const median: ResultColumn = {
+			id: "m1",
+			role: "measure",
+			label: "Median",
+			type: "float",
+			format: "duration",
+			unit: "microsecond",
+		};
+		// A share says how far it moved; what it was is a length of time as the headline is.
+		expect(said(median, 4.8 * day, { was: 4 * day }).text).toBe("↑ up 20% from 4 days");
+		cleanup();
+		// From next to nothing, the amount says it, in days as the headline is: never "+115 hr".
+		expect(said(median, 4.8 * day, { was: 0.001 * day }).text).toBe("↑ up 4.8 days from 1.4 min");
+	});
 });

@@ -199,14 +199,22 @@ export const colorOf = (
 ): Paint => (at.mixed && cell.value < 0 ? at.negative : at.own);
 
 /**
+ * How strong a cell's hue is, from the palest to `deepest`, for its shade from 0 to 1: eased
+ * (`MARK.heatEase`), so low values lie further apart than high ones. A hue thinly laid over a
+ * surface, most of all a dark one, changes least where it is faintest, and a grid's low cells
+ * would otherwise read as one.
+ */
+export const strengthOf = (shade: number, deepest: number) =>
+	MARK.palest + (deepest - MARK.palest) * shade ** MARK.heatEase;
+
+/**
  * How a cell holding a value is filled: its colour, as strong as its value is high. A cell with
  * its number on it stops short of the full hue, so the ink reads on every cell in a light and a
  * dark theme, which the palette law holds it to. The legend's steps are filled by this too.
  */
 export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
-	const deepest = at.layout.numbers ? at.deepest : MARK.deepestBare;
-	const opacity = MARK.palest + (deepest - MARK.palest) * at.shade(cell.value);
-	return { fill: colorOf(cell, at), opacity };
+	const deepest = at.layout.write === undefined ? MARK.deepestBare : at.deepest;
+	return { fill: colorOf(cell, at), opacity: strengthOf(at.shade(cell.value), deepest) };
 }
 
 /**
@@ -215,22 +223,22 @@ export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
  */
 export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
-	const text = at.layout.full ? at.measure.text(cell.value) : at.measure.tick(cell.value);
+	const { write } = at.layout;
 	return [
 		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...fillOf(cell, at) },
-		...(at.layout.numbers
-			? [
+		...(write === undefined
+			? []
+			: [
 					{
 						kind: "text" as const,
 						part: "value" as const,
 						x: box.x + box.width / 2,
 						y: box.y + box.height / 2,
-						text,
+						text: write(cell),
 						...TEXT.value,
 						anchor: "middle" as const,
 						baseline: "middle" as const,
 					},
-				]
-			: []),
+				]),
 	];
 }

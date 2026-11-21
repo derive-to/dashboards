@@ -20,7 +20,7 @@ describe("the query schema", () => {
 		};
 		const refused: [unknown, (string | number)[]][] = [
 			[{ ...base, measures: [] }, ["measures"]],
-			[{ ...base, limt: 5 }, []],
+			[{ ...base, limt: 5 }, ["limt"]],
 			[{ ...base, measures: [{ id: "x1", measure: "job.count" }] }, ["measures", 0, "id"]],
 			[{ ...base, filters: { member: "job.status", op: "like", values: ["a"] } }, ["filters"]],
 			[

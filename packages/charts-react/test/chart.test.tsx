@@ -31,6 +31,20 @@ const keys = (...names: string[]) => {
 	for (const key of names) fireEvent.keyDown(chart(), { key });
 };
 
+describe("a chart with rows it had no room for", () => {
+	it("tells its box the height that draws them all, for a box that can grow to take", () => {
+		const { container } = render(
+			<Chart draw={() => ({ ...SCENE, wants: 320 })} width={200} height={100} />,
+		);
+		const stage = container.querySelector<HTMLElement>(".dd-c-stage");
+		expect(stage?.style.minHeight).toBe("calc(var(--dd-chart-grow, 0) * 320px)");
+		cleanup();
+		const all = render(<Chart draw={draw} width={200} height={100} />);
+		const whole = all.container.querySelector<HTMLElement>(".dd-c-stage");
+		expect(whole?.style.minHeight).toBe("0");
+	});
+});
+
 describe("a chart", () => {
 	it("draws the scene's picture, named by its summary", () => {
 		const { container } = render(<Chart draw={draw} width={200} height={100} />);

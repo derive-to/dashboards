@@ -1,5 +1,6 @@
 import {
 	type Grain,
+	isDateOnly,
 	lastIncludedMillisecond,
 	parseTextTime,
 	type ResolvedRange,
@@ -68,7 +69,7 @@ function hourInstant(label: string): Date | undefined {
  * first instant in UTC, read as core reads a date (`textMillis`). Anything else is no instant:
  * what core refuses ("2026-02-30") comes back as it was sent.
  */
-function instantOf(text: string): Date | undefined {
+export function instantOf(text: string): Date | undefined {
 	const timed = hourInstant(text);
 	if (timed !== undefined || !DATE_LABEL.test(text)) return timed;
 	const day = textMillis(text);
@@ -190,7 +191,7 @@ export function formatBucket(
 	at: BucketAt = {},
 ): string {
 	if (grain === "hour") return nameHour(label, locale, at.timeZone);
-	if (!DATE_LABEL.test(label)) return label;
+	if (!isDateOnly(label)) return label;
 	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
 	const date = new Date(0);
 	date.setUTCFullYear(year, month - 1, day);
@@ -232,8 +233,8 @@ export function formatPeriod(
 	timeZone: string | undefined,
 ): string {
 	const last = lastIncludedMillisecond(range);
-	if (last === undefined) return format.messages.noData;
-	const first = new Date(range.from);
+	const first = instantOf(range.from);
+	if (last === undefined || first === undefined) return format.messages.noData;
 	const year = dateFormat(format.locale, STYLES.year, timeZone);
 	const crossesYear = year.format(first) !== year.format(last);
 	const day = dateFormat(format.locale, styleFor("day", crossesYear), timeZone);

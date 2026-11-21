@@ -5,7 +5,7 @@ import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
 import { LINE, MARK, SPACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
-import { colorsOf, type GridData } from "./grid-data";
+import { cellText, colorsOf, type GridData } from "./grid-data";
 import { namesWidth, type RowFrame, rowFrame, rowPlot } from "./row-chart";
 
 // Where a grid's parts go: the rows' names in the shared row frame, the sizes beside them, the
@@ -51,10 +51,11 @@ export type GridLayout = {
 	across: { from: number; to: number };
 	/** Whether any cell has a value to draw, in a row drawn or not. */
 	drawn: boolean;
-	/** Whether the cells' numbers are written: all of them, or none when one has no room. */
-	numbers: boolean;
-	/** Whether they are written in full, where short two values would read alike (`numbersOf`). */
-	full: boolean;
+	/**
+	 * How the cells' numbers are written: in full, as the table writes them, where every one has
+	 * room; else short (the measure's tick, "1B"); none when one has no room even so.
+	 */
+	write: ((cell: Cell) => string) | undefined;
 	/** The legend under the rows, when there is one. */
 	legend: LegendFit | undefined;
 };
@@ -62,24 +63,16 @@ export type GridLayout = {
 /** The room a cell keeps around its number, across and down. */
 const INSET = { across: 6, down: 4 };
 
-/** Whether a number as written fits inside a cell. */
-const fits = (cell: Cell, text: string, env: Env) =>
+/** Whether a cell's number, so written, fits inside it. */
+const fits = (text: string, cell: Cell, env: Env) =>
 	env.measure(text, TEXT.value) <= cell.box.width - INSET.across &&
 	cell.box.height >= TEXT.value.size + INSET.down;
 
-/**
- * How the cells' numbers are written, in every cell alike: not at all when one has no room,
- * since a cell with no number would be taken for a cell with no value; short, as an axis tick
- * is; or in full, where short two different values would read alike ($1,000,001 and $1,000,400
- * are both "$1M") and every cell has the room. Each cell's short number is written once.
- */
-function numbersOf(filled: readonly Cell[], measure: Measure, env: Env) {
-	const short = filled.map((cell) => measure.tick(cell.value));
-	if (!filled.every((cell, i) => fits(cell, short[i] ?? "", env)))
-		return { numbers: false, full: false };
-	const alike = new Set(short).size < new Set(filled.map((cell) => cell.value)).size;
-	const full = alike && filled.every((cell) => fits(cell, measure.text(cell.value), env));
-	return { numbers: true, full };
+/** How the cells' numbers are written: the first way every one of them fits. */
+function writing(filled: readonly Cell[], data: GridData, measure: Measure, env: Env) {
+	const full = (cell: Cell) => cellText(data, measure, cell);
+	const short = (cell: Cell) => measure.tick(cell.value);
+	return [full, short].find((write) => filled.every((cell) => fits(write(cell), cell, env)));
 }
 
 /** No more rows than the picture's mark budget has cells for, since a row draws a cell a column. */
@@ -199,7 +192,7 @@ export function layoutOf(
 		filled,
 		empty: emptyOf(data, placed),
 		drawn: data.values.some((row) => row.some((value) => value !== null)),
-		...numbersOf(filled, options.measure, env),
+		write: writing(filled, data, options.measure, env),
 		legend,
 	};
 }

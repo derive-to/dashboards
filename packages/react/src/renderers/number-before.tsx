@@ -143,16 +143,26 @@ function shareText(
 	return formatCell(share, { format: "percent", fraction: true }, props);
 }
 
+/** What a move is written for: its column, the tile, and the headline it stands beside. */
+type MovedAt = { column: ResultColumn; props: TileRendererProps; now: ResultCell };
+
+/**
+ * An amount that moved, written beside the headline: a length of time in the unit the headline
+ * is written in ("0.8 days" by "4.8 days", never "19.2 hr"). It is written by its own size, not
+ * in the headline's places: a move of 51 cents under "$27,001" is "$0.51", never "$1".
+ */
+function amountMoved(size: ResultCell, at: MovedAt): string {
+	const shown = numberOf(at.now);
+	const beside = shown === undefined ? at.column : { ...at.column, beside: shown };
+	return headlineWriterOf(at.props.widget)(size, beside, at.props);
+}
+
 /** How far the number moved, as a reader takes it in: points for a rate, else a share, else the amount. */
-function movedText(
-	delta: Difference,
-	was: ResultCell,
-	at: { column: ResultColumn; props: TileRendererProps },
-) {
+function movedText(delta: Difference, was: ResultCell, at: MovedAt) {
 	const { column, props } = at;
 	const rate = rateSize(delta, column);
 	if (rate !== undefined) return pointsText(rate, column, props);
-	return shareText(delta.size, was, props) ?? formatCell(delta.size, column, props);
+	return shareText(delta.size, was, props) ?? amountMoved(delta.size, at);
 }
 
 type Moved = {
@@ -178,11 +188,7 @@ function exactText(delta: Difference, column: ResultColumn, props: TileRendererP
 }
 
 /** How the number moved from what it was, or undefined when it did not. */
-function movedOf(
-	delta: Difference,
-	was: ResultCell,
-	at: { column: ResultColumn; props: TileRendererProps },
-): Moved | undefined {
+function movedOf(delta: Difference, was: ResultCell, at: MovedAt): Moved | undefined {
 	if (delta.sign === 0) return undefined;
 	const up = delta.sign > 0;
 	// The size is written without a sign of its own, even of a column that is itself a change:
@@ -192,7 +198,7 @@ function movedOf(
 	const went = wentFor(at.column, way);
 	return {
 		way,
-		size: movedText(delta, was, { column: plain, props: at.props }),
+		size: movedText(delta, was, { ...at, column: plain }),
 		exact: `${up ? "+" : MINUS}${exactText(delta, plain, at.props)}`,
 		...(went === undefined ? {} : { went }),
 	};
@@ -302,15 +308,18 @@ function wasOf(answer: TileAnswer, index: number): Was | undefined {
 /** What the line says, to the eye and in the mark's name: how the number moved from what, or only what it was. */
 function lineOf(props: TileRendererProps, before: Was, index: number) {
 	const { column, was } = before;
-	// What it was is read against the headline, so it is written as the headline is.
-	const wasText = headlineWriterOf(props.widget)(was, column, props);
-	const delta = difference(readOf(props.answer.rows[0]?.[index], column), was, column);
+	const read = readOf(props.answer.rows[0]?.[index], column);
+	const now = read ?? null;
+	// What it was is read against the headline, so it is written as the headline is, in its
+	// places: "1,981" then "from 1,732".
+	const wasText = headlineWriterOf(props.widget)(was, column, props, now);
+	const delta = difference(read, was, column);
 	// Values that cannot be compared as numbers at all: the line says only what it was.
 	if (delta === undefined) {
 		const only = props.messages.drillBefore(wasText);
 		return { seen: only, spoken: only, moved: false };
 	}
-	const moved = movedOf(delta, was, { column, props });
+	const moved = movedOf(delta, was, { column, props, now });
 	const from: From = { was: wasText, days: daysBefore(props.answer) };
 	const seen =
 		moved === undefined ? (

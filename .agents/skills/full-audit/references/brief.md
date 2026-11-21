@@ -18,6 +18,12 @@ Bar:      .agents/skills/full-audit/references/bar.md at <bar.md blob SHA>
 
 ## Rules
 
+- **Move fast; don't be overzealous.** Grade what a host or viewer would hit, not every corner
+  you can construct. Stop probing an area once its score is clear. Report at most ten findings,
+  most important first, and skip anything that needs a contrived input, a historical zone, or a
+  test of the test. No mutation sweeps, no re-measuring what didn't change, no repeated runs of
+  the same case to chase noise. Aim to finish in about 20 minutes.
+
 - **Grade only**, unless the mode says fix and you are the fixer. Reviewers never edit tracked
   files, never commit or push, and never write to GitHub (no comments, reviews, labels) or to
   Derive. The orchestrator owns every write.

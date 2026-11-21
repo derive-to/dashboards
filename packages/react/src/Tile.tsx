@@ -11,7 +11,7 @@ import { useTileDrill } from "./drill/host";
 import { describedBy, type TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
-import { Roving } from "./roving";
+import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
@@ -108,12 +108,12 @@ const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyPro
 	);
 });
 
-/** A tile's body: its answer or its state, its marks one tab stop with arrow keys between them. */
+/** A tile's body: its answer or its state. */
 function TileBody(props: BodyProps) {
 	return (
-		<Roving className="dd-tile-body">
+		<div className="dd-tile-body">
 			<Body {...props} />
-		</Roving>
+		</div>
 	);
 }
 
@@ -163,8 +163,11 @@ export const Tile = memo(function Tile(props: Props) {
 		() => (own === undefined || !notUpdated ? own : describedBy(own, noteId)),
 		[own, notUpdated, noteId],
 	);
+	// Its marks, then its Rows and CSV, are one tab stop with arrow keys between them.
+	const roving = useRoving<HTMLElement>();
 	return (
 		<section
+			{...roving}
 			className="dd-tile"
 			aria-busy={props.loading}
 			data-kind={props.widget.kind}
@@ -176,11 +179,13 @@ export const Tile = memo(function Tile(props: Props) {
 					{props.widget.title}
 				</h3>
 				{props.badge}
-				<span className="dd-tile-actions">
+				<span className="dd-tile-actions" data-roving-actions="">
 					{drawable(props.result) && drill !== undefined ? (
 						<button
 							type="button"
 							className="dd-tile-rows"
+							data-roving=""
+							tabIndex={-1}
 							aria-label={messages.rowsBehind(props.widget.title)}
 							onClick={() => {
 								drill.openAll();

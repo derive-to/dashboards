@@ -1,4 +1,4 @@
-import { running, starting } from "../data/buckets";
+import { isRunning, isStarting } from "@derive-to/dashboards-core";
 import { cleanTable } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
 import type { Series, TimeTable } from "../data/types";
@@ -24,7 +24,7 @@ export function courseOf(given: TimeTable | undefined): Course | undefined {
 	const [first] = table.series;
 	if (first === undefined) return undefined;
 	const { buckets, titles } = table.x;
-	const from = starting(buckets[0]) && !running(buckets[0]) ? 1 : 0;
+	const from = isStarting(buckets[0]) && !isRunning(buckets[0]) ? 1 : 0;
 	const { previous: _previous, texts, ...rest } = first;
 	const series: Series = {
 		...rest,

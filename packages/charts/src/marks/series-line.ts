@@ -1,4 +1,5 @@
-import { follows, running, starting } from "../data/buckets";
+import { isRunning, isStarting } from "@derive-to/dashboards-core";
+import { follows } from "../data/buckets";
 import type { Bucket, Series, Value } from "../data/types";
 import type { Paint, SceneNode } from "../scene/types";
 import { MARK } from "../theme";
@@ -64,8 +65,8 @@ function parted(points: readonly Point[], at: LinePlace): Parted {
 	const { buckets } = at;
 	const first = points.findIndex((p) => p !== undefined);
 	const last = points.findLastIndex((p) => p !== undefined);
-	const open = last !== -1 && running(buckets[last]);
-	const late = first !== -1 && first !== last && starting(buckets[first]);
+	const open = last !== -1 && isRunning(buckets[last]);
+	const late = first !== -1 && first !== last && isStarting(buckets[first]);
 	// A dotted step is drawn only to a neighbour with a value: never across a bucket the data
 	// skips, nor to a value that is missing. A late first value with no such neighbour stays in
 	// the line, where it shows as a point of its own: no value is ever left undrawn.

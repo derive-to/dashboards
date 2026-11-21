@@ -215,13 +215,28 @@ function checked<T>(what: string, parse: () => T): T {
 	}
 }
 
+/** Whether a path is one of the library's own endpoints, which the schemas have an answer for. */
+const isLibraryPath = (schemas: ClientSchemas, path: string): path is keyof CoreContract =>
+	Object.hasOwn(schemas.answers, path);
+
 /** How answers are read: checked by the schemas when the host gave them, else on trust. */
 export function readerOf(schemas: ClientSchemas | undefined) {
+	const answer = <P extends keyof CoreContract>(
+		path: P,
+		json: unknown,
+	): CoreContract[P]["answer"] =>
+		schemas === undefined
+			? trusted(path, json)
+			: checked(path, () => schemas.answers[path].parse(json));
 	return {
-		answer<P extends keyof CoreContract>(path: P, json: unknown): CoreContract[P]["answer"] {
-			return schemas === undefined
-				? trusted(path, json)
-				: checked(path, () => schemas.answers[path].parse(json));
+		answer,
+		/**
+		 * Any endpoint's answer, by path, as `call` reads it: a library endpoint's as `answer`
+		 * reads it, so `call("/dashboards/get")` is checked as `getDashboard` is; a plugin's,
+		 * typed by `TypedCall` from the server's own endpoint, as it came.
+		 */
+		any(path: string, json: unknown): unknown {
+			return schemas !== undefined && isLibraryPath(schemas, path) ? answer(path, json) : json;
 		},
 		line(json: unknown): TileLine {
 			return schemas === undefined

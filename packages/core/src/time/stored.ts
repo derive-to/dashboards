@@ -1,7 +1,7 @@
 import { movePoint, plainDecimal } from "../exact/text";
 import type { TimeStorage } from "../model/types";
 import type { Calendar } from "../query/types";
-import { type Reading, readValue, type StoredValue } from "../value/stored";
+import { type Reading, readValue, type StoredValue, wholeNumber } from "../value/stored";
 import {
 	isInstant,
 	MICROS_PER_SECOND,
@@ -40,8 +40,8 @@ function roundedMicros(digits: string, places: number): Micros {
 /** Seconds or milliseconds since the epoch: a whole number exactly, a fraction to the microsecond. */
 function epochValue(storage: Epoch, raw: StoredValue): Reading<Micros> {
 	const per = storage === "epoch_ms" ? 1000n : MICROS_PER_SECOND;
-	if (typeof raw === "bigint") return instant(raw * per);
-	if (typeof raw === "string" && /^-?\d{1,20}$/u.test(raw)) return instant(BigInt(raw) * per);
+	const whole = wholeNumber(raw);
+	if (whole !== undefined) return instant(whole * per);
 	const digits = typeof raw === "number" ? plainDecimal(raw) : undefined;
 	if (digits === undefined) return unread("is not a finite number");
 	return instant(roundedMicros(digits, per.toString().length - 1));

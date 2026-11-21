@@ -27,6 +27,7 @@ export {
 export * from "./exact/index";
 export {
 	currencyOf,
+	durationUnits,
 	MINUS,
 	type NumberShape,
 	type NumberWriter,
@@ -79,6 +80,7 @@ export type {
 	ViewerMatch,
 } from "./model/types";
 export type { LinearTerm } from "./model/validate/expr";
+export { didYouMean } from "./model/validate/fields";
 export { validateModel } from "./model/validate/index";
 export { viaJoins } from "./model/validate/via";
 export {

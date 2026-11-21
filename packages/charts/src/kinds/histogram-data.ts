@@ -2,7 +2,7 @@ import { bisectLeft, quantileSorted, thresholdSturges } from "d3-array";
 import { drawable } from "../data/clean";
 import { measure as measureOf } from "../data/format";
 import { least, most } from "../data/range";
-import type { Env, Measure, Reference, Value } from "../data/types";
+import type { Env, Measure, Reference, ValueIn } from "../data/types";
 import { niceSpan, spanTicks } from "../scale/linear";
 
 /** How a value is written in full: the measure's text. */
@@ -27,11 +27,11 @@ const THINNEST = 6;
 // What does not change with the width (the values that can be drawn, sorted) is worked out
 // once a list of values: a chart drawn again for a new size (a resize) bins them again, and
 // does not read and sort them again. A list is read as it was given: new values are a new list.
-const FINITE = new WeakMap<readonly Value[], readonly number[]>();
+const FINITE = new WeakMap<readonly ValueIn[], readonly number[]>();
 const SORTED = new WeakMap<readonly number[], Sorted>();
 
 /** The values that can be drawn: missing and non-finite values are left out. */
-export function finiteOf(values: readonly Value[]): readonly number[] {
+export function finiteOf(values: readonly ValueIn[]): readonly number[] {
 	const known = FINITE.get(values);
 	if (known !== undefined) return known;
 	const finite = values.flatMap((v, i) => {

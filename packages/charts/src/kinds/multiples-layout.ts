@@ -1,6 +1,7 @@
 import type { Env, Series, TimeTable } from "../data/types";
 import { aroundHeight, contentBox, LEAST_PLOT } from "../layout/frame";
 import { gutterOf, X_ROOM } from "../marks/axes";
+import { MORE_ROOM } from "../marks/more";
 import { type TimeScale, timeScale } from "../scale/time";
 import { type Place, placeOn, tickCount, type ValueAxis, valueAxis } from "../scale/value";
 import type { Box } from "../scene/types";
@@ -30,12 +31,6 @@ import { anyValueIn, END_ROOM, valuesOf } from "./time-chart";
 // lowest panels name the time under them by its two ends. Each panel keeps the room the dot at
 // its line's end takes (`END_ROOM`, as every plot over time does) inside its own side, so no dot
 // reaches into the gap beside it or past the picture's edge.
-
-/**
- * The room under the panels for the line that counts the rest: its line, and a gap of its own
- * that keeps it apart from the lowest panels' time.
- */
-const MORE = LINE.tick + 6;
 
 /** One panel: its series, its cell and plot, its scales, and what it names. */
 export type PanelPlace = {
@@ -166,7 +161,11 @@ function frameOf(
 	const columns = at.columns ?? columnsOf(table.series.length, whole.width, ask);
 	const width = cellWidth(whole.width, columns);
 	const narrowest = shared && columns === 1 ? width + gutter : width;
-	const lines = headLines(table.series, { width: narrowest, env: at.env });
+	const lines = headLines(table.series, {
+		width: narrowest,
+		env: at.env,
+		buckets: table.x.buckets,
+	});
 	// Each panel keeps the room its end dot takes inside its own side.
 	const plot = width - inset - END_ROOM;
 	const roomy = anyValueIn(table) && plot >= LEAST_PLOT;
@@ -191,7 +190,7 @@ function placed(table: TimeTable, frame: Frame, env: Env): Placed {
 	const count = table.series.length;
 	const all = panelGrid(count, whole, across);
 	// When not every series has a panel, the line that counts the rest takes room under them.
-	const room = all.shown < count ? { ...whole, height: whole.height - MORE } : whole;
+	const room = all.shown < count ? { ...whole, height: whole.height - MORE_ROOM } : whole;
 	const grid = all.shown < count ? panelGrid(count, room, across) : all;
 	// No panel in a room too low for its head over a plot of the least height.
 	if (!frame.roomy || room.height < across.head + PANEL.lowest) return { panels: [], room: whole };
@@ -275,7 +274,7 @@ export function layoutOf(table: TimeTable, options: MultiplesOptions, env: Env):
 	return {
 		panels,
 		plot,
-		moreY: room.y + room.height + X_ROOM + MORE / 2,
+		moreY: room.y + room.height + X_ROOM + MORE_ROOM / 2,
 		natural: naturalIn(table, frame, options),
 	};
 }

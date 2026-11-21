@@ -25,7 +25,7 @@ One package. The React UI needs `react`, and the Recharts line and bar tiles nee
 install them only if you use those parts. The package's own charts need nothing more. The `derive-dashboards` command (`npx derive-dashboards init`)
 comes with it.
 
-Then follow the [quick start](docs/quick-start.md). To have a coding agent add dashboards to your app end to end, investigating your access rules and proving no customer sees another's data: `npx skills add derive-to/dashboards --skill add-dashboards`. For the library's API alone: `npx skills add derive-to/dashboards --skill derive-dashboards`. [llms.txt](llms.txt) indexes every page, and ships in the package.
+Then follow the [quick start](docs/quick-start.md). To have a coding agent add dashboards to your app end to end, investigating your access rules and proving no customer sees another's data: `npx skills add derive-to/dashboards --skill add-dashboards`. For the library's API alone: `npx skills add derive-to/dashboards --skill derive-dashboards`. [llms.txt](llms.txt) indexes every page, and ships in the package as `derive-dashboards/llms.txt`.
 
 ## What is here today
 

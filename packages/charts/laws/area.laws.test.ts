@@ -1,12 +1,19 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { areaChart, type Curve, type TimeTable } from "../src/index";
+import {
+	areaChart,
+	type Curve,
+	measure,
+	type TimeTable,
+	tableMeasure,
+	timeBuckets,
+} from "../src/index";
 import { settled } from "./arbitraries";
 import { bandsOffData } from "./drawn";
 import { columnsOffData } from "./drawn-columns";
 import { pastOther } from "./drawn-other";
 import { of } from "./scene";
-import { type Chart, charts, NOTES, nameLaws, timeLaws } from "./time";
+import { areaLook, type Chart, charts, NOTES, nameLaws, timeLaws } from "./time";
 import { adding, asShares, shareLaws } from "./time-shares";
 
 /**
@@ -17,10 +24,10 @@ import { adding, asShares, shareLaws } from "./time-shares";
  * each as tall as its value.
  */
 const shares: Chart = (table, options, env) =>
-	areaChart(table, { ...options, arrange: "share" }, env);
+	areaChart(table, { ...areaLook(options), arrange: "share" }, env);
 
 timeLaws({
-	area: (table, options, env) => areaChart(table, { ...options, ...NOTES }, env),
+	area: (table, options, env) => areaChart(table, { ...areaLook(options), ...NOTES }, env),
 });
 timeLaws({ "share area": shares }, { reads: asShares });
 
@@ -76,7 +83,7 @@ describe("an area chart", () => {
 		fc.assert(
 			fc.property(courses, ({ table, env, header, look }) => {
 				const given = adding(table);
-				const scene = areaChart(given, { ...header, ...unstepped(look) }, env);
+				const scene = areaChart(given, areaLook({ ...header, ...unstepped(look) }), env);
 				expect(bandsOffData(scene, given)).toEqual([]);
 			}),
 		);
@@ -86,7 +93,7 @@ describe("an area chart", () => {
 		fc.assert(
 			fc.property(crossings, ({ table, env, header, look }) => {
 				const given = adding(table);
-				const scene = areaChart(given, { ...header, ...look }, env);
+				const scene = areaChart(given, areaLook({ ...header, ...look }), env);
 				expect(given.series.some((s) => changesSign(s.values))).toBe(true);
 				expect(of(scene, "band", "path")).toEqual([]);
 				expect(columnsOffData(scene, given, true)).toEqual([]);
@@ -101,7 +108,7 @@ describe("an area chart with Other among its series", () => {
 			fc.property(courses, ({ table, env, header, look }) => {
 				const given = adding(table);
 				const options = { ...header, ...unstepped(look) };
-				expect(pastOther(areaChart(given, options, env), given, true)).toEqual([]);
+				expect(pastOther(areaChart(given, areaLook(options), env), given, true)).toEqual([]);
 				expect(pastOther(shares(given, options, env), given, true)).toEqual([]);
 			}),
 		);
@@ -134,6 +141,52 @@ describe("an area chart of shares", () => {
 });
 
 describe("an area chart of several series", () => {
-	nameLaws((table, options, env) => areaChart(table, options, env));
+	nameLaws((table, options, env) => areaChart(table, areaLook(options), env));
 	nameLaws(shares);
+});
+
+/** Tables of stacked counts with holes: the first series has a value at every stop, the rest may not. */
+const gappy = fc
+	.record({
+		count: fc.integer({ min: 2, max: 24 }),
+		rows: fc.array(fc.array(fc.option(fc.integer({ min: 0, max: 500 }), { nil: null })), {
+			minLength: 1,
+			maxLength: 4,
+		}),
+	})
+	.map(({ count, rows }): TimeTable => {
+		const visits = measure("Visits", { additive: true });
+		const one = (key: string, values: readonly (number | null)[]) => ({
+			key,
+			label: key,
+			measure: visits,
+			values: Array.from({ length: count }, (_v, i) => values[i] ?? null),
+		});
+		return {
+			x: timeBuckets("2024-01-01", { grain: "day", count }),
+			series: [
+				one(
+					"s0",
+					Array.from({ length: count }, () => 10),
+				),
+				...rows.map((r, s) => one(`s${String(s + 1)}`, r)),
+			],
+		};
+	});
+
+/**
+ * Law: a missing value in a stack is zero for stacking. Where some series has a value at a stop,
+ * a series without one adds nothing there, so the bands above rest on the band below and every
+ * band runs unbroken: a hole would show white between bands that touch, or read as a drop.
+ */
+describe("an area chart with a missing value among its stacked series", () => {
+	it("draws every band as one unbroken run where each stop has a value in some series", () => {
+		fc.assert(
+			fc.property(gappy, (table) => {
+				const scene = areaChart(table, {}, { width: 640, height: 320, measure: tableMeasure });
+				const broken = of(scene, "band", "path").filter((n) => (n.d.match(/M/gu) ?? []).length > 1);
+				expect(broken).toEqual([]);
+			}),
+		);
+	});
 });

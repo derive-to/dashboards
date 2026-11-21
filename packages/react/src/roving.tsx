@@ -9,20 +9,31 @@ import {
 
 // The keyboard model of every tile: its marks are one tab stop, as a grid is in React Aria.
 // Tab reaches one mark of a tile and leaves the tile on the next press; arrow keys move
-// between its marks, Home and End go to the first and the last, and the mark last moved to is
-// the one Tab comes back to. A mark says it is one by `data-roving` (a drill mark does:
-// `drill.props`), so a tile of the host's own joins the model by spreading those props, and a
-// table, a list and a number tile share it. Up and Down move by line: a table row, or the
-// mark itself where it is not in a table, so a list moves one row at a time.
+// between its marks, Home and End go to the first and the last of a table row (with Ctrl, of
+// the whole tile, as in an ARIA grid), and the mark last moved to is the one Tab comes back to.
+// A mark says it is one by `data-roving` (a drill mark does: `drill.props`), so a tile of the
+// host's own joins the model by spreading those props, and a table, a list and a number tile
+// share it. Up and Down move by line: a table row, or the mark itself where it is not in a
+// table, so a list moves one row at a time. The tile's own buttons (Rows, CSV) are its last
+// line (`data-roving-actions`): one more arrow press past the data, never more tab stops.
 
 /** The attribute a mark carries to be one of its tile's stops. */
 const ROVING = "data-roving";
 
-/** The marks of a group, in reading order: not those of a group inside it. */
+/** What holds a tile's own buttons, after its marks. */
+const ACTIONS = "[data-roving-actions]";
+
+/** What makes a line of marks: a table row, or the tile's buttons. */
+const LINE = `tr, ${ACTIONS}`;
+
+const isAction = (item: HTMLElement) => item.closest(ACTIONS) !== null;
+
+/** The marks of a group in reading order, then its own buttons: not those of a group inside it. */
 function itemsOf(root: HTMLElement): HTMLElement[] {
-	return [...root.querySelectorAll<HTMLElement>(`[${ROVING}]`)].filter(
+	const items = [...root.querySelectorAll<HTMLElement>(`[${ROVING}]`)].filter(
 		(item) => item.parentElement?.closest("[data-roving-group]") === root,
 	);
+	return [...items.filter((item) => !isAction(item)), ...items.filter((item) => isAction(item))];
 }
 
 /** The marks by line: a table row's marks together, any other mark on a line of its own. */
@@ -30,7 +41,7 @@ function linesOf(items: readonly HTMLElement[]): HTMLElement[][] {
 	const lines: HTMLElement[][] = [];
 	let last: Element | undefined;
 	for (const item of items) {
-		const line = item.closest("tr") ?? item;
+		const line = item.closest(LINE) ?? item;
 		if (line === last) lines.at(-1)?.push(item);
 		else lines.push([item]);
 		last = line;
@@ -48,6 +59,17 @@ function byLine(items: readonly HTMLElement[], at: number, way: 1 | -1) {
 	return line?.[Math.min(place, line.length - 1)];
 }
 
+/** The tile's marks, without its own buttons. */
+const marksOf = (items: readonly HTMLElement[]) => items.filter((item) => !isAction(item));
+
+/** The marks on the line of the one at `at`: its row's (or the buttons'), else every mark in no row. */
+function rowOf(items: readonly HTMLElement[], at: number): readonly HTMLElement[] {
+	const line = items[at]?.closest(LINE);
+	return line === null || line === undefined
+		? items.filter((item) => item.closest(LINE) === null)
+		: items.filter((item) => item.closest(LINE) === line);
+}
+
 type Move = (items: readonly HTMLElement[], at: number) => HTMLElement | undefined;
 
 /** Where each key moves focus from the mark at `at`: undefined at an end. */
@@ -56,9 +78,15 @@ const MOVES: Readonly<Record<string, Move>> = {
 	ArrowLeft: (items, at) => items[at - 1],
 	ArrowDown: (items, at) => byLine(items, at, 1),
 	ArrowUp: (items, at) => byLine(items, at, -1),
-	Home: (items) => items[0],
-	End: (items) => items.at(-1),
+	Home: (items, at) => rowOf(items, at)[0],
+	End: (items, at) => rowOf(items, at).at(-1),
+	"Ctrl+Home": (items) => marksOf(items)[0],
+	"Ctrl+End": (items) => marksOf(items).at(-1),
 };
+
+/** A key as `MOVES` names it: with Ctrl (or Command) before it when held. */
+const keyName = (event: KeyboardEvent) =>
+	event.ctrlKey || event.metaKey ? `Ctrl+${event.key}` : event.key;
 
 /** Where a key moves focus from a mark: undefined for a key that does not move it, or at an end. */
 function nextItem(items: readonly HTMLElement[], from: HTMLElement, key: string) {
@@ -68,11 +96,12 @@ function nextItem(items: readonly HTMLElement[], from: HTMLElement, key: string)
 }
 
 /**
- * A tile's marks as one tab stop. It keeps exactly one mark reachable by Tab (the one last
- * focused, else the first), as marks come and go: a sort, more rows, a new answer.
+ * A group's marks as one tab stop, as props for the element that holds them. It keeps exactly
+ * one mark reachable by Tab (the one last focused, else the first), as marks come and go: a
+ * sort, more rows, a new answer.
  */
-export function Roving({ children, className }: { children: ReactNode; className?: string }) {
-	const root = useRef<HTMLDivElement>(null);
+export function useRoving<T extends HTMLElement>() {
+	const root = useRef<T>(null);
 	const active = useRef<HTMLElement | null>(null);
 	const settle = useCallback(() => {
 		const group = root.current;
@@ -95,29 +124,28 @@ export function Roving({ children, className }: { children: ReactNode; className
 			watch.disconnect();
 		};
 	}, [settle]);
-	const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+	const onFocus = (event: FocusEvent<T>) => {
 		if (!(event.target instanceof HTMLElement) || !event.target.hasAttribute(ROVING)) return;
 		active.current = event.target;
 		settle();
 	};
-	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+	const onKeyDown = (event: KeyboardEvent<T>) => {
 		// A mark's own keys (Enter opens it) and a group inside that moves its own focus come first.
 		const group = root.current;
 		if (event.defaultPrevented || group === null || !(event.target instanceof HTMLElement)) return;
-		const next = nextItem(itemsOf(group), event.target, event.key);
+		const next = nextItem(itemsOf(group), event.target, keyName(event));
 		if (next === undefined) return;
 		event.preventDefault();
 		next.focus();
 	};
+	return { ref: root, "data-roving-group": "", onFocus, onKeyDown };
+}
+
+/** Marks as one tab stop (`useRoving`) in a `div` of their own, for a page of the host's. */
+export function Roving({ children, className }: { children: ReactNode; className?: string }) {
+	const roving = useRoving<HTMLDivElement>();
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: the keys and focus come from the marks inside, which are buttons; the body itself is never focused.
-		<div
-			ref={root}
-			className={className}
-			data-roving-group=""
-			onFocus={onFocus}
-			onKeyDown={onKeyDown}
-		>
+		<div className={className} {...roving}>
 			{children}
 		</div>
 	);

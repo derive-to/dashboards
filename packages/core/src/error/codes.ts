@@ -130,6 +130,8 @@ export const QUERY_REFUSALS = {
 		"The drill asks for a view its line cannot show (a formula's items, a snapshot measure, a field it cannot be broken down by); the message says why.",
 	CURSOR_INVALID:
 		"A records page names a cursor that is not the `next` an earlier page of the same view gave.",
+	QUANTUM_INVALID:
+		"The request's quantum (`cache.quantum`) is not a whole number of seconds, 1 or more; the options schema refuses it at start.",
 	RANGE_INVALID: "The date range is not valid.",
 	RECORDS_UNAVAILABLE:
 		"The source reads through a custom data layer that does not serve the rows behind an answer.",
@@ -203,7 +205,8 @@ export const START_REFUSALS = {
 	DASHBOARD_KEY_DUPLICATE: "Two code dashboards have the same key.",
 	ITEM_LINK_INVALID:
 		"An item link names a source or key part that does not exist, holds a space or control character, or does not start with one / or an http(s) host.",
-	MODEL_INVALID: "The model is not valid; the issues are the model check's.",
+	MODEL_INVALID:
+		"The model is not valid; the issues are the model check's. defineModel throws it as a ModelError.",
 	OPTIONS_INVALID:
 		"An option that does not exist at any depth, or of the wrong type or value: a secret under 32 bytes, a cache quantum that is not a whole number of seconds.",
 	PLUGIN_ID_INVALID: "Two plugins have one id, or a plugin's id is a name the library uses.",

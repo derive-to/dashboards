@@ -1,5 +1,5 @@
-import { checkInput, panelTable } from "../data/clean";
-import type { Env, Header, Reference, TimeTable } from "../data/types";
+import { checkInput, HEADER, keysOf, panelTable } from "../data/clean";
+import type { Env, Header, Reference, TimeTable, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import { thinningStep } from "../marks/budget";
 import { leftLine, leftOf, leftOut } from "../marks/more";
@@ -61,9 +61,24 @@ const stepOf = (panels: readonly PanelPlace[], buckets: number): number =>
 const asking = (scene: Scene, natural: number | undefined): Scene =>
 	natural === undefined ? scene : { ...scene, natural };
 
+/** The keys multiplesChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<MultiplesOptions>({
+	...HEADER,
+	references: true,
+	curve: true,
+	shared: true,
+	across: true,
+	zero: true,
+	slot: true,
+});
+
 /** Small multiples of series over time: one panel each, on one axis unless told otherwise. */
-export function multiplesChart(given: TimeTable, options: MultiplesOptions, env: Env): Scene {
-	checkInput({ what: "table", data: given }, options, env);
+export function multiplesChart(
+	given: TimeTable<ValueIn>,
+	options: MultiplesOptions,
+	env: Env,
+): Scene {
+	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
 	const table = panelTable(given);
 	if (env.sizing === true) return asking(bare(env, options, ""), naturalOf(table, options, env));
 	const { panels, plot, moreY, natural } = layoutOf(table, options, env);

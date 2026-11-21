@@ -91,8 +91,11 @@ export function wholeText(
 	cell: ResultCell,
 	column: Partial<Shape> | undefined,
 	format: CellFormat,
+	headline: ResultCell = cell,
 ): string | null {
-	const digits = takesWhole(column, format.locale) ? wholeDigits(cell, column) : undefined;
+	// Whole units are the headline's to say: a figure beside it is written in its places.
+	const large = takesWhole(column, format.locale) && wholeDigits(headline, column) !== undefined;
+	const digits = large ? digitsOf(cell, column) : undefined;
 	if (digits === undefined) return null;
 	const currency = currencyOf(column?.unit);
 	const style = currency === undefined ? {} : { style: "currency" as const, currency };
@@ -108,15 +111,18 @@ export function wholeText(
  * thousand or more is written in whole units, rounded: $1,487,340 for 1487340.03. A rate of
  * ten percent or more keeps a tenth of a point: 25.2%. Anything else is written as
  * `formatCell` writes it, which is also how a headline is written in full.
+ * A figure that stands beside the headline (its change, the period before) passes the
+ * headline as `headline` and is written in its places: "1,981" then "+249 from 1,732".
  */
 export function formatHeadline(
 	cell: ResultCell,
 	column?: Partial<Shape>,
 	format: CellFormat = {},
+	headline: ResultCell = cell,
 ): string {
 	const rate =
 		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
-	return wholeText(cell, column, format) ?? rate ?? formatCell(cell, column, format);
+	return wholeText(cell, column, format, headline) ?? rate ?? formatCell(cell, column, format);
 }
 
 /**
@@ -135,10 +141,21 @@ export function formatFull(
 }
 
 /**
+ * A writer of a headline, or of a figure beside one (its change, the period before), which
+ * passes the headline so it is written in its places.
+ */
+export type HeadlineWriter = (
+	cell: ResultCell,
+	column?: Partial<Shape>,
+	format?: CellFormat,
+	headline?: ResultCell,
+) => string;
+
+/**
  * How a number tile writes its large value, and what that value is read against (the period
  * before): in full where its widget asks (`display.full`), else as a headline. In full is
  * `formatFull`: an amount with its cents, and a rate with the tenth its headline has, never the
  * whole percent of a cell, which says less than the headline does.
  */
-export const headlineWriterOf = (widget: { display?: unknown }) =>
+export const headlineWriterOf = (widget: { display?: unknown }): HeadlineWriter =>
 	displayOf("number", widget.display).full === true ? formatFull : formatHeadline;

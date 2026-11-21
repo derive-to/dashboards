@@ -40,18 +40,14 @@ export const column = z.looseObject({
 
 const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
 
+/** A time bucket's range, and the end a range leaves out of it, if any. */
+export const bucketRange = resolvedRange.extend({
+	partial: z.enum(["start", "end", "both"]).exactOptional(),
+});
+
 const timeAxis = z.looseObject({
 	grain,
-	buckets: z
-		.array(
-			z.looseObject({
-				label: z.string(),
-				from: z.string(),
-				to: z.string(),
-				partial: z.enum(["start", "end", "both"]).exactOptional(),
-			}),
-		)
-		.readonly(),
+	buckets: z.array(bucketRange.extend({ label: z.string() })).readonly(),
 }) satisfies z.ZodType<TimeAxis>;
 
 const boundFilter: z.ZodType<BoundFilter> = z.lazy(() =>

@@ -6,8 +6,16 @@ import { currencyOf, type Formats, MINUS, moneyOf, placesIn, writeStyled } from 
 // A number by what its column says of it: a percent, a duration, money or a plain number, in
 // full or as an axis tick. The digits are `digits.ts`'s, the sign `write.ts`'s.
 
-/** What a number's column says of how it is written. */
-export type NumberShape = Partial<Pick<ResultColumn, "format" | "unit" | "signed" | "fraction">>;
+/**
+ * What a number's column says of how it is written. A duration's `unit` is what its values
+ * count (seconds when left out, `microsecond` for an `elapsed`); `beside` is a value it is
+ * written next to, counted alike: a duration is then written in that value's unit, so a change
+ * reads "+0.8 days" beside "4.8 days", never "+19.2 hr", and an axis's ticks read in the one
+ * unit it steps in.
+ */
+export type NumberShape = Partial<Pick<ResultColumn, "format" | "unit" | "signed" | "fraction">> & {
+	beside?: number;
+};
 
 /** A number to write: a float, or an exact amount's decimal text. */
 export type NumberValue = number | { v: string };
@@ -65,6 +73,7 @@ function percentText(
 	return writeStyled(formats, style, shifted(digits, fraction));
 }
 
+/** The units a duration is written in, largest first, each in seconds. */
 const DURATION_UNITS = [
 	["day", 86_400],
 	["hour", 3600],
@@ -72,17 +81,37 @@ const DURATION_UNITS = [
 	["second", 1],
 ] as const;
 
-/** Seconds in the largest unit that keeps the value at one or more: 90 is "1.5 min". A tick keeps three figures (75 is "1.25 min"). */
+/** How many of what a duration's values count make a second: one, or a million microseconds. */
+const perSecond = (unit: string | undefined) => (unit === "microsecond" ? 1e6 : 1);
+
+/**
+ * The sizes of the units a duration is written in (a day, an hour, a minute, a second), largest
+ * first, counted as its values are; none for a value that is no duration. An axis steps in
+ * whole numbers of one of them.
+ */
+export function durationUnits(shape: NumberShape): readonly number[] | undefined {
+	if (shape.format !== "duration") return undefined;
+	const per = perSecond(shape.unit);
+	return DURATION_UNITS.map(([, seconds]) => seconds * per);
+}
+
+/**
+ * A duration in the largest unit that keeps it, or the value it is written beside, at one or
+ * more: 90 seconds is "1.5 min". A tick keeps three figures (75 seconds is "1.25 min"). A
+ * change has its sign (`signOf`).
+ */
 function durationText(
 	formats: Formats,
-	seconds: number,
-	how: { tick: boolean; sign?: Intl.NumberFormatOptions },
+	value: number,
+	at: { shape: NumberShape; tick: boolean },
 ): string {
-	const size = Math.abs(seconds);
-	const [unit, per] = DURATION_UNITS.find(([, n]) => size >= n) ?? ["second", 1];
-	const digits = how.tick ? tickDigits(seconds / per, 1, false) : digitsFor(seconds / per, 1);
+	const seconds = value / perSecond(at.shape.unit);
+	const size = Math.abs((at.shape.beside ?? value) / perSecond(at.shape.unit));
+	const [unit, length] = DURATION_UNITS.find(([, n]) => size >= n) ?? ["second", 1];
+	const count = seconds / length;
+	const digits = at.tick ? tickDigits(count, 1, false) : digitsFor(count, 1);
 	const style = { style: "unit" as const, unit, unitDisplay: "short" as const, ...digits };
-	return writeStyled(formats, { ...style, ...how.sign }, seconds / per);
+	return writeStyled(formats, { ...style, ...signOf(at.shape) }, count);
 }
 
 /**
@@ -125,9 +154,8 @@ export function textOf(value: NumberValue, shape: NumberShape, formats: Formats)
 	const plain = digitsOf(value);
 	if (plain === undefined) return NO_NUMBER;
 	if (shape.format === "percent") return percentText(formats, value, plain, shape);
-	const seconds = typeof value === "number" ? value : Number(value.v);
-	if (shape.format === "duration")
-		return durationText(formats, seconds, { tick: false, sign: signOf(shape) });
+	const count = typeof value === "number" ? value : Number(value.v);
+	if (shape.format === "duration") return durationText(formats, count, { shape, tick: false });
 	if (typeof value !== "number") return exactText(value.v, formats, shape);
 	const currency = currencyOf(shape.unit);
 	const digits = digitsFor(value, placesIn(formats, currency));
@@ -145,7 +173,7 @@ export function tickOf(value: number, shape: NumberShape, formats: Formats): str
 		const style = { style: "percent" as const, ...tickDigits(value, fraction ? 1 : 100, false) };
 		return writeStyled(formats, { ...style, ...sign }, shifted(plain, fraction));
 	}
-	if (shape.format === "duration") return durationText(formats, value, { tick: true, sign });
+	if (shape.format === "duration") return durationText(formats, value, { shape, tick: true });
 	const currency = currencyOf(shape.unit);
 	const digits = tickDigits(value, 1, currency !== undefined);
 	return writeStyled(formats, { ...digits, ...moneyOf(currency), ...sign }, value);

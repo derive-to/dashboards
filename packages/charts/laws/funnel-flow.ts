@@ -1,4 +1,4 @@
-import type { FunnelStep } from "../src/index";
+import type { FunnelStep, Value } from "../src/index";
 import { percentRead, worthFor, worthsIn } from "./scene-reads";
 
 // What must be true of the flow through a funnel, judged from the steps as they were given and
@@ -15,7 +15,7 @@ export type Flow = {
 };
 
 /** A step's value when it is one a count of people can be; null for a gap. */
-export const countOf = (step: FunnelStep | undefined): number | null => {
+export const countOf = (step: FunnelStep<Value> | undefined): number | null => {
 	const value = step?.value ?? null;
 	return value !== null && Number.isFinite(value) && value >= 0 ? value : null;
 };
@@ -40,7 +40,7 @@ const drops = (kept: number, came: number, writes: Writes) =>
 	kept < came && percentRead(kept / came) !== percentRead(1) && writes(kept) !== writes(came);
 
 /** How many steps from the first have values all above zero, each a share of the first that fits. */
-function reached(steps: readonly FunnelStep[]): number {
+function reached(steps: readonly FunnelStep<Value>[]): number {
 	const head = countOf(steps[0]);
 	const stops = steps.findIndex((step) => {
 		const value = countOf(step);
@@ -54,7 +54,7 @@ function reached(steps: readonly FunnelStep[]): number {
  * product of the rates up to it: what went on from each step to the next, multiplied, is the
  * share of the first that got that far. A rate or share not known is not a product: false.
  */
-export function chained(steps: readonly FunnelStep[], flow: Flow): boolean[] {
+export function chained(steps: readonly FunnelStep<Value>[], flow: Flow): boolean[] {
 	const out: boolean[] = [];
 	let product = 1;
 	for (const [i, step] of steps.slice(0, reached(steps)).entries()) {
@@ -74,7 +74,7 @@ export function chained(steps: readonly FunnelStep[], flow: Flow): boolean[] {
  * whole both above zero, the rate times the step before, and the share times the first step,
  * give the step's value back. Named "rate 3" or "share 3", by the step's place.
  */
-export function untied(steps: readonly FunnelStep[], flow: Flow): string[] {
+export function untied(steps: readonly FunnelStep<Value>[], flow: Flow): string[] {
 	const head = countOf(steps[0]);
 	return steps.flatMap((step, i) => {
 		const value = countOf(step);
@@ -101,7 +101,7 @@ export const negatives = (flow: Flow) =>
 	[...flow.rate, ...flow.share].filter((r): r is number => r !== null && r < 0);
 
 /** Every rate and share worked out at or across a gap: the gap's own, and the next step's rate. */
-export const acrossGaps = (steps: readonly FunnelStep[], flow: Flow) =>
+export const acrossGaps = (steps: readonly FunnelStep<Value>[], flow: Flow) =>
 	steps.flatMap((step, i) =>
 		countOf(step) === null
 			? [flow.share[i] ?? null, flow.rate[i] ?? null, flow.rate[i + 1] ?? null]
@@ -112,7 +112,7 @@ export const acrossGaps = (steps: readonly FunnelStep[], flow: Flow) =>
  * Every rate and share not known though both its values are above zero (and their ratio fits
  * in a float): the places of those steps.
  */
-export function unknown(steps: readonly FunnelStep[], flow: Flow): number[] {
+export function unknown(steps: readonly FunnelStep<Value>[], flow: Flow): number[] {
 	const head = countOf(steps[0]);
 	return steps.flatMap((step, i) => {
 		const value = countOf(step);
@@ -137,7 +137,7 @@ const everyRate = (whole: readonly number[]) =>
  * is known), some step is a drop, and no other drop's rate reads as the lowest's: of two that
  * read alike, a reader could not tell which lost more. Null when there is none.
  */
-export function lowestDrop(steps: readonly FunnelStep[], writes: Writes): number | null {
+export function lowestDrop(steps: readonly FunnelStep<Value>[], writes: Writes): number | null {
 	const whole = steps.flatMap((step) => countOf(step) ?? []);
 	if (steps.length < 3 || whole.length !== steps.length || !everyRate(whole)) return null;
 	const rates = whole.flatMap((c, i) => {
@@ -158,7 +158,11 @@ export function lowestDrop(steps: readonly FunnelStep[], writes: Writes): number
  * Every way a summary names the largest drop other than the law's `owed`: a drop named where
  * none is owed, or the one owed not named alone, "Largest drop: Visited to Trial, ".
  */
-export function dropMisnamed(summary: string, steps: readonly FunnelStep[], owed: number | null) {
+export function dropMisnamed(
+	summary: string,
+	steps: readonly FunnelStep<Value>[],
+	owed: number | null,
+) {
 	const count = summary.split("Largest drop: ").length - 1;
 	if (owed === null) return count === 0 ? [] : [summary];
 	const said = `Largest drop: ${String(steps[owed - 1]?.label)} to ${String(steps[owed]?.label)}, `;

@@ -127,6 +127,11 @@ describe("an answer as CSV", () => {
 			["Reason", "Sessions", "Revenue (USD)", "Wait (seconds)"],
 			["Pro", "1842", "9007199254740993.25", "0.1"],
 		]);
+		const elapsed = { ...wait, unit: "microsecond" };
+		expect(exportRows({ columns: [elapsed], rows: [[2_500_000]] }, ENGLISH)).toEqual([
+			["Wait (microseconds)"],
+			["2500000"],
+		]);
 	});
 
 	it("writes a percent in percent points with its sign, moving the point of one held as a fraction", () => {

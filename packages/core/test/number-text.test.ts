@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { numberWriters } from "../src/index";
+import { durationUnits, numberWriters } from "../src/index";
 
 // Hand-worked cases of the one writer of numbers (`src/format/`), beside its laws in
 // `laws/numbers.laws.test.ts`: the figures a person reads for percents, durations, tiny values,
@@ -78,6 +78,21 @@ describe("a number as text", () => {
 		expect(en.text({ v: "7200" }, duration)).toBe("2 hr");
 	});
 
+	it("reads a duration in the unit of the value it is written beside, and an elapsed's microseconds as seconds", () => {
+		const duration = { format: "duration" as const };
+		const days = (n: number) => n * 86_400;
+		// A change beside its value: "+0.8 days from 4 days", never "+19.2 hr".
+		expect(en.text(days(0.8), { ...duration, beside: days(4.8) })).toBe("0.8 days");
+		expect(en.tick(days(2), { ...duration, beside: days(14) })).toBe("2 days");
+		expect(en.tick(0, { ...duration, beside: 3600 })).toBe("0 hr");
+		const elapsed = { ...duration, unit: "microsecond" };
+		expect(en.text(90_000_000, elapsed)).toBe("1.5 min");
+		expect(en.text({ v: "7200000000" }, elapsed)).toBe("2 hr");
+		expect(durationUnits(elapsed)).toEqual([86_400e6, 3600e6, 60e6, 1e6]);
+		expect(durationUnits(duration)).toEqual([86_400, 3600, 60, 1]);
+		expect(durationUnits({})).toBeUndefined();
+	});
+
 	it("never writes a number that is not zero as zero: one too small for its places keeps its first two figures", () => {
 		expect(en.text(0.0004)).toBe("0.0004");
 		expect(en.text(-0.00123)).toBe("−0.0012");
@@ -131,6 +146,14 @@ describe("a number as text", () => {
 		expect(en.text({ v: "12345678901234567.89" }, { unit: "USD" })).toBe(
 			"$12,345,678,901,234,567.89",
 		);
+	});
+
+	it("writes money only for a currency: a unit of three capitals that is no currency (RPM, SKU) is no money", () => {
+		for (const unit of ["RPM", "SKU", "KWH"]) {
+			expect(en.text(1234.5, { unit })).toBe(en.text(1234.5));
+			expect(en.tick(1234.5, { unit })).toBe(en.tick(1234.5));
+		}
+		expect(en.text(1234.5, { unit: "EUR" })).toBe("€1,234.50");
 	});
 });
 

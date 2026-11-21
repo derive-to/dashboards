@@ -91,8 +91,9 @@ measures: {
   percentile or a ratio, which take only `none`, `PERCENTILE_MERGE` and `RATIO_MERGE`).
 - A measure can carry its own `where` filter, for example "failed jobs".
 - A measure over a column can carry a `unit` (`unit: "USD"`): a sum, a min, a max, an average
-  and a percentile. Every tile then writes its values as amounts ("$347.01"). A count and a
-  ratio have none.
+  and a percentile. Every tile then writes its values as amounts ("$347.01") when the unit is
+  an ISO 4217 currency code; any other unit ("RPM") writes no money. A count and a ratio have
+  none.
 - A measure can say which way is better, `better: "higher"` or `better: "lower"`, on any kind.
   A change of it against the period before is then drawn for the better or the worse: green
   and red, and said in words. More churn is worse, so a count of cancellations takes

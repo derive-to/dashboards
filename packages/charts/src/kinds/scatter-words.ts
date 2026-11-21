@@ -1,5 +1,6 @@
 import type { Measure } from "../data/types";
 import { counted, noValue, summary } from "../describe";
+import { lazyStop } from "../scene/lazy";
 import type { HoverStop } from "../scene/types";
 import type { Placed } from "./scatter-data";
 import type { ScatterDot } from "./scatter-layout";
@@ -99,15 +100,10 @@ export function stopOf(
 		r: dot.r,
 	});
 	const { size } = dot.point;
-	return {
-		key: dot.key,
-		x: dot.x,
-		y: dot.y,
-		title: dot.point.label,
-		items: [
-			item("x", at.x, dot.point.x),
-			item("y", at.y, dot.point.y),
-			...(at.size === undefined || size === undefined ? [] : [item("size", at.size, size)]),
-		],
-	};
+	// A dot's values are written when its stop is first read: piling 20,000 dots writes none.
+	return lazyStop({ key: dot.key, x: dot.x, y: dot.y, title: dot.point.label }, () => [
+		item("x", at.x, dot.point.x),
+		item("y", at.y, dot.point.y),
+		...(at.size === undefined || size === undefined ? [] : [item("size", at.size, size)]),
+	]);
 }

@@ -2,7 +2,7 @@ import type { DrillCrumb, DrillState } from "@derive-to/dashboards-core";
 import { type ComponentType, type KeyboardEvent, type ReactNode, useRef } from "react";
 import { useDashboards } from "../context";
 import { Tabs } from "./DrillTabs";
-import { Crumbs, crumbText, DrillHead, Value } from "./Header";
+import { Crumbs, crumbText, DrillHead, pathPeriod, Value } from "./Header";
 import type { ItemOptions } from "./Items";
 import { Main, SeeRows } from "./PanelBody";
 import { useFocusReturn, usePanelLandmark, usePeek } from "./panel-focus";
@@ -89,6 +89,7 @@ function PanelHead({ d, title, close }: { d: DrillController; title: string; clo
 			{d.summary === undefined || comparison ? null : (
 				<Value
 					summary={d.summary}
+					period={pathPeriod(d.path)}
 					parent={parentText(parent, title, (c) => crumbText(c, format, zone))}
 					onRefresh={d.retry}
 				/>

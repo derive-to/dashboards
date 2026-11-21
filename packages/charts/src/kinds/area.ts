@@ -1,14 +1,15 @@
-import { checkInput, cleanTable } from "../data/clean";
+import { checkInput, cleanTable, HEADER, keysOf, NOTES } from "../data/clean";
 import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
-import type { Env, Header, TimeTable, Value } from "../data/types";
+import type { Env, Header, TimeTable, Value, ValueIn } from "../data/types";
 import { stackOf } from "../layout/stack";
 import type { Scene } from "../scene/types";
 import { paintsOf } from "../theme";
 import { bandsIn } from "./area-marks";
-import { columnChart } from "./columns";
+import { type ColumnOptions, columnChart } from "./columns";
 import { type LineOptions, lineChart } from "./line";
 import {
 	type Curve,
+	inFirstUnit,
 	type Naming,
 	namingOf,
 	reachEnd,
@@ -37,6 +38,12 @@ function asLines(options: AreaOptions): LineOptions {
 	return rest;
 }
 
+/** The options a column chart shares with this one: columns have no curve. */
+function asColumns(options: AreaOptions): ColumnOptions {
+	const { curve: _curve, ...rest } = options;
+	return rest;
+}
+
 /** Whether some values lie above zero and some below. */
 const crossesZero = (values: readonly Value[]) =>
 	values.some((v) => v !== null && v > 0) && values.some((v) => v !== null && v < 0);
@@ -48,31 +55,27 @@ const crossesZero = (values: readonly Value[]) =>
  * the others, and no band's height would be its value. A host that names the picture (a
  * caption, a legend) asks this, so it names what is drawn.
  */
-export function areaDraws(given: TimeTable): "area" | "lines" | "columns" {
+export function areaDraws(given: TimeTable<ValueIn>): "area" | "lines" | "columns" {
 	const table = cleanTable(given);
 	if (!addsUp(table.series)) return "lines";
 	const columns = table.x.buckets.length < 2 || table.series.some((s) => crossesZero(s.values));
 	return columns ? "columns" : "area";
 }
 
+/** The keys areaChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<AreaOptions>({ ...HEADER, ...NOTES, arrange: true, curve: true, naming: true });
+
 /** A stacked area chart of series over time. */
-export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Scene {
-	checkInput({ what: "table", data: given }, options, env);
+export function areaChart(given: TimeTable<ValueIn>, options: AreaOptions, env: Env): Scene {
+	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
 	const table = cleanTable(given);
 	const draws = areaDraws(table);
 	if (draws === "lines") return lineChart(table, asLines(options), env);
-	if (draws === "columns")
-		return columnChart(
-			table,
-			{
-				...asLines(options),
-				...(options.arrange === undefined ? {} : { arrange: options.arrange }),
-			},
-			env,
-		);
+	if (draws === "columns") return columnChart(table, asColumns(options), env);
+	const { left, ...inUnit } = inFirstUnit(table);
 	const places = table.x.buckets.length;
 	// Other is the last band, on top of the stack.
-	const ordered = stackOrder(table.series);
+	const ordered = stackOrder(inUnit.table.series);
 	const share = options.arrange === "share";
 	const series = share ? asShares(ordered, places, env.locale) : ordered;
 	const paints = paintsOf(series);
@@ -80,10 +83,12 @@ export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Sce
 	const stack = stackOf(
 		series.map((one) => one.values),
 		places,
+		"zero",
 	);
 	return timeChart(
 		{
 			what: "Stacked area chart",
+			left,
 			table: { x: table.x, series },
 			header: options,
 			// Shares are read against shares: a level past the whole has no place on their scale.
@@ -99,6 +104,7 @@ export function areaChart(given: TimeTable, options: AreaOptions, env: Env): Sce
 			values: stack.reach,
 			zero: "always",
 			bands: false,
+			stacked: true,
 		},
 		env,
 		(frame) => bandsIn(frame, { series, stack }, { paints, curve: options.curve ?? "straight" }),

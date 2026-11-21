@@ -43,9 +43,9 @@ run(
 const exports = exportsOf(
 	JSON.parse(readFileSync(join(dir, "node_modules/derive-dashboards/package.json"), "utf8")),
 );
-// `/testing` needs vitest (an optional peer); the stylesheet and the manifest are not modules.
+// `/testing` needs vitest (an optional peer); stylesheets, the manifest and llms.txt are not modules.
 const subpaths = Object.keys(exports).filter(
-	(p) => !p.endsWith(".css") && p !== "./package.json" && p !== "./testing",
+	(p) => !p.endsWith(".css") && !p.endsWith(".txt") && p !== "./package.json" && p !== "./testing",
 );
 const SHEETS = [
 	"react/theme",

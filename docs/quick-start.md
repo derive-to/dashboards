@@ -129,16 +129,17 @@ lacks, a lock or filter member it lacks, a query time that is not a time dimensi
 entry for a widget the document does not have, or a widget kind no renderer draws, does not
 compile. (`CodeDashboard<typeof model>["document"]`
 is the same type, for a document you annotate instead.) A widget kind of your own renderer goes
-in `widgetKinds` on `deriveDashboards`; any other kind stops the server at start, naming the
-kinds there are, rather than drawing as a table.
+in `widgetKinds`, on `deriveDashboards` and as `defineDashboard`'s third argument
+(`defineDashboard(model, document, { widgetKinds: ["gauge"] })`); any other kind stops the
+server at start, naming the kinds there are, rather than drawing as a table.
 
 A query in a dashboard names its measures and dimensions with any ids (`"r"` here); a free
 query from the builder or `/query/run` names them by position: `m1`, `m2`… `d1`, `d2`… `c1`… (the second dimension is `d2`). `dashboards_query` also takes any ids an agent gives, or none, and renumbers them by position. A document that does
 not fit the schema stops the server at start, with every problem named: a key it does not have, at
 any depth, is one (a `lock` at the root rather than in `scope` says `Unknown key "lock"`, and
 `scope.locks` says `Did you mean "lock"?`), so a misplaced lock never leaves a dashboard unlocked.
-A widget's `display` options are the renderer's, and a plugin's data goes in `ext`; both keep
-keys of their own. A member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards/` has fuller ones: filters, groups, shares, every chart kind.
+A widget's `display` takes the options its kind lists (a kind of your own keeps any), and a
+plugin's data goes in `ext`, which keeps keys of its own. A member the model lacks is refused when its tile runs, with the member named. `examples/acme/src/dashboards/` has fuller ones: filters, groups, shares, every chart kind.
 
 ## 4. Mount the handler
 

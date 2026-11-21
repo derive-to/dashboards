@@ -68,10 +68,11 @@ type LockFor<M extends Model> = {
 	};
 }[SourceNameOf<M>];
 
+/** A relative range as it may be written: its `includeCurrent` defaults to false. */
+type RelativeWritten = Omit<RelativeRange, "includeCurrent"> & { includeCurrent?: boolean };
+
 /** A range as it may be written: a relative one's `includeCurrent` defaults to false. */
-type RangeWritten =
-	| ExplicitRange
-	| (Omit<RelativeRange, "includeCurrent"> & { includeCurrent?: boolean });
+type RangeWritten = ExplicitRange | RelativeWritten;
 
 /** A stored query on one source of the model, naming only that source's members. */
 type StoredQueryFor<M extends Model> = {
@@ -152,8 +153,22 @@ type FilterFields<M extends Model> = {
 	};
 }[DimensionValueType];
 
-/** A control; a filter control names a dimension of the model, and the same field on other sources. */
-type ControlFor<M extends Model> = Control extends infer C
+/** A control as it may be written: a date range's presets and bounds may leave `includeCurrent` out, as a query's range may. */
+type ControlWritten = Control extends infer C
+	? C extends { kind: "date_range" }
+		? Omit<C, "presets" | "min" | "max"> & {
+				presets: readonly RelativeWritten[];
+				min?: RangeWritten;
+				max?: RangeWritten;
+			}
+		: C
+	: never;
+
+/**
+ * A control as it may be written; a filter control names a dimension of the model, and the same
+ * field on other sources.
+ */
+type ControlFor<M extends Model> = ControlWritten extends infer C
 	? C extends { kind: "filter" }
 		? Omit<C, "member" | "also"> & FilterFields<M>
 		: C
@@ -191,7 +206,7 @@ type TypedDoc<M extends Model, K extends string, W extends string = string> = Wr
 type WideDoc = Written & {
 	tabs?: Doc["tabs"];
 	widgets: Record<string, Omit<Widget, "queries"> & { queries: Record<string, WideQuery> }>;
-	controls?: Doc["controls"];
+	controls?: readonly ControlWritten[];
 	scope?: Omit<Scope, "bySource" | "dateRange"> & {
 		bySource?: Scope["bySource"];
 		dateRange?: RangeWritten;
@@ -226,13 +241,16 @@ export type CodeDashboard<
 /**
  * A dashboard document typed by the model, so a misspelt source, member, time dimension, lock
  * member, widget kind or layout entry does not compile. Kinds besides the library's are named as
- * the second type argument: `defineDashboard<typeof model, "gauge">(model, {...})` (then the
- * layout is checked when the server starts).
+ * on the server: `defineDashboard(model, {...}, { widgetKinds: ["gauge"] })`.
  */
 export function defineDashboard<
 	M extends Model,
-	K extends string = never,
+	const K extends string = never,
 	W extends string = string,
->(_model: M, document: DashboardDoc<M, NoInfer<K>, W>): DashboardDoc<M, K> {
+>(
+	_model: M,
+	document: DashboardDoc<M, NoInfer<K>, W>,
+	_kinds?: { widgetKinds: readonly K[] },
+): DashboardDoc<M, K> {
 	return document;
 }

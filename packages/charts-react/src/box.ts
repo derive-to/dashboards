@@ -39,6 +39,16 @@ function fittedOf(props: ChartProps, asked: number | undefined): number | undefi
 }
 
 /**
+ * The least height of a chart of rows' stage: the height that draws every row where a stylesheet
+ * lets the chart grow (`--dd-chart-grow: 1`, as the theme sets on a dashboard's tile on a phone),
+ * else none.
+ */
+const grownOf = (scene: Scene | undefined) =>
+	scene?.wants === undefined
+		? {}
+		: { minHeight: `calc(var(--dd-chart-grow, 0) * ${String(scene.wants)}px)` };
+
+/**
  * The stage, of a fixed height when one is given or asked for: the picture's own, not shared
  * with what is under it. A height the picture asks for stops at the most a tile grows.
  */
@@ -46,7 +56,10 @@ export function stageOf(
 	props: ChartProps,
 	at: { scene: Scene | undefined; asked: number | undefined },
 ) {
-	const stage = (at.scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE;
+	const stage = {
+		...((at.scene?.hover?.stops.length ?? 0) > 0 ? SCRUBBED : STAGE),
+		...grownOf(at.scene),
+	};
 	if (props.height !== undefined) return { ...stage, flex: "none", height: props.height };
 	const fitted = fittedOf(props, at.asked);
 	if (fitted === undefined) return stage;
@@ -54,13 +67,23 @@ export function stageOf(
 }
 
 /**
+ * How the box says what sizes it: `data-fit` when it is as tall as its picture asks, and
+ * `data-rows` when it is a chart of rows with a height of its own (`Scene.wants`), which a
+ * stylesheet sizes its box to.
+ */
+const sizedBy = (fitted: number | undefined, said: Scene | undefined) => ({
+	"data-fit": fitted === undefined ? undefined : "content",
+	"data-rows": said?.wants === undefined ? undefined : true,
+});
+
+/**
  * The chart's box, named as the theme names a chart (`dd-chart`): named by the summary,
  * described by how to move through its values that open when some do, one tab stop when it has
  * stops to move through. Its stage has its height before anything is drawn in it, so the page
  * does not jump. It is marked drillable as the theme marks a chart (`data-drillable`: some value of it
- * opens), and `data-opens` while the value the lit stop means opens. It is a column: the
- * stage, then what is shown under it (a tile's note), and in a column of its own it takes the
- * room left.
+ * opens), and `data-opens` while the value the lit stop means opens; `data-rows` when it is a
+ * chart of rows, with a height of its own to be sized to. It is a column: the stage, then what
+ * is shown under it (a tile's note), and in a column of its own it takes the room left.
  */
 export function boxOf(at: {
 	props: ChartProps;
@@ -82,7 +105,7 @@ export function boxOf(at: {
 		tabIndex: stops > 0 ? 0 : undefined,
 		"data-drillable": at.drillable,
 		"data-opens": at.open,
-		"data-fit": fitted === undefined ? undefined : "content",
+		...sizedBy(fitted, at.said),
 		style: {
 			position: "relative" as const,
 			display: "flex",

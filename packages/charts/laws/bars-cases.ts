@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { type BarOptions, type BarRow, keyOf } from "../src/index";
+import { type BarOptions, type BarRow, keyOf, type Value } from "../src/index";
 import {
 	anySlots,
 	colors,
@@ -19,7 +19,7 @@ import {
 // header, with some rows in focus and any palette place for the chart.
 
 /** Rows as a host sends them. */
-const rows: fc.Arbitrary<BarRow[]> = keyed(
+const rows: fc.Arbitrary<BarRow<Value>[]> = keyed(
 	rowsOf(
 		fc.record(
 			{
@@ -37,7 +37,7 @@ const rows: fc.Arbitrary<BarRow[]> = keyed(
 );
 
 /** A row with every number that is not finite taken as missing. */
-export const settledRow = ({ against, ...row }: BarRow): BarRow => ({
+export const settledRow = ({ against, ...row }: BarRow<Value>): BarRow<Value> => ({
 	...row,
 	value: settled(row.value),
 	...(against === undefined || settled(against) === null ? {} : { against }),
@@ -68,7 +68,7 @@ export const bars = fc
  * The rows each with a key of its own, and the options with the same rows in focus: so each bar
  * is paired with one row.
  */
-export function rekeyed(given: readonly BarRow[], options: BarOptions) {
+export function rekeyed(given: readonly BarRow<Value>[], options: BarOptions) {
 	const pairs = given.map((row, i) => ({ row, own: { ...row, key: `#${String(i)}` } }));
 	const { focus, ...rest } = options;
 	const kept = pairs.filter(({ row }) => focus?.includes(keyOf(row)) === true);
@@ -84,7 +84,7 @@ export function rekeyed(given: readonly BarRow[], options: BarOptions) {
  * place goes by the order the chart ranks them in, which a law of colours does not know; two
  * slots a palette apart still meet.
  */
-export function apartSlots(given: readonly BarRow[]): BarRow[] {
+export function apartSlots(given: readonly BarRow<Value>[]): BarRow<Value>[] {
 	const seen = new Set<number>();
 	return given.map(({ slot, ...row }) => {
 		const read = slot !== undefined && Number.isNaN(slot) ? 0 : slot;

@@ -3,12 +3,15 @@ import { parseExact } from "../../exact/decimal";
 import type { Cell } from "../../query/types";
 import { cellOf, exactNum } from "../../result/number";
 import type { Primitive } from "../../types/primitives";
+import { wholeNumber } from "../../value/stored";
 import { nanRefusal } from "../nan";
 import type { HostCell } from "./request";
 
 /** A host's answer that does not keep the contract: a bug in the host, not a refusal. */
 function wrong(what: string, cell: HostCell | undefined): never {
-	const shown = typeof cell === "bigint" ? cell.toString() : JSON.stringify(cell ?? null);
+	// A bigint, NaN or an infinity as itself: JSON writes the last three as null.
+	const plain = typeof cell === "bigint" || typeof cell === "number";
+	const shown = plain ? String(cell) : JSON.stringify(cell ?? null);
 	throw new EngineError(
 		"ANSWER_INVALID",
 		`The custom source answered ${shown} where ${what} was expected.`,
@@ -40,22 +43,17 @@ const inner = (cell: HostCell | undefined) =>
 	typeof cell === "object" && cell !== null ? cell.v : cell;
 
 /** A count: a whole number as a number, digit text, a bigint or an `int` cell. */
-export function intOf(cell: HostCell | undefined): bigint {
-	const v = inner(cell);
-	if (typeof v === "bigint") return v;
-	if (typeof v === "number" && Number.isSafeInteger(v)) return BigInt(v);
-	if (typeof v === "string" && /^-?\d+$/u.test(v)) return BigInt(v);
-	return wrong("a whole number", cell);
-}
+export const intOf = (cell: HostCell | undefined): bigint =>
+	wholeNumber(inner(cell)) ?? wrong("a whole number", cell);
 
 /** An exact number as minor units at `scale`, or null; the text NaN is a stored NaN. */
 export function exactOf(cell: HostCell | undefined, scale: number): bigint | null {
 	const v = inner(cell);
 	if (v === null || v === undefined) return null;
 	if (v === "NaN") throw nanRefusal();
-	if (typeof v === "bigint") return v * 10n ** BigInt(scale);
-	const text = typeof v === "number" && Number.isSafeInteger(v) ? String(v) : v;
-	const minor = typeof text === "string" ? parseExact(text, scale) : undefined;
+	const whole = wholeNumber(v);
+	if (whole !== undefined) return whole * 10n ** BigInt(scale);
+	const minor = typeof v === "string" ? parseExact(v, scale) : undefined;
 	return minor ?? wrong(`a decimal with at most ${scale} places`, cell);
 }
 
@@ -94,7 +92,7 @@ function rest(
 /** A count of rows: the rows left out are counted by difference. */
 export const countLess: Less = (whole, kept) => ({
 	t: "int",
-	v: rest((c) => intOf(c ?? 0), whole, kept, 0).toString(),
+	v: rest(intOf, whole, kept, 0).toString(),
 });
 
 /**
@@ -105,7 +103,7 @@ export const countLess: Less = (whole, kept) => ({
 export const sumLess =
 	(scale: number): Less =>
 	(whole, kept) => {
-		if (rest((c) => intOf(c ?? 0), whole, kept, 1) === 0n) return null;
+		if (rest(intOf, whole, kept, 1) === 0n) return null;
 		return cellOf(
 			exactNum(
 				rest((c) => exactOf(c, scale) ?? 0n, whole, kept, 0),

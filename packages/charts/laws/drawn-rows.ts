@@ -6,7 +6,9 @@ import {
 	type Measure,
 	pairKey,
 	type Scene,
+	type Value,
 } from "../src/index";
+import { MARK } from "../src/theme";
 import { settled } from "./arbitraries";
 import { noZero, owed, reach } from "./drawn";
 import { LEAST_BAR, lengthsOff, shownRows } from "./row-bars";
@@ -22,12 +24,12 @@ import { barsFromZero } from "./scene-reads";
  * Rows in the order a chart of ranked bars draws them, worked out apart from the chart: Other
  * last; by value, largest first and rows with none after them, or as given; ties as given.
  */
-function asRanked(rows: readonly BarRow[], sort: BarSort): BarRow[] {
-	const group = (row: BarRow) => {
+function asRanked(rows: readonly BarRow<Value>[], sort: BarSort): BarRow<Value>[] {
+	const group = (row: BarRow<Value>) => {
 		if (row.other === true) return 2;
 		return sort === "value" && settled(row.value) === null ? 1 : 0;
 	};
-	const size = (row: BarRow) => (sort === "value" ? (settled(row.value) ?? 0) : 0);
+	const size = (row: BarRow<Value>) => (sort === "value" ? (settled(row.value) ?? 0) : 0);
 	return rows.toSorted((a, b) => group(a) - group(b) || size(b) - size(a));
 }
 
@@ -42,7 +44,7 @@ function asRanked(rows: readonly BarRow[], sort: BarSort): BarRow[] {
  */
 export function barsOffData(
 	scene: Scene,
-	rows: readonly BarRow[],
+	rows: readonly BarRow<Value>[],
 	reads: Measure,
 	sort: BarSort = "value",
 ): string[] {
@@ -62,8 +64,14 @@ export function barsOffData(
 	return [...shown.astray, ...read.adrift, ...lengthsOff(read.marks, data, { values, reads })];
 }
 
+/**
+ * A cell's shade as its strength says it: the strength past the palest, eased back
+ * (`MARK.heatEase`), which is on one scale with the values.
+ */
+const shadeAt = (opacity: number) => Math.max(0, opacity - MARK.palest) ** (1 / MARK.heatEase);
+
 /** A grid's cells: deeper for a higher value, and each in its row and its column, in order. */
-export function cellsOffData(scene: Scene, data: GridData): string[] {
+export function cellsOffData(scene: Scene, data: GridData<Value>): string[] {
 	const cells = of(scene, "cell", "rect");
 	// A grid shows the first rows that fit, each named: every value in them is owed a cell.
 	const names = of(scene, "name", "text").map((name) => name.key ?? "");
@@ -87,7 +95,7 @@ export function cellsOffData(scene: Scene, data: GridData): string[] {
 	return [
 		...shown.astray,
 		...along(
-			(cell) => cell.opacity ?? 1,
+			(cell) => shadeAt(cell.opacity ?? 1),
 			(d) => d.value,
 			reach(data.values.flat(), { zero: false }),
 		),
@@ -108,7 +116,7 @@ export function cellsOffData(scene: Scene, data: GridData): string[] {
  * data given; and none for a place that has one. An outline is how an empty cell is told from
  * a low value, so one too few, one too many and one on a value are each a fault.
  */
-export function outlinesOff(scene: Scene, data: GridData): string[] {
+export function outlinesOff(scene: Scene, data: GridData<Value>): string[] {
 	const names = of(scene, "name", "text").map((name) => name.key ?? "");
 	const rows = shownRows(data.rows, scene, names).rows;
 	const empty = rows.flatMap((row, r) =>

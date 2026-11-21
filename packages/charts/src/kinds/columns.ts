@@ -1,6 +1,6 @@
-import { checkInput, cleanTable } from "../data/clean";
+import { checkInput, cleanTable, HEADER, keysOf, NOTES } from "../data/clean";
 import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
-import type { Env, Header, Series, TimeTable } from "../data/types";
+import type { Env, Header, Series, TimeTable, ValueIn } from "../data/types";
 import { columnWidth } from "../marks/budget";
 import type { Scene } from "../scene/types";
 import { paintsOf } from "../theme";
@@ -11,6 +11,7 @@ import { mergedWords } from "./columns-words";
 import {
 	framedChart,
 	framedOf,
+	inFirstUnit,
 	type Naming,
 	namingOf,
 	reachEnd,
@@ -56,15 +57,19 @@ function arranged(table: TimeTable, options: ColumnOptions, env: Env): Arranged 
 const neededOf = (shape: Arranged) =>
 	Math.max(shape.stack ? 1 : shape.series.length, columnWidth(shape.series.length, FILL));
 
+/** The keys columnChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<ColumnOptions>({ ...HEADER, ...NOTES, arrange: true, naming: true });
+
 /** A column chart of series over time. */
-export function columnChart(given: TimeTable, options: ColumnOptions, env: Env): Scene {
-	checkInput({ what: "table", data: given }, options, env);
-	const table = cleanTable(given);
+export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, env: Env): Scene {
+	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
+	const { table, left: otherUnit } = inFirstUnit(cleanTable(given));
 	const shape = arranged(table, options, env);
 	const paints = paintsOf(shape.series);
 	const count = shape.series.length;
 	const base: Omit<TimePlan, "values"> = {
 		what: "Column chart",
+		left: otherUnit,
 		table: { x: table.x, series: shape.series },
 		header: options,
 		// Shares are read against shares: a level past the whole has no place on their scale.
@@ -83,6 +88,7 @@ export function columnChart(given: TimeTable, options: ColumnOptions, env: Env):
 		}),
 		zero: "always",
 		bands: true,
+		stacked: shape.stack,
 	};
 	// Each way of drawing the buckets in columns is averaged and stacked once: the axis that
 	// frames it and the marks drawn in that frame read the same columns.

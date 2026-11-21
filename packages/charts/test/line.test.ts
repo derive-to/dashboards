@@ -41,6 +41,43 @@ describe("a period still running", () => {
 		expect(stopsOf(scene).map((s) => s.note)).toEqual([undefined, undefined, undefined, "so far"]);
 		expect(scene.summary).toContain("went from $10 to $12 so far");
 	});
+
+	it("says so far beside each name's last value, which is not final", () => {
+		const two = lineChart(
+			table(
+				[
+					[10, 20, 30, 12],
+					[5, 6, 7, 1],
+				],
+				{ running: true },
+			),
+			{},
+			env,
+		);
+		expect(texts(two, "end-label").filter((text) => text.endsWith(" so far"))).toHaveLength(2);
+		const whole = lineChart(
+			table([
+				[10, 20, 30, 12],
+				[5, 6, 7, 1],
+			]),
+			{},
+			env,
+		);
+		expect(texts(whole, "end-label").some((text) => text.includes("so far"))).toBe(false);
+	});
+
+	it("says so far in the legend that names the series when the chart is too narrow for names at the ends", () => {
+		const values = [
+			[10, 20, 30, 12],
+			[5, 6, 7, 1],
+		];
+		const narrow = sized(360, 240);
+		const two = lineChart(table(values, { running: true }), {}, narrow);
+		expect(count(two, "end-label")).toBe(0);
+		expect(texts(two, "legend").filter((text) => text.endsWith(" so far"))).toHaveLength(2);
+		const whole = lineChart(table(values), {}, narrow);
+		expect(texts(whole, "legend").some((text) => text.includes("so far"))).toBe(false);
+	});
 });
 
 describe("a period the data starts part of the way into", () => {
@@ -134,7 +171,8 @@ describe("names", () => {
 		]);
 		const scene = chart(two, { naming: "legend" }, env);
 		expect(of(scene, "legend", shape)).toHaveLength(2);
-		expect(texts(scene, "legend")).toEqual(["Series 1", "Series 2"]);
+		// A stack of columns is named from its top down, as it reads; lines in the order given.
+		expect(texts(scene, "legend").toSorted()).toEqual(["Series 1", "Series 2"]);
 	});
 
 	it("in a legend held to two rows name the first that fit and count the rest", () => {

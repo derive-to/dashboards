@@ -1,7 +1,9 @@
 import type { DrillAnswer, DrillState, DrillView } from "@derive-to/dashboards-core";
 import {
+	bucketWithin,
 	type DrillCrumb,
 	type DrillStep,
+	type ResolvedRange,
 	resultColumns,
 	type Selection,
 } from "@derive-to/dashboards-core";
@@ -33,15 +35,19 @@ export function groupCrumb(fields: readonly Pick<DrillCrumb, "label" | "value">[
 	};
 }
 
-/** One step as a breadcrumb: its fields and its values; a time point with its grain. */
-function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
+/**
+ * One step as a breadcrumb: its fields and its values; a time point with its grain and the part
+ * of it the window reads (`range`), so the panel says "so far" of a week still running.
+ */
+function crumbOf(o: Opened, step: DrillStep, range: ResolvedRange | undefined): DrillCrumb {
 	if ("bucket" in step) {
-		const { member, from, grain } = step.bucket;
+		const { member, from, to, grain } = step.bucket;
 		return {
 			label: fieldLabel(o, member),
 			value: from,
 			kind: "time",
 			...(grain === undefined ? {} : { grain }),
+			bucket: bucketWithin({ from, to }, range),
 		};
 	}
 	if ("other" in step)
@@ -71,9 +77,13 @@ export function selectionOf(steps: readonly DrillCrumb[]): DrillCrumb {
 	return { label: shown.map((p) => p.label).join(" · "), value: null, kind: "group", parts };
 }
 
-/** One selection as a breadcrumb, marked when it is of the period before. */
+/**
+ * One selection as a breadcrumb, marked when it is of the period before. A time step reads the
+ * part of its bucket that selection's own window covers.
+ */
 function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
-	const crumb = selectionOf(selection.steps.map((step) => crumbOf(o, step)));
+	const range = selection.previous === true ? o.pinned.compare : o.pinned.range;
+	const crumb = selectionOf(selection.steps.map((step) => crumbOf(o, step, range)));
 	return selection.previous === true ? { ...crumb, previous: true } : crumb;
 }
 

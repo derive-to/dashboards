@@ -55,7 +55,7 @@ const COURSE = [10, 12, 15, 9];
 const HISTOGRAM = [1, 2, 2, 3, 3, 3, 4, 8, null];
 
 /** A waterfall's step to a value from the one before: the opening total when there is none before. */
-function step(value: Value, before: Value | undefined): WaterfallStep {
+function step(value: Value, before: Value | undefined): WaterfallStep<Value> {
 	if (before === undefined) return { label: "Start", value, kind: "total" };
 	const change = value === null || before === null ? null : value - before;
 	return { label: `To ${String(value)}`, value: change };
@@ -94,7 +94,7 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 		empty: (e) => courseChart(months([[]]), {}, e),
 		from: (values, of, e) => courseChart(months([values], { measure: of }), {}, e),
 	},
-	"ranked bars": rowKind<BarRow>(
+	"ranked bars": rowKind<BarRow<Value>>(
 		(rows, e, of = revenue, h = HEADER) =>
 			barChart(rows, { ...h, measure: of, againstLabel: "all plans" }, e),
 		[
@@ -152,7 +152,7 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 		from: (values, of, e) =>
 			gridChart(grid([{ label: "Jan" }], [values]), { ...HEADER, measure: of }, e),
 	},
-	dumbbell: rowKind<DumbbellRow>(
+	dumbbell: rowKind<DumbbellRow<Value>>(
 		(rows, e, of = revenue, h = HEADER) => dumbbellChart(rows, { ...h, ...ends, measure: of }, e),
 		[
 			{ label: "Pro", from: 20, to: 30 },
@@ -169,7 +169,7 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 			}),
 		},
 	),
-	funnel: rowKind<FunnelStep>(
+	funnel: rowKind<FunnelStep<Value>>(
 		(rows, e, of = revenue, h = HEADER) => funnelChart(rows, { ...h, measure: of }, e),
 		[
 			{ label: "Visited", value: 1000 },
@@ -181,7 +181,7 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 			make: (value, i) => ({ label: name(i), value }),
 		},
 	),
-	waterfall: rowKind<WaterfallStep>(
+	waterfall: rowKind<WaterfallStep<Value>>(
 		(rows, e, of = revenue, h = HEADER) => waterfallChart(rows, { ...h, measure: of }, e),
 		[
 			{ label: "Start", value: 100, kind: "total" },
@@ -200,7 +200,7 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 		empty: (e) => histogramChart([], { ...HEADER, measure: revenue }, e),
 		from: (values, of, e) => histogramChart(values, { ...HEADER, measure: of }, e),
 	},
-	scatter: rowKind<ScatterPoint>(
+	scatter: rowKind<ScatterPoint<Value>>(
 		(points, e, of = revenue, h = HEADER) =>
 			scatterChart(
 				points,

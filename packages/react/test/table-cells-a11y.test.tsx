@@ -90,3 +90,22 @@ describe("a drillable table", () => {
 		expect(opened).toHaveLength(2);
 	});
 });
+
+describe("a total row's mark", () => {
+	it("says Total once, not once for each group it folds", () => {
+		const columns = [
+			{ id: "d0", role: "dimension", label: "Team", type: "string", member: "task.team" },
+			...twoLines.columns,
+		] as const;
+		const total = { mark: "all" } as const;
+		const drill = tileDrill({
+			answer: { ...twoLines, columns, rows: [[total, total, 20, 1]] },
+			format: { messages: ENGLISH, locale: "en-US" },
+			origin: { kind: "dashboard", dashboardId: "d", widgetId: "share", picks: {} },
+			onDrill: () => {},
+		});
+		expect(drill?.props(0, "c1")?.["aria-label"]).toBe(
+			"Total, Share 100%. Open what is behind it.",
+		);
+	});
+});

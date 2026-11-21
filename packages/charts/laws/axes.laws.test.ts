@@ -144,6 +144,20 @@ describe("the value axis", () => {
 		);
 	});
 
+	/**
+	 * Law: the axis covers the data with a labelled top. Its top is a tick, so the highest line
+	 * a reader can read across to has a number, and no value peaks above the last number named.
+	 */
+	it("ends at its highest tick, at or above every value", () => {
+		fc.assert(
+			fc.property(values, counts, zeros, (given, count, zero) => {
+				fc.pre(given.every((v) => Number.isFinite(v)));
+				const axis = valueAxis(given, { zero, count, reads: undefined });
+				expect(axis.ticks.at(-1)).toBe(axis.max);
+			}),
+		);
+	});
+
 	it("names zero wherever it reaches both sides of it, however few ticks it has room for", () => {
 		fc.assert(
 			fc.property(values, counts, zeros, (given, count, zero) => {
@@ -190,6 +204,29 @@ describe("the value axis", () => {
 					const axis = valueAxis(given, { zero, count, reads: { whole: true } });
 					for (const tick of axis.ticks) expect(Number.isInteger(tick)).toBe(true);
 					expect(axis.ticks.length).toBeLessThanOrEqual(count + 1);
+				},
+			),
+		);
+	});
+
+	it("steps a duration in whole numbers of the one unit it names, for any span from a second to years", () => {
+		const units = [86_400, 3600, 60, 1];
+		fc.assert(
+			fc.property(
+				fc.array(fc.double({ min: 0, max: 3e7, noNaN: true }), { minLength: 1, maxLength: 20 }),
+				counts,
+				zeros,
+				(given, count, zero) => {
+					fc.pre(Math.max(...given) - Math.min(...given) >= 10);
+					const axis = valueAxis(given, { zero, count, reads: { units } });
+					expect(units).toContain(axis.unit);
+					const unit = axis.unit ?? 1;
+					for (const tick of axis.ticks)
+						expect(Math.abs(tick / unit - Math.round(tick / unit))).toBeLessThan(1e-9);
+					for (const value of given) {
+						expect(value).toBeGreaterThanOrEqual(axis.min);
+						expect(value).toBeLessThanOrEqual(axis.max);
+					}
 				},
 			),
 		);

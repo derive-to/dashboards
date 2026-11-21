@@ -1,6 +1,5 @@
-import { isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import { cellDigits, isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import { plotValue } from "../format";
-import { exactDigits } from "./exact";
 
 // What a bar or a shade in a table's cell is measured against, and which rows and columns take
 // one. A bar says how a value stands beside the others of its column, so it is measured against
@@ -18,7 +17,7 @@ const wholeOf = (column: ResultColumn) => (column.fraction === true ? 1 : 100);
 
 /** A cell's size as a float: nothing for a cell with no number, infinite for an exact amount past what a float holds. */
 const sizeOf = (cell: ResultCell) => {
-	const digits = exactDigits(cell);
+	const digits = cellDigits(cell);
 	return Math.abs(digits === undefined ? (numberOf(cell) ?? 0) : Number(digits));
 };
 

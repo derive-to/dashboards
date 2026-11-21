@@ -5,10 +5,9 @@
 Fixes from the 20 Nov audit.
 
 Breaking:
-- `derive-dashboards/core`: `MICROS_PER_SECOND`, `MICROS_PER_HOUR`, `MICROS_PER_DAY` and `Micros` are `bigint`.
-- `derive-dashboards/core`: `bucketLabel`, `bucketLabels`, `bucketStart`, `nextBucketStart`, `shiftBucket`, `shiftInstant`, `inSpan` and `formatTextTime` take `bigint` microseconds.
-- `derive-dashboards/core`: `momentMicros` and `parseTextTime` return `bigint` microseconds.
-- `derive-dashboards/core`: `resolveRange(range, now, calendar)` takes `now` as `bigint` and no `quantum`; use `requestInstant(now, quantumSeconds)`.
+- `derive-dashboards/core`: `MICROS_PER_DAY` and `Micros` are `bigint`; `bucketLabel` and `formatTextTime` take `bigint` microseconds and `parseTextTime` returns them.
+- `derive-dashboards/core`: `bucketLabels`, `bucketStart`, `nextBucketStart`, `shiftBucket`, `shiftInstant`, `inSpan`, `resolveRange`, `momentMicros`, `MICROS_PER_SECOND`, `MICROS_PER_HOUR`, `comparisonQuery`, `comparisonSpan`, `isZone` and `EXACT_LIMIT` are removed; use `requestInstant(now, quantumSeconds)` for a request's instant and `bucketLabel` for a bucket's label.
+- An exact quotient (an average, a ratio, a calc) rounds a tie half away from zero, as every number on screen does, not half to even.
 - `derive-dashboards/core/conformance`: `timeValue` returns `bigint` microseconds.
 - `derive-dashboards/react`: `TileDrill.compare` is `TileDrill.compareGroups`.
 - `derive-dashboards/core`: `CreateDash` is removed.
@@ -32,3 +31,4 @@ Also:
 - Documents may leave out `specVersion`, `tabs`, `controls` and `scope`; a widget on no tab is placed by its kind (a number 3x2, others 6x4).
 - `derive-dashboards/charts`: a currency that is no ISO 4217 code and a locale that is not one are refused with `ChartInputError`.
 - React tables name an hour bucket in the dashboard's zone, as the chart tiles do.
+- `derive-dashboards/react`: `<DashboardsProvider tiles>` takes tile answers read on the server, drawn in its HTML and hydrated with no refetch; a measure over an `elapsed` reads as a duration (`durationUnits`, chart `Measure.units`, `Scene.wants`, `Words.against`).

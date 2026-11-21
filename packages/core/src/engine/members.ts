@@ -66,7 +66,11 @@ function timeDimension(model: Model, source: SourceName, name: string): TimeDim 
 const FUNCTIONS: Record<ExprFunction, (b: Build, args: readonly Fragment[]) => Fragment> = {
 	coalesce: (_b, args) => sql`coalesce(${join(args)})`,
 	abs: (b, [x = sql`NULL`]) => sql`abs(${b.dialect.cast(x, "float")})`,
-	round: (b, [x = sql`NULL`]) => sql`floor(${b.dialect.cast(x, "float")} + 0.5)`,
+	// `round` as `EXPR_FUNCTIONS` defines it.
+	round: (b, [x = sql`NULL`]) => {
+		const n = b.dialect.cast(x, "float");
+		return sql`CASE WHEN ${n} - floor(${n}) >= 0.5 THEN ceil(${n}) ELSE floor(${n}) END`;
+	},
 	length: (b, [x = sql`NULL`]) => sql`char_length(${b.dialect.cast(x, "text")})`,
 	lower_fold: (b, [x = sql`NULL`]) => b.dialect.fold(b.dialect.cast(x, "text")),
 };
