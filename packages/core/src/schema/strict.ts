@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { didYouMean } from "../model/validate/fields";
+import { RESERVED_KEY } from "../model/validate/issues";
 import { unionError } from "./union-error";
 
 /**
@@ -61,9 +62,6 @@ export function either<const T extends readonly [z.core.SomeType, ...z.core.Some
 ) {
 	return z.union(options, { error: unionError(distinguishing(options)) });
 }
-
-/** Names JavaScript objects reserve: as a key they would set or shadow an object's prototype. */
-export const RESERVED_KEY = /^(?:__proto__|constructor|prototype)$/u;
 
 const reserved = (text: string) => `"${text}" is reserved and cannot be a key; pick another name.`;
 

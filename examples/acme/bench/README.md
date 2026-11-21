@@ -120,9 +120,10 @@ second later; the next request answered 200. Budget: pass.
 
 **Bundle** (`pnpm bench:bundle`; minified, gzipped; React, React DOM and Recharts left out, so
 these are what the library adds, not an app's whole download), measured again on 20 Nov 2026:
-`derive-dashboards/react` 80.5 kB on first load and 10.2 kB later (the drill panel, on first
-drill); with `derive-dashboards/recharts`, 94.5 kB and 20.9 kB; with
-`derive-dashboards/charts-react`, 147.5 kB and 20.9 kB.
+`derive-dashboards/react` 73.4 kB on first load and 24.1 kB later (the drill panel on first
+drill; the edit bar, review, history and widget builder when an editor opens them); with
+`derive-dashboards/recharts`, 99.6 kB and 47.7 kB; with `derive-dashboards/charts-react`,
+145.2 kB and 47.7 kB.
 
 **Browser:** the Acme sample (PGlite, 3,000 tasks, not this million-row database) drew all 11
 tiles 225–283 ms after navigation across 5 reloads in Chrome (Aside); the script and its raw

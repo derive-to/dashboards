@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { RESERVED_KEY } from "../model/validate/issues";
 import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "../query/filter";
 import type { FormulaNode, WireQuery } from "../query/types";
 import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
 import { checkPositions } from "./aliases";
 import { withNullOpValues } from "./null-ops";
-import { either, name, RESERVED_KEY, strict } from "./strict";
+import { either, name, strict } from "./strict";
 
 /**
  * The schemas a query from outside is checked against before anything reads it. Like every

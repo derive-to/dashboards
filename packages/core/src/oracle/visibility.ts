@@ -1,4 +1,4 @@
-import { policyBinding, tenantBinding, tenantKeys } from "../model/defaults";
+import { policyBinding, tenantBinding, tenantEntry, tenantKeys } from "../model/defaults";
 import type { PolicyFilter } from "../model/types";
 import { bindPolicy, grantsNothingYet, namedPolicy } from "../policy/bind";
 import type { BoundPolicyFilter } from "../query/compose";
@@ -34,8 +34,9 @@ export const inTenant: Visible = (input, row) => {
 	if ("via" in tenant) return viaParent(input, row, tenant.via, inTenant);
 	const values = principalTenant(input.principal);
 	return tenantKeys(input.model).every((key) => {
-		const column = tenant.columns[key];
-		return column !== undefined && values[key] !== undefined && row.data[column] === values[key];
+		const column = tenantEntry(tenant.columns, key);
+		const value = tenantEntry(values, key);
+		return column !== undefined && value !== undefined && row.data[column] === value;
 	});
 };
 

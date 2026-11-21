@@ -130,6 +130,8 @@ export const QUERY_REFUSALS = {
 		"The drill asks for a view its line cannot show (a formula's items, a snapshot measure, a field it cannot be broken down by); the message says why.",
 	CURSOR_INVALID:
 		"A records page names a cursor that is not the `next` an earlier page of the same view gave.",
+	QUANTUM_INVALID:
+		"The request's quantum (`cache.quantum`) is not a whole number of seconds, 1 or more; the options schema refuses it at start.",
 	RANGE_INVALID: "The date range is not valid.",
 	RECORDS_UNAVAILABLE:
 		"The source reads through a custom data layer that does not serve the rows behind an answer.",
