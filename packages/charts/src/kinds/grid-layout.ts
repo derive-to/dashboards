@@ -53,6 +53,8 @@ export type GridLayout = {
 	drawn: boolean;
 	/** Whether the cells' numbers are written: all of them, or none when one has no room. */
 	numbers: boolean;
+	/** Whether they are written in full, where short two values would read alike (`numbersOf`). */
+	full: boolean;
 	/** The legend under the rows, when there is one. */
 	legend: LegendFit | undefined;
 };
@@ -60,10 +62,25 @@ export type GridLayout = {
 /** The room a cell keeps around its number, across and down. */
 const INSET = { across: 6, down: 4 };
 
-/** Whether a cell's number fits inside it. */
-const fits = (cell: Cell, measure: Measure, env: Env) =>
-	env.measure(measure.tick(cell.value), TEXT.value) <= cell.box.width - INSET.across &&
+/** Whether a number as written fits inside a cell. */
+const fits = (cell: Cell, text: string, env: Env) =>
+	env.measure(text, TEXT.value) <= cell.box.width - INSET.across &&
 	cell.box.height >= TEXT.value.size + INSET.down;
+
+/**
+ * How the cells' numbers are written, in every cell alike: not at all when one has no room,
+ * since a cell with no number would be taken for a cell with no value; short, as an axis tick
+ * is; or in full, where short two different values would read alike ($1,000,001 and $1,000,400
+ * are both "$1M") and every cell has the room. Each cell's short number is written once.
+ */
+function numbersOf(filled: readonly Cell[], measure: Measure, env: Env) {
+	const short = filled.map((cell) => measure.tick(cell.value));
+	if (!filled.every((cell, i) => fits(cell, short[i] ?? "", env)))
+		return { numbers: false, full: false };
+	const alike = new Set(short).size < new Set(filled.map((cell) => cell.value)).size;
+	const full = alike && filled.every((cell) => fits(cell, measure.text(cell.value), env));
+	return { numbers: true, full };
+}
 
 /** No more rows than the picture's mark budget has cells for, since a row draws a cell a column. */
 const capOf = (data: GridData, env: Env) =>
@@ -182,7 +199,7 @@ export function layoutOf(
 		filled,
 		empty: emptyOf(data, placed),
 		drawn: data.values.some((row) => row.some((value) => value !== null)),
-		numbers: filled.every((cell) => fits(cell, options.measure, env)),
+		...numbersOf(filled, options.measure, env),
 		legend,
 	};
 }

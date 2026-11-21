@@ -91,6 +91,45 @@ describe("a grid's highest and lowest cells in its summary", () => {
 	});
 });
 
+describe("the numbers in a grid's cells", () => {
+	// $1,000,001, $1,000,400, $1,000,200 and $1,000,300 all write "$1M" short: four cells of four
+	// values read the same, in a tile with room to tell them apart.
+	const close = (at = sized(900, 300)) =>
+		of(
+			gridChart(
+				{
+					rows: labelled(["a", "b"]),
+					columns: labelled(["x", "y"]),
+					values: [
+						[1_000_001, 1_000_400],
+						[1_000_200, 1_000_300],
+					],
+				},
+				{ measure: usd },
+				at,
+			),
+			"value",
+			"text",
+		).map((node) => node.text);
+
+	it("are written in full where short two values would read alike and every cell has the room", () => {
+		expect(close()).toEqual([1_000_001, 1_000_400, 1_000_200, 1_000_300].map((v) => usd.text(v)));
+	});
+
+	it("stay short where a cell has no room for its number in full", () => {
+		expect(new Set(close(sized(130, 300)))).toEqual(new Set([usd.tick(1_000_001)]));
+	});
+
+	it("stay short where short they read apart", () => {
+		const scene = gridChart(
+			{ rows: labelled(["a"]), columns: labelled(["x", "y"]), values: [[1_200_000, 3_400_000]] },
+			{ measure: usd },
+			sized(900, 300),
+		);
+		expect(of(scene, "value", "text").map((node) => node.text)).toEqual(["$1.2M", "$3.4M"]);
+	});
+});
+
 describe("the size column", () => {
 	it("is set in the small grey style, under its title", () => {
 		const scene = gridChart(

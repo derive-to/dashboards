@@ -215,7 +215,7 @@ export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
  */
 export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
-	const text = at.measure.tick(cell.value);
+	const text = at.layout.full ? at.measure.text(cell.value) : at.measure.tick(cell.value);
 	return [
 		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...fillOf(cell, at) },
 		...(at.layout.numbers

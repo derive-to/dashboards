@@ -213,6 +213,9 @@ export type Hover = {
 		rows: readonly HoverColumn[];
 		columns: readonly HoverColumn[];
 		heading?: string;
+		/** The words the picture writes over its rows' names and over its columns', which head the table too. */
+		down?: string | undefined;
+		across?: string | undefined;
 		/** All cells are stops in row order, including empty cells (a navigable heatmap). */
 		rowMajor?: boolean;
 		/** A cell no stop holds (a series the chart had no room to draw), its value written when read. */

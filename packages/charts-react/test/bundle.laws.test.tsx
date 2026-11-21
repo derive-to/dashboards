@@ -20,6 +20,10 @@ const PEERS = ["react", "react-dom", "react/jsx-runtime"];
 // holds): under half a kB a tile. Small multiples also hold the grid that says how tall a panel
 // for every series is, a heat grid its legend and the word over its columns, and every tile the
 // number writer's sign for a change, which put the funnel 26 bytes past its half kB.
+// Every tile also holds what any chart writes: a change's sign on a tick, the mark that keeps a
+// cut right-to-left name's ellipsis on its own side, and a table for a screen reader headed as
+// the picture is. That put the area 9 bytes past its budget; a heat grid also names every
+// column on a phone, frames its legend's ramp and reads its cells' own words for its summary.
 type Own = { charts: readonly string[]; plans: readonly string[]; kB: number };
 
 const TILES: Record<string, Own> = {
@@ -28,14 +32,14 @@ const TILES: Record<string, Own> = {
 	AreaTile: {
 		charts: ["area", "line", "columns", "time", "value", "bars", "row"],
 		plans: ["area"],
-		kB: 43,
+		kB: 43.5,
 	},
 	MultiplesTile: {
 		charts: ["multiples", "time", "value", "bars", "row"],
 		plans: ["multiples"],
 		kB: 38,
 	},
-	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 26 },
+	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 26.5 },
 	FunnelTile: {
 		charts: ["funnel", "columns", "time", "value", "bars", "row"],
 		plans: ["funnel"],

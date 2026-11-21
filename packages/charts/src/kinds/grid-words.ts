@@ -115,10 +115,16 @@ export function describeGrid(data: GridData, at: Wording & { shown: number }): s
 	);
 }
 
-/** How the grid's one-cell stops are read as a table and traversed by keyboard. */
-export function matrixOf(data: GridData, rows: readonly Named[], heading: string) {
+/** The words that head a grid's table: what its values are, and the words over its rows and columns. */
+type Heads = { heading: string; down: string | undefined; across: string | undefined };
+
+/**
+ * How the grid's one-cell stops are read as a table and traversed by keyboard. The table is
+ * headed as the picture is: the word over the rows' names and the word over the columns'.
+ */
+export function matrixOf(data: GridData, rows: readonly Named[], heads: Heads) {
 	return {
-		heading,
+		...heads,
 		rowMajor: true,
 		rows: rows.map((row) => ({ key: keyOf(row), label: row.label })),
 		columns: data.columns.map((column) => ({

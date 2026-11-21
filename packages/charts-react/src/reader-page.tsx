@@ -52,25 +52,39 @@ function windowOf(data: Table, chosen: number) {
 
 type Window = ReturnType<typeof windowOf>;
 
+/** What heads a grid's table: what its values are, and the words over its rows' names and its columns'. */
+type Heads = Pick<Table, "heading" | "down" | "across">;
+
 function Grid({
 	view,
 	caption,
 	noValue,
 	id,
-	heading,
+	heads,
 }: {
 	view: Window;
 	caption: string | undefined;
 	noValue: string;
 	id: string;
-	heading: string | undefined;
+	heads: Heads;
 }) {
 	return (
 		<table id={id}>
 			{caption === undefined ? null : <caption>{caption}</caption>}
 			<thead>
+				{/* The word over the columns' names (the field that runs across), over all of them. */}
+				{heads.across === undefined ? null : (
+					<tr>
+						<td />
+						<th scope="colgroup" colSpan={view.columns.length}>
+							{heads.across}
+						</th>
+					</tr>
+				)}
 				<tr>
-					<td>{heading}</td>
+					{/* The first cell heads the rows' names with the word the picture writes over them (the
+					    field that runs down); with none, it says what the values are, and heads nothing. */}
+					{heads.down === undefined ? <td>{heads.heading}</td> : <th scope="col">{heads.down}</th>}
 					{view.columns.map((column) => (
 						<th key={column.key} scope="col">
 							{column.label}
@@ -168,7 +182,7 @@ export function ReaderPage({ table: data, caption, noValue, words = ENGLISH, hid
 			style={focused ? openStyle : hidden}
 		>
 			<PageControls view={view} data={data} words={words} choose={choose} focus={focus} id={id} />
-			<Grid view={view} caption={caption} noValue={noValue} heading={data.heading} id={id} />
+			<Grid view={view} caption={caption} noValue={noValue} heads={data} id={id} />
 		</div>
 	);
 }

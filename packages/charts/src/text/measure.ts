@@ -113,16 +113,12 @@ export function widest(texts: readonly string[], font: Font, measure: TextMeasur
 
 const SLACK = 0.01;
 
-/** A letter of any script, and a letter of a script read right to left. */
-const LETTER = /\p{L}/u;
-const RIGHT_TO_LEFT =
-	/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
-
-/** Whether the last letter of a text is read right to left; digits and spaces after it do not count. */
-function endsRightToLeft(text: string): boolean {
-	const last = Array.from(text).findLast((char) => LETTER.test(char));
-	return last !== undefined && RIGHT_TO_LEFT.test(last);
-}
+/**
+ * Whether the last letter of a text is of a script read right to left (Arabic, Hebrew, Syriac,
+ * Thaana, N'Ko, Adlam); digits and spaces after it do not count.
+ */
+const endsRightToLeft = (text: string) =>
+	/[\p{sc=Arab}\p{sc=Hebr}\p{sc=Syrc}\p{sc=Thaa}\p{sc=Nkoo}\p{sc=Adlm}]\P{L}*$/u.test(text);
 
 /**
  * The start of a text that is kept, and the ellipsis that says the rest was cut. After letters
@@ -132,7 +128,7 @@ function endsRightToLeft(text: string): boolean {
  */
 function cutOff(chars: readonly string[], keep: number): string {
 	const kept = chars.slice(0, keep).join("").trimEnd();
-	return endsRightToLeft(kept) ? `${kept}…\u200F` : `${kept}…`;
+	return `${kept}…${endsRightToLeft(kept) ? "\u200F" : ""}`;
 }
 
 /**
