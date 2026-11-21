@@ -16,9 +16,12 @@ import { names } from "./arbitraries";
  *   until the line fit, never below one (`linear`, kept here as the reference);
  * - it measures the line a few times per doubling of the names, not once per name, and reads
  *   few characters doing so, so a chart of thousands of rows draws in milliseconds;
- * - in a host's own words that part two names by more than a digit is wide, it says the same
- *   words as counting down too;
+ * - in a host's own words of the same shape (names parted by more than a digit is wide, then
+ *   the count, written the same way whatever its number), it says the same words as counting
+ *   down too;
  * - in any host's words, the line it names fits the width, unless it names only the first.
+ *   Words that part names by nothing, or whose count changes its form with its number, are
+ *   held to this alone: their line can get narrower as it names more.
  */
 
 /** The rule as it was: count down from every name until the words fit, never below one. */
@@ -134,9 +137,10 @@ describe("the line naming what a chart left out", () => {
 	});
 
 	// A host's words are held to counting down where their line grows as it names more: names
-	// parted by something wider than a digit, the rest counted after them. Words that part
-	// names by nothing can get narrower over many names, and are held only to fitting.
-	it("says the same words as counting down in a host's words that part names visibly", () => {
+	// parted by something wider than a digit, the rest counted after them in one form whatever
+	// the number. Words that part names by nothing, or count one and many in different words,
+	// can get narrower as they name more, and are held only to fitting.
+	it("says the same words as counting down in a host's words that part names visibly and count in one form", () => {
 		const hosts: AllWords["notShown"][] = [
 			(named, more) =>
 				`Hidden: ${[...named, ...(more > 0 ? [`+${String(more)}`] : [])].join("; ")}`,
@@ -162,6 +166,9 @@ describe("the line naming what a chart left out", () => {
 		const hosts: AllWords["notShown"][] = [
 			(named, more) => `${String(more)} more: ${named.join(" · ")}`,
 			(named, more) => (more > 0 ? `${named.join("/")} +${String(more)}` : named.join("/")),
+			// One left over is said in other words than many: the line is shorter with one to go.
+			(named, more) =>
+				`${named.join(", ")}${more === 1 ? ", another" : more > 0 ? `, ${String(more)} more categories not included` : ""}`,
 		];
 		fc.assert(
 			fc.property(

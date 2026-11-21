@@ -1310,6 +1310,33 @@
 	.dd-chart-legend {
 		color: var(--dd-muted);
 	}
+	/* A split's legend under a picture as tall as its rows, outside it: its names wrap to as
+	   many lines as they need, and the tile grows by them. */
+	.dd-chart-key {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 4px 14px;
+		margin: 0;
+		padding: 6px 0 0;
+		list-style: none;
+		font-size: 12px;
+		line-height: 18px;
+		color: var(--dd-muted);
+	}
+	.dd-chart-key li {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.dd-chart-key-swatch {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		border-radius: 2px;
+	}
 	:root {
 		/* The palette law holds each colour at 3:1 on the surface and checks each pair, Other
 		   among them, in normal and simulated colour vision, in both themes. */
