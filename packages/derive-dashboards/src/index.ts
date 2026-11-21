@@ -164,6 +164,11 @@ type DashboardsFor<O extends DashOptions, L = NonNullable<O["dashboards"]>> = {
 		: L[I];
 };
 
+/** A connection for each name the model's sources read (`in`): a misspelt `mian` does not compile. */
+type ConnectionsFor<M extends DashOptions["model"]> = {
+	readonly [C in M["sources"][keyof M["sources"]]["in"]]: DashOptions["connections"][C];
+};
+
 /** An option `DashOptions` does not have: a misspelt `secrt` does not compile. */
 type NoOtherOptions<O> = { readonly [K in Exclude<keyof O, keyof DashOptions>]: never };
 
@@ -200,6 +205,7 @@ export function deriveDashboards<const O extends DashOptions>(
 		plugins?: UniqueIds<O["plugins"]>;
 		/** Typed from the model: with tenant keys, the viewer must carry a value for each. */
 		viewer: (request: Request) => Awaitable<ViewerFor<O["model"]> | null>;
+		connections: ConnectionsFor<O["model"]>;
 		/** Typed from the model: a template per source, and no source the model lacks. */
 		itemLinks?: ItemLinksFor<O["model"], O["itemLinks"]>;
 		/** Typed from the model: each document's sources, members and widget kinds. */

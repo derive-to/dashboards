@@ -10,11 +10,9 @@ export {
 } from "./diff";
 export {
 	type ComparisonFields,
-	DISPLAY_HELP,
 	DISPLAY_OPTIONS,
 	type DisplayKind,
 	type DisplayOf,
-	displayIssues,
 	displayOf,
 	type SharedDisplay,
 	sharedDisplay,
@@ -28,11 +26,10 @@ export {
 	GRID_COLUMNS,
 	layoutGaps,
 	placeItem,
-	repairLayout,
 } from "./layout";
 export { lockChanged, type Outcome, reduce, reduceAll } from "./reduce";
 export { commandWidget, type Recorded, type Replayed, replay } from "./replay";
-export { readingOrder, stepCommands, stepMoves } from "./stacked";
+export { readingOrder, stepCommands } from "./stacked";
 export {
 	type Command,
 	type CommandBody,

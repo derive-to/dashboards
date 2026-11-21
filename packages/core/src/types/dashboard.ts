@@ -1,4 +1,5 @@
-import type { Doc, LayoutItem, Scope, Tab, Widget } from "../document/types";
+import type { DisplayKind, DisplayOf } from "../document/display";
+import type { Display, Doc, LayoutItem, Scope, Tab, Widget } from "../document/types";
 import type { DimensionId, MeasureId, SourceNameOf } from "../model/define";
 import type { Model } from "../model/types";
 import type { StoredLockEntry } from "../query/compose";
@@ -93,11 +94,17 @@ type StoredQueryFor<M extends Model> = {
 	};
 }[SourceNameOf<M>];
 
-/** A widget whose kind is one of `K` and whose queries are typed by the model. */
-type WidgetFor<M extends Model, K extends string> = Omit<Widget, "kind" | "queries"> & {
-	kind: K;
-	queries: Record<string, StoredQueryFor<M>>;
-};
+/**
+ * A widget whose kind is one of `K` and whose queries are typed by the model. A built-in kind's
+ * display takes only its own options, each of its type; a host's own kind keeps its own.
+ */
+type WidgetFor<M extends Model, K extends string> = K extends unknown
+	? Omit<Widget, "kind" | "queries" | "display"> & {
+			kind: K;
+			queries: Record<string, StoredQueryFor<M>>;
+			display?: K extends DisplayKind ? DisplayOf<K> : Display;
+		}
+	: never;
 
 /** A control; a filter control names a dimension of the model. */
 type ControlFor<M extends Model> = Control extends infer C

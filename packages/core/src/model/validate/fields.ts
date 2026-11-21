@@ -41,10 +41,15 @@ export function nearest(key: string, known: readonly string[]): string | undefin
 	return close ? best.name : undefined;
 }
 
-const meant = (near: string | undefined) => (near === undefined ? "" : ` Did you mean "${near}"?`);
+/** The one way a message offers a name: ` Did you mean "x"?`, or nothing when there is none. */
+export const meant = (near: string | undefined) =>
+	near === undefined ? "" : ` Did you mean "${near}"?`;
+
+/** The offer for a mistyped name: the known name it most likely meant, in `meant`'s words. */
+export const didYouMean = (key: string, known: readonly string[]) => meant(nearest(key, known));
 
 function unknownField(what: string, key: string, known: readonly string[]): string {
-	return `"${key}" is not a field of ${what}.${meant(nearest(key, known))} Its fields are ${known.join(", ")}.`;
+	return `"${key}" is not a field of ${what}.${didYouMean(key, known)} Its fields are ${known.join(", ")}.`;
 }
 
 /** What a value is, in a word, for a message that says what it should have been. */

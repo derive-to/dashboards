@@ -1,3 +1,4 @@
+import { textMillis } from "@derive-to/dashboards-core";
 import { wallInstants } from "../scale/calendar";
 import { drawable } from "./clean";
 import { ChartInputError } from "./input-error";
@@ -47,9 +48,9 @@ type Steps = {
 type InZone = (wall: number) => number;
 
 /**
- * A host's own rows, at most one per bucket: `at` names each row's date field (a `Date`, or ISO
- * 8601 text: a date or a time, read in the buckets' zone when it has no offset), and each key
- * of `series` a field of values, drawn by its measure.
+ * A host's own rows, at most one per bucket: `at` names each row's date field (a `Date`, or text
+ * in core's grammar: a date, or a time to the second, read in the buckets' zone when it has no
+ * offset), and each key of `series` a field some row has, drawn by its measure.
  */
 type Rows<R> = {
 	rows: readonly R[];
@@ -61,35 +62,19 @@ type Rows<R> = {
 const field = (row: unknown, key: string): unknown =>
 	typeof row === "object" && row !== null ? Reflect.get(row, key) : null;
 
-/** ISO 8601 text: a date, or a date and time with an offset or none (`2026-09-30 23:30:00`). */
-const TEXT =
-	/^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?([Zz]|([+-])(\d{2}):?(\d{2})?)?)?$/u;
-
-/** The instant ISO 8601 text names: by its offset, else as wall time in the zone; none if no date. */
-function textInstant(text: string, inZone: InZone): number | undefined {
-	const found = TEXT.exec(text);
-	if (found === null) return undefined;
-	const n = (i: number) => Number(found[i] ?? 0);
-	const ms = Math.floor(Number(`0${found[7] ?? ""}`) * 1000);
-	const wall = Date.UTC(n(1), n(2) - 1, n(3), n(4), n(5), n(6), ms);
-	if (label(wall) !== text.slice(0, 10) || n(4) > 23 || n(5) > 59 || n(6) > 59) return undefined;
-	if (found[8] === undefined) return inZone(wall);
-	return wall - (found[9] === "-" ? -60_000 : 60_000) * (n(10) * 60 + n(11));
-}
-
 /** A row's date as an instant, refused at its path when it is missing or is no date. */
 function instantOf(when: unknown, path: string, inZone: InZone): number {
 	if (when === undefined || when === null)
 		throw new ChartInputError(path, "Expected the row's date; the field is missing.");
-	const ms =
-		when instanceof Date
-			? when.getTime()
-			: typeof when === "string"
-				? textInstant(when, inZone)
-				: when;
-	if (typeof ms !== "number" || Number.isNaN(ms))
-		throw new ChartInputError(path, "Expected a Date or ISO 8601 text such as 2026-09-30T23:30.");
-	return ms;
+	if (when instanceof Date && !Number.isNaN(when.getTime())) return when.getTime();
+	// Core's grammar for text time; a naive time or a date is wall time in the buckets' zone.
+	const text = typeof when === "string" ? textMillis(when) : undefined;
+	if (text === undefined)
+		throw new ChartInputError(
+			path,
+			"Expected a Date, or text such as 2026-09-30, 2026-09-30T23:30:00 or 2026-09-30T23:30:00Z.",
+		);
+	return text.wall ? inZone(text.ms) : text.ms;
 }
 
 /**
@@ -115,6 +100,9 @@ function rowOfBucket<R>(buckets: readonly Bucket[], given: Rows<R>, inZone: InZo
 function tableOf<R>(x: TimeX, given: Rows<R>, inZone: InZone): TimeTable {
 	const rowOf = rowOfBucket(x.buckets, given, inZone);
 	const measures = Object.entries<Measure | undefined>(given.series);
+	for (const [key] of measures)
+		if (given.rows.length > 0 && given.rows.every((row) => field(row, key) === undefined))
+			throw new ChartInputError(`series.${key}`, "Expected a field the rows have; no row has it.");
 	return {
 		x,
 		series: measures.flatMap(([key, measure]) =>

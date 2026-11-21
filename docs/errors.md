@@ -6,7 +6,7 @@ at fault. Generated from `packages/core/src/error/codes.ts` by
 
 ## Model checks
 
-Returned by `validateModel` and thrown by `defineModel`.
+Returned by `validateModel`, and thrown by `defineModel` as a `ModelError` whose `issues` lists them.
 
 | Code | Cause |
 | --- | --- |

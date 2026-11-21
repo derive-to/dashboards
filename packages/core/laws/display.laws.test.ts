@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-	DISPLAY_HELP,
-	DISPLAY_OPTIONS,
-	type DisplayKind,
-	displayIssues,
-	displayOf,
-} from "../src/index";
+import { DISPLAY_HELP, displayIssues } from "../src/document/display";
+import { DISPLAY_OPTIONS, type DisplayKind, displayOf } from "../src/index";
 
 /**
  * A widget's display options are typed by its kind. Two readers must agree on what "of its

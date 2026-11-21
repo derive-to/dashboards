@@ -303,7 +303,7 @@ links never change. A dashboard people made has its own id, from the list or fro
 client is typed from `auth`: `client.call("/dashboards/get", { dashboardId })` takes each
 endpoint's body and gives its answer, your plugins' endpoints included, and a wrong path or
 body shape does not compile. Member names inside a free query (`/query/run`) are checked by the
-server, which names the ones that would work; `MemberId<typeof model>` types them in your code. Import the server's type only (`import type`), never its code.
+server, which names the member a typo most likely meant ("Did you mean ..."); `MemberId<typeof model>` types them in your code. Import the server's type only (`import type`), never its code.
 
 `<Dashboard>` takes `editable={false}` to show a dashboard read-only whatever the viewer may
 do, and `onPublish` to hear each publish (to log it or say so).

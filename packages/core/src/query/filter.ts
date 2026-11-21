@@ -107,10 +107,6 @@ export type BoundFilter =
 	| { some: { join: JoinName; where: BoundFilter } }
 	| { none: { join: JoinName; where: BoundFilter } };
 
-export function isLeaf(node: WireFilter): node is Leaf {
-	return "member" in node;
-}
-
 /** Proves that no viewer reference and no variable is left anywhere in the tree. */
 export function isBound(filter: WireFilter): filter is BoundFilter {
 	if ("all" in filter) return filter.all.every(isBound);

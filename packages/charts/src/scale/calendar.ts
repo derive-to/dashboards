@@ -71,9 +71,9 @@ function offsetIn(zone: string): (ms: number) => number {
 }
 
 /**
- * The instant a wall time (held as if it were UTC) names in a zone. A time a clock change
- * repeats is its first; one it skips is the change itself, so a day that skips its midnight
- * starts when the clocks move.
+ * The instant a wall time (held as if it were UTC) names in a zone, as core resolves a naive
+ * time (`laws/buckets`): a time a clock change repeats is its first; one it skips is moved on by
+ * the gap, so a day that skips its midnight starts when the clocks move.
  */
 export function wallInstants(zone: string): (wall: number) => number {
 	const offset = offsetIn(zone);

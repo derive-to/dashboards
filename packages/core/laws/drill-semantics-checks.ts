@@ -3,7 +3,6 @@ import {
 	type Drill,
 	formatTextTime,
 	type ResultRows,
-	resolveRange,
 	resultColumns,
 	type Selection,
 	type WireQuery,
@@ -16,6 +15,7 @@ import {
 	population,
 	rowSelection,
 } from "../src/query/drill/internal";
+import { resolveRange } from "../src/time/range";
 
 /**
  * Each kind of number lists the rows behind it (Rules, section 2), checked against the oracle

@@ -5,7 +5,7 @@ import {
 	recordDimensions,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { authorizeFree } from "../authorize";
+import { authorizeFree, readableOffer } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { issueDrill } from "../drill-seal";
 import { type Execution, execute, type Runtime, wire } from "../execute";
@@ -98,7 +98,10 @@ export function queryEndpoints(rt: Runtime) {
 			method: "POST",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.query, input, "QUERY_INVALID"),
-			handler: ({ body }) => ({ issues: queryClosure(rt.options.model, body.query).issues }),
+			handler: async ({ body, principal }) => {
+				const offer = await readableOffer(rt.options, userOf(principal).viewer, body.query);
+				return { issues: queryClosure(rt.options.model, body.query, offer).issues };
+			},
 		}),
 	};
 }

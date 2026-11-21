@@ -1,17 +1,10 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	bucketLabel,
-	bucketStart,
-	MICROS_PER_HOUR,
-	nextBucketStart,
-	offsetSegments,
-	parseDate,
-	parseNaiveTime,
-	resolveNaive,
-	startOfDate,
-} from "../src/index";
+import { bucketLabel } from "../src/index";
+import { bucketStart, nextBucketStart } from "../src/time/bucket";
+import { MICROS_PER_HOUR, parseDate, parseNaiveTime } from "../src/time/instant";
 import { Temporal, zonedAt } from "../src/time/temporal";
+import { offsetSegments, resolveNaive, startOfDate } from "../src/time/zone";
 import { at, calendarIn, instant, offsetAt, RUNS, ZONES } from "./time-setup";
 
 describe("the hard days", () => {
