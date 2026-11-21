@@ -22,7 +22,7 @@ their work, merge their reports, and own every write.
 | --- | --- | --- | --- |
 | eng | `.agents/skills/eng-audit` | Opus subagent | `.audit/eng.md` |
 | dx | `.agents/skills/dx-audit` | Sonnet subagent | `.audit/dx.md` |
-| spec | `.agents/skills/spec-audit` | Sol (`gpt-6.1-sol`) through t3 | `.audit/spec.md` |
+| spec | `.agents/skills/spec-audit` | Sol (`gpt-6.2-sol`) through t3 | `.audit/spec.md` |
 | ux | `.agents/skills/ux-audit` | Terra (`gpt-6.1-terra`) through t3 | `.audit/ux.md` |
 | perf | `.agents/skills/perf-audit` | Terra (`gpt-6.1-terra`) through t3 | `.audit/perf.md` |
 
@@ -65,8 +65,8 @@ With `--only`, run just those. Every reviewer's prompt is only:
 Subagents: `model: "opus"` for eng, `model: "sonnet"` for dx. t3 threads, from the checkout:
 
 ```bash
-T=~/.t3/runtime/versions/0.1.5/t3
-$T thread start --provider codex --model gpt-6.1-sol --title "spec audit <scope>" . - < .audit/spec-prompt.md
+T=t3  # on PATH; never a versioned runtime path, which changes when t3 updates
+$T thread start --provider codex --model gpt-6.2-sol --title "spec audit <scope>" . - < .audit/spec-prompt.md
 $T thread start --provider codex --model gpt-6.1-terra --title "ux audit <scope>" . - < .audit/ux-prompt.md
 $T thread start --provider codex --model gpt-6.1-terra --title "perf audit <scope>" . - < .audit/perf-prompt.md
 ```
