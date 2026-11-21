@@ -1,7 +1,7 @@
-import type { DateRange, RelativeRange } from "@derive-to/dashboards-core";
+import { type DateRange, isDateOnly, type RelativeRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
-import { addDays, DAY_ONLY, fromIsoDay, isoDay } from "../filters/days";
+import { addDays, fromIsoDay, isoDay } from "../filters/days";
 import type { RangeUnit } from "./words";
 
 const UNITS: readonly RangeUnit[] = ["day", "week", "month", "quarter", "year"];
@@ -13,7 +13,7 @@ const rollingOf = (r: DateRange): RelativeRange =>
 
 /** A fixed range's first and last day included, or the last 30 days when it has none. */
 function daysOf(r: DateRange): Days {
-	if ("from" in r && DAY_ONLY.test(r.from) && DAY_ONLY.test(r.to))
+	if ("from" in r && isDateOnly(r.from) && isDateOnly(r.to))
 		return { from: r.from, last: isoDay(addDays(fromIsoDay(r.to), -1)) };
 	const today = new Date();
 	return { from: isoDay(addDays(today, -29)), last: isoDay(today) };
@@ -90,7 +90,7 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 	const wrong = days.from !== "" && days.last !== "" && days.last < days.from;
 	const set = (next: Days) => {
 		setDays(next);
-		if (DAY_ONLY.test(next.from) && DAY_ONLY.test(next.last) && next.last >= next.from)
+		if (isDateOnly(next.from) && isDateOnly(next.last) && next.last >= next.from)
 			props.onChange({ from: next.from, to: isoDay(addDays(fromIsoDay(next.last), 1)) });
 	};
 	return (

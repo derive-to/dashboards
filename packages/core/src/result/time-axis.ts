@@ -21,6 +21,24 @@ function partialOf(bucket: Span, range: Span | undefined): Pick<TimeBucket, "par
 	return end ? { partial: "end" } : {};
 }
 
+/**
+ * The part of one bucket a range reads, marked as `timeAxis` marks it: "Nov 9 to Nov 11" and
+ * running for the week of Nov 9 read through Nov 11. Its own instants when no range reads.
+ */
+export function bucketWithin(
+	bucket: ResolvedRange,
+	range: ResolvedRange | undefined,
+): ResolvedRange & Pick<TimeBucket, "partial"> {
+	const own = spanOf(bucket);
+	const span = spanOf(range);
+	if (range === undefined || own === undefined || span === undefined) return bucket;
+	return {
+		from: span.from > own.from ? range.from : bucket.from,
+		to: span.to < own.to ? range.to : bucket.to,
+		...partialOf(own, span),
+	};
+}
+
 /** A bucket as far as its wholeness goes: the answer's, or one a chart made of its own. */
 type Partial = { partial?: TimeBucket["partial"] | undefined } | undefined;
 

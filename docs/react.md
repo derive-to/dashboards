@@ -24,7 +24,7 @@ const client = createDashboardsClient<typeof dashboards>();
 | `baseURL` | Where the handler is mounted. Default `"/api/dashboards"`. |
 | `fetch` | The `fetch` it calls, for a runtime or test that brings its own. Default the global one. |
 | `headers` | `() => ({ authorization: ... })`: headers sent with every request, for a host that signs in by header. |
-| `schemas` | `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`: check every answer against the contract before reading it. Off by default, so the schema library stays out of the bundle. |
+| `schemas` | `{ answers: answerSchemas, tileLine: tileLineSchema }` from `derive-dashboards/core/schema`: check every answer of the library's endpoints against the contract before reading it, through its named methods and `call` alike (a plugin's answer is typed from its endpoint, not checked). Off by default, so the schema library stays out of the bundle. |
 
 `<Dashboard>` gives editors Edit, the edit bar (change count, Undo and Redo, Discard, Review
 and publish), the review panel, History with in-place preview and Restore, and Share. Its
@@ -331,9 +331,11 @@ A tile's marks are one tab stop together, as a grid is in React Aria, whatever d
 table, a list, a number and its period before, or a renderer of your own that spreads
 `drill.props`. Tab reaches one mark and leaves the tile on the next press; the arrow keys move
 between marks (Up and Down by row in a table, Left and Right along it), Home and End go to the
-first and the last, Enter or Space opens one, and Tab comes back to the mark last moved to. The
-tile's body does this (`Roving`, exported for a page of your own); each mark comes with
-`tabIndex: -1` and the body makes one of them reachable.
+first and the last of a table row (Ctrl+Home and Ctrl+End to the table's), Enter or Space opens
+one, and Tab comes back to the mark last moved to. The tile's Rows and CSV buttons are its last
+line, one arrow press past its data, so a tile is one tab stop. The tile does this (`Roving`,
+exported for a page of your own); each mark comes with `tabIndex: -1` and the tile makes one of
+them reachable.
 
 ```tsx
 function MyBars({ answer, drill }: TileRendererProps) {

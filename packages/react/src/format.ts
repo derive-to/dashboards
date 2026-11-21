@@ -49,6 +49,10 @@ export type Shape = Pick<
 > &
 	Pick<NumberShape, "beside">;
 
+/** Whether a cell is a total's mark: it stands for every group of its column. */
+export const isTotal = (cell: ResultCell | undefined) =>
+	cell !== undefined && isMark(cell) && cell.mark === "all";
+
 /** The unformatted key used for group matching, lexical sorting and template links. */
 export function rawCellText(cell: ResultCell | undefined): string | undefined {
 	if (cell === undefined || cell === null || isMark(cell)) return undefined;
@@ -77,7 +81,7 @@ export function formatCell(
 ): string {
 	const { locale, messages = ENGLISH_CELL } = format;
 	if (cell === null) return messages.noValue;
-	if (isMark(cell)) return cell.mark === "all" ? messages.total : messages.other;
+	if (isMark(cell)) return isTotal(cell) ? messages.total : messages.other;
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
 	if (typeof cell !== "string") return writerIn(locale).text(cell, column);
 	const sent = numberSent(cell, column);

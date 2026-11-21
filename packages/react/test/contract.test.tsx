@@ -47,4 +47,17 @@ describe("reading the server's answers", () => {
 		await expect(read).rejects.toMatchObject({ code: "CONTRACT_MISMATCH" });
 		await expect(read).rejects.toThrow(/\/dashboards\/list/u);
 	});
+
+	it("checks a library endpoint's answer read through call as its named method does", async () => {
+		// An untyped client's call, by any path: the server's type is not given here.
+		const callOf = (body: unknown) =>
+			createDashboardsClient({ fetch: server(body), schemas }).call as (
+				path: string,
+			) => Promise<unknown>;
+		await expect(callOf({ dashboards: "none" })("/dashboards/list")).rejects.toMatchObject({
+			code: "CONTRACT_MISMATCH",
+		});
+		// A plugin's endpoint has no schema here: its answer comes as it is.
+		await expect(callOf({ any: "shape" })("/plugins/mine")).resolves.toEqual({ any: "shape" });
+	});
 });

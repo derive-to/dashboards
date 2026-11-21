@@ -50,7 +50,7 @@ describe("a number tile's headline", () => {
 		tile();
 		expect(
 			screen.getByRole("button", {
-				name: "Revenue +$340.03 from $1,487,000. Open what is behind it.",
+				name: "Revenue +$340 from $1,487,000. Open what is behind it.",
 			}),
 		).toBeTruthy();
 	});

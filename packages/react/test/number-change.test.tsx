@@ -37,6 +37,12 @@ describe("the change against the period before", () => {
 		expect(screen.getByText(/^−2\.25 from/u)).toBeTruthy();
 	});
 
+	it("writes the change and the period before in the headline's places, so they add up", () => {
+		tile("1980.84", "1732.31");
+		expect(screen.getByText("1,981")).toBeTruthy();
+		expect(screen.getByText("+249 from 1,732")).toBeTruthy();
+	});
+
 	it("writes a duration's change in the unit of the value it stands beside", () => {
 		const day = 86_400_000_000;
 		const durations = {

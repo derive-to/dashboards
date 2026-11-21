@@ -1,7 +1,9 @@
 import type { DrillAnswer, DrillState, DrillView } from "@derive-to/dashboards-core";
 import {
+	bucketWithin,
 	type DrillCrumb,
 	type DrillStep,
+	type ResolvedRange,
 	resultColumns,
 	type Selection,
 } from "@derive-to/dashboards-core";
@@ -16,15 +18,19 @@ function fieldLabel(o: Opened, member: string): string {
 	return columns.find((c) => c.id === "d1")?.label ?? member;
 }
 
-/** One step as a breadcrumb: its fields and its values; a time point with its grain. */
-function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
+/**
+ * One step as a breadcrumb: its fields and its values; a time point with its grain and the part
+ * of it the window reads (`range`), so the panel says "so far" of a week still running.
+ */
+function crumbOf(o: Opened, step: DrillStep, range: ResolvedRange | undefined): DrillCrumb {
 	if ("bucket" in step) {
-		const { member, from, grain } = step.bucket;
+		const { member, from, to, grain } = step.bucket;
 		return {
 			label: fieldLabel(o, member),
 			value: from,
 			kind: "time",
 			...(grain === undefined ? {} : { grain }),
+			bucket: bucketWithin({ from, to }, range),
 		};
 	}
 	if ("other" in step)
@@ -50,7 +56,8 @@ function crumbOf(o: Opened, step: DrillStep): DrillCrumb {
 /** One selection as a breadcrumb: its one step, its steps as parts, or a total. */
 function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
 	const previous = selection.previous === true ? { previous: true as const } : {};
-	const parts = selection.steps.map((step) => crumbOf(o, step));
+	const range = selection.previous === true ? o.pinned.compare : o.pinned.range;
+	const parts = selection.steps.map((step) => crumbOf(o, step, range));
 	const [only] = parts;
 	if (only === undefined) return { label: "", value: null, kind: "total", ...previous };
 	if (parts.length === 1) return { ...only, ...previous };

@@ -10,7 +10,7 @@ import {
 } from "@derive-to/dashboards-core";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { groupName } from "../bucket-name";
-import { formatCell } from "../format";
+import { formatCell, isTotal } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import { drillFrom } from "./state";
 
@@ -79,10 +79,10 @@ function markLabel(
 	// A named line: the row's groups, then that line by its label ("Ada, Hours 12.5"), so two
 	// cells of one row are told apart. Otherwise every column, as the row reads.
 	const named = answer.columns.length > 1 ? entry : undefined;
-	const shown = answer.columns
-		.map((c, i) => ({ c, cell: row[i] ?? null }))
-		.filter(({ c }) => named === undefined || !isLine(c) || c.id === named);
-	const text = shown
+	// A total folds every group it spans into one, so it reads "Total" once, not once for each.
+	const text = answer.columns
+		.map((c, i) => ({ c, cell: row[i] ?? null, folded: isTotal(row[i]) && isTotal(row[i - 1]) }))
+		.filter(({ c, folded }) => (isLine(c) ? named === undefined || c.id === named : !folded))
 		.map(({ c, cell }) => {
 			if (!isLine(c)) return groupName(answer, { cell, column: c }, format);
 			const value = c.id === entry && written !== undefined ? written : formatCell(cell, c, format);
