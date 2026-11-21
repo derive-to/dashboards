@@ -692,7 +692,9 @@ A table tile draws the rows and columns of its answer: the groups, then Other an
 under them. Its header is small and muted and stays in sight while the tile scrolls; words keep
 to one line and are cut with an ellipsis (a cut text's whole self is its title), and numbers
 are never cut. The first column of words takes the room the numbers leave. Yes and no are
-quiet badges, and a value that is missing is muted.
+quiet badges, and a value that is missing is muted. A group with no value is named as that
+where it is the row's name ("No owner"). In any other column it is a dash, so the words do
+not repeat down the column; they are the cell's `title` and what a screen reader is told.
 
 A column of amounts or plain numbers is set in whole units, as a headline is, when every value
 in it is a thousand or more (or nothing): "$821,016" over "$326,403", and a total that reads

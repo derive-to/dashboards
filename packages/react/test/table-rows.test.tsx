@@ -338,6 +338,64 @@ describe("a group that is a number", () => {
 	});
 });
 
+describe("a group with no value, in a column that is not the row's name", () => {
+	const offers: ResultColumn[] = [
+		{ id: "d1", role: "dimension", label: "Offer type", type: "string" },
+		{ id: "d2", role: "dimension", label: "Coupon", type: "string" },
+		{ id: "d3", role: "dimension", label: "Pause months", type: "int" },
+		{ id: "m1", role: "measure", label: "Sessions", type: "int" },
+	];
+	const saves = (
+		<TableTile
+			answer={
+				{
+					columns: offers,
+					rows: [
+						["Pause", null, 1, 152],
+						["Discount", "HALF_OFF_1M", null, 116],
+						[null, null, null, 7],
+					],
+				} as never
+			}
+			widget={{ kind: "table", title: "Saves", queries: {} }}
+			messages={ENGLISH}
+			locale="en-US"
+		/>
+	);
+	/** A cell as the eye reads it, what a screen reader is told, and its title. */
+	const told = (cell: Element | undefined) => ({
+		seen: cell?.querySelector('[aria-hidden="true"]')?.textContent ?? cell?.textContent,
+		said: cell?.querySelector(".dd-sr-only")?.textContent,
+		title: cell?.getAttribute("title") ?? undefined,
+	});
+	const cells = (row: number) => [
+		...screen
+			.getByRole("table")
+			.querySelectorAll<HTMLElement>(`tbody tr:nth-child(${String(row + 1)}) > *`),
+	];
+
+	it("is a quiet dash, so the words do not repeat down the column; they are still said, and a pointer away", () => {
+		render(saves);
+		expect(cells(0).map((cell) => told(cell))).toEqual([
+			{ seen: "Pause" },
+			{ seen: "–", said: "No coupon", title: "No coupon" },
+			{ seen: "1" },
+			{ seen: "152" },
+		]);
+		expect(told(cells(1)[2])).toEqual({
+			seen: "–",
+			said: "No pause months",
+			title: "No pause months",
+		});
+		expect(cells(1)[2]?.dataset["empty"]).toBe("true");
+	});
+
+	it("keeps its words where it is the row's name: a row needs one", () => {
+		render(saves);
+		expect(told(cells(2)[0])).toEqual({ seen: "No offer type" });
+	});
+});
+
 describe("a table whose columns do not fit its tile", () => {
 	const answer = { columns, rows: long(2) };
 

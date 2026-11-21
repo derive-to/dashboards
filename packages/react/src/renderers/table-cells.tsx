@@ -198,16 +198,29 @@ function WordCell(props: {
 	// A dimension with no value on a row is named as that ("No owner"), in the muted colour. In a
 	// column of numbers the words keep the column's side, under the numbers and their heading.
 	const text = groupName(at, { cell, column }, at.format);
+	// Only the row's name needs the words in sight: in any other column they would repeat down it.
+	const none = cell === null && !at.heading;
 	return (
 		<Tag
 			data-empty={cell === null ? "true" : undefined}
 			data-numeric={isNumeric(column) ? "true" : undefined}
+			title={none ? text : undefined}
 			{...semantics(at)}
 		>
 			<Marked mark={mark} label={<Label column={column} at={at} />}>
-				<span className="dd-table-text">{text}</span>
+				{none ? <NoValue text={text} /> : <span className="dd-table-text">{text}</span>}
 			</Marked>
 		</Tag>
+	);
+}
+
+/** No value, in a column that is not the row's name: a dash for the eye, the words ("No coupon") for a screen reader. */
+function NoValue({ text }: { text: string }) {
+	return (
+		<span className="dd-table-text">
+			<span aria-hidden="true">–</span>
+			<span className="dd-sr-only">{text}</span>
+		</span>
 	);
 }
 
