@@ -215,3 +215,4 @@ Returned to a client by the request handler. Plugins add their own.
 | `TENANT_MISSING` | The request has no value for a tenant key. |
 | `UNAUTHORIZED` | The request has no signed-in viewer. |
 | `VERSION_CONFLICT` | The dashboard changed since this draft was started. |
+| `VIEWER_INVALID` | The host's viewer() returned something that is neither a viewer nor null; the message names the field. |

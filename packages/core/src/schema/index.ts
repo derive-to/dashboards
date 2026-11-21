@@ -15,7 +15,7 @@ export { customReadSchemas, groupedReadSchema, recordsReadSchema } from "./custo
 export { documentSchema, type ParsedDocument, parseDocument } from "./document";
 export { drillStateSchema, drillViewSchema, pinnedSchema, selectionSchema } from "./drill";
 export { withNullOpValues } from "./null-ops";
-export { dashOptionIssues, dashOptionsSchema } from "./options";
+export { dashOptionIssues, dashOptionsSchema, viewerSchema } from "./options";
 export { picksSchema } from "./picks";
 export { type ParsedQuery, parseWireQuery, wireQuerySchema } from "./query";
 export { key as keySchema, strict } from "./strict";

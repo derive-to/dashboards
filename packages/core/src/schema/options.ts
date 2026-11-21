@@ -2,7 +2,8 @@ import { z } from "zod";
 import { isZone } from "../time/temporal";
 import type { DashOptions } from "../types/options";
 import { MIN_SECRET_BYTES, type StartIssue } from "../types/options-check";
-import { map, strict } from "./strict";
+import type { Viewer } from "../types/viewer";
+import { either, map, strict } from "./strict";
 
 // `deriveDashboards`' options as one schema, `strict` at every depth like every schema of input.
 // `ShapeOf` holds each object's keys to `DashOptions` (a key in one and not the other does not
@@ -108,6 +109,24 @@ export const dashOptionsSchema = strict({
 	itemLinks: map(z.string()).readonly().exactOptional(),
 	drill: z.boolean().exactOptional(),
 } satisfies ShapeOf<DashOptions>) satisfies z.ZodType<DashOptions>;
+
+const text = (what: string) => z.string({ error: `${what} is a string.` });
+
+/**
+ * What a host's `viewer()` returns for a signed-in person, checked on every request: a wrong
+ * shape (a JavaScript host, an `any` session) is refused by the field, never read as nobody.
+ */
+export const viewerSchema = strict({
+	id: text("The viewer's id").min(1, { error: "The viewer's id is empty." }),
+	tenant: map(text("A tenant value")).exactOptional(),
+	roles: z.array(text("A role")).readonly().exactOptional(),
+	attributes: map(
+		either([text("An attribute"), z.array(text("An attribute")).readonly()]),
+	).exactOptional(),
+	timezone: z.string().refine(isZone, { error: "Not a known time zone." }).exactOptional(),
+	locale: text("`locale`").exactOptional(),
+	agent: strict({ for: text("`agent.for`") }).exactOptional(),
+} satisfies ShapeOf<Viewer>) satisfies z.ZodType<Viewer>;
 
 /** What is wrong with `deriveDashboards`' options, each problem at its path. */
 export function dashOptionIssues(options: unknown): StartIssue[] {

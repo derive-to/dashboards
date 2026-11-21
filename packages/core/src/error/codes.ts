@@ -214,6 +214,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	QUERY_REFERENCE: "The query refers to an entry that does not exist.",
 	TENANT_MISSING: "The request has no value for a tenant key.",
 	UNAUTHORIZED: "The request has no signed-in viewer.",
+	VIEWER_INVALID:
+		"The host's viewer() returned something that is neither a viewer nor null; the message names the field.",
 	FORBIDDEN: "You do not have access to this.",
 	NOT_FOUND: "There is no such endpoint, dashboard or control.",
 	PLAN_ASSERTION: "The query plan is missing a required tenant, policy or lock filter.",
