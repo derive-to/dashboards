@@ -204,12 +204,13 @@ const KEPT = { colors: { Tasks: "#7c3aed" }, comparisons: { done: ["task.priorit
 
 /**
  * What of `KEPT` each kind keeps: a host's own option always, and an option of the library's
- * only where the kind takes it (comparisons on a table, colours on a chart). A host's own
+ * only where the kind takes it (comparisons on a table, colours on a chart or a number). A host's own
  * kind keeps them all, since its options are its own.
  */
 const KEPT_BY: Readonly<Record<string, Display>> = {
 	table: { comparisons: KEPT.comparisons, mine: KEPT.mine },
-	number: { mine: KEPT.mine },
+	// A number draws its course beside it, in the colours it is given.
+	number: { colors: KEPT.colors, mine: KEPT.mine },
 	list: { mine: KEPT.mine },
 	pie: KEPT,
 };
