@@ -172,7 +172,7 @@ export type Messages = ReviewMessages &
 			ofFirstStep: (percent: string) => string;
 			ofStepBefore: (percent: string) => string;
 		};
-		/** What the builder keeps as it was, though it cannot edit it. */
+		/** What the builder keeps as it was, though it cannot edit it: `display` is a display option it does not offer for the kind. */
 		keptAside: (kept: {
 			display: boolean;
 			queries: readonly string[];

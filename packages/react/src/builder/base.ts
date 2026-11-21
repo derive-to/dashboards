@@ -5,6 +5,7 @@ import type {
 	StoredQuery,
 	Widget,
 } from "@derive-to/dashboards-core";
+import { type Display, keepsOthers, pruned } from "./display";
 import { fittingTitle, type Meta, sourceIn } from "./labels";
 
 /**
@@ -21,11 +22,16 @@ export type BuilderState = {
 	kindSet: boolean;
 	/** Undefined until the first measure: the measure decides the source. */
 	query: StoredQuery | undefined;
+	/**
+	 * How the tile looks (`display`): the opened widget's, with the options the builder edits set
+	 * or cleared here. Kept valid as the query and the kind change. Undefined until one is set.
+	 */
+	display?: Display;
 	/** Calcs the last change removed because they no longer fit, by name; cleared by the next. */
 	removed?: readonly string[];
 	/**
-	 * The widget it opened, when it edits one: what the builder does not edit (its display
-	 * settings, other named queries, a plugin's own fields) is saved back as it was.
+	 * The widget it opened, when it edits one: what the builder does not edit (other named
+	 * queries, a plugin's own fields) is saved back as it was.
 	 */
 	base?: Widget;
 };
@@ -43,6 +49,7 @@ export function emptyBuilder(widget?: Widget): BuilderState {
 		kind: widget.kind,
 		kindSet: true,
 		query,
+		...(widget.display === undefined ? {} : { display: widget.display }),
 		base: widget,
 	};
 }
@@ -50,11 +57,11 @@ export function emptyBuilder(widget?: Widget): BuilderState {
 /** The fields every widget has; anything else on one is a host's or a plugin's own. */
 const WIDGET_FIELDS = new Set(["kind", "title", "queries", "display"]);
 
-/** What the builder keeps but does not edit: display settings, other queries, host fields. */
+/** What the builder keeps but does not edit: display options it does not offer, other queries, host fields. */
 export function keptAside(state: BuilderState): Kept {
 	const base = state.base;
 	return {
-		display: base?.display !== undefined && Object.keys(base.display).length > 0,
+		display: keepsOthers(state.kind, state.query, state.display),
 		queries: Object.keys(base?.queries ?? {}).filter((name) => name !== "main"),
 		fields: Object.keys(base ?? {}).filter((name) => !WIDGET_FIELDS.has(name)),
 	};
@@ -96,23 +103,35 @@ function fittingKind(query: StoredQuery | undefined): string {
 	return (query.calc ?? []).length > 0 ? "table" : "bar";
 }
 
-/** The state with its title and kind following the query where the person has not set them. */
-function settle(meta: Meta, state: BuilderState): BuilderState {
+/** The state with its display fitted to its kind and query, after a change from `before`. */
+function fitDisplay(before: StoredQuery | undefined, state: BuilderState): BuilderState {
+	if (state.display === undefined) return state;
 	return {
+		...state,
+		display: pruned(state.display, { kind: state.kind, before, after: state.query }),
+	};
+}
+
+/**
+ * The state with its title and kind following the query where the person has not set them, and
+ * its display kept to what that kind and query take.
+ */
+function settle(meta: Meta, before: StoredQuery | undefined, state: BuilderState): BuilderState {
+	return fitDisplay(before, {
 		...state,
 		...(state.titleSet ? {} : { title: fittingTitle(meta, state.query) }),
 		...(state.kindSet ? {} : { kind: fittingKind(state.query) }),
-	};
+	});
 }
 
 export function withQuery(meta: Meta, state: BuilderState, query: StoredQuery): BuilderState {
 	const { removed: _last, ...rest } = state;
-	return settle(meta, { ...rest, query });
+	return settle(meta, state.query, { ...rest, query });
 }
 
 /** Back to no measure: the next one picks the source again. */
 export function cleared(meta: Meta, state: BuilderState): BuilderState {
-	return settle(meta, { ...state, query: undefined });
+	return settle(meta, state.query, { ...state, query: undefined });
 }
 
 /** The source's first time field over the last 30 days, the usual starting range. */
@@ -122,24 +141,28 @@ export function defaultTime(meta: Meta, name: string): StoredQuery["time"] {
 }
 
 export function setKind(state: BuilderState, kind: string): BuilderState {
-	return { ...state, kind, kindSet: true };
+	return fitDisplay(state.query, { ...state, kind, kindSet: true });
 }
 
 export function setTitle(meta: Meta, state: BuilderState, title: string): BuilderState {
-	if (title.trim() === "") return settle(meta, { ...state, title, titleSet: false });
+	if (title.trim() === "") return settle(meta, state.query, { ...state, title, titleSet: false });
 	return { ...state, title, titleSet: true };
 }
 
 /**
  * The widget to save, or undefined until it has a measure. An edited widget keeps everything the
- * builder does not edit; only its kind, title and main query change.
+ * builder does not edit; only its kind, title, main query and display change. An empty display
+ * is not written.
  */
 export function widgetOf(state: BuilderState): Widget | undefined {
 	if (state.query === undefined) return undefined;
+	const { display: _was, ...kept } = state.base ?? {};
+	const display = state.display ?? {};
 	return {
-		...state.base,
+		...kept,
 		kind: state.kind,
 		title: state.title || "Untitled widget",
 		queries: { ...state.base?.queries, main: state.query },
+		...(Object.keys(display).length === 0 ? {} : { display }),
 	};
 }

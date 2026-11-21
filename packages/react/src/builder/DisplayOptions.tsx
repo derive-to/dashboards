@@ -1,0 +1,167 @@
+import { type ReactNode, useId } from "react";
+import { useDashboards } from "../context";
+import { choosesItself, chosen, type Display, hasOwnOptions, type Offer, offers } from "./display";
+import type { Builder } from "./useBuilder";
+
+// The tile's look in the builder's Options section: one real form control per display option
+// the kind takes, each named and described, in the order Tab reaches them. A change redraws the
+// preview from the widget itself; the query is untouched, so nothing is asked again.
+
+type OptionProps = { b: Builder; offer: Offer; display: Display };
+
+/** An option's name and its quiet line of help, which the control is described by. */
+function useWords(name: string) {
+	const { messages } = useDashboards();
+	const help = useId();
+	return { label: messages.optionNames[name] ?? name, help, text: messages.optionHelp[name] };
+}
+
+/** The quiet line under an option's name; none when the words have no help for it. */
+function Help({ id, text }: { id: string; text: string | undefined }) {
+	return text === undefined ? null : (
+		<span className="dd-option-help" id={id}>
+			{text}
+		</span>
+	);
+}
+
+/** One entry, or the tile's own choice. */
+function EntrySelect({ b, offer, display }: OptionProps) {
+	const { messages } = useDashboards();
+	const words = useWords(offer.name);
+	const field = useId();
+	const unset = choosesItself(offer.name) ? messages.optionAutomatic : messages.optionNone;
+	return (
+		<div className="dd-option">
+			<label className="dd-option-name" htmlFor={field}>
+				{words.label}
+			</label>
+			<Help id={words.help} text={words.text} />
+			<select
+				id={field}
+				className="dd-control"
+				aria-describedby={words.help}
+				value={chosen(display, b.state.query, offer.name)[0] ?? ""}
+				onChange={(event) => {
+					b.setDisplay(offer.name, event.target.value === "" ? undefined : event.target.value);
+				}}
+			>
+				<option value="">{unset}</option>
+				{offer.entries.map((id) => (
+					<option key={id} value={id}>
+						{b.entryLabel(id)}
+					</option>
+				))}
+			</select>
+		</div>
+	);
+}
+
+/** Several entries, a checkbox each in the query's order. */
+function EntryChecks({ b, offer, display }: OptionProps) {
+	const words = useWords(offer.name);
+	const on = chosen(display, b.state.query, offer.name);
+	return (
+		<fieldset className="dd-option" aria-describedby={words.help}>
+			<legend className="dd-option-name">{words.label}</legend>
+			<Help id={words.help} text={words.text} />
+			{offer.entries.map((id) => (
+				<label key={id} className="dd-check">
+					<input
+						type="checkbox"
+						checked={on.includes(id)}
+						onChange={(event) => {
+							b.toggleDisplay({ name: offer.name, entry: id, on: event.target.checked });
+						}}
+					/>
+					{b.entryLabel(id)}
+				</label>
+			))}
+		</fieldset>
+	);
+}
+
+/** On or off: one checkbox, its help under it. */
+function Toggle({ b, offer, display }: OptionProps) {
+	const words = useWords(offer.name);
+	return (
+		<div className="dd-option">
+			<label className="dd-check dd-option-name">
+				<input
+					type="checkbox"
+					aria-describedby={words.help}
+					checked={display[offer.name] === true}
+					onChange={(event) => {
+						b.setDisplay(offer.name, event.target.checked);
+					}}
+				/>
+				{words.label}
+			</label>
+			<Help id={words.help} text={words.text} />
+		</div>
+	);
+}
+
+/**
+ * A line of text, saved trimmed when it changes (on leaving the field or on Enter), so a space
+ * typed between words is not trimmed away mid-word. A saved value redraws the field.
+ */
+function TextField({ b, offer, display }: OptionProps) {
+	const words = useWords(offer.name);
+	const field = useId();
+	const value = display[offer.name];
+	const saved = typeof value === "string" ? value : "";
+	const save = (text: string) => {
+		if (text.trim() !== saved) b.setDisplay(offer.name, text);
+	};
+	return (
+		<div className="dd-option">
+			<label className="dd-option-name" htmlFor={field}>
+				{words.label}
+			</label>
+			<Help id={words.help} text={words.text} />
+			<input
+				key={saved}
+				id={field}
+				type="text"
+				className="dd-control"
+				aria-describedby={words.help}
+				defaultValue={saved}
+				onBlur={(event) => {
+					save(event.target.value);
+				}}
+				onKeyDown={(event) => {
+					if (event.key === "Enter") save(event.currentTarget.value);
+				}}
+			/>
+		</div>
+	);
+}
+
+const CONTROLS: Record<Offer["shape"], (props: OptionProps) => ReactNode> = {
+	entry: EntrySelect,
+	entries: EntryChecks,
+	boolean: Toggle,
+	text: TextField,
+};
+
+/**
+ * Every display option the builder offers for this kind and query, a control each. A kind with
+ * none of its own says so, then offers the two every kind has.
+ */
+export function DisplayOptions({ b }: { b: Builder }) {
+	const { messages } = useDashboards();
+	const offered = offers(b.state.kind, b.state.query);
+	const display = b.state.display ?? {};
+	return (
+		<div className="dd-options">
+			{hasOwnOptions(b.state.kind) ? null : (
+				<p className="dd-builder-note">{messages.nothingToSet}</p>
+			)}
+			{offered.map((offer) => {
+				const Control = CONTROLS[offer.shape];
+				return <Control key={offer.name} b={b} offer={offer} display={display} />;
+			})}
+		</div>
+	);
+}

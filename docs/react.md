@@ -580,6 +580,13 @@ function MyEditor({ id }: { id: string }) {
 The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `HistoryPanel`,
 `VersionBar`, `Panel`, `ChangeList`, `FilterBar`, `Tile`, `WidgetBuilder`, `DrillPanel`.
 
+`WidgetBuilder` also sets how a tile looks, under Options: a number's main and second figure,
+a table's bars, shading and closer rows, a list row's parts and link, a bar's mark to read
+against, an area's shares, small multiples' own scales, amounts in full, the tile's own dates
+and what it says with no data. It offers only the entries the server lets each option name,
+and drops an option whose entry is removed from the query or that a new kind does not take. A
+widget's colours, a table's comparisons and a host's own `display` keys are kept as they are.
+
 ## Lists
 
 A `list` widget draws each group of its answer as a line: an avatar, a title, a subtitle and one

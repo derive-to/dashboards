@@ -5,7 +5,7 @@ import { useDashboards } from "../context";
 import type { BuilderState } from "./base";
 import * as base from "./base";
 import * as calc from "./calc";
-import { labelOf, type Meta } from "./labels";
+import { entryLabelOf, labelOf, type Meta } from "./labels";
 import { measureHint } from "./options";
 import * as ops from "./state";
 import { usePreview } from "./usePreview";
@@ -49,17 +49,14 @@ export function useBuilder(initial?: Widget) {
 		updateCalc: on(calc.updateCalc),
 		removeCalc: on(calc.removeCalc),
 		setTitle: on(base.setTitle),
+		setDisplay: on(ops.setDisplay),
+		toggleDisplay: on(ops.toggleDisplay),
 		setKind: (kind: string) => {
 			setState((s) => base.setKind(s, kind));
 		},
 		labelOf: (member: string) => labelOf(meta, member),
-		/** An entry of the query by its id: a measure's label, or a calc's name. */
-		entryLabel: (id: string) => {
-			const query = state.query;
-			const measure = query?.measures.find((m) => m.id === id);
-			if (measure !== undefined) return measure.label ?? labelOf(meta, measure.measure);
-			return query?.calc?.find((c) => c.id === id)?.label ?? id;
-		},
+		/** An entry of the query by its id: a measure's label, a group's field, or a calc's name. */
+		entryLabel: (id: string) => entryLabelOf(meta, state.query, id),
 		/** How a measure aggregates and its unit, as the picker showed it. */
 		measureDetail: (member: string) => {
 			const found = meta.sources.flatMap((s) => s.measures).find((m) => m.id === member);

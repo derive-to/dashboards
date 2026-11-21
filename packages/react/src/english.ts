@@ -139,7 +139,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	chartPoints: "Points to open (arrow keys move between them)",
 	keptAside: ({ display, queries, fields }) => {
 		const parts = [
-			...(display ? ["its display settings"] : []),
+			...(display ? ["its other display settings"] : []),
 			...(fields.length === 0 ? [] : [`its own ${fields.join(", ")}`]),
 			...(queries.length === 0
 				? []
@@ -147,7 +147,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 						`its ${queries.map((q) => `"${q}"`).join(", ")} ${queries.length === 1 ? "query" : "queries"}`,
 					]),
 		];
-		return `Kept as they are: ${parts.join(" and ")}. This builder edits the title, the chart and the main query.`;
+		return `Kept as they are: ${parts.join(" and ")}. This builder edits the title, the chart, its options and the main query.`;
 	},
 	followsFilters: (labels) =>
 		labels.length === 0
