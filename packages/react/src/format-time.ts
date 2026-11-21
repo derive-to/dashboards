@@ -8,10 +8,25 @@ import type { Messages } from "./messages";
 
 // Times as a person reads them: a bucket's label, an instant, and the bucket an instant starts.
 
-/** Date formats by locale and style, made once: a table would make one for every cell of a time column. */
+/** The kit's one cache of date formats: a table would make one for every cell of a time column. */
 const FORMATS = new Map<string, Intl.DateTimeFormat>();
 
+/** A date format for a locale and a zone (the viewer's when none), made once. */
+export function dateFormat(
+	locale: string | undefined,
+	options: Intl.DateTimeFormatOptions,
+	timeZone?: string,
+) {
+	const key = `${locale ?? ""}|${timeZone ?? ""}|${JSON.stringify(options)}`;
+	const cached = FORMATS.get(key);
+	if (cached !== undefined) return cached;
+	const made = new Intl.DateTimeFormat(locale, { timeZone, ...options });
+	FORMATS.set(key, made);
+	return made;
+}
+
 const DATE_LABEL = /^\d{4}-\d{2}-\d{2}$/u;
+const HOUR_MS = 3_600_000;
 const STYLES = {
 	day: { month: "short", day: "numeric" },
 	dated: { month: "short", day: "numeric", year: "numeric" },
@@ -20,43 +35,62 @@ const STYLES = {
 	hour: { dateStyle: "medium", timeStyle: "short" },
 } as const;
 
-function styleFor(grain: Grain, withYear = false): keyof typeof STYLES {
-	if (grain === "week" || grain === "day") return withYear ? "dated" : "day";
-	return grain === "quarter" ? "month" : grain;
+function styleFor(grain: Grain, withYear = false): Intl.DateTimeFormatOptions {
+	if (grain === "week" || grain === "day") return withYear ? STYLES.dated : STYLES.day;
+	return STYLES[grain === "quarter" ? "month" : grain];
 }
 
-function dateFormat(locale: string | undefined, style: keyof typeof STYLES, timeZone?: string) {
-	const key = `${locale ?? ""}|${style}|${timeZone ?? ""}`;
-	const cached = FORMATS.get(key);
-	if (cached !== undefined) return cached;
-	const made = new Intl.DateTimeFormat(locale, { ...STYLES[style], timeZone });
-	FORMATS.set(key, made);
-	return made;
+/** Text time to the microsecond as a date (to the millisecond); none when it is not a time. */
+function instantOf(text: string): Date | undefined {
+	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
+	return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
 /**
- * A time bucket's label for a person: "Nov 2" for a day or week, "Jun 2026" for a month or
- * the month a (possibly fiscal) quarter starts. The label names a calendar date, so it is formatted as that date,
- * not as an instant in any zone. Hour labels stay as sent.
+ * An hour bucket's name in a zone: its date and clock time, plus the zone's short name at it
+ * ("1:00 AM PDT", "1:00 AM PST") when the zone's clock reads that hour twice, as at the hour a
+ * clock change repeats (core makes it two buckets), so the two never read alike.
+ */
+function nameHour(label: string, locale: string | undefined, timeZone: string | undefined) {
+	const date = instantOf(label);
+	if (date === undefined) return label;
+	const clock = dateFormat(locale, STYLES.hour, timeZone);
+	const name = clock.format(date);
+	const at = date.getTime();
+	if (clock.format(at - HOUR_MS) !== name && clock.format(at + HOUR_MS) !== name) return name;
+	const zone = dateFormat(locale, { timeZoneName: "short" }, timeZone)
+		.formatToParts(date)
+		.find((part) => part.type === "timeZoneName")?.value;
+	return zone === undefined ? name : `${name} ${zone}`;
+}
+
+/** How a bucket is named: in the dashboard's zone (an hour), and with its year (a day or week). */
+export type BucketAt = { timeZone?: string | undefined; withYear?: boolean };
+
+/**
+ * A time bucket's label for a person, the one name every table and chart gives it: "Nov 2" for
+ * a day or week, "Jun 2026" for a month or the month a (possibly fiscal) quarter starts. A date
+ * label names a calendar date, so it is formatted as that date, not as an instant in any zone.
+ * An hour's label is an instant, named in the zone (the viewer's when none) by `nameHour`.
  */
 export function formatBucket(
 	label: string,
 	grain: Grain,
 	locale?: string,
-	withYear = false,
+	at: BucketAt = {},
 ): string {
-	if (grain === "hour" || !DATE_LABEL.test(label)) return label;
+	if (grain === "hour") return nameHour(label, locale, at.timeZone);
+	if (!DATE_LABEL.test(label)) return label;
 	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
 	const date = new Date(0);
 	date.setUTCFullYear(year, month - 1, day);
-	return dateFormat(locale, styleFor(grain, withYear), "UTC").format(date);
+	return dateFormat(locale, styleFor(grain, at.withYear), "UTC").format(date);
 }
 
 /** An instant (text time to the microsecond) as a date and time, in a zone (the dashboard's) or the viewer's own. */
 export function formatInstant(text: string, locale?: string, timeZone?: string): string {
-	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
-	if (Number.isNaN(date.getTime())) return text;
-	return dateFormat(locale, "hour", timeZone).format(date);
+	const date = instantOf(text);
+	return date === undefined ? text : dateFormat(locale, STYLES.hour, timeZone).format(date);
 }
 
 /**
@@ -70,9 +104,8 @@ export function formatInstantAt(
 	locale?: string,
 	timeZone?: string,
 ): string {
-	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
-	if (Number.isNaN(date.getTime())) return text;
-	return dateFormat(locale, styleFor(grain), timeZone).format(date);
+	const date = instantOf(text);
+	return date === undefined ? text : dateFormat(locale, styleFor(grain), timeZone).format(date);
 }
 
 /** The included calendar days in a receipt, shared by tiles and every drill view. */
@@ -84,7 +117,7 @@ export function formatPeriod(
 	const last = lastIncludedMillisecond(range);
 	if (last === undefined) return format.messages.noData;
 	const first = new Date(range.from);
-	const year = dateFormat(format.locale, "year", timeZone);
+	const year = dateFormat(format.locale, STYLES.year, timeZone);
 	const crossesYear = year.format(first) !== year.format(last);
 	const day = dateFormat(format.locale, styleFor("day", crossesYear), timeZone);
 	return format.messages.drillRange(day.format(first), day.format(last));

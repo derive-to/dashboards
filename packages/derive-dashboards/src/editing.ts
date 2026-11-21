@@ -51,7 +51,7 @@ export async function targetOf(
 		return ref;
 	}
 	const { key } = ref;
-	const code = codeDocument(rt.options, key);
+	const code = codeDocument(rt.dashboards, key);
 	if (code === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
 	return { builtIn: key, doc: code };
 }

@@ -76,4 +76,11 @@ describe("the oracle's query", () => {
 			/^QUERY_INVALID: data\.job: /u,
 		);
 	});
+
+	it("is refused when a data key names no source of the model, so a typo never answers 0", () => {
+		const [query] = queries;
+		expect(oracleRefusal(query, { data: { ...DERIVE_ROWS, jobb: [] } })).toMatch(
+			/^QUERY_INVALID: data\.jobb: /u,
+		);
+	});
 });

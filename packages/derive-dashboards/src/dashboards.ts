@@ -8,6 +8,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { codeDocument } from "./dashboard-documents";
 import { builtInId, parseDashboardId } from "./dashboard-id";
+import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import { requestDashboardRow } from "./request-rows";
 import { createReader, storedHead } from "./store/reader";
@@ -63,16 +64,16 @@ const described = (description: string | undefined) =>
 	description === undefined || description.trim() === "" ? {} : { description };
 
 export async function listDashboards(
-	options: DashOptions,
+	rt: Runtime,
 	request: Request,
 	principal: Principal,
 ): Promise<Listed[]> {
-	const adapter = adapterFor(options, request);
+	const adapter = adapterFor(rt.options, request);
 	const stored = adapter === undefined ? [] : await allStored(adapter, principalTenant(principal));
 	const customized = new Set(
 		stored.flatMap((d) => (d.defaultOf === undefined ? [] : [d.defaultOf])),
 	);
-	const defaults = (options.dashboards ?? [])
+	const defaults = rt.dashboards
 		.filter((d) => !customized.has(d.key))
 		.map((d) => ({
 			id: builtInId(d.key),
@@ -95,12 +96,12 @@ export async function listDashboards(
 }
 
 async function find(
-	options: DashOptions,
+	rt: Runtime,
 	request: Request,
 	principal: Principal,
 	id: string,
 ): Promise<Loaded> {
-	const adapter = adapterFor(options, request);
+	const adapter = adapterFor(rt.options, request);
 	const ref = parseDashboardId(id);
 	// The row the request's access check already read, then its current version.
 	const tenant = principalTenant(principal);
@@ -112,7 +113,7 @@ async function find(
 	if (stored !== null && ("key" in ref || stored.defaultOf === undefined))
 		return { id, version: stored.currentVersion, document: stored.doc };
 	const key = "key" in ref ? ref.key : undefined;
-	const code = key === undefined ? undefined : codeDocument(options, key);
+	const code = key === undefined ? undefined : codeDocument(rt.dashboards, key);
 	if (code === undefined)
 		throw new HttpError(
 			404,
@@ -130,12 +131,12 @@ async function find(
  * changed under it.
  */
 export async function loadDashboard(
-	options: DashOptions,
+	rt: Runtime,
 	request: Request,
 	principal: Principal,
 	ref: { id: string; version?: number },
 ): Promise<Loaded> {
-	const loaded = await find(options, request, principal, ref.id);
+	const loaded = await find(rt, request, principal, ref.id);
 	const expected = ref.version;
 	if (expected !== undefined && expected !== loaded.version)
 		throw new HttpError(409, "VERSION_CONFLICT", "The dashboard changed. Reload it.");

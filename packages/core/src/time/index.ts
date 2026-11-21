@@ -10,9 +10,8 @@ export {
 	parseNaiveTime,
 } from "./instant";
 export { inSpan, requestInstant, resolveRange, type Span } from "./range";
-export { readTime } from "./stored";
 export { isZone, type Moment, momentMicros } from "./temporal";
-export { INSTANTS, isInstant, lastIncludedMillisecond, parseTextTime } from "./text-time";
+export { lastIncludedMillisecond, parseTextTime } from "./text-time";
 export {
 	type NaiveRule,
 	type OffsetSegment,

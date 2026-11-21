@@ -92,7 +92,7 @@ function formatText(
 	locale?: string,
 	timeZone?: string,
 ): string {
-	if (column?.grain !== undefined) return formatBucket(text, column.grain, locale);
+	if (column?.grain !== undefined) return formatBucket(text, column.grain, locale, { timeZone });
 	return column?.type === "time" ? formatInstant(text, locale, timeZone) : text;
 }
 

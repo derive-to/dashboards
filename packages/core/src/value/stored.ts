@@ -10,7 +10,7 @@ export type StoredValue = Primitive | bigint | Date;
 /**
  * A stored value read by its column's declared storage: its value (null for a stored null), or
  * the reason it is not a value of that storage. A value that does not read is never guessed and
- * never silently null: the answer leaves its row out and counts it (`Unread`).
+ * never silently null: the answer reads it as no value, counts it (`Unread`) and keeps its row.
  */
 export type Reading<T> = { readonly value: T | null } | { readonly unread: string };
 
@@ -22,8 +22,8 @@ export const readValue = <T>(reading: Reading<T>): T | null =>
 export const isUnread = <T>(reading: Reading<T>): boolean => "unread" in reading;
 
 /**
- * Values of one column the answer's rows hold that do not read as that column's storage: left
- * out of the answer, counted here, and named in its warnings. `column` is the stored column.
+ * Values of one column the answer's rows hold that do not read as that column's storage: read
+ * as no value, counted here, and named in its warnings. `column` is the stored column.
  */
 export type Unread = {
 	readonly source: SourceName;

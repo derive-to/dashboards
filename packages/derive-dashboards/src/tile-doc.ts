@@ -42,5 +42,5 @@ export async function docFor(rt: Runtime, a: TileCtx, principal: ReturnType<type
 		return { id: a.dashboardId, document: old.doc };
 	}
 	const ref = { id: a.dashboardId, ...(a.version === undefined ? {} : { version: a.version }) };
-	return loadDashboard(rt.options, a.request, principal, ref);
+	return loadDashboard(rt, a.request, principal, ref);
 }
