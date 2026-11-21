@@ -41,18 +41,38 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
 
 /**
  * The words that name what was left out in a width: as many by name as fit there, the rest
- * counted; the first alone, cut, when even that does not fit.
+ * counted; the first alone, cut, when even that does not fit. That is the most names whose
+ * line fits, found by halving rather than by trying every count, so a chart of thousands of
+ * rows measures its line a few dozen times, not thousands.
+ *
+ * Halving assumes a line grows as it names more, and it nearly does. Naming them all drops the
+ * count, so that line is tried first on its own. And naming one more can make a line narrower
+ * by one step: an empty name adds only ", ", narrower than the digit the count loses going from
+ * ten to nine. The step after it adds a whole ", " again, so a count that does not fit rules
+ * out every count two or more past it; the two counts past the one halving settles on are
+ * tried too, and the answer is the one counting down from every name would give.
  */
 function leftText(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
-	const said = (named: number) =>
-		wordsOf(at.env).notShown(
-			left.slice(0, named).map((thing) => thing.label),
-			left.length - named,
-		);
+	const labels = left.map((thing) => thing.label);
+	const notShown = wordsOf(at.env).notShown;
+	const said = (named: number) => notShown(labels.slice(0, named), labels.length - named);
 	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
-	let named = left.length;
-	while (named > 1 && !fits(named)) named -= 1;
-	return said(named);
+	const all = labels.length;
+	if (all <= 1 || fits(all)) return said(all);
+	return said(mostThatFit(fits, all - 1));
+}
+
+/** The most of `most` names that `fits` allows, at least one: halved, then the two past it tried. */
+function mostThatFit(fits: (named: number) => boolean, most: number): number {
+	let low = 1;
+	let high = most;
+	while (low < high) {
+		const middle = Math.ceil((low + high) / 2);
+		if (fits(middle)) low = middle;
+		else high = middle - 1;
+	}
+	const past = [low + 2, low + 1].filter((named) => named <= most);
+	return past.find((named) => fits(named)) ?? low;
 }
 
 /** The line that names what was left out, its middle at `y`; nothing when everything is drawn. */
