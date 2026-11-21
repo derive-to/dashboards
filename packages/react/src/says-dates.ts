@@ -1,10 +1,10 @@
 import {
 	createContext,
-	useCallback,
 	useContext,
 	useEffect,
 	useLayoutEffect,
 	useState,
+	useSyncExternalStore,
 } from "react";
 
 // Where a dashboard's dates are said. A filter bar whose date control says them tells the
@@ -29,14 +29,46 @@ export function useSaysDates(): void {
 	useLayout(() => claim?.(), [claim]);
 }
 
-/** Whether a bar mounted under `claim` says the dates, and the claim to give the bars. */
-export function useDatesSaid() {
-	const [bars, setBars] = useState(0);
-	const claim = useCallback<Claim>(() => {
-		setBars((count) => count + 1);
-		return () => {
-			setBars((count) => count - 1);
-		};
-	}, []);
-	return { said: bars > 0, claim };
+/**
+ * How many bars say the dates, and who is told when that changes. Kept apart from the
+ * dashboard's own state: a bar's claim draws again only what reads it (the line under the
+ * tabs), not the grid and every tile on it.
+ */
+function claims() {
+	let bars = 0;
+	const heard = new Set<() => void>();
+	const tell = (by: number) => {
+		bars += by;
+		for (const hear of heard) hear();
+	};
+	return {
+		claim: (): (() => void) => {
+			tell(1);
+			return () => {
+				tell(-1);
+			};
+		},
+		subscribe: (hear: () => void) => {
+			heard.add(hear);
+			return () => {
+				heard.delete(hear);
+			};
+		},
+		said: () => bars > 0,
+	};
 }
+
+/** A dashboard's record of whether a bar says its dates: the claim to give the bars, and the record to read. */
+export type DatesSaid = ReturnType<typeof claims>;
+
+/** One record a dashboard, made once. */
+export function useDatesSaid(): DatesSaid {
+	const [record] = useState(claims);
+	return record;
+}
+
+const unsaid = () => false;
+
+/** Whether a bar says the dates now. On a server none has said so yet. */
+export const useSaid = (record: DatesSaid): boolean =>
+	useSyncExternalStore(record.subscribe, record.said, unsaid);

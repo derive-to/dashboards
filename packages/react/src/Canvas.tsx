@@ -5,7 +5,7 @@ import type { DashboardProps } from "./Dashboard";
 import { datesKey, datesShown, sharedAnswer, useDatesKept } from "./dates-shown";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
-import { SaysDatesContext, useDatesSaid } from "./says-dates";
+import { type DatesSaid, SaysDatesContext, useDatesSaid, useSaid } from "./says-dates";
 import { Span } from "./Tile";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
@@ -100,8 +100,14 @@ function Filters({ board, doc, tab }: { board: Board; doc: Doc; tab: Tab }) {
  * The span most tiles cover, said once over the grid, unless the date control says it; the
  * tiles that cover it leave it out.
  */
-function DashboardSpan(props: { inControl: boolean; results: ReadonlyMap<string, TileResult> }) {
-	const one = props.inControl ? undefined : sharedAnswer(props.results);
+function DashboardSpan(props: {
+	doc: Doc;
+	dates: DatesSaid;
+	results: ReadonlyMap<string, TileResult>;
+}) {
+	// Said in the date control when the dashboard has one and the bar drawing it says so.
+	const inControl = useSaid(props.dates) && pickedDates(props.doc);
+	const one = inControl ? undefined : sharedAnswer(props.results);
 	return one === undefined ? null : (
 		<div className="dd-span-all">
 			<Span result={one} />
@@ -142,10 +148,7 @@ export function Canvas(props: {
 			/>
 			<Dropped names={view.dropped} />
 			<Tabs doc={shown.doc} current={shown.tab} onSelect={view.setTab} />
-			<DashboardSpan
-				inControl={pickedDates(shown.doc) && dates.said}
-				results={board.tiles.results}
-			/>
+			<DashboardSpan doc={shown.doc} dates={dates} results={board.tiles.results} />
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}
