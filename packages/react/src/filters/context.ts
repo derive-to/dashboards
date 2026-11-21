@@ -37,6 +37,12 @@ export type FilterBarOptions = {
 	formatValue?: (control: Control, value: Primitive) => string | undefined;
 	/** How many unset filters show as chips before the rest wait in the Filter menu. Default 4. */
 	pinned?: number;
+	/**
+	 * Whether the bar takes its two keys: F opens the Filter menu and Shift+F removes the last
+	 * filter, anywhere on the page but in a field. On by default. A page with keys of its own
+	 * turns them off, and the Filter button then shows no key.
+	 */
+	shortcuts?: boolean;
 };
 
 /** Sets one control's pick; undefined removes it. */

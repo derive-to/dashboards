@@ -220,7 +220,10 @@ export function formatInstantAt(
 	return dateFormat(locale, styleFor(grain), timeZone).format(date);
 }
 
-/** The included calendar days in a receipt, shared by tiles and every drill view. */
+/**
+ * The included calendar days in a receipt, shared by tiles and every drill view: its first day
+ * to its last, or the one day when it is one ("Nov 1", not "Nov 1 to Nov 1").
+ */
 export function formatPeriod(
 	range: ResolvedRange,
 	format: { locale?: string | undefined; messages: Messages },
@@ -232,5 +235,6 @@ export function formatPeriod(
 	const year = dateFormat(format.locale, STYLES.year, timeZone);
 	const crossesYear = year.format(first) !== year.format(last);
 	const day = dateFormat(format.locale, styleFor("day", crossesYear), timeZone);
-	return format.messages.drillRange(day.format(first), day.format(last));
+	const [from, to] = [day.format(first), day.format(last)];
+	return from === to ? from : format.messages.drillRange(from, to);
 }

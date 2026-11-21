@@ -1,6 +1,6 @@
 import type { Control, Picks } from "@derive-to/dashboards-core";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { SetPick } from "./context";
+import { type SetPick, useBar } from "./context";
 import { removedOf } from "./logic";
 
 const NARROW = "(max-width: 640px)";
@@ -94,11 +94,14 @@ const keyed: string[] = [];
 
 /**
  * F opens the Filter menu and Shift+F removes the last filter, unless someone is typing. With
- * several dashboards on a page, only the first bar answers.
+ * several dashboards on a page, only the first bar answers. A host that keeps the keys for its
+ * own page turns them off (`shortcuts: false`), and the bar listens for none.
  */
 export function useShortcuts(onOpen: () => void, onRemoveLast: () => void) {
 	const id = useId();
+	const on = useBar().options.shortcuts !== false;
 	useEffect(() => {
+		if (!on) return;
 		keyed.push(id);
 		const onKey = (e: KeyboardEvent) => {
 			const typing =
@@ -115,7 +118,7 @@ export function useShortcuts(onOpen: () => void, onRemoveLast: () => void) {
 			keyed.splice(keyed.indexOf(id), 1);
 			globalThis.removeEventListener("keydown", onKey);
 		};
-	}, [id, onOpen, onRemoveLast]);
+	}, [id, on, onOpen, onRemoveLast]);
 }
 
 /**

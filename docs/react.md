@@ -255,8 +255,14 @@ The panel loads the first time a drill opens, so a dashboard no one drills never
 the panel, a Breakdown of a field with many values has a search box; a ratio's records have an
 "Only <numerator>" filter and a badge on each row in the numerator; a formula's Explanation opens
 each measure it reads; and on a tile that reads the period before, the Breakdown shows now,
-before and the change. A number tile that reads the period before shows that value, and a click on
-it drills the period before.
+before and the change. A number tile that reads the period before says how the number moved
+against it, under the number: which way (an arrow, and the word for a screen reader), by how
+much, from what, and over which period when it is the one just before ("↑ 14% from 3,189 in the
+13 weeks before"). An amount's change is said as a share of where it was, a rate's in points
+("↑ 2.2 pts from 42%"), and from nothing, or where the share is too small to write, as the
+amount ("↑ 17 from 0"). The change as an exact amount is a pointer away and in the mark's name.
+A click on the line drills the period before. Its words are `messages.changeUp`, `changeDown`,
+`changePoints`, `beforeFrom`, `beforeWhen` and `beforeSame`.
 
 ### 2. Place the parts
 
@@ -615,7 +621,7 @@ amount with cents to two places, a whole amount with none) is its `title`, and, 
 headline rounds it, also in the page (`.dd-number-full`): the headline's description for a
 screen reader, shown under it while it has focus. What opens its rows is named by its measure
 and the number as it is seen ("Revenue $1,487,340"), and its period before by the measure too
-("Revenue +$340.03 from $1,487,000"). Smaller values,
+("Revenue up $340.03 from $1,487,000"). Smaller values,
 percents, durations and a currency written to three places are written as everywhere else. `display.full: true` writes the large
 value in full whatever its size, for a unit price whose cents matter. A tile of your own can
 write a headline the same way with `formatHeadline`, exported beside `formatCell`. Both take a
@@ -1006,10 +1012,11 @@ see it is, and a tile on its own rows is no taller than what is in it:
   draws, where they were (under the rows, or between its groups), and the grand total. **A list** draws its first 12 the same way; it has no Other or
   total row to keep. No row scrolls inside the tile; a table too wide for its tile still
   scrolls sideways.
-- **A chart of rows lying down** (ranked bars, a funnel, a heatmap), drawn by the charts kit
-  (`CHARTS_RENDERERS`), is as tall as its rows ask, each at its fullest height, up to
-  `--dd-fit-most` (560 pixels). Past that its rows close up, and then the last line counts the
-  ones left out. The Recharts kit's charts keep the rows their tile was given: known gap.
+- **A chart of rows lying down** (ranked bars, a funnel, a heatmap) is as tall as its rows ask,
+  each at its fullest height, up to `--dd-fit-most` (560 pixels). Past that the charts kit
+  (`CHARTS_RENDERERS`) closes its rows up, and then the last line counts the ones left out. The
+  Recharts kit (`RECHARTS_RENDERERS`) sizes its bars by category the same way, 34 pixels a
+  row; past the most it draws every row thinner and counts none, so give such a chart a top N.
 - **A number** is as tall as its lines.
 - **A chart over time** (a line, columns, an area, small multiples) has no height of its own:
   it keeps the rows its tile was given on the grid (`h`).
@@ -1076,7 +1083,12 @@ do about it:
   "Only admins can see this dashboard. (FORBIDDEN)". Those words are written for a viewer.
 - **Something in front of the handler turned the viewer away** (a 401 or a 403 with no handler
   behind it, which is what a session that ended while the page was open looks like): "Your
-  session may have ended. Sign in again, then reload." (`messages.dashboardSignedOut`).
+  session may have ended. Sign in again, then reload." (`messages.dashboardSignedOut`). Most
+  sign-in layers do not answer 401: they redirect to a sign-in page, which the browser follows.
+  An answer that was redirected, or that is a web page, where the handler was asked is read the
+  same way, and says the same. A dashboard already on screen keeps what it last loaded and says
+  "Your session may have ended. Showing what was last loaded; sign in again, then reload to
+  update it." (`messages.dashboardSignedOutShown`); it does not ask again on a timer.
 - **Nothing is mounted where the page asks** (a 404, or any other refusal, with no handler
   behind it): "This page is not set up to load it. The browser's console says why."
   (`messages.dashboardSetup`), and no "Try again", which could never pass.

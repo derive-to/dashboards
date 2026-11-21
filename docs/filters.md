@@ -39,6 +39,22 @@ picker, × removes it. An unset filter is a quiet dashed chip, "Status"; click i
 only offers what the control's `ops` allow: no "is not" without `notEquals`/`notIn`, one value at
 a time without `in`, no "is not None" without `set`.
 
+**One filter, several sources.** A filter narrows the tiles whose source has its field
+(`member`), and each other tile says "Not filtered by Plan" under its title. Where several
+sources each carry the same field (a plan on sessions, on invoices and on saves), name them all
+on the one control, and it reaches the tiles of each:
+
+```ts
+{ id: "plan", label: "Plan", kind: "filter", member: "session.plan", also: ["invoice.plan", "save.plan"],
+	ops: ["equals", "in"], values: "lookup", multi: true },
+```
+
+A tile is narrowed through the first of `member` and `also` that its source can read. The
+control's label, type and listed values are `member`'s, so put first the source that has every
+value. Each name must be a field of the model, on a source no other name of the control is on,
+and of the same kind as `member`; a dashboard in code that gets one wrong stops the server with
+the name, and an edit that adds one is refused.
+
 **Lots of filters.** The first four filters the dashboard declares stay on the bar (`pinned`); the
 rest wait in the **Filter** menu, which shows how many it holds (`+3`). A filter set from the menu
 joins the bar and stays for the visit, even after it is cleared, so chips never jump while someone
@@ -208,6 +224,9 @@ function MyFilterBar(props: FilterBarProps) {
 
 - `pinned`: how many filters, in the dashboard's order, show as chips before the rest wait in the
   menu. Default 4. `0` keeps every unset filter in the menu; `Infinity` shows them all.
+- `shortcuts`: whether the bar takes its two keys, F to open the Filter menu and Shift+F to
+  remove the last filter. On by default; pass `false` on a page with keys of its own, and the
+  Filter button shows no key.
 - `icons`: an icon per control id: any component taking `className`, such as one from
   lucide-react. None by default.
 - `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the

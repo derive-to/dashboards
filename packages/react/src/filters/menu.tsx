@@ -1,7 +1,7 @@
 import type { Control } from "@derive-to/dashboards-core";
 import { type ReactNode, useRef, useState } from "react";
 import type { Held } from "../held";
-import { useWords } from "./context";
+import { useBar, useWords } from "./context";
 import { FieldStep } from "./field-step";
 import { MenuSearch, type Steps } from "./menu-search";
 import { Popover } from "./popover";
@@ -25,7 +25,9 @@ function MenuButton({
 	onClick: () => void;
 }) {
 	const words = useWords();
-	const more = hidden > 0 ? words.more(hidden) : undefined;
+	const keys = useBar().options.shortcuts !== false;
+	// How many filters wait in the menu, said for what it is: "+5" alone reads as nothing.
+	const waiting = hidden > 0 ? words.moreFilters(hidden) : undefined;
 	return (
 		<button
 			ref={anchor}
@@ -33,16 +35,20 @@ function MenuButton({
 			className="dd-fb-add"
 			aria-haspopup="dialog"
 			aria-expanded={open}
-			aria-keyshortcuts="F"
-			aria-label={more === undefined ? words.filter : `${words.filter} (${more})`}
+			aria-keyshortcuts={keys ? "F" : undefined}
+			aria-label={waiting === undefined ? words.filter : `${words.filter}, ${waiting}`}
 			onClick={onClick}
 		>
 			<span className="dd-fb-add-icon" aria-hidden>
 				+
 			</span>
 			{words.filter}
-			{more === undefined ? null : <span className="dd-fb-count">{more}</span>}
-			<kbd aria-hidden>F</kbd>
+			{waiting === undefined ? null : (
+				<span className="dd-fb-count" title={waiting}>
+					{words.more(hidden)}
+				</span>
+			)}
+			{keys ? <kbd aria-hidden>F</kbd> : null}
 		</button>
 	);
 }

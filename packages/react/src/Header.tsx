@@ -73,15 +73,17 @@ function ShareButton({ link }: { link: () => string }) {
 			setSaid(url);
 		}
 	};
+	// What it says hangs from the button, over the page: said in the header's own flow, it pushed
+	// the buttons beside it along as it came and went.
 	return (
-		<>
+		<span className="dd-share">
 			<button type="button" className="dd-button dd-quiet" onClick={() => void share()}>
 				{messages.share}
 			</button>
 			<span className="dd-share-said" role="status">
 				{said ?? ""}
 			</span>
-		</>
+		</span>
 	);
 }
 

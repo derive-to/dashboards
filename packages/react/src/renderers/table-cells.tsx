@@ -177,10 +177,15 @@ function WordCell(props: {
 			</Tag>
 		);
 	}
-	// A dimension with no value on a row is named as that ("No owner"), in the muted colour.
+	// A dimension with no value on a row is named as that ("No owner"), in the muted colour. In a
+	// column of numbers the words keep the column's side, under the numbers and their heading.
 	const text = groupName(at, { cell, column }, at.format);
 	return (
-		<Tag data-empty={cell === null ? "true" : undefined} {...semantics(at)}>
+		<Tag
+			data-empty={cell === null ? "true" : undefined}
+			data-numeric={isNumeric(column) ? "true" : undefined}
+			{...semantics(at)}
+		>
 			<Label column={column} at={at} />
 			<Marked mark={mark}>
 				<span className="dd-table-text">{text}</span>

@@ -293,6 +293,38 @@ describe("a table's rows", () => {
 	});
 });
 
+describe("a group that is a number", () => {
+	it("keeps its column's side when a row has none: the words sit under the numbers, not across from them", () => {
+		const months: ResultColumn[] = [
+			{ id: "d1", role: "dimension", label: "Pause months", type: "int" },
+			{ id: "m1", role: "measure", label: "Sessions", type: "int" },
+		];
+		render(
+			<TableTile
+				answer={
+					{
+						columns: months,
+						rows: [
+							[1, 152],
+							[null, 116],
+						],
+					} as never
+				}
+				widget={{ kind: "table", title: "Saves", queries: {} }}
+				messages={ENGLISH}
+				locale="en-US"
+			/>,
+		);
+		const [one, none] = [
+			...screen.getByRole("table").querySelectorAll<HTMLElement>("tbody tr > :first-child"),
+		];
+		expect(one?.dataset["numeric"]).toBe("true");
+		expect(none?.textContent).toBe("No pause months");
+		expect(none?.dataset["numeric"]).toBe("true");
+		expect(none?.dataset["empty"]).toBe("true");
+	});
+});
+
 describe("a table whose columns do not fit its tile", () => {
 	const answer = { columns, rows: long(2) };
 

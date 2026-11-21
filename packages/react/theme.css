@@ -2211,14 +2211,33 @@
 	.dd-history-note {
 		font-size: 12px;
 	}
+	/* Share, and what it says: a small note hung under the button, over the page, so the
+	   header's buttons do not move as it comes and goes. A link to copy by hand may be long:
+	   it wraps, and one press selects it all. */
+	.dd-share {
+		position: relative;
+		display: inline-flex;
+	}
 	.dd-share-said:empty {
 		display: none;
 	}
 	.dd-share-said {
-		color: var(--dd-muted);
+		position: absolute;
+		inset-block-start: calc(100% + 6px);
+		inset-inline-end: 0;
+		z-index: 20;
+		width: max-content;
+		max-width: min(44ch, 80vw);
+		padding: 6px 10px;
+		border-radius: var(--dd-radius-small);
+		background: var(--dd-ink);
+		color: var(--dd-surface);
 		font-size: 12px;
-		max-width: 22ch;
 		overflow-wrap: anywhere;
+		user-select: all;
+		box-shadow:
+			0 10px 30px -8px rgb(0 0 0 / 0.18),
+			0 2px 6px -2px rgb(0 0 0 / 0.08);
 	}
 	/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */
 	@media (max-width: 900px) {
@@ -2494,6 +2513,13 @@
 	.dd-number-before {
 		color: var(--dd-muted);
 		font-size: 12px;
+	}
+	/* Which way the number moved and how far, in ink: it is the line's news. What it moved from
+	   stays quiet beside it. */
+	.dd-number-moved {
+		color: var(--dd-ink);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 	}
 	.dd-number-value[data-drill],
 	.dd-number-before[data-drill] {

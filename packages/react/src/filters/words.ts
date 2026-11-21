@@ -11,6 +11,8 @@ export type FilterWords = {
 	fields: string;
 	/** How many more filters the menu holds than the bar shows. */
 	more: (count: number) => string;
+	/** What the count on the Filter button counts, for its title and its name: "5 more filters". */
+	moreFilters: (count: number) => string;
 	search: (label: string) => string;
 	searching: string;
 	noMatch: (label: string, query: string) => string;
@@ -86,6 +88,7 @@ export const ENGLISH_FILTERS: FilterWords = {
 	suggestions: "Suggestions",
 	fields: "Fields",
 	more: (count) => `+${String(count)}`,
+	moreFilters: (count) => (count === 1 ? "1 more filter" : `${String(count)} more filters`),
 	search: (label) => `Search ${label.toLowerCase()}…`,
 	searching: "Searching…",
 	noMatch: (label, query) => `No ${label.toLowerCase()} matches “${query}”`,
