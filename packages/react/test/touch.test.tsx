@@ -94,10 +94,10 @@ describe("on a phone or by keyboard", () => {
 	it("keeps a tile's Rows and CSV quiet on a phone, where they are on every tile and always in sight: no box, still big enough to tap", () => {
 		const phone = media("(max-width: 720px)").join("");
 		const rows = phone.slice(phone.indexOf(".dd-tile-actions .dd-tile-rows {"));
-		const rule = rows.slice(0, rows.indexOf("}"));
-		expect(rule).toMatch(/border-color: transparent;/u);
-		expect(rule).toMatch(/min-height: 36px;/u);
-		expect(rule).toMatch(/min-width: 36px;/u);
+		const said = rows.slice(0, rows.indexOf("}"));
+		expect(said).toMatch(/border-color: transparent;/u);
+		expect(said).toMatch(/min-height: 36px;/u);
+		expect(said).toMatch(/min-width: 36px;/u);
 	});
 
 	it("pins a compact edit bar to the bottom of the screen", () => {
