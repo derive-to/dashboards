@@ -301,6 +301,7 @@ describe("defineModel", () => {
 			}
 		})();
 		expect(error).toBeInstanceOf(ModelError);
+		expect((error as ModelError).code).toBe("MODEL_INVALID");
 		expect((error as ModelError).issues.map((i) => i.code)).toEqual(
 			expect.arrayContaining(["TENANT_BINDING_MISSING"]),
 		);

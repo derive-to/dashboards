@@ -8,6 +8,17 @@ import type { Column, Primitive, SourceName } from "../types/primitives";
 export type StoredValue = Primitive | bigint | Date;
 
 /**
+ * A whole number as a driver or a host gives one: a `bigint`, a safe integer, or its digits as
+ * text (node-postgres's `int8`, past 2^53). Undefined for anything else, never rounded. The one
+ * reader of a whole number from outside: counts, minor units, microseconds and epochs.
+ */
+export function wholeNumber(value: unknown): bigint | undefined {
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number") return Number.isSafeInteger(value) ? BigInt(value) : undefined;
+	return typeof value === "string" && /^-?\d+$/u.test(value) ? BigInt(value) : undefined;
+}
+
+/**
  * A stored value read by its column's declared storage: its value (null for a stored null), or
  * the reason it is not a value of that storage. A value that does not read is never guessed and
  * never silently null: the answer reads it as no value, counts it (`Unread`) and keeps its row.

@@ -3,7 +3,7 @@ import { isZone } from "../time/temporal";
 import type { DashOptions } from "../types/options";
 import { MIN_SECRET_BYTES, type StartIssue } from "../types/options-check";
 import type { Viewer } from "../types/viewer";
-import { either, map, strict } from "./strict";
+import { either, map, pathOf, strict } from "./strict";
 
 // `deriveDashboards`' options as one schema, `strict` at every depth like every schema of input.
 // `ShapeOf` holds each object's keys to `DashOptions` (a key in one and not the other does not
@@ -132,7 +132,7 @@ export const viewerSchema = strict({
 export function dashOptionIssues(options: unknown): StartIssue[] {
 	const result = dashOptionsSchema.safeParse(options);
 	return (result.error?.issues ?? []).map((issue) => ({
-		path: issue.path.map((key) => (typeof key === "number" ? key : String(key))),
+		path: pathOf(issue),
 		message: issue.message,
 	}));
 }

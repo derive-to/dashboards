@@ -192,13 +192,16 @@ export type CodeDashboard<
 /**
  * A dashboard document typed by the model, so a misspelt source, member, time dimension, lock
  * member, widget kind or layout entry does not compile. Kinds besides the library's are named as
- * the second type argument: `defineDashboard<typeof model, "gauge">(model, {...})` (then the
- * layout is checked when the server starts).
+ * on the server: `defineDashboard(model, {...}, { widgetKinds: ["gauge"] })`.
  */
 export function defineDashboard<
 	M extends Model,
-	K extends string = never,
+	const K extends string = never,
 	W extends string = string,
->(_model: M, document: DashboardDoc<M, NoInfer<K>, W>): DashboardDoc<M, K> {
+>(
+	_model: M,
+	document: DashboardDoc<M, NoInfer<K>, W>,
+	_kinds?: { widgetKinds: readonly K[] },
+): DashboardDoc<M, K> {
 	return document;
 }

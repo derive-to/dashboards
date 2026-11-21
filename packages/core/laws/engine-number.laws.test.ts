@@ -30,10 +30,24 @@ const model = defineModel({
 				b: { kind: "number", column: "b" },
 				n: { kind: "number", column: "n" },
 				f: { kind: "number", column: "f" },
+				...exprDimensions(),
 			},
 		},
 	},
 });
+
+/** `round` and `abs` of each number column, as model expressions. */
+function exprDimensions() {
+	const columns = ["i", "b", "n", "f"] as const;
+	return Object.fromEntries(
+		columns.flatMap((col) =>
+			(["round", "abs"] as const).map((fn) => [
+				`${fn}_${col}`,
+				{ kind: "expr" as const, expr: { fn, args: [{ col }] }, type: "number" as const },
+			]),
+		),
+	);
+}
 
 /** A stored value as the database is given it, and the double the oracle reads for it. */
 type Stored = readonly [string, number] | null;
@@ -58,7 +72,23 @@ const STORED: Record<"i" | "b" | "n" | "f", readonly Stored[]> = {
 		["123456789.123", 123456789.123],
 		null,
 	],
-	f: [["7", 7], ["7.5", 7.5], ["-0", -0], ["1e20", 1e20], ["0.1", 0.1], ["-7", -7], null],
+	f: [
+		["7", 7],
+		["7.5", 7.5],
+		["-0", -0],
+		["1e20", 1e20],
+		["0.1", 0.1],
+		["-7", -7],
+		// Ties, and the values `floor(x + 0.5)` gets wrong: the sum is itself rounded.
+		["2.5", 2.5],
+		["-2.5", -2.5],
+		["-0.5", -0.5],
+		["0.49999999999999994", 0.49999999999999994],
+		["-0.49999999999999994", -0.49999999999999994],
+		["4503599627370497", 4503599627370497],
+		["-4503599627370497", -4503599627370497],
+		null,
+	],
 };
 
 const LITERALS = [
@@ -72,7 +102,9 @@ const leaf: fc.Arbitrary<BoundFilter> = fc.record({
 	values: fc.array(fc.constantFrom(...LITERALS), { minLength: 1, maxLength: 3 }),
 });
 
-const rowsOf = fc.array(
+type Row = { kind: string } & Record<"i" | "b" | "n" | "f", Stored>;
+
+const rowsOf: fc.Arbitrary<Row[]> = fc.array(
 	fc.record({
 		kind: fc.constantFrom("a", "b"),
 		i: fc.constantFrom(...STORED.i),
@@ -112,6 +144,32 @@ async function engine(db: PGlite, input: OracleInput) {
 		if (error instanceof EngineError) return { error: error.code };
 		throw error;
 	}
+}
+
+/** Stores the rows in the database and gives them as the oracle reads them. */
+async function load(rows: readonly Row[]) {
+	await db.exec("DELETE FROM num");
+	const data = rows.map((r, i) => ({
+		id: `r${i}`,
+		org_id: "o1",
+		kind: r.kind,
+		i: r.i?.[1] ?? null,
+		b: r.b?.[1] ?? null,
+		n: r.n?.[1] ?? null,
+		f: r.f?.[1] ?? null,
+	}));
+	for (const [i, r] of rows.entries()) {
+		// oxlint-disable-next-line no-await-in-loop -- rows are few
+		await db.query("INSERT INTO num VALUES ($1, 'o1', $2, $3, $4, $5, $6)", [
+			`r${i}`,
+			r.kind,
+			r.i?.[0] ?? null,
+			r.b?.[0] ?? null,
+			r.n?.[0] ?? null,
+			r.f?.[0] ?? null,
+		]);
+	}
+	return data;
 }
 
 let db: PGlite;
@@ -160,27 +218,7 @@ describe("A filter on a number dimension", () => {
 	it("matches the rows the oracle reads, whatever the column's type and the literal", async () => {
 		await fc.assert(
 			fc.asyncProperty(rowsOf, leaf, async (rows, filter) => {
-				await db.exec("DELETE FROM num");
-				const data = rows.map((r, i) => ({
-					id: `r${i}`,
-					org_id: "o1",
-					kind: r.kind,
-					i: r.i?.[1] ?? null,
-					b: r.b?.[1] ?? null,
-					n: r.n?.[1] ?? null,
-					f: r.f?.[1] ?? null,
-				}));
-				for (const [i, r] of rows.entries()) {
-					// oxlint-disable-next-line no-await-in-loop -- rows are few
-					await db.query("INSERT INTO num VALUES ($1, 'o1', $2, $3, $4, $5, $6)", [
-						`r${i}`,
-						r.kind,
-						r.i?.[0] ?? null,
-						r.b?.[0] ?? null,
-						r.n?.[0] ?? null,
-						r.f?.[0] ?? null,
-					]);
-				}
+				const data = await load(rows);
 				const input = {
 					model,
 					data: { num: data },
@@ -190,6 +228,31 @@ describe("A filter on a number dimension", () => {
 					calendar,
 				};
 				expect(await engine(db, input)).toEqual(oracle(input));
+			}),
+			{ numRuns: 300 },
+		);
+	}, 60_000);
+});
+
+describe("A model expression's `round` and `abs`", () => {
+	const member = fc.constantFrom(
+		...["i", "b", "n", "f"].flatMap((col) => [`num.round_${col}`, `num.abs_${col}`]),
+	);
+	it("give the oracle's number, ties and the edges of a double among them", async () => {
+		await fc.assert(
+			fc.asyncProperty(rowsOf, member, async (rows, dimension) => {
+				const data = await load(rows);
+				const query: WireQuery = {
+					kind: "aggregate",
+					source: "num",
+					measures: [{ id: "m1", measure: "num.count" }],
+					dimensions: [{ id: "d1", member: dimension }],
+					order: [{ by: "d1", dir: "asc" }],
+				};
+				const input = { model, data: { num: data }, query, principal, now: NOW, calendar };
+				// As the wire sends them: -0 and 0 are one group, written 0.
+				const wire = (answer: unknown) => JSON.parse(JSON.stringify(answer)) as unknown;
+				expect(wire(await engine(db, input))).toEqual(wire(oracle(input)));
 			}),
 			{ numRuns: 300 },
 		);

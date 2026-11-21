@@ -292,9 +292,18 @@ describe("code dashboards are typed from the model", () => {
 			// @ts-expect-error a bar has no option `agaist` (`against` is)
 			widgets: { b: { kind: "bar", title: "B", display: { agaist: "n" }, queries: { main } } },
 		});
-		const gauge = defineDashboard<typeof model, "gauge">(model, {
+		const gauge = defineDashboard(
+			model,
+			{
+				...base,
+				widgets: { g: { kind: "gauge", title: "G", display: { needle: "n" }, queries: {} } },
+			},
+			{ widgetKinds: ["gauge"] },
+		);
+		defineDashboard(model, {
 			...base,
-			widgets: { g: { kind: "gauge", title: "G", display: { needle: "n" }, queries: {} } },
+			// @ts-expect-error a kind of your own compiles only once `widgetKinds` names it
+			widgets: { g: { kind: "gauge", title: "G", queries: {} } },
 		});
 		expectTypeOf(bar).toHaveProperty("widgets");
 		expectTypeOf(gauge).toHaveProperty("widgets");
@@ -302,7 +311,7 @@ describe("code dashboards are typed from the model", () => {
 
 	it("takes a host's own kind once widgetKinds names it", () => {
 		const widgets = { g: { kind: "gauge", title: "G", queries: {} } } as const;
-		const document = defineDashboard<typeof model, "gauge">(model, { ...base, widgets });
+		const document = defineDashboard(model, { ...base, widgets }, { widgetKinds: ["gauge"] });
 		const withGauge = deriveDashboards({
 			...options,
 			widgetKinds: ["gauge"],

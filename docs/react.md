@@ -670,6 +670,7 @@ that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays 
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
 its sign. `formatCell`, `formatTick` and `formatHeadline` follow both rules.
+A tie rounds half away from zero (0.125 at two places reads "0.13", −0.125 "−0.13"), on screen and in every exact quotient the server computes.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.

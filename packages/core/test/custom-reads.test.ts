@@ -195,6 +195,38 @@ describe("a malformed answer from a host or its driver", () => {
 		});
 	});
 
+	const principal = { channel: "user" as const, viewer: { id: "u1", tenant: { org: "o1" } } };
+	const counted = (answered: unknown) => {
+		// A host written without types: whatever it answers, the engine checks.
+		const source = { kind: "custom", answer: () => Promise.resolve(answered) } as CustomSource;
+		const query: WireQuery = {
+			kind: "aggregate",
+			source: "line",
+			measures: [{ id: "m1", measure: "line.count" }],
+		};
+		return readQuery(
+			{ model, query, principal, now: NOW, calendar },
+			customReader(source, context),
+		);
+	};
+
+	it.each([
+		["no count", [[null]], 'Column "line.count": .* answered null where a whole number'],
+		["a NaN count", [[Number.NaN]], 'Column "line.count": .* answered NaN where'],
+		["a missing count", [[]], "a row that does not have 1 cells"],
+		["nothing (a forgotten return)", undefined, "with undefined, not a list of rows"],
+		["null", null, "with null, not a list of rows"],
+		["text", "nope", 'with "nope", not a list of rows'],
+		["a number", 3, "with 3, not a list of rows"],
+		["an object of rows", { rows: [[1]] }, "with an object, not a list of rows"],
+		["a list of cells", [1], "with a list with a row that is not a list"],
+	])("is ANSWER_INVALID for %s, saying what it was", async (_what, answered, message) => {
+		await expect(counted(answered)).rejects.toMatchObject({
+			code: "ANSWER_INVALID",
+			message: expect.stringMatching(new RegExp(message, "u")) as unknown,
+		});
+	});
+
 	it("names the column a driver's value came in", () => {
 		const invalid = { code: "ANSWER_INVALID" };
 		expect(() => primitive({}, "dimension 1")).toThrow(/^Column "dimension 1": /u);

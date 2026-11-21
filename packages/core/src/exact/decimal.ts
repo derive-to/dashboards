@@ -13,20 +13,23 @@ export type Exact = bigint;
 /** The size no aggregate can reach (see lean/Kernel/Exact.lean) and no cell may pass. */
 export const EXACT_LIMIT: Exact = 10n ** 100n;
 
-/** Rounding mode 2 in big.js: half to even. */
-const HALF_EVEN = 2;
+/**
+ * Rounding mode 1 in big.js: half away from zero, the rule every number on screen is written
+ * with too (Intl's `halfExpand`, `format/write.ts`), so a value rounds one way wherever it is.
+ */
+const HALF_AWAY_FROM_ZERO = 1;
 
-/** A big.js constructor that rounds every division to `places` decimal places, half to even. */
+/** A big.js constructor that rounds every division to `places` decimal places, half away from zero. */
 function decimalAt(places: number): Big.BigConstructor {
 	const D = Big();
 	D.DP = places;
-	D.RM = HALF_EVEN;
+	D.RM = HALF_AWAY_FROM_ZERO;
 	return D;
 }
 
 /**
  * `numerator / denominator` to `places` decimal places, as a whole number of 10^-places,
- * rounded half to even in one step. Null when the denominator is zero.
+ * rounded half away from zero in one step. Null when the denominator is zero.
  */
 export function divideExact(numerator: Exact, denominator: Exact, places: number): Exact | null {
 	if (denominator === 0n) return null;

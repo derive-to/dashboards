@@ -51,7 +51,7 @@ export function divide(a: Num, b: Num): Num | null {
 }
 
 /**
- * The cell for a computed number. Exact values are rounded once, half to even, to
+ * The cell for a computed number. Exact values are rounded once, half away from zero, to
  * `max(scale, 6)` places for a quotient or their own scale otherwise. A value at or past
  * 10^100 is null: it is outside the exact domain.
  */

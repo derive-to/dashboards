@@ -1,4 +1,5 @@
 import { answerInvalid } from "../error/refusal";
+import { wholeNumber } from "../value/stored";
 import { instantAt, Temporal } from "./temporal";
 import { DATE_ONLY, INSTANTS, matchTime } from "./text-time";
 
@@ -20,14 +21,10 @@ export {
  */
 export type Micros = bigint;
 
-/**
- * Whole microseconds as a database returns a `bigint` column: a `bigint`, its digits as text
- * (node-postgres), or a safe integer. Anything else is a driver fault, refused, never rounded.
- */
+/** Whole microseconds as a database returns a `bigint` column; anything else is a driver fault. */
 export function wholeMicros(raw: unknown, column: string): Micros {
-	if (typeof raw === "bigint") return raw;
-	if (typeof raw === "string" && /^-?\d+$/u.test(raw)) return BigInt(raw);
-	if (typeof raw === "number" && Number.isSafeInteger(raw)) return BigInt(raw);
+	const micros = wholeNumber(raw);
+	if (micros !== undefined) return micros;
 	throw answerInvalid(
 		column,
 		`the driver returned ${String(raw)} where whole microseconds were expected.`,

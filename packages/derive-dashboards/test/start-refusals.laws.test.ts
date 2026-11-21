@@ -32,8 +32,8 @@ const CASES: [
 	readonly (string | number)[],
 	(string | RegExp)?,
 ][] = [
-	["a misspelt option", { secrt: "x".repeat(40) }, "OPTIONS_INVALID", []],
-	["a nested misspelt option", { cache: { quantm: 60 } }, "OPTIONS_INVALID", ["cache"]],
+	["a misspelt option", { secrt: "x".repeat(40) }, "OPTIONS_INVALID", ["secrt"]],
+	["a nested misspelt option", { cache: { quantm: 60 } }, "OPTIONS_INVALID", ["cache", "quantm"]],
 	["a cache quantum of 0", { cache: { quantum: 0 } }, "OPTIONS_INVALID", ["cache", "quantum"]],
 	["no access", { access: undefined }, "ACCESS_INVALID", ["access"]],
 	[
@@ -108,7 +108,7 @@ const CASES: [
 		"a document that is not one",
 		{ dashboards: [{ key: "o", document: { ...doc, lock: [] } }] },
 		"DOCUMENT_INVALID",
-		[],
+		["lock"],
 	],
 	[
 		"a document with a blank title",

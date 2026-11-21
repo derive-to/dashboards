@@ -5,7 +5,7 @@ import type { Control, StoredFormulaNode, StoredQuery } from "../query/types";
 import type { Issue } from "../types/primitives";
 import { withNullOpValues } from "./null-ops";
 import { grain, name, op, primitive, range, viewerRef } from "./query";
-import { either, map, open, strict } from "./strict";
+import { either, map, open, pathOf, strict } from "./strict";
 
 // Documents. Every node of a stored filter has an id, and every query entry has one, so edits
 // and merges address them by id, never by position. Every object is `strict` at every level: a
@@ -193,7 +193,7 @@ export function parseDocument(input: unknown): ParsedDocument {
 		issues: result.error.issues.map((problem) => ({
 			code: "DOCUMENT_INVALID",
 			message: problem.message,
-			path: problem.path.map((key) => (typeof key === "number" ? key : String(key))),
+			path: pathOf(problem),
 		})),
 	};
 }
