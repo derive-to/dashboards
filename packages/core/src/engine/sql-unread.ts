@@ -1,10 +1,13 @@
+import { readColumns } from "../model/storage";
 import type { WireQuery } from "../query/types";
 import { INSTANTS } from "../time/instant";
 import type { Unread } from "../value/stored";
+import { spanOf } from "./checks";
 import { instantSql } from "./members";
+import { minorUnits } from "./numbers";
 import { factRows } from "./prepare";
 import { read } from "./read";
-import { type Fragment, ident, sql } from "./sql";
+import { type Fragment, ident, join, sql } from "./sql";
 import type { SqlBase } from "./sql-pass";
 import { queryTime } from "./time";
 
@@ -20,12 +23,11 @@ function unreadSql(column: Fragment, instant: Fragment): Fragment {
 }
 
 /**
- * The time values a query's answer leaves out because they do not read as their column's
- * storage, counted in one statement over the rows the query reads without its range (an
+ * The time values that do not read, over the rows the query reads without its range (an
  * unread time is in no range). A `timestamptz` or `date` column is read by the database's own
- * type, and an exact column by its numeric type, so neither has a value that does not read.
+ * type, so it has none.
  */
-export async function sqlUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
+async function timeUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 	const time = queryTime(base.b, query);
 	if (time === undefined || typed(time.storage)) return [];
 	const rows = factRows(base.b, query);
@@ -34,4 +36,34 @@ export async function sqlUnread(base: SqlBase, query: WireQuery): Promise<Unread
 	const [row] = await read(base, body);
 	const count = Number(row?.[0] ?? 0);
 	return count === 0 ? [] : [{ source: query.source, column: time.column, count }];
+}
+
+/**
+ * The exact values that are set but are no operand (`minorUnits` gives none: past the scale or
+ * the operand bound), over the rows the query aggregates, in one statement. Only when a read
+ * noted one (`storedPart`): an answer whose values all read runs no statement for this.
+ */
+async function exactUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
+	const columns = readColumns(base.b.model, query).flatMap((c) => (c.kind === "exact" ? [c] : []));
+	if (columns.length === 0 || !base.seen.unread) return [];
+	const rows = factRows(base.b, query, spanOf(base.input, query));
+	const counts = columns.map((c) => {
+		const column = ident("f", c.column);
+		const units = minorUnits(base.b, column, c.numeric);
+		return sql`count(*) FILTER (WHERE ${column} IS NOT NULL AND ${units} IS NULL)`;
+	});
+	const [row] = await read(base, sql`SELECT ${join(counts)} FROM ${rows.from} WHERE ${rows.where}`);
+	return columns.flatMap((c, i) => {
+		const count = Number(row?.[i] ?? 0);
+		return count === 0 ? [] : [{ source: query.source, column: c.column, count }];
+	});
+}
+
+/**
+ * The values a query's answer leaves out because they do not read as their column's storage,
+ * by column, in the order every engine counts them (`readColumns`): its time, then its exact
+ * columns.
+ */
+export async function sqlUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
+	return [...(await timeUnread(base, query)), ...(await exactUnread(base, query))];
 }

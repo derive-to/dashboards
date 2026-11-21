@@ -18,6 +18,24 @@ const known = (list: readonly unknown[], value: unknown) => list.includes(value)
 const shape = (path: Path, message: string) => issue("MODEL_SHAPE", path, message);
 const oneOf = (list: readonly unknown[]) => list.map((v) => JSON.stringify(v)).join(", ");
 
+/** A field whose value is one of a list, and what such a value is called. */
+type Choice = { field: string; what: string; list: readonly unknown[] };
+
+const MEASURE_KIND: Choice = { field: "kind", what: "measure kind", list: MEASURE_KINDS };
+const MERGE: Choice = { field: "merge", what: "merge", list: MERGES };
+const DIMENSION_KIND: Choice = { field: "kind", what: "dimension kind", list: DIMENSION_KINDS };
+
+/** A field that is one of a list: named as missing when it is, else its value is named. */
+function oneOfField(m: Loose, { field, what, list }: Choice, path: Path): Issue[] {
+	const value = m[field];
+	if (known(list, value)) return [];
+	const message =
+		value === undefined
+			? `"${field}" is missing: one of ${oneOf(list)}.`
+			: `${JSON.stringify(value)} is not a ${what}: ${oneOf(list)}.`;
+	return [shape([...path, field], message)];
+}
+
 /** Fields a kind needs, each named when missing. */
 function needs(m: Loose, fields: readonly string[], path: Path): Issue[] {
 	return fields.flatMap((f) =>
@@ -33,17 +51,10 @@ function unitShape(unit: unknown, path: Path): Issue[] {
 
 function measureShape(m: unknown, path: Path): Issue[] {
 	if (!isObject(m)) return [shape(path, "A measure is an object.")];
-	if (!known(MEASURE_KINDS, m["kind"]))
-		return [
-			shape(
-				[...path, "kind"],
-				`"${String(m["kind"])}" is not a measure kind: ${oneOf(MEASURE_KINDS)}.`,
-			),
-		];
+	const kind = oneOfField(m, MEASURE_KIND, path);
+	if (kind.length > 0) return kind;
 	if (m["kind"] === "ratio") return needs(m, ["numerator", "denominator"], path);
-	const merge = known(MERGES, m["merge"])
-		? []
-		: [shape([...path, "merge"], `"${String(m["merge"])}" is not a merge: ${oneOf(MERGES)}.`)];
+	const merge = oneOfField(m, MERGE, path);
 	if (m["kind"] === "count") return merge;
 	const fields = m["kind"] === "percentile" ? ["of", "p"] : ["of", "numeric"];
 	const p =
@@ -77,13 +88,8 @@ const DIMENSION_NEEDS: Record<string, readonly string[]> = {
 function dimensionShape(d: unknown, path: Path): Issue[] {
 	if (!isObject(d)) return [shape(path, "A dimension is an object.")];
 	const kind = d["kind"];
-	if (typeof kind !== "string" || !known(DIMENSION_KINDS, kind))
-		return [
-			shape(
-				[...path, "kind"],
-				`"${String(kind)}" is not a dimension kind: ${oneOf(DIMENSION_KINDS)}.`,
-			),
-		];
+	const unknown = oneOfField(d, DIMENSION_KIND, path);
+	if (typeof kind !== "string" || unknown.length > 0) return unknown;
 	const missing = needs(d, DIMENSION_NEEDS[kind] ?? [], path);
 	if (missing.length > 0) return missing;
 	if (kind === "time") return storageShape(d["storage"], [...path, "storage"]);

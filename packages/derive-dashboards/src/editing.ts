@@ -8,6 +8,7 @@ import {
 	principalTenant,
 	type Viewer,
 } from "@derive-to/dashboards-core";
+import { codeDocument } from "./dashboard-documents";
 import { expectServedAs, parseDashboardId } from "./dashboard-id";
 import { adapterFor } from "./dashboards";
 import type { Runtime } from "./execute";
@@ -50,9 +51,9 @@ export async function targetOf(
 		return ref;
 	}
 	const { key } = ref;
-	const code = (rt.options.dashboards ?? []).find((d) => d.key === key);
+	const code = codeDocument(rt.options, key);
 	if (code === undefined) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
-	return { builtIn: key, doc: code.document };
+	return { builtIn: key, doc: code };
 }
 
 /** Who edits, and in which tenant, from the request's principal: a person, or an agent and whom it acts for. */

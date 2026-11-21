@@ -85,11 +85,14 @@ export type CommandBody =
 /** A command as the client sends it: what it does, and its own id, so a retry is applied once. */
 export type Command = CommandBody & { commandId: CommandId };
 
+/** A document's first tab, empty: what a new document has, and a document written with no tabs. */
+export const firstTab = (): Tab => ({ id: "main", title: "Overview", layout: [] });
+
 export function emptyDoc(title: string): Doc {
 	return {
 		specVersion: 1,
 		meta: { title },
-		tabs: [{ id: "main", title: "Overview", layout: [] }],
+		tabs: [firstTab()],
 		widgets: {},
 		controls: [],
 		scope: { bySource: {} },

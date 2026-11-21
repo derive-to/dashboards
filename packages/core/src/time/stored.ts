@@ -1,3 +1,4 @@
+import { movePoint, plainDecimal } from "../exact/text";
 import type { TimeStorage } from "../model/types";
 import type { Calendar } from "../query/types";
 import { type Reading, readValue, type StoredValue } from "../value/stored";
@@ -24,15 +25,26 @@ const unread = (why: string): Reading<Micros> => ({ unread: why });
 const instant = (micros: Micros): Reading<Micros> =>
 	isInstant(micros) ? { value: micros } : unread("is outside years 1 to 9999");
 
+/**
+ * A float as whole microseconds: its shortest digits with the point moved `places` to the right,
+ * rounded half away from zero. The one rounding of an epoch; the SQL engine rounds the same
+ * digits so (`engine/members.ts`), held to it by `laws/unread.laws.test.ts`.
+ */
+function roundedMicros(digits: string, places: number): Micros {
+	const moved = movePoint(digits, places);
+	const [whole = "0", part = ""] = moved.replace("-", "").split(".");
+	const size = BigInt(whole) + (part.charAt(0) >= "5" ? 1n : 0n);
+	return moved.startsWith("-") ? -size : size;
+}
+
 /** Seconds or milliseconds since the epoch: a whole number exactly, a fraction to the microsecond. */
 function epochValue(storage: Epoch, raw: StoredValue): Reading<Micros> {
 	const per = storage === "epoch_ms" ? 1000n : MICROS_PER_SECOND;
 	if (typeof raw === "bigint") return instant(raw * per);
 	if (typeof raw === "string" && /^-?\d{1,20}$/u.test(raw)) return instant(BigInt(raw) * per);
-	if (typeof raw !== "number" || !Number.isFinite(raw)) return unread("is not a finite number");
-	if (Number.isSafeInteger(raw)) return instant(BigInt(raw) * per);
-	const micros = Math.round(raw * Number(per));
-	return Number.isSafeInteger(micros) ? instant(BigInt(micros)) : unread("is past 2^53 µs");
+	const digits = typeof raw === "number" ? plainDecimal(raw) : undefined;
+	if (digits === undefined) return unread("is not a finite number");
+	return instant(roundedMicros(digits, per.toString().length - 1));
 }
 
 /** A `Date` is an instant: read as one by the storages that hold instants, refused by the rest. */

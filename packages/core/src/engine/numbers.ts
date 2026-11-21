@@ -1,4 +1,5 @@
-import { decimalColumns } from "../model/storage";
+import { OPERAND_LIMIT } from "../exact/stored";
+import { decimalColumns, readColumns } from "../model/storage";
 import type { MeasureDef, Numeric } from "../model/types";
 import { exprLinearTerms } from "../model/validate/expr";
 import type { Cell, WireQuery } from "../query/types";
@@ -88,19 +89,26 @@ export function ratioParts(
 	);
 }
 
+const anyOf = (tests: readonly Fragment[]) =>
+	tests.length === 0 ? sql`FALSE` : sql`(${join(tests, sql` OR `)})`;
+
 /**
- * NaN in a decimal column the query's measures read, counted over a group's rows. A level
- * reads it as a window over every group, so a NaN in any row is refused, whichever group it
- * falls in and whatever a LIMIT keeps, with no statement of its own.
+ * The worst stored exact value among a group's rows, as a level that merges by max: 2 for a
+ * NaN in a decimal column (refused), 1 for a value that is no operand (`minorUnits` gives none:
+ * it is unread, and `sqlUnread` counts it), 0 when every value is one. A level reads it as a
+ * window over every group, so a NaN in any row is refused and an unread value noted, whichever
+ * group it falls in and whatever a LIMIT keeps, with no statement of its own.
  */
-export function nanPart(b: Build, query: WireQuery, alias: string): Part | undefined {
-	const columns = decimalColumns(b.model, query);
+export function storedPart(b: Build, query: WireQuery, alias: string): Part | undefined {
+	const columns = readColumns(b.model, query).flatMap((c) => (c.kind === "exact" ? [c] : []));
 	if (columns.length === 0) return undefined;
-	const any = join(
-		columns.map((c) => b.dialect.notFinite(ident(alias, c))),
-		sql` OR `,
-	);
-	return { agg: sql`count(*) FILTER (WHERE ${any})`, merge: "sum" };
+	const nan = decimalColumns(b.model, query).map((c) => b.dialect.notFinite(ident(alias, c)));
+	const unread = columns.map((c) => {
+		const column = ident(alias, c.column);
+		return sql`(${column} IS NOT NULL AND ${minorUnits(b, column, c.numeric)} IS NULL)`;
+	});
+	const level = sql`CASE WHEN ${anyOf(nan)} THEN 2 WHEN ${anyOf(unread)} THEN 1 ELSE 0 END`;
+	return { agg: sql`max(${level})`, merge: "max" };
 }
 
 /** A count of rows: the sum of the parts' counts. */
@@ -135,12 +143,18 @@ function float(raw: unknown): Cell {
 	return Number.isFinite(value) ? value : null;
 }
 
-/** A stored exact value as a whole number of minor units, or null when it is not one. */
-function minorUnits(b: Build, column: Fragment, numeric: Exact): Fragment {
+/**
+ * A stored exact value as a whole number of minor units below `OPERAND_LIMIT`, as the one
+ * reader reads it, or null when it is not one: then it is unread, and `sqlUnread` counts it.
+ */
+export function minorUnits(b: Build, column: Fragment, numeric: Exact): Fragment {
 	const value = b.dialect.cast(column, "numeric");
-	if (numeric.stored === "minor_units") return value;
-	const shift = keyword(`1${"0".repeat(numeric.scale)}`);
-	return sql`CASE WHEN ${value} = round(${value}, ${keyword(String(numeric.scale))}) THEN trunc(${value} * ${shift}) END`;
+	const units =
+		numeric.stored === "minor_units"
+			? value
+			: sql`(${value} * ${keyword(`1${"0".repeat(numeric.scale)}`)})`;
+	const limit = keyword(String(OPERAND_LIMIT));
+	return sql`CASE WHEN ${units} = trunc(${units}) AND abs(${units}) < ${limit} THEN trunc(${units}) END`;
 }
 
 export type OfMeasure = Extract<MeasureDef, { of: unknown }>;

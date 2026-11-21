@@ -57,14 +57,17 @@ export const unfinite: fc.Arbitrary<number> = fc.constantFrom(
 	Number.NEGATIVE_INFINITY,
 );
 
-/** A value as a host might send it: a number, nothing, or a number that is not finite. */
+/**
+ * A value as a host might send it: a number, nothing, or NaN (a failed parse). An endless one is
+ * refused at its path (`test/input.test.ts`), so it is no value a chart draws.
+ */
 export const values: fc.Arbitrary<number | null> = fc.oneof(
 	{ weight: 12, arbitrary: numbers },
 	{ weight: 2, arbitrary: fc.constant(null) },
-	{ weight: 1, arbitrary: unfinite },
+	{ weight: 1, arbitrary: fc.constant(Number.NaN) },
 );
 
-/** A value with what is not finite taken as missing: what a chart must draw the same as. */
+/** A value with NaN taken as missing: what a chart must draw the same as. */
 export const settled = (value: number | null): number | null =>
 	value !== null && Number.isFinite(value) ? value : null;
 

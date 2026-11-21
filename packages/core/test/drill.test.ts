@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	drillModel,
-	drillOwner,
-	keptPath,
-	lineSemantics,
-	offeredMembers,
-	rowSelection,
-} from "../src/engine/index";
-import {
 	itemLink,
 	type ResultColumn,
 	recordDimensions,
@@ -15,6 +7,14 @@ import {
 	type WireQuery,
 } from "../src/index";
 import { drillMembers } from "../src/query/drill/fields";
+import {
+	drillModel,
+	drillOwner,
+	keptPath,
+	lineSemantics,
+	offeredMembers,
+	rowSelection,
+} from "../src/query/drill/internal";
 import { MAX_KEPT_GROUPS } from "../src/query/drill/types";
 
 import { model } from "./drill-model";

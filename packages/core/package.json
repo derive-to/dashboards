@@ -50,6 +50,11 @@
 			"dev-source": "./src/conformance/index.ts",
 			"types": "./dist/conformance/index.d.mts",
 			"default": "./dist/conformance/index.mjs"
+		},
+		"./internal": {
+			"dev-source": "./src/query/drill/internal.ts",
+			"types": "./dist/query/drill/internal.d.mts",
+			"default": "./dist/query/drill/internal.mjs"
 		}
 	},
 	"dependencies": {

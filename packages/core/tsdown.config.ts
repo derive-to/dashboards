@@ -9,6 +9,7 @@ export default defineConfig({
 		"./src/schema/index.ts",
 		"./src/engine/index.ts",
 		"./src/conformance/index.ts",
+		"./src/query/drill/internal.ts",
 	],
 	unbundle: true,
 	treeshake: true,

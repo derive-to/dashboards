@@ -780,7 +780,7 @@ splits the series:
 	queries: { main: { kind: "aggregate", source: "offer",
 		measures: [{ id: "shown", measure: "offer.count" }],
 		dimensions: [{ id: "type", member: "offer.type" }],
-		time: { dimension: "offer.shownAt", grain: "week", range: { last: 13, unit: "week", includeCurrent: false } },
+		time: { dimension: "offer.shownAt", grain: "week", range: { last: 13, unit: "week" } },
 		fill: "zero" } },
 }
 ```
@@ -846,8 +846,9 @@ const svg = renderSvg(
 <Chart draw={(env) => barChart(rows, { measure: revenue, sort: "value" }, env)} height={200} />;
 ```
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
-its buckets (`timeBuckets` makes them) and one list of values per series, a value for each
-bucket in order, `null` for a bucket with none. From your own rows, one per month:
+its buckets and one list of values per series, a value for each bucket in order, `null` for a
+bucket with none. `timeBuckets` makes the buckets, and given your own rows with a date field
+(one row per bucket at most, the date as text or a `Date`), the whole table:
 
 ```tsx
 import { lineChart, measure, renderSvg, tableMeasure, THEMES, timeBuckets } from "derive-dashboards/charts";
@@ -858,19 +859,9 @@ const rows = [
 	{ month: "2026-11-01", signups: 160 },
 ];
 // Twelve months back from November, the last still running, so it is drawn as "so far".
-const x = timeBuckets("2025-12-01", { grain: "month", count: 12, running: true });
-const byMonth = new Map(rows.map((r) => [r.month, r.signups]));
-const table = {
-	x,
-	series: [
-		{
-			key: "signups",
-			label: "Signups",
-			measure: measure("Signups"),
-			values: x.buckets.map((b) => byMonth.get(b.label) ?? null),
-		},
-	],
-};
+const table = timeBuckets("2025-12-01", {
+	grain: "month", count: 12, running: true, rows, at: "month", series: { signups: measure("Signups") },
+});
 const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: tableMeasure }), {
 	theme: THEMES.light,
 });
@@ -880,9 +871,11 @@ The chart functions, called on their own, check their input before they read it 
 they cannot draw with a `ChartInputError`, whose `field` names the input to fix: a list that is
 not a list (`rows`), a measure left out (`measure`), a grain they do not know (`x.grain`), a
 `focus` key that names no series (`focus[0]`), a grid with more or fewer rows of values than rows
-(`values`), a size that is not a number of pixels above zero (`width`), more values than buckets,
-buckets out of order and numbers sent as text. `renderSvg` refuses a scene of no size the same way.
-Pass numbers or null, and buckets in time order.
+(`values`), a size that is not a number of pixels above zero (`width`), more or fewer values than
+buckets, buckets out of order, numbers sent as text, an infinity, a currency that is no ISO 4217
+code (`currency`, in any case) and a locale that is not one (`locale`). `renderSvg` refuses a
+scene of no size the same way. Pass numbers or null (NaN is drawn as no value), and buckets in
+time order.
 
 ## Export
 

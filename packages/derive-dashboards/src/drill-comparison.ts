@@ -1,10 +1,6 @@
 import type { DrillAnswer, DrillState, DrillView } from "@derive-to/dashboards-core";
-import {
-	breakdownQuery,
-	composeDrill,
-	countQuery,
-	EngineError,
-} from "@derive-to/dashboards-core/engine";
+import { EngineError } from "@derive-to/dashboards-core/engine";
+import { breakdownQuery, composeDrill, countQuery } from "@derive-to/dashboards-core/internal";
 import {
 	clockOf,
 	drillRead,

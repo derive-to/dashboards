@@ -102,16 +102,16 @@ const typo: Member = "order.revenu";
 ## 3. A dashboard in code
 
 A dashboard is a document: its widgets, each with a stored query over the model, and where
-each sits on a 12-column grid. One with a single number:
+each sits on a 12-column grid. What has one obvious default may be left out: `specVersion`,
+`controls` (none), `scope` (none), `tabs` (one, its widgets placed in order) and a relative
+range's `includeCurrent` (false). One with a single number:
 
 ```ts
 import { defineDashboard } from "derive-dashboards/core";
 import { model } from "./model";
 
 export const overview = defineDashboard(model, {
-	specVersion: 1,
 	meta: { title: "Overview" },
-	tabs: [{ id: "main", title: "Overview", layout: [{ widget: "revenue", x: 0, y: 0, w: 4, h: 2 }] }],
 	widgets: {
 		revenue: {
 			kind: "number",
@@ -121,8 +121,6 @@ export const overview = defineDashboard(model, {
 			},
 		},
 	},
-	controls: [],
-	scope: { bySource: {} },
 });
 ```
 

@@ -104,18 +104,9 @@ function barAxes(
 	);
 }
 
-/** The largest value drawn, whichever series holds it. */
-const top = ({ points, series }: Pick<Drawn, "points" | "series">) =>
-	Math.max(
-		0,
-		...points.flatMap((point) =>
-			series.map((s) => point[s.key]).filter((v): v is number => typeof v === "number"),
-		),
-	);
-
 /** The chart's own settings, with room past the end of the value axis where the bars lie down along it. */
-const chartOf = (overTime: boolean, axis: ReturnType<typeof yAxis>, drawn: Drawn) =>
-	overTime ? CHART : { ...CHART, margin: { ...CHART.margin, right: endRoom(axis, top(drawn)) } };
+const chartOf = (overTime: boolean, axis: ReturnType<typeof yAxis>) =>
+	overTime ? CHART : { ...CHART, margin: { ...CHART.margin, right: endRoom(axis) } };
 
 /**
  * Whether a split's parts stack into a whole: only where the answer says its measure adds up,
@@ -143,13 +134,13 @@ export function BarTile(props: TileRendererProps) {
 	const split = stacksSplit(drawn);
 	const painted = seriesColors(props, series);
 	const overTime = answer.columns[0]?.type === "time" || answer.columns[0]?.grain !== undefined;
-	const values = yAxis(series, points, locale, split);
+	const values = yAxis(series, points, locale, { zero: "always", stacked: split });
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined} {...tap.handlers}>
 			<div className="dd-chart-picture" aria-hidden="true">
 				<ResponsiveContainer>
 					<BarChart
-						{...chartOf(overTime, values, drawn)}
+						{...chartOf(overTime, values)}
 						data={points}
 						maxBarSize={overTime ? 56 : 28}
 						layout={overTime ? "horizontal" : "vertical"}

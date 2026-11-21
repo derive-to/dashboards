@@ -12,10 +12,12 @@ export function yAxes(drawn: ReturnType<typeof toSeries>, locale: string | undef
 		drawn.series.some((s) => s.axis === side),
 	);
 	return sides.map((side) => {
+		// A line is a position: its axis leaves zero out when the values sit far above it.
 		const axis = yAxis(
 			drawn.series.filter((s) => s.axis === side),
 			drawn.points,
 			locale,
+			{ zero: "near" },
 		);
 		return (
 			<YAxis

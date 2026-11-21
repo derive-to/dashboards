@@ -6,7 +6,8 @@ import {
 	type Principal,
 	type Selection,
 } from "@derive-to/dashboards-core";
-import { EngineError, keptPath } from "@derive-to/dashboards-core/engine";
+import { EngineError } from "@derive-to/dashboards-core/engine";
+import { keptPath } from "@derive-to/dashboards-core/internal";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
 import {
 	type DrillScope,

@@ -13,7 +13,7 @@ import {
 	pathFields,
 	type Readable,
 	stepMembers,
-} from "@derive-to/dashboards-core/engine";
+} from "@derive-to/dashboards-core/internal";
 import type { Opened } from "./drill-open";
 import { type Answered, DEFAULT_QUANTUM, type Execution, execute } from "./execute";
 import { allows } from "./grant";

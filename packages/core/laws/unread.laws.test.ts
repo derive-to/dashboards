@@ -204,3 +204,140 @@ describe("the SQL engine on the same texts", () => {
 		}
 	});
 });
+
+describe("a stored exact value past the proven bound", () => {
+	// lean/Kernel/Exact.lean proves every sum stays inside the limit only for operands below
+	// 10^38 minor units. A larger one is no operand: every engine leaves it out and counts it,
+	// so no sum can leave the proof and come back a silent null.
+	const exact = defineModel({
+		version: 1,
+		sources: {
+			pay: {
+				table: "pay",
+				in: "main",
+				key: ["id"],
+				policy: "all",
+				measures: {
+					amount: {
+						kind: "sum",
+						of: "amount",
+						numeric: { stored: "decimal", scale: 2 },
+						merge: "sum",
+					},
+					cents: {
+						kind: "sum",
+						of: "cents",
+						numeric: { stored: "minor_units", scale: 2 },
+						merge: "sum",
+					},
+				},
+				dimensions: { team: { kind: "string", column: "team", collation: "binary" } },
+			},
+		},
+	});
+	const big = (digits: number) => `1${"0".repeat(digits)}`;
+	const values: [string, string][] = [
+		["12.00", "1200"],
+		["3.00", "300"],
+		[big(35), big(37)],
+		[`-${big(35)}.99`, `-${big(37)}`],
+		[big(36), big(38)],
+		[`-${big(36)}`, `-${big(38)}`],
+		[big(101), big(101)],
+		["1.005", "1.5"],
+	];
+	const data = {
+		pay: values.map(([amount, cents], i) => ({
+			id: `p${i}`,
+			team: i % 2 === 0 ? "red" : "blue",
+			amount,
+			cents,
+		})),
+	};
+	const asked: WireQuery[] = [
+		{ kind: "aggregate", source: "pay", measures: [{ id: "m1", measure: "pay.amount" }] },
+		{
+			kind: "aggregate",
+			source: "pay",
+			measures: [
+				{ id: "m1", measure: "pay.amount" },
+				{ id: "m2", measure: "pay.cents" },
+			],
+			dimensions: [{ id: "d1", member: "pay.team" }],
+		},
+	];
+	const input = (query: WireQuery) => ({ ...inputOf(data, query), model: exact });
+	let db: PGlite;
+	beforeAll(async () => {
+		db = await fixtureDatabase(exact, data);
+	});
+	afterAll(() => db.close());
+
+	it("is left out and counted, alike by the oracle, the memory source and the SQL engine", async () => {
+		for (const query of asked) {
+			const oracle = oracleAnswer(input(query));
+			// oxlint-disable-next-line no-await-in-loop -- one session, one statement at a time
+			expect(await customAnswer(input(query))).toEqual(oracle);
+			// oxlint-disable-next-line no-await-in-loop -- one session, one statement at a time
+			expect((await runQuery(input(query), session(db))).answer).toEqual(oracle);
+		}
+	});
+
+	it("leaves the values inside the bound summed exactly, by hand", () => {
+		expect(oracleAnswer(input(asked[0] as WireQuery))).toEqual({
+			rows: [[{ t: "decimal", v: "14.01" }]],
+			unread: [{ source: "pay", column: "amount", count: 4 }],
+		});
+	});
+});
+
+describe("a fractional epoch", () => {
+	// One rounding (`time/stored.ts`): the shortest digits, to the microsecond, half away from
+	// zero. The SQL engine rounds the same digits, so a range ending at a half microsecond counts
+	// the same rows in both; truncating, flooring or rounding half up each moves a row.
+	const epoch = defineModel({
+		version: 1,
+		sources: {
+			ev: {
+				table: "ev",
+				in: "main",
+				key: ["id"],
+				policy: "all",
+				measures: { count: { kind: "count", merge: "sum" } },
+				dimensions: { at: { kind: "time", column: "at", storage: "epoch_s" } },
+			},
+		},
+	});
+	const seconds = [-5e-7, 5e-7, -1.5e-6, 1.5e-6, -4e-7, 1.2345675, 1_700_000_000.123_457];
+	const data = { ev: seconds.map((at, i) => ({ id: `e${i}`, at })) };
+	let db: PGlite;
+	beforeAll(async () => {
+		db = await fixtureDatabase(epoch, data);
+	});
+	afterAll(() => db.close());
+
+	// Each range is one microsecond and holds exactly one of the values. The last needs all 16
+	// digits of its value, more than Postgres keeps casting a double straight to numeric.
+	const ranges: [string, string, number][] = [
+		["1969-12-31T23:59:59.999999Z", "1970-01-01T00:00:00Z", 1],
+		["1970-01-01T00:00:00.000001Z", "1970-01-01T00:00:00.000002Z", 1],
+		["1969-12-31T23:59:59.999998Z", "1969-12-31T23:59:59.999999Z", 1],
+		["1970-01-01T00:00:00.000002Z", "1970-01-01T00:00:00.000003Z", 1],
+		["1970-01-01T00:00:00Z", "1970-01-01T00:00:00.000001Z", 1],
+		["1970-01-01T00:00:01.234568Z", "1970-01-01T00:00:01.234569Z", 1],
+		["2023-11-14T22:13:20.123457Z", "2023-11-14T22:13:20.123458Z", 1],
+	];
+
+	it.each(ranges)("reads [%s, %s) alike in the oracle and the SQL engine", async (from, to, n) => {
+		const query: WireQuery = {
+			kind: "aggregate",
+			source: "ev",
+			measures: [{ id: "m1", measure: "ev.count" }],
+			time: { dimension: "ev.at", range: { from, to } },
+		};
+		const input = { ...inputOf(data, query), model: epoch };
+		const expected = { rows: [[{ t: "int", v: String(n) }]] };
+		expect(oracleAnswer(input)).toEqual(expected);
+		expect((await runQuery(input, session(db))).answer).toEqual(expected);
+	});
+});

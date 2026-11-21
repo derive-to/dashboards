@@ -3,7 +3,7 @@ import { type Build, filterMembers, relation, scopeFrom } from "./build";
 import { filterSql, guardSql } from "./filter";
 import { bound, measureCols, measureFilters, queryMeasures } from "./measure";
 import { type MemberSql, memberSql } from "./members";
-import { nanPart } from "./numbers";
+import { storedPart } from "./numbers";
 import { type Fragment, ident, join, sql } from "./sql";
 import type { KeyCol, Prepared } from "./statement";
 import { bucketSql, type InstantOnce, instantOnce, queryTime, rangeSql, type Span } from "./time";
@@ -110,7 +110,7 @@ export function prepareTwoStep(
 	const dims = (query.dimensions ?? []).map((d) => memberSql(b, rows.scope, d.member));
 	const measures = queryMeasures(b, query).map((m) => measureCols(b, rows.scope, m.def, m.line));
 	if (!measures.every((m) => m.parts !== undefined)) return undefined;
-	const nan = nanPart(b, nanOf, rows.scope.alias);
+	const nan = storedPart(b, nanOf, rows.scope.alias);
 	return twoStep(b, rows, dims, { measures, nan, bucket: undefined });
 }
 
@@ -124,7 +124,7 @@ export function prepare(b: Build, query: WireQuery, span: Span | undefined): Pre
 	const dims = (query.dimensions ?? []).map((d) => memberSql(b, rows.scope, d.member));
 	const parts: Parts = {
 		measures: queryMeasures(b, query).map((m) => measureCols(b, rows.scope, m.def, m.line)),
-		nan: nanPart(b, query, rows.scope.alias),
+		nan: storedPart(b, query, rows.scope.alias),
 		bucket: bucketOf(b, query, rows, span),
 	};
 	const staged = dims.some((m) => isCi(m)) && parts.measures.every((m) => m.parts !== undefined);

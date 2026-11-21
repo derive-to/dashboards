@@ -86,6 +86,6 @@ Two MCP tools let an agent ask questions and edit as itself: `docs/mcp.md`.
 
 ## Upgrading
 
-Read the changelog for the new version. Regenerate the store schema (`generate --orm … --out …`) and apply it with your migration tool, or run `create-tables`, which adds what a newer release needs.
+Read the changelog for the new version (`node_modules/derive-dashboards/CHANGELOG.md`). Regenerate the store schema (`generate --orm … --out …`) and apply it with your migration tool, or run `create-tables`, which adds what a newer release needs.
 An owned filter-bar copy: commit, `npx derive-dashboards add filter-bar --overwrite`, then put
 the app's own changes back from `git diff`.

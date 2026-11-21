@@ -24,8 +24,12 @@ function weigh(cell: NumberValue): number {
 	return value === 0 && /[1-9]/u.test(digits) ? Number.MIN_VALUE : value;
 }
 
-/** A float as text Intl reads: its plain decimal digits, or what it is called when it is not a finite number. */
-const floatText = (value: number) => plainDecimal(value) ?? String(value);
+/** What a value that is no finite number is written as, on every path: the text of no value. */
+const NO_NUMBER = "–";
+
+/** A value's plain decimal digits; undefined for NaN, an infinity, or text that is no number. */
+const digitsOf = (value: NumberValue): string | undefined =>
+	typeof value === "number" ? plainDecimal(value) : plainDecimalText(value.v);
 
 /** Decimal text as Intl's percent takes it: a fraction as it is, points two places down. */
 const shifted = (digits: string, fraction: boolean): `${number}` =>
@@ -37,14 +41,18 @@ const shifted = (digits: string, fraction: boolean): `${number}` =>
  * digits move two places as text, so Intl formats them without a float; a float is written out
  * in full and shifted as text too, so the smallest is not lost in a division.
  */
-function percentText(formats: Formats, cell: NumberValue, shape: NumberShape): string {
+function percentText(
+	formats: Formats,
+	cell: NumberValue,
+	digits: string,
+	shape: NumberShape,
+): string {
 	const fraction = shape.fraction === true;
 	const style: Intl.NumberFormatOptions = {
 		style: "percent",
 		...percentDigits(weigh(cell), fraction ? 1 : 100),
 		signDisplay: shape.signed === true ? "exceptZero" : "negative",
 	};
-	const digits = typeof cell === "number" ? floatText(cell) : (plainDecimalText(cell.v) ?? cell.v);
 	return writeStyled(formats, style, shifted(digits, fraction));
 }
 
@@ -89,7 +97,9 @@ function exactText(text: string, formats: Formats, currency: string | undefined)
 
 /** A number in full, by its column's shape: a float to its places while they hold it, else its first figures. */
 export function textOf(value: NumberValue, shape: NumberShape, formats: Formats): string {
-	if (shape.format === "percent") return percentText(formats, value, shape);
+	const plain = digitsOf(value);
+	if (plain === undefined) return NO_NUMBER;
+	if (shape.format === "percent") return percentText(formats, value, plain, shape);
 	const seconds = typeof value === "number" ? value : Number(value.v);
 	if (shape.format === "duration") return durationText(formats, seconds, false);
 	const currency = currencyOf(shape.unit);
@@ -100,10 +110,12 @@ export function textOf(value: NumberValue, shape: NumberShape, formats: Formats)
 
 /** A value of a percent or a plain or money tick, short: three figures, compact. */
 export function tickOf(value: number, shape: NumberShape, formats: Formats): string {
+	const plain = plainDecimal(value);
+	if (plain === undefined) return NO_NUMBER;
 	if (shape.format === "percent") {
 		const fraction = shape.fraction === true;
 		const style = { style: "percent" as const, ...tickDigits(value, fraction ? 1 : 100, false) };
-		return writeStyled(formats, style, shifted(floatText(value), fraction));
+		return writeStyled(formats, style, shifted(plain, fraction));
 	}
 	if (shape.format === "duration") return durationText(formats, value, true);
 	const currency = currencyOf(shape.unit);

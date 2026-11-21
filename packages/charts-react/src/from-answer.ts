@@ -107,7 +107,8 @@ function chartSeries(
 		measure: measureOf(s.column, at.format),
 		values: at.points.map((i) => {
 			const value = drawn.points[i]?.[s.key];
-			return typeof value === "number" ? value : null;
+			// An answer's value that is not finite (a quotient by zero) is no value to draw.
+			return typeof value === "number" && Number.isFinite(value) ? value : null;
 		}),
 		texts: at.points.map((point) => pointText(at.answer, drawn, { point, series: s }, at.format)),
 		...(s.slot === undefined ? {} : { slot: s.slot }),

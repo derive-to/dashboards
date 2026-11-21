@@ -483,6 +483,9 @@ importers:
 
   packages/recharts:
     dependencies:
+      '@derive-to/dashboards-charts':
+        specifier: workspace:*
+        version: link:../charts
       '@derive-to/dashboards-core':
         specifier: workspace:*
         version: link:../core

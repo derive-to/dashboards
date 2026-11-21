@@ -6,9 +6,12 @@ import {
 	type Widget,
 } from "@derive-to/dashboards-core";
 import { useState } from "react";
-import { WidgetBuilder } from "./builder/WidgetBuilder";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
+import { lazyPart } from "./lazy";
+
+/** The widget builder, loaded when an editor first opens it: a viewer who only reads never downloads it. */
+const WidgetBuilder = lazyPart(async () => (await import("./builder/WidgetBuilder")).WidgetBuilder);
 
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
 export function EditButton({

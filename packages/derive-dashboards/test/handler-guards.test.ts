@@ -57,3 +57,35 @@ describe("the origin guard", () => {
 		).toBe(200);
 	});
 });
+
+describe("a viewer() that returns the wrong shape", () => {
+	const wrong: [string, unknown, string][] = [
+		["undefined (a forgotten return)", undefined, "viewer() returned undefined"],
+		["a bare id", "u1", "viewer() returned a string"],
+		["no id", { tenant: { org: "a" } }, "id: The viewer's id is a string."],
+		["userId for id", { userId: "u1", tenant: { org: "a" } }, 'Unknown key "userId".'],
+		["a numeric id", { id: 1, tenant: { org: "a" } }, "id: The viewer's id is a string."],
+		["a numeric tenant value", { id: "u1", tenant: { org: 1 } }, "tenant.org"],
+		["a list as a tenant value", { id: "u1", tenant: { org: ["a", "b"] } }, "tenant.org"],
+	];
+	it.each(wrong)("is refused as VIEWER_INVALID naming the field: %s", async (_, viewer, named) => {
+		// A JavaScript host's viewer(), or one typed `any`: nothing in the types holds it.
+		const options: unknown = {
+			...fixtureOptions().options,
+			viewer: () => viewer,
+			onError: vi.fn<(error: unknown) => void>(),
+		};
+		const dash = deriveDashboards(options as Parameters<typeof deriveDashboards>[0]);
+		const response = await dash.handler(
+			new Request("http://app.test/api/dashboards/dashboards/tile", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ dashboardId, widgetId: "byStatus" }),
+			}),
+		);
+		expect(response.status).toBe(500);
+		expect(await response.json()).toMatchObject({
+			error: { code: "VIEWER_INVALID", message: expect.stringContaining(named) },
+		});
+	});
+});

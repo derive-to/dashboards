@@ -12,7 +12,7 @@ import {
 	drillMeasure,
 	lineSemantics,
 	stepMembers,
-} from "@derive-to/dashboards-core/engine";
+} from "@derive-to/dashboards-core/internal";
 import { clockOf, mayRead, offeredFields, readableFor } from "./drill-access";
 import { crumbs, forOpener, normalizedDrillState } from "./drill-crumbs";
 import { explanationView } from "./drill-explain";

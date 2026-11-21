@@ -1,7 +1,7 @@
 import { Big } from "big.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { readExact } from "../src/exact/stored";
+import { OPERAND_LIMIT, readExact } from "../src/exact/stored";
 import { INSTANTS, type StoredValue, type WireQuery } from "../src/index";
 import { readTime } from "../src/time/stored";
 import { Temporal } from "../src/time/temporal";
@@ -60,6 +60,27 @@ describe("a stored time value", () => {
 		);
 	});
 
+	it("reads a fractional epoch as the decimal library does: its digits to the microsecond, half away from zero", () => {
+		const HALF_AWAY = 1;
+		const halves = [5e-7, -5e-7, 1.5e-6, -1.5e-6, 1.2345675, -1.2345675, 1.5005, -1.5005];
+		const floats = fc.oneof(
+			fc.double({ min: -62_135_596_800, max: 253_402_300_799, noNaN: true }),
+			fc.constantFrom(...halves),
+		);
+		fc.assert(
+			fc.property(floats, (v) =>
+				[
+					["epoch_s", 6],
+					["epoch_ms", 3],
+				].every(([storage, places]) => {
+					const library = new Big(v).times(new Big(10).pow(Number(places))).round(0, HALF_AWAY);
+					const read = readAt(v, storage as "epoch_s" | "epoch_ms");
+					return "value" in read && read.value === BigInt(library.toFixed(0));
+				}),
+			),
+		);
+	});
+
 	it("is unread, with a reason, when it is no instant of its storage; null only when null", () => {
 		const unread: [StoredValue, Parameters<typeof readTime>[0]][] = [
 			["not a time", "text_parseable"],
@@ -87,20 +108,28 @@ describe("a stored exact value", () => {
 	const scales = fc.integer({ min: 0, max: 12 });
 	const units = fc.bigInt({ min: -(10n ** 40n), max: 10n ** 40n });
 
-	it("reads a bigint exactly: minor units as they are, a decimal at its scale", () => {
+	/** The library's reading, as the reader must give it: unread at or past the operand bound. */
+	const expected = (minor: bigint) =>
+		(minor < 0n ? -minor : minor) < OPERAND_LIMIT ? { value: minor } : "unread";
+	const got = (read: ReturnType<typeof readExact>) => ("unread" in read ? "unread" : read);
+
+	it("reads a bigint exactly below the operand bound the proof assumes, and leaves the rest unread", () => {
 		fc.assert(
 			fc.property(units, scales, (v, scale) => {
 				const minor = readExact(v, "minor_units", scale);
 				const decimal = readExact(v, "decimal", scale);
 				const library = BigInt(new Big(v.toString()).times(new Big(10).pow(scale)).toFixed(0));
-				return (
-					"value" in minor && minor.value === v && "value" in decimal && decimal.value === library
-				);
+				expect([got(minor), got(decimal)]).toEqual([expected(v), expected(library)]);
 			}),
 		);
+		const most = 10n ** 38n - 1n;
+		expect(readExact(most, "minor_units", 2)).toEqual({ value: most });
+		expect(readExact(`-${"9".repeat(38)}`, "minor_units", 2)).toEqual({ value: -most });
+		expect(got(readExact(most + 1n, "minor_units", 2))).toBe("unread");
+		expect(got(readExact(`1${"0".repeat(36)}`, "decimal", 2))).toBe("unread");
 	});
 
-	it("reads a float in a decimal column as the decimal library reads it, at any scale that holds its digits", () => {
+	it("reads a float in a decimal column as the decimal library reads it, at any scale that holds its digits, below the bound", () => {
 		const floats = fc.oneof(
 			fc.double({ noNaN: true, noDefaultInfinity: true }),
 			fc.constantFrom(1e-7, -2.5e-9, 1e21, 1.25e22, 5e-324, 0.1, -0),
@@ -110,8 +139,7 @@ describe("a stored exact value", () => {
 				const plain = new Big(v).toFixed();
 				const scale = (plain.split(".")[1]?.length ?? 0) + more;
 				const library = BigInt(new Big(v).times(new Big(10).pow(scale)).toFixed(0));
-				const read = readExact(v, "decimal", scale);
-				return "value" in read && read.value === library;
+				expect(got(readExact(v, "decimal", scale))).toEqual(expected(library));
 			}),
 		);
 		expect(readExact(1e-7, "decimal", 7)).toEqual({ value: 1n });

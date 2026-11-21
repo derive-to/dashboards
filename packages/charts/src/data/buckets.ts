@@ -1,5 +1,6 @@
+import { drawable } from "./clean";
 import { ChartInputError } from "./input-error";
-import type { Bucket, Grain, TimeX } from "./types";
+import type { Bucket, Grain, Measure, TimeTable, TimeX } from "./types";
 
 // Time buckets: how to make them for data that comes with no semantic layer (plain UTC
 // calendar steps from a date, each named by the date it starts on, as a semantic layer names
@@ -31,14 +32,86 @@ function partOf(late: boolean, running: boolean): { partial?: NonNullable<Bucket
 	return running ? { partial: "end" } : {};
 }
 
+type Steps = { grain: Exclude<Grain, "hour">; count: number; running?: boolean; late?: boolean };
+
+/**
+ * A host's own rows, at most one per bucket: `at` names each row's date field (a date's text,
+ * an instant's, or a `Date`), and each key of `series` a field of values, drawn by its measure.
+ */
+type Rows<R> = {
+	rows: readonly R[];
+	at: keyof R & string;
+	series: { readonly [K in keyof R & string]?: Measure };
+};
+
+/** A row's field; none for a row that is not an object, which a value check then names. */
+const field = (row: unknown, key: string): unknown =>
+	typeof row === "object" && row !== null ? Reflect.get(row, key) : null;
+
+/** The bucket a date falls in, by its index; none when it falls in none. */
+function placeOf(buckets: readonly Bucket[], when: unknown): number {
+	const ms =
+		when instanceof Date ? when.getTime() : typeof when === "string" ? Date.parse(when) : when;
+	return buckets.findIndex((b) => typeof ms === "number" && b.from <= ms && ms < b.to);
+}
+
+/**
+ * Which row is in each bucket, by index. A row whose date falls in no bucket, or in one another
+ * row is in, is refused at its date's path.
+ */
+function rowOfBucket<R>(buckets: readonly Bucket[], given: Rows<R>): (number | undefined)[] {
+	if (!Array.isArray(given.rows)) throw new ChartInputError("rows", "Expected a list.");
+	const rowOf = Array.from<number | undefined>({ length: buckets.length });
+	for (const [i, row] of given.rows.entries()) {
+		const place = placeOf(buckets, field(row, given.at));
+		const path = `rows[${String(i)}].${given.at}`;
+		if (place < 0) throw new ChartInputError(path, "Expected a date inside the buckets.");
+		if (rowOf[place] !== undefined)
+			throw new ChartInputError(path, "Expected one row per bucket; another row is in this one.");
+		rowOf[place] = i;
+	}
+	return rowOf;
+}
+
+/** The rows as the table a time chart reads: a series per field, `null` in a bucket with no row. */
+function tableOf<R>(x: TimeX, given: Rows<R>): TimeTable {
+	const rowOf = rowOfBucket(x.buckets, given);
+	const measures = Object.entries<Measure | undefined>(given.series);
+	return {
+		x,
+		series: measures.flatMap(([key, measure]) =>
+			measure === undefined
+				? []
+				: {
+						key,
+						label: measure.label,
+						measure,
+						values: rowOf.map((i) =>
+							drawable(field(i === undefined ? {} : given.rows[i], key), `rows[#].${key}`, i),
+						),
+					},
+		),
+	};
+}
+
 /**
  * `count` buckets of a grain from a date (`2025-01-01`). With `running`, the last one's data
  * stops part of the way through it; with `late`, the first one's starts part of the way in.
+ * Given a host's own `rows` too, the table a time chart reads: each row in the bucket its `at`
+ * date falls in, and a series for each field `series` names.
  */
-export function timeBuckets(
-	from: string,
-	how: { grain: Exclude<Grain, "hour">; count: number; running?: boolean; late?: boolean },
-): TimeX {
+export function timeBuckets(from: string, how: Steps): TimeX;
+export function timeBuckets<R>(from: string, how: Steps & Rows<R>): TimeTable;
+export function timeBuckets<R>(from: string, how: Steps & Partial<Rows<R>>): TimeX | TimeTable {
+	const x = bucketsOf(from, how);
+	const { rows, at, series = {} } = how;
+	if (rows === undefined) return x;
+	if (typeof at !== "string") throw new ChartInputError("at", "Expected the rows' date field.");
+	return tableOf(x, { rows, at, series });
+}
+
+/** The buckets, each checked how it was asked for. */
+function bucketsOf(from: string, how: Steps): TimeX {
 	if (!["day", "week", "month", "quarter", "year"].includes(how.grain))
 		throw new ChartInputError("grain", "Expected day, week, month, quarter or year.");
 	if (!Number.isSafeInteger(how.count) || how.count < 0)
