@@ -6,6 +6,7 @@ import {
 	type Principal,
 	principalTenant,
 } from "@derive-to/dashboards-core";
+import { codeDocument } from "./dashboard-documents";
 import { builtInId, parseDashboardId } from "./dashboard-id";
 import { HttpError } from "./http";
 import { requestDashboardRow } from "./request-rows";
@@ -111,15 +112,14 @@ async function find(
 	if (stored !== null && ("key" in ref || stored.defaultOf === undefined))
 		return { id, version: stored.currentVersion, document: stored.doc };
 	const key = "key" in ref ? ref.key : undefined;
-	const code =
-		key === undefined ? undefined : (options.dashboards ?? []).find((d) => d.key === key);
+	const code = key === undefined ? undefined : codeDocument(options, key);
 	if (code === undefined)
 		throw new HttpError(
 			404,
 			"NOT_FOUND",
 			`There is no dashboard "${id}". A built-in one's id is "default:" and its key; /dashboards/list gives every id.`,
 		);
-	return { id, version: 0, document: code.document };
+	return { id, version: 0, document: code };
 }
 
 /**

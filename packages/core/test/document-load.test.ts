@@ -50,6 +50,33 @@ describe("loading a stored document", () => {
 		});
 	});
 
+	it("fills in what has one obvious default: a one-number document is its title and widget", () => {
+		const range = { last: 7, unit: "day" };
+		const main = { ...widget("a").queries.main, time: { dimension: "job.at", range } };
+		const loaded = loadDocument({
+			meta: { title: "Jobs" },
+			widgets: { a: { ...widget("a"), queries: { main } } },
+		});
+		expect(loaded).toMatchObject({
+			ok: true,
+			doc: {
+				specVersion: 1,
+				tabs: [{ id: "main", title: "Overview", layout: [{ widget: "a", x: 0, y: 0 }] }],
+				controls: [],
+				scope: { bySource: {} },
+				widgets: {
+					a: { queries: { main: { time: { range: { ...range, includeCurrent: false } } } } },
+				},
+			},
+		});
+		const scoped = loadDocument({
+			meta: { title: "Jobs" },
+			widgets: {},
+			scope: { timezone: "UTC" },
+		});
+		expect(scoped).toMatchObject({ ok: true, doc: { scope: { bySource: {}, timezone: "UTC" } } });
+	});
+
 	it("brings an older document up one step at a time", () => {
 		const v0 = { ...emptyDoc("Jobs"), specVersion: 0, name: "Jobs" };
 		const loaded = loadDocument(v0, [

@@ -177,7 +177,7 @@ describe("a histogram", () => {
 	it.each([
 		{
 			name: "some",
-			values: [1, 2, Number.NaN, null, Number.POSITIVE_INFINITY],
+			values: [1, 2, Number.NaN, null, null],
 			said: "No value: 3 values.",
 		},
 		{

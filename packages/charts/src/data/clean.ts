@@ -2,9 +2,9 @@ import { ChartInputError } from "./input-error";
 import { otherLast } from "./rows";
 import type { Series, TimeTable, Value } from "./types";
 
-// A number that is not finite (a division by zero upstream, a failed parse) is not a value a
-// chart can draw. Every kind reads its data through here, so such a number is treated as
-// missing: its place is left empty, and it never reaches a scale or a path.
+// Every kind reads its data through here. NaN (a failed parse upstream) is treated as missing:
+// its place is left empty. Any other number that is not finite is refused at its path, so it
+// never reaches a scale or a path, nor reads as "no value".
 
 /**
  * A path from where a value was given: the field as the caller wrote it, with a `#` for each
@@ -165,28 +165,30 @@ export function checkSize(scene: unknown): void {
 export const finiteOrNone = (value: number): Value => (Number.isFinite(value) ? value : null);
 
 /**
- * A value as given when it can be drawn, else none. A value that is not a number (a database
- * string) is refused with a `ChartInputError` whose `field` is the value's own path, so the
- * caller can find it (`series[1].values[0]`): `field` names where it was given, a `#` for each
- * index, and the path is written only when a value is refused, never for the millions that are
- * fine.
+ * A value as given: none for null, undefined or NaN (a failed parse upstream). Anything else
+ * that is not a finite number (a database string, an infinity) is refused with a
+ * `ChartInputError` whose `field` is the value's own path, so the caller can find it
+ * (`series[1].values[0]`): `field` names where it was given, a `#` for each index, and the path
+ * is written only when a value is refused, never for the millions that are fine.
  */
 export function drawable(value: unknown, field: string, i = -1, j = -1): Value {
-	if (value === null || value === undefined) return null;
-	if (typeof value !== "number")
+	if (value === null || value === undefined || Number.isNaN(value)) return null;
+	if (typeof value !== "number" || !Number.isFinite(value))
 		throw new ChartInputError(
 			pathOf(field, [i, j]),
-			"Expected a number or null. Convert database strings before drawing.",
+			typeof value === "number"
+				? "Expected a finite number or null."
+				: "Expected a number or null. Convert database strings before drawing.",
 		);
-	return finiteOrNone(value);
+	return value;
 }
 
-/** A series can omit trailing values. An extra value cannot be placed on the time axis. */
+/** A series has one value per bucket, `null` where there is none, so every value has its place. */
 function cleanSeries(series: Series, index: number, buckets: number): Series {
 	const { previous, ...rest } = series;
 	for (const field of ["values", "previous"] as const) {
-		const length = series[field]?.length ?? 0;
-		if (length > buckets)
+		const length = series[field]?.length ?? buckets;
+		if (length !== buckets)
 			throw new ChartInputError(
 				`series[${String(index)}].${field}`,
 				`Series "${series.key}" has ${String(length)} values for ${String(buckets)} time buckets.`,

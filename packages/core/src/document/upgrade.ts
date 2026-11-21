@@ -24,12 +24,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * A stored document as this version reads it: brought up to the current spec version one step
  * at a time, checked against the schema, and its layout repaired. A document a newer library
  * wrote is refused (DOCUMENT_TOO_NEW), never guessed at; an invalid one returns every problem.
+ * One written with no specVersion is at the current one, as the schema defaults it.
  */
 export function loadDocument(
 	raw: unknown,
 	upgrades: readonly Upgrade[] = DOCUMENT_UPGRADES,
 ): Loaded {
-	if (!isRecord(raw) || typeof raw["specVersion"] !== "number") {
+	const given = isRecord(raw) ? (raw["specVersion"] ?? SPEC_VERSION) : undefined;
+	if (!isRecord(raw) || typeof given !== "number") {
 		return {
 			ok: false,
 			issues: [
@@ -42,7 +44,7 @@ export function loadDocument(
 		};
 	}
 	let doc = raw;
-	let version = raw["specVersion"];
+	let version = given;
 	if (version > SPEC_VERSION) {
 		const message = `The document is at spec version ${version}; this library reads up to ${SPEC_VERSION}.`;
 		return { ok: false, issues: [{ code: "DOCUMENT_TOO_NEW", message, path: ["specVersion"] }] };

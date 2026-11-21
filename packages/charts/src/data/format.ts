@@ -1,4 +1,5 @@
 import { MINUS, type NumberShape, numberWriters } from "@derive-to/dashboards-core";
+import { ChartInputError } from "./input-error";
 import type { Measure, Series } from "./types";
 
 // How numbers are written, and what follows from how they are written. `measure` makes a
@@ -10,7 +11,7 @@ import type { Measure, Series } from "./types";
 // is more.
 
 export type MeasureStyle = {
-	/** An ISO 4217 code: the values are money. */
+	/** An ISO 4217 code, in any case: the values are money. */
 	currency?: string;
 	/** The values are fractions of one, read as percents. */
 	percent?: boolean;
@@ -20,10 +21,32 @@ export type MeasureStyle = {
 	locale?: string;
 };
 
+/** The ISO 4217 codes Intl writes. */
+const CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
+
+/** A currency code as Intl writes it, given in any case ("usd"); refused when it names no currency. */
+function currencyOf(code: string): string {
+	const upper = code.toUpperCase();
+	if (!CURRENCIES.has(upper))
+		throw new ChartInputError("currency", `Expected an ISO 4217 code such as USD, not "${code}".`);
+	return upper;
+}
+
+/** A locale as given, refused with its field when it is not one, never the platform's RangeError. */
+function localeOf(locale: string | undefined): string | undefined {
+	if (locale === undefined) return undefined;
+	try {
+		Intl.getCanonicalLocales(locale);
+	} catch {
+		throw new ChartInputError("locale", `Expected a locale such as en-US, not "${locale}".`);
+	}
+	return locale;
+}
+
 /** What a measure's style says of how its numbers are written, as core's writer reads a column. */
 function shapeOf(style: MeasureStyle): NumberShape {
 	if (style.percent === true) return { format: "percent", fraction: true };
-	return style.currency === undefined ? {} : { unit: style.currency };
+	return style.currency === undefined ? {} : { unit: currencyOf(style.currency) };
 }
 
 /** The charts' number writer for each locale, made once: every chart of a page writes by one. */
@@ -37,8 +60,8 @@ export const writerIn = numberWriters();
  */
 export function measure(label: string, style: MeasureStyle = {}): Measure {
 	const percent = style.percent === true;
-	const writer = writerIn(style.locale);
 	const shape = shapeOf(style);
+	const writer = writerIn(localeOf(style.locale));
 	return {
 		label,
 		...(percent ? { share: true } : {}),
