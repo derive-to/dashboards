@@ -742,7 +742,7 @@ not repeat down the column; they are the cell's `title` and what a screen reader
 
 A column of amounts or plain numbers is set in whole units, as a headline is, when every value
 in it is a thousand or more (or nothing): "$821,016" over "$326,403", and a total that reads
-as the headline above it does. The value in full is the cell's `title`, and a CSV keeps every
+as the headline above it does. The value in full is the cell's `title` once the pointer is over it, and a CSV keeps every
 digit. A column with any smaller amount keeps its cents throughout, so no small amount loses
 its own and no column is ragged; percents, durations and a currency written to three places
 are written as everywhere. `display.full: true` writes every column in full.
