@@ -15,7 +15,8 @@ import { compareExact } from "./exact";
 // Which of a table's value columns are written in whole units, as a headline is. The cents of
 // $821,015.54 are noise beside $326,403.17, and a total of $1,491,463.97 under a headline of
 // $1,491,464 reads as two numbers. A column is whole only when every amount in it is large (a
-// thousand or more, or nothing), so no small amount loses its cents and no column is ragged.
+// thousand or more, or nothing), so no small amount loses its cents and no column is rounded
+// in part. A column left in full is written as cells are anywhere: $1,200 beside $19.99.
 // `display.full` writes every column in full.
 
 const NONE: ReadonlySet<string> = new Set();

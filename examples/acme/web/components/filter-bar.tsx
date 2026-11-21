@@ -124,7 +124,30 @@ export type DashboardFilterBarOptions = {
 	renderMark?: (control: Control, value: Primitive) => ReactNode;
 	/** A value as words. By default yes or no for booleans, and the value with a capital first. */
 	formatValue?: (control: Control, value: Primitive) => string | undefined;
+	/**
+	 * Lets the calendar pick days after today, for a dashboard of what is planned (renewals,
+	 * bookings). Left out, days to come are off, as on the built-in bar; `<Dashboard
+	 * filterBar={{ futureDays: true }}>` reaches this bar too.
+	 */
+	futureDays?: boolean;
 };
+
+/** Today in the dashboard's time zone (the viewer's when it names none), as a day of the calendar. */
+function todayIn(zone: string | undefined): Date {
+	try {
+		const parts = new Intl.DateTimeFormat("en-CA", {
+			timeZone: zone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		}).format(new Date());
+		const [year = 1970, month = 1, day = 1] = parts.split("-").map(Number);
+		// Noon, so no zone moves it to the day before or after.
+		return new Date(year, month - 1, day, 12);
+	} catch {
+		return new Date();
+	}
+}
 
 /* ---------------------------------------------------------------- what the model says */
 
@@ -586,8 +609,10 @@ function DatePicker({
 	onPick: (r?: DateRange) => void;
 }) {
 	const narrow = useNarrow();
-	const { timezone } = useBar();
+	const { timezone, options } = useBar();
 	const zone = timezone === undefined ? "the dashboard's time zone" : timezone.replaceAll("_", " ");
+	// Today is the dashboard's own, in the zone its days are read in, as the built-in bar reads it.
+	const today = todayIn(timezone);
 	const zoneLine = `Days in ${zone}`;
 	const [initial] = useState(() => pickedDays(pick));
 	const [days, setDays] = useState<DayRange | undefined>(initial);
@@ -603,8 +628,8 @@ function DatePicker({
 					numberOfMonths={narrow ? 1 : 2}
 					selected={days}
 					onSelect={setDays}
-					defaultMonth={initial?.from ?? addDays(new Date(), narrow ? 0 : -30)}
-					disabled={{ after: new Date() }}
+					defaultMonth={initial?.from ?? addDays(today, narrow ? 0 : -30)}
+					{...(options.futureDays === true ? {} : { disabled: { after: today } })}
 				/>
 				<div className="flex items-center justify-between gap-3 border-border border-t px-3 py-2 text-[12px] text-muted-foreground">
 					<span role="status" className="flex flex-col">

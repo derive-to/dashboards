@@ -9,7 +9,7 @@ afterEach(cleanup);
 // A column of large amounts is written in whole units, as a headline is: the cents of
 // $821,015.54 are noise beside $326,403.17, and a total of $1,491,463.97 under a headline of
 // $1,491,464 reads as two numbers. A column is whole only when every amount in it is large, so
-// no small amount loses its cents and a column is never ragged; the amount in full is a
+// no small amount loses its cents and a column is never rounded in part; the amount in full is a
 // pointer away.
 
 const usd = (v: string): ResultCell => ({ t: "decimal", v });
@@ -67,7 +67,7 @@ describe("a table's column of amounts", () => {
 		]);
 	});
 
-	it("keeps its cents when any amount in it is small, so none loses its own and the column is not ragged", () => {
+	it("keeps its cents when any amount in it is small, so none loses its own and none is rounded beside one that is not", () => {
 		draw();
 		expect(column(2).map(([text]) => text)).toEqual(["$306.92", "$1,255.34", "$628.77", "$297.94"]);
 		expect(column(2).map(([, title]) => title)).toEqual([null, null, null, null]);

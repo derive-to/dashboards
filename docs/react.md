@@ -764,8 +764,9 @@ not repeat down the column; they are the cell's `title` and what a screen reader
 A column of amounts or plain numbers is set in whole units, as a headline is, when every value
 in it is a thousand or more (or nothing): "$821,016" over "$326,403", and a total that reads
 as the headline above it does. The value in full is the cell's `title` once the pointer is over it, and a CSV keeps every
-digit. A column with any smaller amount keeps its cents throughout, so no small amount loses
-its own and no column is ragged; percents, durations and a currency written to three places
+digit. A column with any smaller amount is not rounded at all, so no small amount loses its
+cents and no amount is whole beside one that is not: each is written as a cell writes it
+anywhere, an amount with no cents without them ($1,200 beside $19.99); percents, durations and a currency written to three places
 are written as everywhere. `display.full: true` writes every column in full.
 
 A click on a column's header sorts by it for that viewer: values largest first, words A to Z,
@@ -918,7 +919,7 @@ What a chart does not draw is named under it, never dropped without a word: a va
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
-The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers short, or in full where short two different values would read alike and every cell has the room. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
@@ -1276,7 +1277,8 @@ for these filters. Sign in again to see it." (`messages.tileNotUpdated`), and no
 which filters did not reach it, until the viewer comes back to the page and it is asked for
 again. A tile whose answer to a new pick did not arrive, or that the server failed, is marked
 the same way and says "Not updated for these filters yet. Trying again."
-(`messages.tileNotUpdatedYet`) until the next try brings it: it never shows the answer to the
+(`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says how many
+tiles are so once, to a screen reader (`messages.tilesNotUpdatedYet(tiles)`): it never shows the answer to the
 filters before as the answer to these. A filter's list of values that found the viewer signed out says "Sign in again to load
 the values." with no Retry. To send a signed-out viewer to your sign-in page yourself, give
 the client `onSignedOut`:

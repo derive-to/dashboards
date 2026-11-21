@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { numberWriters } from "../src/index";
 
 // Hand-worked cases of the one writer of numbers (`src/format/`), beside its laws in
@@ -43,6 +43,15 @@ describe("a number as text", () => {
 		expect(en.text({ v: `-${huge}` }, change)).toBe(`−${huge}`);
 		expect(en.text({ v: `-${huge}` })).toBe(`−${huge}`);
 		expect(en.text({ v: huge })).toBe(huge);
+	});
+
+	it("reads a currency's places once a writer: a table asks them of every cell", () => {
+		const fresh = numberWriters()("en-US");
+		const read = vi.spyOn(Intl.NumberFormat.prototype, "resolvedOptions");
+		expect([fresh.places("USD"), fresh.places("USD"), fresh.places("KWD")]).toEqual([2, 2, 3]);
+		expect(fresh.places("KWD")).toBe(3);
+		expect(read).toHaveBeenCalledTimes(2);
+		read.mockRestore();
 	});
 
 	it("writes a tick of a change with its sign too, as the change itself is written", () => {
