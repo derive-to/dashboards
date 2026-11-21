@@ -724,13 +724,17 @@ start, an edit when it sets the option), with the names it could be; one stored 
 ignored by the tile. On a dashboard written in code, `display: { ... } satisfies DisplayOf<"table">`
 has the compiler catch a misspelt option or one of the wrong type.
 
-A table fits the room it has, which it measures, since no width fits every table. Where its
-columns do not fit a tile under 480px wide, each row becomes a small card: its first cell as
-its name, then each value beside its column's label, words broken over lines and nothing cut.
-A table as cards has no header in sight, so it keeps the order it had. In a wider tile the
-table keeps its columns and scrolls sideways under its first column, which stays in sight,
-with a shade at the far edge while there are more columns that way. A table is measured in the
-browser: one rendered on a server is columns until then.
+A table fits the room it has, which it measures, since no width fits every table. One a little
+too wide for its tile is first drawn tighter, still in columns: its column names break over
+lines, its words break before they push the numbers out, and its bars are shorter. Where its
+columns do not fit even so, in a tile under 480px wide each row becomes a small card: its
+first cell as its name, then each value beside its column's label, words broken over lines and
+nothing cut. A table as cards has no header in sight, so it keeps the order it had. In a wider
+tile the table keeps its columns and scrolls sideways under its first column, which stays in
+sight, with a shade at the far edge while there are more columns that way. A table is measured
+in the browser: one rendered on a server is columns until then. The table says how it is drawn
+in `data-layout` (`tight`, `cards` or `scroll`; none for plain columns), for a host's own
+styles.
 
 A table of more than 500 rows draws its first 500, in the viewer's order, with Other and the
 total still under them and a button that draws 500 more at each press. A CSV has every row

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENGLISH } from "../src/messages";
 import { TableTile } from "../src/renderers/index";
 import { drawnOf, ROWS_DRAWN } from "../src/renderers/table-measure";
+import { rule } from "./stylesheet";
 
 afterEach(() => {
 	cleanup();
@@ -74,6 +75,18 @@ const long = (count: number): ResultCell[][] => [
 /** Makes every box read as `inside` wide with `needs` of content in it. */
 function boxOf(widths: { needs: number; inside: number }) {
 	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(widths.needs);
+	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(widths.inside);
+}
+
+/** Makes a table's box read as `inside` wide, its content as wide as the layout it is drawn in needs. */
+function boxBy(widths: { columns: number; tight: number; inside: number }) {
+	vi.restoreAllMocks();
+	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function needs(
+		this: HTMLElement,
+	) {
+		const drawn = this.querySelector<HTMLElement>("table")?.dataset["layout"];
+		return drawn === "tight" ? widths.tight : widths.columns;
+	});
 	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(widths.inside);
 }
 
@@ -340,6 +353,38 @@ describe("a table whose columns do not fit its tile", () => {
 		boxOf({ needs: 470, inside: 470 });
 		view.rerender(tileOf(answer));
 		expect(layout()).toEqual({ cards: false, sorts: 3, labels: [], roles: new Set([null]) });
+	});
+
+	it("is first drawn tighter, still in columns with its headers to click, and keeps that when it then fits", () => {
+		boxBy({ columns: 470, tight: 400, inside: 426 });
+		const view = render(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("tight");
+		expect(layout()).toEqual({ cards: false, sorts: 3, labels: [], roles: new Set([null]) });
+		// With room for its columns as they are, it is drawn plainly again.
+		boxBy({ columns: 470, tight: 400, inside: 470 });
+		view.rerender(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBeUndefined();
+	});
+
+	it("gives up its columns only when even tighter they do not fit", () => {
+		boxBy({ columns: 470, tight: 440, inside: 426 });
+		render(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("cards");
+	});
+
+	it("comes back from cards to tighter columns when the box has the room they took", () => {
+		boxBy({ columns: 470, tight: 440, inside: 426 });
+		const view = render(tileOf(answer));
+		boxBy({ columns: 470, tight: 440, inside: 450 });
+		view.rerender(tileOf(answer));
+		expect(screen.getByRole("table").dataset.layout).toBe("tight");
+	});
+
+	it("lets a tighter table's column names break over lines and shortens its bars", () => {
+		expect(rule('.dd-table[data-layout="tight"] thead th')).toMatch(/white-space: normal;/u);
+		expect(rule('.dd-table[data-layout="tight"] .dd-table-bar-track')).toMatch(
+			/inline-size: \d+px;/u,
+		);
 	});
 
 	it.each([

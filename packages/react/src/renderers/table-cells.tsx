@@ -32,11 +32,23 @@ export function rowMark(marks: DrillMarkProps | undefined) {
 	return { row: { onClick, "data-drill": "" }, button };
 }
 
-/** A cell's content, inside the button that opens it when the cell is a mark. */
-function Marked({ mark, children }: { mark: CellMark | undefined; children: ReactNode }) {
-	if (mark === undefined) return <>{children}</>;
+/**
+ * A cell's content, inside the button that opens it when the cell is a mark. A card's cell is
+ * led by its column's name (`label`), and the button holds that too: one box then lays the
+ * name, the value and its bar on a line, and the whole line opens the cell.
+ */
+function Marked(props: { mark: CellMark | undefined; label?: ReactNode; children: ReactNode }) {
+	const { mark, label, children } = props;
+	if (mark === undefined)
+		return (
+			<>
+				{label}
+				{children}
+			</>
+		);
 	return (
 		<button type="button" className="dd-cell-mark" {...mark}>
+			{label}
 			{children}
 		</button>
 	);
@@ -150,8 +162,9 @@ function ValueCell(props: {
 			style={shade}
 			{...semantics(at)}
 		>
-			<Label column={column} at={at} />
-			<Marked mark={mark}>{valueBody(text, cell, at, how)}</Marked>
+			<Marked mark={mark} label={<Label column={column} at={at} />}>
+				{valueBody(text, cell, at, how)}
+			</Marked>
 		</Tag>
 	);
 }
@@ -168,8 +181,7 @@ function WordCell(props: {
 	if (typeof cell === "boolean") {
 		return (
 			<Tag {...semantics(at)}>
-				<Label column={column} at={at} />
-				<Marked mark={mark}>
+				<Marked mark={mark} label={<Label column={column} at={at} />}>
 					<span className="dd-badge" data-tone={cell ? "accent" : "neutral"}>
 						{formatCell(cell, column, at.format)}
 					</span>
@@ -186,8 +198,7 @@ function WordCell(props: {
 			data-numeric={isNumeric(column) ? "true" : undefined}
 			{...semantics(at)}
 		>
-			<Label column={column} at={at} />
-			<Marked mark={mark}>
+			<Marked mark={mark} label={<Label column={column} at={at} />}>
 				<span className="dd-table-text">{text}</span>
 			</Marked>
 		</Tag>

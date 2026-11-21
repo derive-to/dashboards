@@ -1027,6 +1027,25 @@
 			left / 14px 100% no-repeat scroll;
 	}
 	/*
+	 * A table a little too wide for its tile is first drawn tighter (`data-layout="tight"`),
+	 * still in columns: its column names break over lines, its words break before they push
+	 * the numbers out, and its bars are shorter. It gives up its columns only when that is not
+	 * enough.
+	 */
+	.dd-table[data-layout="tight"] thead th {
+		white-space: normal;
+		text-wrap: balance;
+	}
+	.dd-table[data-layout="tight"] .dd-table-text {
+		min-inline-size: 10ch;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-wrap: balance;
+	}
+	.dd-table[data-layout="tight"] .dd-table-bar-track {
+		inline-size: 36px;
+	}
+	/*
 	 * Where its columns do not fit a narrow tile, each row is a small card: its first cell as
 	 * its name, then each value on a line of its own, named by its column. A name and its value
 	 * share a line while both fit; a long one takes the next line, and nothing is cut.
@@ -1070,6 +1089,15 @@
 		inline-size: auto;
 		max-inline-size: none;
 		font-weight: 600;
+	}
+	/* A card's cell that opens is one button over its whole line: it lays its column's name, its
+	   value and its bar as the cell itself does. */
+	.dd-table[data-layout="cards"] .dd-cell-mark {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 2px 16px;
 	}
 	/* The column's name before each cell but the card's own name. */
 	.dd-table-label {
