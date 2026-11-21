@@ -33,7 +33,7 @@ export type BarOptions = Header & {
 export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env): Scene {
 	checkInput({ what: "rows", data: rows }, options, env, ["measure"]);
 	const { measure, focus } = options;
-	const all = ordered(cleaned(rows), options.sort);
+	const all = ordered(cleaned(rows, measure), options.sort);
 	if (env.sizing === true) {
 		const drawn = all.some((row) => row.value !== null);
 		return sizingOf(env, { header: options }, { count: all.length, drawn });

@@ -1,4 +1,10 @@
-import type { DashOptions, Principal, Viewer } from "@derive-to/dashboards-core";
+import {
+	type DashOptions,
+	missingTenantKey,
+	type Principal,
+	tenantValues,
+	type Viewer,
+} from "@derive-to/dashboards-core";
 import { viewerSchema } from "@derive-to/dashboards-core/schema";
 import { HttpError } from "./http";
 
@@ -30,13 +36,7 @@ export async function principalOf(
 ): Promise<Principal | null> {
 	const viewer = checked(given ?? (await options.viewer(request)));
 	if (viewer === null) return null;
-	const values = viewer.tenant ?? {};
-	const tenant = Object.fromEntries(
-		(options.model.tenant?.keys ?? []).flatMap((k) => {
-			const value = values[k] ?? "";
-			return value === "" ? [] : [[k, value] as const];
-		}),
-	);
+	const tenant = tenantValues(options.model, viewer.tenant ?? {});
 	return { channel: "user", viewer: { ...viewer, tenant } };
 }
 
@@ -45,9 +45,7 @@ export function checkTenant(
 	options: DashOptions,
 	principal: Principal & { channel: "user" },
 ): void {
-	const missing = (options.model.tenant?.keys ?? []).find(
-		(k) => (principal.viewer.tenant?.[k] ?? "") === "",
-	);
+	const missing = missingTenantKey(options.model, principal.viewer.tenant ?? {});
 	if (missing !== undefined)
 		throw new HttpError(
 			403,

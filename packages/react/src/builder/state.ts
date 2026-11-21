@@ -8,7 +8,7 @@ import type {
 	StoredFilter,
 	StoredQuery,
 } from "@derive-to/dashboards-core";
-import { formulaRefs } from "@derive-to/dashboards-core";
+import { formulaRefs, parseMemberId } from "@derive-to/dashboards-core";
 import {
 	type BuilderState,
 	cleared,
@@ -25,7 +25,7 @@ import type { Meta } from "./labels";
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
 const GROUP_LIMIT = 10;
-const sourceOf = (member: string) => member.split(".")[0] ?? member;
+const sourceOf = (member: string) => parseMemberId(member)?.source ?? member;
 
 /** Adds a measure. One from another source starts a new query on that source. */
 export function addMeasure(meta: Meta, state: BuilderState, measure: string): BuilderState {

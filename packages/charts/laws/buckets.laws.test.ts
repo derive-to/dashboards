@@ -1,12 +1,11 @@
+import { formatTextTime, parseTextTime } from "@derive-to/dashboards-core";
 import {
-	formatTextTime,
 	offsetSegments,
 	parseDate,
 	parseNaiveTime,
-	parseTextTime,
 	resolveNaive,
 	startOfDate,
-} from "@derive-to/dashboards-core";
+} from "@derive-to/dashboards-core/conformance";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { measure, timeBuckets } from "../src/index";

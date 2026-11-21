@@ -1,8 +1,8 @@
-import { drawable, finiteRange } from "../data/clean";
+import { drawable, finiteRange, readValues } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
 import { fractionAlong, least, most } from "../data/range";
 import type { Named } from "../data/rows";
-import type { Value } from "../data/types";
+import type { Measure, Value } from "../data/types";
 
 // A grid's data before any of it is drawn: what it is given, cleaned, and how dark each value
 // is on the way from the lowest to the highest.
@@ -22,8 +22,11 @@ export type GridData = {
 	texts?: readonly (readonly (string | undefined)[])[];
 };
 
-/** The grid as it can be drawn: a value that is not a finite number is none. */
-export function cleaned(data: GridData): GridData {
+/**
+ * The grid as it can be drawn: a value that is not a finite number is none, and one given as
+ * decimal text is written with every digit.
+ */
+export function cleaned(data: GridData, measure: Measure): GridData {
 	// A row of values a row, none longer than the columns: a cell with no row or column has no place.
 	const { rows, columns, values } = data;
 	if (values.length !== rows.length)
@@ -37,10 +40,16 @@ export function cleaned(data: GridData): GridData {
 				`values[${String(r)}]`,
 				`Expected at most ${String(columns.length)} values, one a column.`,
 			);
-	return {
-		...data,
-		values: values.map((row, r) => row.map((v, c) => drawable(v, "values[#][#]", r, c))),
-	};
+	const read = values.map((row, r) =>
+		readValues(row, (v, c) => drawable(v, "values[#][#]", r, c), {
+			measure,
+			texts: data.texts?.[r],
+		}),
+	);
+	const texts = read.some((row) => row.texts !== undefined)
+		? { texts: read.map((row, r) => row.texts ?? data.texts?.[r] ?? []) }
+		: {};
+	return { ...data, values: read.map((row) => row.values), ...texts };
 }
 
 /**

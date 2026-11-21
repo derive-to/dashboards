@@ -58,5 +58,7 @@ describe("filter hooks", () => {
 		expect(fieldOf(meta, "task.status")?.label).toBe("Status");
 		expect(fieldOf(meta, "task.assignee.name")?.id).toBe("person.name");
 		expect(fieldOf(meta, "task.nothing")).toBeUndefined();
+		// Only ids core's `parseMemberId` reads name a field.
+		expect(fieldOf(meta, "task.assignee.name.extra")).toBeUndefined();
 	});
 });

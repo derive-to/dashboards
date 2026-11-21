@@ -1,9 +1,9 @@
-import { EngineError } from "../../error/refusal";
+import { answerInvalid, EngineError } from "../../error/refusal";
 import type { Cell } from "../../query/types";
 import { formatTextTime, parseTextTime } from "../../time/instant";
 import type { RecordRows, RecordsAsk } from "../reader";
 import { type Asking, checked, tenantOf } from "./ask";
-import { decodedFrom, plainOf } from "./cells";
+import { decodedFrom, inColumn, plainOf } from "./cells";
 import { fieldOf, sourceOf } from "./fields";
 import type { HostCell, ReadField, RecordsRead } from "./request";
 import { seen } from "./seen";
@@ -15,7 +15,10 @@ function cellOf(field: ReadField, cell: HostCell | undefined): Cell {
 	if (field.value.kind !== "time" || value === null) return value;
 	const instant = typeof value === "string" ? parseTextTime(value) : undefined;
 	if (instant === undefined)
-		throw new TypeError(`The custom source answered ${JSON.stringify(value)} for a time.`);
+		throw answerInvalid(
+			field.member,
+			`the custom source answered ${JSON.stringify(value)} where a time was expected.`,
+		);
 	return formatTextTime(instant);
 }
 
@@ -49,11 +52,12 @@ export async function customRecords(ask: Asking, records: RecordsAsk): Promise<R
 	const rows = await read(request, ask.context);
 	const width = columns.length + request.order.length + request.key.length;
 	if (rows.some((row) => row.length !== width))
-		throw new TypeError(
+		throw new EngineError(
+			"ANSWER_INVALID",
 			`The custom source answered a records read of "${request.source.name}" with a row that does not have ${width} cells: one per column asked for, then one per order field and key column.`,
 		);
 	return decodedFrom(request.source.name, "records read", () => ({
-		rows: rows.map((row) => columns.map((c, i) => cellOf(c, row[i]))),
+		rows: rows.map((row) => columns.map((c, i) => inColumn(c.member, () => cellOf(c, row[i])))),
 		at: rows.map((row) => row.slice(columns.length).map((cell) => plainOf(cell))),
 	}));
 }

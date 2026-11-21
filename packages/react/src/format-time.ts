@@ -3,6 +3,7 @@ import {
 	lastIncludedMillisecond,
 	parseTextTime,
 	type ResolvedRange,
+	textMillis,
 } from "@derive-to/dashboards-core";
 
 import type { Messages } from "./messages";
@@ -64,13 +65,14 @@ function hourInstant(label: string): Date | undefined {
 /**
  * A text as an instant, for every namer here: a time by the one grammar text time has, one
  * that names no zone read as UTC (`hourInstant`); else a calendar date alone, which is its
- * first instant in UTC. Anything else is no instant.
+ * first instant in UTC, read as core reads a date (`textMillis`). Anything else is no instant:
+ * what core refuses ("2026-02-30") comes back as it was sent.
  */
 function instantOf(text: string): Date | undefined {
 	const timed = hourInstant(text);
 	if (timed !== undefined || !DATE_LABEL.test(text)) return timed;
-	const date = new Date(text);
-	return Number.isNaN(date.getTime()) ? undefined : date;
+	const day = textMillis(text);
+	return day === undefined ? undefined : new Date(day.ms);
 }
 
 const DAY_MS = 86_400_000;

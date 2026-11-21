@@ -1,4 +1,4 @@
-import { tenantKeys, untiedSource } from "../model/defaults";
+import { missingTenantKey, untiedSource } from "../model/defaults";
 import { decimalColumns } from "../model/storage";
 import type { Calendar } from "../query/types";
 import { parseWireQuery } from "../schema/query";
@@ -28,8 +28,7 @@ function checkTenant(input: OracleInput): void {
 			"PLAN_ASSERTION",
 			`"${untied}" is not tied to the model's tenant keys, so no query reads the model. Check it with defineModel.`,
 		);
-	const values = principalTenant(input.principal);
-	const missing = tenantKeys(input.model).find((key) => (values[key] ?? "") === "");
+	const missing = missingTenantKey(input.model, principalTenant(input.principal));
 	if (missing !== undefined) {
 		throw new OracleError(
 			"TENANT_MISSING",
@@ -52,6 +51,25 @@ function dataProblems({ data, model }: OracleInput): string[] {
 	});
 }
 
+/** What a field every query needs takes, said when it is left out, where the schema names only a type. */
+const NEEDS: Record<string, string> = {
+	kind: 'A query needs `kind: "aggregate"`.',
+	source: "A query needs `source`: the name of a source of the model.",
+	measures: "A query needs `measures`: a list of `{ id, measure }`.",
+};
+
+/** A schema issue as it is said: what to write for a needed field left out, else the schema's words. */
+function issueText(query: unknown, issue: { path: readonly (string | number)[]; message: string }) {
+	const [field, ...under] = issue.path;
+	const left =
+		typeof field === "string" &&
+		under.length === 0 &&
+		typeof query === "object" &&
+		query !== null &&
+		Reflect.get(query, field) === undefined;
+	return `${issue.path.join(".")}: ${(left ? NEEDS[field] : undefined) ?? issue.message}`;
+}
+
 /**
  * Refuses a query `/query/run` would refuse, with the same schema and the same code
  * (QUERY_INVALID), and data that is not a list of rows per source. The oracle is called from a
@@ -60,7 +78,7 @@ function dataProblems({ data, model }: OracleInput): string[] {
  */
 export function checkInput(input: OracleInput): void {
 	const parsed = parseWireQuery(input.query);
-	const query = parsed.ok ? [] : parsed.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+	const query = parsed.ok ? [] : parsed.issues.map((i) => issueText(input.query, i));
 	const problems = [...query, ...dataProblems(input)];
 	if (problems.length > 0) throw new OracleError("QUERY_INVALID", problems.join("; "));
 }

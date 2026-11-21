@@ -97,7 +97,7 @@ export function seriesRows(shape: SeriesShape, rows: readonly (readonly unknown[
 	const start = 1 + group + groupOrder(series, p.keys.length).length;
 	const after = labelled(p).length + parts(p).length + extra;
 	return rows.map((raw) => ({
-		rank: Number(primitive(raw[0])),
+		rank: Number(primitive(raw[0], "rank")),
 		row: decodeRow(layout, raw.slice(start, raw.length - after)),
 		group: raw.slice(1, 1 + group),
 	}));

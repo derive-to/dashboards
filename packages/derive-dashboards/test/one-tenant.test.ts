@@ -93,4 +93,17 @@ describe("a model with tenant keys", () => {
 			expect(JSON.stringify(refused.body)).toContain("TENANT_MISSING");
 		}
 	});
+
+	it("counts an empty tenant value as missing, as core does", async () => {
+		const empty = deriveDashboards({
+			...fixtureOptions().options,
+			viewer: () => ({ id: "u1", roles: ["admin"], tenant: { org: "" } }),
+		});
+		for (const path of ["/dashboards/list", "/meta"]) {
+			// oxlint-disable-next-line no-await-in-loop -- one path at a time
+			const refused = await call(path, "u1", undefined, { handler: empty.handler });
+			expect(refused.status).toBe(403);
+			expect(JSON.stringify(refused.body)).toContain("TENANT_MISSING");
+		}
+	});
 });
