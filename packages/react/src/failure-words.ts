@@ -1,4 +1,4 @@
-import { DashboardsError } from "./client";
+import { DashboardsError } from "./errors";
 import type { Messages } from "./messages";
 
 // What a failed request says on the page, to the person looking at it. The handler's own

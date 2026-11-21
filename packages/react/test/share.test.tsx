@@ -78,6 +78,61 @@ describe("Share where the clipboard is refused", () => {
 	});
 });
 
+/** A button on the page that is neither Share nor in its panel. */
+const outsideOf = (share: HTMLElement) =>
+	screen.getAllByRole("button").find((b) => b !== share && panel()?.contains(b) !== true);
+
+describe("Share's copy-by-hand panel as focus and presses move", () => {
+	it("closes when focus leaves it for something outside, and stays open as focus moves inside it", async () => {
+		const { share, field } = await refused();
+		const close = screen.getByRole("button", { name: ENGLISH.close });
+		act(() => {
+			close.focus();
+		});
+		expect(document.activeElement).toBe(close);
+		expect(panel()).not.toBeNull();
+		const outside = outsideOf(share);
+		expect(outside).toBeDefined();
+		act(() => {
+			outside?.focus();
+		});
+		expect(document.activeElement).toBe(outside);
+		expect(panel()).toBeNull();
+		// Focus stays where the viewer put it, not back on Share.
+		expect(document.activeElement).not.toBe(share);
+		expect(document.activeElement).not.toBe(field);
+	});
+
+	it("selects the link from its end back to its start, so the start of the link is what shows", async () => {
+		const scrolled: number[] = [];
+		Object.defineProperty(HTMLInputElement.prototype, "scrollLeft", {
+			configurable: true,
+			get: () => 0,
+			set: (value: number) => {
+				scrolled.push(value);
+			},
+		});
+		try {
+			const { field } = await refused();
+			expect([field.selectionStart, field.selectionEnd]).toEqual([0, LINK.length]);
+			expect(field.selectionDirection).toBe("backward");
+			expect(scrolled.at(-1)).toBe(0);
+		} finally {
+			Reflect.deleteProperty(HTMLInputElement.prototype, "scrollLeft");
+		}
+	});
+
+	it("closes on a press of Share while it is open, and stays closed", async () => {
+		const { share } = await refused();
+		fireEvent.pointerDown(share);
+		share.focus();
+		fireEvent.click(share);
+		await act(() => Promise.resolve());
+		expect(panel()).toBeNull();
+		expect(document.activeElement).toBe(share);
+	});
+});
+
 describe("Share where the clipboard takes the link", () => {
 	it("says Link copied, which goes by itself", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });

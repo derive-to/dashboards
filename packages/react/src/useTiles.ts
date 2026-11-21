@@ -64,6 +64,21 @@ function refreshNow(a: {
  */
 export const NotUpdatedContext = createContext<ReadonlySet<string>>(new Set());
 
+/** No tile is stale: one set for every render. */
+const NOTHING_STALE: ReadonlySet<string> = new Set();
+
+/**
+ * The same set as the render before while it holds the same widgets, so a tile that reads it
+ * draws again only when what it says changes, not each time the board draws.
+ */
+function useSameIds(ids: ReadonlySet<string>): ReadonlySet<string> {
+	const held = useRef({ text: "", ids: NOTHING_STALE });
+	const text = [...ids].toSorted().join("\u0000");
+	if (held.current.text !== text)
+		held.current = { text, ids: ids.size === 0 ? NOTHING_STALE : ids };
+	return held.current.ids;
+}
+
 /** Each widget's answer to show, which are still on their way, and which are not updated. */
 function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof createTileStore>) {
 	const results = new Map<string, TileResult>();
@@ -81,7 +96,8 @@ function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof cre
 /**
  * Tiles whose request got no answer ask again when the browser is back online, when the window
  * is focused, on a tile's Try again, and every 15 seconds while any failure may heal by waiting.
- * A sign-in layer's refusal does not: it waits for the viewer to come back, signed in again.
+ * The timer asks again only for those: a sign-in layer's refusal waits for the viewer to come
+ * back, signed in again, however many other tiles the timer asks for.
  */
 function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) {
 	const latest = useRef(again);
@@ -89,11 +105,11 @@ function useRetry(store: ReturnType<typeof createTileStore>, again: () => void) 
 	useEffect(() => {
 		const retry = () => {
 			if (!store.hasFailed()) return;
-			store.retry();
+			store.forgetFailed();
 			latest.current();
 		};
 		const tick = () => {
-			if (store.mayHeal()) retry();
+			if (store.forgetHealing()) latest.current();
 		};
 		const events = ["online", "focus", RETRY];
 		for (const name of events) globalThis.addEventListener(name, retry);
@@ -171,7 +187,8 @@ export function useTiles(a: {
 	}, [store]);
 	useRetry(store, again);
 	const { results, pending, notUpdated } = collect(keys, store);
+	const sameNotUpdated = useSameIds(notUpdated);
 	useStaleCheck(results, signature, a.onStale);
 	/** A sign-in layer turned away some tile's request: the viewer's session may have ended. */
-	return { results, pending, notUpdated, signedOut: store.signedOut() };
+	return { results, pending, notUpdated: sameNotUpdated, signedOut: store.signedOut() };
 }

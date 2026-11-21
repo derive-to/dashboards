@@ -135,6 +135,12 @@ function Full({ id, full, shown }: { id: string; full: string; shown: string }) 
 	);
 }
 
+/** The elements one is read with, as its one attribute; none when there are none. */
+function readWith(...ids: (string | undefined)[]) {
+	const given = ids.filter((id) => id !== undefined);
+	return given.length === 0 ? {} : { "aria-describedby": given.join(" ") };
+}
+
 /**
  * One value, large, from the total row when there is one, else the first row; a change calc (a
  * signed column) sits under it, then a second figure when the widget names one.
@@ -147,7 +153,9 @@ export function NumberTile(props: TileRendererProps) {
 	const at = plotValue(row?.[index] ?? null);
 	const compact = at === null ? shown : formatTick(at, answer.columns[index], props.locale);
 	const id = useId();
-	const described = full === shown ? {} : { "aria-describedby": id };
+	// Read with its value in full where it is written short, and with what its mark is read
+	// with already (the note of a tile not updated), both.
+	const described = readWith(full === shown ? undefined : id, marks?.["aria-describedby"]);
 	return (
 		<div className="dd-number">
 			{/* The value in full on hover, and in the page for touch and keyboard: a large amount is set in whole units. */}
@@ -155,8 +163,8 @@ export function NumberTile(props: TileRendererProps) {
 				className="dd-number-value"
 				title={full}
 				style={sizedTo(shown)}
-				{...described}
 				{...marks}
+				{...described}
 			>
 				<span className="dd-number-whole">{shown}</span>
 				{compact.length >= shown.length ? null : (

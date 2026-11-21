@@ -1352,13 +1352,38 @@
 		font-size: 12px;
 		color: var(--dd-muted);
 	}
-	/* A tile still showing its answer to the filters picked before: dimmed as a loading tile
-	   is, and saying so above it, so it is not taken for the answer to these. */
-	.dd-tile[data-not-updated] .dd-tile-body {
+	/* A tile still showing its answer to the filters picked before says so above it, in full
+	   strength, so it is not taken for the answer to these. Text under 18px is never dimmed: at
+	   0.6 the muted change line and notes fall to 2.5:1. Only what is not small text is: the
+	   headline value, which stays above 4.5:1 in both themes, and the shapes of a chart's
+	   picture, never its text, nor an icon elsewhere in the tile. A table or a list stays as it
+	   is; the note is its sign. */
+	.dd-tile[data-not-updated] .dd-number-value,
+	.dd-tile[data-not-updated]
+		.dd-chart-picture
+		svg
+		:is(path, rect, circle, line, polygon, polyline, ellipse) {
 		opacity: 0.6;
 	}
 	.dd-not-updated {
 		margin: 0 0 6px;
+	}
+	/* Why the dashboard cannot be read again: after the tiles, held at the foot of the view
+	   while the dashboard is taller than it, so its coming moves no header, filter or tile. On
+	   the surface with a hairline, so what scrolls under it never shows through; under the
+	   Share panel, which sits at the same foot on a phone. */
+	.dd-unreachable {
+		position: sticky;
+		bottom: var(--dd-gap);
+		z-index: 5;
+		margin: 0;
+		padding: 8px 12px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		box-shadow:
+			0 10px 30px -8px rgb(0 0 0 / 0.18),
+			0 2px 6px -2px rgb(0 0 0 / 0.08);
 	}
 	/* The widget builder: one full page, the query on the left, the live chart on the right. */
 	.dd-builder {

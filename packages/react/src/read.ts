@@ -35,19 +35,19 @@ function noHandler(response: Response): string {
 	return `No dashboards handler answered ${path} (${status}). Mount the handler at that path, or set the client's baseURL to where it is mounted. A server on another origin must also expose the dd-contract header.`;
 }
 
+/** Whether an answer is a redirect nobody followed: an opaque redirect in a browser, a 3xx elsewhere. */
+const leftUnfollowed = (response: Response) =>
+	response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400);
+
 /** Whether an answer is a redirect: followed by the browser, or left for the caller (`redirect: "manual"`). */
-const redirect = (response: Response) =>
-	response.redirected ||
-	response.type === "opaqueredirect" ||
-	(response.status >= 300 && response.status < 400);
+const redirect = (response: Response) => response.redirected || leftUnfollowed(response);
 
 /**
  * Whether an answer is a redirect that fetch left for the caller (`redirect: "manual"`), not
- * the handler's: an opaque redirect in a browser, a 3xx elsewhere, with no fingerprint.
+ * the handler's: one nobody followed, with no fingerprint.
  */
 export const unfollowed = (response: Response) =>
-	response.headers.get("dd-contract") === null &&
-	(response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400));
+	response.headers.get("dd-contract") === null && leftUnfollowed(response);
 
 /**
  * A redirect the browser would not let this page follow and read: most often a sign-in page on
@@ -61,9 +61,49 @@ export function redirectedAway(url: string): DashboardsError {
 	});
 }
 
+/** The types a web page is sent as: HTML, or XHTML. */
+const PAGE_TYPES = ["text/html", "application/xhtml+xml"];
+
+/** Redirects that keep a request's method and body, so the handler behind one reads it as sent. */
+const KEEPS_METHOD: ReadonlySet<number> = new Set([307, 308]);
+
+/** The handler's own words for a refusal, or the status's where its body has none. */
+async function ownWords(response: Response): Promise<string> {
+	const parsed: unknown = await response.json().catch(() => null);
+	const error =
+		typeof parsed === "object" && parsed !== null && "error" in parsed ? parsed.error : null;
+	const message =
+		typeof error === "object" && error !== null && "message" in error ? error.message : null;
+	return typeof message === "string" ? message : response.statusText;
+}
+
+/**
+ * A POST that a redirect turned into a GET: fetch follows a 301, 302 or 303 as a GET, and the
+ * handler behind it answers its own 404, since its endpoints answer POST. That is a setup to
+ * change, not the handler refusing what was asked, so it is said to whoever set the page up,
+ * with the handler's words. Read only by the handler's fingerprint and status, never by its
+ * words. A 307 or 308 keeps the POST, so a 404 behind one is the handler's own; in a browser
+ * the redirect's status is hidden (an opaque redirect), so there any redirect counts.
+ */
+export async function methodLost(
+	first: Response,
+	followed: Response,
+	asked: { url: string; method: string | undefined },
+): Promise<DashboardsError | undefined> {
+	if (asked.method !== "POST" || KEEPS_METHOD.has(first.status)) return undefined;
+	if (followed.status !== 404 || followed.headers.get("dd-contract") === null) return undefined;
+	const ended = followed.redirected ? ` and ended at ${pathOf(followed.url)}` : "";
+	return new DashboardsError(404, {
+		code: "NO_HANDLER",
+		message: `The request to ${pathOf(asked.url)} was redirected${ended}, where the dashboards handler answered: “${await ownWords(followed)}” A 301, 302 or 303 redirect turns a POST into a GET. In the client's options, set baseURL to where the handler answers, or redirect with 307 or 308.`,
+	});
+}
+
 /** Whether an ok answer is a web page, which the handler never sends. */
-const webPage = (response: Response) =>
-	response.ok && (response.headers.get("content-type") ?? "").toLowerCase().startsWith("text/html");
+function webPage(response: Response): boolean {
+	const type = (response.headers.get("content-type") ?? "").toLowerCase();
+	return response.ok && PAGE_TYPES.some((page) => type.startsWith(page));
+}
 
 /** Where a redirect sent the request, when the answer says: the page it ended at, or its Location. */
 function sentTo(response: Response): string | undefined {
@@ -89,11 +129,20 @@ function signInPage(response: Response, asked: string): string {
 }
 
 /**
+ * Whether an answer with no fingerprint is a viewer turned away to a sign-in page: a redirect
+ * left unfollowed, or an answer of success that is a web page or that a redirect led to (the
+ * sign-in page itself). A redirect that led to an error is that error: a host's own redirect
+ * to a proxy's 503 page is an outage, which waiting may mend, not a session that ended.
+ */
+const turnedToSignIn = (response: Response) =>
+	leftUnfollowed(response) || (response.ok && (response.redirected || webPage(response)));
+
+/**
  * Why an answer with no fingerprint is not the handler's, or nothing where it may be. A redirect
  * or a web page is a viewer turned away, as a sign-in layer's 401 is, so the page says the same.
  */
 function notTheHandler(response: Response, asked: string): DashboardsError | undefined {
-	if (redirect(response) || webPage(response))
+	if (turnedToSignIn(response))
 		return new DashboardsError(401, { code: "NO_HANDLER", message: signInPage(response, asked) });
 	if (!response.ok)
 		return new DashboardsError(response.status, {

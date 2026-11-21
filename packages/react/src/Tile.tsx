@@ -4,11 +4,11 @@ import {
 	type TileResult,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { memo, type ReactNode, useContext, useState } from "react";
+import { memo, type ReactNode, useContext, useId, useMemo, useState } from "react";
 import { useDashboards } from "./context";
 import { spanKey, wasRead } from "./dates-shown";
 import { useTileDrill } from "./drill/host";
-import type { TileDrill } from "./drill/props";
+import { describedBy, type TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
 import { Roving } from "./roving";
@@ -145,9 +145,15 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
  */
 export const Tile = memo(function Tile(props: Props) {
 	const { messages } = useDashboards();
-	const drill = useTileDrill(props.widgetId, props.result);
+	const own = useTileDrill(props.widgetId, props.result);
 	// Its answer is to the filters picked before: a sign-in layer turned away the one for these.
 	const notUpdated = useContext(NotUpdatedContext).has(props.widgetId);
+	// Each mark is read with the note, so a value reached by Tab is not heard as the answer to these.
+	const noteId = useId();
+	const drill = useMemo(
+		() => (own === undefined || !notUpdated ? own : describedBy(own, noteId)),
+		[own, notUpdated, noteId],
+	);
 	return (
 		<section
 			className="dd-tile"
@@ -181,7 +187,11 @@ export const Tile = memo(function Tile(props: Props) {
 				</span>
 			</header>
 			<Span result={props.result} shared={props.sharedSpan} />
-			{notUpdated ? <p className="dd-tile-note dd-not-updated">{messages.tileNotUpdated}</p> : null}
+			{notUpdated ? (
+				<p id={noteId} className="dd-tile-note dd-not-updated">
+					{messages.tileNotUpdated}
+				</p>
+			) : null}
 			<TileBody
 				widget={props.widget}
 				result={props.result}
