@@ -89,6 +89,27 @@ function failed(
 }
 
 /**
+ * The fetch handler to mount: what `deriveDashboards` returned, or its `handler` (what every
+ * other mount is handed, so the easy slip). Anything else is refused here, as the mount is
+ * made: taken, it failed every request with a bare 500 and a TypeError in the log.
+ */
+function handlerOf(dashboards: unknown): FetchHandler["handler"] {
+	if (isHandler(dashboards)) return dashboards;
+	const own: unknown =
+		typeof dashboards === "object" && dashboards !== null && "handler" in dashboards
+			? dashboards.handler
+			: undefined;
+	// Called as the server's own method, as it was written to be.
+	if (isHandler(own)) return (request) => own.call(dashboards, request);
+	throw new TypeError(
+		"nodeHandler takes what deriveDashboards returned, or its handler: nodeHandler(dashboards).",
+	);
+}
+
+/** Whether a value can be called as a fetch handler: any function, since no more of one can be told. */
+const isHandler = (value: unknown): value is FetchHandler["handler"] => typeof value === "function";
+
+/**
  * Mounts the dashboards' fetch handler on Express or `node:http`: it builds a `Request` from the
  * Node request (its full URL, every header, the body whether still a stream or already parsed
  * onto `req.body`) and streams the `Response` back, a chunk at a time and waiting when the socket
@@ -100,9 +121,10 @@ function failed(
  * ```
  */
 export function nodeHandler(
-	dashboards: FetchHandler,
+	dashboards: FetchHandler | FetchHandler["handler"],
 	options: NodeHandlerOptions = {},
 ): NodeHandler {
+	const handler = handlerOf(dashboards);
 	const trustProxy = options.trustProxy === true;
 	// The default when the host gives no logger: an error must be seen somewhere.
 	// oxlint-disable-next-line no-console
@@ -116,7 +138,7 @@ export function nodeHandler(
 		const before = { ...res.getHeaders() };
 		try {
 			const request = toRequest(req, { trustProxy, signal: controller.signal });
-			await writeResponse(await dashboards.handler(request), res, report);
+			await writeResponse(await handler(request), res, report);
 		} catch (error) {
 			failed(error, res, { next, report, before });
 		}

@@ -37,7 +37,7 @@ Check, and say what you found:
 4. A dashboard in code: a document of widgets, each with a stored query over the model, on a
    12-column grid, plus `controls` for filters (`docs/filters.md`). Open it as `default:<key>`.
 5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
-   (import the server's type only); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
+   (import the server's type only; `{ onSignedOut }` sends a viewer whose session ended to sign in); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
    viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`. For more kinds
    of chart (area, small multiples, heatmap, funnel) and no `recharts` to install, pass
    `CHARTS_RENDERERS` from `derive-dashboards/charts-react` instead and import its `chart.css`

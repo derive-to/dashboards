@@ -11,6 +11,12 @@ import { ENGLISH, NumberTile } from "../src/index";
 
 afterEach(cleanup);
 
+/** A value that is there, or the test stops. */
+function must<T>(value: T | undefined): T {
+	if (value === undefined) throw new Error("expected a value");
+	return value;
+}
+
 const answer = {
 	columns: [{ id: "m1", role: "measure", label: "Revenue", type: "decimal", unit: "USD" }],
 	rows: [[{ t: "decimal", v: "1487340.03" }]],
@@ -53,6 +59,36 @@ describe("a number tile's headline", () => {
 		expect(
 			screen.getByRole("button", {
 				name: "Revenue up $340.03 from $1,487,000. Open what is behind it.",
+			}),
+		).toBeTruthy();
+	});
+
+	it("names a period before that did not move as a sentence, the measure set off from it", () => {
+		cleanup();
+		const same = {
+			...answer,
+			compare: { rows: [[{ t: "decimal", v: "1487340.03" }]] },
+		} as unknown as TileAnswer;
+		render(
+			<NumberTile
+				answer={same}
+				widget={{ kind: "number", title: "Revenue", queries: {} }}
+				locale="en-US"
+				messages={ENGLISH}
+				drill={must(
+					tileDrill({
+						answer: same,
+						format: { messages: ENGLISH, locale: "en-US" },
+						origin: { kind: "dashboard", dashboardId: "work", widgetId: "revenue", picks: {} },
+						onDrill: () => {},
+					}),
+				)}
+			/>,
+		);
+		// "Revenue No change from …" ran the measure into a sentence that starts with a capital.
+		expect(
+			screen.getByRole("button", {
+				name: "Revenue: No change from $1,487,340. Open what is behind it.",
 			}),
 		).toBeTruthy();
 	});

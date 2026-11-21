@@ -34,11 +34,17 @@ type Props = {
 	fit?: boolean | undefined;
 };
 
-/** Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap. */
-function Notes({ result, controlLabels }: Props) {
+/**
+ * Notes under a tile: a viewer's filter that could not apply, or an answer cut at the row cap.
+ * A tile not updated (`stale`) does not say which filters did not reach it: that is of the
+ * picks its answer was made for, and the note above it says the answer is not for these.
+ */
+function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 	const { messages } = useDashboards();
 	if (result === undefined || "error" in result) return null;
-	const dropped = result.receipt.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
+	const dropped = stale
+		? []
+		: result.receipt.coverage.dropped.map((id) => controlLabels?.get(id) ?? id);
 	return (
 		<>
 			{dropped.length === 0 ? null : (
@@ -200,7 +206,7 @@ export const Tile = memo(function Tile(props: Props) {
 				drill={drill}
 				fit={props.fit}
 			/>
-			<Notes {...props} />
+			<Notes {...props} stale={notUpdated} />
 		</section>
 	);
 });

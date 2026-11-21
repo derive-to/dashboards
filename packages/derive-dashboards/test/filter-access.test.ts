@@ -22,12 +22,12 @@ const { model } = fixtureOptions().options;
 const named = (resource: Resource) => ("id" in resource ? resource.id : resource.kind);
 
 /** A runtime that holds only what the checks read: the model and the host's access rule. */
-const runtime = (can: Can) => {
+const runtime = (can: Can, over: unknown = model) => {
 	const access = {
 		can: (_viewer: Viewer, _verb: string, resource: Resource) => can(named(resource)),
 	};
 	// SAFETY: `checkCommands` reads `options.model` and `options.access` alone for a filter.
-	return { options: { model, access } } as unknown as Runtime;
+	return { options: { model: over, access } } as unknown as Runtime;
 };
 
 const filter = (id: string, member: string): Command => ({
@@ -35,6 +35,24 @@ const filter = (id: string, member: string): Command => ({
 	type: "control.add",
 	control: { id, label: id, kind: "filter", member, ops: ["equals"], multi: true },
 });
+
+/** The fixture's model with sixty fields on its one source. */
+const WIDE = Array.from({ length: 60 }, (_x, at) => `task.field${String(at).padStart(2, "0")}`);
+const wide = {
+	...model,
+	sources: {
+		...model.sources,
+		task: {
+			...model.sources.task,
+			dimensions: Object.fromEntries(
+				WIDE.map((field) => [
+					field.slice("task.".length),
+					{ kind: "string", column: field.slice("task.".length), collation: "binary" } as const,
+				]),
+			),
+		},
+	},
+};
 
 const THREE = [
 	filter("a", "task.status"),
@@ -82,5 +100,53 @@ describe("the fields an edit's filters name", () => {
 			code: "FORBIDDEN",
 			message: 'A filter on "task.status" needs view on it.',
 		});
+	});
+
+	it("are asked at most sixteen at a time: a host's pool is not handed every field at once", async () => {
+		const asked = { open: 0, most: 0 };
+		const can: Can = async () => {
+			asked.open += 1;
+			asked.most = Math.max(asked.most, asked.open);
+			await sleep(2);
+			asked.open -= 1;
+			return true;
+		};
+		const many = WIDE.map((field, at) => filter(`f${String(at)}`, field));
+		await checkCommands(runtime(can, wide), VIEWER, BOARD, many);
+		expect(asked.most).toBe(16);
+	});
+});
+
+describe("an edit with a mistyped filter field", () => {
+	it("asks the host about each member once, also one a right filter names and a typo may have meant", async () => {
+		const fields: string[] = [];
+		const can: Can = (field) => {
+			fields.push(field);
+			return Promise.resolve(true);
+		};
+		// "task.statu" may have meant task.status, which the first filter names already.
+		const batch = [filter("right", "task.status"), filter("typo", "task.statu")];
+		await expect(checkCommands(runtime(can), VIEWER, BOARD, batch)).rejects.toMatchObject({
+			message: '"task.statu" is not a field of the model. Did you mean "task.status"?',
+		});
+		expect(fields.filter((field) => field === "task.status")).toHaveLength(1);
+	});
+
+	it("asks the host only about the names the typo could have meant, however many fields the model has", async () => {
+		const fields: string[] = [];
+		const can: Can = (field) => {
+			fields.push(field);
+			return Promise.resolve(true);
+		};
+		// One wrong name among sixty fields: it was answered by asking about all sixty.
+		await expect(
+			checkCommands(runtime(can, wide), VIEWER, BOARD, [filter("typo", "task.field07x")]),
+		).rejects.toMatchObject({
+			code: "EDIT_REFUSED",
+			message: '"task.field07x" is not a field of the model. Did you mean "task.field07"?',
+		});
+		// The source, and the five names nearest the typo.
+		expect(fields.length).toBeLessThanOrEqual(6);
+		expect(fields).toContain("task.field07");
 	});
 });

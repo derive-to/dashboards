@@ -1,6 +1,6 @@
 import type { TileResult, TilesRequest } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
-import { forSetup, tellSetup, turnedAway } from "./failure-words";
+import { forSetup, signedOut, tellSetup } from "./failure-words";
 
 /** The tile error of a request a sign-in layer turned away. */
 const SIGNED_OUT = "TILES_SIGNED_OUT";
@@ -122,9 +122,9 @@ export type TileStore = ReturnType<typeof createTileStore>;
 /** One request for some tiles: the keys it answers, and how to stop it. */
 export type Flight = { keys: ReadonlySet<string>; controller: AbortController };
 
-/** Which way a request for tiles failed: turned away by a sign-in layer, a server's failure, or never arriving. */
+/** Which way a request for tiles failed: the viewer signed out, a server's failure, or never arriving. */
 function failureCode(error: unknown): string {
-	if (turnedAway(error)) return SIGNED_OUT;
+	if (signedOut(error)) return SIGNED_OUT;
 	return error instanceof DashboardsError && error.status >= 500 ? "TILES_SERVER" : "TILES_FAILED";
 }
 

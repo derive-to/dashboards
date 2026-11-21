@@ -30,16 +30,24 @@ function distance(a: string, b: string): number {
 	return row[across.length] ?? 0;
 }
 
-/** The known field a misspelled one most likely meant: at most two edits away, and under half its letters. */
-export function nearest(key: string, known: readonly string[]): string | undefined {
+/**
+ * The known fields a misspelled one may have meant, the likeliest first: each at most two edits
+ * away, and under half its letters.
+ */
+export function nearTo(key: string, known: readonly string[]): string[] {
 	const scored = known.map((name) => ({
 		name,
 		edits: distance(key.toLowerCase(), name.toLowerCase()),
 	}));
-	const [best] = scored.toSorted((x, y) => x.edits - y.edits);
-	const close = best !== undefined && best.edits <= 2 && best.edits * 2 <= key.length;
-	return close ? best.name : undefined;
+	return scored
+		.filter(({ edits }) => edits <= 2 && edits * 2 <= key.length)
+		.toSorted((x, y) => x.edits - y.edits)
+		.map(({ name }) => name);
 }
+
+/** The known field a misspelled one most likely meant (`nearTo`); none when none is near. */
+export const nearest = (key: string, known: readonly string[]): string | undefined =>
+	nearTo(key, known)[0];
 
 /** The one way a message offers a name: ` Did you mean "x"?`, or nothing when there is none. */
 export const meant = (near: string | undefined) =>

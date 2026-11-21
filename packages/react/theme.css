@@ -23,6 +23,9 @@
 		--dd-radius-pill: calc(var(--dd-radius) * 99);
 		--dd-tooltip-radius: min(8px, var(--dd-radius));
 		--dd-card-shadow: none;
+		/* The shadow under what floats over the page: a popover, the Share note and its panel,
+		   the line that says the dashboard cannot be read again. `none` for a flat skin. */
+		--dd-pop-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.18), 0 2px 6px -2px rgb(0 0 0 / 0.08);
 		--dd-gap: 16px;
 		--dd-row: 72px;
 		/* The most a chart of rows grows to hold every row, on a dashboard that is being read: past
@@ -1545,9 +1548,7 @@
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
 		background: var(--dd-surface);
-		box-shadow:
-			0 10px 30px -8px rgb(0 0 0 / 0.18),
-			0 2px 6px -2px rgb(0 0 0 / 0.08);
+		box-shadow: var(--dd-pop-shadow);
 	}
 	/* The widget builder: one full page, the query on the left, the live chart on the right. */
 	.dd-builder {
@@ -2497,9 +2498,7 @@
 		color: var(--dd-surface);
 		font-size: 12px;
 		pointer-events: none;
-		box-shadow:
-			0 10px 30px -8px rgb(0 0 0 / 0.18),
-			0 2px 6px -2px rgb(0 0 0 / 0.08);
+		box-shadow: var(--dd-pop-shadow);
 	}
 	.dd-share-panel {
 		position: absolute;
@@ -2520,9 +2519,7 @@
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 		font-size: 13px;
-		box-shadow:
-			0 10px 30px -8px rgb(0 0 0 / 0.18),
-			0 2px 6px -2px rgb(0 0 0 / 0.08);
+		box-shadow: var(--dd-pop-shadow);
 	}
 	.dd-share-line {
 		grid-column: 1 / -1;
@@ -2548,6 +2545,14 @@
 			inset-block-end: 16px;
 			width: auto;
 			max-width: none;
+		}
+		/* A field under 16px makes a phone's browser zoom the page as it takes focus, which this
+		   one does as the panel opens; and a finger needs 44px to press Close. */
+		.dd-share-link {
+			font-size: 16px;
+		}
+		.dd-share-panel button {
+			min-block-size: 44px;
 		}
 	}
 	/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */
@@ -2845,6 +2850,8 @@
 		font-size: 12px;
 		/* Where it takes two lines they are of a length: it never ends on a word alone. */
 		text-wrap: balance;
+		/* A number of many digits breaks where it must, never running out of its tile. */
+		overflow-wrap: anywhere;
 	}
 	/* Which way the number moved and how far, in ink: it is the line's news. What it moved from
 	   stays quiet beside it. */
@@ -3654,7 +3661,7 @@
 		--dd-fb-gap: 6px;
 		--dd-fb-hover: color-mix(in srgb, var(--dd-ink) 6%, transparent);
 		--dd-fb-pop-width: 280px;
-		--dd-fb-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.18), 0 2px 6px -2px rgb(0 0 0 / 0.08);
+		--dd-fb-shadow: var(--dd-pop-shadow);
 		font-family: var(--dd-font);
 		font-size: var(--dd-fb-font);
 		color: var(--dd-ink);

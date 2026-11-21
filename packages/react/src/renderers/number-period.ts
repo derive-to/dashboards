@@ -20,16 +20,17 @@ function endsOf(range: { from: string; to: string } | undefined): Ends | undefin
 	return from === undefined || to === undefined ? undefined : { from, to };
 }
 
-/** From this many days a period is about a month, and may differ from the one after it by a month's days. */
-const MONTH = 28;
-
-/** How far two periods of about a month may differ in length and still be one after the other: a month is 28 to 31 days. */
-const MONTH_SLACK = 3;
+/** A month's days, at their fewest and their most. */
+const MONTH = { least: 28, most: 31 };
 
 /** How far a clock change moves the end of a day: an hour, in a few places two. */
 const CLOCK_SLACK = 1 / 12;
 
 const near = (a: number, b: number) => Math.abs(a - b) <= CLOCK_SLACK;
+
+/** Whether a span is as long as a month is, give or take a clock change. */
+const monthLong = (days: number) =>
+	days >= MONTH.least - CLOCK_SLACK && days <= MONTH.most + CLOCK_SLACK;
 
 /**
  * Whether a period is the one just before another, `days` between their starts. It is the
@@ -37,14 +38,15 @@ const near = (a: number, b: number) => Math.abs(a - b) <= CLOCK_SLACK;
  * for an answer that runs to now and so stops partway through its last day, as far short of
  * there as the answer is short of whole days (yesterday up to this hour, against today so
  * far). A period that only stops short of an answer that is whole is not it. Nor is one of
- * another length: four days are not the period just before a single day. A month is the one
- * exception, since the month before it may be up to three days longer or shorter.
+ * another length: four days are not the period just before a single day, nor 91 days the one
+ * before 92. A month is the one exception: the month before it is a month too, of up to three
+ * days more or fewer, and ends where it starts.
  */
 function justBefore(before: Ends, own: Ends, days: number): boolean {
 	const gap = daysIn(before.to, own.from);
-	const under = days - daysIn(own.from, own.to);
-	if (gap >= 0 && gap < 1 && near(gap, under)) return true;
-	return days >= MONTH && near(gap, 0) && Math.abs(under) <= MONTH_SLACK;
+	const long = daysIn(own.from, own.to);
+	if (gap >= 0 && gap < 1 && near(gap, days - long)) return true;
+	return near(gap, 0) && monthLong(days) && monthLong(long);
 }
 
 /**

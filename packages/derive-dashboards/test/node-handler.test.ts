@@ -3,7 +3,7 @@
  * Node mounts. Each case stands up its own server on a free port and closes it after.
  */
 import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import { finished } from "node:stream/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { CONTRACT_VERSION, type Doc } from "@derive-to/dashboards-core";
@@ -43,6 +43,23 @@ async function listen(serve: Serve, requireHostHeader = true): Promise<string> {
 	});
 	const { port } = server.address() as AddressInfo;
 	return `http://127.0.0.1:${String(port)}`;
+}
+
+/** Sends bytes to a port as they are and gives back everything it answers, for a request fetch would not write. */
+function raw(port: number, bytes: string): Promise<string> {
+	return new Promise((done, failed) => {
+		const socket = connect(port, "127.0.0.1", () => {
+			socket.write(bytes);
+		});
+		const parts: Buffer[] = [];
+		socket.on("data", (part: Buffer) => {
+			parts.push(part);
+		});
+		socket.on("end", () => {
+			done(Buffer.concat(parts).toString("utf8"));
+		});
+		socket.on("error", failed);
+	});
 }
 
 const mount = (dashboards: FetchHandler, options?: NodeHandlerOptions) =>
@@ -260,6 +277,36 @@ describe("nodeHandler on node:http", () => {
 				["open", { t: "int", v: "1" }],
 			],
 		});
+	});
+
+	it("takes the handler itself as well as the server, and refuses anything else as it is made", async () => {
+		// Every other mount is handed `dashboards.handler`, so it is the easy slip here. It was
+		// taken, and every request then failed with a bare 500.
+		const base = await listen(nodeHandler(dash.handler));
+		const response = await fetch(`${base}/api/dashboards/meta`, {
+			headers: { "x-viewer": "admin" },
+		});
+		expect(response.status).toBe(200);
+		// SAFETY: what a JavaScript host, or an `as never`, can pass.
+		const wrong = (value: unknown) => () => nodeHandler(value as FetchHandler);
+		for (const value of [undefined, null, {}, { fetch: dash.handler }, "dashboards"])
+			expect(wrong(value)).toThrow(
+				"nodeHandler takes what deriveDashboards returned, or its handler: nodeHandler(dashboards).",
+			);
+	});
+
+	it("reads a request target sent in absolute form by its path, the origin still the Host's", async () => {
+		// `GET http://host/path HTTP/1.1` is a target a server must accept (RFC 9112 3.2.2). Put
+		// after the origin as it was, it made a URL no route matched.
+		const base = await mount(dash);
+		const { port } = new URL(base);
+		const target = `http://elsewhere.example/api/dashboards/meta`;
+		const answer = await raw(
+			Number(port),
+			`GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nx-viewer: admin\r\nConnection: close\r\n\r\n`,
+		);
+		expect(answer.split("\r\n")[0]).toBe("HTTP/1.1 200 OK");
+		expect(answer).toContain(`dd-contract: ${CONTRACT_VERSION}`);
 	});
 
 	it("refuses a form a parser read as it refuses the form itself: only a body sent as JSON is written out as JSON", async () => {
