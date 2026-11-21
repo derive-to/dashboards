@@ -99,6 +99,7 @@ const control: z.ZodType<Control> = z.discriminatedUnion("kind", [
 		label: z.string(),
 		kind: z.literal("filter"),
 		member: name,
+		also: z.array(name).readonly().exactOptional(),
 		ops: z.array(op).readonly(),
 		values: z.union([z.literal("lookup"), z.array(primitive).readonly()]).exactOptional(),
 		multi: z.boolean(),

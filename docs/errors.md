@@ -131,6 +131,7 @@ An edit the document reducer refuses.
 | Code | Cause |
 | --- | --- |
 | `CONTROL_EXISTS` | A control with that id already exists. |
+| `CONTROL_FIELD` | A filter control names a field the model does not have, a second field on a source it already covers, or a field of another kind than its own. |
 | `CONTROL_UNKNOWN` | The edit names a control that does not exist. |
 | `DISPLAY_INVALID` | An edit sets a widget's display option to the wrong type for its kind (a line's colors that is not a map of colours). Named in the issues of EDIT_REFUSED; the reducer itself applies any display, so a draft's stored commands replay. |
 | `DOCUMENT_INVALID` | A dashboard document does not match its schema, or a code-defined dashboard has a display option its widget or query cannot use. |

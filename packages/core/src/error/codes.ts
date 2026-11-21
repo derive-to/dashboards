@@ -175,6 +175,8 @@ export const DRILL_REASONS = {
 /** A dashboard edit the document reducer refuses. */
 export const DOCUMENT_REFUSALS = {
 	CONTROL_EXISTS: "A control with that id already exists.",
+	CONTROL_FIELD:
+		"A filter control names a field the model does not have, a second field on a source it already covers, or a field of another kind than its own.",
 	DOCUMENT_INVALID:
 		"A dashboard document does not match its schema, or a code-defined dashboard has a display option its widget or query cannot use.",
 	DOCUMENT_TOO_NEW:

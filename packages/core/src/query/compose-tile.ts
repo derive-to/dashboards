@@ -40,18 +40,24 @@ const refuse = (code: "TILE_UNKNOWN" | "PICK_INVALID" | "SCOPE_UNFIT", message: 
 	throw new EngineError(code, message);
 };
 
-/** A filter control's pick as the filter it adds; one that does not fit the control is refused. */
+/**
+ * A filter control's pick as the filters it may add, one for each field the control names: its
+ * own (`member`) first, then the same field on other sources (`also`). A tile takes the first
+ * its source can read. A pick that does not fit the control is refused.
+ */
 function filterPick(
 	control: Extract<Control, { kind: "filter" }>,
 	pick: Picks[string],
-): WireFilter {
+): WireFilter[] {
 	const problem = pickProblem(control, pick);
 	if (problem !== undefined || typeof pick !== "object" || pick === null || !("op" in pick))
 		return refuse("PICK_INVALID", problem ?? `The pick for "${control.id}" is not a filter.`);
-	return { member: control.member, op: pick.op, values: pick.values };
+	const { op, values } = pick;
+	return [control.member, ...(control.also ?? [])].map((member) => ({ member, op, values }));
 }
 
-type Picked = { range?: DateRange; filters: { id: string; filter: WireFilter }[] };
+/** The viewer's picks as read: a date range, and each filter pick with the filters it may add. */
+type Picked = { range?: DateRange; filters: { id: string; filters: WireFilter[] }[] };
 
 /** Every pick checked against the document's controls; an unknown control is refused. */
 function readPicks(doc: Doc, picks: Picks): Picked {
@@ -63,7 +69,8 @@ function readPicks(doc: Doc, picks: Picks): Picked {
 		const problem = pickProblem(control, pick);
 		if (problem !== undefined) refuse("PICK_INVALID", problem);
 		if (control.kind === "date_range" && isDateRange(pick)) out.range = pick;
-		else if (control.kind === "filter") out.filters.push({ id, filter: filterPick(control, pick) });
+		else if (control.kind === "filter")
+			out.filters.push({ id, filters: filterPick(control, pick) });
 	}
 	return out;
 }
@@ -158,8 +165,9 @@ export function documentLock(doc: Doc): LockEntry[] {
  *
  * - The dashboard's scope filter for the tile's source is ANDed in; one the source cannot
  *   take is refused (SCOPE_UNFIT).
- * - A filter pick applies to the tiles that can read its member and is reported as dropped
- *   on the others.
+ * - A filter pick applies to the tiles that can read its control's field, the first of the
+ *   fields the control names that the tile's source reads, and is reported as dropped on the
+ *   others.
  * - The date range is the first present of: the widget keeping its own, the viewer's pick,
  *   the dashboard's, the query's.
  * - The lock is returned apart from the query, so nothing that edits the query can remove it.
@@ -169,7 +177,11 @@ export function composeTile(input: TileInput): ComposedTile {
 	const { widget, stored } = tileOf(doc, input.widgetId, input.queryName ?? "main");
 	const { wire, aliasToId } = toWire(stored);
 	const picked = readPicks(doc, input.picks ?? {});
-	const fits = picked.filters.filter((p) => filterFits(model, wire.source, p.filter));
+	const fits = picked.filters.flatMap((p) => {
+		const filter = p.filters.find((one) => filterFits(model, wire.source, one));
+		return filter === undefined ? [] : [{ id: p.id, filter }];
+	});
+	const applied = new Set(fits.map((p) => p.id));
 	const parts = [
 		...(wire.filters === undefined ? [] : [wire.filters]),
 		...scopeFilters(model, doc, wire.source),
@@ -178,7 +190,7 @@ export function composeTile(input: TileInput): ComposedTile {
 	const range =
 		wire.time === undefined ? undefined : rangeFor(widget, doc, picked, input.policy ?? {});
 	const lock = documentLock(doc);
-	const dropped = picked.filters.filter((p) => !fits.includes(p)).map((p) => p.id);
+	const dropped = picked.filters.filter((p) => !applied.has(p.id)).map((p) => p.id);
 	return {
 		widget,
 		query: withParts(wire, parts, range),

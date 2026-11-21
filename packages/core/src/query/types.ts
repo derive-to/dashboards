@@ -167,6 +167,14 @@ export type Control = { id: ControlId; label: string } & (
 	| {
 			kind: "filter";
 			member: string;
+			/**
+			 * The same field on other sources, where several each carry their own (a plan on
+			 * sessions, on invoices, on saves). A pick narrows a tile through the first of
+			 * `member` and these that the tile's source can read, so one control reaches the
+			 * tiles of every source that has the field, and is dropped only where none does.
+			 * The control's values, its type and its label are `member`'s.
+			 */
+			also?: readonly string[];
 			ops: readonly Op[];
 			values?: "lookup" | readonly Primitive[];
 			multi: boolean;

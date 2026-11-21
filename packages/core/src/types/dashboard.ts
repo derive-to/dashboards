@@ -99,10 +99,10 @@ type WidgetFor<M extends Model, K extends string> = Omit<Widget, "kind" | "queri
 	queries: Record<string, StoredQueryFor<M>>;
 };
 
-/** A control; a filter control names a dimension of the model. */
+/** A control; a filter control names a dimension of the model, and the same field on other sources. */
 type ControlFor<M extends Model> = Control extends infer C
 	? C extends { kind: "filter" }
-		? Omit<C, "member"> & { member: DimensionId<M> }
+		? Omit<C, "member" | "also"> & { member: DimensionId<M>; also?: readonly DimensionId<M>[] }
 		: C
 	: never;
 

@@ -1,6 +1,7 @@
 import {
 	type Command,
 	type Control,
+	controlFieldIssues,
 	type Doc,
 	lockChanged,
 	type Principal,
@@ -69,7 +70,9 @@ export async function checkCommands(
  * a field that does not exist would never apply, and one on a hidden field would show its values.
  */
 async function checkFilters(rt: Runtime, viewer: Viewer, controls: readonly Control[]) {
-	const members = controls.flatMap((c) => (c.kind === "filter" ? [c.member] : []));
+	const members = controls.flatMap((c) =>
+		c.kind === "filter" ? [c.member, ...(c.also ?? [])] : [],
+	);
 	for (const member of members) {
 		const ref = parseMemberId(member);
 		const known =
@@ -84,6 +87,9 @@ async function checkFilters(rt: Runtime, viewer: Viewer, controls: readonly Cont
 		const can = await allows(rt.options.access, viewer, "view", { kind: "member", id: member });
 		if (!can) throw new HttpError(403, "FORBIDDEN", `A filter on "${member}" needs view on it.`);
 	}
+	// The same field named on other sources must be one that could ever apply (`controlFieldIssues`).
+	const [unfit] = controlFieldIssues(controls, rt.options.model);
+	if (unfit !== undefined) throw new HttpError(400, "QUERY_REFERENCE", unfit.message);
 }
 
 /** Widgets brought back whole (a put-back on review): every query in them must be one the editor may read. */
