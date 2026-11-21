@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Doc } from "../document/types";
+import { type Doc, firstTab } from "../document/types";
 import type { StoredFilter } from "../query/filter";
 import type { Control, StoredFormulaNode, StoredQuery } from "../query/types";
 import type { Issue } from "../types/primitives";
@@ -114,7 +114,7 @@ const control: z.ZodType<Control> = z.discriminatedUnion("kind", [
 				strict({
 					last: z.number().int().min(1).max(1000),
 					unit: grain,
-					includeCurrent: z.boolean(),
+					includeCurrent: z.boolean().default(false),
 				}),
 			)
 			.readonly(),
@@ -152,8 +152,11 @@ export const lockEntrySchema = strict({
 
 export { control as controlSchema, name as nameSchema, storedQuery as storedQuerySchema };
 
+// What has one obvious default may be left out of a document, and is filled in as it is read:
+// the current spec version, one tab (its widgets placed in order when the layout is repaired),
+// no controls and no scope. A stored document has them all, and reads as it was.
 export const documentSchema = strict({
-	specVersion: z.literal(1),
+	specVersion: z.literal(1).default(1),
 	meta: strict({ title: z.string().min(1), description: z.string().exactOptional() }),
 	tabs: z
 		.array(
@@ -166,15 +169,16 @@ export const documentSchema = strict({
 			}),
 		)
 		.min(1)
-		.readonly(),
+		.readonly()
+		.default(() => [firstTab()]),
 	widgets: map(widgetSchema),
-	controls: z.array(control).readonly(),
+	controls: z.array(control).readonly().default([]),
 	scope: strict({
-		bySource: map(storedFilter),
+		bySource: map(storedFilter).default({}),
 		dateRange: range.exactOptional(),
 		timezone: name.exactOptional(),
 		lock: z.array(lockEntrySchema).readonly().exactOptional(),
-	}),
+	}).default({ bySource: {} }),
 	ext: map(extEntrySchema).exactOptional(),
 }) satisfies z.ZodType<Doc>;
 

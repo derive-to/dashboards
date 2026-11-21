@@ -228,6 +228,15 @@ describe("code dashboards are typed from the model", () => {
 		expectTypeOf(typed).toEqualTypeOf<CodeDashboard<typeof model>["document"]>();
 	});
 
+	it("takes a document of only its title and widgets, a relative range without includeCurrent", () => {
+		const { includeCurrent: _current, ...week } = day;
+		const query = { ...main, time: { ...main.time, range: week } } as const;
+		const widgets = { n: { kind: "number", title: "N", queries: { main: query } } } as const;
+		const document = defineDashboard(model, { meta: { title: "T" }, widgets });
+		deriveDashboards({ ...options, dashboards: [{ key: "one", document }] });
+		expectTypeOf(document.widgets["n"]?.kind).toEqualTypeOf<LibraryWidgetKind | undefined>();
+	});
+
 	it("does not compile a misspelt lock member, a time that is not a time, or a layout entry for no widget", () => {
 		const lock = <const T extends string>(member: T) =>
 			[{ id: "L", on: "task", filter: { id: "f", member, op: "equals", values: ["o"] } }] as const;

@@ -79,7 +79,8 @@ export const range = either([
 	strict({
 		last: z.number().int().min(1).max(1000),
 		unit: grain,
-		includeCurrent: z.boolean(),
+		// Left out, the last `n` whole units: the current, partial one is asked for by name.
+		includeCurrent: z.boolean().default(false),
 	}),
 	strict({ from: rangeEnd, to: rangeEnd }),
 ]);

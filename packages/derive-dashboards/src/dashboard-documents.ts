@@ -99,3 +99,14 @@ export function checkedDashboards(
 		return { key: d.key, document: loaded.doc };
 	});
 }
+
+/**
+ * A code dashboard's document by key, as the server checked it at start: loaded, with every
+ * default filled in. None when no code dashboard has the key.
+ */
+export function codeDocument(options: DashOptions, key: string): Doc | undefined {
+	const found = (options.dashboards ?? []).find((d) => d.key === key);
+	// `checkedDashboards` replaced each document with the whole `Doc` it loaded.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	return found?.document as Doc | undefined;
+}
