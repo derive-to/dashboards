@@ -46,8 +46,9 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
 }
 
 /**
- * The words that name what was left out in a width: as many by name as fit there, the rest
- * counted; the first alone, cut, when even that does not fit.
+ * The words that name what was left out in a width: every one when all fit, else as many by
+ * name as fit there and the rest counted; the first alone, cut, when even that does not fit.
+ * Counted from the first up, so naming what fits costs what fits, not all that was left out.
  */
 function leftText(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
 	const said = (named: number) =>
@@ -56,8 +57,9 @@ function leftText(left: readonly HoverColumn[], at: { width: number; env: Env })
 			left.length - named,
 		);
 	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
-	let named = left.length;
-	while (named > 1 && !fits(named)) named -= 1;
+	if (fits(left.length)) return said(left.length);
+	let named = 1;
+	while (named + 1 < left.length && fits(named + 1)) named += 1;
 	return said(named);
 }
 

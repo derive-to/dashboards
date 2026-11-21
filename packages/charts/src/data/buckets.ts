@@ -73,6 +73,20 @@ function instantOf(when: unknown, path: string, inZone: InZone): number {
 	return text.wall ? inZone.instant(text.ms) : text.ms;
 }
 
+/** The bucket an instant falls in, by index, halving the buckets (they run in order); -1 for none. */
+function bucketAt(buckets: readonly Bucket[], ms: number): number {
+	let low = 0;
+	let high = buckets.length - 1;
+	while (low <= high) {
+		const middle = (low + high) >> 1;
+		const bucket = buckets[middle];
+		if (bucket === undefined || ms < bucket.from) high = middle - 1;
+		else if (ms >= bucket.to) low = middle + 1;
+		else return middle;
+	}
+	return -1;
+}
+
 /**
  * Which row is in each bucket, by index. A row whose date falls in no bucket, or in one another
  * row is in, is refused at its date's path.
@@ -83,7 +97,7 @@ function rowOfBucket<R>(buckets: readonly Bucket[], given: Rows<R>, inZone: InZo
 	for (const [i, row] of given.rows.entries()) {
 		const path = `rows[${String(i)}].${given.at}`;
 		const ms = instantOf(field(row, given.at), path, inZone);
-		const place = buckets.findIndex((b) => b.from <= ms && ms < b.to);
+		const place = bucketAt(buckets, ms);
 		if (place < 0) throw new ChartInputError(path, "Expected a date inside the buckets.");
 		if (rowOf[place] !== undefined)
 			throw new ChartInputError(path, "Expected one row per bucket; another row is in this one.");

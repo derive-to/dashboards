@@ -1,18 +1,14 @@
-import { said, topAsWritten } from "../data/format";
+import { topAsWritten } from "../data/format";
 import { keyOf, type Named } from "../data/rows";
 import type { Measure } from "../data/types";
 import { counted, noValue, shownOf, summary } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverStop } from "../scene/types";
-import type { GridData } from "./grid-data";
+import { cellText, type GridData } from "./grid-data";
 import type { Cell, GridLayout, Spot } from "./grid-layout";
 import { colorOf, type GridAt } from "./grid-marks";
 
 // What a grid says: the summary for a reader who cannot see it, and what a pointer finds on a cell.
-
-/** A cell's value as the host writes it, where it gave its own text for it. */
-const writtenAt = (data: GridData, at: { row: number; column: number }) =>
-	said(data.texts?.[at.row]?.[at.column]);
 
 /**
  * What a pointer finds on a place in the grid: its row and column, as the data names them, and
@@ -40,7 +36,7 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 					{
 						key: "value",
 						label: at.measure.label,
-						value: writtenAt(data, place) ?? at.measure.text(value.value),
+						value: cellText(data, at.measure, value),
 						color: colorOf(value, at),
 						...middle,
 					},
@@ -67,7 +63,7 @@ function highestOf(data: GridData, measure: Measure): string | undefined {
 	);
 	const top = topAsWritten(cells, (cell) => cell.value, measure.text);
 	if (top === undefined) return undefined;
-	const written = writtenAt(data, top.at) ?? measure.text(top.value);
+	const written = cellText(data, measure, { ...top.at, value: top.value });
 	return `Highest: ${top.row.label} · ${top.column.label}, ${written}`;
 }
 

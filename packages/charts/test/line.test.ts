@@ -65,6 +65,19 @@ describe("a period still running", () => {
 		);
 		expect(texts(whole, "end-label").some((text) => text.includes("so far"))).toBe(false);
 	});
+
+	it("says so far in the legend that names the series when the chart is too narrow for names at the ends", () => {
+		const values = [
+			[10, 20, 30, 12],
+			[5, 6, 7, 1],
+		];
+		const narrow = sized(360, 240);
+		const two = lineChart(table(values, { running: true }), {}, narrow);
+		expect(count(two, "end-label")).toBe(0);
+		expect(texts(two, "legend").filter((text) => text.endsWith(" so far"))).toHaveLength(2);
+		const whole = lineChart(table(values), {}, narrow);
+		expect(texts(whole, "legend").some((text) => text.includes("so far"))).toBe(false);
+	});
 });
 
 describe("a period the data starts part of the way into", () => {

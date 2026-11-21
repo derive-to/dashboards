@@ -1,4 +1,4 @@
-import type { Grain } from "./types";
+import type { Bucket, Grain } from "./types";
 // The few words a chart draws itself. A host that speaks another language passes its own, and
 // every word a chart draws comes from here. A word that goes with a value is a function of
 // the value's text, so a language places the two in its own order; `more` is given the count
@@ -92,3 +92,14 @@ export const ENGLISH: AllWords = {
  * host wrote its own is optional there, and is English until the host gives it.
  */
 export const wordsOf = (env: { words?: Words }): AllWords => ({ ...ENGLISH, ...env.words });
+
+/**
+ * What is said beside a bucket the data covers only part of, wherever its name is written: a
+ * stop's, a heatmap's column, a table's row.
+ */
+export const periodNote = (bucket: Bucket | undefined, words: AllWords) =>
+	bucket?.partial === undefined
+		? undefined
+		: bucket.partial === "start"
+			? words.partial
+			: words.soFar;

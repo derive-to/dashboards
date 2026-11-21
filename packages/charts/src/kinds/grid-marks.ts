@@ -165,7 +165,7 @@ export const strengthOf = (shade: number, deepest: number) =>
  * which the palette law holds it to.
  */
 function shadeOf(cell: Cell, at: GridAt) {
-	const deepest = at.layout.numbers ? at.deepest : MARK.deepestBare;
+	const deepest = at.layout.write === undefined ? MARK.deepestBare : at.deepest;
 	return { fill: colorOf(cell, at), opacity: strengthOf(at.shade(cell.value), deepest) };
 }
 
@@ -175,22 +175,22 @@ function shadeOf(cell: Cell, at: GridAt) {
  */
 export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
-	const text = at.measure.tick(cell.value);
+	const { write } = at.layout;
 	return [
 		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...shadeOf(cell, at) },
-		...(at.layout.numbers
-			? [
+		...(write === undefined
+			? []
+			: [
 					{
 						kind: "text" as const,
 						part: "value" as const,
 						x: box.x + box.width / 2,
 						y: box.y + box.height / 2,
-						text,
+						text: write(cell),
 						...TEXT.value,
 						anchor: "middle" as const,
 						baseline: "middle" as const,
 					},
-				]
-			: []),
+				]),
 	];
 }

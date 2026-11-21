@@ -96,7 +96,7 @@ export function panelNodes(at: PanelPlace, look: MultiplesAt): SceneNode[] {
 		...notes.lines,
 		// A level's name is the same in every panel: it is said where the scale is said.
 		...(at.ticks ? notes.names : []),
-		...headNodes(at, look.env),
+		...headNodes(at, look.env, look.x.buckets),
 		...timeLabels(at),
 	];
 	return [{ kind: "group", part: "series", key: series.key, children }];
