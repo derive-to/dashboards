@@ -10,25 +10,30 @@ const selectAll = (node: HTMLInputElement | null) => {
 
 /**
  * A tab's name as a field, in the tab's place. Enter or leaving it keeps the new name; Escape
- * puts the old one back. An empty name is never kept: the field stays and says why. Keys typed
- * in it stay in it, so Space and the arrows never switch tabs.
+ * puts the old one back. A name that cannot be kept (empty, or another tab's) never is: the
+ * field stays and says why. Keys typed in it stay in it, so Space and the arrows never switch
+ * tabs.
  */
 export function NameField(props: {
 	title: string;
+	/** Why a name cannot be kept, or nothing when it can. */
+	check: (text: string) => "empty" | "taken" | undefined;
 	/** The name typed, and whether Enter kept it (so focus goes back to the tab) or leaving did. */
 	onCommit: (text: string, byKey: boolean) => void;
 	onCancel: () => void;
 }) {
 	const { messages } = useDashboards();
 	const [text, setText] = useState(props.title);
-	const [empty, setEmpty] = useState(false);
+	// The name refused and why, said until the name is changed.
+	const [refused, setRefused] = useState<{ text: string; why: "empty" | "taken" }>();
 	// Enter, then the blur as the field goes, would otherwise keep the name twice.
 	const done = useRef(false);
 	const errorId = useId();
 	const commit = (byKey: boolean) => {
 		if (done.current) return;
-		if (text.trim() === "") {
-			setEmpty(true);
+		const why = props.check(text);
+		if (why !== undefined) {
+			setRefused({ text: text.trim(), why });
 			return;
 		}
 		done.current = true;
@@ -52,26 +57,26 @@ export function NameField(props: {
 				type="text"
 				className="dd-tab-input"
 				aria-label={messages.tabName}
-				aria-invalid={empty}
-				aria-describedby={empty ? errorId : undefined}
+				aria-invalid={refused !== undefined}
+				aria-describedby={refused === undefined ? undefined : errorId}
 				size={Math.max(text.length, 4)}
 				// No more than a title may hold: a longer one is refused only once the field has closed.
 				maxLength={TITLE_MOST}
 				value={text}
 				onChange={(event) => {
 					setText(event.target.value);
-					setEmpty(false);
+					setRefused(undefined);
 				}}
 				onKeyDown={onKeyDown}
 				onBlur={() => {
 					commit(false);
 				}}
 			/>
-			{empty ? (
+			{refused === undefined ? null : (
 				<span id={errorId} className="dd-tab-error" role="alert">
-					{messages.tabNameEmpty}
+					{refused.why === "empty" ? messages.tabNameEmpty : messages.tabNameTaken(refused.text)}
 				</span>
-			) : null}
+			)}
 		</span>
 	);
 }

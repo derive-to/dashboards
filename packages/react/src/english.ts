@@ -179,6 +179,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	newTab: (n) => (n < 2 ? "New tab" : `New tab ${String(n)}`),
 	tabName: "Tab name",
 	tabNameEmpty: "A tab needs a name",
+	tabNameTaken: (title) => `Another tab is named ${title}.`,
 	tabOptions: (title) => `Tab options for ${title}`,
 	renameTab: "Rename",
 	moveTabLeft: "Move left",

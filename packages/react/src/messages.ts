@@ -230,6 +230,8 @@ export type Messages = ReviewMessages &
 		/** The field a tab's name is edited in, and what it says when left empty. */
 		tabName: string;
 		tabNameEmpty: string;
+		/** What the name field says of a name another tab already has. */
+		tabNameTaken: (title: string) => string;
 		/** Screen-reader name of the button that opens a tab's menu, which says which tab. */
 		tabOptions: (title: string) => string;
 		/** A tab's menu: Rename, Move left, Move right, Remove tab. */

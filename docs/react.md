@@ -1057,13 +1057,14 @@ The editor's tab strip and the widget builder's Options have words of their own,
 | Message | Where it appears |
 | --- | --- |
 | `addTab`, `newTab(n)` | The button after the tabs, and the name a new tab is given ("New tab", "New tab 2"). |
-| `tabName`, `tabNameEmpty` | The name field a tab becomes while it is renamed, and what it says of an empty name. |
+| `tabName`, `tabNameEmpty`, `tabNameTaken(title)` | The name field a tab becomes while it is renamed, and what it says of an empty name or of a name another tab has. |
 | `tabOptions(title)` | The name of the menu button on each tab. |
 | `renameTab`, `moveTabLeft`, `moveTabRight`, `removeTab` | The menu's items. |
 | `removeTabAsk(title, tiles)`, `lastTab` | The question before a tab and its tiles are removed, and why the only tab cannot be. |
 | `optionNames`, `optionHelp` | A short name and a line of help for each display option the builder sets, by the option's name (`{ secondary: "Second figure" }`). Give only the ones you translate: the rest stay English. |
 | `optionAutomatic`, `optionNone` | A one-entry option's first choice: the tile picks for itself, or shows nothing there. |
 | `nothingToSet` | Said for a kind with no option of its own. |
+| `optionsCleared(names)` | Said beside the preview after a change cleared options the tile no longer takes, by their short names. |
 
 ### A skin of your own
 

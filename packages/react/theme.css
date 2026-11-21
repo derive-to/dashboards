@@ -404,6 +404,21 @@
 		color: var(--dd-danger);
 		font-weight: 600;
 	}
+	/* Remove's question, under the item it belongs to, its text in line with the item's. */
+	.dd-tab-ask {
+		margin: 0;
+		padding: 0 14px 10px;
+		max-width: 260px;
+		color: var(--dd-danger);
+		font-size: 13px;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+	/* While editing, the tab list is an element of its own that owns the tabs drawn beside it,
+	   so it takes no room, and no gap, in the row. */
+	.dd-tabs-list {
+		position: absolute;
+	}
 	/* On a wide screen with a pointer, a tab's menu button shows on the open tab, on hover and on
 	   focus; it is only faded, so the keyboard and screen readers still reach it. */
 	@media (hover: hover) and (min-width: 721px) {
