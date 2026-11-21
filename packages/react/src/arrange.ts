@@ -5,11 +5,12 @@ import {
 	type Drag,
 	dragged,
 	follow,
+	hold,
 	KEYS,
 	type Mode,
 	nextStep,
 	same,
-	stepOf,
+	stepsOf,
 } from "./arrange-steps";
 import { useDashboards } from "./context";
 import type { DraftEditor } from "./draft";
@@ -80,14 +81,16 @@ function handlers(
 		drag.current = undefined;
 		if (d === undefined) return;
 		follow(d);
+		hold(a.grid());
 		void send(dragged(d, at ?? d.last));
 	};
 	return (item: LayoutItem, mode: Mode) => ({
 		onPointerDown: (event: PointerEvent<HTMLElement>) => {
 			if (a.edit().busy || event.button !== 0) return;
 			event.currentTarget.setPointerCapture(event.pointerId);
-			const step = stepOf(a.grid());
 			const cell = event.currentTarget.closest<HTMLElement>(".dd-cell");
+			const step = stepsOf(a.grid(), a.tab().layout, { cell, rows: item.h });
+			hold(a.grid(), step);
 			const { clientX: x0, clientY: y0 } = event;
 			const last = { clientX: x0, clientY: y0 };
 			drag.current = { mode, x0, y0, start: item, step, cell, last, least: leastOf(a, item) };
@@ -110,6 +113,7 @@ function handlers(
 		onPointerCancel: () => {
 			if (drag.current !== undefined) follow(drag.current);
 			drag.current = undefined;
+			hold(a.grid());
 			show();
 		},
 		onKeyDown: onKey(a, send, item, mode),
@@ -119,7 +123,8 @@ function handlers(
 /**
  * Moving and resizing tiles on one tab of a draft. While a tile is dragged it follows the
  * pointer, an outline shows where it will land, snapped to the grid, and the tiles `placeItem`
- * must move for it make room; nothing else moves. Letting go sends one `widget.move`. The arrow
+ * must move for it make room; nothing else moves, and the rows keep the heights they had when
+ * the drag began. Letting go sends one `widget.move`. The arrow
  * keys on a tile's handle move it a cell at a time, and with Shift resize it. The preview holds
  * until the draft has the move, so nothing jumps back. `handle` keeps one identity, so tiles
  * that did not move are not drawn again.

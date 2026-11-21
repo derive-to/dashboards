@@ -41,9 +41,8 @@ export type DashboardProps = {
 	/** The link Share copies for a view; by default, this page's address with the view in it. */
 	linkFor?: (view: ViewState) => string;
 	/**
-	 * How tiles sit when the dashboard is read: "sheet" (the default) joins them as one ruled
-	 * sheet, sharing hairline rules; "cards" keeps each a card of its own, with room between.
-	 * While editing they are always cards, with room to drag into.
+	 * How tiles sit, read and edited alike: "sheet" (the default) joins them as one ruled sheet,
+	 * sharing hairline rules; "cards" keeps each a card of its own, with room between.
 	 */
 	tiles?: "sheet" | "cards";
 	/**

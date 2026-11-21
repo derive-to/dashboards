@@ -153,7 +153,7 @@ describe("a dashboard", () => {
 			}),
 	};
 
-	it("tells its tiles to fit while it is read, and to fill their rows while it is edited", async () => {
+	it("tells its tiles to fit while it is read and while it is edited", async () => {
 		render(
 			<DashboardsProvider client={client} locale="en-US">
 				<Dashboard id="default:acme" />
@@ -163,13 +163,13 @@ describe("a dashboard", () => {
 		expect(table.dataset["fit"]).toBe("content");
 		fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 		await screen.findByRole("button", { name: "Move Revenue" });
-		expect(screen.getByRole("table").dataset["fit"]).toBeUndefined();
+		expect(screen.getByRole("table").dataset["fit"]).toBe("content");
 	});
 });
 
 describe("the theme", () => {
-	it("lets a cell whose tile sizes itself be as tall as that, while the dashboard is read", () => {
-		const fitted = rule('.dd-dashboard[data-editing="false"] .dd-cell:has([data-fit="content"])');
+	it("lets a cell whose tile sizes itself be as tall as that", () => {
+		const fitted = rule('.dd-dashboard .dd-cell:has([data-fit="content"])');
 		expect(fitted).toContain("contain: none;");
 		expect(fitted).toContain("min-height: 0;");
 	});

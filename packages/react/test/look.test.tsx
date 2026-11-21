@@ -1,28 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { media, rule, theme } from "./stylesheet";
 
-// How a dashboard that is read is drawn, as the stylesheet says it: the sheet, a row's height,
-// a number's size, a chart's tile and the header's controls.
+// How a dashboard is drawn, as the stylesheet says it: the sheet, a row's height, a number's
+// size, a chart's tile and the header's controls. An editor arranges the page a reader gets, so
+// none of it turns on whether the dashboard is being edited.
 
-describe("a dashboard that is read", () => {
+describe("a dashboard", () => {
 	// The sheet's ground is the surface and each cell rules its own edge, so a place the layout
 	// leaves without a tile is bare sheet, never a block in the rule's colour.
-	it("joins its tiles as one sheet only where the host has not asked for cards, and never while editing", () => {
-		const sheet = '.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid';
+	it("joins its tiles as one sheet where the host has not asked for cards, read and edited", () => {
+		const sheet = '.dd-dashboard[data-tiles="sheet"] .dd-grid';
 		expect(rule(sheet)).toMatch(/gap: 1px;\s+background: var\(--dd-surface\);/u);
 		expect(rule(`${sheet} .dd-cell`)).toContain("box-shadow: 0 0 0 1px var(--dd-line);");
 		expect(rule(`${sheet} .dd-tile`)).toMatch(/border: 0;\s+border-radius: 0;/u);
-		expect(rule('.dd-dashboard[data-editing="false"] .dd-grid')).toBe("");
+	});
+
+	it("is drawn by no rule that asks whether it is being read", () => {
+		expect(theme).not.toContain('data-editing="false"');
+	});
+
+	it("says a mark, a highlight and a drag inside a tile's edge on a sheet, where a tile has no border", () => {
+		const cell = '.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell';
+		expect(rule(`${cell}[data-mark="new"] .dd-tile`)).toContain("inset 0 0 0 1px var(--dd-good)");
+		expect(rule(`${cell}[data-lit="true"] .dd-tile`)).toContain("inset 0 0 0 3px var(--dd-accent)");
+		expect(rule(`${cell}[data-moving="true"] .dd-tile`)).toContain("0 0 0 2px var(--dd-accent)");
 	});
 });
 
-describe("a row's height while a dashboard is read", () => {
+describe("a row's height", () => {
 	const wide = media("(min-width: 721px)").join("");
-	const reading = '.dd-dashboard[data-editing="false"]';
 
 	it("comes from its tiles: each asks for the rows it was given, whatever is in it", () => {
-		expect(wide).toMatch(/\.dd-grid \{\s+grid-auto-rows: auto;/u);
-		const cell = wide.slice(wide.indexOf(`${reading} .dd-cell {`));
+		expect(rule(".dd-grid")).toContain("grid-auto-rows: auto;");
+		const cell = wide.slice(wide.indexOf(".dd-dashboard .dd-cell {"));
 		const asked = cell.slice(0, cell.indexOf("}")).replaceAll(/\s+/gu, " ");
 		expect(asked).toContain("contain: size;");
 		// Its height spans the rows its tile takes and the gaps between them, however the theme
@@ -32,14 +42,26 @@ describe("a row's height while a dashboard is read", () => {
 		);
 	});
 
+	// A removed number's place was drawn two grid rows tall, taller than the numbers beside it,
+	// so removing one made its whole row jump.
+	it("is never asked for by what stands in a removed tile's place, or in a gap", () => {
+		expect(theme).not.toMatch(/\.dd-(ghost|gap|drop)[^{]*\{[^}]*min-height: calc/u);
+	});
+
 	it("lets a number ask only for its own lines, with a floor so its row does not jump when it loads", () => {
-		const number = wide.slice(wide.indexOf(`${reading} .dd-cell[data-kind="number"] {`));
+		const number = wide.slice(wide.indexOf('.dd-dashboard .dd-cell[data-kind="number"] {'));
 		expect(number.slice(0, number.indexOf("}"))).toMatch(/contain: none;\s+min-height: \d+px;/u);
 	});
 
-	it("is the grid's own while editing, where a drag is measured in rows", () => {
-		expect(rule(".dd-grid")).toContain("grid-auto-rows: var(--dd-track);");
-		expect(theme).not.toMatch(/data-editing="true"\][^{]*\{[^}]*grid-auto-rows/u);
+	it("is held while a tile is dragged: every tile fills its rows and asks for no height of its own", () => {
+		const held = ".dd-dashboard .dd-grid[data-arranging] .dd-cell {";
+		const cell = wide.slice(wide.indexOf(held));
+		expect(wide).toContain(held);
+		expect(cell.slice(0, cell.indexOf("}"))).toContain("min-height: 0;");
+	});
+
+	it("is never the grid's own: no rule gives every row one height", () => {
+		expect(theme).not.toMatch(/grid-auto-rows: (?!auto)/u);
 	});
 });
 

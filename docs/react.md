@@ -1153,7 +1153,7 @@ a `dd-*` class.
 | `--dd-radius` | A tile's corners. Buttons, chips, small boxes and pills follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`), so `0px` squares everything. |
 | `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
 | `--dd-pop-shadow` | The shadow under what floats over the page: a filter's popover (`--dd-fb-shadow` follows it), the Share note and its panel, and the line that says the dashboard cannot be read again. `none` for a flat skin. |
-| `--dd-fit-most` | The most a chart of rows grows to draw every row, on a dashboard that is being read ([How tall a tile is](#how-tall-a-tile-is)). |
+| `--dd-fit-most` | The most a chart of rows grows to draw every row on a dashboard ([How tall a tile is](#how-tall-a-tile-is)). |
 | `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
 
@@ -1180,21 +1180,24 @@ and to staying apart for every colour vision: check a palette of your own.
 
 ### One sheet, or cards
 
-A dashboard that is being read draws its tiles as one ruled sheet: they share hairline rules,
-with no room between, and `--dd-card-shadow` falls under the whole sheet. A place the layout
-leaves without a tile is bare sheet. To keep each tile a card of its own, with `--dd-gap`
-between, say so on the dashboard:
+A dashboard draws its tiles as one ruled sheet: they share hairline rules, with no room
+between, and `--dd-card-shadow` falls under the whole sheet. A place the layout leaves without
+a tile is bare sheet. To keep each tile a card of its own, with `--dd-gap` between, say so on
+the dashboard:
 
 ```tsx
 <Dashboard id="revenue" tiles="cards" />
 ```
 
-While editing, tiles are always cards, with room to drag into.
+It is the same sheet, or the same cards, while it is edited: the page an editor arranges is the
+page a reader gets, with a grip and a corner on each tile. A mark (New, Edited), a review's
+highlight and a tile being dragged are drawn just inside a tile's edge on a sheet, where a card
+would show them on its border.
 
 ### How tall a tile is
 
-A dashboard that is being read sizes a tile by what it holds, so no row is cut where nobody can
-see it is, and a tile on its own rows is no taller than what is in it:
+A dashboard sizes a tile by what it holds, read and edited alike, so no row is cut where nobody
+can see it is, and a tile on its own rows is no taller than what is in it:
 
 - **A table** draws its first 12 rows, with Other and the total still under them, and a button
   for the rest ("Show 5 more of 17 rows"). The button is where those rows would be, over Other
@@ -1222,8 +1225,15 @@ Tiles side by side are as tall as the tallest of them, since they share the grid
 short chart beside a long table, or beside two tiles stacked, has bare room under what it
 holds. Put tiles of like height side by side, and give a short chart a row of its own, where
 that room would be large. Until a tile's answer comes it has the rows it was given, so the page
-moves once, when it is drawn. While editing, every tile is the box you gave it on the grid, and
-what does not fit scrolls inside it.
+moves once, when it is drawn.
+
+While editing, a tile is the size a reader sees it at, so pressing Edit moves nothing on the
+page. A drag is measured against the rows as they are drawn, whatever their heights, and while
+it lasts the rows keep the heights they had when it began, so the tiles that make room move no
+row under the pointer; they settle to their own heights when the tile is dropped. Making a
+table, a list or a chart of rows taller on the grid (`h`) does not make it taller than what it
+holds: `h` sizes a chart over time, and says how many rows of the grid a tile takes beside its
+neighbours.
 
 A chart of many rows and a table of many rows hold back differently: the table draws 12 and a
 button for the rest; the chart closes its rows up to `--dd-fit-most` and then counts the ones

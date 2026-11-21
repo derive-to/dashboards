@@ -29,12 +29,12 @@ export type TileRendererProps = {
 	 */
 	timeZone?: string;
 	/**
-	 * Whether the tile is as tall as what it holds, which it is while a dashboard is read: a
+	 * Whether the tile is as tall as what it holds, which it is on a dashboard, read or edited: a
 	 * table then draws its first rows and a button for the rest, a list likewise, and a chart of
 	 * rows lying down as many as it has, and the tile's row on the grid is as tall as that. A
 	 * renderer that sizes itself so says it on its root (`{...fitted(fit)}`); one that does
-	 * not fills the rows its tile was given. Left out while a dashboard is edited and for a tile
-	 * on a page of the host's own: there a tile fills its box, and scrolls inside it.
+	 * not fills the rows its tile was given. Left out for a tile on a page of the host's own:
+	 * there a tile fills its box, and scrolls inside it.
 	 */
 	fit?: boolean;
 };
