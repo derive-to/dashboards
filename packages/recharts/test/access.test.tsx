@@ -4,7 +4,6 @@ import { act } from "@testing-library/react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { BarTile, LineTile } from "../src/index";
-import { nextMark } from "../src/marks";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -87,21 +86,26 @@ describe("a chart's marks with drill", () => {
 			expect(list?.getAttribute("aria-label")).toBe(ENGLISH.chartPoints);
 			const buttons = [...host.querySelectorAll<HTMLButtonElement>(".dd-chart-marks button")];
 			expect(buttons.map((b) => b.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+			/** Presses a key on the mark with focus, and says which mark has focus after. */
+			const press = (key: string) => {
+				act(() => {
+					document.activeElement?.dispatchEvent(
+						new KeyboardEvent("keydown", { key, bubbles: true }),
+					);
+				});
+				return buttons.indexOf(document.activeElement as HTMLButtonElement);
+			};
 			act(() => {
 				buttons[0]?.focus();
-				buttons[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
 			});
-			expect(document.activeElement).toBe(buttons[5]);
+			expect(press("End")).toBe(5);
 			expect(buttons.map((b) => b.tabIndex)).toEqual([-1, -1, -1, -1, -1, 0]);
+			// Arrows stop at either end; Home and End go there; any other key moves nothing.
+			expect(["ArrowRight", "ArrowDown"].map((key) => press(key))).toEqual([5, 5]);
+			expect(["Home", "ArrowLeft", "ArrowUp"].map((key) => press(key))).toEqual([0, 0, 0]);
+			expect(["ArrowRight", "ArrowDown", "ArrowUp", "Enter"].map((key) => press(key))).toEqual([
+				1, 2, 1, 1,
+			]);
 		});
-	});
-
-	it("move by arrow, Home and End, and stop at either end", () => {
-		expect(nextMark("ArrowRight", 0, 3)).toBe(1);
-		expect(nextMark("ArrowDown", 2, 3)).toBe(2);
-		expect(nextMark("ArrowLeft", 0, 3)).toBe(0);
-		expect(nextMark("Home", 2, 3)).toBe(0);
-		expect(nextMark("End", 0, 3)).toBe(2);
-		expect(nextMark("Enter", 0, 3)).toBeUndefined();
 	});
 });

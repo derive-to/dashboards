@@ -51,6 +51,8 @@ describe("the labels of a value axis", () => {
 				expect(new Set(labels).size).toBe(ticks.length);
 				expect(misread).toEqual([]);
 			}),
+			// Found by a reader: data reaching 0.12 ticks by 0.025, whose last four once all read 0.1.
+			{ examples: [[0.12]] },
 		);
 	});
 
@@ -64,10 +66,6 @@ describe("the labels of a value axis", () => {
 		// "1.67 min" is eight characters at about seven pixels, and twelve of room.
 		expect([axis.tickFormatter(100), axisWidth(axis)]).toEqual(["1.67 min", 68]);
 		expect(axisWidth(yAxis(ONE_SERIES, [{ x: "x", a: 8 }], "en-US"))).toBe(56);
-	});
-
-	it("read 0.025, 0.05, 0.075, 0.1, 0.125 for data that reaches 0.12, where each of the last four read 0.1", () => {
-		expect(axisFor(0.12).labels).toEqual(["0", "0.025", "0.05", "0.075", "0.1", "0.125"]);
 	});
 });
 
