@@ -34,6 +34,17 @@ describe("a number as text", () => {
 		expect(en.text(2.32)).toBe("2.32");
 	});
 
+	it("keeps the sign of a change too large for the number writer, whose own digits are written", () => {
+		// A numeric of 401 digits is a valid amount. Past what Intl holds its digits are the truth,
+		// and they were written bare: a rise with no plus, a fall with a hyphen for its minus.
+		const huge = `1${"0".repeat(400)}`;
+		const change = { signed: true as const };
+		expect(en.text({ v: huge }, change)).toBe(`+${huge}`);
+		expect(en.text({ v: `-${huge}` }, change)).toBe(`−${huge}`);
+		expect(en.text({ v: `-${huge}` })).toBe(`−${huge}`);
+		expect(en.text({ v: huge })).toBe(huge);
+	});
+
 	it("writes a tick of a change with its sign too, as the change itself is written", () => {
 		const change = { signed: true as const };
 		expect([-2, 0, 2.32].map((tick) => en.tick(tick, change))).toEqual(["−2", "0", "+2.32"]);

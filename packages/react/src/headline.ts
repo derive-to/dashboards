@@ -50,12 +50,12 @@ function keepsTenth(digits: string, fraction: boolean): boolean {
 	return points >= TENTHS.from && points < TENTHS.under;
 }
 
-/** The style of a rate's headline: at most a tenth of a point, a whole rate whole, signed as its column says. */
-const rateStyle = (signed: boolean): Intl.NumberFormatOptions => ({
+/** The style of a rate's headline: at most a tenth of a point, a whole rate whole, signed as its column says (core's `signOf`). */
+const rateStyle = (column: Partial<Shape>): Intl.NumberFormatOptions => ({
 	style: "percent",
 	minimumFractionDigits: 0,
 	maximumFractionDigits: 1,
-	signDisplay: signed ? "exceptZero" : "negative",
+	...signOf(column),
 });
 
 /**
@@ -70,7 +70,7 @@ function rateText(cell: ResultCell, column: Partial<Shape>, writer: NumberWriter
 	if (digits === undefined || !keepsTenth(digits, fraction)) return null;
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, with an exponent Intl reads
 	const shifted = `${digits}${fraction ? "" : "E-2"}` as `${number}`;
-	const written = writer.styled(rateStyle(column.signed === true), shifted);
+	const written = writer.styled(rateStyle(column), shifted);
 	// A rate past what Intl holds is written as infinite: its own digits are the truth.
 	return written.includes("∞") ? null : written;
 }
