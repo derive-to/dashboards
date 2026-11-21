@@ -3562,6 +3562,13 @@
 	.dd-chart[data-drillable="true"] :is(.recharts-bar-rectangle, .recharts-line-dot) {
 		cursor: pointer;
 	}
+	/* A series named right to left (Arabic, Hebrew) keeps to itself in the Recharts tooltip, and
+	   so does its value: as plain inline text the value's digits joined the name's run and were
+	   drawn inside it. */
+	.recharts-tooltip-item-name,
+	.recharts-tooltip-item-value {
+		unicode-bidi: isolate;
+	}
 	.dd-drill-operands {
 		display: flex;
 		flex-wrap: wrap;
