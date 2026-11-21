@@ -51,7 +51,7 @@ the code moves; changing the bar is a PR of its own.
 - `pnpm install` and `pnpm build` working in the repository.
 - T3 Code’s built-in browser or Aside for on-screen checks. Either can supply the screenshots,
   accessibility tree and measurements for a full review. See the [browser workflow](../../.agents/skills/ux-audit/SKILL.md#browser).
-- For the Sol and Terra reviews: T3 Code with the Codex provider (`~/.t3/runtime/versions/0.1.5/t3`).
+- For the Sol and Terra reviews: T3 Code with the Codex provider (`t3` on your PATH).
   Without it, those reviews run as Sonnet subagents and the report says so.
 - Access to the Derive workspace to update the hub. Without it, the report is still written
   here and the handoff says the hub was not updated.
