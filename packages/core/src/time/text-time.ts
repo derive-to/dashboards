@@ -104,6 +104,9 @@ const millisOf = (micros: Micros): number => Number(micros / 1000n) - Number(mic
 /** A date with no time, as a `date` column gives it (`2026-09-30`). */
 export const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
+/** Whether text is a date with no time (`DATE_ONLY`): a calendar day, not an instant. */
+export const isDateOnly = (text: string): boolean => DATE_ONLY.test(text);
+
 /**
  * Text as milliseconds a browser can place, by the grammar alone: a text time's instant, or the
  * wall time a naive time or a date (its midnight) names, held as if it were UTC, with `wall` set

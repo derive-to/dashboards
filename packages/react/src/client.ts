@@ -177,9 +177,8 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 		if (!response.ok) throw await failure(response);
 		return response.json();
 	}
-	// A plugin's answer is typed by TypedCall from the server's own endpoint, not checked here.
-	const typed = (path: string, body?: unknown, signal?: AbortSignal) =>
-		fetchJson(path, body, signal);
+	const typed = async (path: string, body?: unknown, signal?: AbortSignal) =>
+		reader.any(path, await fetchJson(path, body, signal));
 	/** One of the library's endpoints, its body from the contract, its answer read by `reader`. */
 	const core: Core = async (path, ...args) => reader.answer(path, await fetchJson(path, ...args));
 	return {

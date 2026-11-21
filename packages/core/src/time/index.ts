@@ -4,6 +4,7 @@ export { requestInstant, type Span } from "./range";
 export type { Moment } from "./temporal";
 export {
 	dateMillis,
+	isDateOnly,
 	lastIncludedMillisecond,
 	parseTextTime,
 	textMillis,

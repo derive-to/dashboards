@@ -1,5 +1,6 @@
 import {
 	type Grain,
+	isDateOnly,
 	lastIncludedMillisecond,
 	type ResolvedRange,
 	textMillis,
@@ -26,7 +27,6 @@ export function dateFormat(
 	return made;
 }
 
-const DATE_LABEL = /^\d{4}-\d{2}-\d{2}$/u;
 const HOUR_MS = 3_600_000;
 const STYLES = {
 	day: { month: "short", day: "numeric" },
@@ -45,7 +45,7 @@ function styleFor(grain: Grain, withYear = false): Intl.DateTimeFormatOptions {
  * Text time as the millisecond it falls in, read as core reads it (`parseTextTime`, through
  * `textMillis`); none for what core refuses (no "2026-02-30") and for a time with no offset.
  */
-function instantOf(text: string): Date | undefined {
+export function instantOf(text: string): Date | undefined {
 	const read = textMillis(text);
 	return read === undefined || read.wall ? undefined : new Date(read.ms);
 }
@@ -95,7 +95,7 @@ export function formatBucket(
 	at: BucketAt = {},
 ): string {
 	if (grain === "hour") return nameHour(label, locale, at.timeZone);
-	if (!DATE_LABEL.test(label)) return label;
+	if (!isDateOnly(label)) return label;
 	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
 	const date = new Date(0);
 	date.setUTCFullYear(year, month - 1, day);
@@ -130,8 +130,8 @@ export function formatPeriod(
 	timeZone: string | undefined,
 ): string {
 	const last = lastIncludedMillisecond(range);
-	if (last === undefined) return format.messages.noData;
-	const first = new Date(range.from);
+	const first = instantOf(range.from);
+	if (last === undefined || first === undefined) return format.messages.noData;
 	const year = dateFormat(format.locale, STYLES.year, timeZone);
 	const crossesYear = year.format(first) !== year.format(last);
 	const day = dateFormat(format.locale, styleFor("day", crossesYear), timeZone);

@@ -1,7 +1,6 @@
 import {
 	cellDigits,
 	displayOf,
-	isMark,
 	type LibraryWidgetKind,
 	MINUS,
 	type ResultCell,
@@ -10,7 +9,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { type CSSProperties, useId } from "react";
 import { isValue } from "../columns";
-import { formatCell, formatTick, plotValue } from "../format";
+import { formatCell, formatTick, isTotal, plotValue, type Shape } from "../format";
 import { formatHeadline } from "../headline";
 import { answerIds } from "./entries";
 import { type Difference, exactDifference } from "./exact";
@@ -20,8 +19,6 @@ import { TableTile } from "./table";
 
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
-
-const isAll = (cell: ResultCell) => isMark(cell) && cell.mark === "all";
 
 /**
  * The column a number tile shows large: the entry its widget names, else a calc that is not a
@@ -96,14 +93,24 @@ const fitted = (shown: string): CSSProperties & Record<"--dd-chars", number> => 
  */
 function headlineOf(props: TileRendererProps, index: number) {
 	const { answer } = props;
-	const row = answer.rows.find((cells) => cells.some((cell) => isAll(cell))) ?? answer.rows[0];
+	const row = answer.rows.find((cells) => cells.some((cell) => isTotal(cell))) ?? answer.rows[0];
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const full = formatCell(cell, column, props);
-	const inFull = displayOf("number", props.widget.display).full === true;
-	const shown = (inFull ? formatCell : formatHeadline)(cell, column, props);
+	const shown = asHeadline(props, cell)(cell, column);
 	return { row, full, shown, marks: headlineMarks(props, row, column, shown) };
 }
+
+/**
+ * How the headline's figures are written: in full when its widget asks, else in the places of
+ * `headline`, so a change and the period before add up to what the headline reads.
+ */
+const asHeadline =
+	(props: TileRendererProps, headline: ResultCell) =>
+	(cell: ResultCell, column: Partial<Shape> | undefined) =>
+		displayOf("number", props.widget.display).full === true
+			? formatCell(cell, column, props)
+			: formatHeadline(cell, column, props, headline);
 
 /**
  * What opens the rows behind the headline, named by its measure and the number as it is
@@ -210,14 +217,15 @@ function beforeText(
 	now: ResultCell | undefined,
 	was: ResultCell,
 ): string {
-	const wasText = formatCell(was, column, props);
+	const write = asHeadline(props, now ?? null);
+	const wasText = write(was, column);
 	const delta = difference(now, was);
 	if (delta === undefined) return props.messages.drillBefore(wasText);
 	if (delta.sign === 0) return props.messages.beforeSame(wasText);
 	// Written in the unit of the value it stands beside: "+0.8 days", never "+19.2 hr" by "4.8 days".
 	const shownNow = numberOf(now);
 	const beside = shownNow === undefined ? column : { ...column, beside: shownNow };
-	const change = `${delta.sign > 0 ? "+" : MINUS}${formatCell(delta.size, beside, props)}`;
+	const change = `${delta.sign > 0 ? "+" : MINUS}${write(delta.size, beside)}`;
 	return props.messages.beforeChange(change, wasText);
 }
 
