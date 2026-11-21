@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Calendar, type Grain, type ResultColumn, timeAxis } from "../src/index";
+import type { Calendar, Grain, ResultColumn } from "../src/index";
+import { timeAxis } from "../src/result/time-axis";
 import { bucketLabel, bucketLabels } from "../src/time/bucket";
 import { formatTextTime, MICROS_PER_HOUR, type Micros } from "../src/time/instant";
 import { at } from "./time-setup";

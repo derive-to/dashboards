@@ -32,7 +32,7 @@ function viewerMatches(when: ViewerMatch | undefined, viewer: Viewer): boolean {
  * - A server job also names the rule it runs under, and matches only that rule.
  * - A rule with role or attribute conditions never matches a principal with no viewer.
  */
-export function ruleMatches(rule: PolicyRule, principal: Principal): boolean {
+function ruleMatches(rule: PolicyRule, principal: Principal): boolean {
 	if (!channelsOf(rule.when).includes(principal.channel)) return false;
 	if (principal.channel === "user") return viewerMatches(rule.when, principal.viewer);
 	const unconditional = rule.when?.roles === undefined && rule.when?.attribute === undefined;

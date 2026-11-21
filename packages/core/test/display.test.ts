@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { displayIssues } from "../src/document/display";
 import {
 	type CommandBody,
 	type Doc,
-	displayIssues,
 	displayOf,
 	documentDisplayIssues,
 	editedDisplayIssues,
@@ -61,6 +61,29 @@ describe("an option of the wrong type", () => {
 		expect(documentDisplayIssues(doc).map((i) => i.path.join("."))).toEqual([
 			"widgets.byWeek.display.colors",
 		]);
+	});
+});
+
+describe("an option a built-in kind does not take", () => {
+	const withDisplay = (kind: string, display: Record<string, unknown>): Doc => ({
+		...start,
+		widgets: { w: { ...line, kind, display } },
+	});
+
+	it("is named in a document with the option it most likely meant", () => {
+		expect(documentDisplayIssues(withDisplay("bar", { agaist: "goal" }))).toEqual([
+			{
+				code: "DISPLAY_INVALID",
+				message:
+					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, empty, colors, against.',
+				path: ["widgets", "w", "display", "agaist"],
+			},
+		]);
+	});
+
+	it("is left alone for a kind of the host's own, and by an edit", () => {
+		expect(documentDisplayIssues(withDisplay("gauge", { agaist: "goal" }))).toEqual([]);
+		expect(editedDisplayIssues(start, withDisplay("bar", { agaist: "goal" }))).toEqual([]);
 	});
 });
 

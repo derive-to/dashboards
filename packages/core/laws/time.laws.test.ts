@@ -2,16 +2,15 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
 	bucketLabel,
-	bucketStart,
 	type Calendar,
 	formatTextTime,
 	type Grain,
-	MICROS_PER_HOUR,
 	type Micros,
-	nextBucketStart,
 	parseTextTime,
-	resolveRange,
 } from "../src/index";
+import { bucketStart, nextBucketStart } from "../src/time/bucket";
+import { MICROS_PER_HOUR } from "../src/time/instant";
+import { resolveRange } from "../src/time/range";
 import { Temporal, zonedAt } from "../src/time/temporal";
 import {
 	anyInstant,

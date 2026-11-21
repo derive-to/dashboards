@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nearest } from "../model/validate/fields";
+import { didYouMean } from "../model/validate/fields";
 import { unionError } from "./union-error";
 
 /**
@@ -18,8 +18,7 @@ function knownKeys(inst: unknown): string[] {
 
 /** One unknown key in words: what it is, and the key it most likely meant. */
 function unknownKey(key: string, known: readonly string[]): string {
-	const near = nearest(key, known);
-	return `Unknown key "${key}".${near === undefined ? "" : ` Did you mean "${near}"?`}`;
+	return `Unknown key "${key}".${didYouMean(key, known)}`;
 }
 
 /** The message for keys a shape does not have: each named, the nearest valid key offered, and the keys it takes. */

@@ -18,7 +18,11 @@ const OUT = "docs/errors.md";
 
 /** @type {[string, string, Record<string, string>][]} */
 const SECTIONS = [
-	["Model checks", "Returned by `validateModel` and thrown by `defineModel`.", MODEL_ISSUES],
+	[
+		"Model checks",
+		"Returned by `validateModel`, and thrown by `defineModel` as a `ModelError` whose `issues` lists them.",
+		MODEL_ISSUES,
+	],
 	[
 		"Catalog checks",
 		"Returned by `checkCatalog` and `derive-dashboards check`: the model against the database.",
