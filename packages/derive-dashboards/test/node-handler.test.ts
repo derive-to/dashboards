@@ -4,6 +4,7 @@
  */
 import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { finished } from "node:stream/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { CONTRACT_VERSION, type Doc } from "@derive-to/dashboards-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -261,6 +262,27 @@ describe("nodeHandler on node:http", () => {
 		});
 	});
 
+	it("refuses a form a parser read as it refuses the form itself: only a body sent as JSON is written out as JSON", async () => {
+		// Behind `express.urlencoded()` a form post leaves an object on req.body. Written out as
+		// JSON it became a request the handler accepted, which the same post on node:http is not.
+		const form = "dashboardId=default%3Atasks&widgetId=byStatus";
+		const formFirst: Serve = async (req, res) => {
+			await finished(req.resume());
+			const body = Object.fromEntries(new URLSearchParams(form));
+			await nodeHandler(dash)(Object.assign(req, { body }), res);
+		};
+		const post = (base: string) =>
+			fetch(`${base}/api/dashboards/dashboards/tile`, {
+				method: "POST",
+				headers: { "x-viewer": "member", "content-type": "application/x-www-form-urlencoded" },
+				body: form,
+			});
+		const parsed = await post(await listen(formFirst));
+		const plain = await post(await mount(dash));
+		expect([parsed.status, plain.status]).toEqual([400, 400]);
+		expect(await parsed.json()).toMatchObject({ error: { code: "BODY_INVALID" } });
+	});
+
 	it("streams the tiles endpoint a line at a time: the fast tile arrives before the slow one is computed", async () => {
 		const slow = gate();
 		const { options } = fixtureOptions();
@@ -414,6 +436,26 @@ describe("nodeHandler on node:http", () => {
 		expect(await response.text()).toBe("ada");
 		// A request the Node handler did not build has none.
 		expect(nodeRequest(new Request("http://app.test/x"))).toBeUndefined();
+	});
+
+	it("leaves the app's own headers on an error it hands on, and takes back only what the handler's answer set", async () => {
+		// The app's middleware set its request id and its CORS header before the mount; an error
+		// page without them is a CORS failure in the browser, which reads as "Can't reach the server".
+		const headers = { "dd-contract": "abc", "cache-control": "private, max-age=60" };
+		const failing = answering(() => new Response(failsAtOnce(), { headers }));
+		const behindApp: Serve = (req, res) => {
+			res.setHeader("x-request-id", "r-1");
+			res.setHeader("access-control-allow-origin", "https://app.example");
+			res.setHeader("cache-control", "no-store");
+			return nodeHandler(failing, { onError: () => {} })(req, res);
+		};
+		const answer = await fetch(`${await listen(behindApp)}/x`);
+		expect(answer.status).toBe(500);
+		expect(answer.headers.get("x-request-id")).toBe("r-1");
+		expect(answer.headers.get("access-control-allow-origin")).toBe("https://app.example");
+		// What the handler's answer wrote over is the app's again.
+		expect(answer.headers.get("cache-control")).toBe("no-store");
+		expect(answer.headers.get("dd-contract")).toBeNull();
 	});
 
 	it("cuts the connection and reports when the answer fails partway", async () => {
