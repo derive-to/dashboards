@@ -152,6 +152,10 @@ describe("tiles whose answer to a new pick did not arrive", () => {
 			shown.rerender(board(picked));
 			const notes = await screen.findAllByText(ENGLISH.tileNotUpdatedYet);
 			expect(notes.length).toBeGreaterThan(0);
+			// A tile's note is read only when the tile is reached: one line for the whole board
+			// says it as it happens, in a region a screen reader hears.
+			const said = screen.getByText(ENGLISH.tilesNotUpdatedYet(notes.length));
+			expect(said.getAttribute("role")).toBe("status");
 			const tile = screen.getByText("1,234").closest<HTMLElement>(".dd-tile");
 			expect(tile?.dataset.notUpdated).toBe("");
 			// It is not the viewer's session: nothing says to sign in.
@@ -163,6 +167,9 @@ describe("tiles whose answer to a new pick did not arrive", () => {
 			await vi.waitFor(() => {
 				expect(screen.queryAllByText(ENGLISH.tileNotUpdatedYet)).toEqual([]);
 			});
+			// The region stays, empty, for the next time.
+			expect(said.isConnected).toBe(true);
+			expect(said.textContent).toBe("");
 		},
 	);
 });

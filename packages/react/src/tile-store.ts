@@ -49,6 +49,10 @@ export function createTileStore(onDraw: () => void) {
 	// A request that never reached the server (offline) is not an answer: it is kept apart, the
 	// tile keeps its last answer meanwhile, and `retry` asks again.
 	const failed = new Map<string, TileResult>();
+	// Why a key has no answer yet, from its first failed request until an answer for it is in.
+	// It outlives `failed`, which is forgotten so the key is asked again: while the new request
+	// is on its way the tile still shows an earlier answer, and still has to say so.
+	const unanswered = new Map<string, Stale>();
 	const queued = new Map<string, { widgetId: string; result: TileResult }>();
 	let cancel: (() => void) | undefined;
 	const draw = () => {
@@ -56,9 +60,11 @@ export function createTileStore(onDraw: () => void) {
 		for (const [key, { widgetId, result }] of queued) {
 			if ("error" in result && FAILED.has(result.error.code)) {
 				failed.set(key, result);
+				unanswered.set(key, turnedAwayTile(result) ? "signedOut" : "failed");
 				continue;
 			}
 			failed.delete(key);
+			unanswered.delete(key);
 			answers.set(key, result);
 			last.set(widgetId, result);
 		}
@@ -80,16 +86,14 @@ export function createTileStore(onDraw: () => void) {
 		/** Whether a sign-in layer turned away some tile's request: the viewer's session may have ended. */
 		signedOut: () => some(failed, turnedAwayTile),
 		/**
-		 * Why the answer a widget shows is not the one for its key, when it is not: the request
-		 * for this key got no answer, and the widget still shows the answer to an earlier one.
-		 * The viewer is signed out, or the request never arrived or the server failed it (`failed`),
-		 * which the next try may mend.
+		 * Why the answer a widget shows is not the one for its key, when it is not: a request for
+		 * this key got no answer, and the widget still shows the answer to an earlier one. The
+		 * viewer is signed out, or the request never arrived or the server failed it (`failed`),
+		 * which the next try may mend. It holds until an answer for the key is in, through every
+		 * try: a try that has answered other tiles has not answered this one.
 		 */
-		stale: (widgetId: string, key: string): Stale | undefined => {
-			const failure = failed.get(key);
-			if (answers.has(key) || !last.has(widgetId) || failure === undefined) return undefined;
-			return turnedAwayTile(failure) ? "signedOut" : "failed";
-		},
+		stale: (widgetId: string, key: string): Stale | undefined =>
+			answers.has(key) || !last.has(widgetId) ? undefined : unanswered.get(key),
 		/**
 		 * Forgets every request that got no answer, so the next refresh asks for them all again:
 		 * when the viewer comes back (focus, online) or presses Try again, a sign-in layer's
@@ -97,6 +101,8 @@ export function createTileStore(onDraw: () => void) {
 		 */
 		forgetFailed: () => {
 			failed.clear();
+			// Each is asked again now, a signed-out one too: until its answer is in, it is trying.
+			for (const key of unanswered.keys()) unanswered.set(key, "failed");
 		},
 		/**
 		 * Forgets only the requests that waiting may answer (the network, a server's failure), for
@@ -116,6 +122,7 @@ export function createTileStore(onDraw: () => void) {
 		/** Forgets answers no tile wants any more; each widget's last answer stays to show. */
 		keepOnly: (wanted: ReadonlySet<string>) => {
 			for (const key of answers.keys()) if (!wanted.has(key)) answers.delete(key);
+			for (const key of unanswered.keys()) if (!wanted.has(key)) unanswered.delete(key);
 		},
 		stop: () => {
 			cancel?.();

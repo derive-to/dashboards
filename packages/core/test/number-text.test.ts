@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { numberWriters } from "../src/index";
 
 // Hand-worked cases of the one writer of numbers (`src/format/`), beside its laws in
@@ -32,6 +32,26 @@ describe("a number as text", () => {
 		expect(en.text(90, { ...change, format: "duration" })).toBe("+1.5 min");
 		// What is no change has no plus.
 		expect(en.text(2.32)).toBe("2.32");
+	});
+
+	it("keeps the sign of a change too large for the number writer, whose own digits are written", () => {
+		// A numeric of 401 digits is a valid amount. Past what Intl holds its digits are the truth,
+		// and they were written bare: a rise with no plus, a fall with a hyphen for its minus.
+		const huge = `1${"0".repeat(400)}`;
+		const change = { signed: true as const };
+		expect(en.text({ v: huge }, change)).toBe(`+${huge}`);
+		expect(en.text({ v: `-${huge}` }, change)).toBe(`−${huge}`);
+		expect(en.text({ v: `-${huge}` })).toBe(`−${huge}`);
+		expect(en.text({ v: huge })).toBe(huge);
+	});
+
+	it("reads a currency's places once a writer: a table asks them of every cell", () => {
+		const fresh = numberWriters()("en-US");
+		const read = vi.spyOn(Intl.NumberFormat.prototype, "resolvedOptions");
+		expect([fresh.places("USD"), fresh.places("USD"), fresh.places("KWD")]).toEqual([2, 2, 3]);
+		expect(fresh.places("KWD")).toBe(3);
+		expect(read).toHaveBeenCalledTimes(2);
+		read.mockRestore();
 	});
 
 	it("writes a tick of a change with its sign too, as the change itself is written", () => {

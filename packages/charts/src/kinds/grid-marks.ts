@@ -16,17 +16,47 @@ const OVER = LINE.tick / 2;
 
 type Word = { text: string; x: number; y?: number; anchor: "start" | "middle" | "end" };
 
+/** The fewest letters a cut name keeps before its ellipsis: fewer name nothing. */
+const LEAST_LETTERS = 3;
+
 /**
- * The columns' names over the cells: every one when they fit side by side, else the first at
- * the left and the last at the right, each cut to its half, so no two ever touch.
+ * Every column's name cut to its own column, for columns that are categories: a plan cannot be
+ * inferred from its neighbours as a date can. Nothing where a column has no room for the first
+ * letters of its name, or where two cut names would read alike, since a name that reads as
+ * another names neither.
  */
-function columnNames(data: GridData, layout: GridLayout, env: Env): Word[] {
+function cutNames(names: readonly string[], room: number, env: Env): string[] | undefined {
+	const reads = (cut: string, name: string) =>
+		cut === name || cut.slice(0, cut.indexOf("…")).length >= LEAST_LETTERS;
+	const cuts = names.flatMap((name) => {
+		const cut = fitOrNone(name, { width: room, font: TEXT.tick, measure: env.measure });
+		return cut !== undefined && reads(cut, name) ? [cut] : [];
+	});
+	const all = cuts.length === names.length && new Set(cuts).size === cuts.length;
+	return all ? cuts : undefined;
+}
+
+/**
+ * The columns' names over the cells: every one when they fit side by side; for categories,
+ * every one cut to its column while each still reads (`cutNames`); else the first at the left
+ * and the last at the right, each cut to its half, so no two ever touch.
+ */
+function columnNames(
+	data: GridData,
+	layout: GridLayout,
+	at: { env: Env; categories: boolean },
+): Word[] {
 	const { plot, step } = layout;
+	const { env } = at;
 	const wide = (text: string) => env.measure(text, TEXT.tick);
 	const names = data.columns.map((column) => column.label);
-	if (names.every((name) => wide(name) <= step - MARK.hair))
-		return names.map((text, i) => ({
+	const room = step - MARK.hair;
+	const fits = names.every((name) => wide(name) <= room);
+	const each = fits ? names : at.categories ? cutNames(names, room, env) : undefined;
+	if (each !== undefined)
+		return each.map((text, i) => ({
 			text,
+			...wholeOf(text, names[i] ?? text),
 			x: plot.x + (i + 0.5) * step,
 			anchor: "middle",
 		}));
@@ -94,7 +124,9 @@ export function heads(data: GridData, options: GridOptions, at: GridAt): SceneNo
 					},
 				]),
 	];
-	return [...titles, ...columnNames(data, layout, env)]
+	// Columns over time are dates, which their neighbours imply; any others are categories.
+	const categories = options.time === undefined;
+	return [...titles, ...columnNames(data, layout, { env, categories })]
 		.filter((word) => word.text !== "")
 		.map((word) => ({
 			kind: "text",
@@ -183,7 +215,7 @@ export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
  */
 export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
-	const text = at.measure.tick(cell.value);
+	const text = at.layout.full ? at.measure.text(cell.value) : at.measure.tick(cell.value);
 	return [
 		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...fillOf(cell, at) },
 		...(at.layout.numbers

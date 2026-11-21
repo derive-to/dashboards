@@ -42,10 +42,10 @@ function Item(props: { label: string; off: boolean; onPick: () => void }) {
 type Ask = { on: boolean; set: (on: boolean) => void; id: string };
 
 /**
- * Remove tab: the first press asks, the second removes. The item keeps its name, so it reads
- * the same each time it is reached; the question is said beside it (see `Question`) and
- * describes it while it asks. Leaving the item takes the question back. Off for the only tab,
- * saying why.
+ * Remove tab: the first press asks, the second removes. The question is said beside the item
+ * (see `Question`) and describes it, and while it asks the item reads as the answer ("Yes,
+ * remove"), so the same words are never pressed twice to mean two things. Leaving the item
+ * takes the question back. Off for the only tab, saying why.
  */
 function RemoveItem(props: { ask: Ask; only: boolean; busy: boolean; onRemove: () => void }) {
 	const { messages } = useDashboards();
@@ -72,7 +72,7 @@ function RemoveItem(props: { ask: Ask; only: boolean; busy: boolean; onRemove: (
 					ask.set(false);
 				}}
 			>
-				{messages.removeTab}
+				{ask.on ? messages.removeTabYes : messages.removeTab}
 			</button>
 			{props.only ? (
 				<span id={why} hidden>

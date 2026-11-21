@@ -162,7 +162,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 			"The figure shown large. Automatic picks a calculation when there is one, else the first value.",
 		secondary: "A second, smaller figure under the number, beside its name.",
 		full: "Write every amount in full. Without it, amounts of a thousand or more are rounded to whole units.",
-		bars: "Draw a bar beside each value, as long as the value is against the column's largest.",
+		bars: "Draw a bar beside each value, its length measured against the column's largest value.",
 		heat: "Shade each cell by its value, darker for more.",
 		compact: "Draw the rows closer together.",
 		title: "What each row is titled by.",

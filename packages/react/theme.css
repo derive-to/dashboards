@@ -3170,9 +3170,11 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* A name keeps room for a word (8ch) however long the value beside it is written ("$1,491,463.97,
+	   was $1,300,001, +$191,462.97"): the value wraps at its commas before a name breaks mid-word. */
 	.dd-drill-bars {
 		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, max-content);
+		grid-template-columns: minmax(8ch, 2fr) minmax(0, 3fr) minmax(0, max-content);
 		column-gap: 8px;
 	}
 	.dd-drill-bars > li {

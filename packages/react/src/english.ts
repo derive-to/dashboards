@@ -45,6 +45,10 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		"Your session may have ended. Showing what was last loaded; sign in again, then reload to update it.",
 	tileNotUpdated: "Not updated for these filters. Sign in again to see it.",
 	tileNotUpdatedYet: "Not updated for these filters yet. Trying again.",
+	tilesNotUpdatedYet: (tiles) =>
+		tiles === 1
+			? "1 tile is not updated for these filters yet. Trying again."
+			: `${String(tiles)} tiles are not updated for these filters yet. Trying again.`,
 	shareCopyByHand: "Copy this link to share this view.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",
 	rowsFailed: "These rows could not be loaded.",
@@ -185,6 +189,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	moveTabLeft: "Move left",
 	moveTabRight: "Move right",
 	removeTab: "Remove tab",
+	removeTabYes: "Yes, remove",
 	removeTabAsk: (title, tiles) =>
 		tiles === 0
 			? `Remove "${title}"?`

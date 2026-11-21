@@ -293,7 +293,9 @@ npx derive-dashboards add filter-bar
 It needs a shadcn/ui app (a `components.json`) on Base UI or Radix; it reads which from
 `components.json` and says so, refuses a React Aria app with the alternatives, and elsewhere says the
 built-in bar is already there. It writes `components/filter-bar.tsx`, which is your code from then on, and prints the
-one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes the same options and
+one line to add: `components={{ FilterBar: DashboardFilterBar }}`. It takes options of its own
+(`icons`, `renderMark`, `formatValue`) and `futureDays`, which `<Dashboard filterBar>` reaches it
+with as it does the built-in bar; its calendar reads today in the dashboard's zone. It
 makes picks through the same `filterRules`, so the operators, None, numbers and suggestions behave
 alike. Its look is shadcn's (Button, Popover, Command, Calendar), its words are English in the
 file (edit them there; `messages.filterBar` is for the built-in bar), and its overlays are
@@ -305,7 +307,8 @@ put your changes back from the diff).
 
 `components.FilterBar` takes any component with `FilterBarProps` (`controls`, `picks`,
 `onChange`, `timezone`, and `span`: the dates most tiles cover, as text, for your date control
-to say; undefined when the tiles share none, and null while their answers to another tab or to
+to say (a range, or "All time", `messages.tileAllTime`, when most tiles read every date: words
+to show, never dates to parse); undefined when the tiles share none, and null while their answers to another tab or to
 other dates are still on their way, when it should say neither). A bar that says `span` tells
 the dashboard so with `useSaysDates()`, and the dashboard then leaves the dates out under its
 tabs; a bar that does not keeps that line, so the dates are always said somewhere, and once:

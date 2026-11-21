@@ -1,7 +1,7 @@
 import { plainDecimal, plainDecimalText } from "../exact/text";
 import type { ResultColumn } from "../result/types";
 import { digitsFor, fine, holds, percentDigits, tickDigits } from "./digits";
-import { currencyOf, type Formats, moneyOf, placesIn, writeStyled } from "./write";
+import { currencyOf, type Formats, MINUS, moneyOf, placesIn, writeStyled } from "./write";
 
 // A number by what its column says of it: a percent, a duration, money or a plain number, in
 // full or as an axis tick. The digits are `digits.ts`'s, the sign `write.ts`'s.
@@ -85,6 +85,16 @@ function durationText(
 	return writeStyled(formats, { ...style, ...how.sign }, seconds / per);
 }
 
+/**
+ * Digits too many for Intl to write, as they are, with the sign any number has: a true minus
+ * below nothing, and a plus on a change that rose (`signOf`'s rule, kept where Intl cannot apply
+ * it).
+ */
+function ownDigits(text: string, shape: NumberShape): string {
+	if (text.startsWith("-")) return `${MINUS}${text.slice(1)}`;
+	return shape.signed === true && /[1-9]/u.test(text) ? `+${text}` : text;
+}
+
 /** Decimal text in the reader's locale, exactly: Intl formats the digits, never a float. */
 function exactText(text: string, formats: Formats, shape: NumberShape): string {
 	const currency = currencyOf(shape.unit);
@@ -107,7 +117,7 @@ function exactText(text: string, formats: Formats, shape: NumberShape): string {
 	const style = { ...fraction, ...moneyOf(currency), ...signOf(shape) };
 	const written = writeStyled(formats, style, digits);
 	// An amount past what Intl holds is written as infinite: its own digits are the truth.
-	return written.includes("∞") ? text : written;
+	return written.includes("∞") ? ownDigits(text, shape) : written;
 }
 
 /** A number in full, by its column's shape: a float to its places while they hold it, else its first figures. */

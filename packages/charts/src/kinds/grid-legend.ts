@@ -1,5 +1,6 @@
+import { pathRound } from "../scene/markup";
 import type { SceneNode } from "../scene/types";
-import { LINE, SPACE, TEXT } from "../theme";
+import { LINE, MARK, RULE, SPACE, TEXT } from "../theme";
 import { RAMP } from "./grid-layout";
 import { fillOf, type GridAt } from "./grid-marks";
 
@@ -47,9 +48,20 @@ export function legendNodes(at: GridAt, y: number): SceneNode[] {
 		};
 	});
 	const end = from + RAMP.width + SPACE.value;
+	// A hairline round the ramp: its palest steps are next to the surface's own colour, in a
+	// dark theme most of all, and unframed the scale would seem to start partway along.
+	const top = middle - RAMP.height / 2;
+	const frame: SceneNode = {
+		kind: "path",
+		part: "legend",
+		d: `M${pathRound(from)},${pathRound(top)}H${pathRound(from + RAMP.width)}V${pathRound(top + RAMP.height)}H${pathRound(from)}Z`,
+		stroke: RULE,
+		strokeWidth: MARK.hair,
+	};
 	return [
 		text(least, start),
 		...steps,
+		frame,
 		text(most, end),
 		...(legend.named ? [text(measure.label, after(most, end))] : []),
 	];

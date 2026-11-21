@@ -11,6 +11,7 @@ import { signedChange } from "../change-text";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import { formatCell, plotValue } from "../format";
+import { formatFull } from "../headline";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
 
@@ -102,8 +103,10 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	const compared = view.change === true && rows.some(({ row }) => (row[change] ?? null) !== null);
 	const sized = compared ? change : at;
 	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[sized] ?? null) ?? 0)));
+	// A value is written as the panel's headline is in full: a rate with its tenth of a point, so
+	// a value, what it was and the change between them add up; an amount with its cents.
 	const text = (row: readonly ResultCell[], i: number) =>
-		formatCell(row[i] ?? null, columns[i], format);
+		formatFull(row[i] ?? null, columns[i], format);
 	const notes = partialNotes(view, format);
 	return rows.map(({ row, selection }) => {
 		const size = plotValue(row[sized] ?? null) ?? 0;
@@ -116,7 +119,7 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 				compared && (row[before] ?? null) !== null
 					? format.messages.drillChange(
 							text(row, at),
-							formatCell(row[before] ?? null, columns[at], format),
+							formatFull(row[before] ?? null, columns[at], format),
 							signedChange(row[change] ?? null, columns[at], format),
 						)
 					: text(row, at),
@@ -185,7 +188,7 @@ function changeLine(
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
 	return format.messages.drillVersus(
-		formatCell(total[before] ?? null, columns[at], format),
+		formatFull(total[before] ?? null, columns[at], format),
 		signedChange(total[change] ?? null, columns[at], format),
 	);
 }
