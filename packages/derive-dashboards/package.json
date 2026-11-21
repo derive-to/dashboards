@@ -20,7 +20,8 @@
 		"lint:types-package": "attw --pack . --exclude-entrypoints ./core/internal ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css --ignore-rules internal-resolution-error cjs-resolves-to-esm"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"CHANGELOG.md"
 	],
 	"main": "./dist/index.mjs",
 	"module": "./dist/index.mjs",
