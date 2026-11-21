@@ -130,10 +130,13 @@ function movedOf(
 	const delta = difference(props.answer.rows[0]?.[props.answer.columns.indexOf(column)], was);
 	if (delta === undefined || delta.sign === 0) return undefined;
 	const up = delta.sign > 0;
+	// The size is written without a sign of its own, even of a column that is itself a change:
+	// the line says which way with its arrow and its word, and the exact amount with one sign.
+	const { signed: _signed, ...plain } = column;
 	return {
 		way: up ? "up" : "down",
-		size: movedText(delta, was, { column, props }),
-		exact: `${up ? "+" : MINUS}${formatCell(delta.size, column, props)}`,
+		size: movedText(delta, was, { column: plain, props }),
+		exact: `${up ? "+" : MINUS}${formatCell(delta.size, plain, props)}`,
 	};
 }
 

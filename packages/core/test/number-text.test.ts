@@ -18,6 +18,22 @@ describe("a number as text", () => {
 		expect(en.text({ v: "-8.420000" }, change)).toBe("−8.4%");
 	});
 
+	it("writes a change with its sign whatever it is a change of: a number, an amount, a time", () => {
+		// A calc that reads the period before is a change (`signed`): which way it went is half of
+		// what it says. It was said only of a percent; a change in points read "2.32".
+		const change = { signed: true as const };
+		expect(en.text(2.32, change)).toBe("+2.32");
+		expect(en.text(-0.72, change)).toBe("−0.72");
+		expect(en.text(0, change)).toBe("0");
+		expect(en.text({ v: "462" }, change)).toBe("+462");
+		expect(en.text({ v: "-2.25" }, change)).toBe("−2.25");
+		expect(en.text({ v: "340.03" }, { ...change, unit: "USD" })).toBe("+$340.03");
+		expect(en.text(1250.5, { ...change, unit: "USD" })).toBe("+$1,250.50");
+		expect(en.text(90, { ...change, format: "duration" })).toBe("+1.5 min");
+		// What is no change has no plus.
+		expect(en.text(2.32)).toBe("2.32");
+	});
+
 	it("reads a percent fraction whole from 10%, one decimal below it", () => {
 		const rate = { format: "percent" as const, fraction: true as const };
 		expect(en.text({ v: "0.666667" }, rate)).toBe("67%");

@@ -681,7 +681,9 @@ percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two
 that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
-its sign. `formatCell`, `formatTick` and `formatHeadline` follow both rules.
+its sign. A change (a calc that reads the period before, `signed` on its column) is written
+with its sign whatever it is a change of: +3.2%, +2.32, +$340.03, and nothing as 0.
+`formatCell`, `formatTick` and `formatHeadline` follow both rules.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
 drawn again as the second figure.
