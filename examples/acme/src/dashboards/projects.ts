@@ -1,21 +1,22 @@
 import { defineDashboard, shareOf } from "derive-dashboards/core";
 import { acmeModel } from "../model.ts";
-import { HOURS, LAST_90_DAYS, PERIOD, pickList } from "./controls.ts";
+import { HOURS, LAST_30_DAYS, PERIOD, pickList } from "./controls.ts";
 
-const OPENED = { dimension: "task.createdAt", range: LAST_90_DAYS } as const;
+const OPENED = { dimension: "task.createdAt", range: LAST_30_DAYS } as const;
 
 /**
  * Projects and people as tables, for the lead who wants every number on one line: bars show
  * where the open work and the hours are, shading shows where work is slow or done. Every task
  * filter is here too, more than fit on one line: the first four stay on the bar, the rest wait
- * in the Filter menu until set.
+ * in the Filter menu until set. Each line counts new tasks, those opened in the period, as the
+ * other dashboards do, so "still open" is the same number here as there.
  */
 export const PROJECTS = {
 	key: "projects",
 	document: defineDashboard(acmeModel, {
 		meta: {
 			title: "Projects and people",
-			description: "Every project and person on one line each, with every task filter.",
+			description: "Every project and person on one line each, for the tasks opened in the period.",
 		},
 		tabs: [
 			{
@@ -30,7 +31,7 @@ export const PROJECTS = {
 		widgets: {
 			projects: {
 				kind: "table",
-				title: "Projects: open, done, pace",
+				title: "Projects: new tasks open, done, pace",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -40,7 +41,7 @@ export const PROJECTS = {
 							{ id: "team", member: "task.project.team" },
 						],
 						measures: [
-							{ id: "open", measure: "task.open" },
+							{ id: "open", measure: "task.open", label: "Still open" },
 							{ id: "rate", measure: "task.doneRate" },
 							{ id: "cycle", measure: "task.cycleP90" },
 							{ id: "hours", measure: "task.hours" },
@@ -57,7 +58,7 @@ export const PROJECTS = {
 			},
 			people: {
 				kind: "table",
-				title: "People: open, done, hours",
+				title: "People: new tasks open, done, hours",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -67,7 +68,7 @@ export const PROJECTS = {
 							{ id: "team", member: "task.assignee.team" },
 						],
 						measures: [
-							{ id: "open", measure: "task.open" },
+							{ id: "open", measure: "task.open", label: "Still open" },
 							{ id: "done", measure: "task.done" },
 							{ id: "hours", measure: "task.hours" },
 							{ id: "avg", measure: "task.avgHours" },

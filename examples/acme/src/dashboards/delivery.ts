@@ -11,7 +11,8 @@ export const DELIVERY = {
 	document: defineDashboard(acmeModel, {
 		meta: {
 			title: "Delivery",
-			description: "Throughput, cycle time and how far tasks get, by the day they closed.",
+			description:
+				"Throughput and time to close by the day tasks closed, and how far new tasks got.",
 		},
 		tabs: [
 			{
@@ -23,10 +24,10 @@ export const DELIVERY = {
 					{ widget: "cycleSlow", x: 6, y: 0, w: 3, h: 2 },
 					{ widget: "doneRate", x: 9, y: 0, w: 3, h: 2 },
 					{ widget: "throughput", x: 0, y: 2, w: 12, h: 4 },
-					{ widget: "cycleTrend", x: 0, y: 6, w: 6, h: 5 },
-					{ widget: "cycleByPriority", x: 6, y: 6, w: 6, h: 5 },
-					{ widget: "funnel", x: 0, y: 11, w: 6, h: 6 },
-					{ widget: "byTeam", x: 6, y: 11, w: 6, h: 6 },
+					{ widget: "cycleTrend", x: 0, y: 6, w: 6, h: 4 },
+					{ widget: "cycleByPriority", x: 6, y: 6, w: 6, h: 4 },
+					{ widget: "funnel", x: 0, y: 10, w: 6, h: 6 },
+					{ widget: "byTeam", x: 6, y: 10, w: 6, h: 6 },
 				],
 			},
 		],

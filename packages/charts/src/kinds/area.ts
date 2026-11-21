@@ -83,6 +83,7 @@ export function areaChart(given: TimeTable<ValueIn>, options: AreaOptions, env: 
 	const stack = stackOf(
 		series.map((one) => one.values),
 		places,
+		"zero",
 	);
 	return timeChart(
 		{

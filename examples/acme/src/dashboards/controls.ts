@@ -3,7 +3,7 @@ import type { acmeModel } from "../model.ts";
 
 /** The windows every Acme dashboard reads: whole days, and weeks and months with the one running. */
 export const LAST_30_DAYS = { last: 30, unit: "day" } as const;
-export const LAST_90_DAYS = { last: 90, unit: "day" } as const;
+const LAST_90_DAYS = { last: 90, unit: "day" } as const;
 export const LAST_12_WEEKS = { last: 12, unit: "week", includeCurrent: true } as const;
 export const LAST_6_MONTHS = { last: 6, unit: "month", includeCurrent: true } as const;
 

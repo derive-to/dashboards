@@ -250,3 +250,46 @@ describe("a chart over time given a series in a second unit", () => {
 		expect(lineChart({ x, series: [visits, hours] }, {}, env).left).toBeUndefined();
 	});
 });
+
+/**
+ * Law: a name at a series' end is whole. Names that would not fit whole in the room beside the
+ * plot go to a legend, where each is written in full: a cut name ("90th percen…") reads as
+ * another series, and the room taken for it starves the plot.
+ */
+describe("a chart over time that names its series at their ends", () => {
+	it.each([
+		["line", lineChart],
+		["area", areaChart],
+		["column", columnChart],
+	] as const)(
+		"as a %s chart writes every end name whole, or names its series in a legend",
+		(_k, draw) => {
+			fc.assert(
+				fc.property(charts, ({ table, env, header }) => {
+					const scene = draw(table, header, env);
+					const cut = of(scene, "end-label", "text").flatMap((t) =>
+						t.full === undefined ? [] : [t.full],
+					);
+					expect(cut).toEqual([]);
+				}),
+			);
+		},
+	);
+
+	it("names two series of a half-width tile in a legend when one's name is long", () => {
+		const x = timeBuckets("2026-08-24", { grain: "week", count: 12 });
+		const one = (key: string, label: string, base: number) => ({
+			key,
+			label,
+			measure: measureOf("Days"),
+			values: Array.from({ length: 12 }, (_v, i) => base + (i % 3) + 0.25),
+		});
+		const table = {
+			x,
+			series: [one("p50", "Median", 4), one("p90", "Ninetieth percentile of time to close", 11)],
+		};
+		const scene = lineChart(table, {}, { width: 620, height: 380, measure: tableMeasure });
+		expect(of(scene, "end-label", "text").filter((t) => t.full !== undefined)).toEqual([]);
+		expect(scene.plot.width).toBeGreaterThan(620 * 0.7);
+	});
+});
