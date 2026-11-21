@@ -1,4 +1,4 @@
-import { tenantKeys, untiedSource } from "../model/defaults";
+import { missingTenantKey, untiedSource } from "../model/defaults";
 import { decimalColumns } from "../model/storage";
 import type { Calendar } from "../query/types";
 import { parseWireQuery } from "../schema/query";
@@ -28,8 +28,7 @@ function checkTenant(input: OracleInput): void {
 			"PLAN_ASSERTION",
 			`"${untied}" is not tied to the model's tenant keys, so no query reads the model. Check it with defineModel.`,
 		);
-	const values = principalTenant(input.principal);
-	const missing = tenantKeys(input.model).find((key) => (values[key] ?? "") === "");
+	const missing = missingTenantKey(input.model, principalTenant(input.principal));
 	if (missing !== undefined) {
 		throw new OracleError(
 			"TENANT_MISSING",

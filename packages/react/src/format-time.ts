@@ -2,6 +2,7 @@ import {
 	type Grain,
 	lastIncludedMillisecond,
 	type ResolvedRange,
+	textMillis,
 } from "@derive-to/dashboards-core";
 
 import type { Messages } from "./messages";
@@ -40,10 +41,13 @@ function styleFor(grain: Grain, withYear = false): Intl.DateTimeFormatOptions {
 	return STYLES[grain === "quarter" ? "month" : grain];
 }
 
-/** Text time to the microsecond as a date (to the millisecond); none when it is not a time. */
+/**
+ * Text time as the millisecond it falls in, read as core reads it (`parseTextTime`, through
+ * `textMillis`); none for what core refuses (no "2026-02-30") and for a time with no offset.
+ */
 function instantOf(text: string): Date | undefined {
-	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
-	return Number.isNaN(date.getTime()) ? undefined : date;
+	const read = textMillis(text);
+	return read === undefined || read.wall ? undefined : new Date(read.ms);
 }
 
 /** The hour format in a zone; none when the runtime's zone database does not know the zone. */

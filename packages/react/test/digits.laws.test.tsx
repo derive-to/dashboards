@@ -1,6 +1,6 @@
 import {
+	cellDigits,
 	numberWriters,
-	plainDecimal,
 	type ResultCell,
 	type ResultColumn,
 } from "@derive-to/dashboards-core";
@@ -31,7 +31,7 @@ const column = (shape: Partial<ResultColumn>): ResultColumn => ({
 	...shape,
 });
 
-const exactOf = (v: number): string => plainDecimal(v) ?? String(v);
+const exactOf = (v: number): string => cellDigits(v) ?? String(v);
 
 const cellWriter = (
 	name: string,

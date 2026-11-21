@@ -1,11 +1,29 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import * as conformance from "../src/conformance/index";
+import * as core from "../src/index";
 import { bucketLabel } from "../src/index";
 import { bucketStart, nextBucketStart } from "../src/time/bucket";
 import { MICROS_PER_HOUR, parseDate, parseNaiveTime } from "../src/time/instant";
 import { Temporal, zonedAt } from "../src/time/temporal";
 import { offsetSegments, resolveNaive, startOfDate } from "../src/time/zone";
 import { at, calendarIn, instant, offsetAt, RUNS, ZONES } from "./time-setup";
+
+const INTERNALS = [
+	"parseDate",
+	"parseNaiveTime",
+	"offsetSegments",
+	"resolveNaive",
+	"startOfDate",
+	"plainDecimal",
+];
+
+describe("the public entry", () => {
+	it("keeps core's time readers and digit writer to core and its conformance kit", () => {
+		expect(INTERNALS.filter((name) => name in core)).toEqual([]);
+		expect(INTERNALS.slice(0, 5).filter((name) => !(name in conformance))).toEqual([]);
+	});
+});
 
 describe("the hard days", () => {
 	const ny = calendarIn("America/New_York");

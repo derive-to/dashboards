@@ -1,3 +1,4 @@
+import { parseMemberId } from "@derive-to/dashboards-core";
 import type { Meta } from "./labels";
 import type { PickerOption } from "./Picker";
 
@@ -53,14 +54,12 @@ export function fieldOptions(meta: Meta, source: string, time = false): PickerOp
 		? []
 		: own.joins.flatMap((join) => {
 				const target = meta.sources.find((s) => s.name === join.source);
-				return (target?.dimensions ?? [])
-					.filter((d) => fits(d.type))
-					.map((d) => ({
-						id: `${source}.${join.name}.${d.id.split(".").at(-1) ?? d.id}`,
-						label: `${join.label} › ${d.label}`,
-						group: join.label,
-						hint: d.type,
-					}));
+				return (target?.dimensions ?? []).flatMap((d) => {
+					const ref = parseMemberId(d.id);
+					if (!fits(d.type) || ref === undefined || ref.join !== undefined) return [];
+					const id = `${source}.${join.name}.${ref.name}`;
+					return [{ id, label: `${join.label} › ${d.label}`, group: join.label, hint: d.type }];
+				});
 			});
 	return [...mine, ...joined];
 }

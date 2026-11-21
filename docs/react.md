@@ -366,7 +366,8 @@ Helpers for that, all from `derive-dashboards/react`:
   to draw it grey and last.
 - `formatInstantAt(text, grain, locale, timeZone)` names the bucket an instant starts, at its
   grain, in a zone: "Nov 9" for a day or week, "Jul 2026" for a month, a date and clock time
-  for an hour.
+  for an hour. It reads text time as core does (`parseTextTime`); a text core refuses
+  ("2026-02-30") comes back as it was sent, as does `formatInstant`'s.
 
 Four things a renderer reads and never works out:
 
