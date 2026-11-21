@@ -2,7 +2,7 @@
 name: full-audit
 description: >
   Run the full Derive Dashboards audit: engineering, developer experience, UX, performance and
-  build against spec, as independent reviewers in parallel (Opus subagents, plus Sol through t3
+  build against spec, as independent reviewers run one at a time (subagents, plus Sol through t3
   for the spec), all held to one fixed bar of the best open-source projects. Takes a scope (diff
   vs origin/main, a PR, a branch, or the codebase), grades only by default, and with --fix fixes
   everything found and regrades, up to three rounds. Writes docs/audits/<date>-<scope>.md and
@@ -20,11 +20,11 @@ their work, merge their reports, and own every write.
 
 | Reviewer | Skill | Run by | Report |
 | --- | --- | --- | --- |
-| eng | `.agents/skills/eng-audit` | Opus subagent | `.audit/eng.md` |
-| dx | `.agents/skills/dx-audit` | Opus subagent | `.audit/dx.md` |
-| ux | `.agents/skills/ux-audit` | Opus subagent | `.audit/ux.md` |
-| perf | `.agents/skills/perf-audit` | Opus subagent | `.audit/perf.md` |
-| spec | `.agents/skills/spec-audit` | Opus subagent | `.audit/spec.md` |
+| eng | `.agents/skills/eng-audit` | Subagent | `.audit/eng.md` |
+| dx | `.agents/skills/dx-audit` | Subagent | `.audit/dx.md` |
+| ux | `.agents/skills/ux-audit` | Subagent | `.audit/ux.md` |
+| perf | `.agents/skills/perf-audit` | Subagent | `.audit/perf.md` |
+| spec | `.agents/skills/spec-audit` | Subagent | `.audit/spec.md` |
 | sol | `.agents/skills/spec-audit` | Sol (gpt-6.1-sol) through t3 | `.audit/sol.md` |
 
 ## Arguments
@@ -52,17 +52,18 @@ their work, merge their reports, and own every write.
 4. **Read the last round** for this scope in `docs/audits/` and on the Derive hub, so the merge
    step can show the trend. Do not give it to the reviewers: they grade blind.
 
-## 2. Start the reviewers, all at once
+## 2. Run the reviewers, one at a time
 
-In one message, start five Opus subagents (`model: "opus"`), one per row above except sol.
-Each prompt is only:
+Run one reviewer subagent at a time, not five at once: parallel Opus reviewers spend usage
+limits too fast. Start the next when the last one reports. With `--only`, run just those. Each
+prompt is only:
 
 > You are the independent `<name>` reviewer for Derive Dashboards. Work in `<checkout>`. Read
 > `.audit/BRIEF.md` and follow it exactly. Then read and follow
 > `.agents/skills/<skill>/SKILL.md`. Your name is `<name>`. Grade only.
 
 Do not pass your own view of the code, earlier scores or other reviewers' findings: an agent
-handed a hypothesis returns it confirmed.
+handed a hypothesis returns it confirmed. Fix agents in `--fix` also run one at a time.
 
 Start Sol in the background in the same turn, from the checkout:
 
@@ -73,7 +74,7 @@ sed "s|<checkout>|$PWD|g" .agents/skills/full-audit/references/sol-prompt.md > .
 
 It prints a thread id; read the reply later with `t3 thread show <id>` once, when the subagents
 are done. If t3 is not running or the model is unavailable, say so in the report and go on
-with the Opus spec review alone; do not substitute another model under Sol's name.
+with the subagent spec review alone; do not substitute another model under Sol's name.
 
 ## 3. Check, then merge
 
@@ -97,14 +98,15 @@ with the Opus spec review alone; do not substitute another model under Sol's nam
 
 1. Fix every blocker, then every finding, in this order: wrong numbers and leaked rows, spec
    failures, eng blockers, UX, DX, perf. Work in the fix worktree on its branch.
-2. **Law or test first.** For each fix, first add the law, hand-worked case, probe or benchmark
+2. **One fixer at a time**, on one branch; no parallel fix agents.
+3. **Law or test first.** For each fix, first add the law, hand-worked case, probe or benchmark
    guard that fails on the current code; see it fail; then fix it; see it pass. AGENTS.md's
    order of tools applies (types, proofs, laws, examples).
-3. Run the scoped tests and the gates eng-audit lists, then commit in a few large commits with
+4. Run the scoped tests and the gates eng-audit lists, then commit in a few large commits with
    clear messages. Push only when the caller asked for it, to the PR's own branch.
-4. **Regrade with fresh reviewers** (new subagents and a new Sol thread, never the same agents),
+5. **Regrade with fresh reviewers** (new subagents and a new Sol thread, never the same agents),
    on the new SHA, with a new target block. Each round is a section in the audit report.
-5. Stop at 90 or more on every review with no blocker, or after three rounds. Report what is
+6. Stop at 90 or more on every review with no blocker, or after three rounds. Report what is
    left and why.
 
 ## The Derive hub
