@@ -6,7 +6,8 @@ const OPENED = { dimension: "task.createdAt", range: LAST_30_DAYS } as const;
 
 /**
  * The page a lead or an exec opens first: is work coming in faster than it goes out, what is
- * still open, and what the workspace earns. The same document for everyone; what each viewer
+ * still open, and what the workspace earns. "New tasks" are those opened in the period, by the
+ * day they were opened; "closed" counts tasks by the day they closed, whenever they were opened. The same document for everyone; what each viewer
  * sees is up to the model (Grace sees her team's tasks and no revenue).
  */
 export const OVERVIEW = {
@@ -14,7 +15,7 @@ export const OVERVIEW = {
 	document: defineDashboard(acmeModel, {
 		meta: {
 			title: "Overview",
-			description: "Work in and out, what is open, and revenue, against the period before.",
+			description: "Tasks opened and closed, how many new ones are still open, and revenue.",
 		},
 		tabs: [
 			{
@@ -60,7 +61,7 @@ export const OVERVIEW = {
 			},
 			open: {
 				kind: "number",
-				title: "Still open",
+				title: "New tasks still open",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -88,7 +89,7 @@ export const OVERVIEW = {
 			},
 			trend: {
 				kind: "line",
-				title: "Opened vs done, by week",
+				title: "New tasks each week, and how many are done",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -104,7 +105,7 @@ export const OVERVIEW = {
 			},
 			byStatus: {
 				kind: "bar",
-				title: "Where tasks stand now",
+				title: "New tasks by status now",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -117,7 +118,7 @@ export const OVERVIEW = {
 			},
 			projects: {
 				kind: "list",
-				title: "Busiest projects",
+				title: "Projects with the most new tasks open",
 				queries: {
 					main: {
 						kind: "aggregate",

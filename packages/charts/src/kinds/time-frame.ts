@@ -9,7 +9,7 @@ import { cappedLegend, firstLegend, type Legend, underHeader } from "../marks/le
 import { MORE_ROOM } from "../marks/more";
 import type { SceneNode } from "../scene/types";
 import { paintAt } from "../theme";
-import { fitted, namedOf, type Painted, type TimePlan } from "./time-plan";
+import { awayFromEnds, fitted, namedOf, type Painted, type TimePlan } from "./time-plan";
 import { END_ROOM, type TimePlot, timePlot } from "./time-plot";
 
 // A plan over time put in its frame: the room its names take is measured (a legend above the
@@ -72,8 +72,22 @@ function legendOf(plan: TimePlan, env: Env, rows: number): Legend | undefined {
 	return cappedLegend(items, { ...underHeader(plan.header, env), rows, env });
 }
 
-/** The most of the width the names at the marks' ends take. */
-const ENDS = 0.4;
+/**
+ * The most of the width the names at the marks' ends take. Names that do not fit whole in it
+ * go to a legend: a cut name reads as another series, and room given to it starves the plot.
+ */
+const ENDS = 0.3;
+
+/** The plan with its series named in a legend where their names would not fit whole at their ends. */
+function wholeAtEnds(plan: TimePlan, env: Env): TimePlan {
+	if (plan.naming !== "end") return plan;
+	const most = env.width * ENDS;
+	const room = endRoom(labelsOf(plan, env), {
+		measure: env.measure,
+		most: Number.POSITIVE_INFINITY,
+	});
+	return room <= most ? plan : { ...plan, naming: awayFromEnds(plan.table.series.length) };
+}
 
 /** The plot's frame, with room above for a legend, to the right for names, and under it for what was left out. */
 function frameOf(plan: TimePlan, env: Env, room: { top: number; right: number }): TimePlot {
@@ -118,7 +132,7 @@ const holds = (tried: Framed) =>
  * name, so it gives its legend up and is drawn.
  */
 export function framedOrNone(given: TimePlan, env: Env): Framed | undefined {
-	const plan = fitted(given, env);
+	const plan = wholeAtEnds(fitted(given, env), env);
 	const found =
 		plan.naming === "legend"
 			? firstLegend((rows) => framed(plan, env, rows), holds)

@@ -101,7 +101,7 @@ export function namingOf(
 }
 
 /** How series are named when not at their ends: in a legend, which one series alone does not need. */
-const awayFromEnds = (series: number): Naming => (series > 1 ? "legend" : "none");
+export const awayFromEnds = (series: number): Naming => (series > 1 ? "legend" : "none");
 
 /** The series that are named, by their place. */
 export const namedOf = (plan: TimePlan) => plan.named ?? plan.table.series.map((_s, i) => i);

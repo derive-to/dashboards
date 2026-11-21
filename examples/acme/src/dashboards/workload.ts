@@ -5,13 +5,17 @@ import { LAST_12_WEEKS, LAST_30_DAYS, TASK_CONTROLS } from "./controls.ts";
 const OPENED = { dimension: "task.createdAt", range: LAST_30_DAYS } as const;
 const OPENED_WEEKLY = { dimension: "task.createdAt", grain: "week", range: LAST_12_WEEKS } as const;
 
-/** Workload, for a lead balancing the team: who has what open, who is taking on the most, and the hours behind it. */
+/**
+ * Workload, for a lead balancing the team: who has what open, who is taking on the most, and the
+ * hours behind it. Every tile counts new tasks, those opened in the period, as Overview does.
+ */
 export const WORKLOAD = {
 	key: "workload",
 	document: defineDashboard(acmeModel, {
 		meta: {
 			title: "Workload",
-			description: "Who has work open, who took it on week by week, and the hours logged.",
+			description:
+				"Of the tasks opened in the period: who has them open, week by week, and their hours.",
 		},
 		tabs: [
 			{
@@ -31,7 +35,7 @@ export const WORKLOAD = {
 		widgets: {
 			open: {
 				kind: "number",
-				title: "Open tasks",
+				title: "New tasks still open",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -43,7 +47,7 @@ export const WORKLOAD = {
 			},
 			unassigned: {
 				kind: "number",
-				title: "Open and unassigned",
+				title: "New tasks open, unassigned",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -62,7 +66,7 @@ export const WORKLOAD = {
 			},
 			hours: {
 				kind: "number",
-				title: "Hours logged",
+				title: "Hours on new tasks",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -74,7 +78,7 @@ export const WORKLOAD = {
 			},
 			avgHours: {
 				kind: "number",
-				title: "Hours per task",
+				title: "Hours per new task",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -86,7 +90,7 @@ export const WORKLOAD = {
 			},
 			heatmap: {
 				kind: "heatmap",
-				title: "Who took on work, weekly",
+				title: "New tasks per person, weekly",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -100,7 +104,7 @@ export const WORKLOAD = {
 			},
 			openByPerson: {
 				kind: "bar",
-				title: "Open tasks per person",
+				title: "New tasks still open, per person",
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -113,7 +117,7 @@ export const WORKLOAD = {
 			},
 			hoursByTeam: {
 				kind: "area",
-				title: "Hours by team, weekly",
+				title: "Hours on new tasks by team, weekly",
 				queries: {
 					main: {
 						kind: "aggregate",

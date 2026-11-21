@@ -34,10 +34,30 @@ function pushed(values: readonly Value[], piles: { up: Float64Array; down: Float
 	return { from, to };
 }
 
-/** The series stacked at each of `places` places. */
-export function stackOf(series: readonly (readonly Value[])[], places: number): Stack {
+/**
+ * Each series' values with a missing one as zero wherever another series has a value at that
+ * place: what a band stacks, so the bands above rest on the band below and none breaks off
+ * there. A place where no series has a value stays empty, a break in every band.
+ */
+function zeroed(series: readonly (readonly Value[])[], places: number): Value[][] {
+	const some = Array.from({ length: places }, (_p, i) =>
+		series.some((values) => (values[i] ?? null) !== null),
+	);
+	return series.map((values) => some.map((filled, i) => values[i] ?? (filled ? 0 : null)));
+}
+
+/**
+ * The series stacked at each of `places` places. A column leaves a missing value out (`gap`); a
+ * band stacks it as zero where the place has other values (`zero`).
+ */
+export function stackOf(
+	series: readonly (readonly Value[])[],
+	places: number,
+	missing: "gap" | "zero" = "gap",
+): Stack {
 	const piles = { up: new Float64Array(places), down: new Float64Array(places) };
-	const stacked = series.map((values) => pushed(values, piles));
+	const given = missing === "zero" ? zeroed(series, places) : series;
+	const stacked = given.map((values) => pushed(values, piles));
 	const to = stacked.map((one) => one.to);
 	// A stack past what a float holds has no height to reach: the axis reaches the rest.
 	let [low, high] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];

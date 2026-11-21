@@ -87,9 +87,9 @@ const stretched = (ends: { min: number; max: number }, low: number, high: number
 function roundAxis(low: number, high: number, count: number): ValueAxis {
 	for (let ask = count; ask >= 1; ask--) {
 		const [from, to] = niceSpan(low, high, ask);
-		// Rounding the ends never lets a value fall off the axis.
-		const ends = { min: Math.min(from, low), max: Math.max(to, high) };
-		const ticks = spanTicks(from, to, ask);
+		// Rounding the ends never lets a value fall off the axis, and the top is a tick.
+		const ticks = toppedOff(spanTicks(from, to, ask), Math.max(to, high));
+		const ends = { min: Math.min(from, low), max: Math.max(to, high, ticks.at(-1) ?? high) };
 		const fits = ticks.length >= 2 && ticks.length <= count + 1;
 		if (
 			fits &&
@@ -107,18 +107,56 @@ function roundAxis(low: number, high: number, count: number): ValueAxis {
 const SPARE = 3;
 
 /**
- * An axis that ends where its values do, naming the round numbers between: for a plot too
+ * Round ticks with one more step on top where the last falls short of the highest value: the
+ * axis then ends on a number, so no value peaks above the last line a reader can read across to.
+ * One step more is less than the span the ticks lie in, so the axis is not stretched past twice it.
+ */
+function toppedOff(ticks: readonly number[], high: number): readonly number[] {
+	const [a, b] = ticks;
+	const last = ticks.at(-1);
+	if (a === undefined || b === undefined || last === undefined || last >= high) return ticks;
+	const step = b - a;
+	return [...ticks, Number((last + step).toPrecision(12))];
+}
+
+/**
+ * An axis that ends where its values do at its foot and on a round number at its top, naming
+ * the round numbers between: for a plot too
  * short for round ends that would not stretch the span. It takes the fewest round numbers that
  * are at least two, though that be one more than the plot has room to write: where numbers
  * are written, one with no room is left out and its hairline stays.
  */
 function ownEnds(low: number, high: number, count: number): ValueAxis {
+	let first: ValueAxis | undefined;
 	for (let ask = 1; ask <= count + SPARE; ask++) {
 		const ticks = spanTicks(low, high, ask);
-		if (ticks.length >= 2) return { min: low, max: high, ticks };
+		if (ticks.length < 2) continue;
+		first ??= { min: low, max: high, ticks };
+		const topped = [ticks, everyOther(ticks)].map((some) => toppedOff(some, high));
+		const fit = topped.find((some) => {
+			const top = some.at(-1) ?? high;
+			// Topped off, an axis that left zero out does not reach back to it.
+			const zeroBack = !holdsZero(low, high) && holdsZero(low, top);
+			return (
+				some.length >= 2 &&
+				some.length <= count + 1 &&
+				!zeroBack &&
+				!stretched({ min: low, max: top }, low, high)
+			);
+		});
+		if (fit !== undefined) return { min: low, max: Math.max(high, fit.at(-1) ?? high), ticks: fit };
 	}
+	if (first !== undefined) return first;
 	// A span too small for the float to round keeps its own ends.
 	return { min: low, max: high, ticks: [low, high] };
+}
+
+/** Round ticks twice as far apart: those on a whole number of the wider step, zero among them. */
+function everyOther(ticks: readonly number[]): readonly number[] {
+	const [a, b] = ticks;
+	if (a === undefined || b === undefined) return ticks;
+	const wide = 2 * (b - a);
+	return ticks.filter((t) => Math.abs(t / wide - Math.round(t / wide)) < 1e-9);
 }
 
 /**

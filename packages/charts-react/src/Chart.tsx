@@ -144,7 +144,8 @@ function stageOf(height: number | undefined, scene: Scene | undefined) {
  * described by how to move through its values that open when some do, one tab stop when it has
  * stops to move through. Its stage has its height before anything is drawn in it, so the page
  * does not jump. It is marked drillable as the theme marks a chart (`data-drillable`: some value of it
- * opens), and `data-opens` while the value the lit stop means opens. It is a column: the
+ * opens), and `data-opens` while the value the lit stop means opens; `data-rows` when it is a
+ * chart of rows, with a height of its own to be sized to. It is a column: the
  * stage, then what is shown under it (a tile's note), and in a column of its own it takes the
  * room left.
  */
@@ -164,6 +165,8 @@ function boxOf(at: {
 		tabIndex: stops > 0 ? 0 : undefined,
 		"data-drillable": at.drillable,
 		"data-opens": at.open,
+		// A chart of rows has a height of its own (`Scene.wants`): a stylesheet sizes its box to it.
+		"data-rows": at.said?.wants === undefined ? undefined : true,
 		style: {
 			position: "relative" as const,
 			display: "flex",

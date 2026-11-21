@@ -8,6 +8,7 @@ import {
 	type Scene,
 	type Value,
 } from "../src/index";
+import { MARK } from "../src/theme";
 import { settled } from "./arbitraries";
 import { noZero, owed, reach } from "./drawn";
 import { LEAST_BAR, lengthsOff, shownRows } from "./row-bars";
@@ -63,6 +64,12 @@ export function barsOffData(
 	return [...shown.astray, ...read.adrift, ...lengthsOff(read.marks, data, { values, reads })];
 }
 
+/**
+ * A cell's shade as its strength says it: the strength past the palest, eased back
+ * (`MARK.heatEase`), which is on one scale with the values.
+ */
+const shadeAt = (opacity: number) => Math.max(0, opacity - MARK.palest) ** (1 / MARK.heatEase);
+
 /** A grid's cells: deeper for a higher value, and each in its row and its column, in order. */
 export function cellsOffData(scene: Scene, data: GridData<Value>): string[] {
 	const cells = of(scene, "cell", "rect");
@@ -88,7 +95,7 @@ export function cellsOffData(scene: Scene, data: GridData<Value>): string[] {
 	return [
 		...shown.astray,
 		...along(
-			(cell) => cell.opacity ?? 1,
+			(cell) => shadeAt(cell.opacity ?? 1),
 			(d) => d.value,
 			reach(data.values.flat(), { zero: false }),
 		),

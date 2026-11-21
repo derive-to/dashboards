@@ -210,8 +210,26 @@ export function linesOffData(scene: Scene, table: TimeTable, curve?: Curve): str
 	];
 }
 
-/** A stacked area's bands, each as thick at each stop as its value is large. */
-export function bandsOffData(scene: Scene, table: TimeTable): string[] {
+/**
+ * The table as a stack reads it: a missing value is zero where another series has a value at
+ * that stop, so it is a band of no thickness there and the bands above rest on the one below.
+ */
+function asStacked(table: TimeTable): TimeTable {
+	const some = table.x.buckets.map((_b, i) =>
+		table.series.some((s) => settled(s.values[i] ?? null) !== null),
+	);
+	return {
+		...table,
+		series: table.series.map((s) => ({
+			...s,
+			values: some.map((filled, i) => settled(s.values[i] ?? null) ?? (filled ? 0 : null)),
+		})),
+	};
+}
+
+/** A stacked area's bands, each as thick at each stop as its value is large, a missing one as zero. */
+export function bandsOffData(scene: Scene, given: TimeTable): string[] {
+	const table = asStacked(given);
 	const seen = new Set<string>();
 	// A band drawn faint at a part-way end is drawn again, cut, in each part: read it once.
 	const bands = of(scene, "band", "path").filter((band) => {

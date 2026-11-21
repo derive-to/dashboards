@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { strengthOf } from "../src/kinds/grid-marks";
 import { MARK, THEMES } from "../src/theme";
 
 const root = new URL("../../../", import.meta.url);
@@ -110,4 +111,40 @@ it("shades a table's heat cells no deeper than a grid's, resting or under the po
 	);
 	expect(deepest.length).toBeGreaterThanOrEqual(3);
 	expect(Math.max(...deepest)).toBeLessThanOrEqual(MARK.deepest);
+});
+
+/** A displayed sRGB colour's lightness, CIE L* from 0 (black) to 100 (white). */
+function lightness(hex: string) {
+	const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+		const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+		return c <= 0.040_45 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	return y > 216 / 24_389 ? 116 * Math.cbrt(y) - 16 : (24_389 / 27) * y;
+}
+
+/** The least change of lightness a reader tells apart at a glance between two neighbouring shades. */
+const TOLD_APART = 5;
+
+/**
+ * Law: a heat grid's low cells are told apart in every theme. The palest cell and one a tenth of
+ * the way up the range differ in lightness by a step a reader sees, in the light theme and in
+ * the dark, where a hue thinly laid over the surface changes least.
+ */
+it("tells a heat grid's palest cell from one a tenth up its range, in a light and a dark theme", () => {
+	const themes: Readonly<Record<string, Readonly<Record<string, string>>>> = THEMES;
+	const steps = Object.entries(themes).flatMap(([name, theme]) =>
+		SERIES.slice(0, 2).map((series) => {
+			const shade = (at: number) =>
+				lightness(
+					composite(
+						String(theme[series]),
+						String(theme["--dd-surface"]),
+						strengthOf(at, MARK.deepest),
+					),
+				);
+			return { name: `${name} ${series}`, step: Math.abs(shade(0.1) - shade(0)) };
+		}),
+	);
+	expect(steps.filter((s) => s.step < TOLD_APART)).toEqual([]);
 });
