@@ -1224,20 +1224,19 @@
 	.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-text {
 		grid-column: 1 / 3;
 	}
+	/* In a narrow list a long end (a date and time) goes under its row's words; a brief one
+	   (a number, "41 min. ago") keeps its place at the end of the row. */
 	@container dd-list (max-width: 23rem) {
-		.dd-lines-meta {
+		.dd-lines-meta:not([data-brief="true"]) {
 			grid-column: 2 / -1;
 			grid-row: 2;
 			white-space: normal;
 			overflow-wrap: anywhere;
 		}
-		.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-meta {
+		.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-meta:not([data-brief="true"]) {
 			grid-column: 1 / -1;
 		}
-		.dd-lines-text {
-			grid-column-end: -1;
-		}
-		.dd-lines-row:not(:has(.dd-lines-avatar)) .dd-lines-text {
+		.dd-lines-row:has(.dd-lines-meta:not([data-brief="true"])) .dd-lines-text {
 			grid-column-end: -1;
 		}
 	}
