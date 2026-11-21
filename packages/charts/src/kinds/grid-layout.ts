@@ -3,13 +3,13 @@ import type { Env, Measure } from "../data/types";
 import { shapesFor } from "../marks/budget";
 import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
-import { LINE, MARK, TEXT } from "../theme";
+import { LINE, MARK, SPACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
-import type { GridData } from "./grid-data";
-import { type RowFrame, rowFrame, rowPlot } from "./row-chart";
+import { colorsOf, type GridData } from "./grid-data";
+import { namesWidth, type RowFrame, rowFrame, rowPlot } from "./row-chart";
 
-// Where a grid's parts go: the rows' names in the shared row frame, the sizes beside them, and
-// the cells in what is left.
+// Where a grid's parts go: the rows' names in the shared row frame, the sizes beside them, the
+// cells in what is left, and how much of the legend under them fits.
 
 /** The room the column names take over the cells: a line of them, and the grid's own gap under it. */
 const HEAD = LINE.tick + 6;
@@ -17,6 +17,16 @@ const HEAD = LINE.tick + 6;
 export const SIZE_ROOM = 14;
 /** A row is this tall at most. */
 const TALLEST = 30;
+/** The legend's ramp: how wide and how tall it is, and how many steps of shade it is made of. */
+export const RAMP = { width: 96, height: 6, steps: 5 };
+/** The room the legend takes under the rows: the gap over it, and its line. */
+const LEGEND = SPACE.under + LINE.tick;
+
+/**
+ * The legend a grid draws: the two ends of the range its shade runs between, and whether the
+ * measure's name fits after them.
+ */
+export type LegendFit = { ends: readonly [number, number]; named: boolean };
 
 /** The rows' frame, the room the sizes take, the plot (the box the cells fill) and one cell's width. */
 export type GridLayout = {
@@ -36,6 +46,8 @@ export type GridLayout = {
 	drawn: boolean;
 	/** Whether the cells' numbers are written: all of them, or none when one has no room. */
 	numbers: boolean;
+	/** The legend under the rows, when there is one. */
+	legend: LegendFit | undefined;
 };
 
 /** The room a cell keeps around its number, across and down. */
@@ -46,30 +58,69 @@ const fits = (cell: Cell, measure: Measure, env: Env) =>
 	env.measure(measure.tick(cell.value), TEXT.value) <= cell.box.width - INSET.across &&
 	cell.box.height >= TEXT.value.size + INSET.down;
 
+/** No more rows than the picture's mark budget has cells for, since a row draws a cell a column. */
+const capOf = (data: GridData, env: Env) =>
+	Math.max(1, Math.floor(shapesFor(env.width) / Math.max(1, data.columns.length)));
+
+/** The room the sizes take beside the row names, with the gap after them: none without sizes. */
+function sizesOf(options: GridOptions, env: Env): number {
+	const sized = options.sizes === undefined ? [] : [...options.sizes, options.sizeTitle ?? ""];
+	return sized.length === 0 ? 0 : Math.ceil(widest(sized, TEXT.name, env.measure)) + SIZE_ROOM;
+}
+
 /**
- * A grid's rows: the columns' names over them, a cell no taller than reads as one, and no more
- * rows than the picture's mark budget has cells for, since a row draws a cell a column.
+ * How much of the legend fits from the cells' left edge: its numbers and ramp, then the
+ * measure's name; nothing when even the numbers do not fit, or the range's ends are one value
+ * or read alike. It is judged with the names of every row the grid has cells for, as at the
+ * height it asks for: fewer rows drawn only narrow the names, so what fits there fits at any
+ * height, and the height it asks for does not turn on the height it is given.
  */
-export const rowRule = (options: GridOptions, data: GridData, env: Env) => ({
+export function legendFit(options: GridOptions, data: GridData, env: Env): LegendFit | undefined {
+	const { ends } = colorsOf(data, options.range, options.diverging);
+	const { tick, label } = options.measure;
+	const [low, high] = ends.map((end) => tick(end));
+	if (!(ends[0] < ends[1]) || low === high) return undefined;
+	const words = data.rows.slice(0, capOf(data, env)).map((row) => row.label);
+	const names = namesWidth(
+		[...words, ...(options.rowTitle === undefined ? [] : [options.rowTitle])],
+		env,
+	);
+	const room = env.width - names - SPACE.names - sizesOf(options, env);
+	const wide = (text = "") => env.measure(text, TEXT.tick) + SPACE.value;
+	const numbers = wide(low) + RAMP.width + wide(high);
+	return numbers > room ? undefined : { ends, named: numbers + wide(label) <= room };
+}
+
+/**
+ * A grid's rows: the columns' names over them (and the word over those, when given), a cell no
+ * taller than reads as one, the legend under them when it fits, and no more rows than the
+ * mark budget has cells for.
+ */
+export const rowRule = (
+	options: GridOptions,
+	data: GridData,
+	env: Env,
+	legend = legendFit(options, data, env),
+) => ({
 	header: options,
-	above: HEAD,
+	above: HEAD + (options.columnTitle === undefined ? 0 : LINE.tick),
+	below: legend === undefined ? 0 : LEGEND,
 	most: TALLEST,
-	cap: Math.max(1, Math.floor(shapesFor(env.width) / Math.max(1, data.columns.length))),
+	cap: capOf(data, env),
 });
 
 /** Where the rows, the sizes and the cells go. */
 export function layoutOf(data: GridData, options: GridOptions, env: Env): GridLayout {
+	const legend = legendFit(options, data, env);
 	const frame = rowFrame(
 		data.rows.map((row) => row.label),
 		{
-			...rowRule(options, data, env),
+			...rowRule(options, data, env, legend),
 			...(options.rowTitle === undefined ? {} : { also: [options.rowTitle] }),
 		},
 		env,
 	);
-	const sized = options.sizes === undefined ? [] : [...options.sizes, options.sizeTitle ?? ""];
-	const sizes =
-		sized.length === 0 ? 0 : Math.ceil(widest(sized, TEXT.name, env.measure)) + SIZE_ROOM;
+	const sizes = sizesOf(options, env);
 	const x = frame.left + sizes;
 	const width = Math.max(1, env.width - x);
 	const across = { from: x, to: x + width };
@@ -88,6 +139,7 @@ export function layoutOf(data: GridData, options: GridOptions, env: Env): GridLa
 		empty: emptyOf(data, placed),
 		drawn: data.values.some((row) => row.some((value) => value !== null)),
 		numbers: filled.every((cell) => fits(cell, options.measure, env)),
+		legend,
 	};
 }
 

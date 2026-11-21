@@ -141,7 +141,7 @@ export const tiles: Section = {
 		},
 		{
 			title: "Retention by cohort",
-			note: "One hue, light to dark. Every cell says its number, since every number fits (were one too narrow, none would); months a cohort has not reached are empty outlines, never drawn as zero or as a pale cell. Sixteen cohorts are more than fit: the oldest are left out, and the last line says how many.",
+			note: "One hue, light to dark. Every cell says its number, since every number fits (were one too narrow, none would); months a cohort has not reached are empty outlines, never drawn as zero or as a pale cell. Sixteen cohorts are more than fit: the oldest are left out, and the last line says how many. Under it, a legend gives the range the shades run between, and the word over the columns says what they count.",
 			span: 12,
 			height: 380,
 			draw: (env) =>
@@ -153,6 +153,7 @@ export const tiles: Section = {
 							"Share of each month's new customers still active, by months since they joined",
 						measure: measure("Retention", { percent: true, better: "up" }),
 						rowTitle: "Cohort",
+						columnTitle: "Months since joining",
 						sizes: grid.sizes,
 						sizeTitle: "Size",
 						range: [0.3, 1],

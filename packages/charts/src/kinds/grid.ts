@@ -5,6 +5,7 @@ import type { Scene } from "../scene/types";
 import { MARK, seriesPaint } from "../theme";
 import { cleaned, colorsOf, type GridData } from "./grid-data";
 import { layoutOf, rowRule } from "./grid-layout";
+import { legendNodes } from "./grid-legend";
 import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
 import { fitTimeGrid } from "./grid-time";
 import { describeGrid, matrixOf, stopsOf } from "./grid-words";
@@ -12,7 +13,8 @@ import { hasRoom, leftOf, leftOut, rowsMore, sizingOf } from "./row-chart";
 
 // A grid of values, each cell shaded by its value: retention by cohort and month, activity by
 // weekday and hour. One hue, light to dark. A cell says its number only when the number fits,
-// and a cell with no value is left empty, never drawn as zero.
+// and a cell with no value is left empty, never drawn as zero. Under the rows, a legend says
+// what light and dark mean, from the least value to the most.
 
 export type { GridData } from "./grid-data";
 
@@ -27,6 +29,8 @@ export type GridOptions = Header & {
 	sizeTitle?: string;
 	/** The word over the row names. */
 	rowTitle?: string;
+	/** The word over the column names, on a line of its own from the first cell's left edge. */
+	columnTitle?: string;
 	/** The values the shade runs between; the data's own lowest and highest when left out. */
 	range?: readonly [number, number];
 	/** The palette place of the grid's one colour. */
@@ -64,6 +68,8 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		env,
 	};
 	const left = leftOut(data.rows, layout.kept);
+	// The legend stands under the last row drawn, or under the line that counts the rest.
+	const under = plot.y + plot.height + (left.length > 0 ? frame.rowHeight : 0);
 	return {
 		width: env.width,
 		height: env.height,
@@ -78,6 +84,7 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 			...emptyNodes(layout),
 			...layout.filled.flatMap((cell) => cellNodes(cell, at)),
 			...rowsMore(left, { frame, env }),
+			...legendNodes(at, under),
 		],
 		hover: {
 			snap: "nearest",

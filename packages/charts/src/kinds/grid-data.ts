@@ -54,17 +54,26 @@ function shadeOf(from: number, to: number): (value: number) => number {
 	return (value) => Math.max(0, Math.min(1, fraction(value)));
 }
 
-/** A shared zero and equal strength at equal distances from it on a mixed-sign heatmap. */
+/**
+ * How a grid is shaded: how dark each value is, whether below zero takes a second hue (a shared
+ * zero and equal strength at equal distances from it on a mixed-sign heatmap), and the ends of
+ * the range the shade runs between, which its legend writes.
+ */
 export function colorsOf(
 	data: GridData,
 	range: readonly [number, number] | undefined,
 	diverging = false,
 ) {
 	const all = data.values.flat().filter((v) => v !== null);
-	const [low, high] = finiteRange(range) ?? [least(all), most(all)];
+	const ends = finiteRange(range) ?? ([least(all), most(all)] as const);
+	const [low, high] = ends;
 	if (diverging && low < 0 && high > 0) {
 		const magnitude = Math.max(-low, high);
-		return { mixed: true, shade: (value: number) => Math.min(1, Math.abs(value) / magnitude) };
+		return {
+			mixed: true,
+			shade: (value: number) => Math.min(1, Math.abs(value) / magnitude),
+			ends,
+		};
 	}
-	return { mixed: false, shade: shadeOf(low, high) };
+	return { mixed: false, shade: shadeOf(low, high), ends };
 }

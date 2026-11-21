@@ -18,6 +18,7 @@ const PEERS = ["react", "react-dom", "react/jsx-runtime"];
 // holds): under half a kB a tile, a whole one for a funnel, which sizes both of its charts.
 // The three that name what they left out also hold the search that measures that line a few
 // dozen times for thousands of rows, not once a row.
+// A heat grid also holds its legend and the word over its columns.
 type Own = { charts: readonly string[]; plans: readonly string[]; kB: number };
 
 const TILES: Record<string, Own> = {
@@ -33,7 +34,7 @@ const TILES: Record<string, Own> = {
 		plans: ["multiples"],
 		kB: 45.5,
 	},
-	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 33 },
+	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"], kB: 33.5 },
 	FunnelTile: {
 		charts: ["funnel", "columns", "time", "value", "bars", "row"],
 		plans: ["funnel"],
