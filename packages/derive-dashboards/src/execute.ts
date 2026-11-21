@@ -32,6 +32,7 @@ import {
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
+import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
 import { withReader } from "./reading";
 import { logQuery } from "./store/log";
@@ -39,6 +40,8 @@ import { logQuery } from "./store/log";
 /** The runtime's state for one handler: its options and its result cache. */
 export type Runtime = {
 	options: DashOptions;
+	/** The code dashboards, as checked at start (`checkedDashboards`). */
+	dashboards: readonly CheckedDashboard[];
 	cache: Cache | undefined;
 	/** Seals records cursors and a drill's parts (`cursor-seal`). */
 	cursorKey: ReturnType<typeof cursorKey>;

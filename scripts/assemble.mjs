@@ -42,14 +42,17 @@ async function builtFiles(dir) {
 }
 
 /**
- * Points each internal import at the published subpath; says whether any internal name is left.
+ * Points each internal import at the published subpath, and the server's import of core's drill
+ * internals at the package's private `#core/internal` (its `imports`, which no host can reach),
+ * so they are no public contract; says whether any internal name is left.
  * @param {string} file
  */
 async function rewrite(file) {
 	const text = await readFile(file, "utf8");
-	const next = text.replaceAll(
-		INTERNAL,
-		(_m, q, part, sub) => `${q}derive-dashboards/${part}${sub}${q}`,
+	const next = text.replaceAll(INTERNAL, (_m, q, part, sub) =>
+		part === "core" && sub === "/internal"
+			? `${q}#core/internal${q}`
+			: `${q}derive-dashboards/${part}${sub}${q}`,
 	);
 	if (next !== text) await writeFile(file, next);
 	return next.includes("@derive-to/dashboards-") ? [file] : [];

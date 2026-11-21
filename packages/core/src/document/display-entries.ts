@@ -36,7 +36,7 @@ function valuesOf(widget: Widget): Values | undefined {
 	const answered = new Set<string>(ids.flatMap((id) => aliases.get(id) ?? []));
 	return {
 		has: (name) => answered.has(aliases.get(name) ?? name),
-		names: [...ids, ...answered],
+		names: [...new Set([...ids, ...answered])],
 	};
 }
 

@@ -1,6 +1,6 @@
 // The drill's server side: composition, populations, semantics, selections, for the server
-// package alone. Its own subpath (`core/internal`), which no type map names, so it is not part
-// of the public surface a host builds on. It exports only what the server imports.
+// package alone. The published package reaches it by its private `#core/internal` (its `imports`),
+// which no host can import, so it is no public contract. It exports only what the server imports.
 export { composeDrill } from "./compose";
 export {
 	offeredMembers,

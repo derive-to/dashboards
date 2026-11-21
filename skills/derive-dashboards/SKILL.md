@@ -56,7 +56,8 @@ app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
 
 ## Tiles
 
-A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`) and its `display`
+A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`, and with
+`CHARTS_RENDERERS` also `area`, `multiples`, `heatmap`, `funnel`) and its `display`
 sets that tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
 takes `value`, `secondary` and `full` (which entry is large, a second figure under it, and
 the large value in full where a thousand or more is otherwise rounded to whole units); a table
@@ -72,6 +73,12 @@ times are written in the dashboard's zone (`props.timeZone`). A filter bar of yo
 the dashboard's dates from `span` and calls `useSaysDates()`. A host can catch `DashboardDocumentError` to read startup validation issues. Every tile with rows has a CSV button;
 `<DashboardsProvider csv={false}>` leaves it out, and `downloadCsv(title, csvOf(answer, messages))`
 saves the same file from a button of your own.
+
+Your own rows, not the model: `timeBuckets(start, { grain, count, rows, at, series })` from
+`derive-dashboards/charts` makes the `TimeTable` a `lineChart` or `columnChart` draws (`docs/react.md`, Charts).
+Server rendering: pass a dashboard read on the server (`dashboards.api.getDashboard`) to
+`<DashboardsProvider dashboards={{ id: read }}>` and its layout is in the HTML; tiles say
+"Loading" until the browser reads them, so for a picture in the HTML use `renderSvg`.
 
 ## Agents
 

@@ -9,8 +9,22 @@ import type { Messages } from "./messages";
 
 // Times as a person reads them: a bucket's label, an instant, and the bucket an instant starts.
 
-/** Date formats by locale and style, made once: a table would make one for every cell of a time column. */
+/** The kit's one cache of date formats: a table would make one for every cell of a time column. */
 const FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+/** A date format for a locale and a zone (the viewer's when none), made once. */
+export function dateFormat(
+	locale: string | undefined,
+	options: Intl.DateTimeFormatOptions,
+	timeZone?: string,
+) {
+	const key = `${locale ?? ""}|${timeZone ?? ""}|${JSON.stringify(options)}`;
+	const cached = FORMATS.get(key);
+	if (cached !== undefined) return cached;
+	const made = new Intl.DateTimeFormat(locale, { timeZone, ...options });
+	FORMATS.set(key, made);
+	return made;
+}
 
 const DATE_LABEL = /^\d{4}-\d{2}-\d{2}$/u;
 const STYLES = {
@@ -31,62 +45,9 @@ const STYLES = {
 	},
 } as const;
 
-function styleFor(grain: Grain, withYear = false): keyof typeof STYLES {
-	if (grain === "week" || grain === "day") return withYear ? "dated" : "day";
-	return grain === "quarter" ? "month" : grain;
-}
-
-function dateFormat(locale: string | undefined, style: keyof typeof STYLES, timeZone?: string) {
-	const key = `${locale ?? ""}|${style}|${timeZone ?? ""}`;
-	const cached = FORMATS.get(key);
-	if (cached !== undefined) return cached;
-	const made = new Intl.DateTimeFormat(locale, { ...STYLES[style], timeZone });
-	FORMATS.set(key, made);
-	return made;
-}
-
-/**
- * A time bucket's label for a person: "Nov 2" for a day or week, "Jun 2026" for a month or
- * the month a (possibly fiscal) quarter starts. The label names a calendar date, so it is formatted as that date,
- * not as an instant in any zone. An hour's label is the instant it starts, not a date, and
- * there is no zone here to read it in: it stays as sent. `bucketText` writes it in a zone.
- */
-export function formatBucket(
-	label: string,
-	grain: Grain,
-	locale?: string,
-	withYear = false,
-): string {
-	if (grain === "hour") return label;
-	if (!DATE_LABEL.test(label)) return label;
-	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
-	const date = new Date(0);
-	date.setUTCFullYear(year, month - 1, day);
-	return dateFormat(locale, styleFor(grain, withYear), "UTC").format(date);
-}
-
-/**
- * A time bucket's label in a cell's format: an hour as its date and clock time in the zone the
- * format carries (the one the answer's days are cut in), any other bucket by its date. An hour
- * with no zone to read it in stays as sent: read in whatever zone the code runs in, a server
- * and a browser would write it differently. So does an hour in a zone that is none, and a
- * label that is not a time.
- */
-export function bucketText(
-	label: string,
-	grain: Grain,
-	format: { locale?: string | undefined; timeZone?: string | undefined },
-): string {
-	if (grain !== "hour") return formatBucket(label, grain, format.locale);
-	const instant = format.timeZone === undefined ? undefined : hourInstant(label);
-	if (instant === undefined) return label;
-	try {
-		return hourText(instant, format.locale, format.timeZone);
-	} catch (failure) {
-		// A zone that is none (Intl refuses it): the hour as sent, not a tile that does not draw.
-		if (failure instanceof RangeError) return label;
-		throw failure;
-	}
+function styleFor(grain: Grain, withYear = false): Intl.DateTimeFormatOptions {
+	if (grain === "week" || grain === "day") return withYear ? STYLES.dated : STYLES.day;
+	return STYLES[grain === "quarter" ? "month" : grain];
 }
 
 /**
@@ -116,7 +77,7 @@ const DAY_MS = 86_400_000;
 
 /** A zone's offset from UTC at an instant, in milliseconds, read off the wall clock Intl gives there. */
 function offsetAt(date: Date, timeZone?: string): number {
-	const parts = dateFormat("en-US", "wall", timeZone).formatToParts(date);
+	const parts = dateFormat("en-US", STYLES.wall, timeZone).formatToParts(date);
 	const read = (type: Intl.DateTimeFormatPartTypes) =>
 		Number(parts.find((part) => part.type === type)?.value ?? 0);
 	const wall = Date.UTC(
@@ -172,7 +133,7 @@ function twinsOf(date: Date, timeZone?: string): Date[] {
 
 /** The zone's short name at an instant ("EDT"), in the locale; none when Intl gives none. */
 const zoneName = (date: Date, locale?: string, timeZone?: string) =>
-	dateFormat(locale, "zone", timeZone)
+	dateFormat(locale, STYLES.zone, timeZone)
 		.formatToParts(date)
 		.find((part) => part.type === "timeZoneName")?.value;
 
@@ -183,7 +144,7 @@ const zoneName = (date: Date, locale?: string, timeZone?: string) =>
  * hour says the wall time alone.
  */
 function hourText(date: Date, locale?: string, timeZone?: string): string {
-	const wall = dateFormat(locale, "hour", timeZone);
+	const wall = dateFormat(locale, STYLES.hour, timeZone);
 	const text = wall.format(date);
 	if (steady(date, timeZone)) return text;
 	const repeated = twinsOf(date, timeZone).some((twin) => wall.format(twin) === text);
@@ -191,11 +152,53 @@ function hourText(date: Date, locale?: string, timeZone?: string): string {
 	return zone === undefined ? text : `${text} ${zone}`;
 }
 
+/**
+ * An hour bucket's name in a zone, the one name every table, list, drill and chart gives it:
+ * its date and clock time there, with the zone's short name where a clock change repeats the
+ * hour (`hourText`). With no zone to read it in it stays as sent: read in whatever zone the
+ * code runs in, a server and a browser would write it differently. So does an hour in a zone
+ * that is none, and a label that is not a time.
+ */
+function nameHour(label: string, locale: string | undefined, timeZone: string | undefined) {
+	const instant = timeZone === undefined ? undefined : hourInstant(label);
+	if (instant === undefined) return label;
+	try {
+		return hourText(instant, locale, timeZone);
+	} catch (failure) {
+		// A zone that is none (Intl refuses it): the hour as sent, not a tile that does not draw.
+		if (failure instanceof RangeError) return label;
+		throw failure;
+	}
+}
+
+/** How a bucket is named: in the dashboard's zone (an hour), and with its year (a day or week). */
+export type BucketAt = { timeZone?: string | undefined; withYear?: boolean };
+
+/**
+ * A time bucket's label for a person, the one name every table and chart gives it: "Nov 2" for
+ * a day or week, "Jun 2026" for a month or the month a (possibly fiscal) quarter starts. A date
+ * label names a calendar date, so it is formatted as that date, not as an instant in any zone.
+ * An hour's label is an instant, named in the zone given by `nameHour`, and left as sent with
+ * none.
+ */
+export function formatBucket(
+	label: string,
+	grain: Grain,
+	locale?: string,
+	at: BucketAt = {},
+): string {
+	if (grain === "hour") return nameHour(label, locale, at.timeZone);
+	if (!DATE_LABEL.test(label)) return label;
+	const [year = 0, month = 1, day = 1] = label.split("-").map(Number);
+	const date = new Date(0);
+	date.setUTCFullYear(year, month - 1, day);
+	return dateFormat(locale, styleFor(grain, at.withYear), "UTC").format(date);
+}
+
 /** An instant (text time to the microsecond) as a date and time, in a zone (the dashboard's) or the viewer's own. */
 export function formatInstant(text: string, locale?: string, timeZone?: string): string {
 	const date = instantOf(text);
-	if (date === undefined) return text;
-	return dateFormat(locale, "hour", timeZone).format(date);
+	return date === undefined ? text : dateFormat(locale, STYLES.hour, timeZone).format(date);
 }
 
 /**
@@ -226,7 +229,7 @@ export function formatPeriod(
 	const last = lastIncludedMillisecond(range);
 	if (last === undefined) return format.messages.noData;
 	const first = new Date(range.from);
-	const year = dateFormat(format.locale, "year", timeZone);
+	const year = dateFormat(format.locale, STYLES.year, timeZone);
 	const crossesYear = year.format(first) !== year.format(last);
 	const day = dateFormat(format.locale, styleFor("day", crossesYear), timeZone);
 	return format.messages.drillRange(day.format(first), day.format(last));

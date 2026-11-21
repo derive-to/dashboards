@@ -1,7 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { defineModel, INSTANTS, type TimeStorage, type WireQuery } from "../src/index";
+import { defineModel, type TimeStorage, type WireQuery } from "../src/index";
 import type { DataRow } from "../src/oracle/index";
+import { INSTANTS } from "../src/time/text-time";
 import { customAnswer, oracleAnswer } from "./custom-engine";
 
 // Law (a stored value that does not read is counted, never dropped): every row a query reads is

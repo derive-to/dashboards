@@ -38,12 +38,18 @@ function checkTenant(input: OracleInput): void {
 	}
 }
 
-/** Each source whose data is not a list of rows, or the data itself when it is not rows by source. */
-function dataProblems(data: unknown): string[] {
+/**
+ * Each data key that names no source of the model (a typo would otherwise read as no rows, and
+ * answer 0), each source whose data is not a list of rows, or the data itself when it is not
+ * rows by source.
+ */
+function dataProblems({ data, model }: OracleInput): string[] {
 	if (typeof data !== "object" || data === null) return ["data: rows by source, as an object."];
-	return Object.entries(data)
-		.filter(([, rows]: [string, unknown]) => !Array.isArray(rows))
-		.map(([source]) => `data.${source}: a source's data is a list of rows.`);
+	return Object.entries(data).flatMap(([source, rows]: [string, unknown]) => {
+		if (!Object.hasOwn(model.sources, source))
+			return [`data.${source}: no source of the model is "${source}".`];
+		return Array.isArray(rows) ? [] : [`data.${source}: a source's data is a list of rows.`];
+	});
 }
 
 /**
@@ -55,7 +61,7 @@ function dataProblems(data: unknown): string[] {
 export function checkInput(input: OracleInput): void {
 	const parsed = parseWireQuery(input.query);
 	const query = parsed.ok ? [] : parsed.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
-	const problems = [...query, ...dataProblems(input.data)];
+	const problems = [...query, ...dataProblems(input)];
 	if (problems.length > 0) throw new OracleError("QUERY_INVALID", problems.join("; "));
 }
 

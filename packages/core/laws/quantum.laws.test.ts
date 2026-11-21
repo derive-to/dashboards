@@ -1,7 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { INSTANTS, MICROS_PER_SECOND, requestInstant } from "../src/index";
+import { MICROS_PER_SECOND, requestInstant } from "../src/index";
 import { dashOptionIssues } from "../src/schema/index";
+import { INSTANTS } from "../src/time/text-time";
 
 // Law: "now floored to the quantum" has one owner, `requestInstant`. It is the floor of now to a
 // whole quantum, for every instant held and every quantum; a quantum that is not a whole number

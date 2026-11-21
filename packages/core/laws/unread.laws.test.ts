@@ -3,8 +3,9 @@ import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureDatabase, session } from "../conformance/pglite";
 import { runQuery } from "../src/engine/index";
-import { defineModel, formatTextTime, INSTANTS, type WireQuery } from "../src/index";
+import { defineModel, formatTextTime, type WireQuery } from "../src/index";
 import type { DataRow } from "../src/oracle/index";
+import { INSTANTS } from "../src/time/text-time";
 import { customAnswer, oracleAnswer } from "./custom-engine";
 
 // One reader for every stored time value (`time/stored.ts`): the oracle, the reference memory

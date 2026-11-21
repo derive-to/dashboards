@@ -2,7 +2,7 @@ import type { Doc, DrillGroupedView, TileAnswer } from "@derive-to/dashboards-co
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Bars } from "../src/drill/Bars";
-import { bucketText, formatBucket, formatCell, formatInstantAt } from "../src/format";
+import { formatBucket, formatCell, formatInstantAt } from "../src/format";
 import {
 	Dashboard,
 	type DashboardsClient,
@@ -22,13 +22,13 @@ const spaced = (text: string | null | undefined) => (text ?? "").replaceAll(" ",
 
 describe("an hour's bucket", () => {
 	it("is named by its date and clock time in the zone its format carries", () => {
-		const at = (timeZone: string) => bucketText(NOON, "hour", { locale: "en-US", timeZone });
+		const at = (timeZone: string) => formatBucket(NOON, "hour", "en-US", { timeZone });
 		expect(spaced(at("America/New_York"))).toBe("Mar 11, 2026, 8:00 AM");
 		expect(spaced(at("UTC"))).toBe("Mar 11, 2026, 12:00 PM");
 	});
 
 	it("is left as sent where there is no zone to read it in, the same on a server and in a browser", () => {
-		expect(bucketText(NOON, "hour", { locale: "en-US" })).toBe(NOON);
+		expect(formatBucket(NOON, "hour", "en-US", {})).toBe(NOON);
 		expect(formatCell(NOON, { type: "time", grain: "hour" }, { locale: "en-US" })).toBe(NOON);
 		// The public namer of a bucket's date has no zone to give: an hour is not a date.
 		expect(formatBucket(NOON, "hour", "en-US")).toBe(NOON);
@@ -42,7 +42,7 @@ describe("an hour's bucket", () => {
 		["2026-11-01T07:00:00.000000Z", "Nov 1, 2026, 2:00 AM"],
 	])("that a clock change repeats says which of the two it is: %s", (instant, written) => {
 		const format = { locale: "en-US", timeZone: "America/New_York" };
-		expect(spaced(bucketText(instant, "hour", format))).toBe(written);
+		expect(spaced(formatBucket(instant, "hour", format.locale, format))).toBe(written);
 		expect(spaced(formatCell(instant, { type: "time", grain: "hour" }, format))).toBe(written);
 	});
 
@@ -50,7 +50,7 @@ describe("an hour's bucket", () => {
 		// A host's own rows may carry an hour with no zone ("2026-03-11 12:00:00"): read on the
 		// wall of whatever machine draws it, a server and a browser would write different hours.
 		const at = (label: string) =>
-			spaced(bucketText(label, "hour", { locale: "en-US", timeZone: "America/New_York" }));
+			spaced(formatBucket(label, "hour", "en-US", { timeZone: "America/New_York" }));
 		expect(at("2026-03-11 12:00:00")).toBe("Mar 11, 2026, 8:00 AM");
 		expect(at("2026-03-11T12:00:00.000000")).toBe("Mar 11, 2026, 8:00 AM");
 		expect(at("2026-03-11T12:00:00+02:00")).toBe("Mar 11, 2026, 6:00 AM");
@@ -59,7 +59,7 @@ describe("an hour's bucket", () => {
 	it("says its zone where a clock set back half an hour repeats it, as on Lord Howe Island", () => {
 		// 5 April 2026, 2:00 AM at +11:00 is set back to 1:30 AM at +10:30: 1:30 is read twice.
 		const at = (label: string) =>
-			spaced(bucketText(label, "hour", { locale: "en-US", timeZone: "Australia/Lord_Howe" }));
+			spaced(formatBucket(label, "hour", "en-US", { timeZone: "Australia/Lord_Howe" }));
 		const [first, second] = [at("2026-04-04T14:30:00Z"), at("2026-04-04T15:00:00Z")];
 		expect(first).toMatch(/^Apr 5, 2026, 1:30 AM \S+/u);
 		expect(second).toMatch(/^Apr 5, 2026, 1:30 AM \S+/u);
@@ -72,7 +72,7 @@ describe("an hour's bucket", () => {
 		// 25 October 2026, 3:00 AM at +02:00 is set back to 1:00 AM at +00:00: 1:00 and 2:00
 		// are each read twice.
 		const at = (label: string) =>
-			spaced(bucketText(label, "hour", { locale: "en-US", timeZone: "Antarctica/Troll" }));
+			spaced(formatBucket(label, "hour", "en-US", { timeZone: "Antarctica/Troll" }));
 		const ones = [at("2026-10-24T23:00:00Z"), at("2026-10-25T01:00:00Z")];
 		const twos = [at("2026-10-25T00:00:00Z"), at("2026-10-25T02:00:00Z")];
 		for (const one of ones) expect(one).toMatch(/^Oct 25, 2026, 1:00 AM \S+/u);
@@ -83,14 +83,14 @@ describe("an hour's bucket", () => {
 
 	it("is left as sent when its label is not a time at all, whatever it holds", () => {
 		const at = (label: string) =>
-			bucketText(label, "hour", { locale: "en-US", timeZone: "America/New_York" });
+			formatBucket(label, "hour", "en-US", { timeZone: "America/New_York" });
 		expect(at("not a time")).toBe("not a time");
 		expect(at("")).toBe("");
 		expect(at("2026-02-30 12:00:00")).toBe("2026-02-30 12:00:00");
 	});
 
 	it("is left as sent for a zone that is none, in place of throwing", () => {
-		expect(bucketText(NOON, "hour", { locale: "en-US", timeZone: "Not/A_Zone" })).toBe(NOON);
+		expect(formatBucket(NOON, "hour", "en-US", { timeZone: "Not/A_Zone" })).toBe(NOON);
 	});
 
 	it("reads so in a cell, in the zone its format carries", () => {
@@ -101,7 +101,7 @@ describe("an hour's bucket", () => {
 
 	it("keeps a day's label a date, whatever the zone", () => {
 		const format = { locale: "en-US", timeZone: "America/Los_Angeles" };
-		expect(bucketText("2026-03-11", "day", format)).toBe("Mar 11");
+		expect(formatBucket("2026-03-11", "day", format.locale, format)).toBe("Mar 11");
 	});
 });
 

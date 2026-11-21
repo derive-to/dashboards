@@ -1,4 +1,4 @@
-import { formatInstantAt } from "@derive-to/dashboards-react";
+import { formatCell } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BarTile, LineTile } from "../src/index";
@@ -20,9 +20,6 @@ const texts = (selector: string) =>
 		cell.textContent.replaceAll(/\s/gu, " "),
 	);
 const tip = (container: HTMLElement) => container.querySelector(".dd-c-tip")?.textContent;
-/** An hour of the Los Angeles night as the dashboards name it, spaces made plain. */
-const hour = (instant: string) =>
-	formatInstantAt(instant, "hour", "en-US", "America/Los_Angeles").replaceAll(/\s/gu, " ");
 
 describe("a rate split by category", () => {
 	it("names its measure by its column and then the part drawn, in the summary, table and tooltip", () => {
@@ -70,8 +67,6 @@ describe("a split of a measure that does not add up", () => {
 });
 
 describe("the hour a clock change repeats", () => {
-	const night = ["07:00", "08:00", "09:00", "10:00"].map((at) => `2026-11-01T${at}:00Z`);
-
 	it("is named twice apart by its zone's short name, every other hour by its wall time alone", () => {
 		render(<LineTile {...tileProps(losAngelesNight, "line")} />);
 		expect(texts("tbody th")).toEqual([
@@ -82,8 +77,12 @@ describe("the hour a clock change repeats", () => {
 		]);
 	});
 
-	it("is named by the dashboards' own hour namer, so a chart, a table and a drill say one hour one way", () => {
+	it("is named by a tile as a dashboard table names its cell, every hour of the answer", () => {
 		render(<LineTile {...tileProps(losAngelesNight, "line")} />);
-		expect(texts("tbody th")).toEqual(night.map((instant) => hour(instant)));
+		const at = { locale: "en-US", timeZone: "America/Los_Angeles" };
+		const column = losAngelesNight.columns[0];
+		const hours = ["07", "08", "09", "10"].map((h) => `2026-11-01T${h}:00:00.000000Z`);
+		const cells = hours.map((label) => formatCell(label, column, at));
+		expect(texts("tbody th")).toEqual(cells.map((cell) => cell.replaceAll(/\s/gu, " ")));
 	});
 });

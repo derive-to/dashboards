@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
-import { type Calendar, type Grain, INSTANTS, type Micros, parseTextTime } from "../src/index";
+import { type Calendar, type Grain, type Micros, parseTextTime } from "../src/index";
 import { zonedAt } from "../src/time/temporal";
+import { INSTANTS } from "../src/time/text-time";
 
 /**
  * Zones chosen for the ways they break naive code: daylight saving at 2 AM (New York,

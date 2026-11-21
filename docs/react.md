@@ -364,8 +364,9 @@ Helpers for that, all from `derive-dashboards/react`:
   of the two it is, "1:00 AM EDT" and "1:00 AM EST", on a chart, in a table and in a drill
   alike. With no zone in its format (`formatCell(cell, column)` on a page of your own), an
   hour's bucket stays as it was sent, an instant: there is no zone to read it in that a server
-  and a browser would agree on. `formatBucket` names a bucket by its date and never had a zone,
-  so it leaves an hour as sent too.
+  and a browser would agree on. `formatBucket(label, grain, locale, { timeZone })` is the one
+  namer of a bucket behind it: given the zone it names an hour the same way, and with none it
+  leaves an hour as sent too.
 
 Four things a renderer reads and never works out:
 
@@ -848,7 +849,11 @@ const svg = renderSvg(
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a
 bucket with none. `timeBuckets` makes the buckets, and given your own rows with a date field
-(one row per bucket at most, the date as text or a `Date`), the whole table:
+(one row per bucket at most, the date as a `Date` or ISO 8601 text), the whole table. Each
+bucket starts at midnight in `timezone` (an IANA zone, UTC when left out), and a date or time
+with no offset (`2026-09-30T23:30:00`, as a `timestamp` column gives it) is read as the wall
+time there, so the same rows make the same chart on any server. `timezone: "America/New_York"`
+puts `2026-09-30T22:00:00-04:00` in September:
 
 ```tsx
 import { lineChart, measure, renderSvg, tableMeasure, THEMES, timeBuckets } from "derive-dashboards/charts";

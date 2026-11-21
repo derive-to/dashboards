@@ -6,7 +6,7 @@ import {
 	type ResultColumn,
 } from "@derive-to/dashboards-core";
 import { isNumberValue } from "./columns";
-import { bucketText, formatInstant } from "./format-time";
+import { formatBucket, formatInstant } from "./format-time";
 import { type CellFormat, ENGLISH, type Messages } from "./messages";
 
 // A cell as text for a person. Numbers are written by core's one writer of numbers, as the
@@ -92,7 +92,7 @@ function formatText(
 	locale?: string,
 	timeZone?: string,
 ): string {
-	if (column?.grain !== undefined) return bucketText(text, column.grain, { locale, timeZone });
+	if (column?.grain !== undefined) return formatBucket(text, column.grain, locale, { timeZone });
 	return column?.type === "time" ? formatInstant(text, locale, timeZone) : text;
 }
 
@@ -104,4 +104,4 @@ export function formatTick(value: number, column?: ResultColumn, locale?: string
 	return writerIn(locale).tick(value, column);
 }
 
-export { bucketText, formatBucket, formatInstant, formatInstantAt } from "./format-time";
+export { formatBucket, formatInstant, formatInstantAt } from "./format-time";

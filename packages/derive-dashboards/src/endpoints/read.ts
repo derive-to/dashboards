@@ -17,7 +17,7 @@ async function loadOrDraft(
 	id: string,
 ) {
 	try {
-		return await loadDashboard(rt.options, request, user, { id });
+		return await loadDashboard(rt, request, user, { id });
 	} catch (error) {
 		if (!(error instanceof HttpError) || error.code !== "NOT_FOUND") throw error;
 		const draft = await unpublishedFor(rt, request, user, id);
@@ -33,7 +33,7 @@ async function loadOrDraft(
 async function listFor(rt: Runtime, request: Request, user: ReturnType<typeof userOf>) {
 	const { options } = rt;
 	const { viewer } = user;
-	const all = await listDashboards(options, request, user);
+	const all = await listDashboards(rt, request, user);
 	const allowed = await Promise.all(
 		all.map(({ owner, ...d }) =>
 			allows(options.access, viewer, "view", {
