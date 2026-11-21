@@ -1,8 +1,13 @@
 import type { TileResult, TilesRequest } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
+import { forSetup, tellSetup, turnedAway } from "./failure-words";
 
 /** A request with no answer: the server unreachable, or failing (5xx). Both heal on a retry. */
-export const FAILED: ReadonlySet<string> = new Set(["TILES_FAILED", "TILES_SERVER"]);
+export const FAILED: ReadonlySet<string> = new Set([
+	"TILES_FAILED",
+	"TILES_SERVER",
+	"TILES_SIGNED_OUT",
+]);
 /** The event that asks again for every tile with no answer: a tile's Try again. */
 export const RETRY = "dd-tiles-retry";
 
@@ -79,13 +84,26 @@ export type TileStore = ReturnType<typeof createTileStore>;
 /** One request for some tiles: the keys it answers, and how to stop it. */
 export type Flight = { keys: ReadonlySet<string>; controller: AbortController };
 
-const failed = (widgetId: string, error: unknown): TileResult => ({
-	widgetId,
-	error: {
-		code: error instanceof DashboardsError && error.status >= 500 ? "TILES_SERVER" : "TILES_FAILED",
-		message: error instanceof Error ? error.message : String(error),
-	},
-});
+/** Which way a request for tiles failed: turned away by a sign-in layer, a server's failure, or never arriving. */
+function failureCode(error: unknown): string {
+	if (turnedAway(error)) return "TILES_SIGNED_OUT";
+	return error instanceof DashboardsError && error.status >= 500 ? "TILES_SERVER" : "TILES_FAILED";
+}
+
+/**
+ * A tile's answer for a request that failed. What the client says when no handler answered is
+ * for whoever set the page up: it goes to the console, as for every other request.
+ */
+function failedTile(widgetId: string, error: unknown): TileResult {
+	if (error instanceof DashboardsError && forSetup(error)) tellSetup(error.message);
+	return {
+		widgetId,
+		error: {
+			code: failureCode(error),
+			message: error instanceof Error ? error.message : String(error),
+		},
+	};
+}
 
 /**
  * Asks for the tiles in `wanted` (widget id and key) in one streamed request, and puts each
@@ -114,7 +132,8 @@ export function launch(a: {
 			const unanswered = controller.signal.aborted
 				? []
 				: a.wanted.filter(([, key]) => !a.store.has(key));
-			for (const [widgetId, key] of unanswered) a.store.put(widgetId, key, failed(widgetId, error));
+			for (const [widgetId, key] of unanswered)
+				a.store.put(widgetId, key, failedTile(widgetId, error));
 		} finally {
 			a.onEnd(flight);
 		}

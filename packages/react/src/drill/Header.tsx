@@ -112,8 +112,20 @@ function markedText(c: DrillCrumb, messages: Format["messages"]): string | undef
 function partText(part: DrillCrumb, format: Format, timeZone: string | undefined): string {
 	const text = crumbText(part, format, timeZone);
 	const bare = part.kind === "group" || part.kind === undefined;
-	const named = typeof part.value === "number" || typeof part.value === "boolean";
-	return bare && named ? `${part.label}: ${text}` : text;
+	return bare && isFigure(part.value) ? `${part.label}: ${text}` : text;
+}
+
+/** A text that is a number as a driver writes one: digits, a sign, a decimal point. */
+const DIGITS = /^-?\d+(?:\.\d+)?$/u;
+
+/**
+ * Whether a value reads as nothing alone beside other fields' values: a number, however it was
+ * sent (a number, an exact amount, the text of one), or a yes or no.
+ */
+function isFigure(value: DrillCrumb["value"]): boolean {
+	if (typeof value === "number" || typeof value === "boolean") return true;
+	if (typeof value === "string") return DIGITS.test(value);
+	return value !== null && "v" in value;
 }
 
 export function crumbText(c: DrillCrumb, format: Format, timeZone: string | undefined): string {
@@ -128,6 +140,9 @@ export function crumbText(c: DrillCrumb, format: Format, timeZone: string | unde
 	// No value, or an empty text: named by its field, as the row it was opened from names it.
 	if (c.value === null || c.value === "") return messages.drillNone(c.label);
 	if (c.kind === "time" && typeof c.value === "string") {
+		// Its day is cut in the answer's zone, which is not known until the answer comes: until
+		// then the step is named by its field, never by a day read in the reader's own zone.
+		if (timeZone === undefined) return c.label;
 		const date = formatInstantAt(c.value, c.grain ?? "day", format.locale, timeZone);
 		return c.grain === "week" ? messages.drillWeekOf(date) : date;
 	}

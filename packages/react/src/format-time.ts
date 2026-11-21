@@ -100,6 +100,18 @@ function hourInstant(label: string): Date | undefined {
 	return micros === undefined ? undefined : new Date(Number(micros / 1000n));
 }
 
+/**
+ * A text as an instant, for every namer here: a time by the one grammar text time has, one
+ * that names no zone read as UTC (`hourInstant`); else a calendar date alone, which is its
+ * first instant in UTC. Anything else is no instant.
+ */
+function instantOf(text: string): Date | undefined {
+	const timed = hourInstant(text);
+	if (timed !== undefined || !DATE_LABEL.test(text)) return timed;
+	const date = new Date(text);
+	return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
 const DAY_MS = 86_400_000;
 
 /** A zone's offset from UTC at an instant, in milliseconds, read off the wall clock Intl gives there. */
@@ -181,15 +193,16 @@ function hourText(date: Date, locale?: string, timeZone?: string): string {
 
 /** An instant (text time to the microsecond) as a date and time, in a zone (the dashboard's) or the viewer's own. */
 export function formatInstant(text: string, locale?: string, timeZone?: string): string {
-	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
-	if (Number.isNaN(date.getTime())) return text;
+	const date = instantOf(text);
+	if (date === undefined) return text;
 	return dateFormat(locale, "hour", timeZone).format(date);
 }
 
 /**
  * The bucket an instant starts, named at its grain in a zone, as a chart names it: "Nov 9" for
  * a day or week, "Jul 2026" for a month, and a date with its clock time for an hour, with its
- * zone's short name where a clock change repeats that hour. A text that is not a time is given
+ * zone's short name where a clock change repeats that hour. A time that names no zone of its
+ * own is read as UTC, never in the zone the code runs in. A text that is not a time is given
  * back as it is, as `formatInstant` gives it.
  */
 export function formatInstantAt(
@@ -198,8 +211,8 @@ export function formatInstantAt(
 	locale?: string,
 	timeZone?: string,
 ): string {
-	const date = new Date(text.replace(/(\.\d{3})\d+/u, "$1"));
-	if (Number.isNaN(date.getTime())) return text;
+	const date = instantOf(text);
+	if (date === undefined) return text;
 	if (grain === "hour") return hourText(date, locale, timeZone);
 	return dateFormat(locale, styleFor(grain), timeZone).format(date);
 }

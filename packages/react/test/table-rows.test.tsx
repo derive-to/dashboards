@@ -194,6 +194,97 @@ describe("a table's rows", () => {
 		]);
 	});
 
+	it("keep Other and the total of a table with a calculated column: what a fold works out is not a group", () => {
+		// A share of the whole: the total's is 100, which is no row's. It is a value, not a key.
+		const shares: ResultColumn[] = [
+			{ id: "d1", role: "dimension", label: "Plan", type: "string" },
+			{ id: "m1", role: "measure", label: "Amount", type: "int" },
+			{ id: "c1", role: "calc", label: "Share", type: "float" },
+		];
+		const rows: ResultCell[][] = [
+			...Array.from({ length: 6 }, (_, i): ResultCell[] => [`P${String(i)}`, 10, 10]),
+			[{ mark: "other" }, 40, 40],
+			[{ mark: "all" }, 100, 100],
+		];
+		const order = rows.map((_, place) => place);
+		const drawn = drawnOf(order, rows, 4, shares).map((place) => rows[place]?.[0]);
+		expect(drawn).toEqual(["P0", "P1", "P2", "P3", { mark: "other" }, { mark: "all" }]);
+	});
+
+	it("draw the first rows of a table whose totals sit between its groups, each total under the rows it is of", () => {
+		// Four months of three plans, each month's total after its rows, the grand total last.
+		const byMonth: ResultColumn[] = [
+			{ id: "t", role: "dimension", label: "Month", type: "time", grain: "month" },
+			{ id: "d1", role: "dimension", label: "Plan", type: "string" },
+			{ id: "m1", role: "measure", label: "Amount", type: "int" },
+		];
+		const months = ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01"];
+		const rows: ResultCell[][] = [
+			...months.flatMap((month): ResultCell[][] => [
+				[month, "Pro", 10],
+				[month, "Team", 11],
+				[month, "Starter", 12],
+				[month, { mark: "all" }, 33],
+			]),
+			[{ mark: "all" }, { mark: "all" }, 132],
+		];
+		const order = rows.map((_, place) => place);
+		// Five rows: January's three, and two of February's.
+		const drawn = drawnOf(order, rows, 5, byMonth).map((place) => rows[place]);
+		expect(drawn).toEqual([
+			["2026-01-01", "Pro", 10],
+			["2026-01-01", "Team", 11],
+			["2026-01-01", "Starter", 12],
+			["2026-01-01", { mark: "all" }, 33],
+			["2026-02-01", "Pro", 10],
+			["2026-02-01", "Team", 11],
+			["2026-02-01", { mark: "all" }, 33],
+			[{ mark: "all" }, { mark: "all" }, 132],
+		]);
+	});
+
+	it("put the button after the last row drawn, wherever the totals sit, and count the rows as a reader does", () => {
+		const months = ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01"];
+		const byMonth: ResultColumn[] = [
+			{ id: "t", role: "dimension", label: "Month", type: "time", grain: "month" },
+			{ id: "d1", role: "dimension", label: "Plan", type: "string" },
+			{ id: "m1", role: "measure", label: "Amount", type: "int" },
+		];
+		const rows: ResultCell[][] = months.flatMap((month): ResultCell[][] => [
+			[month, "Pro", 10],
+			[month, "Team", 11],
+			[month, "Starter", 12],
+			[month, "Free", 13],
+			[month, { mark: "all" }, 46],
+		]);
+		render(
+			<TableTile
+				answer={{ columns: byMonth, rows } as never}
+				widget={{ kind: "table", title: "By month", queries: {} }}
+				messages={ENGLISH}
+				locale="en-US"
+				fit
+			/>,
+		);
+		// A row's class says what it is: none for a row, one for a total, one for the button's.
+		const kinds = [...screen.getByRole("table").querySelectorAll("tbody tr")].map(
+			(row) => row.className,
+		);
+		const month = ["", "", "", ""];
+		// Twelve rows: January to March whole, each with its total under it; then the button,
+		// where April's and May's rows would be.
+		expect(kinds).toEqual([
+			...month,
+			"dd-table-summary",
+			...month,
+			"dd-table-summary",
+			...month,
+			"dd-table-more-row",
+			"dd-table-summary",
+		]);
+		expect(screen.getByRole("button", { name: "Show 8 more of 20 rows" })).toBeTruthy();
+	});
+
 	it("are every row of a table at the limit", () => {
 		const rows = long(ROWS_DRAWN - 2);
 		const order = rows.map((_, place) => place);

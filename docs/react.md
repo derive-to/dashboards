@@ -1005,7 +1005,7 @@ see it is, and a tile on its own rows is no taller than what is in it:
   and the total, which count them too: what is read down the table adds up. Once every row is
   drawn the same button folds them back ("Show the first 12 rows only"). A table by more than
   one field, or over time, has an Other and a total a group: it keeps those of the groups it
-  draws, and the grand total. **A list** draws its first 12 the same way; it has no Other or
+  draws, where they were (under the rows, or between its groups), and the grand total. **A list** draws its first 12 the same way; it has no Other or
   total row to keep. No row scrolls inside the tile; a table too wide for its tile still
   scrolls sideways.
 - **A chart of rows lying down** (ranked bars, a funnel, a heatmap) is as tall as its rows ask,
@@ -1091,8 +1091,11 @@ When no handler answered, the client's own account of it (`NO_HANDLER`: where to
 handler, which header to expose, or that a sign-in layer answered in its place) is for whoever
 set the page up, so it is written to the browser's console and never shown on the page. That
 holds wherever a request can fail, not only while a dashboard loads: making a dashboard,
-restoring a version, saving or reviewing a draft, previewing a tile. There the page says the same viewer's words, or "Can't
-reach the server. Try again." (`messages.serverUnreachable`). To send a signed-out viewer to
+restoring a version, saving or reviewing a draft, previewing a tile, the tiles' own answers,
+a drill. There the page says the same viewer's words: to sign in again, that the server is
+busy or failed, or, where the request never arrived, "Can't reach the server. Try again."
+(`messages.serverUnreachable`). A tile whose answer a sign-in layer turned away says "Your
+session may have ended. Sign in again, then reload." with its "Try again". To send a signed-out viewer to
 your sign-in page yourself, give the client your own `fetch` and act on the 401 there:
 
 ```ts

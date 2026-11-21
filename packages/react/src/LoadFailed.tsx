@@ -1,6 +1,13 @@
 import { useEffect } from "react";
 import { useDashboards } from "./context";
-import { type Failure, forSetup, mayPass, setupWords, tellSetup } from "./failure-words";
+import {
+	type Failure,
+	forSetup,
+	mayPass,
+	passingWords,
+	setupWords,
+	tellSetup,
+} from "./failure-words";
 import type { Messages } from "./messages";
 
 // A dashboard that could not be read, said to the person looking at it in words they can act
@@ -29,14 +36,10 @@ function reasonOf(
 	messages: Messages,
 ): { words: string | undefined; retry: boolean } {
 	if (failure === undefined || failure.status < 400) return { words: undefined, retry: true };
-	if (BUSY.has(failure.status)) return { words: messages.dashboardBusy, retry: true };
-	if (mayPass(failure)) return { words: messages.dashboardServerFailed, retry: true };
+	if (mayPass(failure)) return { words: passingWords(failure, messages), retry: true };
 	const words = setup ? setupWords(failure, messages) : `${failure.message} (${failure.code})`;
 	return { words, retry: false };
 }
-
-/** Statuses that say to wait and ask again: asked too often, too early, too slowly, or a server not ready. */
-const BUSY: ReadonlySet<number> = new Set([408, 425, 429, 503]);
 
 /** The dashboard could not be read and there is nothing to show: say so, and why, and offer to try again where that may help. */
 export function LoadFailed({

@@ -1,5 +1,6 @@
 import type { TileResult } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
+import type { Messages } from "./messages";
 import type { TileRenderer } from "./renderers/props";
 import { FAILED, RETRY } from "./tile-store";
 
@@ -21,6 +22,12 @@ export function Loading({ busy = true }: { busy?: boolean }) {
 	);
 }
 
+/** What a tile says of a request for every tile that failed: the session ended, the server failed, or it was not reached. */
+function failedWords(code: string, messages: Messages): string {
+	if (code === "TILES_SIGNED_OUT") return messages.dashboardSignedOut;
+	return code === "TILES_SERVER" ? messages.tileServerFailed : messages.tileUnreachable;
+}
+
 /** The answer's state when there is nothing to draw yet or instead: waiting, refused, unreadable, empty. */
 export function TileState({
 	result,
@@ -40,9 +47,7 @@ export function TileState({
 	if ("error" in result && FAILED.has(result.error.code))
 		return (
 			<div className="dd-tile-state dd-tile-error">
-				{result.error.code === "TILES_SERVER"
-					? messages.tileServerFailed
-					: messages.tileUnreachable}{" "}
+				{failedWords(result.error.code, messages)}{" "}
 				<button
 					type="button"
 					className="dd-button dd-quiet"

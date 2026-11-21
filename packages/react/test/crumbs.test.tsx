@@ -1,3 +1,4 @@
+import type { DrillCrumb } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { countText } from "../src/drill/counts";
 import { crumbText } from "../src/drill/Header";
@@ -48,6 +49,37 @@ describe("a breadcrumb step over several fields", () => {
 			parts: [part("Offer type", "Pause"), part("Pause months", 1)],
 		};
 		expect(crumbText(crumb, format, "UTC")).toBe("Pause · Pause months: 1");
+	});
+
+	it("says the field of a number however it was sent: as text by a driver, or as an exact amount", () => {
+		const of = (value: DrillCrumb["value"]) =>
+			crumbText(
+				{
+					label: "Offer type · Pause months",
+					value: null,
+					kind: "group",
+					parts: [part("Offer type", "Pause"), { label: "Pause months", value, kind: "group" }],
+				},
+				format,
+				"UTC",
+			);
+		expect(of("1")).toBe("Pause · Pause months: 1");
+		expect(of({ t: "int", v: "3" })).toBe("Pause · Pause months: 3");
+		// A text that is not a number names itself.
+		expect(of("3 months")).toBe("Pause · 3 months");
+	});
+
+	it("names a time by its field until the zone its days are cut in is known, never in the reader's own", () => {
+		const day = {
+			label: "Created",
+			value: "2026-11-09T05:00:00Z",
+			kind: "time",
+			grain: "day",
+		} as const;
+		expect(crumbText(day, format, "America/New_York")).toBe("Nov 9");
+		// The answer has not come: its zone is not known yet.
+		const answer: { timeZone?: string } = {};
+		expect(crumbText(day, format, answer.timeZone)).toBe("Created");
 	});
 
 	it("names an empty text by its field too, as the row it was opened from does", () => {

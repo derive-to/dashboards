@@ -91,6 +91,35 @@ describe("an action no handler answered for", () => {
 	});
 });
 
+describe("an action something in front of the handler could not answer for just now", () => {
+	const making = (status: number, path: string): DashboardsClient => ({
+		...fakeClient([]),
+		listDashboards: () => Promise.resolve({ dashboards: [], can: { create: true } }),
+		newDashboard: () =>
+			Promise.reject(new DashboardsError(status, { code: "NO_HANDLER", message: setup(path) })),
+	});
+	const pressNew = async (client: DashboardsClient) => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<DashboardList onOpen={() => {}} />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "+ New dashboard" }));
+		return (await screen.findByRole("alert")).textContent;
+	};
+
+	it("says the server is busy where it said to wait: it was reached", async () => {
+		expect(await pressNew(making(429, "/e/new"))).toBe(
+			"The server is busy. Try again in a moment.",
+		);
+	});
+
+	it("says the server failed where it did", async () => {
+		expect(await pressNew(making(502, "/f/new"))).toBe("Something went wrong on the server.");
+	});
+});
+
 describe("a dashboard the handler could not answer for just now", () => {
 	it("offers to try again and says waiting helps: a refusal for asking too often passes later", async () => {
 		board(failing(429, "RATE_LIMITED", "Too many requests."));

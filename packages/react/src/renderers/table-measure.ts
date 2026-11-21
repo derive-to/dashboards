@@ -1,4 +1,10 @@
-import { displayOf, isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import {
+	displayOf,
+	isMark,
+	type ResultCell,
+	type ResultColumn,
+	roleOf,
+} from "@derive-to/dashboards-core";
 import { isValue } from "../columns";
 import { formatCell } from "../format";
 import { answerIds } from "./entries";
@@ -74,11 +80,12 @@ type Rows = readonly (readonly ResultCell[])[];
 /**
  * Whether a row that folds dimensions (Other, a total) is of the rows drawn: the groups it
  * does not fold (its month, its outer group) are those of some row drawn. One that folds every
- * dimension, the grand total, is of them all.
+ * dimension, the grand total, is of them all. Only a group names a row: what a measure or a
+ * calculation comes to in a fold is a value of its own, never a row's.
  */
 function foldsDrawn(fold: readonly ResultCell[], drawn: Rows, columns: readonly ResultColumn[]) {
 	const kept = columns.flatMap((column, at) =>
-		column.role === "measure" || isMark(fold[at] ?? null) ? [] : [at],
+		roleOf(column) === "dimension" && !isMark(fold[at] ?? null) ? [at] : [],
 	);
 	return drawn.some((row) => kept.every((at) => same(row[at], fold[at])));
 }
@@ -89,9 +96,10 @@ const same = (a: ResultCell | undefined, b: ResultCell | undefined) =>
 
 /**
  * The rows drawn, of the rows in a viewer's order: all of a table of `limit` rows or fewer,
- * else the first `limit` of them, with the rows that fold their dimensions (Other, a total)
- * still under them. A table by month and plan has an Other and a total a month: only those of
- * the months drawn are kept, so no total stands under rows that are not there.
+ * Other and totals not counted, else its first `limit` rows with the rows that fold their
+ * dimensions (Other, a total) where they were, under them or between them. A table by month and
+ * plan has an Other and a total a month: only those of the months drawn are kept, so no total
+ * stands under rows that are not there.
  */
 export function drawnOf(
 	order: readonly number[],
@@ -99,13 +107,11 @@ export function drawnOf(
 	limit: number,
 	columns: readonly ResultColumn[],
 ): readonly number[] {
-	if (order.length <= limit) return order;
-	const first = order.slice(0, limit);
-	const drawn = first.map((place) => rows[place] ?? []);
-	const folds = order
-		.slice(limit)
-		.filter(
-			(place) => isSummary(rows[place] ?? []) && foldsDrawn(rows[place] ?? [], drawn, columns),
-		);
-	return [...first, ...folds];
+	const plain = order.filter((place) => !isSummary(rows[place] ?? []));
+	if (plain.length <= limit) return order;
+	const first = new Set(plain.slice(0, limit));
+	const drawn = [...first].map((place) => rows[place] ?? []);
+	return order.filter((place) =>
+		isSummary(rows[place] ?? []) ? foldsDrawn(rows[place] ?? [], drawn, columns) : first.has(place),
+	);
 }

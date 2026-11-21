@@ -2,7 +2,7 @@ import type { Doc, DrillGroupedView, TileAnswer } from "@derive-to/dashboards-co
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Bars } from "../src/drill/Bars";
-import { bucketText, formatBucket, formatCell } from "../src/format";
+import { bucketText, formatBucket, formatCell, formatInstantAt } from "../src/format";
 import {
 	Dashboard,
 	type DashboardsClient,
@@ -102,6 +102,22 @@ describe("an hour's bucket", () => {
 	it("keeps a day's label a date, whatever the zone", () => {
 		const format = { locale: "en-US", timeZone: "America/Los_Angeles" };
 		expect(bucketText("2026-03-11", "day", format)).toBe("Mar 11");
+	});
+});
+
+describe("the one namer of an instant", () => {
+	it("reads a time that names no zone as UTC, as an hour's label is read, whatever zone the code runs in", () => {
+		const at = (text: string) => spaced(formatInstantAt(text, "hour", "en-US", "America/New_York"));
+		expect(at("2026-03-11 12:00:00")).toBe("Mar 11, 2026, 8:00 AM");
+		expect(at("2026-03-11T12:00:00.000000")).toBe("Mar 11, 2026, 8:00 AM");
+		expect(formatInstantAt("2026-03-11 12:00:00", "day", "en-US", "America/New_York")).toBe(
+			"Mar 11",
+		);
+	});
+
+	it("gives back a text that is not a time as it is", () => {
+		expect(formatInstantAt("not a time", "hour", "en-US", "UTC")).toBe("not a time");
+		expect(formatInstantAt("", "day", "en-US", "UTC")).toBe("");
 	});
 });
 

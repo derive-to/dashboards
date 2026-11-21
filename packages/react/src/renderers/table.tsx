@@ -41,9 +41,18 @@ function useRows(tile: TileRendererProps, sort: Sort | undefined) {
 		() => drawn.filter((place) => !isSummary(rows[place] ?? [])).length,
 		[drawn, rows],
 	);
+	// Where the rows not drawn would be: after the last row drawn, over the folds that count
+	// them too (its group's total, Other, the grand total), wherever a table keeps its folds.
+	const until = useMemo(
+		() => drawn.findLastIndex((place) => !isSummary(rows[place] ?? [])) + 1,
+		[drawn, rows],
+	);
 	const more = { hidden: plain - shown, of: plain, first, onMore: drawMore, onFirst: drawFirst };
-	return { measured, drawn, shown, more };
+	return { measured, drawn, until, more };
 }
+
+/** A table's rows that are not folds (Other, a total) nor its button's own: the rows a reader counts. */
+const PLAIN_ROWS = "tbody > tr:not(.dd-table-summary):not(.dd-table-more-row)";
 
 /** Every row and column: the groups, then Other and the total under them. */
 export function TableTile(props: TileRendererProps) {
@@ -51,7 +60,7 @@ export function TableTile(props: TileRendererProps) {
 	const [sort, setSort] = useState<Sort>();
 	const [table, fit] = useFit(props.answer);
 	const cards = fit === "cards";
-	const { measured, drawn, shown, more } = useRows(props, sort);
+	const { measured, drawn, until, more } = useRows(props, sort);
 	const { compact, comparisons } = displayOf("table", props.widget.display);
 	const comparison = useComparisons(columns, comparisons, props.drill, props);
 	const row = (place: number, i: number) => (
@@ -89,23 +98,22 @@ export function TableTile(props: TileRendererProps) {
 					messages={props.messages}
 				/>
 				<tbody role={cards ? "rowgroup" : undefined}>
-					{drawn.slice(0, shown).map((place, i) => row(place, i))}
-					{/* Where the rows not drawn would be: over Other and the total, which count them
-					    too, so what is read down the table adds up. */}
+					{drawn.slice(0, until).map((place, i) => row(place, i))}
+					{/* Where the rows not drawn would be, so what is read down the table adds up. */}
 					{holdsRows(more) ? (
 						<tr className="dd-table-more-row" role={cards ? "row" : undefined}>
 							<td colSpan={columns.length} role={cards ? "cell" : undefined}>
 								<MoreRows
 									{...more}
 									rows={table}
-									row="tbody > tr"
+									row={PLAIN_ROWS}
 									tile={props}
 									className="dd-table-more"
 								/>
 							</td>
 						</tr>
 					) : null}
-					{drawn.slice(shown).map((place, i) => row(place, shown + i))}
+					{drawn.slice(until).map((place, i) => row(place, until + i))}
 				</tbody>
 			</table>
 		</>

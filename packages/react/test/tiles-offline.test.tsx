@@ -1,6 +1,6 @@
 import type { TilesRequest } from "@derive-to/dashboards-core";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
 import { fakeClient } from "./fake";
 
@@ -37,6 +37,40 @@ function failing(net: { failing: boolean }) {
 				: real.tiles(request, signal),
 	};
 }
+
+/** A sign-in layer that answers every tiles request in the handler's place, as the client reports it. */
+function signedOut() {
+	const real = fakeClient([]);
+	return {
+		...real,
+		tiles: () =>
+			(async function* () {
+				await Promise.resolve();
+				yield* [];
+				throw new DashboardsError(401, {
+					code: "NO_HANDLER",
+					message: "Something in front of the dashboards handler answered /api/t (401).",
+				});
+			})(),
+	};
+}
+
+describe("tiles a sign-in layer answered for", () => {
+	it("say the session may have ended, and tell whoever set the page up in the console", async () => {
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		render(
+			<DashboardsProvider client={signedOut()} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		const said = await screen.findAllByText(/Your session may have ended/u);
+		expect(said.length).toBeGreaterThan(0);
+		expect(screen.queryByText(/can't be reached/u)).toBeNull();
+		expect(screen.queryByText(/in front of the dashboards handler/u)).toBeNull();
+		expect(logged.mock.calls.flat().join(" ")).toContain("in front of the dashboards handler");
+		logged.mockRestore();
+	});
+});
 
 describe("tiles the server failed", () => {
 	it("say the server failed, not the connection, and each offers Try again, which asks again", async () => {

@@ -41,6 +41,22 @@ export const mayPass = (failure: Failure | undefined) =>
 	failure.status >= 500 ||
 	PASSING.has(failure.status);
 
+/** Statuses that say to wait and ask again: asked too often, too early, too slowly, or a server not ready. */
+const BUSY: ReadonlySet<number> = new Set([...PASSING, 503]);
+
+/**
+ * What a failure that may pass says, where something answered: whether waiting helps. The
+ * server is busy, or it failed. It was reached either way, so neither says it was not.
+ */
+export const passingWords = (failure: Failure, messages: Messages) =>
+	BUSY.has(failure.status) ? messages.dashboardBusy : messages.dashboardServerFailed;
+
+/** Whether something in front of the handler turned the viewer away: a 401 or a 403 no handler sent. */
+export const turnedAway = (failure: unknown): failure is DashboardsError =>
+	failure instanceof DashboardsError &&
+	forSetup(failure) &&
+	(failure.status === 401 || failure.status === 403);
+
 /**
  * What a viewer is told in place of setup advice: to sign in again where something in front of
  * the handler turned them away (a 401, a 403), else that the page is not set up, which only
@@ -52,9 +68,9 @@ export const setupWords = (failure: Failure, messages: Messages) =>
 		: messages.dashboardSetup;
 
 /**
- * What a failed action says on the page: that the server cannot be reached; the handler's own
- * words for its refusal; or, where no handler answered, what a viewer can do, the setup advice
- * going to the console.
+ * What a failed action says on the page: that the server cannot be reached, where the request
+ * never arrived; the handler's own words for its refusal; or, where no handler answered, what
+ * a viewer can do (sign in again, wait, nothing), the setup advice going to the console.
  */
 export function failureWords(failure: unknown, messages: Messages): string {
 	// fetch itself failed (offline, server down): the request never arrived.
@@ -63,5 +79,5 @@ export function failureWords(failure: unknown, messages: Messages): string {
 		return failure instanceof Error ? failure.message : String(failure);
 	if (!forSetup(failure)) return failure.message;
 	tellSetup(failure.message);
-	return mayPass(failure) ? messages.serverUnreachable : setupWords(failure, messages);
+	return mayPass(failure) ? passingWords(failure, messages) : setupWords(failure, messages);
 }
