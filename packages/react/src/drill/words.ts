@@ -1,4 +1,5 @@
 import { DRILL_REASONS, type DrillReason } from "@derive-to/dashboards-core";
+import { ENGLISH_CELL } from "../format";
 
 export const RECORD_PAGES = {
 	previous: "Previous page",
@@ -94,9 +95,26 @@ export type DrillMessages = {
 	changeUp: string;
 	changeDown: string;
 	changePoints: (size: string) => string;
-	beforeFrom: (before: string) => string;
-	beforeWhen: (before: string, days: number) => string;
-	beforeSame: (before: string) => string;
+	/**
+	 * The line under a headline number when it moved, as it is seen after its arrow: how far
+	 * (`size`), from what (`was`), and over which period when that is the one just before
+	 * (`days`, its length). A whole sentence, so a language can put its parts in its own order;
+	 * the size is set apart wherever the sentence puts it.
+	 */
+	changeSeen: (moved: { size: string; was: string; days: number | undefined }) => string;
+	/**
+	 * The same line in words alone, for a screen reader: which way it went too, and the exact
+	 * change (`exact`, "+462") when the size is not it already.
+	 */
+	changeSaid: (moved: {
+		way: "up" | "down";
+		size: string;
+		exact: string | undefined;
+		was: string;
+		days: number | undefined;
+	}) => string;
+	/** The line when the number did not move. */
+	changeNone: (same: { was: string; days: number | undefined }) => string;
 	/** A step that is the whole of the period before, in the breadcrumb. */
 	drillPeriodBefore: string;
 	/** The Items table's first column when the source names no noun. */
@@ -133,8 +151,13 @@ export const trendWindowLabel = (period: string) =>
 	`Chart covers ${period}. The total above covers all dates.`;
 
 /** The period just before, by its length: whole weeks where it is, else days. */
+/** What a number moved from, and over which period when that is the one just before: "from 3,189 in the 13 weeks before". */
+const fromBefore = (was: string, days: number | undefined) =>
+	days === undefined ? `from ${was}` : `from ${was} ${spanBefore(days)}`;
+
 function spanBefore(days: number): string {
 	if (days === 1) return "the day before";
+	if (days === 365 || days === 366) return "in the year before";
 	if (days % 7 === 0 && days >= 14) return `in the ${String(days / 7)} weeks before`;
 	return `in the ${String(days)} days before`;
 }
@@ -196,17 +219,18 @@ export const ENGLISH_DRILL: DrillMessages = {
 	changeUp: "up",
 	changeDown: "down",
 	changePoints: (size) => `${size} pts`,
-	beforeFrom: (before) => `from ${before}`,
-	beforeWhen: (before, days) => `${before} ${spanBefore(days)}`,
-	beforeSame: (before) => `No change from ${before}`,
+	changeSeen: ({ size, was, days }) => `${size} ${fromBefore(was, days)}`,
+	changeSaid: ({ way, size, exact, was, days }) =>
+		`${way} ${size}${exact === undefined ? "" : ` (${exact})`} ${fromBefore(was, days)}`,
+	changeNone: ({ was, days }) => `No change ${fromBefore(was, days)}`,
 	drillPeriodBefore: "The period before",
 	drillItem: "Item",
 	drillCut: "Only the first rows of this answer open; narrow the filters to open the rest.",
-	drillNone: (field) => `No ${field.toLowerCase()}`,
+	drillNone: ENGLISH_CELL.drillNone,
 	drillOtherOf: (field) => `Other ${field.toLowerCase()}`,
 	drillWeekOf: (date) => `Week of ${date}`,
-	drillYes: "Yes",
-	drillNo: "No",
+	drillYes: ENGLISH_CELL.drillYes,
+	drillNo: ENGLISH_CELL.drillNo,
 	drillPercentile: (p, value) => `${String(p)}% are at or below ${value}`,
 	drillTrendWindow: trendWindowLabel,
 	drillRange: (from, to) => `${from} to ${to}`,

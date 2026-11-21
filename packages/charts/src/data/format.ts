@@ -67,6 +67,7 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 		...(percent ? { share: true } : {}),
 		tick: (value) => writer.tick(value, shape),
 		text: (value) => writer.text(value, shape),
+		exact: (digits) => writer.text({ v: digits }, shape),
 		...(style.whole === undefined ? {} : { whole: style.whole }),
 		// A percent is a rate: it is never summed.
 		additive: style.additive ?? !percent,

@@ -1,7 +1,8 @@
+import { ROW_SIZES } from "@derive-to/dashboards-charts";
 import { CHART } from "./parts";
 
-/** A row of bars lying down at its tallest, as the charts kit draws one (`ROW.most`). */
-const ROW = 34;
+/** A row of bars lying down at its tallest: the charts kit's own, so the two kits cannot drift apart. */
+const ROW = ROW_SIZES.most;
 
 /** The value axis under bars lying down: Recharts' own height for an axis along the bottom. */
 const VALUE_AXIS = 30;

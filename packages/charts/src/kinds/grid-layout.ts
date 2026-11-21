@@ -75,7 +75,7 @@ function sizesOf(options: GridOptions, env: Env): number {
  * height it asks for: fewer rows drawn only narrow the names, so what fits there fits at any
  * height, and the height it asks for does not turn on the height it is given.
  */
-export function legendFit(options: GridOptions, data: GridData, env: Env): LegendFit | undefined {
+function legendFit(options: GridOptions, data: GridData, env: Env): LegendFit | undefined {
 	const { ends } = colorsOf(data, options.range, options.diverging);
 	const { tick, label } = options.measure;
 	const [low, high] = ends.map((end) => tick(end));

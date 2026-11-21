@@ -34,7 +34,7 @@ export const PANEL = { narrowest: 130, widest: 320, lowest: 38, thinnest: 48 };
  * glance beside the others, and a taller one shows its line no better while it pushes the next
  * row out of sight.
  */
-export const NATURAL = { lowest: 72, highest: 160 };
+const NATURAL = { lowest: 72, highest: 160 };
 
 /** The shape a plot is best at: a little wider than tall. */
 const ASPECT = 1.6;

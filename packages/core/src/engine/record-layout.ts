@@ -42,9 +42,9 @@ function orderOf(def: SourceDef): readonly (readonly [string, "asc" | "desc"])[]
 	return def.time === undefined ? [] : [[def.time, "desc"]];
 }
 
-export function decode(dim: DimensionDef, raw: unknown): Cell {
+export function decode({ id, dim }: Column, raw: unknown): Cell {
 	if (raw === null || raw === undefined) return null;
-	if (dim.kind === "time") return formatTextTime(wholeMicros(raw));
+	if (dim.kind === "time") return formatTextTime(wholeMicros(raw, id));
 	if (typeof raw === "bigint") return raw.toString();
 	if (typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean") return raw;
 	return raw instanceof Date ? raw.toISOString() : JSON.stringify(raw);

@@ -138,4 +138,98 @@ describe("the change against the period before", () => {
 			"↑ up 10% from 10",
 		);
 	});
+
+	it("does not name a period that is not the one just before: one shorter than the answer's, or one that ends well before it starts", () => {
+		// A week read against one day two weeks back was called "the 7 days before".
+		const own = { from: "2026-11-01T00:00:00Z", to: "2026-11-08T00:00:00Z" };
+		const oneDay = { from: "2026-10-25T00:00:00Z", to: "2026-10-26T00:00:00Z" };
+		expect(said(REVENUE, decimal("11"), { was: decimal("10"), range: oneDay, own }).text).toBe(
+			"↑ up 10% from 10",
+		);
+		cleanup();
+		// As long as the answer, but it ends two days before the answer starts.
+		const apart = { from: "2026-10-23T00:00:00Z", to: "2026-10-30T00:00:00Z" };
+		expect(said(REVENUE, decimal("11"), { was: decimal("10"), range: apart, own }).text).toBe(
+			"↑ up 10% from 10",
+		);
+	});
+
+	it("names a year as a year", () => {
+		const own = { from: "2026-01-01T00:00:00Z", to: "2027-01-01T00:00:00Z" };
+		const before = { from: "2025-01-01T00:00:00Z", to: "2026-01-01T00:00:00Z" };
+		expect(said(REVENUE, decimal("11"), { was: decimal("10"), range: before, own }).text).toBe(
+			"↑ up 10% from 10 in the year before",
+		);
+	});
+});
+
+describe("a change too small, or of values that are no numbers", () => {
+	it.each([
+		["a hundredth of a point", 0.4201, 0.42, "↑ up 0.01 pts from 42%"],
+		["four hundredths down", 0.4196, 0.42, "↓ down 0.04 pts from 42%"],
+		["a thousandth of a point", 0.42001, 0.42, "↑ up 0.001 pts from 42%"],
+		["a twentieth, the least written to a tenth", 0.4205, 0.42, "↑ up 0.1 pts from 42%"],
+	])(
+		"writes a rate's move of %s to the figures that show it, never as 0 pts",
+		(_what, now, was, text) => {
+			expect(said(RATE, now, { was }).text).toBe(text);
+		},
+	);
+
+	it("writes a rate's exact change in points too, not as a percent of a percent", () => {
+		const { moved } = said(RATE, 0.442, { was: 0.42 });
+		expect(moved?.getAttribute("title")).toBe("+2.2 pts");
+	});
+
+	it("says No change for two floats that differ only past their twelfth figure: one number, written twice", () => {
+		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
+		expect(said(average, 0.30000000000000004, { was: 0.3 }).text).toBe("No change from 0.3");
+	});
+
+	it.each([
+		["not a number now", Number.NaN, 5, "Before: 5"],
+		["without end now", Number.POSITIVE_INFINITY, 5, "Before: 5"],
+		["a move no float holds", Number.MAX_VALUE, -Number.MAX_VALUE, /^Before: /u],
+	])("says only what it was for a value that is %s: no arrow, no way", (_what, now, was, text) => {
+		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
+		const line = said(average, now, { was });
+		expect(line.text).toMatch(text);
+		expect(line.moved).toBeNull();
+	});
+
+	it("draws no line when what it was is no number", () => {
+		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
+		expect(said(average, 5, { was: Number.NaN }).text).toBeUndefined();
+	});
+
+	it("says the amount where the share is past what a number holds", () => {
+		const average: ResultColumn = { id: "m1", role: "measure", label: "Average", type: "float" };
+		expect(said(average, 1, { was: Number.MIN_VALUE }).text).toMatch(/^↑ up 1 from /u);
+	});
+});
+
+/** Which way a number went, in a language that says it after what it went from. */
+const WENT = { up: "gestiegen", down: "gefallen" } as const;
+
+describe("the change line's words", () => {
+	it("are whole sentences a translator can reorder: the size need not come first", () => {
+		const messages = {
+			...ENGLISH,
+			changeSeen: (m: { size: string; was: string }) => `gegenüber ${m.was}: ${m.size}`,
+			changeSaid: (m: { way: "up" | "down"; size: string; was: string }) =>
+				`gegenüber ${m.was} ${WENT[m.way]} um ${m.size}`,
+		};
+		const { container } = render(
+			<NumberTile
+				answer={answer(REVENUE, decimal("3651"), { was: decimal("3189") })}
+				widget={{ kind: "number", title: "Revenue", queries: {} }}
+				locale="en-US"
+				messages={messages}
+			/>,
+		);
+		const line = container.querySelector(".dd-number-before");
+		expect(line?.textContent).toBe("↑ up gegenüber 3,189: 14%");
+		// The size is still the part set apart, wherever the sentence puts it.
+		expect(line?.querySelector(".dd-number-moved")?.textContent).toBe("14%");
+	});
 });

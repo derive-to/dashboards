@@ -97,11 +97,11 @@ export function measureFilters(
 export function queryMeasures(
 	b: Pick<Build, "model">,
 	query: WireQuery,
-): { def: MeasureDef; line: WireFilter | undefined }[] {
+): { member: string; def: MeasureDef; line: WireFilter | undefined }[] {
 	return query.measures.map((m) => {
 		const def = resolveMeasure(b.model, query.source, m.measure);
 		if (def === undefined)
 			throw new EngineError("MEASURE_UNKNOWN", `"${m.measure}" is not a measure.`);
-		return { def, line: m.filter };
+		return { member: m.measure, def, line: m.filter };
 	});
 }

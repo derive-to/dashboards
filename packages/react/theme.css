@@ -1459,6 +1459,14 @@
 		font-size: 12px;
 		color: var(--dd-muted);
 	}
+	/* A tile still showing its answer to the filters picked before: dimmed as a loading tile
+	   is, and saying so above it, so it is not taken for the answer to these. */
+	.dd-tile[data-not-updated] .dd-tile-body {
+		opacity: 0.6;
+	}
+	.dd-not-updated {
+		margin: 0 0 6px;
+	}
 	/* The widget builder: one full page, the query on the left, the live chart on the right. */
 	.dd-builder {
 		font-family: var(--dd-font);
@@ -2383,9 +2391,10 @@
 	.dd-history-note {
 		font-size: 12px;
 	}
-	/* Share, and what it says: a small note hung under the button, over the page, so the
-	   header's buttons do not move as it comes and goes. A link to copy by hand may be long:
-	   it wraps, and one press selects it all. */
+	/* Share, and what it says: "Link copied" is a small note hung under the button, over the
+	   page, so the header's buttons do not move as it comes and goes; a press goes through it
+	   to whatever is under it. The link to copy by hand is a small panel there, with a close
+	   button, kept inside the page's gutter. */
 	.dd-share {
 		position: relative;
 		display: inline-flex;
@@ -2399,17 +2408,65 @@
 		inset-inline-end: 0;
 		z-index: 20;
 		width: max-content;
-		max-width: min(44ch, 80vw);
+		max-width: min(44ch, calc(100vw - 32px));
 		padding: 6px 10px;
 		border-radius: var(--dd-radius-small);
 		background: var(--dd-ink);
 		color: var(--dd-surface);
 		font-size: 12px;
-		overflow-wrap: anywhere;
-		user-select: all;
+		pointer-events: none;
 		box-shadow:
 			0 10px 30px -8px rgb(0 0 0 / 0.18),
 			0 2px 6px -2px rgb(0 0 0 / 0.08);
+	}
+	.dd-share-panel {
+		position: absolute;
+		inset-block-start: calc(100% + 6px);
+		inset-inline-end: 0;
+		z-index: 20;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px 8px;
+		align-items: center;
+		width: 36ch;
+		max-width: calc(100vw - 32px);
+		min-width: 0;
+		margin: 0;
+		padding: 10px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font-size: 13px;
+		box-shadow:
+			0 10px 30px -8px rgb(0 0 0 / 0.18),
+			0 2px 6px -2px rgb(0 0 0 / 0.08);
+	}
+	.dd-share-line {
+		grid-column: 1 / -1;
+		margin: 0;
+	}
+	.dd-share-link {
+		min-width: 0;
+		padding: 4px 6px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-small);
+		background: var(--dd-surface);
+		color: inherit;
+		font: inherit;
+	}
+	/* On a phone the button may sit at the screen's edge, over the filter row: the note and the
+	   panel sit at the foot of the screen instead, inside the gutter, covering no filter. */
+	@media (max-width: 720px) {
+		.dd-share-said,
+		.dd-share-panel {
+			position: fixed;
+			inset-inline: 16px;
+			inset-block-start: auto;
+			inset-block-end: 16px;
+			width: auto;
+			max-width: none;
+		}
 	}
 	/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */
 	@media (max-width: 900px) {
@@ -2707,6 +2764,7 @@
 	}
 	/* Which way the number moved and how far, in ink: it is the line's news. What it moved from
 	   stays quiet beside it. */
+	.dd-number-way,
 	.dd-number-moved {
 		color: var(--dd-ink);
 		font-weight: 600;

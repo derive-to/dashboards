@@ -6,7 +6,7 @@ import {
 	type TileResult,
 	type TilesRequest,
 } from "@derive-to/dashboards-core";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useDashboards } from "./context";
 import { type TileSource, tileKeys } from "./tile-keys";
 import { createTileStore, type Flight, launch, RETRY } from "./tile-store";
@@ -57,16 +57,25 @@ function refreshNow(a: {
 	});
 }
 
-/** Each widget's answer to show, and which are still on their way. */
+/**
+ * The widgets whose answer shown is not the one for the filters picked now, because a sign-in
+ * layer turned away the request for them. A tile reads it here, so the dashboard's grid passes
+ * nothing new down to it.
+ */
+export const NotUpdatedContext = createContext<ReadonlySet<string>>(new Set());
+
+/** Each widget's answer to show, which are still on their way, and which are not updated. */
 function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof createTileStore>) {
 	const results = new Map<string, TileResult>();
 	const pending = new Set<string>();
+	const notUpdated = new Set<string>();
 	for (const [widgetId, key] of keys) {
 		const shown = store.shown(widgetId, key);
 		if (shown !== undefined) results.set(widgetId, shown);
 		if (!store.answered(key)) pending.add(widgetId);
+		if (store.notUpdated(widgetId, key)) notUpdated.add(widgetId);
 	}
-	return { results, pending };
+	return { results, pending, notUpdated };
 }
 
 /**
@@ -161,7 +170,8 @@ export function useTiles(a: {
 		};
 	}, [store]);
 	useRetry(store, again);
-	const { results, pending } = collect(keys, store);
+	const { results, pending, notUpdated } = collect(keys, store);
 	useStaleCheck(results, signature, a.onStale);
-	return { results, pending };
+	/** A sign-in layer turned away some tile's request: the viewer's session may have ended. */
+	return { results, pending, notUpdated, signedOut: store.signedOut() };
 }

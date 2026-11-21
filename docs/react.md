@@ -35,8 +35,9 @@ props:
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
+| `filterBar` | Options for the dashboard's filter bar: `{ shortcuts: false }` on a page with keys of its own, `{ pinned: 6 }`, and the rest in [Filters](filters.md#options). |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
-| `linkFor` | The link Share copies for a view; by default this page's address with the view. |
+| `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand; Escape, Close or a press outside closes it. |
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
@@ -275,10 +276,20 @@ before and the change. A number tile that reads the period before says how the n
 against it, under the number: which way (an arrow, and the word for a screen reader), by how
 much, from what, and over which period when it is the one just before ("↑ 14% from 3,189 in the
 13 weeks before"). An amount's change is said as a share of where it was, a rate's in points
-("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is too small to write, as the
-amount ("↑ 17 from 0"). The change as an exact amount is a pointer away and in the mark's name.
-A click on the line drills the period before. Its words are `messages.changeUp`, `changeDown`,
-`changePoints`, `beforeFrom`, `beforeWhen` and `beforeSame`.
+("↑ 2.2 pts from 41.8%"), and from nothing, or where the share is too small or too large to
+write, as the amount ("↑ 17 from 0"). A rate's change is to a tenth of a point, and a smaller
+move is written to the figures that show it ("↑ 0.01 pts"), never as "0 pts". The exact change
+is a pointer away and in the mark's name: an amount's as an amount ("+462"), a rate's in points
+too. Two floats that differ only past their twelfth figure did not move ("No change from 0.3").
+A value that is no number (NaN, an infinity), or a move past what a float holds, gets no arrow:
+the line says only what the value was ("Before: 5"), and nothing when that is no number either.
+The period is named only when it is the one just before: about as long as the answer's own and
+ending where that starts, or up to a day short for an answer that runs to now. A click on the
+line drills the period before. Its words are whole sentences a translator can reorder:
+`messages.changeSeen({ size, was, days })` is the line after its arrow, with the size set apart
+wherever the sentence puts it; `changeSaid({ way, size, exact, was, days })` is the same for a
+screen reader; `changeNone({ was, days })` is the line when nothing moved; `changeUp`,
+`changeDown` and `changePoints` are the words inside them.
 
 ### 2. Place the parts
 
@@ -379,7 +390,8 @@ Helpers for that, all from `derive-dashboards/react`:
   to draw it grey and last.
 - `formatInstantAt(text, grain, locale, timeZone)` names the bucket an instant starts, at its
   grain, in a zone: "Nov 9" for a day or week, "Jul 2026" for a month, a date and clock time
-  for an hour.
+  for an hour. It reads text time as core does (`parseTextTime`); a text core refuses
+  ("2026-02-30") comes back as it was sent, as does `formatInstant`'s.
 - A renderer's props carry `timeZone`, the zone its answer's days are cut in. Pass the props as
   `formatCell`'s format and an instant, and an hour's bucket, are written in that zone, as the
   tile's drill writes them: "Mar 11, 2026, 8:00 AM". The hour a clock change repeats says which
@@ -930,15 +942,16 @@ const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: t
 ```
 
 The chart functions, called on their own, check their input before they read it and refuse what
-they cannot draw with a `ChartInputError`, whose `field` names the input to fix: a list that is
-not a list (`rows`), a measure left out (`measure`), a grain they do not know (`x.grain`), a
-`focus` key that names no series (`focus[0]`), a `timeBuckets` series key no row has
-(`series.signups`), a grid with more or fewer rows of values than rows
-(`values`), a size that is not a number of pixels above zero (`width`), more or fewer values than
-buckets, buckets out of order, numbers sent as text, an infinity, a currency that is no ISO 4217
-code (`currency`, in any case) and a locale that is not one (`locale`). `renderSvg` refuses a
-scene of no size the same way. Pass numbers or null (NaN is drawn as no value), and buckets in
-time order.
+they cannot draw with a `ChartInputError` (code `CHART_INPUT`), whose `field` names the input to
+fix: a list that is not a list (`rows`), a measure left out (`measure`), a grain they do not know
+(`x.grain`), a `focus` key that names no series (`focus[0]`), two series with one key
+(`series[1].key`), a `timeBuckets` series key no row has (`series.signups`), a grid with more or
+fewer rows of values than rows (`values`), a size that is not a number of pixels above zero
+(`width`), more or fewer values than buckets, buckets out of order, text that is no number, an
+infinity, a currency that is no ISO 4217 code (`currency`, in any case) and a locale that is not
+one (`locale`). `renderSvg` refuses a scene of no size the same way. Pass numbers, decimal text
+as a driver sends a numeric (`"31900.50"`, drawn as its number and written with every digit by a
+`measure`), or null (NaN is drawn as no value), and buckets in time order.
 
 ## Export
 
@@ -1141,11 +1154,16 @@ do about it:
 - **Something in front of the handler turned the viewer away** (a 401 or a 403 with no handler
   behind it, which is what a session that ended while the page was open looks like): "Your
   session may have ended. Sign in again, then reload." (`messages.dashboardSignedOut`). Most
-  sign-in layers do not answer 401: they redirect to a sign-in page, which the browser follows.
-  An answer that was redirected, or that is a web page, where the handler was asked is read the
-  same way, and says the same. A dashboard already on screen keeps what it last loaded and says
+  sign-in layers do not answer 401: they redirect to a sign-in page. The client asks without
+  following redirects and follows one once to see whose answer is behind it, so a redirect to a
+  sign-in page on the same origin or on another (Okta, Auth0, a cloud's access proxy), or a web
+  page answered with success (2xx) where the handler was asked, is read the same way, and says
+  the same. The handler's own answer behind a redirect (a trailing slash) is read as usual. A
+  web page answered with an error status (a proxy's 503 page) keeps its status and its retry
+  advice. A dashboard already on screen keeps what it last loaded and says
   "Your session may have ended. Showing what was last loaded; sign in again, then reload to
-  update it." (`messages.dashboardSignedOutShown`); it does not ask again on a timer.
+  update it." (`messages.dashboardSignedOutShown`), also when only its tiles were turned away
+  (a pick after the session ended); it does not ask again on a timer.
 - **Nothing is mounted where the page asks** (a 404, or any other refusal, with no handler
   behind it): "This page is not set up to load it. The browser's console says why."
   (`messages.dashboardSetup`), and no "Try again", which could never pass.
@@ -1163,7 +1181,10 @@ restoring a version, saving or reviewing a draft, previewing a tile, the tiles' 
 a drill. There the page says the same viewer's words: to sign in again, that the server is
 busy or failed, or, where the request never arrived, "Can't reach the server. Try again."
 (`messages.serverUnreachable`). A tile whose answer a sign-in layer turned away says "Your
-session may have ended. Sign in again, then reload." with its "Try again". To send a signed-out viewer to
+session may have ended. Sign in again, then reload." with its "Try again"; one that still shows
+its answer to the filters picked before is dimmed and says "Not updated for these filters. Sign
+in again to see it." (`messages.tileNotUpdated`), until the viewer comes back to the page and
+it is asked for again. To send a signed-out viewer to
 your sign-in page yourself, give the client your own `fetch` and act on the 401 there:
 
 ```ts

@@ -1,8 +1,9 @@
-import type {
-	MetaResponse,
-	RefOf,
-	StoredFormulaNode,
-	StoredQuery,
+import {
+	type MetaResponse,
+	parseMemberId,
+	type RefOf,
+	type StoredFormulaNode,
+	type StoredQuery,
 } from "@derive-to/dashboards-core";
 
 export type Meta = MetaResponse;
@@ -29,10 +30,11 @@ function joinedLabel(meta: Meta, own: Source | undefined, name: string, field: s
  * member the viewer's meta does not have keeps its id, so nothing is hidden.
  */
 export function labelOf(meta: Meta, member: string): string {
-	const [from = "", join = "", field] = member.split(".");
-	const own = sourceIn(meta, from);
-	if (field === undefined) return memberIn(own, member)?.label ?? member;
-	return joinedLabel(meta, own, join, field) ?? member;
+	const ref = parseMemberId(member);
+	if (ref === undefined) return member;
+	const own = sourceIn(meta, ref.source);
+	if (ref.join === undefined) return memberIn(own, member)?.label ?? member;
+	return joinedLabel(meta, own, ref.join, ref.name) ?? member;
 }
 
 /**

@@ -72,8 +72,8 @@ describe("a Breakdown of the change", () => {
 		expect(values()).toEqual([
 			"7.6%, was 12%, −4.1 pts",
 			"28%, was 25%, +3.2 pts",
-			// Under a twentieth of a point is no change to speak of, and has no sign.
-			"25%, was 25%, 0 pts",
+			// A move under a twentieth of a point is written to the figures that show it.
+			"25%, was 25%, +0.04 pts",
 		]);
 		expect(screen.getByText("vs 25%, −0.5 pts")).toBeTruthy();
 		cleanup();

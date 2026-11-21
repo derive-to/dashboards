@@ -65,7 +65,12 @@ describe("every schema of input", () => {
 			guardedMapsIn(schema, MAP_GUARD)
 				.filter(({ map }) => {
 					const parsed = map.safeParse(JSON.parse(`{${JSON.stringify(reserved)}: null}`));
-					return parsed.success || !parsed.error.issues.some((i) => i.path[0] === reserved);
+					// The issue at the key says why, not zod's "Invalid key in record".
+					const why = `"${reserved}" is reserved and cannot be a key; pick another name.`;
+					return (
+						parsed.success ||
+						!parsed.error.issues.some((i) => i.path[0] === reserved && i.message === why)
+					);
 				})
 				.map(() => name),
 		);

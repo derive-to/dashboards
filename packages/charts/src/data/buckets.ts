@@ -1,6 +1,6 @@
 import { textMillis } from "@derive-to/dashboards-core";
 import { wallInstants } from "../scale/calendar";
-import { drawable } from "./clean";
+import { drawable, readValues } from "./clean";
 import { ChartInputError } from "./input-error";
 import type { Bucket, Grain, Measure, TimeTable, TimeX } from "./types";
 
@@ -112,8 +112,10 @@ function tableOf<R>(x: TimeX, given: Rows<R>, inZone: InZone): TimeTable {
 						key,
 						label: measure.label,
 						measure,
-						values: rowOf.map((i) =>
-							drawable(field(i === undefined ? {} : given.rows[i], key), `rows[#].${key}`, i),
+						...readValues(
+							rowOf.map((i) => field(i === undefined ? {} : given.rows[i], key)),
+							(value, place) => drawable(value, `rows[#].${key}`, rowOf[place]),
+							{ measure },
 						),
 					},
 		),

@@ -5,6 +5,7 @@ import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import type { DraftEditor } from "./draft";
 import { EditButton } from "./Editing";
+import { ShareButton } from "./Share";
 
 /** The title: words to read, or while editing a field to rename the dashboard in place. */
 function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boolean }) {
@@ -46,44 +47,6 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 				if (event.key === "Escape") setTyped(undefined);
 			}}
 		/>
-	);
-}
-
-/** Share: copies a link to this dashboard with its tab and filters, and says so. */
-function ShareButton({ link }: { link: () => string }) {
-	const { messages } = useDashboards();
-	const [said, setSaid] = useState<string>();
-	// "Link copied" goes after a few seconds; a link to copy by hand stays until the next press.
-	useEffect(() => {
-		if (said !== messages.linkCopied) return;
-		const wait = setTimeout(() => {
-			setSaid(undefined);
-		}, 4000);
-		return () => {
-			clearTimeout(wait);
-		};
-	}, [said, messages.linkCopied]);
-	const share = async () => {
-		const url = link();
-		try {
-			await navigator.clipboard.writeText(url);
-			setSaid(messages.linkCopied);
-		} catch {
-			// Without clipboard access, the link is shown to copy by hand.
-			setSaid(url);
-		}
-	};
-	// What it says hangs from the button, over the page: said in the header's own flow, it pushed
-	// the buttons beside it along as it came and went.
-	return (
-		<span className="dd-share">
-			<button type="button" className="dd-button dd-quiet" onClick={() => void share()}>
-				{messages.share}
-			</button>
-			<span className="dd-share-said" role="status">
-				{said ?? ""}
-			</span>
-		</span>
 	);
 }
 

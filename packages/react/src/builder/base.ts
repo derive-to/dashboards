@@ -1,9 +1,10 @@
-import type {
-	DateRange,
-	EntryId,
-	StoredFormulaNode,
-	StoredQuery,
-	Widget,
+import {
+	type DateRange,
+	type EntryId,
+	parseMemberId,
+	type StoredFormulaNode,
+	type StoredQuery,
+	type Widget,
 } from "@derive-to/dashboards-core";
 import { type Display, keepsOthers, pruned } from "./display";
 import { fittingTitle, type Meta, sourceIn } from "./labels";
@@ -69,7 +70,8 @@ export function keptAside(state: BuilderState): Kept {
 
 export type Kept = { display: boolean; queries: readonly string[]; fields: readonly string[] };
 
-export const lastPart = (member: string) => member.split(".").at(-1) ?? member;
+/** A member id's field name, for a fresh entry id. */
+export const lastPart = (member: string) => parseMemberId(member)?.name ?? member;
 
 /** Every entry id in the query, so a new one never repeats one. */
 function ids(query: StoredQuery | undefined): Set<string> {

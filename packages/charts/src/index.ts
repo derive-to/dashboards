@@ -38,6 +38,8 @@ export { type GridData, type GridOptions, gridChart } from "./kinds/grid";
 export { type HistogramOptions, histogramChart } from "./kinds/histogram";
 export { type LineOptions, lineChart } from "./kinds/line";
 export { type MultiplesOptions, multiplesChart } from "./kinds/multiples";
+// What a row of a chart of rows measures, for another kit that draws rows beside these.
+export { ROW as ROW_SIZES } from "./kinds/row-chart";
 export {
 	type ScatterNamed,
 	type ScatterOptions,

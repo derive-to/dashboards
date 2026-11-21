@@ -15,7 +15,7 @@ import {
 export type Display = Readonly<Record<string, unknown>>;
 
 /** How an option is set: one entry, several entries, on or off, or a line of text. */
-export type Shape = "entry" | "entries" | "boolean" | "text";
+type Shape = "entry" | "entries" | "boolean" | "text";
 
 /** The entries an option may name: the query's values (measures and calcs), or any entry. */
 type Names = "values" | "any";
@@ -64,7 +64,7 @@ export const hasOwnOptions = (kind: string) =>
 export type Offer = { name: string; shape: Shape; entries: readonly EntryId[] };
 
 /** The options a kind takes that the builder edits: its own first, then the two every kind has. */
-export function editedOptions(kind: string): readonly string[] {
+function editedOptions(kind: string): readonly string[] {
 	const own = Object.entries(DISPLAY_OPTIONS).find(([name]) => name === kind)?.[1] ?? {};
 	const mine = Object.keys(own).filter(
 		(name) => Object.hasOwn(RULES, name) && !SHARED.includes(name),

@@ -1,5 +1,5 @@
 import { EngineError } from "../error/refusal";
-import { tenantKeys, untiedSource } from "../model/defaults";
+import { missingTenantKey, untiedSource } from "../model/defaults";
 import type { WireQuery } from "../query/types";
 import { requestInstant, resolveRange, type Span } from "../time/range";
 import { isZone } from "../time/temporal";
@@ -14,8 +14,7 @@ export function check(input: EngineInput): void {
 			"PLAN_ASSERTION",
 			`"${untied}" is not tied to the model's tenant keys, so no query reads the model. Check it with defineModel.`,
 		);
-	const values = principalTenant(input.principal);
-	const missing = tenantKeys(input.model).find((key) => (values[key] ?? "") === "");
+	const missing = missingTenantKey(input.model, principalTenant(input.principal));
 	if (missing !== undefined) {
 		throw new EngineError(
 			"TENANT_MISSING",

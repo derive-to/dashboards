@@ -40,7 +40,7 @@ export type GridOptions = Header & {
 /** A heatmap of one measure by two fields. */
 export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
 	checkInput({ what: "grid", data: given }, options, env, ["measure"]);
-	const clean = cleaned(given);
+	const clean = cleaned(given, options.measure);
 	const data = options.time === undefined ? clean : fitTimeGrid(clean, options.time, env);
 	if (env.sizing === true) {
 		// The rows it would draw are those its columns leave cells for, so it is asked of the

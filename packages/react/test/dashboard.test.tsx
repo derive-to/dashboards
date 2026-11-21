@@ -6,6 +6,20 @@ import { fakeClient } from "./fake";
 
 afterEach(cleanup);
 
+describe("<Dashboard filterBar>", () => {
+	it("hands its filter bar the host's options, with no wrapper to write: the bar's keys turned off", async () => {
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Dashboard id="default:acme" filterBar={{ shortcuts: false }} />
+			</DashboardsProvider>,
+		);
+		const filter = await screen.findByRole("button", { name: /^Filter(,|$)/u });
+		expect(filter.getAttribute("aria-keyshortcuts")).toBeNull();
+		fireEvent.keyDown(document.body, { key: "f" });
+		expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull();
+	});
+});
+
 describe("<Dashboard>", () => {
 	it("draws each tile's answer, a refusal on its own tile, and sends picks", async () => {
 		const calls: TilesRequest[] = [];

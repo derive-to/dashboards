@@ -3,6 +3,16 @@ import type { IncomingMessage } from "node:http";
 /** A Node request, with what Express adds to one when it is Express's. */
 export type NodeRequest = IncomingMessage & { originalUrl?: string; body?: unknown };
 
+/** The Node request each fetch `Request` was built from, for as long as the `Request` lives. */
+const BUILT_FROM = new WeakMap<Request, NodeRequest>();
+
+/**
+ * The Node request a fetch `Request` was built from; none for a `Request` this handler did not
+ * build. An app that signs its users in with middleware (`req.user`, `req.session`) reads them
+ * here in its `viewer(request)`, instead of checking the session a second time from the cookie.
+ */
+export const nodeRequest = (request: Request): NodeRequest | undefined => BUILT_FROM.get(request);
+
 /** Methods whose requests carry no body. */
 const BODILESS = new Set(["GET", "HEAD"]);
 
@@ -98,11 +108,13 @@ export function toRequest(
 	const headers = headersOf(req.rawHeaders);
 	const body = bodyOf(req, headers);
 	const url = `${originOf(req, how.trustProxy)}${req.originalUrl ?? req.url ?? "/"}`;
-	return new Request(url, {
+	const request = new Request(url, {
 		method: req.method ?? "GET",
 		headers,
 		signal: how.signal,
 		// A streamed body needs `duplex`; it is sent once, as the handler reads it.
 		...(body === undefined ? {} : { body, duplex: "half" as const }),
 	});
+	BUILT_FROM.set(request, req);
+	return request;
 }

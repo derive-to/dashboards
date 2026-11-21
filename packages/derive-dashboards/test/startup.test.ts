@@ -90,6 +90,20 @@ describe("starting the server", () => {
 		expect(start(withAlso(["task.nope"]))).toThrow(
 			/The dashboard "tasks" has filters to fix: controls\.0\.also\.0: "task\.nope" is not a field of the model\./u,
 		);
+		// A typo is offered the field it meant: the host wrote the model.
+		expect(start(withAlso(["task.statsu"]))).toThrow(
+			/controls\.0\.also\.0: "task\.statsu" is not a field of the model\. Did you mean "task\.status"\?/u,
+		);
+		// What every object inherits is not a field, as a field or as a source.
+		for (const inherited of ["task.toString", "task.__proto__", "constructor.status"])
+			expect(start(withAlso([inherited]))).toThrow(
+				expect.objectContaining({
+					code: "DOCUMENT_INVALID",
+					issues: [
+						expect.objectContaining({ code: "CONTROL_FIELD", path: ["controls", 0, "also", 0] }),
+					],
+				}),
+			);
 		// A second field on the source its own field is on would never be used.
 		expect(start(withAlso(["task.status"]))).toThrow(
 			/controls\.0\.also\.0: "task\.status" is on "task", which "task\.status" already covers/u,

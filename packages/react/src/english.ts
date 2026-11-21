@@ -1,6 +1,7 @@
 import { ENGLISH_BUILDER } from "./builder/words";
 import { ENGLISH_DRILL } from "./drill/words";
 import { relativeLabel } from "./filters/days";
+import { ENGLISH_CELL } from "./format";
 import type { ChartKind, Messages } from "./messages";
 import { ENGLISH_REVIEW } from "./review-words";
 
@@ -19,10 +20,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,
-	other: "Other",
-	total: "Total",
-	empty: "None",
-	noValue: "–",
+	...ENGLISH_CELL,
 	sortBy: (column) => `Sort by ${column}`,
 	showMoreRows: (more, of) => `Show ${more} more of ${of} rows`,
 	showFirstRows: (first) => `Show the first ${first} rows only`,
@@ -45,6 +43,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",
 	dashboardSignedOutShown:
 		"Your session may have ended. Showing what was last loaded; sign in again, then reload to update it.",
+	tileNotUpdated: "Not updated for these filters. Sign in again to see it.",
+	shareCopyByHand: "Copy this link to share this view.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",
 	rowsFailed: "These rows could not be loaded.",
 	rows: "Rows",

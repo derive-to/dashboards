@@ -1,10 +1,6 @@
 import { ENGLISH, type HoverItem, type HoverStop, type Words } from "@derive-to/dashboards-charts";
 import { sharedDisplay } from "@derive-to/dashboards-core";
-import {
-	ENGLISH as DASHBOARD_WORDS,
-	type Messages,
-	type TileRendererProps,
-} from "@derive-to/dashboards-react";
+import type { Messages, TileRendererProps } from "@derive-to/dashboards-react";
 import { useMemo } from "react";
 import { Chart } from "./Chart";
 import type { Planner } from "./plan-of";
@@ -125,7 +121,8 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 			fit={fits(props, plan)}
 			markKeys={false}
 			{...(messages.chartTablePages === undefined ? {} : { tablePages: messages.chartTablePages })}
-			noPlot={messages.chartTooSmall ?? DASHBOARD_WORDS.chartTooSmall}
+			// The provider fills every word a host leaves out, so a tile brings none of the catalog.
+			{...(messages.chartTooSmall === undefined ? {} : { noPlot: messages.chartTooSmall })}
 			words={words}
 			caption={messages.chartTable({ title: widget.title, kind: plan.drew, points: plan.points })}
 			// Known gap: the dashboards have one word for a number with no value, the table's

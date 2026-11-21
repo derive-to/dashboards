@@ -68,6 +68,13 @@ export type Messages = ReviewMessages &
 		 * It does not update until the viewer signs in again.
 		 */
 		dashboardSignedOutShown: string;
+		/**
+		 * On a tile that still shows its answer to the filters picked before, because a sign-in
+		 * layer turned away its request for the filters picked now.
+		 */
+		tileNotUpdated: string;
+		/** Share, where the clipboard is refused: the line over the link to copy by hand. */
+		shareCopyByHand: string;
 		/** A dashboard this viewer cannot find: never published, removed, or not shared with them. */
 		dashboardMissing: string;
 		rowsFailed: string;

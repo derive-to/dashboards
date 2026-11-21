@@ -7,13 +7,28 @@ import {
 } from "@derive-to/dashboards-core";
 import { isNumberValue } from "./columns";
 import { formatBucket, formatInstant } from "./format-time";
-import { type CellFormat, ENGLISH, type Messages } from "./messages";
+import type { CellFormat, Messages } from "./messages";
 
 // A cell as text for a person. Numbers are written by core's one writer of numbers, as the
 // charts write theirs; this picks what kind of cell it is and its words for nothing and marks.
 
 /** The kit's number writer for each locale, made once: a table writes every cell by one. */
 export const writerIn = numberWriters();
+
+/**
+ * The words a cell is written with: a gap, Other, a total, a group with none, true and false.
+ * `formatCell`'s default and part of `ENGLISH`, held apart so a chart tile brings these words,
+ * not the whole catalog.
+ */
+export const ENGLISH_CELL = {
+	other: "Other",
+	total: "Total",
+	empty: "None",
+	noValue: "–",
+	drillNone: (field: string) => `No ${field.toLowerCase()}`,
+	drillYes: "Yes",
+	drillNo: "No",
+} satisfies Partial<Messages>;
 
 /**
  * A number for drawing. Exact values stay strings everywhere else; a chart needs a number
@@ -58,7 +73,7 @@ export function formatCell(
 	column?: Partial<Shape>,
 	format: CellFormat = {},
 ): string {
-	const { locale, messages = ENGLISH } = format;
+	const { locale, messages = ENGLISH_CELL } = format;
 	if (cell === null) return messages.noValue;
 	if (isMark(cell)) return cell.mark === "all" ? messages.total : messages.other;
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;

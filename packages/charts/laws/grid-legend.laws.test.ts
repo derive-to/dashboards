@@ -40,7 +40,8 @@ function legendOf(scene: Scene) {
 
 /** The ends the shade runs between: the range given when both its ends are finite, else the data's own. */
 function endsOf(data: GridData, range: GridOptions["range"]): [number, number] | undefined {
-	if (range?.every((end) => Number.isFinite(end))) return [Math.min(...range), Math.max(...range)];
+	if (range?.every((end) => Number.isFinite(end)) === true)
+		return [Math.min(...range), Math.max(...range)];
 	const all = data.values.flat().flatMap((value) => {
 		const kept = settled(value);
 		return kept === null ? [] : [kept];

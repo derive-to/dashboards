@@ -5,10 +5,9 @@ import { deriveDashboards, nodePostgres } from "derive-dashboards";
 import { foldFunctionSql } from "derive-dashboards/core/engine";
 import type { Pool } from "pg";
 import { PEOPLE } from "../src/app.ts";
-import { OVERVIEW } from "../src/dashboards.ts";
+import { DASHBOARDS, OVERVIEW } from "../src/dashboards.ts";
 import { acmeModel } from "../src/model.ts";
 import { SCHEMA } from "../src/seed.ts";
-import { TRIAGE } from "../src/triage.ts";
 
 /** The indexes a host would add for this workload, beside the primary keys. */
 const INDEXES = [
@@ -67,7 +66,7 @@ export function serve(pool: Pool, now: Date) {
 					: viewer.roles?.includes("admin") === true,
 		},
 		connections: { main: connection },
-		dashboards: [OVERVIEW, TRIAGE],
+		dashboards: DASHBOARDS,
 		secret: "capacity-bench-sample-secret-not-for-production",
 		time: { timezone: "America/New_York" },
 		now: () => now,

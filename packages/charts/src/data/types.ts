@@ -15,6 +15,11 @@ export type Measure = {
 	tick: (value: number) => string;
 	/** The full form, for a label or a tooltip. */
 	text: (value: number) => string;
+	/**
+	 * The full form of a value given as decimal text (a driver's numeric), every digit kept.
+	 * Left out, such a value is written as its number.
+	 */
+	exact?: (digits: string) => string;
 	/** Counts: the axis steps in whole numbers. */
 	whole?: boolean;
 	/** False for a rate or an average: its values are never stacked or summed. */
