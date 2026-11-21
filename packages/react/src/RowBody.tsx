@@ -30,7 +30,9 @@ export function RowBody({ row }: { row: RowContent }): ReactNode {
 			)}
 			<span className="dd-lines-text">
 				<strong className="dd-lines-title">{row.title}</strong>
-				<span className="dd-lines-sub">{row.meta.join(" · ")}</span>
+				{row.meta.length === 0 ? null : (
+					<span className="dd-lines-sub">{row.meta.join(" · ")}</span>
+				)}
 			</span>
 			{row.value === undefined ? null : (
 				<span

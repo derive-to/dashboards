@@ -612,8 +612,25 @@ The pieces `<Dashboard>` uses are exported too: `EditBar`, `ReviewPanel`, `Histo
 a table's bars, shading and closer rows, a list row's parts and link, a bar's mark to read
 against, an area's shares, small multiples' own scales, amounts in full, the tile's own dates
 and what it says with no data. It offers only the entries the server lets each option name,
-and drops an option whose entry is removed from the query or that a new kind does not take. A
-widget's colours, a table's comparisons and a host's own `display` keys are kept as they are.
+and drops an option whose entry is removed from the query or that a new kind does not take:
+colours go with a change to a kind that draws none, and a table's comparisons with a change to
+any other kind, or where the server would refuse them. So the widget it saves, copied as JSON
+into a dashboard in code, starts. A host's own `display` keys are kept as they are, and a
+host's own kind keeps every option but the ones the builder edits for other kinds.
+
+An editor of your own reads the same rules, from `derive-dashboards/core`, so it never restates
+them:
+
+| Export | What it says |
+| --- | --- |
+| `displayOptionsOf(kind)` | A kind's options and each one's type (`"boolean"`, `"text"`, `"texts"`, `"colors"`, `"comparisons"`). A kind the library does not draw, a misspelt one among them, has only the shared options: check the kind against `DISPLAY_OPTIONS` first. |
+| `SHARED_OPTIONS` | The names of the options every kind takes. |
+| `namesValues(kind, option)` | Whether an option names a measure or a calc of the widget's query. |
+| `entryNamed(query, name)`, `entriesNamed(query, value)` | The entry a name means, and the entries an option's value names, read as the tiles and the server read them: an entry's own id first, else the id its column has in an answer. |
+| `comparisonsByQuery(query, comparisons)` | Whether a table's query takes comparisons at all, and which of them it refuses. |
+| `refusedDisplayOptions(widget)` | The options that name what is no value of the widget's query. |
+| `TITLE_MOST` | The most characters a dashboard's, a widget's or a tab's title holds. |
+| `signOf(column)` | The `Intl.NumberFormat` sign option a column's numbers are written with, for a number writer of your own. |
 
 ## Lists
 
@@ -725,8 +742,10 @@ percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two
 that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
-its sign. A change (a calc that reads the period before, `signed` on its column) is written
-with its sign whatever it is a change of: +3.2%, +2.32, +$340.03, and nothing as 0.
+its sign. A change (a calc that reads the period before) is written with its sign whatever it
+is a change of: +3.2%, +2.32, +$340.03, and nothing as 0. An answer's column says so as
+`signed: true`, beside its `format` and not inside it, so a column of your own writes a change
+with `formatCell(2.32, { ...column, signed: true }, props)`.
 `formatCell`, `formatTick` and `formatHeadline` follow both rules.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
 period before (a calc that reads `previous`) is written once, under the number: it is not
@@ -936,6 +955,11 @@ A grid (`gridChart`) reads its rows, its columns and a value for each pair, and 
 for each side:
 
 ```tsx
+import { gridChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
+
+const rate = measure("Save rate", { percent: true });
+const env = { width: 400, height: 240, measure: tableMeasure };
+
 const grid = gridChart(
 	{
 		rows: [{ label: "1" }, { label: "3" }],
@@ -948,6 +972,7 @@ const grid = gridChart(
 	{ measure: rate, rowTitle: "Length, months", columnTitle: "Discount, %" },
 	env,
 );
+const svg = renderSvg(grid);
 ```
 
 `rowTitle` stands over the rows' names and `columnTitle` on a line of its own over the columns',
@@ -1060,7 +1085,7 @@ The editor's tab strip and the widget builder's Options have words of their own,
 | `tabName`, `tabNameEmpty`, `tabNameTaken(title)` | The name field a tab becomes while it is renamed, and what it says of an empty name or of a name another tab has. |
 | `tabOptions(title)` | The name of the menu button on each tab. |
 | `renameTab`, `moveTabLeft`, `moveTabRight`, `removeTab` | The menu's items. |
-| `removeTabAsk(title, tiles)`, `lastTab` | The question before a tab and its tiles are removed, and why the only tab cannot be. |
+| `removeTabAsk(title, tiles)`, `removeTabYes`, `lastTab` | The question before a tab and its tiles are removed, what the Remove item reads while it asks ("Yes, remove"), and why the only tab cannot be. |
 | `optionNames`, `optionHelp` | A short name and a line of help for each display option the builder sets, by the option's name (`{ secondary: "Second figure" }`). Give only the ones you translate: the rest stay English. |
 | `optionAutomatic`, `optionNone` | A one-entry option's first choice: the tile picks for itself, or shows nothing there. |
 | `nothingToSet` | Said for a kind with no option of its own. |
