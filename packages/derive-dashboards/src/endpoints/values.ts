@@ -38,8 +38,8 @@ function valuesQuery(
 		],
 		...(filters.length === 0 ? {} : { filters: { all: filters } }),
 		order: [
-			...(shown === undefined ? [] : [{ by: "d2", dir: "asc" as const }]),
-			{ by: "d1", dir: "asc" },
+			...(shown === undefined ? [] : [{ by: "d2" as const, dir: "asc" as const }]),
+			{ by: "d1" as const, dir: "asc" as const },
 		],
 		limit: limit + 1,
 	};
