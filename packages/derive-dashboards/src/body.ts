@@ -85,7 +85,17 @@ export const bodies = {
 	}),
 	query: strict({ query: wireQuerySchema }),
 	queryBatch: strict({ queries: z.array(wireQuerySchema).min(1).max(50) }),
-	queryRecords: strict({ query: wireQuerySchema, ...page }),
+	queryRecords: strict({
+		query: wireQuerySchema,
+		...page,
+		/** The order to page in, by the source's dimensions; the source's key breaks every tie. */
+		order: z
+			.array(z.tuple([z.string().min(1).max(200), z.enum(["asc", "desc"])]).readonly())
+			.min(1)
+			.max(4)
+			.readonly()
+			.exactOptional(),
+	}),
 	list: strict({}),
 	newDashboard: strict({
 		title: z.string().min(1).max(500),
