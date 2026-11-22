@@ -57,6 +57,7 @@ export type Part =
 	| "settled"
 	| "open"
 	| "cell"
+	| "best"
 	// Words beside marks.
 	| "name"
 	| "value"

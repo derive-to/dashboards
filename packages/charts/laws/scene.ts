@@ -13,7 +13,7 @@ export const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
 	nodes.flatMap((node) => (node.kind === "group" ? flat(node.children) : [node]));
 
 /** The box of a path made of moves, lines and curves: every point its numbers name. */
-function pathBounds(d: string): Bounds[] {
+export function pathBounds(d: string): Bounds[] {
 	const points = runsOf(d).flatMap((run) => run.every);
 	if (points.length === 0) return [];
 	const xs = points.map((p) => p.x);

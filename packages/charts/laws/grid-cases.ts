@@ -54,3 +54,26 @@ export const grids = fc
 		const options: GridOptions = { ...header, ...rest, ...sizes };
 		return { data, env, options };
 	});
+
+/**
+ * The one cell of a grid that holds its best value, by its row's and its column's place: the
+ * highest, or the lowest where the measure is better down. None when another cell holds the
+ * same value, or the grid has one cell: worked out by sorting, apart from the chart's own way.
+ */
+export function bestIn(
+	data: GridData<Value>,
+	better: "up" | "down" | undefined,
+): { row: number; column: number } | undefined {
+	const cells = data.values.flatMap((row, r) =>
+		row.slice(0, data.columns.length).flatMap((value, c) => {
+			const kept = r < data.rows.length ? settled(value) : null;
+			return kept === null ? [] : [{ row: r, column: c, value: kept }];
+		}),
+	);
+	const ranked = cells.toSorted((a, b) =>
+		better === "down" ? a.value - b.value : b.value - a.value,
+	);
+	const [first, second] = ranked;
+	if (first === undefined || second === undefined || first.value === second.value) return undefined;
+	return { row: first.row, column: first.column };
+}

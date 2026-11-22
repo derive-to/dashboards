@@ -1,5 +1,6 @@
 import {
 	type DateRange,
+	displayOf,
 	type EntryId,
 	parseMemberId,
 	type StoredFormulaNode,
@@ -124,17 +125,21 @@ function fitDisplay(before: StoredQuery | undefined, given: BuilderState): Build
 
 /**
  * Whether a widget asks for its whole beside its buckets (`time.whole`): a number over time,
- * whose headline is the whole range's and never a bucket's.
+ * whose headline is the whole range's and never a bucket's, and a table over time that draws
+ * each row's buckets as a small chart (`display.trend`), whose rows are the whole's.
  */
-const wantsWhole = (kind: string, time: NonNullable<StoredQuery["time"]>) =>
-	kind === "number" && time.grain !== undefined;
+function wantsWhole(state: BuilderState, time: NonNullable<StoredQuery["time"]>): boolean {
+	if (time.grain === undefined) return false;
+	if (state.kind === "number") return true;
+	return state.kind === "table" && (displayOf("table", state.display).trend ?? []).length > 0;
+}
 
-/** The state with its query's time asking for its whole exactly when its kind and grain want it. */
-function fitWhole(state: BuilderState): BuilderState {
+/** The state with its query's time asking for its whole exactly when its kind, grain and display want it. */
+export function fitWhole(state: BuilderState): BuilderState {
 	const query = state.query;
 	const time = query?.time;
 	if (query === undefined || time === undefined) return state;
-	const wants = wantsWhole(state.kind, time);
+	const wants = wantsWhole(state, time);
 	if ((time.whole === true) === wants) return state;
 	const { whole: _had, ...without } = time;
 	return { ...state, query: { ...query, time: wants ? { ...without, whole: true } : without } };

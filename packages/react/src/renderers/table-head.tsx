@@ -16,6 +16,14 @@ type HeadProps = {
 	/** Whether the table is drawn as cards: the header is then out of sight, kept for a screen reader, with nothing in it to click. */
 	cards: boolean;
 	messages: Messages;
+	/** The places of the whole and the part one bar draws (`display.parts`): each is keyed by the bar's colour for it. */
+	parts?: { whole: number; part: number } | undefined;
+};
+
+/** Which of a bar's two colours a column is drawn in, when it is the whole or the part of `display.parts`. */
+const keyOf = (parts: HeadProps["parts"], at: number) => {
+	if (parts?.whole === at) return "whole";
+	return parts?.part === at ? "part" : undefined;
 };
 
 /** A column's name as a button that sorts by it, with an arrow for the eye: `aria-sort` says the way to a screen reader. */
@@ -42,7 +50,7 @@ export function Head(props: HeadProps) {
 	return (
 		<thead role={cards ? "rowgroup" : undefined}>
 			<tr role={cards ? "row" : undefined}>
-				{columns.map((column) => {
+				{columns.map((column, at) => {
 					// Only the column sorted says so: a "not sorted" on every other header is noise to a screen reader.
 					const way = sorts && sort?.id === column.id ? sort.way : undefined;
 					return (
@@ -52,6 +60,7 @@ export function Head(props: HeadProps) {
 							role={cards ? "columnheader" : undefined}
 							data-numeric={isNumeric(column)}
 							data-long={column.label.length > LONG_NAME ? "true" : undefined}
+							data-key={keyOf(props.parts, at)}
 							aria-sort={way}
 						>
 							{sorts ? <SortButton {...props} column={column} /> : column.label}

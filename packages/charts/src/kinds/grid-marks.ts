@@ -1,8 +1,9 @@
 import { keyOf } from "../data/rows";
 import type { Env, Measure } from "../data/types";
-import type { Paint, SceneNode } from "../scene/types";
+import { pathRound } from "../scene/markup";
+import type { Box, Paint, SceneNode } from "../scene/types";
 import { fitOrNone, fitted, wholeOf } from "../text/measure";
-import { LINE, MARK, MUTED, SPACE, SURFACE, TEXT } from "../theme";
+import { INK, LINE, MARK, MUTED, SPACE, SURFACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
 import type { GridData } from "./grid-data";
 import { type Cell, type GridLayout, SIZE_ROOM } from "./grid-layout";
@@ -186,7 +187,7 @@ export const emptyNodes = (layout: GridLayout): SceneNode[] =>
 		y: box.y + MARK.hair / 2,
 		width: Math.max(0, box.width - MARK.hair),
 		height: Math.max(0, box.height - MARK.hair),
-		radius: MARK.round,
+		radius: layout.radius,
 		fill: SURFACE,
 		stroke: MUTED,
 		strokeWidth: MARK.hair,
@@ -225,7 +226,14 @@ export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
 	const { write } = at.layout;
 	return [
-		{ kind: "rect", part: "cell", key: cell.key, ...box, radius: MARK.round, ...fillOf(cell, at) },
+		{
+			kind: "rect",
+			part: "cell",
+			key: cell.key,
+			...box,
+			radius: at.layout.radius,
+			...fillOf(cell, at),
+		},
 		...(write === undefined
 			? []
 			: [
@@ -240,5 +248,58 @@ export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 						baseline: "middle" as const,
 					},
 				]),
+	];
+}
+
+/** How thick the best cell's outline is. */
+export const OUTLINE = 1.5;
+
+/** How far short of a corner a curve's handles stop, as a share of the radius: a quarter of a circle, near enough. */
+const HANDLE = 0.4477;
+
+/**
+ * A box with rounded corners as a path of lines and curves: an outline has no fill, which a
+ * rectangle must have. Every point it names is inside the box.
+ */
+export function roundedPath(box: Box, radius: number): string {
+	const r = Math.max(0, Math.min(radius, box.width / 2, box.height / 2));
+	const k = r * HANDLE;
+	const [left, top, right, bottom] = [box.x, box.y, box.x + box.width, box.y + box.height];
+	const at = (x: number, y: number) => `${pathRound(x)},${pathRound(y)}`;
+	return [
+		`M${at(left + r, top)}L${at(right - r, top)}`,
+		`C${at(right - k, top)} ${at(right, top + k)} ${at(right, top + r)}L${at(right, bottom - r)}`,
+		`C${at(right, bottom - k)} ${at(right - k, bottom)} ${at(right - r, bottom)}L${at(left + r, bottom)}`,
+		`C${at(left + k, bottom)} ${at(left, bottom - k)} ${at(left, bottom - r)}L${at(left, top + r)}`,
+		`C${at(left, top + k)} ${at(left + k, top)} ${at(left + r, top)}Z`,
+	].join("");
+}
+
+/**
+ * The outline of the one cell that holds the best value (`bestOf`), in ink, just inside the
+ * cell's own edge so it never runs past the picture: the cell a reader looks for is found
+ * without reading every number. It is no mark of the cell's own, so it has no key: a pointer
+ * finds the cell, not its outline. Nothing when no one cell is best, or it is not among the
+ * rows drawn.
+ */
+export function bestNodes(at: GridAt): SceneNode[] {
+	const { best, radius } = at.layout;
+	if (best === undefined) return [];
+	const { box } = best;
+	const inset = OUTLINE / 2;
+	const within = {
+		x: box.x + inset,
+		y: box.y + inset,
+		width: Math.max(0, box.width - OUTLINE),
+		height: Math.max(0, box.height - OUTLINE),
+	};
+	return [
+		{
+			kind: "path",
+			part: "best",
+			d: roundedPath(within, radius - inset),
+			stroke: INK,
+			strokeWidth: OUTLINE,
+		},
 	];
 }

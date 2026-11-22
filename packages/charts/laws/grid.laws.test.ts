@@ -1,11 +1,19 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type GridData, gridChart, keyOf, pairKey, type Scene, type Value } from "../src/index";
+import {
+	type GridData,
+	gridChart,
+	keyOf,
+	pairKey,
+	type Scene,
+	tableMeasure,
+	type Value,
+} from "../src/index";
 import { numbers, roomyEnvs, settled, unfinite } from "./arbitraries";
 import { cellsOffData, outlinesOff } from "./drawn-rows";
-import { grids } from "./grid-cases";
+import { bestIn, grids } from "./grid-cases";
 import { asRows, countsTheRest } from "./row-bars";
-import { noValueSaid, of, stopsOf } from "./scene";
+import { noValueSaid, of, pathBounds, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 
@@ -44,6 +52,32 @@ const rowsIn = (scene: Scene) =>
 		scene,
 		of(scene, "name", "text").map((name) => ({ key: name.key ?? "", y: name.y })),
 	);
+
+/** A grid of so many rows and columns, every cell with a value, drawn at the height it asks for. */
+function full(rows: number, columns: number, size: { width: number; height: number }): Scene {
+	const data = {
+		rows: Array.from({ length: rows }, (_v, r) => ({ label: `Row ${String(r)}` })),
+		columns: Array.from({ length: columns }, (_v, c) => ({ label: `C${String(c)}` })),
+		values: Array.from({ length: rows }, (_v, r) =>
+			Array.from({ length: columns }, (_w, c) => (r + 1) * (c + 1)),
+		),
+	};
+	const options = { measure: { label: "Value", tick: String, text: String } };
+	const env = { ...size, measure: tableMeasure, locale: "en-US" };
+	const asked = gridChart(data, options, env).natural ?? env.height;
+	return gridChart(data, options, { ...env, height: asked });
+}
+
+/**
+ * How a full grid's cells are parted: the room between its first two, and whether both sides of
+ * a cell are a tile's (36 pixels, less the room between two tiles).
+ */
+function partingIn(scene: Scene): { gap: number; tiles: boolean } {
+	const [first, beside] = of(scene, "cell", "rect");
+	if (first === undefined || beside === undefined) return { gap: 0, tiles: false };
+	const gap = beside.x - first.x - first.width;
+	return { gap: Math.round(gap * 1e6) / 1e6, tiles: Math.min(first.width, first.height) >= 33 };
+}
 
 describe("a grid chart", () => {
 	sceneLaws(
@@ -111,6 +145,61 @@ describe("a grid chart", () => {
 			}),
 		);
 	});
+
+	it("outlines the one cell that holds the best value, inside that cell, and none where two cells share it or its row is not drawn", () => {
+		fc.assert(
+			fc.property(grids, ({ data, env, options }) => {
+				const scene = gridChart(data(false), options, env);
+				const best = bestIn(data(true), options.measure.better);
+				const clean = data(true);
+				const key =
+					best === undefined
+						? undefined
+						: pairKey(
+								keyOf(clean.rows[best.row] ?? { label: "" }),
+								keyOf(clean.columns[best.column] ?? { label: "" }),
+							);
+				const cell = of(scene, "cell", "rect").find((drawn) => drawn.key === key);
+				const outlines = of(scene, "best", "path");
+				// One outline exactly when the best cell is drawn, and it lies within that cell.
+				expect(outlines).toHaveLength(cell === undefined ? 0 : 1);
+				const boxes = outlines.flatMap((outline) => pathBounds(outline.d));
+				const outside = boxes.filter(
+					(box) =>
+						cell === undefined ||
+						box.left < cell.x ||
+						box.top < cell.y ||
+						box.right > cell.x + cell.width ||
+						box.bottom > cell.y + cell.height,
+				);
+				expect(outside).toEqual([]);
+			}),
+		);
+	});
+
+	it("parts cells as large as tiles by more than a hair, and any smaller by a hair", () => {
+		// Every width with every count of rows and of columns, each cell with a value, at the height asked for.
+		const world = [160, 320, 480, 900].flatMap((width) =>
+			[2, 4, 7, 12].flatMap((rows) => [3, 5, 14].map((columns) => ({ width, rows, columns }))),
+		);
+		const gaps = world.map(({ width, rows, columns }) =>
+			partingIn(full(rows, columns, { width, height: 400 })),
+		);
+		expect(gaps).toEqual(gaps.map(({ tiles }) => ({ gap: tiles ? 3 : 1, tiles })));
+		expect(new Set(gaps.map(({ tiles }) => tiles)).size).toBe(2);
+	});
+
+	it.each([
+		[4, 49],
+		[5, 38.6],
+		[8, 29],
+	])(
+		"drawn at the height it asks for, a grid of %i rows draws cells %i tall: few rows are tiles, many are close",
+		(rows, tall) => {
+			const [cell] = of(full(rows, 5, { width: 480, height: 400 }), "cell", "rect");
+			expect(cell?.height).toBeCloseTo(tall, 6);
+		},
+	);
 
 	it("says how many cells had no value", () => {
 		fc.assert(

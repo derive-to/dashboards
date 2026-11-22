@@ -14,6 +14,7 @@ import {
 	cleared,
 	DEFAULT_RANGE,
 	defaultTime,
+	fitWhole,
 	freshId,
 	lastPart,
 	refersTo,
@@ -230,5 +231,7 @@ export function toggleDisplay(
 	change: { name: string; entry: EntryId; on: boolean },
 ): BuilderState {
 	const { dropped: _last, ...rest } = state;
-	return { ...rest, display: toggleEntry(displayIn(state), state.query, change) };
+	// A table's small charts are of the buckets beside its whole: ticking the first asks for the
+	// whole, and unticking the last drops it.
+	return fitWhole({ ...rest, display: toggleEntry(displayIn(state), state.query, change) });
 }

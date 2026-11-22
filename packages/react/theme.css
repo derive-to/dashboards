@@ -897,12 +897,24 @@
 	 * half the header rule's strength and washed under the pointer. Words keep to one line and
 	 * are cut with an ellipsis (a cut text's whole self is its title); numbers are never cut.
 	 */
+	/*
+	 * The width of a digit in the table's own weight, as a length every cell inherits. A total
+	 * row is set bolder, and a digit there is wider: room kept in the row's own `ch` would be
+	 * wider too, and what stands before it (a bar's track, a dot's scale) would not line up with
+	 * the rows above. Where a browser does not register it, it is each cell's own `ch`, as before.
+	 */
+	@property --dd-ch {
+		syntax: "<length>";
+		inherits: true;
+		initial-value: 0px;
+	}
 	.dd-table {
 		width: 100%;
 		border-collapse: separate;
 		border-spacing: 0;
 		font-size: 14px;
 		font-variant-numeric: tabular-nums;
+		--dd-ch: 1ch;
 	}
 	.dd-table th,
 	.dd-table td {
@@ -1067,8 +1079,140 @@
 	}
 	/* A digit is one `ch` wide; a percent sign or a currency sign is a little wider, so the room has some to spare. */
 	.dd-table-bar-value {
-		min-inline-size: calc((var(--dd-chars) + 0.75) * 1ch);
+		min-inline-size: calc((var(--dd-chars) + 0.75) * var(--dd-ch, 1ch));
 		text-align: end;
+	}
+	/*
+	 * A bar that says more than a length (a part inside its whole, a dot on a scale) is read
+	 * across its column, so its track takes the room the column has, between a least and a most.
+	 */
+	.dd-table-bar[data-form] {
+		display: flex;
+	}
+	.dd-table-bar[data-form] .dd-table-bar-track {
+		position: relative;
+		flex: 1 1 auto;
+		min-inline-size: 56px;
+		max-inline-size: 320px;
+		overflow: visible;
+	}
+	/*
+	 * A whole with its part inside it. The whole is as long as its value beside the column's
+	 * largest, in the tint a track is drawn in, and the part fills its own share of that length in
+	 * full colour. No track runs past the whole: the length is the whole's own.
+	 */
+	.dd-table-bar[data-form="parts"] .dd-table-bar-track {
+		block-size: 10px;
+		border-radius: 2px;
+		background: none;
+	}
+	.dd-table-bar[data-form="parts"] .dd-table-bar-track::before {
+		border-radius: 2px;
+		background: color-mix(in srgb, currentColor 30%, var(--dd-surface));
+	}
+	.dd-table-bar[data-form="parts"] .dd-table-bar-track::after {
+		content: "";
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		inline-size: calc(var(--dd-fill) * var(--dd-part, 0));
+		border-radius: 2px;
+		background: currentColor;
+	}
+	/*
+	 * A dot on a scale: a hairline as long as the scale, the dot where the row stands on it, and
+	 * a tick where the total does, so each row is read against all of them. For a rate or an
+	 * average, which is a place on a scale and no length.
+	 */
+	.dd-table-bar[data-form="dot"] .dd-table-bar-track {
+		block-size: 14px;
+		margin-inline: 4px;
+		border-radius: 0;
+		background: linear-gradient(var(--dd-line), var(--dd-line)) center / 100% 1px no-repeat;
+	}
+	.dd-table-bar[data-form="dot"] .dd-table-bar-track::before {
+		position: absolute;
+		inset-block-start: 50%;
+		inset-inline-start: var(--dd-fill);
+		inline-size: 8px;
+		block-size: 8px;
+		margin-block-start: -4px;
+		margin-inline-start: -4px;
+		border-radius: 50%;
+	}
+	/* The total has no dot of its own: it is the tick. */
+	.dd-table-bar[data-form="dot"][data-total] .dd-table-bar-track::before {
+		display: none;
+	}
+	.dd-table-bar[data-form="dot"][data-against] .dd-table-bar-track::after {
+		content: "";
+		position: absolute;
+		inset-block: 1px;
+		inset-inline-start: var(--dd-against);
+		inline-size: 1px;
+		background: var(--dd-muted);
+	}
+	/* What a value cell holds beside its number: the small chart of its buckets, then its bar. */
+	.dd-table-figure {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 12px;
+	}
+	.dd-table-figure > .dd-table-bar[data-form] {
+		flex: 1 1 auto;
+	}
+	/*
+	 * How a value moved against the period before, after its number, in the room the column's
+	 * longest takes: a row that did not move keeps the room, so the numbers stay in line.
+	 */
+	.dd-table-moved {
+		flex: none;
+		min-inline-size: calc((var(--dd-moved-chars, 0) + 0.75) * var(--dd-ch, 1ch));
+		color: var(--dd-muted);
+		text-align: start;
+		white-space: nowrap;
+	}
+	/*
+	 * A row's buckets, small: a column a bucket in the tint of a whole, or a line through them in
+	 * ink. A bucket is six pixels wide while the chart keeps to a hundred and twenty.
+	 */
+	.dd-table-trend {
+		flex: none;
+		inline-size: min(calc(var(--dd-buckets) * 6px), 120px);
+		block-size: 20px;
+		overflow: visible;
+		color: var(--dd-series-1, var(--dd-accent));
+	}
+	.dd-table-trend[data-form="columns"] {
+		fill: color-mix(in srgb, currentColor 36%, var(--dd-surface));
+	}
+	.dd-table-trend[data-form="line"] {
+		fill: none;
+		stroke: var(--dd-ink);
+		stroke-width: 1.25px;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.dd-table-trend polyline {
+		vector-effect: non-scaling-stroke;
+	}
+	/*
+	 * The key of a bar of two colours, in the headers of the two columns it draws: the tint
+	 * beside the whole's name, the full colour beside the part's.
+	 */
+	.dd-table thead th[data-key]::before {
+		content: "";
+		display: inline-block;
+		inline-size: 8px;
+		block-size: 8px;
+		margin-inline-end: 6px;
+		border-radius: 2px;
+		color: var(--dd-series-1, var(--dd-accent));
+		background: currentColor;
+	}
+	.dd-table thead th[data-key="whole"]::before {
+		background: color-mix(in srgb, currentColor 30%, var(--dd-surface));
 	}
 	/*
 	 * A cell shaded by where its value stands between its column's least and most: the first
@@ -1329,6 +1473,38 @@
 		order: 1;
 		flex: 1 0 100%;
 		block-size: 4px;
+	}
+	/*
+	 * In a card, what a value cell holds beside its number is laid on the cell's own line: the
+	 * small chart and how the value moved stand with the number at the line's end, and the bar
+	 * takes the line under them, as wide as the card.
+	 */
+	.dd-table[data-layout="cards"] .dd-table-figure {
+		display: contents;
+	}
+	.dd-table[data-layout="cards"] .dd-table-trend {
+		margin-inline-start: auto;
+	}
+	.dd-table[data-layout="cards"] .dd-table-trend ~ :is(.dd-table-value, .dd-table-bar),
+	.dd-table[data-layout="cards"] .dd-table-trend ~ .dd-table-bar > .dd-table-bar-value {
+		margin-inline-start: 0;
+	}
+	.dd-table[data-layout="cards"] .dd-table-moved {
+		min-inline-size: 0;
+	}
+	.dd-table[data-layout="cards"] .dd-table-moved:empty {
+		display: none;
+	}
+	.dd-table[data-layout="cards"] .dd-table-bar[data-form] .dd-table-bar-track {
+		max-inline-size: none;
+		margin-inline: 0;
+	}
+	.dd-table[data-layout="cards"] .dd-table-bar[data-form="parts"] .dd-table-bar-track {
+		block-size: 6px;
+	}
+	.dd-table[data-layout="cards"] .dd-table-bar[data-form="dot"] .dd-table-bar-track {
+		block-size: 12px;
+		margin-inline: 4px;
 	}
 	/* The shade is the value's own in a card, so the column's name stays on the plain surface. */
 	.dd-table[data-layout="cards"] td[data-heat="true"],
@@ -2979,11 +3155,13 @@
 	   cell keeps its ink, which the shade is made to hold. */
 	.dd-number-way[data-better="true"],
 	.dd-number-moved[data-better="true"],
+	.dd-table-moved[data-better="true"],
 	.dd-table td[data-better="true"]:not([data-heat="true"]) {
 		color: var(--dd-good);
 	}
 	.dd-number-way[data-better="false"],
 	.dd-number-moved[data-better="false"],
+	.dd-table-moved[data-better="false"],
 	.dd-table td[data-better="false"]:not([data-heat="true"]) {
 		color: var(--dd-danger);
 	}

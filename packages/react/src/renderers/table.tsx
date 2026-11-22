@@ -1,10 +1,11 @@
-import { displayOf } from "@derive-to/dashboards-core";
+import { displayOf, type TileAnswer } from "@derive-to/dashboards-core";
 import { useMemo, useState } from "react";
 import { holdsRows, MoreRows, useRowLimit } from "./more-rows";
 import { fitted, type TileRendererProps } from "./props";
 import { nameCut, useFit } from "./table-fit";
 import { Head } from "./table-head";
-import { drawnOf, measuredOf } from "./table-measure";
+import { drawnOf, measuredOf, partsOf } from "./table-measure";
+import { tableAnswer } from "./table-over";
 import { Row, useComparisons } from "./table-row";
 import { isSummary, isTotal } from "./table-scale";
 import { orderOf, type Sort, sortable } from "./table-sort";
@@ -12,7 +13,9 @@ import { wholeColumns } from "./table-whole";
 
 // The table tile: every row and column of an answer, the groups first, then Other and the total
 // under them. A header sorts its column for the viewer; a widget may ask for bars or shading in
-// its value columns (`display.bars`, `display.heat`) and for closer rows (`display.compact`).
+// its value columns (`display.bars`, `display.heat`), a dot against the total (`display.dots`),
+// a part drawn inside its whole (`display.parts`), a small chart of a row's buckets
+// (`display.trend`) and closer rows (`display.compact`).
 // Where its columns do not fit its tile, each row is drawn as a card in a narrow tile, and the
 // table scrolls sideways under its first column in a wider one.
 
@@ -21,8 +24,8 @@ import { wholeColumns } from "./table-whole";
  * each worked out once for an answer, a sort and the rows drawn, not on every draw. A long
  * table draws its first rows, and more with each press of its button.
  */
-function useRows(tile: TileRendererProps, sort: Sort | undefined) {
-	const { answer, widget, locale, messages } = tile;
+function useRows(tile: Drawn, sort: Sort | undefined) {
+	const { answer, widget, locale, messages, over } = tile;
 	const { columns, rows } = answer;
 	const { limit, first, drawMore, drawFirst } = useRowLimit(answer, tile.fit);
 	const order = useMemo(
@@ -35,8 +38,8 @@ function useRows(tile: TileRendererProps, sort: Sort | undefined) {
 	// Which columns of amounts are large throughout, and so written in whole units.
 	const whole = useMemo(() => wholeColumns({ answer, widget, locale }), [answer, widget, locale]);
 	const measured = useMemo(
-		() => measuredOf({ answer, widget, locale, messages, drawn: written, whole }),
-		[answer, widget, locale, messages, written, whole],
+		() => measuredOf({ answer, widget, locale, messages, drawn: written, whole, over }),
+		[answer, widget, locale, messages, written, whole, over],
 	);
 	// The rows a reader counts: Other and a total are not among them, drawn or not.
 	const plain = useMemo(() => rows.filter((cells) => !isSummary(cells)).length, [rows]);
@@ -57,8 +60,22 @@ function useRows(tile: TileRendererProps, sort: Sort | undefined) {
 /** A table's rows that are not folds (Other, a total) nor its button's own: the rows a reader counts. */
 const PLAIN_ROWS = "tbody > tr:not(.dd-table-summary):not(.dd-table-more-row)";
 
-/** Every row and column: the groups, then Other and the total under them. */
+/** A table's tile with the answer it draws, and the answer that one is the whole of, when it is one. */
+type Drawn = TileRendererProps & { over: TileAnswer | undefined };
+
+/**
+ * Every row and column: the groups, then Other and the total under them. Over time and the
+ * whole (`time.whole`) its rows are the whole's, each group over the whole range, and the
+ * buckets are what a row's small chart draws (`display.trend`).
+ */
 export function TableTile(props: TileRendererProps) {
+	const answer = useMemo(() => tableAnswer(props.answer), [props.answer]);
+	const over = answer === props.answer ? undefined : props.answer;
+	return <Rows {...props} answer={answer} over={over} />;
+}
+
+/** The table of the answer it is given. */
+function Rows(props: Drawn) {
 	const { columns, rows } = props.answer;
 	const [sort, setSort] = useState<Sort>();
 	const [table, fit] = useFit(props.answer);
@@ -66,6 +83,8 @@ export function TableTile(props: TileRendererProps) {
 	const { measured, whole, drawn, until, more } = useRows(props, sort);
 	const { compact, comparisons } = displayOf("table", props.widget.display);
 	const comparison = useComparisons(columns, comparisons, props.drill, props);
+	const { answer, widget } = props;
+	const parts = useMemo(() => partsOf({ answer, widget }), [answer, widget]);
 	const row = (place: number, i: number) => (
 		<Row
 			key={place}
@@ -100,6 +119,7 @@ export function TableTile(props: TileRendererProps) {
 					onSort={sortable(rows) ? setSort : undefined}
 					cards={cards}
 					messages={props.messages}
+					parts={parts}
 				/>
 				<tbody role={cards ? "rowgroup" : undefined}>
 					{drawn.slice(0, until).map((place, i) => row(place, i))}

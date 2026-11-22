@@ -686,7 +686,7 @@ The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashbo
 every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
 `colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
 [Charts](#charts)); `number` takes `value`, `secondary` and `full`; `table` takes `bars`, `heat`,
-`compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
+`dots`, `parts`, `trend`, `change`, `compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
 `code: "DOCUMENT_INVALID"` and an `issues` list with the paths to fix. An option stored before options were
@@ -839,7 +839,43 @@ A table widget accepts the following `display` options.
 The example groups Pro orders by region when the viewer clicks **Pro**. For a free-text region,
 include `"region"` in the order source’s `drill.prefer`.
 
-`bars`, `heat`, and a number's `value` and `secondary` name a measure or a calc of the
+A table draws more than numbers in a value column when its widget asks:
+
+| Option | Draws |
+| --- | --- |
+| `bars` | a bar beside each value, as long as the value beside the column's largest |
+| `heat` | each cell shaded by its value, darker for more |
+| `dots` | each value as a dot on a scale the column shares, with a tick where the total row stands: how each row compares with all of them. For a rate or an average, which is a place on a scale and no length. The scale ends on a round number no value is past (rates of 41% at most are read on a scale to 50%), and the total row is the tick alone |
+| `parts` | two values, one a part of the other (accepted, of shown), as one bar in the whole's column: as long as the whole beside the column's largest, the part filled inside it. Either may be named first; two values of which neither is a part of the other on every row draw nothing. The two colours are keyed in the two columns' headers |
+| `trend` | a small chart of each row's time buckets before its number: columns for a value that adds up, a line for one that does not |
+| `change` | how each value moved against the comparison period, after the value: an arrow and how far (points for a rate, a percent of where it was for an amount), in the colour of better or worse where the measure says which is which, and the whole of it in words a pointer away and for a screen reader. A rate with its change beside it is written to a tenth |
+
+`trend` needs a query over time that also asks for its whole (`time.grain` and `time.whole`):
+the table then has one row for each group over the whole range, not one for each bucket, and the
+buckets are what the small charts draw. `change` needs `time.compare`, and over time buckets
+`time.whole` too. The builder offers each only where the query has what it needs, and asks for
+the whole itself when a table over time ticks its first small chart.
+
+```ts
+{
+	kind: "table",
+	title: "Offer performance",
+	queries: { main: { kind: "aggregate", source: "offer",
+		dimensions: [{ id: "type", member: "offer.type" }],
+		measures: [{ id: "shown", measure: "offer.count" }, { id: "taken", measure: "offer.accepted" },
+			{ id: "rate", measure: "offer.acceptRate" }],
+		time: { dimension: "offer.shownAt", range: { last: 13, unit: "week", includeCurrent: false },
+			grain: "week", whole: true, compare: "previous_period" },
+		total: true } },
+	display: { trend: ["shown"], parts: ["shown", "taken"], dots: ["rate"], change: ["rate"] },
+}
+```
+
+Known gaps: a small chart is for the eye (it is hidden from a screen reader; the buckets' own
+numbers are in the tile's rows), and a table over the whole sorts and exports the rows it
+draws, while Rows and CSV open the buckets.
+
+`bars`, `heat`, `dots`, `parts`, `trend`, `change`, and a number's `value` and `secondary` name a measure or a calc of the
 widget's query, by its own id or by the id its column has in an answer (`"m1"`, `"c1"`). A name
 that is no value of the query is refused where a display is checked (a dashboard in code at
 start, an edit when it sets the option), with the names it could be; one stored before is
@@ -964,7 +1000,7 @@ What a chart does not draw is named under it, never dropped without a word: a va
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
-The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers in full, as its table does, where every cell has the room, else short. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers in full, as its table does, where every cell has the room, else short. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. The one cell that holds the best value (the highest, or the lowest of a measure that is better lower) is outlined in ink, and keyed after the legend ("Highest") where that fits without moving it; no cell is outlined where two share the best value. A grid of few rows draws its cells as tiles, taller and set apart; one of many rows keeps them close, a hair apart. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an

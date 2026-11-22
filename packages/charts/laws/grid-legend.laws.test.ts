@@ -11,7 +11,7 @@ import {
 	type Value,
 } from "../src/index";
 import { measures, numbers, roomyEnvs, settled, values } from "./arbitraries";
-import { grids } from "./grid-cases";
+import { bestIn, grids } from "./grid-cases";
 import { asBounds, type Bounds, of, overlap, textBoxes } from "./scene";
 
 /**
@@ -28,8 +28,10 @@ import { asBounds, type Bounds, of, overlap, textBoxes } from "./scene";
  * - drawn at the height it asks for, a grid draws every row and its legend, and asked only how
  *   tall it would be, it says that height;
  * - there is none when no cell is drawn, or the two ends are one value or read alike;
- * - as the width shrinks the measure's name goes first, then the whole legend, and nothing in it
- *   is ever cut.
+ * - as the width shrinks the key of the best cell goes first, then the measure's name, then the
+ *   whole legend, and nothing in it is ever cut;
+ * - the key of the best cell is written only where a cell is outlined, in the measure's own
+ *   word for it: the highest, or the lowest where lower is better.
  */
 
 /** The legend's texts, left to right, and the steps of its ramp, left to right. */
@@ -132,7 +134,7 @@ function rowsBottom(scene: Scene, env: Env): number {
 	return Math.max(Number.NEGATIVE_INFINITY, ...cells, ...more);
 }
 
-/** How much of a legend is drawn: none, its numbers and ramp, or those and the measure's name. */
+/** How much of a legend is drawn: none, its numbers and ramp, those and the measure's name, or those and the key of the best cell. */
 const levelOf = (scene: Scene) => legendOf(scene).texts.length;
 
 describe("a grid chart's legend", () => {
@@ -211,7 +213,10 @@ describe("a grid chart's legend", () => {
 				const at = gridChart(given, options, { ...env, height: asked });
 				expect(at.left).toBeUndefined();
 				const owed = telling(endsOf(data(true), options.range), options.measure);
-				expect(levelOf(at)).toBe(owed ? 3 : 0);
+				// With the room it asks for, the best cell is drawn if there is one, and so is its key
+				// where the width holds it.
+				const keyed = bestIn(data(true), options.measure.better) !== undefined;
+				expect(owed ? (keyed ? [3, 4] : [3]) : [0]).toContain(levelOf(at));
 				expect(gridChart(given, options, { ...env, sizing: true }).natural).toBe(asked);
 			}),
 		);
@@ -242,11 +247,17 @@ describe("a grid chart's legend", () => {
 				});
 				for (const scene of [wider, narrower]) {
 					const { texts } = legendOf(scene);
-					expect([0, 2, 3]).toContain(texts.length);
+					expect([0, 2, 3, 4]).toContain(texts.length);
 					expect(texts.filter((text) => text.full !== undefined)).toEqual([]);
 					// A third text is the measure's name, whole.
-					expect(texts.slice(2).map((text) => text.text)).toEqual(
-						texts.slice(2).map(() => options.measure.label),
+					expect(texts.slice(2, 3).map((text) => text.text)).toEqual(
+						texts.slice(2, 3).map(() => options.measure.label),
+					);
+					// A fourth keys the cell outlined, in the word for the measure's better way.
+					const word = options.measure.better === "down" ? "Lowest" : "Highest";
+					expect(texts.slice(3).map((text) => text.text)).toEqual(texts.slice(3).map(() => word));
+					expect(of(scene, "best", "path")).toHaveLength(
+						Math.max(texts.length - 3, of(scene, "best", "path").length),
 					);
 				}
 				expect(levelOf(narrower)).toBeLessThanOrEqual(levelOf(wider));

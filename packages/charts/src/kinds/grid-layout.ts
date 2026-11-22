@@ -1,5 +1,6 @@
 import { keyOf, type Named, pairKey } from "../data/rows";
 import type { Env, Measure } from "../data/types";
+import { wordsOf } from "../data/words";
 import { shapesFor } from "../marks/budget";
 import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
@@ -15,8 +16,30 @@ import { namesWidth, type RowFrame, rowFrame, rowPlot } from "./row-chart";
 const HEAD = LINE.tick + 6;
 /** The room beside a row's size. */
 export const SIZE_ROOM = 14;
-/** A row is this tall at most. */
-const TALLEST = 30;
+/**
+ * A row is this tall at most: the rows of a grid share a height, so a grid of few rows draws
+ * them as tiles and a grid of many keeps them close.
+ */
+const TALLEST = { few: 52, many: 30, shared: 208 };
+
+/** The tallest a row may be in a grid of so many rows. */
+const tallestFor = (rows: number) =>
+	Math.min(TALLEST.few, Math.max(TALLEST.many, TALLEST.shared / Math.max(1, rows)));
+
+/**
+ * A cell as large as a tile is set apart from its neighbours by more than a hair, and rounded
+ * as a tile is: both sides of it are at least `least`.
+ */
+const TILE = { least: 36, gap: 3, radius: 5 };
+
+/** How cells are parted and rounded: as tiles where both their sides have the room, else by a hair. */
+const partingOf = (rowHeight: number, step: number) =>
+	Math.min(rowHeight, step) >= TILE.least
+		? { gap: TILE.gap, radius: TILE.radius }
+		: { gap: MARK.hair, radius: MARK.round };
+
+/** The outlined square that keys the best cell in the legend, and the room before it. */
+export const BEST_KEY = { size: 9, lead: 14 };
 /** The legend's ramp: how wide and how tall it is, and how many steps of shade it is made of. */
 export const RAMP = { width: 96, height: 6, steps: 5 };
 /** The room the legend takes under the rows: the gap over it, and its line. */
@@ -33,6 +56,8 @@ export type LegendFit = {
 	named: boolean;
 	/** Whether it starts at the picture's left edge, having no room from the cells' own. */
 	edge: boolean;
+	/** The word that keys the outlined cell, after the rest, when there is such a cell and the word fits. */
+	best: string | undefined;
 };
 
 /** The rows' frame, the room the sizes take, the plot (the box the cells fill) and one cell's width. */
@@ -41,6 +66,11 @@ export type GridLayout = {
 	sizes: number;
 	plot: Box;
 	step: number;
+	/** The room between two cells, and how round a cell's corners are. */
+	gap: number;
+	radius: number;
+	/** The one cell that holds the best value, when it is among those drawn (`bestOf`). */
+	best: Cell | undefined;
 	/** The rows drawn: the first that fit. */
 	kept: readonly Named[];
 	/** Every cell of the rows drawn that has a value. */
@@ -117,6 +147,30 @@ function legendFit(
 	env: Env,
 	ends = colorsOf(data, options.range, options.diverging).ends,
 ): LegendFit | undefined {
+	const fit = rampFit(options, data, env, ends);
+	if (fit === undefined) return undefined;
+	const { needs, beside, ...legend } = fit;
+	// The best cell is keyed after everything else.
+	const which = bestOf(data, options.measure)?.which;
+	const word = which === undefined ? undefined : wordsOf(env).best(which);
+	const key =
+		word === undefined
+			? 0
+			: BEST_KEY.lead + BEST_KEY.size + SPACE.value + env.measure(word, TEXT.tick);
+	// Under the cells where the rest fits beside the row names, else from the picture's own edge.
+	// The key is written only where it fits after the rest as placed: it never moves the legend.
+	const edge = needs > beside;
+	const best = legend.named && needs + key <= (edge ? env.width : beside) ? word : undefined;
+	return { ...legend, best, edge };
+}
+
+/** The legend's numbers, ramp and name, and the width they need. */
+function rampFit(
+	options: GridOptions,
+	data: GridData,
+	env: Env,
+	ends: readonly [number, number],
+): (Pick<LegendFit, "ends" | "words" | "named"> & { needs: number; beside: number }) | undefined {
 	const { label } = options.measure;
 	const words = endsWritten(ends, options.measure);
 	if (words === undefined) return undefined;
@@ -134,7 +188,35 @@ function legendFit(
 	// cells where that fits beside the row names, else from the picture's own edge.
 	const named = numbers + wide(label) <= env.width;
 	const needs = named ? numbers + wide(label) : numbers;
-	return { ends, words, named, edge: needs > beside };
+	return { ends, words, named, needs, beside };
+}
+
+/**
+ * The one cell that holds the best value, by the keys of its row and its column: the highest,
+ * or the lowest of a measure that is better lower. None when two cells share it (a grid whose
+ * every first month is 100% has no one best), and none for a grid of one cell.
+ */
+function bestOf(
+	data: GridData,
+	measure: Pick<Measure, "better">,
+): { key: string; which: "highest" | "lowest" } | undefined {
+	const which = measure.better === "down" ? "lowest" : "highest";
+	const sign = which === "lowest" ? -1 : 1;
+	const cells = data.rows.flatMap((row, r) =>
+		data.columns.flatMap((column, c) => {
+			const value = data.values[r]?.[c] ?? null;
+			return value === null ? [] : [{ key: pairKey(keyOf(row), keyOf(column)), value }];
+		}),
+	);
+	const top = cells.reduce(
+		(most, cell) => Math.max(most, sign * cell.value),
+		Number.NEGATIVE_INFINITY,
+	);
+	const best = cells.filter((cell) => sign * cell.value === top);
+	const [only] = best;
+	return cells.length < 2 || best.length !== 1 || only === undefined
+		? undefined
+		: { key: only.key, which };
 }
 
 /**
@@ -151,7 +233,7 @@ export const rowRule = (
 	header: options,
 	above: HEAD + (options.columnTitle === undefined ? 0 : LINE.tick),
 	below: legend === undefined ? 0 : LEGEND,
-	most: TALLEST,
+	most: tallestFor(data.rows.length),
 	cap: capOf(data, env),
 });
 
@@ -178,15 +260,19 @@ export function layoutOf(
 	const x = frame.left + sizes;
 	const width = Math.max(1, env.width - x);
 	const across = { from: x, to: x + width };
+	const step = width / Math.max(1, data.columns.length);
 	const placed = {
 		frame,
 		sizes,
-		step: width / Math.max(1, data.columns.length),
+		step,
+		...partingOf(frame.rowHeight, step),
 		plot: rowPlot(frame, across, frame.shown),
 	};
 	const filled = cellsOf(data, placed);
+	const best = bestOf(data, options.measure)?.key;
 	return {
 		...placed,
+		best: best === undefined ? undefined : filled.find((cell) => cell.key === best),
 		kept: data.rows.slice(0, frame.shown),
 		across,
 		filled,
@@ -203,16 +289,16 @@ export type Spot = { row: number; column: number; key: string; box: Box };
 /** A cell with a value: its place, and the value there. */
 export type Cell = Spot & { value: number };
 
+/** What places a cell: the rows' frame, the plot, a column's width and the room between cells. */
+type Placed = Pick<GridLayout, "frame" | "plot" | "step" | "gap">;
+
 /** The box of the cell at a row and a column of those drawn. */
-const boxAt = (
-	at: { row: number; column: number },
-	layout: Pick<GridLayout, "frame" | "plot" | "step">,
-): Box => ({
+const boxAt = (at: { row: number; column: number }, layout: Placed): Box => ({
 	x: layout.plot.x + at.column * layout.step,
 	y: layout.plot.y + at.row * layout.frame.rowHeight,
-	// The hair between cells is given up before a cell is: a cell is never less than nothing.
-	width: Math.max(MARK.least, layout.step - MARK.hair),
-	height: Math.max(MARK.least, layout.frame.rowHeight - MARK.hair),
+	// The room between cells is given up before a cell is: a cell is never less than nothing.
+	width: Math.max(MARK.least, layout.step - layout.gap),
+	height: Math.max(MARK.least, layout.frame.rowHeight - layout.gap),
 });
 
 /** Every place of the rows drawn, with the value the data has there, if any. */
@@ -227,14 +313,14 @@ const placesOf = (data: GridData, shown: number) =>
 	);
 
 /** Every cell of the rows drawn that has a value, with its box. */
-function cellsOf(data: GridData, layout: Pick<GridLayout, "frame" | "plot" | "step">): Cell[] {
+function cellsOf(data: GridData, layout: Placed): Cell[] {
 	return placesOf(data, layout.frame.shown).flatMap((place): Cell[] =>
 		place.value === null ? [] : [{ ...place, value: place.value, box: boxAt(place, layout) }],
 	);
 }
 
 /** Every place of the rows drawn that has no value, with its box. */
-const emptyOf = (data: GridData, layout: Pick<GridLayout, "frame" | "plot" | "step">): Spot[] =>
+const emptyOf = (data: GridData, layout: Placed): Spot[] =>
 	placesOf(data, layout.frame.shown).flatMap(({ value, ...place }): Spot[] =>
 		value === null ? [{ ...place, box: boxAt(place, layout) }] : [],
 	);
