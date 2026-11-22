@@ -119,6 +119,7 @@ describe("a labelled dimension", () => {
 		expect(result?.columns).toContainEqual(
 			expect.objectContaining({
 				member: "task.projectId",
+				label: "Project",
 				labels: { p1: "Alpha", p2: "Alpha", p3: "Beta" },
 			}),
 		);
