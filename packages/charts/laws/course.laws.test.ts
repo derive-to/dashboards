@@ -432,6 +432,19 @@ describe("a course", () => {
 		expect(offZero(scene, table)).toEqual([]);
 	});
 
+	// Found by the law above on CI (seed 1558019732): three days a column, 0, 0 and −5e−324. Each
+	// share of the average was too small for a float, so it came to nothing and the column stood
+	// over zero, where its average is under it.
+	it("2. stands a column of three days on the side of zero its average is on", () => {
+		const days = Array.from({ length: 876 }, (_value, day) => (day === 2 ? -5e-324 : 0));
+		const table: TimeTable = {
+			x: timeBuckets("2024-01-01", { grain: "day", count: days.length }),
+			series: [{ key: "s0", label: "Days", measure: measure("Value", {}), values: days }],
+		};
+		const env = { width: 406, height: 80, measure: tableMeasure, locale: "en-US" };
+		expect(offZero(courseChart(table, { shape: "columns" }, env), table)).toEqual([]);
+	});
+
 	it("3. keeps its line in its plot and its end whole in the box, its values on one scale on the line", () => {
 		fc.assert(
 			fc.property(shaped("line"), (given) => {

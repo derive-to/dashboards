@@ -158,6 +158,14 @@ describe("the value axis", () => {
 		);
 	});
 
+	// Found by the law above: 28,001 to 34,001 with room for two ticks. The fewest round numbers
+	// (30K, 32K, 34K) were kept without the step on top, so 34,001 peaked above the last tick.
+	it("ends at its highest tick where only its fewest round numbers fit", () => {
+		const axis = valueAxis([28001, 34001], { zero: "near", count: 2, reads: undefined });
+		expect(axis.ticks.at(-1)).toBe(axis.max);
+		expect(axis.max).toBeGreaterThanOrEqual(34001);
+	});
+
 	it("names zero wherever it reaches both sides of it, however few ticks it has room for", () => {
 		fc.assert(
 			fc.property(values, counts, zeros, (given, count, zero) => {

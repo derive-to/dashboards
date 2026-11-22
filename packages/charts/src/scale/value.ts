@@ -139,19 +139,19 @@ function ownEnds(low: number, high: number, count: number): ValueAxis {
 	for (let ask = 1; ask <= count + SPARE; ask++) {
 		const ticks = stepped(low, high, ask);
 		if (ticks.length < 2) continue;
-		first ??= { min: low, max: high, ticks };
 		const topped = [ticks, everyOther(ticks)].map((some) => toppedOff(some, high));
-		const fit = topped.find((some) => {
+		const keeps = (some: readonly number[]) => {
 			const top = some.at(-1) ?? high;
 			// Topped off, an axis that left zero out does not reach back to it.
 			const zeroBack = !holdsZero(low, high) && holdsZero(low, top);
-			return (
-				some.length >= 2 &&
-				some.length <= count + 1 &&
-				!zeroBack &&
-				!stretched({ min: low, max: top }, low, high)
-			);
-		});
+			return some.length >= 2 && !zeroBack && !stretched({ min: low, max: top }, low, high);
+		};
+		// The fewest round numbers, topped off where that keeps the span, so the axis ends on a tick.
+		const top = topped[0] ?? ticks;
+		first ??= keeps(top)
+			? { min: low, max: Math.max(high, top.at(-1) ?? high), ticks: top }
+			: { min: low, max: high, ticks };
+		const fit = topped.find((some) => keeps(some) && some.length <= count + 1);
 		if (fit !== undefined) return { min: low, max: Math.max(high, fit.at(-1) ?? high), ticks: fit };
 	}
 	if (first !== undefined) return first;

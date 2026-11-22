@@ -110,16 +110,22 @@ export function meanIn(
 	of?: number,
 ): Value {
 	let mean = 0;
+	let sum = 0;
 	let count = 0;
 	for (let i = slot.from; i < slot.to; i++) {
 		const value = values[i] ?? null;
 		if (value === null) continue;
 		count += 1;
+		sum += value;
 		// Each term is divided before it is taken away: the largest less the least is past a float.
 		mean += value / count - mean / count;
 	}
 	if (count === 0) return null;
-	return of === undefined ? mean : mean * (count / of);
+	// Shares too small for a float add up to nothing, and the side of zero is lost: the average of
+	// 0, 0 and −5e−324 is under zero. Values that small are added whole, which no float is too
+	// small for, so the column stands on the side its average is on.
+	const kept = mean === 0 && Number.isFinite(sum) ? sum : mean;
+	return of === undefined ? kept : kept * (count / of);
 }
 
 /**
