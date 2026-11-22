@@ -104,7 +104,7 @@ export function DrillScope(props: {
 	id: string;
 	board: Board;
 	drill: DashboardDrillProps;
-	/** How tiles sit when the dashboard is read: one ruled sheet, or cards with room between. */
+	/** How tiles sit, read and edited alike: one ruled sheet, or cards with room between. */
 	tiles: "sheet" | "cards";
 	children: ReactNode;
 }) {

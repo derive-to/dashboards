@@ -2,12 +2,20 @@ import { GRID_COLUMNS, type LayoutItem, placeItem, type Tab } from "@derive-to/d
 import type { DraftEditor } from "./draft";
 
 export type Mode = "move" | "resize";
+/**
+ * The grid as drawn when a drag starts: a column and its gap, where each row starts down from
+ * the grid's top (one more than its rows, for where the next would start), a row's step past
+ * the last one drawn, and the gap between two rows. Rows are as tall as their tiles, so no two
+ * need be alike.
+ */
+export type Steps = { x: number; starts: readonly number[]; y: number; gap: number };
+
 export type Drag = {
 	mode: Mode;
 	x0: number;
 	y0: number;
 	start: LayoutItem;
-	step: { x: number; y: number };
+	step: Steps;
 	/** The tile being dragged, which follows the pointer while the drop outline snaps. */
 	cell: HTMLElement | null;
 	/** Where the pointer last was, for a drop the browser ends without a pointer up. */
@@ -31,15 +39,111 @@ function pixels(length: string, fallback: number): number {
 	return length !== "" && Number.isFinite(n) ? n : fallback;
 }
 
-/** One grid cell's size plus the gap after it, read from the grid as drawn. */
-export function stepOf(grid: HTMLElement | null): { x: number; y: number } {
-	if (grid === null) return { x: 1, y: 1 };
+/** A row's height where the page is not laid out, as a test's is not. */
+const ROW = 72;
+
+/** Where a row was seen to start, down from the grid's top. */
+type Seen = { row: number; at: number };
+
+/** The rows between two that were seen, spaced evenly: no tile starts or ends on them. */
+function between(from: Seen, to: Seen): number[] {
+	const rows = to.row - from.row;
+	return Array.from({ length: rows }, (_, i) => from.at + ((to.at - from.at) * i) / rows);
+}
+
+/**
+ * Where each row starts, from where tiles were seen to start and end: `[0]` alone when nothing
+ * was seen below the top, as on a page that is not laid out.
+ */
+export function rowStarts(seen: readonly Seen[]): number[] {
+	const known = new Map<number, number>([[0, 0]]);
+	for (const { row, at } of seen) if (!known.has(row)) known.set(row, at);
+	const sorted = [...known].map(([row, at]) => ({ row, at })).toSorted((a, b) => a.row - b.row);
+	const last = sorted.at(-1);
+	if (last === undefined || last.at <= 0) return [0];
+	return [...sorted.slice(1).flatMap((to, i) => between(sorted[i] ?? to, to)), last.at];
+}
+
+/** Where every tile drawn starts and ends on the grid: its rows by its place, its edges as drawn. */
+function seenIn(grid: HTMLElement, layout: readonly LayoutItem[], gap: number): Seen[] {
+	const top = grid.getBoundingClientRect().top;
+	const places = new Map(layout.map((item) => [item.widget, item]));
+	return [...grid.querySelectorAll<HTMLElement>(".dd-cell[data-widget]")].flatMap((cell) => {
+		const item = places.get(cell.dataset["widget"] ?? "");
+		if (item === undefined) return [];
+		const box = cell.getBoundingClientRect();
+		return [
+			{ row: item.y, at: box.top - top },
+			{ row: item.y + item.h, at: box.bottom - top + gap },
+		];
+	});
+}
+
+/** A row of the dragged tile's own, with the gap after it: what one more row past the last is. */
+function ownRow(cell: HTMLElement | null, rows: number, gap: number): number {
+	const height = cell?.getBoundingClientRect().height ?? 0;
+	return height > 0 ? (height + gap) / rows : ROW + gap;
+}
+
+/** The grid's steps as it is drawn, for a drag of `cell` that starts now. */
+export function stepsOf(
+	grid: HTMLElement | null,
+	layout: readonly LayoutItem[],
+	tile: { cell: HTMLElement | null; rows: number },
+): Steps {
+	if (grid === null) return { x: 1, starts: [0], y: 1, gap: 0 };
 	const style = getComputedStyle(grid);
 	const columnGap = pixels(style.columnGap, 0);
 	const rowGap = pixels(style.rowGap, 0);
-	const column = (grid.clientWidth - columnGap * 11) / 12;
-	const row = pixels(style.gridAutoRows, 72);
-	return { x: column + columnGap, y: row + rowGap };
+	const column = (grid.clientWidth - columnGap * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
+	return {
+		x: column + columnGap,
+		starts: rowStarts(seenIn(grid, layout, rowGap)),
+		y: ownRow(tile.cell, tile.rows, rowGap),
+		gap: rowGap,
+	};
+}
+
+/** A length as a track is written, to a hundredth of a pixel. */
+const track = (length: number) => `${String(Math.round(length * 100) / 100)}px`;
+
+/**
+ * The grid's rows as a drag holds them: each row drawn at the height it has, and any row past
+ * the last a row of the dragged tile's own.
+ */
+export function heldRows(step: Steps): { rows: string; more: string } {
+	const heights = step.starts.slice(1).map((start, i) => start - (step.starts[i] ?? 0) - step.gap);
+	return { rows: heights.map((height) => track(height)).join(" "), more: track(step.y - step.gap) };
+}
+
+/**
+ * Holds the grid's rows at the heights they are drawn at while a drag lasts, or lets them go
+ * (`undefined`). Rows are as tall as their tiles, so tiles making room for the dragged one
+ * would otherwise move every row under the pointer, and the place it lands with them.
+ */
+export function hold(grid: HTMLElement | null, step?: Steps) {
+	if (grid === null) return;
+	const held = step === undefined ? undefined : heldRows(step);
+	grid.style.gridTemplateRows = held?.rows ?? "";
+	grid.style.gridAutoRows = held?.more ?? "";
+	grid.toggleAttribute("data-arranging", held !== undefined);
+}
+
+/** Where a row starts: as drawn, and past the last drawn by even steps. */
+function startOf(step: Steps, row: number): number {
+	const last = step.starts.length - 1;
+	return row <= last ? (step.starts[row] ?? 0) : (step.starts[last] ?? 0) + (row - last) * step.y;
+}
+
+/** The row whose start is nearest a place down the grid. */
+function rowAt(step: Steps, at: number): number {
+	const last = step.starts.length - 1;
+	const end = step.starts[last] ?? 0;
+	if (at >= end) return last + Math.round((at - end) / step.y);
+	let nearest = 0;
+	for (const [row, start] of step.starts.entries())
+		if (Math.abs(start - at) < Math.abs((step.starts[nearest] ?? 0) - at)) nearest = row;
+	return nearest;
 }
 
 /**
@@ -63,11 +167,15 @@ function shifted(
 			};
 }
 
-/** Where a drag puts the item: whole cells from where the pointer went down. */
+/**
+ * Where a drag puts the item: whole columns from where the pointer went down, and the row whose
+ * start the dragged edge is nearest (a move's top, a resize's bottom).
+ */
 export function dragged(d: Drag, event: { clientX: number; clientY: number }): LayoutItem {
 	const dx = Math.round((event.clientX - d.x0) / d.step.x);
-	const dy = Math.round((event.clientY - d.y0) / d.step.y);
-	return shifted(d.start, d, { dx, dy });
+	const edge = d.mode === "move" ? d.start.y : d.start.y + d.start.h;
+	const row = rowAt(d.step, startOf(d.step, edge) + event.clientY - d.y0);
+	return shifted(d.start, d, { dx, dy: row - edge });
 }
 
 /**

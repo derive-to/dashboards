@@ -30,7 +30,7 @@ type Props = {
 	badge?: ReactNode;
 	/** The span most tiles cover (`spanKey`), said once for the dashboard, not on each tile. */
 	sharedSpan?: string | undefined;
-	/** Whether the tile is as tall as what it holds: on a dashboard that is being read. */
+	/** Whether the tile is as tall as what it holds: on a dashboard, read or edited. */
 	fit?: boolean | undefined;
 };
 

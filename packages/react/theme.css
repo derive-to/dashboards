@@ -197,27 +197,18 @@
 	.dd-draft-error {
 		color: var(--dd-danger);
 	}
-	.dd-dashboard[data-editing="true"] .dd-tile {
-		border-style: dashed;
-	}
 	/*
-	 * While editing, a tile's Edit and Remove show on hover or focus, so the page stays calm. They
-	 * keep their place beside the title, so the title ends in an ellipsis before them, and they
-	 * are only faded out: screen readers and the keyboard still reach them. Without hover, or at
-	 * phone width, they always show.
+	 * A tile's buttons (Rows and CSV, and while editing Edit and Remove) float over the end of
+	 * its header and show on hover or focus, so the page stays calm, the title has the whole
+	 * width, and a header is as tall edited as read. They are only faded out: the keyboard and
+	 * screen readers still reach them. Without hover, or at phone width, they always show,
+	 * beside the title.
 	 */
 	@media (hover: hover) and (min-width: 721px) {
-		.dd-dashboard[data-editing="true"] .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
-			opacity: 0;
-		}
-		/*
-		 * Viewing, Rows floats over the end of the header and shows on hover or focus, so the
-		 * title has the whole width; the keyboard and screen readers still reach it.
-		 */
-		.dd-dashboard:not([data-editing="true"]) .dd-tile-header {
+		.dd-dashboard .dd-tile-header {
 			position: relative;
 		}
-		.dd-dashboard:not([data-editing="true"]) .dd-tile-actions {
+		.dd-dashboard .dd-tile-actions {
 			position: absolute;
 			inset-inline-end: 0;
 			top: 50%;
@@ -225,9 +216,7 @@
 			padding-inline-start: 8px;
 			background: var(--dd-surface);
 		}
-		.dd-dashboard:not([data-editing="true"])
-			.dd-tile:not(:hover):not(:focus-within)
-			.dd-tile-actions {
+		.dd-dashboard .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
 			opacity: 0;
 		}
 	}
@@ -471,7 +460,7 @@
 		--dd-between: var(--dd-gap);
 		display: grid;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
-		grid-auto-rows: var(--dd-track);
+		grid-auto-rows: auto;
 		gap: var(--dd-between);
 	}
 	/* Every placed thing (a tile, a gap, a drop target) sits where its variables say. */
@@ -494,20 +483,25 @@
 		display: grid;
 		place-items: center;
 		position: absolute;
-		top: 13px;
-		inset-inline-start: 6px;
+		top: 15px;
+		inset-inline-start: 3px;
 		z-index: 2;
 		width: 16px;
-		height: 20px;
+		height: 22px;
 		padding: 0;
 		font-size: 14px;
 		line-height: 1;
 		color: var(--dd-muted);
-		background: var(--dd-surface);
-		border: 1px solid var(--dd-line);
+		background: none;
+		border: 1px solid transparent;
 		border-radius: 4px;
 		cursor: grab;
 		touch-action: none;
+	}
+	.dd-dashboard[data-editing="true"] .dd-move:is(:hover, :focus-visible, :active) {
+		color: var(--dd-ink);
+		background: var(--dd-surface);
+		border-color: var(--dd-line);
 	}
 	.dd-dashboard[data-editing="true"] .dd-resize {
 		display: block;
@@ -532,10 +526,6 @@
 		border: 0;
 		cursor: nwse-resize;
 		touch-action: none;
-	}
-	/* Room for the grip beside the title while editing. */
-	.dd-dashboard[data-editing="true"] .dd-tile-header {
-		padding-inline-start: 14px;
 	}
 	.dd-move:focus-visible,
 	.dd-resize:focus-visible {
@@ -574,13 +564,14 @@
 		box-shadow: var(--dd-card-shadow);
 	}
 	/*
-	 * A dashboard that is being read is one ruled sheet: its tiles share their rules, so none is
-	 * boxed twice and none floats. Each cell rules its own edge by a hair into the gap, where its
-	 * neighbour's hair lies over it, so a place with no tile is bare sheet, not a block of rule.
-	 * While editing, and where the host asks for cards (`tiles="cards"`), tiles are cards with
-	 * room between.
+	 * A dashboard is one ruled sheet: its tiles share their rules, so none is boxed twice and
+	 * none floats. Each cell rules its own edge by a hair into the gap, where its neighbour's
+	 * hair lies over it, so a place with no tile is bare sheet, not a block of rule. It is the
+	 * same sheet while it is edited, with a grip and a corner on each tile: the page an editor
+	 * arranges is the page a reader gets. Where the host asks for cards (`tiles="cards"`), tiles
+	 * are cards with room between, read and edited.
 	 */
-	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid {
+	.dd-dashboard[data-tiles="sheet"] .dd-grid {
 		gap: 1px;
 		background: var(--dd-surface);
 		border: 1px solid var(--dd-line);
@@ -588,40 +579,39 @@
 		box-shadow: var(--dd-card-shadow);
 		overflow: hidden;
 	}
-	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid .dd-cell {
+	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell {
 		box-shadow: 0 0 0 1px var(--dd-line);
 	}
-	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid .dd-tile {
+	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-tile {
 		border: 0;
 		border-radius: 0;
 		box-shadow: none;
 	}
 	/* A tab with no tile has no sheet to draw. */
-	.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid:not(:has(.dd-cell)) {
+	.dd-dashboard[data-tiles="sheet"] .dd-grid:not(:has(.dd-cell)) {
 		border: 0;
 		background: none;
 		box-shadow: none;
 	}
 	/* Where tiles sit side by side, a row keeps about the height it has as a card with room
-	   under it, so a dashboard is as tall read as edited. */
+	   under it, so a dashboard is as tall on a sheet as in cards. */
 	@media (min-width: 721px) {
-		.dd-dashboard[data-editing="false"][data-tiles="sheet"] .dd-grid {
+		.dd-dashboard[data-tiles="sheet"] .dd-grid {
 			--dd-track: calc(var(--dd-row) + var(--dd-gap) - 4px);
 			--dd-between: 1px;
 		}
 	}
 	/*
-	 * A row that holds only numbers is as tall as they are. While a dashboard is read, a row's
-	 * height comes from its tiles and not from the grid: a tile asks for the rows it was given,
+	 * A row that holds only numbers is as tall as they are. A row's height comes from its tiles
+	 * and not from the grid, read and edited alike: a tile asks for the rows it was given,
 	 * whatever is in it, and a number asks for the few lines it writes. Beside a taller tile a
 	 * number still fills its rows. A number keeps the least height its lines are likely to
-	 * need, so its row does not jump when its answer arrives.
+	 * need, so its row does not jump when its answer arrives. What stands in a tile's place
+	 * while editing (a removed tile, a gap) asks for no rows: it is as tall as the row it is
+	 * in, or as its few words where it has a row to itself.
 	 */
 	@media (min-width: 721px) {
-		.dd-dashboard[data-editing="false"] .dd-grid {
-			grid-auto-rows: auto;
-		}
-		.dd-dashboard[data-editing="false"] .dd-cell {
+		.dd-dashboard .dd-cell {
 			contain: size;
 			min-height: calc(
 				var(--dd-at-rows, 1) *
@@ -629,9 +619,17 @@
 				var(--dd-between)
 			);
 		}
-		.dd-dashboard[data-editing="false"] .dd-cell[data-kind="number"] {
+		.dd-dashboard .dd-cell[data-kind="number"] {
 			contain: none;
 			min-height: 116px;
+		}
+		/*
+		 * While a tile is dragged the grid holds its rows at the heights they were drawn at
+		 * (`arrange` writes them), so the tiles that make room move no row under the pointer:
+		 * every tile fills the rows it is in, and asks for no height of its own.
+		 */
+		.dd-dashboard .dd-grid[data-arranging] .dd-cell {
+			min-height: 0;
 		}
 		/*
 		 * A tile whose height is its rows (a table, a list, a chart of rows) or a short state (a
@@ -641,7 +639,7 @@
 		 * rows, a chart's most, `--dd-fit-most`). A tile still waiting for its first answer keeps
 		 * its rows, so the page does not jump.
 		 */
-		.dd-dashboard[data-editing="false"]
+		.dd-dashboard
 			.dd-cell:is(
 				[data-kind="table"],
 				[data-kind="list"],
@@ -656,11 +654,11 @@
 	/*
 	 * A tile whose answer sizes itself is as tall as what it holds, and its row on the grid with
 	 * it: a table's first rows, a list, a chart of rows lying down (`data-fit="content"`, which
-	 * such a renderer says on its root while a dashboard is read). Beside a taller tile it still
+	 * such a renderer says on its root in a dashboard). Beside a taller tile it still
 	 * fills its rows. Until its answer comes it has the rows it was given, so the page moves
 	 * once, when it is drawn; a chart over time, with no height of its own, keeps them.
 	 */
-	.dd-dashboard[data-editing="false"] .dd-cell:has([data-fit="content"]) {
+	.dd-dashboard .dd-cell:has([data-fit="content"]) {
 		contain: none;
 		min-height: 0;
 	}
@@ -1439,7 +1437,6 @@
 	@media (max-width: 720px) {
 		.dd-grid {
 			grid-template-columns: minmax(0, 1fr);
-			grid-auto-rows: auto;
 		}
 		/* A dashboard's name wraps: a phone has no pointer to read a cut name's tooltip with. */
 		.dd-title {
@@ -2440,6 +2437,45 @@
 	.dd-cell[data-lit="true"] .dd-tile {
 		box-shadow: 0 0 0 3px var(--dd-accent);
 	}
+	/*
+	 * On a sheet a tile has no border of its own and no room round it, so what a mark, a
+	 * review's highlight, a tile just saved or a drag says with a card's border is drawn just
+	 * inside its edge.
+	 */
+	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell[data-mark="new"] .dd-tile {
+		box-shadow: inset 0 0 0 1px var(--dd-good);
+	}
+	.dd-dashboard[data-tiles="sheet"]
+		.dd-grid
+		.dd-cell:is([data-mark="edited"], [data-mark="changedSince"])
+		.dd-tile {
+		box-shadow: inset 0 0 0 1px var(--dd-accent);
+	}
+	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell[data-mark="notInCurrent"] .dd-tile {
+		box-shadow: inset 0 0 0 1px var(--dd-warn);
+	}
+	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell[data-lit="true"] .dd-tile {
+		box-shadow: inset 0 0 0 3px var(--dd-accent);
+	}
+	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell[data-fresh="true"] .dd-tile {
+		animation-name: dd-fresh-inside;
+	}
+	@keyframes dd-fresh-inside {
+		from {
+			box-shadow: inset 0 0 0 3px var(--dd-accent);
+		}
+		to {
+			box-shadow: inset 0 0 0 3px transparent;
+		}
+	}
+	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell[data-moving="true"] .dd-tile {
+		box-shadow:
+			0 0 0 2px var(--dd-accent),
+			0 8px 24px rgb(0 0 0 / 0.12);
+	}
+	.dd-dashboard[data-tiles="sheet"] .dd-grid :is(.dd-ghost, .dd-gap, .dd-drop) {
+		border-radius: 0;
+	}
 	/* A tab with nothing on it yet, while editing: what to do first. */
 	.dd-empty {
 		display: grid;
@@ -2639,6 +2675,8 @@
 			position: fixed;
 			inset-inline-start: 0;
 			inset-inline-end: 0;
+			/* Not its top too, which a wide page pins it by: both would stretch it over the screen. */
+			top: auto;
 			bottom: 0;
 			z-index: 10;
 			flex-wrap: nowrap;
@@ -2685,6 +2723,14 @@
 			padding: 4px 8px;
 			font-size: 13px;
 			border-color: transparent;
+		}
+		/* While editing a tile has five buttons, which left its title a few letters beside
+		   them: the title has a line of its own, and the buttons the next, from its start. */
+		.dd-dashboard[data-editing="true"] .dd-tile-title {
+			flex-basis: 100%;
+		}
+		.dd-dashboard[data-editing="true"] .dd-tile-actions {
+			margin-inline-start: -8px;
 		}
 		/* The tabs scroll sideways under the header, never wrap; their buttons are big enough to
 		   tap, and a tab's name is typed at 16px so the phone does not zoom in on it. */
