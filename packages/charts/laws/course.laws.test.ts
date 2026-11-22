@@ -4,6 +4,7 @@ import {
 	type CourseOptions,
 	courseChart,
 	type Env,
+	measure,
 	pairKey,
 	type Scene,
 	type Series,
@@ -413,6 +414,22 @@ describe("a course", () => {
 				expect(offZero(drawOf(given), given.table)).toEqual([]);
 			}),
 		);
+	});
+
+	// Found by the law above on CI (seed -943232215): two days a column, one of them the least
+	// number under zero a float holds. Half of it is too small for a float, so an average added
+	// up from halves came to nothing and read as standing over zero, where the column is drawn
+	// under it, as its average is.
+	it("2. stands a column on the side of zero its average is on, when that average is too small for a float", () => {
+		const days = Array.from({ length: 200 }, (_value, day) => (day === 4 ? -5e-324 : 0));
+		const table: TimeTable = {
+			x: timeBuckets("2024-01-01", { grain: "day", count: days.length }),
+			series: [{ key: "s0", label: "Days", measure: measure("Value", {}), values: days }],
+		};
+		const env = { width: 139, height: 80, measure: tableMeasure, locale: "en-US" };
+		const scene = courseChart(table, { shape: "columns" }, env);
+		expect(scene.plot.width).toBeLessThan(days.length);
+		expect(offZero(scene, table)).toEqual([]);
 	});
 
 	it("3. keeps its line in its plot and its end whole in the box, its values on one scale on the line", () => {

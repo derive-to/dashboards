@@ -78,7 +78,11 @@ function averageIn(table: TimeTable, series: number, held: readonly number[], st
 	const any = held.filter((i) => table.series.some((s) => at(s.values, i) !== null));
 	const over = stacked ? any.length : own.length;
 	// Each value's share of the average, added up: a sum of values near the largest a float holds is past it.
-	return own.reduce((sum, i) => sum + (at(values, i) ?? 0) / over, 0);
+	const average = own.reduce((sum, i) => sum + (at(values, i) ?? 0) / over, 0);
+	// Shares too small for a float to hold add up to nothing, and the side of zero is lost: the
+	// average of −5e−324 and 0 is under zero, and a column is drawn on the side its average is
+	// on. Values that small are added whole, which no float is too small for.
+	return average === 0 ? own.reduce((sum, i) => sum + (at(values, i) ?? 0), 0) : average;
 }
 
 /**
