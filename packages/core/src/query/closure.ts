@@ -3,6 +3,7 @@ import {
 	parseMemberId,
 	resolveDimension,
 	resolveMeasure,
+	shownAsMember,
 	sourceOf,
 } from "../model/member";
 import type { MeasureDef, MemberMeta, Model } from "../model/types";
@@ -69,9 +70,8 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 	w.members.add(`${resolved.source}.${name}`);
 	// A dimension shown as another reads that one too (its names): whoever may not read the names
 	// may not read the dimension.
-	const { dimension: def } = resolved;
-	if (def.kind === "string" && def.shownAs !== undefined)
-		w.members.add(`${resolved.source}.${def.shownAs}`);
+	const shown = parseMemberId(shownAsMember(w.model, source, id) ?? "")?.name;
+	if (shown !== undefined) w.members.add(`${resolved.source}.${shown}`);
 	return resolved;
 }
 

@@ -173,6 +173,14 @@ describe("a labelled dimension", () => {
 			{ handler },
 		);
 		expect(listed.body.values).toEqual(["p4", "p1", "p2", "p3"]);
+		// A page short of the end says there is more, though a value past it has two names.
+		const short = await call(
+			"/dashboards/control-values",
+			"admin",
+			{ dashboardId, controlId: "project", limit: 3 },
+			{ handler },
+		);
+		expect([short.body.values, short.body.more]).toEqual([["p4", "p1", "p2"], true]);
 	});
 
 	it("refuses whoever may not read the names, in answers and in value lists", async () => {
