@@ -87,8 +87,12 @@ dimensions: {
 ```
 
 Rows group and filter by `projectId`; an answer's column carries `labels` (each id's name, read
-under the viewer's own access), the built-in renderers show them, and a filter on `projectId`
-lists, searches and shows the names while its picks stay ids.
+under the viewer's own access) and is headed by `project`'s label, the built-in renderers show
+the names, and a filter on `projectId` lists them in name order, searches and shows them while
+its picks stay ids. A query that reads `projectId` reads `project` too, so a viewer who may not
+read the names (or for whom they are sensitive) is refused it. Records pages (`/query/records`,
+`/dashboards/records`) carry the raw ids without labels: ask for the name field as a column.
+`shownAs` takes no `values` list of its own (`SHOWN_AS_VALUES`): its values come from the data.
 
 **Dates.** Presets beside a two-month calendar. "Dashboard default" leaves every widget its own
 range. The control says the dates the dashboard is showing: with nothing picked, the dates most

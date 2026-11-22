@@ -54,6 +54,7 @@ export {
 	type ResolvedDimension,
 	recordDimensions,
 	resolveDimension,
+	shownAsMember,
 	sourceOf,
 } from "./model/member";
 export type {

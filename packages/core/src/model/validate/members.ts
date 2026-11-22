@@ -54,7 +54,7 @@ function shownAsIssues(source: SourceDef, shownAs: string | undefined, path: Pat
 		!ok,
 		"SHOWN_AS_UNKNOWN",
 		path,
-		`"${shownAs}" is not a string dimension of this source that is shown as itself.`,
+		`"${shownAs}" is not a string dimension of this source that is shown as itself. Name one of its string dimensions that has no shownAs of its own.`,
 	);
 }
 
@@ -76,6 +76,12 @@ export function dimensionIssues(source: SourceDef, dim: DimensionDef, path: Path
 			return [
 				...collationIssues(dim.collation, [...path, "collation"]),
 				...shownAsIssues(source, dim.shownAs, [...path, "shownAs"]),
+				...when(
+					dim.shownAs !== undefined && Array.isArray(dim.values),
+					"SHOWN_AS_VALUES",
+					[...path, "values"],
+					"A dimension shown as another lists its values from the data: leave out its own values list.",
+				),
 			];
 		case "ref":
 			return refIssues(source, dim, [...path, "join"]);

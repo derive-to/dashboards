@@ -67,6 +67,11 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 	const name = parseMemberId(id)?.name ?? id;
 	w.sources.add(resolved.source);
 	w.members.add(`${resolved.source}.${name}`);
+	// A dimension shown as another reads that one too (its names): whoever may not read the names
+	// may not read the dimension.
+	const { dimension: def } = resolved;
+	if (def.kind === "string" && def.shownAs !== undefined)
+		w.members.add(`${resolved.source}.${def.shownAs}`);
 	return resolved;
 }
 
