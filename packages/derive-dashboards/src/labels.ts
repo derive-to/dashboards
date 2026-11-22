@@ -27,8 +27,8 @@ export function listingMeasure(model: Model, member: string): string {
 /** The member that names a dimension's values, when the model gives it a label. */
 export function labelMember(model: Model, source: string, member: string): string | undefined {
 	const def = resolveDimension(model, source, member)?.dimension;
-	if (def?.kind !== "string" || def.label === undefined) return undefined;
-	return `${member.slice(0, member.lastIndexOf("."))}.${def.label}`;
+	if (def?.kind !== "string" || def.shownAs === undefined) return undefined;
+	return `${member.slice(0, member.lastIndexOf("."))}.${def.shownAs}`;
 }
 
 /** Runs one query under the request's own viewer, lock and policy, and returns its rows. */

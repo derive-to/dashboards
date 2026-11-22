@@ -32,7 +32,7 @@ const model = defineModel({
 					kind: "string",
 					column: "project_id",
 					collation: "binary",
-					label: "project",
+					shownAs: "project",
 					values: "lookup",
 				},
 			},
@@ -157,7 +157,7 @@ describe("a labelled dimension", () => {
 		expect(chosen.body).toEqual({ values: ["p3"], more: false, labels: { p3: "Beta" } });
 	});
 
-	it("refuses a label that names no plain string dimension", () => {
+	it("refuses a shownAs that names no plain string dimension", () => {
 		const bad = {
 			...model,
 			sources: {
@@ -165,11 +165,16 @@ describe("a labelled dimension", () => {
 					...model.sources.task,
 					dimensions: {
 						...model.sources.task.dimensions,
-						other: { kind: "string", column: "x", collation: "binary", label: "projectId" },
+						other: {
+							kind: "string",
+							column: "x",
+							collation: "binary",
+							shownAs: "projectId",
+						} as const,
 					},
 				},
 			},
 		};
-		expect(validateModel(bad).map((i: { code: string }) => i.code)).toContain("LABEL_UNKNOWN");
+		expect(validateModel(bad).map((i: { code: string }) => i.code)).toContain("SHOWN_AS_UNKNOWN");
 	});
 });

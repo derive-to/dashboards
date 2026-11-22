@@ -41,8 +41,6 @@ export const MODEL_ISSUES = {
 	JOIN_ON_EMPTY: "A join has no column pair.",
 	JOIN_TARGET_UNKNOWN: "A join targets a source that does not exist.",
 	KEY_MISSING: "A source has no unique key.",
-	LABEL_UNKNOWN:
-		"A dimension's label names no string dimension of its source, or one with a label of its own.",
 	MEASURE_MERGE:
 		'A measure has a merge its kind cannot take: a count or a sum takes "sum", a min "min", a max "max", an average or a distinct count none of them. Every kind takes "none".',
 	MEMBER_NAME_CLASH: "Two members of a source share a name.",
@@ -76,6 +74,8 @@ export const MODEL_ISSUES = {
 	REF_JOIN_TO_MANY: "A dimension reference goes through a join to many rows.",
 	REF_JOIN_UNKNOWN: "A dimension reference names a join that does not exist.",
 	SHARED_DIMENSIONS_RESERVED: "The model declares shared dimensions, which are reserved.",
+	SHOWN_AS_UNKNOWN:
+		"A dimension's shownAs names no string dimension of its source, or one shown as another itself.",
 	SOURCES_EMPTY: "The model has no source.",
 	TABLE_EMPTY: "A source's table name is empty.",
 	TABLE_AND_SQL: "A source gives both a table and sql; it reads one of them.",

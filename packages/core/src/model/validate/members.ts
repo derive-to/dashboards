@@ -45,16 +45,16 @@ function collationIssues(collation: unknown, path: Path): Issue[] {
 	return when(!ok, "COLLATION_MISSING", path, 'A string dimension must declare "binary" or "ci".');
 }
 
-/** A label names another string dimension of the source, which has no label of its own. */
-function labelIssues(source: SourceDef, label: string | undefined, path: Path): Issue[] {
-	if (label === undefined) return [];
-	const named = source.dimensions[label];
-	const ok = named?.kind === "string" && named.label === undefined;
+/** `shownAs` names another string dimension of the source, which is not shown as another itself. */
+function shownAsIssues(source: SourceDef, shownAs: string | undefined, path: Path): Issue[] {
+	if (shownAs === undefined) return [];
+	const named = source.dimensions[shownAs];
+	const ok = named?.kind === "string" && named.shownAs === undefined;
 	return when(
 		!ok,
-		"LABEL_UNKNOWN",
+		"SHOWN_AS_UNKNOWN",
 		path,
-		`"${label}" is not a string dimension of this source without a label of its own.`,
+		`"${shownAs}" is not a string dimension of this source that is shown as itself.`,
 	);
 }
 
@@ -75,7 +75,7 @@ export function dimensionIssues(source: SourceDef, dim: DimensionDef, path: Path
 		case "string":
 			return [
 				...collationIssues(dim.collation, [...path, "collation"]),
-				...labelIssues(source, dim.label, [...path, "label"]),
+				...shownAsIssues(source, dim.shownAs, [...path, "shownAs"]),
 			];
 		case "ref":
 			return refIssues(source, dim, [...path, "join"]);

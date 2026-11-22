@@ -222,10 +222,10 @@ export type DimensionDef = MemberMeta &
 				collation: "binary" | "ci";
 				/**
 				 * Another string dimension of this source that names each value: rows group and filter
-				 * by this one (an id), and answers and value lists show the label beside it, so two
-				 * rows with one name never merge.
+				 * by this one (an id), and answers and value lists show it as that one's value (a
+				 * name), so two rows with one name never merge.
 				 */
-				label?: DimensionName;
+				shownAs?: DimensionName;
 		  }
 		| { kind: "number" | "boolean"; column: Column }
 		| { kind: "time"; column: Column; storage: TimeStorage }
