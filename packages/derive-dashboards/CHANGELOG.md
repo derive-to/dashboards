@@ -1,5 +1,51 @@
 # derive-dashboards
 
+## 0.11.0
+
+### Minor Changes
+
+- 380c1a9: Group and filter by an id, shown by its name. A string dimension may name another it is `shownAs`: rows group and filter by the id, so two rows that share a name never merge, and the name is shown wherever the value is.
+  
+  - An answer's dimension column carries `labels`, each id's name, read in one query under the same viewer, policy and lock as the answer. `formatCell` and the built-in renderers show them.
+  - A filter control on a labelled field lists ids with their names, searches by name, and shows names in its chips; the picks stay ids. `/dashboards/control-values` takes `keys` (read these values back, with their labels) and answers `labels`; `/meta` marks the field `labelled`.
+  - A `shownAs` that names no plain string dimension of the source is refused (`SHOWN_AS_UNKNOWN`).
+  - `/query/records` takes `order`: page a source's rows by any of its dimensions (the key breaks ties), so a host lists a long page of rows by name or date with a cursor, never an offset.
+- 49296cb: A table says more than its numbers, and a heatmap shows its best cell.
+  
+  A table's widget may ask for four more things in its value columns (`display`):
+  
+  - `trend`: a small chart of each row's time buckets before its number, columns for a count and a line for a rate. It needs a query over time that also asks for its whole (`time.grain` and `time.whole`); the table then has one row for each group over the whole range, and none for a bucket.
+  - `parts`: two values, one a part of the other (accepted, of shown), as one bar: as long as the whole beside the column's largest, with the part filled inside it. The two colours are keyed in the two columns' headers.
+  - `dots`: each value as a dot on a scale its column shares, with a tick where the total row stands. For a rate or an average: how each row compares with all of them.
+  - `change`: how each value moved against the comparison period, written after it ("↑ 0.9 pts"), in the colour of better or worse where the measure says which is which. It needs `time.compare`.
+  
+  The builder offers `trend` and `change` only where the query has what they need, and a table over time that ticks its first small chart asks for its whole.
+  
+  A heatmap outlines the one cell that holds its best value (the highest, or the lowest of a measure that is better lower) and keys it after its legend. A heatmap of few rows draws its cells as tiles, taller and set apart; one of many rows is as it was. For a chart of your own, `Words.best` names the key in your language.
+  
+  Known gaps: a table's small chart is hidden from a screen reader, and a heatmap by two fields has no totals of its rows and columns.
+- 3b1748d: The top of a dashboard says what a reader needs and no more.
+  
+  - The date control names dates that are counted back from now, before the dates: "Previous 13 weeks", then "Aug 17 to Nov 15". It said the dates alone, so a reader could not tell whether they move with today. Dates need no name before them, so the control's own ("Period") is said to a screen reader only, and a small arrow after the dates says they open a calendar.
+  - The Filter button says "Filter". It read "+ Filter +5 F": how many filters wait in its menu, and the key that opens it, are now in its name for a screen reader and its title for a pointer.
+  - "Your view · Reset" is "Reset". Its title says whose the picks are ("Only you see these filters"); "From a link" is still written beside it while the picks are a link's.
+  - The choice that leaves every widget its own dates is called "Dashboard default" (it was "Each widget's own").
+  
+  For a bar of your own: `FilterBarProps.period` is the dashboard's dates in words when they are counted back from now, beside `span`. `messages.filterBar.yourView` and `widgetDates` have new English.
+
+### Patch Changes
+
+- ea23912: - A column that averages days too small for a float (0, 0 and −5e−324) stands on the side of zero its average is on.
+  - A value axis with room for only its fewest round numbers ends on its top tick: 28,001 to 34,001 reads 30K to 36K, not 30K to 34K with 34,001 above the last line.
+- aa6b424: A grid's legend writes the key of its outlined cell ("Highest") only beside the row names, so a narrower grid never shows a key a wider one left out.
+- bc03e8b: Names shown for an id follow the same rules as the name field itself.
+  
+  - A query that reads a dimension `shownAs` another reads that one too: a viewer who may not read the names, or for whom they are sensitive, is refused, on `/query/run` and `/meta/values` alike.
+  - An id with two names keeps a name, and no other id loses its own.
+  - A filter lists a named field's values in the order of their names, each once.
+  - `shownAs` with its own `values` list is refused (`SHOWN_AS_VALUES`).
+  - The records body type takes `draft` again.
+
 ## 0.10.0
 
 ### Minor Changes
