@@ -139,15 +139,17 @@ describe("law: building a chart does work for what it draws", () => {
 			const rows = Array.from({ length: count }, (_r, i) => ({
 				day: new Date(Date.UTC(2024, 0, 1) + i * 86_400_000),
 			}));
-			const times = [0, 1, 2].map(() => {
-				const start = performance.now();
-				bucketsIn("2024-01-01", { grain: "day", count, rows, at: "day", series: {} });
-				return performance.now() - start;
-			});
-			return times.toSorted((a, b) => a - b)[1] ?? 0;
+			const start = performance.now();
+			bucketsIn("2024-01-01", { grain: "day", count, rows, at: "day", series: {} });
+			return performance.now() - start;
 		};
 		took(1000);
-		const ratio = took(20_000) / took(2000);
+		// The least of several runs of each, taken turn about. A busy machine only ever adds time
+		// to a run, so the least is the nearest to what the work costs: one median of three read
+		// 36 times on a build server running every package's tests at once, for work that is ten.
+		const runs = Array.from({ length: 9 }, () => ({ few: took(2000), many: took(20_000) }));
+		const least = (times: readonly number[]) => Math.min(...times);
+		const ratio = least(runs.map((run) => run.many)) / least(runs.map((run) => run.few));
 		vi.doUnmock("@derive-to/dashboards-core");
 		vi.resetModules();
 		expect(ratio).toBeLessThan(30);
