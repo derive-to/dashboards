@@ -25,7 +25,7 @@ const TOMORROW = "Saturday, November 21, 2026";
 /** The bar with its date control's calendar open: last month and this one. */
 async function opened(options: FilterBarOptions = {}) {
 	const seen = draw(options);
-	fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+	fireEvent.click(screen.getByRole("button", { name: "Change Created: Dashboard default" }));
 	await screen.findByRole("button", { name: TODAY });
 	return seen;
 }

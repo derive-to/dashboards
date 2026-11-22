@@ -18,7 +18,7 @@ function PickText({ control, said }: { control: Control; said: string | undefine
 	if (control.kind === "date_range")
 		return (
 			<>
-				<span data-unset={said === undefined || undefined}>{text}</span>
+				<span data-unset={(said === undefined && beside === undefined) || undefined}>{text}</span>
 				{beside === undefined ? null : <span className="dd-fb-span">{beside}</span>}
 			</>
 		);
@@ -37,7 +37,7 @@ function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 	const { fields, picks } = useBar();
 	const words = useWords();
 	const said = useSummary()(control);
-	const { spoken } = useDates(control, said);
+	const { spoken, dates } = useDates(control, said);
 	const pick = valuePickOf(picks, control.id);
 	const values = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
 	return (
@@ -48,7 +48,8 @@ function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 			aria-label={`${control.label} ${spoken}`}
 			onClick={onOpen}
 		>
-			<span className="dd-fb-quiet">{control.label}</span>
+			{/* Dates say what they are: the field's name before them is kept for the ear alone. */}
+			{dates === true ? null : <span className="dd-fb-quiet">{control.label}</span>}
 			{values && isNegative(pick.op) ? (
 				<span className="dd-fb-quiet">{words.isNotWord}</span>
 			) : null}

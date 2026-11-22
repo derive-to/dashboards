@@ -57,24 +57,44 @@ function sharedAnswer(results: Results, waiting = 0) {
 }
 
 /**
+ * The answer that says the dates most tiles cover. A tile still waiting holds its last answer,
+ * which is of the picks before, so only the tiles that have answered say, and they say once
+ * they are most of the tiles whatever the rest answer: the first tile to answer does not speak
+ * for a dashboard of five. Undefined when the tiles share none. Null while a tile that could
+ * say is still waiting.
+ */
+function sayingOf(tiles: Tiles) {
+	const answered = new Map([...tiles.results].filter(([widget]) => !tiles.pending.has(widget)));
+	const one = sharedAnswer(answered, tiles.pending.size);
+	if (one !== undefined) return one;
+	return tiles.pending.size > 0 ? null : undefined;
+}
+
+/**
  * The dates most tiles cover, as the date control says them ("Aug 23 to Nov 20", or "All time"
- * where most read every date). A tile still
- * waiting holds its last answer, which is of the picks before, so only the tiles that have
- * answered say, and they say once they are most of the tiles whatever the rest answer: the
- * first tile to answer does not speak for a dashboard of five. Undefined when the tiles share
- * none. Null while a tile that could say is still waiting: the control then says neither the
- * dates of the picks before nor that there are none.
+ * where most read every date). Undefined when the tiles share none. Null while a tile that
+ * could say is still waiting: the control then says neither the dates of the picks before nor
+ * that there are none.
  */
 export function datesShown(
 	tiles: Tiles,
 	format: { locale?: string | undefined; messages: Messages },
 ): string | null | undefined {
-	const answered = new Map([...tiles.results].filter(([widget]) => !tiles.pending.has(widget)));
-	const one = sharedAnswer(answered, tiles.pending.size);
-	if (one === undefined) return tiles.pending.size > 0 ? null : undefined;
+	const one = sayingOf(tiles);
+	if (one === undefined || one === null) return one;
 	const range = one.receipt.range;
 	if (range === undefined) return format.messages.tileAllTime;
 	return formatPeriod(range, format, one.receipt.calendar.timezone);
+}
+
+/**
+ * A widget whose answer covers the dates most tiles do: the one the dates shown are read from,
+ * so what its query asks for ("the last 13 weeks") names them. Undefined when the tiles share
+ * no dates, null while that is not known yet, as `datesShown`.
+ */
+export function sharedWidget(tiles: Tiles): string | null | undefined {
+	const one = sayingOf(tiles);
+	return one === undefined || one === null ? one : one.widgetId;
 }
 
 /** What the dates shown are the dates of: the tab, and the dates the viewer picked. */

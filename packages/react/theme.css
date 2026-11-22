@@ -4058,6 +4058,20 @@
 		font-weight: 560;
 		max-width: 260px;
 	}
+	/* The dates open a calendar: a small arrow after them says so, since dates alone read as a
+	   line of text. A filter's chip needs none: its value is plainly a choice, with a cross to
+	   take it away. */
+	.dd-fb-chip[data-dates] .dd-fb-value::after {
+		content: "";
+		flex: none;
+		inline-size: 6px;
+		block-size: 6px;
+		margin-inline-start: 2px;
+		margin-block-end: 3px;
+		border-inline-end: 1.5px solid var(--dd-muted);
+		border-block-end: 1.5px solid var(--dd-muted);
+		rotate: 45deg;
+	}
 	/* With nothing picked the chip says the dashboard's dates, quieter than a pick, so it is
 	   not taken for one. */
 	.dd-fb-value[data-unset],
@@ -4102,10 +4116,6 @@
 		line-height: 1;
 		color: var(--dd-muted);
 	}
-	.dd-fb-count {
-		font-size: 12px;
-		color: var(--dd-muted);
-	}
 	.dd-fb kbd {
 		display: inline-flex;
 		align-items: center;
@@ -4118,13 +4128,6 @@
 		font: 500 10px / 1 var(--dd-font);
 		color: var(--dd-muted);
 	}
-	/* The key that opens Filter, said quietly on the button for whoever uses keys. */
-	.dd-fb-add kbd {
-		border: 0;
-		min-width: 0;
-		padding: 0;
-		font-size: 11px;
-	}
 	.dd-fb-icon {
 		width: 14px;
 		height: 14px;
@@ -4132,6 +4135,7 @@
 	}
 	.dd-fb-status {
 		margin-inline-start: auto;
+		padding-inline-start: 6px;
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;

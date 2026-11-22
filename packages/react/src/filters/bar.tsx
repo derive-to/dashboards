@@ -12,16 +12,22 @@ import { type Undo, useBarPicks, useFromLink, useNarrow, useShortcuts, useShown 
 
 const PINNED = 4;
 
-/** "Your view · Reset", or "From a link · Reset" while the picks are still the link's. */
+/**
+ * Reset, once the viewer has picked something: back to the dashboard's own filters. Whose the
+ * picks are is the button's title, so it is said a pointer away and read after its name ("Only
+ * you see these filters"), and it is written beside it while they are still a link's ("From a
+ * link"), since the viewer did not pick those.
+ */
 function Status({ linked, onReset }: { linked: boolean; onReset: () => void }) {
 	const words = useWords();
 	const { messages } = useDashboards();
 	const { picks } = useBar();
 	if (Object.keys(picks).length === 0) return null;
+	const whose = linked ? words.fromLink : words.yourView;
 	return (
 		<div className="dd-fb-status">
-			<span className="dd-fb-quiet">{linked ? words.fromLink : words.yourView}</span>
-			<button type="button" className="dd-fb-link" onClick={onReset}>
+			{linked ? <span className="dd-fb-quiet">{words.fromLink}</span> : null}
+			<button type="button" className="dd-fb-link" title={whose} onClick={onReset}>
 				{messages.reset}
 			</button>
 		</div>
@@ -115,6 +121,7 @@ export function FilterBar({
 	onChange,
 	timezone,
 	span,
+	period,
 	...options
 }: FilterBarProps & FilterBarOptions) {
 	// Its date control says the dashboard's dates at every width, so the dashboard says them
@@ -125,7 +132,7 @@ export function FilterBar({
 	const { setPick, removeLast, reset, undo, takeBack } = useBarPicks(controls, picks, onChange);
 	const linked = useFromLink(picks);
 	if (controls.length === 0) return null;
-	const bar: BarState = { fields, options, timezone, span, picks, setPick };
+	const bar: BarState = { fields, options, timezone, span, period, picks, setPick };
 	return (
 		<BarContext.Provider value={bar}>
 			{narrow ? (

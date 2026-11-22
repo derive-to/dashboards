@@ -49,9 +49,11 @@ describe("the filter bar", () => {
 	it("keeps unset filters past `pinned` in the Filter menu, and F with typed words sets one", async () => {
 		const seen = draw({ pinned: 2 });
 		expect(screen.queryByRole("button", { name: "Filter by Project" })).toBeNull();
-		// Its count says what it counts: to the ear in its name, to a pointer in its title.
+		// Its face says Filter and no more. How many wait in it, and the key that opens it, are
+		// said to the ear in its name and to a pointer in its title.
 		const filter = screen.getByRole("button", { name: "Filter, 3 more filters" });
-		expect(filter.querySelector(".dd-fb-count")?.getAttribute("title")).toBe("3 more filters");
+		expect(filter.textContent).toBe("+Filter");
+		expect(filter.getAttribute("title")).toBe("Filter, 3 more filters (F)");
 		fireEvent.keyDown(document.body, { key: "f" });
 		const search = await screen.findByRole("combobox", { name: "Filter" });
 		fireEvent.change(search, { target: { value: "proj beta" } });
@@ -96,7 +98,7 @@ describe("the filter bar", () => {
 				/>
 			</DashboardsProvider>,
 		);
-		fireEvent.click(screen.getByRole("button", { name: "Change Created: Each widget's own" }));
+		fireEvent.click(screen.getByRole("button", { name: "Change Created: Dashboard default" }));
 		expect(await screen.findByText("Days in America/New York")).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
 		expect(seen.at(-1)).toEqual({ range: { last: 7, unit: "day", includeCurrent: true } });
@@ -178,11 +180,11 @@ describe("the filter bar's keys, on a page with keys of its own", () => {
 			</DashboardsProvider>,
 		);
 
-	it("are on unless the host turns them off: F opens the Filter menu, and the button shows the key", () => {
+	it("are on unless the host turns them off: F opens the Filter menu, and the button's title names the key", () => {
 		page();
 		const filter = screen.getByRole("button", { name: /^Filter(,|$)/u });
 		expect(filter.getAttribute("aria-keyshortcuts")).toBe("F");
-		expect(filter.querySelector("kbd")?.textContent).toBe("F");
+		expect(filter.getAttribute("title")).toMatch(/ \(F\)$/u);
 		fireEvent.keyDown(document.body, { key: "f" });
 		expect(screen.getByRole("dialog", { name: "Filter" })).toBeTruthy();
 	});
@@ -191,7 +193,7 @@ describe("the filter bar's keys, on a page with keys of its own", () => {
 		page(false);
 		const filter = screen.getByRole("button", { name: /^Filter(,|$)/u });
 		expect(filter.getAttribute("aria-keyshortcuts")).toBeNull();
-		expect(filter.querySelector("kbd")).toBeNull();
+		expect(filter.getAttribute("title")).not.toContain("(F)");
 		fireEvent.keyDown(document.body, { key: "f" });
 		expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull();
 	});

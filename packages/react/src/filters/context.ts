@@ -61,6 +61,8 @@ export type BarState = {
 	timezone?: string | undefined;
 	/** The dates most tiles cover, as text, for the date control to say; null while not known yet. */
 	span?: string | null | undefined;
+	/** Those dates in words, when they are counted back from now ("Last 13 weeks"). */
+	period?: string | undefined;
 	picks: Picks;
 	setPick: SetPick;
 };
