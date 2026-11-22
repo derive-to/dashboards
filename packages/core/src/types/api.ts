@@ -165,7 +165,14 @@ export type CoreContract = {
 	"/dashboards/list": { body: undefined; answer: DashboardListResponse };
 	"/dashboards/get": { body: { dashboardId: string }; answer: DashboardResponse };
 	"/dashboards/control-values": {
-		body: { dashboardId: string; controlId: string; search?: string; limit?: number };
+		body: {
+			dashboardId: string;
+			controlId: string;
+			search?: string;
+			/** Only these values: a pick read back with its labels. */
+			keys?: readonly string[];
+			limit?: number;
+		};
 		answer: ValuesResponse;
 	};
 	"/dashboards/records": {
@@ -176,7 +183,6 @@ export type CoreContract = {
 			/** The `next` of the page before: this page starts after its last row. */
 			after?: string;
 			limit?: number;
-			draft?: true;
 			merged?: true;
 			at?: number;
 		};
