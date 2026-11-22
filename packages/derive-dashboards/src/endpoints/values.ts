@@ -60,23 +60,20 @@ export async function memberValues(
 		query,
 		calendar: calendarOf(x.rt.options),
 	});
-	// The values query has no Other or total, so no row is marked.
-	// A value with two names is listed once, at its first.
-	const values = [
-		...new Set(
-			answer.rows.flatMap((row) => {
-				const cell = row[0] ?? null;
-				if (cell === null || typeof cell !== "object") return [cell];
-				return isMark(cell) ? [] : [cell.v];
-			}),
-		),
-	];
-	const page = values.slice(0, limit);
+	// The values query has no Other or total, so no row is marked. A value with two names is a row
+	// each: the page is the first `limit` rows, each value once, and there is more past it exactly
+	// when a row was left out.
+	const rows = answer.rows.flatMap((row) => {
+		const cell = row[0] ?? null;
+		if (cell === null || typeof cell !== "object") return [cell];
+		return isMark(cell) ? [] : [cell.v];
+	});
+	const page = [...new Set(rows.slice(0, limit))];
 	// `execute` labels a labelled member's column, so the page's labels come with it.
 	const labels = answer.columns[0]?.labels;
 	return {
 		values: page,
-		more: values.length > limit,
+		more: rows.length > limit,
 		...(labels === undefined ? {} : { labels }),
 	};
 }
