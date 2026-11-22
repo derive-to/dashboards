@@ -897,12 +897,24 @@
 	 * half the header rule's strength and washed under the pointer. Words keep to one line and
 	 * are cut with an ellipsis (a cut text's whole self is its title); numbers are never cut.
 	 */
+	/*
+	 * The width of a digit in the table's own weight, as a length every cell inherits. A total
+	 * row is set bolder, and a digit there is wider: room kept in the row's own `ch` would be
+	 * wider too, and what stands before it (a bar's track, a dot's scale) would not line up with
+	 * the rows above. Where a browser does not register it, it is each cell's own `ch`, as before.
+	 */
+	@property --dd-ch {
+		syntax: "<length>";
+		inherits: true;
+		initial-value: 0px;
+	}
 	.dd-table {
 		width: 100%;
 		border-collapse: separate;
 		border-spacing: 0;
 		font-size: 14px;
 		font-variant-numeric: tabular-nums;
+		--dd-ch: 1ch;
 	}
 	.dd-table th,
 	.dd-table td {
@@ -1067,7 +1079,7 @@
 	}
 	/* A digit is one `ch` wide; a percent sign or a currency sign is a little wider, so the room has some to spare. */
 	.dd-table-bar-value {
-		min-inline-size: calc((var(--dd-chars) + 0.75) * 1ch);
+		min-inline-size: calc((var(--dd-chars) + 0.75) * var(--dd-ch, 1ch));
 		text-align: end;
 	}
 	/*
@@ -1156,7 +1168,7 @@
 	 */
 	.dd-table-moved {
 		flex: none;
-		min-inline-size: calc((var(--dd-moved-chars, 0) + 0.75) * 1ch);
+		min-inline-size: calc((var(--dd-moved-chars, 0) + 0.75) * var(--dd-ch, 1ch));
 		color: var(--dd-muted);
 		text-align: start;
 		white-space: nowrap;
