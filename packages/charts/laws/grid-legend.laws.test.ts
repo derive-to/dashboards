@@ -171,6 +171,10 @@ describe("a grid chart's legend", () => {
 					),
 				).toBe(true);
 				// In one hue the shade only deepens to the right; with two it passes through the palest.
+				// Shades are fractions of the span, which a double can't divide finely below its least
+				// normal number (2.5e-323 to 3e-323 has two steps of precision), so a span that small
+				// is left out of this part.
+				fc.pre(ends !== undefined && ends[1] - ends[0] >= 2 ** -1022);
 				const one = steps.every((step) => step.fill === steps[0]?.fill);
 				const deepening = steps.every(
 					(step, i) => i === 0 || (step.opacity ?? 1) >= (steps[i - 1]?.opacity ?? 1),
