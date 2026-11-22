@@ -143,6 +143,10 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		full: "Write amounts in full",
 		bars: "Bars",
 		heat: "Shade by value",
+		dots: "Dot against the total",
+		parts: "Part inside its whole",
+		trend: "Small chart over time",
+		change: "Change from the period before",
 		compact: "Closer rows",
 		title: "Row title",
 		subtitle: "Under the title",
@@ -164,6 +168,12 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		full: "Write every amount in full. Without it, amounts of a thousand or more are rounded to whole units.",
 		bars: "Draw a bar beside each value, its length measured against the column's largest value.",
 		heat: "Shade each cell by its value, darker for more.",
+		dots: "Draw each value as a dot on a scale, with a tick where the total stands. For a rate or an average.",
+		parts: "Pick two values, one a part of the other: the part is drawn inside the whole's bar.",
+		change:
+			"Write how each value moved against the period before, after the value. The tile needs a period to compare with.",
+		trend:
+			"Draw how each row went over time, small, beside its value. The table then has one row for each group over the whole period.",
 		compact: "Draw the rows closer together.",
 		title: "What each row is titled by.",
 		subtitle: "What is written under the title.",

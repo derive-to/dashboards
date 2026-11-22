@@ -91,3 +91,58 @@ export function depthOf(
 	// Two finite ends too far apart to subtract (-1e308 and 1e308) are weighed by halves.
 	return at(range.most / 2 - range.least / 2, value / 2 - range.least / 2);
 }
+
+/** The round numbers a scale may end on, as multiples of a power of ten. */
+const ROUND = [1, 2, 2.5, 5, 10];
+
+/** The least round number (1, 2, 2.5 or 5 times a power of ten) a size is not past. */
+function roundUp(size: number): number {
+	if (!(size > 0) || !Number.isFinite(size)) return size;
+	const unit = 10 ** Math.floor(Math.log10(size));
+	return (ROUND.find((step) => step * unit >= size) ?? 10) * unit;
+}
+
+/**
+ * The end of the scale a column's dots stand on: the least round number no value of the column
+ * is past, the total's among them, since the total stands on the scale too. A rate of 41% at
+ * most is read on a scale to 50%, where a scale to the whole would crowd every dot to one end.
+ */
+export function dotScale(rows: readonly (readonly ResultCell[])[], at: number): number {
+	return roundUp(rows.reduce((most, cells) => Math.max(most, sizeOf(cells[at] ?? null)), 0));
+}
+
+/** Where the total row stands on a column's scale, from 0 to 1; none for a table with no total, or a total with no value. */
+export function totalReach(
+	rows: readonly (readonly ResultCell[])[],
+	at: number,
+	scale: number,
+): number | undefined {
+	const total = rows.find((cells) => isTotal(cells))?.[at] ?? null;
+	return numberOf(total) === null ? undefined : reachOf(total, scale);
+}
+
+/**
+ * Of two columns, which is the whole and which a part of it: the part is the one no row has
+ * more of than of the other, and never less than nothing. None when neither is, on some row: two
+ * values that are not a whole and its part are not drawn as one bar.
+ */
+export function wholeAndPart(
+	rows: readonly (readonly ResultCell[])[],
+	a: number,
+	b: number,
+): { whole: number; part: number } | undefined {
+	const pairs = rows.flatMap((cells): [number, number][] => {
+		const [one, other] = [numberOf(cells[a] ?? null), numberOf(cells[b] ?? null)];
+		return one === null || other === null ? [] : [[one, other]];
+	});
+	if (pairs.length === 0 || pairs.some(([one, other]) => one < 0 || other < 0)) return undefined;
+	if (pairs.every(([one, other]) => other <= one)) return { whole: a, part: b };
+	return pairs.every(([one, other]) => one <= other) ? { whole: b, part: a } : undefined;
+}
+
+/** How much of a row's whole its part is, from 0 to 1; none for a row with no whole or no part. */
+export function shareOf(whole: ResultCell, part: ResultCell): number | undefined {
+	const [all, some] = [numberOf(whole), numberOf(part)];
+	if (all === null || some === null || !(all > 0)) return undefined;
+	return Math.min(1, Math.max(0, some / all));
+}

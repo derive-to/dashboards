@@ -45,6 +45,10 @@ export const DISPLAY_OPTIONS = {
 		...SHARED,
 		bars: "texts",
 		heat: "texts",
+		dots: "texts",
+		parts: "texts",
+		trend: "texts",
+		change: "texts",
 		compact: "boolean",
 		comparisons: "comparisons",
 		full: "boolean",
@@ -69,6 +73,13 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	full: "Write amounts in full: a number tile's large value, and a table's column of amounts that are all a thousand or more, are otherwise rounded to whole units.",
 	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
+	dots: "Query entries drawn as a dot on a scale their column shares, with a tick where the total row stands: how each row compares with all of them. For a rate or an average, which is no length.",
+	parts:
+		"Two query entries, one a part of the other (accepted, of shown): the whole's column draws a bar as long as its value beside the column's largest, with the part filled inside it.",
+	change:
+		"Query entries whose change from the comparison period is written after their value: which way, and how far (points for a rate, a percent of where it was for an amount). The query needs time.compare, and over time buckets time.whole too.",
+	trend:
+		"Query entries drawn with a small chart of their time buckets beside each row's value. The query needs a time grain and time.whole: the table then has one row for each group over the whole range, not one for each bucket.",
 	comparisons:
 		"For a value of the first grouping column, name the drill field for its comparison table and optionally the field to expand each group by.",
 	compact: "Draw a table's rows closer together.",

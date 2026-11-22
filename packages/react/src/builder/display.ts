@@ -46,7 +46,7 @@ const NAMES_ANY: ReadonlySet<string> = new Set(["title", "subtitle", "avatar", "
  * bar's mark to read against need two values, since with one the tile already shows it and a
  * second figure or a mark of the same value is never drawn.
  */
-const LEAST: Readonly<Record<string, number>> = { value: 2, secondary: 2, against: 2 };
+const LEAST: Readonly<Record<string, number>> = { value: 2, secondary: 2, against: 2, parts: 2 };
 
 /** Which entries an option of a kind names: values by core's rule, any by the list's; else none. */
 function namesOf(kind: string, name: string): Names | undefined {
@@ -97,11 +97,26 @@ function entriesFor(names: Names, query: StoredQuery | undefined): EntryId[] {
 }
 
 /**
+ * What a query must have for an option to draw anything: a small chart is of time buckets, and
+ * a change is from a period the query compares with.
+ */
+const NEEDS: Readonly<Record<string, (query: StoredQuery) => boolean>> = {
+	trend: (query) => query.time?.grain !== undefined,
+	change: (query) => query.time?.compare !== undefined,
+};
+
+/** Whether an option would draw anything for a query: one that needs what the query lacks would not. */
+const applies = (name: string, query: StoredQuery | undefined) =>
+	!Object.hasOwn(NEEDS, name) || (query !== undefined && NEEDS[name]?.(query) === true);
+
+/**
  * What the builder offers for a kind and a query, in the order it shows them. An option that
- * names entries is left out when the query has fewer than it needs to make a choice.
+ * names entries is left out when the query has fewer than it needs to make a choice, and one
+ * that would draw nothing for the query (`NEEDS`) is left out too.
  */
 export function offers(kind: string, query: StoredQuery | undefined): Offer[] {
 	return editedRules(kind).flatMap(([name, rule]): Offer[] => {
+		if (!applies(name, query)) return [];
 		if (!("names" in rule)) return [{ name, shape: rule.shape, entries: [] }];
 		const entries = entriesFor(rule.names, query);
 		return entries.length < (LEAST[name] ?? 1) ? [] : [{ name, shape: rule.shape, entries }];

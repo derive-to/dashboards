@@ -43,6 +43,8 @@ describe("what the builder offers for each kind", () => {
 			[
 				["bars", "entries", VALUES],
 				["heat", "entries", VALUES],
+				["dots", "entries", VALUES],
+				["parts", "entries", VALUES],
 				["compact", "boolean", []],
 				["full", "boolean", []],
 			],
@@ -71,6 +73,37 @@ describe("what the builder offers for each kind", () => {
 		];
 		const offered = offers(kind, QUERY).map((o) => [o.name, o.shape, o.entries]);
 		expect(offered).toEqual([...own, ...shared]);
+	});
+
+	it("offers a table's small charts only over time buckets, and its change only against a period", () => {
+		const names = (time: NonNullable<StoredQuery["time"]>) =>
+			offers("table", { ...QUERY, time }).map((o) => o.name);
+		const range = { last: 30, unit: "day" as const, includeCurrent: true };
+		const dated = { dimension: "task.createdAt", range };
+		expect(offers("table", QUERY).map((o) => o.name)).not.toContain("trend");
+		expect(names(dated)).not.toContain("trend");
+		expect(names({ ...dated, grain: "week" })).toContain("trend");
+		expect(names(dated)).not.toContain("change");
+		expect(names({ ...dated, compare: "previous_period" })).toContain("change");
+	});
+
+	it("asks for the whole when a table over time ticks its first small chart, and drops it with the last", () => {
+		const time = {
+			dimension: "task.createdAt",
+			range: { last: 30, unit: "day" as const, includeCurrent: true },
+			grain: "week" as const,
+		};
+		const state: base.BuilderState = {
+			title: "Tasks",
+			titleSet: true,
+			kind: "table",
+			kindSet: true,
+			query: { ...QUERY, time },
+		};
+		const ticked = ops.toggleDisplay(META, state, { name: "trend", entry: "count", on: true });
+		expect([ticked.display?.["trend"], ticked.query?.time?.whole]).toEqual([["count"], true]);
+		const unticked = ops.toggleDisplay(META, ticked, { name: "trend", entry: "count", on: false });
+		expect(unticked.query?.time?.whole).toBeUndefined();
 	});
 
 	it("leaves out an option with no entry it may name", () => {
