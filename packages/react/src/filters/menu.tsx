@@ -26,8 +26,10 @@ function MenuButton({
 }) {
 	const words = useWords();
 	const keys = useBar().options.shortcuts !== false;
-	// How many filters wait in the menu, said for what it is: "+5" alone reads as nothing.
+	// How many filters wait in the menu, and the key that opens it, are said a pointer away and
+	// to a screen reader: on the button's face they read as noise ("+ Filter +5 F").
 	const waiting = hidden > 0 ? words.moreFilters(hidden) : undefined;
+	const named = waiting === undefined ? words.filter : `${words.filter}, ${waiting}`;
 	return (
 		<button
 			ref={anchor}
@@ -36,19 +38,14 @@ function MenuButton({
 			aria-haspopup="dialog"
 			aria-expanded={open}
 			aria-keyshortcuts={keys ? "F" : undefined}
-			aria-label={waiting === undefined ? words.filter : `${words.filter}, ${waiting}`}
+			aria-label={named}
+			title={keys ? `${named} (F)` : named}
 			onClick={onClick}
 		>
 			<span className="dd-fb-add-icon" aria-hidden>
 				+
 			</span>
 			{words.filter}
-			{waiting === undefined ? null : (
-				<span className="dd-fb-count" title={waiting}>
-					{words.more(hidden)}
-				</span>
-			)}
-			{keys ? <kbd aria-hidden>F</kbd> : null}
 		</button>
 	);
 }

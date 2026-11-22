@@ -1,8 +1,8 @@
-import type { Doc, Tab, TileResult } from "@derive-to/dashboards-core";
+import { type Doc, sharedDisplay, type Tab, type TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
-import { datesKey, datesShown, useDatesKept } from "./dates-shown";
+import { datesKey, datesShown, sharedWidget, useDatesKept } from "./dates-shown";
 import type { FilterBarOptions } from "./FilterBar";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
@@ -59,6 +59,30 @@ function useDatesText(board: Board, tab: Tab) {
 }
 
 /**
+ * The range a widget's answer is of when the viewer has picked no dates: the dashboard's own,
+ * unless the widget keeps its query's (`keepDateRange`) or the dashboard has none.
+ */
+function ownRange(doc: Doc, widgetId: string) {
+	const widget = doc.widgets[widgetId];
+	const own = widget?.queries["main"]?.time?.range;
+	return sharedDisplay(widget?.display).keepDateRange === true ? own : (doc.scope.dateRange ?? own);
+}
+
+/**
+ * The dates shown in words, when they are counted back from now ("Last 13 weeks"): what the
+ * widget they are read from asks for. The date control says it before the dates while nothing
+ * is picked, so a reader knows the dates move with today. Undefined for dates that are fixed,
+ * or that the tiles do not share; kept while the tiles wait, as the dates are.
+ */
+function usePeriodText(board: Board, doc: Doc, tab: Tab) {
+	const { messages } = useDashboards();
+	const widget = sharedWidget(board.tiles);
+	const range = typeof widget === "string" ? ownRange(doc, widget) : undefined;
+	const named = range !== undefined && "last" in range ? messages.range(range) : undefined;
+	return useDatesKept(widget === null ? null : named, datesKey(tab.id, board.view.picks));
+}
+
+/**
  * The host's filter bar (the built-in one by default), told the zone dates are read in and
  * the dates most tiles cover, which its date control says.
  */
@@ -66,6 +90,7 @@ function Filters(props: {
 	board: Board;
 	doc: Doc;
 	span: string | null | undefined;
+	period: string | null | undefined;
 	options: FilterBarOptions | undefined;
 }) {
 	const { board, doc } = props;
@@ -78,6 +103,7 @@ function Filters(props: {
 			onChange={board.view.setPicks}
 			timezone={doc.scope.timezone ?? answeredZone(board.tiles.results)}
 			span={props.span}
+			period={props.period ?? undefined}
 		/>
 	);
 }
@@ -114,6 +140,7 @@ export function Canvas(props: {
 	// under the tabs when no bar does: always somewhere, and once.
 	const dates = useDatesSaid();
 	const span = useDatesText(board, shown.tab);
+	const period = usePeriodText(board, shown.doc, shown.tab);
 	return (
 		<SaysDatesContext.Provider value={dates.claim}>
 			<Header
@@ -128,7 +155,13 @@ export function Canvas(props: {
 				onHistory={panels.toggleHistory}
 				link={() => linkTo(view.current, props.dashboard.linkFor)}
 				filters={
-					<Filters board={board} doc={shown.doc} span={span} options={props.dashboard.filterBar} />
+					<Filters
+						board={board}
+						doc={shown.doc}
+						span={span}
+						period={period}
+						options={props.dashboard.filterBar}
+					/>
 				}
 			/>
 			<Dropped names={view.dropped} />

@@ -67,12 +67,12 @@ describe("the date control", () => {
 		expect(screen.getByRole("button", { name: "Change Created: loading dates" }).textContent).toBe(
 			"…",
 		);
-		expect(screen.queryByText("Each widget's own")).toBeNull();
+		expect(screen.queryByText("Dashboard default")).toBeNull();
 	});
 
 	it("says each widget has its own when the tiles share none", () => {
 		bar({});
-		expect(screen.getByRole("button", { name: "Change Created: Each widget's own" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Change Created: Dashboard default" })).toBeTruthy();
 	});
 });
 
@@ -103,6 +103,114 @@ const datedClient = (): DashboardsClient => ({
 	},
 });
 
+describe("dates counted back from now", () => {
+	const PERIOD = "Previous 13 weeks";
+	const named = (picks: Picks, period?: string) =>
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar
+					controls={CONTROLS}
+					picks={picks}
+					onChange={() => {}}
+					span={SPAN}
+					{...(period === undefined ? {} : { period })}
+				/>
+			</DashboardsProvider>,
+		);
+
+	it("are named before the dates when nothing is picked, in ink, as a pick of the same kind reads", () => {
+		const { container } = named({}, PERIOD);
+		const value = screen.getByRole("button", {
+			name: `Change Created: ${PERIOD}, showing ${SPAN}`,
+		});
+		expect(value.textContent).toBe(`${PERIOD}${SPAN}`);
+		expect(container.querySelector(".dd-fb-span")?.textContent).toBe(SPAN);
+		// Named dates are not the quiet line of a control with nothing to say but the dates.
+		expect(value.dataset["unset"]).toBeUndefined();
+	});
+
+	it("give way to a pick: the pick is what is named", () => {
+		named({ range: { last: 7, unit: "day", includeCurrent: true } }, PERIOD);
+		expect(
+			screen.getByRole("button", { name: `Change Created: Last 7 days, ${SPAN}` }),
+		).toBeTruthy();
+		expect(screen.queryByText(PERIOD)).toBeNull();
+	});
+
+	it("dates need no field's name before them, and say they open: the field is named to the ear alone", () => {
+		const { container } = named({}, PERIOD);
+		const chip = container.querySelector<HTMLElement>(".dd-fb-chip");
+		expect(chip?.dataset["dates"]).toBe("");
+		expect(chip?.getAttribute("aria-label")).toBe(`Created ${PERIOD}, showing ${SPAN}`);
+		expect(chip?.querySelector(".dd-fb-field")).toBeNull();
+	});
+
+	it('what is no date keeps its field\'s name: "Created Dashboard default"', () => {
+		const { container } = render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar controls={CONTROLS} picks={{}} onChange={() => {}} />
+			</DashboardsProvider>,
+		);
+		expect(container.querySelector(".dd-fb-chip .dd-fb-field")?.textContent).toBe("Created");
+		expect(container.querySelector(".dd-fb-value")?.textContent).toBe("Dashboard default");
+	});
+});
+
+/** A dashboard of two tiles that cover the same dates, the first one's query asking for a range. */
+const asking = (range: object, over: Partial<Doc> = {}): DashboardsClient => {
+	const open = both.widgets["open"];
+	const query = {
+		kind: "aggregate",
+		source: "task",
+		measures: [],
+		time: { dimension: "task.at", range },
+	};
+	const document = {
+		...both,
+		...over,
+		widgets: { ...both.widgets, open: { ...open, queries: { main: query } } },
+	} as Doc;
+	return {
+		...datedClient(),
+		getDashboard: (id) =>
+			Promise.resolve({ id, version: 0, document, can: { edit: false, manage: false } }),
+	};
+};
+
+describe("a dashboard's own dates in words", () => {
+	const shownBy = (client: DashboardsClient) =>
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+	const WEEKS = { last: 13, unit: "week", includeCurrent: false };
+
+	it("are what the widget the dates are read from asks for, when that is counted back from now", async () => {
+		shownBy(asking(WEEKS));
+		expect(
+			await screen.findByRole("button", {
+				name: `Change Created: Previous 13 weeks, showing ${SPAN}`,
+			}),
+		).toBeTruthy();
+	});
+
+	it("are the dashboard's own range where it has one, which a widget's gives way to", async () => {
+		const scope = { bySource: {}, dateRange: { last: 30, unit: "day", includeCurrent: true } };
+		shownBy(asking(WEEKS, { scope } as Partial<Doc>));
+		expect(
+			await screen.findByRole("button", { name: `Change Created: Last 30 days, showing ${SPAN}` }),
+		).toBeTruthy();
+	});
+
+	it("are not said of fixed dates: the dates alone say those", async () => {
+		shownBy(asking({ from: "2026-08-23", to: "2026-11-20" }));
+		expect(
+			(await screen.findByRole("button", { name: `Change Created: showing ${SPAN}` })).textContent,
+		).toBe(SPAN);
+	});
+});
+
 describe("the date control on a phone", () => {
 	const WEEK = { range: { last: 7, unit: "day", includeCurrent: true } } as const;
 	const onPhone = (picks: Picks, span?: string | null) => {
@@ -115,9 +223,8 @@ describe("the date control on a phone", () => {
 
 	it("says the dates in the row, with nothing picked: the row is where the dashboard's dates are read", () => {
 		onPhone({}, SPAN);
-		expect(screen.getByRole("button", { name: `Created showing ${SPAN}` }).textContent).toBe(
-			`Created${SPAN}`,
-		);
+		// The field is named to the ear; to the eye the dates say what they are.
+		expect(screen.getByRole("button", { name: `Created showing ${SPAN}` }).textContent).toBe(SPAN);
 	});
 
 	it("says them beside a pick that names no dates of its own", () => {
@@ -131,7 +238,7 @@ describe("the date control on a phone", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Filters" }));
 		const row = within(screen.getByRole("dialog")).getByRole("button", { name: /Created/u });
 		expect(row.textContent).toBe(`Created${SPAN}`);
-		expect(screen.queryByText("Each widget's own")).toBeNull();
+		expect(screen.queryByText("Dashboard default")).toBeNull();
 	});
 
 	it("is the first pill of the row, wherever the dashboard lists its date control", () => {
@@ -155,7 +262,7 @@ describe("the date control on a phone", () => {
 
 	it("says each widget has its own when the tiles share none", () => {
 		onPhone({});
-		expect(screen.getByRole("button", { name: "Created Each widget's own" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Created Dashboard default" })).toBeTruthy();
 	});
 });
 

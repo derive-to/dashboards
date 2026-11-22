@@ -27,6 +27,12 @@ export type FilterBarProps = {
 	 * says neither.
 	 */
 	span?: string | null | undefined;
+	/**
+	 * Those dates in words, when they are counted back from now ("Last 13 weeks"). The date
+	 * control says it before the dates while nothing is picked. Left out for dates that are
+	 * fixed, or that the tiles do not share.
+	 */
+	period?: string | undefined;
 };
 
 const LOOKUP_LIMIT = 24;

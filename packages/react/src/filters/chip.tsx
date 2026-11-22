@@ -132,10 +132,18 @@ function SetChip({
 	const { fields, picks, setPick } = useBar();
 	const pick = valuePickOf(picks, control.id);
 	const operator = control.kind === "filter" && pick !== undefined && !isNumber(control, fields);
-	const now = useDates(control, said).spoken;
+	const { spoken: now, beside, dates } = useDates(control, said);
+	// Nothing picked, and no more said than the dashboard's dates: quieter than a pick. Dates
+	// named in words ("Last 13 weeks") are in ink, the dates beside them quiet.
+	const unset = said === undefined && beside === undefined;
 	return (
-		<fieldset className="dd-fb-chip" aria-label={`${control.label} ${now}`}>
-			<FieldSegment control={control} open={open} toggle={toggle} />
+		<fieldset
+			className="dd-fb-chip"
+			data-dates={control.kind === "date_range" ? "" : undefined}
+			aria-label={`${control.label} ${now}`}
+		>
+			{/* Dates say what they are: the field's name before them is kept for the ear alone. */}
+			{dates === true ? null : <FieldSegment control={control} open={open} toggle={toggle} />}
 			{operator ? (
 				<OperatorMenu
 					control={control}
@@ -148,7 +156,7 @@ function SetChip({
 			<button
 				type="button"
 				className="dd-fb-seg dd-fb-value"
-				data-unset={said === undefined || undefined}
+				data-unset={unset || undefined}
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				aria-label={words.changeValues(control.label, now)}

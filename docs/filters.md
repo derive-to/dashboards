@@ -75,16 +75,21 @@ the list says so with Retry. A control whose `ops` include `notSet` offers **Non
 field is empty ("is not None", with `set`: rows where it has a value). None stands alone; picking a
 value replaces it.
 
-**Dates.** Presets beside a two-month calendar. "Each widget's own" leaves every widget its own
+**Dates.** Presets beside a two-month calendar. "Dashboard default" leaves every widget its own
 range. The control says the dates the dashboard is showing: with nothing picked, the dates most
-of its tiles cover ("Aug 23 to Nov 20") in place of "Each widget's own", which it says only when
+of its tiles cover ("Aug 23 to Nov 20") in place of "Dashboard default", which it says only when
 the tiles share none (quieter than a pick to the eye, and "showing Aug 23 to Nov 20" to a screen
 reader, `messages.filterBar.datesShowing`, so they are not taken for one); beside a preset, the dates it came to ("Last 30 days", then "Oct 22 to Nov
 20" in quieter type). Those are the dates of the answers the tiles have now: after a pick of
 other dates the control says it is waiting where the dates will be ("…" to the eye, "loading
 dates" to a screen reader, `messages.filterBar.datesLoading`) until most of the tiles have
 answered alike, never the dates of the pick before and never the first tile's alone; a
-filter's pick, which changes no dates, leaves them as they are. On a phone the
+filter's pick, which changes no dates, leaves them as they are. Dates counted back from now
+are named before the dates, in ink, as a pick of the same kind reads ("Previous 13 weeks", then
+"Aug 17 to Nov 15"): the words are what the widget the dates are read from asks for, or the
+dashboard's own range where it has one, so a reader knows the dates move with today. Dates say
+what they are, so the control's own name ("Period") is not written before them, only said to a
+screen reader, and a small arrow after them says they open. On a phone the
 control is the first pill of the filter row, set or not, and says the same there and in the
 sheet of every filter. "Most" is more than half of the tiles that read their data, the tiles
 that read every date among them: a dashboard of one tile says that tile's dates, and one where
@@ -103,8 +108,13 @@ already "= 4"). An edited bound keeps the comparison it had where the control al
 changed to 3 stays strict, "= 4" stays exact); a pick applied unchanged comes back as itself.
 
 **Undo.** Removing a filter, or clearing all, shows "Status filter removed · Undo" for a few
-seconds. "Your view · Reset" (or "From a link · Reset") appears once anything differs from how
-the dashboard opened.
+seconds. **Reset** appears once anything differs from how the dashboard opened. Its title says
+whose the picks are ("Only you see these filters", `messages.filterBar.yourView`), and while they
+are still a link's it is written beside it ("From a link · Reset").
+
+**The Filter button** says Filter and no more. How many filters wait in its menu, and the key
+that opens it, are in its name for a screen reader and its title for a pointer ("Filter, 5 more
+filters (F)").
 
 **On a phone** (640px wide or less) the bar is one row: the filters in use, and **Filters · 3**,
 which opens a sheet of every filter. A filter's picker opens inside the sheet, never on top of it.
@@ -309,7 +319,9 @@ put your changes back from the diff).
 `onChange`, `timezone`, and `span`: the dates most tiles cover, as text, for your date control
 to say (a range, or "All time", `messages.tileAllTime`, when most tiles read every date: words
 to show, never dates to parse); undefined when the tiles share none, and null while their answers to another tab or to
-other dates are still on their way, when it should say neither). A bar that says `span` tells
+other dates are still on their way, when it should say neither), and `period`: those dates in
+words when they are counted back from now ("Previous 13 weeks"), to say before them while
+nothing is picked. A bar that says `span` tells
 the dashboard so with `useSaysDates()`, and the dashboard then leaves the dates out under its
 tabs; a bar that does not keeps that line, so the dates are always said somewhere, and once:
 
