@@ -1,13 +1,14 @@
 import { pathRound } from "../scene/markup";
 import type { SceneNode } from "../scene/types";
-import { LINE, MARK, RULE, SPACE, TEXT } from "../theme";
-import { RAMP } from "./grid-layout";
-import { fillOf, type GridAt } from "./grid-marks";
+import { INK, LINE, MARK, RULE, SPACE, TEXT } from "../theme";
+import { BEST_KEY, RAMP } from "./grid-layout";
+import { fillOf, type GridAt, OUTLINE, roundedPath } from "./grid-marks";
 
 // A grid's legend: what its light and dark mean, under the rows. The least value of the range
 // the shade runs between, a ramp of steps from it to the most, each filled as a cell holding its
 // value is, the most value, and the measure's name: "14% ▬▬▬▬ 49% accepted". It is drawn whether
-// or not the cells write their numbers, so a grid can be read either way.
+// or not the cells write their numbers, so a grid can be read either way. After the name, the
+// key of the one cell the grid outlines: a small outlined square and "Highest" (or "Lowest").
 
 /**
  * The legend under the rows, the top of its room at `y`; nothing when there is none, or when the
@@ -58,11 +59,35 @@ export function legendNodes(at: GridAt, y: number): SceneNode[] {
 		stroke: RULE,
 		strokeWidth: MARK.hair,
 	};
+	const named = after(most, end);
 	return [
 		text(least, start),
 		...steps,
 		frame,
 		text(most, end),
-		...(legend.named ? [text(measure.label, after(most, end))] : []),
+		...(legend.named ? [text(measure.label, named)] : []),
+		// The key stands only where its cell is drawn: the best may be in a row there was no room for.
+		...(legend.best === undefined || layout.best === undefined
+			? []
+			: bestKey(legend.best, { x: after(measure.label, named) - SPACE.value, middle, text })),
+	];
+}
+
+/** The key of the outlined cell, after the legend's name: a small outlined square, then its word. */
+function bestKey(
+	word: string,
+	at: { x: number; middle: number; text: (words: string, x: number) => SceneNode },
+): SceneNode[] {
+	const x = at.x + BEST_KEY.lead;
+	const box = { x, y: at.middle - BEST_KEY.size / 2, width: BEST_KEY.size, height: BEST_KEY.size };
+	return [
+		{
+			kind: "path",
+			part: "legend",
+			d: roundedPath(box, MARK.round),
+			stroke: INK,
+			strokeWidth: OUTLINE,
+		},
+		at.text(word, x + BEST_KEY.size + SPACE.value),
 	];
 }

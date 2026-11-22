@@ -6,7 +6,7 @@ import { MARK, seriesPaint } from "../theme";
 import { cleaned, colorsOf, type GridData as Given } from "./grid-data";
 import { layoutOf, rowRule } from "./grid-layout";
 import { legendNodes } from "./grid-legend";
-import { cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
+import { bestNodes, cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
 import { fitTimeGrid } from "./grid-time";
 import { describeGrid, matrixOf, stopsOf } from "./grid-words";
 import { hasRoom, leftOf, leftOut, rowsMore, sizingOf, wantsOf } from "./row-chart";
@@ -101,6 +101,7 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 			...sides(options, at),
 			...emptyNodes(layout),
 			...layout.filled.flatMap((cell) => cellNodes(cell, at)),
+			...bestNodes(at),
 			...rowsMore(left, { frame, env }),
 			...legendNodes(at, under),
 		],

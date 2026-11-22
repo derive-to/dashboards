@@ -36,6 +36,11 @@ export type Words = {
 	 * each bar: 90th percentile". English when left out.
 	 */
 	against?: (what: string) => string;
+	/**
+	 * Under a heatmap, names the one cell it outlines: the highest value, or the lowest of a
+	 * measure that is better lower. English when left out.
+	 */
+	best?: (which: "highest" | "lowest") => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -79,6 +84,7 @@ export const ENGLISH: AllWords = {
 		grain +
 		(count === 1 ? "" : "s"),
 	against: (what) => `The line on each bar: ${what}`,
+	best: (which) => (which === "highest" ? "Highest" : "Lowest"),
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",

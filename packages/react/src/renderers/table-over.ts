@@ -64,7 +64,9 @@ export function coursesOf(
 	const places = groupPlaces(answer.columns);
 	const courses = new Map<string, (number | null)[]>();
 	for (const cells of answer.rows) {
-		const at = placeOf.get(String(cells[read.time]));
+		// A bucket is named by its label, which is text: a row with any other cell there is of no bucket.
+		const label = cells[read.time];
+		const at = typeof label === "string" ? placeOf.get(label) : undefined;
 		if (at === undefined) continue;
 		const key = groupsOf(cells, places);
 		const course = courses.get(key) ?? read.buckets.map(() => null);

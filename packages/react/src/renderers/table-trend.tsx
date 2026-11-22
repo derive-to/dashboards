@@ -27,7 +27,7 @@ function Columns({ course }: { course: Course }) {
 }
 
 /** The runs of buckets with a value, each as the points of a line: a bucket with none breaks it. */
-export function runsOf(course: Course): string[] {
+function runsOf(course: Course): string[] {
 	const numbers = numbersOf(course);
 	const least = Math.min(...numbers);
 	const span = Math.max(...numbers) - least;

@@ -88,7 +88,8 @@ const textAt = (row: number, at: number) => bodyRows()[row]?.children[at]?.textC
 function drawnAs(element: HTMLElement | null) {
 	const style = element?.style;
 	return {
-		...element?.dataset,
+		form: element?.dataset["form"],
+		total: element?.dataset["total"],
 		fill: style?.getPropertyValue("--dd-fill"),
 		part: style?.getPropertyValue("--dd-part"),
 		against: style?.getPropertyValue("--dd-against"),

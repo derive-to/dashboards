@@ -11,7 +11,7 @@ import { type Difference, exactDifference, exactDigits } from "./exact";
 // here, so a change reads the same wherever it is written.
 
 /** What a change is written with: the widget (whether amounts are written in full), and the words and the locale. */
-export type MovedFormat = {
+type MovedFormat = {
 	widget: { display?: unknown };
 	messages: Messages;
 	locale?: string | undefined;
@@ -35,7 +35,7 @@ const held = (cell: ResultCell | undefined): number =>
  * A cell as a number to compare, for the change against the period before. None for what is no
  * amount: no value, words, and a float that is not a number or has no end (NaN, an infinity).
  */
-export const numberOf = (cell: ResultCell | undefined): number | undefined => {
+const numberOf = (cell: ResultCell | undefined): number | undefined => {
 	const value = typeof cell === "number" ? cell : held(cell);
 	return Number.isFinite(value) ? value : undefined;
 };
