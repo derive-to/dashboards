@@ -5,7 +5,7 @@ import {
 	recordDimensions,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { authorizeFree, readableOffer } from "../authorize";
+import { authorizeFree, checkSensitive, readableOffer } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { issueDrill } from "../drill-seal";
 import { type Execution, execute, type Runtime, wire } from "../execute";
@@ -81,17 +81,23 @@ export function queryEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.queryRecords, input, "QUERY_INVALID"),
 			handler: async ({ body, principal, request }) => {
 				// The rows show the source's record columns, so the viewer needs view on those too.
-				const columns = recordDimensions(rt.options.model, body.query.source).map((n, i) => ({
+				// The order's dimensions too: a row's place must not say what the viewer may not read.
+				const names = [
+					...recordDimensions(rt.options.model, body.query.source),
+					...(body.order ?? []).map(([name]) => name),
+				];
+				const columns = [...new Set(names)].map((n, i) => ({
 					id: `d${i + 1}` as const,
 					member: `${body.query.source}.${n}`,
 				}));
-				await authorizeFree(rt.options, userOf(principal).viewer, {
-					...body.query,
-					dimensions: columns,
-				});
+				const read = { ...body.query, dimensions: columns };
+				const user = userOf(principal);
+				checkSensitive(rt.options, user, read);
+				await authorizeFree(rt.options, user.viewer, read);
 				const x = await freeExecution(rt, principal, request, body.query);
 				const after = body.after === undefined ? {} : { after: body.after };
-				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, ...after });
+				const shape = body.order === undefined ? {} : { shape: { order: body.order } };
+				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, ...after, ...shape });
 			},
 		}),
 		queryValidate: createDashEndpoint("/query/validate", {

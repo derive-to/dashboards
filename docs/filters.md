@@ -70,10 +70,25 @@ not Ada, `last 90` suggests the date preset. Enter picks; **Shift+F** removes th
 
 **Values.** A searchable list with checkboxes for a multi-value filter; a one-value list closes
 once you pick. A control's own `values` are searched by what they show (`formatValue` included);
-`"lookup"` values are searched on the server, which matches stored values. If they cannot be read,
+`"lookup"` values are searched on the server, which matches stored values. A field the model
+shows by a name (below) is searched by that name. If they cannot be read,
 the list says so with Retry. A control whose `ops` include `notSet` offers **None**: rows where the
 field is empty ("is not None", with `set`: rows where it has a value). None stands alone; picking a
 value replaces it.
+
+**Ids, shown by name.** Filter and group by an id, never a name, so two rows that share a name
+never merge. Give the id's dimension `shownAs`: another string dimension of the same source.
+
+```ts
+dimensions: {
+	project: { kind: "string", column: "project_name", collation: "ci" },
+	projectId: { kind: "string", column: "project_id", collation: "binary", shownAs: "project" },
+}
+```
+
+Rows group and filter by `projectId`; an answer's column carries `labels` (each id's name, read
+under the viewer's own access), the built-in renderers show them, and a filter on `projectId`
+lists, searches and shows the names while its picks stay ids.
 
 **Dates.** Presets beside a two-month calendar. "Dashboard default" leaves every widget its own
 range. The control says the dates the dashboard is showing: with nothing picked, the dates most

@@ -45,7 +45,7 @@ const RECORDS_LIMIT = 50;
 function controlValues(
 	rt: Runtime,
 	ctx: Ctx,
-	a: { controlId: string; search?: string; limit?: number },
+	a: { controlId: string; search?: string; keys?: readonly string[]; limit?: number },
 ): Promise<ValuesResponse> {
 	const control = ctx.doc.controls.find((c) => c.id === a.controlId);
 	if (control?.kind !== "filter")

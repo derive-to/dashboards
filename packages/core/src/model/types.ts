@@ -220,6 +220,12 @@ export type DimensionDef = MemberMeta &
 				values?: readonly string[] | "lookup";
 				search?: boolean;
 				collation: "binary" | "ci";
+				/**
+				 * Another string dimension of this source that names each value: rows group and filter
+				 * by this one (an id), and answers and value lists show it as that one's value (a
+				 * name), so two rows with one name never merge.
+				 */
+				shownAs?: DimensionName;
 		  }
 		| { kind: "number" | "boolean"; column: Column }
 		| { kind: "time"; column: Column; storage: TimeStorage }

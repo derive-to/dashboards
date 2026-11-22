@@ -45,7 +45,7 @@ export function plotValue(cell: ResultCell): number | null {
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
 export type Shape = Pick<
 	ResultColumn,
-	"id" | "role" | "type" | "grain" | "unit" | "format" | "signed" | "fraction"
+	"id" | "role" | "type" | "grain" | "unit" | "format" | "signed" | "fraction" | "labels"
 > &
 	Pick<NumberShape, "beside">;
 
@@ -84,9 +84,16 @@ export function formatCell(
 	if (isMark(cell)) return isTotal(cell) ? messages.total : messages.other;
 	if (typeof cell === "boolean") return cell ? messages.drillYes : messages.drillNo;
 	if (typeof cell !== "string") return writerIn(locale).text(cell, column);
+	return stringText(cell, column, format);
+}
+
+/** A string cell: its label, else a number a driver sent as text, else text, a date or a time. */
+function stringText(cell: string, column: Partial<Shape> | undefined, format: CellFormat) {
+	const label = column?.labels?.[cell];
+	if (label !== undefined) return label;
 	const sent = numberSent(cell, column);
-	if (sent === undefined) return formatText(cell, column, locale, format.timeZone);
-	return writerIn(locale).text(sent, column);
+	if (sent === undefined) return formatText(cell, column, format.locale, format.timeZone);
+	return writerIn(format.locale).text(sent, column);
 }
 
 /** Decimal text as a driver may write it: a plus before it, a point with no digit before or after it. */

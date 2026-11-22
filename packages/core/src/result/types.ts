@@ -25,6 +25,8 @@ export type ResultColumn = {
 	 * gives each a colour by its place here, so a value keeps its colour whatever else is drawn.
 	 */
 	values?: readonly string[];
+	/** On a dimension the model labels: each value's label, for the values in the answer. */
+	labels?: Readonly<Record<string, string>>;
 	/** On a calc's column, or a ratio the model reads as a percent: how its values read. */
 	format?: Format;
 	/** On a calc that reads the comparison period: a change, shown with its sign (+3.2%). */

@@ -1,6 +1,6 @@
 import type { Control, Primitive } from "@derive-to/dashboards-core";
 import { type ReactNode, useMemo, useState } from "react";
-import { useBar, useFormat, useWords } from "./context";
+import { BarContext, useBar, useFormat, useWords } from "./context";
 import { useControlValues, useDebounced, type ValuesState } from "./hooks";
 import { Combobox } from "./listbox";
 import {
@@ -66,9 +66,10 @@ function useShownValues(control: FilterControl, chosen: readonly Primitive[], qu
 		const tail = none && !pinned.includes(null) && !rest.includes(null) ? [null] : [];
 		const fits = (v: Primitive) =>
 			format(control, v).toLowerCase().includes(needle) ||
+			(read.labels?.[String(v)] ?? "").toLowerCase().includes(needle) ||
 			(!own && String(v).toLowerCase().includes(needle));
 		return [...pinned, ...rest, ...tail].filter((v) => (v !== null || none) && fits(v));
-	}, [read.values, pinned, needle, format, control, own]);
+	}, [read.values, read.labels, pinned, needle, format, control, own]);
 	return { shown, pending: query !== searched || read.loading, read };
 }
 
@@ -174,22 +175,34 @@ export function ValueList({
 	const [query, setQuery] = useState("");
 	const { shown, pending, read } = useShownValues(control, chosen, query);
 	const options = optionsOf(control, shown, chosen, onToggle);
+	const bar = useBar();
+	// The list's own labels join those the bar knows, so each row says a name, never an id.
+	const labels =
+		read.labels === undefined
+			? bar.labels
+			: { ...bar.labels, [control.id]: { ...bar.labels?.[control.id], ...read.labels } };
 	return (
-		<div className="dd-fb-values">
-			<Combobox
-				label={words.search(control.label)}
-				placeholder={words.search(control.label)}
-				query={query}
-				onQuery={setQuery}
-				multiselect={takesMany(control, pick !== undefined && isNegative(pick.op))}
-				busy={pending}
-				{...(onBack === undefined ? {} : { onBack })}
-				before={before}
-				empty={emptyWords(words, { pending, failed: read.failed, label: control.label, query })}
-				options={options}
-			/>
-			{read.failed ? <ValuesFailed read={read} /> : null}
-			<ValueFoot count={chosen.length} searching={pending && shown.length > 0} onClear={onClear} />
-		</div>
+		<BarContext.Provider value={{ ...bar, ...(labels === undefined ? {} : { labels }) }}>
+			<div className="dd-fb-values">
+				<Combobox
+					label={words.search(control.label)}
+					placeholder={words.search(control.label)}
+					query={query}
+					onQuery={setQuery}
+					multiselect={takesMany(control, pick !== undefined && isNegative(pick.op))}
+					busy={pending}
+					{...(onBack === undefined ? {} : { onBack })}
+					before={before}
+					empty={emptyWords(words, { pending, failed: read.failed, label: control.label, query })}
+					options={options}
+				/>
+				{read.failed ? <ValuesFailed read={read} /> : null}
+				<ValueFoot
+					count={chosen.length}
+					searching={pending && shown.length > 0}
+					onClear={onClear}
+				/>
+			</div>
+		</BarContext.Provider>
 	);
 }

@@ -65,6 +65,8 @@ export type BarState = {
 	period?: string | undefined;
 	picks: Picks;
 	setPick: SetPick;
+	/** By control id: the labels of a labelled field's values (ids), as far as they were read. */
+	labels?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 };
 
 export const BarContext = createContext<BarState>({
@@ -101,13 +103,14 @@ export function useLocale(): string | undefined {
 
 /** A value as words: the host's `formatValue`, else None, Yes or No in the bar's words, else the default. */
 export function useFormat(): (control: Control, value: Primitive) => string {
-	const { options } = useBar();
+	const { options, labels } = useBar();
 	const words = useWords();
 	const own = options.formatValue;
 	const base = (control: Control, value: Primitive) => {
 		if (value === null) return words.none;
 		if (typeof value === "boolean") return value ? words.yes : words.no;
-		return defaultFormat(control, value);
+		const label = typeof value === "string" ? labels?.[control.id]?.[value] : undefined;
+		return label ?? defaultFormat(control, value);
 	};
 	return own === undefined ? base : (control, value) => own(control, value) ?? base(control, value);
 }

@@ -5,7 +5,7 @@ import { useDashboards } from "../context";
 import { useSaysDates } from "../says-dates";
 import { Chip } from "./chip";
 import { BarContext, type BarState, type FilterBarOptions, useBar, useWords } from "./context";
-import { type FilterBarProps, useFilterFields } from "./hooks";
+import { type FilterBarProps, useChosenLabels, useFilterFields } from "./hooks";
 import { FilterMenu } from "./menu";
 import { PhoneBar } from "./phone";
 import { type Undo, useBarPicks, useFromLink, useNarrow, useShortcuts, useShown } from "./state";
@@ -131,8 +131,9 @@ export function FilterBar({
 	const narrow = useNarrow();
 	const { setPick, removeLast, reset, undo, takeBack } = useBarPicks(controls, picks, onChange);
 	const linked = useFromLink(picks);
+	const labels = useChosenLabels(controls, picks, fields);
 	if (controls.length === 0) return null;
-	const bar: BarState = { fields, options, timezone, span, period, picks, setPick };
+	const bar: BarState = { fields, options, timezone, span, period, picks, setPick, labels };
 	return (
 		<BarContext.Provider value={bar}>
 			{narrow ? (

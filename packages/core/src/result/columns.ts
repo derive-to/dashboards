@@ -107,7 +107,8 @@ function dimensionColumns(model: Model, query: WireQuery): ResultColumn[] {
 		if (resolved?.join !== undefined)
 			perJoin.set(resolved.join, (perJoin.get(resolved.join) ?? 0) + 1);
 	return resolvedDims.map(({ d, resolved }): ResultColumn => {
-		const own = memberLabel(d.member, resolved?.dimension.label);
+		const shown = shownMember(model, query.source, d.member, resolved);
+		const own = memberLabel(shown.member, shown.label);
 		const join = resolved?.join;
 		const label =
 			join === undefined
@@ -124,6 +125,19 @@ function dimensionColumns(model: Model, query: WireQuery): ResultColumn[] {
 			...declaredValues(resolved?.dimension),
 		};
 	});
+}
+
+/** The member a column is named by: its own, or for one `shownAs` another, what it shows (a name). */
+function shownMember(
+	model: Model,
+	source: string,
+	member: string,
+	resolved: ReturnType<typeof resolveDimension>,
+): { member: string; label: string | undefined } {
+	const def = resolved?.dimension;
+	if (def?.kind !== "string" || def.shownAs === undefined) return { member, label: def?.label };
+	const shown = `${member.slice(0, member.lastIndexOf("."))}.${def.shownAs}`;
+	return { member: shown, label: resolveDimension(model, source, shown)?.dimension.label };
 }
 
 /** The values a string dimension declares, for a chart to colour by; none for a lookup or a free field. */

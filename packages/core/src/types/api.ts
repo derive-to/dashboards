@@ -23,6 +23,8 @@ export type MetaMember = {
 	tones?: Readonly<Record<string, "positive" | "negative" | "warning" | "neutral">>;
 	/** On a number dimension: its bucket edges, ascending, from the model's hints. */
 	buckets?: readonly number[];
+	/** On a dimension the model labels: values are ids, each shown by its label (`labels`). */
+	labelled?: true;
 };
 
 /** A join a query can group by: `<source>.<join>.<dimension>` names a dimension of `source`. */
@@ -72,7 +74,12 @@ export type DraftResponse = Draft;
 export type PublishResponse = Published;
 
 /** A page of a member's or control's values, in code-point order. */
-export type ValuesResponse = { values: Primitive[]; more: boolean };
+export type ValuesResponse = {
+	values: Primitive[];
+	more: boolean;
+	/** For a member the model labels: each listed value's label. */
+	labels?: Readonly<Record<string, string>>;
+};
 
 /**
  * A page of the rows behind a tile or a query: its columns and rows, and when more follow,
@@ -158,7 +165,14 @@ export type CoreContract = {
 	"/dashboards/list": { body: undefined; answer: DashboardListResponse };
 	"/dashboards/get": { body: { dashboardId: string }; answer: DashboardResponse };
 	"/dashboards/control-values": {
-		body: { dashboardId: string; controlId: string; search?: string; limit?: number };
+		body: {
+			dashboardId: string;
+			controlId: string;
+			search?: string;
+			/** Only these values: a pick read back with its labels. */
+			keys?: readonly string[];
+			limit?: number;
+		};
 		answer: ValuesResponse;
 	};
 	"/dashboards/records": {
@@ -169,7 +183,6 @@ export type CoreContract = {
 			/** The `next` of the page before: this page starts after its last row. */
 			after?: string;
 			limit?: number;
-			draft?: true;
 			merged?: true;
 			at?: number;
 		};
@@ -233,4 +246,4 @@ export type CoreContract = {
  * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
  * change to an answer fails until this is updated.
  */
-export const CONTRACT_VERSION = "dce7624268464e69";
+export const CONTRACT_VERSION = "abd7c4243079e13c";

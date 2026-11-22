@@ -73,6 +73,8 @@ export const bodies = {
 		dashboardId: id,
 		controlId: id,
 		search: z.string().max(200).exactOptional(),
+		/** Only these values: what a chosen pick shows, with its labels. */
+		keys: z.array(z.string().max(500)).max(200).readonly().exactOptional(),
 		limit: page.limit,
 		draft: z.literal(true).exactOptional(),
 	}),
@@ -83,7 +85,17 @@ export const bodies = {
 	}),
 	query: strict({ query: wireQuerySchema }),
 	queryBatch: strict({ queries: z.array(wireQuerySchema).min(1).max(50) }),
-	queryRecords: strict({ query: wireQuerySchema, ...page }),
+	queryRecords: strict({
+		query: wireQuerySchema,
+		...page,
+		/** The order to page in, by the source's dimensions; the source's key breaks every tie. */
+		order: z
+			.array(z.tuple([z.string().min(1).max(200), z.enum(["asc", "desc"])]).readonly())
+			.min(1)
+			.max(4)
+			.readonly()
+			.exactOptional(),
+	}),
 	list: strict({}),
 	newDashboard: strict({
 		title: z.string().min(1).max(500),
