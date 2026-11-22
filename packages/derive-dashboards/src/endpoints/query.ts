@@ -91,8 +91,9 @@ export function queryEndpoints(rt: Runtime) {
 					member: `${body.query.source}.${n}`,
 				}));
 				const read = { ...body.query, dimensions: columns };
-				checkSensitive(rt.options, principal, read);
-				await authorizeFree(rt.options, userOf(principal).viewer, read);
+				const user = userOf(principal);
+				checkSensitive(rt.options, user, read);
+				await authorizeFree(rt.options, user.viewer, read);
 				const x = await freeExecution(rt, principal, request, body.query);
 				const after = body.after === undefined ? {} : { after: body.after };
 				const shape = body.order === undefined ? {} : { shape: { order: body.order } };
