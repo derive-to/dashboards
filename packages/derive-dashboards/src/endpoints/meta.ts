@@ -4,10 +4,12 @@ import {
 	type MeasureDef,
 	type MetaMember,
 	memberLabel,
+	parseMemberId,
 	type SourceDef,
 	type Viewer,
 } from "@derive-to/dashboards-core";
 import { toolSchemas } from "@derive-to/dashboards-core/schema";
+import { authorizeFree } from "../authorize";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
 import { allows, allowsSensitive } from "../grant";
@@ -138,18 +140,28 @@ export function metaEndpoints(rt: Runtime) {
 			method: "POST",
 			access: viewMember,
 			parse: (input) => parseWith(bodies.memberValues, input),
-			handler: ({ body, principal, request }) =>
-				memberValues(
+			handler: async ({ body, principal, request }) => {
+				const user = userOf(principal);
+				// The member's closure: for one shown as another, its names too.
+				const source = parseMemberId(body.member)?.source ?? "";
+				await authorizeFree(rt.options, user.viewer, {
+					kind: "aggregate",
+					source,
+					measures: [],
+					dimensions: [{ id: "d1", member: body.member }],
+				});
+				return memberValues(
 					{
 						rt,
 						request,
-						principal: userOf(principal),
+						principal: user,
 						now: nowOf(rt.options),
 						lock: [],
 						coverage: { applied: [], dropped: [] },
 					},
 					body,
-				),
+				);
+			},
 		}),
 	};
 }

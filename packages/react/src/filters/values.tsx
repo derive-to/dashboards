@@ -177,12 +177,21 @@ export function ValueList({
 	const options = optionsOf(control, shown, chosen, onToggle);
 	const bar = useBar();
 	// The list's own labels join those the bar knows, so each row says a name, never an id.
-	const labels =
-		read.labels === undefined
-			? bar.labels
-			: { ...bar.labels, [control.id]: { ...bar.labels?.[control.id], ...read.labels } };
+	const named = useMemo(
+		() =>
+			read.labels === undefined
+				? bar
+				: {
+						...bar,
+						labels: {
+							...bar.labels,
+							[control.id]: { ...bar.labels?.[control.id], ...read.labels },
+						},
+					},
+		[bar, read.labels, control.id],
+	);
 	return (
-		<BarContext.Provider value={{ ...bar, ...(labels === undefined ? {} : { labels }) }}>
+		<BarContext.Provider value={named}>
 			<div className="dd-fb-values">
 				<Combobox
 					label={words.search(control.label)}

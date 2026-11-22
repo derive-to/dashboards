@@ -36,7 +36,7 @@ import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
-import { cellsAt, labelsOf } from "./labels";
+import { labelColumns } from "./labels";
 import { withReader } from "./reading";
 import { logQuery } from "./store/log";
 
@@ -242,17 +242,13 @@ export async function execute(x: Execution): Promise<Answered> {
 	return answer;
 }
 
-/** The answer with each labelled dimension column's labels, read under the same viewer and lock. */
+/** The answer with the labels of each dimension column shown as another, read under the same viewer and lock. */
 async function labelled(x: Execution, answer: Answered): Promise<Answered> {
-	const { model } = x.rt.options;
-	const columns = await Promise.all(
-		answer.columns.map(async (column, i) => {
-			if (column.role !== "dimension" || column.member === undefined) return column;
-			const values = cellsAt(i, answer.rows, answer.compare?.rows, answer.whole?.rows);
-			const at = { source: x.query.source, member: column.member, values };
-			const labels = await labelsOf(model, at, (query) => answered({ ...x, query }));
-			return labels === undefined ? column : { ...column, labels };
-		}),
+	const sets = [answer.rows, answer.compare?.rows, answer.whole?.rows];
+	const columns = await labelColumns(
+		x.rt.options.model,
+		{ query: x.query, columns: answer.columns, sets },
+		(query) => answered({ ...x, query }),
 	);
 	return { ...answer, columns };
 }

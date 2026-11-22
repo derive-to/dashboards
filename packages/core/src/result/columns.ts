@@ -4,6 +4,7 @@ import {
 	parseMemberId,
 	resolveDimension,
 	resolveMeasure,
+	shownAsMember,
 } from "../model/member";
 import type { Better, DimensionDef, MeasureDef, Model } from "../model/types";
 import { idRole } from "../query/alias";
@@ -134,9 +135,8 @@ function shownMember(
 	member: string,
 	resolved: ReturnType<typeof resolveDimension>,
 ): { member: string; label: string | undefined } {
-	const def = resolved?.dimension;
-	if (def?.kind !== "string" || def.shownAs === undefined) return { member, label: def?.label };
-	const shown = `${member.slice(0, member.lastIndexOf("."))}.${def.shownAs}`;
+	const shown = shownAsMember(model, source, member);
+	if (shown === undefined) return { member, label: resolved?.dimension.label };
 	return { member: shown, label: resolveDimension(model, source, shown)?.dimension.label };
 }
 

@@ -76,6 +76,7 @@ export const MODEL_ISSUES = {
 	SHARED_DIMENSIONS_RESERVED: "The model declares shared dimensions, which are reserved.",
 	SHOWN_AS_UNKNOWN:
 		"A dimension's shownAs names no string dimension of its source, or one shown as another itself.",
+	SHOWN_AS_VALUES: "A dimension shown as another also declares its own list of values.",
 	SOURCES_EMPTY: "The model has no source.",
 	TABLE_EMPTY: "A source's table name is empty.",
 	TABLE_AND_SQL: "A source gives both a table and sql; it reads one of them.",

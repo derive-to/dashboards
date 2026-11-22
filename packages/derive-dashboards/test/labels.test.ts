@@ -77,6 +77,7 @@ const doc: Doc = {
 const VIEWERS: Record<string, ViewerFor<typeof model>> = {
 	admin: { id: "u1", tenant: { org: "a" }, roles: ["admin"] },
 	member: { id: "u2", tenant: { org: "a" }, roles: [] },
+	narrow: { id: "u3", tenant: { org: "a" }, roles: ["admin"] },
 };
 
 const db = new PGlite();
@@ -85,14 +86,19 @@ beforeAll(async () => {
 	await db.exec(`CREATE TABLE ltask (id text PRIMARY KEY, org_id text, owner text, project_id text, project_name text);
 		INSERT INTO ltask VALUES
 			('t1', 'a', 'u1', 'p1', 'Alpha'), ('t2', 'a', 'u1', 'p2', 'Alpha'),
-			('t3', 'a', 'u2', 'p2', 'Alpha'), ('t4', 'a', 'u1', 'p3', 'Beta');`);
+			('t3', 'a', 'u2', 'p2', 'Alpha'), ('t4', 'a', 'u1', 'p3', 'Beta'),
+			('t5', 'a', 'u1', 'p4', 'Zed'), ('t6', 'a', 'u1', 'p4', 'Aaron');`);
 });
 afterAll(() => db.close());
 
 const dash = deriveDashboards({
 	model,
 	viewer: (request: Request) => VIEWERS[request.headers.get("x-viewer") ?? ""] ?? null,
-	access: { can: () => true },
+	// The narrow viewer may not read the names.
+	access: {
+		can: (viewer, _verb, r) =>
+			!(viewer.id === "u3" && r.kind === "member" && r.id === "task.project"),
+	},
 	connections: {
 		main: postgresConnection({
 			run: async (text, params) =>
@@ -115,12 +121,13 @@ describe("a labelled dimension", () => {
 		);
 		const [result] = r.body.results;
 		const ids = (result?.rows as unknown[][] | undefined)?.map((row) => row[0]);
-		expect(ids?.toSorted()).toEqual(["p1", "p2", "p3"]);
+		expect(ids?.toSorted()).toEqual(["p1", "p2", "p3", "p4"]);
 		expect(result?.columns).toContainEqual(
 			expect.objectContaining({
 				member: "task.projectId",
 				label: "Project",
-				labels: { p1: "Alpha", p2: "Alpha", p3: "Beta" },
+				// p4 has two names (renamed, say): it keeps one, and crowds no other out.
+				labels: { p1: "Alpha", p2: "Alpha", p3: "Beta", p4: expect.any(String) },
 			}),
 		);
 	});
@@ -156,6 +163,29 @@ describe("a labelled dimension", () => {
 			{ handler },
 		);
 		expect(chosen.body).toEqual({ values: ["p3"], more: false, labels: { p3: "Beta" } });
+	});
+
+	it("lists values in the order of their names, a value with two names once", async () => {
+		const listed = await call(
+			"/dashboards/control-values",
+			"admin",
+			{ dashboardId, controlId: "project" },
+			{ handler },
+		);
+		expect(listed.body.values).toEqual(["p4", "p1", "p2", "p3"]);
+	});
+
+	it("refuses whoever may not read the names, in answers and in value lists", async () => {
+		const query = {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [{ id: "d1", member: "task.projectId" }],
+		};
+		const run = await call("/query/run", "narrow", { query }, { handler });
+		expect(run.status).toBe(403);
+		const values = await call("/meta/values", "narrow", { member: "task.projectId" }, { handler });
+		expect(values.status).toBe(403);
 	});
 
 	it("refuses a shownAs that names no plain string dimension", () => {

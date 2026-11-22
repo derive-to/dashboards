@@ -183,6 +183,7 @@ export type CoreContract = {
 			/** The `next` of the page before: this page starts after its last row. */
 			after?: string;
 			limit?: number;
+			draft?: true;
 			merged?: true;
 			at?: number;
 		};
