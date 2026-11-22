@@ -36,6 +36,7 @@ import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
+import { cellsAt, labelsOf } from "./labels";
 import { withReader } from "./reading";
 import { logQuery } from "./store/log";
 
@@ -236,9 +237,24 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
  * request (same bound query, policies, calendar and source epochs) is answered from it.
  */
 export async function execute(x: Execution): Promise<Answered> {
-	const answer = await answered(x);
+	const answer = await labelled(x, await answered(x));
 	record(x, answer);
 	return answer;
+}
+
+/** The answer with each labelled dimension column's labels, read under the same viewer and lock. */
+async function labelled(x: Execution, answer: Answered): Promise<Answered> {
+	const { model } = x.rt.options;
+	const columns = await Promise.all(
+		answer.columns.map(async (column, i) => {
+			if (column.role !== "dimension" || column.member === undefined) return column;
+			const values = cellsAt(i, answer.rows, answer.compare?.rows, answer.whole?.rows);
+			const at = { source: x.query.source, member: column.member, values };
+			const labels = await labelsOf(model, at, (query) => answered({ ...x, query }));
+			return labels === undefined ? column : { ...column, labels };
+		}),
+	);
+	return { ...answer, columns };
 }
 
 /** With `queryLog`, one row per answer, written where the host runs background work; never fails a request. */

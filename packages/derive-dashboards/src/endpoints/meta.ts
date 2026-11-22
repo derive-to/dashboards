@@ -71,7 +71,8 @@ function unitOf(def: MeasureDef): Pick<MetaMember, "unit"> {
 }
 
 /** A dimension's own list of values, when the model gives one. */
-function staticValues(def: DimensionDef): Pick<MetaMember, "values"> {
+function staticValues(def: DimensionDef): Pick<MetaMember, "values" | "labelled"> {
+	if (def.kind === "string" && def.label !== undefined) return { values: "lookup", labelled: true };
 	if (def.kind === "string" && def.values !== undefined)
 		return { values: def.values === "lookup" ? "lookup" : def.values };
 	return def.kind === "bucket" ? { values: def.labels } : {};

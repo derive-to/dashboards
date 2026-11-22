@@ -31,6 +31,7 @@ export const column = z.looseObject({
 	member: z.string().exactOptional(),
 	grain: grain.exactOptional(),
 	values: z.array(z.string()).readonly().exactOptional(),
+	labels: z.record(z.string(), z.string()).readonly().exactOptional(),
 	format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 	signed: z.literal(true).exactOptional(),
 	better: z.enum(["higher", "lower"]).exactOptional(),

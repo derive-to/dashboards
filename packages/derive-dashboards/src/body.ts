@@ -73,6 +73,8 @@ export const bodies = {
 		dashboardId: id,
 		controlId: id,
 		search: z.string().max(200).exactOptional(),
+		/** Only these values: what a chosen pick shows, with its labels. */
+		keys: z.array(z.string().max(500)).max(200).readonly().exactOptional(),
 		limit: page.limit,
 		draft: z.literal(true).exactOptional(),
 	}),

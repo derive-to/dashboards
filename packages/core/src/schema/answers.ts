@@ -31,6 +31,7 @@ const queryAnswer = result.extend({
 const values = z.looseObject({
 	values: z.array(primitive),
 	more: z.boolean(),
+	labels: z.record(z.string(), z.string()).readonly().exactOptional(),
 }) satisfies z.ZodType<ValuesResponse>;
 
 const metaMember = z.looseObject({
@@ -40,6 +41,7 @@ const metaMember = z.looseObject({
 	values: z.union([z.array(primitive).readonly(), z.literal("lookup")]).exactOptional(),
 	aggregate: z.string().exactOptional(),
 	unit: z.string().exactOptional(),
+	labelled: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<MetaMember>;
 
 const meta = z.looseObject({

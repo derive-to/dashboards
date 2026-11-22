@@ -45,6 +45,19 @@ function collationIssues(collation: unknown, path: Path): Issue[] {
 	return when(!ok, "COLLATION_MISSING", path, 'A string dimension must declare "binary" or "ci".');
 }
 
+/** A label names another string dimension of the source, which has no label of its own. */
+function labelIssues(source: SourceDef, label: string | undefined, path: Path): Issue[] {
+	if (label === undefined) return [];
+	const named = source.dimensions[label];
+	const ok = named?.kind === "string" && named.label === undefined;
+	return when(
+		!ok,
+		"LABEL_UNKNOWN",
+		path,
+		`"${label}" is not a string dimension of this source without a label of its own.`,
+	);
+}
+
 function timeIssues(dim: Extract<DimensionDef, { kind: "time" }>, path: Path): Issue[] {
 	const storage = dim.storage;
 	if (typeof storage !== "object" || !("timestamp" in storage)) return [];
@@ -60,7 +73,10 @@ function timeIssues(dim: Extract<DimensionDef, { kind: "time" }>, path: Path): I
 export function dimensionIssues(source: SourceDef, dim: DimensionDef, path: Path): Issue[] {
 	switch (dim.kind) {
 		case "string":
-			return collationIssues(dim.collation, [...path, "collation"]);
+			return [
+				...collationIssues(dim.collation, [...path, "collation"]),
+				...labelIssues(source, dim.label, [...path, "label"]),
+			];
 		case "ref":
 			return refIssues(source, dim, [...path, "join"]);
 		case "bucket":

@@ -1,6 +1,11 @@
-import { isMark, type Primitive, parseMemberId, type WireQuery } from "@derive-to/dashboards-core";
+import {
+	isMark,
+	parseMemberId,
+	type ValuesResponse,
+	type WireQuery,
+} from "@derive-to/dashboards-core";
 import { type Execution, execute } from "../execute";
-import { HttpError } from "../http";
+import { labelMember, listingMeasure } from "../labels";
 import { calendarOf } from "../request";
 
 const DEFAULT_LIMIT = 100;
@@ -8,30 +13,26 @@ const DEFAULT_LIMIT = 100;
 /** A query listing a member's distinct values in code-point order, narrowed by a search. */
 function valuesQuery(
 	x: Pick<Execution, "rt">,
-	member: string,
-	search: string | undefined,
+	a: { member: string; search?: string; keys?: readonly string[] },
 	limit: number,
 ): WireQuery {
-	const ref = parseMemberId(member);
-	const source = ref === undefined ? undefined : x.rt.options.model.sources[ref.source];
-	// Any measure groups the values; a plain count is the cheapest to compute alongside.
-	const measures = source === undefined ? [] : Object.entries(source.measures);
-	const measure = (measures.find(([, m]) => m.kind === "count" && !("distinct" in m)) ??
-		measures[0])?.[0];
-	if (ref === undefined || measure === undefined)
-		throw new HttpError(
-			400,
-			"QUERY_INVALID",
-			`"${member}" is not a member whose values can be listed.`,
-		);
+	const { model } = x.rt.options;
+	const { member, search } = a;
+	const source = parseMemberId(member)?.source ?? "";
+	// A labelled member is searched by what it shows (a name), not by its value (an id).
+	const shown = labelMember(model, source, member) ?? member;
+	const filters = [
+		...(search === undefined || search === ""
+			? []
+			: [{ member: shown, op: "contains" as const, values: [search] }]),
+		...(a.keys === undefined ? [] : [{ member, op: "in" as const, values: [...a.keys] }]),
+	];
 	return {
 		kind: "aggregate",
-		source: ref.source,
-		measures: [{ id: "m1", measure: `${ref.source}.${measure}` }],
+		source,
+		measures: [{ id: "m1", measure: listingMeasure(model, member) }],
 		dimensions: [{ id: "d1", member }],
-		...(search === undefined || search === ""
-			? {}
-			: { filters: { member, op: "contains", values: [search] } }),
+		...(filters.length === 0 ? {} : { filters: { all: filters } }),
 		order: [{ by: "d1", dir: "asc" }],
 		limit: limit + 1,
 	};
@@ -43,10 +44,10 @@ function valuesQuery(
  */
 export async function memberValues(
 	x: Omit<Execution, "query" | "calendar">,
-	a: { member: string; search?: string; limit?: number },
-): Promise<{ values: Primitive[]; more: boolean }> {
+	a: { member: string; search?: string; keys?: readonly string[]; limit?: number },
+): Promise<ValuesResponse> {
 	const limit = a.limit ?? DEFAULT_LIMIT;
-	const query = valuesQuery(x, a.member, a.search, limit);
+	const query = valuesQuery(x, a, limit);
 	const answer = await execute({
 		...x,
 		query,
@@ -58,5 +59,12 @@ export async function memberValues(
 		if (cell === null || typeof cell !== "object") return [cell];
 		return isMark(cell) ? [] : [cell.v];
 	});
-	return { values: values.slice(0, limit), more: values.length > limit };
+	const page = values.slice(0, limit);
+	// `execute` labels a labelled member's column, so the page's labels come with it.
+	const labels = answer.columns[0]?.labels;
+	return {
+		values: page,
+		more: values.length > limit,
+		...(labels === undefined ? {} : { labels }),
+	};
 }

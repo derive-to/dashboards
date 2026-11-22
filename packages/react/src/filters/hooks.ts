@@ -1,5 +1,6 @@
 import {
 	type Control,
+	isValuePick,
 	type MetaMember,
 	type MetaResponse,
 	type Picks,
@@ -47,6 +48,8 @@ export type ValuesState = {
 	/** It failed because the viewer is signed out: asking again cannot pass until they sign in. */
 	signedOut: boolean;
 	retry: () => void;
+	/** For a labelled field: each listed value's label. */
+	labels?: Readonly<Record<string, string>>;
 };
 const NONE: readonly Primitive[] = [];
 
@@ -99,6 +102,7 @@ export function useControlValues(
 		return { values: ownValues, loading: false, failed: false, signedOut: false, retry: noop };
 	return {
 		values: fetched.data?.values ?? NONE,
+		...(fetched.data?.labels === undefined ? {} : { labels: fetched.data.labels }),
 		loading: fetched.isLoading,
 		failed: fetched.error !== undefined,
 		signedOut: signedOut(fetched.error),
@@ -133,6 +137,46 @@ export function useFilterFields(
 		controls.map((c) => [c.id, c.kind === "filter" ? fieldOf(data, c.member) : undefined]),
 	);
 }
+
+/**
+ * The labels of the values chosen in labelled lookup controls, read once per change of the
+ * picks, so a chip says a name, never an id, even for a value no list has shown yet.
+ */
+export function useChosenLabels(
+	controls: readonly Control[],
+	picks: Picks,
+	fields: Readonly<Record<string, MetaMember | undefined>>,
+): Readonly<Record<string, Readonly<Record<string, string>>>> {
+	const { client } = useDashboards();
+	const scope = useContext(ScopeContext);
+	const wanted = controls.flatMap((c) => {
+		const pick = picks[c.id];
+		if (c.kind !== "filter" || fields[c.id]?.labelled !== true || !isValuePick(pick)) return [];
+		const keys = pick.values.filter((v): v is string => typeof v === "string");
+		return keys.length === 0 ? [] : [{ controlId: c.id, keys }];
+	});
+	const draft = scope?.draft === true;
+	const key =
+		scope === null || wanted.length === 0
+			? null
+			: ["dd-chosen-labels", scope.dashboardId, draft, JSON.stringify(wanted)];
+	const { data } = useSWR(key, () =>
+		Promise.all(
+			wanted.map(async (w) => {
+				const page = await client.controlValues({
+					dashboardId: scope?.dashboardId ?? "",
+					controlId: w.controlId,
+					keys: w.keys,
+					limit: w.keys.length,
+					...(draft ? { draft: true as const } : {}),
+				});
+				return [w.controlId, page.labels ?? {}] as const;
+			}),
+		).then((pairs) => Object.fromEntries(pairs)),
+	);
+	return data ?? NO_LABELS;
+}
+const NO_LABELS = {};
 
 /** A value that settles: it follows `value` once it has not changed for `ms`. */
 export function useDebounced<T>(value: T, ms: number): T {
