@@ -158,9 +158,11 @@ function legendFit(
 			? 0
 			: BEST_KEY.lead + BEST_KEY.size + SPACE.value + env.measure(word, TEXT.tick);
 	// Under the cells where the rest fits beside the row names, else from the picture's own edge.
-	// The key is written only where it fits after the rest as placed: it never moves the legend.
+	// The key is written only beside the row names, after the rest as placed: it never moves the
+	// legend, and a narrower picture, whose legend may have moved to the edge, never shows a key
+	// that a wider one left out.
 	const edge = needs > beside;
-	const best = legend.named && needs + key <= (edge ? env.width : beside) ? word : undefined;
+	const best = legend.named && !edge && needs + key <= beside ? word : undefined;
 	return { ...legend, best, edge };
 }
 
