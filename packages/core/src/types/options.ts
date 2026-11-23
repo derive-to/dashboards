@@ -88,7 +88,17 @@ export type DashOptions = {
 		/** Where background work (a stale result's refresh) runs: `ctx.waitUntil` on Workers. */
 		backgroundTasks?: { handler: (task: Promise<unknown>) => void };
 	};
-	time?: { timezone?: IanaZone; weekStart?: WeekStart; fiscalYearStartMonth?: number };
+	time?: {
+		/** The zone days are counted in, for every viewer: one zone, so everyone sees the same days. */
+		timezone?: IanaZone;
+		/**
+		 * Count days in each viewer's own zone (`Viewer.timezone`) where a dashboard sets none. Off
+		 * by default: two people would read different numbers for "today" on one dashboard.
+		 */
+		viewerZone?: boolean;
+		weekStart?: WeekStart;
+		fiscalYearStartMonth?: number;
+	};
 	/** The request's now. Defaults to the system clock; tests and samples pin it. */
 	now?: () => Date;
 	compose?: CompositionPolicy;

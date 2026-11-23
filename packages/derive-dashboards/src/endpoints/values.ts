@@ -58,7 +58,7 @@ export async function memberValues(
 	const answer = await execute({
 		...x,
 		query,
-		calendar: calendarOf(x.rt.options),
+		calendar: calendarOf(x.rt.options, undefined, x.principal),
 	});
 	// The values query has no Other or total, so no row is marked. A value with two names is a row
 	// each: the page is the first `limit` rows, each value once, and there is more past it exactly
