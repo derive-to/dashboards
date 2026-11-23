@@ -8,6 +8,8 @@ import {
 	type Selection,
 } from "@derive-to/dashboards-core";
 import type { Opened } from "./drill-open";
+import { execute } from "./execute";
+import { namesOf } from "./labels";
 
 /** A field's label as a column of the tile would read it. */
 function fieldLabel(o: Opened, member: string): string {
@@ -39,7 +41,12 @@ export function groupCrumb(fields: readonly Pick<DrillCrumb, "label" | "value">[
  * One step as a breadcrumb: its fields and its values; a time point with its grain and the part
  * of it the window reads (`range`), so the panel says "so far" of a week still running.
  */
-function crumbOf(o: Opened, step: DrillStep, range: ResolvedRange | undefined): DrillCrumb {
+function crumbOf(
+	o: Opened,
+	step: DrillStep,
+	range: ResolvedRange | undefined,
+	names: Names,
+): DrillCrumb {
 	if ("bucket" in step) {
 		const { member, from, to, grain } = step.bucket;
 		return {
@@ -58,7 +65,13 @@ function crumbOf(o: Opened, step: DrillStep, range: ResolvedRange | undefined): 
 		};
 	if ("search" in step)
 		return { label: fieldLabel(o, step.search.member), value: step.search.text, kind: "search" };
-	return groupCrumb(step.group.map((g) => ({ label: fieldLabel(o, g.member), value: g.value })));
+	// A value shown as another (a sheet's id) reads as its name.
+	return groupCrumb(
+		step.group.map((g) => ({
+			label: fieldLabel(o, g.member),
+			value: typeof g.value === "string" ? (names.get(g.member)?.[g.value] ?? g.value) : g.value,
+		})),
+	);
 }
 
 /**
@@ -81,14 +94,36 @@ export function selectionOf(steps: readonly DrillCrumb[]): DrillCrumb {
  * One selection as a breadcrumb, marked when it is of the period before. A time step reads the
  * part of its bucket that selection's own window covers.
  */
-function selectionCrumb(o: Opened, selection: Selection): DrillCrumb {
+function selectionCrumb(o: Opened, selection: Selection, names: Names): DrillCrumb {
 	const range = selection.previous === true ? o.pinned.compare : o.pinned.range;
-	const crumb = selectionOf(selection.steps.map((step) => crumbOf(o, step, range)));
+	const crumb = selectionOf(selection.steps.map((step) => crumbOf(o, step, range, names)));
 	return selection.previous === true ? { ...crumb, previous: true } : crumb;
 }
 
-/** The path as breadcrumbs, one per selection, in order. */
-export const crumbs = (o: Opened): DrillCrumb[] => o.selections.map((s) => selectionCrumb(o, s));
+/** By member, the names of the values of the path's steps that are shown as another field. */
+type Names = ReadonlyMap<string, Readonly<Record<string, string>>>;
+
+/** The names the path's grouped values read as, read under the drill's own viewer and lock. */
+async function pathNames(o: Opened): Promise<Names> {
+	const grouped = o.selections.flatMap((s) =>
+		s.steps.flatMap((step) => ("group" in step ? step.group : [])),
+	);
+	const values = Map.groupBy(grouped, (g) => g.member);
+	const { model } = o.x.rt.options;
+	const read = await Promise.all(
+		[...values].map(async ([member, steps]) => {
+			const at = { source: o.x.query.source, member, keys: steps.map((g) => g.value) };
+			return [member, await namesOf(model, at, (query) => execute({ ...o.x, query }))] as const;
+		}),
+	);
+	return new Map(read.flatMap(([m, n]) => (n === undefined ? [] : [[m, n] as const])));
+}
+
+/** The path as breadcrumbs, one per selection, in order, each value as people read it. */
+export async function crumbs(o: Opened): Promise<DrillCrumb[]> {
+	const names = await pathNames(o);
+	return o.selections.map((s) => selectionCrumb(o, s, names));
+}
 
 /**
  * What of a receipt a viewer who did not draw the link may read: a fixed list, so a field added
