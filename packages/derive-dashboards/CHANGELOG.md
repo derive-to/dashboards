@@ -1,5 +1,28 @@
 # derive-dashboards
 
+## 0.13.0
+
+### Minor Changes
+
+- a2fc05f: The widget builder's first minute: what can be made is in sight from the start, and a kind picked draws what its name says.
+  
+  - The first screen shows the chart kinds over a sketch of the one picked, beside a list of measures as tall as the window. It showed a short list and an empty box, and the kinds only after a measure was picked. A kind may be picked before the measure or after.
+  - A new widget starts in the search for its measure, where the keys under it ("↑↓ to move · Enter to add") work. It started in the title, so they did nothing until the search was clicked.
+  - Line, Area and Small multiples picked for one value draw it over time at once, at the grain its range reads best at. They drew one flat bar: each needs a time grain, and nothing said so.
+  - A kind that still lacks what it draws from says so over the preview and offers it, one press each: a bar or a list of one value, a heatmap short of two fields and a funnel short of steps offer the first fields to group by, and the widget's dates where those would do; a line grouped by a field offers its dates; a funnel drawn over time offers the whole period.
+  - Group by, opened with no field yet, is the search for one.
+  - On a phone the builder's title has a line of its own: Save was cut off at the screen's edge.
+  
+  New words in `messages`, each with English: `kindSays`, `kindNeeds(kind, need)`, `moreFields`.
+
+### Patch Changes
+
+- b58a0b4: What opens says so under the pointer.
+  
+  A headline number, the line under it ("↑ 16% from 4,236 in the 13 weeks before") and the value of a table cell are underlined under the pointer, as a link is, in their own ink. They opened what is behind them already, but only the pointer's shape said so: a headline number looked the same hovered as not. In a table it is the value under the pointer that is underlined, since each value of a row opens its own rows; its bar, its small chart and how it moved are not. A chart says it in its tooltip ("Open details"), as before.
+  
+  For a theme of your own: a table cell's plain number is now always in a `.dd-table-value` element (it was only in the card layout), so a rule on `.dd-table-value` reaches the wide table too.
+
 ## 0.12.1
 
 ### Patch Changes
