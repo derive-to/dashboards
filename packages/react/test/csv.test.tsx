@@ -100,6 +100,21 @@ describe("an answer as CSV", () => {
 		expect(parse(csvOf(answer, ENGLISH))).toEqual(exportRows(answer, ENGLISH));
 	});
 
+	it("writes a dimension shown as another by what it shows: a sheet's name, never its id", () => {
+		const sheet: ResultColumn = { ...reason, label: "Sheet", labels: { l1: "Outdoor brands" } };
+		const answer = {
+			columns: [sheet, sessions],
+			rows: [
+				["l1", 3],
+				["l9", 1],
+			],
+		};
+		expect(exportRows(answer, ENGLISH).slice(1)).toEqual([
+			["Outdoor brands", "3"],
+			["l9", "1"],
+		]);
+	});
+
 	it("leads a text that begins as a formula does with an apostrophe, and leaves a number below zero a number", () => {
 		const answer = {
 			columns: [reason, sessions],

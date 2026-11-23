@@ -44,6 +44,10 @@ const written = (digits: string, column: ResultColumn) =>
 		? `${column.fraction === true ? movePoint(digits, 2) : digits}%`
 		: digits;
 
+/** A dimension shown as another (an id shown as its name) is written as it is shown. */
+const shownAs = (cell: ResultCell, column: ResultColumn) =>
+	typeof cell === "string" ? column.labels?.[cell] : undefined;
+
 /**
  * One cell: nothing for no value, the fold's word for a mark, true or false, a number's own
  * digits as a plain decimal, and any other text guarded. A text is a number only in a column
@@ -56,6 +60,8 @@ function cellText(cell: ResultCell, column: ResultColumn, words: Words): string 
 	// A fold's word is the host's own text, so it is guarded as any text is.
 	if (isMark(cell)) return guarded(cell.mark === "all" ? words.total : words.other);
 	if (typeof cell === "boolean") return String(cell);
+	const label = shownAs(cell, column);
+	if (label !== undefined) return guarded(label);
 	const digits = typeof cell === "string" && !isNumeric(column) ? undefined : cellDigits(cell);
 	if (digits !== undefined) return written(digits, column);
 	return guarded(typeof cell === "object" ? cell.v : String(cell));

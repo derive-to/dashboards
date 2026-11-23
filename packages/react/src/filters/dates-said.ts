@@ -1,4 +1,5 @@
 import type { Control } from "@derive-to/dashboards-core";
+import { useDashboards } from "../context";
 import { rangeOf, useBar, useWords } from "./context";
 
 // What a date control says of the dashboard's dates, wherever the bar draws it: a chip on a
@@ -60,11 +61,18 @@ function unpicked(
 export function useDates(control: Control, said: string | undefined): Said {
 	const { picks, span, period } = useBar();
 	const words = useWords();
+	const { messages } = useDashboards();
 	if (control.kind !== "date_range") return { text: said, beside: undefined, spoken: said ?? "" };
 	if (said === undefined) return unpicked({ span, period }, words);
 	const dates = datesOf(span, words.datesLoading);
 	const range = rangeOf(picks, control.id);
-	if (range === undefined || !("last" in range) || dates.seen === undefined)
+	// Beside a pick ("Last 7 days") only dates: tiles that read every date are not the pick's.
+	if (
+		range === undefined ||
+		!("last" in range) ||
+		dates.seen === undefined ||
+		span === messages.tileAllTime
+	)
 		return { text: said, beside: undefined, spoken: said, dates: true };
 	return { text: said, beside: dates.seen, spoken: `${said}, ${dates.heard ?? ""}`, dates: true };
 }
