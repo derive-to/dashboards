@@ -232,6 +232,12 @@ another field, over time, or as the list of items, each item one click from its 
 app. It works with no setup, and every part can be replaced. Each level is the one below it
 plus defaults.
 
+What opens says so under the pointer. A chart's tooltip ends in "Open details"
+(`messages.drillHint`). A headline number, the line under it and the value of a table cell are
+underlined, as a link is, in their own ink: the value alone, not its bar, its small chart or
+how it moved. A touch screen has no pointer to say it under, so a tile's Rows button stays in
+sight there.
+
 ### 1. As is
 
 Drill-in is on by default. `drill: false` on `deriveDashboards` turns it off for the whole

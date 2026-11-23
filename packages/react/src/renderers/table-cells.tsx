@@ -201,10 +201,13 @@ function drawnWith(
 	return at.total && measured?.dot === undefined ? undefined : measured;
 }
 
-/** A value cell's number: with its bar, or alone (in a card, as an element of its own, to sit opposite its name). */
+/**
+ * A value cell's number: with its bar, or alone. An element of its own either way: the theme
+ * underlines it under the pointer where its cell opens, and a card sets it opposite its name.
+ */
 function figureOf(text: string, cell: ResultCell, at: CellAt, how: Measured | undefined) {
 	if (how?.bar === true) return <Bar text={text} cell={cell} at={{ ...how, ...at }} />;
-	return at.cards ? <span className="dd-table-value">{text}</span> : text;
+	return <span className="dd-table-value">{text}</span>;
 }
 
 const ARROW = { up: "↑", down: "↓" } as const;
