@@ -1,6 +1,13 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addsUp, type Cell, type ResultColumn, resultColumns, roleOf } from "../src/index";
+import {
+	addsUp,
+	type Cell,
+	type ResultColumn,
+	resultColumns,
+	roleOf,
+	type WireQuery,
+} from "../src/index";
 import { evaluate } from "../src/oracle/index";
 import { type Claim, type Fold, holds } from "./additive-claims";
 import {
@@ -20,10 +27,12 @@ import {
  * greatest) of the values over the group's parts when the query is split by one more field.
  *
  * How values are compared. An exact cell written to fewer than six places is compared
- * exactly. A quotient is rounded once per cell, to six places, and each of the two calcs that
- * may read it can double that rounding, so a cell written to six places or more is compared
- * to within a hundred-thousandth for each part. A float sum depends on the order it is added
- * in, so floats are compared to within a billionth of the largest value in the equation.
+ * exactly. A quotient is rounded once per cell, to six places: off by half a millionth at
+ * most. Each of the two calcs that may read it can multiply that by the count of every row,
+ * twelve at most in this world, so a cell written to six places or more is compared to within
+ * a ten-thousandth for each cell in the equation, the whole's and each part's. A float sum
+ * depends on the order it is added in, so floats are compared to within a billionth of the
+ * largest value in the equation.
  *
  * A part with no value is not a zero: it adds nothing, for a calc as for a measure. A calc is
  * null where any cell it reads is, which is why a calc that reads two entries never says it
@@ -129,6 +138,30 @@ const GONE: Split = {
 	},
 };
 
+const ROWS = { ref: "m1" as const };
+const ALL_ROWS = { ref: "m1" as const, of: "total" as const };
+const SCALED: WireQuery = {
+	kind: "aggregate",
+	source: "sale",
+	measures: [{ id: "m1", measure: "sale.rows" }],
+	calc: [
+		{ id: "c1", formula: { op: "/", args: [ROWS, ALL_ROWS] } },
+		{ id: "c2", formula: { op: "*", args: [{ ref: "c1" }, ALL_ROWS] } },
+		{ id: "c3", formula: { op: "*", args: [{ ref: "c2" }, ALL_ROWS] } },
+	],
+};
+const DAY = "2026-11-01T05:00:00Z";
+/** Seven sales, by teams of one, two, one and three: no team's share of seven is exact at six places. */
+const SEVENTHS: Split = {
+	model: modelOf([]),
+	measures: [],
+	whole: SCALED,
+	parts: { ...SCALED, dimensions: [{ id: "d1", member: "sale.team" }] },
+	data: {
+		sale: ["a", "b", "b", "c", "d", "d", "d"].map((team, i) => sale(`s${i}`, team, 100, DAY)),
+	},
+};
+
 describe("a column that says it adds up", () => {
 	it("has, for every measure and calc, the oracle's value over a group equal to the sum over the group's parts", () => {
 		fc.assert(
@@ -138,6 +171,18 @@ describe("a column that says it adds up", () => {
 			{ numRuns: 1000 },
 		);
 	}, 60_000);
+
+	it("is borne out for a share scaled back up by the count of rows twice, which carries each share's rounding forty-nine times over", () => {
+		const decimal = (v: string) => ({ t: "decimal", v });
+		expect(claimsOf(answered(SEVENTHS), 3)).toEqual([
+			{
+				column: "c3",
+				whole: decimal("49.000000"),
+				parts: ["6.999993", "13.999986", "6.999993", "20.999979"].map((v) => decimal(v)),
+			},
+		]);
+		expect(brokenSums(SEVENTHS)).toEqual([]);
+	});
 });
 
 describe("a previous value", () => {
