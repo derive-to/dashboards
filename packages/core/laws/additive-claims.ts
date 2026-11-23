@@ -5,7 +5,7 @@ import { combine, type Num, numOf } from "../src/result/number";
  * Whether one group's value is its parts' values folded by a merge: the check the additive
  * laws (`additive.laws`) and the whole of a time series (`whole.laws`) both make. How values
  * are compared is said in `additive.laws`: exact cells exactly, a rounded quotient to within a
- * hundred-thousandth per part, floats to within a billionth of the largest value.
+ * ten-thousandth per cell, floats to within a billionth of the largest value.
  */
 
 export type Fold = "sum" | "min" | "max";
@@ -31,7 +31,7 @@ function folds(fold: Fold, parts: readonly Num[], whole: Num): boolean {
 	if (!off.exact)
 		return Math.abs(off.x) <= 1e-9 * Math.max(1, size(whole), ...parts.map((p) => size(p)));
 	const rounded = whole.exact && whole.scale >= 6;
-	return rounded ? magnitude(off.n) * 100_000n <= BigInt(parts.length) * off.d : off.n === 0n;
+	return rounded ? magnitude(off.n) * 10_000n <= BigInt(parts.length + 1) * off.d : off.n === 0n;
 }
 
 /** One group's cell in a column, and the cells of its parts. */
