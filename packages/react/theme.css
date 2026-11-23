@@ -3169,6 +3169,24 @@
 	.dd-number-before[data-drill] {
 		cursor: pointer;
 	}
+	/*
+	 * A figure that opens what is behind it says so under the pointer, as a link does: a
+	 * headline number, the line under it and a table cell's number or words are underlined, in
+	 * their own ink. One way for all of them, so a reader who has found one knows the others.
+	 * In a cell it is the value alone: its bar, its small chart and how it moved are said beside
+	 * it, not opened by themselves. Only where a pointer hovers: a touch has none to move away,
+	 * and the underline would stay behind.
+	 */
+	@media (hover: hover) {
+		.dd-number-value[data-drill]:hover > :is(.dd-number-whole, .dd-number-compact),
+		.dd-number-before[data-drill]:hover,
+		.dd-cell-mark:hover :is(.dd-table-value, .dd-table-bar-value, .dd-table-text) {
+			text-decoration-line: underline;
+			text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+			text-decoration-thickness: max(1px, 0.05em);
+			text-underline-offset: 0.14em;
+		}
+	}
 	.dd-drill-head h3:focus {
 		outline: none;
 	}
