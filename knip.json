@@ -16,7 +16,7 @@
 		},
 		"examples/acme": {
 			"entry": ["derive-dashboards.config.ts", "test/**/*.test-d.ts"],
-			"project": ["*.ts", "src/**/*.ts", "web/**/*.tsx", "test/**/*.ts", "bench/**/*.ts"],
+			"project": ["*.ts", "src/**/*.ts", "web/**/*.{ts,tsx,vue}", "test/**/*.ts", "bench/**/*.ts"],
 			"ignoreDependencies": [
 				"@derive-to/dashboards-core",
 				"@derive-to/dashboards-react",
@@ -26,10 +26,22 @@
 		"packages/derive-dashboards": {
 			"entry": ["test/**/*.test-d.ts"],
 			"project": ["src/**/*.ts", "test/**/*.ts"],
-			"ignoreDependencies": ["canonicalize", "d3-array", "d3-shape", "jiti", "swr", "react", "yaml"]
+			"ignoreDependencies": [
+				"canonicalize",
+				"d3-array",
+				"d3-shape",
+				"jiti",
+				"swr",
+				"react",
+				"vue",
+				"yaml"
+			]
 		},
 		"packages/react": {
 			"project": ["src/**/*.{ts,tsx}", "test/**/*.tsx"]
+		},
+		"packages/vue": {
+			"project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"]
 		},
 		"packages/charts": {
 			"project": ["src/**/*.ts", "test/**/*.ts", "laws/**/*.ts", "gallery/**/*.ts"]

@@ -3,13 +3,13 @@
 	"private": true,
 	"version": "0.0.0",
 	"type": "module",
-	"description": "A sample host with fake data: a project tool's dashboards on the Postgres engine.",
+	"description": "A sample host with fake data: a project tool's dashboards on the Postgres engine, in a React page and a Vue page.",
 	"scripts": {
 		"start": "node src/main.ts",
 		"serve": "node src/server.ts",
 		"build:web": "vite build",
 		"db:reset": "node src/reset.ts",
-		"typecheck": "tsc --project tsconfig.json",
+		"typecheck": "tsc --project tsconfig.json && vue-tsc --project tsconfig.vue.json",
 		"test": "vitest run",
 		"dd": "derive-dashboards",
 		"bench": "node bench/overhead.ts",
@@ -30,7 +30,8 @@
 		"radix-ui": "1.4.3",
 		"react": "catalog:",
 		"react-day-picker": "10.0.2",
-		"react-dom": "catalog:"
+		"react-dom": "catalog:",
+		"vue": "catalog:"
 	},
 	"devDependencies": {
 		"@derive-to/dashboards-cli": "workspace:*",
@@ -39,9 +40,11 @@
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@vitejs/plugin-react": "catalog:",
+		"@vitejs/plugin-vue": "catalog:",
 		"pg": "catalog:",
 		"tailwindcss": "4.1.18",
 		"vite": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"vue-tsc": "catalog:"
 	}
 }

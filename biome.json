@@ -20,5 +20,17 @@
 		}
 	},
 	"css": { "parser": { "tailwindDirectives": true } },
-	"assist": { "actions": { "source": { "organizeImports": "on" } } }
+	"assist": { "actions": { "source": { "organizeImports": "on" } } },
+	"overrides": [
+		{
+			"includes": ["**/*.vue"],
+			"linter": {
+				"rules": { "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" } }
+			}
+		},
+		{
+			"includes": ["packages/vue/**", "!packages/vue/src/react/**"],
+			"linter": { "rules": { "correctness": { "useHookAtTopLevel": "off" } } }
+		}
+	]
 }

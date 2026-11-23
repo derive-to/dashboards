@@ -1,7 +1,7 @@
 {
 	"name": "derive-dashboards",
 	"version": "0.13.0",
-	"description": "Open-source embedded dashboards for your product: the server, the engine, React components, charts and the CLI, in one package.",
+	"description": "Open-source embedded dashboards for your product: the server, the engine, React components (and Vue components that mount them), charts and the CLI, in one package.",
 	"type": "module",
 	"license": "MIT",
 	"repository": {
@@ -55,6 +55,9 @@
 			"react": [
 				"./dist/react/index.d.mts"
 			],
+			"vue": [
+				"./dist/vue/index.d.mts"
+			],
 			"recharts": [
 				"./dist/recharts/index.d.mts"
 			],
@@ -73,6 +76,10 @@
 		"#core/internal": {
 			"types": "./dist/core/query/drill/internal.d.mts",
 			"default": "./dist/core/query/drill/internal.mjs"
+		},
+		"#react/client": {
+			"types": "./dist/react/client.d.mts",
+			"default": "./dist/react/client.mjs"
 		}
 	},
 	"exports": {
@@ -128,6 +135,10 @@
 			"types": "./dist/react/theme-unlayered.css.d.ts",
 			"default": "./dist/react/theme-unlayered.css"
 		},
+		"./vue": {
+			"types": "./dist/vue/index.d.mts",
+			"default": "./dist/vue/index.mjs"
+		},
 		"./recharts": {
 			"types": "./dist/recharts/index.d.mts",
 			"default": "./dist/recharts/index.mjs"
@@ -179,7 +190,8 @@
 		"react": "^18.2.0 || ^19.0.0",
 		"react-dom": "^18.2.0 || ^19.0.0",
 		"recharts": "^3.0.0",
-		"vitest": "^4.0.0 || ^5.0.0"
+		"vitest": "^4.0.0 || ^5.0.0",
+		"vue": "^3.5.0"
 	},
 	"peerDependenciesMeta": {
 		"react": {
@@ -193,6 +205,9 @@
 		},
 		"vitest": {
 			"optional": true
+		},
+		"vue": {
+			"optional": true
 		}
 	},
 	"bin": {
@@ -205,6 +220,7 @@
 		"dashboards",
 		"embedded analytics",
 		"react",
+		"vue",
 		"postgres",
 		"semantic layer"
 	],
@@ -258,6 +274,10 @@
 			"./react/theme-unlayered.css": {
 				"types": "./dist/react/theme-unlayered.css.d.ts",
 				"default": "./dist/react/theme-unlayered.css"
+			},
+			"./vue": {
+				"types": "./dist/vue/index.d.mts",
+				"default": "./dist/vue/index.mjs"
 			},
 			"./recharts": {
 				"types": "./dist/recharts/index.d.mts",

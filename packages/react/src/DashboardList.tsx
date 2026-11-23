@@ -152,22 +152,23 @@ function Groups(props: ItemsProps) {
 	);
 }
 
+/** What `<DashboardList>` takes. */
+export type DashboardListProps = {
+	/** The dashboard open now, marked in the list. */
+	current?: string;
+	/** A dashboard was picked, or made: open it, by its id. */
+	onOpen: (id: string) => void;
+	/** A link to a dashboard by id: each row gets Copy link. */
+	linkFor?: (id: string) => string;
+};
+
 /**
  * Every dashboard the viewer can open, theirs not yet published marked as drafts, and
  * "+ New dashboard" for those who may make one, which opens it straight into editing. A long
  * list gets a search box. The host decides where a dashboard opens (`onOpen` gets its id) and,
  * with `linkFor`, how to link to one: each row then has Copy link.
  */
-export function DashboardList({
-	current,
-	onOpen,
-	linkFor,
-}: {
-	current?: string;
-	onOpen: (id: string) => void;
-	/** A link to a dashboard by id: each row gets Copy link. */
-	linkFor?: (id: string) => string;
-}) {
+export function DashboardList({ current, onOpen, linkFor }: DashboardListProps) {
 	const { client, messages } = useDashboards();
 	const list = useSWR(LIST_KEY, () => client.listDashboards());
 	const [search, setSearch] = useState("");

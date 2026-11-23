@@ -2,7 +2,8 @@
 
 `derive-dashboards/react` draws dashboards and the editing around them. Everything it draws
 sits on hooks you can use on their own, and every hook sits on the endpoints, so you can
-replace any layer: keep `<Dashboard>`, draw your own edit bar, or skip React entirely.
+replace any layer: keep `<Dashboard>`, draw your own edit bar, or skip React entirely. A Vue 3
+app shows these same dashboards through `derive-dashboards/vue`: [Vue](vue.md).
 
 ## The whole thing
 

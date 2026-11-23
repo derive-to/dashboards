@@ -1,5 +1,7 @@
 // What each browser entry adds to an app's bundle: minified and gzipped, with React, React DOM
 // and Recharts left out (the app has them already) and everything else the entry pulls in counted.
+// The Vue entry is measured with Vue left out and React counted: a Vue app has the one and
+// brings the other only for the dashboards, when the first of them is shown.
 //
 //   node scripts/bundle-size.mjs    (after pnpm build and node scripts/assemble.mjs)
 
@@ -11,9 +13,12 @@ const PEERS = ["react", "react-dom", "react/jsx-runtime", "recharts"];
 /** @param {number} bytes */
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} kB`;
 
-/** An entry bundled as an app would: what loads first, and what loads later (lazy panels). */
-/** @param {string} contents */
-async function measure(contents) {
+/**
+ * An entry bundled as an app would: what loads first, and what loads later (lazy panels).
+ * @param {string} contents
+ * @param {string[]} [external] what the app has already
+ */
+async function measure(contents, external = PEERS) {
 	const result = await build({
 		stdin: { contents, resolveDir: "examples/acme" },
 		bundle: true,
@@ -23,7 +28,11 @@ async function measure(contents) {
 		write: false,
 		format: "esm",
 		platform: "browser",
-		external: PEERS,
+		external,
+		// The sample's tsconfig maps `derive-dashboards/react` to its source for type checks; read
+		// through it, an entry was counted from source and again from the built package beside it.
+		tsconfigRaw: {},
+		define: { "process.env.NODE_ENV": '"production"' },
 		logLevel: "silent",
 		metafile: true,
 	});
@@ -60,3 +69,7 @@ for (const [i, [name]] of rows.entries()) {
 	const { first, later } = measured[i] ?? { first: 0, later: 0 };
 	console.log(`${name}: ${kb(first)} gzip on first load, ${kb(later)} gzip loaded later`);
 }
+const vue = await measure('export * from "derive-dashboards/vue";', ["vue"]);
+console.log(
+	`derive-dashboards/vue (React and the charts counted): ${kb(vue.first)} gzip with the page, ${kb(vue.later)} gzip when a dashboard is shown or a panel opened`,
+);
