@@ -39,6 +39,7 @@ const cache = strict({
 } satisfies ShapeOf<Opt<"cache">>);
 const time = strict({
 	timezone: z.string().refine(isZone, { error: "Not a known time zone." }).exactOptional(),
+	viewerZone: z.boolean().exactOptional(),
 	weekStart: z.literal([0, 1, 6], { error: "A week starts on day 0, 1 or 6." }).exactOptional(),
 	fiscalYearStartMonth: whole(1, 12).exactOptional(),
 } satisfies ShapeOf<Opt<"time">>);

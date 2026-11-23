@@ -1,4 +1,5 @@
 import type { Calendar, DashOptions, Doc, Principal, Viewer } from "@derive-to/dashboards-core";
+import { ZONE_HEADER } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
 
 /** The signed-in viewer a request runs as; anything else is a 401. */
@@ -12,11 +13,36 @@ export function nowOf(options: DashOptions): Date {
 	return options.now?.() ?? new Date();
 }
 
-/** The request's calendar: the dashboard's zone, then the host's, then UTC. */
-export function calendarOf(options: DashOptions, doc?: Doc): Calendar {
+/** A zone the runtime knows; anything else is left out rather than thrown on. */
+function knownZone(zone: string | undefined): string | undefined {
+	if (zone === undefined) return undefined;
+	try {
+		new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(0);
+		return zone;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * The zone a viewer switched to for themselves (`ZONE_HEADER`), where the host lets viewers
+ * switch: a known zone, or none.
+ */
+const switchedZone = (options: DashOptions, request?: Request) =>
+	options.time?.viewerZone === true
+		? knownZone(request?.headers.get(ZONE_HEADER) ?? undefined)
+		: undefined;
+
+/**
+ * The request's calendar. The standard view is one zone for everyone who opens a dashboard: its
+ * own, then the host's, then UTC. Where the host sets `time.viewerZone`, a viewer may switch to
+ * their own zone for themselves (`ZONE_HEADER` on their requests); nobody else's view changes.
+ */
+export function calendarOf(options: DashOptions, doc?: Doc, request?: Request): Calendar {
+	const { time } = options;
 	return {
-		timezone: doc?.scope.timezone ?? options.time?.timezone ?? "UTC",
-		weekStart: options.time?.weekStart ?? 1,
-		fiscalYearStartMonth: options.time?.fiscalYearStartMonth ?? 1,
+		timezone: switchedZone(options, request) ?? doc?.scope.timezone ?? time?.timezone ?? "UTC",
+		weekStart: time?.weekStart ?? 1,
+		fiscalYearStartMonth: time?.fiscalYearStartMonth ?? 1,
 	};
 }

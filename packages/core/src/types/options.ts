@@ -88,7 +88,18 @@ export type DashOptions = {
 		/** Where background work (a stale result's refresh) runs: `ctx.waitUntil` on Workers. */
 		backgroundTasks?: { handler: (task: Promise<unknown>) => void };
 	};
-	time?: { timezone?: IanaZone; weekStart?: WeekStart; fiscalYearStartMonth?: number };
+	time?: {
+		/** The zone days are counted in, for every viewer: one zone, so everyone sees the same days. */
+		timezone?: IanaZone;
+		/**
+		 * Let a viewer switch to their own zone, for themselves: their requests carry it in
+		 * `ZONE_HEADER`. The standard view stays one zone for everyone (the dashboard's, then
+		 * `timezone`, then UTC). Off by default.
+		 */
+		viewerZone?: boolean;
+		weekStart?: WeekStart;
+		fiscalYearStartMonth?: number;
+	};
 	/** The request's now. Defaults to the system clock; tests and samples pin it. */
 	now?: () => Date;
 	compose?: CompositionPolicy;

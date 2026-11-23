@@ -137,9 +137,12 @@ dimensions: {
 
 ### Time zones
 
-Every request has one zone: the dashboard's, otherwise the workspace's (`time.timezone`),
-otherwise UTC. (`Viewer.timezone` is accepted but not read yet; a viewer's own zone is a known
-gap.) A zone changes how time is grouped and shown, never which rows anyone can see.
+The standard view is one zone for everyone who opens a dashboard: its own, otherwise the
+host's (`time.timezone`), otherwise UTC, so two people never read different numbers for
+"today". A host that sets `time.viewerZone: true` lets a viewer switch to their own zone, for
+themselves: their requests carry it in the `x-dashboards-zone` header (`ZONE_HEADER`), an
+unknown zone is ignored, and nobody else's view changes. A zone changes how time is grouped
+and shown, never which rows anyone can see.
 
 - **Day, week, month, quarter, year** buckets are local dates, labelled `2026-11-01`. A day
   is 23 or 25 hours on a clock-change day.
