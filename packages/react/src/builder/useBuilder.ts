@@ -51,9 +51,7 @@ export function useBuilder(initial?: Widget) {
 		setTitle: on(base.setTitle),
 		setDisplay: on(ops.setDisplay),
 		toggleDisplay: on(ops.toggleDisplay),
-		setKind: (kind: string) => {
-			setState((s) => base.setKind(s, kind));
-		},
+		setKind: on(base.setKind),
 		labelOf: (member: string) => labelOf(meta, member),
 		/** An entry of the query by its id: a measure's label, a group's field, or a calc's name. */
 		entryLabel: (id: string) => entryLabelOf(meta, state.query, id),

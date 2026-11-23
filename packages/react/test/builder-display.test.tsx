@@ -221,9 +221,9 @@ describe("an option a change cleared", () => {
 	});
 
 	it("is named when the kind stops taking it", () => {
-		const line = base.setKind(opened("table", { bars: ["count"], compact: true }), "line");
+		const line = base.setKind(META, opened("table", { bars: ["count"], compact: true }), "line");
 		expect(line.dropped).toEqual(["bars", "compact"]);
-		expect(base.setKind(line, "bar").dropped).toBeUndefined();
+		expect(base.setKind(META, line, "bar").dropped).toBeUndefined();
 	});
 
 	it("is not named when the change cleared nothing", () => {
@@ -386,7 +386,7 @@ describe("the display in the builder's state", () => {
 		expect(state.display).toEqual({ bars: ["count"], heat: ["share"], full: true, ...others });
 		state = calc.removeCalc(META, state, "share");
 		expect(state.display).toEqual({ bars: ["count"], full: true, ...others });
-		state = base.setKind(state, "number");
+		state = base.setKind(META, state, "number");
 		expect(state.display).toEqual({ full: true, ...others });
 		state = ops.setDisplay(META, state, "value", "hours");
 		state = ops.removeMeasure(META, state, "hours");

@@ -634,6 +634,18 @@ editing parts (`EditBar`, `ReviewPanel`, `HistoryPanel`, `VersionBar`, `WidgetBu
 `DrillPanel` load their code on first mount, so a viewer who only reads never downloads them:
 each draws nothing on the server or until its code arrives.
 
+`WidgetBuilder` starts a new widget on the search for its measure, with the kinds the provider
+can draw in sight over a sketch of the one picked: a kind may be picked before the measure or
+after, and either order comes to the same widget. A kind draws what its name says, or the
+builder says over the preview what it still asks for and offers it, one press each. A line, an
+area or small multiples picked for values with nothing beside them are drawn over time at
+once, at the grain their range reads best at (a day for a month, a week for a quarter, a month
+for a year); a person who then asks for the whole period keeps it. A bar or a list of one
+value, a heatmap short of two fields and a funnel short of steps are offered the first fields
+to group by, and the widget's dates where those would do. A funnel drawn over time is offered
+the whole period, since it has no time axis. Group by, opened with no field yet, is the search
+for one.
+
 `WidgetBuilder` also sets how a tile looks, under Options: a number's main and second figure,
 a table's bars, shading and closer rows, a list row's parts and link, a bar's mark to read
 against, an area's shares, small multiples' own scales, amounts in full, the tile's own dates
@@ -1178,6 +1190,9 @@ The editor's tab strip and the widget builder's Options have words of their own,
 | `optionAutomatic`, `optionNone` | A one-entry option's first choice: the tile picks for itself, or shows nothing there. |
 | `nothingToSet` | Said for a kind with no option of its own. |
 | `optionsCleared(names)` | Said beside the preview after a change cleared options the tile no longer takes, by their short names. |
+| `kindSays` | What each chart kind is, in a line, by kind (`{ line: "A value over time." }`): its chip's title, and under its sketch before a measure is picked. Give only the ones you translate; a kind of your own with no line says nothing. |
+| `kindNeeds(kind, need)` | Said over the preview while the picked kind lacks what it draws from. `need` is `time` (dates to run along), `whole` (the whole period, for a kind with no time axis), `split` (a field whose values it compares), `cross` (a second field) or `steps`. |
+| `moreFields` | After the fields offered for a need: opens Group by on its search. |
 
 ### A skin of your own
 

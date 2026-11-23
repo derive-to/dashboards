@@ -10,10 +10,12 @@ import { CalcSection } from "./Calcs";
 import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
 import { FilterSection } from "./Filters";
 import { GroupSection } from "./Groups";
+import { KindNeeds } from "./KindNeeds";
 import { Preview } from "./Preview";
 import { Chip, KeptNote, MeasureSection, OpenSection } from "./Sections";
 import { TimeSection } from "./Time";
 import { type Builder, useBuilder, useEscapeToLeave } from "./useBuilder";
+import { kindLine } from "./words";
 
 export type WidgetBuilderProps = {
 	/** The widget to edit; none starts empty. */
@@ -50,11 +52,13 @@ function Header({
 }: { b: Builder } & Omit<WidgetBuilderProps, "initial" | "controls">) {
 	const { messages } = useDashboards();
 	const widget = b.widget;
-	// The builder replaces the page: focus starts on the widget's name.
+	// The builder replaces the page. A widget being edited starts on its name; a new one starts
+	// on the search for its measure, which names it (the picker takes focus as it opens).
 	const title = useRef<HTMLInputElement>(null);
+	const editing = b.state.base !== undefined;
 	useEffect(() => {
-		title.current?.focus();
-	}, []);
+		if (editing) title.current?.focus();
+	}, [editing]);
 	return (
 		<header className="dd-builder-header">
 			<input
@@ -91,10 +95,12 @@ function Header({
 	);
 }
 
-/** The chart kinds the provider can draw, over the preview. */
+/**
+ * The chart kinds the provider can draw, over the preview, from the first screen on: what can
+ * be made is in sight before a measure is picked, and a kind picked first is kept.
+ */
 function Kinds({ b }: { b: Builder }) {
 	const { messages, renderers } = useDashboards();
-	if (b.state.query === undefined) return null;
 	return (
 		<fieldset className="dd-chips dd-kinds" aria-label={messages.chartKinds}>
 			{kindsOf(renderers).map((k) => (
@@ -102,6 +108,7 @@ function Kinds({ b }: { b: Builder }) {
 					key={k}
 					on={b.state.kind === k}
 					label={messages.kinds[k] ?? k}
+					title={kindLine(messages, k)}
 					onClick={() => {
 						b.setKind(k);
 					}}
@@ -187,11 +194,17 @@ export function WidgetBuilder({
 	const b = useBuilder(initial);
 	const { messages } = useDashboards();
 	// A new widget opens on its measure; an existing one opens folded, each part one line.
-	const [open, setOpen] = useState(initial === undefined ? messages.measure : undefined);
+	const [fold, setFold] = useState({
+		open: initial === undefined ? messages.measure : undefined,
+		search: false,
+	});
+	const setOpen = (open: string | undefined, search = false) => {
+		setFold({ open, search });
+	};
 	const root = useRef<HTMLDivElement>(null);
 	useEscapeToLeave(root, JSON.stringify(b.widget), actions.onCancel);
 	return (
-		<div className="dd-builder" ref={root}>
+		<div className="dd-builder" ref={root} data-empty={b.state.query === undefined}>
 			{backLabel === undefined ? null : (
 				<button type="button" className="dd-back" onClick={actions.onCancel}>
 					‹ {backLabel}
@@ -204,23 +217,25 @@ export function WidgetBuilder({
 				</p>
 			)}
 			<div className="dd-builder-body">
-				<div className="dd-builder-panel">
-					<OpenSection.Provider value={{ open, setOpen }}>
+				{/* One section open at a time, for the panel and for what opens one from beside the preview. */}
+				<OpenSection.Provider value={{ ...fold, setOpen }}>
+					<div className="dd-builder-panel">
 						<MeasureSection b={b} />
 						<TimeSection b={b} />
 						<GroupSection b={b} />
 						<FilterSection b={b} />
 						<CalcSection b={b} />
-					</OpenSection.Provider>
-					<OptionsSection b={b} />
-				</div>
-				<div className="dd-builder-main">
-					<Kinds b={b} />
-					<DashboardNote b={b} controls={controls} />
-					<KeptNote b={b} />
-					<ClearedOptions b={b} />
-					<Preview b={b} data />
-				</div>
+						<OptionsSection b={b} />
+					</div>
+					<div className="dd-builder-main">
+						<Kinds b={b} />
+						<KindNeeds b={b} />
+						<DashboardNote b={b} controls={controls} />
+						<KeptNote b={b} />
+						<ClearedOptions b={b} />
+						<Preview b={b} data />
+					</div>
+				</OpenSection.Provider>
 			</div>
 		</div>
 	);

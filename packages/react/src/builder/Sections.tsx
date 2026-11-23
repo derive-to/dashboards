@@ -7,10 +7,17 @@ import type { Builder } from "./useBuilder";
 
 export type SectionProps = { b: Builder };
 
-/** Which section of the panel is open: one at a time, the others folded to a line. */
-export const OpenSection = createContext<
-	{ open: string | undefined; setOpen: (title: string | undefined) => void } | undefined
->(undefined);
+/**
+ * Which section of the panel is open: one at a time, the others folded to a line. A section
+ * may be opened to search for something to add to it (`search`), from beside the preview.
+ */
+export type Fold = {
+	open: string | undefined;
+	search: boolean;
+	setOpen: (title: string | undefined, search?: boolean) => void;
+};
+
+export const OpenSection = createContext<Fold | undefined>(undefined);
 
 /**
  * A titled part of the builder's panel, with its add link. Inside an `OpenSection`, only the open
@@ -95,13 +102,23 @@ export function Entry({ label, detail, onRemove, grip, open, onOpen }: EntryProp
 	);
 }
 
+type ChipProps = {
+	on: boolean;
+	label: string;
+	onClick: () => void;
+	add?: boolean;
+	/** What the chip is, a pointer away: a chart kind's line. */
+	title?: string | undefined;
+};
+
 /** A chip that shows whether it is on. */
-export function Chip(props: { on: boolean; label: string; onClick: () => void; add?: boolean }) {
+export function Chip(props: ChipProps) {
 	return (
 		<button
 			type="button"
 			className={props.add === true ? "dd-chip dd-chip-add" : "dd-chip"}
 			aria-pressed={props.add === true ? undefined : props.on}
+			title={props.title}
 			onClick={props.onClick}
 		>
 			{props.label}

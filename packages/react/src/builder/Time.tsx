@@ -1,20 +1,14 @@
-import type { Grain, RelativeRange } from "@derive-to/dashboards-core";
+import type { Grain } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { rangeLabel } from "../filters/days";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { RangeEditor } from "./RangeEditor";
+import { RANGES } from "./ranges";
 import { Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
-/** The quick ranges, each with the grain it reads best at. */
-const RANGES: readonly { range: RelativeRange; grain: Grain }[] = [
-	{ range: { last: 7, unit: "day", includeCurrent: true }, grain: "day" },
-	{ range: { last: 30, unit: "day", includeCurrent: true }, grain: "day" },
-	{ range: { last: 90, unit: "day", includeCurrent: true }, grain: "week" },
-	{ range: { last: 12, unit: "month", includeCurrent: true }, grain: "month" },
-];
 const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 type Time = NonNullable<NonNullable<Builder["state"]["query"]>["time"]>;

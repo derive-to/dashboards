@@ -1,9 +1,9 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useDashboards } from "../context";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
-import { Chip, Entry, Section, type SectionProps } from "./Sections";
+import { Chip, Entry, OpenSection, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
 type Group = NonNullable<StoredQuery["dimensions"]>[number];
@@ -137,9 +137,10 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 	);
 }
 
-/** The search for a field to group by. */
-function AddField({ b, onDone }: { b: Builder; onDone: () => void }) {
+/** The search for a field to group by: `onDone` once one is picked, `onClose` when it is left with none. */
+function AddField(props: { b: Builder; onDone: () => void; onClose: () => void }) {
 	const { messages } = useDashboards();
+	const { b } = props;
 	return (
 		<Picker
 			options={fieldOptions(b.meta, b.state.query?.source ?? "")}
@@ -147,22 +148,34 @@ function AddField({ b, onDone }: { b: Builder; onDone: () => void }) {
 			autoFocus
 			onPick={(id) => {
 				b.addGroup(id);
-				onDone();
+				props.onDone();
 			}}
-			onClose={onDone}
+			onClose={props.onClose}
 		/>
 	);
 }
 
-/** Group by: the fields that split the measure, in order; the first is the x axis. */
+/**
+ * Group by: the fields that split the measure, in order; the first is the x axis. Opened with
+ * no field yet, or opened to search (`fold.search`), it is the search for one. Closing the
+ * search of a section with no field folds it back to its line: there is nothing else there.
+ */
 export function GroupSection({ b }: SectionProps) {
 	const { messages } = useDashboards();
+	const fold = useContext(OpenSection);
 	const [adding, setAdding] = useState(false);
 	const [open, setOpen] = useState<string>();
 	const [dragged, setDragged] = useState<string>();
 	const query = b.state.query;
 	if (query === undefined) return null;
 	const groups = query.dimensions ?? [];
+	const none = groups.length === 0;
+	const asked = fold?.open === messages.groupBy && fold.search;
+	/** The search is done with: a field was picked, or it was left. */
+	const done = (folds: boolean) => {
+		setAdding(false);
+		fold?.setOpen(folds ? undefined : messages.groupBy);
+	};
 	return (
 		<Section
 			title={messages.groupBy}
@@ -173,7 +186,6 @@ export function GroupSection({ b }: SectionProps) {
 				setAdding(true);
 			}}
 		>
-			{groups.length === 0 && !adding ? <p className="dd-muted">{messages.noGroups}</p> : null}
 			{groups.map((g, i) => (
 				<GroupRow
 					key={g.id}
@@ -193,11 +205,14 @@ export function GroupSection({ b }: SectionProps) {
 					}}
 				/>
 			))}
-			{adding ? (
+			{adding || none || asked ? (
 				<AddField
 					b={b}
 					onDone={() => {
-						setAdding(false);
+						done(false);
+					}}
+					onClose={() => {
+						done(none);
 					}}
 				/>
 			) : null}

@@ -22,7 +22,11 @@ describe("editing a widget in the builder", () => {
 	});
 
 	it("changes only the title, kind and main query, keeping the rest", () => {
-		const edited = ops.addMeasure(META, b.setKind(b.emptyBuilder(advanced), "bar"), "task.hours");
+		const edited = ops.addMeasure(
+			META,
+			b.setKind(META, b.emptyBuilder(advanced), "bar"),
+			"task.hours",
+		);
 		const saved = b.widgetOf(edited);
 		expect(saved).toMatchObject({
 			kind: "bar",

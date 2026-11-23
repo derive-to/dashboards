@@ -8,6 +8,7 @@ import {
 	type Widget,
 } from "@derive-to/dashboards-core";
 import { type Display, keepsOthers, pruned } from "./display";
+import { timedFor } from "./kind-needs";
 import { fittingTitle, type Meta, sourceIn } from "./labels";
 
 /**
@@ -177,8 +178,23 @@ export function defaultTime(meta: Meta, name: string): StoredQuery["time"] {
 	return time === undefined ? undefined : { dimension: time.id, range: DEFAULT_RANGE };
 }
 
-export function setKind(state: BuilderState, kind: string): BuilderState {
-	const next = { ...state, kind, kindSet: true };
+/**
+ * A query started under a kind the person already picked: a kind that runs over time is given
+ * its dates at once (`timedFor`), as when it is picked for a query already there.
+ */
+export function startQuery(meta: Meta, state: BuilderState, query: StoredQuery): BuilderState {
+	return withQuery(meta, state, state.kindSet ? timedFor(state.kind, query) : query);
+}
+
+/**
+ * Picks the kind, before a measure or after. A kind that runs over time gives a lone value its
+ * dates (`timedFor`), so a line is a line as soon as it is picked.
+ */
+export function setKind(meta: Meta, state: BuilderState, kind: string): BuilderState {
+	const query = state.query === undefined ? undefined : timedFor(kind, state.query);
+	// A title that follows the widget says the dates it was just given ("Tasks per day").
+	const title = state.titleSet ? state.title : fittingTitle(meta, query);
+	const next = { ...state, kind, kindSet: true, query, title };
 	return fitDisplay(state.query, kind === state.kind ? next : fitWhole(next));
 }
 
