@@ -56,6 +56,9 @@ function cellText(cell: ResultCell, column: ResultColumn, words: Words): string 
 	// A fold's word is the host's own text, so it is guarded as any text is.
 	if (isMark(cell)) return guarded(cell.mark === "all" ? words.total : words.other);
 	if (typeof cell === "boolean") return String(cell);
+	// A dimension shown as another (an id shown as its name) is written as it is shown.
+	const label = typeof cell === "string" ? column.labels?.[cell] : undefined;
+	if (label !== undefined) return guarded(label);
 	const digits = typeof cell === "string" && !isNumeric(column) ? undefined : cellDigits(cell);
 	if (digits !== undefined) return written(digits, column);
 	return guarded(typeof cell === "object" ? cell.v : String(cell));
