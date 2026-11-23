@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.12.1
+
+### Patch Changes
+
+- fb1fe09: A drill's path names a value shown as another by its name: drilling into a sheet's row reads "Outdoor brands", never its id.
+
 ## 0.12.0
 
 ### Minor Changes
