@@ -17,6 +17,10 @@ const INTERNAL =
 	/(["'])@derive-to\/dashboards-(core|react|vue|recharts|charts-react|charts|cli)((?:\/[a-z]+)?)\1/gu;
 // Subpaths one part reads of another that no host may: each is in the package's `imports`.
 const PRIVATE = new Set(["core/internal", "react/client"]);
+// Where a declaration reads a private subpath's types from instead, when a public entry has
+// them too: TypeScript's oldest resolution (`node10`, which `typesVersions` is here for) cannot
+// follow `imports`, and would type what the Vue entry re-exports of the client as `any`.
+const TYPES_FROM = new Map([["react/client", "derive-dashboards/react"]]);
 
 /**
  * A package manifest's exports, by subpath.
@@ -53,11 +57,13 @@ async function builtFiles(dir) {
  */
 async function rewrite(file) {
 	const text = await readFile(file, "utf8");
-	const next = text.replaceAll(INTERNAL, (_m, q, part, sub) =>
-		PRIVATE.has(`${part}${sub}`)
-			? `${q}#${part}${sub}${q}`
-			: `${q}derive-dashboards/${part}${sub}${q}`,
-	);
+	const declaration = file.endsWith(".d.mts");
+	const next = text.replaceAll(INTERNAL, (_m, q, part, sub) => {
+		const path = `${part}${sub}`;
+		const types = declaration ? TYPES_FROM.get(path) : undefined;
+		if (types !== undefined) return `${q}${types}${q}`;
+		return PRIVATE.has(path) ? `${q}#${path}${q}` : `${q}derive-dashboards/${path}${q}`;
+	});
 	if (next !== text) await writeFile(file, next);
 	return next.includes("@derive-to/dashboards-") ? [file] : [];
 }

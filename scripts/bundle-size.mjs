@@ -69,7 +69,10 @@ for (const [i, [name]] of rows.entries()) {
 	const { first, later } = measured[i] ?? { first: 0, later: 0 };
 	console.log(`${name}: ${kb(first)} gzip on first load, ${kb(later)} gzip loaded later`);
 }
+// esbuild puts a module in the page's first load when the entry so much as names a file that
+// re-exports it, so about 20 kB of core lands there that a Vite build (which docs/vue.md
+// measures: about 5 kB with the page) leaves for when a dashboard is shown.
 const vue = await measure('export * from "derive-dashboards/vue";', ["vue"]);
 console.log(
-	`derive-dashboards/vue (React and the charts counted): ${kb(vue.first)} gzip with the page, ${kb(vue.later)} gzip when a dashboard is shown or a panel opened`,
+	`derive-dashboards/vue (React and the charts counted, as esbuild splits it): ${kb(vue.first)} gzip with the page, ${kb(vue.later)} gzip when a dashboard is shown or a panel opened`,
 );

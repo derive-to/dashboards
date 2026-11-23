@@ -65,12 +65,18 @@ function useRouted(navigate: Settings["navigate"]): LinkComponent | undefined {
 	return navigate === undefined ? undefined : routed;
 }
 
+/** Whether two lists hold the same values in the same places. */
+const same = (a: readonly unknown[], b: readonly unknown[]) =>
+	a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
+
 /**
- * Keeps a part that threw from taking the others down with it, and tells its Vue component,
- * which says so in its place. React has no way to catch a child's error but a class.
+ * Catches what throws under it and tells `onFailed`, drawing nothing in its place: the Vue
+ * components say what failed, in theirs. It draws again when `again` holds another value than
+ * it did when it failed (the part was tried again, the provider was given other settings).
+ * React has no way to catch a child's error but a class.
  */
 class Guard extends Component<
-	{ onFailed: (error: unknown) => void; onError: (error: unknown) => void; children: ReactNode },
+	{ again: readonly unknown[]; onFailed: (error: unknown) => void; children: ReactNode },
 	{ failed: boolean }
 > {
 	override state = { failed: false };
@@ -81,7 +87,11 @@ class Guard extends Component<
 
 	override componentDidCatch(error: unknown) {
 		this.props.onFailed(error);
-		this.props.onError(error);
+	}
+
+	override componentDidUpdate(before: { again: readonly unknown[] }) {
+		if (this.state.failed && !same(before.again, this.props.again))
+			this.setState({ failed: false });
 	}
 
 	override render() {
@@ -102,7 +112,10 @@ function Drawn({ part }: { part: Part }) {
 	return <Dashboard key={part.props.id} {...part.props} />;
 }
 
-/** The provider, with the chart tiles a dashboard draws, and every part in its own element. */
+/**
+ * The provider, with the chart tiles a dashboard draws, and every part in its own element. A
+ * part that throws is caught on its own, so the parts beside it stay.
+ */
 function Island(props: {
 	settings: Settings;
 	parts: readonly Part[];
@@ -116,7 +129,13 @@ function Island(props: {
 		<DashboardsProvider {...rest} renderers={all} {...(drawn === undefined ? {} : { link: drawn })}>
 			{props.parts.map((part) =>
 				createPortal(
-					<Guard key={part.attempt} onFailed={part.onFailed} onError={props.onError}>
+					<Guard
+						again={[part.attempt]}
+						onFailed={(error) => {
+							part.onFailed(error);
+							props.onError(error);
+						}}
+					>
 						<Drawn part={part} />
 					</Guard>,
 					part.at,
@@ -129,13 +148,27 @@ function Island(props: {
 
 /**
  * Opens the island's one React root, on an element of its own that is never on the page: all
- * that is seen is drawn through the portals. `onError` hears of a part that threw.
+ * that is seen is drawn through the portals. `onError` hears of a part that threw. What throws
+ * above the parts (the provider, given a client that is not there yet) leaves none of them
+ * drawn, so each is told, and `onError` once; the whole is tried again when a part is, or when
+ * the provider's settings change.
  */
 export function openStage(onError: (error: unknown) => void): Stage {
 	const root = createRoot(document.createElement("div"));
 	return {
 		draw: (settings, parts) => {
-			root.render(<Island settings={settings} parts={parts} onError={onError} />);
+			const tries = parts.reduce((sum, part) => sum + part.attempt, 0);
+			root.render(
+				<Guard
+					again={[settings, tries]}
+					onFailed={(error) => {
+						for (const part of parts) part.onFailed(error);
+						onError(error);
+					}}
+				>
+					<Island settings={settings} parts={parts} onError={onError} />
+				</Guard>,
+			);
 		},
 		close: () => {
 			root.unmount();

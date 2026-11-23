@@ -155,11 +155,20 @@ document is read: the same markup, so nothing moves when React takes over. On a 
 or any Vue server render) that skeleton is what is rendered, and no React is loaded there. Its
 word is `messages.loading`.
 
-If React cannot be loaded (the page is behind a deploy and asks for a file that is gone, or
-the network dropped), each component says so in its place, "This dashboard could not be
-loaded.", with Try again, and the provider's `@error` hears of it for your error log. It also
-hears of a part that threw while it was drawn; the other parts on the page stay. Both slots
-are yours to draw:
+If React cannot be loaded, each component says so in its place, "This dashboard could not be
+loaded.", with Try again, and the provider's `@error` hears of it. Try again asks for it
+again, which loads it when the network had dropped. A page left open across a deploy asks for
+a file that is gone, and no asking again brings it back: reload the page. Vite says so for
+this as it does for a lazy route of your own, so one line covers both:
+
+```ts
+addEventListener("vite:preloadError", () => location.reload());
+```
+
+`@error` also hears of what throws while React draws. A part that throws says so in its own
+place, and the parts beside it stay. A provider that cannot be drawn at all (a `client` that
+is not there yet) leaves every part under it saying so, and they are drawn when it can be.
+Both slots are yours to draw:
 
 ```vue
 <Dashboard id="default:overview">

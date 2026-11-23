@@ -18,6 +18,9 @@ const board = (editable: boolean | undefined) =>
 		editable === undefined ? { id: "default:overview" } : { id: "default:overview", editable },
 	);
 
+/** A view a host keeps on the first tab, whatever the dashboard asks for. */
+const STAYS: ViewState = { picks: {}, tab: "main" };
+
 /** A node while it is shown, as `v-if` gives one. */
 const when = (shown: boolean, node: () => VNode) => (shown ? node() : null);
 
@@ -99,6 +102,32 @@ describe("<Dashboard> in a Vue app", () => {
 		await expect.poll(() => tab("Delivery")?.getAttribute("aria-selected")).toBe("true");
 	});
 
+	it("shows the host's view and not its own: a change the host does not take is not made", async () => {
+		const heard: ViewState[] = [];
+		const client = fakeClient(nothingAsked());
+		const { el } = page(() =>
+			h(DashboardsProvider, { client }, () =>
+				h(Dashboard, {
+					id: "default:overview",
+					view: STAYS,
+					// The host hears of the change and keeps its view as it was.
+					onViewChange: (next: ViewState) => {
+						heard.push(next);
+					},
+				}),
+			),
+		);
+		const selected = () => el.querySelector('[role=tab][aria-selected="true"]')?.textContent;
+		await expect.poll(selected).toBe("Overview");
+		[...el.querySelectorAll<HTMLElement>("[role=tab]")].at(1)?.click();
+		await expect.poll(() => heard).toEqual([{ picks: {}, tab: "more" }]);
+		// Left to itself the dashboard would now show Delivery; it shows what the host passes.
+		await new Promise<void>((done) => {
+			setTimeout(done, 50);
+		});
+		expect(selected()).toBe("Overview");
+	});
+
 	it("starts another dashboard when the id changes", async () => {
 		const id = ref("default:overview");
 		const asked = nothingAsked();
@@ -164,9 +193,15 @@ describe("parts of one provider", () => {
 			]),
 		);
 		await expect.poll(() => el.textContent).toContain("1,234");
+		const island = found(el, "[data-dd-island] .dd-dashboard").closest<HTMLElement>(
+			"[data-dd-island]",
+		);
 		shown.value = false;
 		await nextTick();
 		expect(el.querySelector(".dd-dashboard")).toBeNull();
+		// Vue took the element off the page; React must let go of what it drew in it, too.
+		await expect.poll(() => island?.querySelector(".dd-dashboard")).toBeNull();
+		expect(island?.isConnected).toBe(false);
 		expect(el.querySelectorAll(".dd-list-open")).toHaveLength(2);
 	});
 

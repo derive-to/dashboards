@@ -1,6 +1,7 @@
 import type { TileRendererProps } from "@derive-to/dashboards-react";
+import type { DashboardsClient } from "@derive-to/dashboards-react/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { h } from "vue";
+import { h, shallowRef } from "vue";
 import { Dashboard, DashboardList } from "../src/components";
 import type { Load } from "../src/parts";
 import { DashboardsProvider, providerWith } from "../src/provider";
@@ -150,6 +151,49 @@ describe("a part that throws while React draws it", () => {
 			.toContain("This dashboard could not be loaded.");
 		expect(list.querySelectorAll(".dd-list-open")).toHaveLength(2);
 		expect(told.map(String)).toEqual(["Error: A renderer of the host's threw."]);
+	});
+});
+
+describe("the provider itself cannot be drawn", () => {
+	it("says so in every part's place, tells the host once, and draws once it can be", async () => {
+		// React writes what a boundary caught to the console.
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		// A host whose client is not there yet: nothing a single part did, and no part can be drawn.
+		const client = shallowRef<DashboardsClient | null>(null);
+		const told: unknown[] = [];
+		const { el } = page(() =>
+			h(
+				DashboardsProvider,
+				{
+					client: client.value as DashboardsClient,
+					onError: (error: unknown) => {
+						told.push(error);
+					},
+				},
+				() => [
+					h(Dashboard, { id: "default:overview", class: "board" }),
+					h(DashboardList, { onOpen: () => {}, class: "list" }),
+				],
+			),
+		);
+		const board = found(el, ".board");
+		const list = found(el, ".list");
+		await expect
+			.poll(() => [board.dataset.ddIsland, list.dataset.ddIsland])
+			.toEqual(["failed", "failed"]);
+		expect(found(board, "[role=alert]").textContent).toBe(
+			"This dashboard could not be loaded. Try again",
+		);
+		expect(told).toHaveLength(1);
+		// Try again draws nothing while the client is still missing, and says so again.
+		button(board, "Try again")?.click();
+		await expect.poll(() => told.length).toBe(2);
+		expect(board.dataset.ddIsland).toBe("failed");
+		// The client arrives: every part is drawn, with nothing for the viewer to press.
+		client.value = fakeClient(nothingAsked());
+		await expect.poll(() => board.textContent).toContain("1,234");
+		await expect.poll(() => list.querySelectorAll(".dd-list-open").length).toBe(2);
+		expect(el.querySelector("[role=alert]")).toBeNull();
 	});
 });
 
