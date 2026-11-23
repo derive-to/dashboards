@@ -268,6 +268,7 @@ export {
 	type Verb,
 	type Viewer,
 	type ViewerFor,
+	ZONE_HEADER,
 } from "./types/viewer";
 export { canonical } from "./value/canonical";
 export { fold } from "./value/casefold";

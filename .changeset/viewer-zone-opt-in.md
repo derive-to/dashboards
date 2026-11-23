@@ -2,4 +2,4 @@
 "derive-dashboards": minor
 ---
 
-A host can count days in each viewer's own zone with `time.viewerZone: true`: `Viewer.timezone` then comes before `time.timezone`, after a dashboard's own zone. Off by default, so everyone who opens a dashboard sees the same days.
+A viewer can switch to their own time zone, for themselves, where the host allows it (`time.viewerZone: true`): their requests carry the zone in `x-dashboards-zone` (`ZONE_HEADER`). The standard view stays one zone for everyone who opens a dashboard: its own, then `time.timezone`, then UTC.

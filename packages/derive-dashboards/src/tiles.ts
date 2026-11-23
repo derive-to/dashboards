@@ -45,7 +45,7 @@ export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 		request: ctx.request,
 		principal: ctx.principal,
 		now: ctx.now,
-		calendar: calendarOf(options, ctx.doc, ctx.principal),
+		calendar: calendarOf(options, ctx.doc, ctx.request),
 		query: composed.query,
 		lock: composed.lock,
 		coverage: composed.coverage,

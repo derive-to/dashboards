@@ -1,4 +1,5 @@
 import type { Calendar, DashOptions, Doc, Principal, Viewer } from "@derive-to/dashboards-core";
+import { ZONE_HEADER } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
 
 /** The signed-in viewer a request runs as; anything else is a 401. */
@@ -23,25 +24,24 @@ function knownZone(zone: string | undefined): string | undefined {
 	}
 }
 
-/** A viewer's own zone, where the host counts days in each viewer's zone and theirs is known. */
-const viewerZoneOf = (options: DashOptions, principal?: Principal | null) =>
-	options.time?.viewerZone === true && principal?.channel === "user"
-		? knownZone(principal.viewer.timezone)
+/**
+ * The zone a viewer switched to for themselves (`ZONE_HEADER`), where the host lets viewers
+ * switch: a known zone, or none.
+ */
+const switchedZone = (options: DashOptions, request?: Request) =>
+	options.time?.viewerZone === true
+		? knownZone(request?.headers.get(ZONE_HEADER) ?? undefined)
 		: undefined;
 
 /**
- * The request's calendar: the dashboard's zone, then the host's, then UTC, so everyone who
- * opens a dashboard counts the same days. Only where the host sets `time.viewerZone` does a
- * viewer's own zone come before the host's.
+ * The request's calendar. The standard view is one zone for everyone who opens a dashboard: its
+ * own, then the host's, then UTC. Where the host sets `time.viewerZone`, a viewer may switch to
+ * their own zone for themselves (`ZONE_HEADER` on their requests); nobody else's view changes.
  */
-export function calendarOf(
-	options: DashOptions,
-	doc?: Doc,
-	principal?: Principal | null,
-): Calendar {
+export function calendarOf(options: DashOptions, doc?: Doc, request?: Request): Calendar {
 	const { time } = options;
 	return {
-		timezone: doc?.scope.timezone ?? viewerZoneOf(options, principal) ?? time?.timezone ?? "UTC",
+		timezone: switchedZone(options, request) ?? doc?.scope.timezone ?? time?.timezone ?? "UTC",
 		weekStart: time?.weekStart ?? 1,
 		fiscalYearStartMonth: time?.fiscalYearStartMonth ?? 1,
 	};

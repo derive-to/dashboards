@@ -1,5 +1,11 @@
 import type { Awaitable, IanaZone } from "./primitives";
 
+/**
+ * The request header a viewer's switch to their own zone travels in (an IANA name), where the
+ * host allows it (`time.viewerZone`). Only that viewer's answers change.
+ */
+export const ZONE_HEADER = "x-dashboards-zone";
+
 /** The signed-in person a request runs as. The host builds it from its own session. */
 export type Viewer = {
 	id: string;

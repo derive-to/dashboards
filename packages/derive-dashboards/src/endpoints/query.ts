@@ -29,7 +29,7 @@ export async function freeExecution(
 		request,
 		principal: user,
 		now: nowOf(rt.options),
-		calendar: calendarOf(rt.options, undefined, user),
+		calendar: calendarOf(rt.options, undefined, request),
 		query,
 		lock: [],
 		coverage: { applied: [], dropped: [] },
