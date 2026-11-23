@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { useDashboards } from "../context";
 import { TableTile } from "../renderers/index";
 import { Loading, Refused, rendererOf, Unrendered } from "../TileState";
+import { KindSketch } from "./KindSketch";
 import { type Builder, useBuilder } from "./useBuilder";
+import { kindLine } from "./words";
 
 /** What the preview's tile shows: the chart, or why there is none. */
 function Body({
@@ -61,17 +63,34 @@ function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 	);
 }
 
+/**
+ * In the chart's place before a measure is picked: a sketch of the kind picked, what to do,
+ * and what that kind is in a line (for a kind with no line of its own, what a measure is).
+ */
+function Empty({ b }: { b: Builder }) {
+	const { messages } = useDashboards();
+	const { kind } = b.state;
+	const says = kindLine(messages, kind);
+	return (
+		<div className="dd-builder-empty">
+			<KindSketch kind={kind} />
+			<b>{messages.pickMeasure}</b>
+			{says === undefined ? (
+				<span>{messages.pickMeasureHint}</span>
+			) : (
+				<span>
+					<i>{messages.kinds[kind] ?? kind}</i> {says}
+				</span>
+			)}
+		</div>
+	);
+}
+
 /** The live chart, drawn by the same renderer a tile uses; with `data`, its rows under it. */
 export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 	const { messages } = useDashboards();
 	const widget = b.widget;
-	if (widget === undefined)
-		return (
-			<div className="dd-builder-empty">
-				<b>{messages.pickMeasure}</b>
-				<span>{messages.pickMeasureHint}</span>
-			</div>
-		);
+	if (widget === undefined) return <Empty b={b} />;
 	const answer = b.preview.answer;
 	const tile = answer === undefined ? undefined : { ...answer, widgetId: "preview" };
 	return (

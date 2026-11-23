@@ -2207,6 +2207,48 @@
 	.dd-builder-empty b {
 		color: var(--dd-ink);
 	}
+	/* The kind's own name before its line, in ink, upright. */
+	.dd-builder-empty i {
+		font-style: normal;
+		font-weight: 600;
+		color: var(--dd-ink);
+	}
+	/* A sketch of the kind picked, in the place its chart will take: quiet, for the eye only. */
+	.dd-kind-sketch {
+		inline-size: 160px;
+		block-size: 96px;
+		margin: 0 auto 16px;
+		color: var(--dd-muted);
+		fill: currentColor;
+		opacity: 0.38;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	/* Before a measure is picked, the list of them is the page: as tall as the window has room for. */
+	.dd-builder[data-empty="true"] .dd-picker-list {
+		max-height: max(320px, 100vh - 340px);
+	}
+	/*
+	 * What the picked kind still asks for, over the preview: a line, then what would give it.
+	 * Its region is always there for a screen reader; while it says nothing it takes no room,
+	 * and gives back the gap it would add.
+	 */
+	.dd-builder-needs[data-need] {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 14px;
+		padding: 10px 14px;
+		border-radius: var(--dd-radius);
+		background: var(--dd-accent-soft);
+		font-size: 13px;
+	}
+	.dd-builder-needs > p {
+		margin: 0;
+	}
+	.dd-builder-needs:not([data-need]) {
+		margin-block-start: -12px;
+	}
 	.dd-builder-preview {
 		height: 340px;
 	}
@@ -2216,6 +2258,15 @@
 	@media (max-width: 720px) {
 		.dd-builder-body {
 			grid-template-columns: minmax(0, 1fr);
+		}
+		/* A phone has no room for the name beside Cancel and Save: the name takes a line of its own. */
+		.dd-builder-header {
+			flex-wrap: wrap;
+			justify-content: flex-end;
+		}
+		.dd-builder-title {
+			flex-basis: 100%;
+			min-width: 0;
 		}
 	}
 	fieldset.dd-kinds {

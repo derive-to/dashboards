@@ -2,6 +2,7 @@
 import type { DisplayOptionName, Grain, Op } from "@derive-to/dashboards-core";
 import type { GroupMode } from "./filter-tree";
 import type { FormulaProblem } from "./formula-parse";
+import type { Need } from "./kind-needs";
 
 /** The units a rolling range counts in. */
 export type RangeUnit = Exclude<Grain, "hour">;
@@ -72,6 +73,38 @@ export type BuilderMessages = {
 	nothingToSet: string;
 	/** Said in Options after a change cleared display options that no longer fit, by their names. */
 	optionsCleared: (names: readonly string[]) => string;
+	/**
+	 * What each chart kind is, in a line: its chip's title, and under its sketch before a measure
+	 * is picked. A kind left out, as a renderer of the host's own is, says nothing.
+	 */
+	kindSays: Readonly<Record<string, string>>;
+	/**
+	 * Over the preview, what the picked kind still asks of the widget before it draws what its
+	 * name says: "A heatmap crosses two fields: one down, one across." What would give it is
+	 * offered after it, one press each.
+	 */
+	kindNeeds: (kind: string, need: Need) => string;
+	/** After the fields offered for a kind's need: opens Group by, to search every field. */
+	moreFields: string;
+};
+
+/** What a kind asks for, where the kind has words of its own for it. */
+const ENGLISH_NEEDS: Readonly<Record<string, string>> = {
+	"line.time": "A line runs over time.",
+	"area.time": "An area runs over time.",
+	"multiples.time": "Small multiples run over time.",
+	"bar.split": "A bar chart compares the values of a field, or periods.",
+	"list.split": "A list has a row for each value of a field, or each period.",
+	"multiples.split": "Small multiples draw a chart for each value of a field.",
+};
+
+/** What any kind asks for, said without its name. */
+const ENGLISH_NEED: Readonly<Record<Need, string>> = {
+	time: "This kind runs over time.",
+	whole: "A funnel has no time axis: it draws the whole period.",
+	split: "This kind compares the values of a field.",
+	cross: "A heatmap crosses two fields: one down, one across.",
+	steps: "A funnel draws steps: add another measure, or group by a field.",
 };
 
 const ENGLISH_OPS: Record<Op, string> = {
@@ -192,4 +225,21 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	nothingToSet: "Nothing to set for this kind",
 	optionsCleared: (names) =>
 		`Cleared ${names.join(", ")}: ${names.length === 1 ? "it no longer fits" : "they no longer fit"} this tile.`,
+	kindSays: {
+		number: "One figure, large, with how it moved.",
+		line: "A value over time.",
+		bar: "The values of a field, or periods, side by side.",
+		table: "Rows and columns of figures.",
+		list: "A row for each value of a field, with its details.",
+		area: "A value over time, its parts stacked.",
+		multiples: "A small chart over time for each part.",
+		heatmap: "Two fields crossed, each cell shaded by its value.",
+		funnel: "Steps in order, each with what it keeps of the one before.",
+	},
+	kindNeeds: (kind, need) => ENGLISH_NEEDS[`${kind}.${need}`] ?? ENGLISH_NEED[need],
+	moreFields: "More fields",
 };
+
+/** A kind's line: the host's, else the English one, so a host gives only the kinds it translates. */
+export const kindLine = (messages: Pick<BuilderMessages, "kindSays">, kind: string) =>
+	messages.kindSays[kind] ?? ENGLISH_BUILDER.kindSays[kind];

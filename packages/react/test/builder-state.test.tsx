@@ -38,7 +38,7 @@ describe("the builder's state", () => {
 		]);
 		state = b.setTime(META, b.removeGroup(META, state, "name"), { grain: "week" });
 		expect([state.title, state.kind]).toEqual(["Tasks per week", "line"]);
-		state = b.setTitle(META, b.setKind(state, "bar"), "Weekly tasks");
+		state = b.setTitle(META, b.setKind(META, state, "bar"), "Weekly tasks");
 		state = b.setTime(META, state, { grain: "month" });
 		expect([state.title, state.kind]).toEqual(["Weekly tasks", "bar"]);
 	});
@@ -136,7 +136,7 @@ describe("the builder's state", () => {
 });
 
 describe("a number over time asks for its whole", () => {
-	const weeklyNumber = () => b.setTime(META, b.setKind(start(), "number"), { grain: "week" });
+	const weeklyNumber = () => b.setTime(META, b.setKind(META, start(), "number"), { grain: "week" });
 
 	it("asks for the whole range beside the weeks when a number has a grain", () => {
 		const state = weeklyNumber();
@@ -148,15 +148,17 @@ describe("a number over time asks for its whole", () => {
 	});
 
 	it("drops it when the kind changes away from number, or the grain goes", () => {
-		expect(b.setKind(weeklyNumber(), "line").query?.time?.whole).toBeUndefined();
+		expect(b.setKind(META, weeklyNumber(), "line").query?.time?.whole).toBeUndefined();
 		const total = b.setTime(META, weeklyNumber(), { grain: "total" });
 		expect(total.query?.time).not.toHaveProperty("whole");
-		expect(b.setKind(b.setKind(weeklyNumber(), "line"), "number").query?.time?.whole).toBe(true);
+		expect(
+			b.setKind(META, b.setKind(META, weeklyNumber(), "line"), "number").query?.time?.whole,
+		).toBe(true);
 	});
 
 	it("never asks for it on a number with no grain or on another kind", () => {
 		expect(start().query?.time).not.toHaveProperty("whole");
-		const table = b.setTime(META, b.setKind(start(), "table"), { grain: "week" });
+		const table = b.setTime(META, b.setKind(META, start(), "table"), { grain: "week" });
 		expect(table.query?.time).not.toHaveProperty("whole");
 		// A kind that follows the query: a grain makes it a line, which has no whole.
 		expect(b.setTime(META, start(), { grain: "week" }).query?.time).not.toHaveProperty("whole");

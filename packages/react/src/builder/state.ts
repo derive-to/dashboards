@@ -18,6 +18,7 @@ import {
 	freshId,
 	lastPart,
 	refersTo,
+	startQuery,
 	withQuery,
 } from "./base";
 import { type Display, setOption, toggleEntry } from "./display";
@@ -35,7 +36,7 @@ export function addMeasure(meta: Meta, state: BuilderState, measure: string): Bu
 	const current = state.query;
 	if (current === undefined || current.source !== name) {
 		const time = defaultTime(meta, name);
-		return withQuery(meta, state, {
+		return startQuery(meta, state, {
 			kind: "aggregate",
 			source: name,
 			measures: [{ id: freshId(undefined, lastPart(measure)), measure }],
