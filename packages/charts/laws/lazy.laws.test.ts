@@ -127,7 +127,7 @@ describe("law: building a chart does work for what it draws", () => {
 		expect(measured(4000)).toBeLessThan(measured(400) * 15);
 	});
 
-	it("time buckets: placing ten times the rows takes about ten times as long, not a hundred", async () => {
+	it("time buckets: placing twenty times the rows takes about twenty times as long, not four hundred", async () => {
 		// A zone's edges cost far more than placing a row; UTC read as itself leaves the rows to time.
 		vi.resetModules();
 		vi.doMock("@derive-to/dashboards-core", async (real) => ({
@@ -147,12 +147,16 @@ describe("law: building a chart does work for what it draws", () => {
 		// The least of several runs of each, taken turn about. A busy machine only ever adds time
 		// to a run, so the least is the nearest to what the work costs: one median of three read
 		// 36 times on a build server running every package's tests at once, for work that is ten.
-		const runs = Array.from({ length: 9 }, () => ({ few: took(2000), many: took(20_000) }));
+		// Twenty times the rows, so linear (20) and quadratic (400) work are far apart: the bound sits
+		// near their geometric middle, with four times linear's room for a busy machine. At ten
+		// times the rows the two were 10 and 100 under a bound of 30, and a busy build server read
+		// 30.9 for linear work.
+		const runs = Array.from({ length: 9 }, () => ({ few: took(2000), many: took(40_000) }));
 		const least = (times: readonly number[]) => Math.min(...times);
 		const ratio = least(runs.map((run) => run.many)) / least(runs.map((run) => run.few));
 		vi.doUnmock("@derive-to/dashboards-core");
 		vi.resetModules();
-		expect(ratio).toBeLessThan(30);
+		expect(ratio).toBeLessThan(80);
 	});
 
 	it("small multiples: building one makes no stop until its stops are read", () => {
