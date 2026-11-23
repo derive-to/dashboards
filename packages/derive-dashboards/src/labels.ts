@@ -34,6 +34,34 @@ function cellsAt(index: number, sets: readonly (Rows | undefined)[]) {
 }
 
 /**
+ * The names of some values of a dimension shown as another, read by one query grouped by the
+ * value and its name under the same viewer and lock (the query's closure holds the names, so
+ * whoever may not read them was refused before). Undefined for a dimension shown as itself.
+ */
+export async function namesOf(
+	model: Model,
+	at: { source: string; member: string; keys: readonly unknown[] },
+	run: RunRows,
+): Promise<Record<string, string> | undefined> {
+	const shown = shownAsMember(model, at.source, at.member);
+	if (shown === undefined) return undefined;
+	const keys = [...new Set(at.keys.filter((v): v is string => typeof v === "string"))];
+	if (keys.length === 0) return {};
+	// No limit: the keys bound the rows, and a value with two names must not crowd one out.
+	const read = await run({
+		kind: "aggregate",
+		source: at.source,
+		measures: [{ id: "m1", measure: listingMeasure(model, at.member) }],
+		dimensions: [
+			{ id: "d1", member: at.member },
+			{ id: "d2", member: shown },
+		],
+		filters: { member: at.member, op: "in", values: keys },
+	});
+	return namesIn(read.rows, 0, 1);
+}
+
+/**
  * The labels of an answer's dimension columns that are `shownAs` another: from the answer's own
  * rows when it groups by the names too, else by one query grouped by the value and its name,
  * under the same viewer and lock (the query's closure holds the names, so whoever may not read
@@ -64,20 +92,9 @@ export function labelColumns(
 						named,
 					),
 				};
-			const keys = [...new Set(cellsAt(i, sets).filter((v): v is string => typeof v === "string"))];
-			if (keys.length === 0) return { ...column, labels: {} };
-			// No limit: the keys bound the rows, and a value with two names must not crowd one out.
-			const read = await run({
-				kind: "aggregate",
-				source: query.source,
-				measures: [{ id: "m1", measure: listingMeasure(model, column.member) }],
-				dimensions: [
-					{ id: "d1", member: column.member },
-					{ id: "d2", member: shown },
-				],
-				filters: { member: column.member, op: "in", values: keys },
-			});
-			return { ...column, labels: namesIn(read.rows, 0, 1) };
+			const keys = cellsAt(i, sets);
+			const at = { source: query.source, member: column.member, keys };
+			return { ...column, labels: (await namesOf(model, at, run)) ?? {} };
 		}),
 	);
 }

@@ -132,7 +132,7 @@ export async function runDrill(
 	return forOpener(
 		{
 			...(r.summed === undefined ? {} : { summary: r.summed.summary }),
-			path: crumbs(r.o),
+			path: await crumbs(r.o),
 			state,
 			view: shown,
 		},

@@ -78,7 +78,7 @@ export async function compareGroups(
 	return forOpener(
 		{
 			state: normalizedDrillState(state, o.path, view),
-			path: crumbs(o),
+			path: await crumbs(o),
 			view: {
 				by: "comparison",
 				answer: wire(answer),

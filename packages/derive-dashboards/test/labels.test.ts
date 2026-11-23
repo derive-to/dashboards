@@ -165,6 +165,32 @@ describe("a labelled dimension", () => {
 		expect(chosen.body).toEqual({ values: ["p3"], more: false, labels: { p3: "Beta" } });
 	});
 
+	it("names a value shown as another in a drill's path, never its id", async () => {
+		const tile = (
+			await call("/dashboards/tile", "admin", { dashboardId, widgetId: "byProject" }, { handler })
+		).body as unknown as {
+			rows: unknown[][];
+			drill: { execution: string; answer: string };
+		};
+		const at = tile.rows.findIndex((r) => r[0] === "p3");
+		const origin = { kind: "dashboard", dashboardId, widgetId: "byProject", picks: {} };
+		const opened = await call(
+			"/dashboards/drill",
+			"admin",
+			{
+				state: {
+					origin,
+					execution: tile.drill.execution,
+					path: [`${tile.drill.answer}#${String(at)}`],
+					view: { by: "items" },
+				},
+			},
+			{ handler },
+		);
+		const path = (opened.body as unknown as { path: { value: unknown }[] }).path;
+		expect(path.map((c) => c.value)).toEqual(["Beta"]);
+	});
+
 	it("lists values in the order of their names, a value with two names once", async () => {
 		const listed = await call(
 			"/dashboards/control-values",
