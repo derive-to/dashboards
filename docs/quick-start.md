@@ -414,7 +414,9 @@ Then open http://localhost:4317 and sign in as Ada (who edits), Grace (who views
 Research agent (which edits and publishes as itself) or Hal (another company).
 
 Building your own edit UI, keeping the tab and filters in your URL, and wiring an agent are in
-[React](react.md) and [endpoints](endpoints.md).
+[React](react.md) and [endpoints](endpoints.md). In a Vue 3 app, step 5 is the same three
+components from `derive-dashboards/vue`, in a template: [Vue](vue.md). The sample has that page
+too, at http://localhost:4317/vue/.
 
 To let an agent ask and edit, add two tools to your MCP server: [MCP](mcp.md).
 

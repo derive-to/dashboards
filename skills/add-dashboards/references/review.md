@@ -40,8 +40,8 @@ write the PR, and fix what fails.
       `class="dark"` or `data-theme` on `<html>`), checked on screen in both; the theme import
       suits the app's reset (layered, or `theme-unlayered.css` under Tailwind 3 or a bare
       `button {}` rule), and the filter bar's chips show their borders.
-- [ ] Only `derive-dashboards` (and `recharts` if missing; `react` and `react-dom` for an island
-      in a non-React app, once asked; `pg` when the app's Prisma or other client cannot serve the
+- [ ] Only `derive-dashboards` (and `recharts` if missing; `react` and `react-dom` for
+      `derive-dashboards/vue` or an island in a non-React app, once asked; `pg` when the app's Prisma or other client cannot serve the
       query connection, with why) were added; no versions or package settings changed; commit hooks not skipped (a check the environment forbids is named in the PR); the lockfile changes only for what was added; the app's lint and types pass on touched files.
 - [ ] The migration is added the way the app adds migrations.
 

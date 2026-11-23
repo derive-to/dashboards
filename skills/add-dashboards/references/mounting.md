@@ -78,11 +78,20 @@ controller builds the fetch `Request` by hand and keeps the user in a `WeakMap` 
 
 ## A front end that is not React
 
-Vue, Svelte or Angular apps render the dashboards as a React island: a component of the app's
-own framework that lazily imports React and `derive-dashboards/react`, mounts
+A Vue 3 app uses `derive-dashboards/vue` (`docs/vue.md`): `DashboardsProvider`, `Dashboard` and
+`DashboardList` as Vue components, with the React components' props in kebab case and callbacks
+as listeners (`@view-change`, `@open`). They draw the React dashboards in an element of the Vue
+page and load React when the first is shown, so `react` and `react-dom` are installed but not in
+the page's first load. Do not write an island by hand. Give the provider `navigate`
+(`(href) => router.push(href)`) so links go through vue-router, keep the view in a `shallowRef`
+set whole from `@view-change`, and put one provider around the page that holds the list and the
+dashboard. Tabs, header and navigation stay the app's own components.
+
+Svelte or Angular apps render the dashboards as a React island: a component of the app's own
+framework that lazily imports React and `derive-dashboards/react`, mounts
 `<DashboardsProvider><Dashboard /></DashboardsProvider>` into its element, and unmounts it when
 the component goes. Pass the current customer and the app's colour mode in as props. Keep the
-island to the dashboards themselves; tabs, header and navigation stay the app's own components.
+island to the dashboards themselves.
 
 ## Styles
 

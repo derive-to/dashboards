@@ -3,12 +3,16 @@
 // `exact/text.ts`, `exact/stored.ts`), so a page that only draws answers loads neither. A
 // library counts when it puts bytes in the bundle, not when it is merely parsed: esbuild parses
 // every module a barrel names and drops what nothing uses. The parts only an editor or a drill
-// opens load later: a read-only dashboard's first load holds none of them.
+// opens load later: a read-only dashboard's first load holds none of them. The Vue entry loads
+// no React with the page: React, its DOM and the dashboards' components wait for the first
+// dashboard to be shown.
 //
 //   node scripts/check-browser-libs.mjs    (after pnpm build and node scripts/assemble.mjs)
 
 import { build } from "esbuild";
 
+// Each bundle is of the built package, as a host's is: `tsconfigRaw` keeps the sample's
+// tsconfig, which maps some entries to their source for type checks, out of it.
 const PEERS = ["react", "react-dom", "react/jsx-runtime", "recharts"];
 const ENTRIES = [
 	"derive-dashboards/react",
@@ -27,6 +31,7 @@ async function libraryBytes(entry) {
 		format: "esm",
 		platform: "browser",
 		external: PEERS,
+		tsconfigRaw: {},
 		logLevel: "silent",
 		metafile: true,
 		outfile: "out.js",
@@ -45,7 +50,8 @@ const found = await Promise.all(
 const bad = found.filter(({ paths }) => paths.length > 0);
 for (const { entry, paths } of bad) console.error(`${entry} bundles ${paths.join(", ")}`);
 
-const LATER = /[\\/](?:WidgetBuilder|EditBar|ReviewPanel|History|DrillPanel)\.tsx$/u;
+// The built package's modules are `.mjs`.
+const LATER = /[\\/](?:WidgetBuilder|EditBar|ReviewPanel|History|DrillPanel)\.mjs$/u;
 const split = await build({
 	stdin: { contents: 'export * from "derive-dashboards/react";', resolveDir: "examples/acme" },
 	bundle: true,
@@ -54,6 +60,7 @@ const split = await build({
 	format: "esm",
 	platform: "browser",
 	external: PEERS,
+	tsconfigRaw: {},
 	logLevel: "silent",
 	metafile: true,
 	outdir: "out",
@@ -68,7 +75,45 @@ const early = [...first].flatMap((key) =>
 	Object.keys(outputs[key]?.inputs ?? {}).filter((path) => LATER.test(path)),
 );
 for (const path of early) console.error(`derive-dashboards/react loads ${path} on first load`);
-if (bad.length > 0 || early.length > 0) process.exit(1);
+// The parts are in the bundle at all: a check that finds none of them would pass by looking nowhere.
+const lazy = Object.values(outputs).flatMap((o) =>
+	Object.keys(o.inputs).filter((p) => LATER.test(p)),
+);
+if (lazy.length === 0) {
+	console.error("derive-dashboards/react bundles none of the parts that should load later.");
+	process.exit(1);
+}
+
+// The Vue entry as a Vue app bundles it: Vue is the app's own, and React is counted. A module
+// that draws with React imports it, so with no React in the page's first load there is no
+// component in it either; the charts are named apart, since the kit under them is plain.
+const REACT = /node_modules[\\/](?:react|react-dom|scheduler|swr)[\\/]|[\\/]dist[\\/]charts/u;
+const vue = await build({
+	stdin: { contents: 'export * from "derive-dashboards/vue";', resolveDir: "examples/acme" },
+	bundle: true,
+	splitting: true,
+	write: false,
+	format: "esm",
+	platform: "browser",
+	external: ["vue"],
+	tsconfigRaw: {},
+	define: { "process.env.NODE_ENV": '"production"' },
+	logLevel: "silent",
+	metafile: true,
+	outdir: "out",
+});
+const vueOutputs = vue.metafile.outputs;
+const withPage = new Set(["out/stdin.js"]);
+for (const key of withPage)
+	for (const i of vueOutputs[key]?.imports ?? [])
+		if (i.kind === "import-statement" && i.path in vueOutputs) withPage.add(i.path);
+const reactEarly = [...withPage].flatMap((key) =>
+	Object.entries(vueOutputs[key]?.inputs ?? {}).flatMap(([path, input]) =>
+		input.bytesInOutput > 0 && REACT.test(path) ? [path] : [],
+	),
+);
+for (const path of reactEarly) console.error(`derive-dashboards/vue loads ${path} with the page`);
+if (bad.length > 0 || early.length > 0 || reactEarly.length > 0) process.exit(1);
 console.log(
-	`No browser entry bundles Temporal or big.js (${ENTRIES.join(", ")}); editing and drill parts load later.`,
+	`No browser entry bundles Temporal or big.js (${ENTRIES.join(", ")}); editing and drill parts load later; derive-dashboards/vue loads no React with the page.`,
 );

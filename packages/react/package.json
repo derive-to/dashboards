@@ -34,6 +34,11 @@
 			"types": "./dist/index.d.mts",
 			"default": "./dist/index.mjs"
 		},
+		"./client": {
+			"dev-source": "./src/client.ts",
+			"types": "./dist/client.d.mts",
+			"default": "./dist/client.mjs"
+		},
 		"./theme.css": "./theme.css"
 	},
 	"dependencies": {

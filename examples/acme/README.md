@@ -8,7 +8,8 @@ people, projects, tasks and invoices (the same data every run), and serves the f
 pnpm build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
 ```
 
-Open http://localhost:4317. The app's clock stands on the day the
+Open http://localhost:4317 (the page in React), or http://localhost:4317/vue/ for the same
+page written in Vue (`web/vue/App.vue`, on `derive-dashboards/vue`). The app's clock stands on the day the
 data was made (11 November 2026), so every run shows the same numbers. Four dashboards are built
 in: Overview (work in and out, what is open, revenue), Delivery (throughput, time to close, how
 far tasks get), Workload (who has what, week by week) and Projects and people (tables, with every

@@ -1,0 +1,66 @@
+import { defineComponent, type InjectionKey, inject, onUnmounted, provide, watchEffect } from "vue";
+import { createIsland, type Island } from "./island";
+import type { Load, Settings } from "./parts";
+import { given, prop, settingsProps } from "./props";
+import { type Words, wordsOf } from "./words";
+
+/** What a provider hands the components under it: its island, and the words they show themselves. */
+type Provided = { island: Island; words: () => Words };
+
+const PROVIDED: InjectionKey<Provided> = Symbol("derive-dashboards");
+
+/** The provider a component sits under; without one there is no client to read with. */
+export function useProvided(): Provided {
+	const provided = inject(PROVIDED, null);
+	if (provided === null) throw new Error('Wrap the dashboard in <DashboardsProvider :client="…">.');
+	return provided;
+}
+
+/**
+ * A provider whose React side arrives by `load`. The package's own asks for its chunk; a test
+ * passes one that fails, or one that never answers.
+ */
+export function providerWith(load: Load) {
+	return defineComponent({
+		name: "DashboardsProvider",
+		props: {
+			...settingsProps,
+			/**
+			 * React could not be loaded (the page is behind a deploy, the network dropped), or a part
+			 * threw while it was drawn. The part says so in its place and offers to try again; this is
+			 * for the host's own error log.
+			 */
+			onError: prop<(error: unknown) => void>(Function),
+		},
+		setup(props, { slots }) {
+			const read = (): Settings => {
+				const { onError: _told, ...settings } = given(props);
+				return settings;
+			};
+			let settings = read();
+			const island = createIsland({
+				load,
+				settings: () => settings,
+				onError: (error) => props.onError?.(error),
+			});
+			// Any setting the host changes is read again, and every part drawn with it.
+			watchEffect(() => {
+				settings = read();
+				island.redraw();
+			});
+			provide(PROVIDED, { island, words: () => wordsOf(props.messages) });
+			onUnmounted(island.close);
+			return () => slots.default?.();
+		},
+	});
+}
+
+/**
+ * The client, the words and the look every dashboard under it shares, as the React provider
+ * takes them, and `navigate` for the links the library draws. It draws nothing of its own: the
+ * page under it is the app's. React is loaded when the first dashboard or list under it is
+ * shown, and they share one cache: a dashboard published is fresh in the list beside it.
+ */
+export const DashboardsProvider = providerWith(
+	async () => (await import("./react/stage")).openStage,
+);

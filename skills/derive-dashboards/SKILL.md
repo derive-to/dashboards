@@ -6,7 +6,7 @@ description: Add Derive Dashboards (embedded, editable dashboards over your own 
 # Derive Dashboards
 
 One npm package, `derive-dashboards`, imported by part: `derive-dashboards` (server),
-`derive-dashboards/core` (model, types), `derive-dashboards/react`, `derive-dashboards/recharts`,
+`derive-dashboards/core` (model, types), `derive-dashboards/react`, `derive-dashboards/vue`, `derive-dashboards/recharts`,
 `derive-dashboards/charts-react` (native tiles), `derive-dashboards/charts` (plain chart functions) and the `derive-dashboards` CLI. Docs: https://github.com/derive-to/dashboards/tree/main/docs
 (start with `quick-start.md`; `llms.txt` at the repo root indexes every page).
 
@@ -16,6 +16,7 @@ Check, and say what you found:
 - Postgres (node-postgres `Pool`, or PGlite with a folder) is reachable. Other databases: a custom
   data layer (`docs/custom-data-layer.md`).
 - React 18.2 or later (18 or 19) for the UI (the filter bar that `add` copies into the app needs React 19). Next.js: the provider and dashboards render from a `"use client"` file.
+- A Vue 3 app (3.5 or later): the same UI through `derive-dashboards/vue`, with `react` and `react-dom` installed and loaded only when a dashboard is shown (`docs/vue.md`). Step 5 is then `<DashboardsProvider :client="client" :viewer-key="user.id"><Dashboard id="default:overview" /></DashboardsProvider>` in a template, with the charts already there.
 - How the app knows who is signed in: the handler needs a `viewer(request)` that returns the
   person (with tenant values when the model has tenant keys) or `null`.
 

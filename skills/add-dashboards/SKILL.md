@@ -96,7 +96,7 @@ human: each question with its options and your recommendation. Ask when:
   person or an organization?);
 - the data needs a decision the code does not make (which zone a naive timestamp is in,
   whether to add amounts in different currencies);
-- the front end is not React (rendering means adding React as an island: `references/mounting.md`);
+- the front end is not React (rendering means adding React to it: through `derive-dashboards/vue` in a Vue app, as an island elsewhere: `references/mounting.md`);
 - the questions from phase 1 are a guess (no stats in the app to start from).
 
 If the human answers, follow the answers. If nobody can answer, go on with your recommendation

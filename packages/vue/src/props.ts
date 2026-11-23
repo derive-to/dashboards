@@ -1,0 +1,103 @@
+import type { DashboardListProps, DashboardProps } from "@derive-to/dashboards-react";
+import { type PropType, toRaw } from "vue";
+import type { Settings } from "./parts";
+
+// The Vue props of each component, declared from the React component's own props and held to
+// them by the compiler: a prop React gains and Vue lacks, a prop Vue has that React does not
+// take, or a prop of another type, does not compile. A callback is a prop named `on...`, which
+// a Vue template may write as a listener (`@view-change`), and is passed to React only when the
+// host gave it: to React, a callback given is not the same as none (with `onItem`, a click no
+// longer follows its link).
+
+/** A prop's own type, without the undefined of one left out. */
+type Value<P, K extends keyof P> = Exclude<P[K], undefined>;
+
+/**
+ * How one prop is declared. A boolean left out must stay undefined: Vue would read it as
+ * false, and to React `editable` left out means it may be edited.
+ */
+type Declared<T> = [T] extends [boolean]
+	? { type: PropType<T>; default: undefined }
+	: { type: PropType<T> };
+
+/** A Vue prop for every prop of a React component, required where React requires it. */
+type PropsOf<P> = {
+	[K in keyof P]-?: Partial<Pick<P, K>> extends Pick<P, K>
+		? Declared<Value<P, K>>
+		: Declared<Value<P, K>> & { required: true };
+};
+
+/**
+ * A prop of type `T`, checked when the page runs as one of `kind` (a function, an object).
+ * Vue types a prop by the constructor it is checked with, which cannot say a function's
+ * signature or an object's shape, so every prop that has one says it here.
+ */
+export function prop<T>(kind: PropType<unknown>): { type: PropType<T> } {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the constructor checks the kind of value; `PropsOf` holds `T` to the React component's own prop
+	return { type: kind as PropType<T> };
+}
+
+type Board = DashboardProps;
+
+export const dashboardProps = {
+	id: { type: String, required: true },
+	editable: { type: Boolean, default: undefined },
+	view: prop<Value<Board, "view">>(Object),
+	onViewChange: prop<Value<Board, "onViewChange">>(Function),
+	linkDropped: prop<Value<Board, "linkDropped">>(Array),
+	linkFor: prop<Value<Board, "linkFor">>(Function),
+	tiles: prop<Value<Board, "tiles">>(String),
+	filterBar: prop<Value<Board, "filterBar">>(Object),
+	onPublish: prop<Value<Board, "onPublish">>(Function),
+	onRemoved: prop<Value<Board, "onRemoved">>(Function),
+	onCopied: prop<Value<Board, "onCopied">>(Function),
+	itemLinks: prop<Value<Board, "itemLinks">>(Object),
+	itemHref: prop<Value<Board, "itemHref">>(Function),
+	onItem: prop<Value<Board, "onItem">>(Function),
+	renderItem: prop<Value<Board, "renderItem">>(Function),
+	drill: { ...prop<Value<Board, "drill">>(Boolean), default: undefined },
+	onDrill: prop<Value<Board, "onDrill">>(Function),
+} satisfies PropsOf<Board>;
+
+type List = DashboardListProps;
+
+export const listProps = {
+	current: { type: String },
+	onOpen: { ...prop<Value<List, "onOpen">>(Function), required: true },
+	linkFor: prop<Value<List, "linkFor">>(Function),
+} satisfies PropsOf<List>;
+
+export const settingsProps = {
+	client: { ...prop<Value<Settings, "client">>(Object), required: true },
+	renderers: prop<Value<Settings, "renderers">>(Object),
+	locale: { type: String },
+	messages: prop<Value<Settings, "messages">>(Object),
+	viewerKey: { type: String },
+	csv: { type: Boolean, default: undefined },
+	authorName: prop<Value<Settings, "authorName">>(Function),
+	// A React component is a function, or an object (one made by `memo` or `forwardRef`).
+	link: prop<Value<Settings, "link">>([Function, Object]),
+	components: prop<Value<Settings, "components">>(Object),
+	dashboards: prop<Value<Settings, "dashboards">>(Object),
+	tiles: prop<Value<Settings, "tiles">>(Object),
+	navigate: prop<Value<Settings, "navigate">>(Function),
+} satisfies PropsOf<Settings>;
+
+/** Props as `given` leaves them: one Vue holds as undefined is one that may be absent. */
+type Given<P> = {
+	[K in keyof P as undefined extends P[K] ? K : never]?: Exclude<P[K], undefined>;
+} & { [K in keyof P as undefined extends P[K] ? never : K]: P[K] };
+
+/**
+ * The props a host gave, as React takes them. One left out is absent, where Vue holds it as
+ * undefined. Each value is the host's own and not Vue's reactive view of it, so the view React
+ * handed to `onViewChange` comes back to it as the same object.
+ */
+export function given<P extends object>(props: P): Given<P> {
+	const kept = Object.keys(props).flatMap((key) => {
+		const value: unknown = Reflect.get(props, key);
+		return value === undefined ? [] : [[key, toRaw(value)] as const];
+	});
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same props under the same names, less the ones left out
+	return Object.fromEntries(kept) as Given<P>;
+}

@@ -22,7 +22,9 @@ npm install derive-dashboards
 ```
 
 One package. The React UI needs `react`, and the Recharts line and bar tiles need `recharts`:
-install them only if you use those parts. The package's own charts need nothing more. The `derive-dashboards` command (`npx derive-dashboards init`)
+install them only if you use those parts. A Vue 3 app shows the same dashboards through
+`derive-dashboards/vue` ([Vue](docs/vue.md)), which needs `react` and `react-dom` installed and
+loads them only when a dashboard is shown. The package's own charts need nothing more. The `derive-dashboards` command (`npx derive-dashboards init`)
 comes with it.
 
 Then follow the [quick start](docs/quick-start.md). To have a coding agent add dashboards to your app end to end, investigating your access rules and proving no customer sees another's data: `npx skills add derive-to/dashboards --skill add-dashboards`. For the library's API alone: `npx skills add derive-to/dashboards --skill derive-dashboards`. [llms.txt](llms.txt) indexes every page, and ships in the package as `derive-dashboards/llms.txt`.
@@ -42,6 +44,7 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | `derive-dashboards/node` | `nodeHandler(dashboards)`: the handler for Express and `node:http`, whose requests are not fetch's. It reuses a body a parser already read, streams tiles as they finish, and ignores forwarded headers unless told to trust them (`trustProxy`). `nodeRequest(request)` is the Node request behind a fetch `Request`, for a `viewer` that reads `req.user`. |
 | `derive-dashboards/testing` | `adapterSuite`: the contract suite a store adapter must pass, run under vitest. |
 | `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, the filter bar (`FilterBar`, with chips, a Filter menu, a phone sheet and `filterRules` for your own), `Tile`, the built-in tiles (`NumberTile`, `TableTile` with a viewer's sort, bars and shading), a tile's answer as CSV (`downloadCsv`, `csvOf`, `exportRows`), drill-in (`DrillPanel`, `DashboardTile`, `useDrill`, and `toSeries` and `rowAt` for any chart kit), the widget builder (`WidgetBuilder`, `useBuilder`) and `theme.css`. |
+| `derive-dashboards/vue` | The dashboards in a Vue 3 app: `DashboardsProvider`, `Dashboard` and `DashboardList` as Vue components with the React ones' props (callbacks as listeners, `@view-change`), `navigate` for your router, and the client. They draw the React dashboards in an element of your page and load React when the first is shown. See [Vue](docs/vue.md). |
 | `derive-dashboards/recharts` | Line and bar tiles, drawn with Recharts, each mark a drill (install `recharts` to use them; any other chart library plugs into `renderers`). |
 | `derive-dashboards/charts-react` | The package's own charts as tiles (`CHARTS_RENDERERS`): line, bar, area, small multiples, heatmap and funnel, each with a tooltip, keyboard steps, a table for screen readers and drill, and `Chart` to draw one yourself. Include `chart.css`. |
 | `derive-dashboards/charts` | The charts as plain functions, with no React: data in, a picture out as SVG (`lineChart`, `barChart`, `areaChart`, `gridChart`, `funnelChart` and more, and `renderSvg`). |

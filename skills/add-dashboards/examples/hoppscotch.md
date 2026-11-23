@@ -33,7 +33,9 @@ private can(viewer: Viewer, verb: Verb, resource: Resource): boolean {
 ```
 
 **The page.** The app's own `TabsNav` switches between "Requests" and "Mock servers"; the
-dashboards render in a React island inside a Vue page (`references/mounting.md`).
+dashboards render in a React island inside a Vue page (`references/mounting.md`). The island was
+written by hand: this install predates `derive-dashboards/vue`, which is that island as Vue
+components.
 
 **What the reviewer marked down, and how to do it better.**
 - The comparison used all-time totals while the tiles show "last 30 days": compare each tile

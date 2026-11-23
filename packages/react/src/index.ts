@@ -27,7 +27,7 @@ export {
 	useDashboards,
 } from "./context";
 export { Dashboard, type DashboardProps } from "./Dashboard";
-export { DashboardList } from "./DashboardList";
+export { DashboardList, type DashboardListProps } from "./DashboardList";
 export {
 	type Attempt,
 	type DraftClosed,

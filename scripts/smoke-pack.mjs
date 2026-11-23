@@ -36,7 +36,16 @@ writeFileSync(
 );
 run(
 	"npm",
-	["install", "--no-audit", "--no-fund", `./${tarball}`, "react@19", "react-dom@19", "recharts@3"],
+	[
+		"install",
+		"--no-audit",
+		"--no-fund",
+		`./${tarball}`,
+		"react@19",
+		"react-dom@19",
+		"recharts@3",
+		"vue@3",
+	],
 	dir,
 );
 

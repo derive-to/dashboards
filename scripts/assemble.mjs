@@ -1,4 +1,4 @@
-// Assembles the one published package. Core, React, Recharts, the charts and the CLI are built as
+// Assembles the one published package. Core, React, Vue, Recharts, the charts and the CLI are built as
 // private workspace packages; this copies each one's dist into derive-dashboards/dist/<part> and rewrites
 // their imports of each other to the published subpaths (`derive-dashboards/core`, ...). Each
 // subpath resolves to the package's own files, so no code is copied twice and a browser bundle
@@ -11,10 +11,16 @@ import { transform } from "esbuild";
 
 const root = new URL("..", import.meta.url).pathname;
 const target = join(root, "packages/derive-dashboards/dist");
-const PARTS = ["core", "react", "recharts", "charts", "charts-react", "cli"];
+const PARTS = ["core", "react", "vue", "recharts", "charts", "charts-react", "cli"];
 // The longer name first: `charts-react` is not `charts` with something after it.
 const INTERNAL =
-	/(["'])@derive-to\/dashboards-(core|react|recharts|charts-react|charts|cli)((?:\/[a-z]+)?)\1/gu;
+	/(["'])@derive-to\/dashboards-(core|react|vue|recharts|charts-react|charts|cli)((?:\/[a-z]+)?)\1/gu;
+// Subpaths one part reads of another that no host may: each is in the package's `imports`.
+const PRIVATE = new Set(["core/internal", "react/client"]);
+// Where a declaration reads a private subpath's types from instead, when a public entry has
+// them too: TypeScript's oldest resolution (`node10`, which `typesVersions` is here for) cannot
+// follow `imports`, and would type what the Vue entry re-exports of the client as `any`.
+const TYPES_FROM = new Map([["react/client", "derive-dashboards/react"]]);
 
 /**
  * A package manifest's exports, by subpath.
@@ -42,18 +48,22 @@ async function builtFiles(dir) {
 }
 
 /**
- * Points each internal import at the published subpath, and the server's import of core's drill
- * internals at the package's private `#core/internal` (its `imports`, which no host can reach),
- * so they are no public contract; says whether any internal name is left.
+ * Points each internal import at the published subpath. The server's import of core's drill
+ * internals and the Vue components' import of the client alone (the React part without its
+ * components, so a Vue page loads no React until a dashboard is shown) go to the package's
+ * private `#core/internal` and `#react/client` (its `imports`, which no host can reach), so
+ * they are no public contract; says whether any internal name is left.
  * @param {string} file
  */
 async function rewrite(file) {
 	const text = await readFile(file, "utf8");
-	const next = text.replaceAll(INTERNAL, (_m, q, part, sub) =>
-		part === "core" && sub === "/internal"
-			? `${q}#core/internal${q}`
-			: `${q}derive-dashboards/${part}${sub}${q}`,
-	);
+	const declaration = file.endsWith(".d.mts");
+	const next = text.replaceAll(INTERNAL, (_m, q, part, sub) => {
+		const path = `${part}${sub}`;
+		const types = declaration ? TYPES_FROM.get(path) : undefined;
+		if (types !== undefined) return `${q}${types}${q}`;
+		return PRIVATE.has(path) ? `${q}#${path}${q}` : `${q}derive-dashboards/${path}${q}`;
+	});
 	if (next !== text) await writeFile(file, next);
 	return next.includes("@derive-to/dashboards-") ? [file] : [];
 }
