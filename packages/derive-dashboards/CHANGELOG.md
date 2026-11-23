@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.12.0
+
+### Minor Changes
+
+- 29a5e6b: A viewer can switch to their own time zone, for themselves, where the host allows it (`time.viewerZone: true`): their requests carry the zone in `x-dashboards-zone` (`ZONE_HEADER`). The standard view stays one zone for everyone who opens a dashboard: its own, then `time.timezone`, then UTC.
+
 ## 0.11.2
 
 ### Patch Changes
