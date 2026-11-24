@@ -40,6 +40,7 @@ const FILLS = [
 	"histogram",
 	"treemap",
 	"flow",
+	"swarm",
 ] as const;
 
 /** A width with room for names, marks and numbers, so a row chart draws its rows. */

@@ -80,6 +80,20 @@ const flow = {
 const svg = renderSvg(flowChart(flow, { measure: measure("Sessions") }, { width: 560, height: 260, measure: tableMeasure }));
 ```
 
+`swarmChart(points, { measure, size, focus, label, colors, unit }, size)` draws every point as its own dot along one value axis, piled up where values are close, so the picture shows the shape of a spread and still lets a reader point at one thing; with a `group`, each group is a row of its own on the same axis, the highest median first. A dot's place across is exactly its value and only its height moves, by rule; a dashed line marks each row's median, named over it. When the piles do not fit, the rows first give up the medians' names (the lines stay, and the line under the plot says what they are), and past that each dot stands for 2, 5, 10 or more points, the same in every row, and the line under the plot says so ("Each dot is 10 accounts", with `unit` naming what the points are). The points in `focus` keep their colour and their names and always stand alone; `label: "ends"` also names the furthest out at each row's ends. A point with no value has no dot and is counted under the plot and in the summary.
+
+```js
+import { measure, renderSvg, swarmChart, tableMeasure } from "derive-dashboards/charts";
+
+const accounts = [
+	{ key: "a", label: "Amber Labs", value: 92, group: "Pro" },
+	{ key: "b", label: "Birch Works", value: 71, group: "Pro" },
+	{ key: "d", label: "Delta Studio", value: 18, group: "Starter" },
+	{ key: "e", label: "Ember Health", value: 55, group: "Starter" },
+];
+const svg = renderSvg(swarmChart(accounts, { measure: measure("Health score"), focus: ["d"], unit: "accounts" }, { width: 560, height: 220, measure: tableMeasure }));
+```
+
 `measure(label, { currency, percent, locale })` writes every number a chart shows (a label, a tick, a tooltip, the summary) by the same rule as the React kit ([Numbers](../../docs/react.md#numbers)): within a tenth of itself and never as zero when it is not ($0.004, −$0.004, 0.04%, ¥0.4), in its currency's own places, with a true minus (U+2212).
 
 A chart with no room for everything names what it left out where it would have gone, as many by name as the line has room for and the rest counted ("Not shown: e, f, 3 more", the `notShown` word; a host's own should part two names by something wider than a digit and write the count in one form whatever its number, so the line grows as it names more; words that do not still get a line that fits, which may name fewer than there was room for), and lists it in the scene as `left`, by key and name. Its table (the hover's `matrix`, for small multiples) still holds every series, those left out too. Small multiples give their panels to the series that reach highest, so the largest series is never the one left out. A ranked bar always carries its number, in full where there is room, else short (the measure's `tick`), else with the row names left to the tooltip and the table; a bar chart with room for no number draws no bar, so a bar below zero never reads as one above it. A text cut to fit ("A very long category n…") keeps its whole as `full`, written as its SVG `<title>`.

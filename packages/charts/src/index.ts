@@ -1,4 +1,4 @@
-// What a user of the library needs: the sixteen kinds and their options, the picture they make
+// What a user of the library needs: the seventeen kinds and their options, the picture they make
 // and the functions that draw it and light a stop on it, measures and words, text measuring,
 // and the theme. The pieces kinds are built from (scales, layouts, marks) are not exported,
 // apart from what a renderer needs to light a hover stop, and the value axis's rule, which the
@@ -58,6 +58,7 @@ export {
 	scatterChart,
 } from "./kinds/scatter";
 export { type StatOptions, statChart } from "./kinds/stat";
+export { type SwarmOptions, type SwarmPoint, swarmChart } from "./kinds/swarm";
 export type { Naming, TimeNotes } from "./kinds/time-chart";
 export { type TreemapOptions, type TreemapRow, treemapChart } from "./kinds/treemap";
 export { type WaterfallOptions, type WaterfallStep, waterfallChart } from "./kinds/waterfall";

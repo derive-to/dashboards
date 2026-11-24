@@ -1,0 +1,172 @@
+import { checkInput, HEADER, keysOf } from "../data/clean";
+import type { Env, Header, Measure, ValueIn } from "../data/types";
+import { wordsOf } from "../data/words";
+import { bare, headerNodes } from "../layout/frame";
+import { leftOut } from "../marks/more";
+import type { Marked } from "../marks/notes";
+import type { Scene } from "../scene/types";
+import { seriesPaint } from "../theme";
+import { leftOf } from "./row-chart";
+import { cleaned, type SwarmPoint as Given } from "./swarm-data";
+import { layoutOf, type SwarmLayout } from "./swarm-layout";
+import {
+	dotNodes,
+	type Foot,
+	footNodes,
+	gridNodes,
+	moreNodes,
+	rowNames,
+	type SwarmAt,
+} from "./swarm-marks";
+import { dotNames, medianNotes, withMedian } from "./swarm-names";
+import { describeSwarm, stopOf } from "./swarm-words";
+
+// A swarm: every thing as its own dot along one value axis, piled up where values are close, so
+// the picture shows the shape of the spread and still lets a reader point at one thing. A dot's
+// place across is exactly its value; only its height moves, by rule (`swarm-pile.ts`), never by
+// a simulation. With groups, each is a row lying down, named at the left, all on one axis. Every
+// dot is one size, as large as lets every row's pile fit when the plot's height is shared out
+// by what each pile needs, so a crowded row is tall and a sparse one short. When even the
+// smallest dots do not fit, each dot stands for a handful of points, the same number in every
+// row, drawn at their middle value, and the chart says so under the plot; a dot that holds fewer
+// is a ring, and the points in focus or named stand alone. A dashed line marks each row's
+// median, named over its line; when the rows' dots fit one a point only without those names,
+// every row gives up its name's lane, the lines stay, the line under the plot says what they
+// are, and the summary says each row's median.
+// Rows that do not fit are left out and named under the axis; a point with no value has no dot
+// and is counted under the plot and in the summary.
+
+/** A point of a swarm as a host gives it: its value and size each a number, decimal text, or null. */
+export type SwarmPoint<V extends ValueIn = ValueIn> = Given<V>;
+
+export type SwarmOptions = Header & {
+	measure: Measure;
+	/** A dot's area shows this measure, from each point's `size`, when the rows have room for it. */
+	size?: Measure;
+	/** The dots to keep in colour and name, by key (a point's label when it has no key); the rest are grey. */
+	focus?: readonly string[];
+	/** Which dots are named: those in focus (the default), or also the few furthest out at each row's ends. */
+	label?: "focus" | "ends";
+	/** One colour for every dot (the default), or a palette place for each row of a group. */
+	colors?: "one" | "group";
+	/** The palette place of the chart's own colour. */
+	slot?: number;
+	/**
+	 * What the points are, counted many, in the host's language: "accounts" in "Each dot is 5
+	 * accounts". The words' own ("points") when left out.
+	 */
+	unit?: string;
+};
+
+/** The keys swarmChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<SwarmOptions>({
+	...HEADER,
+	measure: true,
+	size: true,
+	focus: true,
+	label: true,
+	colors: true,
+	slot: true,
+	unit: true,
+});
+
+/** The ways the swarm's names and colours may be chosen. */
+const CHOICES = { label: ["focus", "ends"], colors: ["one", "group"] } as const;
+
+/**
+ * The rows whose medians are drawn as lines and not named over them: the summary names each
+ * instead, when there is more than the one row whose median it says anyway.
+ */
+const unnamedOf = (layout: SwarmLayout, medians: Marked) =>
+	layout.rows.length > 1 && medians.names.length === 0 && medians.lines.length > 0
+		? withMedian(layout.kept)
+		: [];
+
+/**
+ * What the line under the plot tells: how many points had no value, how many a dot stands for
+ * and whether some stand for fewer, and whether the medians' lines go unnamed.
+ */
+function footOf(given: number, layout: SwarmLayout, medians: Marked & { drawn: number }): Foot {
+	const { count } = layout;
+	return {
+		missing: given - medians.drawn,
+		count,
+		fewer: count > 1 && layout.dots.some((one) => one.points.length < count),
+		dashed: medians.lines.length > 0 && medians.names.length === 0,
+	};
+}
+
+/** A swarm of things along one measure, in rows by group when they have groups. */
+export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions, env: Env): Scene {
+	checkInput({ what: "points", data: points }, options, env, {
+		known: KEYS,
+		needs: ["measure"],
+		choices: CHOICES,
+	});
+	const words = wordsOf(env);
+	const all = cleaned(points);
+	const focus =
+		options.focus === undefined || options.focus.length === 0 ? undefined : options.focus;
+	const rule = {
+		...options,
+		focus: focus === undefined ? undefined : new Set(focus),
+		ends: options.label === "ends",
+	};
+	const layout = layoutOf(all, rule, {
+		ungrouped: words.swarm.ungrouped,
+		median: words.swarm.median,
+		env,
+	});
+	// With no point to place, or no room for a row across or down, the chart is its header and
+	// its words, and says only what it was given.
+	const roomy = layout.roomy && all.length > 0;
+	const size = layout.sized ? options.size : undefined;
+	const at: SwarmAt = {
+		layout,
+		measure: options.measure,
+		own: seriesPaint(options.slot ?? 0),
+		byGroup: options.colors === "group",
+		focus: rule.focus,
+		words,
+		unit: options.unit ?? words.swarm.unit,
+		env,
+	};
+	const medians = medianNotes(at);
+	const summary = describeSwarm(
+		{
+			all,
+			given: points.length,
+			rows: layout.rows.length,
+			grouped: layout.grouped,
+			count: layout.count,
+		},
+		{
+			measure: options.measure,
+			size,
+			focus,
+			shown: roomy ? layout.kept.length : 0,
+			medians: unnamedOf(layout, medians),
+		},
+	);
+	if (!roomy) return bare(env, options, summary);
+	const left = leftOut(layout.rows, layout.kept);
+	return {
+		width: env.width,
+		height: env.height,
+		plot: layout.plot,
+		summary,
+		...leftOf(left),
+		nodes: [
+			...headerNodes(env, options),
+			...gridNodes(at),
+			...medians.lines,
+			...dotNodes(at),
+			...rowNames(at),
+			...medians.names,
+			...dotNames({ ...at, ends: rule.ends, taken: medians.taken }),
+			...footNodes(footOf(points.length, layout, { ...medians, drawn: all.length }), at),
+			...moreNodes(left, at),
+		],
+		hover: { snap: "nearest", stops: layout.dots.map((one) => stopOf(one, { ...at, size })) },
+	};
+}

@@ -1083,8 +1083,10 @@ value that is no text is refused with `ChartInputError`, naming the option.
 The parts of one whole are drawn by `partsChart` (one bar cut into segments, labelled on the
 parts, where another library would draw a pie) and `treemapChart` (cells whose areas are their
 shares, for a whole of many parts); where a quantity goes, stage by stage, by `flowChart` (bars
-joined by ribbons, from `{ links, nodes }`). Each reads its rows, or its links, as the other
-kinds do, and says what it left out and why. The charts README has an example of each.
+joined by ribbons, from `{ links, nodes }`); and every point of a spread as its own dot, piled
+where values are close and in a row per group, by `swarmChart`. Each reads its rows, points or
+links as the other kinds do, and says what it left out and why. The charts README has an
+example of each.
 
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a

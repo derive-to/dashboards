@@ -103,7 +103,8 @@ const TABLE = shape({
 const SHAPES = {
 	rows: listOf(NAMED),
 	steps: listOf(NAMED),
-	points: listOf(NAMED),
+	// A point of a scatter or a swarm may name its group, which is text.
+	points: listOf(shape({ label: TEXT }, { key: TEXT, group: TEXT, ...TINT })),
 	values: listOf(ANY),
 	table: rooted(TABLE, "table"),
 	// A stat's course, which it may be given none of.
@@ -137,6 +138,8 @@ const OPTIONS: Record<string, Check> = {
 	rowTitle: TEXT,
 	columnTitle: TEXT,
 	sizeTitle: TEXT,
+	// What a swarm's points are, counted many ("accounts"), in the host's language.
+	unit: TEXT,
 	measure: MEASURE,
 	x: MEASURE,
 	y: MEASURE,

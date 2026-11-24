@@ -18,6 +18,7 @@ import {
 	renderSvg,
 	scatterChart,
 	statChart,
+	swarmChart,
 	tableMeasure,
 	timeBuckets,
 	treemapChart,
@@ -61,6 +62,14 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
 	scatter: [scatterChart, rows, { x: visits, y: visits }],
 	treemap: [treemapChart, rows, { measure: visits, slot: 1 }],
+	swarm: [
+		swarmChart,
+		[
+			{ key: "a", label: "A", value: 1, group: "g", size: 2 },
+			{ key: "b", label: "B", value: "2.5", group: "h" },
+		],
+		{ measure: visits, size: visits, focus: ["a"], label: "ends", colors: "group", unit: "teams" },
+	],
 	parts: [partsChart, rows, { measure: visits, sort: "value" }],
 	flow: [
 		flowChart,

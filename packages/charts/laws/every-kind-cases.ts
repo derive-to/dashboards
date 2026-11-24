@@ -89,6 +89,17 @@ export const GERMAN: Words = {
 		belowZero: "unter null, nicht gezeichnet",
 		total: (value) => `Summe ${value}`,
 	},
+	swarm: {
+		median: "Median",
+		dashed: "Gestrichelte Linien: Median",
+		ungrouped: "Ohne Gruppe",
+		group: "Gruppe",
+		noValue: (count) => `Ohne Wert: ${String(count)} ${count === 1 ? "Punkt" : "Punkte"}`,
+		unit: "Punkte",
+		perDot: (count, unit) => `Jeder Punkt steht für ${String(count)} ${unit}`,
+		fewer: "ein Ring steht für weniger",
+		handful: (count, unit) => `${String(count)} ${unit}`,
+	},
 };
 
 /** The header every kind is drawn under, unless a law asks for another. */

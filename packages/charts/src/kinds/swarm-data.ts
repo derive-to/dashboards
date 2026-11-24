@@ -1,0 +1,129 @@
+import { quantileSorted } from "d3-array";
+import { drawable } from "../data/clean";
+import { said } from "../data/format";
+import { keyOf, type Named } from "../data/rows";
+import type { Value, ValueIn } from "../data/types";
+
+// What a swarm's dots are before they are placed: the points that can be drawn, in the one
+// order they are placed in, and the rows they fall into. All of it comes from the points as a
+// set, never from the order they came in, so the same points in any order draw the same picture.
+
+/** A point of a swarm: one thing, by its value; with a group, it lies in that group's row. */
+export type SwarmPoint<V extends ValueIn = Value> = Named & {
+	value: V;
+	/** The row the point lies in; points with no group share one row. */
+	group?: string;
+	/** The value its dot's area shows, when the chart is given a size measure. */
+	size?: V;
+};
+
+/**
+ * A point that can be drawn: its value a number, its size one above or at zero when it has any,
+ * and its key (the host's, or its label), which its dot, its name and its stop all go by.
+ */
+export type Placed = {
+	key: string;
+	label: string;
+	value: number;
+	group: string | undefined;
+	size: number | undefined;
+};
+
+/** A row of the swarm: its group's name (the words for no group when it has none) and its points in order. */
+export type SwarmRow = {
+	key: string;
+	label: string;
+	points: readonly Placed[];
+	median: number;
+};
+
+/** Two texts in a fixed order that does not hang on the reader's locale. */
+const textOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The one order dots are placed in: by value, then by key, then by what is left to tell them
+ * apart. Two points equal in all of it are the same dot twice, so which goes first draws alike.
+ */
+export function placeOrder(a: Placed, b: Placed): number {
+	return (
+		a.value - b.value ||
+		textOrder(a.key, b.key) ||
+		textOrder(a.group ?? "", b.group ?? "") ||
+		(a.size ?? -1) - (b.size ?? -1) ||
+		textOrder(a.label, b.label)
+	);
+}
+
+/**
+ * The points that can be drawn, in placing order, and how many given cannot be: a point with no
+ * value, or NaN, has no place. A size below zero is no size an area can show, so the point keeps
+ * its place and is drawn as one with no size. An empty group is no group.
+ */
+export function cleaned(points: readonly SwarmPoint<ValueIn>[]): Placed[] {
+	return points
+		.flatMap((point, i): Placed[] => {
+			const value = drawable(point.value, "points[#].value", i);
+			const size = drawable(point.size, "points[#].size", i);
+			if (value === null) return [];
+			return [
+				{
+					key: keyOf(point),
+					label: point.label,
+					value,
+					group: said(point.group),
+					size: size === null || size < 0 ? undefined : size,
+				},
+			];
+		})
+		.toSorted(placeOrder);
+}
+
+/** The middle value of some values in order. */
+const medianOf = (sorted: number[]) => quantileSorted(sorted, 0.5) ?? 0;
+
+/**
+ * The rows the points lie in. Without groups, one row of all of them. With groups, one row per
+ * group, the highest median first (as ranked bars put the largest first), ties by name, and the
+ * points with no group last, under `ungrouped`.
+ */
+export function rowsOf(all: readonly Placed[], ungrouped: string): SwarmRow[] {
+	const row = (key: string, label: string, points: readonly Placed[]): SwarmRow => ({
+		key,
+		label,
+		points,
+		median: medianOf(points.map((p) => p.value)),
+	});
+	if (all.every((p) => p.group === undefined)) return all.length === 0 ? [] : [row("", "", all)];
+	const names = [...new Set(all.flatMap((p) => p.group ?? []))];
+	const groups = names
+		.map((name) =>
+			row(
+				name,
+				name,
+				all.filter((p) => p.group === name),
+			),
+		)
+		.toSorted((a, b) => b.median - a.median || textOrder(a.key, b.key));
+	const loose = all.filter((p) => p.group === undefined);
+	return loose.length === 0 ? groups : [...groups, row("", ungrouped, loose)];
+}
+
+/** Whether the points fall into rows by group: any point has one. */
+export const grouped = (all: readonly Placed[]) => all.some((p) => p.group !== undefined);
+
+/** The median of all the values, in placing order (already sorted by value). */
+export const medianAll = (all: readonly Placed[]) => medianOf(all.map((p) => p.value));
+
+/**
+ * The points named at a row's ends: the few furthest out on each side, most extreme first, low
+ * and high in turn. A row of more points names more of its ends, up to three a side.
+ */
+export function endsOf(row: SwarmRow): Placed[] {
+	const { points } = row;
+	const side = Math.min(3, Math.max(1, Math.floor(points.length / 6)));
+	const picked = Array.from({ length: side }, (_v, i) => [
+		points[i],
+		points[points.length - 1 - i],
+	]).flat();
+	return [...new Set(picked.flatMap((p) => p ?? []))];
+}

@@ -12,6 +12,7 @@ import {
 	partsChart,
 	type Scene,
 	scatterChart,
+	swarmChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
@@ -113,6 +114,22 @@ const CASES: [name: string, at: (n: number) => () => Scene, n: number][] = [
 			ready(
 				counted(numbers(n, 4).map((v, i) => ({ key: `p${i}`, label: `P${i}`, x: v, y: i % 97 }))),
 				(p) => scatterChart(p, { x: visits, y: visits }, env),
+			),
+		2000,
+	],
+	[
+		"swarm, points",
+		(n) =>
+			ready(
+				counted(
+					numbers(n, 12).map((v, i) => ({
+						key: `p${i}`,
+						label: `P${i}`,
+						value: Math.round(v * 1000),
+						group: `g${i % 4}`,
+					})),
+				),
+				(p) => swarmChart(p, { measure: visits }, env),
 			),
 		2000,
 	],

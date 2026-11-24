@@ -69,13 +69,14 @@ export const chartWords = (messages: Messages): Words => ({
 	funnel: messages.chartFunnel ?? ENGLISH.funnel,
 	waterfall: ENGLISH.waterfall,
 	histogram: ENGLISH.histogram,
-	// The words of the charts of a whole and of a flow, which no tile draws yet: English.
+	// The words of the charts of a whole, of a flow and of a swarm, which no tile draws yet: English.
 	other: ENGLISH.other,
 	holds: ENGLISH.holds,
 	share: ENGLISH.share,
 	notDrawn: ENGLISH.notDrawn,
 	flow: ENGLISH.flow,
 	parts: ENGLISH.parts,
+	swarm: ENGLISH.swarm,
 });
 
 /**

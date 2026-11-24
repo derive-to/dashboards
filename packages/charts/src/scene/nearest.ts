@@ -1,14 +1,15 @@
 import type { Box, Hover, HoverItem, HoverStop } from "./types";
 
 // What a pointer finds: which stop, and which of that stop's values. A stop whose band holds the
-// pointer is found first, then one whose outline does (a ribbon), then the nearest by its centre
-// (along x, along y, or in both, as the scene says its stops lie); among several that hold the
-// pointer, the nearest of them. So a pointer inside a large cell finds that cell, not a small
-// neighbour whose centre is nearer. Where bands are a stop's own slice of the plot, centred on
-// it and none wider than the room between two centres (columns, rows, bins, a heat grid's
-// cells), the band that holds a pointer is the nearest stop's anyway. Every renderer asks
-// these, so a pointer lands the same way everywhere. `nearestStop` and what it calls are written
-// with nothing but plain statements, so a page with no bundler can carry their source.
+// pointer is found first, then one whose outline (a ribbon) or dot (a swarm's) does, then the
+// nearest by its centre (along x, along y, or in both, as the scene says its stops lie); among
+// several that hold the pointer, the nearest of them. So a pointer inside a large cell finds
+// that cell, not a small neighbour whose centre is nearer. Where bands are a stop's own slice of
+// the plot, centred on it and none wider than the room between two centres (columns, rows,
+// bins, a heat grid's cells), the band that holds a pointer is the nearest stop's anyway. Every
+// renderer asks these, so a pointer lands the same way everywhere. `nearestStop` and what it
+// calls are written with nothing but plain statements, so a page with no bundler can carry
+// their source.
 
 /** The item with a painted column or segment under the pointer. */
 export function itemCovering(
@@ -84,19 +85,25 @@ export function outlineHolds(
 	return inside;
 }
 
-/** The stops a point is inside: those whose band holds it, else those whose outline does, else every stop. */
+/**
+ * The stops a point is inside: those whose band holds it, else those whose outline or whose dot
+ * (its radius round its place) does, else every stop.
+ */
 export function stopsHolding(stops: readonly HoverStop[], x: number, y: number) {
 	const banded = stops.filter((stop) => stop.band !== undefined && boxHolds(stop.band, x, y));
 	if (banded.length > 0) return banded;
-	const outlined = stops.filter(
-		(stop) => stop.outline !== undefined && outlineHolds(stop.outline, x, y),
+	const shaped = stops.filter(
+		(stop) =>
+			(stop.outline !== undefined && outlineHolds(stop.outline, x, y)) ||
+			(stop.r !== undefined && Math.hypot(stop.x - x, stop.y - y) <= stop.r),
 	);
-	return outlined.length > 0 ? outlined : stops;
+	return shaped.length > 0 ? shaped : stops;
 }
 
 /**
- * The stop a point finds: of the stops it is inside (a band first, then an outline), or of all
- * when it is inside none, the nearest by the scene's snap; nothing for a scene with no stops.
+ * The stop a point finds: of the stops it is inside (a band first, then an outline or a dot),
+ * or of all when it is inside none, the nearest by the scene's snap; nothing for a scene with
+ * no stops.
  */
 export function nearestStop(hover: Hover, x: number, y: number): HoverStop | undefined {
 	let best: HoverStop | undefined;

@@ -103,6 +103,30 @@ export type Words = {
 		/** The whole's total, written over the bar's right end: "Total 2,690". */
 		total: (value: string) => string;
 	};
+	/**
+	 * A swarm's words. English when left out. A handful's values in its tooltip, lowest and
+	 * highest, are written as a bin's two edges are (`histogram.range`).
+	 */
+	swarm?: {
+		/** Over a row's median line, before its value: "median 4.2h". */
+		median: string;
+		/** Under the plot, when the medians' lines are drawn and not named over them: "Dashed lines: median". */
+		dashed: string;
+		/** Names the row of points that have no group, among rows of groups. */
+		ungrouped: string;
+		/** In a dot's tooltip: what its group is called. */
+		group: string;
+		/** Under the plot: how many points have no value, and so no dot. */
+		noValue: (count: number) => string;
+		/** What the points are, counted many, unless the chart names them (its `unit`): "points". */
+		unit: string;
+		/** Under the plot, when each dot stands for a handful: "Each dot is 5 accounts". */
+		perDot: (count: number, unit: string) => string;
+		/** Under the plot, after it, when some dot stands for fewer: "a ring holds fewer". */
+		fewer: string;
+		/** A handful's tooltip title: how many points it holds, "5 accounts". */
+		handful: (count: number, unit: string) => string;
+	};
 };
 
 /** Every word a chart draws: a host's table with English for each word added since it was written. */
@@ -150,6 +174,17 @@ export const ENGLISH: AllWords = {
 		noValue: "no value",
 		belowZero: "below zero, not drawn",
 		total: (value) => `Total ${value}`,
+	},
+	swarm: {
+		median: "median",
+		dashed: "Dashed lines: median",
+		ungrouped: "No group",
+		group: "Group",
+		noValue: (count) => `No value: ${String(count)} ${count === 1 ? "point" : "points"}`,
+		unit: "points",
+		perDot: (count, unit) => `Each dot is ${String(count)} ${unit}`,
+		fewer: "a ring holds fewer",
+		handful: (count, unit) => `${String(count)} ${unit}`,
 	},
 };
 

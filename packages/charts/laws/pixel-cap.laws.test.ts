@@ -18,6 +18,7 @@ import {
 	type Scene,
 	scatterChart,
 	statChart,
+	swarmChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
@@ -186,6 +187,19 @@ const CASES: Record<string, Case> = {
 	},
 	"waterfall, 2,000 steps": {
 		draw: (e) => waterfallChart(rows(2000), { measure: visits }, e),
+	},
+	"swarm, 20,000 points in 5 groups": {
+		draw: (e) =>
+			swarmChart(
+				numbers(20_000, 13).map((v, i) => ({
+					key: `p${String(i)}`,
+					label: `Point ${String(i)}`,
+					value: Math.round(v * 1000),
+					group: `g${String(i % 5)}`,
+				})),
+				{ measure: visits },
+				e,
+			),
 	},
 	"treemap, 2,000 parts": { draw: (e) => treemapChart(rows(2000), { measure: visits }, e) },
 	"parts, 2,000 parts": { draw: (e) => partsChart(rows(2000), { measure: visits }, e) },

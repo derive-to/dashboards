@@ -15,6 +15,7 @@ import {
 	renderSvg,
 	type Scene,
 	scatterChart,
+	swarmChart,
 	type TextMeasurer,
 	type TimeTable,
 	tableMeasure,
@@ -107,7 +108,7 @@ describe("law: building a heatmap writes no cell's value", () => {
 	});
 });
 
-/** The parts of a whole, many of a size: most fold into Other. */
+/** Many things of about one size: most fold into Other, or into handfuls. */
 const wholeOf = (count: number) =>
 	Array.from({ length: count }, (_v, i) => ({
 		key: `p${String(i)}`,
@@ -115,10 +116,16 @@ const wholeOf = (count: number) =>
 		value: 100 + ((i * 7) % 50),
 	}));
 
-/** Each chart of the parts of a whole, drawn from them in a measure. */
-const WHOLES: Record<string, (count: number, of: Measure) => Scene> = {
+/** Each chart of many things one by one, drawn from them in a measure. */
+const MANY: Record<string, (count: number, of: Measure) => Scene> = {
 	treemap: (count, of) => treemapChart(wholeOf(count), { measure: of }, env),
 	parts: (count, of) => partsChart(wholeOf(count), { measure: of }, env),
+	swarm: (count, of) =>
+		swarmChart(
+			wholeOf(count).map((p, i) => ({ ...p, group: `Group ${String(i % 3)}` })),
+			{ measure: of },
+			env,
+		),
 	flow: (count, of) =>
 		flowChart(
 			{ links: wholeOf(count).map((p) => ({ from: "start", to: p.key, value: p.value })) },
@@ -127,8 +134,8 @@ const WHOLES: Record<string, (count: number, of: Measure) => Scene> = {
 		),
 };
 
-describe("law: building a chart of the parts of a whole writes values for what it draws", () => {
-	it.each(Object.entries(WHOLES))("%s: ten times the parts writes no more", (_k, draw) => {
+describe("law: building a chart of many things one by one writes values for what it draws", () => {
+	it.each(Object.entries(MANY))("%s: ten times the things writes no more", (_k, draw) => {
 		const built = (count: number) => {
 			const { measure: of, written } = counting();
 			draw(count, of);

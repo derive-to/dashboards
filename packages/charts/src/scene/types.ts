@@ -199,6 +199,11 @@ export type HoverStop = {
 	 * pointer inside it finds this stop when no band holds the pointer, and it is what lights.
 	 */
 	outline?: readonly (readonly [number, number])[];
+	/**
+	 * For a stop that is a dot of its own (a swarm's), its radius round the stop's place: a
+	 * pointer on the dot finds it, as inside an outline, though a smaller dot's centre is nearer.
+	 */
+	r?: number;
 	/** On a row's stop: how far right the row's marks and words reach, so a tooltip sits past them. */
 	end?: number;
 	/** In a scene of several plots: the one this stop is in, which a guide line is drawn across. */

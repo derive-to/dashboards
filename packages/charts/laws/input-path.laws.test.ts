@@ -14,6 +14,7 @@ import {
 	partsChart,
 	renderSvg,
 	scatterChart,
+	swarmChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
@@ -152,6 +153,20 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 					env,
 				),
 			`links[${at}].value`,
+		],
+	],
+	[
+		"swarm",
+		(at, sent) => [
+			() =>
+				swarmChart(
+					withText(ROWS, at, sent).map((value, i) =>
+						loosely({ key: `p${i}`, label: `P${i}`, value, group: `g${i % 2}` }),
+					),
+					{ measure: visits },
+					env,
+				),
+			`points[${at}].value`,
 		],
 	],
 	[

@@ -181,13 +181,16 @@ const fanned = fc
 	.array(fc.integer({ min: 1, max: 90_000 }), { minLength: 1, maxLength: 12 })
 	.map((values) => values.map((value, i) => ({ from: "start", to: `end ${String(i)}`, value })));
 
-/** Whether a box (a node's lit band) holds a point. */
+/** How near a band's edge a point may be and still be on it: a millionth of a pixel, the house's rule. */
+const EDGE = 1e-6;
+
+/** Whether a box (a node's lit band) holds a point, its edges included. */
 const holds = (box: HoverStop["band"], x: number, y: number) =>
 	box !== undefined &&
-	x >= box.x &&
-	x <= box.x + box.width &&
-	y >= box.y &&
-	y <= box.y + box.height;
+	x >= box.x - EDGE &&
+	x <= box.x + box.width + EDGE &&
+	y >= box.y - EDGE &&
+	y <= box.y + box.height + EDGE;
 
 /** A point a share `t` along a cubic curve from `p0` to `p3` with handles `p1` and `p2`. */
 const curveAt = (t: number, p0: number, p1: number, p2: number, p3: number) =>

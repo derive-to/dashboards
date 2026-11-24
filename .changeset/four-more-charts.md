@@ -1,0 +1,16 @@
+---
+"derive-dashboards": minor
+---
+
+The charts entry draws four more kinds: the parts of a whole, a treemap, a flow and a swarm.
+
+- `partsChart` draws the parts of one whole as a single bar cut into segments, each as long as its share, labelled on the parts with their share and value; labels that would collide slide apart and are tied to their segments by thin leaders. Past the palette's six colours, or too thin to point at, the smallest parts fold into one grey Other. A part with no value or below zero is named in rows under the bar, not drawn.
+- `treemapChart` draws the parts of one whole as cells whose areas are their shares, largest first from the top left, in one hue. Cells write as much as fits; parts too small to point at fold into Other; a value missing, zero or below zero has no cell and is named under the plot.
+- `flowChart` draws where a quantity goes, stage by stage, from `{ links, nodes }`: bars as tall as what passes through them, joined by ribbons as thick as what took each path. A node may stand for a good, bad or neutral outcome; `branches: true` gives each branch its own colour.
+- `swarmChart` draws every point as its own dot along one value axis, piled where values are close, a row per group, with a dashed line at each row's median. When the piles do not fit, it first drops the medians' names (the lines stay, and the line under the plot says what they are), and past that each dot stands for 2, 5, 10 or more points, and the line under the plot says so. `unit` names what the points are ("Each dot is 10 accounts").
+
+Their words are in `Words` with the rest, English unless a host gives its own: `other`, `holds` ("Other (4)"), `share`, `notDrawn`, and `flow`, `parts` and `swarm` groups. A host's table written before keeps working: each new word is optional there.
+
+A pointer inside a stop's band now finds that stop even where another stop's centre is nearer (a large treemap cell beside a small one), and a stop can name an `outline` (a flow's ribbon) or a radius `r` (a swarm's dot) it is found inside. No chart drawn before finds anything different.
+
+A scatter's or a swarm's point whose `group` is not text is refused with a `ChartInputError` at its path.
