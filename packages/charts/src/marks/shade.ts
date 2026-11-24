@@ -15,12 +15,17 @@ import { MARK, seriesPaint } from "../theme";
 export const strengthOf = (shade: number, deepest: number) =>
 	MARK.palest + (deepest - MARK.palest) * shade ** MARK.heatEase;
 
+/** How deep a colour may go with words on it: its palette place's own depth, else the depth every colour holds. */
+const deepestOf = (paint: Paint) => {
+	const place = MARK.deepestBy.findIndex((_depth, at) => seriesPaint(at) === paint);
+	return MARK.deepestBy[place] ?? MARK.deepestAny;
+};
+
 /**
- * How deep the deepest cell may go with its words on it, for the colours its cells wear: the
- * palette's first two take the ink further than the others do, which the palette law holds;
- * any other colour among them stops where every colour of the six still reads.
+ * How deep the deepest cell may go with its words on it, for the colours its cells wear: each
+ * palette colour goes as deep as the ink still reads on it in the light theme and the dark
+ * (`MARK.deepestBy`, which the palette law holds), and cells of several colours stop at the
+ * shallowest of theirs, so one shade means one value whatever its hue.
  */
 export const deepestOn = (paints: readonly Paint[]) =>
-	paints.every((paint) => paint === seriesPaint(0) || paint === seriesPaint(1))
-		? MARK.deepest
-		: MARK.deepestAny;
+	Math.min(MARK.deepest, ...paints.map(deepestOf));

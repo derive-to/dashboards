@@ -60,6 +60,10 @@ function deepestCells(name: string, theme: Readonly<Record<string, string>>) {
 			(series) => [`${name} ${series} own`, cell(series, MARK.deepest)] as const,
 		),
 		...SERIES.map((series) => [`${name} ${series} any`, cell(series, MARK.deepestAny)] as const),
+		...SERIES.map(
+			(series, at) =>
+				[`${name} ${series} own place`, cell(series, Number(MARK.deepestBy[at]))] as const,
+		),
 	]);
 }
 

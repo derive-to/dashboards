@@ -158,15 +158,11 @@ export const treemap: Section = {
 		},
 		{
 			title: "A narrow box",
-			note: "The same reasons in a box 270 wide. Long names break over lines before they are cut, a cut name keeps its first letters, and the smallest cells write nothing but are still found by a pointer.",
-			span: 5,
+			note: "The same reasons in a quarter of the width. Long names break over lines before they are cut, a cut name keeps its first letters, and the smallest cells write nothing but are still found by a pointer.",
+			span: 3,
 			height: 280,
 			draw: (env) =>
-				treemapChart(
-					reasons,
-					{ title: "Why customers cancel", measure: answers },
-					{ ...env, width: Math.round(env.width * 0.6) },
-				),
+				treemapChart(reasons, { title: "Why customers cancel", measure: answers }, env),
 		},
 	],
 };
