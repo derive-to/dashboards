@@ -4,7 +4,13 @@
  * under the viewer's tenant on both sides of the join; a tile that does not show the names never
  * reads the other table.
  */
-import { type Doc, defineModel, type ViewerFor, validateModel } from "@derive-to/dashboards-core";
+import {
+	type DashOptions,
+	type Doc,
+	defineModel,
+	type ViewerFor,
+	validateModel,
+} from "@derive-to/dashboards-core";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deriveDashboards, postgresConnection } from "../src/index";
@@ -263,7 +269,7 @@ const keyed = {
 	},
 };
 const keyedSent: string[] = [];
-const keyedDash = deriveDashboards({
+const keyedOptions = {
 	model: keyed,
 	viewer: (request: Request) => VIEWERS[request.headers.get("x-viewer") ?? ""] ?? null,
 	access: { can: () => true },
@@ -277,7 +283,8 @@ const keyedDash = deriveDashboards({
 	},
 	dashboards: [{ key: "tasks", document: doc }],
 	trustedOrigins: ["https://app.example"],
-});
+} satisfies DashOptions;
+const keyedDash = deriveDashboards(keyedOptions);
 
 describe("a name one join away, from a names table with a field on the id", () => {
 	it("reads the names from that table alone, its own org's only", async () => {
@@ -297,4 +304,47 @@ describe("a name one join away, from a names table with a field on the id", () =
 		expect(names.length).toBeGreaterThan(0);
 		expect(names.every((text) => !text.includes("jtask"))).toBe(true);
 	});
+});
+
+it("resolves names when the lookup table declares no measure", async () => {
+	const lookup = { ...keyed.sources.project, measures: {} };
+	const server = deriveDashboards({
+		...keyedOptions,
+		model: { ...keyed, sources: { ...keyed.sources, project: lookup } },
+	});
+	const result = await call(
+		"/dashboards/tile",
+		"a",
+		{ dashboardId, widgetId: "byProject" },
+		{ handler: server.handler },
+	);
+	expect(result.status).toBe(200);
+	expect(result.body.columns).toContainEqual(
+		expect.objectContaining({ labels: { p1: "Alpha", p2: "Beta" } }),
+	);
+});
+
+const restricted = deriveDashboards({
+	...keyedOptions,
+	access: {
+		can: (_viewer, _verb, resource) => resource.kind !== "member" || resource.id !== "project.name",
+	},
+});
+it("omits a Records field whose display name the viewer cannot read", async () => {
+	const query = {
+		kind: "aggregate",
+		source: "task",
+		measures: [{ id: "m1", measure: "task.count" }],
+	};
+	const answer = await call("/query/run", "a", { query }, { handler: restricted.handler });
+	const { execution } = answer.body.drill as { execution: string };
+	const result = await call(
+		"/query/drill",
+		"a",
+		{ state: { origin: { kind: "query", query }, execution, path: [], view: { by: "items" } } },
+		{ handler: restricted.handler },
+	);
+	expect(result.status).toBe(200);
+	expect(result.body).toMatchObject({ view: { by: "items" } });
+	expect(JSON.stringify(result.body)).not.toContain("Alpha");
 });

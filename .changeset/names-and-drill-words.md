@@ -9,6 +9,6 @@ Ids show as the names people know them by, and the drill panel says what it is a
 - A filter's values are written as stored. They were capitalised, so an id read `Price_1Q3…`.
 - A first step's share writes out the chart's total: "45% of this chart's total of 3,221", not "45% of the total for “Times picked”". A host's own words take `drillShareOfChart(percent, total)`.
 - A Breakdown of the change is a table: each group's value now, before and its change, under the two periods' dates, with a total row. It was a bar per group with "129, was 3, +126" beside it.
-- The drill panel's header puts the chart's name above what was clicked, always on two lines, without a leading slash.
+- The drill panel's header puts the chart's name above what was clicked, on separate lines, without a leading slash.
 - A change of one point is "1 pt".
-- `--dd-primary` and `--dd-on-primary` colour the one action a view asks for (Review and publish, Add widget, Apply). They default to the ink and the background, so a host that set `--dd-bg` to `transparent` no longer gets a primary button with no visible text.
+- `--dd-primary` and `--dd-on-primary` colour the one action a view asks for (Review and publish, Add widget, Apply). They default to the ink and the tile surface, so a host that set `--dd-bg` to `transparent` no longer gets a primary button with no visible text.

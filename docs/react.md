@@ -1206,7 +1206,7 @@ a `dd-*` class.
 | `--dd-bg`, `--dd-surface`, `--dd-line` | The page behind the tiles, a tile's own ground, and every rule and border. A chart's gridlines are drawn in the line's colour at part strength, so a heavy border leaves a plot quiet. |
 | `--dd-ink`, `--dd-muted` | Text, and quieter text: labels, axes, a table's header. |
 | `--dd-accent`, `--dd-accent-soft` | Focus rings, links and what is chosen; its tint behind them. |
-| `--dd-primary`, `--dd-on-primary` | A view's one main action (Review and publish, Add widget, Apply) and what is picked in a filter, and the text on it. Ink and the page's ground when unset; set them to the colour of the host's own primary buttons. |
+| `--dd-primary`, `--dd-on-primary` | A view's one main action (Review and publish, Add widget, Apply) and what is picked in a filter, and the text on it. Ink and the tile surface when unset; set them to the colour of the host's own primary buttons. |
 | `--dd-good`, `--dd-warn`, `--dd-danger` and their `-soft` tints | Better, caution and worse, wherever they are said. |
 | `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
 | `--dd-radius` | A tile's corners. Buttons, chips, small boxes and pills follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`), so `0px` squares everything. |

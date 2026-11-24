@@ -1,8 +1,11 @@
 import {
 	type DimensionDef,
 	type DrillField,
+	parseMemberId,
 	queryClosure,
+	resolveDimension,
 	resultColumns,
+	shownAsMember,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
 import {
@@ -112,9 +115,32 @@ export async function drillRead(
 	return execute(running(o.x, query));
 }
 
+/** A record field discloses its display name as well as its stored value. */
+async function mayReadColumn(o: Opened, source: string, member: string) {
+	if (!(await mayRead(o, member))) return false;
+	const model = o.x.rt.options.model;
+	const shown = shownAsMember(model, source, member);
+	if (shown === undefined) return true;
+	const resolved = resolveDimension(model, source, shown);
+	const ref = parseMemberId(shown);
+	if (!resolved || !ref || resolved.dimension.sensitive === true) return false;
+	if (disclosed(o).has(member)) return true;
+	const principal = o.scope.principal;
+	if (
+		resolved.source !== source &&
+		(principal.channel !== "user" ||
+			!(await allows(o.x.rt.options.access, principal.viewer, "view", {
+				kind: "source",
+				id: resolved.source,
+			})))
+	)
+		return false;
+	return mayRead(o, `${resolved.source}.${ref.name}`);
+}
+
 /** The columns of a records read this viewer may see: each a member the tile showed or one they may read. */
 export async function readableColumns(o: Opened, source: string, names: readonly string[]) {
-	const answers = await Promise.all(names.map((n) => mayRead(o, `${source}.${n}`)));
+	const answers = await Promise.all(names.map((n) => mayReadColumn(o, source, `${source}.${n}`)));
 	return names.filter((_n, i) => answers[i] === true);
 }
 

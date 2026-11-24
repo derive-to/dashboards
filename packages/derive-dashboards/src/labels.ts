@@ -1,9 +1,11 @@
 import {
 	isMark,
 	type Model,
+	parseMemberId,
 	type ResultCell,
 	type ResultColumn,
 	resolveDimension,
+	type SourceDef,
 	shownAsMember,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
@@ -48,10 +50,10 @@ type IdJoin = { to: string; on: readonly Pair[]; id: Pair; name: string };
 /** A string dimension's column, and the join and name it is shown as one join away. */
 function shownThrough(model: Model, source: string, member: string) {
 	const def = resolveDimension(model, source, member)?.dimension;
-	if (def?.kind !== "string" || def.shownAs === undefined) return;
-	const [join, name] = def.shownAs.split(".");
-	if (join === undefined || name === undefined) return;
-	return { column: def.column, join, name };
+	if (def?.kind !== "string" || def.collation !== "binary") return;
+	const shown = parseMemberId(shownAsMember(model, source, member) ?? "");
+	if (shown?.join === undefined) return;
+	return { column: def.column, join: shown.join, name: shown.name };
 }
 
 /** The join a dimension's name one join away is read through, and the pair that matches its id. */
@@ -72,6 +74,27 @@ const sameTenant = (model: Model, source: string, to: string, [local, foreign]: 
 	);
 };
 
+/** Only use the names table directly when its query can group by the unmodified key
+ * with an ordinary row count. Otherwise the fact-side join already supplies the measure. */
+function lookupFields(target: SourceDef, foreign: string) {
+	const key = Object.entries(target.dimensions).find(
+		([, d]) =>
+			d.kind === "string" &&
+			d.column === foreign &&
+			d.collation === "binary" &&
+			d.sensitive !== true &&
+			d.shownAs === undefined,
+	)?.[0];
+	const count = Object.entries(target.measures).find(
+		([, m]) =>
+			m.kind === "count" &&
+			m.distinct === undefined &&
+			m.where === undefined &&
+			m.sensitive !== true,
+	)?.[0];
+	return key === undefined || count === undefined ? undefined : { key, count };
+}
+
 /**
  * Where a name one join away can be read from its own table: the joined source's dimension on
  * the column the join matches the id to, and the name. Only when every other pair of the join
@@ -79,20 +102,20 @@ const sameTenant = (model: Model, source: string, to: string, [local, foreign]: 
  * already holds. Reading the names through the rows that hold the ids reads every one of those
  * rows first: all of an account's sessions, for a few plans' names.
  */
-function namesTable(
-	model: Model,
-	source: string,
-	member: string,
-): { source: string; key: string; name: string } | undefined {
+function namesTable(model: Model, source: string, member: string) {
 	const join = idJoin(model, source, member);
 	if (join === undefined) return;
 	const others = join.on.filter((pair) => pair !== join.id);
 	if (!others.every((pair) => sameTenant(model, source, join.to, pair))) return;
-	const key = Object.entries(model.sources[join.to]?.dimensions ?? {}).find(
-		([, d]) => d.kind === "string" && d.column === join.id[1],
-	)?.[0];
-	if (key === undefined) return;
-	return { source: join.to, key: `${join.to}.${key}`, name: `${join.to}.${join.name}` };
+	const target = model.sources[join.to];
+	const fields = target && lookupFields(target, join.id[1]);
+	if (fields === undefined) return;
+	return {
+		source: join.to,
+		key: `${join.to}.${fields.key}`,
+		name: `${join.to}.${join.name}`,
+		measure: `${join.to}.${fields.count}`,
+	};
 }
 
 /**
@@ -118,7 +141,7 @@ export async function namesOf(
 	const read = await run({
 		kind: "aggregate",
 		source,
-		measures: [{ id: "m1", measure: listingMeasure(model, key) }],
+		measures: [{ id: "m1", measure: table?.measure ?? listingMeasure(model, key) }],
 		dimensions: [
 			{ id: "d1", member: key },
 			{ id: "d2", member: name },

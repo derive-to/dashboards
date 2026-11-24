@@ -1,5 +1,5 @@
 import type { DrillGroupedView, ResultCell, ResultColumn } from "@derive-to/dashboards-core";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { signedChange } from "../src/change-text";
 import { Bars } from "../src/drill/Bars";
@@ -56,8 +56,8 @@ const rowsOf = (selector: string) =>
 	[...document.querySelectorAll(selector)].map((row) =>
 		[...row.querySelectorAll(".dd-drill-cell")].map((cell) => cell.textContent).join(" | "),
 	);
-const values = () => rowsOf(".dd-drill-bars[data-change] > li:not([class]) .dd-drill-bar-row");
-const totals = () => rowsOf(".dd-drill-change-total .dd-drill-bar-row");
+const values = () => rowsOf(".dd-drill-change tbody tr");
+const totals = () => rowsOf(".dd-drill-change tfoot tr");
 
 describe("a Breakdown of the change", () => {
 	it("writes a rate's change in points, whichever way its column holds a rate", () => {
@@ -85,9 +85,12 @@ describe("a Breakdown of the change", () => {
 		]);
 		expect(totals()).toEqual(["24.6% | 25.1% | −0.5 pts"]);
 		// Each column says which period it is: the field, now, before, the change.
-		expect(
-			[...document.querySelectorAll(".dd-drill-change-head span")].map((s) => s.textContent),
-		).toEqual(["Reason", "Now", "Before", "Change"]);
+		expect(screen.getAllByRole("columnheader").map((s) => s.textContent)).toEqual([
+			"Reason",
+			"Now",
+			"Before",
+			"Change",
+		]);
 		cleanup();
 		const { fraction: _fraction, ...points } = share;
 		draw(points, [["Technical issues", 7.6, 11.7, -4.1]]);

@@ -158,27 +158,19 @@ function BarRow(props: {
 	onOpen: (selection: string) => void;
 }) {
 	const { bar, selection } = props;
-	const body =
-		bar.cells === undefined ? (
-			<>
-				<span className="dd-drill-bar-name">{bar.name}</span>
-				<span className="dd-drill-bar-track" aria-hidden="true">
-					<span
-						className="dd-drill-bar"
-						data-negative={bar.negative}
-						style={{ inlineSize: `${bar.width}%` }}
-					/>
-				</span>
-				<span className="dd-drill-bar-value">{bar.text}</span>
-			</>
-		) : (
-			<>
-				<span className="dd-drill-bar-name">{bar.name}</span>
-				<span className="dd-drill-cell">{bar.cells.now}</span>
-				<span className="dd-drill-cell dd-quiet-cell">{bar.cells.before}</span>
-				<span className="dd-drill-cell">{bar.cells.change}</span>
-			</>
-		);
+	const body = (
+		<>
+			<span className="dd-drill-bar-name">{bar.name}</span>
+			<span className="dd-drill-bar-track" aria-hidden="true">
+				<span
+					className="dd-drill-bar"
+					data-negative={bar.negative}
+					style={{ inlineSize: `${bar.width}%` }}
+				/>
+			</span>
+			<span className="dd-drill-bar-value">{bar.text}</span>
+		</>
+	);
 	// The accessible name keeps the name and the value apart: "Ada Park, 14".
 	const label = `${bar.name}, ${bar.text}`;
 	if (selection === undefined) return <div className="dd-drill-bar-row">{body}</div>;
@@ -241,6 +233,16 @@ function totalRow(view: DrillGroupedView, entry: string | undefined, format: For
 	};
 }
 
+function ChangeCells({ now, before, change }: NonNullable<Bar["cells"]>) {
+	return (
+		<>
+			<td className="dd-drill-cell">{now}</td>
+			<td className="dd-drill-cell dd-quiet-cell">{before}</td>
+			<td className="dd-drill-cell">{change}</td>
+		</>
+	);
+}
+
 /** A Breakdown of the change as a table: a group's value now, before and its change, under the periods' dates. */
 function ChangeTable(props: {
 	view: DrillGroupedView;
@@ -252,30 +254,50 @@ function ChangeTable(props: {
 	const heads = changeHeads(props.view, format);
 	const total = totalRow(props.view, props.entry, format);
 	return (
-		<ul className="dd-drill-bars" data-by={props.view.by} data-change="true">
-			<li className="dd-drill-change-head" aria-hidden="true">
-				<span>{heads.field}</span>
-				<span>{heads.now}</span>
-				<span>{heads.before}</span>
-				<span>{heads.change}</span>
-			</li>
-			{props.bars.map(({ bar, selection }, i) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: an answer's rows are in its own order; a row's place is its identity.
-				<li key={i}>
-					<BarRow bar={bar} selection={selection} onOpen={props.onOpen} />
-				</li>
-			))}
-			{total === undefined ? null : (
-				<li className="dd-drill-change-total">
-					<div className="dd-drill-bar-row">
-						<span className="dd-drill-bar-name">{format.messages.total}</span>
-						<span className="dd-drill-cell">{total.now}</span>
-						<span className="dd-drill-cell dd-quiet-cell">{total.before}</span>
-						<span className="dd-drill-cell">{total.change}</span>
-					</div>
-				</li>
+		<table className="dd-drill-change" aria-label={format.messages.drillViews.breakdown}>
+			<thead>
+				<tr>
+					<th scope="col">{heads.field}</th>
+					<th scope="col">{heads.now}</th>
+					<th scope="col">{heads.before}</th>
+					<th scope="col">{heads.change}</th>
+				</tr>
+			</thead>
+			<tbody>
+				{props.bars.map(
+					({ bar, selection }, i) =>
+						bar.cells && (
+							// biome-ignore lint/suspicious/noArrayIndexKey: rows are in the answer's own order.
+							<tr key={i}>
+								<th scope="row">
+									{selection === undefined ? (
+										bar.name
+									) : (
+										<button
+											type="button"
+											aria-label={`${bar.name}, ${bar.text}`}
+											onClick={() => {
+												props.onOpen(selection);
+											}}
+										>
+											{bar.name}
+										</button>
+									)}
+								</th>
+								<ChangeCells {...bar.cells} />
+							</tr>
+						),
+				)}
+			</tbody>
+			{total && (
+				<tfoot>
+					<tr>
+						<th scope="row">{format.messages.total}</th>
+						<ChangeCells {...total} />
+					</tr>
+				</tfoot>
 			)}
-		</ul>
+		</table>
 	);
 }
 

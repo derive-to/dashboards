@@ -1845,7 +1845,7 @@
 	.dd-button.dd-primary {
 		background: var(--dd-primary, var(--dd-ink));
 		border-color: var(--dd-primary, var(--dd-ink));
-		color: var(--dd-on-primary, var(--dd-bg));
+		color: var(--dd-on-primary, var(--dd-surface));
 	}
 	.dd-button.dd-quiet {
 		border-color: transparent;
@@ -3579,20 +3579,48 @@
 	}
 	/* A Breakdown of the change: a table of the field, now, before and the change, each period
 	   heading its own column, so no value has to say which period it is. */
-	.dd-drill-bars[data-change="true"] {
-		grid-template-columns: minmax(8ch, 1fr) repeat(3, minmax(0, max-content));
-		column-gap: 16px;
+	.dd-drill-change {
+		width: 100%;
+		table-layout: fixed;
+		border-collapse: collapse;
+		overflow-wrap: anywhere;
+		color: var(--dd-ink);
+		font: 500 14px / 1.4 var(--dd-font);
 	}
-	.dd-drill-change-head {
-		color: var(--dd-muted);
-		font: 500 12px / 1.3 var(--dd-font);
-		padding: 0 4px 6px;
-		border-block-end: 1px solid var(--dd-line);
-	}
-	.dd-drill-change-head > span:not(:first-child),
-	.dd-drill-cell {
+	.dd-drill-change :is(th, td) {
+		padding: 9px 4px;
 		text-align: end;
 		font-variant-numeric: tabular-nums;
+	}
+	.dd-drill-change th:first-child {
+		width: 32%;
+		text-align: start;
+	}
+	.dd-drill-change thead {
+		color: var(--dd-muted);
+		font: 500 12px / 1.3 var(--dd-font);
+		border-block-end: 1px solid var(--dd-line);
+	}
+	.dd-drill-change tbody tr {
+		position: relative;
+	}
+	.dd-drill-change button {
+		border: 0;
+		padding: 0;
+		color: inherit;
+		background: none;
+		font: inherit;
+		text-align: inherit;
+		overflow-wrap: inherit;
+		cursor: pointer;
+	}
+	.dd-drill-change button::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+	.dd-drill-change tr:has(button:hover, button:focus-visible) {
+		background: var(--dd-accent-soft);
 	}
 	.dd-drill-cell {
 		font-weight: 600;
@@ -3601,7 +3629,7 @@
 		color: var(--dd-muted);
 		font-weight: 500;
 	}
-	.dd-drill-change-total {
+	.dd-drill-change tfoot {
 		border-block-start: 1px solid var(--dd-line);
 	}
 	.dd-item {
@@ -4378,14 +4406,14 @@
 		height: 5px;
 		border: 0;
 		border-radius: 50%;
-		background: var(--dd-surface);
+		background: var(--dd-on-primary, var(--dd-surface));
 		transform: none;
 	}
 	.dd-fb-check[data-on]::after {
 		content: "";
 		width: 7px;
 		height: 4px;
-		border: 2px solid var(--dd-surface);
+		border: 2px solid var(--dd-on-primary, var(--dd-surface));
 		border-top: 0;
 		border-inline-end: 0;
 		transform: translateY(-1px) rotate(-45deg);
