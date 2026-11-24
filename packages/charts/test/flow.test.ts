@@ -76,6 +76,80 @@ describe("a flow", () => {
 		});
 	});
 
+	it("tells a pointer no share of source for a node fed by a stage and by one it skipped, as what reached the later one is inside the earlier", () => {
+		// 1,000 open the cancel page; 600 see an offer; of those 250 keep and 350 cancel; 400
+		// cancel from the page itself. Kept came from the offer alone: 250 of 600 is 42%. The 750
+		// who cancelled came from the page and from the offer, and the offer's 600 are inside the
+		// page's 1,000: no sum of the two is a whole, so only the share of all is said, 75%.
+		const skipped = flowChart(
+			{
+				links: [
+					{ from: "Cancel page", to: "Saw offer", value: 600 },
+					{ from: "Saw offer", to: "Kept", value: 250 },
+					{ from: "Saw offer", to: "Cancelled", value: 350 },
+					{ from: "Cancel page", to: "Cancelled", value: 400 },
+				],
+			},
+			{ measure: sessions },
+			env,
+		);
+		const items = (key: string) => stopsOf(skipped).find((stop) => stop.key === key)?.items;
+		expect(items("Kept")).toMatchObject([
+			{ key: "value", value: "250" },
+			{ key: "share", value: "25%" },
+			{ key: "source", label: "Share of source", value: "42%", aside: "Saw offer" },
+		]);
+		expect(items("Cancelled")).toMatchObject([
+			{ key: "value", value: "750" },
+			{ key: "share", label: "Share of all", value: "75%" },
+		]);
+		expect(items("Cancelled")).toHaveLength(2);
+	});
+
+	it("tells a pointer a node's share of all its sources together, named, when none of them feeds another", () => {
+		// 500 come from search and 300 from ads; 50 and 30 sign up: 80 of 800 is 10%.
+		const merged = flowChart(
+			{
+				links: [
+					{ from: "Search", to: "Signed up", value: 50 },
+					{ from: "Search", to: "Left", value: 450 },
+					{ from: "Ads", to: "Signed up", value: 30 },
+					{ from: "Ads", to: "Left", value: 270 },
+				],
+			},
+			{ measure: sessions },
+			env,
+		);
+		expect(stopsOf(merged).find((stop) => stop.key === "Signed up")?.items).toMatchObject([
+			{ key: "value", value: "80" },
+			{ key: "share", value: "10%" },
+			{ key: "source", label: "Share of source", value: "10%", aside: "Search, Ads" },
+		]);
+	});
+
+	it("writes a value given as decimal text with every digit, and adds such values exactly", () => {
+		const exact = flowChart(
+			{
+				links: [
+					{ from: "a", to: "b", value: "9007199254740993.25" },
+					{ from: "a", to: "b", value: "1" },
+					{ from: "a", to: "c", value: "0.5" },
+				],
+			},
+			{ measure: measure("Revenue") },
+			env,
+		);
+		const valueAt = (key: string) =>
+			stopsOf(exact)
+				.find((stop) => stop.key === key)
+				?.items.find((item) => item.key === "value")?.value;
+		expect(valueAt(pairKey("a", "b"))).toBe("9,007,199,254,740,994.25");
+		expect(valueAt("a")).toBe("9,007,199,254,740,994.75");
+		expect(texts(exact, "name")[0]).toBe("a 9,007,199,254,740,994.75");
+		expect(exact.summary).toContain("Starts: a, 9,007,199,254,740,994.75.");
+		expect(exact.summary).toContain("Largest path: a to b, 9,007,199,254,740,994.25");
+	});
+
 	it("tells a pointer a path's value and its share of the node it left", () => {
 		expect(stopsOf(scene).find((stop) => stop.key === pairKey("kept", "pause"))).toMatchObject({
 			title: "Kept to Pause",
@@ -168,7 +242,26 @@ describe("a flow", () => {
 		);
 		expect(texts(drawn, "name")).toEqual(["a 5", "b 5 · 100%"]);
 		expect(drawn.summary).toBe(
-			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, 5. Ends: b, 5, 100%. No value: 2 paths. Zero: 1 path.",
+			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, 5. Ends: b, 5, 100%. No value: 1 path. Below zero, not drawn: 1 path. Zero: 1 path.",
+		);
+	});
+
+	it("counts each link of zero, below zero or with no value by itself, before links between one pair are added up", () => {
+		const drawn = flowChart(
+			{
+				links: [
+					{ from: "a", to: "b", value: 4 },
+					{ from: "a", to: "b", value: 0 },
+					{ from: "a", to: "b", value: -1 },
+					{ from: "a", to: "b", value: null },
+					{ from: "a", to: "c", value: 0 },
+				],
+			},
+			{ measure: sessions },
+			env,
+		);
+		expect(drawn.summary).toBe(
+			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, 4. Ends: b, 4, 100%. No value: 1 path. Below zero, not drawn: 1 path. Zero: 2 paths.",
 		);
 	});
 

@@ -1,4 +1,4 @@
-import { finiteOrNone } from "../data/clean";
+import { exactText } from "../data/digits";
 import type { Percent } from "../data/format";
 import type { Env, Header, Measure } from "../data/types";
 import type { AllWords } from "../data/words";
@@ -6,7 +6,7 @@ import { contentBox, LEAST_PLOT } from "../layout/frame";
 import type { Box } from "../scene/types";
 import { LINE, MARK, SPACE, TEXT } from "../theme";
 import { foldOf } from "./flow-fold";
-import type { Graph, GraphNode } from "./flow-graph";
+import { type Amount, type Graph, type GraphNode, shareBy } from "./flow-graph";
 import { orderOf } from "./flow-order";
 import { type Placed, placeNodes, type Ribbon, ribbonsOf } from "./flow-place";
 
@@ -42,13 +42,13 @@ export type FlowRule = { header: Header; measure: Measure; percent: Percent; wor
 export type Pieces = { name: string; value: string; share: string | undefined };
 
 /** A node's label in its pieces. */
-export function piecesOf(node: GraphNode, at: { rule: FlowRule; total: number }): Pieces {
+export function piecesOf(node: GraphNode, at: { rule: FlowRule; whole: Amount }): Pieces {
 	// The one start of a flow is all of the first stage: its share says nothing.
-	const whole = node.stage === 0 && node.value === at.total;
-	const share = at.total > 0 && !whole ? finiteOrNone(node.value / at.total) : null;
+	const all = node.stage === 0 && node.size === at.whole.size;
+	const share = all ? null : shareBy(node, at.whole);
 	return {
 		name: node.label,
-		value: ` ${at.rule.measure.text(node.value)}`,
+		value: ` ${exactText(node.value, node.digits, at.rule.measure)}`,
 		share: share === null ? undefined : ` · ${at.rule.percent(share)}`,
 	};
 }
@@ -89,7 +89,7 @@ function scaleOf(order: readonly (readonly GraphNode[])[], height: number): numb
 }
 
 /** The room the last stage's labels take at the right: the widest, a third of the width at most. */
-function labelRoom(last: readonly GraphNode[], at: { rule: FlowRule; total: number; env: Env }) {
+function labelRoom(last: readonly GraphNode[], at: { rule: FlowRule; whole: Amount; env: Env }) {
 	const widest = Math.max(0, ...last.map((node) => labelWidth(piecesOf(node, at), at.env)));
 	// Rounded up, so the widest has its room whole however the sums round.
 	return Math.min(Math.ceil(widest + SPACE.value), at.env.width * LABELS);
@@ -103,7 +103,7 @@ export function layoutOf(graph: Graph, rule: FlowRule, env: Env): FlowLayout | u
 	if (graph.stages < 2 || height < LEAST_PLOT || most < 2) return undefined;
 	const fold = foldOf(graph, most, rule.words.holds);
 	const last = fold.nodes.filter((node) => node.stage === graph.stages - 1);
-	const right = labelRoom(last, { rule, total: graph.total, env });
+	const right = labelRoom(last, { rule, whole: graph.whole, env });
 	const plot = { x: 0, y: content.y + INSET, width: env.width - right, height };
 	const step = (plot.width - NODE) / (graph.stages - 1);
 	if (step - NODE < LEAST_PLOT) return undefined;

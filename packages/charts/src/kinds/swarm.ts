@@ -1,4 +1,6 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
+import { ChartInputError } from "../data/input-error";
+import { keyOf } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
@@ -7,7 +9,7 @@ import type { Marked } from "../marks/notes";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { leftOf } from "./row-chart";
-import { cleaned, type SwarmPoint as Given } from "./swarm-data";
+import { cleaned, type SwarmPoint as Given, withoutValue } from "./swarm-data";
 import { layoutOf, type SwarmLayout } from "./swarm-layout";
 import {
 	dotNodes,
@@ -29,8 +31,8 @@ import { describeSwarm, stopOf } from "./swarm-words";
 // by what each pile needs, so a crowded row is tall and a sparse one short. When even the
 // smallest dots do not fit, each dot stands for a handful of points, the same number in every
 // row, drawn at their middle value, and the chart says so under the plot; a dot that holds fewer
-// is a ring, and the points in focus or named stand alone. A dashed line marks each row's
-// median, named over its line; when the rows' dots fit one a point only without those names,
+// is a ring, and the points in focus or named stand alone. A dashed line marks the median of
+// each row of three or more points, named over its line; when the rows' dots fit one a point only without those names,
 // every row gives up its name's lane, the lines stay, the line under the plot says what they
 // are, and the summary says each row's median.
 // Rows that do not fit are left out and named under the axis; a point with no value has no dot
@@ -41,9 +43,20 @@ export type SwarmPoint<V extends ValueIn = ValueIn> = Given<V>;
 
 export type SwarmOptions = Header & {
 	measure: Measure;
-	/** A dot's area shows this measure, from each point's `size`, when the rows have room for it. */
+	/**
+	 * The measure each point's `size` is in, shown when the rows have room for it: a dot's area
+	 * is in proportion to its size between a least and a most size (the most at the 95th
+	 * percentile of the sizes, so one huge value does not shrink the rest), and a dot is never
+	 * smaller than a pointer can find. A point with no size is a hollow dot, and counted.
+	 */
 	size?: Measure;
-	/** The dots to keep in colour and name, by key (a point's label when it has no key); the rest are grey. */
+	/**
+	 * The points to keep in colour, on a dot of their own, by key (a point's label when it has
+	 * no key); the rest are grey. Each is named beside its dot where its name fits, else in its
+	 * tooltip and the summary only. When dots must stand for several points, the focused ones
+	 * keep their own dots while that fits, and fold into grey handfuls like the rest when it
+	 * does not; the summary names every one. A key no point has is refused.
+	 */
 	focus?: readonly string[];
 	/** Which dots are named: those in focus (the default), or also the few furthest out at each row's ends. */
 	label?: "focus" | "ends";
@@ -96,6 +109,19 @@ function footOf(given: number, layout: SwarmLayout, medians: Marked & { drawn: n
 	};
 }
 
+/**
+ * Refuses a focus key that names no point given, with the keys there are: it would grey every
+ * dot, as a misspelt key, and say nothing of it.
+ */
+function refuseUnknownFocus(points: readonly SwarmPoint[], focus: readonly string[] | undefined) {
+	const keys = new Set(points.map((point) => keyOf(point)));
+	const unknown = (focus ?? []).findIndex((key) => !keys.has(key));
+	if (unknown < 0) return;
+	const some = [...keys].slice(0, 10).join(", ");
+	const more = keys.size > 10 ? `, and ${String(keys.size - 10)} more` : "";
+	throw new ChartInputError(`focus[${String(unknown)}]`, `Expected a point's key: ${some}${more}.`);
+}
+
 /** A swarm of things along one measure, in rows by group when they have groups. */
 export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions, env: Env): Scene {
 	checkInput({ what: "points", data: points }, options, env, {
@@ -105,6 +131,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 	});
 	const words = wordsOf(env);
 	const all = cleaned(points);
+	refuseUnknownFocus(points, options.focus);
 	const focus =
 		options.focus === undefined || options.focus.length === 0 ? undefined : options.focus;
 	const rule = {
@@ -135,6 +162,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 	const summary = describeSwarm(
 		{
 			all,
+			unplaced: withoutValue(points),
 			given: points.length,
 			rows: layout.rows.length,
 			grouped: layout.grouped,

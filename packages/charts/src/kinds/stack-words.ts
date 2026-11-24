@@ -1,5 +1,7 @@
 import { type Percent, topAsWritten } from "../data/format";
 import { keyOf, rankable } from "../data/rows";
+import { shareOf } from "../data/shares";
+import { addUp } from "../data/sum";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
 import { counted, noValue, summary } from "../describe";
@@ -23,14 +25,18 @@ export type Wording = {
 
 /** A part's value in a row, as a pointer is shown it: its share of the row too, or why it has no segment. */
 function itemOf(
-	bar: Bar,
 	cell: Bar["cells"][number],
-	at: StackAt & { percent: Percent; place?: HoverItem["bounds"]; y: number },
+	at: StackAt & {
+		percent: Percent;
+		share: (value: number) => number | null;
+		place?: HoverItem["bounds"];
+		y: number;
+	},
 ): HoverItem {
 	const value = cell.value ?? 0;
 	const { place } = at;
 	const below = at.arrange !== "grouped" && value < 0;
-	const share = at.measure.additive !== false && bar.length > 0 && value >= 0;
+	const share = at.measure.additive === false || value < 0 ? null : at.share(value);
 	return {
 		key: cell.column.key,
 		label: cell.column.label,
@@ -39,13 +45,13 @@ function itemOf(
 		x: place === undefined ? at.layout.x(0) : place.x + place.width / 2,
 		y: place === undefined ? at.y : place.y + place.height / 2,
 		...(place === undefined ? {} : { bounds: place }),
-		...(below
-			? { aside: at.words.belowZero }
-			: share
-				? { aside: at.percent(value / bar.length) }
-				: {}),
+		...(below ? { aside: at.words.belowZero } : share === null ? {} : { aside: at.percent(share) }),
 	};
 }
+
+/** A row's values above zero: what its shares are of. */
+const aboveZero = (bar: Bar) =>
+	bar.cells.flatMap((cell) => (cell.value !== null && cell.value > 0 ? [cell.value] : []));
 
 /** What a pointer finds on a row: every part with a value, at its segment; the row's total beside its name. */
 export function stopOf(
@@ -58,11 +64,12 @@ export function stopOf(
 		placesOf(bar, { layout, slot, arrange: at.arrange }).map((p) => [p.cell, p.box]),
 	);
 	const y = layout.frame.middle(slot);
+	const share = shareOf(aboveZero(bar));
 	const items = bar.cells.flatMap((cell) => {
 		const place = placed.get(cell);
 		return cell.value === null
 			? []
-			: [itemOf(bar, cell, { ...at, y, ...(place === undefined ? {} : { place }) })];
+			: [itemOf(cell, { ...at, y, share, ...(place === undefined ? {} : { place }) })];
 	});
 	const stop = rowStop(bar.label, {
 		frame: layout.frame,
@@ -98,20 +105,24 @@ function largestRow(split: Split, at: Wording): string | undefined {
 		: `Largest row: ${top.bar.label}, ${at.measure.text(top.total)}`;
 }
 
-/** Each part's values added up over every row, and its share of them all. */
+/**
+ * Each part's values added up over every row, those below zero left out as they are not drawn,
+ * and its share of them all: none for a part with no value of zero or more in any row, and none
+ * for any part when the parts add up to nothing.
+ */
 function partsOf(split: Split, at: Wording) {
-	const sums = split.columns.map((column) => ({
-		column,
-		sum: split.bars.reduce(
-			(all, bar) => all + Math.max(0, bar.cells.find((c) => c.column === column)?.value ?? 0),
-			0,
-		),
-	}));
-	const all = sums.reduce((total, one) => total + one.sum, 0);
-	return sums.map((one) => ({
-		...one,
-		share: all > 0 ? at.percent(one.sum / all) : at.percent(0),
-	}));
+	const sums = split.columns.map((column) => {
+		const values = split.bars.flatMap((bar) => {
+			const value = bar.cells.find((c) => c.column === column)?.value ?? null;
+			return value === null || value < 0 ? [] : [value];
+		});
+		return { column, sum: addUp(values), valued: values.length > 0 };
+	});
+	const share = shareOf(sums.map((one) => one.sum));
+	return sums.flatMap((one) => {
+		const part = one.valued ? share(one.sum) : null;
+		return part === null ? [] : [{ ...one, share: at.percent(part) }];
+	});
 }
 
 /** The largest part over all rows and every part's share of them, for a measure that adds up. */

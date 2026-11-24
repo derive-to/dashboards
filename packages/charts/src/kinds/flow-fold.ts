@@ -1,6 +1,8 @@
+import { digitsSum } from "../data/digits";
 import { pairKey } from "../data/rows";
+import { addUp } from "../data/sum";
 import { byText } from "./flow-check";
-import { type Graph, type GraphNode, type SizedPath, sumOf } from "./flow-graph";
+import type { Graph, GraphNode, SizedPath } from "./flow-graph";
 
 // When a stage has more nodes than its height has room for, the smallest of it fold into one
 // node, Other, which says how many it holds. Their paths become Other's: what flowed into each
@@ -36,16 +38,20 @@ function pathsThrough(paths: readonly SizedPath[], moved: ReadonlyMap<string, st
 		const from = moved.get(path.from) ?? path.from;
 		const to = moved.get(path.to) ?? path.to;
 		const key = pairKey(from, to);
+		// Each pair's list is its own, made here: a path adds to it in place, so a pair of many
+		// paths is not copied once a path.
 		const pair = pairs.get(key) ?? { from, to, list: [] };
-		pairs.set(key, { ...pair, list: [...pair.list, path] });
+		pair.list.push(path);
+		pairs.set(key, pair);
 	}
 	return [...pairs.entries()]
 		.map(([key, { from, to, list }]) => ({
 			key,
 			from,
 			to,
-			value: sumOf(list.map((path) => path.value)),
-			size: sumOf(list.map((path) => path.size)),
+			value: addUp(list, (path) => path.value),
+			digits: digitsSum(list.map((path) => path.digits)),
+			size: addUp(list, (path) => path.size),
 		}))
 		.toSorted((a, b) => byText(a.from, b.from) || byText(a.to, b.to));
 }
@@ -53,16 +59,24 @@ function pathsThrough(paths: readonly SizedPath[], moved: ReadonlyMap<string, st
 /** Other, for the nodes it holds in one stage, from the paths that now run through it. */
 function otherOf(key: string, held: Held, paths: readonly SizedPath[]) {
 	const sum = (side: "from" | "to", of: "value" | "size") =>
-		sumOf(paths.filter((path) => path[side] === key).map((path) => path[of]));
+		addUp(
+			paths.filter((path) => path[side] === key),
+			(path) => path[of],
+		);
 	const into = sum("to", "size");
 	const out = sum("from", "size");
+	const inward = sum("to", "value");
+	const outward = sum("from", "value");
+	const side = inward >= outward ? "to" : "from";
 	return {
 		key,
 		label: "",
-		value: Math.max(sum("to", "value"), sum("from", "value")),
+		value: Math.max(inward, outward),
+		digits: digitsSum(paths.filter((path) => path[side] === key).map((path) => path.digits)),
 		size: Math.max(into, out),
 		into,
 		out,
+		flowed: { into: inward, out: outward },
 		stage: held.stage,
 		listed: Number.POSITIVE_INFINITY,
 		holds: held.nodes.length,

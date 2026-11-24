@@ -67,7 +67,7 @@ export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scen
 		branches: options.branches === true,
 		toned: graph.nodes.some((node) => node.tone === "good" || node.tone === "bad"),
 	});
-	const at: FlowAt = { layout, rule, total: graph.total, own, paints, env };
+	const at: FlowAt = { layout, rule, whole: graph.whole, own, paints, env };
 	return {
 		width: env.width,
 		height: env.height,

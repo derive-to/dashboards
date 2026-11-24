@@ -38,8 +38,11 @@ export const ROW_LINE = LINE.name;
 /** The least width a cut name is given: a letter or two and its ellipsis. */
 const LEAST_NAME = 2 * TEXT.name.size;
 
-/** A row's words, as the picture writes them. */
-export function wordsOf(row: TableRow, says: Says): RowWords {
+/**
+ * A row's words, as the picture writes them. A part of zero has a share of none only when the
+ * parts have a whole (`shared`); with none, its value alone says why it has no segment.
+ */
+export function wordsOf(row: TableRow, says: Says, shared: boolean): RowWords {
 	const quiet = TEXT.tick;
 	if ("slice" in row) {
 		const { slice } = row;
@@ -57,7 +60,7 @@ export function wordsOf(row: TableRow, says: Says): RowWords {
 	const words = {
 		none: { value: "", share: says.words.parts.noValue },
 		below: { value: written, share: says.words.belowZero },
-		zero: { value: written, share: says.percent(0) },
+		zero: { value: written, share: shared ? says.percent(0) : "" },
 	}[why];
 	return {
 		key: undefined,
@@ -146,7 +149,7 @@ export function tableOf(
 	if (rows.length === 0 || columns === undefined) return undefined;
 	const fit = Math.floor((at.box.y + at.box.height - y) / ROW_LINE);
 	const shown = rows.length <= fit ? rows.length : Math.max(0, fit - 1);
-	const all = rows.map((r) => wordsOf(r, at.says));
+	const all = rows.map((r) => wordsOf(r, at.says, at.whole.slices.length > 0));
 	return {
 		rows: all.slice(0, shown).map((words, i) => ({ words, y: y + (i + 0.5) * ROW_LINE })),
 		columns,

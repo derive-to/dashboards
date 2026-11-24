@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type Env, type FlowData, flowChart, type Value } from "../src/index";
 import { anyDrawn, envs, flowsGiven, looks, plainFlows, settledFlow, spacious } from "./flow-cases";
 import { crowded, offOneScale, owedOf, unaccounted, unstacked } from "./flow-links";
+import { sourcesOverlapping } from "./flow-sources";
 import { type Drawn, sceneLaws } from "./scene-laws";
 
 /**
@@ -11,8 +12,9 @@ import { type Drawn, sceneLaws } from "./scene-laws";
  * pair, any palette place, by branch or not. Its own laws: every ribbon is as thick as its value
  * and every bar as tall as its node's throughput, on one scale; at every node the ribbons of
  * each side stack inside its bar, none over another; the bars of a stage never overlap and lie
- * inside the plot; every link given is drawn, folded into Other, or counted as not drawn; and
- * the picture is the same whatever order the links are given in.
+ * inside the plot; every link given is drawn, folded into Other, or counted as not drawn;
+ * a node's share of its sources is said only of sources none of which is upstream of another;
+ * and the picture is the same whatever order the links are given in.
  */
 type Given = {
 	flow: FlowData<Value>;
@@ -81,6 +83,14 @@ describe("a flow", () => {
 		fc.assert(
 			fc.property(roomy, (given) => {
 				expect(unaccounted(chart(given), owedOf(settledFlow(given.flow)))).toEqual([]);
+			}),
+		);
+	});
+
+	it("tells a node's share of its sources only when none of them is upstream of another", () => {
+		fc.assert(
+			fc.property(roomy, (given) => {
+				expect(sourcesOverlapping(chart(given))).toEqual([]);
 			}),
 		);
 	});

@@ -84,7 +84,7 @@ describe("a parts chart", () => {
 	});
 
 	it.each([
-		{ why: "no value", value: null, says: ["no value"], summary: "No value: 1 part." },
+		{ why: "no value", value: null, says: ["no value"], summary: "No value: Refunds." },
 		{
 			why: "below zero",
 			value: -24,
@@ -102,6 +102,49 @@ describe("a parts chart", () => {
 			expect(scene.left).toEqual([{ key: "Refunds", label: "Refunds" }]);
 		},
 	);
+
+	it.each([
+		{ name: "only a part with no value", rows: [{ label: "Unreported", value: null }] },
+		{
+			name: "no part above zero",
+			rows: [
+				{ label: "Unreported", value: null },
+				{ label: "Refunds", value: -24 },
+				{ label: "Bugs", value: 0 },
+			],
+		},
+	])(
+		"with $name, names each in a row with why it has no segment, and gives no share",
+		({ rows }) => {
+			const scene = chart(rows, sized(640, 280));
+			expect(texts(scene, "name")).toEqual(rows.map((row) => row.label));
+			expect(of(scene, "bar", "rect")).toEqual([]);
+			expect(shares(scene).filter((text) => text.endsWith("%"))).toEqual([]);
+		},
+	);
+
+	it.each([
+		{
+			name: "a part named by the host's word for it",
+			first: { label: "Sonstige", value: 900 },
+			last: true,
+		},
+		{
+			name: "a part the host flags as Other",
+			first: { label: "Rest", value: 900, other: true },
+			last: true,
+		},
+		{
+			name: "no part the host flags as not, whatever its name",
+			first: { label: "Sonstige", value: 900, other: false },
+			last: false,
+		},
+	])("takes as Other $name", ({ first, last }) => {
+		const rows: PartRow[] = [first, { label: "Price", value: 500 }, { label: "Bugs", value: 100 }];
+		const words = { ...ENGLISH, other: "Sonstige" };
+		const scene = partsChart(rows, { measure: cancels }, { ...sized(640, 160), words });
+		expect(of(scene, "bar", "rect").at(-1)?.key === first.label).toBe(last);
+	});
 
 	it("falls back to a row for every part under the bar in a narrow box", () => {
 		const scene = chart(REASONS, sized(240, 210));

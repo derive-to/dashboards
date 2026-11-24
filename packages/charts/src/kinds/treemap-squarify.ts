@@ -1,3 +1,4 @@
+import { addUp } from "../data/sum";
 import type { Box } from "../scene/types";
 
 // The squarified layout of a treemap, as a small pure function: areas in the order given (the
@@ -5,7 +6,9 @@ import type { Box } from "../scene/types";
 // strip takes another area only while that brings its worst cell nearer square. So cells come
 // out as near square as the order allows, the largest at the top left, and every cell's area is
 // its weight's share of the box. The boxes tile the box exactly: the last cell of a strip and
-// the last strip take what is left, so no sliver is lost to rounding.
+// the last strip take what is left, so no sliver is lost to rounding. It is written here, not
+// taken from d3-hierarchy, as the package depends only on d3-array and d3-shape and the layout
+// is small.
 
 /** How far from square a strip's worst cell is, laid along a side: 1 is square, more is longer. */
 function worst(strip: { sum: number; least: number; most: number }, side: number): number {
@@ -41,7 +44,7 @@ function stripEnd(areas: readonly number[], start: number, side: number): number
  * left, and the last cell of each strip the rest of its length.
  */
 function laid(areas: readonly number[], rest: Box, last: boolean): { cells: Box[]; rest: Box } {
-	const sum = areas.reduce((all, area) => all + area, 0);
+	const sum = addUp(areas);
 	const column = rest.width >= rest.height;
 	const side = column ? rest.height : rest.width;
 	const room = column ? rest.width : rest.height;
@@ -71,7 +74,7 @@ function laid(areas: readonly number[], rest: Box, last: boolean): { cells: Box[
  * their sum, so none need be scaled first; a weight of nothing gets a box of no area.
  */
 export function squarify(weights: readonly number[], box: Box): Box[] {
-	const total = weights.reduce((all, weight) => all + weight, 0);
+	const total = addUp(weights);
 	const scale = total > 0 ? (box.width * box.height) / total : 0;
 	const areas = weights.map((weight) => weight * scale);
 	const boxes: Box[] = [];

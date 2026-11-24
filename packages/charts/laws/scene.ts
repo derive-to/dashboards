@@ -64,7 +64,7 @@ export function anchored(at: Anchor, size: { width: number; height: number }): B
 }
 
 /** A text's box, by its anchor and baseline. */
-const textBounds = (node: TextNode, measure: TextMeasurer): Bounds =>
+export const textBounds = (node: TextNode, measure: TextMeasurer): Bounds =>
 	anchored(node, { width: textWidth(node, measure), height: node.size });
 
 /** The box of a mark that is not a group. */

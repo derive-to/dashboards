@@ -57,6 +57,11 @@ describe("a swarm says", () => {
 			drawn({ focus: ["d", "a"] }),
 			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. In focus: Delta Studio, Amber Labs. No value: 1 point.",
 		],
+		[
+			"a point in focus that has no value, and so no dot",
+			drawn({ focus: ["d", "g"] }),
+			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. In focus: Delta Studio, Granite Cloud (no value). No value: 1 point.",
+		],
 	])("%s", (_case, scene, words) => {
 		expect(scene.summary).toBe(words);
 	});
@@ -146,6 +151,22 @@ describe("a pointer at a swarm's dot", () => {
 		});
 	});
 
+	it("is told a value given as decimal text with every digit, and so is the summary", () => {
+		const exact = swarmChart(
+			[
+				{ key: "a", label: "Big", value: "9007199254740993.25", size: "9007199254740993.75" },
+				{ key: "b", label: "Small", value: 1, size: 1 },
+			],
+			{ measure: measure("Revenue"), size: measure("Seats") },
+			env,
+		);
+		expect(stopsOf(exact).find((s) => s.key === "a")?.items).toMatchObject([
+			{ key: "value", value: "9,007,199,254,740,993.25" },
+			{ key: "size", value: "9,007,199,254,740,993.75" },
+		]);
+		expect(exact.summary).toContain("Highest: Big, 9,007,199,254,740,993.25.");
+	});
+
 	it("is told its size when the dots show sizes", () => {
 		const points = [
 			{ label: "One", value: 1, size: 40 },
@@ -176,6 +197,7 @@ describe("a swarm refuses", () => {
 		["names chosen in a way it does not know", { label: "all" }, "label"],
 		["colours chosen in a way it does not know", { colors: "rainbow" }, "colors"],
 		["a word for its points that is not text", { unit: 5 }, "unit"],
+		["a focus on a key no point has, at its place", { focus: ["a", "zz"] }, "focus[1]"],
 	])("%s", (_case, options, field) => {
 		// Refused input is what a JavaScript caller may send past the types.
 		const asked = { measure: score, ...options } as unknown as SwarmOptions;

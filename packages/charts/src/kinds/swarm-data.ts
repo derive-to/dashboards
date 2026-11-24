@@ -1,5 +1,5 @@
 import { quantileSorted } from "d3-array";
-import { drawable } from "../data/clean";
+import { digitsOf, drawable } from "../data/clean";
 import { said } from "../data/format";
 import { keyOf, type Named } from "../data/rows";
 import type { Value, ValueIn } from "../data/types";
@@ -27,6 +27,8 @@ export type Placed = {
 	value: number;
 	group: string | undefined;
 	size: number | undefined;
+	/** Its value's and its size's digits, when given as decimal text, so each is written with every one. */
+	digits: { value: string | undefined; size: string | undefined };
 };
 
 /** A row of the swarm: its group's name (the words for no group when it has none) and its points in order. */
@@ -40,6 +42,10 @@ export type SwarmRow = {
 /** Two texts in a fixed order that does not hang on the reader's locale. */
 const textOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** Two points' digits in a fixed order: one value written two ways ("1.5", "1.50") still places alike. */
+const digitsOrder = (a: Placed["digits"], b: Placed["digits"]) =>
+	textOrder(a.value ?? "", b.value ?? "") || textOrder(a.size ?? "", b.size ?? "");
+
 /**
  * The one order dots are placed in: by value, then by key, then by what is left to tell them
  * apart. Two points equal in all of it are the same dot twice, so which goes first draws alike.
@@ -50,7 +56,8 @@ export function placeOrder(a: Placed, b: Placed): number {
 		textOrder(a.key, b.key) ||
 		textOrder(a.group ?? "", b.group ?? "") ||
 		(a.size ?? -1) - (b.size ?? -1) ||
-		textOrder(a.label, b.label)
+		textOrder(a.label, b.label) ||
+		digitsOrder(a.digits, b.digits)
 	);
 }
 
@@ -65,18 +72,31 @@ export function cleaned(points: readonly SwarmPoint<ValueIn>[]): Placed[] {
 			const value = drawable(point.value, "points[#].value", i);
 			const size = drawable(point.size, "points[#].size", i);
 			if (value === null) return [];
+			const kept = size === null || size < 0 ? undefined : size;
 			return [
 				{
 					key: keyOf(point),
 					label: point.label,
 					value,
 					group: said(point.group),
-					size: size === null || size < 0 ? undefined : size,
+					size: kept,
+					digits: {
+						value: digitsOf(point.value),
+						size: kept === undefined ? undefined : digitsOf(point.size),
+					},
 				},
 			];
 		})
 		.toSorted(placeOrder);
 }
+
+/** The points given with no value, which have no dot: each by its key and its name. */
+export const withoutValue = (points: readonly SwarmPoint<ValueIn>[]) =>
+	points.flatMap((point, i) =>
+		drawable(point.value, "points[#].value", i) === null
+			? [{ key: keyOf(point), label: point.label }]
+			: [],
+	);
 
 /** The middle value of some values in order. */
 const medianOf = (sorted: number[]) => quantileSorted(sorted, 0.5) ?? 0;

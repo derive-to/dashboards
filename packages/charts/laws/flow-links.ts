@@ -13,28 +13,33 @@ const PATH = 0.11;
 /** What a flow's links owe the picture: each pair's links added up, and the links with nothing to draw. */
 export type Owed = {
 	pairs: Map<string, { from: string; to: string; value: number }>;
-	/** Links with no value, or one below zero. */
+	/** Links with no value. */
 	missing: number;
-	/** Links of zero, with nothing else between their two nodes. */
+	/** Links below zero. */
+	below: number;
+	/** Links of zero, whatever else runs between their two nodes. */
 	zero: number;
 };
 
-/** What a flow's links owe, read by the law's own rule. */
+/** What a flow's links owe, read by the law's own rule: each link not drawn counted by itself. */
 export function owedOf(flow: FlowData<Value>): Owed {
-	const pairs = new Map<string, { from: string; to: string; value: number; rows: number }>();
-	let missing = 0;
-	for (const link of flow.links) {
-		const value = link.value === null || Number.isNaN(link.value) ? null : link.value;
-		if (value === null || value < 0) missing += 1;
-		else {
-			const key = pairKey(link.from, link.to);
-			const before = pairs.get(key) ?? { from: link.from, to: link.to, value: 0, rows: 0 };
-			pairs.set(key, { ...before, value: before.value + value, rows: before.rows + 1 });
-		}
+	const pairs = new Map<string, { from: string; to: string; value: number }>();
+	const values = flow.links.map((link) =>
+		link.value === null || Number.isNaN(link.value) ? null : link.value,
+	);
+	for (const [i, link] of flow.links.entries()) {
+		const value = values[i] ?? null;
+		if (value === null || value <= 0) continue;
+		const key = pairKey(link.from, link.to);
+		const before = pairs.get(key) ?? { from: link.from, to: link.to, value: 0 };
+		pairs.set(key, { ...before, value: before.value + value });
 	}
-	const zero = [...pairs.values()].filter((p) => p.value <= 0).reduce((n, p) => n + p.rows, 0);
-	const drawn = new Map([...pairs.entries()].filter(([, p]) => p.value > 0));
-	return { pairs: drawn, missing, zero };
+	return {
+		pairs,
+		missing: values.filter((v) => v === null).length,
+		below: values.filter((v) => v !== null && v < 0).length,
+		zero: values.filter((v) => v === 0).length,
+	};
 }
 
 /** Each node's throughput: the larger of what flows into it and out of it. */
@@ -169,16 +174,16 @@ export function crowded(scene: Scene): string[] {
 	return [...outside, ...overlapping].map((bar) => `${String(bar.key)} at ${String(bar.y)}`);
 }
 
-/** How many links a summary says were of zero: 2 for "Zero: 2 paths."; none when it does not say. */
-function zeroSaid(summary: string): number {
-	const said = /Zero: (?<count>[\d,]+) paths?\./u.exec(summary);
+/** How many links a summary says were of a kind: 2 for "Zero: 2 paths."; none when it does not say. */
+function countSaid(summary: string, what: string): number {
+	const said = new RegExp(`${what}: (?<count>[\\d,]+) paths?\\.`, "u").exec(summary);
 	return Number((said?.groups?.count ?? "0").replaceAll(",", ""));
 }
 
 /**
  * Every link given that is neither drawn, nor in a ribbon of the Other its end folded into (an
  * end named in `scene.left`), nor counted as not drawn: each pair owed a ribbon, and the
- * summary's counts of links with no value and of zero held to the law's own.
+ * summary's counts of links with no value, below zero and of zero held to the law's own.
  */
 export function unaccounted(scene: Scene, owed: Owed): string[] {
 	const drawn = new Set(ribbonsIn(scene).map((r) => r.key));
@@ -186,13 +191,14 @@ export function unaccounted(scene: Scene, owed: Owed): string[] {
 	const lost = [...owed.pairs.entries()]
 		.filter(([key, p]) => !drawn.has(key) && !folded.has(p.from) && !folded.has(p.to))
 		.map(([, p]) => `${p.from} to ${p.to} is not drawn`);
-	const missing = noValueSaid(scene.summary, "path");
-	const zero = zeroSaid(scene.summary);
+	const said = {
+		missing: noValueSaid(scene.summary, "path"),
+		below: countSaid(scene.summary, "Below zero, not drawn"),
+		zero: countSaid(scene.summary, "Zero"),
+	};
+	const wrong = (["missing", "below", "zero"] as const).filter((why) => said[why] !== owed[why]);
 	return [
 		...lost,
-		...(missing === owed.missing
-			? []
-			: [`says ${String(missing)} with no value, not ${String(owed.missing)}`]),
-		...(zero === owed.zero ? [] : [`says ${String(zero)} of zero, not ${String(owed.zero)}`]),
+		...wrong.map((why) => `says ${String(said[why])} ${why}, not ${String(owed[why])}`),
 	];
 }

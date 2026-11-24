@@ -19,6 +19,9 @@ const hollow = (d: Dot) => d.fill === SURFACE;
  */
 const PLAIN = 4;
 
+/** The least radius of a sized dot, as the laws state it: a dot of any size above it is in proportion. */
+const SMALLEST = 3;
+
 /** Whether a point can be plotted and has no size: in a sized chart, a dot drawn hollow. */
 const sizeless = (p: ScatterPoint<Value>) => settled(p.size ?? null) === null;
 
@@ -47,11 +50,8 @@ function sizesAndRadii(scene: Scene, points: readonly ScatterPoint<Value>[]) {
  * given, the value 95% of the way along them in order, between two of them in proportion. One
  * for sizes that are all zero.
  */
-function capOf(points: readonly ScatterPoint<Value>[]): number {
-	const sizes = plottable(points)
-		.flatMap((p) => settled(p.size ?? null) ?? [])
-		.map((size) => Math.max(0, size))
-		.toSorted((a, b) => a - b);
+function capOf(given: readonly number[]): number {
+	const sizes = given.map((size) => Math.max(0, size)).toSorted((a, b) => a - b);
 	const at = (sizes.length - 1) * 0.95;
 	const low = sizes[Math.floor(at)] ?? 0;
 	const cap = low + ((sizes[Math.ceil(at)] ?? low) - low) * (at - Math.floor(at));
@@ -59,25 +59,33 @@ function capOf(points: readonly ScatterPoint<Value>[]): number {
 }
 
 /**
- * Every way a scatter that says its dots are sized breaks "a dot's area is its size on one
- * scale": each filled dot's radius against the root of its point's size, as a share of the size
- * past which a dot is no wider (`capOf`), by the one checker of marks on a scale (`offScale`).
- * A larger size drawn as a smaller dot, sizes that differ drawn alike, and a dot off the scale
- * the rest are on are each a fault. A scatter that does not say so draws every dot one size
- * (`saysWhatItSizes`).
+ * Every way some sized dots break "a dot's area is in proportion to its size, between a least
+ * and a most": each dot's radius against the root of its size as a share of the size past
+ * which a dot is no wider (`capOf`), on one scale through zero, by the one checker of marks on a
+ * scale (`offScale`); a dot at the least radius need only stand for a size no larger. A larger
+ * size drawn as a smaller dot, sizes that differ drawn alike, and a dot off the scale the rest
+ * are on are each a fault.
  */
-export function sizesOff(scene: Scene, points: readonly ScatterPoint<Value>[]): string[] {
-	if (!scene.summary.includes("sized by")) return [];
-	const cap = capOf(points);
-	const pairs = sizesAndRadii(scene, points);
+export function areasOff(pairs: readonly { size: number; r: number }[], least: number): string[] {
+	const cap = capOf(pairs.map((pair) => pair.size));
 	return offScale(
 		pairs.map(({ r }, i) => ({ key: String(i), at: r })),
 		pairs.map(({ size }, i) => ({
 			key: String(i),
 			value: Math.sqrt(Math.min(1, Math.max(0, size) / cap)),
 		})),
-		{ span: 1 },
+		{ span: 1, zero: 0, least },
 	);
+}
+
+/**
+ * Every way a scatter that says its dots are sized breaks "a dot's area is in proportion to its
+ * size, between a least and a most" (`areasOff`). A scatter that does not say so draws every
+ * dot one size (`saysWhatItSizes`).
+ */
+export function sizesOff(scene: Scene, points: readonly ScatterPoint<Value>[]): string[] {
+	if (!scene.summary.includes("sized by")) return [];
+	return areasOff(sizesAndRadii(scene, points), SMALLEST);
 }
 
 /**

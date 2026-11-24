@@ -1,5 +1,7 @@
+import { finiteOrNone } from "./clean";
 import { measure } from "./format";
 import { otherLast } from "./rows";
+import { addUp } from "./sum";
 import type { Reference, Series, Value } from "./types";
 
 // What may be added up, and shares of a whole. Only values that add up are stacked: a rate or
@@ -7,25 +9,45 @@ import type { Reference, Series, Value } from "./types";
 // draws them apart instead: columns side by side, and an area as lines.
 
 /**
- * Each value as its share of its place's total. A place has no shares when its total is not
- * above zero, or when any value there is below zero: a whole with a negative part has no parts
- * to speak of, and drawing the negative as nothing would be drawing a number that is not there.
+ * Shares of one whole, what some values add up to: a value's share is it over their sum, as a
+ * reader works it out. The values are read over the largest first, so their sum never passes
+ * what a number holds: two values near that limit are each a half, not each nothing of a sum
+ * past it. There is no whole, and so no share, when the values add up to nothing, or when one
+ * is below zero or not a finite number: a whole with a negative part has no parts to speak of.
+ * A share above zero too small for a number stays above zero, so it is never written as none.
+ * Every chart that says a share of a whole takes it from here.
+ */
+export function shareOf(values: readonly number[]): (value: number) => number | null {
+	// Not a spread: a long list would not fit on the stack.
+	const most = values.reduce((top, value) => Math.max(top, value), 0);
+	const whole = most > 0 && Number.isFinite(most) && values.every((value) => value >= 0);
+	if (!whole) return () => null;
+	// The sum as a reader adds it, when a number holds it, so a share is the quotient a reader
+	// works out (9 of 24 is 0.375, not a hair under); else over the largest first.
+	const sum = addUp(values);
+	const scaled = addUp(values, (value) => value / most);
+	const of = (value: number) => (Number.isFinite(sum) ? value / sum : value / most / scaled);
+	return (value) => {
+		const share = of(value);
+		return share === 0 && value > 0 ? Number.MIN_VALUE : finiteOrNone(share);
+	};
+}
+
+/**
+ * Each value as its share of its place's total, missing values counted as none. A place has
+ * no shares when its values have no whole (`shareOf`): drawing a negative as nothing would be
+ * drawing a number that is not there.
  */
 function shares(series: readonly (readonly Value[])[], places: number): Value[][] {
 	const at = (values: readonly Value[], i: number) => values[i] ?? null;
-	// A place's values are read over its largest, so their total never passes what a float
-	// holds: two parts near that limit are each a half, not each nothing of a total past it.
-	const wholes = Array.from({ length: places }, (_v, i) => {
-		const parts = series.map((values) => at(values, i) ?? 0);
-		const most = Math.max(0, ...parts);
-		const whole = parts.some((part) => part < 0) || most <= 0;
-		return { most, total: whole ? 0 : parts.reduce((sum, part) => sum + part / most, 0) };
-	});
+	const wholes = Array.from({ length: places }, (_v, i) =>
+		shareOf(series.map((values) => at(values, i) ?? 0)),
+	);
 	return series.map((values) =>
 		Array.from({ length: places }, (_v, i) => {
 			const value = at(values, i);
-			const { most, total } = wholes[i] ?? { most: 0, total: 0 };
-			return value === null || total <= 0 ? null : value / most / total;
+			const share = wholes[i];
+			return value === null || share === undefined ? null : share(value);
 		}),
 	);
 }

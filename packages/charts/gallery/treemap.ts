@@ -122,7 +122,7 @@ export const treemap: Section = {
 				treemapChart(
 					topics,
 					{
-						title: "Sign-in, billing and imports are a third of support",
+						title: "Sign-in, billing and imports are nearly two in five tickets",
 						subtitle: "Tickets by topic, last 90 days",
 						measure: tickets,
 					},

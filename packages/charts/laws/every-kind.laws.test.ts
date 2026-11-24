@@ -7,7 +7,8 @@ import { doubled, outside } from "./scene-laws";
 /**
  * What every one of the eighteen kinds keeps, on one small input each, side by side so no kind is
  * held to less than another: in a tiny room it draws nothing outside the picture, its header
- * too; with nothing to draw it is its header alone and still says what it is of; two things
+ * too; with nothing to draw it is its header alone and still says what it is of (a kind that
+ * names in rows each thing with no value names them, and draws nothing else); two things
  * with one label and different keys are two things to a pointer, both drawn; its summary is
  * English whatever words the host draws with; a stop's items are keyed as one table; in German
  * every number it writes itself is German and its summary's counts English; and among values
@@ -99,13 +100,27 @@ describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
 	});
 
 	it.each([
-		["every value missing", kind.missing],
-		["no rows at all", kind.empty],
+		...(kind.missingNamed === undefined ? [["every value missing", kind.missing] as const] : []),
+		["no rows at all", kind.empty] as const,
 	])("with %s is its header alone, still saying what it is of", (_case, draw) => {
 		const scene = draw(env);
 		expect(pastHeader(scene)).toEqual([]);
 		expect(scene.summary).toMatch(/Revenue.*\.$/su);
 	});
+
+	it.each(kind.missingNamed === undefined ? [] : [kind.missingNamed])(
+		"with every value missing names each thing given and why, with no mark and no stop",
+		(...names) => {
+			const scene = kind.missing(env);
+			const words = flat(scene.nodes).filter((n) => n.part !== "header");
+			expect(words.filter((n) => n.kind !== "text")).toEqual([]);
+			expect(
+				words.flatMap((n) => (n.part === "name" && n.kind === "text" ? [n.text] : [])),
+			).toEqual(names);
+			expect(stopsOf(scene)).toEqual([]);
+			expect(scene.summary).toMatch(/Revenue.*\.$/su);
+		},
+	);
 
 	it("says its summary in English, whatever words the host draws with", () => {
 		expect(kind.draw({ ...env, words: GERMAN }).summary).toBe(kind.draw(env).summary);

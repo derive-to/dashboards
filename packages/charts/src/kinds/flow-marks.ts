@@ -4,6 +4,7 @@ import { BAD, GOOD } from "../scene/paint";
 import type { Paint, SceneNode } from "../scene/types";
 import { GREEN, MARK, MUTED, OTHER, PALETTE, seriesPaint } from "../theme";
 import type { FlowTone } from "./flow-data";
+import type { Amount } from "./flow-graph";
 import { type FlowLayout, type FlowRule, NODE } from "./flow-layout";
 import type { Placed, Ribbon } from "./flow-place";
 
@@ -21,7 +22,7 @@ export type FlowAt = {
 	layout: FlowLayout;
 	rule: FlowRule;
 	/** The whole first stage, which every share is of. */
-	total: number;
+	whole: Amount;
 	/** The chart's own colour. */
 	own: Paint;
 	/** Each node's colour, by key. */

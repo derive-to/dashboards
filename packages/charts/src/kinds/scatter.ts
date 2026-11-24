@@ -28,7 +28,12 @@ export type ScatterPoint<V extends ValueIn = ValueIn> = Given<V>;
 export type ScatterOptions = Header & {
 	x: Measure;
 	y: Measure;
-	/** A dot's area shows this measure, from each point's `size`, when the plot is tall enough. */
+	/**
+	 * The measure each point's `size` is in, shown when the plot is tall enough: a dot's area is
+	 * in proportion to its size between a least and a most size (the most at the 95th percentile
+	 * of the sizes, so one huge value does not shrink the rest), and a dot is never smaller than
+	 * a pointer can find.
+	 */
 	size?: Measure;
 	/** Which dots are named: the notable ones (the default), all of them, or those listed by key. */
 	named?: ScatterNamed;

@@ -78,18 +78,22 @@ export const WHOLES: Readonly<Record<string, Kind>> = {
 			make: (value, i) => ({ label: name(i), value }),
 		},
 	),
-	parts: rowKind<PartRow<Value>>(
-		(rows, e, of = revenue, h = HEADER) => partsChart(rows, { ...h, measure: of }, e),
-		[
-			{ label: "Pro", value: 30 },
-			{ label: "Team", value: null },
-			{ label: "Starter", value: 12 },
-		],
-		{
-			blank: (row) => ({ ...row, value: Number.NaN }),
-			make: (value, i) => ({ label: name(i), value }),
-		},
-	),
+	parts: {
+		...rowKind<PartRow<Value>>(
+			(rows, e, of = revenue, h = HEADER) => partsChart(rows, { ...h, measure: of }, e),
+			[
+				{ label: "Pro", value: 30 },
+				{ label: "Team", value: null },
+				{ label: "Starter", value: 12 },
+			],
+			{
+				blank: (row) => ({ ...row, value: Number.NaN }),
+				make: (value, i) => ({ label: name(i), value }),
+			},
+		),
+		// With room, a parts chart names in a row each part with no value, and why.
+		missingNamed: ["Pro", "Team", "Starter"],
+	},
 	flow: {
 		headed: (h, e) => flow(FLOW, e, revenue, h),
 		draw: (e) => flow(FLOW, e),

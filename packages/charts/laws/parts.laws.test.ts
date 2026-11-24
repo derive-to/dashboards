@@ -1,7 +1,15 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { keyOf, type PartRow, partsChart, type Scene } from "../src/index";
+import {
+	keyOf,
+	measure as measureOf,
+	type PartRow,
+	partsChart,
+	type Scene,
+	tableMeasure,
+} from "../src/index";
+
 import {
 	anySlots,
 	colors,
@@ -29,7 +37,7 @@ import {
 	unaccounted,
 	unfilled,
 } from "./parts-reads";
-import { noValueSaid, stopsOf } from "./scene";
+import { closed, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { paintsOff } from "./scene-reads";
 
@@ -41,7 +49,8 @@ import { paintsOff } from "./scene-reads";
  * gaps; they keep their order and never overlap; every part given is a segment, folded into
  * Other, or named as not drawn; only the smallest parts fold, and no two named parts share a
  * colour; each label's share is its part's share of the parts drawn; every leader runs from its
- * label to its own segment, crosses no other and no text; a pointer finds every segment.
+ * label to its own segment, crosses no other and no text; a pointer finds every segment; and
+ * the summary names every part with no value.
  */
 const part = fc
 	.record({
@@ -86,15 +95,86 @@ const chart = ({ parts, env, header, measure, sort }: Given): Scene =>
 	partsChart(parts, { ...header, measure, ...(sort === undefined ? {} : { sort }) }, env);
 
 /** Whether the data has a part to draw: a finite value above zero, in a measure that adds up. */
-const someOf = (given: Given) =>
-	given.measure.additive !== false &&
-	given.parts.some((p) => typeof p.value === "number" && Number.isFinite(p.value) && p.value > 0);
+const someOf = (given: Given) => given.measure.additive !== false && given.parts.length > 0;
 
 /** A parts chart of parts each named apart, so a segment's key is one part's. */
 const apart = charts.map((given) => ({
 	...given,
 	parts: given.parts.map((p, i) => ({ ...p, key: `k${String(i)}` })),
 }));
+
+/**
+ * Charts for the laws of labels and leaders, kept small enough that a failing case shrinks in
+ * seconds: up to 36 parts (past the palette's six, so Other still folds), each its own key or
+ * none, rather than a list of up to 120 and a 200-long list of which have keys, every one of
+ * which a shrink tries to drop.
+ */
+const fewParts: fc.Arbitrary<PartRow<number | null>[]> = fc.oneof(
+	{
+		weight: 3,
+		arbitrary: fc
+			.array(fc.tuple(part, fc.boolean()), { maxLength: 36 })
+			.map((list) => list.map(([one, own], i) => (own ? { ...one, key: `#${String(i)}` } : one))),
+	},
+	{ weight: 2, arbitrary: plain },
+);
+
+const labelled: fc.Arbitrary<Given> = fc.record({
+	parts: fewParts,
+	env: envs,
+	header: headers,
+	measure: measures,
+	sort: fc.constantFrom(undefined, "given" as const, "value" as const),
+});
+
+const dollars = measureOf("Value", { currency: "USD" });
+
+/** Plain parts named "Part 0", "Part 1" and so on, one for each value. */
+const plainParts = (counts: readonly number[]) =>
+	counts.map((value, i) => ({ label: `Part ${String(i)}`, value }));
+
+/** A box of a width and a height, measured as every law measures. */
+const boxOf = (width: number, height: number) => ({
+	width,
+	height,
+	measure: tableMeasure,
+	locale: "en-US",
+});
+
+/**
+ * Charts whose leaders once met, found among many thousands of generated ones: two leaders that
+ * turn the same way, one starting where the other drops, a float apart, were not kept apart.
+ */
+const LEADERS_MET: Given[] = [
+	{
+		parts: plainParts([1, 50, 1421]),
+		env: boxOf(120, 108),
+		header: {},
+		measure: dollars,
+		sort: undefined,
+	},
+	{
+		parts: plainParts([135, 135, 1, 135, 1152, 1]),
+		env: boxOf(202, 108),
+		header: {},
+		measure: dollars,
+		sort: "value",
+	},
+	{
+		parts: plainParts([1, 8074, 1, 30059, 27640, 34714, 89988]),
+		env: boxOf(216, 108),
+		header: {},
+		measure: dollars,
+		sort: "value",
+	},
+	{
+		parts: plainParts([1, 223, 3228, 370, 5916, 1, 518]),
+		env: boxOf(184, 108),
+		header: {},
+		measure: dollars,
+		sort: undefined,
+	},
+];
 
 describe("a parts chart", () => {
 	sceneLaws(
@@ -177,12 +257,13 @@ describe("a parts chart", () => {
 
 	it("ties every moved label to its own segment by a leader that crosses no other leader and no text", () => {
 		fc.assert(
-			fc.property(charts, (given) => {
+			fc.property(labelled, (given) => {
 				const scene = chart(given);
 				expect(leadersAstray(scene, given.env.measure)).toEqual([]);
 				expect(leadersCrossing(scene)).toEqual([]);
 				expect(leadersThroughText(scene, given.env.measure)).toEqual([]);
 			}),
+			{ examples: LEADERS_MET.map((given): [Given] => [given]) },
 		);
 	});
 
@@ -198,12 +279,16 @@ describe("a parts chart", () => {
 		);
 	});
 
-	it("counts in its summary every part given with no value", () => {
+	it("names in its summary every part given with no value, in the order given", () => {
 		fc.assert(
 			fc.property(charts, (given) => {
-				const none = given.parts.filter((p) => settled(p.value) === null).length;
-				const owedCount = given.measure.additive === false ? 0 : none;
-				expect(noValueSaid(chart(given).summary, "part")).toBe(owedCount);
+				const none = given.parts.filter((p) => settled(p.value) === null).map((p) => p.label);
+				const owed = given.measure.additive === false || none.length === 0 ? [] : none;
+				const { summary } = chart(given);
+				// The names are the summary's last sentence, closed as every sentence is.
+				const said = owed.length === 0 ? "" : closed(`No value: ${owed.join(", ")}`);
+				expect(summary.endsWith(said)).toBe(true);
+				expect(summary.includes("No value: ")).toBe(owed.length > 0);
 			}),
 		);
 	});

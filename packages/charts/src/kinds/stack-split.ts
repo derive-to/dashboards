@@ -1,5 +1,6 @@
 import { finiteOrNone } from "../data/clean";
 import { keyOf, pairKey, ranked } from "../data/rows";
+import { addUp } from "../data/sum";
 import type { Measure, Value } from "../data/types";
 import type { AllWords } from "../data/words";
 import {
@@ -9,7 +10,7 @@ import {
 	type StackSort,
 	valueText,
 } from "./stack-data";
-import { type Column, columnsOf, sumOf } from "./stack-fold";
+import { type Column, columnsOf } from "./stack-fold";
 
 export type { Column } from "./stack-fold";
 
@@ -77,7 +78,7 @@ function cellOf(data: StackData, at: { row: number; column: Column; rule: SplitR
 	// In a stack, a value below zero has no length and is named apart; side by side, Other is
 	// what its parts come to, losses and all.
 	const kept = given.filter((v): v is number => v !== null && (v >= 0 || !at.rule.stacks));
-	const value = kept.length === 0 ? null : sumOf(kept);
+	const value = kept.length === 0 ? null : addUp(kept);
 	return { column, value, written: () => (value === null ? "" : at.rule.measure.text(value)) };
 }
 
@@ -110,7 +111,7 @@ function barOf(
 	const cells = at.columns.map((column) => cellOf(data, { row, column, rule }));
 	const unseen = unseenOf(data, { row, parts: at.drawn, rule });
 	const values = cells.flatMap((c) => (c.value === null ? [] : [c.value]));
-	const length = sumOf(values.filter((v) => v > 0));
+	const length = addUp(values.filter((v) => v > 0));
 	const whole = at.drawn.map((p) => data.values[row]?.[p] ?? null);
 	const complete = rule.adds && unseen.length === 0 && whole.every((v) => v !== null);
 	const rank = rule.adds
@@ -125,7 +126,7 @@ function barOf(
 		index: row,
 		cells,
 		length,
-		total: complete ? finiteOrNone(sumOf(whole.map((v) => v ?? 0))) : null,
+		total: complete ? finiteOrNone(addUp(whole, (v) => v ?? 0)) : null,
 		rank,
 		unseen,
 	};

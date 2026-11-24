@@ -1,7 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-	flowChart,
 	type Hover,
 	type HoverItem,
 	type HoverStop,
@@ -13,7 +12,7 @@ import {
 	treemapChart,
 } from "../src/index";
 import { roomyEnvs } from "./arbitraries";
-import { of, stopsOf } from "./scene";
+import { of } from "./scene";
 
 /**
  * What a pointer finds, in every renderer: the stop no other stop is nearer to, by the way the
@@ -23,9 +22,8 @@ import { of, stopsOf } from "./scene";
  * each thing is is worked out here exactly, apart from the code: as a square, never a root.
  *
  * A stop that stands for a place is found anywhere in it, whatever centre is nearer: a pointer
- * inside a treemap's cell finds that cell, inside a parts bar's segment that segment, and on a
- * flow's ribbon two pixels thick or more, clear of every node and of every other ribbon, that
- * ribbon.
+ * inside a treemap's cell finds that cell, inside a parts bar's segment that segment (a flow's
+ * ribbons, bars and labels have laws of their own).
  */
 
 /** A place on a picture, in whole pixels, and past its edges; often a few pixels apart, so two things are as near. */
@@ -165,66 +163,4 @@ describe("a pointer inside a place", () => {
 			}),
 		);
 	});
-
-	it("finds the flow's ribbon it is on, two pixels thick or more, clear of every node", () => {
-		fc.assert(
-			fc.property(fanned, roomyEnvs, (links, env) => {
-				const scene = flowChart({ links }, { measure: visits }, env);
-				expect(ribbonsMissed(scene)).toEqual([]);
-			}),
-		);
-	});
 });
-
-/** Links from one start to many ends: two stages whose ribbons fan out and never cross. */
-const fanned = fc
-	.array(fc.integer({ min: 1, max: 90_000 }), { minLength: 1, maxLength: 12 })
-	.map((values) => values.map((value, i) => ({ from: "start", to: `end ${String(i)}`, value })));
-
-/** How near a band's edge a point may be and still be on it: a millionth of a pixel, the house's rule. */
-const EDGE = 1e-6;
-
-/** Whether a box (a node's lit band) holds a point, its edges included. */
-const holds = (box: HoverStop["band"], x: number, y: number) =>
-	box !== undefined &&
-	x >= box.x - EDGE &&
-	x <= box.x + box.width + EDGE &&
-	y >= box.y - EDGE &&
-	y <= box.y + box.height + EDGE;
-
-/** A point a share `t` along a cubic curve from `p0` to `p3` with handles `p1` and `p2`. */
-const curveAt = (t: number, p0: number, p1: number, p2: number, p3: number) =>
-	(1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;
-
-/** The least thickness of a ribbon a pointer is put on: two pixels. */
-const THICK = 2;
-
-/** How far along a ribbon a pointer is put: near each end, and halfway. */
-const ALONG = [0.15, 0.5, 0.85];
-
-/**
- * Every ribbon a pointer does not find it on, put along it halfway down its thickness: on its
- * top curve and its bottom curve at the same share along, read off its path. A place a node's
- * band holds is the node's to find, and passed.
- */
-function ribbonsMissed(scene: Scene): string[] {
-	const hover = scene.hover ?? { snap: "nearest" as const, stops: [] };
-	const bands = stopsOf(scene).flatMap((stop) => (stop.band === undefined ? [] : [stop.band]));
-	return of(scene, "link", "path").flatMap((ribbon) => {
-		// The path runs M a,top0 C mid,top0 mid,top1 b,top1 L b,low1 C mid,low1 mid,low0 a,low0 Z.
-		const [a = 0, top0 = 0, mid = 0, , , top1 = 0, b = 0, , , low1 = 0, , , , low0 = 0] = [
-			...ribbon.d.matchAll(/-?[\d.]+/gu),
-		].map((m) => Number(m[0]));
-		// A ribbon thinner than a pointer's place is found by its centre, as any stop is.
-		if (Math.min(low0 - top0, low1 - top1) < THICK) return [];
-		return ALONG.flatMap((t) => {
-			const x = curveAt(t, a, mid, mid, b);
-			const y = (curveAt(t, top0, top0, top1, top1) + curveAt(t, low0, low0, low1, low1)) / 2;
-			if (bands.some((band) => holds(band, x, y))) return [];
-			const found = nearestStop(hover, x, y)?.key;
-			return found === ribbon.key
-				? []
-				: [`${String(ribbon.key)} at ${String(x)},${String(y)} finds ${String(found)}`];
-		});
-	});
-}

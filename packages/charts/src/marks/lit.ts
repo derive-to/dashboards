@@ -50,9 +50,14 @@ const outlinePath = (outline: readonly (readonly [number, number])[]) =>
 /** The marks to draw over a picture while one of its stops is lit. */
 export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop): SceneNode[] {
 	if (stop.band !== undefined)
-		return [
-			{ kind: "rect", part: "guide", ...stop.band, radius: MARK.round, fill: INK, opacity: BAND },
-		];
+		return [stop.band, ...(stop.boxes ?? [])].map((box) => ({
+			kind: "rect" as const,
+			part: "guide" as const,
+			...box,
+			radius: MARK.round,
+			fill: INK,
+			opacity: BAND,
+		}));
 	if (stop.outline !== undefined)
 		return [
 			{ kind: "path", part: "guide", d: outlinePath(stop.outline), fill: INK, opacity: BAND },

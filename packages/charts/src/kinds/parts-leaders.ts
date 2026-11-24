@@ -104,20 +104,33 @@ const wayOf = (run: Run) => (Math.abs(run.to - run.from) < 0.5 ? 0 : Math.sign(r
 type Level = { level: number; of: number };
 
 /**
+ * How near two runs across may come and still be apart: a pixel, more than a leader's stroke and
+ * the tenth of a pixel a drawn path is rounded to. Runs nearer than this are one cluster.
+ */
+const APART = 1;
+
+/** The span across a run takes, its least and its most. */
+const spanOf = (run: Run) => [Math.min(run.from, run.to), Math.max(run.from, run.to)] as const;
+
+/** Whether a run joins a cluster: on its line, turning its way, and coming within `APART` of it. */
+function joins(cluster: readonly Run[], run: Run): boolean {
+	const [first] = cluster;
+	if (first === undefined || first.line !== run.line || wayOf(first) !== wayOf(run)) return false;
+	const reach = Math.max(...cluster.map((one) => spanOf(one)[1]));
+	return spanOf(run)[0] <= reach + APART;
+}
+
+/**
  * Each turning leader's height among those it could cross: runs on one line turning the same
- * way whose spans meet are a cluster, and within one the order of heights keeps them apart.
+ * way whose spans meet, or come within a pixel, are a cluster, and within one the order of
+ * heights keeps them apart. Ends that meet a float apart (one leader starting where another
+ * drops) are a cluster too, so the two are never set at one height.
  */
 function levelsOf(runs: readonly Run[]): Map<number, Level> {
 	const clusters: Run[][] = [];
 	for (const run of runs) {
 		const last = clusters.at(-1);
-		const prev = last?.at(-1);
-		const meets =
-			prev !== undefined &&
-			prev.line === run.line &&
-			wayOf(prev) === wayOf(run) &&
-			Math.min(run.from, run.to) <= Math.max(prev.from, prev.to);
-		if (meets && last !== undefined) last.push(run);
+		if (last !== undefined && joins(last, run)) last.push(run);
 		else clusters.push([run]);
 	}
 	return new Map(
@@ -127,5 +140,44 @@ function levelsOf(runs: readonly Run[]): Map<number, Level> {
 				{ level: wayOf(run) < 0 ? k : cluster.length - 1 - k, of: cluster.length },
 			]),
 		),
+	);
+}
+
+/** The box a straight piece of a leader takes, from one of its points to the next. */
+const pieceBox = (a: readonly [number, number], b: readonly [number, number]) => ({
+	left: Math.min(a[0], b[0]),
+	right: Math.max(a[0], b[0]),
+	top: Math.min(a[1], b[1]),
+	bottom: Math.max(a[1], b[1]),
+});
+
+/** Every straight piece of a leader. */
+const piecesOf = (leader: Leader) =>
+	leader.slice(1).flatMap((point, i) => {
+		const before = leader[i];
+		return before === undefined ? [] : [pieceBox(before, point)];
+	});
+
+/** How near two leaders may come: half a pixel, so two strokes never touch. */
+const NEAREST = 0.5;
+
+/**
+ * Whether any two leaders come nearer than half a pixel: two that touch cannot each be followed
+ * alone, so a plan that would draw them is not drawn, and the chart falls back to the next.
+ */
+export function leadersMeet(leaders: readonly (Leader | undefined)[]): boolean {
+	const all = leaders.flatMap((leader) => (leader === undefined ? [] : [piecesOf(leader)]));
+	return all.some((a, i) =>
+		all
+			.slice(i + 1)
+			.some((b) =>
+				a.some((p) =>
+					b.some(
+						(q) =>
+							Math.max(p.left - q.right, q.left - p.right) < NEAREST &&
+							Math.max(p.top - q.bottom, q.top - p.bottom) < NEAREST,
+					),
+				),
+			),
 	);
 }

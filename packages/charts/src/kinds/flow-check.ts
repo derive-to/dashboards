@@ -27,11 +27,11 @@ export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Each node's next nodes, each list in code-unit order and each once. */
 function nextOf(links: readonly Ends[]): Map<string, string[]> {
-	const next = new Map<string, string[]>();
-	for (const { from, to } of links) next.set(from, [...(next.get(from) ?? []), to]);
-	return new Map(
-		[...next.entries()].map(([key, tos]) => [key, [...new Set(tos)].toSorted(byText)]),
-	);
+	const next = new Map<string, Set<string>>();
+	// Each node's set is its own, made here: a link adds to it in place, so a node of many
+	// links is not copied once a link.
+	for (const { from, to } of links) next.set(from, (next.get(from) ?? new Set()).add(to));
+	return new Map([...next.entries()].map(([key, tos]) => [key, [...tos].toSorted(byText)]));
 }
 
 /** The first link, by a walk in code-unit order, that leads back to a node it came through. */

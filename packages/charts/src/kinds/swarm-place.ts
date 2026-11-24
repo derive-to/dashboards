@@ -1,6 +1,5 @@
-import { most } from "../data/range";
 import { widestReach } from "../marks/dot";
-import { sqrtScale } from "../scale/linear";
+import { sizedRadii } from "../scale/sized";
 import type { Place } from "../scale/value";
 import { type Band, bandsOf, fitsRoom, type Room } from "./swarm-bands";
 import type { SwarmRow } from "./swarm-data";
@@ -10,7 +9,8 @@ import { type Across, largestFitting, type Piled, pile } from "./swarm-pile";
 // Where a swarm's dots go once its rows and its axis are known: each dot at its value across,
 // piled up and down in its row, all at one radius, the largest at which every row's pile fits
 // when the plot's height is shared out by what each row's pile needs. With sizes, the radius
-// found is the largest dot's, and each dot's area follows its size from the least radius up.
+// found is the largest dot's, and each dot's area is in proportion to its size, never smaller
+// than the least radius (`sizedRadii`, the scatter's rule).
 // When even the least does not fit, the rows first give up their lanes for the median's words,
 // and only when that is not enough does each dot stand for a handful of points (`swarm-hand.ts`).
 
@@ -52,12 +52,21 @@ export type Rows = {
  * How the dots are drawn: how many points each stands for, which, its largest radius, the sizes
  * it shows, and how tall each row's lane for the median's words is (none when they are not written).
  */
-type Plan = { count: number; held: Held[][]; top: number; sizes: number | undefined; lane: number };
+type Plan = {
+	count: number;
+	held: Held[][];
+	top: number;
+	sizes: readonly number[] | undefined;
+	lane: number;
+};
 
-/** Each point's radius when the largest is `top`: one size for all, or each by its size. */
-function radiiAt(top: number, sizes: number | undefined) {
+/**
+ * Each point's radius when the largest is `top`: one size for all, or each by its size, its
+ * area in proportion between the least radius and `top` (`sizedRadii`, as a scatter sizes).
+ */
+function radiiAt(top: number, sizes: readonly number[] | undefined) {
 	if (sizes === undefined) return () => top;
-	const scale = sqrtScale([0, sizes > 0 ? sizes : 1], [RADIUS.least, top]);
+	const scale = sizedRadii(sizes, { least: RADIUS.least, most: top });
 	const plain = (RADIUS.least + top) / 2;
 	return (held: Held) => (held.first.size === undefined ? plain : scale(held.first.size));
 }
@@ -66,7 +75,7 @@ function radiiAt(top: number, sizes: number | undefined) {
 function piledAt(
 	rows: Rows,
 	held: readonly Held[][],
-	at: { top: number; sizes: number | undefined },
+	at: { top: number; sizes: readonly number[] | undefined },
 ) {
 	const radius = radiiAt(at.top, at.sizes);
 	return held.map((dots) => {
@@ -82,7 +91,7 @@ function piledAt(
 const fitsAt = (
 	rows: Rows,
 	held: readonly Held[][],
-	at: { top: number; sizes: number | undefined },
+	at: { top: number; sizes: readonly number[] | undefined },
 ) =>
 	fitsRoom(
 		piledAt(rows, held, at).map(({ piled }) => piled.up + piled.down),
@@ -90,7 +99,7 @@ const fitsAt = (
 	);
 
 /** The largest top radius at which the dots fit, for these sizes. */
-const topFor = (rows: Rows, held: readonly Held[][], sizes?: number) =>
+const topFor = (rows: Rows, held: readonly Held[][], sizes?: readonly number[]) =>
 	largestFitting({ least: RADIUS.least, most: widestRadius(sizes !== undefined) }, (top) =>
 		fitsAt(rows, held, { top, sizes }),
 	);
@@ -118,13 +127,11 @@ const lanesOf = (rows: Rows) => [...new Set([rows.room.lane, 0])];
 
 /** Sized, when the sizes find room to be told apart: with the lanes when they fit, else without. */
 function sizedPlan(rows: Rows, ones: Held[][]): Plan | undefined {
-	const points = rows.kept.flatMap((row) => row.points);
-	const largest = most(points.flatMap((p) => p.size ?? []));
-	if (largest === Number.NEGATIVE_INFINITY) return undefined;
+	const sizes = rows.kept.flatMap((row) => row.points.flatMap((p) => p.size ?? []));
+	if (sizes.length === 0) return undefined;
 	for (const lane of lanesOf(rows)) {
-		const top = topFor(laned(rows, lane), ones, largest);
-		if (top >= TOLD_APART * RADIUS.least)
-			return { count: 1, held: ones, top, sizes: largest, lane };
+		const top = topFor(laned(rows, lane), ones, sizes);
+		if (top >= TOLD_APART * RADIUS.least) return { count: 1, held: ones, top, sizes, lane };
 	}
 	return undefined;
 }

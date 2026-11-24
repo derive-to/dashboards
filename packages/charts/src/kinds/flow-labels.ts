@@ -1,6 +1,6 @@
-import type { SceneNode } from "../scene/types";
+import type { Box, SceneNode, TextNode } from "../scene/types";
 import { fitOrNone } from "../text/measure";
-import { MUTED, SPACE, TEXT } from "../theme";
+import { LINE, MUTED, SPACE, TEXT } from "../theme";
 import { labelWidth, NODE, type Pieces, piecesOf } from "./flow-layout";
 import type { FlowAt } from "./flow-marks";
 import type { Placed } from "./flow-place";
@@ -28,11 +28,14 @@ function levelOf(pieces: Pieces, room: number, at: FlowAt): Level {
 	return labelWidth({ ...pieces, share: undefined }, at.env) <= room ? 1 : 0;
 }
 
+/** A node's label as drawn, and how wide it is. */
+type Label = { key: string; node: TextNode; width: number };
+
 /** A node's label at a level: one line, its value in a value's weight and its share in grey. */
-function labelOf(node: Placed, at: FlowAt & { level: Level }): SceneNode[] {
+function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined {
 	const { env } = at;
 	const { x, room } = roomOf(node, at);
-	const pieces = piecesOf(node, { rule: at.rule, total: at.total });
+	const pieces = piecesOf(node, { rule: at.rule, whole: at.whole });
 	const set = {
 		kind: "text" as const,
 		part: "name" as const,
@@ -50,8 +53,13 @@ function labelOf(node: Placed, at: FlowAt & { level: Level }): SceneNode[] {
 			font: TEXT.name,
 			measure: env.measure,
 		});
-		if (name === undefined || name === "") return [];
-		return [{ ...set, text: name, ...(name === pieces.name ? {} : { full: pieces.name }) }];
+		if (name === undefined || name === "") return undefined;
+		const full = name === pieces.name ? {} : { full: pieces.name };
+		return {
+			key: node.key,
+			node: { ...set, text: name, ...full },
+			width: env.measure(name, TEXT.name),
+		};
 	}
 	const share = at.level === 2 ? pieces.share : undefined;
 	const runs = [
@@ -59,7 +67,12 @@ function labelOf(node: Placed, at: FlowAt & { level: Level }): SceneNode[] {
 		{ text: pieces.value, weight: TEXT.value.weight },
 		...(share === undefined ? [] : [{ text: share, fill: MUTED }]),
 	];
-	return [{ ...set, text: runs.map((run) => run.text).join(""), runs }];
+	const text = runs.map((run) => run.text).join("");
+	return {
+		key: node.key,
+		node: { ...set, text, runs },
+		width: labelWidth({ ...pieces, share }, env),
+	};
 }
 
 /** Each stage's level: what its tightest label allows. */
@@ -68,7 +81,7 @@ function stageLevels(at: FlowAt): Map<number, Level> {
 	return new Map(
 		[...stages.entries()].map(([s, stage]) => {
 			const levels = stage.map((node) =>
-				levelOf(piecesOf(node, { rule: at.rule, total: at.total }), roomOf(node, at).room, at),
+				levelOf(piecesOf(node, { rule: at.rule, whole: at.whole }), roomOf(node, at).room, at),
 			);
 			return [s, levels.reduce<Level>((least, one) => (one < least ? one : least), 2)];
 		}),
@@ -76,29 +89,26 @@ function stageLevels(at: FlowAt): Map<number, Level> {
 }
 
 /** Every node's label, each stage written to the level its tightest label allows. */
-export function labelNodes(at: FlowAt): SceneNode[] {
+function labelsOf(at: FlowAt): Label[] {
 	const levels = stageLevels(at);
-	return at.layout.nodes.flatMap((node) =>
-		labelOf(node, { ...at, level: levels.get(node.stage) ?? 0 }),
+	return at.layout.nodes.flatMap(
+		(node) => labelOf(node, { ...at, level: levels.get(node.stage) ?? 0 }) ?? [],
 	);
 }
 
+/** Every node's label, as drawn. */
+export const labelNodes = (at: FlowAt): SceneNode[] => labelsOf(at).map((label) => label.node);
+
 /**
- * Where each node's label ends across, by key: its name, value and share as its stage writes
- * them, no further than its room. A name cut to its room ends at the room's end.
+ * The box of each node's label, by key: as wide as its text and a line of it tall (its size and
+ * the room a line keeps over and under it, as a browser finds a text), set as it is drawn. A
+ * node whose label has no room has none.
  */
-export function labelEnds(at: FlowAt): Map<string, number> {
-	const levels = stageLevels(at);
+export function labelBoxes(at: FlowAt): Map<string, Box> {
 	return new Map(
-		at.layout.nodes.map((node) => {
-			const { x, room } = roomOf(node, at);
-			const pieces = piecesOf(node, { rule: at.rule, total: at.total });
-			const level = levels.get(node.stage) ?? 0;
-			const width =
-				level === 0
-					? at.env.measure(pieces.name, TEXT.name)
-					: labelWidth(level === 2 ? pieces : { ...pieces, share: undefined }, at.env);
-			return [node.key, x + Math.max(0, Math.min(room, width))];
-		}),
+		labelsOf(at).map(({ key, node, width }) => [
+			key,
+			{ x: node.x, y: node.y - LINE.pair / 2, width, height: LINE.pair },
+		]),
 	);
 }

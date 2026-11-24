@@ -82,9 +82,9 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		...colors,
 		negative,
 		own,
-		// A grid's own colour and its negative, the palette's first two unless it is told a
-		// slot, take the ink further than the palest and darkest of the six do.
-		deepest: deepestOn([own, negative]),
+		// A grid's own colour, and its negative when a cell below zero wears it, take the ink as
+		// deep as the shallowest of them can carry its words.
+		deepest: deepestOn(colors.mixed ? [own, negative] : [own]),
 		env,
 	};
 	const left = leftOut(data.rows, layout.kept);

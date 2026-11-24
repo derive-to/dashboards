@@ -1,6 +1,6 @@
 import { topAsWritten } from "../data/format";
 import { rankable } from "../data/rows";
-import { counted, noValue, summary } from "../describe";
+import { counted, summary } from "../describe";
 import type { HoverStop } from "../scene/types";
 import { type PartRow, partText, type Slice, type Whole } from "./parts-data";
 import type { Segment } from "./parts-layout";
@@ -88,6 +88,12 @@ function belowOf(whole: Whole, at: Wording): string | undefined {
 		: `Below zero, not drawn: ${below.map((part) => said(part)).join("; ")}`;
 }
 
+/** The parts with no value, by name: a missing value is not zero, so it is named as missing. */
+function missingOf(whole: Whole): string | undefined {
+	const none = whole.unseen.filter((u) => u.why === "none").map((u) => u.part.label);
+	return none.length === 0 ? undefined : `No value: ${none.join(", ")}`;
+}
+
 /** The parts of zero, which have no length. */
 function zeroOf(whole: Whole): string | undefined {
 	const zero = whole.unseen.filter((u) => u.why === "zero").map((u) => u.part.label);
@@ -117,6 +123,6 @@ export function describeParts(parts: readonly PartRow[], at: Wording & { whole: 
 		foldedOf(whole),
 		belowOf(whole, at),
 		zeroOf(whole),
-		noValue(whole.unseen.filter((u) => u.why === "none").length, "part"),
+		missingOf(whole),
 	]);
 }

@@ -4,9 +4,11 @@ import {
 	type GridData,
 	gridChart,
 	keyOf,
+	measure,
 	pairKey,
 	type Scene,
 	tableMeasure,
+	treemapChart,
 	type Value,
 } from "../src/index";
 import { numbers, roomyEnvs, settled, unfinite } from "./arbitraries";
@@ -120,10 +122,10 @@ describe("a grid chart", () => {
 
 	it("distinguishes zero from the adjacent negative value on the heat scale", () => {
 		const data = { ...TWO_BY_ONE, values: [[0], [-Number.MIN_VALUE]] };
-		const measure = { label: "Count", tick: String, text: String };
+		const count = { label: "Count", tick: String, text: String };
 		fc.assert(
 			fc.property(roomyEnvs, (env) => {
-				expect(cellsOffData(gridChart(data, { measure }, env), data)).toEqual([]);
+				expect(cellsOffData(gridChart(data, { measure: count }, env), data)).toEqual([]);
 			}),
 		);
 	});
@@ -278,6 +280,28 @@ describe("a grid chart", () => {
 						);
 					const [, deepest] = drawn([[0], [value]]);
 					expect(drawn([[value], [value]])).toEqual([deepest, deepest]);
+				},
+			),
+		);
+	});
+
+	it("shades its deepest cell as deep as its own colour goes, as a treemap's largest cell of that colour, when no cell is below zero", () => {
+		fc.assert(
+			fc.property(
+				roomyEnvs,
+				fc.integer({ min: 0, max: 5 }),
+				fc.double({ min: 1, max: 1e6, noNaN: true }),
+				(env, slot, value) => {
+					const visits = measure("Visits");
+					const grid = gridChart(
+						{ ...TWO_BY_ONE, values: [[0], [value]] },
+						{ measure: visits, slot },
+						env,
+					);
+					const tree = treemapChart([{ label: "A", value }], { measure: visits, slot }, env);
+					const deepest = (scene: Scene) =>
+						Math.max(...of(scene, "cell", "rect").map((cell) => cell.opacity ?? 1));
+					expect(deepest(grid)).toBe(deepest(tree));
 				},
 			),
 		);

@@ -115,6 +115,11 @@ export type Kind = {
 	draw: (env: Env) => Scene;
 	missing: (env: Env) => Scene;
 	empty: (env: Env) => Scene;
+	/**
+	 * What a kind names, in rows and in nothing else, when every value is missing: each thing
+	 * given and why it has no mark. A kind with none is its header alone.
+	 */
+	missingNamed?: readonly string[];
 	twins?: { draw: (env: Env) => Scene; apart: "stops" | "items"; count: number };
 	from: (values: readonly Value[], measure: Measure, env: Env) => Scene;
 };

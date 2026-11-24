@@ -1,4 +1,5 @@
 import { keyOf, pairKey } from "../data/rows";
+import { addUp } from "../data/sum";
 import type { Env, Header, Measure } from "../data/types";
 import { contentBox } from "../layout/frame";
 import { MORE_ROOM } from "../marks/more";
@@ -66,7 +67,7 @@ const inset = (box: Box): Box => ({
 function weightsOf(parts: readonly Part[], kept: number): number[] {
 	const own = parts.slice(0, kept).map((part) => part.share);
 	if (kept >= parts.length) return own;
-	return [...own, parts.slice(kept).reduce((sum, part) => sum + part.share, 0)];
+	return [...own, addUp(parts.slice(kept), (part) => part.share)];
 }
 
 /** Whether every cell is large enough to find when the first `kept` parts have cells of their own. */
@@ -116,8 +117,8 @@ function cellsOf(
 	);
 	const held = parts.slice(kept);
 	if (held.length === 0) return own;
-	const value = held.reduce((sum, part) => sum + part.value, 0);
-	const share = held.reduce((sum, part) => sum + part.share, 0);
+	const value = addUp(held, (part) => part.value);
+	const share = addUp(held, (part) => part.share);
 	const box = inset(boxes[kept] ?? at.plot);
 	return [
 		...own,

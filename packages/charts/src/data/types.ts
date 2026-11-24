@@ -73,6 +73,12 @@ export type Tint = {
 
 /** A thing that may be Other: everything a limit folded together, drawn last, in the quiet grey unless it brings a colour of its own. */
 export type Toned = Tint & {
+	/**
+	 * Whether it is Other. `true` makes it Other, and `false` keeps it a thing of its own,
+	 * whatever its name. Left out, a part of a whole (a parts chart's, a stack's) is Other when
+	 * its name is the host's own word for Other (`words.other`: "Sonstige" for a host that draws
+	 * in German, "Other" by default).
+	 */
 	other?: boolean;
 };
 

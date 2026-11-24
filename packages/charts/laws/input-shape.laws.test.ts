@@ -44,7 +44,7 @@ const x = timeBuckets("2026-01-01", { grain: "month", count: 3 });
 const series = (key: string) => ({ key, label: key, measure: visits, values: [1, 2, 3] });
 const table = { x, series: [series("a"), series("b")] };
 const rows = [
-	{ key: "a", label: "A", value: 1, from: 1, to: 2, x: 1, y: 2 },
+	{ key: "a", label: "A", value: 1, from: 1, to: 2, x: 1, y: 2, text: "one" },
 	{ key: "b", label: "B", value: 2, from: 2, to: 1, x: 2, y: 1 },
 ];
 
@@ -182,6 +182,21 @@ describe("law: every public chart function draws or refuses with the path", () =
 		expect(field(() => barChart(rows, { measure: visits }, { ...env, height: Number.NaN }))).toBe(
 			"height",
 		);
+		const texted = [{ label: "A", value: 1, text: 5 }];
+		expect(field(() => partsChart(loosely(texted), { measure: visits }, env))).toBe("rows[0].text");
+		expect(field(() => treemapChart(loosely(texted), { measure: visits }, env))).toBe(
+			"rows[0].text",
+		);
+		expect(field(() => barChart(loosely(texted), { measure: visits }, env))).toBe("rows[0].text");
+		const stacked = (texts: unknown) =>
+			stackChart(
+				loosely({ rows: [{ label: "r" }], parts: [{ label: "p" }], values: [[1]], texts }),
+				{ measure: visits },
+				env,
+			);
+		expect(field(() => stacked([[{}]]))).toBe("texts[0][0]");
+		expect(field(() => stacked([[5]]))).toBe("texts[0][0]");
+		expect(field(() => stacked([[undefined]]))).toBe("drew");
 		expect(
 			field(() =>
 				gridChart(

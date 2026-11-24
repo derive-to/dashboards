@@ -1023,7 +1023,7 @@ The small-multiples table has a row per period and a column per visible panel. H
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
-end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`.
+end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`; a chart function called on its own takes its words from `env.words` ([Parts, stacks, treemaps, flows and swarms](#parts-stacks-treemaps-flows-and-swarms) lists the newest).
 
 The charts themselves are plain functions with no React in them, for a server-rendered
 picture or a kit of your own. Data in, a scene out, `renderSvg` to draw it; `Chart` from
@@ -1080,14 +1080,97 @@ const svg = renderSvg(grid);
 cut with an ellipsis where it is wider than the cells. Both are checked as every option is: a
 value that is no text is refused with `ChartInputError`, naming the option.
 
+### Parts, stacks, treemaps, flows and swarms
+
 The parts of one whole are drawn by `partsChart` (one bar cut into segments, labelled on the
 parts, where another library would draw a pie) and `treemapChart` (cells whose areas are their
 shares, for a whole of many parts); several wholes split into the same parts by `stackChart`
-(bars by category, stacked, as shares or side by side, from `values[row][part]`); where a quantity goes, stage by stage, by `flowChart` (bars
-joined by ribbons, from `{ links, nodes }`); and every point of a spread as its own dot, piled
-where values are close and in a row per group, by `swarmChart`. Each reads its rows, points or
-links as the other kinds do, and says what it left out and why. The charts README has an
-example of each.
+(bars by category, stacked, as shares or side by side); where a quantity goes, stage by stage,
+by `flowChart` (bars joined by ribbons); and every point of a spread as its own dot, piled where
+values are close and in a row per group, by `swarmChart`. Each says what it left out and why.
+Their data, one example each:
+
+```tsx
+import {
+	flowChart,
+	measure,
+	partsChart,
+	renderSvg,
+	stackChart,
+	swarmChart,
+	tableMeasure,
+	treemapChart,
+} from "derive-dashboards/charts";
+
+const env = { width: 560, height: 240, measure: tableMeasure };
+const cancels = measure("Cancellations");
+
+// Parts and a treemap: rows, each a label (and a key, when two share a label) and a value.
+// A row may carry its own `text` for its value, and `other: true` to be drawn as Other.
+const reasons = [
+	{ label: "Too expensive", value: 1240 },
+	{ label: "Missing features", value: 590 },
+	{ label: "Switched tools", value: "410" },
+];
+renderSvg(partsChart(reasons, { measure: cancels, sort: "value" }, env));
+renderSvg(treemapChart(reasons, { measure: cancels }, env));
+
+// A stack: rows, parts, and values[row][part], the shape a query of category, part and value
+// gives; `texts[row][part]`, when given, writes a value the host's own way.
+const stack = {
+	rows: [{ label: "Starter" }, { label: "Growth" }],
+	parts: [{ label: "Kept" }, { label: "Paused" }, { label: "Left" }],
+	values: [
+		[412, 138, 590],
+		[655, null, 402],
+	],
+};
+renderSvg(stackChart(stack, { measure: measure("Sessions"), arrange: "share" }, env));
+
+// A flow: links from one node to another by key, and the nodes a host names or gives an
+// outcome. A node no entry of `nodes` names is drawn under its key, so list only the nodes you
+// rename or tone.
+const flow = {
+	links: [
+		{ from: "started", to: "kept", value: 1300 },
+		{ from: "started", to: "left", value: 2700 },
+		{ from: "kept", to: "discount", value: 700 },
+	],
+	nodes: [
+		{ key: "started", label: "Started cancel" },
+		{ key: "kept", label: "Kept", tone: "good" },
+		{ key: "left", label: "Left", tone: "bad" },
+	],
+};
+renderSvg(flowChart(flow, { measure: measure("Sessions") }, env));
+
+// A swarm: points, each a label (and a key), a value, and a group and a size when it has them.
+const accounts = [
+	{ key: "a", label: "Amber Labs", value: 92, group: "Pro", size: 4800 },
+	{ key: "d", label: "Delta Studio", value: 18, group: "Starter", size: 180 },
+	{ key: "e", label: "Ember Health", value: 55, group: "Starter", size: 900 },
+];
+renderSvg(
+	swarmChart(
+		accounts,
+		{ measure: measure("Health score"), size: measure("MRR", { currency: "USD" }), focus: ["d"] },
+		env,
+	),
+);
+```
+
+What each draws, folds and leaves out is in the [charts README](https://github.com/derive-to/dashboards/blob/main/packages/charts/README.md).
+There is no dashboard tile for these five yet: draw one in a renderer of your own with
+`<Chart draw={(env) => partsChart(rows, options, env)} />` from `derive-dashboards/charts-react`.
+
+Their words come from `env.words` with every other chart word (`ENGLISH` from
+`derive-dashboards/charts` is the default; give a whole table of your own, in your language).
+The five add: `other` (Other's name, and the name a host's own Other row is known by), `holds`
+("Other (4)"), `otherPlus` ("Other +3"), `share`, `total` ("Total 2,690"), `belowZero` (said of a
+value below zero, which has no length in a whole), `notDrawn` (the line naming what has no
+mark), and three groups: `flow` (`link`, `ofAll`, `ofSource`), `parts` (`noValue`) and `swarm`
+(`median`, `dashed`, `ungrouped`, `group`, `noValue`, `unit`, `perDot`, `fewer`, `handful`). Each
+is optional in a table written before them. The summaries stay English.
 
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a

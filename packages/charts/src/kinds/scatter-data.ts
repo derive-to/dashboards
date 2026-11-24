@@ -2,10 +2,10 @@ import { quantile } from "d3-array";
 import { drawable } from "../data/clean";
 import { keyOf, type Named } from "../data/rows";
 import type { Tint, Value, ValueIn } from "../data/types";
-import { sqrtScale } from "../scale/linear";
+import { sizedRadii } from "../scale/sized";
 
 // What a scatter's dots are before they are placed: the points that can be drawn, the groups
-// they fall into, each one's radius (its area is its size, when it has one) and which of them
+// they fall into, each one's radius (its area in proportion to its size, when it has one) and which of them
 // are named. All of it comes from the points alone, so the same points always draw the same dots.
 
 /**
@@ -47,7 +47,7 @@ export function cleaned(points: readonly ScatterPoint<ValueIn>[]): Placed[] {
 	});
 }
 
-/** The smallest a sized dot is drawn: a size of zero. */
+/** The smallest a sized dot is drawn: a size whose area would be less, zero among them. */
 const SMALLEST = 3;
 /** The plain dot's radius: every dot's when unsized, and in a sized chart a dot's with no size. */
 export const DOT = 4;
@@ -56,8 +56,6 @@ export const DOT = 4;
  * any less and every dot looks the same, and the chart would claim a size it does not show.
  */
 const TOLD_APART = 2;
-/** Sizes above this share of all sizes are drawn as large as the largest allowed. */
-const CAP = 0.95;
 /** The most dots named when the chart picks which to name. */
 const NOTABLE = 8;
 
@@ -93,19 +91,21 @@ export const sizesShow = (points: readonly Placed[], biggest: number) =>
 	biggest >= TOLD_APART * SMALLEST && points.some((p) => p.size !== undefined);
 
 /**
- * Each point's radius. With sizes, a dot's area is its value: the smallest radius at zero up to
- * the widest allowed at the 95th percentile of the sizes, so one huge value does not shrink every
- * other dot; a point with no size is the plain dot, drawn hollow (`sizeless`), never the
- * smallest size. Without sizes, every dot is the plain dot.
+ * Each point's radius. With sizes, a dot's area is in proportion to its size, the widest allowed
+ * at the 95th percentile of the sizes and past it, so one huge value does not shrink every other
+ * dot, and never less than the smallest radius (`sizedRadii`); a point with no size is the
+ * plain dot, drawn hollow (`sizeless`), never the smallest size. Without sizes, every dot is the
+ * plain dot.
  */
 export function radiiOf(
 	points: readonly Placed[],
 	at: { sized: boolean; biggest: number },
 ): number[] {
 	if (!at.sized) return points.map(() => DOT);
-	const sizes = points.flatMap((p) => sizeOf(p) ?? []).toSorted((a, b) => a - b);
-	const cap = quantile(sizes, CAP) ?? 0;
-	const scale = sqrtScale([0, cap > 0 ? cap : 1], [SMALLEST, at.biggest]);
+	const scale = sizedRadii(
+		points.flatMap((p) => sizeOf(p) ?? []),
+		{ least: SMALLEST, most: at.biggest },
+	);
 	return points.map((p) => {
 		const size = sizeOf(p);
 		return size === undefined ? DOT : scale(size);

@@ -77,8 +77,16 @@ const rooted =
 		check(value, field);
 	};
 
+/** A check of a value that may be left out: none passes, anything else is checked. */
+const maybe =
+	(check: Check): Check =>
+	(value, field) => {
+		if (value !== undefined) check(value, field);
+	};
+
 const TINT = { slot: NUMBER, color: TEXT, other: FLAG };
-const NAMED = shape({ label: TEXT }, { key: TEXT, ...TINT });
+// A named thing's own text for its value, when the host writes it its own way.
+const NAMED = shape({ label: TEXT }, { key: TEXT, text: TEXT, ...TINT });
 const MEASURE = shape(
 	{ label: TEXT, tick: FUNCTION, text: FUNCTION },
 	{
@@ -116,9 +124,7 @@ const SHAPES = {
 	values: listOf(ANY),
 	table: rooted(TABLE, "table"),
 	// A stat's course, which it may be given none of.
-	course: (value, field) => {
-		if (value !== undefined) rooted(TABLE, "course")(value, field);
-	},
+	course: maybe(rooted(TABLE, "course")),
 	grid: rooted(
 		shape({ rows: listOf(NAMED), columns: listOf(NAMED), values: listOf(listOf(ANY)) }),
 		"grid",
@@ -127,7 +133,7 @@ const SHAPES = {
 	stack: rooted(
 		shape(
 			{ rows: listOf(NAMED), parts: listOf(NAMED), values: listOf(listOf(ANY)) },
-			{ texts: listOf(listOf(ANY)) },
+			{ texts: listOf(listOf(maybe(TEXT))) },
 		),
 		"stack",
 	),
@@ -242,7 +248,8 @@ export const finiteOrNone = (value: number): Value => (Number.isFinite(value) ? 
  * Decimal text as a driver sends a numeric ("412", "31900.50"): its plain digits, by core's one
  * reader of them, as the dashboards read a driver's text; none for a number or other text.
  */
-const digitsOf = (value: unknown) => (typeof value === "string" ? cellDigits(value) : undefined);
+export const digitsOf = (value: unknown) =>
+	typeof value === "string" ? cellDigits(value) : undefined;
 
 /** Why a value that is not a finite number is refused, by what it is. */
 const refusal = (value: unknown) =>

@@ -153,7 +153,7 @@ export const swarm: Section = {
 		},
 		{
 			title: "Sized, and coloured by row",
-			note: "A dot's area is the account's MRR. Each plan wears its own colour because it was asked to; the names at the left still say which is which.",
+			note: "A dot's area is in proportion to the account's MRR, between a least and a most size: the smallest accounts are drawn at the least, so a pointer can still find them. Each plan wears its own colour because it was asked to; the names at the left still say which is which.",
 			span: 5,
 			height: 360,
 			draw: (env) =>
@@ -171,7 +171,7 @@ export const swarm: Section = {
 		},
 		{
 			title: "Focus on a few",
-			note: "The accounts in focus keep the colour and their names; every other is grey context.",
+			note: "The accounts in focus keep the colour and a dot of their own; each is named where its name fits beside its dot, and the tooltip and the summary name every one. Every other is grey context.",
 			span: 6,
 			height: 220,
 			draw: (env) =>

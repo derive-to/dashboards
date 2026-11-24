@@ -1,5 +1,6 @@
 import { type Percent, topAsWritten } from "../data/format";
 import { pairKey } from "../data/rows";
+import { addUp } from "../data/sum";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
 import { counted, noValue, shownOf, summary } from "../describe";
@@ -35,7 +36,7 @@ function heldItems(cell: Cell, at: TreemapAt): Omit<HoverItem, "color" | "x" | "
 	}));
 	const rest = cell.held.slice(HELD);
 	if (rest.length === 0) return named;
-	const sum = rest.reduce((all, part) => all + part.value, 0);
+	const sum = addUp(rest, (part) => part.value);
 	return [
 		...named,
 		{ key: pairKey("held", "more"), label: at.words.more(rest.length), value: measure.text(sum) },
@@ -102,8 +103,8 @@ function halfOf(parts: readonly Part[], at: Wording): string | undefined {
 /** "Other: 16 parts, 1,240, 3.1%: Billing, Setup, Docs, Speed and 12 more"; nothing when none were folded. */
 function otherOf(folded: readonly Part[], at: Wording): string | undefined {
 	if (folded.length === 0) return undefined;
-	const value = folded.reduce((sum, part) => sum + part.value, 0);
-	const share = folded.reduce((sum, part) => sum + part.share, 0);
+	const value = addUp(folded, (part) => part.value);
+	const share = addUp(folded, (part) => part.share);
 	const names = listed(folded.map((part) => part.label));
 	return `Other: ${counted(folded.length, "part")}, ${at.measure.text(value)}, ${at.percent(share)}: ${names}`;
 }

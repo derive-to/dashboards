@@ -1,3 +1,6 @@
+import { digitsSum } from "../data/digits";
+import { shareOf } from "../data/shares";
+import { addUp } from "../data/sum";
 import { byText } from "./flow-check";
 import type { Cleaned, FlowNode, FlowTone, Path } from "./flow-data";
 
@@ -5,7 +8,8 @@ import type { Cleaned, FlowNode, FlowTone, Path } from "./flow-data";
 // into, so every path runs left to right; each node's throughput is the larger of what flows
 // in and what flows out. Worked out once from the paths drawn, before any room is known, so the
 // summary and the picture read the same numbers. Sizes are values over the largest path's, so a
-// flow of tiny numbers lays out as well as one of huge ones.
+// flow of tiny numbers lays out as well as one of huge ones; a share is of values where a number
+// holds them, as a reader works it out (`shareBy`).
 
 /** A path with its size: its value over the largest path's. */
 export type SizedPath = Path & { size: number };
@@ -18,9 +22,12 @@ export type GraphNode = {
 	/** Its throughput: the larger of what flows in and what flows out, and that as a size. */
 	value: number;
 	size: number;
-	/** What flows in and out, as sizes. */
+	/** Its throughput's digits, added exactly, when every path of that side has them. */
+	digits?: string | undefined;
+	/** What flows in and out, as sizes, and as values. */
 	into: number;
 	out: number;
+	flowed: { into: number; out: number };
 	stage: number;
 	/** Its place in the host's list of nodes, for a tie; after every listed node when it is not listed. */
 	listed: number;
@@ -28,12 +35,24 @@ export type GraphNode = {
 	holds?: number;
 };
 
-/** The graph: its nodes, its paths, how many stages, and the whole of the first stage. */
-export type Graph = { nodes: GraphNode[]; paths: SizedPath[]; stages: number; total: number };
+/**
+ * The graph: its nodes, its paths, how many stages, and the whole of the first stage as a size,
+ * which every share is of: sizes, not values, so values whose sum is past what a number holds
+ * still share it truly.
+ */
+export type Graph = { nodes: GraphNode[]; paths: SizedPath[]; stages: number; whole: Amount };
 
-/** The sum of some numbers, smallest first, so it is the same in whatever order they came. */
-export const sumOf = (values: readonly number[]) =>
-	values.toSorted((a, b) => a - b).reduce((sum, value) => sum + value, 0);
+/** An amount as a value and as a size: what a share is worked out from. */
+export type Amount = { value: number; size: number };
+
+/**
+ * A part's share of a whole: of their values, as a reader works it out, when a number holds the
+ * whole's value; else of their sizes, which never pass what a number holds.
+ */
+export const shareBy = (part: Amount, whole: Amount) =>
+	Number.isFinite(whole.value)
+		? shareOf([whole.value])(part.value)
+		: shareOf([whole.size])(part.size);
 
 /** Each node's stage: its longest path from a node nothing flows into. */
 function stagesOf(keys: readonly string[], paths: readonly Path[]): Map<string, number> {
@@ -60,7 +79,14 @@ function flowsOf(paths: readonly SizedPath[]) {
 		new Map(
 			[...Map.groupBy(paths, (path) => path[side]).entries()].map(([key, list]) => [
 				key,
-				sumOf(list.map((path) => path[of])),
+				addUp(list, (path) => path[of]),
+			]),
+		);
+	const digits = (side: "from" | "to") =>
+		new Map(
+			[...Map.groupBy(paths, (path) => path[side]).entries()].map(([key, list]) => [
+				key,
+				digitsSum(list.map((path) => path.digits)),
 			]),
 		);
 	return {
@@ -68,6 +94,8 @@ function flowsOf(paths: readonly SizedPath[]) {
 		out: sums("from", "value"),
 		intoSize: sums("to", "size"),
 		outSize: sums("from", "size"),
+		intoDigits: digits("to"),
+		outDigits: digits("from"),
 	};
 }
 
@@ -75,11 +103,15 @@ function flowsOf(paths: readonly SizedPath[]) {
 function throughOf(key: string, flows: ReturnType<typeof flowsOf>) {
 	const into = flows.intoSize.get(key) ?? 0;
 	const out = flows.outSize.get(key) ?? 0;
+	const inward = flows.into.get(key) ?? 0;
+	const outward = flows.out.get(key) ?? 0;
 	return {
-		value: Math.max(flows.into.get(key) ?? 0, flows.out.get(key) ?? 0),
+		value: Math.max(inward, outward),
+		digits: (inward >= outward ? flows.intoDigits : flows.outDigits).get(key),
 		size: Math.max(into, out),
 		into,
 		out,
+		flowed: { into: inward, out: outward },
 	};
 }
 
@@ -102,7 +134,11 @@ export function graphOf(data: Cleaned, named: readonly FlowNode[] = []): Graph {
 			listed: given?.i ?? named.length,
 		};
 	});
-	const first = nodes.filter((node) => node.stage === 0).map((node) => node.value);
+	const first = nodes.filter((node) => node.stage === 0);
 	const stages = nodes.length === 0 ? 0 : Math.max(...nodes.map((node) => node.stage)) + 1;
-	return { nodes, paths, stages, total: sumOf(first) };
+	const whole = {
+		value: addUp(first, (node) => node.value),
+		size: addUp(first, (node) => node.size),
+	};
+	return { nodes, paths, stages, whole };
 }

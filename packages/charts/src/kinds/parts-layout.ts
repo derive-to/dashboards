@@ -3,7 +3,7 @@ import { aroundHeight, contentBox, LEAST_PLOT } from "../layout/frame";
 import type { Box } from "../scene/types";
 import { MARK } from "../theme";
 import type { Slice, Whole } from "./parts-data";
-import { type Leader, leadersOf } from "./parts-leaders";
+import { type Leader, leadersMeet, leadersOf } from "./parts-leaders";
 import {
 	columnsFor,
 	cut,
@@ -19,7 +19,7 @@ import {
 	UNDER,
 	wantsIn,
 } from "./parts-plans";
-import { ROW_LINE, type Says, type Table, tableOf, totalOf } from "./parts-table";
+import { ROW_LINE, type Says, type Table, type TableRow, tableOf, totalOf } from "./parts-table";
 import { LABEL_REACH, type Label, labelOf } from "./parts-text";
 
 // Where a parts chart's marks go. The bar runs the plot's whole width, each segment as long as
@@ -77,12 +77,45 @@ function segmentsOf(slices: readonly Slice[], box: Box): Segment[] {
 	});
 }
 
-/** Where a parts chart's marks go, by the first plan that fits its box. */
+/**
+ * With no part above zero there is no bar: every part given is named in a row from the top of
+ * the box, each saying why it has no segment, as many as fit and the rest on one line.
+ */
+function rowsAlone(from: From, header: Header): PartsLayout {
+	const { box } = from;
+	const rows = from.whole.unseen.map((u): TableRow => ({ unseen: u }));
+	const columns = columnsFor(rows, from);
+	const under = { box, says: from.says, env: from.env, whole: from.whole };
+	const table = tableOf(rows, { ...under, columns, y: box.y });
+	const across = columns !== undefined && box.width >= LEAST_PLOT;
+	return {
+		plot: { x: box.x, y: box.y, width: Math.max(1, box.width), height: ROW_LINE },
+		segments: [],
+		labels: [],
+		table,
+		total: undefined,
+		natural: across ? aroundHeight(header) + rows.length * ROW_LINE : 0,
+		across,
+		roomy: across && box.height >= ROW_LINE,
+	};
+}
+
+/** Where a parts chart's marks go: by the first plan that fits its box, or rows alone with no bar. */
 export function layoutOf(whole: Whole, at: { header: Header; env: Env; says: Says }): PartsLayout {
 	const box = contentBox(at.env, at.header);
 	const segments = segmentsOf(whole.slices, box);
 	const from: From = { whole, segments, box, env: at.env, says: at.says };
-	const plans = plansOf(from);
+	return segments.length === 0 && whole.unseen.length > 0
+		? rowsAlone(from, at.header)
+		: barOf(from, at.header);
+}
+
+/** Where a bar and its labels go, by the first plan that fits the box. */
+function barOf(from: From, header: Header): PartsLayout {
+	const { whole, segments, box } = from;
+	// A plan whose leaders would touch is never drawn: the chart falls back to the next, as
+	// when labels do not fit.
+	const plans = plansOf(from).filter((plan) => !leadersMeet(placesOf(plan, from).leaders));
 	const height = (plan: Plan) => heightOf(plan, wantsIn(from, plan.form));
 	const best = plans[0];
 	const chosen =
@@ -90,7 +123,7 @@ export function layoutOf(whole: Whole, at: { header: Header; env: Env; says: Say
 		plans.find((p) => height(p) - cut(p) <= box.height);
 	// A box sized to the chart has room for the total under the bar too, when it is the whole.
 	const totalled = whole.complete && best?.rows.length === 0 ? UNDER + ROW_LINE : 0;
-	const natural = best === undefined ? 0 : aroundHeight(at.header) + height(best) + totalled;
+	const natural = best === undefined ? 0 : aroundHeight(header) + height(best) + totalled;
 	const across = segments.length > 0 && box.width >= LEAST_PLOT && best !== undefined;
 	const roomy = across && chosen !== undefined;
 	return drawnBy(chosen ?? { form: "short", spots: [], rows: [] }, from, {
@@ -100,6 +133,18 @@ export function layoutOf(whole: Whole, at: { header: Header; env: Env; says: Say
 	});
 }
 
+/** Where a plan sets its lines of labels and its bar, and the leaders it draws. */
+function placesOf(plan: Plan, from: From) {
+	const { box } = from;
+	const wants = wantsIn(from, plan.form);
+	const { lines, gap } = linesOf(plan, wants);
+	const half = LABEL_REACH;
+	const centre = (line: 0 | 1) => box.y + LABEL_LINE / 2 + (lines - 1 - line) * (LABEL_LINE + LEAD);
+	const top = box.y + (lines === 0 ? 0 : lines * LABEL_LINE + (lines === 2 ? LEAD : 0) + gap);
+	const band = (line: 0 | 1) => (line === 0 ? top : centre(0) - half - 2);
+	return { top, centre, leaders: leadersOf(wants, plan.spots, { top, centre, half, band }) };
+}
+
 /** The layout a plan draws. */
 function drawnBy(
 	plan: Plan,
@@ -107,13 +152,7 @@ function drawnBy(
 	at: { natural: number; across: boolean; roomy: boolean },
 ): PartsLayout {
 	const { box, segments } = from;
-	const wants = wantsIn(from, plan.form);
-	const { lines, gap } = linesOf(plan, wants);
-	const half = LABEL_REACH;
-	const centre = (line: 0 | 1) => box.y + LABEL_LINE / 2 + (lines - 1 - line) * (LABEL_LINE + LEAD);
-	const top = box.y + (lines === 0 ? 0 : lines * LABEL_LINE + (lines === 2 ? LEAD : 0) + gap);
-	const band = (line: 0 | 1) => (line === 0 ? top : centre(0) - half - 2);
-	const leaders = leadersOf(wants, plan.spots, { top, centre, half, band });
+	const { top, centre, leaders } = placesOf(plan, from);
 	const labels = segments.flatMap((s, i): Placed[] => {
 		const spot = plan.spots[i];
 		if (spot === undefined) return [];

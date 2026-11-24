@@ -1,8 +1,8 @@
 import type { Box, Hover, HoverItem, HoverStop } from "./types";
 
-// What a pointer finds: which stop, and which of that stop's values. A stop whose band holds the
-// pointer is found first, then one whose outline (a ribbon) or dot (a swarm's) does, then the
-// nearest by its centre (along x, along y, or in both, as the scene says its stops lie); among
+// What a pointer finds: which stop, and which of that stop's values. A stop whose band (or one of
+// its boxes) holds the pointer is found first, then one whose outline (a ribbon) or dot (a
+// swarm's) does, then the nearest by its centre (along x, along y, or in both, as the scene says its stops lie); among
 // several that hold the pointer, the nearest of them. So a pointer inside a large cell finds
 // that cell, not a small neighbour whose centre is nearer. Where bands are a stop's own slice of
 // the plot, centred on it and none wider than the room between two centres (columns, rows,
@@ -86,11 +86,15 @@ export function outlineHolds(
 }
 
 /**
- * The stops a point is inside: those whose band holds it, else those whose outline or whose dot
+ * The stops a point is inside: those whose band or one of whose boxes holds it, else those whose outline or whose dot
  * (its radius round its place) does, else every stop.
  */
 export function stopsHolding(stops: readonly HoverStop[], x: number, y: number) {
-	const banded = stops.filter((stop) => stop.band !== undefined && boxHolds(stop.band, x, y));
+	const banded = stops.filter(
+		(stop) =>
+			(stop.band !== undefined && boxHolds(stop.band, x, y)) ||
+			(stop.boxes ?? []).some((box) => boxHolds(box, x, y)),
+	);
 	if (banded.length > 0) return banded;
 	const shaped = stops.filter(
 		(stop) =>

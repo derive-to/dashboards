@@ -1,4 +1,5 @@
 import { isOther, keyOf, otherLast, pairKey } from "../data/rows";
+import { addUp } from "../data/sum";
 import type { Toned } from "../data/types";
 import type { AllWords } from "../data/words";
 import { PALETTE } from "../theme";
@@ -22,13 +23,10 @@ export type Column = {
 	holds: readonly StackPart[];
 };
 
-/** The sum of some values. */
-export const sumOf = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0);
-
 /** How large a part is over all rows: its values above zero added up, or the size of each for a measure that does not add up. */
 function sizeOf(data: StackData, part: number, adds: boolean): number {
 	const each = data.values.map((row) => row[part] ?? null).filter((v) => v !== null);
-	return sumOf(each.map((v) => (adds ? Math.max(0, v) : Math.abs(v))));
+	return addUp(each, (v) => (adds ? Math.max(0, v) : Math.abs(v)));
 }
 
 /**

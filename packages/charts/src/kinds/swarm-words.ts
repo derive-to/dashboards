@@ -1,3 +1,4 @@
+import { exactText } from "../data/digits";
 import { topAsWritten } from "../data/format";
 import type { Measure } from "../data/types";
 import { counted, focusSaid, noValue, shownOf, summary } from "../describe";
@@ -27,6 +28,8 @@ export type Wording = {
 /** What a swarm's summary speaks of: the points that can be drawn, how many were given, its rows, and how many points a dot stands for. */
 export type Swarmed = {
 	all: readonly Placed[];
+	/** The points given with no value, by key and name. */
+	unplaced: readonly { key: string; label: string }[];
 	given: number;
 	rows: number;
 	grouped: boolean;
@@ -41,7 +44,8 @@ function endSaid(all: readonly Placed[], way: 1 | -1, measure: Measure): string 
 		(v) => measure.text(way * v),
 	);
 	const what = way > 0 ? "Highest" : "Lowest";
-	return top === undefined ? undefined : `${what}: ${top.label}, ${measure.text(top.value)}`;
+	if (top === undefined) return undefined;
+	return `${what}: ${top.label}, ${exactText(top.value, top.digits.value, measure)}`;
 }
 
 /** Each row's median, when the picture draws its line and does not name it: "Medians: Billing 3.2h, Platform 14.0h". */
@@ -62,7 +66,11 @@ export function describeSwarm(data: Swarmed, at: Wording & { shown: number }): s
 	const drawn = at.shown > 0;
 	const sized = drawn ? at.size : undefined;
 	const keys = new Set(at.focus ?? []);
-	const focused = all.filter((p) => keys.has(p.key)).map((p) => p.label);
+	// Every point in focus is named, one with no value too, which has no dot to show it.
+	const focused = [
+		...all.filter((p) => keys.has(p.key)).map((p) => p.label),
+		...data.unplaced.filter((p) => keys.has(p.key)).map((p) => `${p.label} (no value)`),
+	];
 	return summary(
 		[
 			`Swarm of ${measure.label}`,
@@ -92,8 +100,9 @@ const titleOf = (one: SwarmDot, at: Pick<SwarmAt, "words" | "unit">) =>
 
 /** What a dot's value is written as: its point's value, or a handful's lowest to highest. */
 function writtenOf(one: SwarmDot, measure: Measure, words: SwarmAt["words"]): string {
-	const low = measure.text(one.first.value);
-	const high = measure.text(one.points.at(-1)?.value ?? one.first.value);
+	const last = one.points.at(-1) ?? one.first;
+	const low = exactText(one.first.value, one.first.digits.value, measure);
+	const high = exactText(last.value, last.digits.value, measure);
 	return one.points.length === 1 || low === high ? low : words.histogram.range(low, high);
 }
 
@@ -121,7 +130,7 @@ export function stopOf(one: SwarmDot, at: SwarmAt & { size: Measure | undefined 
 		item(alone ? "value" : "range", at.measure.label, writtenOf(one, at.measure, at.words)),
 		...(at.size === undefined || first.size === undefined || !alone
 			? []
-			: [item("size", at.size.label, at.size.text(first.size))]),
+			: [item("size", at.size.label, exactText(first.size, first.digits.size, at.size))]),
 		...(at.layout.grouped && row !== undefined
 			? [item("group", at.words.swarm.group, row.label)]
 			: []),
