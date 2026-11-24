@@ -129,6 +129,12 @@ describe("a share of a whole", () => {
 			{
 				examples: [
 					[[9, 15], 1, { width: 640, height: 320, measure: tableMeasure, locale: "en-US" }],
+					// 62,130 of 165,680 is 0.375 too, with values so large their sum is past a number.
+					[
+						[58209, 62130, 45341],
+						1e303,
+						{ width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
+					],
 				],
 			},
 		);

@@ -40,7 +40,7 @@ export type SwarmRow = {
 };
 
 /** Two texts in a fixed order that does not hang on the reader's locale. */
-const textOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export const textOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Two points' digits in a fixed order: one value written two ways ("1.5", "1.50") still places alike. */
 const digitsOrder = (a: Placed["digits"], b: Placed["digits"]) =>

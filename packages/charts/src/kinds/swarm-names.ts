@@ -1,4 +1,4 @@
-import type { Measure } from "../data/types";
+import type { Env, Measure } from "../data/types";
 import type { Circle } from "../layout/boxes";
 import { type PlacedLabel, placeLabels } from "../layout/place-labels";
 import { dotReach } from "../marks/dot";
@@ -9,6 +9,7 @@ import { fitted, type TextMeasurer } from "../text/measure";
 import { MARK, TEXT } from "../theme";
 import { LANE } from "./swarm-bands";
 import { endsOf, type Placed, type SwarmRow } from "./swarm-data";
+import type { SwarmLayout } from "./swarm-layout";
 import { lifted } from "./swarm-leaders";
 import { colorOf, type SwarmAt } from "./swarm-marks";
 import type { SwarmDot } from "./swarm-place";
@@ -38,7 +39,8 @@ const clearOf = (one: SwarmDot): Circle => ({
 });
 
 /** The dots of a row drawn, by its slot. */
-const dotsIn = (slot: number, at: SwarmAt) => at.layout.dots.filter((one) => one.slot === slot);
+const dotsIn = (slot: number, at: { layout: Pick<SwarmLayout, "dots"> }) =>
+	at.layout.dots.filter((one) => one.slot === slot);
 
 /** The rows that have a median line: three points or more. */
 export const withMedian = (rows: readonly SwarmRow[]) =>
@@ -94,12 +96,20 @@ export function mediansWritable(
 	);
 }
 
+/** What the medians are written from: the rows, their piles, lanes and dots, and the words. */
+export type MedianAt = {
+	layout: Pick<SwarmLayout, "kept" | "piles" | "lane" | "axis" | "x" | "dots">;
+	env: Pick<Env, "measure">;
+	measure: Measure;
+	words: { swarm: { median: string } };
+};
+
 /**
  * Each row's median line through its pile, named in its lane where its words are clear of every
  * dot and of each other. With no lanes, or when any row's words find no place, no row's median
  * is named: the summary says each instead.
  */
-export function medianNotes(at: SwarmAt): Marked {
+export function medianNotes(at: MedianAt): Marked {
 	const { layout, env } = at;
 	const all: Marked = { lines: [], names: [], taken: [] };
 	const medians = { ...layout, measure: at.measure, label: at.words.swarm.median };

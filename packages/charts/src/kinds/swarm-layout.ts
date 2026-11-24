@@ -9,7 +9,7 @@ import { LINE, SPACE, TEXT } from "../theme";
 import { namesWidth, type RowFrame } from "./row-chart";
 import { type Band, BETWEEN, LANE, LEAST_ROW } from "./swarm-bands";
 import { grouped, type Placed, rowsOf, type SwarmRow } from "./swarm-data";
-import { mediansWritable } from "./swarm-names";
+import { medianNotes, mediansWritable } from "./swarm-names";
 import { dotsOf, type SwarmDot, widestRadius } from "./swarm-place";
 
 // Where a swarm goes. Its rows lie one under another, each a lane for the median's words over
@@ -30,6 +30,8 @@ export type SwarmRule = Header & {
 	size?: Measure | undefined;
 	focus: ReadonlySet<string> | undefined;
 	ends: boolean;
+	/** False when the rows keep no lane for the median's words, whatever room there is. */
+	lanes?: boolean;
 };
 
 export type SwarmLayout = {
@@ -137,11 +139,15 @@ function roomOf(
 		{ kept, axis: at.axis, x: at.x, measure: at.rule.measure, label: at.median },
 		{ plot: at.plot, measure: at.env.measure },
 	);
-	return { top: at.plot.y, height: at.height, lane: writable ? LANE : 0 };
+	return {
+		top: at.plot.y,
+		height: at.height,
+		lane: writable && at.rule.lanes !== false ? LANE : 0,
+	};
 }
 
-/** Where a swarm's rows, axis and dots go. */
-export function layoutOf(
+/** Where a swarm's rows, axis and dots go, with lanes over the rows or none, as the rule says. */
+function laidOut(
 	all: readonly Placed[],
 	rule: SwarmRule,
 	at: { ungrouped: string; median: string; env: Env },
@@ -202,4 +208,23 @@ export function layoutOf(
 		footY: bottom + X_ROOM + 1,
 		moreY: bottom + BELOW + MORE_ROOM / 2,
 	};
+}
+
+/**
+ * Where a swarm's rows, axis and dots go. Its rows keep a lane for the median's words when every
+ * row's can be written across; when, with the dots piled, no name finds a place clear of them,
+ * the lanes are given up and the rows take their room, so no lane is kept for no words.
+ */
+export function layoutOf(
+	all: readonly Placed[],
+	rule: SwarmRule,
+	at: { ungrouped: string; median: string; env: Env },
+): SwarmLayout {
+	const layout = laidOut(all, rule, at);
+	if (layout.lane === 0) return layout;
+	const words = { swarm: { median: at.median } };
+	const notes = medianNotes({ layout, env: at.env, measure: rule.measure, words });
+	return notes.lines.length > 0 && notes.names.length === 0
+		? laidOut(all, { ...rule, lanes: false }, at)
+		: layout;
 }

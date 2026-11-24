@@ -131,15 +131,21 @@ function toppedOff(ticks: readonly number[], high: number): readonly number[] {
  * An axis that ends where its values do at its foot and on a round number at its top, naming
  * the round numbers between: for a plot too
  * short for round ends that would not stretch the span. It takes the fewest round numbers that
- * are at least two, though that be one more than the plot has room to write: where numbers
- * are written, one with no room is left out and its hairline stays.
+ * are at least two and fit the plot; only where none fits, the fewest, though that be more than
+ * the plot has room to write: where numbers are written, one with no room is left out and its
+ * hairline stays.
  */
 function ownEnds(low: number, high: number, count: number): ValueAxis {
 	let first: ValueAxis | undefined;
 	for (let ask = 1; ask <= count + SPARE; ask++) {
 		const ticks = stepped(low, high, ask);
 		if (ticks.length < 2) continue;
-		const topped = [ticks, everyOther(ticks)].map((some) => toppedOff(some, high));
+		// Every other tick is tried before and after the top is added: 20K to 60K topped to 80K
+		// and then halved is 40K and 80K, where halved first it was 40K alone.
+		const topped = [
+			...[ticks, everyOther(ticks)].map((some) => toppedOff(some, high)),
+			toppedOff(everyOther(toppedOff(ticks, high)), high),
+		];
 		const keeps = (some: readonly number[]) => {
 			const top = some.at(-1) ?? high;
 			// Topped off, an axis that left zero out does not reach back to it.

@@ -4,7 +4,7 @@ import type { Measure } from "../data/types";
 import { counted, focusSaid, noValue, shownOf, summary } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverItem, HoverStop } from "../scene/types";
-import { medianAll, type Placed, type SwarmRow } from "./swarm-data";
+import { medianAll, type Placed, type SwarmRow, textOrder } from "./swarm-data";
 import { colorOf, type SwarmAt } from "./swarm-marks";
 import type { SwarmDot } from "./swarm-place";
 
@@ -66,10 +66,14 @@ export function describeSwarm(data: Swarmed, at: Wording & { shown: number }): s
 	const drawn = at.shown > 0;
 	const sized = drawn ? at.size : undefined;
 	const keys = new Set(at.focus ?? []);
-	// Every point in focus is named, one with no value too, which has no dot to show it.
+	// Every point in focus is named, one with no value too, which has no dot to show it, those
+	// in the order of their keys, so the points in any order say the same.
 	const focused = [
 		...all.filter((p) => keys.has(p.key)).map((p) => p.label),
-		...data.unplaced.filter((p) => keys.has(p.key)).map((p) => `${p.label} (no value)`),
+		...data.unplaced
+			.filter((p) => keys.has(p.key))
+			.toSorted((a, b) => textOrder(a.key, b.key) || textOrder(a.label, b.label))
+			.map((p) => `${p.label} (no value)`),
 	];
 	return summary(
 		[

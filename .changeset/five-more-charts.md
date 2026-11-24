@@ -17,3 +17,5 @@ A pointer inside a stop's band now finds that stop even where another stop's cen
 A point's `group` that is not text, a row's `text` that is not text (in a bar, funnel, parts or treemap chart), a stack's `texts` entry that is not text, a swarm `focus` key no point has, and a measure's `exact` that is not a function, are refused with a `ChartInputError` at their path.
 
 A scatter's sized dots now have areas in proportion to their sizes, between a least and a most radius, as a swarm's do; before, the least radius was added to every dot, so small sizes were drawn too large. A heat grid with no cell below zero shades as deep as its own colour allows. A row whose name is the host's word for Other is no longer taken as Other when it says `other: false`.
+
+A value axis given room for few steps keeps to that room where an axis ending on a tick fits it: 15,001 and 60,001 with room for two steps read 40,000 and 80,000, where four ticks were drawn before.

@@ -43,16 +43,24 @@ export type GraphNode = {
 export type Graph = { nodes: GraphNode[]; paths: SizedPath[]; stages: number; whole: Amount };
 
 /** An amount as a value and as a size: what a share is worked out from. */
-export type Amount = { value: number; size: number };
+export type Amount = {
+	value: number;
+	size: number;
+	/** The values it adds up, when they are known: a share of it is then worked out from them. */
+	of?: readonly number[];
+};
 
 /**
  * A part's share of a whole: of their values, as a reader works it out, when a number holds the
  * whole's value; else of their sizes, which never pass what a number holds.
  */
-export const shareBy = (part: Amount, whole: Amount) =>
-	Number.isFinite(whole.value)
+export function shareBy(part: Amount, whole: Amount): number | null {
+	if (!Number.isFinite(part.value)) return shareOf([whole.size])(part.size);
+	if (whole.of !== undefined) return shareOf(whole.of)(part.value);
+	return Number.isFinite(whole.value)
 		? shareOf([whole.value])(part.value)
 		: shareOf([whole.size])(part.size);
+}
 
 /** Each node's stage: its longest path from a node nothing flows into. */
 function stagesOf(keys: readonly string[], paths: readonly Path[]): Map<string, number> {
@@ -136,9 +144,11 @@ export function graphOf(data: Cleaned, named: readonly FlowNode[] = []): Graph {
 	});
 	const first = nodes.filter((node) => node.stage === 0);
 	const stages = nodes.length === 0 ? 0 : Math.max(...nodes.map((node) => node.stage)) + 1;
+	const starts = new Set(first.map((node) => node.key));
 	const whole = {
 		value: addUp(first, (node) => node.value),
 		size: addUp(first, (node) => node.size),
+		of: paths.filter((path) => starts.has(path.from)).map((path) => path.value),
 	};
 	return { nodes, paths, stages, whole };
 }

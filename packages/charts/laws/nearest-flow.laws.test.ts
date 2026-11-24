@@ -7,6 +7,7 @@ import {
 	measure,
 	nearestStop,
 	type Scene,
+	tableMeasure,
 	type Value,
 } from "../src/index";
 import { roomyEnvs } from "./arbitraries";
@@ -47,9 +48,12 @@ const within = fc.array(
 	{ minLength: 1, maxLength: 4 },
 );
 
-/** Whether a box holds a point, inside its edges. */
+/** How near a box's edge a point may be and still be on it: a millionth of a pixel, the house's rule. */
+const EDGE = 1e-6;
+
+/** Whether a box holds a point, its edges included to a millionth of a pixel, as a band does. */
 const inside = (box: Bounds, x: number, y: number) =>
-	x > box.left && x < box.right && y > box.top && y < box.bottom;
+	x >= box.left - EDGE && x <= box.right + EDGE && y >= box.top - EDGE && y <= box.bottom + EDGE;
 
 /** How much taller than its size a line of a label is, as a browser finds a text: 3 pixels. */
 const LEADING = 3;
@@ -141,6 +145,15 @@ describe("a pointer on a flow", () => {
 			fc.property(fc.oneof(fannedOut, fannedIn), roomyEnvs, (links, env) => {
 				expect(ribbonsMissed(draw(links, env), env)).toEqual([]);
 			}),
+			// Found by a fresh seed: a pointer on the top edge of the start's label, a ribbon under it.
+			{
+				examples: [
+					[
+						[1262, 515, 1179].map((value, i) => ({ from: "start", to: `end ${String(i)}`, value })),
+						{ width: 240, height: 275, measure: tableMeasure, locale: "en-US" },
+					],
+				],
+			},
 		);
 	});
 

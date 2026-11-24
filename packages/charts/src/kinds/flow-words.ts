@@ -62,6 +62,7 @@ function parentItem(node: Placed, at: NodeAt): HoverItem[] {
 	const whole = {
 		value: addUp(parents, (parent) => parent.value),
 		size: addUp(parents, (parent) => parent.size),
+		of: parents.map((parent) => parent.value),
 	};
 	const into = { value: node.flowed.into, size: node.into };
 	const value = shareText(into, whole, percent);
@@ -115,14 +116,18 @@ function nodeStop(node: Placed, at: NodeAt): HoverStop {
 }
 
 /** What a pointer finds on a ribbon: how much went that way, and its share of the node it left. */
-function ribbonStop(ribbon: Ribbon, at: FlowAt): HoverStop {
+function ribbonStop(
+	ribbon: Ribbon,
+	at: FlowAt & { outs: ReadonlyMap<string, Ribbon[]> },
+): HoverStop {
 	const { measure, percent } = at.rule;
 	const words = at.rule.words.flow;
 	const { from, to, path } = ribbon;
 	const x = (from.x + NODE + to.x) / 2;
 	const y = (ribbon.y0 + ribbon.y1 + ribbon.thick) / 2;
 	const color = colorOf(from, at);
-	const share = shareText(path, { value: from.flowed.out, size: from.out }, percent);
+	const outs = (at.outs.get(from.key) ?? []).map((one) => one.path.value);
+	const share = shareText(path, { value: from.flowed.out, size: from.out, of: outs }, percent);
 	return {
 		key: path.key,
 		x,
@@ -158,13 +163,14 @@ function ribbonStop(ribbon: Ribbon, at: FlowAt): HoverStop {
 /** Every stop: each node, stage by stage, then each ribbon, found inside its outline. */
 export function stopsOf(at: FlowAt): HoverStop[] {
 	const into = Map.groupBy(at.layout.ribbons, (ribbon) => ribbon.to.key);
+	const outs = Map.groupBy(at.layout.ribbons, (ribbon) => ribbon.from.key);
 	const upstream = upstreamOf(at.layout.nodes, at.layout.ribbons);
 	const labels = labelBoxes(at);
 	return [
 		...at.layout.nodes.map((node) =>
 			nodeStop(node, { ...at, labels, upstream, into: into.get(node.key) ?? [] }),
 		),
-		...at.layout.ribbons.map((ribbon) => ribbonStop(ribbon, at)),
+		...at.layout.ribbons.map((ribbon) => ribbonStop(ribbon, { ...at, outs })),
 	];
 }
 

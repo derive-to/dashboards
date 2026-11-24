@@ -37,9 +37,11 @@ import type { StackArrange } from "./stack-data";
 import type { Bar, Split } from "./stack-split";
 
 // Where a stack's marks go: the legend naming the parts under the header, the rows in the
-// shared row frame under it, and how a value is read along a row. Stacked bars are read by the
-// total written past each bar's end, as ranked bars are; where the totals have no room, or the
-// bars are shares or stand side by side, a light axis along the foot gives the scale. When the
+// shared row frame under it, and how a value is read along a row. Stacked bars with a total are
+// read by the total written past each bar's end, as ranked bars are: in full, else short, else
+// not at all, never swapped for an axis, so the height asked for is the same whichever rows fit.
+// Where the bars are shares, stand side by side, or no row has a total, a light axis along the
+// foot gives the scale. When the
 // rows do not all fit, the first are drawn and a line counts the rest; under everything, a line
 // names the values that have no mark. With no room for the legend, nothing is drawn in colour.
 
@@ -168,18 +170,45 @@ const frameOf = (
 		at.rule.env,
 	);
 
+/**
+ * Whether the bars are read by their totals, from the data alone: stacked, and some row has a
+ * total. Then no axis is drawn whichever rows fit, and the totals are written past the bars'
+ * ends in full, else short, else not at all, as ranked bars write their numbers; so the height
+ * the chart asks for never hangs on which rows had room. Else an axis along the foot gives the
+ * scale.
+ */
+const byTotals = (split: Split, rule: StackRule) =>
+	rule.arrange === "stacked" && split.bars.some((bar) => bar.total !== null);
+
+/** The stretch the bars run with no numbers past them, read on the stacks' lengths. */
+function bareOf(split: Split, frame: RowFrame, rule: StackRule) {
+	const reach = reachOf(frame, [], { env: rule.env });
+	return { reach, x: lengthsOn(valuesOf(split, "stacked"), reach.from, reach.to) };
+}
+
+/**
+ * How a value is read along the rows: by the totals past the bars (written as they fit, or
+ * not at all), or on an axis along the foot; and the frame the rows are laid in for it.
+ */
+function scaleOf(split: Split, rule: StackRule, legend: Legend | undefined) {
+	const read = byTotals(split, rule);
+	const frame = frameOf(split, { rule, legend, axis: !read });
+	if (!read) {
+		const ruled = axisOf(split, frame, rule);
+		return { frame, scale: ruled, axis: ruled.axis, totals: undefined };
+	}
+	const totals = totalsOf(split, frame, rule);
+	return { frame, scale: totals ?? bareOf(split, frame, rule), axis: undefined, totals };
+}
+
 /** Where the rows go, how a value is read along them, and which are drawn, under a legend. */
 function arranged(split: Split, rule: StackRule, legend: Legend | undefined): StackLayout {
-	const totalled = frameOf(split, { rule, legend, axis: false });
-	const totals = totalsOf(split, totalled, rule);
-	const frame = totals === undefined ? frameOf(split, { rule, legend, axis: true }) : totalled;
-	const scale = totals ?? axisOf(split, frame, rule);
+	const { frame, scale, axis, totals } = scaleOf(split, rule, legend);
 	const slots = slotted(
 		split.bars,
 		keptRows(split.bars, frame.shown, () => false),
 	);
 	const plot = rowPlot(frame, scale.reach, slots.kept.length);
-	const axis = "axis" in scale ? scale.axis : undefined;
 	const foot = plot.y + plot.height + (axis === undefined ? 0 : X_ROOM);
 	const moreY = axis === undefined ? frame.middle(slots.moreSlot) : foot + frame.rowHeight / 2;
 	const left = slots.kept.length < split.bars.length ? frame.rowHeight : 0;

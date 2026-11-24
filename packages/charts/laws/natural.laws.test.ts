@@ -68,6 +68,9 @@ describe("a chart of rows says the height its rows ask for", () => {
 				const asked = [draw(given, width, a).natural, draw(given, width, b).natural];
 				expect(new Set(asked.filter((height) => height !== undefined)).size).toBeLessThan(2);
 			}),
+			// Found by a fresh seed: at 141 only the first row fits, which has no total, and a stack
+			// once drew an axis for it and asked for the axis's room; with every row it asked less.
+			{ examples: [[[-5e-324, -5e-324, 100, 0], 360, 141, 158]] },
 		);
 	});
 

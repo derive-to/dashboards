@@ -167,6 +167,18 @@ describe("a pointer at a swarm's dot", () => {
 		expect(exact.summary).toContain("Highest: Big, 9,007,199,254,740,993.25.");
 	});
 
+	it("names the points in focus that have no value in one order, whatever order they came in", () => {
+		const points = [
+			{ key: "b", label: "Birch", value: null },
+			{ key: "a", label: "Amber", value: null },
+			{ key: "c", label: "Cedar", value: 5 },
+		];
+		const said = (given: typeof points) =>
+			swarmChart(given, { measure: score, focus: ["a", "b"] }, env).summary;
+		expect(said(points)).toBe(said(points.toReversed()));
+		expect(said(points)).toContain("In focus: Amber (no value), Birch (no value).");
+	});
+
 	it("is told its size when the dots show sizes", () => {
 		const points = [
 			{ label: "One", value: 1, size: 40 },

@@ -252,6 +252,23 @@ describe("a parts chart", () => {
 				const scene = chart(given);
 				expect(sharesOff(scene, given)).toEqual([]);
 			}),
+			// Found by a fresh seed: a part of 5e-324 beside one of 2 has a share above zero.
+			{
+				examples: [
+					[
+						{
+							parts: [
+								{ label: "", value: 2, key: "k0" },
+								{ label: "", value: 5e-324, key: "k1" },
+							],
+							env: boxOf(120, 108),
+							header: {},
+							measure: dollars,
+							sort: undefined,
+						},
+					],
+				],
+			},
 		);
 	});
 

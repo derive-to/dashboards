@@ -131,12 +131,15 @@ export function orderDrawn(scene: Scene, given: Ordered): string[] {
 /** A share as the laws write it. */
 const percent = measureOf("", { percent: true }).text;
 
-/** Every label whose share is not its segment's share of what the parts drawn add up to. */
+/** Every label whose share is not its segment's share of what the parts drawn add up to, never none. */
 export function sharesOff(scene: Scene, given: Ordered): string[] {
 	const byKey = new Map(owed(scene, given.parts).map((d) => [d.key, d.value]));
 	return labelShares(scene).flatMap(({ key, share }) => {
 		const value = byKey.get(key ?? "");
-		const wanted = value === undefined ? undefined : percent(value);
+		// Every segment stands for parts with a length, so its share is above zero: one too small
+		// for a number is owed the least one, as no number above zero is written as none.
+		const wanted =
+			value === undefined ? undefined : percent(value === 0 ? Number.MIN_VALUE : value);
 		return share === wanted ? [] : [`${String(key)} reads ${share}, owes ${String(wanted)}`];
 	});
 }

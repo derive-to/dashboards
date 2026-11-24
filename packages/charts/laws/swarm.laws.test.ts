@@ -75,6 +75,23 @@ function sizedDots(scene: Scene, given: Given) {
 	});
 }
 
+/** A swarm whose lane for its median's words once went unused. */
+const LANE_UNUSED: Given = {
+	points: [55_759, 38_648, 0, 55_759].map((value) => ({
+		label: "",
+		value,
+		group: "Group 7 with a longish name",
+	})),
+	env: { width: 314, height: 91, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Value", { percent: true }),
+	sized: true,
+	focus: [],
+	label: "focus",
+	colors: "one",
+	slot: 0,
+};
+
 /** The least radius of a sized dot, as the laws state it. */
 const LEAST = 2.5;
 
@@ -189,6 +206,9 @@ describe("a swarm", () => {
 				expect(lanesAstray(scene, given)).toEqual([]);
 				expect(dashedAstray(scene)).toEqual([]);
 			}),
+			// Found by a fresh seed: a lane kept over the row for its median's words, which then
+			// found no place clear of the dots piled under it.
+			{ examples: [[LANE_UNUSED]] },
 		);
 	});
 

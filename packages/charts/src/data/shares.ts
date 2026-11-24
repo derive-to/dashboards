@@ -1,5 +1,6 @@
 import { finiteOrNone } from "./clean";
 import { measure } from "./format";
+import { exactShares } from "./ratio";
 import { otherLast } from "./rows";
 import { addUp } from "./sum";
 import type { Reference, Series, Value } from "./types";
@@ -10,9 +11,8 @@ import type { Reference, Series, Value } from "./types";
 
 /**
  * Shares of one whole, what some values add up to: a value's share is it over their sum, as a
- * reader works it out. The values are read over the largest first, so their sum never passes
- * what a number holds: two values near that limit are each a half, not each nothing of a sum
- * past it. There is no whole, and so no share, when the values add up to nothing, or when one
+ * reader works it out. Values whose sum is past what a number holds are added exactly in whole
+ * numbers: two values near that limit are each a half, not each nothing of a sum past it. There is no whole, and so no share, when the values add up to nothing, or when one
  * is below zero or not a finite number: a whole with a negative part has no parts to speak of.
  * A share above zero too small for a number stays above zero, so it is never written as none.
  * Every chart that says a share of a whole takes it from here.
@@ -22,11 +22,14 @@ export function shareOf(values: readonly number[]): (value: number) => number | 
 	const most = values.reduce((top, value) => Math.max(top, value), 0);
 	const whole = most > 0 && Number.isFinite(most) && values.every((value) => value >= 0);
 	if (!whole) return () => null;
-	// The sum as a reader adds it, when a number holds it, so a share is the quotient a reader
-	// works out (9 of 24 is 0.375, not a hair under); else over the largest first.
+	// A share is the quotient a reader works out, rounded once (9 of 24 is 0.375, not a hair
+	// under): a sum a float holds exactly is divided by; any other is added exactly in whole
+	// numbers first (`exactShares`).
 	const sum = addUp(values);
-	const scaled = addUp(values, (value) => value / most);
-	const of = (value: number) => (Number.isFinite(sum) ? value / sum : value / most / scaled);
+	// The sum is exact (as whole numbers' sums are) when what is left of the values less it is
+	// none; then one division rounds once. Else it was rounded, or is past what a number holds.
+	const exact = Number.isFinite(sum) && addUp([...values, -sum]) === 0;
+	const of = exact ? (value: number) => value / sum : exactShares(values);
 	return (value) => {
 		const share = of(value);
 		return share === 0 && value > 0 ? Number.MIN_VALUE : finiteOrNone(share);
