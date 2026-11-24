@@ -301,7 +301,7 @@ function MyFilterBar(props: FilterBarProps) {
   lucide-react. None by default.
 - `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the
   tone dot.
-- `formatValue`: a value as words. Return `undefined` to keep the default ("None" for empty,
+- `formatValue`: a value as words. Return `undefined` to keep the default ("None" for null, "Empty text" for an empty string,
   Yes or No for booleans, otherwise the value as stored, its case unchanged).
 
 ## Words

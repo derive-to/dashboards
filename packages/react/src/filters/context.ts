@@ -33,7 +33,7 @@ export type FilterBarOptions = {
 	 * the default: a dot in the value's tone from the model.
 	 */
 	renderMark?: (control: Control, value: Primitive) => ReactNode;
-	/** A value as words; return undefined to keep the default ("None", yes or no, a capital first). */
+	/** A value as words; return undefined to keep the default ("None", booleans as words, text as stored). */
 	formatValue?: (control: Control, value: Primitive) => string | undefined;
 	/** How many unset filters show as chips before the rest wait in the Filter menu. Default 4. */
 	pinned?: number;
@@ -110,7 +110,8 @@ export function useFormat(): (control: Control, value: Primitive) => string {
 		if (value === null) return words.none;
 		if (typeof value === "boolean") return value ? words.yes : words.no;
 		const label = typeof value === "string" ? labels?.[control.id]?.[value] : undefined;
-		return label ?? defaultFormat(control, value);
+		const empty = value === "" ? words.emptyText : undefined;
+		return typeof label === "string" ? label : (empty ?? defaultFormat(control, value));
 	};
 	return own === undefined ? base : (control, value) => own(control, value) ?? base(control, value);
 }

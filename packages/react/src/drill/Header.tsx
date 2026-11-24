@@ -205,39 +205,15 @@ function rowsLine(summary: DrillSummary, format: Format): string | undefined {
 	return format.messages.drillWith(rows, summary.operand, missing);
 }
 
-/** A value as a plain number, for a share to give back the total it is a part of. */
-function numberOf(value: DrillSummary["value"]): number | undefined {
-	if (typeof value === "number") return value;
-	if (value !== null && typeof value === "object" && "v" in value) return Number(value.v);
-	return undefined;
-}
-
-/**
- * The whole chart a first step is a share of, written out: the share alone says "of what" only
- * by a measure's name ("of the total for “Sessions”"), which a reader has to work back from.
- */
-function chartTotal(summary: DrillSummary, format: Format): string | undefined {
-	const value = numberOf(summary.value);
-	const share = summary.share?.value;
-	if (value === undefined || share === undefined || share <= 0 || !Number.isFinite(value)) return;
-	const total = value / share;
-	// A count's total is a whole number of rows; the share it came from was rounded.
-	return formatFull(
-		summary.counted === true ? Math.round(total) : total,
-		valueColumn(summary),
-		format,
-	);
-}
-
 function shareText(summary: DrillSummary, parent: string | undefined, format: Format) {
 	const share = summary.share;
 	if (share === undefined) return null;
 	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
 	const { messages } = format;
 	if (share.of === "tile") {
-		const total = chartTotal(summary, format);
+		const total = share.total;
 		if (total !== undefined && messages.drillShareOfChart !== undefined)
-			return messages.drillShareOfChart(percent, total);
+			return messages.drillShareOfChart(percent, formatFull(total, valueColumn(summary), format));
 	}
 	const metric = summary.column?.label;
 	const tile = metric === undefined ? undefined : messages.drillMetricTotal?.(metric);

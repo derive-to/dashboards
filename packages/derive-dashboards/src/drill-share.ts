@@ -23,7 +23,11 @@ export function shareFrom(
 ): DrillSummary["share"] {
 	const part = numberOf(value);
 	if (part === undefined || part < 0 || parent === undefined || parent.value <= 0) return undefined;
-	return { value: part / parent.value, of: parent.of };
+	return {
+		value: part / parent.value,
+		of: parent.of,
+		...(parent.of === "tile" ? { total: parent.total } : {}),
+	};
 }
 
 /** Whether the drill is a step below the root: the root has no step before it. */
@@ -40,9 +44,10 @@ export async function parentOf(o: Opened, set: WireQuery, line: LineSemantics) {
 	const answer = await drillRead(o, query);
 	const entry = drillMeasure(set, o.drill) ?? "m1";
 	if (least !== undefined && (numberOf(lineValue(answer, least)) ?? -1) < 0) return;
-	const value = numberOf(lineValue(answer, entry));
+	const total = lineValue(answer, entry);
+	const value = numberOf(total);
 	const of: "parent" | "tile" = before.length === 0 ? "tile" : "parent";
-	return value === undefined ? undefined : { value, of };
+	return value === undefined ? undefined : { value, total, of };
 }
 
 /** The label of the field a line counts only where set ("Hours"). */

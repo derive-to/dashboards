@@ -131,9 +131,9 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	const rows = view.answer.rows
 		.map((row, i) => ({ row, selection: rowEntry(view.drill, i) }))
 		.filter(({ row }) => !isAll(row));
-	// With nothing in the period before, there is no change to size by: bars read the value.
+	// A comparison keeps both periods even when every displayed group is new.
 	const change = columns.findIndex((c) => c.id === "c2");
-	const compared = view.change === true && rows.some(({ row }) => (row[change] ?? null) !== null);
+	const compared = view.change === true && before >= 0 && change >= 0;
 	const sized = compared ? change : at;
 	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[sized] ?? null) ?? 0)));
 	const reading: Reading = { at, before, change, compared, columns, format };
@@ -194,9 +194,9 @@ function comparedTotal(view: DrillGroupedView) {
 	const { columns } = view.answer;
 	const before = columns.findIndex((c) => c.id === "c1");
 	const change = columns.findIndex((c) => c.id === "c2");
-	// Nothing to compare with (no total, or nothing in the period before): nothing to say.
-	if (view.change !== true || total === undefined || change < 0) return;
-	return (total[before] ?? null) === null ? undefined : { total, before, change };
+	// Only a comparison answer can supply a total for the two periods.
+	if (view.change !== true || total === undefined || before < 0 || change < 0) return;
+	return { total, before, change };
 }
 
 /**

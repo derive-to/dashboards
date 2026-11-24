@@ -63,7 +63,10 @@ it.each(["Accepted", "Declined"])(
 
 // "Times picked" counts the rows where a reason was picked; the source's noun is every time one
 // was offered. The share says what the whole is without naming it by either.
-it("writes out the chart's total a first step is a share of, without the source's noun", () => {
+it.each([
+	[1453, "3221", "45% of this chart's total of 3,221"],
+	[0, "9007199254740993", "0% of this chart's total of 9,007,199,254,740,993"],
+] as const)("writes the reported chart total for a group of %i", (part, total, expected) => {
 	const summary: DrillSummary = {
 		can: {
 			breakdown: { ok: true },
@@ -74,10 +77,10 @@ it("writes out the chart's total a first step is a share of, without the source'
 		semantics: "rows",
 		offered: [],
 		receipt,
-		value: 1453,
-		itemCount: 1453,
+		value: part,
+		itemCount: part,
 		counted: true,
-		share: { value: 1453 / 3221, of: "tile" },
+		share: { value: part / Number(total), of: "tile", total: { t: "int", v: total } },
 		column: { id: "m1", role: "measure", type: "int", label: "Times picked" },
 		noun: { one: "time it was offered", other: "times it was offered" },
 	};
@@ -86,7 +89,7 @@ it("writes out the chart's total a first step is a share of, without the source'
 			<Value summary={summary} parent={undefined} onRefresh={() => {}} />
 		</DashboardsProvider>,
 	);
-	expect(screen.getByText("45% of this chart's total of 3,221")).toBeTruthy();
+	expect(screen.getByText(expected)).toBeTruthy();
 	expect(screen.queryByText(/offered/u)).toBeNull();
 });
 

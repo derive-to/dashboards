@@ -146,6 +146,7 @@ export function changeText(
  */
 export function defaultFormat(_control: Control, v: Primitive): string {
 	if (v === null) return "None";
+	if (v === "") return "Empty text";
 	if (typeof v === "boolean") return v ? "Yes" : "No";
 	return String(v);
 }

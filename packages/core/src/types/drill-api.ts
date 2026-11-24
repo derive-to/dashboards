@@ -79,7 +79,7 @@ export type DrillSummary = {
 	/** The line counts rows (a count, not a sum that may equal one): its value is its rows. */
 	counted?: true;
 	/** `parent`: of the step before; `tile`: of the whole chart. */
-	share?: { value: number; of: "parent" | "tile" };
+	share?: { value: number; of: "parent" | "tile"; total?: Cell };
 	can: DrillAbilities;
 	/** The fields Breakdown may group by at this step, first the one it opens on. */
 	offered: DrillField[];

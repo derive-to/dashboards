@@ -125,6 +125,16 @@ describe("a Breakdown of the change", () => {
 		expect(signedChange(size, rate, { locale: "en-US", messages: ENGLISH })).toBe("–");
 	});
 
+	it("keeps the comparison and its total when the displayed groups are new", () => {
+		const deals: ResultColumn = { id: "m1", role: "measure", label: "Deals", type: "int" };
+		draw(deals, [
+			["New", 8, null, null],
+			[{ mark: "all" }, 8, 12, -4],
+		]);
+		expect(values()).toEqual(["8 | – | –"]);
+		expect(totals()).toEqual(["8 | 12 | −4"]);
+	});
+
 	it("writes a count's change as before", () => {
 		const deals: ResultColumn = { id: "m1", role: "measure", label: "Deals", type: "int" };
 		draw(deals, [["Ada", 9, 3, 6]]);
