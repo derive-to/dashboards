@@ -57,7 +57,7 @@ Returned by `validateModel`, and thrown by `defineModel` as a `ModelError` whose
 | `REF_JOIN_TO_MANY` | A dimension reference goes through a join to many rows. |
 | `REF_JOIN_UNKNOWN` | A dimension reference names a join that does not exist. |
 | `SHARED_DIMENSIONS_RESERVED` | The model declares shared dimensions, which are reserved. |
-| `SHOWN_AS_UNKNOWN` | A dimension's shownAs names no string dimension of its source, or one shown as another itself. |
+| `SHOWN_AS_UNKNOWN` | A dimension's shownAs names no string dimension of its source or one join away (through a join that reaches one row), or one shown as another itself. |
 | `SHOWN_AS_VALUES` | A dimension shown as another also declares its own list of values. |
 | `SOURCES_EMPTY` | The model has no source. |
 | `SQL_NOT_A_QUERY` | A source's sql is not one SELECT (or WITH ... SELECT) statement, without a semicolon inside or parameters. |

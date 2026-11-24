@@ -26,6 +26,12 @@ export type DrillMessages = {
 	drillMetricTotal?: (metric: string) => string;
 	/** "42% of the total" for a first step, "39% of Open" deeper. */
 	drillShare: (percent: string, of: string | undefined) => string;
+	/**
+	 * A first step's share with the chart's total written out: "45% of this chart's total of
+	 * 3,221". Never a noun for the total: a count with a condition ("Times picked") counts some
+	 * of the source's rows, and the source's noun would name all of them.
+	 */
+	drillShareOfChart?: (percent: string, total: string) => string;
 	/** The value now differs from the one the chart was drawn with (same viewer only). */
 	drillMoved: (now: string, then: string) => string;
 	/** Reload the drill. */
@@ -78,6 +84,13 @@ export type DrillMessages = {
 	drillChange: (now: string, before: string, change: string) => string;
 	/** The header of a Breakdown of the change: "202 vs 169, +33". */
 	drillVersus: (before: string, change: string) => string;
+	/**
+	 * A Breakdown of the change's column heads, where its periods are not known: "Now", "Before";
+	 * and the change's own ("Change"). Where they are known, the periods head the columns.
+	 */
+	drillNowHead?: string;
+	drillBeforeHead?: string;
+	drillChangeHead?: string;
 	/** The search in a Breakdown's field. */
 	drillSearch: string;
 	/** A ratio's Items: only the rows its numerator counts, "Only Won (12)". */
@@ -196,6 +209,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 		`${rows} with ${operand}${without === undefined ? "" : ` (${without} without)`}`,
 	drillMetricTotal: (metric) => `the total for “${metric}”`,
 	drillShare: (percent, of) => `${percent} of ${of ?? "the tile total"}`,
+	drillShareOfChart: (percent, total) => `${percent} of this chart's total of ${total}`,
 	drillMoved: (now, then) => `${now} now, ${then} when the chart loaded`,
 	drillRefresh: "Refresh",
 	drillYours: (noun) => `Counts include only ${noun} you can see.`,
@@ -232,6 +246,9 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillNoun: (n) => (n === 1 ? "row" : "rows"),
 	drillChange: (now, before, change) => `${now}, was ${before}, ${change}`,
 	drillVersus: (before, change) => `vs ${before}, ${change}`,
+	drillNowHead: "Now",
+	drillBeforeHead: "Before",
+	drillChangeHead: "Change",
 	drillSearch: "Search",
 	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
 	drillBefore: (value) => `Before: ${value}`,
@@ -239,7 +256,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	changeDown: "down",
 	changeBetter: "better",
 	changeWorse: "worse",
-	changePoints: (size) => `${size} pts`,
+	changePoints: (size) => `${size} ${/^[+\u2212-]?1$/u.test(size) ? "pt" : "pts"}`,
 	changeUnder: (least) => `less than ${least}`,
 	changeSeen: ({ size, was, days }) => `${size} ${fromBefore(was, days)}`,
 	changeSaid: ({ way, size, exact, was, days, better }) =>

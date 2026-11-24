@@ -23,7 +23,8 @@ import { fingerprint } from "./drill-identity";
 import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
 import { lineValue } from "./drill-summary";
-import type { Execution } from "./execute";
+import { type Execution, execute } from "./execute";
+import { namesOf } from "./labels";
 import { type Page, readPage } from "./records-read";
 
 /** How the line's own fields read: the value as the measure reads, the numerator flag by its name. */
@@ -74,7 +75,18 @@ async function itemsOf(o: Opened, x: Execution, page: Page, r: Reading) {
 			return linked(o, item);
 		}),
 	);
-	const columns = read.columns.map((c) => columnOf(model, source, c, r));
+	// A field shown as another (a plan id as its name) is named for this page's values, read as
+	// the tile's names are: under the same viewer and lock.
+	const columns = await Promise.all(
+		read.columns.map(async (c, i) => {
+			const column = columnOf(model, source, c, r);
+			const values = read.rows.map((row) => row[i]);
+			const labels = await namesOf(model, { source, member: c.member, keys: values }, (query) =>
+				execute({ ...o.x, query }),
+			);
+			return labels === undefined ? column : { ...column, labels };
+		}),
+	);
 	return { source, columns, items, ...(read.next === undefined ? {} : { next: read.next }) };
 }
 

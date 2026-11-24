@@ -79,7 +79,7 @@ export type DrillSummary = {
 	/** The line counts rows (a count, not a sum that may equal one): its value is its rows. */
 	counted?: true;
 	/** `parent`: of the step before; `tile`: of the whole chart. */
-	share?: { value: number; of: "parent" | "tile" };
+	share?: { value: number; of: "parent" | "tile"; total?: Cell };
 	can: DrillAbilities;
 	/** The fields Breakdown may group by at this step, first the one it opens on. */
 	offered: DrillField[];
@@ -170,7 +170,15 @@ export type DrillComparisonView = {
 );
 
 /** A record column as Items show it: with its number format when the model gives one. */
-export type ItemColumn = RecordColumn & { format?: NumberFormat; unit?: string };
+/**
+ * A column of Items. `labels` names the values of a field shown as another (a plan id by its
+ * plan's name), for the values on this page; a value with no name shows as itself.
+ */
+export type ItemColumn = RecordColumn & {
+	format?: NumberFormat;
+	unit?: string;
+	labels?: Record<string, string>;
+};
 
 /**
  * A page of Items: the columns each item has, labelled and typed; the items; the page after;

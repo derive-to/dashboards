@@ -86,13 +86,17 @@ export function resolveDimension(
 
 /**
  * The member that names a dimension's values, for a string dimension `shownAs` another: the
- * same path, ending in the other's name ("task.projectId" shown as "task.project"). None for
- * any other dimension.
+ * same path, ending in the other's name ("task.projectId" shown as "task.project"), or a
+ * dimension one join away ("session.planId" shown as "plan.name" is "session.plan.name"). A
+ * member id reaches one join at most, so a name one join away names only the source's own
+ * dimension: one reached through a join itself has no name to show. None for any other dimension.
  */
 export function shownAsMember(model: Model, source: string, member: string): string | undefined {
 	const def = resolveDimension(model, source, member)?.dimension;
 	if (def?.kind !== "string" || def.shownAs === undefined) return undefined;
-	return `${member.slice(0, member.lastIndexOf("."))}.${def.shownAs}`;
+	if (!def.shownAs.includes("."))
+		return `${member.slice(0, member.lastIndexOf("."))}.${def.shownAs}`;
+	return parseMemberId(member)?.join === undefined ? `${source}.${def.shownAs}` : undefined;
 }
 
 /** The measure a member id names. Measures are always the source's own. */

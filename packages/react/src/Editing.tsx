@@ -37,7 +37,7 @@ export function EditButton({
 	return (
 		<button
 			type="button"
-			className="dd-button"
+			className={adding ? "dd-button dd-primary" : "dd-button"}
 			// Where focus goes when a panel closes with the button that opened it gone.
 			data-focus-after=""
 			// Busy, it says so but keeps focus: Edit turns into Add widget under the keyboard.

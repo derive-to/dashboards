@@ -58,6 +58,7 @@ export type FilterWords = {
 	field: (label: string) => string;
 	/** Default words for empty and yes-or-no values (a host's `formatValue` comes first). */
 	none: string;
+	emptyText?: string;
 	yes: string;
 	no: string;
 	/** The Undo line after a removal, and after Reset. */

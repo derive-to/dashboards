@@ -42,7 +42,9 @@ const summary = z.looseObject({
 	itemCount: cell.exactOptional(),
 	semantics: z.enum(["rows", "non-null", "distinct", "ratio", "expression"]),
 	counted: z.literal(true).exactOptional(),
-	share: z.looseObject({ value: z.number(), of: z.enum(["parent", "tile"]) }).exactOptional(),
+	share: z
+		.looseObject({ value: z.number(), of: z.enum(["parent", "tile"]), total: cell.exactOptional() })
+		.exactOptional(),
 	rows: cell.exactOptional(),
 	operand: z.string().exactOptional(),
 	can: z.looseObject({ breakdown: can, trend: can, items: can, explanation: can }),
@@ -81,6 +83,7 @@ const items = z.looseObject({
 				.looseObject({ unit: z.string().exactOptional(), minor: z.literal(true).exactOptional() })
 				.exactOptional(),
 			unit: z.string().exactOptional(),
+			labels: z.record(z.string(), z.string()).exactOptional(),
 		}),
 	),
 	items: z.array(

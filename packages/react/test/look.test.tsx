@@ -101,3 +101,13 @@ describe("the header's controls", () => {
 		expect(rule(".dd-header-controls > .dd-fb-bar")).toMatch(/flex: 0 1 auto;\s+min-width: 0;/u);
 	});
 });
+
+it.each([
+	".dd-button.dd-primary",
+	".dd-fb-primary",
+	".dd-fb-day[data-edge]",
+	".dd-fb-check[data-single][data-on]::after",
+	".dd-fb-check[data-on]::after",
+])("%s draws its text or mark even when the host makes the page transparent", (selector) => {
+	expect(rule(selector)).toContain("var(--dd-on-primary, var(--dd-surface))");
+});

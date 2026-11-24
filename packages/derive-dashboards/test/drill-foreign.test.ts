@@ -198,7 +198,7 @@ describe("a share after the data changed", () => {
 			summary: { value: { v: string }; share?: { value: number; of: string } };
 		};
 		// One Secret Merger Co task of the four there are now (it was one of three when drawn).
-		expect(body.summary.share).toEqual({ value: 0.25, of: "tile" });
+		expect(body.summary.share).toEqual({ value: 0.25, of: "tile", total: { t: "int", v: "4" } });
 	});
 });
 
