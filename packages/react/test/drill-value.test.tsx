@@ -2,6 +2,7 @@ import type { DrillSummary } from "@derive-to/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { Value } from "../src/drill/Header";
+import { ENGLISH_DRILL } from "../src/drill/words";
 import { DashboardsProvider } from "../src/index";
 import { fakeClient, receipt } from "./fake";
 
@@ -59,6 +60,42 @@ it.each(["Accepted", "Declined"])(
 		expect(screen.queryByText(/offers shown/u)).toBeNull();
 	},
 );
+
+// "Times picked" counts the rows where a reason was picked; the source's noun is every time one
+// was offered. The share says what the whole is without naming it by either.
+it("writes out the chart's total a first step is a share of, without the source's noun", () => {
+	const summary: DrillSummary = {
+		can: {
+			breakdown: { ok: true },
+			trend: { ok: true },
+			items: { ok: true },
+			explanation: { ok: true },
+		},
+		semantics: "rows",
+		offered: [],
+		receipt,
+		value: 1453,
+		itemCount: 1453,
+		counted: true,
+		share: { value: 1453 / 3221, of: "tile" },
+		column: { id: "m1", role: "measure", type: "int", label: "Times picked" },
+		noun: { one: "time it was offered", other: "times it was offered" },
+	};
+	render(
+		<DashboardsProvider client={fakeClient([])}>
+			<Value summary={summary} parent={undefined} onRefresh={() => {}} />
+		</DashboardsProvider>,
+	);
+	expect(screen.getByText("45% of this chart's total of 3,221")).toBeTruthy();
+	expect(screen.queryByText(/offered/u)).toBeNull();
+});
+
+it("writes a change of one point as a point", () => {
+	expect(ENGLISH_DRILL.changePoints("+1")).toBe("+1 pt");
+	expect(ENGLISH_DRILL.changePoints("\u22121")).toBe("\u22121 pt");
+	expect(ENGLISH_DRILL.changePoints("+1.6")).toBe("+1.6 pts");
+	expect(ENGLISH_DRILL.changePoints("0")).toBe("0 pts");
+});
 
 /** A summary of an amount in dollars. */
 const amountOf = (v: string): DrillSummary => ({

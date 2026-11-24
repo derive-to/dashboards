@@ -33,7 +33,7 @@ describe("<Dashboard>", () => {
 		expect(screen.getByText("Total")).toBeTruthy();
 		expect(screen.getByRole("alert").textContent).toBe("Only admins can see revenue.");
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
-		fireEvent.click(await screen.findByRole("option", { name: "Done" }));
+		fireEvent.click(await screen.findByRole("option", { name: "done" }));
 		fireEvent.keyDown(document, { key: "Escape" });
 		// Its tiles read every date, and its date control says so.
 		fireEvent.click(screen.getByRole("button", { name: "Change Created: showing All time" }));
@@ -157,7 +157,7 @@ describe("filters and rows", () => {
 			</DashboardsProvider>,
 		);
 		fireEvent.click(await screen.findByRole("button", { name: "Filter by Priority" }));
-		expect(await screen.findByRole("option", { name: "High" })).toBeTruthy();
+		expect(await screen.findByRole("option", { name: "high" })).toBeTruthy();
 		expect(screen.getByRole("listbox", { name: "Search priority…" })).toBeTruthy();
 	});
 
@@ -204,8 +204,8 @@ describe("filters and rows", () => {
 				/>
 			</DashboardsProvider>,
 		);
-		fireEvent.click(await screen.findByRole("button", { name: "Change Priority: is High" }));
-		expect(await screen.findByRole("option", { name: /High/u })).toBeTruthy();
+		fireEvent.click(await screen.findByRole("button", { name: "Change Priority: is high" }));
+		expect(await screen.findByRole("option", { name: /high/u })).toBeTruthy();
 		expect(
 			await screen.findByText("Could not load the values.", {}, { timeout: 3000 }),
 		).toBeTruthy();

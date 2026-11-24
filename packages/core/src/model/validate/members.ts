@@ -45,16 +45,34 @@ function collationIssues(collation: unknown, path: Path): Issue[] {
 	return when(!ok, "COLLATION_MISSING", path, 'A string dimension must declare "binary" or "ci".');
 }
 
-/** `shownAs` names another string dimension of the source, which is not shown as another itself. */
-function shownAsIssues(source: SourceDef, shownAs: string | undefined, path: Path): Issue[] {
+/** The dimension a `shownAs` names: the source's own, or one through a join that reaches one row. */
+function shownTarget(model: Model, source: SourceDef, shownAs: string): DimensionDef | undefined {
+	const dot = shownAs.indexOf(".");
+	if (dot === -1) return source.dimensions[shownAs];
+	const join = source.joins?.[shownAs.slice(0, dot)];
+	if (join === undefined || join.relationship === "one_to_many") return undefined;
+	return model.sources[join.to]?.dimensions[shownAs.slice(dot + 1)];
+}
+
+/**
+ * `shownAs` names another string dimension that is not shown as another itself: of the source,
+ * or one join away ("plan.name") through a join that reaches one row, for names kept in a table
+ * of their own.
+ */
+function shownAsIssues(
+	model: Model,
+	source: SourceDef,
+	shownAs: string | undefined,
+	path: Path,
+): Issue[] {
 	if (shownAs === undefined) return [];
-	const named = source.dimensions[shownAs];
+	const named = shownTarget(model, source, shownAs);
 	const ok = named?.kind === "string" && named.shownAs === undefined;
 	return when(
 		!ok,
 		"SHOWN_AS_UNKNOWN",
 		path,
-		`"${shownAs}" is not a string dimension of this source that is shown as itself. Name one of its string dimensions that has no shownAs of its own.`,
+		`"${shownAs}" is not a string dimension shown as itself, of this source or one join away. Name one of its string dimensions that has no shownAs of its own, or "join.dimension" through a join that reaches one row.`,
 	);
 }
 
@@ -70,12 +88,17 @@ function timeIssues(dim: Extract<DimensionDef, { kind: "time" }>, path: Path): I
 	);
 }
 
-export function dimensionIssues(source: SourceDef, dim: DimensionDef, path: Path): Issue[] {
+export function dimensionIssues(
+	model: Model,
+	source: SourceDef,
+	dim: DimensionDef,
+	path: Path,
+): Issue[] {
 	switch (dim.kind) {
 		case "string":
 			return [
 				...collationIssues(dim.collation, [...path, "collation"]),
-				...shownAsIssues(source, dim.shownAs, [...path, "shownAs"]),
+				...shownAsIssues(model, source, dim.shownAs, [...path, "shownAs"]),
 				...when(
 					dim.shownAs !== undefined && Array.isArray(dim.values),
 					"SHOWN_AS_VALUES",

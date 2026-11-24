@@ -140,7 +140,10 @@ function show(view: DrillState["view"], entry = "m1") {
 describe("the panel's controls", () => {
 	it("draws a Breakdown of the change, and searches a field with more values than it draws", async () => {
 		const asked = show({ by: "breakdown", member: "deal.owner" });
-		expect(await screen.findByText("9, was 3, +6")).toBeTruthy();
+		// The row reads now, before and the change, each in its own column.
+		await screen.findByText("Ada");
+		const cells = [...document.querySelectorAll(".dd-drill-cell")].map((c) => c.textContent);
+		expect(cells).toEqual(["9", "3", "+6"]);
 		fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
 			target: { value: "ad" },
 		});

@@ -4,6 +4,7 @@ import {
 	MAX_DRILL_ROWS,
 	parseTextTime,
 	type ResultCell,
+	type ResultColumn,
 	roleOf,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
@@ -11,6 +12,7 @@ import { signedChange } from "../change-text";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import { formatCell, plotValue } from "../format";
+import { formatPeriod } from "../format-time";
 import { formatFull } from "../headline";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
@@ -46,6 +48,8 @@ export type Bar = {
 	width: number;
 	negative: boolean;
 	text: string;
+	/** In a Breakdown of the change: the value now, before and the change, each in its column. */
+	cells?: { now: string; before: string; change: string } | undefined;
 };
 
 const isAll = (row: readonly ResultCell[]) => row.some((c) => isMark(c) && c.mark === "all");
@@ -87,6 +91,35 @@ function partialNotes(view: DrillGroupedView, { messages }: Format) {
 	return notes;
 }
 
+/** Where a row's value, the value before and the change are, and how they are written. */
+type Reading = {
+	at: number;
+	before: number;
+	change: number;
+	compared: boolean;
+	columns: readonly ResultColumn[];
+	format: Format;
+};
+
+/**
+ * A row's value as its bar writes it, and in a Breakdown of the change its now, before and
+ * change. A value is written as the panel's headline is in full: a rate with its tenth of a
+ * point, so a value, what it was and the change between them add up; an amount with its cents.
+ */
+function written(row: readonly ResultCell[], r: Reading): Pick<Bar, "text" | "cells"> {
+	const column = r.columns[r.at];
+	const now = formatFull(row[r.at] ?? null, column, r.format);
+	if (!r.compared) return { text: now };
+	if ((row[r.before] ?? null) === null)
+		return { text: now, cells: { now, before: "–", change: "–" } };
+	const before = formatFull(row[r.before] ?? null, column, r.format);
+	const change = signedChange(row[r.change] ?? null, column, r.format);
+	return {
+		text: r.format.messages.drillChange(now, before, change),
+		cells: { now, before, change },
+	};
+}
+
 /**
  * Each row as a bar: sized by its value, or for a Breakdown of the change by its change, and
  * read as the value, or as now, before and the change. A total is not drawn.
@@ -103,10 +136,7 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	const compared = view.change === true && rows.some(({ row }) => (row[change] ?? null) !== null);
 	const sized = compared ? change : at;
 	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[sized] ?? null) ?? 0)));
-	// A value is written as the panel's headline is in full: a rate with its tenth of a point, so
-	// a value, what it was and the change between them add up; an amount with its cents.
-	const text = (row: readonly ResultCell[], i: number) =>
-		formatFull(row[i] ?? null, columns[i], format);
+	const reading: Reading = { at, before, change, compared, columns, format };
 	const notes = partialNotes(view, format);
 	return rows.map(({ row, selection }) => {
 		const size = plotValue(row[sized] ?? null) ?? 0;
@@ -115,14 +145,7 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 			note: typeof row[0] === "string" ? notes.get(row[0]) : undefined,
 			width: max === 0 ? 0 : (Math.abs(size) / max) * 100,
 			negative: size < 0,
-			text:
-				compared && (row[before] ?? null) !== null
-					? format.messages.drillChange(
-							text(row, at),
-							formatFull(row[before] ?? null, columns[at], format),
-							signedChange(row[change] ?? null, columns[at], format),
-						)
-					: text(row, at),
+			...written(row, reading),
 		};
 		return { bar, selection };
 	});
@@ -135,19 +158,27 @@ function BarRow(props: {
 	onOpen: (selection: string) => void;
 }) {
 	const { bar, selection } = props;
-	const body = (
-		<>
-			<span className="dd-drill-bar-name">{bar.name}</span>
-			<span className="dd-drill-bar-track" aria-hidden="true">
-				<span
-					className="dd-drill-bar"
-					data-negative={bar.negative}
-					style={{ inlineSize: `${bar.width}%` }}
-				/>
-			</span>
-			<span className="dd-drill-bar-value">{bar.text}</span>
-		</>
-	);
+	const body =
+		bar.cells === undefined ? (
+			<>
+				<span className="dd-drill-bar-name">{bar.name}</span>
+				<span className="dd-drill-bar-track" aria-hidden="true">
+					<span
+						className="dd-drill-bar"
+						data-negative={bar.negative}
+						style={{ inlineSize: `${bar.width}%` }}
+					/>
+				</span>
+				<span className="dd-drill-bar-value">{bar.text}</span>
+			</>
+		) : (
+			<>
+				<span className="dd-drill-bar-name">{bar.name}</span>
+				<span className="dd-drill-cell">{bar.cells.now}</span>
+				<span className="dd-drill-cell dd-quiet-cell">{bar.cells.before}</span>
+				<span className="dd-drill-cell">{bar.cells.change}</span>
+			</>
+		);
 	// The accessible name keeps the name and the value apart: "Ada Park, 14".
 	const label = `${bar.name}, ${bar.text}`;
 	if (selection === undefined) return <div className="dd-drill-bar-row">{body}</div>;
@@ -176,20 +207,75 @@ function comparedTotal(view: DrillGroupedView) {
 	return (total[before] ?? null) === null ? undefined : { total, before, change };
 }
 
-/** The whole change in a Breakdown of the change: "vs 169, +33", from its total row, written as the line is (`signedChange`). */
-function changeLine(
-	view: DrillGroupedView,
-	entry: string | undefined,
-	format: Format,
-): string | undefined {
+/**
+ * A Breakdown of the change's column heads: the field, then the two periods (each as its dates,
+ * so a reader knows which is which), then the change. Without the periods, "Now" and "Before".
+ */
+function changeHeads(view: DrillGroupedView, format: Format) {
+	const { messages } = format;
+	const zone = view.answer.receipt.calendar.timezone;
+	const now = view.answer.receipt.range;
+	const before = view.answer.compare?.range;
+	return {
+		field: view.answer.columns[0]?.label ?? "",
+		now: now === undefined ? (messages.drillNowHead ?? "Now") : formatPeriod(now, format, zone),
+		before:
+			before === undefined
+				? (messages.drillBeforeHead ?? "Before")
+				: formatPeriod(before, format, zone),
+		change: messages.drillChangeHead ?? "Change",
+	};
+}
+
+/** The whole change in a Breakdown of the change, from its total row, as a row of the table. */
+function totalRow(view: DrillGroupedView, entry: string | undefined, format: Format): Bar["cells"] {
 	const compared = comparedTotal(view);
-	if (compared === undefined) return undefined;
+	if (compared === undefined) return;
 	const { total, before, change } = compared;
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
-	return format.messages.drillVersus(
-		formatFull(total[before] ?? null, columns[at], format),
-		signedChange(total[change] ?? null, columns[at], format),
+	return {
+		now: formatFull(total[at] ?? null, columns[at], format),
+		before: formatFull(total[before] ?? null, columns[at], format),
+		change: signedChange(total[change] ?? null, columns[at], format),
+	};
+}
+
+/** A Breakdown of the change as a table: a group's value now, before and its change, under the periods' dates. */
+function ChangeTable(props: {
+	view: DrillGroupedView;
+	entry?: string | undefined;
+	bars: ReturnType<typeof barsOf>;
+	onOpen: (selection: string) => void;
+}) {
+	const format = useDashboards();
+	const heads = changeHeads(props.view, format);
+	const total = totalRow(props.view, props.entry, format);
+	return (
+		<ul className="dd-drill-bars" data-by={props.view.by} data-change="true">
+			<li className="dd-drill-change-head" aria-hidden="true">
+				<span>{heads.field}</span>
+				<span>{heads.now}</span>
+				<span>{heads.before}</span>
+				<span>{heads.change}</span>
+			</li>
+			{props.bars.map(({ bar, selection }, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: an answer's rows are in its own order; a row's place is its identity.
+				<li key={i}>
+					<BarRow bar={bar} selection={selection} onOpen={props.onOpen} />
+				</li>
+			))}
+			{total === undefined ? null : (
+				<li className="dd-drill-change-total">
+					<div className="dd-drill-bar-row">
+						<span className="dd-drill-bar-name">{format.messages.total}</span>
+						<span className="dd-drill-cell">{total.now}</span>
+						<span className="dd-drill-cell dd-quiet-cell">{total.before}</span>
+						<span className="dd-drill-cell">{total.change}</span>
+					</div>
+				</li>
+			)}
+		</ul>
 	);
 }
 
@@ -221,10 +307,10 @@ export function Bars(props: {
 				}
 			/>
 		);
-	const change = changeLine(view, props.entry, format);
+	if (bars.some(({ bar }) => bar.cells !== undefined))
+		return <ChangeTable view={view} entry={props.entry} bars={bars} onOpen={props.onOpen} />;
 	return (
 		<>
-			{change === undefined ? null : <p className="dd-drill-versus">{change}</p>}
 			<ul className="dd-drill-bars" data-by={view.by} data-change={view.change === true}>
 				{bars.map(({ bar, selection }, i) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: an answer's rows are in its own order; a row's place is its identity.

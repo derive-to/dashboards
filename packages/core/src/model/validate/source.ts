@@ -154,7 +154,7 @@ function memberIssues(model: Model, name: string, source: SourceDef, path: Path)
 			...nameIssues(dimName, at),
 			...clashIssues(dimName, source.measures, "measure", at),
 			...clashIssues(dimName, source.joins, "join", at),
-			...dimensionIssues(source, dim, at),
+			...dimensionIssues(model, source, dim, at),
 		];
 	});
 	const measures = Object.entries(source.measures ?? {}).flatMap(([measureName, measure]) => {

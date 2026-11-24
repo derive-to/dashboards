@@ -140,11 +140,14 @@ export function changeText(
 
 /* ---------------------------------------------------------------- words */
 
+/**
+ * A value as the bar writes it: as stored. Its case is the data's: an id, an email or a code
+ * with its first letter raised reads as a different value ("Price_1Q3M…" for "price_1Q3M…").
+ */
 export function defaultFormat(_control: Control, v: Primitive): string {
 	if (v === null) return "None";
 	if (typeof v === "boolean") return v ? "Yes" : "No";
-	const s = String(v);
-	return s.length === 0 ? s : s[0]?.toUpperCase() + s.slice(1);
+	return String(v);
 }
 
 export const listText = (

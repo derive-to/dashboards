@@ -1,5 +1,5 @@
 import type { DrillGroupedView, ResultCell, ResultColumn } from "@derive-to/dashboards-core";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { signedChange } from "../src/change-text";
 import { Bars } from "../src/drill/Bars";
@@ -51,8 +51,13 @@ const draw = (line: ResultColumn, rows: ResultCell[][]) =>
 		</DashboardsProvider>,
 	);
 
-const values = () =>
-	[...document.querySelectorAll(".dd-drill-bar-value")].map((value) => value.textContent);
+/** Each group's row of the table, now, before and the change, as its cells read; then the total's. */
+const rowsOf = (selector: string) =>
+	[...document.querySelectorAll(selector)].map((row) =>
+		[...row.querySelectorAll(".dd-drill-cell")].map((cell) => cell.textContent).join(" | "),
+	);
+const values = () => rowsOf(".dd-drill-bars[data-change] > li:not([class]) .dd-drill-bar-row");
+const totals = () => rowsOf(".dd-drill-change-total .dd-drill-bar-row");
 
 describe("a Breakdown of the change", () => {
 	it("writes a rate's change in points, whichever way its column holds a rate", () => {
@@ -73,16 +78,20 @@ describe("a Breakdown of the change", () => {
 		// A rate and what it was keep the tenth of a point their change is written to, so a row
 		// adds up: "7.6%, was 12%, −4.1 pts" left the reader at 4.4.
 		expect(values()).toEqual([
-			"7.6%, was 11.7%, −4.1 pts",
-			"28%, was 24.8%, +3.2 pts",
+			"7.6% | 11.7% | −4.1 pts",
+			"28% | 24.8% | +3.2 pts",
 			// A move under a twentieth of a point is written to the figures that show it.
-			"25%, was 25%, +0.04 pts",
+			"25% | 25% | +0.04 pts",
 		]);
-		expect(screen.getByText("vs 25.1%, −0.5 pts")).toBeTruthy();
+		expect(totals()).toEqual(["24.6% | 25.1% | −0.5 pts"]);
+		// Each column says which period it is: the field, now, before, the change.
+		expect(
+			[...document.querySelectorAll(".dd-drill-change-head span")].map((s) => s.textContent),
+		).toEqual(["Reason", "Now", "Before", "Change"]);
 		cleanup();
 		const { fraction: _fraction, ...points } = share;
 		draw(points, [["Technical issues", 7.6, 11.7, -4.1]]);
-		expect(values()).toEqual(["7.6%, was 11.7%, −4.1 pts"]);
+		expect(values()).toEqual(["7.6% | 11.7% | −4.1 pts"]);
 	});
 
 	it("writes an amount's change as an amount, with its sign", () => {
@@ -99,8 +108,8 @@ describe("a Breakdown of the change", () => {
 			["Pause", usd("183"), usd("200.25"), usd("-17.25")],
 			[{ mark: "all" }, usd("1004.50"), usd("900.25"), usd("104.25")],
 		]);
-		expect(values()).toEqual(["$821.50, was $700, +$121.50", "$183, was $200.25, −$17.25"]);
-		expect(screen.getByText("vs $900.25, +$104.25")).toBeTruthy();
+		expect(values()).toEqual(["$821.50 | $700 | +$121.50", "$183 | $200.25 | −$17.25"]);
+		expect(totals()).toEqual(["$1,004.50 | $900.25 | +$104.25"]);
 	});
 
 	it.each([
@@ -116,6 +125,6 @@ describe("a Breakdown of the change", () => {
 	it("writes a count's change as before", () => {
 		const deals: ResultColumn = { id: "m1", role: "measure", label: "Deals", type: "int" };
 		draw(deals, [["Ada", 9, 3, 6]]);
-		expect(values()).toEqual(["9, was 3, +6"]);
+		expect(values()).toEqual(["9 | 3 | +6"]);
 	});
 });

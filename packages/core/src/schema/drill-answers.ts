@@ -81,6 +81,7 @@ const items = z.looseObject({
 				.looseObject({ unit: z.string().exactOptional(), minor: z.literal(true).exactOptional() })
 				.exactOptional(),
 			unit: z.string().exactOptional(),
+			labels: z.record(z.string(), z.string()).exactOptional(),
 		}),
 	),
 	items: z.array(
