@@ -1,6 +1,6 @@
-// What a user of the library needs: the twelve kinds and their options, the picture they make
+// What a user of the library needs: the sixteen kinds and their options, the picture they make
 // and the functions that draw it and light a stop on it, measures and words, text measuring,
-// and the theme. The parts kinds are built from (scales, layouts, marks) are not exported,
+// and the theme. The pieces kinds are built from (scales, layouts, marks) are not exported,
 // apart from what a renderer needs to light a hover stop, and the value axis's rule, which the
 // Recharts kit draws its axis by.
 
@@ -35,11 +35,20 @@ export {
 	type DumbbellSort,
 	dumbbellChart,
 } from "./kinds/dumbbell";
+export {
+	type FlowData,
+	type FlowLink,
+	type FlowNode,
+	type FlowOptions,
+	type FlowTone,
+	flowChart,
+} from "./kinds/flow";
 export { type FunnelOptions, type FunnelStep, funnelChart } from "./kinds/funnel";
 export { type GridData, type GridOptions, gridChart } from "./kinds/grid";
 export { type HistogramOptions, histogramChart } from "./kinds/histogram";
 export { type LineOptions, lineChart } from "./kinds/line";
 export { type MultiplesOptions, multiplesChart } from "./kinds/multiples";
+export { type PartRow, type PartSort, type PartsOptions, partsChart } from "./kinds/parts";
 // What a row of a chart of rows measures, for another kit that draws rows beside these.
 export { ROW as ROW_SIZES } from "./kinds/row-chart";
 export {
@@ -50,6 +59,7 @@ export {
 } from "./kinds/scatter";
 export { type StatOptions, statChart } from "./kinds/stat";
 export type { Naming, TimeNotes } from "./kinds/time-chart";
+export { type TreemapOptions, type TreemapRow, treemapChart } from "./kinds/treemap";
 export { type WaterfallOptions, type WaterfallStep, waterfallChart } from "./kinds/waterfall";
 export type { Curve } from "./marks/lines";
 export { litNodes } from "./marks/lit";

@@ -12,6 +12,9 @@ export { INK, MUTED, OTHER, RULE, SURFACE } from "./scene/paint";
 /** The palette's colours, `--dd-series-1` to `--dd-series-6`. */
 export const PALETTE = 6;
 
+/** The palette's place whose colour is green in every theme: beside good and bad it reads as good. */
+export const GREEN = 2;
+
 /**
  * How a text is set by the job it does, in every kind: a name is plain ink, the value beside
  * it carries the weight since the number is what is read, and an axis's numbers and a note are
@@ -46,7 +49,9 @@ export const LINE = {
 /**
  * The few numbers the look is made of, so every kind draws the same bar, line and dot: a bar's
  * corner at its data end; a line's width, and a context line's; the hair of surface that
- * parts two marks that touch (segments of a stack, bins, cells), and the least a mark with a
+ * parts two marks that touch (segments of a stack, bins, cells), the wider gap that parts the
+ * fills one whole is cut into (a treemap's cells, a parts bar's segments), so a whole of many
+ * parts still reads as its parts, and the least a mark with a
  * value is drawn at (a column's height, a cell's side), so a value is never drawn as nothing; the surface ring that parts a
  * dot from what is under it, and a hollow dot's own stroke; how strong the zero line is; how
  * faint a mark that is not the point is drawn (a period still running, a comparison), and how
@@ -54,7 +59,7 @@ export const LINE = {
  * gridline is beside a border in the same colour, so a host's heavy border leaves a plot quiet; how strong the hue is in a
  * heat grid's palest cell and its deepest (with its number on it, in the palette's first two
  * colours and in any of them, and with no number), and the power a cell's shade is eased by on
- * the way there (`kinds/grid-marks.ts`); and the dashes: of a line the data is read against, of a
+ * the way there (`marks/shade.ts`); and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
  * line, and of a step into or out of a period that is not whole.
  */
@@ -63,6 +68,7 @@ export const MARK = {
 	line: 2,
 	context: 1.5,
 	hair: 1,
+	parting: 2,
 	least: 0.5,
 	ring: 1.5,
 	hollow: 2,

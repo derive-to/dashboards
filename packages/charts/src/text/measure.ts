@@ -161,6 +161,12 @@ export function fitted(
 	return { text: cut, ...wholeOf(cut, text) };
 }
 
+/** The fewest letters a name cut short keeps before its ellipsis: fewer name nothing. */
+const LEAST_LETTERS = 3;
+
+/** Whether a text cut short still names something: it keeps its first few letters before the ellipsis. */
+export const keepsLetters = (cut: string) => cut.slice(0, cut.indexOf("…")).length >= LEAST_LETTERS;
+
 /** A text node's whole text, when what it shows was cut from it; nothing for a text shown whole. */
 export const wholeOf = (shown: string, whole: string): { full?: string } =>
 	shown === whole ? {} : { full: whole };

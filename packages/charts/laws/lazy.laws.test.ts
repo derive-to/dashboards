@@ -4,12 +4,14 @@ import {
 	barChart,
 	columnChart,
 	courseChart,
+	flowChart,
 	type GridData,
 	gridChart,
 	lineChart,
 	type Measure,
 	measure,
 	multiplesChart,
+	partsChart,
 	renderSvg,
 	type Scene,
 	scatterChart,
@@ -17,6 +19,7 @@ import {
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 	type Value,
 } from "../src/index";
 import { lazyStop } from "../src/scene/lazy";
@@ -101,6 +104,37 @@ describe("law: building a heatmap writes no cell's value", () => {
 			return written();
 		};
 		expect(built(400)).toBeLessThanOrEqual(built(40) + 3);
+	});
+});
+
+/** The parts of a whole, many of a size: most fold into Other. */
+const wholeOf = (count: number) =>
+	Array.from({ length: count }, (_v, i) => ({
+		key: `p${String(i)}`,
+		label: `Part ${String(i)}`,
+		value: 100 + ((i * 7) % 50),
+	}));
+
+/** Each chart of the parts of a whole, drawn from them in a measure. */
+const WHOLES: Record<string, (count: number, of: Measure) => Scene> = {
+	treemap: (count, of) => treemapChart(wholeOf(count), { measure: of }, env),
+	parts: (count, of) => partsChart(wholeOf(count), { measure: of }, env),
+	flow: (count, of) =>
+		flowChart(
+			{ links: wholeOf(count).map((p) => ({ from: "start", to: p.key, value: p.value })) },
+			{ measure: of },
+			env,
+		),
+};
+
+describe("law: building a chart of the parts of a whole writes values for what it draws", () => {
+	it.each(Object.entries(WHOLES))("%s: ten times the parts writes no more", (_k, draw) => {
+		const built = (count: number) => {
+			const { measure: of, written } = counting();
+			draw(count, of);
+			return written();
+		};
+		expect(built(4000)).toBeLessThanOrEqual(built(400) + 3);
 	});
 });
 

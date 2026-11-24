@@ -41,6 +41,24 @@ export type Words = {
 	 * measure that is better lower. English when left out.
 	 */
 	best?: (which: "highest" | "lowest") => string;
+	/**
+	 * The name of what the smallest parts of a whole fold into when there is no room for each:
+	 * a treemap's cell, a parts bar's segment. English when left out.
+	 */
+	other?: string;
+	/**
+	 * Other's name with how many parts it holds, where that fits: "Other (4)", on a treemap's
+	 * cell, a parts bar's segment, a flow's node. English when left out.
+	 */
+	holds?: (count: number) => string;
+	/** In a part's tooltip: its share of the whole it is part of. English when left out. */
+	share?: string;
+	/**
+	 * Under a chart of the parts of a whole, names the parts it cannot draw (with no value, or a
+	 * value of zero or below, which has no size in a whole): the first few by name and the rest
+	 * counted, written as `notShown` is. English when left out.
+	 */
+	notDrawn?: (named: readonly string[], more: number) => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -61,6 +79,29 @@ export type Words = {
 		count: string;
 		/** Names a bin by its two edges, as a pointer's title: "400 to 450". */
 		range: (from: string, to: string) => string;
+	};
+	/** A flow's words. English when left out. */
+	flow?: {
+		/** A path's title in a tooltip: "Kept to Discount". */
+		link: (from: string, to: string) => string;
+		/** In a node's tooltip: its share of the whole first stage. */
+		ofAll: string;
+		/**
+		 * In a tooltip: a node's share of what flowed into the nodes it came from, or a path's of
+		 * what left the node it leaves, the name of that node written beside it.
+		 */
+		ofSource: string;
+	};
+	/** A parts chart's words. English when left out. */
+	parts?: {
+		/** The name of a host's own Other with how many more parts were folded into it: "Other +3". */
+		more: (other: string, count: number) => string;
+		/** In the rows under the bar, said of a part with no value. */
+		noValue: string;
+		/** In the rows under the bar, said of a part below zero, which is not drawn. */
+		belowZero: string;
+		/** The whole's total, written over the bar's right end: "Total 2,690". */
+		total: (value: string) => string;
 	};
 };
 
@@ -85,6 +126,11 @@ export const ENGLISH: AllWords = {
 		(count === 1 ? "" : "s"),
 	against: (what) => `The line on each bar: ${what}`,
 	best: (which) => (which === "highest" ? "Highest" : "Lowest"),
+	other: "Other",
+	holds: (count) => `Other (${String(count)})`,
+	share: "Share of total",
+	notDrawn: (named, more) =>
+		`Not drawn: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",
@@ -94,6 +140,17 @@ export const ENGLISH: AllWords = {
 	},
 	waterfall: { runningTotal: (value) => `running total ${value}` },
 	histogram: { count: "Count", range: (from, to) => `${from} to ${to}` },
+	flow: {
+		link: (from, to) => `${from} to ${to}`,
+		ofAll: "Share of all",
+		ofSource: "Share of source",
+	},
+	parts: {
+		more: (other, count) => `${other} +${String(count)}`,
+		noValue: "no value",
+		belowZero: "below zero, not drawn",
+		total: (value) => `Total ${value}`,
+	},
 };
 
 /**

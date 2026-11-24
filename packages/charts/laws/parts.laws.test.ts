@@ -1,0 +1,210 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+
+import { keyOf, type PartRow, partsChart, type Scene } from "../src/index";
+import {
+	anySlots,
+	colors,
+	envs,
+	headers,
+	keyed,
+	measures,
+	names,
+	rowsOf,
+	settled,
+	values,
+} from "./arbitraries";
+import { leadersAstray, leadersCrossing, leadersThroughText } from "./parts-leaders";
+import {
+	crowded,
+	leftKeys,
+	namedOf,
+	orderDrawn,
+	orderOwed,
+	otherGiven,
+	paintedOf,
+	segmentsOf,
+	segmentsOffData,
+	sharesOff,
+	unaccounted,
+	unfilled,
+} from "./parts-reads";
+import { noValueSaid, stopsOf } from "./scene";
+import { type Drawn, sceneLaws } from "./scene-laws";
+import { paintsOff } from "./scene-reads";
+
+/**
+ * A parts chart keeps every law of a chart, for any parts: none, one, more than the palette,
+ * values missing, not finite, zero or below zero, two with one label, a host's own Others and
+ * colours, in any measure (one that does not add up among them), in either order. Its own laws:
+ * its segments' lengths are in proportion to what they stand for and fill the bar less the
+ * gaps; they keep their order and never overlap; every part given is a segment, folded into
+ * Other, or named as not drawn; only the smallest parts fold, and no two named parts share a
+ * colour; each label's share is its part's share of the parts drawn; every leader runs from its
+ * label to its own segment, crosses no other and no text; a pointer finds every segment.
+ */
+const part = fc
+	.record({
+		label: names,
+		value: values,
+		other: fc.option(fc.constant(true), { nil: undefined, freq: 8 }),
+		slot: fc.option(anySlots, { nil: undefined, freq: 3 }),
+		color: colors,
+	})
+	.map(
+		({ label, value, other, slot, color }): PartRow<number | null> => ({
+			label,
+			value,
+			...(other === undefined ? {} : { other }),
+			...(slot === undefined ? {} : { slot }),
+			...(color === undefined ? {} : { color }),
+		}),
+	);
+
+/** A few parts named apart, each with a value above zero: what a whole most often is. */
+const plain = fc
+	.array(fc.integer({ min: 1, max: 90_000 }), { minLength: 2, maxLength: 8 })
+	.map((counts) => counts.map((value, i) => ({ label: `Part ${String(i)}`, value })));
+
+/** Parts as a host might send them, or a few plain ones. */
+const partLists: fc.Arbitrary<PartRow<number | null>[]> = fc.oneof(
+	{ weight: 3, arbitrary: keyed(rowsOf(part)) },
+	{ weight: 2, arbitrary: plain },
+);
+
+const charts = fc.record({
+	parts: partLists,
+	env: envs,
+	header: headers,
+	measure: measures,
+	sort: fc.constantFrom(undefined, "given" as const, "value" as const),
+});
+
+type Given = typeof charts extends fc.Arbitrary<infer T> ? T : never;
+
+const chart = ({ parts, env, header, measure, sort }: Given): Scene =>
+	partsChart(parts, { ...header, measure, ...(sort === undefined ? {} : { sort }) }, env);
+
+/** Whether the data has a part to draw: a finite value above zero, in a measure that adds up. */
+const someOf = (given: Given) =>
+	given.measure.additive !== false &&
+	given.parts.some((p) => typeof p.value === "number" && Number.isFinite(p.value) && p.value > 0);
+
+/** A parts chart of parts each named apart, so a segment's key is one part's. */
+const apart = charts.map((given) => ({
+	...given,
+	parts: given.parts.map((p, i) => ({ ...p, key: `k${String(i)}` })),
+}));
+
+describe("a parts chart", () => {
+	sceneLaws(
+		charts.map(
+			(given): Drawn => ({
+				env: given.env,
+				some: someOf(given),
+				draw: () => chart(given),
+				settled: () =>
+					chart({ ...given, parts: given.parts.map((p) => ({ ...p, value: settled(p.value) })) }),
+			}),
+		),
+	);
+
+	it("draws each segment as long as its share of the bar, the segments and their gaps filling it", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				const scene = chart(given);
+				expect(segmentsOffData(scene, given.parts)).toEqual([]);
+				expect(unfilled(scene)).toBeLessThan(1e-6);
+			}),
+		);
+	});
+
+	it("keeps its segments in order, each a gap of the surface after the one before", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				const scene = chart(given);
+				expect(crowded(scene)).toEqual([]);
+				expect(orderDrawn(scene, given)).toEqual(orderOwed(scene, given));
+			}),
+		);
+	});
+
+	it("draws every part given as a segment, folds it into Other, or names it as not drawn", () => {
+		fc.assert(
+			fc.property(charts, (given) => {
+				expect(unaccounted(chart(given), given.parts)).toEqual([]);
+			}),
+		);
+	});
+
+	it("folds only parts no larger than every part named, and names no more parts than the palette has colours", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				const scene = chart(given);
+				const named = namedOf(scene, given.parts).map((p) => Number(p.value));
+				const left = leftKeys(scene);
+				const folded = given.parts
+					.filter(
+						(p) =>
+							left.has(keyOf(p)) && typeof p.value === "number" && p.value > 0 && !otherGiven(p),
+					)
+					.map((p) => Number(p.value));
+				expect(Math.max(0, ...folded)).toBeLessThanOrEqual(
+					Math.min(Number.POSITIVE_INFINITY, ...named),
+				);
+				expect(named.length).toBeLessThanOrEqual(6);
+			}),
+		);
+	});
+
+	it("paints each segment, and what a pointer finds on it, in the colour the palette rule owes it", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				const scene = chart(given);
+				expect(paintsOff(scene, paintedOf(scene, given.parts))).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes over each segment its share of the parts drawn", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				const scene = chart(given);
+				expect(sharesOff(scene, given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("ties every moved label to its own segment by a leader that crosses no other leader and no text", () => {
+		fc.assert(
+			fc.property(charts, (given) => {
+				const scene = chart(given);
+				expect(leadersAstray(scene, given.env.measure)).toEqual([]);
+				expect(leadersCrossing(scene)).toEqual([]);
+				expect(leadersThroughText(scene, given.env.measure)).toEqual([]);
+			}),
+		);
+	});
+
+	it("gives a pointer one stop for each segment, in the bar's order, with its value and its share", () => {
+		fc.assert(
+			fc.property(charts, (given) => {
+				const scene = chart(given);
+				expect(stopsOf(scene).map((s) => s.key)).toEqual(segmentsOf(scene).map((s) => s.key));
+				expect(stopsOf(scene).map((s) => s.items.map((i) => i.key).join())).toEqual(
+					stopsOf(scene).map(() => "value,share"),
+				);
+			}),
+		);
+	});
+
+	it("counts in its summary every part given with no value", () => {
+		fc.assert(
+			fc.property(charts, (given) => {
+				const none = given.parts.filter((p) => settled(p.value) === null).length;
+				const owedCount = given.measure.additive === false ? 0 : none;
+				expect(noValueSaid(chart(given).summary, "part")).toBe(owedCount);
+			}),
+		);
+	});
+});

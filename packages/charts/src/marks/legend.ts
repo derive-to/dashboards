@@ -20,9 +20,12 @@ export type LegendItem = {
 	shape?: "square" | "line" | "dot" | "ring";
 };
 
-/** A swatch's size, its corner (its own: a bar's corner would make so small a square a blob), and the room after it. */
-const SWATCH = 8;
-const CORNER = 2;
+/**
+ * A swatch's size, its corner (its own: a bar's corner would make so small a square a blob), and
+ * the room after it. Every swatch beside a name is drawn by these, a legend's or a table's.
+ */
+export const SWATCH = 8;
+export const SWATCH_CORNER = 2;
 const AFTER = 6;
 /** The height one row of the legend takes. */
 const LEGEND_LINE = LINE.name;
@@ -30,8 +33,8 @@ const LEGEND_LINE = LINE.name;
 const LEGEND_ROWS = 2;
 /** The room between two entries in a row, and before the count of those left out: wider than a swatch's room, so an entry reads as one. */
 const BETWEEN = 16;
-/** The most of a row one name takes, in every kind's legend: a longer one is cut. */
-const NAME_MOST = 140;
+/** The most of a row one name takes, in every kind's legend and labels: a longer one is cut. */
+export const NAME_MOST = 140;
 
 /**
  * A legend tried in the house's rows, then in one: the first try that `holds`, nothing when
@@ -44,7 +47,7 @@ export const firstLegend = <T>(tried: (rows: number) => T, holds: (one: T) => bo
 const UNDER = 8;
 
 /** The width an entry's swatch and the room after it take, before its name. */
-const SWATCH_ROOM = SWATCH + AFTER;
+export const SWATCH_ROOM = SWATCH + AFTER;
 
 export type Legend = { nodes: SceneNode[]; height: number };
 
@@ -87,7 +90,7 @@ function swatch(item: LegendItem, x: number, mid: number, repeats: boolean): Sce
 		y: mid - SWATCH / 2,
 		width: SWATCH,
 		height: SWATCH,
-		radius: CORNER,
+		radius: SWATCH_CORNER,
 		fill: item.color,
 		...(repeats ? { fill: SURFACE, stroke: item.color, strokeWidth: MARK.hair, ...cue } : {}),
 	};

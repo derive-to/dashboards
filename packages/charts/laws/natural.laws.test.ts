@@ -6,14 +6,18 @@ import { LINE, SPACE } from "../src/theme";
 import { numbers } from "./arbitraries";
 import { KINDS, sized } from "./every-kind";
 import { revenue } from "./every-kind-cases";
+import { texts } from "./scene";
 
 /**
  * A chart of rows lying down says how tall it would be with every row at its fullest height and
  * none left out (`natural`), so a tile can be as tall as its chart asks instead of cutting rows
- * or leaving room under them. The laws, for any values:
+ * or leaving room under them; so does a parts bar, with every label and every row under it. The
+ * laws, for any values:
  *
  * - the height it asks for does not depend on the height it was given;
- * - drawn at that height, it leaves no row out, and asks for the same height again;
+ * - drawn at that height, it leaves no row out, and asks for the same height again; it cuts
+ *   nothing for want of room, so no line counts what it had no room for (a parts bar leaves out
+ *   what has no length in a whole at any height, and names it in its rows);
  * - given more than it asks for, its rows grow no further: the plot is as tall as at its own;
  * - a chart that fills whatever height it is given (over time, a stat, dots, bins) asks for none;
  * - asked only how tall it would be (`Env.sizing`), it says the same height as when it is laid
@@ -23,8 +27,20 @@ import { revenue } from "./every-kind-cases";
  *   whose numbers leave its marks none, is asked for its rows' height and then asks for none.
  */
 const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid"] as const;
+/** Every chart that asks for a height: the rows lying down, and a parts bar. */
+const ASKS = [...ROWS, "parts"] as const;
 // Small multiples ask for the height of a panel for every series: `multiples-natural.laws` holds that.
-const FILLS = ["line", "column", "area", "stat", "course", "scatter", "histogram"] as const;
+const FILLS = [
+	"line",
+	"column",
+	"area",
+	"stat",
+	"course",
+	"scatter",
+	"histogram",
+	"treemap",
+	"flow",
+] as const;
 
 /** A width with room for names, marks and numbers, so a row chart draws its rows. */
 const widths = fc.integer({ min: 360, max: 1400 });
@@ -39,7 +55,7 @@ const drawOf = (kind: string) => {
 };
 
 describe("a chart of rows says the height its rows ask for", () => {
-	it.each(ROWS)("%s: whatever height it is given", (kind) => {
+	it.each(ASKS)("%s: whatever height it is given", (kind) => {
 		const draw = drawOf(kind);
 		fc.assert(
 			fc.property(values, widths, heights, heights, (given, width, a, b) => {
@@ -63,7 +79,23 @@ describe("a chart of rows says the height its rows ask for", () => {
 		);
 	});
 
-	it.each(ROWS)("%s: more room than it asks for grows no row", (kind) => {
+	it.each(ASKS)(
+		"%s: at that height it counts nothing as having no room, and asks for the same",
+		(kind) => {
+			const draw = drawOf(kind);
+			fc.assert(
+				fc.property(values, widths, (given, width) => {
+					const asked = draw(given, width, 320).natural;
+					fc.pre(asked !== undefined);
+					const at = draw(given, width, asked);
+					expect(texts(at, "more")).toEqual([]);
+					expect(at.natural).toBe(asked);
+				}),
+			);
+		},
+	);
+
+	it.each(ASKS)("%s: more room than it asks for grows no row", (kind) => {
 		const draw = drawOf(kind);
 		fc.assert(
 			fc.property(values, widths, fc.integer({ min: 1, max: 400 }), (given, width, spare) => {
@@ -76,7 +108,7 @@ describe("a chart of rows says the height its rows ask for", () => {
 		);
 	});
 
-	it.each(ROWS)("%s: asked only how tall, it says what it asks for laid out", (kind) => {
+	it.each(ASKS)("%s: asked only how tall, it says what it asks for laid out", (kind) => {
 		const found = KINDS[kind];
 		if (found === undefined) throw new Error(`no kind ${kind}`);
 		fc.assert(

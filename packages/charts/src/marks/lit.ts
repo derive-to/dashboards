@@ -1,11 +1,13 @@
+import { pathRound } from "../scene/markup";
 import type { HoverStop, Scene, SceneNode } from "../scene/types";
 import { INK, MARK, MUTED } from "../theme";
 import { dot, dotReach } from "./dot";
 
-// What lights when a pointer finds a stop: the band it names as a soft box, or a hairline down
-// the stop's plot and a mark on each value: a ringed dot where the value has none of its own (a
-// point along a line), and a ring round the dot it is drawn as (a scatter's dot), so what is lit
-// is never the same picture as what was there. These are scene nodes like any other, so every
+// What lights when a pointer finds a stop: the band it names as a soft box, the outline it names
+// (a ribbon) as a soft fill, or a hairline down the stop's plot and a mark on each value: a
+// ringed dot where the value has none of its own (a point along a line), and a ring round the
+// dot it is drawn as (a scatter's dot), so what is lit is never the same picture as what was
+// there. These are scene nodes like any other, so every
 // renderer lights a stop the same way and none types its own.
 
 /** How strong the soft box and the hairline are, and the radius of the dot on a value along a line. */
@@ -41,11 +43,19 @@ const placesOf = (stop: HoverStop) =>
 		(item, i) => stop.items.findIndex((one) => one.x === item.x && one.y === item.y) === i,
 	);
 
+/** An outline as a closed path through its points. */
+const outlinePath = (outline: readonly (readonly [number, number])[]) =>
+	`${outline.map(([x, y], i) => `${i === 0 ? "M" : "L"}${pathRound(x)},${pathRound(y)}`).join("")}Z`;
+
 /** The marks to draw over a picture while one of its stops is lit. */
 export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop): SceneNode[] {
 	if (stop.band !== undefined)
 		return [
 			{ kind: "rect", part: "guide", ...stop.band, radius: MARK.round, fill: INK, opacity: BAND },
+		];
+	if (stop.outline !== undefined)
+		return [
+			{ kind: "path", part: "guide", d: outlinePath(stop.outline), fill: INK, opacity: BAND },
 		];
 	return [
 		...guide(scene, stop),

@@ -18,10 +18,12 @@ export const LEAST = 0.5;
 /**
  * The house's other numbers a law judges a picture by, stated here apart from `src`, so a wrong
  * number in the theme fails a law and does not move it: the hair of surface between two marks
- * that touch, the gap between a mark and the number beside it, and the least gap between two
- * numbers on an axis.
+ * that touch, the wider parting between the fills one whole is cut into (a treemap's cells, a
+ * parts bar's segments), the gap between a mark and the number beside it, and the least gap
+ * between two numbers on an axis.
  */
 export const HAIR = 1;
+export const PARTING = 2;
 export const GAP = { value: 7, ticks: 12 };
 
 /** A mark as a law reads it: whose it is, and where it sits along its value's scale (larger for a larger value). */

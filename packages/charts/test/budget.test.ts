@@ -2,17 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
 	areaChart,
 	columnChart,
+	flowChart,
 	type GridData,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
 	multiplesChart,
+	partsChart,
 	type Scene,
 	scatterChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 	type Value,
 } from "../src/index";
 
@@ -82,6 +85,16 @@ function grid(rows: number, columns: number): GridData<Value> {
 	};
 }
 
+/** Parts of a whole, each with a value, every read counted. */
+const parts = (count: number) =>
+	counted(
+		numbers(count, 8).map((v, i) => ({
+			key: `p${i}`,
+			label: `Part ${i}`,
+			value: Math.round(v * 1000),
+		})),
+	);
+
 /** A chart ready to draw, its data made once, outside the time taken. */
 const ready =
 	<T>(data: T, draw: (data: T) => Scene) =>
@@ -104,6 +117,23 @@ const CASES: [name: string, at: (n: number) => () => Scene, n: number][] = [
 		2000,
 	],
 	["heatmap, rows", (n) => ready(grid(n, 500), (g) => gridChart(g, { measure: visits }, env)), 20],
+	["treemap, rows", (n) => ready(parts(n), (r) => treemapChart(r, { measure: visits }, env)), 2000],
+	["parts, rows", (n) => ready(parts(n), (r) => partsChart(r, { measure: visits }, env)), 2000],
+	[
+		"flow, links",
+		(n) =>
+			ready(
+				counted(
+					numbers(n, 6).map((v, i) => ({
+						from: i % 3 === 0 ? "start" : `n${String(i % 40)}`,
+						to: `m${String(i)}`,
+						value: Math.round(v * 1000),
+					})),
+				),
+				(links) => flowChart({ links }, { measure: visits }, env),
+			),
+		2000,
+	],
 	[
 		"histogram, values",
 		(n) =>

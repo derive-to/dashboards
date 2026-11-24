@@ -7,17 +7,20 @@ import {
 	columnChart,
 	courseChart,
 	dumbbellChart,
+	flowChart,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
 	multiplesChart,
+	partsChart,
 	renderSvg,
 	scatterChart,
 	statChart,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 	waterfallChart,
 } from "../src/index";
 
@@ -57,6 +60,19 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 	waterfall: [waterfallChart, rows, { measure: visits }],
 	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
 	scatter: [scatterChart, rows, { x: visits, y: visits }],
+	treemap: [treemapChart, rows, { measure: visits, slot: 1 }],
+	parts: [partsChart, rows, { measure: visits, sort: "value" }],
+	flow: [
+		flowChart,
+		{
+			links: [
+				{ from: "a", to: "b", value: 2 },
+				{ from: "b", to: "c", value: "1.5" },
+			],
+			nodes: [{ key: "c", label: "C", tone: "good" }],
+		},
+		{ measure: visits, branches: true },
+	],
 	grid: [
 		gridChart,
 		{ rows: [{ label: "r" }], columns: [{ label: "c" }, { label: "d" }], values: [[1, 2]] },

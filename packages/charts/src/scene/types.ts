@@ -189,7 +189,16 @@ export type HoverStop = {
 	items: readonly HoverItem[];
 	/** Stop indices in the same merged time column, end exclusive. */
 	span?: readonly [number, number];
+	/**
+	 * The box the stop lights, and the place it stands for: a pointer inside it finds this stop
+	 * before any stop whose centre is nearer (a large cell beside a small one).
+	 */
 	band?: Box;
+	/**
+	 * For a mark that is no box (a flow's ribbon), the outline it fills, as points in order: a
+	 * pointer inside it finds this stop when no band holds the pointer, and it is what lights.
+	 */
+	outline?: readonly (readonly [number, number])[];
 	/** On a row's stop: how far right the row's marks and words reach, so a tooltip sits past them. */
 	end?: number;
 	/** In a scene of several plots: the one this stop is in, which a guide line is drawn across. */

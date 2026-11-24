@@ -33,6 +33,53 @@ The scene includes the chart summary and the stops used for interaction. Pass nu
 
 `courseChart(table, {}, size)` draws one series alone in a small box, with no header, axis or words: columns for a measure that adds up, a line for one that does not, the period still running lighter or dotted. It is the small trend a number tile draws beside its number.
 
+`partsChart(rows, { measure, sort }, size)` draws the parts of one whole as a single bar cut into segments, each as long as its share, where another library would draw a pie. Each part is named over its segment with its share and value; labels that would collide slide apart and are tied to their segments by thin leaders, then go up a line, then give up their value, and only then do the smallest parts lose their label and get a row under the bar instead. Past the palette's six colours, or too thin to point at, the smallest parts fold into one grey Other ("Other (4)"). A part with no value, or one below zero, has no segment: it is named in the rows under the bar and in the summary, and no total is written, since the parts drawn are not the whole. Like a chart of rows, it says how tall it would like to be (`scene.natural`).
+
+```js
+import { measure, partsChart, renderSvg, tableMeasure } from "derive-dashboards/charts";
+
+const reasons = [
+	{ label: "Too expensive", value: 1240 },
+	{ label: "Missing features", value: 590 },
+	{ label: "Switched tools", value: 410 },
+];
+const svg = renderSvg(partsChart(reasons, { measure: measure("Cancellations") }, { width: 480, height: 140, measure: tableMeasure }));
+```
+
+`treemapChart(rows, { measure, slot }, size)` draws the parts of one whole as cells whose areas are their shares, laid out largest first from the top left and shaded in one hue, deepest for the largest: it is for a whole of too many parts for one bar. A cell writes its name, value and share as its room allows, then fewer of them, a long name broken over lines before it is cut; a cell too small to point at folds into one grey Other cell, which says how many it holds. A value that is missing, zero or below zero has no area: a line under the plot names it ("Not drawn: …") and the summary says why.
+
+```js
+import { measure, renderSvg, tableMeasure, treemapChart } from "derive-dashboards/charts";
+
+const plans = [
+	{ label: "Enterprise", value: 182_400 },
+	{ label: "Business", value: 121_700 },
+	{ label: "Team", value: 64_300 },
+];
+const svg = renderSvg(treemapChart(plans, { measure: measure("MRR", { currency: "USD" }) }, { width: 480, height: 280, measure: tableMeasure }));
+```
+
+`flowChart({ links, nodes }, { measure, branches }, size)` draws where a quantity goes, stage by stage: each node a bar as tall as what passes through it, each link a ribbon as thick as what took it, on one scale, in a tint of the colour it came from. A node may say what it stands for (`tone: "good"`, `"bad"` or `"neutral"`), drawn green, red or grey, and that colour runs on to where it ends; `branches: true` gives each node of the second stage a palette colour of its own instead, skipping green when good and bad are drawn beside them. A stage with more nodes than its height has room for folds its smallest into Other; with no room for the ribbons between two stages the chart is its header and its words. A link with no value, or of zero or below, is not drawn and is counted in the summary; a link from a node to itself, or links in a loop, are refused with a `ChartInputError` naming the link that closes the loop.
+
+```js
+import { flowChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
+
+const flow = {
+	links: [
+		{ from: "started", to: "kept", value: 1300 },
+		{ from: "started", to: "left", value: 2700 },
+		{ from: "kept", to: "discount", value: 700 },
+	],
+	nodes: [
+		{ key: "started", label: "Started cancel" },
+		{ key: "kept", label: "Kept", tone: "good" },
+		{ key: "left", label: "Left", tone: "bad" },
+		{ key: "discount", label: "Took a discount" },
+	],
+};
+const svg = renderSvg(flowChart(flow, { measure: measure("Sessions") }, { width: 560, height: 260, measure: tableMeasure }));
+```
+
 `measure(label, { currency, percent, locale })` writes every number a chart shows (a label, a tick, a tooltip, the summary) by the same rule as the React kit ([Numbers](../../docs/react.md#numbers)): within a tenth of itself and never as zero when it is not ($0.004, −$0.004, 0.04%, ¥0.4), in its currency's own places, with a true minus (U+2212).
 
 A chart with no room for everything names what it left out where it would have gone, as many by name as the line has room for and the rest counted ("Not shown: e, f, 3 more", the `notShown` word; a host's own should part two names by something wider than a digit and write the count in one form whatever its number, so the line grows as it names more; words that do not still get a line that fits, which may name fewer than there was room for), and lists it in the scene as `left`, by key and name. Its table (the hover's `matrix`, for small multiples) still holds every series, those left out too. Small multiples give their panels to the series that reach highest, so the largest series is never the one left out. A ranked bar always carries its number, in full where there is room, else short (the measure's `tick`), else with the row names left to the tooltip and the table; a bar chart with room for no number draws no bar, so a bar below zero never reads as one above it. A text cut to fit ("A very long category n…") keeps its whole as `full`, written as its SVG `<title>`.

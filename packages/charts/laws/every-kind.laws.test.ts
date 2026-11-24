@@ -5,7 +5,7 @@ import { flat, pastHeader, stopsOf } from "./scene";
 import { doubled, outside } from "./scene-laws";
 
 /**
- * What every one of the thirteen kinds keeps, on one small input each, side by side so no kind is
+ * What every one of the sixteen kinds keeps, on one small input each, side by side so no kind is
  * held to less than another: in a tiny room it draws nothing outside the picture, its header
  * too; with nothing to draw it is its header alone and still says what it is of; two things
  * with one label and different keys are two things to a pointer, both drawn; its summary is
@@ -59,7 +59,7 @@ const ENGLISH_NUMBER = /\d%|\d,\d{3}(?!\d)|\d\.\d{1,2}(?![\d.])/u;
 const countsIn = (summary: string) =>
 	[
 		...summary.matchAll(
-			/(?<count>\d[\d.,]*) (?:rows?|steps?|points?|values?|columns?|series|cells?|bars?|bins?)\b/gu,
+			/(?<count>\d[\d.,]*) (?:rows?|steps?|points?|values?|columns?|series|cells?|bars?|bins?|parts?|nodes?|paths?|stages?)\b/gu,
 		),
 	].map((found) => found.groups?.count ?? "");
 

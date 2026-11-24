@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { strengthOf } from "../src/kinds/grid-marks";
+import { strengthOf } from "../src/marks/shade";
 import { MARK, THEMES } from "../src/theme";
 
 const root = new URL("../../../", import.meta.url);

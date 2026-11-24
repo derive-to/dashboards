@@ -64,6 +64,11 @@ export const GERMAN: Words = {
 	versus: (what) => `gegenüber ${what}`,
 	partial: "Teil des Zeitraums",
 	more: (count) => `und ${String(count)} weitere`,
+	other: "Andere",
+	holds: (count) => `Andere (${String(count)})`,
+	share: "Anteil am Ganzen",
+	notDrawn: (named, more) =>
+		`Nicht gezeichnet: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
 	funnel: {
 		continues: (percent) => `${percent} gehen weiter`,
 		largestDrop: "größter Verlust",
@@ -73,6 +78,17 @@ export const GERMAN: Words = {
 	},
 	waterfall: { runningTotal: (value) => `Zwischensumme ${value}` },
 	histogram: { count: "Anzahl", range: (from, to) => `${from} bis ${to}` },
+	flow: {
+		link: (from, to) => `${from} nach ${to}`,
+		ofAll: "Anteil an allem",
+		ofSource: "Anteil an der Quelle",
+	},
+	parts: {
+		more: (other, count) => `${other} +${String(count)}`,
+		noValue: "kein Wert",
+		belowZero: "unter null, nicht gezeichnet",
+		total: (value) => `Summe ${value}`,
+	},
 };
 
 /** The header every kind is drawn under, unless a law asks for another. */

@@ -99,7 +99,7 @@ const TABLE = shape({
 	),
 });
 
-/** What every public entry takes, by what it is given: rows, steps, points, values, a table or a grid. */
+/** What every public entry takes, by what it is given: rows, steps, points, values, a table, a grid or a flow. */
 const SHAPES = {
 	rows: listOf(NAMED),
 	steps: listOf(NAMED),
@@ -113,6 +113,16 @@ const SHAPES = {
 	grid: rooted(
 		shape({ rows: listOf(NAMED), columns: listOf(NAMED), values: listOf(listOf(ANY)) }),
 		"grid",
+	),
+	// A flow's links name their two ends by key; its nodes name a key each, and the outcome it is.
+	flow: rooted(
+		shape(
+			{ links: listOf(shape({ from: TEXT, to: TEXT })) },
+			{
+				nodes: listOf(shape({ key: TEXT, label: TEXT }, { tone: oneOf("good", "bad", "neutral") })),
+			},
+		),
+		"flow",
 	),
 } satisfies Record<string, Check>;
 
@@ -133,6 +143,7 @@ const OPTIONS: Record<string, Check> = {
 	size: MEASURE,
 	focus: listOf(TEXT),
 	sort: oneOf("value", "given", "change"),
+	branches: FLAG,
 	arrange: oneOf("stacked", "grouped", "share"),
 	curve: oneOf("straight", "smooth", "step"),
 	naming: oneOf("end", "legend", "none"),
@@ -171,21 +182,31 @@ export function knownKeys(given: unknown, known: readonly string[]): void {
  * The input of a public entry checked: what it is given (by the name it is given under, which is
  * the root of its paths: `rows[2].label`, or for a table `x.grain`), the options (measures named
  * by their own field: `measure.tick`; only the keys the entry takes, `known`, and those it
- * `needs`), and where it is drawn (`width`).
+ * `needs`; an option whose values the entry takes fewer of than every kind does, by the values
+ * it takes, `choices`), and where it is drawn (`width`).
  */
 export function checkInput(
 	given: { what: keyof typeof SHAPES; data: unknown },
 	options: unknown,
 	env: unknown,
-	keys: { known: readonly string[]; needs?: readonly string[] },
+	keys: {
+		known: readonly string[];
+		needs?: readonly string[];
+		choices?: Readonly<Record<string, readonly string[]>>;
+	},
 ): void {
-	const root = ["table", "course", "grid"].includes(given.what) ? "" : given.what;
+	const root = ["table", "course", "grid", "flow"].includes(given.what) ? "" : given.what;
 	SHAPES[given.what](given.data, root);
 	const needed = (keys.needs ?? []).map((field): [string, Check] => [
 		field,
 		OPTIONS[field] ?? MEASURE,
 	]);
-	rooted(shape(Object.fromEntries(needed), OPTIONS), "options")(options, "");
+	const own = Object.entries(keys.choices ?? {}).map(([field, values]): [string, Check] => [
+		field,
+		oneOf(...values),
+	]);
+	const known = { ...OPTIONS, ...Object.fromEntries(own) };
+	rooted(shape(Object.fromEntries(needed), known), "options")(options, "");
 	knownKeys(options, keys.known);
 	rooted(shape({ width: SIZE, height: SIZE, measure: FUNCTION }), "env")(env, "");
 }

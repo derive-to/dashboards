@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import {
+	ChartInputError,
+	ENGLISH,
+	measure,
+	type PartRow,
+	partsChart,
+	type Scene,
+} from "../src/index";
+import { env, of, sized, stopsOf, texts } from "./helpers";
+
+// One case for each rule of a parts chart that a law over all data cannot say: the words of its
+// summary, what a pointer is shown, how Other is named and what it holds, the total and when it
+// is not written, the rows under the bar for a part with no segment, the table a narrow box
+// falls back to, a measure that does not add up, a host's own words, and the input it refuses.
+
+const cancels = measure("Cancellations", { whole: true });
+
+const REASONS: PartRow[] = [
+	{ label: "Too expensive", value: 1240 },
+	{ label: "Missing features", value: 590 },
+	{ label: "Switched tools", value: 410 },
+	{ label: "Not using it", value: 280 },
+	{ label: "Bugs", value: 170 },
+];
+
+/** Nine sources, the last three past the palette and too thin to point at. */
+const SOURCES: PartRow[] = [
+	{ label: "Organic", value: 48_200 },
+	{ label: "Direct", value: 21_900 },
+	{ label: "Referral", value: 9400 },
+	{ label: "Paid", value: 7600 },
+	{ label: "Newsletter", value: 3100 },
+	{ label: "Social", value: 2300 },
+	{ label: "Partners", value: 640 },
+	{ label: "Podcasts", value: 210 },
+	{ label: "Events", value: 120 },
+];
+
+const chart = (rows: readonly PartRow[], at = env) => partsChart(rows, { measure: cancels }, at);
+
+/** The words a scene writes in its labels' numbers and its table's shares. */
+const shares = (scene: Scene) => texts(scene, "share");
+
+describe("a parts chart", () => {
+	it("says what it is of, its total, its largest part and every part, each with its value and share", () => {
+		expect(chart(REASONS).summary).toBe(
+			"Parts of Cancellations, 5 parts. Total: 2,690. Largest: Too expensive, 1,240, 46%. " +
+				"Parts: Too expensive, 1,240, 46%; Missing features, 590, 22%; Switched tools, 410, 15%; " +
+				"Not using it, 280, 10%; Bugs, 170, 6.3%.",
+		);
+	});
+
+	it("shows a pointer each part's value and its share", () => {
+		expect(stopsOf(chart(REASONS))[1]).toMatchObject({
+			key: "Missing features",
+			title: "Missing features",
+			items: [
+				{ key: "value", label: "Cancellations", value: "590" },
+				{ key: "share", label: "Share of total", value: "22%" },
+			],
+		});
+	});
+
+	it("folds the parts past the palette into Other, which says how many it holds and lists them", () => {
+		const scene = chart(SOURCES);
+		const other = stopsOf(scene).at(-1);
+		expect(other).toMatchObject({
+			title: "Other (3)",
+			items: [
+				{ key: "value", value: "970", aside: "Partners 640, Podcasts 210, Events 120" },
+				{ key: "share" },
+			],
+		});
+		expect(scene.left?.map((left) => left.label)).toEqual(["Partners", "Podcasts", "Events"]);
+		expect(scene.summary).toContain("Other holds 3 parts: Partners, Podcasts, Events.");
+	});
+
+	it("writes the total under the bar's right end only when every part has a value of zero or more", () => {
+		const whole = chart(REASONS, sized(640, 160));
+		const missing = chart([...REASONS, { label: "Refunds", value: null }], sized(640, 220));
+		expect(texts(whole, "value")).toEqual(["Total 2,690"]);
+		expect(texts(missing, "value")).not.toContain("Total 2,690");
+	});
+
+	it.each([
+		{ why: "no value", value: null, says: ["no value"], summary: "No value: 1 part." },
+		{
+			why: "below zero",
+			value: -24,
+			says: ["below zero, not drawn"],
+			summary: "Below zero, not drawn: Refunds, −24.",
+		},
+		{ why: "zero", value: 0, says: ["0%"], summary: "Zero: Refunds." },
+	])(
+		"names a part with $why in a row under the bar and in its summary, and draws no segment for it",
+		({ value, says, summary }) => {
+			const scene = chart([...REASONS, { label: "Refunds", value }], sized(640, 240));
+			expect(shares(scene).filter((text) => !text.includes("·"))).toEqual(says);
+			expect(of(scene, "bar", "rect").map((bar) => bar.key)).not.toContain("Refunds");
+			expect(scene.summary).toContain(summary);
+			expect(scene.left).toEqual([{ key: "Refunds", label: "Refunds" }]);
+		},
+	);
+
+	it("falls back to a row for every part under the bar in a narrow box", () => {
+		const scene = chart(REASONS, sized(240, 210));
+		expect(texts(scene, "name")).toEqual(REASONS.map((part) => part.label));
+		expect(of(scene, "leader", "path")).toEqual([]);
+	});
+
+	it("draws nothing of a measure whose values do not add up, and says so", () => {
+		const rate = measure("Churn", { percent: true });
+		const scene = partsChart(REASONS, { measure: rate }, env);
+		expect(of(scene, "bar", "rect")).toEqual([]);
+		expect(scene.summary).toBe(
+			"Parts of Churn, 5 parts. Its values do not add up to a whole, so no part is drawn.",
+		);
+	});
+
+	it("draws the host's own words", () => {
+		const words = {
+			...ENGLISH,
+			other: "Autre",
+			holds: (count: number) => `Autre ×${String(count)}`,
+		};
+		const scene = partsChart(SOURCES, { measure: cancels }, { ...env, words });
+		expect(stopsOf(scene).at(-1)?.title).toBe("Autre ×3");
+	});
+
+	it.each([
+		{ field: "sort", options: { measure: cancels, sort: "change" }, rows: REASONS },
+		{ field: "options.colour", options: { measure: cancels, colour: "red" }, rows: REASONS },
+		{
+			field: "rows[1].value",
+			options: { measure: cancels },
+			rows: [
+				{ label: "A", value: 1 },
+				{ label: "B", value: "lots" },
+			],
+		},
+	])("refuses $field", ({ field, options, rows }) => {
+		// A JavaScript caller can send what the types do not allow: the chart names the field.
+		const call = () => partsChart(rows, options as never, env);
+		expect(call).toThrow(ChartInputError);
+		expect(call).toThrow(field);
+	});
+});

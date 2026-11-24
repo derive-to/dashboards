@@ -64,9 +64,12 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
  * with its number (", another" for one, ", 14 more not included" for more), can get narrower
  * as they name more: there the line may name fewer than counting down would, and still fits.
  */
-function leftText(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
+function leftText(
+	left: readonly HoverColumn[],
+	at: { width: number; env: Env; says?: Says },
+): string {
 	const labels = left.map((thing) => thing.label);
-	const notShown = wordsOf(at.env).notShown;
+	const notShown = at.says ?? wordsOf(at.env).notShown;
 	const said = (named: number) => notShown(labels.slice(0, named), labels.length - named);
 	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
 	const all = labels.length;
@@ -94,10 +97,17 @@ function mostThatFit(fits: (named: number) => boolean, most: number): number {
 	return past.find((named) => fits(named)) ?? low;
 }
 
-/** The line that names what was left out, its middle at `y`; nothing when everything is drawn. */
+/** How a line names what it leaves out: the first few by name, the rest counted. */
+type Says = (named: readonly string[], more: number) => string;
+
+/**
+ * The line that names what was left out, its middle at `y`; nothing when everything is drawn.
+ * It says "Not shown" (`Words.notShown`) unless it is given the words to say it in (`says`): a
+ * chart of a whole names the parts it cannot draw as not drawn.
+ */
 export function leftLine(
 	left: readonly HoverColumn[],
-	at: { x?: number; y: number; width: number; env: Env },
+	at: { x?: number; y: number; width: number; env: Env; says?: Says },
 ): SceneNode[] {
 	return left.length === 0 ? [] : [line(leftText(left, at), at)];
 }

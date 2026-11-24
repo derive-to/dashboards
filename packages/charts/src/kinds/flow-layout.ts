@@ -1,0 +1,122 @@
+import { finiteOrNone } from "../data/clean";
+import type { Percent } from "../data/format";
+import type { Env, Header, Measure } from "../data/types";
+import type { AllWords } from "../data/words";
+import { contentBox, LEAST_PLOT } from "../layout/frame";
+import type { Box } from "../scene/types";
+import { LINE, MARK, SPACE, TEXT } from "../theme";
+import { foldOf } from "./flow-fold";
+import type { Graph, GraphNode } from "./flow-graph";
+import { orderOf } from "./flow-order";
+import { type Placed, placeNodes, type Ribbon, ribbonsOf } from "./flow-place";
+
+// Where a flow goes. Its stages are columns, left to right, across the picture less the room
+// the last stage's labels take at its right. Every node is an upright bar, its height its
+// throughput on one scale for every stage: the scale the fullest stage allows, with the gaps
+// between its nodes taken out. A stage with more nodes than its height has room for folds its
+// smallest into Other. With no room for a column of ribbons between two stages, or for two
+// nodes in a stage, there is no layout: the chart is its header and its words.
+
+/** How wide a node's bar is: wide enough to read as a bar, narrow beside the ribbons it joins. */
+export const NODE = 8;
+
+/**
+ * The gap between two nodes of a stage: two labels stacked, so the labels of two nodes beside
+ * each other, each set in the middle of its node, never touch however small the nodes are.
+ */
+const GAP = LINE.pair;
+
+/** The room kept over the first node and under the last: half a label, so a label is never cut. */
+const INSET = LINE.name / 2;
+
+/** The most of the width the last stage's labels take at the right. */
+const LABELS = 1 / 3;
+
+/** What a flow's layout is read with: its header, its measure and percent writer, and its words. */
+export type FlowRule = { header: Header; measure: Measure; percent: Percent; words: AllWords };
+
+/**
+ * A node's label in its pieces, each set after the one before in one line of text: its name,
+ * its value (with the space before it), and its share of the whole first stage (" · 33%").
+ */
+export type Pieces = { name: string; value: string; share: string | undefined };
+
+/** A node's label in its pieces. */
+export function piecesOf(node: GraphNode, at: { rule: FlowRule; total: number }): Pieces {
+	// The one start of a flow is all of the first stage: its share says nothing.
+	const whole = node.stage === 0 && node.value === at.total;
+	const share = at.total > 0 && !whole ? finiteOrNone(node.value / at.total) : null;
+	return {
+		name: node.label,
+		value: ` ${at.rule.measure.text(node.value)}`,
+		share: share === null ? undefined : ` · ${at.rule.percent(share)}`,
+	};
+}
+
+/**
+ * How wide a label is with the pieces it keeps: the name as a name, the value with a value's
+ * weight, the share as the name is set (a run of one line of text keeps its size: a name's and
+ * a value's are one).
+ */
+export function labelWidth(pieces: Pieces, env: Env): number {
+	const share = pieces.share === undefined ? 0 : env.measure(pieces.share, TEXT.name);
+	return env.measure(pieces.name, TEXT.name) + env.measure(pieces.value, TEXT.value) + share;
+}
+
+export type FlowLayout = {
+	plot: Box;
+	/** The nodes drawn, stage by stage, each stage top to bottom. */
+	nodes: Placed[];
+	ribbons: Ribbon[];
+	/** The nodes given that fold into Other. */
+	folded: GraphNode[];
+	/** Where each stage's labels may run to: the next stage's nodes, or the picture's edge. */
+	ends: number[];
+};
+
+/** How many nodes a stage has room for: the gaps between them take no more than half its height. */
+const mostIn = (height: number) => Math.floor(height / 2 / GAP) + 1;
+
+/** Pixels for a size of one: the most every stage allows, its gaps and least heights taken out. */
+function scaleOf(order: readonly (readonly GraphNode[])[], height: number): number {
+	const each = order.flatMap((stage) => {
+		const sizes = stage.reduce((sum, node) => sum + node.size, 0);
+		const room = height - GAP * (stage.length - 1) - MARK.least * stage.length;
+		return sizes > 0 ? [room / sizes] : [];
+	});
+	const scale = Math.min(...each);
+	return Number.isFinite(scale) ? Math.max(0, scale) : 0;
+}
+
+/** The room the last stage's labels take at the right: the widest, a third of the width at most. */
+function labelRoom(last: readonly GraphNode[], at: { rule: FlowRule; total: number; env: Env }) {
+	const widest = Math.max(0, ...last.map((node) => labelWidth(piecesOf(node, at), at.env)));
+	// Rounded up, so the widest has its room whole however the sums round.
+	return Math.min(Math.ceil(widest + SPACE.value), at.env.width * LABELS);
+}
+
+/** Where a flow's nodes and ribbons go; nothing when it has no room, or nothing to draw. */
+export function layoutOf(graph: Graph, rule: FlowRule, env: Env): FlowLayout | undefined {
+	const content = contentBox(env, rule.header);
+	const height = content.height - 2 * INSET;
+	const most = mostIn(height);
+	if (graph.stages < 2 || height < LEAST_PLOT || most < 2) return undefined;
+	const fold = foldOf(graph, most, rule.words.holds);
+	const last = fold.nodes.filter((node) => node.stage === graph.stages - 1);
+	const right = labelRoom(last, { rule, total: graph.total, env });
+	const plot = { x: 0, y: content.y + INSET, width: env.width - right, height };
+	const step = (plot.width - NODE) / (graph.stages - 1);
+	if (step - NODE < LEAST_PLOT) return undefined;
+	const columns = Array.from({ length: graph.stages }, (_v, s) => plot.x + s * step);
+	const order = orderOf(fold.nodes, fold.paths, graph.stages);
+	const scale = scaleOf(order, height);
+	const frame = { top: plot.y, height, columns, scale, gap: GAP, least: MARK.least };
+	const nodes = placeNodes(order, fold.paths, frame).flat();
+	return {
+		plot,
+		nodes,
+		ribbons: ribbonsOf(nodes, fold.paths, scale),
+		folded: fold.folded,
+		ends: columns.map((_x, s) => columns[s + 1] ?? env.width),
+	};
+}

@@ -1,0 +1,80 @@
+import { checkInput, HEADER, keysOf } from "../data/clean";
+import { percentText } from "../data/format";
+import type { Env, Header, Measure, ValueIn } from "../data/types";
+import { wordsOf } from "../data/words";
+import { bare, headerNodes } from "../layout/frame";
+import { leftOf, leftOut } from "../marks/more";
+import type { Scene } from "../scene/types";
+import { paintAt, paintsOf } from "../theme";
+import { cleaned, type PartRow as Given, type PartSort } from "./parts-data";
+import { layoutOf, leastShare } from "./parts-layout";
+import { labelsOf, type PartsAt, segmentNodes, tableNodes, totalNodes } from "./parts-marks";
+import { drawnOf, wholeOf } from "./parts-whole";
+import { describeParts, stopOf } from "./parts-words";
+
+// Parts of a whole drawn as one bar: each part a segment as long as its share, in the order
+// given or by value, parted by a gap of the surface. It is what this library draws where others
+// draw a pie: lengths along one line read more truly than angles, and the labels sit right on
+// the parts. Each part is named over its segment with its share and value; labels that would
+// collide slide apart along the line and are tied to their segments by thin leaders, then a
+// second line takes the ones that moved, then the smallest parts lose their label and are named
+// in rows under the bar. With no room over the bar, the bar stands alone with a row per part
+// under it. Past the palette's colours, or too thin for a pointer to find, the smallest parts
+// fold into Other, which says how many it holds. A part with no value has no segment, nor does
+// one below zero (it has no length in a whole): each is named in the rows and the summary.
+
+/** A part of a whole as a host gives it: its value a number, decimal text, or null. */
+export type PartRow<V extends ValueIn = ValueIn> = Given<V>;
+export type { PartSort } from "./parts-data";
+
+export type PartsOptions = Header & {
+	measure: Measure;
+	/** In the order given (the default), or by value, largest first. Other is last either way. */
+	sort?: PartSort;
+};
+
+/** The keys partsChart takes: any other is refused, with the one it most likely meant. */
+const KEYS = keysOf<PartsOptions>({ ...HEADER, measure: true, sort: true });
+
+/** The orders the chart takes. */
+const SORTS: readonly PartSort[] = ["given", "value"];
+
+/** A whole and its parts as one bar of segments. */
+export function partsChart(rows: readonly PartRow[], options: PartsOptions, env: Env): Scene {
+	checkInput({ what: "rows", data: rows }, options, env, {
+		known: KEYS,
+		needs: ["measure"],
+		choices: { sort: SORTS },
+	});
+	const { measure } = options;
+	const parts = cleaned(rows, measure);
+	const says = { measure, percent: percentText(env.locale), words: wordsOf(env) };
+	const adds = measure.additive !== false;
+	const whole = wholeOf(adds ? parts : [], { ...says, least: leastShare(env), sort: options.sort });
+	const layout = layoutOf(whole, { header: options, env, says });
+	// Asked only how tall it would be, it answers with its header and that height, wherever it
+	// has room across for its bar.
+	if (env.sizing === true)
+		return { ...bare(env, options, ""), ...(layout.across ? { natural: layout.natural } : {}) };
+	const summary = describeParts(parts, { ...says, adds, whole });
+	if (!layout.roomy) return bare(env, options, summary);
+	const tones = paintsOf(whole.slices.map((s) => s.tint));
+	const paints = new Map(whole.slices.map((slice, i) => [slice, paintAt(tones, i)]));
+	const at: PartsAt = { ...says, layout, whole, paints, env };
+	return {
+		width: env.width,
+		height: env.height,
+		plot: layout.plot,
+		natural: layout.natural,
+		summary,
+		...leftOf(leftOut(parts, drawnOf(whole))),
+		nodes: [
+			...headerNodes(env, options),
+			...segmentNodes(at),
+			...labelsOf(at),
+			...totalNodes(at),
+			...tableNodes(at),
+		],
+		hover: { snap: "x", stops: layout.segments.map((segment) => stopOf(segment, at)) },
+	};
+}

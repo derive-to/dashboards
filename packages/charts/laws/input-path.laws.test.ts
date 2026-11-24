@@ -5,16 +5,19 @@ import {
 	ChartInputError,
 	courseChart,
 	dumbbellChart,
+	flowChart,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
+	partsChart,
 	renderSvg,
 	scatterChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 	waterfallChart,
 } from "../src/index";
 
@@ -105,6 +108,50 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 					env,
 				),
 			`steps[${at}].value`,
+		],
+	],
+	[
+		"treemap",
+		(at, sent) => [
+			() =>
+				treemapChart(
+					withText(ROWS, at, sent).map((value, i) =>
+						loosely({ key: `r${i}`, label: `R${i}`, value }),
+					),
+					{ measure: visits },
+					env,
+				),
+			`rows[${at}].value`,
+		],
+	],
+	[
+		"parts",
+		(at, sent) => [
+			() =>
+				partsChart(
+					withText(ROWS, at, sent).map((value, i) =>
+						loosely({ key: `r${i}`, label: `R${i}`, value }),
+					),
+					{ measure: visits },
+					env,
+				),
+			`rows[${at}].value`,
+		],
+	],
+	[
+		"flow",
+		(at, sent) => [
+			() =>
+				flowChart(
+					{
+						links: withText(ROWS, at, sent).map((value, i) =>
+							loosely({ from: "start", to: `n${i}`, value }),
+						),
+					},
+					{ measure: visits },
+					env,
+				),
+			`links[${at}].value`,
 		],
 	],
 	[

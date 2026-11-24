@@ -6,12 +6,14 @@ import {
 	courseChart,
 	dumbbellChart,
 	type Env,
+	flowChart,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
 	multiplesChart,
+	partsChart,
 	renderSvg,
 	type Scene,
 	scatterChart,
@@ -19,6 +21,7 @@ import {
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 	waterfallChart,
 } from "../src/index";
 import { POINTS_PER_COLUMN, SHAPES_PER_COLUMN } from "../src/marks/budget";
@@ -183,6 +186,22 @@ const CASES: Record<string, Case> = {
 	},
 	"waterfall, 2,000 steps": {
 		draw: (e) => waterfallChart(rows(2000), { measure: visits }, e),
+	},
+	"treemap, 2,000 parts": { draw: (e) => treemapChart(rows(2000), { measure: visits }, e) },
+	"parts, 2,000 parts": { draw: (e) => partsChart(rows(2000), { measure: visits }, e) },
+	"flow, 2,000 links over three stages": {
+		draw: (e) =>
+			flowChart(
+				{
+					links: rows(2000).map((r, i) => ({
+						from: i < 1000 ? "start" : `Thing ${String(i - 1000)}`,
+						to: r.label,
+						value: r.value,
+					})),
+				},
+				{ measure: visits },
+				e,
+			),
 	},
 };
 
