@@ -1082,7 +1082,8 @@ value that is no text is refused with `ChartInputError`, naming the option.
 
 The parts of one whole are drawn by `partsChart` (one bar cut into segments, labelled on the
 parts, where another library would draw a pie) and `treemapChart` (cells whose areas are their
-shares, for a whole of many parts); where a quantity goes, stage by stage, by `flowChart` (bars
+shares, for a whole of many parts); several wholes split into the same parts by `stackChart`
+(bars by category, stacked, as shares or side by side, from `values[row][part]`); where a quantity goes, stage by stage, by `flowChart` (bars
 joined by ribbons, from `{ links, nodes }`); and every point of a spread as its own dot, piled
 where values are close and in a row per group, by `swarmChart`. Each reads its rows, points or
 links as the other kinds do, and says what it left out and why. The charts README has an

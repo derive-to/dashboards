@@ -46,6 +46,23 @@ const reasons = [
 const svg = renderSvg(partsChart(reasons, { measure: measure("Cancellations") }, { width: 480, height: 140, measure: tableMeasure }));
 ```
 
+`stackChart({ rows, parts, values }, { measure, arrange, sort }, size)` draws bars by category, each split into the same parts (`values[row][part]`, the shape a query of category, part and value gives): stacked, each bar as long as its row's total with the total written past its end; as shares (`arrange: "share"`), every bar the whole width, so the split is what compares; or side by side (`"grouped"`), each part a thin bar of its own, which is how a rate or an average is always drawn, since a sum of rates means nothing. A legend names the parts in their palette colours in the order given. Past the palette's six, the smallest parts over all rows fold into a grey Other. A missing value has no segment, and in a stack neither has a value below zero; both are named under the rows, and a row's total is written only when it has every value. Rows that do not fit are named on a line where the next would be, and it says how tall it would like to be (`scene.natural`).
+
+```js
+import { measure, renderSvg, stackChart, tableMeasure } from "derive-dashboards/charts";
+
+const sessions = {
+	rows: [{ label: "Starter" }, { label: "Growth" }, { label: "Scale" }],
+	parts: [{ label: "Kept" }, { label: "Paused" }, { label: "Left" }],
+	values: [
+		[412, 138, 590],
+		[655, 160, 402],
+		[388, 71, 156],
+	],
+};
+const svg = renderSvg(stackChart(sessions, { measure: measure("Sessions") }, { width: 560, height: 220, measure: tableMeasure }));
+```
+
 `treemapChart(rows, { measure, slot }, size)` draws the parts of one whole as cells whose areas are their shares, laid out largest first from the top left and shaded in one hue, deepest for the largest: it is for a whole of too many parts for one bar. A cell writes its name, value and share as its room allows, then fewer of them, a long name broken over lines before it is cut; a cell too small to point at folds into one grey Other cell, which says how many it holds. A value that is missing, zero or below zero has no area: a line under the plot names it ("Not drawn: …") and the summary says why.
 
 ```js

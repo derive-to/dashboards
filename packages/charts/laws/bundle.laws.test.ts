@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
 
-// Law: a chart kind brings only itself into a browser bundle. Each of the seventeen kinds,
+// Law: a chart kind brings only itself into a browser bundle. Each of the eighteen kinds,
 // imported alone with the renderer, holds the shared parts (scales, marks, the scene) and the
 // kinds it draws with (an area draws lines and columns too), never another kind's own modules,
 // and never d3-color or d3-interpolate: every scale here is numbers only (`scale/linear.ts`).
@@ -28,6 +28,7 @@ const KINDS: Record<string, readonly string[]> = {
 	partsChart: ["parts"],
 	flowChart: ["flow"],
 	swarmChart: ["swarm", "row"],
+	stackChart: ["stack", "row"],
 };
 
 /** The modules that put bytes in a bundle of some exports, as paths. */

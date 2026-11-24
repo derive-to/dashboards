@@ -15,6 +15,7 @@ import {
 	renderSvg,
 	type Scene,
 	scatterChart,
+	stackChart,
 	swarmChart,
 	type TextMeasurer,
 	type TimeTable,
@@ -120,6 +121,16 @@ const wholeOf = (count: number) =>
 const MANY: Record<string, (count: number, of: Measure) => Scene> = {
 	treemap: (count, of) => treemapChart(wholeOf(count), { measure: of }, env),
 	parts: (count, of) => partsChart(wholeOf(count), { measure: of }, env),
+	stack: (count, of) =>
+		stackChart(
+			{
+				rows: wholeOf(count),
+				parts: [{ label: "New" }, { label: "Kept" }],
+				values: wholeOf(count).map((p) => [p.value, p.value / 2]),
+			},
+			{ measure: of },
+			env,
+		),
 	swarm: (count, of) =>
 		swarmChart(
 			wholeOf(count).map((p, i) => ({ ...p, group: `Group ${String(i % 3)}` })),

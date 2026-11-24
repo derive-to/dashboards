@@ -14,6 +14,7 @@ import {
 	partsChart,
 	renderSvg,
 	scatterChart,
+	stackChart,
 	swarmChart,
 	type TimeTable,
 	tableMeasure,
@@ -153,6 +154,22 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 					env,
 				),
 			`links[${at}].value`,
+		],
+	],
+	[
+		"stack, second row",
+		(at, sent) => [
+			() =>
+				stackChart(
+					{
+						rows: [0, 1].map((r) => ({ key: `r${r}`, label: `R${r}` })),
+						parts: Array.from({ length: ROWS }, (_p, p) => ({ key: `p${p}`, label: `P${p}` })),
+						values: [withText(ROWS, -1, sent), withText(ROWS, at, sent)].map((row) => loosely(row)),
+					},
+					{ measure: visits },
+					env,
+				),
+			`values[1][${at}]`,
 		],
 	],
 	[

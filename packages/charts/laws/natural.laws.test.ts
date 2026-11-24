@@ -16,8 +16,9 @@ import { texts } from "./scene";
  *
  * - the height it asks for does not depend on the height it was given;
  * - drawn at that height, it leaves no row out, and asks for the same height again; it cuts
- *   nothing for want of room, so no line counts what it had no room for (a parts bar leaves out
- *   what has no length in a whole at any height, and names it in its rows);
+ *   nothing for want of room, so the lines under it say what they say at any greater height (a
+ *   parts bar or a stack names what has no length in a whole at every height, never a row it had
+ *   no room for);
  * - given more than it asks for, its rows grow no further: the plot is as tall as at its own;
  * - a chart that fills whatever height it is given (over time, a stat, dots, bins) asks for none;
  * - asked only how tall it would be (`Env.sizing`), it says the same height as when it is laid
@@ -26,7 +27,7 @@ import { texts } from "./scene";
  *   known, so it cannot say that a width has no room: a chart too narrow to draw a row, or one
  *   whose numbers leave its marks none, is asked for its rows' height and then asks for none.
  */
-const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid"] as const;
+const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid", "stack"] as const;
 /** Every chart that asks for a height: the rows lying down, and a parts bar. */
 const ASKS = [...ROWS, "parts"] as const;
 // Small multiples ask for the height of a panel for every series: `multiples-natural.laws` holds that.
@@ -42,6 +43,9 @@ const FILLS = [
 	"flow",
 	"swarm",
 ] as const;
+
+/** How much taller than it asks a chart is drawn to see what it says with room to spare. */
+const TALLER = 2000;
 
 /** A width with room for names, marks and numbers, so a row chart draws its rows. */
 const widths = fc.integer({ min: 360, max: 1400 });
@@ -89,7 +93,7 @@ describe("a chart of rows says the height its rows ask for", () => {
 					const asked = draw(given, width, 320).natural;
 					fc.pre(asked !== undefined);
 					const at = draw(given, width, asked);
-					expect(texts(at, "more")).toEqual([]);
+					expect(texts(at, "more")).toEqual(texts(draw(given, width, asked + TALLER), "more"));
 					expect(at.natural).toBe(asked);
 				}),
 			);

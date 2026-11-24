@@ -17,6 +17,7 @@ import {
 	renderSvg,
 	type Scene,
 	scatterChart,
+	stackChart,
 	statChart,
 	swarmChart,
 	type TimeTable,
@@ -187,6 +188,25 @@ const CASES: Record<string, Case> = {
 	},
 	"waterfall, 2,000 steps": {
 		draw: (e) => waterfallChart(rows(2000), { measure: visits }, e),
+	},
+	"stack, 2,000 rows by 12 parts": {
+		draw: (e) => {
+			const all = numbers(24_000, 17);
+			return stackChart(
+				{
+					rows: rows(2000),
+					parts: Array.from({ length: 12 }, (_p, p) => ({
+						key: `p${String(p)}`,
+						label: `Part ${String(p)}`,
+					})),
+					values: Array.from({ length: 2000 }, (_r, r) =>
+						all.slice(r * 12, (r + 1) * 12).map((v) => Math.round(v * 1000)),
+					),
+				},
+				{ measure: visits },
+				e,
+			);
+		},
 	},
 	"swarm, 20,000 points in 5 groups": {
 		draw: (e) =>

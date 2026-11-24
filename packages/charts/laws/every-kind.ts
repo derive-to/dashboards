@@ -27,7 +27,7 @@ import {
 import { HEADER, type Kind, months, revenue, rowKind, timeKind } from "./every-kind-cases";
 import { WHOLES } from "./every-kind-wholes";
 
-// The seventeen kinds, each on one small input, for the laws every kind keeps: drawn as given,
+// The eighteen kinds, each on one small input, for the laws every kind keeps: drawn as given,
 // under any header, with every value missing, with no rows at all, with two things of one
 // label, and from any list of values in any measure. The inputs are small and fixed so a failure names the kind and
 // the case at once.

@@ -17,6 +17,7 @@ import {
 	partsChart,
 	renderSvg,
 	scatterChart,
+	stackChart,
 	statChart,
 	swarmChart,
 	tableMeasure,
@@ -62,6 +63,25 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
 	scatter: [scatterChart, rows, { x: visits, y: visits }],
 	treemap: [treemapChart, rows, { measure: visits, slot: 1 }],
+	stack: [
+		stackChart,
+		{
+			rows: [
+				{ key: "a", label: "A" },
+				{ label: "B", other: true },
+			],
+			parts: [
+				{ key: "n", label: "New", slot: 1 },
+				{ label: "Old", color: "#123456" },
+			],
+			values: [
+				[1, "2.5"],
+				[null, 3],
+			],
+			texts: [["one", undefined], []],
+		},
+		{ measure: visits, arrange: "share", sort: "value" },
+	],
 	swarm: [
 		swarmChart,
 		[

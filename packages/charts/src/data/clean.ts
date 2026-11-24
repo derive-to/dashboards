@@ -81,7 +81,15 @@ const TINT = { slot: NUMBER, color: TEXT, other: FLAG };
 const NAMED = shape({ label: TEXT }, { key: TEXT, ...TINT });
 const MEASURE = shape(
 	{ label: TEXT, tick: FUNCTION, text: FUNCTION },
-	{ whole: FLAG, additive: FLAG, share: FLAG, better: oneOf("up", "down"), unit: TEXT },
+	{
+		whole: FLAG,
+		additive: FLAG,
+		share: FLAG,
+		better: oneOf("up", "down"),
+		unit: TEXT,
+		// How decimal text is written with every digit: called wherever a value came as text.
+		exact: FUNCTION,
+	},
 );
 const LEVELS = listOf(shape({ value: NUMBER, label: TEXT }));
 const TIME = shape({
@@ -99,7 +107,7 @@ const TABLE = shape({
 	),
 });
 
-/** What every public entry takes, by what it is given: rows, steps, points, values, a table, a grid or a flow. */
+/** What every public entry takes, by what it is given: rows, steps, points, values, a table, a grid, a stack or a flow. */
 const SHAPES = {
 	rows: listOf(NAMED),
 	steps: listOf(NAMED),
@@ -114,6 +122,14 @@ const SHAPES = {
 	grid: rooted(
 		shape({ rows: listOf(NAMED), columns: listOf(NAMED), values: listOf(listOf(ANY)) }),
 		"grid",
+	),
+	// A stack's rows and parts are named things, and `values[row][part]` a list a row, as a grid's.
+	stack: rooted(
+		shape(
+			{ rows: listOf(NAMED), parts: listOf(NAMED), values: listOf(listOf(ANY)) },
+			{ texts: listOf(listOf(ANY)) },
+		),
+		"stack",
 	),
 	// A flow's links name their two ends by key; its nodes name a key each, and the outcome it is.
 	flow: rooted(
@@ -198,7 +214,7 @@ export function checkInput(
 		choices?: Readonly<Record<string, readonly string[]>>;
 	},
 ): void {
-	const root = ["table", "course", "grid", "flow"].includes(given.what) ? "" : given.what;
+	const root = ["table", "course", "grid", "stack", "flow"].includes(given.what) ? "" : given.what;
 	SHAPES[given.what](given.data, root);
 	const needed = (keys.needs ?? []).map((field): [string, Check] => [
 		field,

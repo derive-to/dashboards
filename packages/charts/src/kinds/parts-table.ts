@@ -56,7 +56,7 @@ export function wordsOf(row: TableRow, says: Says): RowWords {
 	const written = partText(part, value, says.measure);
 	const words = {
 		none: { value: "", share: says.words.parts.noValue },
-		below: { value: written, share: says.words.parts.belowZero },
+		below: { value: written, share: says.words.belowZero },
 		zero: { value: written, share: says.percent(0) },
 	}[why];
 	return {
@@ -172,7 +172,7 @@ function tableEnd(table: Table | undefined): number | undefined {
 export function totalOf(table: Table | undefined, at: Under & { y: number }) {
 	const { whole, box, y } = at;
 	if (whole.total === null || !whole.complete || y + ROW_LINE / 2 > box.y + box.height) return;
-	const text = at.says.words.parts.total(at.says.measure.text(whole.total));
+	const text = at.says.words.total(at.says.measure.text(whole.total));
 	const right = box.x + box.width;
 	const left = right - at.env.measure(text, TEXT.tick);
 	const end = tableEnd(table);

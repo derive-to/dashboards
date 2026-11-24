@@ -28,4 +28,4 @@ const deepestOf = (paint: Paint) => {
  * shallowest of theirs, so one shade means one value whatever its hue.
  */
 export const deepestOn = (paints: readonly Paint[]) =>
-	Math.min(MARK.deepest, ...paints.map(deepestOf));
+	Math.min(MARK.deepest, ...paints.map((paint) => deepestOf(paint)));

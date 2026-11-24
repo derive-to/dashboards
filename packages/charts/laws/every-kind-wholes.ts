@@ -4,17 +4,42 @@ import {
 	flowChart,
 	type PartRow,
 	partsChart,
+	type StackData,
+	stackChart,
 	type TreemapRow,
 	treemapChart,
 	type Value,
 } from "../src/index";
 import { HEADER, type Kind, revenue, rowKind } from "./every-kind-cases";
 
-// The charts of a whole and the flow, each on one small input, for the laws every kind keeps
-// (`every-kind.ts` holds the rest): a treemap and a parts bar drawn from rows, one with no
-// value, and a flow from a start to outcomes good and bad, one path with no value.
+// The charts of a whole, the stack and the flow, each on one small input, for the laws every
+// kind keeps (`every-kind.ts` holds the rest): a treemap and a parts bar drawn from rows, one
+// with no value; bars by plan split into two parts, one value missing; and a flow from a start
+// to outcomes good and bad, one path with no value.
 
 const name = (i: number) => `Row ${String(i + 1)}`;
+
+/** Revenue by plan split into new and expansion, one value missing. */
+const STACK: StackData<Value> = {
+	rows: [{ label: "Pro" }, { label: "Team" }, { label: "Starter" }],
+	parts: [{ label: "New" }, { label: "Expansion" }],
+	values: [
+		[30, 12],
+		[20, null],
+		[8, 4],
+	],
+};
+
+/** A stack under a header, in a measure. */
+const stack = (data: StackData<Value>, e: Env, of = revenue, h = HEADER) =>
+	stackChart(data, { ...h, measure: of }, e);
+
+/** A stack of one part: a row a value. */
+const single = (values: readonly Value[]): StackData<Value> => ({
+	rows: values.map((_v, i) => ({ label: name(i) })),
+	parts: [{ label: "Revenue" }],
+	values: values.map((value) => [value]),
+});
 
 /** A flow from one start to an end for each value: one link a value. */
 const fanned = (values: readonly Value[]): FlowData<Value> => ({
@@ -91,5 +116,33 @@ export const WHOLES: Readonly<Record<string, Kind>> = {
 			count: 5,
 		},
 		from: (values, of, e) => flow(fanned(values), e, of),
+	},
+	stack: {
+		headed: (h, e) => stack(STACK, e, revenue, h),
+		draw: (e) => stack(STACK, e),
+		missing: (e) =>
+			stack({ ...STACK, values: STACK.values.map((row) => row.map(() => Number.NaN)) }, e),
+		empty: (e) => stack({ rows: [], parts: STACK.parts, values: [] }, e),
+		// Two rows of one label and different keys: a stop for each.
+		twins: {
+			draw: (e) =>
+				stack(
+					{
+						rows: [
+							{ label: "A", key: "first" },
+							{ label: "A", key: "second" },
+						],
+						parts: STACK.parts,
+						values: [
+							[3, 1],
+							[2, 2],
+						],
+					},
+					e,
+				),
+			apart: "stops",
+			count: 2,
+		},
+		from: (values, of, e) => stack(single(values), e, of),
 	},
 };

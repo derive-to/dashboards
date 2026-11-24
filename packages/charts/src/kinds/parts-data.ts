@@ -2,7 +2,6 @@ import { drawable, writtenOf } from "../data/clean";
 import { said } from "../data/format";
 import type { Named } from "../data/rows";
 import type { Measure, Toned, Value, ValueIn } from "../data/types";
-import type { AllWords } from "../data/words";
 
 // The parts of a whole as a parts chart takes them: what a part is, cleaned; what the whole
 // they make is drawn as (its segments, and the parts with none). Its words are the shared table's.
@@ -75,7 +74,3 @@ export const cleaned = (rows: readonly PartRow<ValueIn>[], measure: Measure): Pa
 		const text = row.text ?? writtenOf(row.value, measure);
 		return { ...row, value, ...(text === undefined ? {} : { text }) };
 	});
-
-/** Whether a part is Other: the host says so, or names it so. */
-export const isOther = (part: PartRow, words: Pick<AllWords, "other">) =>
-	part.other === true || part.label.trim().toLowerCase() === words.other.toLowerCase();

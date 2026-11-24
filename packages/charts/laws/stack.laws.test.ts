@@ -1,0 +1,133 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { type Drawn, sceneLaws } from "./scene-laws";
+import { paintsOff } from "./scene-reads";
+import { apart, chartOf, type Given, settledOf, someOf, stackCases } from "./stack-cases";
+import {
+	foldedWrong,
+	groupedWrong,
+	itemsWrong,
+	missingSaid,
+	rowsWrong,
+	sharesWrong,
+	stackedWrong,
+	totalsWrong,
+} from "./stack-checks";
+import { outOfOrder, paintedOf, unaccounted } from "./stack-reads";
+
+/**
+ * A stack keeps every law of a chart, for any rows and parts (`stack-cases.ts`). Its own laws:
+ * stacked, each segment and the parting before it are as long as its value on the one scale
+ * every row shares, so a row's segments together are its total's length less the partings; as
+ * shares, every bar drawn is the whole width and its segments are in proportion to their
+ * shares; side by side, each bar is its value's length from the zero line; a measure that does
+ * not add up is never stacked, whatever is asked; a part wears one colour in every row, the one
+ * the palette rule owes it; a row's marks keep the parts' order and never overlap; every row and
+ * part given is drawn, folded into Other, or named as left out; only the smallest parts fold; a
+ * row's total is written for every row drawn with one, or for none; a pointer finds every
+ * segment; every missing value is counted.
+ */
+describe("a stack", () => {
+	sceneLaws(
+		stackCases.map(
+			(given): Drawn => ({
+				env: given.env,
+				some: someOf(given),
+				draw: () => chartOf(given),
+				settled: () => chartOf(settledOf(given)),
+			}),
+		),
+	);
+
+	const asked = (arrange: Given["arrange"]) => apart.map((given): Given => ({ ...given, arrange }));
+
+	it("stacks each segment as long as its value, on one scale every row shares", () => {
+		fc.assert(
+			fc.property(asked("stacked"), (given) => {
+				expect(stackedWrong(given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws every bar of shares the whole width, its segments in proportion to their shares", () => {
+		fc.assert(
+			fc.property(asked("share"), (given) => {
+				expect(sharesWrong(given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("never stacks a measure that does not add up: each bar side by side is its value's length from zero", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				expect(groupedWrong(given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("keeps each row's marks in the parts' order, none over another", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				expect(outOfOrder(chartOf(given), given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("paints each part one colour in every row, in its legend and its tooltip: the one the palette rule owes it", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				const scene = chartOf(given);
+				expect(paintsOff(scene, paintedOf(scene, given))).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws every row and every part given, folds it into Other, or names it as left out", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				expect(unaccounted(chartOf(given), given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("folds or leaves out only parts no larger over all rows than every part drawn apart, and draws six apart at most", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				expect(foldedWrong(given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws its rows in the order asked, the first that fit, and counts the rest in one line", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				expect(rowsWrong(given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes a row's total past its bar's end for every row drawn whose total is known, or for none", () => {
+		fc.assert(
+			fc.property(asked("stacked"), (given) => {
+				expect(totalsWrong(given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("gives a pointer one stop a row, its items the parts drawn, each bounded by its own segment", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				expect(itemsWrong(given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("counts in its summary every value given that is missing", () => {
+		fc.assert(
+			fc.property(stackCases, (given) => {
+				const { said, owed } = missingSaid(given);
+				expect(said).toBe(owed);
+			}),
+		);
+	});
+});

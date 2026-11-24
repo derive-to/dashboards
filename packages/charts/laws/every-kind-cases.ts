@@ -69,6 +69,9 @@ export const GERMAN: Words = {
 	share: "Anteil am Ganzen",
 	notDrawn: (named, more) =>
 		`Nicht gezeichnet: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	otherPlus: (other, count) => `${other} +${String(count)}`,
+	belowZero: "unter null, nicht gezeichnet",
+	total: (value) => `Summe ${value}`,
 	funnel: {
 		continues: (percent) => `${percent} gehen weiter`,
 		largestDrop: "größter Verlust",
@@ -83,12 +86,7 @@ export const GERMAN: Words = {
 		ofAll: "Anteil an allem",
 		ofSource: "Anteil an der Quelle",
 	},
-	parts: {
-		more: (other, count) => `${other} +${String(count)}`,
-		noValue: "kein Wert",
-		belowZero: "unter null, nicht gezeichnet",
-		total: (value) => `Summe ${value}`,
-	},
+	parts: { noValue: "kein Wert" },
 	swarm: {
 		median: "Median",
 		dashed: "Gestrichelte Linien: Median",

@@ -34,24 +34,28 @@ function shares(series: readonly (readonly Value[])[], places: number): Value[][
 export const addsUp = (series: readonly Series[]) =>
 	series.every((s) => s.measure.additive !== false);
 
+/**
+ * How a share of a whole reads: a percent, named as a share of its measure, so a reader who
+ * cannot see the picture does not take 25% for the amount. Shares of one whole add up. Every
+ * chart that draws shares (areas and columns as shares, a stack of shares) names them by this.
+ */
+export const shareMeasure = (label: string, locale?: string) =>
+	measure(`${label}, share of total`, {
+		percent: true,
+		additive: true,
+		...(locale === undefined ? {} : { locale }),
+	});
+
 /** The series as shares of each place's total, read as percents. */
 export function asShares(series: readonly Series[], places: number, locale?: string): Series[] {
 	const parts = shares(
 		series.map((s) => s.values),
 		places,
 	);
-	// A share reads as a percent of the whole, and shares of one whole add up. Its name says it
-	// is a share, so a reader who cannot see the picture does not take 25% for the amount.
-	const shareOf = (label: string) =>
-		measure(`${label}, share of total`, {
-			percent: true,
-			additive: true,
-			...(locale === undefined ? {} : { locale }),
-		});
 	return series.map((s, i) => {
 		// A share is a new number: the series' own texts and comparison period do not go with it.
 		const { previous: _previous, texts: _texts, ...rest } = s;
-		return { ...rest, values: parts[i] ?? [], measure: shareOf(s.measure.label) };
+		return { ...rest, values: parts[i] ?? [], measure: shareMeasure(s.measure.label, locale) };
 	});
 }
 

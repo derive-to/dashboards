@@ -184,7 +184,11 @@ export type HoverStop = {
 	x: number;
 	y: number;
 	title: string;
-	/** Said beside the title: "so far" on a period still running, "part of the period" on one the data starts part of the way into. */
+	/**
+	 * Said beside the title, in the tooltip, the table and what a screen reader hears: "so far"
+	 * on a period still running, "part of the period" on one the data starts part of the way
+	 * into, a stacked row's total ("Total 2,690").
+	 */
 	note?: string;
 	items: readonly HoverItem[];
 	/** Stop indices in the same merged time column, end exclusive. */

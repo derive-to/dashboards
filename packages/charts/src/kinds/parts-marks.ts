@@ -92,7 +92,7 @@ export function totalNodes(at: PartsAt): SceneNode[] {
 	const { total: place } = at.layout;
 	const { total } = at.whole;
 	if (place === undefined || total === null) return [];
-	const text = at.words.parts.total(at.measure.text(total));
+	const text = at.words.total(at.measure.text(total));
 	return [
 		{
 			kind: "text",

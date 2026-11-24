@@ -1,0 +1,158 @@
+import { finiteOrNone } from "../data/clean";
+import { keyOf, pairKey, ranked } from "../data/rows";
+import type { Measure, Value } from "../data/types";
+import type { AllWords } from "../data/words";
+import {
+	type StackData,
+	type StackPart,
+	type StackRow,
+	type StackSort,
+	valueText,
+} from "./stack-data";
+import { type Column, columnsOf, sumOf } from "./stack-fold";
+
+export type { Column } from "./stack-fold";
+
+// A stack worked out before anything is drawn: the parts as drawn (columns, `stack-fold.ts`),
+// each row's value for each (Other's its parts' added up), its length and its total, and the
+// rows in the order they are drawn. A missing value is not zero and has no segment; in a stack a
+// value below zero has no length either, and both are kept aside so the chart can name them.
+
+/**
+ * A row's value for a column, and how it is written: worked out only when read (a pointer's
+ * stop, the summary's highest), so a stack of many rows writes the values of the rows it draws.
+ */
+export type Cell = { column: Column; value: Value; written: () => string };
+
+/** A value given that has no mark, by why: missing, or below zero in a whole. Named "Row · Part". */
+type Unseen = { key: string; label: string; why: "none" | "below"; text: string };
+
+/** A row as drawn: its values a column, what its segments add up to, and its total. */
+export type Bar = StackRow & {
+	/** Its place among the rows given. */
+	index: number;
+	cells: readonly Cell[];
+	/** What its values above zero add up to: its stacked bar's length. */
+	length: number;
+	/** Its total, when it has every value (and in a stack none below zero): else no total is known. */
+	total: Value;
+	/** What it is ranked by: its length for a measure that adds up, its largest value for one that does not. */
+	rank: Value;
+	unseen: readonly Unseen[];
+};
+
+export type Split = {
+	columns: readonly Column[];
+	/** The rows in the order they are drawn. */
+	bars: readonly Bar[];
+	/** The parts folded into Other, in the order given. */
+	folded: readonly StackPart[];
+	/** The parts left out: past the palette, of a measure that does not add up. */
+	dropped: readonly StackPart[];
+	/** How many values given are missing, a part left out's too. */
+	missing: number;
+	adds: boolean;
+};
+
+/** What a stack is worked out with. */
+export type SplitRule = {
+	measure: Measure;
+	words: AllWords;
+	sort: StackSort | undefined;
+	/** Whether the bars are stacks, where a value below zero has no length. */
+	stacks: boolean;
+};
+
+/** A row's value for a column: a part's own, or the values Other holds added up (in a stack, those of zero or more). */
+function cellOf(data: StackData, at: { row: number; column: Column; rule: SplitRule }): Cell {
+	const { row, column } = at;
+	const given = column.from.map((p) => data.values[row]?.[p] ?? null);
+	const [only] = column.from;
+	if (column.from.length === 1 && only !== undefined) {
+		const value = given[0] ?? null;
+		const written = () =>
+			value === null ? "" : valueText(data, { row, part: only, value }, at.rule.measure);
+		return { column, value, written };
+	}
+	// In a stack, a value below zero has no length and is named apart; side by side, Other is
+	// what its parts come to, losses and all.
+	const kept = given.filter((v): v is number => v !== null && (v >= 0 || !at.rule.stacks));
+	const value = kept.length === 0 ? null : sumOf(kept);
+	return { column, value, written: () => (value === null ? "" : at.rule.measure.text(value)) };
+}
+
+/** The values a row was given that have no mark, by why, named by row and part. */
+function unseenOf(data: StackData, at: { row: number; parts: readonly number[]; rule: SplitRule }) {
+	const { row, rule } = at;
+	const given = data.rows[row] ?? { label: "" };
+	return at.parts.flatMap((p): Unseen[] => {
+		const part = data.parts[p];
+		const value = data.values[row]?.[p] ?? null;
+		if (part === undefined || (value !== null && (value >= 0 || !rule.stacks))) return [];
+		const named = {
+			key: pairKey(keyOf(part), keyOf(given)),
+			label: `${given.label} · ${part.label}`,
+		};
+		if (value === null) return [{ ...named, why: "none", text: "" }];
+		return [
+			{ ...named, why: "below", text: valueText(data, { row, part: p, value }, rule.measure) },
+		];
+	});
+}
+
+/** A row as drawn. */
+function barOf(
+	data: StackData,
+	row: number,
+	at: { columns: readonly Column[]; drawn: readonly number[]; rule: SplitRule & { adds: boolean } },
+): Bar {
+	const { rule } = at;
+	const cells = at.columns.map((column) => cellOf(data, { row, column, rule }));
+	const unseen = unseenOf(data, { row, parts: at.drawn, rule });
+	const values = cells.flatMap((c) => (c.value === null ? [] : [c.value]));
+	const length = sumOf(values.filter((v) => v > 0));
+	const whole = at.drawn.map((p) => data.values[row]?.[p] ?? null);
+	const complete = rule.adds && unseen.length === 0 && whole.every((v) => v !== null);
+	const rank = rule.adds
+		? values.some((v) => v > 0)
+			? length
+			: null
+		: values.length === 0
+			? null
+			: Math.max(...values);
+	return {
+		...(data.rows[row] ?? { label: "" }),
+		index: row,
+		cells,
+		length,
+		total: complete ? finiteOrNone(sumOf(whole.map((v) => v ?? 0))) : null,
+		rank,
+		unseen,
+	};
+}
+
+/** The stack worked out: its columns, its rows in drawing order, and what was folded or left out. */
+export function splitOf(data: StackData, rule: SplitRule): Split {
+	const adds = rule.measure.additive !== false;
+	const { columns, folded, dropped } = columnsOf(data, { ...rule, adds });
+	const drawn = data.parts.map((_p, i) => i).filter((p) => !dropped.includes(p));
+	const bars = data.rows.map((_r, row) =>
+		barOf(data, row, { columns, drawn, rule: { ...rule, adds } }),
+	);
+	return {
+		columns,
+		bars: ranked(bars, {
+			value: (b) => b.rank,
+			given: rule.sort !== "value",
+			last: (b) => b.other === true,
+		}),
+		folded: folded.flatMap((p) => data.parts[p] ?? []),
+		dropped: dropped.flatMap((p) => data.parts[p] ?? []),
+		missing: data.rows.reduce(
+			(sum, _r, row) =>
+				sum + data.parts.filter((_p, p) => (data.values[row]?.[p] ?? null) === null).length,
+			0,
+		),
+		adds,
+	};
+}

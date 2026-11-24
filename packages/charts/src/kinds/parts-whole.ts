@@ -1,11 +1,10 @@
 import { finiteOrNone } from "../data/clean";
 import type { Percent } from "../data/format";
-import { keyOf, pairKey, ranked } from "../data/rows";
+import { isOther, keyOf, pairKey, ranked } from "../data/rows";
 import type { Measure, Value } from "../data/types";
 import type { AllWords } from "../data/words";
 import { PALETTE } from "../theme";
 import {
-	isOther,
 	type PartRow,
 	type PartSort,
 	partText,
@@ -103,7 +102,7 @@ function otherOf(
 			? at.words.holds(folded.length)
 			: folded.length === 0
 				? first.part.label
-				: at.words.parts.more(first.part.label, folded.length);
+				: at.words.otherPlus(first.part.label, folded.length);
 	const plain = folded.length === 0 && first !== undefined;
 	return {
 		key:
@@ -137,8 +136,8 @@ export function wholeOf(
 		part.value !== null && part.value > 0 ? [{ part, value: part.value }] : [],
 	);
 	const share = sharesOf(valued.map((v) => v.value));
-	const given = valued.filter((v) => isOther(v.part, at.words));
-	const own = valued.filter((v) => !isOther(v.part, at.words));
+	const given = valued.filter((v) => isOther(v.part, at.words.other));
+	const own = valued.filter((v) => !isOther(v.part, at.words.other));
 	const fold = foldedOf(own, { ...at, share, others: given.length });
 	const kept = ranked(
 		own.filter((v) => !fold.has(v.part)),

@@ -12,6 +12,7 @@ import {
 	partsChart,
 	type Scene,
 	scatterChart,
+	stackChart,
 	swarmChart,
 	type TimeTable,
 	tableMeasure,
@@ -116,6 +117,21 @@ const CASES: [name: string, at: (n: number) => () => Scene, n: number][] = [
 				(p) => scatterChart(p, { x: visits, y: visits }, env),
 			),
 		2000,
+	],
+	[
+		"stack, rows",
+		(n) =>
+			ready(
+				{
+					rows: Array.from({ length: n }, (_r, r) => ({ key: `r${r}`, label: `Row ${r}` })),
+					parts: Array.from({ length: 8 }, (_p, p) => ({ key: `p${p}`, label: `Part ${p}` })),
+					values: Array.from({ length: n }, (_r, r) =>
+						counted(numbers(8, r + 1).map((v) => Math.round(v * 1000))),
+					),
+				},
+				(d) => stackChart(d, { measure: visits }, env),
+			),
+		200,
 	],
 	[
 		"swarm, points",

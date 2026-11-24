@@ -1,0 +1,141 @@
+import { keyOf, type Scene } from "../src/index";
+import { countsTheRest } from "./row-bars";
+import { noValueSaid, of, stopsOf } from "./scene";
+import { chartOf, type Given, standing, valueAt } from "./stack-cases";
+import {
+	drawnRows,
+	groupedOff,
+	missingOf,
+	owedColumns,
+	rowsOwed,
+	shortShares,
+	stackedOff,
+} from "./stack-reads";
+
+// The checks a stack's laws make, each a list of what is wrong with one chart (empty for a
+// sound one), so a law's body only draws and compares. Each holds the chart to what its data
+// owes: a check of one way of standing owes nothing of a chart that stands another way.
+
+/** Every stacked segment off its value, when the bars stack. */
+export const stackedWrong = (given: Given) =>
+	standing(given) === "stacked" ? stackedOff(chartOf(given), given, false) : [];
+
+/** Every bar of shares short of the whole width, and every segment off its share, when the bars are shares. */
+export function sharesWrong(given: Given): string[] {
+	if (standing(given) !== "share") return [];
+	const scene = chartOf(given);
+	return [...shortShares(scene, given), ...stackedOff(scene, given, true)];
+}
+
+/** Every bar side by side off its value from zero, when the parts stand side by side. */
+export const groupedWrong = (given: Given) =>
+	standing(given) === "grouped" ? groupedOff(chartOf(given), given) : [];
+
+/** Whether a part is Other, as a host says it. */
+const otherGiven = (part: { label: string; other?: boolean }) =>
+	part.other === true || part.label.trim().toLowerCase() === "other";
+
+/** How large a part is over all rows, as owed: its values above zero added up, or the size of each where values do not add up. */
+const sizeOf = (given: Given, part: number) =>
+	given.data.rows.reduce((sum, _r, i) => {
+		const v = valueAt(given, i, part) ?? 0;
+		return sum + (given.measure.additive === false ? Math.abs(v) : Math.max(0, v));
+	}, 0);
+
+/** A part folded or left out that is larger than one drawn apart, and more than six drawn apart. */
+export function foldedWrong(given: Given): string[] {
+	const scene = chartOf(given);
+	const left = new Set((scene.left ?? []).map((l) => l.key));
+	const own = given.data.parts
+		.map((part, p) => ({ part, p }))
+		.filter(({ part }) => !otherGiven(part));
+	const out = own.filter(({ part }) => left.has(keyOf(part))).map(({ p }) => sizeOf(given, p));
+	const kept = own.filter(({ part }) => !left.has(keyOf(part))).map(({ p }) => sizeOf(given, p));
+	const largest = Math.max(0, ...out);
+	const least = Math.min(Number.POSITIVE_INFINITY, ...kept);
+	return [
+		...(largest <= least ? [] : [`folded ${String(largest)} over drawn ${String(least)}`]),
+		...(kept.length <= 6 ? [] : [`${String(kept.length)} parts drawn apart`]),
+	];
+}
+
+/**
+ * The scene as a chart of rows alone: without the lines that are not the line counting the rows
+ * left out (the legend's count of the parts it has no room to name, the line naming the values
+ * that have no mark, "Not drawn: …"), and with only rows in what it left out.
+ */
+const rowsAlone = (scene: Scene, given: Given): Scene => ({
+	...scene,
+	// What it left out, rows alone: the parts it folded or left out are a law of their own.
+	left: (scene.left ?? []).filter((l) => !given.data.parts.some((p) => keyOf(p) === l.key)),
+	nodes: scene.nodes.filter(
+		(n) =>
+			!(
+				n.part === "more" &&
+				n.kind === "text" &&
+				(n.y < scene.plot.y || n.text.startsWith("Not drawn"))
+			),
+	),
+});
+
+/** The rows drawn out of the order owed, and a line counting the rest that is wrong or missing. */
+export function rowsWrong(given: Given): string[] {
+	const scene = chartOf(given);
+	const owed = rowsOwed(scene, given);
+	const drawn = stopsOf(scene).map((s) => s.key);
+	const order = drawn.every((key, i) => key === owed[i])
+		? []
+		: [`drew ${drawn.join()} for ${owed.join()}`];
+	return [
+		...order,
+		...(countsTheRest(rowsAlone(scene, given), owed) ? [] : ["the rest are not counted"]),
+	];
+}
+
+/** Whether a row drawn has every value given, none below zero: its total is known. */
+const known = (given: Given, row: number) =>
+	given.data.parts.every((_p, j) => {
+		const v = valueAt(given, row, j);
+		return v !== null && v >= 0;
+	});
+
+/** Totals written beside some rows with a known total and not others, or beside a row with none. */
+export function totalsWrong(given: Given): string[] {
+	if (standing(given) !== "stacked") return [];
+	const scene = chartOf(given);
+	const numbers = of(scene, "value", "text").map((t) => t.y);
+	const rows = drawnRows(scene, given)
+		.filter((row) => known(given, row.i))
+		.map((row) => row.key);
+	const keys = new Set(rows);
+	const ys = stopsOf(scene)
+		.filter((s) => keys.has(s.key))
+		.map((s) => s.y);
+	const even = numbers.length === 0 || numbers.length === ys.length;
+	const placed = numbers.every((y) => ys.includes(y));
+	return even && placed
+		? []
+		: [`${String(numbers.length)} totals for ${String(ys.length)} rows with one`];
+}
+
+/** A pointer's item that is no part drawn, or bounded by a box no segment of it fills. */
+export function itemsWrong(given: Given): string[] {
+	const scene = chartOf(given);
+	const columns = new Set(owedColumns(scene, given).map((c) => c.key));
+	const bars = of(scene, "bar", "rect");
+	return stopsOf(scene).flatMap((stop) =>
+		stop.items.flatMap((item) => {
+			const box = item.bounds;
+			const filled =
+				box === undefined ||
+				bars.some((b) => b.x === box.x && b.y === box.y && b.width === box.width);
+			return columns.has(item.key) && filled ? [] : [`${stop.key} ${item.key}`];
+		}),
+	);
+}
+
+/** How many values the summary says are missing, and how many it owes: every one given. */
+export const missingSaid = (given: Given) => ({
+	said: noValueSaid(chartOf(given).summary, "value"),
+	owed: missingOf(given),
+});

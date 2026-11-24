@@ -1,0 +1,229 @@
+import { describe, expect, it } from "vitest";
+import {
+	ChartInputError,
+	ENGLISH,
+	measure,
+	type Scene,
+	type StackData,
+	type StackOptions,
+	stackChart,
+} from "../src/index";
+import { env, of, sized, stopsOf, texts } from "./helpers";
+
+// One case for each rule of a stack that a law over all data cannot say: the words of its
+// summary in each way of standing, what a pointer is shown on a row, how Other is named and what
+// it holds, the totals and when they are not written, the line naming values with no mark, a
+// measure that does not add up, the room it gives way in, a host's own words, and the input it
+// refuses.
+
+const sessions = measure("Sessions", { whole: true });
+const churn = measure("Churn", { percent: true, additive: false });
+
+/** Cancel sessions by plan and outcome. */
+const OUTCOMES: StackData = {
+	rows: [{ label: "Starter" }, { label: "Growth" }, { label: "Scale" }],
+	parts: [{ label: "Kept" }, { label: "Paused" }, { label: "Left" }],
+	values: [
+		[412, 138, 590],
+		[655, 160, 402],
+		[388, 71, 156],
+	],
+};
+
+/** Eight products: past the palette's six, the two smallest over all rows fold into Other. */
+const PRODUCTS: StackData = {
+	rows: [{ label: "North" }, { label: "South" }],
+	parts: ["Core", "Analytics", "Seats", "Storage", "Support", "Training", "Events", "Books"].map(
+		(label) => ({ label }),
+	),
+	values: [
+		[400, 180, 90, 40, 20, 12, 3, 2],
+		[300, 140, 80, 30, 18, 10, 2, 1],
+	],
+};
+
+const chart = (data: StackData, options: Partial<StackOptions> = {}, at = env): Scene =>
+	stackChart(data, { measure: sessions, ...options }, at);
+
+/** The words a scene writes past its bars' ends. */
+const totals = (scene: Scene) => texts(scene, "value");
+
+describe("a stack", () => {
+	it.each([
+		{
+			arrange: "stacked" as const,
+			summary:
+				"Stacked bars of Sessions, 3 rows by 3 parts. Largest row: Growth, 1,217. " +
+				"Largest part: Kept, 49% of all. Parts: Kept, 49%; Paused, 12%; Left, 39%.",
+		},
+		{
+			arrange: "share" as const,
+			summary:
+				"Stacked bars of Sessions as shares of each row, 3 rows by 3 parts. Largest row: Growth, 1,217. " +
+				"Largest part: Kept, 49% of all. Parts: Kept, 49%; Paused, 12%; Left, 39%.",
+		},
+		{
+			arrange: "grouped" as const,
+			summary:
+				"Grouped bars of Sessions, 3 rows by 3 parts. Largest row: Growth, 1,217. " +
+				"Largest part: Kept, 49% of all. Parts: Kept, 49%; Paused, 12%; Left, 39%.",
+		},
+	])(
+		"says what it is when $arrange, its largest row and part, and every part's share",
+		({ arrange, summary }) => {
+			expect(chart(OUTCOMES, { arrange }).summary).toBe(summary);
+		},
+	);
+
+	it("shows a pointer each part's value and share of the row, and the row's total beside its name", () => {
+		expect(stopsOf(chart(OUTCOMES))[0]).toMatchObject({
+			key: "Starter",
+			title: "Starter",
+			note: "Total 1,140",
+			items: [
+				{ key: "Kept", label: "Kept", value: "412", aside: "36%" },
+				{ key: "Paused", label: "Paused", value: "138", aside: "12%" },
+				{ key: "Left", label: "Left", value: "590", aside: "52%" },
+			],
+		});
+	});
+
+	it("writes each row's total past its bar, and none on the segments", () => {
+		expect(totals(chart(OUTCOMES))).toEqual(["1,140", "1,217", "615"]);
+		expect(totals(chart(OUTCOMES, { arrange: "share" }))).toEqual([]);
+	});
+
+	it("folds the smallest parts past the palette into Other, which says how many it holds", () => {
+		const scene = chart(PRODUCTS, {}, sized(800, 260));
+		expect(texts(scene, "legend")).toEqual([
+			"Core",
+			"Analytics",
+			"Seats",
+			"Storage",
+			"Support",
+			"Training",
+			"Other (2)",
+		]);
+		expect(scene.left?.map((left) => left.label)).toEqual(["Events", "Books"]);
+		expect(scene.summary).toContain("Other holds 2 parts: Events, Books.");
+		expect(stopsOf(scene)[0]?.items.at(-1)).toMatchObject({ label: "Other (2)", value: "5" });
+	});
+
+	it("names a value missing or below zero under the rows, draws no segment for it, and writes no total for its row", () => {
+		const data = {
+			...OUTCOMES,
+			values: [
+				[412, 138, 590],
+				[655, null, 402],
+				[388, 71, -6],
+			],
+		};
+		const scene = chart(data, {}, sized(640, 260));
+		expect(totals(scene)).toEqual(["1,140"]);
+		expect(texts(scene, "more")).toEqual(["Not drawn: Growth · Paused, Scale · Left"]);
+		expect(scene.summary).toContain("Below zero, not drawn: Scale · Left, −6. No value: 1 value.");
+		expect(stopsOf(scene)[2]?.items.at(-1)).toMatchObject({
+			value: "−6",
+			aside: "below zero, not drawn",
+		});
+	});
+
+	it("stands a measure that does not add up side by side, whatever is asked, and says why", () => {
+		const scene = chart(
+			{
+				...OUTCOMES,
+				values: [
+					[0.06, 0.02, 0.01],
+					[0.04, 0.01, 0.02],
+					[0.03, 0.01, 0.0],
+				],
+			},
+			{ measure: churn, arrange: "stacked" },
+		);
+		expect(scene.summary).toBe(
+			"Grouped bars of Churn, 3 rows by 3 parts. Its values do not add up, so the parts stand side by side. " +
+				"Highest: Starter · Kept, 6.0%.",
+		);
+		expect(totals(scene)).toEqual([]);
+	});
+
+	it("leaves out the parts past the palette of a measure that does not add up, and names them", () => {
+		const scene = chart(PRODUCTS, { measure: churn }, sized(800, 300));
+		expect(texts(scene, "legend")).toHaveLength(6);
+		expect(scene.left?.map((left) => left.label)).toEqual(["Events", "Books"]);
+		expect(scene.summary).toContain("Past the palette, not drawn: Events, Books.");
+	});
+
+	it("draws the first rows that fit and names the rest on a line under them", () => {
+		const rows = Array.from({ length: 12 }, (_v, i) => ({ label: `Plan ${String(i + 1)}` }));
+		const scene = chart(
+			{ ...OUTCOMES, rows, values: rows.map(() => [3, 2, 1]) },
+			{},
+			sized(320, 220),
+		);
+		expect(stopsOf(scene).length).toBeLessThan(12);
+		expect(texts(scene, "more")[0]).toMatch(/^Not shown: Plan \d+, /u);
+		expect(scene.summary).toMatch(
+			/^Stacked bars of Sessions, 12 rows by 3 parts, \d+ rows shown\./u,
+		);
+	});
+
+	it("is its header and its words where there is no room to name its parts' colours", () => {
+		const scene = chart(
+			PRODUCTS,
+			{ title: "Revenue", subtitle: "By region and product" },
+			sized(120, 80),
+		);
+		expect(of(scene, "bar", "rect")).toEqual([]);
+		expect(scene.summary).toMatch(/^Stacked bars of Sessions, 2 rows by 8 parts\./u);
+	});
+
+	it("asked only how tall it would be, answers with its header and the height of its rows", () => {
+		const scene = chart(OUTCOMES, {}, { ...sized(640, 100), sizing: true });
+		expect(scene.nodes).toEqual([]);
+		expect(scene.natural).toBeGreaterThan(3 * 20);
+	});
+
+	it("draws the host's own words and keeps every digit of a value given as decimal text", () => {
+		const words = { ...ENGLISH, holds: (count: number) => `Autre ×${String(count)}` };
+		const scene = chart(PRODUCTS, {}, { ...sized(800, 260), words });
+		expect(texts(scene, "legend").at(-1)).toBe("Autre ×2");
+		const exact = chart(
+			{ ...OUTCOMES, values: [["412.25", 1, 1]], rows: [{ label: "Starter" }] },
+			{ measure: measure("Revenue", { currency: "USD" }) },
+		);
+		expect(stopsOf(exact)[0]?.items[0]?.value).toBe("$412.25");
+	});
+
+	it.each([
+		{ field: "stack", data: [] },
+		{ field: "parts", data: { rows: [], parts: {}, values: [] } },
+		{ field: "parts[0].label", data: { rows: [], parts: [{}], values: [] } },
+		{
+			field: "parts[1].key",
+			data: { rows: [], parts: [{ label: "A" }, { label: "A" }], values: [] },
+		},
+		{ field: "rows[0].label", data: { rows: [{}], parts: [], values: [[]] } },
+		{ field: "values[0]", data: { rows: [{ label: "A" }], parts: [], values: [[1]] } },
+		{ field: "values", data: { rows: [{ label: "A" }], parts: [], values: [] } },
+		{
+			field: "values[0][0]",
+			data: { rows: [{ label: "A" }], parts: [{ label: "B" }], values: [["lots"]] },
+		},
+	])("refuses $field", ({ field, data }) => {
+		// A JavaScript caller can send what the types do not allow: the chart names the field.
+		const call = () => stackChart(data as never, { measure: sessions }, env);
+		expect(call).toThrow(ChartInputError);
+		expect(call).toThrow(field);
+	});
+
+	it.each([
+		{ field: "options.colour", options: { measure: sessions, colour: "red" } },
+		{ field: "sort", options: { measure: sessions, sort: "change" } },
+		{ field: "arrange", options: { measure: sessions, arrange: "spread" } },
+	])("refuses the option $field", ({ field, options }) => {
+		const call = () => stackChart(OUTCOMES, options as never, env);
+		expect(call).toThrow(ChartInputError);
+		expect(call).toThrow(field);
+	});
+});

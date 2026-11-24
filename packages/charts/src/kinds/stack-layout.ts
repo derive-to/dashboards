@@ -1,0 +1,223 @@
+import { shareMeasure } from "../data/shares";
+import type { Env, Header, Measure, Reads } from "../data/types";
+import { tickTexts, X_ROOM } from "../marks/axes";
+import {
+	cappedLegend,
+	firstLegend,
+	type Legend,
+	type LegendItem,
+	underHeader,
+} from "../marks/legend";
+import { MORE_ROOM } from "../marks/more";
+import {
+	lengthsOn,
+	type Place,
+	placeOn,
+	ticksAcross,
+	type ValueAxis,
+	valueAxis,
+} from "../scale/value";
+import type { Box } from "../scene/types";
+import { TEXT } from "../theme";
+import {
+	barThick,
+	hasRoom,
+	keptRows,
+	type Reach,
+	ROW,
+	type RowFrame,
+	type RowRule,
+	reachOf,
+	rowFrame,
+	rowPlot,
+	type Slotted,
+	slotted,
+} from "./row-chart";
+import type { StackArrange } from "./stack-data";
+import type { Bar, Split } from "./stack-split";
+
+// Where a stack's marks go: the legend naming the parts under the header, the rows in the
+// shared row frame under it, and how a value is read along a row. Stacked bars are read by the
+// total written past each bar's end, as ranked bars are; where the totals have no room, or the
+// bars are shares or stand side by side, a light axis along the foot gives the scale. When the
+// rows do not all fit, the first are drawn and a line counts the rest; under everything, a line
+// names the values that have no mark. With no room for the legend, nothing is drawn in colour.
+
+export type StackLayout = {
+	legend: Legend | undefined;
+	frame: RowFrame;
+	reach: Reach;
+	/** A value's place along a row: a length, or a share of the whole width. */
+	x: Place;
+	/** The axis along the foot, when the bars are not read by their totals. */
+	axis: ValueAxis | undefined;
+	/** How a total is written past its bar's end; none when the totals are not written. */
+	write: ((total: number) => string) | undefined;
+	kept: Slotted<Bar>[];
+	/** The slot of the line that counts the rows left out, and its middle's height. */
+	moreSlot: number;
+	moreY: number;
+	/** Whether any row has a value to draw. */
+	drawn: boolean;
+	plot: Box;
+	/** How thick a row's bar is: its stack, or its parts side by side together. */
+	thick: number;
+	/** The middle of the line that names the values with no mark. */
+	noteY: number;
+};
+
+/** What a stack is laid out by. */
+export type StackRule = {
+	header: Header;
+	arrange: StackArrange;
+	measure: Measure;
+	/** How a share reads along the axis of a stack of shares. */
+	shares: Reads;
+	env: Env;
+};
+
+/** How a share reads along the axis of a stack of shares: a percent of the whole, named so. */
+export const sharesOf = (measure: Measure, env: Env): Reads =>
+	shareMeasure(measure.label, env.locale);
+
+/** How thick a part's own bar is at most when the parts stand side by side: thin, so a row of six stays a row. */
+const PART_MOST = 9;
+/** The room between two parts' bars side by side: the hair of surface between two marks that touch. */
+const HAIR = 1;
+
+/** How thick a row's parts side by side are together at most. */
+const groupMost = (parts: number) => parts * PART_MOST + Math.max(0, parts - 1) * HAIR;
+
+/**
+ * The row rule: under the legend, over the axis and the line naming what has no mark. Parts
+ * side by side ask for a taller row than a bar does, so each keeps its thickness.
+ */
+function rowRule(
+	split: Split,
+	at: { rule: StackRule; legend: Legend | undefined; axis: boolean },
+): RowRule {
+	const note = split.bars.some((bar) => bar.unseen.length > 0) ? MORE_ROOM : 0;
+	const most =
+		at.rule.arrange === "grouped"
+			? Math.max(ROW.most, groupMost(split.columns.length) + ROW.between)
+			: ROW.most;
+	return {
+		header: at.rule.header,
+		above: at.legend?.height ?? 0,
+		below: (at.axis ? X_ROOM : 0) + note,
+		most,
+	};
+}
+
+/** The values an axis along the foot reaches: every length of a stack, the whole of a share, every value side by side. */
+function valuesOf(split: Split, arrange: StackArrange): number[] {
+	if (arrange === "share") return [0, 1];
+	if (arrange === "stacked") return [0, ...split.bars.map((bar) => bar.length)];
+	return split.bars.flatMap((bar) => bar.cells.flatMap((c) => (c.value === null ? [] : [c.value])));
+}
+
+/** The axis along the foot, and the stretch the bars run, inset so its end numbers are written whole. */
+function axisOf(split: Split, frame: RowFrame, rule: StackRule) {
+	const { env } = rule;
+	const reads = rule.arrange === "share" ? rule.shares : rule.measure;
+	const base = reachOf(frame, [], { env });
+	const axis = valueAxis(valuesOf(split, rule.arrange), {
+		zero: "always",
+		count: ticksAcross(base.to - base.from),
+		reads,
+	});
+	const tick = tickTexts(axis, reads);
+	const half = (value: number) => Math.ceil(env.measure(tick(value), TEXT.tick) / 2) + 1;
+	const from = Math.max(base.from, frame.names + half(axis.min));
+	const to = Math.max(from + 1, Math.min(base.to, env.width - half(axis.max)));
+	return { axis, reach: { from, to, fits: true }, x: placeOn(axis, from, to) };
+}
+
+/** The totals written past the bars' ends, in full where they have room, else short; none when neither has. */
+function totalsOf(split: Split, frame: RowFrame, rule: StackRule) {
+	// Only the rows there is room for are drawn, so only their totals ask for room past the bars.
+	const drawn = keptRows(split.bars, frame.shown, () => false);
+	const totals = drawn.flatMap((bar) => (bar.total === null ? [] : [bar.total]));
+	const writes =
+		rule.arrange === "stacked" && totals.length > 0 ? [rule.measure.text, rule.measure.tick] : [];
+	return writes
+		.map((write) => ({
+			write,
+			reach: reachOf(
+				frame,
+				totals.map((t) => write(t)),
+				{ env: rule.env },
+			),
+		}))
+		.map(({ write, reach }) => ({
+			write,
+			reach,
+			x: lengthsOn(valuesOf(split, "stacked"), reach.from, reach.to),
+		}))
+		.find(({ reach }) => reach.fits);
+}
+
+/** The frame the rows are laid in, under a legend and over an axis or not. */
+const frameOf = (
+	split: Split,
+	at: { rule: StackRule; legend: Legend | undefined; axis: boolean },
+) =>
+	rowFrame(
+		split.bars.map((bar) => bar.label),
+		rowRule(split, at),
+		at.rule.env,
+	);
+
+/** Where the rows go, how a value is read along them, and which are drawn, under a legend. */
+function arranged(split: Split, rule: StackRule, legend: Legend | undefined): StackLayout {
+	const totalled = frameOf(split, { rule, legend, axis: false });
+	const totals = totalsOf(split, totalled, rule);
+	const frame = totals === undefined ? frameOf(split, { rule, legend, axis: true }) : totalled;
+	const scale = totals ?? axisOf(split, frame, rule);
+	const slots = slotted(
+		split.bars,
+		keptRows(split.bars, frame.shown, () => false),
+	);
+	const plot = rowPlot(frame, scale.reach, slots.kept.length);
+	const axis = "axis" in scale ? scale.axis : undefined;
+	const foot = plot.y + plot.height + (axis === undefined ? 0 : X_ROOM);
+	const moreY = axis === undefined ? frame.middle(slots.moreSlot) : foot + frame.rowHeight / 2;
+	const left = slots.kept.length < split.bars.length ? frame.rowHeight : 0;
+	const parts = split.columns.length;
+	return {
+		legend,
+		frame,
+		reach: scale.reach,
+		x: scale.x,
+		axis,
+		write: totals?.write,
+		...slots,
+		moreY,
+		drawn: split.bars.some((bar) =>
+			bar.cells.some((c) => c.value !== null && (c.value > 0 || rule.arrange === "grouped")),
+		),
+		plot,
+		thick:
+			rule.arrange === "grouped"
+				? Math.min(groupMost(parts), Math.max(1, frame.rowHeight - ROW.between))
+				: barThick(frame.rowHeight),
+		noteY: foot + left + MORE_ROOM / 2,
+	};
+}
+
+/**
+ * Where a stack's marks go: under the legend in the house's rows, else in one, whichever first
+ * leaves room for a row; with room for neither, laid out with no legend, which the chart takes
+ * as no room (it never draws colours it cannot name).
+ */
+export function layoutOf(split: Split, rule: StackRule, items: readonly LegendItem[]): StackLayout {
+	const fits = (legend: Legend | undefined) => {
+		const made = arranged(split, rule, legend);
+		return legend !== undefined && hasRoom(made.frame, made.reach, made.drawn);
+	};
+	const legend = firstLegend(
+		(rows) => cappedLegend(items, { ...underHeader(rule.header, rule.env), rows, env: rule.env }),
+		(made) => fits(made),
+	);
+	return arranged(split, rule, legend);
+}

@@ -53,6 +53,13 @@ export function ranked<T>(
 export const rankable = <T extends { other?: boolean }>(things: readonly T[]): T[] =>
 	things.filter((thing) => thing.other !== true);
 
+/**
+ * Whether a thing of a whole is Other, what was left over: the host says so, or names it so in
+ * the chart's words ("Other"). A parts chart and a stack read a host's Other by this.
+ */
+export const isOther = (thing: Named & { other?: boolean }, other: string) =>
+	thing.other === true || thing.label.trim().toLowerCase() === other.toLowerCase();
+
 /** Some things with Other after the rest, in the order given otherwise: Other is what was left over, so it comes last in a ranking, and on top of a stack. */
 export const otherLast = <T extends { other?: boolean }>(things: readonly T[]): T[] => [
 	...things.filter((thing) => thing.other !== true),

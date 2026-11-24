@@ -59,6 +59,18 @@ export type Words = {
 	 * counted, written as `notShown` is. English when left out.
 	 */
 	notDrawn?: (named: readonly string[], more: number) => string;
+	/**
+	 * The name of a host's own Other with how many more parts were folded into it, in a parts
+	 * bar or a stack: "Other +3". English when left out.
+	 */
+	otherPlus?: (other: string, count: number) => string;
+	/**
+	 * Said of a value below zero in a whole, which has no length there and is not drawn: in a
+	 * parts bar's rows, in a stack's tooltip. English when left out.
+	 */
+	belowZero?: string;
+	/** A whole's total: over a parts bar's right end, beside a stacked row's name. English when left out. */
+	total?: (value: string) => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -94,14 +106,8 @@ export type Words = {
 	};
 	/** A parts chart's words. English when left out. */
 	parts?: {
-		/** The name of a host's own Other with how many more parts were folded into it: "Other +3". */
-		more: (other: string, count: number) => string;
 		/** In the rows under the bar, said of a part with no value. */
 		noValue: string;
-		/** In the rows under the bar, said of a part below zero, which is not drawn. */
-		belowZero: string;
-		/** The whole's total, written over the bar's right end: "Total 2,690". */
-		total: (value: string) => string;
 	};
 	/**
 	 * A swarm's words. English when left out. A handful's values in its tooltip, lowest and
@@ -155,6 +161,9 @@ export const ENGLISH: AllWords = {
 	share: "Share of total",
 	notDrawn: (named, more) =>
 		`Not drawn: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
+	otherPlus: (other, count) => `${other} +${String(count)}`,
+	belowZero: "below zero, not drawn",
+	total: (value) => `Total ${value}`,
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",
@@ -169,12 +178,7 @@ export const ENGLISH: AllWords = {
 		ofAll: "Share of all",
 		ofSource: "Share of source",
 	},
-	parts: {
-		more: (other, count) => `${other} +${String(count)}`,
-		noValue: "no value",
-		belowZero: "below zero, not drawn",
-		total: (value) => `Total ${value}`,
-	},
+	parts: { noValue: "no value" },
 	swarm: {
 		median: "median",
 		dashed: "Dashed lines: median",
