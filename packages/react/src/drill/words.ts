@@ -32,6 +32,15 @@ export type DrillMessages = {
 	 * of the source's rows, and the source's noun would name all of them.
 	 */
 	drillShareOfChart?: (percent: string, total: string) => string;
+	/**
+	 * Under the share's bar, what the share is a share of. A first step's, with the chart's total
+	 * written out: "of 3,654 in this chart" (never a noun for the total, as `drillShareOfChart`).
+	 * A deeper step's, or a total with no amount to write: "of Canceled", "of the tile total".
+	 */
+	drillOfChart?: (total: string) => string;
+	drillOfWhole?: (whole: string | undefined) => string;
+	/** The head of a Breakdown's share column. */
+	drillShareHead?: string;
 	/** The value now differs from the one the chart was drawn with (same viewer only). */
 	drillMoved: (now: string, then: string) => string;
 	/** Reload the drill. */
@@ -46,6 +55,8 @@ export type DrillMessages = {
 	drillHint: string;
 	/** A Breakdown's field picker. */
 	drillBy: string;
+	/** The same, in a word, before the fields laid out as buttons: "By". */
+	drillByShort?: string;
 	/** Accessible action name on a table group that opens a comparison. */
 	drillCompareGroup?: (group: string) => string;
 	/** Heading under the selected group, for example "Grouped by Coupon". */
@@ -210,6 +221,9 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillMetricTotal: (metric) => `the total for “${metric}”`,
 	drillShare: (percent, of) => `${percent} of ${of ?? "the tile total"}`,
 	drillShareOfChart: (percent, total) => `${percent} of this chart's total of ${total}`,
+	drillOfChart: (total) => `of ${total} in this chart`,
+	drillOfWhole: (whole) => `of ${whole ?? "the tile total"}`,
+	drillShareHead: "Share",
 	drillMoved: (now, then) => `${now} now, ${then} when the chart loaded`,
 	drillRefresh: "Refresh",
 	drillYours: (noun) => `Counts include only ${noun} you can see.`,
@@ -217,6 +231,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillEarlier: (range) => `The period before · ${range}`,
 	drillHint: "Open details",
 	drillBy: "Break down by",
+	drillByShort: "By",
 	drillCompareGroup: compareGroupLabel,
 	drillGroupedBy: (field) => `Grouped by ${field}`,
 	drillRecordPages: RECORD_PAGES,

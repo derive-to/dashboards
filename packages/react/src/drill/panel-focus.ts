@@ -1,10 +1,10 @@
 import { type RefObject, useContext, useEffect, useRef, useState } from "react";
 
-import { InDrillDrawer } from "./drawer-context";
+import { InDrillModal } from "./modal-context";
 
 /** A standalone panel is a named landmark. An embedded panel belongs to the named dialog. */
 export function usePanelLandmark(title: string) {
-	return useContext(InDrillDrawer) ? { role: "presentation" } : { "aria-label": title };
+	return useContext(InDrillModal) ? { role: "presentation" } : { "aria-label": title };
 }
 
 /** A phone-sized screen, where the drill is a page of its own. */

@@ -258,9 +258,9 @@ shows no drill and no Rows. `<Dashboard drill={false} />` turns it off for one d
 <Dashboard id="sales" drill={false} />                       // off
 ```
 
-A mark opens a dialog over the dashboard. The chart and table keep their size while you inspect the selection. Escape, Close, or a click outside the dialog returns to the dashboard. On phones a tap shows the value first, with a button to open the details; a second tap on the same mark opens it. This is one rule in every kit (`tapOpens`), the Recharts tiles included; a mouse click or a key opens at once. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
+A mark opens a modal that grows out of its tile: the tile lifts off the page, the modal grows from where it stood, and the tile sits at the modal's left, drawn as it was, with what is behind the mark beside it. A tile that leaves the details room rides in at its own width, so nothing of it changes size on the way; a wider one (a full-width table) is drawn narrower beside the details. The mark that was clicked is the one at full strength in the modal's tile (a chart's other bars or columns fade back; a table's row is marked), and a click on another mark there moves the drill to it. Known gap: a drill opened from a link (Share, a reload) marks no value there, since its state names the step and not the mark that was clicked; the header names it all the same. Escape, Close, or a click outside sends the modal back into its tile and returns to the dashboard. A reader who asks for less motion (`prefers-reduced-motion`) gets none. On phones the drill is the whole screen, and a tap shows the value first, with a button to open the details; a second tap on the same mark opens it. This is one rule in every kit (`tapOpens`), the Recharts tiles included; a mouse click or a key opens at once. It is part of the view (`view.drill`), so Share copies it and Back walks up a step when
 you push on `history: "push"`. The library never writes history itself. Rows on a tile opens its
-drill on Records (`by: "items"` in the API). The panel names the selected measure and shows the selected group, period, and share when available. Records shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in Records column order (the host can set `records.columns`). All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary on the same page. Once more than 100 records are loaded, both layouts show up to 100 at a time. Previous page and Next page browse loaded records without fetching. Show more fetches the next batch and reveals its first new record. `<DashboardsProvider link={Link}>` makes every link the library draws use your
+drill on Records (`by: "items"` in the API). The panel's header names the step: its field above its value, then the value and what it counts, its share drawn as the solid part of its whole with what the whole is under it ("of 3,654 in this chart"), and its period. The steps before it are listed above it, each with what it held where the reader came through it, each a way back. In the dashboard's modal the header also shows the step over time at a glance: one more read a step, of the view Over time shows, so opening Over time then asks for nothing. It stays on every view, a picture only beside Over time itself, and its place is held while it is read, so the header never changes shape. A Breakdown offers its fields as buttons (a menu past eight) and gives each row its value, its share of the step where the step's value adds up, and the total at the foot. The rows' tab is named for what the rows are, with how many ("Sessions 2,114"), and is "Records" where the source names no noun. It shows how many rows are loaded and their sort order. Summary pairs each record name with one comparable field, using the measure when present and otherwise the first eligible field in Records column order (the host can set `records.columns`). All fields expands the same records into a centered table, using the whole screen on a phone. The record name stays pinned while the other columns scroll. Back returns to the summary on the same page. Once more than 100 records are loaded, both layouts show up to 100 at a time. Previous page and Next page browse loaded records without fetching. Show more fetches the next batch and reveals its first new record. `<DashboardsProvider link={Link}>` makes every link the library draws use your
 router's link component.
 
 For an all-time metric, Over time initially charts the last twelve months and labels that window separately from the all-time headline. Set `messages.drillTrendWindow` to translate this caption. In Over time, arrow keys move between periods. On a touch screen, tap a period to read its value. If details are available, tap again or choose Open details. Trends with more than 400 periods open on the latest page. Earlier pages retain the same grain and vertical scale. All periods can be inspected. Only the first 1,000 rows of an answer are eligible for a deeper drill. For longer answers, the trend prompts the viewer to narrow the filters.
@@ -363,7 +363,10 @@ const [drill, setDrill] = useState<DrillState | undefined>();
 ```
 
 `<DrillPanel>` takes `state` and `onStateChange`, or a controller you already hold, so your own
-header can read the same drill the panel shows without asking the server twice:
+header can read the same drill the panel shows without asking the server twice. Its head says
+which tile it is of, since no tile is beside it. `useDrill({ ..., trendGlance: true })` also
+reads the step over time for the header (`d.glance`, and `d.glanceLoading` while it is on its
+way, so you can hold its place), as the dashboard's modal does:
 
 ```tsx
 const d = useDrill({ state: drill, onStateChange: (next) => setDrill(next) });
@@ -400,6 +403,11 @@ function MyBars({ answer, drill }: TileRendererProps) {
 `derive-dashboards/recharts` re-exports them) map any chart kit's point back to its row:
 `toSeries(answer).rowAt(point, seriesKey)`. `drill.open(row, entry)` then opens it from that
 kit's own event, ECharts, Nivo or Visx alike.
+
+While a drill is open, `drill.isOpen(row, entry)` says whether a mark is the one it opened
+from, so a renderer can keep that mark lit beside what is behind it, as the built-in tiles do
+(a table's row carries `data-open`; `<Chart held={...}>` fades the other bars or columns back
+and keeps the value's stop lit as a pointer over it would).
 
 A custom table can open a group comparison, all of a row’s measures together. Pass the original answer row or its zero-based index in `answer.rows` to `drill.compareGroups`. When copying, filtering or sorting rows for display, keep the source index. For a previous-period row, pass the original row from `answer.compare.rows`. Equal values can occur in both periods. A closed row returns `undefined`.
 
@@ -1173,6 +1181,9 @@ When translating the drill, supply these entries in the provider’s `messages`.
 | Message | Where it appears |
 | --- | --- |
 | `drillMetricTotal(metric)` | Names the denominator when a share refers to a metric total. |
+| `drillOfChart(total)`, `drillOfWhole(whole)` | Under the share's bar, what the share is a share of: "of 3,654 in this chart" for a first step, "of Canceled" for a deeper one (`whole` is undefined where there is no name to say). |
+| `drillShareHead` | The head of a Breakdown's share column. |
+| `drillByShort` | The word before Breakdown's fields and Over time's grains, laid out as buttons ("By"). A screen reader hears `drillBy`. |
 | `drillCompareGroup(group)` | Accessible name of the button that opens a group comparison. |
 | `drillGroupedBy(field)` | Names the field under the selected group in the group comparison dialog. |
 | `drillRecordPages` | An object with `previous` and `next` button labels and `range(first, last, loaded, total?)` for the visible records. The total can be unknown. |

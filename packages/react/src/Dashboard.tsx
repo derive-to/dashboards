@@ -22,7 +22,8 @@ import { NotUpdatedContext } from "./useTiles";
  * every change, and over a newer version the merged result, then Publish. History opens the
  * timeline in the same panel; any version can be looked at in place, restored or copied.
  * Share copies a link with the tab, filters and drill. A click on a bar, a point, a table row
- * or a number opens what is behind it beside the dashboard (`drill={false}` turns it off).
+ * or a number opens what is behind it in a modal that grows from its tile (`drill={false}`
+ * turns it off).
  *
  * `view` and `onViewChange` let the host keep the tab, filters and drill in its URL
  * (`encodeView`, `decodeView`); `linkFor` makes the link Share copies. `editable={false}` shows

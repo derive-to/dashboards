@@ -1,0 +1,287 @@
+import {
+	type ReactNode,
+	type RefObject,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import { InDrillModal } from "./modal-context";
+import { boxStyle, type ModalLayout, modalLayout, PHONE } from "./modal-layout";
+import { type MoveParts, runMove } from "./modal-move";
+import { measureTile, type PageTile, pictureOf, whenDrawn } from "./modal-tile";
+import { useFocusReturn } from "./panel-focus";
+
+const useLayout = typeof document === "undefined" ? useEffect : useLayoutEffect;
+
+const windowSize = () => ({
+	width: document.documentElement.clientWidth,
+	height: window.innerHeight,
+});
+
+const prefersStill = () =>
+	typeof globalThis.matchMedia === "function" &&
+	globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Where the modal rests, and the tile it opened from when there is one in view. */
+type Place = { layout: ModalLayout; tile: PageTile | undefined };
+
+/** The modal's own elements. */
+type Refs = {
+	dialog: RefObject<HTMLDialogElement | null>;
+	sheet: RefObject<HTMLDivElement | null>;
+	inside: RefObject<HTMLDivElement | null>;
+	origin: RefObject<HTMLDivElement | null>;
+	detail: RefObject<HTMLDivElement | null>;
+	from: RefObject<HTMLDivElement | null>;
+};
+
+function useRefs(): Refs {
+	const dialog = useRef<HTMLDialogElement>(null);
+	const sheet = useRef<HTMLDivElement>(null);
+	const inside = useRef<HTMLDivElement>(null);
+	const origin = useRef<HTMLDivElement>(null);
+	const detail = useRef<HTMLDivElement>(null);
+	const from = useRef<HTMLDivElement>(null);
+	return useMemo(() => ({ dialog, sheet, inside, origin, detail, from }), []);
+}
+
+/** The parts a move animates, once they are all on the page. */
+function partsOf(refs: Refs): MoveParts | undefined {
+	const dialog = refs.dialog.current;
+	const sheet = refs.sheet.current;
+	const inside = refs.inside.current;
+	const detail = refs.detail.current;
+	if (dialog === null || sheet === null || inside === null || detail === null) return undefined;
+	return { dialog, sheet, inside, detail, from: refs.from.current };
+}
+
+/**
+ * Open the dialog and place the modal: once, where its tile stood when it opened, and again
+ * for a window resized. The page's tile is given back when the modal goes.
+ */
+function usePlace(refs: Refs, widgetId: string | undefined, tiled: boolean) {
+	const [place, setPlace] = useState<Place>();
+	useLayout(() => {
+		const node = refs.dialog.current;
+		if (node === null) return;
+		node.toggleAttribute("data-gutter", window.innerWidth > document.documentElement.clientWidth);
+		node.showModal();
+		const view = windowSize();
+		// On a phone the drill is the screen, with no tile beside it to come from.
+		const tile = tiled && view.width > PHONE ? measureTile(widgetId) : undefined;
+		setPlace({ layout: modalLayout(view, tile), tile });
+		const again = () => {
+			setPlace((was) => was && { ...was, layout: modalLayout(windowSize(), was.tile) });
+		};
+		window.addEventListener("resize", again);
+		return () => {
+			window.removeEventListener("resize", again);
+			delete tile?.cell.dataset["drillLifted"];
+			node.close();
+		};
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- placed once, where its tile stood when it opened
+	}, []);
+	return place;
+}
+
+/**
+ * The modal shows itself: the page's tile gives way to the modal's, and the modal grows from
+ * where the tile stood. A tile that cannot be carried leaves its picture behind for the move.
+ */
+function enter(parts: MoveParts, place: Place) {
+	const { layout, tile } = place;
+	parts.dialog.dataset["shown"] = "";
+	parts.dialog
+		.querySelector<HTMLElement>(".dd-drill-title, .dd-drill-close")
+		?.focus({ preventScroll: true });
+	if (tile !== undefined) tile.cell.dataset["drillLifted"] = "";
+	const picture = tile === undefined || layout.carried ? undefined : pictureOf(tile);
+	if (picture !== undefined) parts.from?.replaceChildren(picture);
+	const run = runMove(
+		parts,
+		{
+			small: tile?.box,
+			corners: tile?.corners,
+			large: layout.sheet,
+			carried: layout.carried,
+			opening: true,
+		},
+		prefersStill(),
+	);
+	void run.done.then((finished) => {
+		// Its own styles hold it from here, so a resized window can place it again.
+		if (finished) run.stop();
+		parts.from?.replaceChildren();
+		return finished;
+	});
+	return run;
+}
+
+/** The modal goes back to where its tile is now: a window resized may have moved it. */
+function exit(parts: MoveParts, place: Place, widgetId: string | undefined) {
+	const { tile } = place;
+	return runMove(
+		parts,
+		{
+			small: tile === undefined ? undefined : (measureTile(widgetId)?.box ?? tile.box),
+			corners: tile?.corners,
+			large: parts.sheet.getBoundingClientRect(),
+			carried: place.layout.carried,
+			opening: false,
+		},
+		prefersStill(),
+	);
+}
+
+/**
+ * The modal's two moves: in, once it is placed and the tile inside it has drawn; and out, which
+ * `leave` starts and which ends by telling the host the drill is closed.
+ */
+function useMoves(
+	refs: Refs,
+	place: Place | undefined,
+	a: Pick<DrillModalProps, "widgetId" | "onClose">,
+) {
+	const moving = useRef<{ stop: () => void } | undefined>(undefined);
+	const phase = useRef<"new" | "open" | "leaving">("new");
+	const latest = useRef({ place, onClose: a.onClose });
+	latest.current = { place, onClose: a.onClose };
+	useEffect(() => {
+		const parts = partsOf(refs);
+		if (place === undefined || phase.current !== "new" || parts === undefined) return;
+		return whenDrawn(refs.origin.current, () => {
+			phase.current = "open";
+			moving.current = enter(parts, place);
+		});
+	}, [place, refs]);
+	useEffect(
+		() => () => {
+			moving.current?.stop();
+		},
+		[],
+	);
+	const { widgetId } = a;
+	return useCallback(() => {
+		if (phase.current === "leaving") return;
+		phase.current = "leaving";
+		const parts = partsOf(refs);
+		const now = latest.current.place;
+		moving.current?.stop();
+		if (parts === undefined || now === undefined) {
+			latest.current.onClose();
+			return;
+		}
+		const run = exit(parts, now, widgetId);
+		moving.current = run;
+		// With nothing to animate the drill closes in the same turn, as a plain dialog would.
+		if (run.instant) {
+			latest.current.onClose();
+			return;
+		}
+		void run.done.then((finished) => {
+			latest.current.onClose();
+			return finished;
+		});
+	}, [refs, widgetId]);
+}
+
+export type DrillModalProps = {
+	/** The dialog's name: the tile's title. */
+	title: string;
+	widgetId: string | undefined;
+	/** The tile the drill opened from, drawn again inside; absent when it is not on the page shown. */
+	origin?: { kind: string; tile: ReactNode } | undefined;
+	/** The drill is closed: called once the modal has gone back to its tile. */
+	onClose: () => void;
+	/** What the modal holds beside the tile. `leave` closes it the way Escape does. */
+	children: (leave: () => void) => ReactNode;
+};
+
+/** The tile at the modal's left, in a cell of its own kind, at the size the page's has when it is carried. */
+function Origin(props: {
+	refs: Refs;
+	place: Place;
+	origin: NonNullable<DrillModalProps["origin"]>;
+}) {
+	const { layout, tile } = props.place;
+	if (layout.pane === undefined || tile === undefined) return null;
+	return (
+		<div
+			className="dd-drill-origin"
+			ref={props.refs.origin}
+			style={{ inlineSize: `${String(layout.pane)}px` }}
+		>
+			<div
+				className="dd-cell dd-drill-origin-cell"
+				data-kind={props.origin.kind}
+				style={layout.carried ? { blockSize: `${String(tile.height)}px` } : undefined}
+			>
+				{props.origin.tile}
+			</div>
+		</div>
+	);
+}
+
+/** The sheet's size inside its edge, which what it holds keeps while the sheet grows around it. */
+const insideOf = (layout: ModalLayout) => ({
+	width: `${String(layout.sheet.width - 2)}px`,
+	height: `${String(layout.sheet.height - 2)}px`,
+});
+
+/**
+ * The dashboard's drill. The tile that was clicked lifts off the page and grows into a modal:
+ * the tile at its left, drawn as it was, and what is behind the mark beside it. Closing sends
+ * it back into its place. It is a native modal dialog, so it owns focus while it is open and
+ * nothing behind it can be reached. A host placing `DrillPanel` itself owns its own surface.
+ */
+export function DrillModal(props: DrillModalProps) {
+	const refs = useRefs();
+	const pressedOutside = useRef(false);
+	const place = usePlace(refs, props.widgetId, props.origin !== undefined);
+	const leave = useMoves(refs, place, props);
+	useFocusReturn(refs.dialog, props.widgetId);
+	const layout = place?.layout;
+	return (
+		<dialog
+			className="dd-drill-modal"
+			ref={refs.dialog}
+			aria-label={props.title}
+			onKeyDown={(event) => {
+				event.stopPropagation();
+			}}
+			onCancel={(event) => {
+				event.preventDefault();
+				leave();
+			}}
+			onPointerDown={(event) => {
+				pressedOutside.current = event.target === event.currentTarget;
+			}}
+			onPointerUp={(event) => {
+				if (pressedOutside.current && event.target === event.currentTarget) leave();
+			}}
+		>
+			<div
+				className="dd-drill-sheet"
+				ref={refs.sheet}
+				style={layout === undefined ? undefined : boxStyle(layout.sheet)}
+			>
+				<div className="dd-drill-from" ref={refs.from} aria-hidden="true" />
+				<div
+					className="dd-drill-inside"
+					ref={refs.inside}
+					style={layout === undefined ? undefined : insideOf(layout)}
+				>
+					{place === undefined || props.origin === undefined ? null : (
+						<Origin refs={refs} place={place} origin={props.origin} />
+					)}
+					<div className="dd-drill-detail" ref={refs.detail}>
+						<InDrillModal.Provider value={true}>{props.children(leave)}</InDrillModal.Provider>
+					</div>
+				</div>
+			</div>
+		</dialog>
+	);
+}

@@ -1,12 +1,16 @@
 import type { DrillOrigin, DrillState } from "@derive-to/dashboards-core";
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useDashboards } from "../context";
+import { sharedSpan } from "../dates-shown";
+import { useControlLabels } from "../Grid";
+import { Tile } from "../Tile";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
-import { DrillDrawer } from "./DrillDrawer";
-import { type DrillHost, DrillHostContext } from "./host";
+import { DrillModal } from "./DrillModal";
+import { type DrillHost, DrillHostContext, OpenedMarkContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
+import type { OpenedMark } from "./props";
 
 /** A drill about to open: the host may take it (`preventDefault`) and open it its own way. */
 export type DrillEvent = { state: DrillState; preventDefault: () => void };
@@ -18,6 +22,9 @@ export type DashboardDrillProps = ItemOptions & {
 	/** A drill is opening; call `preventDefault` to open it in a page or drawer of your own. */
 	onDrill?: (event: DrillEvent) => void;
 };
+
+/** The mark a drill opened from, with its tile: what the modal keeps lit. */
+type Opened = { widgetId: string; mark: OpenedMark } | undefined;
 
 /** Which document a drill reads, as the tiles shown read it: the draft, an earlier version, or the published one. */
 type Document = Extract<DrillOrigin, { kind: "dashboard" }>["document"];
@@ -37,9 +44,10 @@ function useDrillHost(
 	dashboardId: string,
 	board: Board,
 	props: DashboardDrillProps,
+	onOpened: (opened: Opened) => void,
 ): DrillHost | null {
-	const latest = useRef({ board, props });
-	latest.current = { board, props };
+	const latest = useRef({ board, props, onOpened });
+	latest.current = { board, props, onOpened };
 	const source = board.shown?.source;
 	const picks = board.view.picks;
 	return useMemo(() => {
@@ -53,7 +61,13 @@ function useDrillHost(
 				picks,
 				...(document === undefined ? {} : { document }),
 			}),
-			onDrill: (state: DrillState) => {
+			onDrill: (state: DrillState, from?: OpenedMark) => {
+				const { origin } = state;
+				latest.current.onOpened(
+					from === undefined || origin.kind !== "dashboard"
+						? undefined
+						: { widgetId: origin.widgetId, mark: from },
+				);
 				let prevented = false;
 				latest.current.props.onDrill?.({
 					state,
@@ -69,30 +83,74 @@ function useDrillHost(
 	}, [dashboardId, picks, source, props.drill]);
 }
 
-/** Open details over the board so the originating chart keeps its scale and position. */
+/**
+ * The tile a drill opened from, drawn again for the modal exactly as the page draws it: the
+ * same answer, the same notes, the dates said or left to the dashboard as on the page.
+ */
+function OriginTile({ board, widgetId }: { board: Board; widgetId: string }) {
+	const labels = useControlLabels(board.shown?.doc.controls ?? NO_CONTROLS);
+	const { results, pending } = board.tiles;
+	const span = useMemo(() => sharedSpan(results), [results]);
+	const widget = board.shown?.doc.widgets[widgetId];
+	if (widget === undefined) return null;
+	return (
+		<Tile
+			widgetId={widgetId}
+			widget={widget}
+			result={results.get(widgetId)}
+			loading={pending.has(widgetId)}
+			controlLabels={labels}
+			sharedSpan={span}
+			fit
+		/>
+	);
+}
+
+const NO_CONTROLS: NonNullable<Board["shown"]>["doc"]["controls"] = [];
+
+/** Whether a widget's tile is on the tab shown: only then is there a tile for the modal to open from. */
+const onTab = (board: Board, widgetId: string) =>
+	board.shown?.tab?.layout.some((item) => item.widget === widgetId) === true;
+
+/**
+ * The dashboard's drill: a modal that grows from the tile that was clicked, with the tile
+ * beside what is behind its mark. Closing, by its own Close, Escape, a click outside or Back at
+ * the first step, sends it back into the tile before the dashboard hears the drill is closed.
+ */
 export function DrillSide({ board, props }: { board: Board; props: DashboardDrillProps }) {
 	const { messages } = useDashboards();
 	const { drill } = board.view;
 	if (drill === undefined || drill.origin.kind !== "dashboard") return null;
-	const widget = board.shown?.doc.widgets[drill.origin.widgetId];
+	const widgetId = drill.origin.widgetId;
+	const widget = board.shown?.doc.widgets[widgetId];
 	const title = widget?.title ?? messages.drillTitle;
 	return (
-		<DrillDrawer
-			widgetId={drill.origin.widgetId}
+		<DrillModal
+			key={widgetId}
+			widgetId={widgetId}
 			title={title}
-			close={() => {
+			origin={
+				widget === undefined || !onTab(board, widgetId)
+					? undefined
+					: { kind: widget.kind, tile: <OriginTile board={board} widgetId={widgetId} /> }
+			}
+			onClose={() => {
 				board.view.setDrill(undefined, "push");
 			}}
 		>
-			<DrillPanel
-				{...props}
-				state={drill}
-				title={title}
-				onStateChange={(next, history) => {
-					board.view.setDrill(next, history);
-				}}
-			/>
-		</DrillDrawer>
+			{(leave) => (
+				<DrillPanel
+					{...props}
+					state={drill}
+					title={title}
+					onClose={leave}
+					onStateChange={(next, history) => {
+						if (next === undefined) leave();
+						else board.view.setDrill(next, history);
+					}}
+				/>
+			)}
+		</DrillModal>
 	);
 }
 
@@ -109,21 +167,25 @@ export function DrillScope(props: {
 	children: ReactNode;
 }) {
 	const { board } = props;
-	const host = useDrillHost(props.id, board, props.drill);
+	// The mark the open drill started from, kept while it is open: a drill opened from a link has none.
+	const [opened, setOpened] = useState<Opened>();
+	const host = useDrillHost(props.id, board, props.drill, setOpened);
 	const panel = board.panels.panel;
 	const drilling = board.view.drill !== undefined;
 	return (
 		// While editing, a click on a tile selects it to move or change it; it never opens a drill.
 		<DrillHostContext.Provider value={board.edit.draft === undefined ? host : null}>
-			<div
-				className="dd-dashboard"
-				data-editing={board.edit.draft !== undefined}
-				data-tiles={props.tiles}
-				data-panel={panel !== undefined}
-				data-drill={panel === undefined && drilling}
-			>
-				{props.children}
-			</div>
+			<OpenedMarkContext.Provider value={drilling ? opened : undefined}>
+				<div
+					className="dd-dashboard"
+					data-editing={board.edit.draft !== undefined}
+					data-tiles={props.tiles}
+					data-panel={panel !== undefined}
+					data-drill={panel === undefined && drilling}
+				>
+					{props.children}
+				</div>
+			</OpenedMarkContext.Provider>
 		</DrillHostContext.Provider>
 	);
 }

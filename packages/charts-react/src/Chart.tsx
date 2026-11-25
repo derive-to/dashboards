@@ -9,7 +9,7 @@ import type {
 import { type ReactNode, useId, useMemo, useRef } from "react";
 import { boxOf, stageOf } from "./box";
 import { useChartEvents } from "./events";
-import { LitLayer } from "./Overlay";
+import { HeldMarks, LitLayer } from "./Overlay";
 import { offers, opensAny, spokenOf } from "./opens";
 import { Picture } from "./Picture";
 import { Live, liveText, readerStyle, SceneTable } from "./Reader";
@@ -112,6 +112,14 @@ export type ChartProps = {
 	noValue?: string;
 	/** The stop lit, or undefined when none is: for a caller that links charts. */
 	onHover?: (stop: HoverStop | undefined) => void;
+	/**
+	 * A value held: the marks of the other stops fade back, so its own are the ones at full
+	 * strength (where stops are bands: bars, columns, cells), and its stop stays lit as a pointer
+	 * over it lights it, with no tooltip, while no other stop is lit. For a caller showing what
+	 * is behind a value beside the chart, so the reader keeps sight of which value that is. Pass
+	 * a stable function (`useCallback`).
+	 */
+	held?: (stop: HoverStop, item: HoverItem) => boolean;
 	className?: string;
 	/**
 	 * What is shown under the picture, inside the chart's box (a tile's note). A measured chart
@@ -146,10 +154,22 @@ function useDrillable(props: ChartProps, scene: Scene | undefined) {
  * server's markup, the box already holds its summary and its table. Either way the page does
  * not jump when the picture comes. Include `chart.css` for the tooltip's look and the focus ring.
  */
+/** The stop of the value a caller holds, on this scene; undefined when none of its values is held. */
+function useHeld(scene: Scene | undefined, held: ChartProps["held"]) {
+	return useMemo(
+		() =>
+			held === undefined
+				? undefined
+				: scene?.hover?.stops.find((stop) => stop.items.some((item) => held(stop, item))),
+		[scene, held],
+	);
+}
+
 export function Chart(props: ChartProps) {
 	const stage = useRef<HTMLDivElement>(null);
 	const { scene, said, asked } = useScenes(props, stage);
 	const { lit, stop, handlers } = useChartEvents(scene, props, stage);
+	const held = useHeld(scene, props.held);
 	const open = offers(props, lit, stop);
 	const spoken = spokenOf(props, lit, stop);
 	const { drillable, described } = useDrillable(props, said);
@@ -166,6 +186,7 @@ export function Chart(props: ChartProps) {
 		>
 			<div ref={stage} className="dd-c-stage" style={stageOf(props, { scene, asked })}>
 				<Picture scene={scene} noPlot={props.noPlot} markKeys={props.markKeys !== false} />
+				<HeldMarks scene={scene} held={held} lit={stop} />
 				{scene === undefined ? null : (
 					<LitLayer
 						scene={scene}

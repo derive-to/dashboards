@@ -55,11 +55,19 @@ export type TileDrill = {
 		view: Extract<DrillView, { by: "comparison" }>,
 	) => (() => void) | undefined;
 	open: (row: number | readonly ResultCell[] | undefined, entry?: string) => void;
+	/**
+	 * Whether a row's mark is the one the open drill started from, so a renderer can keep it lit
+	 * while what is behind it is read. A link opened from elsewhere started from no mark here.
+	 */
+	isOpen?: (row: number | readonly ResultCell[], entry?: string) => boolean;
 	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
 	openAll: (entry?: string, view?: DrillView) => void;
 };
 
 type Rows = readonly (readonly ResultCell[])[];
+
+/** The mark a drill opened from: its row's place in the tile's answer, and its line when the tile has several. */
+export type OpenedMark = { row: RowPlace; entry?: string | undefined };
 
 type Answer = {
 	columns: readonly ResultColumn[];
@@ -164,7 +172,10 @@ export function tileDrill(a: {
 	answer: Answer;
 	origin: DrillOrigin;
 	format: CellFormat & { messages: Messages };
-	onDrill: (state: DrillState) => void;
+	/** The drill a mark opens, and the mark it opened from (none for the whole tile). */
+	onDrill: (state: DrillState, from?: OpenedMark) => void;
+	/** The mark the drill now open started from, when it was one of this tile's. */
+	opened?: OpenedMark | undefined;
 }): TileDrill | undefined {
 	const { answer } = a;
 	if (answer.drill === undefined) return undefined;
@@ -180,13 +191,19 @@ export function tileDrill(a: {
 				});
 	const open = (row: Row | undefined, entry?: string, view?: DrillView) => {
 		const state = stateOf(row, entry, view);
-		if (state !== undefined) a.onDrill(state);
+		if (state === undefined) return;
+		a.onDrill(state, row === undefined ? undefined : { row: at(answer, row), entry });
 	};
+	const { opened } = a;
 	const firstLine = answer.columns.find(isLine)?.id;
 	return {
 		open: (row, entry) => {
 			open(row, entry);
 		},
+		isOpen: (row, entry) =>
+			opened !== undefined &&
+			samePlace(opened.row, at(answer, row)) &&
+			(opened.entry === undefined || entry === undefined || opened.entry === entry),
 		compareGroups: (row, view) => {
 			const state = drillFrom(a.origin, answer.drill, { row: comparisonRow(answer, row), view });
 			return state === undefined
@@ -225,6 +242,9 @@ export function describedBy(drill: TileDrill, id: string): TileDrill {
 
 type Row = number | readonly ResultCell[];
 const ITEMS: DrillView = { by: "items" };
+
+/** Whether two places are one: the same row of the same rows. */
+const samePlace = (a: RowPlace, b: RowPlace) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A mark's props: a button by role, named, that opens on a click, Enter or Space. */
 const markProps = (label: string, open: () => void): DrillMarkProps => ({

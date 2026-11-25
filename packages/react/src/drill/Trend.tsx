@@ -150,6 +150,23 @@ function Axis({ bars }: Pick<TrendProps, "bars">) {
 	);
 }
 
+/**
+ * The largest value drawn, written at the end of a line across the chart's top, so a column's
+ * height can be read against it. Nothing where every value is below nothing.
+ */
+function Top({ bars }: Pick<TrendProps, "bars">) {
+	const tallest = bars
+		.map(({ bar }) => bar)
+		.filter((bar) => !bar.negative)
+		.toSorted((a, b) => b.width - a.width)[0];
+	if (tallest === undefined) return null;
+	return (
+		<p className="dd-drill-top" aria-hidden="true">
+			{tallest.text}
+		</p>
+	);
+}
+
 function TrendPage(props: TrendProps) {
 	const p = usePeriods(props.bars);
 	const { shown: selected, handlers, tap } = useTapPreview<number>();
@@ -171,6 +188,7 @@ function TrendPage(props: TrendProps) {
 					</button>
 				)}
 			</figcaption>
+			<Top bars={props.bars} />
 			<ol
 				className="dd-drill-columns"
 				style={{ columnGap: `min(2px, ${30 / Math.max(1, props.bars.length)}%)` }}
