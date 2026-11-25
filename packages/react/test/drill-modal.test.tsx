@@ -10,12 +10,23 @@ import { fakeClient } from "./fake";
 const WINDOW = { width: 1440, height: 900 };
 const TILE = { left: 600, top: 200, width: 500, height: 300 };
 
-/** Every box empty but a tile's, which stands where it is told. */
-function boxes(tile: typeof TILE) {
+const NOWHERE = { left: 0, top: 0, width: 0, height: 0 };
+
+/** The box of an element in these tests: a tile's, the width a host asks the details to be, or none. */
+function boxOf(node: HTMLElement, tile: typeof TILE, asked: number) {
+	if (node.classList.contains("dd-tile")) return tile;
+	return node.classList.contains("dd-drill-asked") ? { ...NOWHERE, width: asked } : NOWHERE;
+}
+
+/**
+ * Every box empty but a tile's, which stands where it is told, and the element the modal reads
+ * a host's `--dd-drill-panel` off, which is as wide as `asked` (nothing asked, by default).
+ */
+function boxes(tile: typeof TILE, asked = 0) {
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function box(
 		this: HTMLElement,
 	) {
-		const at = this.classList.contains("dd-tile") ? tile : { left: 0, top: 0, width: 0, height: 0 };
+		const at = boxOf(this, tile, asked);
 		return {
 			...at,
 			x: at.left,
@@ -108,6 +119,19 @@ describe("the dashboard's drill, opened from a tile in view", () => {
 		await waitFor(() => {
 			expect(document.activeElement).toBe(within(modal).getByRole("heading", { name: "open" }));
 		});
+	});
+});
+
+describe("the dashboard's drill, with a width a host asks its details to be", () => {
+	it("gives the details that width beside the tile, where its own would be wider", async () => {
+		vi.restoreAllMocks();
+		layOut();
+		boxes(TILE, 460);
+		show();
+		const modal = await openRow();
+		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
+		// The tile at its own width, the details at the width asked, and the frame's two pixels.
+		expect(px(sheet?.style.width)).toBe(TILE.width + 460 + 2);
 	});
 });
 

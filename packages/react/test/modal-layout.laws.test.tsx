@@ -132,3 +132,53 @@ describe("whether a tile is in the window", () => {
 		);
 	});
 });
+
+// A host may ask for the details' width (`--dd-drill-panel`). Every desk window, crossed with
+// every tile and a few widths asked for, from narrower than the details' own least to wider
+// than their most.
+
+const ASKED = [300, 480, 720, 5000];
+type Asked = Case & { asked: number };
+const ASKING: Asked[] = desk.flatMap((c) =>
+	ASKED.map((asked) => ({
+		...c,
+		asked,
+		at: modalLayout(
+			{ width: c.width, height: c.height, phone: false, detail: asked },
+			c.tile === undefined ? undefined : { width: c.tile },
+		),
+	})),
+);
+/** The room a window has for the modal's two sides, inside its edge and its frame. */
+const roomIn = (c: Case) => c.width - EDGE * 2 - 2;
+const asAsked = (c: Asked) => c.at.detail === Math.min(c.asked, roomIn(c));
+const brokenAsked = (holds: (c: Asked) => boolean) =>
+	ASKING.filter((c) => !holds(c)).map(
+		(c) => `${c.width}x${c.height} tile ${String(c.tile)} asked ${String(c.asked)}`,
+	);
+
+describe("a details width a host asks for", () => {
+	it("is the details' width wherever the window has the room, and all the room where it has less", () => {
+		expect(brokenAsked(asAsked)).toEqual([]);
+	});
+
+	it("leaves the modal inside the window, its two sides adding up to it", () => {
+		expect(brokenAsked(inside)).toEqual([]);
+		expect(brokenAsked(addsUp)).toEqual([]);
+	});
+
+	it("is not asked on a phone, where the drill is the screen", () => {
+		const phone = { width: 390, height: 800, phone: true };
+		expect(modalLayout({ ...phone, detail: 480 }, { width: 300 })).toEqual(
+			modalLayout(phone, { width: 300 }),
+		);
+	});
+
+	it("is nothing asked when it is no width at all", () => {
+		const window = { width: 1440, height: 900, phone: false };
+		const plain = modalLayout(window, { width: 500 });
+		expect(
+			[0, -40, Number.NaN].map((detail) => modalLayout({ ...window, detail }, { width: 500 })),
+		).toEqual([plain, plain, plain]);
+	});
+});

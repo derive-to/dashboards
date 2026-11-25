@@ -5,7 +5,9 @@ import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
 import { formatFull, formatHeadline } from "../headline";
 import { ShareButton } from "../Share";
+import { Beside } from "./Beside";
 import { countOf, countText } from "./counts";
+import type { Siblings } from "./modal-context";
 import { Notes, valueColumn } from "./Notes";
 import { ENGLISH_DRILL } from "./words";
 
@@ -210,6 +212,39 @@ export function Steps(props: {
 	);
 }
 
+/** What a step is named by: its field and its value; nothing for the whole tile's own step, which the tile's title names. */
+function namedBy(crumb: DrillCrumb | undefined, format: Format, timeZone: string | undefined) {
+	if (crumb === undefined || (crumb.kind === "total" && crumb.previous !== true)) return;
+	return { field: fieldOf(crumb, format.messages), name: crumbText(crumb, format, timeZone) };
+}
+
+/** Whether focus is on the buttons that step along the marks: a reader using them stays on them. */
+const onBeside = () => document.activeElement?.closest(".dd-drill-beside") instanceof Element;
+
+/**
+ * The heading takes focus whenever the step changes, and again when its answer has come, so a
+ * keyboard and a screen reader land on what was opened.
+ */
+function useHeadingFocus(step: string, waiting: boolean) {
+	const heading = useRef<HTMLHeadingElement>(null);
+	useEffect(() => {
+		if (waiting || step === "" || onBeside()) return;
+		heading.current?.focus({ preventScroll: true });
+	}, [step, waiting]);
+	return heading;
+}
+
+/**
+ * The field's line over a step's name. The marks beside a mark are of its field, so while the
+ * next one is on its way the line stays as it was, the count and its buttons with it, and they
+ * can be pressed again.
+ */
+function useFieldLine(named: string | undefined, waiting: boolean, siblings: Siblings | undefined) {
+	const last = useRef(named);
+	if (!waiting) last.current = named;
+	return waiting && siblings !== undefined ? last.current : named;
+}
+
 /**
  * What the drill is of: the field above its value, the value large. It is the panel's heading,
  * and takes focus whenever the step changes, so a keyboard and a screen reader land on what
@@ -223,25 +258,32 @@ export function Title(props: {
 	timeZone: string | undefined;
 	/** A key that changes with the step. */
 	step: string;
+	/** The answer is on its way: the name's place is held. */
+	waiting?: boolean;
+	/** The marks beside this step's, where it is one of its tile's: which this is, and the way along them. */
+	siblings?: Siblings | undefined;
 }) {
 	const format = useDashboards();
-	const heading = useRef<HTMLHeadingElement>(null);
-	const { step, crumb } = props;
-	useEffect(() => {
-		if (step !== "") heading.current?.focus({ preventScroll: true });
-	}, [step]);
-	const whole = crumb === undefined || crumb.kind === "total";
-	const field = crumb === undefined ? undefined : fieldOf(crumb, format.messages);
+	const { siblings } = props;
+	const waiting = props.waiting === true;
+	const heading = useHeadingFocus(props.step, waiting);
+	const said = namedBy(props.crumb, format, props.timeZone);
+	const field = useFieldLine(said?.field, waiting, siblings);
 	return (
 		<div className="dd-drill-name">
-			{field === undefined || (whole && crumb?.previous !== true) ? null : (
-				<p className="dd-drill-field">{field}</p>
+			{field === undefined ? null : (
+				<div className="dd-drill-over">
+					<p className="dd-drill-field">{field}</p>
+					{siblings === undefined ? null : <Beside siblings={siblings} />}
+				</div>
 			)}
-			<h3 ref={heading} tabIndex={-1} className="dd-drill-title">
-				{crumb === undefined || (whole && crumb.previous !== true)
-					? props.title
-					: crumbText(crumb, format, props.timeZone)}
-			</h3>
+			{waiting ? (
+				<div className="dd-drill-pending" data-named={field === undefined ? undefined : ""} />
+			) : (
+				<h3 ref={heading} tabIndex={-1} className="dd-drill-title">
+					{said?.name ?? props.title}
+				</h3>
+			)}
 		</div>
 	);
 }

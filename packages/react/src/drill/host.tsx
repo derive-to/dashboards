@@ -8,6 +8,10 @@ export type DrillHost = {
 	origin: (widgetId: string) => DrillOrigin;
 	/** A drill is opening, from a mark of a tile (`from`) or from the whole tile. */
 	onDrill: (state: DrillState, from?: OpenedMark) => void;
+	/** The drill open moves to the mark beside its own: in its place, not a step Back undoes. */
+	onStep?: (state: DrillState, from: OpenedMark) => void;
+	/** A tile's renderer says the order it reads its marks in. */
+	onOrder?: (widgetId: string, marks: readonly OpenedMark[]) => void;
 };
 
 /** The dashboard's drill host; absent where drilling is off. */
@@ -15,8 +19,8 @@ export const DrillHostContext = createContext<DrillHost | null>(null);
 
 /**
  * The mark the drill now open started from, and its tile; absent when none is open or none is
- * known. Known gap: a drill opened from a link was not clicked here, and its state names the
- * step, not the mark, so its tile marks none (docs/react.md).
+ * known. A click's mark is kept with its drill; a drill no click here opened (a link) is of
+ * the row its first step names, where exactly one row is so named (`named-mark.ts`).
  */
 export const OpenedMarkContext = createContext<{ widgetId: string; mark: OpenedMark } | undefined>(
 	undefined,
@@ -40,6 +44,9 @@ export function useTileDrill(
 			format: { ...format, timeZone: result.receipt.calendar.timezone },
 			onDrill: host.onDrill,
 			opened,
+			onOrder: (marks) => {
+				host.onOrder?.(widgetId, marks);
+			},
 		});
 	}, [host, result, widgetId, format, opened]);
 }

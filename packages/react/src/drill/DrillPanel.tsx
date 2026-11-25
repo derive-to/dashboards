@@ -1,12 +1,20 @@
 import type { DrillCrumb, DrillState } from "@derive-to/dashboards-core";
-import { type ComponentType, type KeyboardEvent, type ReactNode, useContext, useRef } from "react";
+import {
+	type ComponentType,
+	type KeyboardEvent,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useRef,
+} from "react";
 import { useDashboards } from "../context";
 import { formatHeadline } from "../headline";
+import { stepOnArrow } from "./Beside";
 import { Tabs } from "./DrillTabs";
 import { Glance } from "./Glance";
 import { crumbText, DrillHead, pathPeriod, Steps, Title, Value } from "./Header";
 import type { ItemOptions } from "./Items";
-import { DrillLink, InDrillModal, TileBeside } from "./modal-context";
+import { DrillLink, DrillNamed, DrillSiblings, InDrillModal, TileBeside } from "./modal-context";
 import { valueColumn } from "./Notes";
 import { Main, SeeRows } from "./PanelBody";
 import { useFocusReturn, usePanelLandmark, usePeek } from "./panel-focus";
@@ -105,21 +113,22 @@ function Subject({ d, title }: { d: DrillController; title: string }) {
 	const zone = d.summary?.receipt.calendar.timezone;
 	const parent = d.path.at(-2);
 	const waiting = d.status === "loading" && d.path.length === 0;
+	// The marks beside this one are the tile's: only while the step shown is that mark itself.
+	const beside = useContext(DrillSiblings);
+	const siblings = d.state?.path.length === 1 ? beside : undefined;
 	return (
 		<div className="dd-drill-subject" aria-busy={waiting || undefined}>
 			<Steps path={d.path} timeZone={zone} countAt={countAt} onGoTo={d.goTo} />
 			<div className="dd-drill-about">
 				<div className="dd-drill-what">
-					{waiting ? (
-						<div className="dd-drill-pending" />
-					) : (
-						<Title
-							crumb={d.path.at(-1)}
-							title={title}
-							timeZone={zone}
-							step={JSON.stringify(d.state?.path)}
-						/>
-					)}
+					<Title
+						crumb={d.path.at(-1)}
+						title={title}
+						timeZone={zone}
+						step={JSON.stringify(d.state?.path)}
+						waiting={waiting}
+						siblings={siblings}
+					/>
 					{d.summary === undefined ? null : (
 						<Value
 							summary={d.summary}
@@ -173,6 +182,19 @@ function PanelHead({
 
 const explicitRecords = (d: DrillController) => d.state?.view?.by === "items";
 
+/**
+ * Tells the dashboard what the drill's first step is, once its answer names it: the tile of a
+ * drill no click opened (a link) finds its mark by it.
+ */
+function useNamedStep(d: DrillController) {
+	const named = useContext(DrillNamed);
+	const { state } = d;
+	const [first] = d.path;
+	useEffect(() => {
+		if (state !== undefined) named(state, first);
+	}, [named, state, first]);
+}
+
 function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const format = useDashboards();
 	const title = props.title ?? format.messages.drillTitle;
@@ -183,6 +205,8 @@ function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const wide = comparison || showsFields(d.state);
 	// An explicit Records request (including the tile's Rows action) opens the records immediately.
 	const [peek, expand] = usePeek(wide, explicitRecords(d));
+	const siblings = useContext(DrillSiblings);
+	useNamedStep(d);
 	if (d.state === undefined) return null;
 	const close = props.onClose ?? d.close;
 	return (
@@ -194,6 +218,7 @@ function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 			data-wide={wide || undefined}
 			onKeyDown={(event) => {
 				closeOnEscape(event, close);
+				stepOnArrow(event, siblings);
 			}}
 		>
 			<PanelHead d={d} title={title} close={close} wide={wide} />

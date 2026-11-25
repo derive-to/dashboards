@@ -41,6 +41,11 @@ export type DrillMessages = {
 	drillOfWhole?: (whole: string | undefined) => string;
 	/** The head of a Breakdown's share column. */
 	drillShareHead?: string;
+	/** Beside a step's field, its place among the marks beside it in its tile: "2 of 8". */
+	drillBesideAt?: (at: string, count: string) => string;
+	/** The buttons to the mark before it and the mark after. */
+	drillBesidePrevious?: string;
+	drillBesideNext?: string;
 	/** The value now differs from the one the chart was drawn with (same viewer only). */
 	drillMoved: (now: string, then: string) => string;
 	/** Reload the drill. */
@@ -224,6 +229,9 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillOfChart: (total) => `of ${total} in this chart`,
 	drillOfWhole: (whole) => `of ${whole ?? "the tile total"}`,
 	drillShareHead: "Share",
+	drillBesideAt: (at, count) => `${at} of ${count}`,
+	drillBesidePrevious: "Previous",
+	drillBesideNext: "Next",
 	drillMoved: (now, then) => `${now} now, ${then} when the chart loaded`,
 	drillRefresh: "Refresh",
 	drillYours: (noun) => `Counts include only ${noun} you can see.`,

@@ -1,3 +1,4 @@
+import type { DrillCrumb, DrillState } from "@derive-to/dashboards-core";
 import { createContext } from "react";
 
 /** A panel inside the dashboard's drill modal is not a landmark of its own: the dialog is named. */
@@ -16,3 +17,28 @@ export const TileBeside = createContext(false);
  * the panel's head offers it.
  */
 export const DrillLink = createContext<(() => string) | undefined>(undefined);
+
+/**
+ * Tells the dashboard what a drill's first step is, as its answer names it: the field and the
+ * value. A drill no click here opened (a link, Back to another row's) has no mark kept for it,
+ * and this is what its tile's row is found by.
+ */
+export const DrillNamed = createContext<(state: DrillState, first: DrillCrumb | undefined) => void>(
+	() => {
+		// Outside a dashboard no tile is waiting to hear.
+	},
+);
+
+/**
+ * The marks beside the one the drill is of, in the order their tile reads them: which of them
+ * this is, how many there are, and a way to the one before or after. Absent where the drill is
+ * of no mark, or its tile has no other.
+ */
+export type Siblings = {
+	/** This mark's place among them, from 0. */
+	at: number;
+	count: number;
+	/** Moves the drill to the mark `by` places on; nothing past either end. */
+	step: (by: -1 | 1) => void;
+};
+export const DrillSiblings = createContext<Siblings | undefined>(undefined);
