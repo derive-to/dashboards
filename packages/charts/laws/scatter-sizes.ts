@@ -45,16 +45,23 @@ function sizesAndRadii(scene: Scene, points: readonly ScatterPoint<Value>[]) {
 	});
 }
 
+/** The value a share `p` of the way along some values in order, between two of them in proportion. */
+function along(sorted: readonly number[], p: number): number {
+	const at = (sorted.length - 1) * p;
+	const low = sorted[Math.floor(at)] ?? 0;
+	return low + ((sorted[Math.ceil(at)] ?? low) - low) * (at - Math.floor(at));
+}
+
 /**
- * The size past which a dot is no wider, as the laws state it: the 95th percentile of the sizes
- * given, the value 95% of the way along them in order, between two of them in proportion. One
- * for sizes that are all zero.
+ * The size past which a dot is no wider, as the laws state it: of 21 sizes or more, the 95th
+ * percentile; of fewer, the largest size above zero that is at most four times the one under it
+ * (the least above zero always is). One for sizes that are all zero.
  */
 function capOf(given: readonly number[]): number {
 	const sizes = given.map((size) => Math.max(0, size)).toSorted((a, b) => a - b);
-	const at = (sizes.length - 1) * 0.95;
-	const low = sizes[Math.floor(at)] ?? 0;
-	const cap = low + ((sizes[Math.ceil(at)] ?? low) - low) * (at - Math.floor(at));
+	const above = sizes.filter((size) => size > 0);
+	const stepped = above.filter((size, i) => i === 0 || size <= 4 * (above[i - 1] ?? 0));
+	const cap = sizes.length >= 21 ? along(sizes, 0.95) : (stepped.at(-1) ?? 0);
 	return cap > 0 ? cap : 1;
 }
 

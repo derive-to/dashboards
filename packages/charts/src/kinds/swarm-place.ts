@@ -1,10 +1,10 @@
 import { widestReach } from "../marks/dot";
-import { sizedRadii } from "../scale/sized";
+import { sizeCap, sizedRadii } from "../scale/sized";
 import type { Place } from "../scale/value";
-import { type Band, bandsOf, fitsRoom, type Room } from "./swarm-bands";
+import { type Band, bandsOf, fitsRoom, type Room, tallestPile } from "./swarm-bands";
 import type { SwarmRow } from "./swarm-data";
 import { type Alone, aloneWays, type Held, heldOf, mostFolded, nextCount } from "./swarm-hand";
-import { type Across, largestFitting, type Piled, pile } from "./swarm-pile";
+import { type Across, largestFitting, type Piled, pile, pileHeight } from "./swarm-pile";
 
 // Where a swarm's dots go once its rows and its axis are known: each dot at its value across,
 // piled up and down in its row, all at one radius, the largest at which every row's pile fits
@@ -49,59 +49,69 @@ export type Rows = {
 };
 
 /**
- * How the dots are drawn: how many points each stands for, which, its largest radius, the sizes
- * it shows, and how tall each row's lane for the median's words is (none when they are not written).
+ * How the dots are drawn: how many points each stands for, which, its largest radius, the size
+ * at which a dot is that large when it shows sizes (`sizeCap`), and how tall each row's lane for
+ * the median's words is (none when they are not written).
  */
 type Plan = {
 	count: number;
 	held: Held[][];
 	top: number;
-	sizes: readonly number[] | undefined;
+	cap: number | undefined;
 	lane: number;
 };
+
+/** The largest radius dots are tried at, and the size a dot is that large at when they show sizes. */
+type Sizing = { top: number; cap: number | undefined };
 
 /**
  * Each point's radius when the largest is `top`: one size for all, or each by its size, its
  * area in proportion between the least radius and `top` (`sizedRadii`, as a scatter sizes).
  */
-function radiiAt(top: number, sizes: readonly number[] | undefined) {
-	if (sizes === undefined) return () => top;
-	const scale = sizedRadii(sizes, { least: RADIUS.least, most: top });
+function radiiAt({ top, cap }: Sizing) {
+	if (cap === undefined) return () => top;
+	const scale = sizedRadii(cap, { least: RADIUS.least, most: top });
 	const plain = (RADIUS.least + top) / 2;
 	return (held: Held) => (held.first.size === undefined ? plain : scale(held.first.size));
 }
 
+/** A row's dots, where each goes across and how wide it is, by its radius (`radiiAt`). */
+const acrossOf = (rows: Rows, dots: readonly Held[], radius: (held: Held) => number) =>
+	dots.map((one): Across => {
+		const r = radius(one);
+		return { x: rows.x(one.value), r, reach: widestReach(r) - r };
+	});
+
 /** Every row's dots piled, no larger than `top`. */
-function piledAt(
-	rows: Rows,
-	held: readonly Held[][],
-	at: { top: number; sizes: readonly number[] | undefined },
-) {
-	const radius = radiiAt(at.top, at.sizes);
+function piledAt(rows: Rows, held: readonly Held[][], at: Sizing) {
+	const radius = radiiAt(at);
 	return held.map((dots) => {
-		const across = dots.map((one): Across => {
-			const r = radius(one);
-			return { x: rows.x(one.value), r, reach: widestReach(r) - r };
-		});
+		const across = acrossOf(rows, dots, radius);
 		return { across, piled: pile(across) };
 	});
 }
 
-/** Whether every row's pile fits when the rows share the height by need. */
-const fitsAt = (
-	rows: Rows,
-	held: readonly Held[][],
-	at: { top: number; sizes: readonly number[] | undefined },
-) =>
-	fitsRoom(
-		piledAt(rows, held, at).map(({ piled }) => piled.up + piled.down),
-		rows.room,
-	);
+/**
+ * Whether every row's pile fits when the rows share the height by need. A row's pile stops
+ * once it is taller than any one row's may be (`tallestPile`), and the rows after a pile that
+ * cannot fit are not piled: only a pile that fits is built whole.
+ */
+function fitsAt(rows: Rows, held: readonly Held[][], at: Sizing): boolean {
+	const radius = radiiAt(at);
+	const most = tallestPile(held.length, rows.room);
+	const heights: number[] = [];
+	for (const dots of held) {
+		const height = pileHeight(acrossOf(rows, dots, radius), most);
+		if (height > most) return false;
+		heights.push(height);
+	}
+	return fitsRoom(heights, rows.room);
+}
 
-/** The largest top radius at which the dots fit, for these sizes. */
-const topFor = (rows: Rows, held: readonly Held[][], sizes?: readonly number[]) =>
-	largestFitting({ least: RADIUS.least, most: widestRadius(sizes !== undefined) }, (top) =>
-		fitsAt(rows, held, { top, sizes }),
+/** The largest top radius at which the dots fit, sized by this cap or not sized. */
+const topFor = (rows: Rows, held: readonly Held[][], cap?: number) =>
+	largestFitting({ least: RADIUS.least, most: widestRadius(cap !== undefined) }, (top) =>
+		fitsAt(rows, held, { top, cap }),
 	);
 
 /** The rows' dots when each stands for `count` points, the chosen ones alone. */
@@ -129,9 +139,10 @@ const lanesOf = (rows: Rows) => [...new Set([rows.room.lane, 0])];
 function sizedPlan(rows: Rows, ones: Held[][]): Plan | undefined {
 	const sizes = rows.kept.flatMap((row) => row.points.flatMap((p) => p.size ?? []));
 	if (sizes.length === 0) return undefined;
+	const cap = sizeCap(sizes);
 	for (const lane of lanesOf(rows)) {
-		const top = topFor(laned(rows, lane), ones, sizes);
-		if (top >= TOLD_APART * RADIUS.least) return { count: 1, held: ones, top, sizes, lane };
+		const top = topFor(laned(rows, lane), ones, cap);
+		if (top >= TOLD_APART * RADIUS.least) return { count: 1, held: ones, top, cap, lane };
 	}
 	return undefined;
 }
@@ -147,7 +158,7 @@ function planOf(rows: Rows, sized: boolean): Plan {
 	const told = sized ? sizedPlan(rows, ones) : undefined;
 	if (told !== undefined) return told;
 	const fits = (held: readonly Held[][], lane: number) =>
-		fitsAt(laned(rows, lane), held, { top: RADIUS.least, sizes: undefined });
+		fitsAt(laned(rows, lane), held, { top: RADIUS.least, cap: undefined });
 	let plan = { count: 1, held: ones };
 	if (!fits(ones, 0))
 		for (const tried of handfulsTried(rows)) {
@@ -155,7 +166,7 @@ function planOf(rows: Rows, sized: boolean): Plan {
 			if (fits(tried.held, 0)) break;
 		}
 	const lane = lanesOf(rows).find((one) => fits(plan.held, one)) ?? 0;
-	return { ...plan, top: topFor(laned(rows, lane), plan.held), sizes: undefined, lane };
+	return { ...plan, top: topFor(laned(rows, lane), plan.held), cap: undefined, lane };
 }
 
 /** A row's dots set in its pile's box: its pile centred in it, each dot at its height in the pile. */
@@ -172,16 +183,14 @@ function rowDots(
 		const y = piled.ys[i];
 		if (place === undefined || y === undefined) return [];
 		const hollow =
-			at.plan.sizes === undefined
-				? one.points.length < at.plan.count
-				: one.first.size === undefined;
+			at.plan.cap === undefined ? one.points.length < at.plan.count : one.first.size === undefined;
 		const key =
 			one.points.length === 1 ? one.first.key : `${one.first.key}…${one.points.at(-1)?.key ?? ""}`;
 		return [{ ...one, key, slot: at.slot, x: place.x, y: middle + y, r: place.r, hollow }];
 	});
 }
 
-/** The dots placed and the rows' bands: how many points a dot stands for, whether dots show sizes, and the rows' lane. */
+/** The dots placed and the rows' bands: how many points a dot stands for, how dots show sizes when they do, and the rows' lane. */
 export function dotsOf(rows: Rows, sized: boolean) {
 	const plan = planOf(rows, sized);
 	const piled = piledAt(rows, plan.held, plan);
@@ -193,5 +202,7 @@ export function dotsOf(rows: Rows, sized: boolean) {
 	const dots = piled.flatMap((row, slot) =>
 		rowDots({ ...row, held: plan.held[slot] ?? [] }, { band: bands[slot], slot, plan }),
 	);
-	return { dots, bands, count: plan.count, sized: plan.sizes !== undefined, lane: plan.lane };
+	const sizing =
+		plan.cap === undefined ? undefined : { least: RADIUS.least, top: plan.top, cap: plan.cap };
+	return { dots, bands, count: plan.count, sizing, lane: plan.lane };
 }

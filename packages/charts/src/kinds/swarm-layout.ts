@@ -1,3 +1,4 @@
+import { type Kept, once } from "../data/remember";
 import type { Env, Header, Measure } from "../data/types";
 import { contentBox, LEAST_PLOT } from "../layout/frame";
 import { tickTexts, X_ROOM } from "../marks/axes";
@@ -9,6 +10,7 @@ import { LINE, SPACE, TEXT } from "../theme";
 import { namesWidth, type RowFrame } from "./row-chart";
 import { type Band, BETWEEN, LANE, LEAST_ROW } from "./swarm-bands";
 import { grouped, type Placed, rowsOf, type SwarmRow } from "./swarm-data";
+import type { Sizing } from "./swarm-key";
 import { medianNotes, mediansWritable } from "./swarm-names";
 import { dotsOf, type SwarmDot, widestRadius } from "./swarm-place";
 
@@ -53,14 +55,17 @@ export type SwarmLayout = {
 	dots: readonly SwarmDot[];
 	/** How many points each dot stands for: one, or a handful when they do not fit one a dot. */
 	count: number;
-	/** Whether dots are drawn by their sizes. */
-	sized: boolean;
+	/** How dots are drawn by their sizes, when they are: the scale the key reads. */
+	sizing: Sizing | undefined;
 	/** Whether there is a row to draw and room across for its dots. */
 	roomy: boolean;
 	/** The top of the line of words under the axis's numbers, and the middle of the line under it. */
 	footY: number;
 	moreY: number;
 };
+
+/** Each swarm's rows, by the words for points in no group (`once`): none of it hangs on the size. */
+const ROWS: Kept<readonly Placed[], SwarmRow[]> = new WeakMap();
 
 /** The room under the rows: the axis's numbers, then a line of small words. */
 const BELOW = X_ROOM + LINE.tick;
@@ -154,7 +159,7 @@ function laidOut(
 ): SwarmLayout {
 	const { env } = at;
 	const named = grouped(all);
-	const rows = rowsOf(all, at.ungrouped);
+	const rows = once(ROWS, all, [at.ungrouped], () => rowsOf(all, at.ungrouped));
 	const box = contentBox(env, rule);
 	const fit = rowsIn(rows.length, box.height - BELOW);
 	const kept = rows.slice(0, fit.shown);
@@ -177,7 +182,7 @@ function laidOut(
 				{ kept, x, room: shared, width, focus: rule.focus, ends: rule.ends },
 				rule.size !== undefined,
 			)
-		: { dots: [], bands: [], count: 1, sized: false, lane: 0 };
+		: { dots: [], bands: [], count: 1, sizing: undefined, lane: 0 };
 	const bands = placed.bands.map((band) => ({
 		box: { ...band.box, x: plot.x, width },
 		pile: { ...band.pile, x: plot.x, width },
@@ -203,7 +208,7 @@ function laidOut(
 		lane: placed.lane,
 		dots: placed.dots,
 		count: placed.count,
-		sized: placed.sized,
+		sizing: placed.sizing,
 		roomy,
 		footY: bottom + X_ROOM + 1,
 		moreY: bottom + BELOW + MORE_ROOM / 2,

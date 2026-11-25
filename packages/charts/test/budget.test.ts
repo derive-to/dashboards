@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	areaChart,
 	columnChart,
@@ -25,42 +25,84 @@ import {
 // Ten times the data may take at most about ten times the work (twenty, for a log factor): a
 // change that makes a chart's cost grow with buckets × series, or with its values squared,
 // fails here. The work is counted, not timed, so no load on the machine can blur it: every read
-// of a value the chart is given is a unit of work, counted by a proxy over the data. The work a
-// chart must not do at all (writing every stop's value to draw it) is held by a count too, in
-// `laws/lazy.laws.test.ts`.
+// of a value the chart is given is a unit of work, counted by a proxy over the data. A swarm's
+// work is its piles' more than its data's: each dot is compared with the dots piled near it, so
+// every read of a dot a pile is given is counted too. The work a chart must not do at all
+// (writing every stop's value to draw it) is held by a count too, in `laws/lazy.laws.test.ts`.
+
+vi.mock("../src/kinds/swarm-pile", async (original) => {
+	const real = await original<typeof import("../src/kinds/swarm-pile")>();
+	type Dots = Parameters<typeof real.pile>[0];
+	return {
+		...real,
+		pile: (dots: Dots) => real.pile(counted(dots, "piles")),
+		pileHeight: (dots: Dots, most: number) => real.pileHeight(counted(dots, "piles"), most),
+	};
+});
 
 const visits = measure("Visits");
+const rate = measure("Churn rate", { percent: true, additive: false });
 const env = { width: 640, height: 320, measure: tableMeasure };
 
 /** How much more work ten times the data may take. */
 const GROWTH = 20;
 
-/** Reads of the data's values so far: what a chart's work is counted in. */
-let reads = 0;
+/**
+ * Reads so far of the data's values, and of the dots a swarm piles: what a chart's work is
+ * counted in. A pile is laid out for a width, so only the data's reads must stop at a resize.
+ */
+const reads = { data: 0, piles: 0 };
 
-/** An array whose every element read is counted. */
-const counted = <T>(values: T[]): T[] =>
+/** An array whose every element read is counted, as a read of the data or of a pile. */
+const counted = <A extends readonly unknown[]>(values: A, of: keyof typeof reads = "data"): A =>
 	new Proxy(values, {
 		get(target, key, receiver) {
-			if (typeof key === "string" && /^\d+$/u.test(key)) reads += 1;
+			if (typeof key === "string" && /^\d+$/u.test(key)) reads[of] += 1;
 			return Reflect.get(target, key, receiver) as unknown;
 		},
 	});
 
-/** A seeded run of numbers, the same on every run. */
-function numbers(count: number, seed: number): number[] {
+/** A seeded stream of numbers from 0 to 1, the same on every run. */
+function stream(seed: number): () => number {
 	let s = seed;
-	return Array.from({ length: count }, () => {
+	return () => {
 		s = (s * 1_103_515_245 + 12_345) % 2_147_483_648;
 		return s / 2_147_483_648;
-	});
+	};
+}
+
+/** A seeded run of numbers, the same on every run. */
+const numbers = (count: number, seed: number): number[] =>
+	Array.from({ length: count }, stream(seed));
+
+/**
+ * Accounts' health scores, whole numbers out of 100, most of them high and a tail low, in four
+ * plans, each with an MRR to size it by: rows that pile densely, many dots on one place.
+ */
+function scores(count: number) {
+	const next = stream(13);
+	return Array.from({ length: count }, (_v, i) => ({
+		key: `a${String(i)}`,
+		label: `A${String(i)}`,
+		value: Math.round(next() < 0.12 ? 8 + next() * 40 : 62 + (next() + next()) * 18),
+		size: Math.round(Math.exp(4 + next() * 5)),
+		group: `g${String(i % 4)}`,
+	}));
+}
+
+/** How many of its data's values, and of its piles' dots, a task reads. */
+function work(task: () => unknown): number {
+	reads.data = 0;
+	reads.piles = 0;
+	task();
+	return reads.data + reads.piles;
 }
 
 /** How many of its data's values a task reads. */
-function work(task: () => unknown): number {
-	reads = 0;
+function dataRead(task: () => unknown): number {
+	reads.data = 0;
 	task();
-	return reads;
+	return reads.data;
 }
 
 function days(series: number, count: number): TimeTable {
@@ -97,6 +139,58 @@ const parts = (count: number) =>
 		})),
 	);
 
+/** A stack of `count` rows of eight parts, every read of its rows, parts and values counted. */
+const stackRows = (count: number) => ({
+	rows: counted(Array.from({ length: count }, (_r, r) => ({ key: `r${r}`, label: `Row ${r}` }))),
+	parts: counted(Array.from({ length: 8 }, (_p, p) => ({ key: `p${p}`, label: `Part ${p}` }))),
+	values: counted(
+		Array.from({ length: count }, (_r, r) =>
+			counted(numbers(8, r + 1).map((v) => Math.round(v * 1000))),
+		),
+	),
+});
+
+/** A flow of `count` links from a start through forty nodes, every read of its links counted. */
+const flowOf = (count: number) => ({
+	links: counted(
+		numbers(count, 6).map((v, i) => ({
+			from: i % 3 === 0 ? "start" : `n${String(i % 40)}`,
+			to: `m${String(i)}`,
+			value: Math.round(v * 1000),
+		})),
+	),
+});
+
+/**
+ * A stack of a measure that does not add up, a rate, with `count` parts the host calls Other:
+ * none can fold into one, so each is drawn side by side and named in the legend. Each text the
+ * chart measures to lay it out is counted as work, as each value it reads is.
+ */
+const rateOthers = (count: number) => {
+	const given = [
+		...Array.from({ length: 4 }, (_p, p) => ({ key: `p${p}`, label: `Plan ${p}` })),
+		...Array.from({ length: count }, (_p, p) => ({
+			key: `o${p}`,
+			label: `Other ${p}`,
+			other: true,
+		})),
+	];
+	return {
+		rows: Array.from({ length: 12 }, (_r, r) => ({ key: `r${r}`, label: `Month ${r}` })),
+		parts: given,
+		values: Array.from({ length: 12 }, (_r, r) => counted(numbers(given.length, r + 1))),
+	};
+};
+
+/** The room to draw in, every text measured counted as a read. */
+const measuring = {
+	...env,
+	measure: (text: string, font: Parameters<typeof tableMeasure>[1]) => {
+		reads.data += 1;
+		return tableMeasure(text, font);
+	},
+};
+
 /** A chart ready to draw, its data made once, outside the time taken. */
 const ready =
 	<T>(data: T, draw: (data: T) => Scene) =>
@@ -118,19 +212,10 @@ const CASES: [name: string, at: (n: number) => () => Scene, n: number][] = [
 			),
 		2000,
 	],
+	["stack, rows", (n) => ready(stackRows(n), (d) => stackChart(d, { measure: visits }, env)), 200],
 	[
-		"stack, rows",
-		(n) =>
-			ready(
-				{
-					rows: Array.from({ length: n }, (_r, r) => ({ key: `r${r}`, label: `Row ${r}` })),
-					parts: Array.from({ length: 8 }, (_p, p) => ({ key: `p${p}`, label: `Part ${p}` })),
-					values: Array.from({ length: n }, (_r, r) =>
-						counted(numbers(8, r + 1).map((v) => Math.round(v * 1000))),
-					),
-				},
-				(d) => stackChart(d, { measure: visits }, env),
-			),
+		"stack of a rate, host Others side by side",
+		(n) => ready(rateOthers(n), (d) => stackChart(d, { measure: rate }, measuring)),
 		200,
 	],
 	[
@@ -149,24 +234,20 @@ const CASES: [name: string, at: (n: number) => () => Scene, n: number][] = [
 			),
 		2000,
 	],
+	[
+		"swarm, whole-number scores",
+		(n) => ready(counted(scores(n)), (p) => swarmChart(p, { measure: visits }, env)),
+		2000,
+	],
+	[
+		"swarm, whole-number scores sized",
+		(n) => ready(counted(scores(n)), (p) => swarmChart(p, { measure: visits, size: visits }, env)),
+		2000,
+	],
 	["heatmap, rows", (n) => ready(grid(n, 500), (g) => gridChart(g, { measure: visits }, env)), 20],
 	["treemap, rows", (n) => ready(parts(n), (r) => treemapChart(r, { measure: visits }, env)), 2000],
 	["parts, rows", (n) => ready(parts(n), (r) => partsChart(r, { measure: visits }, env)), 2000],
-	[
-		"flow, links",
-		(n) =>
-			ready(
-				counted(
-					numbers(n, 6).map((v, i) => ({
-						from: i % 3 === 0 ? "start" : `n${String(i % 40)}`,
-						to: `m${String(i)}`,
-						value: Math.round(v * 1000),
-					})),
-				),
-				(links) => flowChart({ links }, { measure: visits }, env),
-			),
-		2000,
-	],
+	["flow, links", (n) => ready(flowOf(n), (d) => flowChart(d, { measure: visits }, env)), 2000],
 	[
 		"histogram, values",
 		(n) =>
@@ -187,8 +268,17 @@ describe("benchmark guards: ten times the data takes at most about ten times the
 });
 
 // A resize draws a chart again at a new width: what does not change with the width (the data
-// cleaned, its values sorted, its buckets' names) is worked out once a table or a list.
+// checked and cleaned, its values sorted, its buckets' names, a whole's parts folded, a swarm's
+// rows) is worked out once a table or a list.
 const atWidth = (width: number) => ({ ...env, width });
+
+/** A chart of some data, the data made when the case runs, drawn at any width. */
+const atWidths =
+	<T>(data: () => T, draw: (data: T, at: typeof env) => Scene) =>
+	() => {
+		const made = data();
+		return (width: number) => draw(made, atWidth(width));
+	};
 const RESIZED: [name: string, draw: () => (width: number) => Scene][] = [
 	[
 		"line",
@@ -222,12 +312,54 @@ const RESIZED: [name: string, draw: () => (width: number) => Scene][] = [
 					histogramChart(v, { measure: visits }, atWidth(w))
 			)(counted(numbers(10_000, 9).map((x) => x * 1000))),
 	],
+	[
+		"parts",
+		atWidths(
+			() => parts(2000),
+			(r, at) => partsChart(r, { measure: visits }, at),
+		),
+	],
+	[
+		"treemap",
+		atWidths(
+			() => parts(2000),
+			(r, at) => treemapChart(r, { measure: visits }, at),
+		),
+	],
+	[
+		"stack",
+		atWidths(
+			() => stackRows(200),
+			(d, at) => stackChart(d, { measure: visits }, at),
+		),
+	],
+	[
+		"flow",
+		atWidths(
+			() => flowOf(2000),
+			(d, at) => flowChart(d, { measure: visits }, at),
+		),
+	],
+	[
+		"swarm",
+		atWidths(
+			() => counted(scores(2400)),
+			(p, at) => swarmChart(p, { measure: visits }, at),
+		),
+	],
+	[
+		"swarm, sized",
+		atWidths(
+			() => counted(scores(2400)),
+			(p, at) => swarmChart(p, { measure: visits, size: visits }, at),
+		),
+	],
 ];
 
 describe("benchmark guards: a chart drawn again at a new width reads its data no more", () => {
 	it.each(RESIZED)("%s", (_name, make) => {
 		const draw = make();
-		expect(work(() => draw(600))).toBeGreaterThan(0);
-		expect(work(() => draw(640))).toBe(0);
+		expect(dataRead(() => draw(600))).toBeGreaterThan(0);
+		expect(dataRead(() => draw(640))).toBe(0);
 	});
 });

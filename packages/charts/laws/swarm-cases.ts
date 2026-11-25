@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { keyOf, type SwarmPoint, swarmChart, type Value } from "../src/index";
-import { anySlots, envs, headers, keyed, measures, names, rowsOf, values } from "./arbitraries";
+import { anySlots, envs, headers, measures, names, rowsOf, twinless, values } from "./arbitraries";
 
 // The swarms every law of a swarm is run over: any points (none, one, many, a crowd of hundreds
 // on a narrow span, a throng of thousands; values missing or NaN; sizes or none; in no group, in
@@ -49,8 +49,8 @@ const throng = fc
 
 /** Points of a swarm: few or many, in groups or not, a crowd, or a throng. */
 const pointsOf: fc.Arbitrary<SwarmPoint<Value>[]> = fc.oneof(
-	{ weight: 8, arbitrary: keyed(rowsOf(inGroup)) },
-	{ weight: 6, arbitrary: keyed(rowsOf(point)) },
+	{ weight: 8, arbitrary: twinless(rowsOf(inGroup)) },
+	{ weight: 6, arbitrary: twinless(rowsOf(point)) },
 	{ weight: 2, arbitrary: crowd },
 	{ weight: 1, arbitrary: throng },
 );

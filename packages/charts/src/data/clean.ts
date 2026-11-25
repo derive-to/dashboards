@@ -204,6 +204,21 @@ export function knownKeys(given: unknown, known: readonly string[]): void {
 }
 
 /**
+ * The data each kind was given, by the shape it was checked as: a chart drawn again for a new
+ * size does not read it again. Data is read as it was given: new data is a new list or table.
+ */
+const CHECKED = new WeakMap<object, keyof typeof SHAPES>();
+
+/** Checks the data's shape, once a list or table for each shape. */
+function checkData(given: { what: keyof typeof SHAPES; data: unknown }, root: string): void {
+	const { what, data } = given;
+	const kept = typeof data === "object" && data !== null;
+	if (kept && CHECKED.get(data) === what) return;
+	SHAPES[what](data, root);
+	if (kept) CHECKED.set(data, what);
+}
+
+/**
  * The input of a public entry checked: what it is given (by the name it is given under, which is
  * the root of its paths: `rows[2].label`, or for a table `x.grain`), the options (measures named
  * by their own field: `measure.tick`; only the keys the entry takes, `known`, and those it
@@ -221,7 +236,7 @@ export function checkInput(
 	},
 ): void {
 	const root = ["table", "course", "grid", "stack", "flow"].includes(given.what) ? "" : given.what;
-	SHAPES[given.what](given.data, root);
+	checkData(given, root);
 	const needed = (keys.needs ?? []).map((field): [string, Check] => [
 		field,
 		OPTIONS[field] ?? MEASURE,

@@ -153,7 +153,7 @@ export const swarm: Section = {
 		},
 		{
 			title: "Sized, and coloured by row",
-			note: "A dot's area is in proportion to the account's MRR, between a least and a most size: the smallest accounts are drawn at the least, so a pointer can still find them. Each plan wears its own colour because it was asked to; the names at the left still say which is which.",
+			note: "A dot's area is in proportion to the account's MRR, between a least and a most size: the smallest accounts are drawn at the least, so a pointer can still find them. Two grey dots under the axis key the sizes. Each plan wears its own colour because it was asked to; the names at the left still say which is which.",
 			span: 5,
 			height: 360,
 			draw: (env) =>

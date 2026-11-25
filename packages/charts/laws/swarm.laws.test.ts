@@ -19,6 +19,7 @@ import {
 	uncounted,
 } from "./swarm-dots";
 import { focusFolded, offTheirMiddles } from "./swarm-held";
+import { keyAstray } from "./swarm-key";
 import { dashedAstray, lanesAstray } from "./swarm-lanes";
 
 /**
@@ -77,7 +78,8 @@ function sizedDots(scene: Scene, given: Given) {
 
 /** A swarm whose lane for its median's words once went unused. */
 const LANE_UNUSED: Given = {
-	points: [55_759, 38_648, 0, 55_759].map((value) => ({
+	points: [55_759, 38_648, 0, 55_759].map((value, i) => ({
+		key: `#${String(i)}`,
 		label: "",
 		value,
 		group: "Group 7 with a longish name",
@@ -113,6 +115,15 @@ describe("a swarm", () => {
 			fc.property(swarms, (some) => {
 				const given = uniquely(some);
 				expect(areasOff(sizedDots(draw(given), given), LEAST)).toEqual([]);
+			}),
+		);
+	});
+
+	it("keys a sized swarm's dot area under its axis: two dots told apart, of its own sizes, clear of every word and dot, the size named after them", () => {
+		fc.assert(
+			fc.property(swarms, (given) => {
+				const at = { env: given.env, name: given.measure.label };
+				expect(keyAstray(draw(given), at)).toEqual([]);
 			}),
 		);
 	});

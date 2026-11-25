@@ -1,5 +1,6 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
+import { type Kept, once } from "../data/remember";
 import { refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
@@ -64,13 +65,21 @@ function whyBare(data: Cleaned, words: AllWords): string | undefined {
 	return data.paths.length === 0 ? words.noneAbove : undefined;
 }
 
+/** Each flow as read and made a graph (`once`): a resize reads it no more. */
+const READ: Kept<FlowData, { data: Cleaned; graph: Graph }> = new WeakMap();
+
+/** A flow as read: its nodes' keys checked, its links cleaned, and its graph. */
+function readOf(given: FlowData): { data: Cleaned; graph: Graph } {
+	refuseTwins(given.nodes ?? [], { list: "nodes", one: "node" });
+	const data = cleaned(given.links);
+	return { data, graph: graphOf(data, given.nodes) };
+}
+
 /** A flow of a quantity through stages, drawn as bars joined by ribbons. */
 export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scene {
 	checkInput({ what: "flow", data: given }, options, env, { known: KEYS, needs: ["measure"] });
-	refuseTwins(given.nodes ?? [], { list: "nodes", one: "node" });
 	const { measure } = options;
-	const data = cleaned(given.links);
-	const graph = graphOf(data, given.nodes);
+	const { data, graph } = once(READ, given, [], () => readOf(given));
 	const percent = percentText(env.locale);
 	const rule = { header: options, measure, percent, words: wordsOf(env) };
 	const layout = layoutOf(graph, rule, env);

@@ -10,11 +10,13 @@ import {
 	tableMeasure,
 } from "../src/index";
 import {
+	bandHolds,
 	boxHolds,
 	coveredReading,
+	farOf,
 	itemCovering,
 	outlineHolds,
-	stopsHolding,
+	shapeHolds,
 } from "../src/scene/nearest";
 
 // The gallery page: each chart drawn once as SVG text, coloured by CSS variables, so the one
@@ -88,8 +90,10 @@ const SCRIPT = `
 ${itemCovering.toString()}
 ${boxHolds.toString()}
 ${outlineHolds.toString()}
-${stopsHolding.toString()}
+${bandHolds.toString()}
+${shapeHolds.toString()}
 ${coveredReading.toString()}
+${farOf.toString()}
 ${nearestStop.toString()}
 const paint = ${paintCss.toString()};
 const safe = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

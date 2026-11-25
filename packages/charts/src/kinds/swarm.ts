@@ -1,6 +1,7 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
-import { keyOf } from "../data/rows";
+import { type Kept, once } from "../data/remember";
+import { keyOf, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
@@ -9,13 +10,15 @@ import type { Marked } from "../marks/notes";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { leftOf } from "./row-chart";
-import { cleaned, type SwarmPoint as Given, withoutValue } from "./swarm-data";
+import { cleaned, type SwarmPoint as Given, type Placed, withoutValue } from "./swarm-data";
+import { sizeKey } from "./swarm-key";
 import { layoutOf, type SwarmLayout } from "./swarm-layout";
 import {
 	dotNodes,
 	type Foot,
 	footNodes,
 	gridNodes,
+	keyPaint,
 	moreNodes,
 	rowNames,
 	type SwarmAt,
@@ -34,7 +37,8 @@ import { describeSwarm, stopOf } from "./swarm-words";
 // is a ring, and the points in focus or named stand alone. A dashed line marks the median of
 // each row of three or more points, named over its line; when the rows' dots fit one a point only without those names,
 // every row gives up its name's lane, the lines stay, the line under the plot says what they
-// are, and the summary says each row's median.
+// are, and the summary says each row's median. Sized, each dot's area shows its point's size,
+// and the line under the axis keys it (`swarm-key.ts`).
 // Rows that do not fit are left out and named under the axis; a point with no value has no dot
 // and is counted under the plot and in the summary. Given no points, or none with a value, it
 // says why where it would be.
@@ -47,8 +51,12 @@ export type SwarmOptions = Header & {
 	/**
 	 * The measure each point's `size` is in, shown when the rows have room for it: a dot's area
 	 * is in proportion to its size between a least and a most size (the most at the 95th
-	 * percentile of the sizes, so one huge value does not shrink the rest), and a dot is never
-	 * smaller than a pointer can find. A point with no size is a hollow dot, and counted.
+	 * percentile of the sizes; of fewer than 21, at the largest that is no more than four times
+	 * the next below it, so one huge value does not shrink the rest), and a dot is never smaller
+	 * than a pointer can find.
+	 * A point with no size is a hollow dot, and counted. The line under the axis keys the sizes:
+	 * two dots at round values and the measure's name where they fit, else its words ("Dot area:
+	 * MRR"); and, when a dot is hollow, a ring and "no MRR", else "Ring: no MRR".
 	 */
 	size?: Measure;
 	/**
@@ -56,7 +64,8 @@ export type SwarmOptions = Header & {
 	 * no key); the rest are grey. Each is named beside its dot where its name fits, else in its
 	 * tooltip and the summary only. When dots must stand for several points, the focused ones
 	 * keep their own dots while that fits, and fold into grey handfuls like the rest when it
-	 * does not; the summary names every one. A key no point has is refused.
+	 * does not; the summary names every one. A key no point has is refused, and so are two
+	 * points of one key: a point's key is its label when it has none.
 	 */
 	focus?: readonly string[];
 	/** Which dots are named: those in focus (the default), or also the few furthest out at each row's ends. */
@@ -110,12 +119,27 @@ function footOf(given: number, layout: SwarmLayout, medians: Marked & { drawn: n
 	};
 }
 
+/** The points as the swarm reads them: those it can place, in order, those with no value, and every key given. */
+type Read = { all: Placed[]; unplaced: ReturnType<typeof withoutValue>; keys: ReadonlySet<string> };
+
+/** Each list of points as read (`once`): a resize reads it no more. */
+const READ: Kept<readonly SwarmPoint[], Read> = new WeakMap();
+
+/** The points read: two of one key refused, as a point is found by its key (a focus, a host's `onSelect`). */
+function readOf(points: readonly SwarmPoint[]): Read {
+	refuseTwins(points, { list: "points", one: "point" });
+	return {
+		all: cleaned(points),
+		unplaced: withoutValue(points),
+		keys: new Set(points.map((point) => keyOf(point))),
+	};
+}
+
 /**
  * Refuses a focus key that names no point given, with the keys there are: it would grey every
  * dot, as a misspelt key, and say nothing of it.
  */
-function refuseUnknownFocus(points: readonly SwarmPoint[], focus: readonly string[] | undefined) {
-	const keys = new Set(points.map((point) => keyOf(point)));
+function refuseUnknownFocus(keys: ReadonlySet<string>, focus: readonly string[] | undefined) {
 	const unknown = (focus ?? []).findIndex((key) => !keys.has(key));
 	if (unknown < 0) return;
 	const some = [...keys].slice(0, 10).join(", ");
@@ -139,9 +163,9 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 		needs: ["measure"],
 		choices: CHOICES,
 	});
+	const { all, unplaced, keys } = once(READ, points, [], () => readOf(points));
 	const words = wordsOf(env);
-	const all = cleaned(points);
-	refuseUnknownFocus(points, options.focus);
+	refuseUnknownFocus(keys, options.focus);
 	const focus =
 		options.focus === undefined || options.focus.length === 0 ? undefined : options.focus;
 	const rule = {
@@ -157,7 +181,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 	// With no point to place, or no room for a row across or down, the chart is its header and
 	// its words, and says only what it was given.
 	const roomy = layout.roomy && all.length > 0;
-	const size = layout.sized ? options.size : undefined;
+	const size = layout.sizing === undefined ? undefined : options.size;
 	const at: SwarmAt = {
 		layout,
 		measure: options.measure,
@@ -172,7 +196,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 	const summary = describeSwarm(
 		{
 			all,
-			unplaced: withoutValue(points),
+			unplaced,
 			given: points.length,
 			rows: layout.rows.length,
 			grouped: layout.grouped,
@@ -202,7 +226,18 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 			...rowNames(at),
 			...medians.names,
 			...dotNames({ ...at, ends: rule.ends, taken: medians.taken }),
-			...footNodes(footOf(points.length, layout, { ...medians, drawn: all.length }), at),
+			...footNodes(
+				footOf(points.length, layout, { ...medians, drawn: all.length }),
+				at,
+				sizeKey(
+					{
+						sizing: layout.sizing,
+						sizes: layout.dots.flatMap((one) => one.first.size ?? []),
+						hollow: layout.dots.some((one) => one.hollow),
+					},
+					{ size, paint: keyPaint(at), env },
+				),
+			),
 			...moreNodes(left, at),
 		],
 		hover: { snap: "nearest", stops: layout.dots.map((one) => stopOf(one, { ...at, size })) },

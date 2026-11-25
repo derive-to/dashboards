@@ -85,43 +85,57 @@ export function outlineHolds(
 	return inside;
 }
 
-/**
- * The stops a point is inside: those whose band or one of whose boxes holds it, else those whose outline or whose dot
- * (its radius round its place) does, else every stop.
- */
-export function stopsHolding(stops: readonly HoverStop[], x: number, y: number) {
-	const banded = stops.filter(
-		(stop) =>
-			(stop.band !== undefined && boxHolds(stop.band, x, y)) ||
-			(stop.boxes ?? []).some((box) => boxHolds(box, x, y)),
-	);
-	if (banded.length > 0) return banded;
-	const shaped = stops.filter(
-		(stop) =>
-			(stop.outline !== undefined && outlineHolds(stop.outline, x, y)) ||
-			(stop.r !== undefined && Math.hypot(stop.x - x, stop.y - y) <= stop.r),
-	);
-	return shaped.length > 0 ? shaped : stops;
+/** Whether a stop's band, or one of its boxes, holds a point. */
+export function bandHolds(stop: HoverStop, x: number, y: number): boolean {
+	const { band, boxes } = stop;
+	if (band !== undefined && boxHolds(band, x, y)) return true;
+	if (boxes === undefined) return false;
+	for (const box of boxes) if (boxHolds(box, x, y)) return true;
+	return false;
+}
+
+/** Whether a stop's outline (a ribbon), or its dot (its radius round its place), holds a point. */
+export function shapeHolds(stop: HoverStop, x: number, y: number): boolean {
+	if (stop.outline !== undefined && outlineHolds(stop.outline, x, y)) return true;
+	return stop.r !== undefined && Math.hypot(stop.x - x, stop.y - y) <= stop.r;
+}
+
+/** How far a stop is from a point, by the scene's snap: across, down, or both. */
+export function farOf(snap: Hover["snap"], stop: HoverStop, x: number, y: number): number {
+	const across = Math.abs(stop.x - x);
+	const down = Math.abs(stop.y - y);
+	return snap === "x" ? across : snap === "y" ? down : Math.hypot(across, down);
 }
 
 /**
- * The stop a point finds: of the stops it is inside (a band first, then an outline or a dot),
- * or of all when it is inside none, the nearest by the scene's snap; nothing for a scene with
- * no stops.
+ * The stop a point finds: of the stops it is inside (a band or a box first, then an outline or
+ * a dot), or of all when it is inside none, the nearest by the scene's snap, the first of two as
+ * near; nothing for a scene with no stops. One pass keeps the nearest of each, asking whether a
+ * stop holds the point only when it is nearer than the nearest that does, and asking of outlines
+ * and dots only while no band holds it.
  */
 export function nearestStop(hover: Hover, x: number, y: number): HoverStop | undefined {
-	let best: HoverStop | undefined;
+	let banded: HoverStop | undefined;
+	let shaped: HoverStop | undefined;
+	let nearest: HoverStop | undefined;
+	let inBand = Number.POSITIVE_INFINITY;
+	let inShape = Number.POSITIVE_INFINITY;
 	let least = Number.POSITIVE_INFINITY;
-	for (const stop of stopsHolding(hover.stops, x, y)) {
-		const across = Math.abs(stop.x - x);
-		const down = Math.abs(stop.y - y);
-		const far = hover.snap === "x" ? across : hover.snap === "y" ? down : Math.hypot(across, down);
+	for (const stop of hover.stops) {
+		const far = farOf(hover.snap, stop, x, y);
 		if (far < least) {
 			least = far;
-			best = stop;
+			nearest = stop;
+		}
+		if (far < inBand && bandHolds(stop, x, y)) {
+			inBand = far;
+			banded = stop;
+		} else if (banded === undefined && far < inShape && shapeHolds(stop, x, y)) {
+			inShape = far;
+			shaped = stop;
 		}
 	}
-	return coveredReading(hover.stops, best, x, y);
+	return coveredReading(hover.stops, banded ?? shaped ?? nearest, x, y);
 }
 
 /**

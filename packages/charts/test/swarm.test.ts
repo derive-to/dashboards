@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	ENGLISH,
 	measure,
 	type Scene,
 	type SwarmOptions,
@@ -140,6 +141,74 @@ describe("a swarm draws", () => {
 	});
 });
 
+/** Forty accounts sized by MRR from $200 to $6,050, scores spread over the axis. */
+const SIZED = Array.from({ length: 40 }, (_v, i) => ({
+	key: `k${String(i)}`,
+	label: `A${String(i)}`,
+	value: 20 + ((i * 37) % 70),
+	size: 200 + i * 150,
+}));
+
+/** The same accounts, the eighth with no MRR, so its dot is hollow. */
+const RINGED = SIZED.map((p, i) => (i === 7 ? { ...p, size: null } : p));
+
+describe("a sized swarm's key under its axis", () => {
+	it.each([
+		["two dots, each with its round value, then the size's name", 640, ["$200", "$1K"], "MRR"],
+		["the size's name in words when the dots find no room", 180, [], "Dot area: MRR"],
+	])("%s", (_case, width, values, words) => {
+		const scene = swarmChart(SIZED, { measure: score, size: mrr }, sized(width, 240));
+		expect(texts(scene, "legend")).toEqual(values);
+		expect(of(scene, "legend", "circle")).toHaveLength(values.length);
+		expect(texts(scene, "more")).toEqual([words]);
+	});
+
+	it("draws the smaller value's dot smaller, each in the chart's own colour", () => {
+		const key = of(
+			swarmChart(SIZED, { measure: score, size: mrr }, sized(640, 240)),
+			"legend",
+			"circle",
+		);
+		expect(key.map((d) => d.r)).toEqual(key.map((d) => d.r).toSorted((a, b) => a - b));
+		expect(key.map((d) => d.fill)).toEqual(["--dd-series-1", "--dd-series-1"]);
+	});
+
+	it("says the size in the host's words", () => {
+		const room = {
+			...sized(180, 240),
+			words: { ...ENGLISH, dotArea: (name: string) => `Fläche: ${name}` },
+		};
+		expect(texts(swarmChart(SIZED, { measure: score, size: mrr }, room), "more")).toEqual([
+			"Fläche: MRR",
+		]);
+	});
+
+	it.each([
+		[
+			"a ring and what it stands for after the size's name",
+			640,
+			["$200", "$1K"],
+			1,
+			["MRR", "no MRR"],
+		],
+		["the ring in words when its marks find no room", 260, [], 0, ["Dot area: MRR · Ring: no MRR"]],
+	])(
+		"says what a hollow dot is, a point with no size: %s",
+		(_case, width, values, rings, words) => {
+			const scene = swarmChart(RINGED, { measure: score, size: mrr }, sized(width, 240));
+			const hollow = of(scene, "legend", "circle").filter((c) => c.fill === "--dd-surface");
+			expect(texts(scene, "legend")).toEqual(values);
+			expect(hollow).toHaveLength(rings);
+			expect(texts(scene, "more")).toEqual(words);
+		},
+	);
+
+	it("is not drawn when the dots are not sized", () => {
+		const scene = swarmChart(SIZED, { measure: score }, sized(640, 240));
+		expect([...of(scene, "legend", "circle"), ...texts(scene, "legend")]).toEqual([]);
+	});
+});
+
 describe("a pointer at a swarm's dot", () => {
 	it("is told its name, its value and its group", () => {
 		expect(stopsOf(drawn({})).find((s) => s.key === "d")).toMatchObject({
@@ -214,6 +283,21 @@ describe("a swarm refuses", () => {
 		// Refused input is what a JavaScript caller may send past the types.
 		const asked = { measure: score, ...options } as unknown as SwarmOptions;
 		expect(() => swarmChart(ACCOUNTS, asked, env)).toThrow(expect.objectContaining({ field }));
+	});
+
+	it("two points of one key, at the second's key, naming the first", () => {
+		// A point is found by its key (a focus, a host's onSelect); its label is its key when it has none.
+		const points = [
+			{ label: "Amber Labs", value: 1 },
+			{ label: "Birch Works", value: 2 },
+			{ label: "Amber Labs", value: 3 },
+		];
+		expect(() => swarmChart(points, { measure: score, focus: ["Amber Labs"] }, env)).toThrow(
+			expect.objectContaining({
+				field: "points[2].key",
+				message: 'points[2].key: Expected a key no other point has; points[0] has "Amber Labs".',
+			}),
+		);
 	});
 
 	it("a value that is endless, at its path", () => {

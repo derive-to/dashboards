@@ -103,15 +103,21 @@ export const underHeader = (header: Header, env: Pick<Env, "width">) => ({
 	width: env.width,
 });
 
-/** The legend's items in rows from `x`, `y`, wrapped to `width`. */
-export function legend(
+/** An item laid out: its swatch and its name, and the row of the legend it is in. */
+type Entry = { swatch: SceneNode; name: Extract<SceneNode, { kind: "text" }>; row: number };
+
+/**
+ * The items laid out in rows from `x`, `y`, wrapped to `width`. A row fills the same way
+ * whatever comes after it, so the entries of the first items are the first entries of all.
+ */
+function entriesOf(
 	items: readonly LegendItem[],
 	at: { x: number; y: number; width: number; measure: TextMeasurer },
-): Legend {
+): Entry[] {
 	let left = 0;
 	let row = 0;
 	const repeats = repeatsOf(items.map((item) => item.color));
-	const nodes = items.flatMap((item, i): SceneNode[] => {
+	return items.map((item, i): Entry => {
 		// A long name is cut, so one name never takes a row to itself or runs off the picture.
 		const room = Math.min(NAME_MOST, at.width - SWATCH_ROOM);
 		const { text: label, full } = fitted(item.label, room, TEXT.name, at.measure);
@@ -123,9 +129,9 @@ export function legend(
 		const x = at.x + left;
 		const mid = at.y + row * LEGEND_LINE + LEGEND_LINE / 2;
 		left += width + BETWEEN;
-		return [
-			swatch(item, x, mid, repeats[i] === true),
-			{
+		return {
+			swatch: swatch(item, x, mid, repeats[i] === true),
+			name: {
 				kind: "text",
 				part: "legend",
 				x: x + SWATCH_ROOM,
@@ -135,37 +141,64 @@ export function legend(
 				...TEXT.name,
 				baseline: "middle",
 			},
-		];
+			row,
+		};
 	});
-	return { nodes, height: items.length === 0 ? 0 : (row + 1) * LEGEND_LINE + UNDER };
 }
+
+/** How tall a legend of the first `count` entries is: their rows, and the room under them; none for none. */
+const heightOf = (entries: readonly Entry[], count: number) =>
+	count === 0 ? 0 : ((entries[count - 1]?.row ?? 0) + 1) * LEGEND_LINE + UNDER;
+
+/** A legend of entries laid out: their marks and their height. */
+const legendOf = (entries: readonly Entry[]): Legend => ({
+	nodes: entries.flatMap((entry) => [entry.swatch, entry.name]),
+	height: heightOf(entries, entries.length),
+});
+
+/** The legend's items in rows from `x`, `y`, wrapped to `width`. */
+export const legend = (
+	items: readonly LegendItem[],
+	at: { x: number; y: number; width: number; measure: TextMeasurer },
+): Legend => legendOf(entriesOf(items, at));
 
 export type CappedAt = { x: number; y: number; width: number; rows: number; env: Env };
 
-/** The legend of the first `count` items, the count of the rest after its last name, and whether that fits. */
-function withRest(items: readonly LegendItem[], count: number, at: CappedAt) {
+/**
+ * The count of the entries past the first `count`, after the last name shown, when it fits in
+ * the row: nothing when it does not.
+ */
+function restAfter(
+	entries: readonly Entry[],
+	count: number,
+	at: CappedAt,
+): SceneNode[] | undefined {
 	const { env } = at;
-	const made = legend(items.slice(0, count), { ...at, measure: env.measure });
-	const left = items.length - count;
-	const last = made.nodes.findLast((node) => node.kind === "text");
-	if (left === 0 || last?.kind !== "text") return { made, fits: left === 0 };
+	const last = entries[count - 1]?.name;
+	if (last === undefined) return undefined;
 	const x = last.x + env.measure(last.text, TEXT.name) + BETWEEN;
 	// Written in the whole width, so it is cut only when it could not fit anyway.
-	const more = moreLine(left, { x, y: last.y, width: at.x + at.width, env });
+	const more = moreLine(entries.length - count, { x, y: last.y, width: at.x + at.width, env });
 	const words = more.find((node) => node.kind === "text");
 	const fits = words?.kind === "text" && x + env.measure(words.text, TEXT.tick) <= at.x + at.width;
-	return { made: { ...made, nodes: [...made.nodes, ...more] }, fits };
+	return fits ? more : undefined;
 }
 
 /**
  * A legend held to some rows: the first items that fit, in order, then a count of the rest
- * ("and 3 more"). Nothing when not even one item and the count fit.
+ * ("and 3 more"). Nothing when not even one item and the count fit. The items are laid out
+ * once, and each count tried asks only of its last entry, so a legend of thousands is worked
+ * out in one pass.
  */
 export function cappedLegend(items: readonly LegendItem[], at: CappedAt): Legend | undefined {
 	const most = at.rows * LEGEND_LINE + UNDER;
-	for (let count = items.length; count > 0; count--) {
-		const { made, fits } = withRest(items, count, at);
-		if (fits && made.height <= most) return made;
+	const entries = entriesOf(items, { ...at, measure: at.env.measure });
+	for (let count = entries.length; count > 0; count--) {
+		if (heightOf(entries, count) > most) continue;
+		const more = count === entries.length ? [] : restAfter(entries, count, at);
+		if (more === undefined) continue;
+		const made = legendOf(entries.slice(0, count));
+		return { ...made, nodes: [...made.nodes, ...more] };
 	}
 	return undefined;
 }

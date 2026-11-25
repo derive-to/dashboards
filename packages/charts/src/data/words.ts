@@ -130,6 +130,19 @@ export type Words = {
 	noPaths?: (named: readonly string[], more: number) => string;
 	/** Said of a flow's node no link has in the table a screen reader reads ("no paths"). English when left out. */
 	pathless?: string;
+	/**
+	 * Under a swarm whose dots are sized, when its key's dots find no room: what a dot's area
+	 * stands for, by the size's measure ("Dot area: MRR"). English when left out.
+	 */
+	dotArea?: (name: string) => string;
+	/**
+	 * Under a swarm whose dots are sized, after the ring its key draws when a point has no size,
+	 * so a hollow dot: what the ring stands for, by the size's measure ("no MRR"). English when
+	 * left out.
+	 */
+	noSize?: (name: string) => string;
+	/** The same in words alone, when the key's marks find no room ("Ring: no MRR"). English when left out. */
+	ringNoSize?: (name: string) => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -240,6 +253,9 @@ export const ENGLISH: AllWords = {
 	noPaths: (named, more) =>
 		`No paths: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	pathless: "no paths",
+	dotArea: (name) => `Dot area: ${name}`,
+	noSize: (name) => `no ${name}`,
+	ringNoSize: (name) => `Ring: no ${name}`,
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",

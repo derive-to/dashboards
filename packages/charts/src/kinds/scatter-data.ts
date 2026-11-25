@@ -2,7 +2,7 @@ import { quantile } from "d3-array";
 import { drawable } from "../data/clean";
 import { keyOf, type Named } from "../data/rows";
 import type { Tint, Value, ValueIn } from "../data/types";
-import { sizedRadii } from "../scale/sized";
+import { sizeCap, sizedRadii } from "../scale/sized";
 
 // What a scatter's dots are before they are placed: the points that can be drawn, the groups
 // they fall into, each one's radius (its area in proportion to its size, when it has one) and which of them
@@ -92,9 +92,10 @@ export const sizesShow = (points: readonly Placed[], biggest: number) =>
 
 /**
  * Each point's radius. With sizes, a dot's area is in proportion to its size, the widest allowed
- * at the 95th percentile of the sizes and past it, so one huge value does not shrink every other
- * dot, and never less than the smallest radius (`sizedRadii`); a point with no size is the
- * plain dot, drawn hollow (`sizeless`), never the smallest size. Without sizes, every dot is the
+ * at the cap (`sizeCap`: the 95th percentile, or of fewer than 21 sizes the largest no more than
+ * four times the next below it) and past it, so one huge value does not shrink every other dot,
+ * and never less than the smallest radius (`sizedRadii`); a point with no size is the plain dot,
+ * drawn hollow (`sizeless`), never the smallest size. Without sizes, every dot is the
  * plain dot.
  */
 export function radiiOf(
@@ -102,10 +103,10 @@ export function radiiOf(
 	at: { sized: boolean; biggest: number },
 ): number[] {
 	if (!at.sized) return points.map(() => DOT);
-	const scale = sizedRadii(
-		points.flatMap((p) => sizeOf(p) ?? []),
-		{ least: SMALLEST, most: at.biggest },
-	);
+	const scale = sizedRadii(sizeCap(points.flatMap((p) => sizeOf(p) ?? [])), {
+		least: SMALLEST,
+		most: at.biggest,
+	});
 	return points.map((p) => {
 		const size = sizeOf(p);
 		return size === undefined ? DOT : scale(size);

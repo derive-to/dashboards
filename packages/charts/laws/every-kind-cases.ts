@@ -89,6 +89,9 @@ export const GERMAN: Words = {
 	noPaths: (named, more) =>
 		`Ohne Pfad: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
 	pathless: "ohne Pfad",
+	dotArea: (name) => `Punktfläche: ${name}`,
+	noSize: (name) => `ohne ${name}`,
+	ringNoSize: (name) => `Ring: ohne ${name}`,
 	funnel: {
 		continues: (percent) => `${percent} gehen weiter`,
 		largestDrop: "größter Verlust",

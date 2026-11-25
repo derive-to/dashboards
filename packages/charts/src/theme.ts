@@ -130,8 +130,14 @@ export function signPaint(sign: number, measure: Pick<Measure, "better">, own: P
  * a second cue, its line dashed or its shape hollow (`MARK.repeat`), so no two things are told
  * apart by colour alone. Other's grey tells nothing apart, and is never cued.
  */
-export const repeatsOf = (paints: readonly Paint[]): boolean[] =>
-	paints.map((paint, i) => paint !== OTHER && paints.indexOf(paint) < i);
+export function repeatsOf(paints: readonly Paint[]): boolean[] {
+	const seen = new Set<Paint>();
+	return paints.map((paint) => {
+		const again = paint !== OTHER && seen.has(paint);
+		seen.add(paint);
+		return again;
+	});
+}
 
 /** The palette's colour at a place. */
 export const seriesPaint = (place: number): Paint => `--dd-series-${String(placeOf(place) + 1)}`;

@@ -7,6 +7,7 @@ import type { HoverColumn, Paint, SceneNode } from "../scene/types";
 import { fitted } from "../text/measure";
 import { OTHER, PALETTE, SPACE, seriesPaint, TEXT } from "../theme";
 import { rowName, rowsMore } from "./row-chart";
+import { keyWays, lineNodes, lineWidth, type Piece, type SizeKey } from "./swarm-key";
 import type { SwarmLayout } from "./swarm-layout";
 import type { SwarmDot } from "./swarm-place";
 
@@ -52,6 +53,13 @@ const quiet = (one: SwarmDot, at: SwarmAt) =>
 export function colorOf(one: SwarmDot, at: SwarmAt): Paint {
 	return quiet(one, at) ? OTHER : rowPaint(one.slot, at);
 }
+
+/**
+ * The colour of the key's dots: the chart's own when every dot in focus wears it, else the
+ * quiet grey, as the key stands for no one row.
+ */
+export const keyPaint = (at: SwarmAt): Paint =>
+	at.byGroup && at.layout.grouped ? OTHER : at.focus === undefined ? at.own : OTHER;
 
 /** The value axis's hairlines and numbers under the rows, and its zero line when it crosses zero. */
 export function gridNodes(at: SwarmAt): SceneNode[] {
@@ -118,36 +126,50 @@ function footSaid(counts: Foot, at: Pick<SwarmAt, "words" | "unit">) {
 }
 
 /**
- * The line under the axis's numbers: what each dot stands for and what was not drawn (points
- * with no value) at the left, the longest way that fits whole, else the shortest cut to the
- * room the measure's name leaves; the name at the right.
+ * The ways the line under the axis may say its words, longest first. With a key to the dots'
+ * sizes, each way says the key first, its marks where they fit, else in words (`keyWays`).
  */
-export function footNodes(counts: Foot, at: SwarmAt): SceneNode[] {
+function footWays(counts: Foot, at: SwarmAt, key: SizeKey | undefined): Piece[][] {
+	const ways = footSaid(counts, at).map((said) => said.join(" · "));
+	if (key === undefined) return ways.map((words) => [{ words }]);
+	return ways.flatMap((way) => keyWays(key, at.words).map((pieces) => withWay(pieces, way)));
+}
+
+/** A key's pieces with the line's other words after its last words. */
+function withWay(pieces: readonly Piece[], way: string): Piece[] {
+	const last = pieces.at(-1);
+	if (way === "" || last === undefined || !("words" in last)) return [...pieces];
+	return [...pieces.slice(0, -1), { words: `${last.words} · ${way}` }];
+}
+
+/**
+ * The line under the axis's numbers: the key to the dots' sizes when they are sized, what each
+ * dot stands for and what was not drawn (points with no value) at the left, the longest way that
+ * fits whole, else the shortest cut to the room the measure's name leaves; the name at the right.
+ */
+export function footNodes(counts: Foot, at: SwarmAt, key?: SizeKey): SceneNode[] {
 	const { layout, env } = at;
 	const right = layout.plot.x + layout.plot.width;
 	const name = fitted(at.measure.label, right, TEXT.tick, env.measure);
 	const room = right - env.measure(name.text, TEXT.tick) - SPACE.ticks;
-	const ways = footSaid(counts, at).map((said) => said.join(" · "));
-	const said = ways.find((text) => env.measure(text, TEXT.tick) <= room) ?? ways.at(-1) ?? "";
-	const line = (x: number, anchor: "start" | "end") => ({
-		kind: "text" as const,
-		x,
-		y: layout.footY,
-		...TEXT.tick,
-		baseline: "hanging" as const,
-		anchor,
-	});
+	const ways = footWays(counts, at, key);
+	const said = ways.find((way) => lineWidth(way, env) <= room) ?? ways.at(-1) ?? [];
+	const empty = said.every((piece) => "words" in piece && piece.words === "");
 	const left =
-		said === "" || room < SPACE.ticks
-			? []
-			: [
-					{
-						...line(0, "start"),
-						part: "more" as const,
-						...fitted(said, room, TEXT.tick, env.measure),
-					},
-				];
-	return [...left, { ...line(right, "end"), part: "axis-name" as const, ...name }];
+		empty || room < SPACE.ticks ? [] : lineNodes(said, { x: 0, y: layout.footY, room, env });
+	return [
+		...left,
+		{
+			kind: "text",
+			x: right,
+			y: layout.footY,
+			...TEXT.tick,
+			baseline: "hanging",
+			anchor: "end",
+			part: "axis-name",
+			...name,
+		},
+	];
 }
 
 /** The line under the axis that names the rows there was no room for. */

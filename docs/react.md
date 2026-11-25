@@ -1098,8 +1098,12 @@ name read right to left does not reorder them. A share is worked out from the di
 added and divided exactly ($4.02 of $10.72 is 38%, as 9 of 24 is), and one under a hundredth of a
 percent reads "<0.01%"; a total of decimal text is added exactly. The Other a chart makes has one
 key however many parts it holds, and a summary names the first four of a long list and counts
-the rest. Two parts of one whole with one key are refused (a part
-given no key is known by its label). Their data, one example each:
+the rest. Two parts of one whole with one key are refused, as are two points of a swarm with one
+key (a part or a point given no key is known by its label). A swarm's sized dots are keyed under
+its axis: two dots at round values and the size's name where they fit, else "Dot area: MRR",
+and a ring and "no MRR" when some point has no size, so is drawn hollow. Each
+reads its data once a list: drawn again at a new size it redoes only its layout, so give new data
+as a new list, not the same one changed. Their data, one example each:
 
 ```tsx
 import {
@@ -1188,7 +1192,9 @@ mark), the line a chart that draws nothing writes where it would be (`noRows`, `
 `noneAbove`, `notWhole`), the words for shares of the values given (`shareOfValued`, `ofValued`
 "62% of those with a value", `unshared`, `notInShares`), `tooSmall`, a flow's `atLeast` ("at
 least 1,300", a node that a link with no value enters or leaves), `noValues` and `unvalued` (its
-links with no value), and `noPaths` and `pathless` (its listed nodes no link has), and three
+links with no value), `noPaths` and `pathless` (its listed nodes no link has), a swarm's
+`dotArea` ("Dot area: MRR", its key in words), `noSize` ("no MRR", after its key's ring) and
+`ringNoSize` ("Ring: no MRR", the ring in words), and three
 groups: `flow`
 (`link`, `ofAll`, `ofSource`), `parts` (`noValue`) and `swarm` (`median`, `dashed`,
 `ungrouped`, `group`, `noValue`, `unit`, `perDot`, `fewer`, `handful`). Each is optional in a

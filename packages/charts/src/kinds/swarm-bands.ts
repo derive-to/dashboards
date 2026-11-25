@@ -36,6 +36,14 @@ export const fitsRoom = (piles: readonly number[], room: Room) =>
 	piles.reduce((sum, pile) => sum + asked(pile, room), 0) <= room.height + EPS;
 
 /**
+ * The tallest one of `rows` piles may be and the rows still fit the room (`fitsRoom`), with
+ * every other row at its least: a pile taller than this cannot fit, so it need not be piled
+ * further. A pixel over, so float error in a sum never stops a pile that fits.
+ */
+export const tallestPile = (rows: number, room: Room) =>
+	room.height - rows * (room.lane + room.between) - (rows - 1) * LEAST_PILE + 1;
+
+/**
  * Each row's box, top to bottom, in its order: as tall as it asks, and the room left over shared
  * in proportion to what each asks. Its pile's box lies under its lane, the full width across;
  * with no lane, its pile's box is the whole of its box.

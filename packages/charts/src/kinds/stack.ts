@@ -1,5 +1,6 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
+import { type Kept, once } from "../data/remember";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
@@ -51,6 +52,14 @@ const KEYS = keysOf<StackOptions>({ ...HEADER, measure: true, arrange: true, sor
 /** The orders the chart takes. */
 const SORTS: readonly StackSort[] = ["given", "value"];
 
+/** Each stack as read, by its measure (`once`): a resize reads it no more. */
+const READ: Kept<StackData, ReturnType<typeof cleaned>> = new WeakMap();
+/**
+ * Each stack as read, split into the parts drawn and Other, by its measure, the host's words,
+ * its order and whether its bars stack (`once`): none of it hangs on the size.
+ */
+const SPLIT: Kept<ReturnType<typeof cleaned>, ReturnType<typeof splitOf>> = new WeakMap();
+
 /**
  * Why a stack draws nothing, said where its rows would be: it was given no rows, no value, or
  * nothing to stack (no value above zero). Nothing to say when it has something and no room.
@@ -69,16 +78,13 @@ export function stackChart(data: StackData, options: StackOptions, env: Env): Sc
 		choices: { sort: SORTS },
 	});
 	const { measure } = options;
-	const clean = cleaned(data, measure);
+	const clean = once(READ, data, [measure], () => cleaned(data, measure));
 	const words = wordsOf(env);
 	// A measure that does not add up is never stacked, whatever is asked.
 	const arrange = measure.additive === false ? "grouped" : (options.arrange ?? "stacked");
-	const split = splitOf(clean, {
-		measure,
-		words,
-		sort: options.sort,
-		stacks: arrange !== "grouped",
-	});
+	const split = once(SPLIT, clean, [measure, env.words, options.sort, arrange], () =>
+		splitOf(clean, { measure, words, sort: options.sort, stacks: arrange !== "grouped" }),
+	);
 	const { paints, items } = paintedOf(split);
 	const shares = sharesOf(measure, env);
 	const layout = layoutOf(split, { header: options, arrange, measure, shares, env }, items);
