@@ -175,6 +175,13 @@ export const of = <K extends SceneNode["kind"]>(scene: Scene, part: Part, kind: 
 /** The words of every text of a part, in drawing order. */
 export const texts = (scene: Scene, part: Part) => of(scene, part, "text").map((n) => n.text);
 
+/**
+ * A name as a line of words sets it among other words and numbers: apart, in an isolate of its
+ * own (U+2068 to U+2069), so a name read right to left cannot move what is beside it. The laws'
+ * names hold no marks of their own that open or close one.
+ */
+export const apart = (name: string) => `\u2068${name}\u2069`;
+
 /** What a pointer finds on a scene, stop by stop; none for a scene with no hover. */
 export const stopsOf = (scene: Scene) => scene.hover?.stops ?? [];
 

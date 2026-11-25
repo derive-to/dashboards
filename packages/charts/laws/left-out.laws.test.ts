@@ -6,11 +6,13 @@ import { leftLine } from "../src/marks/more";
 import type { HoverColumn } from "../src/scene/types";
 import { TEXT } from "../src/theme";
 import { names } from "./arbitraries";
+import { apart } from "./scene";
 
 /**
  * A chart of rows with no room for them all writes one line naming what it left out: as many
- * names as fit the width, the rest counted, and the first alone when even that does not fit.
- * The laws, for any names and any width:
+ * names as fit the width, each set apart from the words and the count beside it, the rest
+ * counted, and the first alone when even that does not fit. The laws, for any names and any
+ * width:
  *
  * - it says the same words as the plain rule it replaced, which counted down from every name
  *   until the line fit, never below one (`linear`, kept here as the reference);
@@ -28,7 +30,7 @@ import { names } from "./arbitraries";
 function linear(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
 	const said = (named: number) =>
 		wordsOf(at.env).notShown(
-			left.slice(0, named).map((thing) => thing.label),
+			left.slice(0, named).map((thing) => apart(thing.label)),
 			left.length - named,
 		);
 	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
@@ -131,7 +133,10 @@ describe("the line naming what a chart left out", () => {
 			return tableMeasure(text, font);
 		};
 		const given = Array.from({ length: 20_000 }, (_, index) => `Plan ${String(index + 1)}`);
-		const whole = wordsOf({}).notShown(given, 0).length;
+		const whole = wordsOf({}).notShown(
+			given.map((name) => apart(name)),
+			0,
+		).length;
 		leftLine(columnsOf(given), { y: 0, width: 480, env: envOf(480, counting) });
 		expect(read - whole).toBeLessThanOrEqual(2000);
 	});
@@ -178,7 +183,10 @@ describe("the line naming what a chart left out", () => {
 				(given, width, notShown) => {
 					const env = envOf(width, tableMeasure, { ...wordsOf({}), notShown });
 					const said = saidBy(columnsOf(given), env);
-					const first = notShown(given.slice(0, 1), given.length - 1);
+					const first = notShown(
+						given.slice(0, 1).map((name) => apart(name)),
+						given.length - 1,
+					);
 					expect(said === first || tableMeasure(said, TEXT.tick) <= width).toBe(true);
 				},
 			),

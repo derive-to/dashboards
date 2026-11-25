@@ -1,23 +1,43 @@
 import { exactText, type Reading, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
 import type { Measure } from "../data/types";
-import { counted, firstFew, noValue, shownOf, summary } from "../describe";
-import type { Box, HoverItem, HoverStop } from "../scene/types";
+import type { AllWords } from "../data/words";
+import { counted, firstFew, shownOf, summary } from "../describe";
+import type { Box, HoverColumn, HoverItem, HoverStop } from "../scene/types";
 import type { Cleaned } from "./flow-data";
-import { type Amount, amountOf, type Graph, type GraphNode } from "./flow-graph";
+import { type Amount, amountOf, type Graph, type GraphNode, shareIn } from "./flow-graph";
 import { labelBoxes } from "./flow-labels";
 import { NODE } from "./flow-layout";
 import { colorOf, type FlowAt, ribbonOutline } from "./flow-marks";
 import type { Placed, Ribbon } from "./flow-place";
+import { unseenSaid } from "./flow-unseen";
 
-// What a flow says: the summary for a reader who cannot see it, and what a pointer finds on a
-// node or a ribbon. The summary speaks of the whole flow from the same numbers as the picture,
-// whatever had room: where it starts, where it ends, its largest path, and what was not drawn.
+// What a flow says: the summary for a reader who cannot see it, what a pointer finds on a node
+// or a ribbon, and the columns of the table a screen reader reads. The summary speaks of the
+// whole flow from the same numbers as the picture, whatever had room: where it starts, where
+// it ends, its largest path, and every link not drawn, by name and why. A node or path known
+// only to be at least its value is said so, and no share is said of it, nor of a whole it is
+// part of.
 
-/** A share of a whole, written; none when there is no whole. */
-const shareText = (part: Reading, whole: Amount, percent: Percent) => {
-	const share = whole.share(part);
-	return share === null ? undefined : percent(share);
+/** A share of a whole, written; none when it has none (`shareIn`). */
+const shareText = (part: Reading & { open?: boolean }, whole: Amount, percent: Percent) => {
+	const share = shareIn(part, whole);
+	return share === undefined ? undefined : percent(share);
+};
+
+/** A node's or path's value as a pointer is told it: at least that, in the host's words, when a link of it had no value. */
+const valueText = (
+	one: Reading & { open: boolean },
+	at: { measure: Measure; words: Pick<AllWords, "atLeast"> },
+) => {
+	const text = exactText(one.value, one.digits, at.measure);
+	return one.open ? at.words.atLeast(text) : text;
+};
+
+/** A node's or path's value as the summary says it: "at least 4,000" when a link of it had no value. */
+const valueSaid = (one: Reading & { open: boolean }, measure: Measure) => {
+	const text = exactText(one.value, one.digits, measure);
+	return one.open ? `at least ${text}` : text;
 };
 
 /** What a node's stop is worked out from: the ribbons into it, and what lies upstream of every node. */
@@ -58,8 +78,9 @@ function parentItem(node: Placed, at: NodeAt): HoverItem[] {
 	const nested = parents.some((one) =>
 		parents.some((other) => at.upstream.get(one.key)?.has(other.key) === true),
 	);
-	// What came in, as a reader adds it up: the paths into it.
-	const into = readingOf(at.into.map((ribbon) => ribbon.path));
+	// What came in, as a reader adds it up: the paths into it; unknown when the node is known
+	// only to be at least its value.
+	const into = { ...readingOf(at.into.map((ribbon) => ribbon.path)), open: node.open };
 	const value = shareText(into, amountOf(parents), percent);
 	if (parents.length === 0 || nested || value === undefined) return [];
 	const ranked = parents.toSorted((a, b) => b.value - a.value || a.listed - b.listed);
@@ -84,6 +105,7 @@ const boxesOf = (label: Box | undefined) => (label === undefined ? {} : { boxes:
  */
 function nodeStop(node: Placed, at: NodeAt): HoverStop {
 	const { measure, percent } = at.rule;
+	const told = { measure, words: at.rule.words };
 	const words = at.rule.words.flow;
 	const color = colorOf(node, at);
 	const middle = middleOf(node);
@@ -95,13 +117,7 @@ function nodeStop(node: Placed, at: NodeAt): HoverStop {
 		band: barOf(node),
 		...boxesOf(at.labels.get(node.key)),
 		items: [
-			{
-				key: "value",
-				label: measure.label,
-				value: exactText(node.value, node.digits, measure),
-				color,
-				...middle,
-			},
+			{ key: "value", label: measure.label, value: valueText(node, told), color, ...middle },
 			...(share === undefined
 				? []
 				: [{ key: "share", label: words.ofAll, value: share, color, ...middle }]),
@@ -122,7 +138,8 @@ function ribbonStop(
 	const y = (ribbon.y0 + ribbon.y1 + ribbon.thick) / 2;
 	const color = colorOf(from, at);
 	const outs = (at.outs.get(from.key) ?? []).map((one) => one.path);
-	const share = shareText(path, amountOf(outs), percent);
+	// What left a node known only to be at least its value is a share of no known whole.
+	const share = shareText(path, { ...amountOf(outs), open: from.open }, percent);
 	return {
 		key: path.key,
 		x,
@@ -133,7 +150,7 @@ function ribbonStop(
 			{
 				key: "value",
 				label: measure.label,
-				value: exactText(path.value, path.digits, measure),
+				value: valueText(path, { measure, words: at.rule.words }),
 				color,
 				x,
 				y,
@@ -175,14 +192,14 @@ export type Wording = { measure: Measure; percent: Percent };
 /**
  * Some nodes, largest first, each with its value and its share of all: "Left, 2,700, 68%"; the
  * first few, the rest counted. One node alone that is all of the first stage has no share worth
- * saying.
+ * saying; one known only to be at least its value is said so, with none.
  */
 function listed(nodes: readonly GraphNode[], at: Wording & { whole: Amount }): string {
 	const ranked = nodes.toSorted((a, b) => b.value - a.value || a.listed - b.listed);
 	const alone = nodes.length === 1 && nodes[0]?.stage === 0;
 	const said = (node: GraphNode) => {
 		const share = alone ? undefined : shareText(node, at.whole, at.percent);
-		return [node.label, exactText(node.value, node.digits, at.measure), share]
+		return [node.label, valueSaid(node, at.measure), share]
 			.filter((p) => p !== undefined)
 			.join(", ");
 	};
@@ -193,18 +210,17 @@ function listed(nodes: readonly GraphNode[], at: Wording & { whole: Amount }): s
 function largestOf(graph: Graph, at: Wording): string | undefined {
 	const top = topAsWritten(graph.paths, (path) => path.value, at.measure.text);
 	if (top === undefined) return undefined;
-	const name = (key: string) => graph.nodes.find((node) => node.key === key)?.label ?? key;
 	const share = shareText(top, graph.whole, at.percent);
 	const of = share === undefined ? "" : `, ${share} of all`;
-	const value = exactText(top.value, top.digits, at.measure);
-	return `Largest path: ${name(top.from)} to ${name(top.to)}, ${value}${of}`;
+	const value = valueSaid(top, at.measure);
+	return `Largest path: ${graph.nameOf(top.from)} to ${graph.nameOf(top.to)}, ${value}${of}`;
 }
 
 /**
  * The flow in words: how many stages, nodes (and how many had room of their own) and paths it
  * was given; where it starts and where it ends, each with its share of the whole first stage;
- * its largest path; and how many links had no value, one below zero, or one of zero, and so
- * were not drawn, each by its own words.
+ * its largest path; and the links with no value, below zero, or of zero, which were not drawn,
+ * each by the names of its two nodes, under its own words.
  */
 export function describeFlow(
 	data: { cleaned: Cleaned; graph: Graph },
@@ -225,9 +241,23 @@ export function describeFlow(
 			starts.length > 0 ? `Starts: ${listed(starts, told)}` : undefined,
 			ends.length > 0 ? `Ends: ${listed(ends, told)}` : undefined,
 			largestOf(graph, at),
-			noValue(cleaned.missing, "path"),
-			cleaned.below > 0 ? `Below zero, not drawn: ${counted(cleaned.below, "path")}` : undefined,
-			cleaned.zero > 0 ? `Zero: ${counted(cleaned.zero, "path")}` : undefined,
+			...unseenSaid(graph, at.measure),
 		],
 	);
+}
+
+/**
+ * The columns of a flow's table, each where a stop or a row of a link not drawn has a value in
+ * it: a node's or path's value, its share of all, and of its source.
+ */
+export function columnsOf(
+	rows: readonly { items: readonly { key: string }[] }[],
+	at: { measure: Measure; words: AllWords },
+): HoverColumn[] {
+	const keys = new Set(rows.flatMap((row) => row.items.map((item) => item.key)));
+	return [
+		{ key: "value", label: at.measure.label },
+		{ key: "share", label: at.words.flow.ofAll },
+		{ key: "source", label: at.words.flow.ofSource },
+	].filter((column) => keys.has(column.key));
 }

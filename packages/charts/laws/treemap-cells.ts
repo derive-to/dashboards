@@ -307,12 +307,14 @@ const literal = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&"
 
 /**
  * What the grey Other cell's name may say, whole: the chart's own Other, and how many parts it
- * holds; or, keyed by a host's own Other row, that row's name, and how many more it took.
+ * holds; or, keyed by a host's own Other row, that row's name, or that name set apart from how
+ * many more it took ("Other +3").
  */
 function otherName(key: string, rows: readonly Given[]): RegExp {
 	const host = rows.find((row) => keyOf(row) === key);
 	if (host === undefined) return OTHER_NAME;
-	return new RegExp(`^${literal(spaced(host.label).trim())}\\s*(?:\\+\\d+)?$`, "u");
+	const name = literal(spaced(host.label).trim());
+	return new RegExp(`^(?:${name}|\u2068\\s*${name}\\s*\u2069\\s*\\+\\d+)$`, "u");
 }
 
 /** The whole name some lines of a cell write: the name a cut line keeps, else the lines read together. */

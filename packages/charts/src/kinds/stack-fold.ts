@@ -2,6 +2,7 @@ import { isOther, keyOf, OTHER_KEY, otherLast } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Toned } from "../data/types";
 import type { AllWords } from "../data/words";
+import { isolated } from "../text/bidi";
 import { PALETTE } from "../theme";
 import type { StackData, StackPart } from "./stack-data";
 
@@ -80,7 +81,7 @@ function otherOf(
 			? words.holds(holds.length)
 			: holds.length === 0
 				? first.label
-				: words.otherPlus(first.label, holds.length);
+				: words.otherPlus(isolated(first.label), holds.length);
 	return {
 		key: first === undefined ? OTHER_KEY : keyOf(first),
 		label,

@@ -8,8 +8,10 @@ import { byText, refuseLoops } from "./flow-check";
 // nodes' names. Links are read the way rows of (from, to, value) arrive from a query: two rows
 // for one pair are added up, in an order that does not hang on the order they came in. A link
 // with no value, or one below zero, is a fault upstream and is not drawn; a link of zero has
-// nothing to draw. Each is counted by itself, by why, before any pair is added up, so the
-// summary says what the picture leaves out.
+// nothing to draw. Each is kept by its pair of nodes and why, before any pair is added up, so
+// the picture and the summary name what they leave out. A missing value is not zero: a node a
+// link with no value enters or leaves, and the path of its pair, are known only to be at least
+// what their other links add up to.
 
 /** An outcome a node stands for: better (kept), worse (lost), or neither. */
 export type FlowTone = "good" | "bad" | "neutral";
@@ -29,67 +31,117 @@ export type FlowData<V extends ValueIn = ValueIn> = {
 /**
  * A path drawn: its key, its two ends, and its value above zero, every link between them added
  * up, read as a reader reads it (`Reading`): that sum's digits, added exactly, when every link
- * was given as decimal text, and the digits each link is read by, added exactly.
+ * was given as decimal text, and the digits each link is read by, added exactly. It is `open`
+ * when a link between its two nodes had no value: then it is at least that.
  */
-export type Path = Reading & { key: string; from: string; to: string };
+export type Path = Reading & { key: string; from: string; to: string; open: boolean };
 
-/** The links given, as drawn: the paths, and how many links were not drawn, and why. */
+/** Why a link has nothing to draw: it has no value, it is below zero, or it is zero. */
+export type Why = "missing" | "below" | "zero";
+
+/**
+ * The links between one pair of nodes with nothing to draw for one reason: their key (the pair's
+ * and the reason's), their two ends, why, and what they add up to, as a reader reads it (none
+ * for links with no value).
+ */
+export type Unseen = {
+	key: string;
+	from: string;
+	to: string;
+	why: Why;
+	value: Reading | undefined;
+};
+
+/** The links given, as drawn: the paths, and the links not drawn, by pair and why. */
 export type Cleaned = {
 	paths: Path[];
+	/**
+	 * The links with nothing to draw, a pair and a reason each, in code-unit order of their ends
+	 * and then by why, so the order the links came in changes nothing.
+	 */
+	unseen: Unseen[];
+	/** The nodes a link with no value enters or leaves, by key: each is at least its other links. */
+	open: ReadonlySet<string>;
 	/** How many links were given. */
 	given: number;
 	/** How many links had no value. */
 	missing: number;
-	/** How many had a value below zero, which no flow can be. */
-	below: number;
-	/** How many had a value of zero, whatever else ran between their two nodes. */
-	zero: number;
 };
 
-/** The links between one pair of nodes, with a value to add up: their ends, and their values and digits. */
-type Pair = { from: string; to: string; values: number[]; digits: (string | undefined)[] };
+/** The order of the reasons a link is not drawn, for the links of one pair. */
+const WHY_ORDER: Record<Why, number> = { missing: 0, below: 1, zero: 2 };
 
-/** Why a link with no value above zero is not drawn: it has none, it is below zero, or zero. */
-const whyNot = (value: Value) => (value === null ? "missing" : value < 0 ? "below" : "zero");
+/** A link as read: its value as a number, or none. */
+type Read = { link: FlowLink; value: Value };
 
-/**
- * The links above zero, by the pair of nodes they run between, in the order the pairs came;
- * and how many links were not drawn, each counted by itself, by why.
- */
-function pairsOf(links: readonly FlowLink[]) {
-	const pairs = new Map<string, Pair>();
-	const counts = { missing: 0, below: 0, zero: 0 };
-	for (const [i, link] of links.entries()) {
-		const value = drawable(link.value, "links[#].value", i);
-		if (value === null || value <= 0) {
-			counts[whyNot(value)] += 1;
-			continue;
-		}
-		const key = pairKey(link.from, link.to);
-		const pair = pairs.get(key) ?? { from: link.from, to: link.to, values: [], digits: [] };
-		// The pair's lists are its own, made here: each link adds to them in place, so a pair of
-		// many links is not copied once a link.
-		pair.values.push(value);
-		pair.digits.push(digitsOf(link.value));
-		pairs.set(key, pair);
-	}
-	return { pairs, ...counts };
+/** Why a link has nothing to draw; nothing for one above zero. */
+const whyNot = (value: Value): Why | undefined => {
+	if (value === null) return "missing";
+	if (value < 0) return "below";
+	return value === 0 ? "zero" : undefined;
+};
+
+/** Some links of one pair added up, as a reader reads them. */
+const readOf = (list: readonly { link: FlowLink; value: number }[]) =>
+	readingOf(list.map(({ link, value }) => ({ value, digits: digitsOf(link.value) })));
+
+/** The links of a pair with nothing to draw for one reason, as kept: with what they add up to when they have a value. */
+function unseenOf(key: string, list: readonly (Read & { why: Why })[]): Unseen[] {
+	const [first] = list;
+	if (first === undefined) return [];
+	const { link, why } = first;
+	const valued = list.flatMap((one) => (one.value === null ? [] : [{ ...one, value: one.value }]));
+	const value = why === "missing" ? undefined : readOf(valued);
+	return [{ key, from: link.from, to: link.to, why, value }];
+}
+
+/** A pair's links above zero added up, as the path drawn between its two nodes; at least that when one of its links had no value. */
+function pathOf(
+	key: string,
+	list: readonly { link: FlowLink; value: number }[],
+	open: boolean,
+): Path[] {
+	const [first] = list;
+	if (first === undefined) return [];
+	return [{ key, from: first.link.from, to: first.link.to, open, ...readOf(list) }];
 }
 
 /**
  * The paths between nodes, each pair's links above zero added up, in code-unit order of their
- * ends; and how many links had nothing to draw, by why. Refuses a link to itself or a loop first.
+ * ends; and the links with nothing to draw, kept by pair and why, in the same order.
+ * Refuses a link to itself or a loop first.
  */
 export function cleaned(links: readonly FlowLink[]): Cleaned {
 	refuseLoops(links);
-	const { pairs, ...counts } = pairsOf(links);
-	const paths = [...pairs.entries()]
-		.map(([key, pair]) => ({
-			key,
-			from: pair.from,
-			to: pair.to,
-			...readingOf(pair.values.map((value, i) => ({ value, digits: pair.digits[i] }))),
-		}))
+	const read: Read[] = links.map((link, i) => ({
+		link,
+		value: drawable(link.value, "links[#].value", i),
+	}));
+	const drawn = read.flatMap(({ link, value }) =>
+		value !== null && value > 0 ? [{ link, value }] : [],
+	);
+	const undrawn = read.flatMap((one) => {
+		const why = whyNot(one.value);
+		return why === undefined ? [] : [{ ...one, why }];
+	});
+	const missing = undrawn.filter((one) => one.why === "missing").map((one) => one.link);
+	const openPairs = new Set(missing.map((link) => pairKey(link.from, link.to)));
+	const paths = [...Map.groupBy(drawn, ({ link }) => pairKey(link.from, link.to)).entries()]
+		.flatMap(([key, list]) => pathOf(key, list, openPairs.has(key)))
 		.toSorted((a, b) => byText(a.from, b.from) || byText(a.to, b.to));
-	return { paths, given: links.length, ...counts };
+	const byWhy = Map.groupBy(undrawn, (one) =>
+		pairKey(one.why, pairKey(one.link.from, one.link.to)),
+	);
+	return {
+		paths,
+		unseen: [...byWhy.entries()]
+			.flatMap(([key, list]) => unseenOf(key, list))
+			.toSorted(
+				(a, b) =>
+					byText(a.from, b.from) || byText(a.to, b.to) || WHY_ORDER[a.why] - WHY_ORDER[b.why],
+			),
+		open: new Set(missing.flatMap((link) => [link.from, link.to])),
+		given: links.length,
+		missing: missing.length,
+	};
 }

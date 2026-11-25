@@ -22,7 +22,8 @@ import { stopsOf } from "./scene";
  * then so large that their sum is past what a number holds, and the share must not change. And
  * a whole with a part that has no value never writes a share as if it were of the total: the
  * parts chart, the treemap and the stack say it is of the parts with a value, at every stop and
- * in the summary.
+ * in the summary, and a flow writes none, since its start is known only to be at least what its
+ * links with a value add up to.
  */
 
 /** Values for some parts, in whole cents: everyday, zero, below zero, missing. */
@@ -88,6 +89,15 @@ function byHand(cents: readonly (number | null)[]): Map<string, string | undefin
 		]),
 	);
 }
+
+/**
+ * The share a flow from one start writes of each end: the one worked out by hand, but none at
+ * all when a link has no value, as the start is then only known to be at least its other links.
+ */
+const flowByHand = (
+	cents: readonly (number | null)[],
+	hand: ReadonlyMap<string, string | undefined>,
+) => (cents.includes(null) ? new Map([...hand.keys()].map((key) => [key, undefined])) : hand);
 
 /** Each kind's chart of the same values, given in one form. */
 function charts(cents: readonly (number | null)[], form: Form, env: Env) {
@@ -202,7 +212,7 @@ describe("a share of a whole", () => {
 				expect([
 					...unlike("parts", ownStops(drawn.parts), hand),
 					...unlike("treemap", ownStops(drawn.treemap), hand),
-					...unlike("flow", ownStops(drawn.flow), hand),
+					...unlike("flow", ownStops(drawn.flow), flowByHand(cents, hand)),
 					...unlike("stack", stackItems(drawn.stack, "below zero, not drawn"), hand),
 					...unlike("stack summary", stackSaid(drawn.stack), hand),
 				]).toEqual([]);

@@ -108,6 +108,28 @@ export type Words = {
 	notInShares?: (named: readonly string[], more: number) => string;
 	/** Said of a treemap's part too small to draw even beside the others, in the table a screen reader reads. English when left out. */
 	tooSmall?: string;
+	/**
+	 * A value known only to be at least what is written, as a flow's node that a path with no
+	 * value enters or leaves: in its tooltip and the table a screen reader reads ("at least
+	 * 1,300"). Its label writes "≥ 1,300". English when left out.
+	 */
+	atLeast?: (value: string) => string;
+	/**
+	 * Under a flow, names the paths with no value, which no share the flow writes could have left
+	 * out (it writes none of a whole they are part of): the first few by name and the rest
+	 * counted, written as `notShown` is ("No value: Team to Churned"). English when left out.
+	 */
+	noValues?: (named: readonly string[], more: number) => string;
+	/** Said of a flow's path with no value in the table a screen reader reads ("no value"). English when left out. */
+	unvalued?: string;
+	/**
+	 * Under a flow, names the nodes the host lists that no link has, so not drawn (a stage with no
+	 * rows this period, or a misspelt key): the first few by name and the rest counted, written as
+	 * `notShown` is ("No paths: Paused"). English when left out.
+	 */
+	noPaths?: (named: readonly string[], more: number) => string;
+	/** Said of a flow's node no link has in the table a screen reader reads ("no paths"). English when left out. */
+	pathless?: string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -211,6 +233,13 @@ export const ENGLISH: AllWords = {
 	notInShares: (named, more) =>
 		`No value, not in the shares: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	tooSmall: "too small to draw",
+	atLeast: (value) => `at least ${value}`,
+	noValues: (named, more) =>
+		`No value: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
+	unvalued: "no value",
+	noPaths: (named, more) =>
+		`No paths: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
+	pathless: "no paths",
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",

@@ -1,18 +1,19 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
+import { refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
-import { leftOf } from "../marks/more";
+import { leftOf, unseenOf } from "../marks/more";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { refuseTwins } from "./flow-check";
 import { type Cleaned, cleaned, type FlowData as Given } from "./flow-data";
-import { graphOf } from "./flow-graph";
+import { type Graph, graphOf } from "./flow-graph";
 import { labelNodes } from "./flow-labels";
 import { layoutOf } from "./flow-layout";
 import { barNodes, type FlowAt, nodePaints, ribbonNodes } from "./flow-marks";
-import { describeFlow, stopsOf } from "./flow-words";
+import { footNodes, unseenRows } from "./flow-unseen";
+import { columnsOf, describeFlow, stopsOf } from "./flow-words";
 
 // A flow: where a quantity goes, stage by stage. Each node is an upright bar as tall as what
 // passes through it, on one scale for every stage; each path is a ribbon as thick as what took
@@ -23,8 +24,14 @@ import { describeFlow, stopsOf } from "./flow-words";
 // into Other, which says how many it holds; with no room for that, or for the ribbons between
 // two stages, the chart is its header and its words. Given no links, no value, or none above
 // zero, it says why where it would be. A link with no value, or one of zero or below, is not
-// drawn and is counted in the summary. A link from a node to itself, or links
-// that run in a loop, are refused, by the link that closes the loop.
+// drawn: a line under the plot names it by its two nodes and why, as do the summary and the
+// reader's table. A missing value is not zero: a node a link with no value enters or leaves is
+// written as at least its value ("≥ 1,300"), and no share is written of it, nor of a whole it is
+// part of; nor of a node with more out than in, which would be more than its whole. A name is
+// set apart from the numbers beside it, so a name read right to left cannot reorder them. A
+// node the host names that no link has (a stage with no rows this period, or a misspelt key) is
+// not drawn, and is named as having no paths where the links not drawn are. A link from a node
+// to itself, or links that run in a loop, are refused, by the link that closes the loop.
 
 export type { FlowLink, FlowNode, FlowTone } from "./flow-data";
 
@@ -60,7 +67,7 @@ function whyBare(data: Cleaned, words: AllWords): string | undefined {
 /** A flow of a quantity through stages, drawn as bars joined by ribbons. */
 export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scene {
 	checkInput({ what: "flow", data: given }, options, env, { known: KEYS, needs: ["measure"] });
-	refuseTwins(given.nodes);
+	refuseTwins(given.nodes ?? [], { list: "nodes", one: "node" });
 	const { measure } = options;
 	const data = cleaned(given.links);
 	const graph = graphOf(data, given.nodes);
@@ -79,13 +86,34 @@ export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scen
 		toned: graph.nodes.some((node) => node.tone === "good" || node.tone === "bad"),
 	});
 	const at: FlowAt = { layout, rule, whole: graph.whole, own, paints, env };
+	return drawn(graph, { at, options, summary });
+}
+
+/** A flow drawn: its ribbons, bars and labels, the line naming what it does not draw, and what a pointer and a screen reader find. */
+function drawn(graph: Graph, given: { at: FlowAt; options: FlowOptions; summary: string }): Scene {
+	const { at, options } = given;
+	const { layout, rule, env } = at;
+	const stops = stopsOf(at);
+	const unseen = unseenRows({ graph, ...rule });
+	const naming = { graph, words: rule.words, foot: layout.foot, env };
 	return {
 		width: env.width,
 		height: env.height,
 		plot: layout.plot,
-		summary,
+		summary: given.summary,
 		...leftOf(layout.folded.map((node) => ({ key: node.key, label: node.label }))),
-		nodes: [...headerNodes(env, options), ...ribbonNodes(at), ...barNodes(at), ...labelNodes(at)],
-		hover: { snap: "nearest", stops: stopsOf(at) },
+		nodes: [
+			...headerNodes(env, options),
+			...ribbonNodes(at),
+			...barNodes(at),
+			...labelNodes(at),
+			...footNodes(naming),
+		],
+		hover: {
+			snap: "nearest",
+			stops,
+			columns: columnsOf([...stops, ...unseen], rule),
+			...unseenOf(unseen),
+		},
 	};
 }

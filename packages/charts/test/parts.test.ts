@@ -7,7 +7,7 @@ import {
 	partsChart,
 	type Scene,
 } from "../src/index";
-import { env, of, sized, stopsOf, texts } from "./helpers";
+import { apart, env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a parts chart that a law over all data cannot say: the words of its
 // summary, what a pointer is shown, how Other is named and what it holds, the total and when it
@@ -141,7 +141,7 @@ describe("a parts chart", () => {
 		];
 		const scene = partsChart(rows, { measure: cancels }, sized(640, 92));
 		expect(texts(scene, "more")).toEqual([
-			"No value, not in the shares: Phone, Fax. Not drawn: Adjustments",
+			`No value, not in the shares: ${apart("Phone")}, ${apart("Fax")}. Not drawn: ${apart("Adjustments")}`,
 		]);
 	});
 
@@ -225,6 +225,19 @@ describe("a parts chart", () => {
 		const words = { ...ENGLISH, other: "Sonstige" };
 		const scene = partsChart(rows, { measure: cancels }, { ...sized(640, 160), words });
 		expect(of(scene, "bar", "rect").at(-1)?.key === first.label).toBe(last);
+	});
+
+	it("sets a host's Other name apart from how many more it took, so a name read right to left keeps the count after it", () => {
+		const other = "\u0623\u062E\u0631\u0649";
+		const rows: PartRow[] = [
+			...Array.from({ length: 9 }, (_v, i) => ({
+				label: `Reason ${String(i + 1)}`,
+				value: 900 - i * 90,
+			})),
+			{ label: other, value: 50, other: true },
+		];
+		const scene = chart(rows, sized(640, 160));
+		expect(texts(scene, "name")).toContain(`${apart(other)} +3`);
 	});
 
 	it("falls back to a row for every part under the bar in a narrow box", () => {

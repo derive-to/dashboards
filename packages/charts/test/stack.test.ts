@@ -10,7 +10,7 @@ import {
 } from "../src/index";
 import { cleaned } from "../src/kinds/stack-data";
 import { splitOf } from "../src/kinds/stack-split";
-import { env, of, sized, stopsOf, texts } from "./helpers";
+import { apart, env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a stack that a law over all data cannot say: the words of its
 // summary in each way of standing, what a pointer is shown on a row, how Other is named and what
@@ -122,7 +122,9 @@ describe("a stack", () => {
 		};
 		const scene = chart(data, {}, sized(640, 260));
 		expect(totals(scene)).toEqual(["1,140"]);
-		expect(texts(scene, "more")).toEqual(["Not drawn: Growth · Paused, Scale · Left"]);
+		expect(texts(scene, "more")).toEqual([
+			`Not drawn: ${apart("Growth · Paused")}, ${apart("Scale · Left")}`,
+		]);
 		expect(scene.summary).toContain(
 			"Below zero, not drawn: Scale · Left, −6. No value, not in the shares: 1 value.",
 		);
@@ -146,7 +148,9 @@ describe("a stack", () => {
 			],
 		};
 		const scene = chart(data, { arrange: "share" }, sized(640, 220));
-		expect(texts(scene, "more")).toEqual(["No value, not in the shares: Starter · Paused"]);
+		expect(texts(scene, "more")).toEqual([
+			`No value, not in the shares: ${apart("Starter · Paused")}`,
+		]);
 		expect(stopsOf(scene).map((stop) => stop.items.map((item) => item.aside))).toEqual([
 			["100% of those with a value"],
 			["43%", "57%"],
@@ -214,7 +218,7 @@ describe("a stack", () => {
 			sized(320, 220),
 		);
 		expect(stopsOf(scene).length).toBeLessThan(12);
-		expect(texts(scene, "more")[0]).toMatch(/^Not shown: Plan \d+, /u);
+		expect(texts(scene, "more")[0]).toMatch(/^Not shown: \u2068Plan \d+\u2069, /u);
 		expect(scene.summary).toMatch(
 			/^Stacked bars of Sessions, 12 rows by 3 parts, \d+ rows shown\./u,
 		);

@@ -1,12 +1,14 @@
 import { exactText } from "../data/digits";
 import type { Percent } from "../data/format";
+import { least, most } from "../data/range";
 import type { Env, Header, Measure } from "../data/types";
 import type { AllWords } from "../data/words";
 import { contentBox, LEAST_PLOT } from "../layout/frame";
+import { MORE_ROOM } from "../marks/more";
 import type { Box } from "../scene/types";
 import { LINE, MARK, SPACE, TEXT } from "../theme";
 import { foldOf } from "./flow-fold";
-import type { Amount, Graph, GraphNode } from "./flow-graph";
+import { type Amount, type Graph, type GraphNode, shareIn } from "./flow-graph";
 import { orderOf } from "./flow-order";
 import { type Placed, placeNodes, type Ribbon, ribbonsOf } from "./flow-place";
 
@@ -37,7 +39,8 @@ export type FlowRule = { header: Header; measure: Measure; percent: Percent; wor
 
 /**
  * A node's label in its pieces, each set after the one before in one line of text: its name,
- * its value (with the space before it), and its share of the whole first stage (" · 33%").
+ * its value (with the space before it, and "≥" before that when it is known only to be at
+ * least that), and its share of the whole first stage (" · 33%"), when it has one.
  */
 export type Pieces = { name: string; value: string; share: string | undefined };
 
@@ -45,11 +48,12 @@ export type Pieces = { name: string; value: string; share: string | undefined };
 export function piecesOf(node: GraphNode, at: { rule: FlowRule; whole: Amount }): Pieces {
 	// The one start of a flow is all of the first stage: its share says nothing.
 	const all = node.stage === 0 && node.size === at.whole.size;
-	const share = all ? null : at.whole.share(node);
+	const share = all ? undefined : shareIn(node, at.whole);
+	const value = exactText(node.value, node.digits, at.rule.measure);
 	return {
 		name: node.label,
-		value: ` ${exactText(node.value, node.digits, at.rule.measure)}`,
-		share: share === null ? undefined : ` · ${at.rule.percent(share)}`,
+		value: node.open ? ` ≥ ${value}` : ` ${value}`,
+		share: share === undefined ? undefined : ` · ${at.rule.percent(share)}`,
 	};
 }
 
@@ -72,6 +76,8 @@ export type FlowLayout = {
 	folded: GraphNode[];
 	/** Where each stage's labels may run to: the next stage's nodes, or the picture's edge. */
 	ends: number[];
+	/** The middle of the line under the plot that names the links and nodes not drawn; none when everything given is drawn. */
+	foot: number | undefined;
 };
 
 /** How many nodes a stage has room for: the gaps between them take no more than half its height. */
@@ -84,24 +90,31 @@ function scaleOf(order: readonly (readonly GraphNode[])[], height: number): numb
 		const room = height - GAP * (stage.length - 1) - MARK.least * stage.length;
 		return sizes > 0 ? [room / sizes] : [];
 	});
-	const scale = Math.min(...each);
+	const scale = least(each);
 	return Number.isFinite(scale) ? Math.max(0, scale) : 0;
 }
 
 /** The room the last stage's labels take at the right: the widest, a third of the width at most. */
 function labelRoom(last: readonly GraphNode[], at: { rule: FlowRule; whole: Amount; env: Env }) {
-	const widest = Math.max(0, ...last.map((node) => labelWidth(piecesOf(node, at), at.env)));
+	const widest = most(
+		last.map((node) => labelWidth(piecesOf(node, at), at.env)),
+		0,
+	);
 	// Rounded up, so the widest has its room whole however the sums round.
 	return Math.min(Math.ceil(widest + SPACE.value), at.env.width * LABELS);
 }
 
-/** Where a flow's nodes and ribbons go; nothing when it has no room, or nothing to draw. */
+/**
+ * Where a flow's nodes and ribbons go, and the line under them that names the links not drawn,
+ * which takes its room from the plot; nothing when it has no room, or nothing to draw.
+ */
 export function layoutOf(graph: Graph, rule: FlowRule, env: Env): FlowLayout | undefined {
 	const content = contentBox(env, rule.header);
-	const height = content.height - 2 * INSET;
-	const most = mostIn(height);
-	if (graph.stages < 2 || height < LEAST_PLOT || most < 2) return undefined;
-	const fold = foldOf(graph, most, rule.words.holds);
+	const lined = graph.unseen.length + graph.unlinked.length > 0;
+	const height = content.height - 2 * INSET - (lined ? MORE_ROOM : 0);
+	const room = mostIn(height);
+	if (graph.stages < 2 || height < LEAST_PLOT || room < 2) return undefined;
+	const fold = foldOf(graph, room, rule.words.holds);
 	const last = fold.nodes.filter((node) => node.stage === graph.stages - 1);
 	const right = labelRoom(last, { rule, whole: graph.whole, env });
 	const plot = { x: 0, y: content.y + INSET, width: env.width - right, height };
@@ -118,5 +131,6 @@ export function layoutOf(graph: Graph, rule: FlowRule, env: Env): FlowLayout | u
 		ribbons: ribbonsOf(nodes, fold.paths, scale),
 		folded: fold.folded,
 		ends: columns.map((_x, s) => columns[s + 1] ?? env.width),
+		foot: lined ? content.y + content.height - LINE.tick / 2 : undefined,
 	};
 }

@@ -46,8 +46,15 @@ const WIDTHS: Readonly<Record<string, number>> = {
 	"–": 556,
 	"—": 1000,
 	"…": 1000,
-	// A right-to-left mark sets nothing: it only says which way what is beside it reads.
+	// The marks that say which way what is beside them reads set nothing: left to right, right
+	// to left, and those that open and close an isolate around a name (`isolated`).
+	"\u200E": 0,
 	"\u200F": 0,
+	"\u2066": 0,
+	"\u2067": 0,
+	"\u2068": 0,
+	"\u2069": 0,
+	"\u2265": 584,
 	"’": 222,
 	"€": 610,
 	"£": 610,

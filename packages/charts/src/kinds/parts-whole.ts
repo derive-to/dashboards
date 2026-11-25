@@ -5,6 +5,7 @@ import { type Share, shareOf } from "../data/shares";
 import { addUp } from "../data/sum";
 import type { Measure, Value } from "../data/types";
 import type { AllWords } from "../data/words";
+import { isolated } from "../text/bidi";
 import { PALETTE } from "../theme";
 import {
 	type Part,
@@ -93,7 +94,7 @@ function otherOf(
 			? at.words.holds(folded.length)
 			: folded.length === 0
 				? first.part.label
-				: at.words.otherPlus(first.part.label, folded.length);
+				: at.words.otherPlus(isolated(first.part.label), folded.length);
 	const plain = folded.length === 0 && first !== undefined;
 	return {
 		key: first === undefined ? OTHER_KEY : keyOf(first.part),

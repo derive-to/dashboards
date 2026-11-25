@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { type ChartInputError, type FlowData, flowChart, measure, pairKey } from "../src/index";
-import { env, of, sized, stopsOf, texts } from "./helpers";
+import { apart, env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a flow that a law over all data cannot say: the summary's words,
 // what a label and a tooltip say, which colour a node wears, how a stage with too many nodes
-// folds, what is drawn when there is no room or nothing to draw, and each input refused.
+// folds, how the links not drawn are named, what is drawn when there is no room or nothing to
+// draw, and each input refused.
 
 const sessions = measure("Sessions", { whole: true });
 
@@ -21,6 +22,19 @@ const CANCELS: FlowData = {
 		{ from: "start", to: "left", value: 2700 },
 		{ from: "kept", to: "discount", value: 700 },
 		{ from: "kept", to: "pause", value: 600 },
+	],
+};
+
+/** The cancel flow with the host's fixed list of nodes, one of which no session reached this period. */
+const LISTED: FlowData = {
+	links: CANCELS.links,
+	nodes: [
+		{ key: "start", label: "Started cancel" },
+		{ key: "kept", label: "Kept", tone: "good" },
+		{ key: "left", label: "Left", tone: "bad" },
+		{ key: "discount", label: "Discount" },
+		{ key: "pause", label: "Pause" },
+		{ key: "plan", label: "Changed plan" },
 	],
 };
 
@@ -44,6 +58,9 @@ const alone = (data: FlowData, width: number, height: number) => {
 	};
 };
 
+/** A label as drawn: its name set apart from its numbers, so a name in any script cannot move them. */
+const named = (name: string, numbers = "") => `\u2068${name}\u2069${numbers}`;
+
 /** Vitest types its asymmetric matcher as any; toThrow reads the error's name and field. */
 const invalid = (field: string): Pick<ChartInputError, "field" | "name"> =>
 	expect.objectContaining({ name: "ChartInputError", field }) as Pick<
@@ -62,12 +79,71 @@ describe("a flow", () => {
 
 	it("labels each node with its name, its value and its share of the first stage, the one start with no share", () => {
 		expect(texts(scene, "name")).toEqual([
-			"Started cancel 4,000",
-			"Kept 1,300 · 33%",
-			"Left 2,700 · 68%",
-			"Discount 700 · 18%",
-			"Pause 600 · 15%",
+			named("Started cancel", " 4,000"),
+			named("Kept", " 1,300 · 33%"),
+			named("Left", " 2,700 · 68%"),
+			named("Discount", " 700 · 18%"),
+			named("Pause", " 600 · 15%"),
 		]);
+	});
+
+	it("writes a share over ribbons in ink, and past the last stage muted, the value in a value's weight either way", () => {
+		const runs = (key: string) =>
+			of(scene, "name", "text")
+				.find((label) => label.key === key)
+				?.runs?.map((run) => [run.fill, run.weight]);
+		expect(runs("kept")).toEqual([
+			[undefined, undefined],
+			[undefined, 600],
+			["--dd-ink", undefined],
+		]);
+		expect(runs("pause")).toEqual([
+			[undefined, undefined],
+			[undefined, 600],
+			["--dd-muted", undefined],
+		]);
+	});
+
+	it("sets a name in any script apart from its numbers, so they read as one run", () => {
+		const drawn = flowChart(
+			{
+				links: [
+					{ from: "Reason", to: "\u0627\u0644\u0633\u0639\u0631", value: 500 },
+					{ from: "Reason", to: "Japan", value: 300 },
+					{ from: "\u0627\u0644\u0633\u0639\u0631", to: "\u05D7\u05E1\u05E8", value: 200 },
+				],
+			},
+			{ measure: sessions },
+			sized(1200, 320),
+		);
+		expect(texts(drawn, "name")).toEqual([
+			named("Reason", " 800"),
+			named("\u0627\u0644\u0633\u0639\u0631", " 500 · 63%"),
+			named("Japan", " 300 · 38%"),
+			named("\u05D7\u05E1\u05E8", " 200 · 25%"),
+		]);
+	});
+
+	it("writes a node with more out than in by its value alone: its share would be more than the whole", () => {
+		const drawn = flowChart(
+			{
+				links: [
+					{ from: "Visits", to: "Signups", value: 100 },
+					{ from: "Signups", to: "Paid", value: 300 },
+				],
+			},
+			{ measure: sessions },
+			env,
+		);
+		expect(texts(drawn, "name")).toEqual([
+			named("Visits", " 100"),
+			named("Signups", " 300"),
+			named("Paid", " 300"),
+		]);
+		expect(stopsOf(drawn).find((stop) => stop.key === "Paid")?.items).toHaveLength(2);
+		expect(drawn.summary).toBe(
+			"Flow of Sessions, 3 stages, 3 nodes, 2 paths. Starts: Visits, 100. Ends: Paid, 300. Largest path: Signups to Paid, 300.",
+		);
 	});
 
 	it("tells a pointer a node's value, its share of all and of the node it came from", () => {
@@ -150,7 +226,7 @@ describe("a flow", () => {
 				?.items.find((item) => item.key === "value")?.value;
 		expect(valueAt(pairKey("a", "b"))).toBe("9,007,199,254,740,994.25");
 		expect(valueAt("a")).toBe("9,007,199,254,740,994.75");
-		expect(texts(exact, "name")[0]).toBe("a 9,007,199,254,740,994.75");
+		expect(texts(exact, "name")[0]).toBe(named("a", " 9,007,199,254,740,994.75"));
 		expect(exact.summary).toContain("Starts: a, 9,007,199,254,740,994.75.");
 		expect(exact.summary).toContain("Largest path: a to b, 9,007,199,254,740,994.25");
 	});
@@ -213,8 +289,8 @@ describe("a flow", () => {
 
 	it("folds the smallest of a stage with too many nodes into Other, which names how many it holds", () => {
 		const folded = flowChart(MANY, { measure: sessions }, sized(640, 160));
-		expect(texts(folded, "name").filter((text) => text.startsWith("Other"))).toEqual([
-			"Other (10) 5,750 · 61%",
+		expect(texts(folded, "name").filter((text) => text.includes("Other"))).toEqual([
+			named("Other (10)", " 5,750 · 61%"),
 		]);
 		expect(folded.left?.map((thing) => thing.key)).toEqual([
 			"Source 10",
@@ -231,7 +307,7 @@ describe("a flow", () => {
 		expect(folded.summary).toContain("15 nodes, 5 shown, 14 paths");
 	});
 
-	it("adds up two links between one pair, and counts the links it does not draw", () => {
+	it("adds up two links between one pair, and names the links it does not draw under the plot, by why", () => {
 		const drawn = flowChart(
 			{
 				links: [
@@ -245,13 +321,16 @@ describe("a flow", () => {
 			{ measure: sessions },
 			env,
 		);
-		expect(texts(drawn, "name")).toEqual(["a 5", "b 5 · 100%"]);
+		expect(texts(drawn, "name")).toEqual([named("a", " ≥ 5"), named("b", " 5")]);
+		expect(texts(drawn, "more")).toEqual([
+			`No value: ${apart("a to c")}. Not drawn: ${apart("a to d")}, ${apart("a to e")}`,
+		]);
 		expect(drawn.summary).toBe(
-			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, 5. Ends: b, 5, 100%. No value: 1 path. Below zero, not drawn: 1 path. Zero: 1 path.",
+			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, at least 5. Ends: b, 5. No value: a to c. Below zero, not drawn: a to d, −4. Zero: a to e.",
 		);
 	});
 
-	it("counts each link of zero, below zero or with no value by itself, before links between one pair are added up", () => {
+	it("names each link of zero, below zero or with no value by its two nodes and why, before links between one pair are added up", () => {
 		const drawn = flowChart(
 			{
 				links: [
@@ -266,8 +345,101 @@ describe("a flow", () => {
 			env,
 		);
 		expect(drawn.summary).toBe(
-			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, 4. Ends: b, 4, 100%. No value: 1 path. Below zero, not drawn: 1 path. Zero: 2 paths.",
+			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, at least 4. Ends: b, at least 4. No value: a to b. Below zero, not drawn: a to b, −1. Zero: a to b, a to c.",
 		);
+	});
+
+	it("names a link it does not draw by its nodes' names, a node no drawn path reaches too, in the reader's table with why", () => {
+		const drawn = flowChart(
+			{
+				nodes: [
+					{ key: "start", label: "Started" },
+					{ key: "escalated", label: "Escalated" },
+				],
+				links: [
+					{ from: "start", to: "left", value: 2700 },
+					{ from: "start", to: "kept", value: 1300 },
+					{ from: "start", to: "escalated", value: null },
+					{ from: "kept", to: "refund", value: -40 },
+					{ from: "kept", to: "paused", value: 0 },
+					{ from: "kept", to: "discount", value: 700 },
+				],
+			},
+			{ measure: sessions },
+			env,
+		);
+		expect(texts(drawn, "more")).toEqual([
+			`No value: ${apart("Started to Escalated")}. Not drawn: ${apart("kept to paused")}, ${apart("kept to refund")}`,
+		]);
+		expect(drawn.summary).toBe(
+			"Flow of Sessions, 3 stages, 4 nodes, 6 paths. Starts: Started, at least 4,000. Ends: left, 2,700; discount, 700. Largest path: Started to left, 2,700. No value: Started to Escalated. Below zero, not drawn: kept to refund, −40. Zero: kept to paused.",
+		);
+		expect(drawn.hover?.unseen).toEqual([
+			{
+				key: expect.any(String) as string,
+				title: "kept to paused",
+				items: [
+					{ key: "value", value: "0" },
+					{ key: "share", value: "0%" },
+				],
+			},
+			{
+				key: expect.any(String) as string,
+				title: "kept to refund",
+				items: [
+					{ key: "value", value: "−40" },
+					{ key: "share", value: "below zero, not drawn" },
+				],
+			},
+			{
+				key: expect.any(String) as string,
+				title: "Started to Escalated",
+				items: [{ key: "share", value: "no value" }],
+			},
+		]);
+		expect(drawn.hover?.columns).toEqual([
+			{ key: "value", label: "Sessions" },
+			{ key: "share", label: "Share of all" },
+			{ key: "source", label: "Share of source" },
+		]);
+	});
+
+	it("writes a node a path with no value leaves as at least its known paths, with no share of it, and the shares it is not part of", () => {
+		const drawn = flowChart(
+			{ ...CANCELS, links: [...CANCELS.links, { from: "kept", to: "plan", value: null }] },
+			{ measure: sessions },
+			env,
+		);
+		expect(texts(drawn, "name")).toEqual([
+			named("Started cancel", " 4,000"),
+			named("Kept", " ≥ 1,300"),
+			named("Left", " 2,700 · 68%"),
+			named("Discount", " 700 · 18%"),
+			named("Pause", " 600 · 15%"),
+		]);
+		const items = (key: string) => stopsOf(drawn).find((stop) => stop.key === key)?.items;
+		expect(items("kept")).toMatchObject([{ key: "value", value: "at least 1,300" }]);
+		expect(items("kept")).toHaveLength(1);
+		// What came from Kept is a share of a whole that is only known to be at least its value.
+		expect(items("discount")).toHaveLength(2);
+		expect(items(pairKey("kept", "pause"))).toHaveLength(1);
+		expect(items(pairKey("start", "kept"))).toMatchObject([
+			{ key: "value", value: "1,300" },
+			{ key: "source", value: "33%" },
+		]);
+		expect(drawn.summary).toBe(
+			"Flow of Sessions, 3 stages, 5 nodes, 5 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 68%; Discount, 700, 18%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 68% of all. No value: Kept to plan.",
+		);
+	});
+
+	it("draws a flow of more paths than a call takes as arguments", () => {
+		const links = Array.from({ length: 130_000 }, (_v, i) => ({
+			from: `Source ${String(i)}`,
+			to: "End",
+			value: 1 + (i % 7),
+		}));
+		const drawn = flowChart({ links }, { measure: sessions }, env);
+		expect(drawn.summary).toContain("2 stages, 130,001 nodes, 11 shown, 130,000 paths");
 	});
 
 	it.each([
@@ -278,7 +450,7 @@ describe("a flow", () => {
 			640,
 			320,
 			["Every value is missing"],
-			"Flow of Sessions, 1 path. No value: 1 path.",
+			"Flow of Sessions, 1 path. No value: a to b.",
 		],
 		[
 			"no link above zero",
@@ -286,7 +458,7 @@ describe("a flow", () => {
 			640,
 			320,
 			["No value above zero"],
-			"Flow of Sessions, 1 path. Zero: 1 path.",
+			"Flow of Sessions, 1 path. Zero: a to b.",
 		],
 		[
 			"too little room",
@@ -307,6 +479,34 @@ describe("a flow", () => {
 			});
 		},
 	);
+
+	it("shows a misspelt node key: the node drawn under its own key, and the name given named under the plot as having no paths", () => {
+		const drawn = flowChart(
+			{
+				links: [{ from: "start", to: "kept", value: 5 }],
+				nodes: [{ key: "kpet", label: "Kept", tone: "good" }],
+			},
+			{ measure: sessions },
+			env,
+		);
+		expect(texts(drawn, "name")).toEqual([named("start", " 5"), named("kept", " 5 · 100%")]);
+		expect(texts(drawn, "more")).toEqual([`No paths: ${apart("Kept")}`]);
+		expect(drawn.summary).toBe(
+			"Flow of Sessions, 2 stages, 2 nodes, 1 path. Starts: start, 5. Ends: kept, 5, 100%. No paths: Kept.",
+		);
+	});
+
+	it("draws a flow whose host lists a node no link has, and names that node under the plot, in the summary and in its table", () => {
+		const drawn = flowChart(LISTED, { measure: sessions }, env);
+		expect(texts(drawn, "name")).toHaveLength(5);
+		expect(texts(drawn, "more")).toEqual([`No paths: ${apart("Changed plan")}`]);
+		expect(drawn.summary).toContain(
+			"Largest path: Started cancel to Left, 2,700, 68% of all. No paths: Changed plan.",
+		);
+		expect(drawn.hover?.unseen).toEqual([
+			{ key: "plan", title: "Changed plan", items: [{ key: "share", value: "no paths" }] },
+		]);
+	});
 
 	it.each([
 		["a link to itself", { links: [{ from: "a", to: "a", value: 1 }] }, {}, "links[0]"],

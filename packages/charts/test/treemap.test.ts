@@ -7,7 +7,7 @@ import {
 	type TreemapRow,
 	treemapChart,
 } from "../src/index";
-import { env, of, sized, stopsOf, texts } from "./helpers";
+import { apart, env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a treemap that a law over all data cannot say: the exact words of
 // its summary, what a pointer finds on a cell and on Other, the tiers of a cell's words, the
@@ -58,13 +58,13 @@ describe("a treemap's words", () => {
 		expect(otherStop(slivers)).toBeUndefined();
 		expect(stopsOf(slivers).map((stop) => stop.title)).toContain("Hard to set up");
 		expect(texts(slivers, "more")).toEqual([
-			"No value, not in the shares: Not asked. Not drawn: Tail 1, Tail 2, Tail 3, Tail 4, Tail 5, Tail 6, Tail 7, Tail 8, 6 more",
+			`No value, not in the shares: ${apart("Not asked")}. Not drawn: ${Array.from({ length: 8 }, (_v, i) => apart(`Tail ${String(i + 1)}`)).join(", ")}, 6 more`,
 		]);
 	});
 
 	it("names every row with no area in one line under the plot, and every row with no cell of its own in the scene", () => {
 		expect(texts(scene, "more")).toEqual([
-			"No value, not in the shares: Not asked. Not drawn: Refunded, Unsure",
+			`No value, not in the shares: ${apart("Not asked")}. Not drawn: ${apart("Refunded")}, ${apart("Unsure")}`,
 		]);
 		expect(scene.left?.map((one) => one.label)).toEqual([
 			...Array.from({ length: 12 }, (_v, i) => `Tail ${String(i + 1)}`),
@@ -169,7 +169,7 @@ describe("a treemap's cells", () => {
 		};
 		const german = treemapChart(MIXED, { measure: answers }, { ...env, words });
 		expect(texts(german, "more")).toEqual([
-			"Ohne Wert: Not asked. Nicht gezeichnet: Refunded, Unsure",
+			`Ohne Wert: ${apart("Not asked")}. Nicht gezeichnet: ${apart("Refunded")}, ${apart("Unsure")}`,
 		]);
 		expect(stopsOf(german)[0]?.items[1]?.label).toBe("Anteil an denen mit Wert");
 	});
@@ -264,7 +264,7 @@ describe("a treemap's Other", () => {
 		const scene = treemapChart([...limited, ...tailed(3).slice(5, 17)], { measure: answers }, env);
 		const other = otherStop(scene);
 		expect(stopsOf(scene).filter((stop) => stop.items[0]?.color === "--dd-other")).toHaveLength(1);
-		expect(other?.title).toBe("Other +12");
+		expect(other?.title).toBe(`${apart("Other")} +12`);
 		expect(other?.key).toBe("Other");
 		expect(other?.items.slice(0, 2).map((item) => item.value)).toEqual(["736", "21%"]);
 	});
@@ -278,7 +278,7 @@ describe("a treemap's Other", () => {
 			{ measure: answers },
 			env,
 		);
-		const apart = treemapChart(
+		const unflagged = treemapChart(
 			[
 				...limited.filter((row) => row.label !== "Other"),
 				{ label: "Other", value: 700, other: false },
@@ -287,7 +287,7 @@ describe("a treemap's Other", () => {
 			env,
 		);
 		expect(otherStop(flagged)?.title).toBe("Rest");
-		expect(otherStop(apart)).toBeUndefined();
+		expect(otherStop(unflagged)).toBeUndefined();
 	});
 });
 

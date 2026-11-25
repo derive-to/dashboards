@@ -1,23 +1,11 @@
 import { ChartInputError } from "../data/input-error";
 
-// What is wrong with a flow beyond its shape, which the shared input check refuses first: two
-// nodes that name one key, and a link from a node to itself or links that run round in a loop,
-// which have no stage to stand in and so are refused by the link that closes the loop. Values
-// are checked as they are read (`drawable`), where their path is.
-
-/** Refuses nodes of which two share a key: a link names its ends by key, so a key names one node. */
-export function refuseTwins(nodes: readonly { key: string }[] = []): void {
-	const first = new Map<string, number>();
-	for (const [i, { key }] of nodes.entries()) {
-		const before = first.get(key);
-		if (before !== undefined)
-			throw new ChartInputError(
-				`nodes[${String(i)}].key`,
-				`Expected a key no other node has; nodes[${String(before)}] has "${key}".`,
-			);
-		first.set(key, i);
-	}
-}
+// What is wrong with a flow beyond its shape, which the shared input check refuses first (two
+// nodes that name one key are refused by the shared check, `refuseTwins`): a link from a node to
+// itself or links that run round in a loop, which have no stage to stand in and so are refused
+// by the link that closes the loop. Values are checked as they are read (`drawable`), where
+// their path is. A node the host names that no link has is not refused: a fixed list of nodes
+// names some a period has no rows for, and the chart names it as having no paths.
 
 /** A link's two ends, by key. */
 type Ends = { from: string; to: string };

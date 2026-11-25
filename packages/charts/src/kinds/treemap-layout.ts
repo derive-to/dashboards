@@ -6,6 +6,7 @@ import type { AllWords } from "../data/words";
 import { contentBox } from "../layout/frame";
 import { MORE_ROOM } from "../marks/more";
 import type { Box } from "../scene/types";
+import { isolated } from "../text/bidi";
 import { LINE, MARK } from "../theme";
 import { type Part, type Parted, textOf, undrawable } from "./treemap-data";
 import { squarify } from "./treemap-squarify";
@@ -213,7 +214,7 @@ function otherCell(rest: readonly Part[], at: { box: Box; laid: Laid; rule: Tree
 	return {
 		...named,
 		key: keyOf(host),
-		label: held.length === 0 ? host.label : words.otherPlus(host.label, held.length),
+		label: held.length === 0 ? host.label : words.otherPlus(isolated(host.label), held.length),
 		text: held.length === 0 ? textOf(host, value, measure) : text,
 	};
 }

@@ -1,3 +1,4 @@
+import { most } from "../data/range";
 import { dodge } from "../layout/dodge";
 import { byText } from "./flow-check";
 import type { GraphNode, SizedPath } from "./flow-graph";
@@ -76,7 +77,7 @@ function laterStage(
 		return weight > 0 ? pull / weight : frame.top + frame.height / 2;
 	});
 	// Other stays last: it wants no higher place than any node of its stage.
-	const lowest = Math.max(...wanted);
+	const lowest = most(wanted);
 	const heights = stage.map((node) => heightOf(node, frame));
 	const centres = dodge(
 		stage.map((node, i) => ({

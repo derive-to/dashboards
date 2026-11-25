@@ -82,6 +82,13 @@ export const GERMAN: Words = {
 	notInShares: (named, more) =>
 		`Kein Wert, nicht in den Anteilen: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
 	tooSmall: "zu klein zum Zeichnen",
+	atLeast: (value) => `mindestens ${value}`,
+	noValues: (named, more) =>
+		`Ohne Wert: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	unvalued: "kein Wert",
+	noPaths: (named, more) =>
+		`Ohne Pfad: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	pathless: "ohne Pfad",
 	funnel: {
 		continues: (percent) => `${percent} gehen weiter`,
 		largestDrop: "größter Verlust",

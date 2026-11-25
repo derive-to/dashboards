@@ -8,7 +8,8 @@ import type { Graph, GraphNode, SizedPath } from "./flow-graph";
 // node, Other, which says how many it holds. Their paths become Other's: what flowed into each
 // flows into Other, and what flowed out of each flows out of Other, so every path given is still
 // drawn, in a ribbon it shares. Other stands in the stage of the nodes it holds, so the paths
-// still run left to right.
+// still run left to right. Other, and a ribbon it shares, is known only to be at least its value
+// when a node or path it holds is.
 
 /** The graph with some stages folded, and the nodes folded away. */
 export type Folded = { nodes: GraphNode[]; paths: SizedPath[]; folded: GraphNode[] };
@@ -47,7 +48,8 @@ function pathsThrough(paths: readonly SizedPath[], moved: ReadonlyMap<string, st
 	return [...pairs.entries()]
 		.map(([key, { from, to, list }]) => {
 			const { value, digits, seen } = readingOf(list);
-			return { key, from, to, value, digits, seen, size: addUp(list, (path) => path.size) };
+			const open = list.some((path) => path.open);
+			return { key, from, to, value, digits, seen, open, size: addUp(list, (path) => path.size) };
 		})
 		.toSorted((a, b) => byText(a.from, b.from) || byText(a.to, b.to));
 }
@@ -78,6 +80,7 @@ function otherOf(key: string, held: Held, paths: readonly SizedPath[]) {
 		stage: held.stage,
 		listed: Number.POSITIVE_INFINITY,
 		holds: held.nodes.length,
+		open: held.nodes.some((node) => node.open),
 	};
 }
 

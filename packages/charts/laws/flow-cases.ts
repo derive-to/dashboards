@@ -44,12 +44,20 @@ function linkOf(pick: Pick, sizes: readonly number[]) {
 	};
 }
 
-/** The host's list of nodes, when it gives one: a name for each node a link names, and now and then an outcome. */
+/**
+ * The host's list of nodes, when it gives one: a name for each node a link names, now and then
+ * an outcome, and now and then a node no link names, as a fixed list a period has no rows for.
+ */
 function nodesOf(
 	links: readonly { from: string; to: string }[],
-	given: { labels: readonly string[]; tones: readonly (FlowNode["tone"] | undefined)[] },
+	given: {
+		labels: readonly string[];
+		tones: readonly (FlowNode["tone"] | undefined)[];
+		spare: number;
+	},
 ): FlowNode[] {
-	const keys = [...new Set(links.flatMap((link) => [link.from, link.to]))];
+	const spare = Array.from({ length: given.spare }, (_v, i) => `spare.${String(i)}`);
+	const keys = [...new Set(links.flatMap((link) => [link.from, link.to])), ...spare];
 	return keys.map((key, i) => {
 		const tone = given.tones[i % given.tones.length];
 		return {
@@ -66,6 +74,7 @@ const shapes = (value: fc.Arbitrary<number | null>, sizes: fc.Arbitrary<number>)
 		sizes: fc.array(sizes, { minLength: 2, maxLength: 5 }),
 		picks: fc.array(linkPick(value), { maxLength: 40 }),
 		listed: fc.boolean(),
+		spare: fc.nat({ max: 2 }),
 		labels: fc.array(names, { minLength: 1, maxLength: 8 }),
 		tones: fc.array(
 			fc.constantFrom(undefined, "good" as const, "bad" as const, "neutral" as const),
@@ -81,6 +90,7 @@ function flowOf(shape: {
 	sizes: readonly number[];
 	picks: readonly Pick[];
 	listed: boolean;
+	spare: number;
 	labels: readonly string[];
 	tones: readonly (FlowNode["tone"] | undefined)[];
 }): FlowData<Value> {
@@ -96,6 +106,44 @@ export const plainFlows = shapes(
 	fc.integer({ min: 1, max: 100_000 }),
 	fc.integer({ min: 1, max: 5 }),
 ).map((shape) => flowOf(shape));
+
+/**
+ * A name in any script: letters read left to right and right to left, digits, spaces, and the
+ * marks that set which way a text reads, open and close isolates among them.
+ */
+const scriptNames = fc.string({
+	unit: fc.constantFrom(
+		"a",
+		"Z",
+		"7",
+		" ",
+		"\u0628",
+		"\u0633",
+		"\u05E2",
+		"\u05E9",
+		"\u200E",
+		"\u200F",
+		"\u202B",
+		"\u202E",
+		"\u2066",
+		"\u2067",
+		"\u2068",
+		"\u2069",
+	),
+	minLength: 1,
+	maxLength: 12,
+});
+
+/** A plain flow whose every node is named by the host, in any script. */
+export const scriptFlows = fc
+	.record({ flow: plainFlows, labels: fc.array(scriptNames, { minLength: 1, maxLength: 8 }) })
+	.map(({ flow, labels }) => {
+		const keys = [...new Set(flow.links.flatMap((link) => [link.from, link.to]))];
+		return {
+			links: flow.links,
+			nodes: keys.map((key, i) => ({ key, label: labels[i % labels.length] ?? key })),
+		};
+	});
 
 /** The flow with every value that is not finite taken as missing. */
 export const settledFlow = (flow: FlowData<Value>): FlowData<Value> => ({

@@ -1,8 +1,18 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type Env, type FlowData, flowChart, type Value } from "../src/index";
-import { anyDrawn, envs, flowsGiven, looks, plainFlows, settledFlow, spacious } from "./flow-cases";
+import {
+	anyDrawn,
+	envs,
+	flowsGiven,
+	looks,
+	plainFlows,
+	scriptFlows,
+	settledFlow,
+	spacious,
+} from "./flow-cases";
 import { crowded, offOneScale, owedOf, unaccounted, unstacked } from "./flow-links";
+import { notAtLeast, overWhole, unisolated, unnamed } from "./flow-said";
 import { sourcesOverlapping } from "./flow-sources";
 import { type Drawn, sceneLaws } from "./scene-laws";
 
@@ -12,9 +22,12 @@ import { type Drawn, sceneLaws } from "./scene-laws";
  * pair, any palette place, by branch or not. Its own laws: every ribbon is as thick as its value
  * and every bar as tall as its node's throughput, on one scale; at every node the ribbons of
  * each side stack inside its bar, none over another; the bars of a stage never overlap and lie
- * inside the plot; every link given is drawn, folded into Other, or counted as not drawn;
- * a node's share of its sources is said only of sources none of which is upstream of another;
- * and the picture is the same whatever order the links are given in.
+ * inside the plot; every link given is drawn, folded into Other, or named as not drawn, in the
+ * reader's table with why; a node a link with no value enters or leaves, and a path with such a
+ * link, is written as at least its value, with no share; no share is more than its whole; a
+ * node's share of its sources is said only of sources none of which is upstream of another; a
+ * label's numbers are set apart from its name, whatever script the name is in; and the picture
+ * is the same whatever order the links are given in.
  */
 type Given = {
 	flow: FlowData<Value>;
@@ -32,6 +45,7 @@ const chart = ({ flow, env, look }: Given) =>
 const flows = fc.record({ flow: flowsGiven, env: envs, look: looks });
 const roomy = fc.record({ flow: flowsGiven, env: spacious, look: looks });
 const plain = fc.record({ flow: plainFlows, env: spacious, look: looks });
+const scripts = fc.record({ flow: scriptFlows, env: spacious, look: looks });
 
 /** A flow with its links in another order. */
 const reordered = flows.chain((given) =>
@@ -79,10 +93,36 @@ describe("a flow", () => {
 		);
 	});
 
-	it("draws every link given, folds it into Other, or counts it as not drawn", () => {
+	it("draws every link given, folds it into Other, or names it as not drawn, by why", () => {
 		fc.assert(
 			fc.property(roomy, (given) => {
-				expect(unaccounted(chart(given), owedOf(settledFlow(given.flow)))).toEqual([]);
+				const scene = chart(given);
+				expect(unaccounted(scene, owedOf(settledFlow(given.flow)))).toEqual([]);
+				expect(unnamed(scene, given.flow)).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes a node or path a link with no value enters or leaves as at least its value, with no share", () => {
+		fc.assert(
+			fc.property(roomy, (given) => {
+				expect(notAtLeast(chart(given), given.flow)).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes a node's share only when it is at most its whole", () => {
+		fc.assert(
+			fc.property(roomy, (given) => {
+				expect(overWhole(chart(given))).toEqual([]);
+			}),
+		);
+	});
+
+	it("sets a label's numbers apart from its name, one run, whatever script the name is in", () => {
+		fc.assert(
+			fc.property(scripts, (given) => {
+				expect(unisolated(chart(given))).toEqual([]);
 			}),
 		);
 	});

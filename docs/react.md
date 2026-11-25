@@ -1090,7 +1090,11 @@ by `flowChart` (bars joined by ribbons); and every point of a spread as its own 
 values are close and in a row per group, by `swarmChart`. Each says what it left out and why,
 and, given no rows or no value to draw, says why where it would be. In the parts chart, the
 treemap and the stack, a missing value has no mark and is named; shares and totals are of the
-values given, and the chart says so. A share is worked out from the digits a reader reads,
+values given, and the chart says so. In a flow, a link with no value has no ribbon and is named
+under the plot; a node it enters or leaves is written as at least what its other links add up
+to ("≥ 1,300", in words "at least 1,300"), and no share is written of that node or of a whole it
+is part of, since that share is not known. A node's name is set apart from its numbers, so a
+name read right to left does not reorder them. A share is worked out from the digits a reader reads,
 added and divided exactly ($4.02 of $10.72 is 38%, as 9 of 24 is), and one under a hundredth of a
 percent reads "<0.01%"; a total of decimal text is added exactly. The Other a chart makes has one
 key however many parts it holds, and a summary names the first four of a long list and counts
@@ -1099,6 +1103,7 @@ given no key is known by its label). Their data, one example each:
 
 ```tsx
 import {
+	type FlowData,
 	flowChart,
 	measure,
 	partsChart,
@@ -1137,7 +1142,10 @@ renderSvg(stackChart(stack, { measure: measure("Sessions"), arrange: "share" }, 
 
 // A flow: links from one node to another by key, and the nodes a host names or gives an
 // outcome. A node no entry of `nodes` names is drawn under its key, so list only the nodes you
-// rename or tone.
+// rename or tone. An entry whose key no link has (a stage with no rows this period, or a
+// misspelt key) is not drawn, and is named under the chart as having no paths.
+// `satisfies FlowData` keeps each tone the word it is, where a plain object would widen it to
+// any string.
 const flow = {
 	links: [
 		{ from: "started", to: "kept", value: 1300 },
@@ -1149,7 +1157,7 @@ const flow = {
 		{ key: "kept", label: "Kept", tone: "good" },
 		{ key: "left", label: "Left", tone: "bad" },
 	],
-};
+} satisfies FlowData;
 renderSvg(flowChart(flow, { measure: measure("Sessions") }, env));
 
 // A swarm: points, each a label (and a key), a value, and a group and a size when it has them.
@@ -1178,7 +1186,10 @@ The five add: `other` (Other's name, and the name a host's own Other row is know
 value below zero, which has no length in a whole), `notDrawn` (the line naming what has no
 mark), the line a chart that draws nothing writes where it would be (`noRows`, `everyMissing`,
 `noneAbove`, `notWhole`), the words for shares of the values given (`shareOfValued`, `ofValued`
-"62% of those with a value", `unshared`, `notInShares`), `tooSmall`, and three groups: `flow`
+"62% of those with a value", `unshared`, `notInShares`), `tooSmall`, a flow's `atLeast` ("at
+least 1,300", a node that a link with no value enters or leaves), `noValues` and `unvalued` (its
+links with no value), and `noPaths` and `pathless` (its listed nodes no link has), and three
+groups: `flow`
 (`link`, `ofAll`, `ofSource`), `parts` (`noValue`) and `swarm` (`median`, `dashed`,
 `ungrouped`, `group`, `noValue`, `unit`, `perDot`, `fewer`, `handful`). Each is optional in a
 table written before them. The summaries stay English.

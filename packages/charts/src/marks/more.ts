@@ -2,6 +2,7 @@ import { keyOf, type Named } from "../data/rows";
 import type { Env } from "../data/types";
 import { wordsOf } from "../data/words";
 import type { HoverColumn, SceneNode, UnseenRow } from "../scene/types";
+import { isolated } from "../text/bidi";
 import { fitted } from "../text/measure";
 import { LINE, TEXT } from "../theme";
 
@@ -47,7 +48,9 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
 
 /**
  * The words that name what was left out in a width: as many by name as fit there, the rest
- * counted; the first alone, cut, when even that does not fit. That is the most names whose
+ * counted; the first alone, cut, when even that does not fit. Each name is set apart from the
+ * words and the count beside it (`isolated`), so a name read right to left cannot pull the
+ * count into its own order. That is the most names whose
  * line fits, found by doubling from one name and then halving, rather than by trying every
  * count: a chart of thousands of rows measures a few dozen short lines, not thousands of long
  * ones.
@@ -68,7 +71,7 @@ function leftText(
 	left: readonly HoverColumn[],
 	at: { width: number; env: Env; says?: Says },
 ): string {
-	const labels = left.map((thing) => thing.label);
+	const labels = left.map((thing) => isolated(thing.label));
 	const notShown = at.says ?? wordsOf(at.env).notShown;
 	const said = (named: number) => notShown(labels.slice(0, named), labels.length - named);
 	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;

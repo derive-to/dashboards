@@ -1,5 +1,5 @@
 import { type FlowData, pairKey, type Scene, type Value } from "../src/index";
-import { noValueSaid, of } from "./scene";
+import { of } from "./scene";
 import { offScale, runsOf } from "./scene-data";
 
 // How a law reads a flow: what the data owes (each pair of nodes' links added up, each node's
@@ -174,16 +174,18 @@ export function crowded(scene: Scene): string[] {
 	return [...outside, ...overlapping].map((bar) => `${String(bar.key)} at ${String(bar.y)}`);
 }
 
-/** How many links a summary says were of a kind: 2 for "Zero: 2 paths."; none when it does not say. */
-function countSaid(summary: string, what: string): number {
-	const said = new RegExp(`${what}: (?<count>[\\d,]+) paths?\\.`, "u").exec(summary);
-	return Number((said?.groups?.count ?? "0").replaceAll(",", ""));
-}
+/** The sentence of a summary that names the links not drawn for each reason. */
+const SAID = {
+	missing: /(?:^|\. )No value: /u,
+	below: /(?:^|\. )Below zero, not drawn: /u,
+	zero: /(?:^|\. )Zero: /u,
+};
 
 /**
  * Every link given that is neither drawn, nor in a ribbon of the Other its end folded into (an
- * end named in `scene.left`), nor counted as not drawn: each pair owed a ribbon, and the
- * summary's counts of links with no value, below zero and of zero held to the law's own.
+ * end named in `scene.left`), nor named as not drawn: each pair owed a ribbon, and a sentence
+ * of the summary for each reason a link has nothing to draw, there exactly when the law's own
+ * count of it is not none.
  */
 export function unaccounted(scene: Scene, owed: Owed): string[] {
 	const drawn = new Set(ribbonsIn(scene).map((r) => r.key));
@@ -191,14 +193,8 @@ export function unaccounted(scene: Scene, owed: Owed): string[] {
 	const lost = [...owed.pairs.entries()]
 		.filter(([key, p]) => !drawn.has(key) && !folded.has(p.from) && !folded.has(p.to))
 		.map(([, p]) => `${p.from} to ${p.to} is not drawn`);
-	const said = {
-		missing: noValueSaid(scene.summary, "path"),
-		below: countSaid(scene.summary, "Below zero, not drawn"),
-		zero: countSaid(scene.summary, "Zero"),
-	};
-	const wrong = (["missing", "below", "zero"] as const).filter((why) => said[why] !== owed[why]);
-	return [
-		...lost,
-		...wrong.map((why) => `says ${String(said[why])} ${why}, not ${String(owed[why])}`),
-	];
+	const wrong = (["missing", "below", "zero"] as const).filter(
+		(why) => SAID[why].test(scene.summary) !== owed[why] > 0,
+	);
+	return [...lost, ...wrong.map((why) => `says ${why} wrongly: ${scene.summary}`)];
 }

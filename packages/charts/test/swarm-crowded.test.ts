@@ -188,6 +188,6 @@ describe("a crowded swarm draws", () => {
 		}));
 		const scene = swarmChart(points, { measure: score }, sized(400, 200));
 		expect(scene.left?.length).toBeGreaterThan(0);
-		expect(texts(scene, "more")[0]).toMatch(/^Not shown: Team/u);
+		expect(texts(scene, "more")[0]).toMatch(/^Not shown: \u2068Team/u);
 	});
 });
