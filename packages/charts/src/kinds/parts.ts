@@ -20,12 +20,15 @@ import { columnsOf, describeParts, stopOf, unseenRows } from "./parts-words";
 // collide slide apart along the line and are tied to their segments by thin leaders, then a
 // second line takes the ones that moved, then the smallest parts lose their label and are named
 // in rows under the bar. With no room over the bar, the bar stands alone with a row per part
-// under it. Past the palette's colours, or too thin for a pointer to find, the smallest parts
-// fold into Other, which says how many it holds. A part with no value has no segment, nor does
-// one below zero (it has no length in a whole): each is named in the rows, the reader's table
-// and the summary, and the shares, of the parts with a value, are said to leave out one with
-// none. Given no rows, or a measure that does not add up (it has no whole), it draws no bar
-// and says why where the bar would be.
+// under it. Every segment is named, over it or in its row: with no room for that, the chart
+// draws no colour and says it is too small to draw. Past the palette's colours the smallest
+// parts fold into Other, which says how many it holds, and so do parts too thin for a pointer
+// to find when two or more are; a lone one keeps its segment, found in a band wide enough to
+// find. A part with no value has no segment, nor does one below zero (it has no length in a
+// whole): each is named in the rows (by why, on the line under them, when they have no room),
+// the reader's table and the summary, and the shares, of the parts drawn, are said to leave it
+// out. Given no rows, or a measure that does not add up (it has no whole), it draws no bar and
+// says why where the bar would be.
 
 /** A part of a whole as a host gives it: its value a number, decimal text, or null. */
 export type PartRow<V extends ValueIn = ValueIn> = Given<V>;
@@ -67,7 +70,8 @@ export function partsChart(rows: readonly PartRow[], options: PartsOptions, env:
 	const summary = describeParts(parts, { ...says, adds, whole });
 	if (parts.length === 0) return bare(env, options, summary, words.noRows);
 	if (!adds) return bare(env, options, summary, words.notWhole);
-	if (!layout.roomy) return bare(env, options, summary);
+	// With no room for the bar and a way to name every part it would draw, it says it is too small.
+	if (!layout.roomy) return bare(env, options, summary, words.noRoom);
 	const tones = paintsOf(whole.slices.map((s) => s.tint));
 	const paints = new Map(whole.slices.map((slice, i) => [slice, paintAt(tones, i)]));
 	const at: PartsAt = { ...says, layout, whole, paints, env };

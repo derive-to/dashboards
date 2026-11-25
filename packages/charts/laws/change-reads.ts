@@ -61,11 +61,25 @@ const EN = numberWriters()("en-US");
 /** The least share written as a number: a smaller one above zero reads "<0.01%". */
 const LEAST_SHARE = 1e-4;
 
-/** A share as a reader reads it: a percent by core's one writer, and under a hundredth of a percent as under it. */
-export const percentRead = (share: number): string =>
-	share > 0 && share < LEAST_SHARE
-		? "<0.01%"
-		: EN.text(share, { format: "percent", fraction: true });
+/** A share to some places, as a percent. */
+const placed = (share: number, places: number) =>
+	EN.styled(
+		{ style: "percent", minimumFractionDigits: places, maximumFractionDigits: places },
+		share,
+	);
+
+/**
+ * A share as a reader reads it: a percent by core's one writer, under a hundredth of a percent
+ * as under it, and within a hundredth of a percent of the whole as over what is left; a share
+ * under the whole that the writer writes as the whole, to as many places as tell it apart.
+ */
+export function percentRead(share: number): string {
+	if (share > 0 && share < LEAST_SHARE) return "<0.01%";
+	if (share < 1 && share > 1 - LEAST_SHARE) return ">99.99%";
+	const written = EN.text(share, { format: "percent", fraction: true });
+	if (!(share > 0 && share < 1) || written !== "100%") return written;
+	return placed(share, 1) === "100.0%" ? placed(share, 2) : placed(share, 1);
+}
 
 /** Each time a text says a change was better or worse, in the order it says them. */
 export const worthsIn = (text: string) =>

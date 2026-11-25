@@ -20,10 +20,11 @@ import { stopsOf } from "./scene";
  * zero add up to, in exact decimals, rounded once), or none at all when those add up to nothing.
  * Values come in whole cents, as money does: as numbers, as a driver's decimal text, and now and
  * then so large that their sum is past what a number holds, and the share must not change. And
- * a whole with a part that has no value never writes a share as if it were of the total: the
- * parts chart, the treemap and the stack say it is of the parts with a value, at every stop and
- * in the summary, and a flow writes none, since its start is known only to be at least what its
- * links with a value add up to.
+ * a whole with a part that has no value, or one below zero, never writes a share as if it were
+ * of the total: the parts chart, the treemap and the stack say it is of the parts with a value,
+ * or of those above zero, at every stop and in the summary, and a flow writes none of a start a
+ * link with no value leaves, since it is known only to be at least what its links with a value
+ * add up to.
  */
 
 /** Values for some parts, in whole cents: everyday, zero, below zero, missing. */
@@ -74,10 +75,29 @@ function exactShare(part: bigint, whole: bigint): string {
 	return `${digits.slice(0, -PLACES)}.${digits.slice(-PLACES)}${more}`;
 }
 
-/** How a share is written from its exact digits: as under a hundredth of a percent, or by the percent writer, rounded once. */
+/**
+ * How a share is written from its exact digits: as under a hundredth of a percent, or over all
+ * but that; else by the percent writer, rounded once, unless that reads as the whole for a part
+ * that is not, when it is written to as many places as tell it apart.
+ */
 const percentOf = measure("", { percent: true, locale: "en-US" });
-const shareText = (part: bigint, whole: bigint) =>
-	part > 0n && part * 10_000n < whole ? "<0.01%" : percentOf.exact?.(exactShare(part, whole));
+const placesOf = (places: number) =>
+	new Intl.NumberFormat("en-US", {
+		style: "percent",
+		minimumFractionDigits: places,
+		maximumFractionDigits: places,
+		roundingMode: "halfExpand",
+	});
+function shareText(part: bigint, whole: bigint): string | undefined {
+	if (part > 0n && part * 10_000n < whole) return "<0.01%";
+	if (part < whole && part * 10_000n > whole * 9999n) return ">99.99%";
+	const exact = exactShare(part, whole) as `${number}`;
+	const written = percentOf.exact?.(exact);
+	if (part === whole || written !== "100%") return written;
+	return [1, 2]
+		.map((places) => placesOf(places).format(exact))
+		.find((one) => !one.startsWith("100"));
+}
 
 /** The share a reader works out of each part, by key: the cents added up and divided exactly. */
 function byHand(cents: readonly (number | null)[]): Map<string, string | undefined> {
@@ -127,36 +147,47 @@ const ownStops = (scene: Scene) =>
 		share: stop.items.find((item) => item.key === "share")?.value,
 	}));
 
-/** What a stack writes after a share in a row with a part that has no value. */
-const OF_VALUED = " of those with a value";
+/** What a stack writes after a share in a row with a part that has no value, or one below zero. */
+const OF_SOME = / of those (?:with a value|above zero)$/u;
 
 /** The share a stack's row writes beside each part's value, none for a value below zero. */
 const stackItems = (scene: Scene, below: string) =>
 	stopsOf(scene).flatMap((stop) =>
 		stop.items
 			.filter((item) => item.aside !== below)
-			.map((item) => ({ key: item.key, share: item.aside?.replace(OF_VALUED, "") })),
+			.map((item) => ({ key: item.key, share: item.aside?.replace(OF_SOME, "") })),
 	);
 
-/** The label a share at a stop of its own is written under when a part of its whole has no value. */
-const SHARE_OF_VALUED = "Share of those with a value";
+/**
+ * What a share is said to be of, by the parts of its whole that are not in it: a part below
+ * zero makes it of those above zero; else one with no value, of those with one.
+ */
+const qualifiedOf = (cents: readonly (number | null)[]) =>
+	cents.some((c) => c !== null && c < 0)
+		? { label: "Share of those above zero", after: " of those above zero" }
+		: { label: "Share of those with a value", after: " of those with a value" };
 
 /**
- * Every share a chart of a whole writes, with a part that has no value, that does not say it
- * is of the parts with a value: a stop's share not so labelled, a stack's share with no word
- * after it, and a summary that writes a share and does not say what is left out of them.
+ * Every share a chart of a whole writes, with a part that has no value or is below zero, that
+ * does not say what it is of: a stop's share not labelled as of the parts with a value or above
+ * zero (above zero whenever one is below it), a stack's share with no such words after it, and a
+ * summary that writes a share and does not say what is left out of them.
  */
-function unqualified(drawn: Record<"parts" | "treemap" | "stack", Scene>): string[] {
+function unqualified(
+	drawn: Record<"parts" | "treemap" | "stack", Scene>,
+	cents: readonly (number | null)[],
+): string[] {
+	const owed = qualifiedOf(cents);
 	const stops = (["parts", "treemap"] as const).flatMap((kind) =>
 		stopsOf(drawn[kind]).flatMap((stop) =>
 			stop.items
-				.filter((item) => item.key === "share" && item.label !== SHARE_OF_VALUED)
+				.filter((item) => item.key === "share" && item.label !== owed.label)
 				.map((item) => `${kind} ${stop.key}: ${item.label} ${item.value}`),
 		),
 	);
 	const stack = stopsOf(drawn.stack).flatMap((stop) =>
 		stop.items
-			.filter((item) => item.aside?.endsWith("%") === true)
+			.filter((item) => item.aside?.includes("%") === true && !item.aside.endsWith(owed.after))
 			.map((item) => `stack ${item.key}: ${String(item.aside)}`),
 	);
 	const said = Object.entries(drawn)
@@ -190,17 +221,27 @@ const unlike = (
 		.map((one) => `${kind} ${one.key}: ${String(one.share)}, by hand ${String(hand.get(one.key))}`);
 
 describe("a share of a whole", () => {
-	it("is never written unqualified where a part of the whole has no value: it is of the parts with one", () => {
+	it("is never written unqualified where a part of the whole has no value or is below zero: it is of the parts with one, or above zero", () => {
 		fc.assert(
 			fc.property(
-				centLists.filter((cents) => cents.includes(null)),
+				centLists.filter((cents) => cents.some((c) => c === null || c < 0)),
 				forms,
 				roomyEnvs,
 				(cents, form, env) => {
 					const { parts, treemap, stack } = charts(cents, form, env);
-					expect(unqualified({ parts, treemap, stack })).toEqual([]);
+					expect(unqualified({ parts, treemap, stack }, cents)).toEqual([]);
 				},
 			),
+			{
+				examples: [
+					// Kept 30, Paused 10, Refunded −20: Kept is 75% of those above zero, not of a total of 20.
+					[
+						[3000, 1000, -2000],
+						"number",
+						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
+					],
+				],
+			},
 		);
 	});
 
@@ -242,6 +283,12 @@ describe("a share of a whole", () => {
 					// A cent of $90,000 is under a hundredth of a percent: never 0%, nor in E notation.
 					[
 						[1, 9_000_000],
+						"number",
+						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
+					],
+					// 9,960 of 10,000 is 99.6% beside 0.4%: never 100%.
+					[
+						[996_000, 4000],
 						"number",
 						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
 					],

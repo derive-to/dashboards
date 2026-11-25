@@ -1,22 +1,22 @@
 import { exactText } from "../data/digits";
 import type { Percent } from "../data/format";
-import type { Env, Measure } from "../data/types";
+import type { Env, Measure, Unseen as Reason } from "../data/types";
 import type { AllWords } from "../data/words";
-import { firstFew } from "../describe";
-import { groupsLine } from "../marks/more";
-import type { HoverColumn, SceneNode, UnseenRow } from "../scene/types";
+import { firstFew, whySaid } from "../describe";
+import { unseenLine } from "../marks/more";
+import type { SceneNode, UnseenRow } from "../scene/types";
 import type { Unseen, Why } from "./flow-data";
 import type { Graph } from "./flow-graph";
 
 // The links a flow does not draw, and the nodes the host names that no link has, named wherever
 // a reader is told of the flow: on the line under the plot, in the summary, and as rows of the
 // reader's table after the stops. A link is named by the names of its two nodes and why; a node
-// no path drawn reaches is named in the names of the links that reach it. The links with no
-// value come first, as plain "No value": the flow writes no share of a node they enter or leave,
-// nor of a whole it is part of, so no share it writes leaves them out. Then the links below zero
-// or of zero, as not drawn; then the nodes no link has, as having no paths, so a misspelt key is
-// seen beside the node drawn under its own key, and a fixed list of nodes may name one a period
-// has no rows for.
+// no path drawn reaches is named in the names of the links that reach it. Each reason is a group
+// of its own, in the words every kind names it by (`unseenLine`): no value, below zero, zero, and
+// no paths for a node no link has, so a misspelt key is seen beside the node drawn under its own
+// key, and a fixed list of nodes may name one a period has no rows for. The flow writes no share
+// of a node a link with no value enters or leaves, nor of a whole it is part of, so no share it
+// writes leaves such a link out, and the line does not say so.
 
 /** A link not drawn as the line under the plot and the table name it: "Kept to Refund", in the host's words. */
 const titleOf = (one: Unseen, at: { graph: Graph; words: AllWords }) =>
@@ -29,22 +29,29 @@ const writtenOf = (one: Unseen, measure: Measure) =>
 /** What the line under the plot and the table name the links not drawn with. */
 type Naming = { graph: Graph; words: AllWords };
 
-/** The line under the plot that names the links and nodes not drawn; nothing when there is no room for it. */
+/** How a link's reason not to be drawn is named in every kind: a missing value is one with none. */
+const WHY: Record<Why, Reason> = { missing: "none", below: "below", zero: "zero" };
+
+/** The line under the plot that names the links and nodes not drawn, by why; nothing when there is no room for it. */
 export function footNodes(at: Naming & { foot: number | undefined; env: Env }): SceneNode[] {
-	const { foot, graph, words } = at;
+	const { foot, graph } = at;
 	if (foot === undefined) return [];
-	const named = (missing: boolean): HoverColumn[] =>
-		graph.unseen
-			.filter((one) => (one.why === "missing") === missing)
-			.map((one) => ({ key: one.key, label: titleOf(one, at) }));
-	return groupsLine(
-		[
-			{ left: named(true), says: words.noValues },
-			{ left: named(false), says: words.notDrawn },
-			{ left: graph.unlinked, says: words.noPaths },
-		],
-		{ y: foot, width: at.env.width, env: at.env },
-	);
+	const links = graph.unseen.map((one) => ({
+		key: one.key,
+		label: titleOf(one, at),
+		why: WHY[one.why],
+	}));
+	const nodes = graph.unlinked.map((node) => ({
+		key: node.key,
+		label: node.label,
+		why: "paths" as const,
+	}));
+	return unseenLine([...links, ...nodes], {
+		y: foot,
+		width: at.env.width,
+		env: at.env,
+		shared: false,
+	});
 }
 
 /**
@@ -89,9 +96,11 @@ export function unseenSaid(graph: Graph, measure: Measure): (string | undefined)
 		[name(one), writtenOf(one, measure)].filter((part) => part !== undefined).join(", ");
 	const { unlinked } = graph;
 	return [
-		said("No value", "missing"),
-		said("Below zero, not drawn", "below", valued),
-		said("Zero", "zero"),
-		unlinked.length === 0 ? undefined : `No paths: ${firstFew(unlinked, (node) => node.label)}`,
+		said(whySaid("none"), "missing"),
+		said(whySaid("below"), "below", valued),
+		said(whySaid("zero"), "zero"),
+		unlinked.length === 0
+			? undefined
+			: `${whySaid("paths")}: ${firstFew(unlinked, (node) => node.label)}`,
 	];
 }

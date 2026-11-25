@@ -1,16 +1,17 @@
+import { foldedOf, pastPalette } from "../data/fold";
 import { isOther, keyOf, OTHER_KEY, otherLast } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Toned } from "../data/types";
 import type { AllWords } from "../data/words";
 import { isolated } from "../text/bidi";
-import { PALETTE } from "../theme";
 import type { StackData, StackPart } from "./stack-data";
 
 // Which parts a stack draws apart and which it folds. Each part takes a palette place, the same
 // in every row. Past the palette's six, the parts smallest over all rows fold into one Other,
-// last in every bar, as a parts chart folds its smallest; a host's Others fold into it too. A
-// measure that does not add up cannot be folded (a sum of rates means nothing): its parts past
-// six are left out, and its Others are parts like any other, drawn last.
+// last in every bar, by the rule a parts chart folds its smallest by (`data/fold.ts`); a host's
+// Others fold into it too. A measure that does not add up cannot be folded (a sum of rates
+// means nothing): its parts past six are left out, and its Others are parts like any other,
+// drawn last.
 
 /** A part as drawn: one given, or Other, holding the parts folded into it. */
 export type Column = {
@@ -31,8 +32,8 @@ function sizeOf(data: StackData, part: number, adds: boolean): number {
 }
 
 /**
- * The parts past the palette's colours, the smallest over all rows. A fold of one part alone
- * into an Other of its own would only rename it, so the next smallest goes with it.
+ * The parts past the palette's colours, the smallest over all rows: folded into Other as a parts
+ * chart folds its own (`foldedOf`), or, of a measure that does not add up, only left out.
  */
 function pastOf(data: StackData, own: readonly number[], at: { adds: boolean; others: number }) {
 	// Each part's size is worked out once, not once a comparison.
@@ -40,13 +41,7 @@ function pastOf(data: StackData, own: readonly number[], at: { adds: boolean; ot
 		.map((p) => ({ p, size: sizeOf(data, p, at.adds) }))
 		.toSorted((a, b) => b.size - a.size)
 		.map((one) => one.p);
-	const past = new Set(bySize.slice(PALETTE));
-	if (at.adds && past.size === 1 && at.others === 0) {
-		const next = bySize.findLast((p) => !past.has(p));
-		if (next !== undefined && bySize.length > 2) past.add(next);
-		else past.clear();
-	}
-	return past;
+	return at.adds ? foldedOf(bySize, { others: at.others }) : pastPalette(bySize);
 }
 
 /** A plain part's column. */

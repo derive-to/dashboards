@@ -45,6 +45,41 @@ describe("a chart with rows it had no room for", () => {
 	});
 });
 
+/** A text of the house's small grey words, of some part of a scene. */
+const words = (part: "header" | "more", text: string) =>
+	({ kind: "text", part, x: 0, y: 8, text, size: 11, fill: "--dd-muted" }) as const;
+
+/** What a host's words for a chart with no room say over its picture; nothing when not shown. */
+const shown = (container: HTMLElement) =>
+	container.querySelector(".dd-tile-state")?.textContent ?? null;
+
+describe("a chart with no room for its plot", () => {
+	const ENLARGE = "Enlarge the tile to see the chart.";
+
+	it.each([
+		["nothing at all", []],
+		["only its title", [words("header", "Revenue by plan")]],
+	])("shows the host's words in place of a picture that draws %s", (_case, nodes) => {
+		const bare = { ...SCENE, nodes, hover: { snap: "x" as const, stops: [] } };
+		const { container } = render(
+			<Chart draw={() => bare} width={200} height={100} noPlot={ENLARGE} />,
+		);
+		expect(shown(container)).toBe(ENLARGE);
+	});
+
+	it("leaves to a picture that says why it draws nothing its own words", () => {
+		const said = {
+			...SCENE,
+			nodes: [words("header", "Revenue by plan"), words("more", "No rows")],
+			hover: { snap: "x" as const, stops: [] },
+		};
+		const { container } = render(
+			<Chart draw={() => said} width={200} height={100} noPlot={ENLARGE} />,
+		);
+		expect(shown(container)).toBeNull();
+	});
+});
+
 describe("a chart", () => {
 	it("draws the scene's picture, named by its summary", () => {
 		const { container } = render(<Chart draw={draw} width={200} height={100} />);

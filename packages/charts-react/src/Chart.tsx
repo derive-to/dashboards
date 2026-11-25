@@ -29,7 +29,11 @@ export type ChartProps = {
 	markKeys?: boolean;
 	/** Navigation text for paged reader tables. */
 	tablePages?: ReaderPages;
-	/** Shown instead of a bare picture when the data needs a larger plot. */
+	/**
+	 * Shown over a picture that draws nothing past its header, when the data needs a larger plot:
+	 * under the chart's title too. A chart that writes why it draws nothing ("No rows", "Too
+	 * small to draw") keeps its own words.
+	 */
 	noPlot?: string;
 	/**
 	 * Lays the chart out for a size: a chart kind with its data and options bound. The scene is

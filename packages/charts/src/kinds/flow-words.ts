@@ -27,17 +27,17 @@ const shareText = (part: Reading & { open?: boolean }, whole: Amount, percent: P
 
 /** A node's or path's value as a pointer is told it: at least that, in the host's words, when a link of it had no value. */
 const valueText = (
-	one: Reading & { open: boolean },
+	one: Reading & { open?: boolean },
 	at: { measure: Measure; words: Pick<AllWords, "atLeast"> },
 ) => {
 	const text = exactText(one.value, one.digits, at.measure);
-	return one.open ? at.words.atLeast(text) : text;
+	return one.open === true ? at.words.atLeast(text) : text;
 };
 
 /** A node's or path's value as the summary says it: "at least 4,000" when a link of it had no value. */
-const valueSaid = (one: Reading & { open: boolean }, measure: Measure) => {
+const valueSaid = (one: Reading & { open?: boolean }, measure: Measure) => {
 	const text = exactText(one.value, one.digits, measure);
-	return one.open ? `at least ${text}` : text;
+	return one.open === true ? `at least ${text}` : text;
 };
 
 /** What a node's stop is worked out from: the ribbons into it, and what lies upstream of every node. */
@@ -221,30 +221,31 @@ function largestOf(graph: Graph, at: Wording): string | undefined {
  * The flow in words: how many stages, nodes (and how many had room of their own) and paths it
  * was given; where it starts and where it ends, each with its share of the whole first stage;
  * its largest path; and the links with no value, below zero, or of zero, which were not drawn,
- * each by the names of its two nodes, under its own words.
+ * each by the names of its two nodes, under its own words. A measure whose values do not add up
+ * has no path to draw, and says so.
  */
 export function describeFlow(
 	data: { cleaned: Cleaned; graph: Graph },
-	at: Wording & { shown: number },
+	at: Wording & { shown: number; adds: boolean },
 ): string {
 	const { cleaned, graph } = data;
 	const told = { ...at, whole: graph.whole };
 	const starts = graph.nodes.filter((node) => node.stage === 0);
 	const ends = graph.nodes.filter((node) => node.out === 0);
-	return summary(
-		[
-			`Flow of ${at.measure.label}`,
-			graph.stages > 0 ? counted(graph.stages, "stage") : undefined,
-			graph.nodes.length > 0 ? shownOf(graph.nodes.length, at.shown, "node") : undefined,
-			counted(cleaned.given, "path"),
-		],
-		[
-			starts.length > 0 ? `Starts: ${listed(starts, told)}` : undefined,
-			ends.length > 0 ? `Ends: ${listed(ends, told)}` : undefined,
-			largestOf(graph, at),
-			...unseenSaid(graph, at.measure),
-		],
-	);
+	const opening = [
+		`Flow of ${at.measure.label}`,
+		graph.stages > 0 ? counted(graph.stages, "stage") : undefined,
+		graph.nodes.length > 0 ? shownOf(graph.nodes.length, at.shown, "node") : undefined,
+		counted(cleaned.given, "path"),
+	];
+	if (!at.adds)
+		return summary(opening, ["Its values do not add up to a whole, so no path is drawn"]);
+	return summary(opening, [
+		starts.length > 0 ? `Starts: ${listed(starts, told)}` : undefined,
+		ends.length > 0 ? `Ends: ${listed(ends, told)}` : undefined,
+		largestOf(graph, at),
+		...unseenSaid(graph, at.measure),
+	]);
 }
 
 /**

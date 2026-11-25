@@ -1,7 +1,7 @@
 import { isRunning } from "@derive-to/dashboards-core";
 import { betterWay, textAt, writerIn } from "./data/format";
 import { lastAt } from "./data/rows";
-import type { Bucket, Measure, Series, TimeTable } from "./data/types";
+import type { Bucket, Measure, Series, TimeTable, Unseen } from "./data/types";
 
 // A chart in a sentence or two, for a reader who cannot see it. Every kind's summary is built
 // the same way: what the chart is and of what, how much of it there is, then the one or two
@@ -53,11 +53,17 @@ export const noValue = (count: number, one: string, many?: string) =>
 	count > 0 ? `No value: ${counted(count, one, many)}` : undefined;
 
 /**
- * What had no value in a whole whose shares are written: the shares are of the values given,
- * so they leave it out. "No value, not in the shares: 2 parts"; nothing to say for none.
+ * How a summary opens what it names as not drawn for one reason: the words of the line under the
+ * plot (`unseenLine`), in English ("No value", "Below zero", "Zero", "Too small to draw", "No
+ * paths"). Where the chart writes shares that leave them out, a missing value and one below zero
+ * say so ("Below zero, not in the shares").
  */
-export const noShare = (count: number, one: string, many?: string) =>
-	count > 0 ? `No value, not in the shares: ${counted(count, one, many)}` : undefined;
+export function whySaid(why: Unseen, shared = false): string {
+	const left = shared ? ", not in the shares" : "";
+	if (why === "none") return `No value${left}`;
+	if (why === "below") return `Below zero${left}`;
+	return { zero: "Zero", small: "Too small to draw", paths: "No paths" }[why];
+}
 
 /** What the chart keeps in colour while the rest is grey context; nothing to say for none. */
 export const focusSaid = (labels: readonly string[]) =>

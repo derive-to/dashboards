@@ -1,9 +1,9 @@
 import type { Percent } from "../data/format";
 import type { Env, Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { groupsLine } from "../marks/more";
+import { type UnseenThing, unseenLine } from "../marks/more";
 import { strengthOf } from "../marks/shade";
-import type { HoverColumn, Paint, SceneNode, TextNode } from "../scene/types";
+import type { Paint, SceneNode, TextNode } from "../scene/types";
 import { LINE, MARK, OTHER, SPACE, TEXT } from "../theme";
 import { type Label, type LabelRule, labelsOf, PAD, valueTop } from "./treemap-labels";
 import type { Cell, TreemapLayout } from "./treemap-layout";
@@ -95,22 +95,12 @@ export function cellNodes(at: TreemapAt): SceneNode[] {
 }
 
 /**
- * The line under the plot that names the rows not drawn: first those with no value, which the
- * shares written in the cells leave out, then those with no area or too small; nothing when
- * there are none.
+ * The line under the plot that names the rows not drawn, by why (`unseenLine`): with no value,
+ * below zero, at zero, and too small to draw; the first two said to be left out of the shares
+ * written in the cells. Nothing when there are none.
  */
-export function footNodes(
-	rows: { undrawn: readonly HoverColumn[]; none: readonly HoverColumn[] },
-	at: TreemapAt,
-): SceneNode[] {
+export function footNodes(rows: readonly UnseenThing[], at: TreemapAt): SceneNode[] {
 	const y = at.layout.foot;
 	if (y === undefined) return [];
-	const { env, words } = at;
-	return groupsLine(
-		[
-			{ left: rows.none, says: words.notInShares },
-			{ left: rows.undrawn, says: words.notDrawn },
-		],
-		{ y, width: env.width, env },
-	);
+	return unseenLine(rows, { y, width: at.env.width, env: at.env, shared: true });
 }

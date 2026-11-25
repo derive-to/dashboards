@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
 	keyOf,
 	measure as measureOf,
+	nearestStop,
 	type PartRow,
 	partsChart,
 	type Scene,
@@ -42,7 +43,7 @@ import {
 } from "./parts-reads";
 import { closed, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
-import { paintsOff } from "./scene-reads";
+import { paintsOff, unnamedColours } from "./scene-reads";
 
 /**
  * A parts chart keeps every law of a chart, for any parts: none, one, more than the palette,
@@ -181,6 +182,60 @@ const LEADERS_MET: Given[] = [
 	},
 ];
 
+/** Five parts under a title in a picture 160 by 100: room for the bar and one line under it. */
+const FIVE_TITLED: Given = {
+	parts: plainParts([1240, 590, 410, 280, 170]),
+	env: boxOf(160, 100),
+	header: { title: "A title" },
+	measure: dollars,
+	sort: undefined,
+};
+
+/** Two large parts and one of a hundred-thousandth of them, too thin to point at and alone. */
+const LONE_THIN: Given = {
+	parts: plainParts([100_000, 50_000, 1]),
+	env: boxOf(560, 200),
+	header: {},
+	measure: dollars,
+	sort: undefined,
+};
+
+/** The least width a pointer can find a segment in: a band at least this wide is a segment's own. */
+const FINDABLE = 4;
+
+/**
+ * Every segment whose stop's band does not hold it whole and `FINDABLE` wide round its middle
+ * (cut only at the bar's ends), inside the bar; and every segment a pointer does not find at its
+ * middle, and everywhere in its band that is no other stop's.
+ */
+function unfound(scene: Scene): string[] {
+	const { hover, plot } = scene;
+	if (hover === undefined) return [];
+	const near = 1e-6 * Math.max(1, plot.width);
+	const bands = hover.stops.flatMap((stop) => (stop.band === undefined ? [] : [stop.band]));
+	const shared = (x: number) => bands.filter((b) => x > b.x - near && x < b.x + b.width + near);
+	const y = plot.y + plot.height / 2;
+	return segmentsOf(scene).flatMap((segment) => {
+		const band = hover.stops.find((stop) => stop.key === segment.key)?.band;
+		if (band === undefined) return [`${String(segment.key)}: no band`];
+		const end = segment.x + segment.width;
+		const holds = band.x <= segment.x + near && band.x + band.width >= end - near;
+		const middle = (segment.x + end) / 2;
+		const reach = Math.max(segment.width, FINDABLE) / 2;
+		const wide =
+			band.x <= Math.max(plot.x, middle - reach) + near &&
+			band.x + band.width >= Math.min(plot.x + plot.width, middle + reach) - near;
+		const inside = band.x >= plot.x - near && band.x + band.width <= plot.x + plot.width + near;
+		const found = [0.1, 0.3, 0.5, 0.7, 0.9]
+			.map((at) => band.x + at * band.width)
+			.filter((x) => shared(x).length === 1)
+			.concat([middle])
+			.every((x) => nearestStop(hover, x, y)?.key === segment.key);
+		const fine = holds && wide && inside && found;
+		return fine ? [] : [`${String(segment.key)}: ${JSON.stringify(band)}`];
+	});
+}
+
 describe("a parts chart", () => {
 	sceneLaws(
 		charts.map(
@@ -298,6 +353,24 @@ describe("a parts chart", () => {
 					stopsOf(scene).map(() => "value,share"),
 				);
 			}),
+		);
+	});
+
+	it("lets a pointer find every segment in a band of its own at least four pixels wide round its middle, however thin: a lone part too thin to point at keeps its segment", () => {
+		fc.assert(
+			fc.property(charts, (given) => {
+				expect(unfound(chart(given))).toEqual([]);
+			}),
+			{ examples: [[{ ...LONE_THIN, env: boxOf(560, 200) }]] },
+		);
+	});
+
+	it("draws no segment it does not name, over the bar or in a row under it, at any size: with no room to name them all, it is too small to draw", () => {
+		fc.assert(
+			fc.property(charts, (given) => {
+				expect(unnamedColours(chart(given), "name")).toEqual([]);
+			}),
+			{ examples: [[FIVE_TITLED]] },
 		);
 	});
 

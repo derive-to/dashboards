@@ -17,21 +17,48 @@ export type Named = {
 export const keyOf = (thing: Named) => thing.key ?? thing.label;
 
 /**
- * Refuses two things of one key, at the second's path (`rows[3].key`): a thing is found by its
- * key (a host's `onSelect`, a part in every row of a stack, a series' column), so a key names
- * one thing. `list` names where they were given, and `one` what one of them is.
+ * What makes two things of a list one, and how the refusal names them: where they were given
+ * (`list`), what is the same in both (`same`), the path from a thing to it (`field`: ".key" for
+ * a key, nothing for a pair a whole row gives), what each was expected to be, and what the first
+ * of the two gives.
  */
-export function refuseTwins(things: readonly Named[], at: { list: string; one: string }): void {
-	const first = new Map<string, number>();
+export type Twins<T> = {
+	list: string;
+	same: (thing: T) => string;
+	field: string;
+	expected: string;
+	first: (thing: T) => string;
+};
+
+/**
+ * Things told apart by their key: two of one key are twins. `list` names where they were given,
+ * and `one` what one of them is.
+ */
+export const byKey = (list: string, one: string): Twins<Named> => ({
+	list,
+	same: keyOf,
+	field: ".key",
+	expected: `a key no other ${one} has`,
+	first: (thing) => `has "${keyOf(thing)}"`,
+});
+
+/**
+ * Refuses two things that are one, at the second's path (`rows[3].key`), naming the first: a
+ * thing is found by what makes it one (its key, for a host's `onSelect`, a part in every row of
+ * a stack, a series' column; a pair, for a stack's long row or a flow's link), so it names one
+ * thing, and two are never drawn as one nor added up in silence.
+ */
+export function refuseTwins<T>(things: readonly T[], twins: Twins<T>): void {
+	const first = new Map<string, { at: number; thing: T }>();
 	for (const [i, thing] of things.entries()) {
-		const key = keyOf(thing);
-		const before = first.get(key);
+		const same = twins.same(thing);
+		const before = first.get(same);
 		if (before !== undefined)
 			throw new ChartInputError(
-				`${at.list}[${String(i)}].key`,
-				`Expected a key no other ${at.one} has; ${at.list}[${String(before)}] has "${key}".`,
+				`${twins.list}[${String(i)}]${twins.field}`,
+				`Expected ${twins.expected}; ${twins.list}[${String(before.at)}] ${twins.first(before.thing)}.`,
 			);
-		first.set(key, i);
+		first.set(same, { at: i, thing });
 	}
 }
 

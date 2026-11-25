@@ -14,7 +14,7 @@ import {
 	twinless,
 	values,
 } from "./arbitraries";
-import { noValueSaid, stopsOf, texts } from "./scene";
+import { stopsOf, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 import {
@@ -294,17 +294,17 @@ describe("a treemap", () => {
 		);
 	});
 
-	it("counts in its summary every row with no value, names every row below zero, and names them under the plot", () => {
+	it("names in its summary every row with no value and every row below zero, by why, and names them under the plot", () => {
 		fc.assert(
 			fc.property(treemaps, (given) => {
 				const scene = chart(given);
 				const rows = read(given.rows);
 				// A measure that does not add up has no parts to speak of: its summary says so alone.
 				const adds = given.measure.additive !== false;
-				const none = adds ? rows.filter((row) => row.value === null).length : 0;
+				const none = adds && rows.some((row) => row.value === null);
 				const below = adds && rows.some((row) => belowZero(row));
-				expect(noValueSaid(scene.summary, "part")).toBe(none);
-				expect(scene.summary.includes("Below zero, not drawn:")).toBe(below);
+				expect(/(?:^|\. )No value(?:, not in the shares)?: /u.test(scene.summary)).toBe(none);
+				expect(/(?:^|\. )Below zero(?:, not in the shares)?: /u.test(scene.summary)).toBe(below);
 				expect(footLines(scene)).toBe(footOwed(scene, rows));
 			}),
 		);

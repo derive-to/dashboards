@@ -1,7 +1,7 @@
 import { digitsOf, drawable, readValues } from "../data/clean";
 import { said } from "../data/format";
 import { ChartInputError } from "../data/input-error";
-import { type Named, refuseTwins } from "../data/rows";
+import { byKey, type Named, refuseTwins } from "../data/rows";
 import type { Measure, Toned, Value, ValueIn } from "../data/types";
 
 // A stack's data before any of it is drawn: rows, each split into the same parts, with a value
@@ -44,8 +44,10 @@ export type StackSort = "given" | "value";
  */
 export function cleaned(data: StackData<ValueIn>, measure: Measure): Grid {
 	const { rows, parts, values } = data;
-	// A part is found by its key in every row, its colour and its tooltip's column.
-	refuseTwins(parts, { list: "parts", one: "part" });
+	// A part is found by its key in every row, its colour and its tooltip's column; a row by its
+	// key in its bar, its stop and a host's `onSelect`.
+	refuseTwins(parts, byKey("parts", "part"));
+	refuseTwins(rows, byKey("rows", "row"));
 	if (values.length !== rows.length)
 		throw new ChartInputError(
 			"values",

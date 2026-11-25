@@ -76,7 +76,7 @@ export const parts: Section = {
 		},
 		{
 			title: "Missing and below zero",
-			note: "Phone was not tracked, so it has no segment rather than a zero one, and the shares are of the channels with a value: its row says it is not in them. A negative part has no length in a whole, so it is not drawn. No total is written: the parts drawn are not the whole.",
+			note: "Phone was not tracked, so it has no segment rather than a zero one: its row says it is not in the shares. A negative part has no length in a whole, so it is not drawn, and the shares are of the channels above zero, as a pointer is told. No total is written: the parts drawn are not the whole.",
 			span: 5,
 			height: 170,
 			draw: (env) =>

@@ -21,7 +21,7 @@ export type { Column } from "./stack-fold";
  */
 export type Cell = Omit<Reading, "value"> & { column: Column; value: Value; written: () => string };
 
-/** A value given that has no mark, by why: missing, or below zero in a whole. Named "Row · Part". */
+/** A value given that has no mark, or none in the shares, by why: missing, or below zero. Named "Row · Part". */
 type Unseen = { key: string; label: string; why: "none" | "below"; text: string };
 
 /** A row as drawn: its values a column, what its segments add up to, and its total. */
@@ -38,7 +38,13 @@ export type Bar = StackRow & {
 	total: Reading | null;
 	/** What it is ranked by: its length for a measure that adds up, its largest value for one that does not. */
 	rank: Value;
+	/** Its values with no mark: missing, or, in a stack, below zero. */
 	unseen: readonly Unseen[];
+	/**
+	 * Its values below zero, drawn side by side or not: none of them is in the row's shares,
+	 * which are of its values above zero.
+	 */
+	below: readonly Unseen[];
 };
 
 export type Split = {
@@ -49,8 +55,6 @@ export type Split = {
 	folded: readonly StackPart[];
 	/** The parts left out: past the palette, of a measure that does not add up. */
 	dropped: readonly StackPart[];
-	/** How many values given are missing, a part left out's too. */
-	missing: number;
 	adds: boolean;
 };
 
@@ -87,14 +91,14 @@ function cellOf(data: Grid, at: { row: number; column: Column; rule: SplitRule }
 	return { column, ...sum, written: () => exactText(sum.value, sum.digits, at.rule.measure) };
 }
 
-/** The values a row was given that have no mark, by why, named by row and part. */
+/** The values a row was given that are missing or below zero, by why, named by row and part. */
 function unseenOf(data: Grid, at: { row: number; parts: readonly number[]; rule: SplitRule }) {
 	const { row, rule } = at;
 	const given = data.rows[row] ?? { label: "" };
 	return at.parts.flatMap((p): Unseen[] => {
 		const part = data.parts[p];
 		const value = data.values[row]?.[p] ?? null;
-		if (part === undefined || (value !== null && (value >= 0 || !rule.stacks))) return [];
+		if (part === undefined || (value !== null && value >= 0)) return [];
 		const named = {
 			key: pairKey(keyOf(part), keyOf(given)),
 			label: `${given.label} · ${part.label}`,
@@ -125,7 +129,10 @@ function barOf(
 ): Bar {
 	const { rule } = at;
 	const cells = at.columns.map((column) => cellOf(data, { row, column, rule }));
-	const unseen = unseenOf(data, { row, parts: at.drawn, rule });
+	const given = unseenOf(data, { row, parts: at.drawn, rule });
+	// Side by side, a value below zero is drawn, as a bar to the left of zero.
+	const unseen = given.filter((one) => one.why === "none" || rule.stacks);
+	const below = given.filter((one) => one.why === "below");
 	const values = cells.flatMap((c) => (c.value === null ? [] : [c.value]));
 	const length = addUp(values.filter((v) => v > 0));
 	const whole = at.drawn.map((p) => data.values[row]?.[p] ?? null);
@@ -145,6 +152,7 @@ function barOf(
 		total: complete ? totalOf(data, row, at.drawn) : null,
 		rank,
 		unseen,
+		below,
 	};
 }
 
@@ -165,11 +173,6 @@ export function splitOf(data: Grid, rule: SplitRule): Split {
 		}),
 		folded: folded.flatMap((p) => data.parts[p] ?? []),
 		dropped: dropped.flatMap((p) => data.parts[p] ?? []),
-		missing: data.rows.reduce(
-			(sum, _r, row) =>
-				sum + data.parts.filter((_p, p) => (data.values[row]?.[p] ?? null) === null).length,
-			0,
-		),
 		adds,
 	};
 }

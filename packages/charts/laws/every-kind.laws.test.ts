@@ -1,7 +1,10 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { BAD, type Env, GOOD, measure, type Scene } from "../src/index";
+import { BAD, type Env, GOOD, measure, type Scene, tableMeasure } from "../src/index";
+import { LINE, TEXT } from "../src/theme";
+import { headers } from "./arbitraries";
 import { env, GERMAN, KINDS, sized } from "./every-kind";
-import { flat, pastHeader, stopsOf, texts } from "./scene";
+import { flat, of, pastHeader, stopsOf, texts } from "./scene";
 import { doubled, outside } from "./scene-laws";
 
 /**
@@ -181,5 +184,63 @@ describe.each(
 		const keys = parted(twins.draw(env), twins.apart);
 		expect(keys.length).toBeGreaterThan(0);
 		expect(apartIn(keys)).toEqual(keys.map(() => twins.count));
+	});
+});
+
+/** The kinds that say why they draw nothing when they have data and no room: a whole, a stack, a flow, a swarm. */
+const ROOMED = ["parts", "treemap", "stack", "flow", "swarm"] as const;
+
+/** Any size, from far too small for anything past a header to a wide page. */
+const anySize: fc.Arbitrary<Env> = fc
+	.record({ width: fc.integer({ min: 20, max: 1400 }), height: fc.integer({ min: 20, max: 900 }) })
+	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+
+/** What a chart with no room for its plot writes where the plot would be. */
+const TOO_SMALL = "Too small to draw";
+
+/**
+ * Whether a picture has room for nothing past its header: the room under it (a bare chart's
+ * plot) is lower than a line of the small grey words, or too narrow for the least of them a cut
+ * keeps, two letters and the mark that says they were cut.
+ */
+const noRoom = (scene: Scene, at: Env) =>
+	scene.plot.height < LINE.tick ||
+	at.measure(`${TOO_SMALL.slice(0, 2)}…`, TEXT.tick) > scene.plot.width;
+
+/**
+ * What is wrong with a chart that has data, at its size: nothing when it draws its plot (a
+ * pointer finds something), says in one muted line that it is too small to draw, or is its
+ * header alone in a picture with no room past it for that line.
+ */
+function roomless(scene: Scene, at: Env): string[] {
+	const past = pastHeader(scene);
+	if (stopsOf(scene).length > 0) return [];
+	const [line] = of(scene, "more", "text");
+	if (past.length === 1 && (line?.full ?? line?.text) === TOO_SMALL) return [];
+	if (past.length === 0 && noRoom(scene, at)) return [];
+	return [
+		`at ${String(at.width)} by ${String(at.height)}: ${past.join()} ${texts(scene, "more").join()}`,
+	];
+}
+
+describe.each(
+	ROOMED.flatMap((name) => {
+		const kind = KINDS[name];
+		return kind === undefined ? [] : [[name, kind] as const];
+	}),
+)("a %s chart with data", (_name, kind) => {
+	it("at every size draws its plot, or says in one muted line it is too small to draw, or has room for nothing past its header", () => {
+		fc.assert(
+			fc.property(anySize, headers, (at, header) => {
+				expect(roomless(kind.headed(header, at), at)).toEqual([]);
+			}),
+			{
+				examples: [
+					[sized(160, 100), {}],
+					[sized(160, 100), { title: "A title" }],
+					[sized(120, 60), {}],
+				],
+			},
+		);
 	});
 });

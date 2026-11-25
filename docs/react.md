@@ -1087,13 +1087,23 @@ parts, where another library would draw a pie) and `treemapChart` (cells whose a
 shares, for a whole of many parts); several wholes split into the same parts by `stackChart`
 (bars by category, stacked, as shares or side by side); where a quantity goes, stage by stage,
 by `flowChart` (bars joined by ribbons); and every point of a spread as its own dot, piled where
-values are close and in a row per group, by `swarmChart`. Each says what it left out and why,
-and, given no rows or no value to draw, says why where it would be. A measure made by `measure`
-adds up unless it is a percent or says `additive: false`, as an average or a rate must: a stack
-then draws its parts side by side, never summed, and a parts chart or a treemap, with no whole
-to cut, draws no part and says so. In the parts chart, the
-treemap and the stack, a missing value has no mark and is named; shares and totals are of the
-values given, and the chart says so. In a flow, a link with no value has no ribbon and is named
+values are close and in a row per group, by `swarmChart`. Each says what it left out and why:
+the line under its plot names what it did not draw a group a reason, in the same words in every
+kind ("No value: Phone. Below zero: Refunds. Zero: Fees", then "Too small to draw" and "No
+paths"), and so does its summary. Given no rows or no value to draw, each says why where it
+would be; given data and no room to draw it, it says "Too small to draw" there, and is its
+header alone only in a picture with no room for that line. A chart of colours (the
+parts chart, the stack) draws no colour it cannot name on screen: with no room to name every
+part it would draw, over the bar or in a row under it, in a legend, it is too small to draw at
+that size, and says so. `<Chart noPlot>` shows over a picture that draws nothing past its
+header, under its title too; a chart that says why it draws nothing keeps its own words. A
+measure made by `measure` adds up unless it is a percent or says `additive: false`, as an
+average or a rate must: a stack then draws its parts side by side, never summed, and a parts
+chart, a treemap or a flow, with no whole to cut, draws no part or path and says so. In the
+parts chart, the treemap and the stack, a missing value has no mark and is named; shares are of
+the parts drawn, and where a part has no value or is below zero the chart says so wherever it
+writes one ("Share of those with a value", "Share of those above zero", "75% of those above
+zero"), and the summary names them as not in the shares. In a flow, a link with no value has no ribbon and is named
 under the plot; a node it enters or leaves is written as at least what its other links add up
 to ("≥ 1,300", in words "at least 1,300"), and no share is written of that node or of a whole it
 is part of, since that share is not known. A node's name is set apart from its numbers, so a
@@ -1101,11 +1111,16 @@ name read right to left does not reorder them, and every label sits on a thin ri
 surface, so it reads wherever ribbons cross under it. The ribbons are light tints, under 3:1
 against the surface: what a path carries is written at its nodes, and a path is found by pointer
 and by keyboard. A share is worked out from the digits a reader reads,
-added and divided exactly ($4.02 of $10.72 is 38%, as 9 of 24 is), and one under a hundredth of a
-percent reads "<0.01%"; a total of decimal text is added exactly. The Other a chart makes has one
-key however many parts it holds, and a summary names the first four of a long list and counts
-the rest. Two parts of one whole with one key are refused, as are two points of a swarm with one
-key (a part or a point given no key is known by its label). A swarm's sized dots are keyed under
+added and divided exactly ($4.02 of $10.72 is 38%, as 9 of 24 is); one under a hundredth of a
+percent reads "<0.01%", and one under the whole is never written as it: 9,960 of 10,000 reads
+"99.6%", and one within a hundredth of a percent of it ">99.99%". A total of decimal text is
+added exactly. The Other a chart makes has one key however many parts it holds, and a summary
+names the first four of a long list and counts the rest. Twins are refused with a
+`ChartInputError` that names both: two parts of one whole with one key (in a parts chart, a
+treemap or a stack), two rows of a stack with one key, two links of a flow for one pair of nodes
+(a query that repeats a pair is never added up in silence), and two points of a swarm with one
+key (a part, a row or a point given no key is known by its label). The older kinds (bars, a
+funnel, a waterfall, a grid) draw twin rows as they always have. A swarm's sized dots are keyed under
 its axis: two dots at round values and the size's name where they fit, else "Dot area: MRR",
 and a ring and "no MRR" when some point has no size, so is drawn hollow. Each
 reads its data once a list: drawn again at a new size it redoes only its layout, so give new data
@@ -1264,13 +1279,15 @@ Their words come from `env.words` with every other chart word (`ENGLISH` from
 `derive-dashboards/charts` is the default; give a whole table of your own, in your language).
 The five add: `other` (Other's name, and the name a host's own Other row is known by), `holds`
 ("Other (4)"), `otherPlus` ("Other +3"), `share`, `total` ("Total 2,690"), `belowZero` (said of a
-value below zero, which has no length in a whole), `notDrawn` (the line naming what has no
-mark), the line a chart that draws nothing writes where it would be (`noRows`, `everyMissing`,
-`noneAbove`, `notWhole`), the words for shares of the values given (`shareOfValued`, `ofValued`
-"62% of those with a value", `unshared`, `notInShares`), `tooSmall`, a flow's `atLeast` ("at
-least 1,300", a node that a link with no value enters or leaves), `noValues` and `unvalued` (its
-links with no value; `unvalued` is also what `<Chart>`'s live region says of a value a stop's
-row lacks, "Paused no value", when it is given no `noValue`), `noPaths` and `pathless` (its listed nodes no link has), a swarm's
+value below zero, which has no length in a whole), the groups of the line naming what has no
+mark (`noValues`, `notInShares`, `belowZeros`, `zeros`, `tooSmalls`, `noPaths`), the line a
+chart that draws nothing writes where it would be (`noRows`, `everyMissing`, `noneAbove`,
+`notWhole`, `noRoom`), the words for shares of the parts drawn (`shareOfValued`, `ofValued`
+"62% of those with a value", `shareOfAbove`, `ofAbove` "75% of those above zero", `unshared`),
+`tooSmall`, a flow's `atLeast` ("at
+least 1,300", a node that a link with no value enters or leaves), `unvalued` (said of a link with
+no value in its table; also what `<Chart>`'s live region says of a value a stop's row lacks,
+"Paused no value", when it is given no `noValue`), `pathless` (its listed nodes no link has), a swarm's
 `dotArea` ("Dot area: MRR", its key in words), `noSize` ("no MRR", after its key's ring) and
 `ringNoSize` ("Ring: no MRR", the ring in words), and three
 groups: `flow`

@@ -13,8 +13,8 @@ import {
 
 // The flows every law of a flow is drawn from: two to five layers of nodes, a few in each and
 // now and then far more than a stage has room for, joined by links that only run to a later
-// layer (so no loop is ever made), two links now and then between one pair, and values as a
-// host might send them: missing, not finite, zero, below zero, huge and tiny. Sometimes the
+// layer (so no loop is ever made), one link a pair of nodes (a second is refused), and values
+// as a host might send them: missing, not finite, zero, below zero, huge and tiny. Sometimes the
 // host lists its nodes, with names and outcomes; sometimes a node is named by its key alone.
 
 /** A node's key: its layer and its place in it. */
@@ -85,6 +85,12 @@ const shapes = (value: fc.Arbitrary<number | null>, sizes: fc.Arbitrary<number>)
 		),
 	});
 
+/** The links with the first of each pair of nodes kept: a flow takes one link a pair. */
+const onceEach = <T extends { from: string; to: string }>(links: readonly T[]): T[] =>
+	[
+		...new Map(links.toReversed().map((link) => [`${link.from}\u0000${link.to}`, link])).values(),
+	].toReversed();
+
 /** A flow made from its shape. */
 function flowOf(shape: {
 	sizes: readonly number[];
@@ -94,7 +100,7 @@ function flowOf(shape: {
 	labels: readonly string[];
 	tones: readonly (FlowNode["tone"] | undefined)[];
 }): FlowData<Value> {
-	const links = shape.picks.map((pick) => linkOf(pick, shape.sizes));
+	const links = onceEach(shape.picks.map((pick) => linkOf(pick, shape.sizes)));
 	return shape.listed ? { links, nodes: nodesOf(links, shape) } : { links };
 }
 
@@ -158,10 +164,10 @@ export const anyDrawn = (flow: FlowData<Value>) =>
 		return value !== null && value > 0;
 	});
 
-/** The options a flow may be drawn in. */
+/** The options a flow may be drawn in: of a measure that adds up, which alone has paths to draw. */
 export const looks = fc.record({
 	header: headers,
-	measure: measures,
+	measure: measures.filter((measure) => measure.additive !== false),
 	slot: anySlots,
 	branches: fc.boolean(),
 });

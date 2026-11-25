@@ -24,12 +24,14 @@ import { describeStack, stopOf } from "./stack-words";
 // read on an axis along the foot. Past the palette's six colours the smallest parts fold into a
 // grey Other. A missing value has no segment and is not zero; in a stack a value below zero has
 // no length and no segment either; both are named under the rows, and a row's total is written
-// only when it has every value. A row's shares are of its values given: in a row with one
-// missing, a pointer is told so, and as shares the line under the rows says the missing value
-// is not in them. Too many rows for the height: the first that fit, then a line that counts the
-// rest. With no room for the legend, nothing is drawn in colours it cannot name. Given no rows,
-// no value, or no value above zero to stack, it draws nothing and says why where the rows
-// would be.
+// only when it has every value. A row's shares are of its values above zero: in a row with one
+// missing or below zero, a pointer is told so, and as shares the line under the rows says the
+// missing value is not in them; that line names each value with no mark by why. Two rows of one
+// key are refused. Too many rows for the height: the first that fit, then a line that counts
+// the rest. The legend takes the lines it needs to name every colour the rows drawn wear: with
+// no room for that and a row, nothing is drawn in colours it cannot name, and the chart says it
+// is too small to draw. Given no rows, no value, or no value above zero to stack, it draws
+// nothing and says why where the rows would be.
 
 /** A stack as a host gives it: each value a number, decimal text, or null. */
 export type StackData<V extends ValueIn = ValueIn> = Given<V>;
@@ -62,12 +64,13 @@ const SPLIT: Kept<ReturnType<typeof cleaned>, ReturnType<typeof splitOf>> = new 
 
 /**
  * Why a stack draws nothing, said where its rows would be: it was given no rows, no value, or
- * nothing to stack (no value above zero). Nothing to say when it has something and no room.
+ * nothing to stack (no value above zero); or it has something and no room for a row and a
+ * legend that names every colour its rows would wear.
  */
-function whyBare(data: Given, layout: StackLayout, words: AllWords): string | undefined {
+function whyBare(data: Given, layout: StackLayout, words: AllWords): string {
 	if (data.rows.length === 0) return words.noRows;
 	if (data.values.every((row) => row.every((value) => value === null))) return words.everyMissing;
-	return layout.drawn ? undefined : words.noneAbove;
+	return layout.drawn ? words.noRoom : words.noneAbove;
 }
 
 /** Bars by category, each split into the same parts. */

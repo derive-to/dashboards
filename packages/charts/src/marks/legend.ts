@@ -39,17 +39,32 @@ export const NAME_MOST = 140;
 /**
  * A legend tried in the house's rows, then in one: the first try that `holds`, nothing when
  * neither does. Every kind that names things in a legend gives way by this, a row before the
- * plot gives up its room.
+ * plot gives up its room. A kind that draws no colour its legend cannot name (a stack) tries
+ * more rows after, up to `most`, before it gives up and says it is too small to draw.
  */
-export const firstLegend = <T>(tried: (rows: number) => T, holds: (one: T) => boolean) =>
-	[LEGEND_ROWS, 1].map((rows) => tried(rows)).find((one) => holds(one));
+export function firstLegend<T>(
+	tried: (rows: number) => T,
+	holds: (one: T) => boolean,
+	most = LEGEND_ROWS,
+): T | undefined {
+	const more = Array.from(
+		{ length: Math.max(0, most - LEGEND_ROWS) },
+		(_v, i) => LEGEND_ROWS + 1 + i,
+	);
+	for (const rows of [LEGEND_ROWS, 1, ...more]) {
+		const one = tried(rows);
+		if (holds(one)) return one;
+	}
+	return undefined;
+}
 /** Room under the legend before the plot: the legend's own, less than the header's gap since the legend belongs to the plot. */
 const UNDER = 8;
 
 /** The width an entry's swatch and the room after it take, before its name. */
 export const SWATCH_ROOM = SWATCH + AFTER;
 
-export type Legend = { nodes: SceneNode[]; height: number };
+/** A legend laid out: its marks, its height, and how many of its items it names (the first ones). */
+export type Legend = { nodes: SceneNode[]; height: number; named: number };
 
 /** An entry's swatch, its left edge at `x`, its middle at `mid`. */
 function swatch(item: LegendItem, x: number, mid: number, repeats: boolean): SceneNode {
@@ -154,6 +169,7 @@ const heightOf = (entries: readonly Entry[], count: number) =>
 const legendOf = (entries: readonly Entry[]): Legend => ({
 	nodes: entries.flatMap((entry) => [entry.swatch, entry.name]),
 	height: heightOf(entries, entries.length),
+	named: entries.length,
 });
 
 /** The legend's items in rows from `x`, `y`, wrapped to `width`. */

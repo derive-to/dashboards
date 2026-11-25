@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Env, type FlowData, flowChart, type Value } from "../src/index";
+import { type Env, type FlowData, flowChart, measure, type Value } from "../src/index";
 import {
 	anyDrawn,
 	envs,
@@ -15,6 +15,7 @@ import { unringed } from "./flow-ground";
 import { crowded, offOneScale, owedOf, unaccounted, unstacked } from "./flow-links";
 import { notAtLeast, overWhole, unisolated, unnamed } from "./flow-said";
 import { sourcesOverlapping } from "./flow-sources";
+import { pastHeader, stopsOf, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 
 /**
@@ -142,6 +143,24 @@ describe("a flow", () => {
 			fc.property(roomy, (given) => {
 				expect(sourcesOverlapping(chart(given))).toEqual([]);
 			}),
+		);
+	});
+
+	it("draws no path and writes no share of a measure that does not add up, and says why on screen", () => {
+		fc.assert(
+			fc.property(
+				roomy.filter((given) => given.flow.links.length > 0),
+				(given) => {
+					const rate = measure("Churn", { percent: true });
+					const scene = chart({ ...given, look: { ...given.look, measure: rate } });
+					expect(pastHeader(scene)).toEqual(["more"]);
+					expect(texts(scene, "more")).toEqual(["These values do not add up to a whole"]);
+					expect(stopsOf(scene)).toEqual([]);
+					expect(scene.summary).toMatch(
+						/Its values do not add up to a whole, so no path is drawn\.$/u,
+					);
+				},
+			),
 		);
 	});
 

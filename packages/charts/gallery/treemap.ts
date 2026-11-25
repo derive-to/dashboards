@@ -132,7 +132,7 @@ export const treemap: Section = {
 		},
 		{
 			title: "What has no area is named",
-			note: "A credit is below zero and one service was not reported. Neither has a cell. The line under the plot names both, the one not reported first: the shares the cells write are of the services with a value, so it is not in them.",
+			note: "A credit is below zero and one service was not reported. Neither has a cell. The line under the plot names both by why, the one not reported first: the shares the cells write are of the services above zero, so neither is in them, as a pointer is told.",
 			span: 7,
 			height: 280,
 			draw: (env) =>

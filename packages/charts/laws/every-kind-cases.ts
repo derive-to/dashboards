@@ -67,8 +67,6 @@ export const GERMAN: Words = {
 	other: "Andere",
 	holds: (count) => `Andere (${String(count)})`,
 	share: "Anteil am Ganzen",
-	notDrawn: (named, more) =>
-		`Nicht gezeichnet: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
 	otherPlus: (other, count) => `${other} +${String(count)}`,
 	belowZero: "unter null, nicht gezeichnet",
 	total: (value) => `Summe ${value}`,
@@ -82,6 +80,15 @@ export const GERMAN: Words = {
 	notInShares: (named, more) =>
 		`Kein Wert, nicht in den Anteilen: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
 	tooSmall: "zu klein zum Zeichnen",
+	shareOfAbove: "Anteil an denen über null",
+	ofAbove: (percent) => `${percent} derer über null`,
+	belowZeros: (named, more) =>
+		`Unter null: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	zeros: (named, more) =>
+		`Null: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	tooSmalls: (named, more) =>
+		`Zu klein zum Zeichnen: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	noRoom: "Zu klein zum Zeichnen",
 	atLeast: (value) => `mindestens ${value}`,
 	noValues: (named, more) =>
 		`Ohne Wert: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,

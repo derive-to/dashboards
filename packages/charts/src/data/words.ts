@@ -54,12 +54,6 @@ export type Words = {
 	/** In a part's tooltip: its share of the whole it is part of. English when left out. */
 	share?: string;
 	/**
-	 * Under a chart of the parts of a whole, names the parts it cannot draw (with no value, or a
-	 * value of zero or below, which has no size in a whole): the first few by name and the rest
-	 * counted, written as `notShown` is. English when left out.
-	 */
-	notDrawn?: (named: readonly string[], more: number) => string;
-	/**
 	 * The name of a host's own Other with how many more parts were folded into it, in a parts
 	 * bar or a stack: "Other +3". English when left out.
 	 */
@@ -81,8 +75,8 @@ export type Words = {
 	/** Where the plot would be, on a stack or a flow with no value above zero to draw. English when left out. */
 	noneAbove?: string;
 	/**
-	 * Where the plot would be, on a parts bar or a treemap of a measure that does not add up (a
-	 * rate, an average): it has no whole, so no part is drawn. English when left out.
+	 * Where the plot would be, on a parts bar, a treemap or a flow of a measure that does not add
+	 * up (a rate, an average): it has no whole, so no part or path is drawn. English when left out.
 	 */
 	notWhole?: string;
 	/**
@@ -108,6 +102,37 @@ export type Words = {
 	notInShares?: (named: readonly string[], more: number) => string;
 	/** Said of a treemap's part too small to draw even beside the others, in the table a screen reader reads. English when left out. */
 	tooSmall?: string;
+	/**
+	 * In place of `share`, in a parts bar's or a treemap's tooltip and table, when a part of the
+	 * whole is below zero: the share is of the parts above zero. English when left out.
+	 */
+	shareOfAbove?: string;
+	/**
+	 * Beside a value in a stack's tooltip, in a row with a value below zero: its share of the
+	 * values above zero, written as a percent. English when left out.
+	 */
+	ofAbove?: (percent: string) => string;
+	/**
+	 * Under a chart, names the values below zero it does not draw (a part of a whole, a stack's
+	 * value, a flow's path): the first few by name and the rest counted, written as `notShown` is
+	 * ("Below zero: Refunds"). English when left out.
+	 */
+	belowZeros?: (named: readonly string[], more: number) => string;
+	/**
+	 * Under a chart, names the parts or paths of zero, which have no size to draw: the first few
+	 * by name and the rest counted, written as `notShown` is ("Zero: Fees"). English when left out.
+	 */
+	zeros?: (named: readonly string[], more: number) => string;
+	/**
+	 * Under a treemap, names the parts too small to draw even together: the first few by name and
+	 * the rest counted, written as `notShown` is ("Too small to draw: Gamma"). English when left out.
+	 */
+	tooSmalls?: (named: readonly string[], more: number) => string;
+	/**
+	 * Where the plot would be, on a chart of a whole, a stack, a flow or a swarm that has data and
+	 * no room to draw it, or no room to name every colour it would draw. English when left out.
+	 */
+	noRoom?: string;
 	/**
 	 * A value known only to be at least what is written, as a flow's node that a path with no
 	 * value enters or leaves: in its tooltip and the table a screen reader reads ("at least
@@ -211,6 +236,10 @@ export type Words = {
 	};
 };
 
+/** Some names and a count of the rest, as an English line lists them: "A, B, 3 more". */
+const listed = (named: readonly string[], more: number) =>
+	[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ");
+
 /** Every word a chart draws: a host's table with English for each word added since it was written. */
 export type AllWords = Required<Words>;
 
@@ -235,8 +264,6 @@ export const ENGLISH: AllWords = {
 	other: "Other",
 	holds: (count) => `Other (${String(count)})`,
 	share: "Share of total",
-	notDrawn: (named, more) =>
-		`Not drawn: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	otherPlus: (other, count) => `${other} +${String(count)}`,
 	belowZero: "below zero, not drawn",
 	total: (value) => `Total ${value}`,
@@ -250,6 +277,12 @@ export const ENGLISH: AllWords = {
 	notInShares: (named, more) =>
 		`No value, not in the shares: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	tooSmall: "too small to draw",
+	shareOfAbove: "Share of those above zero",
+	ofAbove: (percent) => `${percent} of those above zero`,
+	belowZeros: (named, more) => `Below zero: ${listed(named, more)}`,
+	zeros: (named, more) => `Zero: ${listed(named, more)}`,
+	tooSmalls: (named, more) => `Too small to draw: ${listed(named, more)}`,
+	noRoom: "Too small to draw",
 	atLeast: (value) => `at least ${value}`,
 	noValues: (named, more) =>
 		`No value: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,

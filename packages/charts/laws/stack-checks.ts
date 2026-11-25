@@ -1,11 +1,10 @@
 import { keyOf, type Scene } from "../src/index";
 import { countsTheRest } from "./row-bars";
-import { noValueSaid, of, stopsOf } from "./scene";
+import { of, stopsOf } from "./scene";
 import { chartOf, type Given, standing, valueAt } from "./stack-cases";
 import {
 	drawnRows,
 	groupedOff,
-	missingOf,
 	owedColumns,
 	rowsOwed,
 	shortShares,
@@ -61,7 +60,7 @@ export function foldedWrong(given: Given): string[] {
 
 /** The words of a line that is not the line counting the rows left out: the values with no mark, or why nothing is drawn. */
 const NOT_ROWS =
-	/^(?:Not drawn|No value, not in the shares|No rows$|Every value is missing$|No value above zero$)/u;
+	/^(?:No value|Below zero|No rows$|Every value is missing$|No value above zero$|Too small to draw$)/u;
 
 /**
  * The scene as a chart of rows alone: without the lines that are not the line counting the rows
@@ -139,8 +138,37 @@ export function itemsWrong(given: Given): string[] {
 	);
 }
 
-/** How many values the summary says are missing, and how many it owes: every one given. */
-export const missingSaid = (given: Given) => ({
-	said: noValueSaid(chartOf(given).summary, "value"),
-	owed: missingOf(given),
-});
+/**
+ * Names as a summary lists them: the first four, then how many more; parted by semicolons when
+ * one holds a comma.
+ */
+function firstFour(names: readonly string[]): string {
+	const named = names.slice(0, 4);
+	const more = names.length > 4 ? [`and ${String(names.length - 4)} more`] : [];
+	return [...named, ...more].join(named.some((name) => name.includes(",")) ? "; " : ", ");
+}
+
+/**
+ * The sentence a summary owes of the values given that are missing, for a measure that adds up:
+ * each by row and part, the rows in the order owed and each row's parts in the order given, the
+ * first four by name and the rest counted, said to be left out of the shares when some value is
+ * above zero. Nothing when none is missing.
+ */
+export function missingOwed(given: Given): string | undefined {
+	const order = rowsOwed(chartOf(given), given);
+	const rows = given.data.rows.map((row, i) => ({ row, i }));
+	const missing = order.flatMap((key) =>
+		rows
+			.filter(({ row }) => keyOf(row) === key)
+			.flatMap(({ row, i }) =>
+				given.data.parts.flatMap((part, j) =>
+					valueAt(given, i, j) === null ? [`${row.label} · ${part.label}`] : [],
+				),
+			),
+	);
+	if (missing.length === 0) return undefined;
+	const shared = given.data.rows.some((_r, i) =>
+		given.data.parts.some((_p, j) => (valueAt(given, i, j) ?? 0) > 0),
+	);
+	return `${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}.`;
+}

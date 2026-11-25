@@ -48,8 +48,7 @@ function pathsThrough(paths: readonly SizedPath[], moved: ReadonlyMap<string, st
 	return [...pairs.entries()]
 		.map(([key, { from, to, list }]) => {
 			const { value, digits, seen } = readingOf(list);
-			const open = list.some((path) => path.open);
-			return { key, from, to, value, digits, seen, open, size: addUp(list, (path) => path.size) };
+			return { key, from, to, value, digits, seen, size: addUp(list, (path) => path.size) };
 		})
 		.toSorted((a, b) => byText(a.from, b.from) || byText(a.to, b.to));
 }

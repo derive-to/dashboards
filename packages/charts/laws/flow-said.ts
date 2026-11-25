@@ -67,7 +67,7 @@ const unseenRead = (scene: Scene): Unseen[] =>
 	);
 
 /** The words that open the line under the plot naming what is not drawn, by why. */
-const LINE = /^(?:No value|Not drawn|No paths): /u;
+const LINE = /^(?:No value|Below zero|Zero|No paths): /u;
 
 /** The sentence of a summary that names the nodes the host names that no link has. */
 const NO_PATHS = /(?:^|\. )No paths: /u;

@@ -131,7 +131,7 @@ describe("the hidden table of a chart of a whole", () => {
 	])("of %s carries the parts with no mark after those drawn, each with why", (_kind, scene) => {
 		expect(readTable(scene).columns.map((column) => column.label)).toEqual([
 			"Support hours",
-			"Share of those with a value",
+			"Share of those above zero",
 		]);
 		expect(tableRows(scene)).toEqual([
 			["Email", "412", "51%"],

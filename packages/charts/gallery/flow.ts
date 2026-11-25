@@ -161,7 +161,7 @@ export const flow: Section = {
 		},
 		{
 			title: "Missing is not zero",
-			note: "Team's path to Churned was not tracked, so Team and Churned are at least what their other paths add up to (≥), and no share of the month's revenue is written: the whole is not known. A path that moved nothing is not drawn either, and the line under the plot names both.",
+			note: "Team's path to Churned was not tracked, so Team and Churned are at least what their other paths add up to (≥), and no share of the month's revenue is written: the whole is not known. A path that moved nothing is not drawn either, and the line under the plot names both, each by why.",
 			span: 6,
 			height: 260,
 			draw: (env) =>

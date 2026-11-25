@@ -1,7 +1,7 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
 import { type Kept, once } from "../data/remember";
-import { refuseTwins } from "../data/rows";
+import { byKey, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
@@ -23,16 +23,18 @@ import { columnsOf, describeFlow, stopsOf } from "./flow-words";
 // start. Beside each node, its name, its value and its share of the whole first stage, as many
 // of those as fit. When a stage has more nodes than its height has room for, its smallest fold
 // into Other, which says how many it holds; with no room for that, or for the ribbons between
-// two stages, the chart is its header and its words. Given no links, no value, or none above
-// zero, it says why where it would be. A link with no value, or one of zero or below, is not
-// drawn: a line under the plot names it by its two nodes and why, as do the summary and the
-// reader's table. A missing value is not zero: a node a link with no value enters or leaves is
-// written as at least its value ("≥ 1,300"), and no share is written of it, nor of a whole it is
-// part of; nor of a node with more out than in, which would be more than its whole. A name is
-// set apart from the numbers beside it, so a name read right to left cannot reorder them. A
-// node the host names that no link has (a stage with no rows this period, or a misspelt key) is
-// not drawn, and is named as having no paths where the links not drawn are. A link from a node
-// to itself, or links that run in a loop, are refused, by the link that closes the loop.
+// two stages, the chart is its header and its words, and says it is too small to draw. Given no
+// links, no value, none above zero, or a measure that does not add up (an average, a rate: what
+// goes each way makes no whole, so no path is summed and no share written), it says why where it
+// would be. A link with no value, or one of zero or below, is not drawn: a line under the plot
+// names it by its two nodes, grouped by why, as do the summary and the reader's table. A missing
+// value is not zero: a node a link with no value enters or leaves is written as at least its
+// value ("≥ 1,300"), and no share is written of it, nor of a whole it is part of; nor of a node
+// with more out than in, which would be more than its whole. A name is set apart from the
+// numbers beside it, so a name read right to left cannot reorder them. A node the host names
+// that no link has (a stage with no rows this period, or a misspelt key) is not drawn, and is
+// named as having no paths where the links not drawn are. A link from a node to itself, links
+// that run in a loop (by the link that closes it), and two links of one pair are refused.
 
 export type { FlowLink, FlowNode, FlowTone } from "./flow-data";
 
@@ -56,13 +58,15 @@ export type FlowOptions = Header & {
 const KEYS = keysOf<FlowOptions>({ ...HEADER, measure: true, slot: true, branches: true });
 
 /**
- * Why a flow draws nothing, said where it would be: it was given no links, no value, or none
- * above zero. Nothing to say when it has paths and no room.
+ * Why a flow draws nothing, said where it would be: it was given no links, a measure that does
+ * not add up, no value, or none above zero; or it has paths and no room for them.
  */
-function whyBare(data: Cleaned, words: AllWords): string | undefined {
+function whyBare(data: Cleaned, at: { adds: boolean; words: AllWords }): string {
+	const { words } = at;
 	if (data.given === 0) return words.noRows;
+	if (!at.adds) return words.notWhole;
 	if (data.missing === data.given) return words.everyMissing;
-	return data.paths.length === 0 ? words.noneAbove : undefined;
+	return data.paths.length === 0 ? words.noneAbove : words.noRoom;
 }
 
 /** Each flow as read and made a graph (`once`): a resize reads it no more. */
@@ -70,7 +74,7 @@ const READ: Kept<FlowData, { data: Cleaned; graph: Graph }> = new WeakMap();
 
 /** A flow as read: its nodes' keys checked, its links cleaned, and its graph. */
 function readOf(given: FlowData): { data: Cleaned; graph: Graph } {
-	refuseTwins(given.nodes ?? [], { list: "nodes", one: "node" });
+	refuseTwins(given.nodes ?? [], byKey("nodes", "node"));
 	const data = cleaned(given.links);
 	return { data, graph: graphOf(data, given.nodes) };
 }
@@ -82,11 +86,14 @@ export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scen
 	const { data, graph } = once(READ, given, [], () => readOf(given));
 	const percent = percentText(env.locale);
 	const rule = { header: options, measure, percent, words: wordsOf(env) };
-	const layout = layoutOf(graph, rule, env);
+	// A measure that does not add up (an average, a rate) has no path to draw: what goes one way
+	// and what goes another make no whole, so nothing is summed and no share is written.
+	const adds = measure.additive !== false;
+	const layout = adds ? layoutOf(graph, rule, env) : undefined;
 	// With nothing to draw, or no room, the chart is its header and its words.
 	const shown = layout === undefined ? 0 : graph.nodes.length - layout.folded.length;
-	const summary = describeFlow({ cleaned: data, graph }, { measure, percent, shown });
-	if (layout === undefined) return bare(env, options, summary, whyBare(data, rule.words));
+	const summary = describeFlow({ cleaned: data, graph }, { measure, percent, shown, adds });
+	if (layout === undefined) return bare(env, options, summary, whyBare(data, { adds, ...rule }));
 	const own = seriesPaint(options.slot ?? 0);
 	const paints = nodePaints(layout, {
 		own,

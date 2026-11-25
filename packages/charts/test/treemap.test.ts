@@ -44,7 +44,7 @@ describe("a treemap's words", () => {
 
 	it("says how many parts, the largest, how few make half, what Other holds, and what has no area", () => {
 		expect(scene.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 2, Tail 3, Tail 4, and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value, not in the shares: 1 part.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 2, Tail 3, Tail 4, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
 		);
 	});
 
@@ -53,18 +53,18 @@ describe("a treemap's words", () => {
 	it("leaves out parts too small to find even together, with their sum, and folds no part that has room", () => {
 		const slivers = treemapChart(SLIVERS, { measure: answers }, env);
 		expect(slivers.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 2, Tail 3, Tail 4, and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value, not in the shares: 1 part.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 2, Tail 3, Tail 4, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
 		);
 		expect(otherStop(slivers)).toBeUndefined();
 		expect(stopsOf(slivers).map((stop) => stop.title)).toContain("Hard to set up");
 		expect(texts(slivers, "more")).toEqual([
-			`No value, not in the shares: ${apart("Not asked")}. Not drawn: ${Array.from({ length: 8 }, (_v, i) => apart(`Tail ${String(i + 1)}`)).join(", ")}, 6 more`,
+			`No value, not in the shares: ${apart("Not asked")}. Below zero: ${apart("Refunded")}. Zero: ${apart("Unsure")}. Too small to draw: ${apart("Tail 1")}, 11 more`,
 		]);
 	});
 
-	it("names every row with no area in one line under the plot, and every row with no cell of its own in the scene", () => {
+	it("names every row with no area in one line under the plot, by why, and every row with no cell of its own in the scene", () => {
 		expect(texts(scene, "more")).toEqual([
-			`No value, not in the shares: ${apart("Not asked")}. Not drawn: ${apart("Refunded")}, ${apart("Unsure")}`,
+			`No value, not in the shares: ${apart("Not asked")}. Below zero: ${apart("Refunded")}. Zero: ${apart("Unsure")}`,
 		]);
 		expect(scene.left?.map((one) => one.label)).toEqual([
 			...Array.from({ length: 12 }, (_v, i) => `Tail ${String(i + 1)}`),
@@ -80,12 +80,12 @@ describe("a treemap's words", () => {
 			title: "Too expensive",
 			items: [
 				{ key: "value", label: "Answers", value: "1,240" },
-				{ key: "share", label: "Share of those with a value", value: "35%" },
+				{ key: "share", label: "Share of those above zero", value: "35%" },
 			],
 		});
 		expect(otherStop(scene)?.items.map((item) => `${item.label} ${item.value}`)).toEqual([
 			"Answers 36",
-			"Share of those with a value 1.0%",
+			"Share of those above zero 1.0%",
 			...Array.from({ length: 8 }, (_v, i) => `Tail ${String(i + 1)} 3`),
 			"and 4 more 12",
 		]);
@@ -163,15 +163,16 @@ describe("a treemap's cells", () => {
 	it("draws the words a host gives in its own language", () => {
 		const words = {
 			...ENGLISH,
-			notDrawn: (named: readonly string[]) => `Nicht gezeichnet: ${named.join(", ")}`,
 			notInShares: (named: readonly string[]) => `Ohne Wert: ${named.join(", ")}`,
-			shareOfValued: "Anteil an denen mit Wert",
+			belowZeros: (named: readonly string[]) => `Unter null: ${named.join(", ")}`,
+			zeros: (named: readonly string[]) => `Null: ${named.join(", ")}`,
+			shareOfAbove: "Anteil an denen über null",
 		};
 		const german = treemapChart(MIXED, { measure: answers }, { ...env, words });
 		expect(texts(german, "more")).toEqual([
-			`Ohne Wert: ${apart("Not asked")}. Nicht gezeichnet: ${apart("Refunded")}, ${apart("Unsure")}`,
+			`Ohne Wert: ${apart("Not asked")}. Unter null: ${apart("Refunded")}. Null: ${apart("Unsure")}`,
 		]);
-		expect(stopsOf(german)[0]?.items[1]?.label).toBe("Anteil an denen mit Wert");
+		expect(stopsOf(german)[0]?.items[1]?.label).toBe("Anteil an denen über null");
 	});
 });
 
@@ -188,19 +189,19 @@ describe("a treemap with nothing to draw", () => {
 			rows: [{ label: "A", value: 0 }],
 			value: ["0"],
 			why: [],
-			said: "Treemap of Answers, 1 part. At zero, no area: A.",
+			said: "Treemap of Answers, 1 part. Zero: A.",
 		},
 		{
 			rows: [{ label: "A", value: -3 }],
 			value: ["−3"],
 			why: ["below zero, not drawn"],
-			said: "Treemap of Answers, 1 part. Below zero, not drawn: A −3.",
+			said: "Treemap of Answers, 1 part. Below zero: A, −3.",
 		},
 		{
 			rows: [{ label: "A", value: null }],
 			value: [],
 			why: ["no value"],
-			said: "Treemap of Answers, 1 part. No value: 1 part.",
+			said: "Treemap of Answers, 1 part. No value: A.",
 		},
 	])(
 		"with no part above zero names each row and why, as a parts chart does: $said",

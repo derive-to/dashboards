@@ -101,17 +101,49 @@ export type Percent = (share: number) => string;
 
 /** The least share written as a number: a hundredth of a percent. */
 const LEAST_SHARE = 1e-4;
+/** The most places a share near the whole is written to: a hundredth of a percent's. */
+const NEAR_PLACES = 2;
+
+/**
+ * A share under the whole that its percent would write as the whole, written to as many places
+ * as tell the two apart ("99.6%", "99.96%").
+ */
+function nearWhole(locale: string | undefined): (share: number) => string {
+	const writer = writerIn(locale);
+	const at = (share: number, places: number) =>
+		writer.styled(
+			{ style: "percent", minimumFractionDigits: places, maximumFractionDigits: places },
+			share,
+		);
+	return (share) => {
+		const places = Array.from({ length: NEAR_PLACES }, (_v, i) => i + 1);
+		const apart = places.find((count) => at(share, count) !== at(1, count)) ?? NEAR_PLACES;
+		return at(share, apart);
+	};
+}
 
 /**
  * How a share of a whole is written wherever a chart says one (a step's share of the first, a
  * bin's share of all values, a change): a percent in full, as every percent is written (67%,
  * 4.5%, 0.06%). A share above zero under a hundredth of a percent is written as under that
  * ("<0.01%"): never as none, and never by its power of ten, which a reader of shares does not read.
+ * So at the other end: a share under the whole that would be written as the whole is written to
+ * as many more places as tell it apart ("99.6%"), and within a hundredth of a percent of the whole,
+ * as over what is left (">99.99%"): never as all of it beside a part that is not nothing.
  */
 export function percentText(locale?: string): Percent {
 	const write = measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
 	const under = `<${write(LEAST_SHARE)}`;
-	return (share) => (share > 0 && share < LEAST_SHARE ? under : write(share));
+	const whole = write(1);
+	const near = nearWhole(locale);
+	const over = `>${near(1 - LEAST_SHARE)}`;
+	return (share) => {
+		if (share > 0 && share < LEAST_SHARE) return under;
+		if (!(share > 0 && share < 1)) return write(share);
+		if (share > 1 - LEAST_SHARE) return over;
+		const written = write(share);
+		return written === whole ? near(share) : written;
+	};
 }
 
 /**

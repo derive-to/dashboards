@@ -1,6 +1,6 @@
 import { cellDigits, didYouMean } from "@derive-to/dashboards-core";
 import { ChartInputError } from "./input-error";
-import { otherLast, refuseTwins } from "./rows";
+import { byKey, otherLast, refuseTwins } from "./rows";
 import type { Measure, Series, TimeTable, Value, ValueIn } from "./types";
 
 // Every kind reads its data through here. NaN (a failed parse upstream) is treated as missing:
@@ -383,7 +383,7 @@ function cleanedOf(table: TimeTable<ValueIn>): TimeTable {
 		end = bucket.to;
 	}
 	// A series is found by its key (a focus, a hover, a colour): two with one key are refused.
-	refuseTwins(table.series, { list: "series", one: "series" });
+	refuseTwins(table.series, byKey("series", "series"));
 	return {
 		x: table.x,
 		series: table.series.map((s, index) => cleanSeries(s, index, table.x.buckets.length)),

@@ -34,7 +34,10 @@ export type { Segment } from "./parts-plans";
 
 /** The gap of surface between two segments: the parting of a whole's fills. */
 const PARTING = MARK.parting;
-/** The narrowest segment a pointer can be expected to find: thinner ones fold into Other when two or more are. */
+/**
+ * The narrowest segment a pointer can be expected to find: thinner ones fold into Other when two
+ * or more are, and a lone one is found in a band this wide.
+ */
 const FINDABLE = 4;
 
 /** A label set over the bar: its words, the middle of its two lines, and the leader that ties it to its segment. */
@@ -64,6 +67,20 @@ export type PartsLayout = {
 
 /** The least share of the whole a part needs for a pointer to find its segment in this width. */
 export const leastShare = (env: Pick<Env, "width">) => FINDABLE / Math.max(1, env.width);
+
+/**
+ * The box a pointer finds a segment in: the segment itself, or, for one thinner than a pointer
+ * can find (a lone part that thin, which has no other to fold with), a band that wide centred on
+ * it, cut at the bar's ends. Half of it is never more than half a segment and the gap beside it,
+ * so it never reaches a neighbour's own segment: a pointer on a segment finds that segment.
+ */
+export function bandOf(segment: Segment, plot: Box): Box {
+	const half = Math.max(segment.width, FINDABLE) / 2;
+	const middle = segment.x + segment.width / 2;
+	const from = Math.max(plot.x, middle - half);
+	const to = Math.min(plot.x + plot.width, middle + half);
+	return { x: from, y: plot.y, width: Math.max(0, to - from), height: plot.height };
+}
 
 /** Each slice's segment along the bar from the box's left, in order, its width shared out less the gaps. */
 function segmentsOf(slices: readonly Slice[], box: Box): Segment[] {

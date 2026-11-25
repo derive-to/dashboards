@@ -1,11 +1,13 @@
 import { exactText } from "../data/digits";
 import { topAsWritten } from "../data/format";
 import { keyOf, rankable } from "../data/rows";
+import { shareLabel } from "../data/shares";
+import type { Unseen } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, firstFew, summary } from "../describe";
+import { counted, firstFew, summary, whySaid } from "../describe";
 import type { HoverColumn, HoverStop, UnseenRow } from "../scene/types";
-import { type PartRow, partText, type Slice, sharesLeaveOut, type Whole } from "./parts-data";
-import type { Segment } from "./parts-layout";
+import { type PartRow, partText, type Slice, type Whole, wholeShares } from "./parts-data";
+import { bandOf, type Segment } from "./parts-layout";
 import { colorOf, type PartsAt } from "./parts-marks";
 import { type Says, wordsOf } from "./parts-table";
 
@@ -26,15 +28,14 @@ function heldOf(slice: Slice, at: Pick<Says, "measure" | "words">): string | und
 
 /**
  * What a share is labelled in a tooltip and the table: of the total, or, when the shares leave
- * out a part with no value, of the parts with one.
+ * out a part with no value or one below zero, of the parts with a value or above zero.
  */
-const shareLabel = (whole: Whole, words: Pick<AllWords, "share" | "shareOfValued">) =>
-	sharesLeaveOut(whole) ? words.shareOfValued : words.share;
+const labelOfShare = (whole: Whole, words: AllWords) => shareLabel(wholeShares(whole), words);
 
 /** The columns of a parts chart's table: each part's value and its share. */
 export const columnsOf = (whole: Whole, at: Pick<Says, "measure" | "words">): HoverColumn[] => [
 	{ key: "value", label: at.measure.label },
-	{ key: "share", label: shareLabel(whole, at.words) },
+	{ key: "share", label: labelOfShare(whole, at.words) },
 ];
 
 /**
@@ -54,7 +55,10 @@ export function unseenRows(whole: Whole, says: Says): UnseenRow[] {
 	});
 }
 
-/** What a pointer finds on a segment: the part's name, its value, and its share; for Other, what it holds. */
+/**
+ * What a pointer finds on a segment: the part's name, its value, and its share; for Other, what
+ * it holds. It is found in its band: the segment, or a band wide enough to find around a thin one.
+ */
 export function stopOf(segment: Segment, at: PartsAt): HoverStop {
 	const { slice } = segment;
 	const { plot } = at.layout;
@@ -68,7 +72,7 @@ export function stopOf(segment: Segment, at: PartsAt): HoverStop {
 		x,
 		y,
 		title: slice.label,
-		band: bounds,
+		band: bandOf(segment, plot),
 		items: [
 			{
 				...item,
@@ -77,7 +81,7 @@ export function stopOf(segment: Segment, at: PartsAt): HoverStop {
 				value: slice.text,
 				...(held === undefined ? {} : { aside: held }),
 			},
-			{ ...item, key: "share", label: shareLabel(at.whole, at.words), value: slice.percent },
+			{ ...item, key: "share", label: labelOfShare(at.whole, at.words), value: slice.percent },
 		],
 	};
 }
@@ -112,11 +116,19 @@ const foldedOf = (whole: Whole) =>
 		? undefined
 		: `Other holds ${counted(whole.folded.length, "part")}: ${firstFew(whole.folded, labelOf)}`;
 
-/** The parts below zero, which have no length in a whole and are not drawn. */
+/** The parts given with no segment for one reason. */
+const unseenFor = (whole: Whole, why: Unseen) =>
+	whole.unseen.filter((u) => u.why === why).map((u) => u.part);
+
+/**
+ * The parts below zero, which have no length in a whole and are not drawn, with their values;
+ * where shares are written, said to be left out of them, as they are.
+ */
 function belowOf(whole: Whole, at: Wording): string | undefined {
-	const below = whole.unseen.filter((u) => u.why === "below").map((u) => u.part);
+	const below = unseenFor(whole, "below");
 	const said = (part: PartRow) => `${part.label}, ${partText(part, part.value ?? 0, at.measure)}`;
-	return below.length === 0 ? undefined : `Below zero, not drawn: ${firstFew(below, said)}`;
+	const head = whySaid("below", whole.slices.length > 0);
+	return below.length === 0 ? undefined : `${head}: ${firstFew(below, said)}`;
 }
 
 /**
@@ -124,15 +136,15 @@ function belowOf(whole: Whole, at: Wording): string | undefined {
  * the shares, which are of the parts with a value, are said to leave it out.
  */
 function missingOf(whole: Whole): string | undefined {
-	const none = whole.unseen.filter((u) => u.why === "none").map((u) => u.part);
-	const said = sharesLeaveOut(whole) ? "No value, not in the shares" : "No value";
-	return none.length === 0 ? undefined : `${said}: ${firstFew(none, labelOf)}`;
+	const none = unseenFor(whole, "none");
+	const head = whySaid("none", whole.slices.length > 0);
+	return none.length === 0 ? undefined : `${head}: ${firstFew(none, labelOf)}`;
 }
 
 /** The parts of zero, which have no length. */
 function zeroOf(whole: Whole): string | undefined {
-	const zero = whole.unseen.filter((u) => u.why === "zero").map((u) => u.part);
-	return zero.length === 0 ? undefined : `Zero: ${firstFew(zero, labelOf)}`;
+	const zero = unseenFor(whole, "zero");
+	return zero.length === 0 ? undefined : `${whySaid("zero")}: ${firstFew(zero, labelOf)}`;
 }
 
 /** The total, when every part given has a value of zero or more. */

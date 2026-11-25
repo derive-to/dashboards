@@ -1,12 +1,12 @@
 import { exactText } from "../data/digits";
 import type { Env } from "../data/types";
 import { SWATCH, SWATCH_CORNER } from "../marks/legend";
-import { groupsLine, moreLine } from "../marks/more";
+import { unseenLine } from "../marks/more";
 import { pathRound } from "../scene/markup";
 import type { Paint, SceneNode } from "../scene/types";
 import { fitted } from "../text/measure";
 import { MARK, MUTED, OTHER, roundedEnd, TEXT } from "../theme";
-import { type Slice, sharesLeaveOut, type Whole } from "./parts-data";
+import type { Slice, Whole } from "./parts-data";
 import type { PartsLayout, Placed, Segment } from "./parts-layout";
 import type { Leader } from "./parts-leaders";
 import type { RowWords, Says, Style, Table } from "./parts-table";
@@ -147,24 +147,22 @@ function rowNodes(row: Table["rows"][number], at: PartsAt & { table: Table }): S
 }
 
 /**
- * The line for the rows there was no room for: the parts not drawn named, when only they are
- * left, those with no value first and apart when the shares leave them out; else how many rows
- * are left.
+ * The line for the rows there was no room for: the parts with no segment, named by why, as
+ * every chart names what it does not draw (`unseenLine`); where shares are written, those with
+ * no value or below zero said to be left out of them. A segment always keeps its row, so the
+ * line never stands for a colour on the bar.
  */
 function leftNodes(table: Table, at: PartsAt): SceneNode[] {
-	const place = { x: at.layout.plot.x, y: table.moreY, width: at.env.width, env: at.env };
-	if (!table.left.every((row) => row.key === undefined)) return moreLine(table.left.length, place);
-	const apart = sharesLeaveOut(at.whole);
-	const unshared = (row: RowWords) => apart && row.why === "none";
-	const named = (rows: readonly RowWords[]) =>
-		rows.map((row) => ({ key: row.name, label: row.name }));
-	return groupsLine(
-		[
-			{ left: named(table.left.filter((row) => unshared(row))), says: at.words.notInShares },
-			{ left: named(table.left.filter((row) => !unshared(row))), says: at.words.notDrawn },
-		],
-		place,
+	const things = table.left.flatMap((row: RowWords) =>
+		row.why === undefined ? [] : [{ key: row.name, label: row.name, why: row.why }],
 	);
+	return unseenLine(things, {
+		x: at.layout.plot.x,
+		y: table.moreY,
+		width: at.env.width,
+		env: at.env,
+		shared: at.whole.slices.length > 0,
+	});
 }
 
 /** The table under the bar, and the line that counts the parts it had no row for. */

@@ -107,7 +107,7 @@ describe("a parts chart", () => {
 			why: "below zero",
 			value: -24,
 			says: ["below zero, not drawn"],
-			summary: "Below zero, not drawn: Refunds, −24.",
+			summary: "Below zero, not in the shares: Refunds, −24.",
 		},
 		{ why: "zero", value: 0, says: ["0%"], summary: "Zero: Refunds." },
 	])(
@@ -131,7 +131,25 @@ describe("a parts chart", () => {
 		expect(stopsOf(chart(REASONS))[0]?.items[1]?.label).toBe("Share of total");
 	});
 
-	it("says in the line for rows it has no room for which parts have no value and are not in the shares", () => {
+	it("labels a pointer's share as of the parts above zero when a part is below zero: Kept 30, Paused 10, Refunded −20", () => {
+		const scene = chart(
+			[
+				{ label: "Kept", value: 30 },
+				{ label: "Paused", value: 10 },
+				{ label: "Refunded", value: -20 },
+			],
+			sized(640, 240),
+		);
+		expect(stopsOf(scene)[0]?.items[1]).toMatchObject({
+			key: "share",
+			label: "Share of those above zero",
+			value: "75%",
+		});
+		expect(scene.summary).toContain("Below zero, not in the shares: Refunded, −20.");
+		expect(texts(scene, "value")).not.toContain("Total 20");
+	});
+
+	it("says in the line for rows it has no room for which parts have no value or are below zero, by why, and that the shares leave out those with no value", () => {
 		const rows = [
 			{ label: "Email", value: 412 },
 			{ label: "Chat", value: 389 },
@@ -141,7 +159,7 @@ describe("a parts chart", () => {
 		];
 		const scene = partsChart(rows, { measure: cancels }, sized(640, 92));
 		expect(texts(scene, "more")).toEqual([
-			`No value, not in the shares: ${apart("Phone")}, ${apart("Fax")}. Not drawn: ${apart("Adjustments")}`,
+			`No value, not in the shares: ${apart("Phone")}, ${apart("Fax")}. Below zero: ${apart("Adjustments")}`,
 		]);
 	});
 
@@ -157,7 +175,7 @@ describe("a parts chart", () => {
 		);
 		expect(scene.hover?.columns).toEqual([
 			{ key: "value", label: "Cancellations" },
-			{ key: "share", label: "Share of those with a value" },
+			{ key: "share", label: "Share of those above zero" },
 		]);
 		expect(scene.hover?.unseen).toEqual([
 			{

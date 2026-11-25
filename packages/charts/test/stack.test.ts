@@ -112,7 +112,7 @@ describe("a stack", () => {
 		expect(stopsOf(scene)[0]?.items.at(-1)).toMatchObject({ label: "Other (2)", value: "5" });
 	});
 
-	it("names a value missing or below zero under the rows, draws no segment for it, and writes no total for its row", () => {
+	it("names a value missing or below zero under the rows by why, draws no segment for it, and writes no total for its row", () => {
 		const data = {
 			...OUTCOMES,
 			values: [
@@ -124,10 +124,10 @@ describe("a stack", () => {
 		const scene = chart(data, {}, sized(640, 260));
 		expect(totals(scene)).toEqual(["1,140"]);
 		expect(texts(scene, "more")).toEqual([
-			`Not drawn: ${apart("Growth · Paused")}, ${apart("Scale · Left")}`,
+			`No value: ${apart("Growth · Paused")}. Below zero: ${apart("Scale · Left")}`,
 		]);
 		expect(scene.summary).toContain(
-			"Below zero, not drawn: Scale · Left, −6. No value, not in the shares: 1 value.",
+			"Below zero, not in the shares: Scale · Left, −6. No value, not in the shares: Growth · Paused.",
 		);
 		expect(stopsOf(scene)[2]?.items.at(-1)).toMatchObject({
 			value: "−6",
@@ -136,6 +136,11 @@ describe("a stack", () => {
 		expect(stopsOf(scene)[1]?.items.map((item) => item.aside)).toEqual([
 			"62% of those with a value",
 			"38% of those with a value",
+		]);
+		expect(stopsOf(scene)[2]?.items.map((item) => item.aside)).toEqual([
+			"85% of those above zero",
+			"15% of those above zero",
+			"below zero, not drawn",
 		]);
 	});
 
@@ -290,6 +295,10 @@ describe("a stack", () => {
 		{
 			field: "parts[1].key",
 			data: { rows: [], parts: [{ label: "A" }, { label: "A" }], values: [] },
+		},
+		{
+			field: "rows[1].key",
+			data: { rows: [{ label: "A" }, { label: "A" }], parts: [], values: [[], []] },
 		},
 		{ field: "rows[0].label", data: { rows: [{}], parts: [], values: [[]] } },
 		{ field: "values[0]", data: { rows: [{ label: "A" }], parts: [], values: [[1]] } },

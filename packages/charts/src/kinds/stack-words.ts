@@ -1,10 +1,10 @@
 import { exactText, type Reading, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
 import { keyOf, rankable } from "../data/rows";
-import { type Share, shareOf } from "../data/shares";
+import { type Share, shareAside, shareOf, sharesOfParts } from "../data/shares";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, firstFew, noShare, noValue, summary } from "../describe";
+import { counted, firstFew, summary, whySaid } from "../describe";
 import type { HoverItem, HoverStop, SceneNode } from "../scene/types";
 import { rowStop } from "./row-chart";
 import { colorOf, type StackAt } from "./stack-marks";
@@ -13,8 +13,8 @@ import type { Bar, Cell, Split } from "./stack-split";
 
 // What a stack says: the summary for a reader who cannot see it, and what a pointer finds on a
 // row: each part's value and its share of the row, the pointer finding the segment it is on. A
-// share is of the values given: in a row with a value missing, a pointer is told so, and the
-// summary says the shares leave missing values out.
+// share is of the row's values above zero: in a row with a value missing or below zero, a
+// pointer is told so, and the summary names those values as left out of the shares.
 
 /** What a stack's words are written with: its measure, its percent writer, its words, and how its bars stand (and were asked to). */
 export type Wording = {
@@ -27,7 +27,7 @@ export type Wording = {
 
 /**
  * A part's value in a row, as a pointer is shown it: its share of the row too, or why it has no
- * segment. In a row with a value missing (`partial`), the share says it is of the values given.
+ * segment. In a row with a value missing or below zero, the share says what it is of.
  */
 function itemOf(
 	cell: Cell,
@@ -72,9 +72,10 @@ export function stopOf(
 	);
 	const y = layout.frame.middle(slot);
 	const share = shareOf(aboveZero(bar));
-	const partial = bar.unseen.some((unseen) => unseen.why === "none");
-	const percent = (part: number) =>
-		partial ? at.words.ofValued(at.percent(part)) : at.percent(part);
+	// A row's shares are of its values above zero: said so beside each when one is missing or below zero.
+	const of = sharesOfParts([...bar.unseen, ...bar.below].map((one) => one.why));
+	const aside = shareAside(of, at.words);
+	const percent = (part: number) => aside(at.percent(part));
 	const items = bar.cells.flatMap((cell) => {
 		const place = placed.get(cell);
 		return cell.value === null
@@ -170,13 +171,28 @@ function highestOf(split: Split, at: Wording): string | undefined {
 }
 
 /**
- * What was folded, left out or not drawn, and what has no value: where shares are written (a
- * measure that adds up, with a value above zero), said to be left out of them.
+ * The values below zero, by row and part with their values, and the values missing, by row and
+ * part: in the groups the line under the rows names them in. Where shares are written (a measure
+ * that adds up, with a value above zero), each is said to be left out of them, a value below zero
+ * drawn side by side too; with none written, a value below zero is named only where it is not
+ * drawn.
  */
-function asideOf(split: Split): (string | undefined)[] {
+function unseenSaid(split: Split): (string | undefined)[] {
 	const shared = split.adds && split.bars.some((bar) => bar.length > 0);
-	const unseen = split.bars.flatMap((bar) => bar.unseen);
-	const below = unseen.filter((u) => u.why === "below");
+	const below = shared
+		? split.bars.flatMap((bar) => bar.below)
+		: split.bars.flatMap((bar) => bar.unseen.filter((u) => u.why === "below"));
+	const none = split.bars.flatMap((bar) => bar.unseen.filter((u) => u.why === "none"));
+	const said = (why: "none" | "below", list: readonly { label: string; text: string }[]) => {
+		const name = (u: { label: string; text: string }) =>
+			why === "below" ? `${u.label}, ${u.text}` : u.label;
+		return list.length === 0 ? undefined : `${whySaid(why, shared)}: ${firstFew(list, name)}`;
+	};
+	return [said("below", below), said("none", none)];
+}
+
+/** What was folded or left out past the palette, and what is not drawn or not in the shares. */
+function asideOf(split: Split): (string | undefined)[] {
 	const label = (part: { label: string }) => part.label;
 	return [
 		split.folded.length === 0
@@ -185,10 +201,7 @@ function asideOf(split: Split): (string | undefined)[] {
 		split.dropped.length === 0
 			? undefined
 			: `Past the palette, not drawn: ${firstFew(split.dropped, label)}`,
-		below.length === 0
-			? undefined
-			: `Below zero, not drawn: ${firstFew(below, (u) => `${u.label}, ${u.text}`)}`,
-		(shared ? noShare : noValue)(split.missing, "value"),
+		...unseenSaid(split),
 	];
 }
 

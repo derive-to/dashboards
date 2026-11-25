@@ -1,7 +1,7 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
 import { type Kept, once } from "../data/remember";
-import { keyOf, refuseTwins } from "../data/rows";
+import { byKey, keyOf, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
@@ -40,8 +40,8 @@ import { describeSwarm, stopOf } from "./swarm-words";
 // are, and the summary says each row's median. Sized, each dot's area shows its point's size,
 // and the line under the axis keys it (`swarm-key.ts`).
 // Rows that do not fit are left out and named under the axis; a point with no value has no dot
-// and is counted under the plot and in the summary. Given no points, or none with a value, it
-// says why where it would be.
+// and is counted under the plot and in the summary. Given no points, or none with a value, or
+// no room for a row, it says why where it would be.
 
 /** A point of a swarm as a host gives it: its value and size each a number, decimal text, or null. */
 export type SwarmPoint<V extends ValueIn = ValueIn> = Given<V>;
@@ -127,7 +127,7 @@ const READ: Kept<readonly SwarmPoint[], Read> = new WeakMap();
 
 /** The points read: two of one key refused, as a point is found by its key (a focus, a host's `onSelect`). */
 function readOf(points: readonly SwarmPoint[]): Read {
-	refuseTwins(points, { list: "points", one: "point" });
+	refuseTwins(points, byKey("points", "point"));
 	return {
 		all: cleaned(points),
 		unplaced: withoutValue(points),
@@ -149,11 +149,11 @@ function refuseUnknownFocus(keys: ReadonlySet<string>, focus: readonly string[] 
 
 /**
  * Why a swarm draws nothing, said where it would be: it was given no points, or none with a
- * value. Nothing to say when it has points to place and no room.
+ * value; or it has points to place and no room for a row of them.
  */
-function whyBare(given: number, valued: number, words: AllWords): string | undefined {
+function whyBare(given: number, valued: number, words: AllWords): string {
 	if (given === 0) return words.noRows;
-	return valued === 0 ? words.everyMissing : undefined;
+	return valued === 0 ? words.everyMissing : words.noRoom;
 }
 
 /** A swarm of things along one measure, in rows by group when they have groups. */

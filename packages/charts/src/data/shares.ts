@@ -5,7 +5,8 @@ import { measure } from "./format";
 import { nearest } from "./ratio";
 import { otherLast } from "./rows";
 import { addUp } from "./sum";
-import type { Reference, Series, Value } from "./types";
+import type { Reference, Series, Unseen, Value } from "./types";
+import type { AllWords } from "./words";
 
 // What may be added up, and shares of a whole. Only values that add up are stacked: a rate or
 // an average on top of another is a height that means nothing, so a chart asked to stack them
@@ -108,6 +109,32 @@ function shares(series: readonly (readonly Value[])[], places: number): Value[][
 		}),
 	);
 }
+
+/**
+ * What the shares a chart of a whole writes are of: every part given, those with a value (a
+ * part has none), or those above zero (a part is below zero, with or without one that has none).
+ * A part of zero is in the shares, at none of them. Wherever a share is written of fewer than
+ * every part, the chart says which (`shareLabel`, `shareAside`, and the summary).
+ */
+export type SharesOf = "all" | "valued" | "above";
+
+/** What a whole's shares are of, by why each part given that is not in them is not. */
+export const sharesOfParts = (whys: readonly Unseen[]): SharesOf => {
+	if (whys.includes("below")) return "above";
+	return whys.includes("none") ? "valued" : "all";
+};
+
+/** What a share is called in a tooltip and the table, by what the shares are of. */
+export const shareLabel = (
+	of: SharesOf,
+	words: Pick<AllWords, "share" | "shareOfValued" | "shareOfAbove">,
+) => ({ all: words.share, valued: words.shareOfValued, above: words.shareOfAbove })[of];
+
+/** A share as a stack's tooltip writes it beside a value, saying what it is of when that is not every part. */
+export const shareAside =
+	(of: SharesOf, words: Pick<AllWords, "ofValued" | "ofAbove">) =>
+	(percent: string): string =>
+		of === "all" ? percent : (of === "valued" ? words.ofValued : words.ofAbove)(percent);
 
 /** Whether every series' values may be added to the others'. */
 export const addsUp = (series: readonly Series[]) =>

@@ -1,4 +1,5 @@
 import { digitsSum, exactText, type Reading, readingOf } from "../data/digits";
+import { foldedOf } from "../data/fold";
 import type { Percent } from "../data/format";
 import { isOther, keyOf, OTHER_KEY, ranked } from "../data/rows";
 import { type Share, shareOf } from "../data/shares";
@@ -6,7 +7,6 @@ import { addUp } from "../data/sum";
 import type { Measure, Value } from "../data/types";
 import type { AllWords } from "../data/words";
 import { isolated } from "../text/bidi";
-import { PALETTE } from "../theme";
 import {
 	type Part,
 	type PartRow,
@@ -36,30 +36,24 @@ export type Fold = { least: number; sort: PartSort | undefined; words: AllWords 
 type Valued = Reading & { part: Part };
 
 /**
- * The parts to fold into Other: those past the palette's colours (the smallest go), and those
- * too thin for a pointer to find, when two or more are, or there is an Other to take them. A
- * fold of one part alone into an Other of its own would only rename it, so the next smallest
- * goes with it.
+ * The parts to fold into Other: those past the palette's colours (the smallest go, `foldedOf`),
+ * and those too thin for a pointer to find, when two or more are, or there is an Other to take
+ * them. A lone part that thin keeps its segment: a pointer finds it by a band wide enough to
+ * find (`parts-words.ts`).
  */
-function foldedOf(
+function partsFolded(
 	own: readonly Valued[],
 	at: Fold & { share: Share; others: number },
 ): Set<PartRow> {
-	const bySize = own.toSorted((a, b) => b.value - a.value);
-	const past = new Set(bySize.slice(PALETTE).map((v) => v.part));
+	const bySize = own.toSorted((a, b) => b.value - a.value).map((v) => v.part);
 	const thin = own
 		.filter((v) => {
 			const share = at.share(v);
 			return share !== null && share < at.least;
 		})
 		.map((v) => v.part);
-	if (thin.length >= 2 || (thin.length === 1 && at.others > 0)) for (const p of thin) past.add(p);
-	if (past.size === 1 && at.others === 0) {
-		const next = bySize.findLast((v) => !past.has(v.part));
-		if (next !== undefined && bySize.length > 2) past.add(next.part);
-		else past.clear();
-	}
-	return past;
+	const folds = thin.length >= 2 || (thin.length === 1 && at.others > 0);
+	return foldedOf(bySize, { others: at.others, also: folds ? thin : [] });
 }
 
 /** A plain part's segment. */
@@ -145,7 +139,7 @@ export function wholeOf(
 	const share = shareOf(valued);
 	const given = valued.filter((v) => isOther(v.part, at.words.other));
 	const own = valued.filter((v) => !isOther(v.part, at.words.other));
-	const fold = foldedOf(own, { ...at, share, others: given.length });
+	const fold = partsFolded(own, { ...at, share, others: given.length });
 	const kept = ranked(
 		own.filter((v) => !fold.has(v.part)),
 		{ value: (v) => v.value, given: at.sort !== "value" },

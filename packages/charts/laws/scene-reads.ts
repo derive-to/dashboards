@@ -202,3 +202,33 @@ export const cutLevels = (scene: Scene) =>
 	of(scene, "reference", "text")
 		.map((name) => name.text)
 		.filter((text) => text.endsWith("…"));
+
+/**
+ * Every colour a chart of colours draws a mark in that nothing on screen names: a mark (`part`)
+ * whose fill no swatch of its legend wears (a stack's), or whose key no name written carries (a
+ * parts bar's segment, named over it or in its row). A chart that names its colours names every
+ * one it draws, or draws none.
+ */
+export function unnamedColours(scene: Scene, by: "legend" | "name"): string[] {
+	const nodes = flat(scene.nodes);
+	const marks = nodes.flatMap((n) => (n.kind === "rect" && n.part === "bar" ? [n] : []));
+	const swatches = new Set(
+		nodes.flatMap((n) =>
+			n.part === "legend" && n.kind === "rect"
+				? [typeof n.fill === "string" ? n.fill : "", n.stroke ?? ""]
+				: [],
+		),
+	);
+	const named = new Set(
+		nodes.flatMap((n) =>
+			n.kind === "text" && n.part === "name" && n.key !== undefined ? [n.key] : [],
+		),
+	);
+	return marks
+		.filter((mark) =>
+			by === "legend"
+				? !swatches.has(typeof mark.fill === "string" ? mark.fill : "")
+				: !named.has(mark.key ?? ""),
+		)
+		.map((mark) => `${String(mark.key)} in ${JSON.stringify(mark.fill)}`);
+}

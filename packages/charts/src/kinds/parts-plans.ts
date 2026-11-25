@@ -61,8 +61,12 @@ export function heightOf(plan: Plan, wants: readonly Want[]) {
 	return labels + THICK + table;
 }
 
-/** How much shorter a plan's table may be cut: to one line, which names or counts its rows. */
-export const cut = (plan: Plan) => Math.max(0, plan.rows.length - 1) * ROW_LINE;
+/**
+ * How much shorter a plan's table may be cut: its rows of parts with no segment, to one line
+ * that names them. A segment's row is never cut, so no colour on the bar goes unnamed.
+ */
+export const cut = (plan: Plan) =>
+	Math.max(0, plan.rows.filter((row) => "unseen" in row).length - 1) * ROW_LINE;
 
 /** The ways labels are tried, best first: whole, then short; one line, then two; then left out. */
 const TRIES = [

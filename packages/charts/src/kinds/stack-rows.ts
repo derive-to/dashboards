@@ -1,6 +1,5 @@
 import { checkPairs, drawable } from "../data/clean";
-import { ChartInputError } from "../data/input-error";
-import { pairKey } from "../data/rows";
+import { pairKey, refuseTwins, type Twins } from "../data/rows";
 import type { ValueIn } from "../data/types";
 import type { StackData } from "./stack-data";
 
@@ -19,20 +18,14 @@ export type StackPair = {
 	text?: string;
 };
 
-/** Refuses a second row for a pair at its path, naming the row that gave the pair first. */
-function refuseRepeats(pairs: readonly StackPair[]): void {
-	const first = new Map<string, number>();
-	for (const [i, pair] of pairs.entries()) {
-		const key = pairKey(pair.row, pair.part);
-		const before = first.get(key);
-		if (before !== undefined)
-			throw new ChartInputError(
-				`rows[${String(i)}]`,
-				`Expected one value for each row and part; rows[${String(before)}] already gives "${pair.row}" and "${pair.part}".`,
-			);
-		first.set(key, i);
-	}
-}
+/** Two long rows for one row and part are twins: a stack holds one value a pair. */
+const PAIRS: Twins<StackPair> = {
+	list: "rows",
+	same: (pair) => pairKey(pair.row, pair.part),
+	field: "",
+	expected: "one value for each row and part",
+	first: (pair) => `already gives "${pair.row}" and "${pair.part}"`,
+};
 
 /**
  * A stack's data from long rows (`{ row, part, value, text }`, as a query returns them): its
@@ -43,7 +36,7 @@ function refuseRepeats(pairs: readonly StackPair[]): void {
 export function stackOf(pairs: readonly StackPair[]): StackData<ValueIn> {
 	checkPairs(pairs);
 	for (const [i, pair] of pairs.entries()) drawable(pair.value, "rows[#].value", i);
-	refuseRepeats(pairs);
+	refuseTwins(pairs, PAIRS);
 	const given = new Map(pairs.map((pair) => [pairKey(pair.row, pair.part), pair]));
 	const rows = [...new Set(pairs.map((pair) => pair.row))];
 	const parts = [...new Set(pairs.map((pair) => pair.part))];

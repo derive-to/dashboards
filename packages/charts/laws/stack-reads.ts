@@ -195,13 +195,6 @@ export function unaccounted(scene: Scene, given: Given): string[] {
 	];
 }
 
-/** How many values given the chart owes a "No value" for: every pair of a row and a part with none. */
-export const missingOf = (given: Given) =>
-	given.data.rows.reduce(
-		(sum, _r, i) => sum + given.data.parts.filter((_p, j) => valueAt(given, i, j) === null).length,
-		0,
-	);
-
 /** The rows' keys in the order owed: as given, or by what their values above zero add up to, largest first; Other last. */
 export function rowsOwed(scene: Scene, given: Given): string[] {
 	const columns = owedColumns(scene, given);

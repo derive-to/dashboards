@@ -13,7 +13,7 @@ import { partsUnseen } from "./parts-alone";
 import { cleaned, type TreemapRow as Given, notDrawn, type Parted, partedOf } from "./treemap-data";
 import { layoutOf, type TreemapLayout } from "./treemap-layout";
 import { cellNodes, footNodes, type TreemapAt } from "./treemap-marks";
-import { columnsOf, describeTreemap, shareLabel, stopOf, unseenRows } from "./treemap-words";
+import { columnsOf, describeTreemap, shareLabelOf, stopOf, unseenRows } from "./treemap-words";
 
 // A treemap: the parts of one whole, each a cell whose area is its share of the total, so a
 // reader sees what makes up the whole and which few parts are most of it. Cells are laid out
@@ -29,8 +29,8 @@ import { columnsOf, describeTreemap, shareLabel, stopOf, unseenRows } from "./tr
 // of the parts with a value, are said to leave out one with none. Every row with no cell is a
 // row of the reader's table, with why. With no part above zero, it names each row and why, as a
 // parts chart does with no bar. Given no rows, or a measure that does not add up (it has no
-// whole), it draws no cell and says why where the cells would be; with no room, it is its
-// header and its words.
+// whole), it draws no cell and says why where the cells would be; with no room, it says it is
+// too small to draw.
 
 /** A row of a treemap as a host gives it: its value a number, decimal text, or null. */
 export type TreemapRow<V extends ValueIn = ValueIn> = Given<V>;
@@ -72,7 +72,7 @@ export function treemapChart(
 	if (data.rows.length === 0) return bare(env, options, summary, words.noRows);
 	if (!adds) return bare(env, options, summary, words.notWhole);
 	if (!layout.drawn) return namedRows(data, { options, summary, env });
-	if (!roomy) return bare(env, options, summary);
+	if (!roomy) return bare(env, options, summary, words.noRoom);
 	const own = seriesPaint(options.slot ?? 0);
 	const at: TreemapAt = {
 		layout,
@@ -83,7 +83,7 @@ export function treemapChart(
 		measure,
 		percent: said.percent,
 		words,
-		share: shareLabel(data, words),
+		share: shareLabelOf(data, words),
 		env,
 	};
 	return drawn(data, { at, options, ...said });
@@ -133,7 +133,7 @@ function namedRows(
 ): Scene {
 	const { options, summary, env } = at;
 	const named = partsUnseen(data.rows, { header: options, measure: options.measure, env });
-	if (named === undefined) return bare(env, options, summary);
+	if (named === undefined) return bare(env, options, summary, wordsOf(env).noRoom);
 	return {
 		width: env.width,
 		height: env.height,
@@ -152,8 +152,6 @@ function drawn(
 ): Scene {
 	const { at, options } = given;
 	const { layout, env } = at;
-	const notCells = leftOut(notDrawn(data, layout.small), []);
-	const none = new Set(data.none.map((row) => keyOf(row)));
 	return {
 		width: env.width,
 		height: env.height,
@@ -163,13 +161,7 @@ function drawn(
 		nodes: [
 			...headerNodes(env, options),
 			...cellNodes(at),
-			...footNodes(
-				{
-					undrawn: notCells.filter((row) => !none.has(row.key)),
-					none: notCells.filter((row) => none.has(row.key)),
-				},
-				at,
-			),
+			...footNodes(notDrawn(data, layout.small), at),
 		],
 		hover: {
 			snap: "nearest",

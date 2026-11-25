@@ -19,7 +19,7 @@ import {
 	valueAxis,
 } from "../scale/value";
 import type { Box } from "../scene/types";
-import { TEXT } from "../theme";
+import { LINE, TEXT } from "../theme";
 import {
 	barThick,
 	hasRoom,
@@ -239,18 +239,38 @@ function arranged(split: Split, rule: StackRule, legend: Legend | undefined): St
 }
 
 /**
+ * Whether a legend that names the first `named` parts names every part the rows drawn wear: a
+ * part a row draws a segment of (side by side, a bar), whose column is past them, is a colour
+ * nothing on screen names.
+ */
+function namesAll(layout: StackLayout, named: number, arrange: StackArrange): boolean {
+	const worn = (value: number | null) => value !== null && (arrange === "grouped" || value > 0);
+	return layout.kept.every(({ row }) =>
+		row.cells.every((cell, column) => column < named || !worn(cell.value)),
+	);
+}
+
+/**
  * Where a stack's marks go: under the legend in the house's rows, else in one, whichever first
- * leaves room for a row; with room for neither, laid out with no legend, which the chart takes
- * as no room (it never draws colours it cannot name).
+ * leaves room for a row and names every colour the rows it draws wear; with room for neither,
+ * laid out with no legend, which the chart takes as no room (it never draws colours it cannot
+ * name, and says it is too small to draw).
  */
 export function layoutOf(split: Split, rule: StackRule, items: readonly LegendItem[]): StackLayout {
 	const fits = (legend: Legend | undefined) => {
 		const made = arranged(split, rule, legend);
-		return legend !== undefined && hasRoom(made.frame, made.reach, made.drawn);
+		return (
+			legend !== undefined &&
+			hasRoom(made.frame, made.reach, made.drawn) &&
+			namesAll(made, legend.named, rule.arrange)
+		);
 	};
+	// The most rows a legend may take: one a part, and no more than the picture's height holds.
+	const most = Math.min(items.length, Math.floor(rule.env.height / LINE.name));
 	const legend = firstLegend(
 		(rows) => cappedLegend(items, { ...underHeader(rule.header, rule.env), rows, env: rule.env }),
 		(made) => fits(made),
+		most,
 	);
 	return arranged(split, rule, legend);
 }

@@ -151,6 +151,13 @@ export type Env = {
 	sizing?: boolean;
 };
 
+/**
+ * Why a thing given is not drawn, in every kind that names it: it has no value, it is below zero
+ * or zero (no size in a whole), it is too small to draw even beside the others, or it is a flow's
+ * node no link has.
+ */
+export type Unseen = "none" | "below" | "zero" | "small" | "paths";
+
 /** What a chart says of itself, drawn inside it so a saved picture stands alone. */
 export type Header = { title?: string; subtitle?: string; source?: string };
 

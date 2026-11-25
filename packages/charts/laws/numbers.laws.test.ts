@@ -71,18 +71,52 @@ describe("a share", () => {
 		expect(percentText("en-US")(1e-8)).toBe("<0.01%");
 	});
 
-	it("from a hundredth of a percent up is written as any percent is, never in E notation", () => {
+	it("from a hundredth of a percent up is written as any percent is, unless that reads as the whole, never in E notation", () => {
+		const plain = (locale: string) => measure("", { percent: true, locale }).text;
 		fc.assert(
 			fc.property(
-				fc.double({ min: LEAST, max: 1, noNaN: true }),
-				fc.constantFrom(...LOCALES),
-				(share, locale) => {
+				fc
+					.tuple(fc.double({ min: LEAST, max: 1, noNaN: true }), fc.constantFrom(...LOCALES))
+					.filter(([share, locale]) => share === 1 || plain(locale)(share) !== plain(locale)(1)),
+				([share, locale]) => {
 					const written = percentText(locale)(share);
-					expect(written).toBe(measure("", { percent: true, locale }).text(share));
+					expect(written).toBe(plain(locale)(share));
 					expect(written).not.toMatch(/E/u);
 				},
 			),
 		);
+	});
+
+	it("strictly between none and the whole is never written as either: 99.6% of the whole, not 100%", () => {
+		fc.assert(
+			fc.property(
+				fc.oneof(
+					fc.double({ min: 0, max: 1, minExcluded: true, maxExcluded: true, noNaN: true }),
+					fc.double({ min: 1 - 0.01, max: 1, maxExcluded: true, noNaN: true }),
+					fc.double({ min: 0, max: 0.01, minExcluded: true, noNaN: true }),
+				),
+				fc.constantFrom(...LOCALES),
+				(share, locale) => {
+					const write = percentText(locale);
+					expect([write(0), write(1)]).not.toContain(write(share));
+				},
+			),
+			{
+				examples: [
+					[0.996, "en-US"],
+					[0.9996, "en-US"],
+					[0.9999, "en-US"],
+					[1 - Number.EPSILON, "en-US"],
+				],
+			},
+		);
+		const write = percentText("en-US");
+		expect([write(0.996), write(0.9996), write(0.9999), write(0.99995)]).toEqual([
+			"99.6%",
+			"99.96%",
+			"99.99%",
+			">99.99%",
+		]);
 	});
 });
 

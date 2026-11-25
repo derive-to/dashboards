@@ -1,13 +1,14 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { measure, tableMeasure } from "../src/index";
 import { type Drawn, sceneLaws } from "./scene-laws";
-import { paintsOff } from "./scene-reads";
+import { paintsOff, unnamedColours } from "./scene-reads";
 import { apart, chartOf, type Given, settledOf, someOf, stackCases } from "./stack-cases";
 import {
 	foldedWrong,
 	groupedWrong,
 	itemsWrong,
-	missingSaid,
+	missingOwed,
 	rowsWrong,
 	sharesWrong,
 	stackedWrong,
@@ -27,6 +28,25 @@ import { outOfOrder, paintedOf, unaccounted } from "./stack-reads";
  * row's total is written for every row drawn with one, or for none; a pointer finds every
  * segment; every missing value is counted.
  */
+/** Seven parts in a picture 160 by 100: a legend there names two, and the rows would draw all seven. */
+const SEVEN_SMALL: Given = {
+	data: {
+		rows: [{ label: "North" }, { label: "South" }],
+		parts: ["New", "Expansion", "Reactivated", "Upgrade", "Partner", "Annual", "Other plan"].map(
+			(label) => ({ label }),
+		),
+		values: [
+			[40, 30, 20, 12, 9, 6, 4],
+			[35, 28, 18, 10, 8, 5, 3],
+		],
+	},
+	env: { width: 160, height: 100, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Revenue"),
+	arrange: undefined,
+	sort: undefined,
+};
+
 describe("a stack", () => {
 	sceneLaws(
 		stackCases.map(
@@ -122,12 +142,25 @@ describe("a stack", () => {
 		);
 	});
 
-	it("counts in its summary every value given that is missing", () => {
+	it("draws no colour its legend does not name, at any size: with no room to name them all, it is too small to draw", () => {
 		fc.assert(
 			fc.property(stackCases, (given) => {
-				const { said, owed } = missingSaid(given);
-				expect(said).toBe(owed);
+				expect(unnamedColours(chartOf(given), "legend")).toEqual([]);
 			}),
+			{ examples: [[SEVEN_SMALL]] },
+		);
+	});
+
+	it("names in its summary every value given that is missing, by row and part, the first few by name and the rest counted", () => {
+		fc.assert(
+			fc.property(
+				stackCases.filter((given) => given.measure.additive !== false),
+				(given) => {
+					const owed = missingOwed(given) ?? "";
+					expect(chartOf(given).summary.includes(owed)).toBe(true);
+					expect(chartOf(given).summary.includes("No value")).toBe(owed !== "");
+				},
+			),
 		);
 	});
 });

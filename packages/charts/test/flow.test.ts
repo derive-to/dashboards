@@ -212,8 +212,8 @@ describe("a flow", () => {
 			{
 				links: [
 					{ from: "a", to: "b", value: "9007199254740993.25" },
-					{ from: "a", to: "b", value: "1" },
-					{ from: "a", to: "c", value: "0.5" },
+					{ from: "a", to: "c", value: "1" },
+					{ from: "a", to: "d", value: "0.5" },
 				],
 			},
 			{ measure: measure("Revenue") },
@@ -223,11 +223,11 @@ describe("a flow", () => {
 			stopsOf(exact)
 				.find((stop) => stop.key === key)
 				?.items.find((item) => item.key === "value")?.value;
-		expect(valueAt(pairKey("a", "b"))).toBe("9,007,199,254,740,994.25");
+		expect(valueAt(pairKey("a", "b"))).toBe("9,007,199,254,740,993.25");
 		expect(valueAt("a")).toBe("9,007,199,254,740,994.75");
 		expect(texts(exact, "name")[0]).toBe(named("a", " 9,007,199,254,740,994.75"));
 		expect(exact.summary).toContain("Starts: a, 9,007,199,254,740,994.75.");
-		expect(exact.summary).toContain("Largest path: a to b, 9,007,199,254,740,994.25");
+		expect(exact.summary).toContain("Largest path: a to b, 9,007,199,254,740,993.25");
 	});
 
 	it("tells a pointer a path's value and its share of the node it left", () => {
@@ -306,12 +306,11 @@ describe("a flow", () => {
 		expect(folded.summary).toContain("15 nodes, 5 shown, 14 paths");
 	});
 
-	it("adds up two links between one pair, and names the links it does not draw under the plot, by why", () => {
+	it("names the links it does not draw under the plot, by why", () => {
 		const drawn = flowChart(
 			{
 				links: [
-					{ from: "a", to: "b", value: 2 },
-					{ from: "a", to: "b", value: "3" },
+					{ from: "a", to: "b", value: "5" },
 					{ from: "a", to: "c", value: null },
 					{ from: "a", to: "d", value: -4 },
 					{ from: "a", to: "e", value: 0 },
@@ -322,29 +321,28 @@ describe("a flow", () => {
 		);
 		expect(texts(drawn, "name")).toEqual([named("a", " ≥ 5"), named("b", " 5")]);
 		expect(texts(drawn, "more")).toEqual([
-			`No value: ${apart("a to c")}. Not drawn: ${apart("a to d")}, ${apart("a to e")}`,
+			`No value: ${apart("a to c")}. Below zero: ${apart("a to d")}. Zero: ${apart("a to e")}`,
 		]);
 		expect(drawn.summary).toBe(
-			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, at least 5. Ends: b, 5. No value: a to c. Below zero, not drawn: a to d, −4. Zero: a to e.",
+			"Flow of Sessions, 2 stages, 2 nodes, 4 paths. Starts: a, at least 5. Ends: b, 5. No value: a to c. Below zero: a to d, −4. Zero: a to e.",
 		);
 	});
 
-	it("names each link of zero, below zero or with no value by its two nodes and why, before links between one pair are added up", () => {
-		const drawn = flowChart(
-			{
-				links: [
-					{ from: "a", to: "b", value: 4 },
-					{ from: "a", to: "b", value: 0 },
-					{ from: "a", to: "b", value: -1 },
-					{ from: "a", to: "b", value: null },
-					{ from: "a", to: "c", value: 0 },
-				],
-			},
-			{ measure: sessions },
-			env,
-		);
-		expect(drawn.summary).toBe(
-			"Flow of Sessions, 2 stages, 2 nodes, 5 paths. Starts: a, at least 4. Ends: b, at least 4. No value: a to b. Below zero, not drawn: a to b, −1. Zero: a to b, a to c.",
+	it("refuses two links of one pair, naming both: a query that repeats a pair is never added up in silence", () => {
+		const twice = () =>
+			flowChart(
+				{
+					links: [
+						{ from: "a", to: "b", value: 4 },
+						{ from: "a", to: "c", value: 1 },
+						{ from: "a", to: "b", value: null },
+					],
+				},
+				{ measure: sessions },
+				env,
+			);
+		expect(twice).toThrow(
+			'links[2]: Expected one link for each pair of nodes; links[0] already goes from "a" to "b".',
 		);
 	});
 
@@ -368,10 +366,10 @@ describe("a flow", () => {
 			env,
 		);
 		expect(texts(drawn, "more")).toEqual([
-			`No value: ${apart("Started to Escalated")}. Not drawn: ${apart("kept to paused")}, ${apart("kept to refund")}`,
+			`No value: ${apart("Started to Escalated")}. Below zero: ${apart("kept to refund")}. Zero: ${apart("kept to paused")}`,
 		]);
 		expect(drawn.summary).toBe(
-			"Flow of Sessions, 3 stages, 4 nodes, 6 paths. Starts: Started, at least 4,000. Ends: left, 2,700; discount, 700. Largest path: Started to left, 2,700. No value: Started to Escalated. Below zero, not drawn: kept to refund, −40. Zero: kept to paused.",
+			"Flow of Sessions, 3 stages, 4 nodes, 6 paths. Starts: Started, at least 4,000. Ends: left, 2,700; discount, 700. Largest path: Started to left, 2,700. No value: Started to Escalated. Below zero: kept to refund, −40. Zero: kept to paused.",
 		);
 		expect(drawn.hover?.unseen).toEqual([
 			{
@@ -464,11 +462,11 @@ describe("a flow", () => {
 			CANCELS,
 			100,
 			40,
-			[],
+			["Too small to draw"],
 			"Flow of Sessions, 3 stages, 5 nodes, 4 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 68%; Discount, 700, 18%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 68% of all.",
 		],
 	])(
-		"is its header and its words with %s, and says why it draws nothing where it is not for want of room",
+		"is its header and its words with %s, and says why it draws nothing",
 		(_name, data, width, height, why, summary) => {
 			expect(alone(data, width, height)).toEqual({
 				nodes: why.map(() => "more"),
@@ -478,6 +476,16 @@ describe("a flow", () => {
 			});
 		},
 	);
+
+	it("draws no path and writes no share of an average, which does not add up, and says why", () => {
+		const minutes = measure("Avg minutes", { additive: false });
+		const drawn = flowChart(CANCELS, { measure: minutes }, env);
+		expect(texts(drawn, "more")).toEqual(["These values do not add up to a whole"]);
+		expect(stopsOf(drawn)).toEqual([]);
+		expect(drawn.summary).toBe(
+			"Flow of Avg minutes, 3 stages, 5 nodes, 4 paths. Its values do not add up to a whole, so no path is drawn.",
+		);
+	});
 
 	it("shows a misspelt node key: the node drawn under its own key, and the name given named under the plot as having no paths", () => {
 		const drawn = flowChart(
@@ -516,6 +524,18 @@ describe("a flow", () => {
 					{ from: "a", to: "b", value: 1 },
 					{ from: "b", to: "c", value: 1 },
 					{ from: "c", to: "a", value: 1 },
+				],
+			},
+			{},
+			"links[2]",
+		],
+		[
+			"two links of one pair, by the second",
+			{
+				links: [
+					{ from: "a", to: "b", value: 1 },
+					{ from: "a", to: "c", value: 1 },
+					{ from: "a", to: "b", value: null },
 				],
 			},
 			{},

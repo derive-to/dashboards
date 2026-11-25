@@ -177,7 +177,7 @@ export function crowded(scene: Scene): string[] {
 /** The sentence of a summary that names the links not drawn for each reason. */
 const SAID = {
 	missing: /(?:^|\. )No value: /u,
-	below: /(?:^|\. )Below zero, not drawn: /u,
+	below: /(?:^|\. )Below zero: /u,
 	zero: /(?:^|\. )Zero: /u,
 };
 

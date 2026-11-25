@@ -15,11 +15,11 @@ import {
 	colors,
 	envs,
 	headers,
-	keyed,
 	measures,
 	names,
 	rowsOf,
 	settled,
+	twinless,
 	values,
 } from "./arbitraries";
 
@@ -59,7 +59,7 @@ const partLists: fc.Arbitrary<StackPart[]> = fc
 		})),
 	);
 
-/** A row: any name, sometimes Other. */
+/** A row: any name, sometimes Other. Two may share a name, never a key: a stack refuses twin rows. */
 const row = fc
 	.record({ label: names, other: fc.option(fc.constant(true), { nil: undefined, freq: 10 }) })
 	.map(({ label, other }): StackRow => ({ label, ...(other === undefined ? {} : { other }) }));
@@ -80,7 +80,7 @@ const plainRows = (parts: number, rows: number) =>
 
 /** Rows and parts, and a value for each, as a host might send them, or plain. */
 const stacks: fc.Arbitrary<StackData<number | null>> = fc
-	.record({ rows: keyed(rowsOf(row)), parts: partLists, plain: fc.boolean() })
+	.record({ rows: twinless(rowsOf(row)), parts: partLists, plain: fc.boolean() })
 	.chain(({ rows, parts, plain }) =>
 		(plain ? plainRows(parts.length, rows.length) : valueRows(parts.length, rows.length)).map(
 			(table): StackData<number | null> => ({ rows, parts, values: table }),

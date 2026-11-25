@@ -1,6 +1,6 @@
 import { keyOf, type Named } from "../data/rows";
-import type { Env } from "../data/types";
-import { wordsOf } from "../data/words";
+import type { Env, Unseen } from "../data/types";
+import { type AllWords, wordsOf } from "../data/words";
 import type { HoverColumn, SceneNode, UnseenRow } from "../scene/types";
 import { isolated } from "../text/bidi";
 import { fitted } from "../text/measure";
@@ -116,34 +116,88 @@ export function leftLine(
 }
 
 /** Some things left out for one reason, and the words that name them for it: "Not drawn: A, B". */
-export type Group = { left: readonly HoverColumn[]; says: Says };
+type Group = { left: readonly HoverColumn[]; says: Says };
+
+/**
+ * The things of some groups in the order a line gives them room: each group's first, then each
+ * group's second, and so on, so every reason is seen by a name before any has two. Each with the
+ * place of its group.
+ */
+function inTurn(groups: readonly Group[]): { group: number; thing: HoverColumn }[] {
+	const most = groups.reduce((top, group) => Math.max(top, group.left.length), 0);
+	return Array.from({ length: most }, (_v, turn) =>
+		groups.flatMap((group, at) => {
+			const thing = group.left[turn];
+			return thing === undefined ? [] : [{ group: at, thing }];
+		}),
+	).flat();
+}
 
 /**
  * The line that names what was left out for some reasons, a group a reason in its own words,
- * each group a sentence: "No value, not in the shares: Phone. Not drawn: Refunds". (A dot
+ * each group a sentence: "No value, not in the shares: Phone. Below zero: Refunds". (A dot
  * would part a stack's row from its part in a name: "Growth · Phone".) As many names as fit,
- * the first group's first; each group counts the rest of its own. A group with nothing in it
- * says nothing; nothing at all when no group has anything.
+ * given room in turn, each group's first before any group's second; each group counts the rest
+ * of its own. A group with nothing in it says nothing; nothing at all when no group has anything.
  */
-export function groupsLine(
+function groupsLine(
 	groups: readonly Group[],
 	at: { x?: number; y: number; width: number; env: Env },
 ): SceneNode[] {
 	const some = groups.filter((group) => group.left.length > 0);
-	const says: Says = (named) => {
-		let from = 0;
-		return some
-			.map((group) => {
-				const own = named.slice(from, from + group.left.length);
-				from += group.left.length;
+	const order = inTurn(some);
+	const says: Says = (named) =>
+		some
+			.map((group, place) => {
+				const own = named.filter((_name, i) => order[i]?.group === place);
 				return group.says(own, group.left.length - own.length);
 			})
 			.join(". ");
-	};
 	return leftLine(
-		some.flatMap((group) => group.left),
+		order.map((one) => one.thing),
 		{ ...at, says },
 	);
+}
+
+/** The reasons a thing is not drawn, in the order a line names them: those with no value first. */
+const WHYS: readonly Unseen[] = ["none", "below", "zero", "small", "paths"];
+
+/**
+ * The words a line names things not drawn for one reason in, the same in every kind. Where the
+ * chart writes shares on the plot (`shared`), a missing value says it is left out of them: one
+ * might take it for zero, which is in them. A value below zero has no length in a whole, so
+ * that it is not in them goes without saying on the line; the summary and a pointer say it.
+ */
+function whyWords(why: Unseen, at: { shared: boolean; words: AllWords }): Says {
+	const { words } = at;
+	if (why === "none") return at.shared ? words.notInShares : words.noValues;
+	return {
+		below: words.belowZeros,
+		zero: words.zeros,
+		small: words.tooSmalls,
+		paths: words.noPaths,
+	}[why];
+}
+
+/** A thing not drawn, by key and name, and why. */
+export type UnseenThing = HoverColumn & { why: Unseen };
+
+/**
+ * The line under a plot that names what a chart did not draw, a group a reason, each in its own
+ * words ("No value: Phone. Below zero: Refunds. Zero: Fees"), in the order of `WHYS`; nothing
+ * when everything is drawn. Every kind names what it did not draw by this, so the same reason
+ * reads alike in every kind.
+ */
+export function unseenLine(
+	things: readonly UnseenThing[],
+	at: { x?: number; y: number; width: number; env: Env; shared: boolean },
+): SceneNode[] {
+	const words = wordsOf(at.env);
+	const groups = WHYS.map((why) => ({
+		left: things.filter((thing) => thing.why === why),
+		says: whyWords(why, { shared: at.shared, words }),
+	}));
+	return groupsLine(groups, at);
 }
 
 /** A scene's list of what it left out: none when it drew everything. */
