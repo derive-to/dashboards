@@ -1,6 +1,5 @@
 import {
 	type ReactNode,
-	type RefObject,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -8,6 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import type { Held } from "../held";
 import { InDrillModal, TileBeside } from "./modal-context";
 import { boxStyle, inSight, type ModalLayout, modalLayout } from "./modal-layout";
 import { type MoveParts, runMove } from "./modal-move";
@@ -30,14 +30,14 @@ const prefersStill = () =>
 /** Where the modal rests, and the tile it opened from when there is one in view. */
 type Place = { layout: ModalLayout; tile: PageTile | undefined };
 
-/** The modal's own elements. */
+/** The modal's own elements. `Held`, so they are refs in React 18's types and React 19's alike. */
 type Refs = {
-	dialog: RefObject<HTMLDialogElement | null>;
-	sheet: RefObject<HTMLDivElement | null>;
-	inside: RefObject<HTMLDivElement | null>;
-	origin: RefObject<HTMLDivElement | null>;
-	detail: RefObject<HTMLDivElement | null>;
-	from: RefObject<HTMLDivElement | null>;
+	dialog: Held<HTMLDialogElement>;
+	sheet: Held<HTMLDivElement>;
+	inside: Held<HTMLDivElement>;
+	origin: Held<HTMLDivElement>;
+	detail: Held<HTMLDivElement>;
+	from: Held<HTMLDivElement>;
 };
 
 function useRefs(): Refs {

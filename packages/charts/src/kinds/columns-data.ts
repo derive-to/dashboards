@@ -99,17 +99,29 @@ function valuedIn(series: readonly Series[], slot: Slot): number {
 }
 
 /**
+ * The sum of some values over how many they are, where a float holds the sum; else `running`,
+ * the average worked out a value at a time. The sum over the count is the one that leaves
+ * nothing over from rounding: 2, −6 and 4 average nothing, where an average worked out as it
+ * goes can end a hair to one side of it, and the column would stand on that side. A sum too
+ * small to divide (−5e−324 over two) is kept whole, so its side of zero is kept.
+ */
+function averageOf(sum: number, count: number, running: number): number {
+	if (!Number.isFinite(sum)) return running;
+	const average = sum / count;
+	return average === 0 ? sum : average;
+}
+
+/**
  * The average of a series' values in a column; none when it has no value there. Over `of`
  * buckets when given (a stack's part counts as nothing where it is missing and another part
  * is not, as it does in a column of one bucket), else over the buckets where it has a value.
- * Worked out as it goes, so values near the largest a float holds do not add up past it.
  */
 export function meanIn(
 	values: readonly Value[],
 	slot: Pick<Slot, "from" | "to">,
 	of?: number,
 ): Value {
-	let mean = 0;
+	let running = 0;
 	let sum = 0;
 	let count = 0;
 	for (let i = slot.from; i < slot.to; i++) {
@@ -117,14 +129,12 @@ export function meanIn(
 		if (value === null) continue;
 		count += 1;
 		sum += value;
-		// Each term is divided before it is taken away: the largest less the least is past a float.
-		mean += value / count - mean / count;
+		// For values near the largest a float holds, whose sum is past it. Each term is divided
+		// before it is taken away: the largest less the least is past a float too.
+		running += value / count - running / count;
 	}
 	if (count === 0) return null;
-	// Shares too small for a float add up to nothing, and the side of zero is lost: the average of
-	// 0, 0 and −5e−324 is under zero. Values that small are added whole, which no float is too
-	// small for, so the column stands on the side its average is on.
-	const kept = mean === 0 && Number.isFinite(sum) ? sum : mean;
+	const kept = averageOf(sum, count, running);
 	return of === undefined ? kept : kept * (count / of);
 }
 
