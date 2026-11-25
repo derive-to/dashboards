@@ -10,10 +10,11 @@ import type { Lit } from "./useStop";
 // column in it, so a value missing at a stop is said as missing, never left out.
 // The reader-only boxes carry their own clipping and positioning so hosts can omit the theme.
 //
-// The table says what the picture shows: the rows drawn, no more. Rows there was no room to
-// draw are counted in the summary ("30 rows, 3 shown"), as the picture counts them. The summary
-// names the chart around the table, so the table does not say it again: a caller may caption it
-// in its own words (a tile, as the dashboards caption their charts' tables).
+// The table says what the picture shows: the rows drawn, and the things the picture names as
+// having no mark (a part with no value, or below zero), each with why. Rows there was no room
+// to draw are counted in the summary ("30 rows, 3 shown"), as the picture counts them. The
+// summary names the chart around the table, so the table does not say it again: a caller may
+// caption it in its own words (a tile, as the dashboards caption their charts' tables).
 
 /** What the table is drawn from: the scene, its caption, and the word for a value a stop lacks. */
 type TableOf = {

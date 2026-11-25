@@ -7,7 +7,7 @@ import {
 	type TreemapRow,
 	treemapChart,
 } from "../src/index";
-import { env, sized, stopsOf, texts } from "./helpers";
+import { env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a treemap that a law over all data cannot say: the exact words of
 // its summary, what a pointer finds on a cell and on Other, the tiers of a cell's words, the
@@ -43,7 +43,7 @@ describe("a treemap's words", () => {
 
 	it("says how many parts, the largest, how few make half, what Other holds, and what has no area", () => {
 		expect(scene.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 2, Tail 3, Tail 4 and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value: 1 part.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 2, Tail 3, Tail 4 and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value, not in the shares: 1 part.",
 		);
 	});
 
@@ -52,17 +52,19 @@ describe("a treemap's words", () => {
 	it("leaves out parts too small to find even together, with their sum, and folds no part that has room", () => {
 		const slivers = treemapChart(SLIVERS, { measure: answers }, env);
 		expect(slivers.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 2, Tail 3, Tail 4 and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value: 1 part.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 2, Tail 3, Tail 4 and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value, not in the shares: 1 part.",
 		);
 		expect(otherStop(slivers)).toBeUndefined();
 		expect(stopsOf(slivers).map((stop) => stop.title)).toContain("Hard to set up");
 		expect(texts(slivers, "more")).toEqual([
-			"Not drawn: Tail 1, Tail 2, Tail 3, Tail 4, Tail 5, Tail 6, Tail 7, Tail 8, Tail 9, Tail 10, Tail 11, Tail 12, Refunded, 2 more",
+			"No value, not in the shares: Not asked. Not drawn: Tail 1, Tail 2, Tail 3, Tail 4, Tail 5, Tail 6, Tail 7, Tail 8, 6 more",
 		]);
 	});
 
 	it("names every row with no area in one line under the plot, and every row with no cell of its own in the scene", () => {
-		expect(texts(scene, "more")).toEqual(["Not drawn: Refunded, Unsure, Not asked"]);
+		expect(texts(scene, "more")).toEqual([
+			"No value, not in the shares: Not asked. Not drawn: Refunded, Unsure",
+		]);
 		expect(scene.left?.map((one) => one.label)).toEqual([
 			...Array.from({ length: 12 }, (_v, i) => `Tail ${String(i + 1)}`),
 			"Refunded",
@@ -77,12 +79,12 @@ describe("a treemap's words", () => {
 			title: "Too expensive",
 			items: [
 				{ key: "value", label: "Answers", value: "1,240" },
-				{ key: "share", label: "Share of total", value: "35%" },
+				{ key: "share", label: "Share of those with a value", value: "35%" },
 			],
 		});
 		expect(otherStop(scene)?.items.map((item) => `${item.label} ${item.value}`)).toEqual([
 			"Answers 36",
-			"Share of total 1.0%",
+			"Share of those with a value 1.0%",
 			...Array.from({ length: 8 }, (_v, i) => `Tail ${String(i + 1)} 3`),
 			"and 4 more 12",
 		]);
@@ -140,25 +142,181 @@ describe("a treemap's cells", () => {
 		const words = {
 			...ENGLISH,
 			notDrawn: (named: readonly string[]) => `Nicht gezeichnet: ${named.join(", ")}`,
+			notInShares: (named: readonly string[]) => `Ohne Wert: ${named.join(", ")}`,
+			shareOfValued: "Anteil an denen mit Wert",
 		};
 		const german = treemapChart(MIXED, { measure: answers }, { ...env, words });
-		expect(texts(german, "more")).toEqual(["Nicht gezeichnet: Refunded, Unsure, Not asked"]);
+		expect(texts(german, "more")).toEqual([
+			"Ohne Wert: Not asked. Nicht gezeichnet: Refunded, Unsure",
+		]);
+		expect(stopsOf(german)[0]?.items[1]?.label).toBe("Anteil an denen mit Wert");
 	});
 });
 
 describe("a treemap with nothing to draw", () => {
+	it("says on screen that it was given no rows", () => {
+		const bare = treemapChart([], { title: "Why they left", measure: answers }, env);
+		expect(bare.nodes.map((node) => node.part)).toEqual(["header", "more"]);
+		expect(texts(bare, "more")).toEqual(["No rows"]);
+		expect(bare.summary).toBe("Treemap of Answers, 0 parts.");
+	});
+
 	it.each([
-		{ rows: [], said: "Treemap of Answers, 0 parts." },
-		{ rows: [{ label: "A", value: 0 }], said: "Treemap of Answers, 1 part. At zero, no area: A." },
+		{
+			rows: [{ label: "A", value: 0 }],
+			value: ["0"],
+			why: [],
+			said: "Treemap of Answers, 1 part. At zero, no area: A.",
+		},
 		{
 			rows: [{ label: "A", value: -3 }],
+			value: ["−3"],
+			why: ["below zero, not drawn"],
 			said: "Treemap of Answers, 1 part. Below zero, not drawn: A −3.",
 		},
-		{ rows: [{ label: "A", value: null }], said: "Treemap of Answers, 1 part. No value: 1 part." },
-	])("is its header and its words for $said", ({ rows, said }) => {
-		const bare = treemapChart(rows, { title: "Why they left", measure: answers }, env);
-		expect(bare.nodes.map((node) => node.part)).toEqual(["header"]);
-		expect(bare.summary).toBe(said);
+		{
+			rows: [{ label: "A", value: null }],
+			value: [],
+			why: ["no value"],
+			said: "Treemap of Answers, 1 part. No value: 1 part.",
+		},
+	])(
+		"with no part above zero names each row and why, as a parts chart does: $said",
+		({ rows, value, why, said }) => {
+			const named = treemapChart(rows, { title: "Why they left", measure: answers }, env);
+			expect(of(named, "cell", "rect")).toEqual([]);
+			expect(texts(named, "name")).toEqual(["A"]);
+			expect(texts(named, "value")).toEqual(value);
+			expect(texts(named, "share")).toEqual(why);
+			expect(stopsOf(named)).toEqual([]);
+			expect(named.summary).toBe(said);
+		},
+	);
+
+	it("draws no cell and writes no share of a measure whose values do not add up, and says why on screen", () => {
+		const churn = measure("Churn", { percent: true });
+		const rate = treemapChart(
+			[
+				{ label: "Monthly", value: 0.061 },
+				{ label: "Annual", value: 0.024 },
+			],
+			{ title: "Churn by billing", measure: churn },
+			env,
+		);
+		expect(of(rate, "cell", "rect")).toEqual([]);
+		expect(stopsOf(rate)).toEqual([]);
+		expect(texts(rate, "share")).toEqual([]);
+		expect(texts(rate, "more")).toEqual(["These values do not add up to a whole"]);
+		expect(rate.summary).toBe(
+			"Treemap of Churn, 2 parts. Its values do not add up to a whole, so no part is drawn.",
+		);
+	});
+});
+
+describe("a treemap's Other", () => {
+	/** A query with a limit: its rest comes back as one row named Other. */
+	const limited: TreemapRow[] = [
+		{ label: "Too expensive", value: 1240 },
+		{ label: "Other", value: 700 },
+		{ label: "Missing a feature", value: 860 },
+		{ label: "Switched tools", value: 610 },
+	];
+
+	it("draws a host's Other as the one grey Other cell, laid last, under its own name", () => {
+		const scene = treemapChart(limited, { measure: answers }, env);
+		const cells = of(scene, "cell", "rect");
+		expect(cells.map((cell) => cell.key)).toEqual([
+			"Too expensive",
+			"Missing a feature",
+			"Switched tools",
+			"Other",
+		]);
+		expect(cells.filter((cell) => cell.fill === "--dd-other").map((cell) => cell.key)).toEqual([
+			"Other",
+		]);
+		expect(otherStop(scene)?.title).toBe("Other");
+		expect(scene.left).toBeUndefined();
+	});
+
+	it("folds the parts too small to find into the host's Other, and says how many it took", () => {
+		const scene = treemapChart([...limited, ...tailed(3).slice(5, 17)], { measure: answers }, env);
+		const other = otherStop(scene);
+		expect(stopsOf(scene).filter((stop) => stop.items[0]?.color === "--dd-other")).toHaveLength(1);
+		expect(other?.title).toBe("Other +12");
+		expect(other?.key).toBe("Other");
+		expect(other?.items.slice(0, 2).map((item) => item.value)).toEqual(["736", "21%"]);
+	});
+
+	it("takes a row flagged as Other, and keeps apart a row named Other that says it is not", () => {
+		const flagged = treemapChart(
+			[
+				...limited.filter((row) => row.label !== "Other"),
+				{ label: "Rest", value: 700, other: true },
+			],
+			{ measure: answers },
+			env,
+		);
+		const apart = treemapChart(
+			[
+				...limited.filter((row) => row.label !== "Other"),
+				{ label: "Other", value: 700, other: false },
+			],
+			{ measure: answers },
+			env,
+		);
+		expect(otherStop(flagged)?.title).toBe("Rest");
+		expect(otherStop(apart)).toBeUndefined();
+	});
+});
+
+describe("a treemap's reader table", () => {
+	it("carries every row with no cell of its own after the cells, with its value and why", () => {
+		const scene = treemapChart(MIXED, { measure: answers }, env);
+		expect(scene.hover?.unseen).toEqual([
+			{
+				key: "Refunded",
+				title: "Refunded",
+				items: [
+					{ key: "value", value: "−40" },
+					{ key: "share", value: "below zero, not drawn" },
+				],
+			},
+			{
+				key: "Unsure",
+				title: "Unsure",
+				items: [
+					{ key: "value", value: "0" },
+					{ key: "share", value: "0%" },
+				],
+			},
+			{
+				key: "Not asked",
+				title: "Not asked",
+				items: [{ key: "share", value: "no value, not in the shares" }],
+			},
+		]);
+	});
+
+	it("carries the parts too small to draw, with their values and why", () => {
+		const scene = treemapChart(SLIVERS, { measure: answers }, env);
+		expect(scene.hover?.unseen?.slice(0, 2)).toEqual([
+			{
+				key: "Tail 1",
+				title: "Tail 1",
+				items: [
+					{ key: "value", value: "1" },
+					{ key: "share", value: "too small to draw" },
+				],
+			},
+			{
+				key: "Tail 2",
+				title: "Tail 2",
+				items: [
+					{ key: "value", value: "1" },
+					{ key: "share", value: "too small to draw" },
+				],
+			},
+		]);
 	});
 });
 
@@ -185,6 +343,19 @@ describe("a treemap's input", () => {
 			field: "rows[0].text",
 			call: () =>
 				treemapChart([{ label: "A", value: 1, text: 5 } as never], { measure: answers }, env),
+		},
+		{
+			field: "rows[2].key",
+			call: () =>
+				treemapChart(
+					[
+						{ label: "A", value: 1 },
+						{ label: "B", value: 2 },
+						{ label: "A", value: 3 },
+					],
+					{ measure: answers },
+					env,
+				),
 		},
 	])("refuses $field by name", ({ field, call }) => {
 		expect(call).toThrow(ChartInputError);

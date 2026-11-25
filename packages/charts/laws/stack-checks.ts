@@ -59,10 +59,15 @@ export function foldedWrong(given: Given): string[] {
 	];
 }
 
+/** The words of a line that is not the line counting the rows left out: the values with no mark, or why nothing is drawn. */
+const NOT_ROWS =
+	/^(?:Not drawn|No value, not in the shares|No rows$|Every value is missing$|No value above zero$)/u;
+
 /**
  * The scene as a chart of rows alone: without the lines that are not the line counting the rows
  * left out (the legend's count of the parts it has no room to name, the line naming the values
- * that have no mark, "Not drawn: …"), and with only rows in what it left out.
+ * that have no mark, "Not drawn: …", and the line that says why nothing is drawn), and with
+ * only rows in what it left out.
  */
 const rowsAlone = (scene: Scene, given: Given): Scene => ({
 	...scene,
@@ -73,7 +78,7 @@ const rowsAlone = (scene: Scene, given: Given): Scene => ({
 			!(
 				n.part === "more" &&
 				n.kind === "text" &&
-				(n.y < scene.plot.y || n.text.startsWith("Not drawn"))
+				(n.y < scene.plot.y || NOT_ROWS.test(n.full ?? n.text))
 			),
 	),
 });

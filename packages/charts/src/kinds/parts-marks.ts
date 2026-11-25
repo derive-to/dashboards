@@ -1,14 +1,14 @@
 import type { Env } from "../data/types";
 import { SWATCH, SWATCH_CORNER } from "../marks/legend";
-import { leftLine, moreLine } from "../marks/more";
+import { groupsLine, moreLine } from "../marks/more";
 import { pathRound } from "../scene/markup";
 import type { Paint, SceneNode } from "../scene/types";
 import { fitted } from "../text/measure";
 import { MARK, MUTED, OTHER, roundedEnd, TEXT } from "../theme";
-import type { Slice, Whole } from "./parts-data";
+import { type Slice, sharesLeaveOut, type Whole } from "./parts-data";
 import type { PartsLayout, Placed, Segment } from "./parts-layout";
 import type { Leader } from "./parts-leaders";
-import type { Says, Style, Table } from "./parts-table";
+import type { RowWords, Says, Style, Table } from "./parts-table";
 import { PAIR } from "./parts-text";
 
 // A parts chart's marks: the bar's segments, parted by a gap of the surface and rounded at the
@@ -147,17 +147,23 @@ function rowNodes(row: Table["rows"][number], at: PartsAt & { table: Table }): S
 
 /**
  * The line for the rows there was no room for: the parts not drawn named, when only they are
- * left; else how many rows are left.
+ * left, those with no value first and apart when the shares leave them out; else how many rows
+ * are left.
  */
 function leftNodes(table: Table, at: PartsAt): SceneNode[] {
 	const place = { x: at.layout.plot.x, y: table.moreY, width: at.env.width, env: at.env };
-	const unseen = table.left.every((row) => row.key === undefined);
-	return unseen
-		? leftLine(
-				table.left.map((row) => ({ key: row.name, label: row.name })),
-				{ ...place, says: at.words.notDrawn },
-			)
-		: moreLine(table.left.length, place);
+	if (!table.left.every((row) => row.key === undefined)) return moreLine(table.left.length, place);
+	const apart = sharesLeaveOut(at.whole);
+	const unshared = (row: RowWords) => apart && row.why === "none";
+	const named = (rows: readonly RowWords[]) =>
+		rows.map((row) => ({ key: row.name, label: row.name }));
+	return groupsLine(
+		[
+			{ left: named(table.left.filter((row) => unshared(row))), says: at.words.notInShares },
+			{ left: named(table.left.filter((row) => !unshared(row))), says: at.words.notDrawn },
+		],
+		place,
+	);
 }
 
 /** The table under the bar, and the line that counts the parts it had no row for. */

@@ -5,7 +5,7 @@ import { SWATCH_ROOM } from "../marks/legend";
 import type { Box } from "../scene/types";
 import { type Font, widest } from "../text/measure";
 import { LINE, SPACE, TEXT } from "../theme";
-import { partText, type Slice, type UnseenPart, type Whole } from "./parts-data";
+import { partText, type Slice, type Unseen, type UnseenPart, type Whole } from "./parts-data";
 
 // The rows under the bar: a small table naming parts the bar does not label, one row each: a
 // swatch, the name, the value, the share. Names sit at the left; the numbers are right-aligned
@@ -19,10 +19,14 @@ export type TableRow = { slice: Slice } | { unseen: UnseenPart };
 /** What a row's words are written with. */
 export type Says = { measure: Measure; percent: Percent; words: AllWords };
 
-/** A row's words: its key (none for a part not drawn, which no mark may carry), its name, its value and its share, each with its font. */
+/**
+ * A row's words: its key (none for a part not drawn, which no mark may carry), why a part not
+ * drawn has no segment, its name, its value and its share, each with its font.
+ */
 export type RowWords = {
 	key: string | undefined;
 	slice: Slice | undefined;
+	why: Unseen | undefined;
 	name: string;
 	value: { text: string; style: Style };
 	share: { text: string; style: Style };
@@ -40,7 +44,8 @@ const LEAST_NAME = 2 * TEXT.name.size;
 
 /**
  * A row's words, as the picture writes them. A part of zero has a share of none only when the
- * parts have a whole (`shared`); with none, its value alone says why it has no segment.
+ * parts have a whole (`shared`); with none, its value alone says why it has no segment. A part
+ * with no value says, when there are shares, that they leave it out.
  */
 export function wordsOf(row: TableRow, says: Says, shared: boolean): RowWords {
 	const quiet = TEXT.tick;
@@ -49,6 +54,7 @@ export function wordsOf(row: TableRow, says: Says, shared: boolean): RowWords {
 		return {
 			key: slice.key,
 			slice,
+			why: undefined,
 			name: slice.label,
 			value: { text: slice.text, style: quiet },
 			share: { text: slice.percent, style: TEXT.value },
@@ -58,13 +64,14 @@ export function wordsOf(row: TableRow, says: Says, shared: boolean): RowWords {
 	const value = part.value ?? 0;
 	const written = partText(part, value, says.measure);
 	const words = {
-		none: { value: "", share: says.words.parts.noValue },
+		none: { value: "", share: shared ? says.words.unshared : says.words.parts.noValue },
 		below: { value: written, share: says.words.belowZero },
 		zero: { value: written, share: shared ? says.percent(0) : "" },
 	}[why];
 	return {
 		key: undefined,
 		slice: undefined,
+		why,
 		name: part.label,
 		value: { text: words.value, style: quiet },
 		share: { text: words.share, style: why === "zero" ? TEXT.value : quiet },

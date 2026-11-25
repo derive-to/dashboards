@@ -1,6 +1,6 @@
 import { drawable, writtenOf } from "../data/clean";
 import { said } from "../data/format";
-import type { Named } from "../data/rows";
+import { type Named, refuseTwins } from "../data/rows";
 import type { Measure, Toned, Value, ValueIn } from "../data/types";
 
 // The parts of a whole as a parts chart takes them: what a part is, cleaned; what the whole
@@ -60,17 +60,28 @@ export type Whole = {
 	complete: boolean;
 };
 
+/**
+ * Whether a whole's shares leave out a part with no value: it writes shares (it has a part with
+ * a length), and some part given has none. Each share is then of the parts with a value, and the
+ * chart says so wherever it names that part or labels a share.
+ */
+export const sharesLeaveOut = (whole: Whole) =>
+	whole.slices.length > 0 && whole.unseen.some((u) => u.why === "none");
+
 /** How a part's value is written: the host's own text for it, else the measure's. */
 export const partText = (part: PartRow, value: number, measure: Measure) =>
 	said(part.text) ?? measure.text(value);
 
 /**
  * The parts as they can be drawn: a value that is not a finite number is none, and one given
- * as decimal text is written with every digit.
+ * as decimal text is written with every digit. Two parts of one key are refused: a part is
+ * found by its key (its segment, its stop, a host's `onSelect`), so a key names one part.
  */
-export const cleaned = (rows: readonly PartRow<ValueIn>[], measure: Measure): PartRow[] =>
-	rows.map((row, i) => {
+export function cleaned(rows: readonly PartRow<ValueIn>[], measure: Measure): PartRow[] {
+	refuseTwins(rows, { list: "rows", one: "part" });
+	return rows.map((row, i) => {
 		const value = drawable(row.value, "rows[#].value", i);
 		const text = row.text ?? writtenOf(row.value, measure);
 		return { ...row, value, ...(text === undefined ? {} : { text }) };
 	});
+}

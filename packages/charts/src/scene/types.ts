@@ -223,6 +223,18 @@ export type HoverStop = {
 export type HoverColumn = { key: string; label: string };
 
 /**
+ * A thing given that no mark stands for, as a row of the table after the stops' rows: a part of
+ * a whole with no value, below zero, at zero, or too small to draw. Its items are its value,
+ * where it has one, and why it has no mark, each under the key of the column it is in. No
+ * pointer finds it.
+ */
+export type UnseenRow = {
+	key: string;
+	title: string;
+	items: readonly Pick<HoverItem, "key" | "value">[];
+};
+
+/**
  * What a pointer finds: stops along x (a crosshair), along y (ranked bars), or the nearest in
  * both (a scatter). `columns` is what the stops' values are of, where a chart knows more than
  * its items say: every series of a chart over time, one with no value at any stop too, so a
@@ -232,6 +244,11 @@ export type Hover = {
 	snap: "x" | "y" | "nearest";
 	stops: readonly HoverStop[];
 	columns?: readonly HoverColumn[];
+	/**
+	 * What the chart was given and draws no mark for, a row of its table each after the stops',
+	 * saying why: what the picture names under it, a screen reader reads in the table too.
+	 */
+	unseen?: readonly UnseenRow[];
 	/** Table axes when stops represent single cells. Rows can include periods with no value in any panel. */
 	matrix?: {
 		rows: readonly HoverColumn[];

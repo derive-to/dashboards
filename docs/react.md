@@ -1087,8 +1087,11 @@ parts, where another library would draw a pie) and `treemapChart` (cells whose a
 shares, for a whole of many parts); several wholes split into the same parts by `stackChart`
 (bars by category, stacked, as shares or side by side); where a quantity goes, stage by stage,
 by `flowChart` (bars joined by ribbons); and every point of a spread as its own dot, piled where
-values are close and in a row per group, by `swarmChart`. Each says what it left out and why.
-Their data, one example each:
+values are close and in a row per group, by `swarmChart`. Each says what it left out and why,
+and, given no rows or no value to draw, says why where it would be. In the parts chart, the
+treemap and the stack, a missing value has no mark and is named; shares and totals are of the
+values given, and the chart says so. Two parts of one whole with one key are refused (a part
+given no key is known by its label). Their data, one example each:
 
 ```tsx
 import {
@@ -1106,7 +1109,8 @@ const env = { width: 560, height: 240, measure: tableMeasure };
 const cancels = measure("Cancellations");
 
 // Parts and a treemap: rows, each a label (and a key, when two share a label) and a value.
-// A row may carry its own `text` for its value, and `other: true` to be drawn as Other.
+// A row may carry its own `text` for its value, and `other: true` to be drawn as Other; a row
+// named Other (what a query with a limit returns for its rest) is Other unless `other: false`.
 const reasons = [
 	{ label: "Too expensive", value: 1240 },
 	{ label: "Missing features", value: 590 },
@@ -1168,9 +1172,12 @@ Their words come from `env.words` with every other chart word (`ENGLISH` from
 The five add: `other` (Other's name, and the name a host's own Other row is known by), `holds`
 ("Other (4)"), `otherPlus` ("Other +3"), `share`, `total` ("Total 2,690"), `belowZero` (said of a
 value below zero, which has no length in a whole), `notDrawn` (the line naming what has no
-mark), and three groups: `flow` (`link`, `ofAll`, `ofSource`), `parts` (`noValue`) and `swarm`
-(`median`, `dashed`, `ungrouped`, `group`, `noValue`, `unit`, `perDot`, `fewer`, `handful`). Each
-is optional in a table written before them. The summaries stay English.
+mark), the line a chart that draws nothing writes where it would be (`noRows`, `everyMissing`,
+`noneAbove`, `notWhole`), the words for shares of the values given (`shareOfValued`, `ofValued`
+"62% of those with a value", `unshared`, `notInShares`), `tooSmall`, and three groups: `flow`
+(`link`, `ofAll`, `ofSource`), `parts` (`noValue`) and `swarm` (`median`, `dashed`,
+`ungrouped`, `group`, `noValue`, `unit`, `perDot`, `fewer`, `handful`). Each is optional in a
+table written before them. The summaries stay English.
 
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a

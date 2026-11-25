@@ -87,7 +87,7 @@ function labelled(from: From, tried: (typeof TRIES)[number], unseen: readonly Ta
 }
 
 /** Whether a plan's rows, if any, have room across for the table's names. */
-export const columnsFor = (rows: readonly TableRow[], from: From) =>
+export const columnsFor = (rows: readonly TableRow[], from: Omit<From, "segments">) =>
 	columnsOf(
 		rows.map((r) => wordsOf(r, from.says, from.whole.slices.length > 0)),
 		{ x: from.box.x, width: from.box.width, env: from.env },

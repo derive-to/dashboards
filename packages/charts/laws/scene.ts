@@ -183,10 +183,14 @@ export const closed = (sentence: string) => (sentence.endsWith(".") ? sentence :
 
 /**
  * How many of something a summary says had no value: 1200 for "No value: 1,200 points.", none
- * when it does not say. Every kind says it this way, so every law reads it here.
+ * when it does not say. Every kind says it this way, so every law reads it here; a chart of a
+ * whole that writes shares says too that they leave it out ("No value, not in the shares: …").
  */
 export function noValueSaid(summary: string, one: string, many = `${one}s`): number {
-	const said = new RegExp(`No value: (?<count>[\\d,]+) (?:${one}|${many})\\.`, "u").exec(summary);
+	const said = new RegExp(
+		`No value(?:, not in the shares)?: (?<count>[\\d,]+) (?:${one}|${many})\\.`,
+		"u",
+	).exec(summary);
 	return Number((said?.groups?.count ?? "0").replaceAll(",", ""));
 }
 
@@ -197,4 +201,13 @@ export function noValueSaid(summary: string, one: string, many = `${one}s`): num
 export function pastHeader(scene: Scene): string[] {
 	const marks = flat(scene.nodes).flatMap((n) => (n.part === "header" ? [] : [n.part ?? n.kind]));
 	return [...marks, ...stopsOf(scene).map(() => "stop")];
+}
+
+/**
+ * What a scene draws besides its header and its words: nothing for a chart that is its header
+ * alone, or its header and the one muted line that says why it draws nothing.
+ */
+export function pastWords(scene: Scene): string[] {
+	const past = pastHeader(scene);
+	return past.length === 1 && past[0] === "more" ? [] : past;
 }

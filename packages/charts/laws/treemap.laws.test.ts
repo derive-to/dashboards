@@ -6,15 +6,15 @@ import {
 	anySlots,
 	envs,
 	headers,
-	keyed,
 	measures,
 	names,
 	roomyEnvs,
 	rowsOf,
 	settled,
+	twinless,
 	values,
 } from "./arbitraries";
-import { noValueSaid, of, stopsOf } from "./scene";
+import { noValueSaid, stopsOf, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 import {
@@ -23,11 +23,16 @@ import {
 	cellsOf,
 	cornerOff,
 	crowded,
-	foldedOf,
+	footLines,
 	footOwed,
 	type Given,
+	heldOf,
 	leftKeys,
 	namesOff,
+	otherAlone,
+	otherApart,
+	otherGiven,
+	otherNotLast,
 	othersIn,
 	ownCells,
 	shadesOff,
@@ -35,22 +40,36 @@ import {
 	smallOff,
 	strayCells,
 	unaccounted,
+	unread,
 	wordsAstray,
 } from "./treemap-cells";
 
 /**
  * A treemap keeps every law of a chart, for any rows: none, one, more than any plot has room
- * for, values missing, not finite, zero or below zero, two with one label, any palette place.
- * Its own laws: every cell's area is its value's share of the plot among the cells drawn, Other's
- * the sum of the rows it holds; cells never overlap, are parted by the gap, lie inside the plot
- * and are large enough to find; the cells of rows and the rows named as left out are exactly the
- * rows given; no word lies outside its cell or touches its edge; a larger value is never paler;
- * the largest is at the top left; every cell wears the chart's colour and Other the grey; parts
- * too small to find even together are left out and named, and take no row's cell with them; and
- * what has no area is said.
+ * for, values missing, not finite, zero or below zero, two with one label, a host's own Others,
+ * any palette place, in any measure (one that does not add up among them). Its own laws: every
+ * cell's area is its value's share of the plot among the cells drawn, Other's the sum of the
+ * rows it holds; cells never overlap, are parted by the gap, lie inside the plot and are large
+ * enough to find; the cells of rows and the rows named as left out are exactly the rows given;
+ * no word lies outside its cell or touches its edge; a larger value is never paler; the largest
+ * is at the top left; every cell wears the chart's colour and Other the grey; Other is one cell,
+ * laid last, holding two rows or more or a host's own Other; parts too small to find even
+ * together are left out and named, and take no row's cell with them; what has no area is said;
+ * the reader's table carries every row; and a measure that does not add up draws no cell.
  */
+const oneRow: fc.Arbitrary<Given> = fc
+	.record({
+		label: fc.oneof(
+			{ weight: 15, arbitrary: names },
+			{ weight: 1, arbitrary: fc.constant("Other") },
+		),
+		value: values,
+		other: fc.option(fc.constant(true), { nil: undefined, freq: 10 }),
+	})
+	.map(({ label, value, other }) => ({ label, value, ...(other === undefined ? {} : { other }) }));
+
 const treemaps = fc.record({
-	rows: keyed(rowsOf(fc.record({ label: names, value: values }))),
+	rows: twinless(rowsOf(oneRow)),
 	env: envs,
 	header: headers,
 	measure: measures,
@@ -68,14 +87,14 @@ const apart = treemaps.map((given) => ({
 	rows: given.rows.map((row, i) => ({ ...row, key: `#${String(i)}` })),
 }));
 
-/** A few rows each with a value of the same order, in a chart with room for them all. */
+/** A few rows each with a value of the same order, in a measure that adds up, in a chart with room for them all. */
 const roomy = fc.record({
 	rows: fc
 		.array(fc.integer({ min: 10, max: 100 }), { minLength: 1, maxLength: 5 })
 		.map((sizes) => sizes.map((value, i) => ({ label: `R${String(i)}`, value }))),
 	env: roomyEnvs,
 	header: headers,
-	measure: measures,
+	measure: measures.filter((one) => one.additive !== false),
 	slot: anySlots,
 });
 
@@ -118,7 +137,8 @@ describe("a treemap", () => {
 		treemaps.map(
 			(given): Drawn => ({
 				env: given.env,
-				some: read(given.rows).some((row) => row.value !== null && row.value > 0),
+				// With no part above zero it names its rows, as a parts chart does.
+				some: given.measure.additive !== false && given.rows.length > 0,
 				draw: () => chart(given),
 				settled: () => chart({ ...given, rows: read(given.rows) }),
 			}),
@@ -151,15 +171,52 @@ describe("a treemap", () => {
 		);
 	});
 
-	it("folds rows into one grey Other cell only when it holds two or more, and says how many", () => {
+	it("draws one grey Other cell at most, laid last, holding two rows or more or a host's own Other, and says what it holds", () => {
 		fc.assert(
 			fc.property(apart, (given) => {
 				const scene = chart(given);
-				const folded = foldedOf(scene, read(given.rows));
-				expect(othersIn(scene)).toBe(Math.min(1, folded));
-				expect(folded).not.toBe(1);
-				expect(scene.summary.includes(`Other: ${String(folded)} parts`)).toBe(folded > 0);
+				const rows = read(given.rows);
+				const held = heldOf(scene, rows).length;
+				expect(othersIn(scene)).toBe(Math.min(1, held));
+				expect(otherAlone(scene, rows)).toBe(false);
+				expect(otherNotLast(scene)).toBe(false);
+				expect(scene.summary.includes(`: ${String(held)} parts, `)).toBe(held > 1);
 			}),
+		);
+	});
+
+	it("draws a row that is Other as the host says, by its flag or its name, only in the grey Other cell", () => {
+		fc.assert(
+			fc.property(treemaps, (given) => {
+				expect(otherApart(chart(given), read(given.rows))).toEqual([]);
+			}),
+		);
+	});
+
+	it("carries in its reader's table every row given, once: as a cell, held by Other, or with why it has no cell", () => {
+		fc.assert(
+			fc.property(treemaps, (given) => {
+				expect(unread(chart(given), read(given.rows))).toEqual([]);
+			}),
+		);
+	});
+
+	it("draws no cell and writes no share of a measure that does not add up, and says why on screen", () => {
+		fc.assert(
+			fc.property(
+				treemaps.filter((given) => given.rows.length > 0),
+				roomyEnvs,
+				(given, env) => {
+					const rate = measureOf("Churn", { percent: true });
+					const scene = chart({ ...given, env, measure: rate });
+					expect(cellsOf(scene)).toEqual([]);
+					expect(stopsOf(scene)).toEqual([]);
+					expect(texts(scene, "more")).toEqual(["These values do not add up to a whole"]);
+					expect(scene.summary).toMatch(
+						/Its values do not add up to a whole, so no part is drawn\.$/u,
+					);
+				},
+			),
 		);
 	});
 
@@ -217,7 +274,8 @@ describe("a treemap", () => {
 	it("draws every row's cell in the chart's own colour at its slot and Other in grey, and what a pointer finds in each", () => {
 		fc.assert(
 			fc.property(treemaps, (given) => {
-				const rows = given.rows.map((row) => ({ keys: [keyOf(row)] }));
+				// A host's own Other is drawn as the grey Other cell, under its own key.
+				const rows = given.rows.map((one) => ({ keys: [keyOf(one)], other: otherGiven(one) }));
 				// Other is a thing too, in its grey: a chart may be Other alone, and its stop is no row's.
 				const things = [...rows, { keys: [OTHER_KEY], other: true }];
 				expect(paintsOff(chart(given), things, palette(given.slot))).toEqual([]);
@@ -241,11 +299,13 @@ describe("a treemap", () => {
 			fc.property(treemaps, (given) => {
 				const scene = chart(given);
 				const rows = read(given.rows);
-				const none = rows.filter((row) => row.value === null).length;
-				const below = rows.some((row) => belowZero(row));
+				// A measure that does not add up has no parts to speak of: its summary says so alone.
+				const adds = given.measure.additive !== false;
+				const none = adds ? rows.filter((row) => row.value === null).length : 0;
+				const below = adds && rows.some((row) => belowZero(row));
 				expect(noValueSaid(scene.summary, "part")).toBe(none);
 				expect(scene.summary.includes("Below zero, not drawn:")).toBe(below);
-				expect(of(scene, "more", "text").length).toBe(footOwed(scene, rows));
+				expect(footLines(scene)).toBe(footOwed(scene, rows));
 			}),
 		);
 	});
@@ -269,6 +329,9 @@ describe("a treemap", () => {
 			fc.property(treemaps, (given) => {
 				expect(namesOff(chart(given), read(given.rows))).toEqual([]);
 			}),
+			// Found by a deep run: with no part above zero, a row named by spaces alone is named
+			// whole in its row, as a parts chart names it, and no cell's lines are read.
+			{ examples: [[{ ...NAMED_AS_AN_ITEM, rows: [{ label: "  ", value: 0 }] }]] },
 		);
 	});
 });

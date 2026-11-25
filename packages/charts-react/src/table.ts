@@ -1,8 +1,16 @@
-import type { HoverColumn, HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
+import type {
+	HoverColumn,
+	HoverItem,
+	HoverStop,
+	Scene,
+	UnseenRow,
+} from "@derive-to/dashboards-charts";
 
 // A chart in words, as a table: the one description the hidden table and the live text both
 // read, so the two say the same values in the same columns. It is made from the scene's own
-// hover stops, so every kind of chart has one, and it says what the tooltips say.
+// hover stops, so every kind of chart has one, and it says what the tooltips say. After them
+// come the things the chart was given and drew no mark for (a part of a whole with no value),
+// each saying why where its share would be, as the picture names them under it.
 //
 // A row is made only when it is read. A chart over time of 10,000 buckets has a table of
 // 10,000 rows, and a screen reader is shown one page of it at a time (`reader-page.tsx`): the
@@ -23,7 +31,7 @@ export type Table = {
 };
 
 /** An item's value and what it is read against. */
-const cellText = (item: HoverItem) =>
+const cellText = (item: Pick<HoverItem, "value" | "aside">) =>
 	item.aside === undefined ? item.value : `${item.value} (${item.aside})`;
 
 /** A stop's title as a row's heading, with what is said beside it. */
@@ -89,7 +97,20 @@ function matrixTable(
 	};
 }
 
-/** The table of a scene: a grid's by its matrix, any other chart's a row per stop. */
+/** A row's cells: each item's text in its column's place, a column it has no item for left empty. */
+function cellsOf(
+	items: readonly Pick<HoverItem, "key" | "value" | "aside">[],
+	slots: ReadonlyMap<string, number>,
+) {
+	const cells: (string | undefined)[] = [];
+	for (const item of items) {
+		const i = slots.get(item.key);
+		if (i !== undefined) cells[i] = cellText(item);
+	}
+	return cells;
+}
+
+/** The table of a scene: a grid's by its matrix, any other chart's a row per stop, then a row per thing it drew no mark for. */
 function tableOf(scene: Scene): Table {
 	const hover = scene.hover;
 	if (hover === undefined)
@@ -98,17 +119,19 @@ function tableOf(scene: Scene): Table {
 	if (matrix !== undefined) return matrix;
 	const columns = columnsOf(hover);
 	const slots = new Map(columns.map((c, i) => [c.key, i]));
+	const unseen: readonly UnseenRow[] = hover.unseen ?? [];
+	const { stops } = hover;
 	const row = (index: number): TableRow | undefined => {
-		const stop = hover.stops[index];
-		if (stop === undefined) return undefined;
-		const cells: (string | undefined)[] = [];
-		for (const item of stop.items) {
-			const i = slots.get(item.key);
-			if (i !== undefined) cells[i] = cellText(item);
-		}
-		return { key: stop.key, label: rowTitle(stop), cells };
+		const stop = stops[index];
+		if (stop !== undefined)
+			return { key: stop.key, label: rowTitle(stop), cells: cellsOf(stop.items, slots) };
+		const none = unseen[index - stops.length];
+		return none === undefined
+			? undefined
+			: { key: none.key, label: none.title, cells: cellsOf(none.items, slots) };
 	};
-	return { columns, size: hover.stops.length, row: rowsOnce(hover.stops.length, row) };
+	const size = stops.length + unseen.length;
+	return { columns, size, row: rowsOnce(size, row) };
 }
 
 const TABLES = new WeakMap<Scene, Table>();

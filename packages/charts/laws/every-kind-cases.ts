@@ -72,6 +72,16 @@ export const GERMAN: Words = {
 	otherPlus: (other, count) => `${other} +${String(count)}`,
 	belowZero: "unter null, nicht gezeichnet",
 	total: (value) => `Summe ${value}`,
+	noRows: "Keine Zeilen",
+	everyMissing: "Jeder Wert fehlt",
+	noneAbove: "Kein Wert über null",
+	notWhole: "Diese Werte ergeben kein Ganzes",
+	shareOfValued: "Anteil an denen mit Wert",
+	ofValued: (percent) => `${percent} derer mit Wert`,
+	unshared: "kein Wert, nicht in den Anteilen",
+	notInShares: (named, more) =>
+		`Kein Wert, nicht in den Anteilen: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	tooSmall: "zu klein zum Zeichnen",
 	funnel: {
 		continues: (percent) => `${percent} gehen weiter`,
 		largestDrop: "größter Verlust",
@@ -120,6 +130,12 @@ export type Kind = {
 	 * given and why it has no mark. A kind with none is its header alone.
 	 */
 	missingNamed?: readonly string[];
+	/**
+	 * The one line a kind writes under its header, in English, when it has no rows (`empty`) or
+	 * every value is missing (`missing`), saying why it draws nothing. A kind with none for a
+	 * case is its header alone there.
+	 */
+	why?: { empty: string; missing?: string };
 	twins?: { draw: (env: Env) => Scene; apart: "stops" | "items"; count: number };
 	from: (values: readonly Value[], measure: Measure, env: Env) => Scene;
 };

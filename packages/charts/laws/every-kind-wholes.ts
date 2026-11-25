@@ -66,18 +66,23 @@ const flow = (data: FlowData<Value>, e: Env, of = revenue, h = HEADER) =>
 
 /** The charts of a whole and the flow, by name. */
 export const WHOLES: Readonly<Record<string, Kind>> = {
-	treemap: rowKind<TreemapRow<Value>>(
-		(rows, e, of = revenue, h = HEADER) => treemapChart(rows, { ...h, measure: of }, e),
-		[
-			{ label: "Pro", value: 30 },
-			{ label: "Team", value: null },
-			{ label: "Starter", value: 12 },
-		],
-		{
-			blank: (row) => ({ ...row, value: Number.NaN }),
-			make: (value, i) => ({ label: name(i), value }),
-		},
-	),
+	treemap: {
+		...rowKind<TreemapRow<Value>>(
+			(rows, e, of = revenue, h = HEADER) => treemapChart(rows, { ...h, measure: of }, e),
+			[
+				{ label: "Pro", value: 30 },
+				{ label: "Team", value: null },
+				{ label: "Starter", value: 12 },
+			],
+			{
+				blank: (row) => ({ ...row, value: Number.NaN }),
+				make: (value, i) => ({ label: name(i), value }),
+			},
+		),
+		// With no part above zero, a treemap names each in a row and why, as a parts chart does.
+		missingNamed: ["Pro", "Team", "Starter"],
+		why: { empty: "No rows" },
+	},
 	parts: {
 		...rowKind<PartRow<Value>>(
 			(rows, e, of = revenue, h = HEADER) => partsChart(rows, { ...h, measure: of }, e),
@@ -93,12 +98,14 @@ export const WHOLES: Readonly<Record<string, Kind>> = {
 		),
 		// With room, a parts chart names in a row each part with no value, and why.
 		missingNamed: ["Pro", "Team", "Starter"],
+		why: { empty: "No rows" },
 	},
 	flow: {
 		headed: (h, e) => flow(FLOW, e, revenue, h),
 		draw: (e) => flow(FLOW, e),
 		missing: (e) => flow({ links: FLOW.links.map((link) => ({ ...link, value: Number.NaN })) }, e),
 		empty: (e) => flow({ links: [] }, e),
+		why: { empty: "No rows", missing: "Every value is missing" },
 		// Two ends of one label and different keys: a stop for each, besides the start's and the
 		// two ribbons'.
 		twins: {
@@ -127,6 +134,7 @@ export const WHOLES: Readonly<Record<string, Kind>> = {
 		missing: (e) =>
 			stack({ ...STACK, values: STACK.values.map((row) => row.map(() => Number.NaN)) }, e),
 		empty: (e) => stack({ rows: [], parts: STACK.parts, values: [] }, e),
+		why: { empty: "No rows", missing: "Every value is missing" },
 		// Two rows of one label and different keys: a stop for each.
 		twins: {
 			draw: (e) =>

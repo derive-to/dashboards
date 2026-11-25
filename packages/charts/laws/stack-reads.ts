@@ -1,6 +1,6 @@
 import { keyOf, pairKey, type Scene } from "../src/index";
 import { LEAST_BAR } from "./row-bars";
-import { of, pastHeader, stopsOf } from "./scene";
+import { of, pastWords, stopsOf } from "./scene";
 import { type Datum, LEAST, offScale, PARTING, type Placed } from "./scene-data";
 import { barsFromZero, type Painted } from "./scene-reads";
 import { type Given, standing, valueAt } from "./stack-cases";
@@ -177,7 +177,7 @@ export function paintedOf(scene: Scene, given: Given): Painted[] {
  * left out; a part is drawn, named in the legend or counted by it, folded, or left out.
  */
 export function unaccounted(scene: Scene, given: Given): string[] {
-	if (pastHeader(scene).length === 0) return [];
+	if (pastWords(scene).length === 0) return [];
 	const left = leftKeys(scene);
 	const stops = new Set(stopsOf(scene).map((s) => s.key));
 	const rows = given.data.rows

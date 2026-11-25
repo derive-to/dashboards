@@ -1,7 +1,7 @@
 import { said } from "../data/format";
 import type { Env, Header } from "../data/types";
 import type { Box, Scene, SceneNode } from "../scene/types";
-import { fitted } from "../text/measure";
+import { fitOrNone, fitted, wholeOf } from "../text/measure";
 import { LINE, SPACE, TEXT } from "../theme";
 
 // The room around a plot: the chart's own title, subtitle and source, and the margins its axis
@@ -63,17 +63,41 @@ export const roomy = (plot: Box) => plot.width >= LEAST_PLOT && plot.height >= L
 
 /**
  * A chart with no room for a plot, or with nothing to draw: its header alone, and still what it
- * would show, in words. Every kind bends the same way when it is given too little room.
+ * would show, in words. Every kind bends the same way when it is given too little room. Given a
+ * reason it draws nothing (no rows, every value missing), it says it where the plot would be, in
+ * one muted line: for want of room it says nothing there, as there is no room to say it.
  */
-export function bare(env: Env, header: Header, summary: string): Scene {
+export function bare(env: Env, header: Header, summary: string, reason?: string): Scene {
 	const box = contentBox(env, header);
 	return {
 		width: env.width,
 		height: env.height,
 		plot: { ...box, width: Math.max(1, box.width), height: Math.max(1, box.height) },
 		summary,
-		nodes: headerNodes(env, header),
+		nodes: [...headerNodes(env, header), ...reasonNodes(reason, box, env)],
 	};
+}
+
+/**
+ * Why a chart draws nothing, as one line of the house's small grey words at the top of the
+ * room under its header, cut to the width; nothing for no reason, or no room for the line.
+ */
+function reasonNodes(reason: string | undefined, box: Box, env: Env): SceneNode[] {
+	if (reason === undefined || box.height < LINE.tick) return [];
+	const text = fitOrNone(reason, { width: box.width, font: TEXT.tick, measure: env.measure });
+	if (text === undefined) return [];
+	return [
+		{
+			kind: "text",
+			part: "more",
+			x: box.x,
+			y: box.y + LINE.tick / 2,
+			text,
+			...wholeOf(text, reason),
+			...TEXT.tick,
+			baseline: "middle",
+		},
+	];
 }
 
 /** The title and subtitle at the top left, and the source at the bottom left. */

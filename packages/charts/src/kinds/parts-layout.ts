@@ -79,9 +79,10 @@ function segmentsOf(slices: readonly Slice[], box: Box): Segment[] {
 
 /**
  * With no part above zero there is no bar: every part given is named in a row from the top of
- * the box, each saying why it has no segment, as many as fit and the rest on one line.
+ * the box, each saying why it has no segment, as many as fit and the rest on one line. Any
+ * chart of a whole with no part above zero names its parts so (`parts-alone.ts`).
  */
-function rowsAlone(from: From, header: Header): PartsLayout {
+export function rowsAlone(from: Omit<From, "segments">, header: Header): PartsLayout {
 	const { box } = from;
 	const rows = from.whole.unseen.map((u): TableRow => ({ unseen: u }));
 	const columns = columnsFor(rows, from);

@@ -228,3 +228,24 @@ export const keyed = <T extends { label: string }>(
 		.map(([list, own]) =>
 			list.map((row, i) => (own[i] === true ? { ...row, key: `#${String(i)}` } : row)),
 		);
+
+/**
+ * Rows keyed as a host keys them (`keyed`), but no two with one key: a row whose key one before
+ * it has is given a key of its own. Two may still share a label. The kinds of a whole refuse
+ * twins, since a part is found by its key, so their laws draw from these.
+ */
+export const twinless = <T extends { label: string }>(
+	rows: fc.Arbitrary<T[]>,
+): fc.Arbitrary<(T & { key?: string })[]> => keyed(rows).map((list) => keyedApart(list));
+
+/** Rows with a key of its own given to each whose key one before it has: no two of one key. */
+export function keyedApart<T extends { label: string; key?: string }>(list: readonly T[]): T[] {
+	const taken = new Set<string>();
+	return list.map((row, i) => {
+		let key = row.key ?? row.label;
+		const twin = taken.has(key);
+		while (taken.has(key)) key = `${key}#${String(i)}`;
+		taken.add(key);
+		return twin ? { ...row, key } : row;
+	});
+}

@@ -1,20 +1,23 @@
 import { drawable, writtenOf } from "../data/clean";
 import { said } from "../data/format";
-import { type Named, ranked } from "../data/rows";
+import { isOther, type Named, ranked, refuseTwins } from "../data/rows";
 import { shareOf } from "../data/shares";
-import type { Measure, Value, ValueIn } from "../data/types";
+import type { Measure, Toned, Value, ValueIn } from "../data/types";
 
 // A treemap's rows before any of them is drawn: what a row is, cleaned, and sorted by what can
 // be drawn of it. Only a value above zero has an area. A value that is missing is not zero and
 // has no cell; a value of zero is a part with no area; a value below zero is no part of a whole
-// at all. Each of the three is kept apart, so the chart can say what it did not draw and why.
+// at all. Each of the three is kept apart, so the chart can say what it did not draw and why. A
+// host's own Other (what a query with a limit returns for its rest) is kept apart too: it is
+// never a cell of its own, only the Other cell.
 
-/** A part of a whole, as a host gives it: its name and its value. */
-export type TreemapRow<V extends ValueIn = Value> = Named & {
-	value: V;
-	/** The value as the host writes it, when it has a more exact way than the measure's. */
-	text?: string;
-};
+/** A part of a whole, as a host gives it: its name and its value, and whether it is Other. */
+export type TreemapRow<V extends ValueIn = Value> = Named &
+	Pick<Toned, "other"> & {
+		value: V;
+		/** The value as the host writes it, when it has a more exact way than the measure's. */
+		text?: string;
+	};
 
 /** A row with a value above zero, and its share of the whole. */
 export type Part = TreemapRow<number> & {
@@ -28,8 +31,10 @@ export type Part = TreemapRow<number> & {
 export type Parted = {
 	/** Every row, cleaned, in the order given. */
 	rows: readonly TreemapRow[];
-	/** The rows above zero, largest first; ties keep the order given. */
+	/** The rows above zero that are not Other, largest first; ties keep the order given. */
 	parts: readonly Part[];
+	/** The rows above zero that are the host's own Other, in the order given: only Other holds them. */
+	hosted: readonly Part[];
 	/** The rows at zero, below zero, and with no value, each in the order given. */
 	zero: readonly TreemapRow[];
 	below: readonly TreemapRow[];
@@ -42,9 +47,11 @@ export const textOf = (row: TreemapRow, value: number, measure: Measure) =>
 
 /**
  * The rows as they can be drawn: a value that is not a finite number is none, and a value given
- * as decimal text is written with every digit.
+ * as decimal text is written with every digit. Two rows of one key are refused: a part is found
+ * by its key (its cell, its stop, a host's `onSelect`), so a key names one part.
  */
 export function cleaned(rows: readonly TreemapRow<ValueIn>[], measure: Measure): TreemapRow[] {
+	refuseTwins(rows, { list: "rows", one: "part" });
 	return rows.map((row, i) => {
 		const value = drawable(row.value, "rows[#].value", i);
 		const text = row.text ?? writtenOf(row.value, measure);
@@ -52,23 +59,28 @@ export function cleaned(rows: readonly TreemapRow<ValueIn>[], measure: Measure):
 	});
 }
 
-/** The rows sorted by what can be drawn of each: parts above zero, largest first, and the rest. */
-export function partedOf(rows: readonly TreemapRow[]): Parted {
+/**
+ * The rows sorted by what can be drawn of each: parts above zero, largest first, the host's own
+ * Others (by its flag, else by its name, `isOther`), and the rest. `other` is the host's word
+ * for Other.
+ */
+export function partedOf(rows: readonly TreemapRow[], other: string): Parted {
 	const valued = rows.flatMap((row, at) =>
 		row.value === null ? [] : [{ ...row, value: row.value, at }],
 	);
-	const above = ranked(
-		valued.filter((row) => row.value > 0),
-		{ value: (row) => row.value, given: false },
-	);
+	const above = valued.filter((row) => row.value > 0);
 	const share = shareOf(above.map((row) => row.value));
-	return {
-		rows,
-		// Every part is above zero, so the parts have a whole and each a share.
-		parts: above.flatMap((row) => {
+	// Every part is above zero, so the parts have a whole and each a share.
+	const shared = (list: typeof above) =>
+		list.flatMap((row) => {
 			const part = share(row.value);
 			return part === null ? [] : [{ ...row, share: part }];
-		}),
+		});
+	const own = above.filter((row) => !isOther(row, other));
+	return {
+		rows,
+		parts: shared(ranked(own, { value: (row) => row.value, given: false })),
+		hosted: shared(above.filter((row) => isOther(row, other))),
 		zero: rows.filter((row) => row.value === 0),
 		below: rows.filter((row) => row.value !== null && row.value < 0),
 		none: rows.filter((row) => row.value === null),

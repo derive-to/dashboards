@@ -1,7 +1,7 @@
 import { keyOf, type Named } from "../data/rows";
 import type { Env } from "../data/types";
 import { wordsOf } from "../data/words";
-import type { HoverColumn, SceneNode } from "../scene/types";
+import type { HoverColumn, SceneNode, UnseenRow } from "../scene/types";
 import { fitted } from "../text/measure";
 import { LINE, TEXT } from "../theme";
 
@@ -98,7 +98,7 @@ function mostThatFit(fits: (named: number) => boolean, most: number): number {
 }
 
 /** How a line names what it leaves out: the first few by name, the rest counted. */
-type Says = (named: readonly string[], more: number) => string;
+export type Says = (named: readonly string[], more: number) => string;
 
 /**
  * The line that names what was left out, its middle at `y`; nothing when everything is drawn.
@@ -112,5 +112,39 @@ export function leftLine(
 	return left.length === 0 ? [] : [line(leftText(left, at), at)];
 }
 
+/** Some things left out for one reason, and the words that name them for it: "Not drawn: A, B". */
+export type Group = { left: readonly HoverColumn[]; says: Says };
+
+/**
+ * The line that names what was left out for some reasons, a group a reason in its own words,
+ * each group a sentence: "No value, not in the shares: Phone. Not drawn: Refunds". (A dot
+ * would part a stack's row from its part in a name: "Growth · Phone".) As many names as fit,
+ * the first group's first; each group counts the rest of its own. A group with nothing in it
+ * says nothing; nothing at all when no group has anything.
+ */
+export function groupsLine(
+	groups: readonly Group[],
+	at: { x?: number; y: number; width: number; env: Env },
+): SceneNode[] {
+	const some = groups.filter((group) => group.left.length > 0);
+	const says: Says = (named) => {
+		let from = 0;
+		return some
+			.map((group) => {
+				const own = named.slice(from, from + group.left.length);
+				from += group.left.length;
+				return group.says(own, group.left.length - own.length);
+			})
+			.join(". ");
+	};
+	return leftLine(
+		some.flatMap((group) => group.left),
+		{ ...at, says },
+	);
+}
+
 /** A scene's list of what it left out: none when it drew everything. */
 export const leftOf = (left: readonly HoverColumn[]) => (left.length === 0 ? {} : { left });
+
+/** A hover's rows of the table that no mark stands for: none when every thing given has a mark. */
+export const unseenOf = (unseen: readonly UnseenRow[]) => (unseen.length === 0 ? {} : { unseen });

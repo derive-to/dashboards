@@ -1,7 +1,7 @@
 import { drawable, readValues } from "../data/clean";
 import { said } from "../data/format";
 import { ChartInputError } from "../data/input-error";
-import { keyOf, type Named } from "../data/rows";
+import { type Named, refuseTwins } from "../data/rows";
 import type { Measure, Toned, Value, ValueIn } from "../data/types";
 
 // A stack's data before any of it is drawn: rows, each split into the same parts, with a value
@@ -31,20 +31,6 @@ export type StackArrange = "stacked" | "share" | "grouped";
 /** How rows are ordered: as given (the default), or by total, largest first. Other is last either way. */
 export type StackSort = "given" | "value";
 
-/** Refuses two parts with one key: a part is found by its key in every row, its colour and its tooltip's column. */
-function checkKeys(parts: readonly StackPart[]): void {
-	const first = new Map<string, number>();
-	for (const [i, part] of parts.entries()) {
-		const before = first.get(keyOf(part));
-		if (before !== undefined)
-			throw new ChartInputError(
-				`parts[${String(i)}].key`,
-				`Expected a key no other part has; parts[${String(before)}] has "${keyOf(part)}".`,
-			);
-		first.set(keyOf(part), i);
-	}
-}
-
 /**
  * The stack as it can be drawn: a list of values a row, none longer than the parts; a value
  * that is not a finite number is none, and one given as decimal text is written with every
@@ -52,7 +38,8 @@ function checkKeys(parts: readonly StackPart[]): void {
  */
 export function cleaned(data: StackData<ValueIn>, measure: Measure): StackData {
 	const { rows, parts, values } = data;
-	checkKeys(parts);
+	// A part is found by its key in every row, its colour and its tooltip's column.
+	refuseTwins(parts, { list: "parts", one: "part" });
 	if (values.length !== rows.length)
 		throw new ChartInputError(
 			"values",

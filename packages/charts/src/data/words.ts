@@ -71,6 +71,43 @@ export type Words = {
 	belowZero?: string;
 	/** A whole's total: over a parts bar's right end, beside a stacked row's name. English when left out. */
 	total?: (value: string) => string;
+	/**
+	 * Where the plot would be, on a chart of the parts of a whole, a stack, a flow or a swarm
+	 * given no rows: why it draws nothing. English when left out.
+	 */
+	noRows?: string;
+	/** Where the plot would be, on a stack, a flow or a swarm whose every value is missing. English when left out. */
+	everyMissing?: string;
+	/** Where the plot would be, on a stack or a flow with no value above zero to draw. English when left out. */
+	noneAbove?: string;
+	/**
+	 * Where the plot would be, on a parts bar or a treemap of a measure that does not add up (a
+	 * rate, an average): it has no whole, so no part is drawn. English when left out.
+	 */
+	notWhole?: string;
+	/**
+	 * In place of `share`, in a parts bar's or a treemap's tooltip and table, when a part of the
+	 * whole has no value: the share is of the parts with one. English when left out.
+	 */
+	shareOfValued?: string;
+	/**
+	 * Beside a value in a stack's tooltip, in a row with a part that has no value: its share of
+	 * the parts with one, written as a percent. English when left out.
+	 */
+	ofValued?: (percent: string) => string;
+	/**
+	 * Said of a part with no value in a whole whose shares are written, which leave it out: in a
+	 * parts bar's rows and the table a screen reader reads. English when left out.
+	 */
+	unshared?: string;
+	/**
+	 * Under a chart of a whole that writes shares, names the parts with no value, which the shares
+	 * leave out: the first few by name and the rest counted, written as `notShown` is. English
+	 * when left out.
+	 */
+	notInShares?: (named: readonly string[], more: number) => string;
+	/** Said of a treemap's part too small to draw even beside the others, in the table a screen reader reads. English when left out. */
+	tooSmall?: string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -164,6 +201,16 @@ export const ENGLISH: AllWords = {
 	otherPlus: (other, count) => `${other} +${String(count)}`,
 	belowZero: "below zero, not drawn",
 	total: (value) => `Total ${value}`,
+	noRows: "No rows",
+	everyMissing: "Every value is missing",
+	noneAbove: "No value above zero",
+	notWhole: "These values do not add up to a whole",
+	shareOfValued: "Share of those with a value",
+	ofValued: (percent) => `${percent} of those with a value`,
+	unshared: "no value, not in the shares",
+	notInShares: (named, more) =>
+		`No value, not in the shares: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
+	tooSmall: "too small to draw",
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",

@@ -24,7 +24,8 @@ const KINDS: Record<string, readonly string[]> = {
 	gridChart: ["grid", "columns", "row"],
 	histogramChart: ["histogram", "value"],
 	scatterChart: ["scatter"],
-	treemapChart: ["treemap"],
+	// With no part above zero, a treemap names its rows as a parts chart does.
+	treemapChart: ["treemap", "parts"],
 	partsChart: ["parts"],
 	flowChart: ["flow"],
 	swarmChart: ["swarm", "row"],

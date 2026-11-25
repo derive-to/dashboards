@@ -1,11 +1,19 @@
-import { keyOf, type Named, OTHER, type Scene, type TextMeasurer } from "../src/index";
-import { anchored, asBounds, type Bounds, of, overlap } from "./scene";
+import {
+	keyOf,
+	type Named,
+	OTHER,
+	type Scene,
+	type TextMeasurer,
+	type TextNode,
+} from "../src/index";
+import { anchored, asBounds, type Bounds, of, overlap, pastWords, stopsOf } from "./scene";
 import { PARTING } from "./scene-data";
 
 // How the laws read a treemap: its cells, off the scene alone, and what each is owed from the
 // rows given. A cell is a rect of part "cell"; Other is the cell in the quiet grey, and owes the
-// sum of the rows above zero the chart left out of the cells of their own. The house numbers a
-// law judges by are stated here, not imported, so a wrong number in the code cannot move them.
+// sum of the rows above zero it holds: the host's own Other it is keyed by, and the rows the
+// chart left out of cells of their own. The house numbers a law judges by are stated here, not
+// imported, so a wrong number in the code cannot move them.
 
 /** The shorter side of the least cell a pointer can find. */
 const FINDABLE_PX = 12;
@@ -13,8 +21,11 @@ const FINDABLE_PX = 12;
 /** How far inside its cell every word stays, at least: off the edge, never touching it. */
 const CLEAR = 2;
 
-/** A row as the laws give it: a name, perhaps a key, and a value, which may be missing. */
-export type Given = Named & { value: number | null };
+/** A row as the laws give it: a name, perhaps a key, a value, which may be missing, and perhaps a flag that it is Other. */
+export type Given = Named & { value: number | null; other?: boolean };
+
+/** Whether a row is Other as a host says it: by its flag, else by its name. */
+export const otherGiven = (row: Given) => row.other ?? row.label.trim().toLowerCase() === "other";
 
 /** A cell as drawn: its key, its box, its colour and how strong it is. */
 type Drawn = { key: string; box: Bounds; fill: string; opacity: number };
@@ -41,14 +52,16 @@ export const ownCells = (scene: Scene) =>
 		.map((cell) => cell.key)
 		.toSorted();
 
-/** The value a cell is owed: its row's, or for Other the sum of the rows above zero left out; none for a cell with no row. */
+/** The rows above zero a grey Other cell holds: the host's own Other it is keyed by, and the rows left out. */
+const heldBy = (cell: Drawn, rows: readonly Given[], scene: Scene) => {
+	const left = new Set(leftKeys(scene));
+	return rows.filter((row) => sized(row) && (left.has(keyOf(row)) || keyOf(row) === cell.key));
+};
+
+/** The value a cell is owed: its row's, or for Other the sum of the rows it holds; none for a cell with no row. */
 function owed(cell: Drawn, rows: readonly Given[], scene: Scene): number | undefined {
-	if (cell.fill === OTHER) {
-		const left = new Set(leftKeys(scene));
-		return rows
-			.filter((row) => sized(row) && left.has(keyOf(row)))
-			.reduce((sum, row) => sum + (row.value ?? 0), 0);
-	}
+	if (cell.fill === OTHER)
+		return heldBy(cell, rows, scene).reduce((sum, row) => sum + (row.value ?? 0), 0);
 	return rows.find((row) => keyOf(row) === cell.key && sized(row))?.value ?? undefined;
 }
 
@@ -106,9 +119,14 @@ export function strayCells(scene: Scene): string[] {
 	});
 }
 
-/** Every word of a cell (a name, a value, a share) not clear inside a cell of its own key. */
+/**
+ * Every word of a cell (a name, a value, a share) not clear inside a cell of its own key. A
+ * chart of no cells writes no word of a cell: with no part above zero, it names its rows as a
+ * parts chart does, whose laws hold them.
+ */
 export function wordsAstray(scene: Scene, measure: TextMeasurer): string[] {
 	const cells = cellsOf(scene);
+	if (cells.length === 0) return [];
 	const words = [
 		...of(scene, "name", "text"),
 		...of(scene, "value", "text"),
@@ -130,13 +148,15 @@ export function wordsAstray(scene: Scene, measure: TextMeasurer): string[] {
 }
 
 /**
- * Whether the cells drawn as rows of their own, and the rows the scene names as left out, are
- * exactly the rows given: each key as often as it was given. Other stands for rows, not one.
+ * Whether the cells drawn under a row's key (a host's own Other too), and the rows the scene
+ * names as left out, are exactly the rows given: each key as often as it was given. Other of
+ * the chart's own folding stands for rows, not one, and is keyed as no row is.
  */
 function accounted(scene: Scene, rows: readonly Given[]): boolean {
+	const keys = new Set(rows.map((row) => keyOf(row)));
 	const drawn = cellsOf(scene)
-		.filter((cell) => cell.fill !== OTHER)
-		.map((cell) => cell.key);
+		.map((cell) => cell.key)
+		.filter((key) => keys.has(key));
 	const named = [...drawn, ...leftKeys(scene)].toSorted();
 	const given = rows.map((row) => keyOf(row)).toSorted();
 	return JSON.stringify(named) === JSON.stringify(given);
@@ -148,22 +168,69 @@ const sizedLeft = (scene: Scene, rows: readonly Given[]) => {
 	return rows.filter((row) => sized(row) && left.includes(keyOf(row)));
 };
 
-/** How many rows a scene's Other cell holds: the rows above zero it leaves out, when it draws Other. */
-export const foldedOf = (scene: Scene, rows: readonly Given[]) =>
-	othersIn(scene) > 0 ? sizedLeft(scene, rows).length : 0;
+/** The rows a scene's grey Other cell holds: none when it draws no Other. */
+export const heldOf = (scene: Scene, rows: readonly Given[]): Given[] =>
+	cellsOf(scene).flatMap((cell) => (cell.fill === OTHER ? heldBy(cell, rows, scene) : []));
+
+/**
+ * Whether a grey Other cell holds what it may: two rows or more, or one alone only when that
+ * one is the host's own Other (drawn under its own name). Other of one part of the chart's own
+ * folding is that part's cell under another name.
+ */
+export function otherAlone(scene: Scene, rows: readonly Given[]): boolean {
+	const held = heldOf(scene, rows);
+	const [one] = held;
+	return held.length === 1 && one !== undefined && !otherGiven(one);
+}
+
+/**
+ * The rows that are Other as a host says, above zero, drawn as a cell of their own (not grey):
+ * a host's Other is drawn in the one grey Other cell, or named as left out.
+ */
+export const otherApart = (scene: Scene, rows: readonly Given[]) => {
+	const own = new Set(ownCells(scene));
+	return rows.filter((row) => sized(row) && otherGiven(row) && own.has(keyOf(row)));
+};
+
+/** Whether a scene's grey Other cell is laid anywhere but last, after every cell of a row. */
+export const otherNotLast = (scene: Scene) => {
+	const cells = cellsOf(scene);
+	const at = cells.findIndex((cell) => cell.fill === OTHER);
+	return at !== -1 && at !== cells.length - 1;
+};
+
+/**
+ * Every row given the reader's table does not carry exactly once: as a cell's stop, as a row it
+ * carries with no mark (`hover.unseen`), or held by a grey Other cell, whose stop names what
+ * it holds. A chart that is its header and its words says its rows in its summary.
+ */
+export function unread(scene: Scene, rows: readonly Given[]): string[] {
+	if (pastWords(scene).length === 0) return [];
+	const stops = new Set(stopsOf(scene).map((stop) => stop.key));
+	const unseen = new Set((scene.hover?.unseen ?? []).map((row) => row.key));
+	const held = new Set(heldOf(scene, rows).map((row) => keyOf(row)));
+	return rows.flatMap((row) => {
+		const key = keyOf(row);
+		const places = [stops.has(key), unseen.has(key), held.has(key) && !stops.has(key)];
+		return places.filter(Boolean).length === 1 ? [] : [key];
+	});
+}
 
 /** How many rows above zero a scene leaves out as too small to draw: those left out with no Other to hold them. */
 export const smallOf = (scene: Scene, rows: readonly Given[]) =>
 	othersIn(scene) > 0 ? 0 : sizedLeft(scene, rows).length;
 
 /**
- * Whether a row left out as too small is larger than a row with a cell of its own (rows keyed
- * apart): the smallest are left out, never one larger than a part that is drawn.
+ * Whether a part left out as too small is larger than a part with a cell of its own (rows keyed
+ * apart): the smallest are left out, never one larger than a part that is drawn. A host's own
+ * Other is no part of its own, and is left out with them when it is too small to find.
  */
 export function smallOff(scene: Scene, rows: readonly Given[]): boolean {
 	if (othersIn(scene) > 0) return false;
 	const drawn = cellsOf(scene).map((cell) => valueAt(rows, cell.key) ?? 0);
-	const left = sizedLeft(scene, rows).map((row) => row.value ?? 0);
+	const left = sizedLeft(scene, rows)
+		.filter((row) => !otherGiven(row))
+		.map((row) => row.value ?? 0);
 	return drawn.length > 0 && Math.max(0, ...left) > Math.min(...drawn);
 }
 
@@ -223,28 +290,56 @@ export function footOwed(scene: Scene, rows: readonly Given[]): number {
 	return cellsIn(scene) && (undrawn || smallOf(scene, rows) > 0) ? 1 : 0;
 }
 
+/**
+ * How many lines a scene of cells draws under its plot: none for a chart of no cells, whose
+ * muted line says why it has none, or whose rows name its parts.
+ */
+export const footLines = (scene: Scene) => (cellsIn(scene) ? of(scene, "more", "text").length : 0);
+
 /** A name's words with each run of spaces as one: a name broken over lines is broken at its spaces. */
 const spaced = (text: string) => text.replaceAll(/ +/gu, " ");
 
 /** What Other's name may say, whole: its name, or its name and how many parts it holds. */
 const OTHER_NAME = /^Other(?: \(\d+\))?$/u;
 
+/** Some text with every character that means something in a pattern taken as itself. */
+const literal = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
 /**
- * Every name written that is no row's: a line of a name is a run of its words, and a name cut
- * keeps the whole of its row's name as its title. The grey Other cell's lines, read together,
- * are its name ("Other") or its name and how many parts it holds ("Other (14)").
+ * What the grey Other cell's name may say, whole: the chart's own Other, and how many parts it
+ * holds; or, keyed by a host's own Other row, that row's name, and how many more it took.
+ */
+function otherName(key: string, rows: readonly Given[]): RegExp {
+	const host = rows.find((row) => keyOf(row) === key);
+	if (host === undefined) return OTHER_NAME;
+	return new RegExp(`^${literal(spaced(host.label).trim())}\\s*(?:\\+\\d+)?$`, "u");
+}
+
+/** The whole name some lines of a cell write: the name a cut line keeps, else the lines read together. */
+const wholeName = (lines: readonly TextNode[]) =>
+	lines.find((node) => node.full !== undefined)?.full ?? lines.map((node) => node.text).join(" ");
+
+/**
+ * Every name written in a cell that is no row's: a line of a name is a run of its words, and a
+ * name cut keeps the whole of its row's name as its title. The grey Other cell's lines, read
+ * together (or its whole name, when it was cut), are its name ("Other", a host's own Other's)
+ * or its name and how many parts it holds ("Other (14)", "Other +3"). A chart of no cells names
+ * its rows as a parts chart does, whose laws hold them.
  */
 export function namesOff(scene: Scene, rows: readonly Given[]): string[] {
+	if (cellsOf(scene).length === 0) return [];
 	const labels = rows.map((row) => row.label);
 	const ofRow = (text: string) => labels.some((label) => spaced(label).includes(text));
-	const grey = new Set(cellsOf(scene).flatMap((cell) => (cell.fill === OTHER ? [cell.key] : [])));
+	const grey = cellsOf(scene).find((cell) => cell.fill === OTHER)?.key;
 	const names = of(scene, "name", "text");
-	const other = names.filter((node) => grey.has(node.key ?? "")).map((node) => node.text);
-	const otherOff = other.length === 0 || OTHER_NAME.test(other.join(" ")) ? [] : [other.join(" ")];
+	const other = names.filter((node) => grey !== undefined && node.key === grey);
+	const whole = spaced(wholeName(other)).trim();
+	const otherOff =
+		grey === undefined || other.length === 0 || otherName(grey, rows).test(whole) ? [] : [whole];
 	return [
 		...otherOff,
 		...names.flatMap((node) => {
-			if (grey.has(node.key ?? "")) return [];
+			if (grey !== undefined && node.key === grey) return [];
 			const owned = node.full === undefined ? ofRow(node.text) : labels.includes(node.full);
 			return owned ? [] : [node.full ?? node.text];
 		}),

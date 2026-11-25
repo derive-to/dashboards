@@ -1,6 +1,5 @@
 import type { Percent } from "../data/format";
 import type { Env } from "../data/types";
-import type { AllWords } from "../data/words";
 import { fitOrNone, keepsLetters } from "../text/measure";
 import { LINE, SPACE, TEXT } from "../theme";
 import type { Cell } from "./treemap-layout";
@@ -28,11 +27,8 @@ export type Label = {
 	share?: string;
 };
 
-/**
- * What a cell's words are written with: where it is drawn, the percent writer, and Other's name
- * with how many parts it holds ("Other (16)").
- */
-export type LabelRule = { env: Env; percent: Percent; words: Pick<AllWords, "holds"> };
+/** What a cell's words are written with: where it is drawn, and the percent writer. */
+export type LabelRule = { env: Env; percent: Percent };
 
 /** A name broken over lines, and whether all of it is there. */
 type Wrapped = { lines: NameLine[]; whole: boolean };
@@ -118,13 +114,13 @@ const whole = (label: Label | undefined) =>
 	label?.name.every((line) => line.full === undefined) === true;
 
 /**
- * A cell's words for its room. Other says how many parts it holds ("Other (16)") when that
- * fits whole, over lines too; else its name alone.
+ * A cell's words for its room. A cell with a longer name says it when that fits whole, over
+ * lines too (the chart's own Other, how many parts it holds: "Other (16)"); else its name.
  */
 function labelOf(cell: Cell, at: LabelRule): Label | undefined {
-	if (cell.held.length === 0) return labelFor(cell.label, cell, at);
-	const holds = labelFor(at.words.holds(cell.held.length), cell, at);
-	return whole(holds) ? holds : labelFor(cell.label, cell, at);
+	if (cell.long === undefined) return labelFor(cell.label, cell, at);
+	const long = labelFor(cell.long, cell, at);
+	return whole(long) ? long : labelFor(cell.label, cell, at);
 }
 
 /** A name alone, as its words: nothing when it has none. */

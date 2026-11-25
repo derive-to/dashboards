@@ -19,7 +19,9 @@ import { stopsOf } from "./scene";
  * treemap, a stack of one row and a flow from one start all write, for the same values, the
  * share a reader works out by hand (the part over what the parts above zero add up to), or
  * none at all when those add up to nothing. Values come whole and, now and then, so large that
- * their sum is past what a number holds, and the share must not change.
+ * their sum is past what a number holds, and the share must not change. And a whole with a
+ * part that has no value never writes a share as if it were of the total: the parts chart, the
+ * treemap and the stack say it is of the parts with a value, at every stop and in the summary.
  */
 
 /** Values for some parts: everyday, zero, below zero, missing. */
@@ -80,13 +82,45 @@ const ownStops = (scene: Scene) =>
 		share: stop.items.find((item) => item.key === "share")?.value,
 	}));
 
+/** What a stack writes after a share in a row with a part that has no value. */
+const OF_VALUED = " of those with a value";
+
 /** The share a stack's row writes beside each part's value, none for a value below zero. */
 const stackItems = (scene: Scene, below: string) =>
 	stopsOf(scene).flatMap((stop) =>
 		stop.items
 			.filter((item) => item.aside !== below)
-			.map((item) => ({ key: item.key, share: item.aside })),
+			.map((item) => ({ key: item.key, share: item.aside?.replace(OF_VALUED, "") })),
 	);
+
+/** The label a share at a stop of its own is written under when a part of its whole has no value. */
+const SHARE_OF_VALUED = "Share of those with a value";
+
+/**
+ * Every share a chart of a whole writes, with a part that has no value, that does not say it
+ * is of the parts with a value: a stop's share not so labelled, a stack's share with no word
+ * after it, and a summary that writes a share and does not say what is left out of them.
+ */
+function unqualified(drawn: Record<"parts" | "treemap" | "stack", Scene>): string[] {
+	const stops = (["parts", "treemap"] as const).flatMap((kind) =>
+		stopsOf(drawn[kind]).flatMap((stop) =>
+			stop.items
+				.filter((item) => item.key === "share" && item.label !== SHARE_OF_VALUED)
+				.map((item) => `${kind} ${stop.key}: ${item.label} ${item.value}`),
+		),
+	);
+	const stack = stopsOf(drawn.stack).flatMap((stop) =>
+		stop.items
+			.filter((item) => item.aside?.endsWith("%") === true)
+			.map((item) => `stack ${item.key}: ${String(item.aside)}`),
+	);
+	const said = Object.entries(drawn)
+		.filter(
+			([, scene]) => /\d%/u.test(scene.summary) && !scene.summary.includes("not in the shares"),
+		)
+		.map(([kind, scene]) => `${kind} summary: ${scene.summary}`);
+	return [...stops, ...stack, ...said];
+}
 
 /** The share a stack's summary writes for each part: "Parts: P0, 75%; P1, 25%". */
 function stackSaid(scene: Scene): { key: string; share: string | undefined }[] {
@@ -111,6 +145,20 @@ const unlike = (
 		.map((one) => `${kind} ${one.key}: ${String(one.share)}, by hand ${String(hand.get(one.key))}`);
 
 describe("a share of a whole", () => {
+	it("is never written unqualified where a part of the whole has no value: it is of the parts with one", () => {
+		fc.assert(
+			fc.property(
+				valueLists.filter((values) => values.includes(null)),
+				scales,
+				roomyEnvs,
+				(values, scale, env) => {
+					const { parts, treemap, stack } = charts(values, scale, env);
+					expect(unqualified({ parts, treemap, stack })).toEqual([]);
+				},
+			),
+		);
+	});
+
 	it("is the share worked out by hand in every kind that writes it, and none where the parts add up to nothing", () => {
 		fc.assert(
 			fc.property(valueLists, scales, roomyEnvs, (values, scale, env) => {

@@ -1,18 +1,20 @@
 import { type Percent, topAsWritten } from "../data/format";
-import { pairKey } from "../data/rows";
+import { keyOf, pairKey } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, noValue, shownOf, summary } from "../describe";
-import type { HoverColumn, HoverItem, HoverStop } from "../scene/types";
+import { counted, noShare, noValue, shownOf, summary } from "../describe";
+import type { HoverColumn, HoverItem, HoverStop, UnseenRow } from "../scene/types";
 import { type Part, type Parted, type TreemapRow, textOf } from "./treemap-data";
 import type { Cell } from "./treemap-layout";
 import { colorOf, type TreemapAt } from "./treemap-marks";
 
-// What a treemap says: the summary for a reader who cannot see it, and what a pointer finds on a
-// cell. The words it draws are the shared table's (`Words`). The summary speaks of every row,
-// drawn or not: the largest part and its share, how few of the largest make up half the whole,
-// what Other holds, and every row with no area, by why it has none.
+// What a treemap says: the summary for a reader who cannot see it, what a pointer finds on a
+// cell, and the table a screen reader reads, whose rows are the cells and then the rows with no
+// cell, each with why. The words it draws are the shared table's (`Words`). The summary speaks of
+// every row, drawn or not: the largest part and its share, how few of the largest make up half
+// the whole, what Other holds, and every row with no area, by why it has none. A share is of the
+// parts with a value: with a row that has none, the summary and the table say so.
 
 /** The most parts Other's tooltip names one by one; the rest are counted, with their sum. */
 const HELD = 8;
@@ -20,11 +22,51 @@ const HELD = 8;
 /** The most names a sentence of the summary lists one by one; the rest are counted. */
 const LISTED = 4;
 
-/** The columns a table of a treemap's stops has: each cell's value and its share. */
-export const columnsOf = (measure: Measure, words: Pick<AllWords, "share">): HoverColumn[] => [
+/** The columns a table of a treemap's stops has: each cell's value and its share, under its name. */
+export const columnsOf = (measure: Measure, share: string): HoverColumn[] => [
 	{ key: "value", label: measure.label },
-	{ key: "share", label: words.share },
+	{ key: "share", label: share },
 ];
+
+/**
+ * What a share is called in a tooltip and the table: of the total, or, with a row that has no
+ * value, of the parts with one.
+ */
+export const shareLabel = (data: Parted, words: Pick<AllWords, "share" | "shareOfValued">) =>
+	data.none.length > 0 ? words.shareOfValued : words.share;
+
+/** Why a row has no cell, where its share would be, by why: its value is written beside it, but for one with none. */
+type Why = { row: TreemapRow; value: string | undefined; why: string };
+
+/**
+ * The rows with no cell as rows of the table, after the cells, in the order given: each with
+ * its value where it has one, and why it has no cell where its share would be. A row with no
+ * value is left out of the shares the cells write; a row of zero has a share of none.
+ */
+export function unseenRows(
+	data: Parted,
+	at: { small: readonly Part[]; measure: Measure; percent: Percent; words: AllWords },
+): UnseenRow[] {
+	const small = new Set(at.small.map((part) => part.at));
+	const why = (row: TreemapRow, i: number): Why[] => {
+		if (row.value === null) return [{ row, value: undefined, why: at.words.unshared }];
+		if (row.value > 0 && !small.has(i)) return [];
+		// Only a row with no cell has its value written here: a chart of many writes few.
+		const value = textOf(row, row.value, at.measure);
+		if (row.value < 0) return [{ row, value, why: at.words.belowZero }];
+		return [{ row, value, why: row.value === 0 ? at.percent(0) : at.words.tooSmall }];
+	};
+	return data.rows
+		.flatMap((row, i) => why(row, i))
+		.map((one) => ({
+			key: keyOf(one.row),
+			title: one.row.label,
+			items: [
+				...(one.value === undefined ? [] : [{ key: "value", value: one.value }]),
+				{ key: "share", value: one.why },
+			],
+		}));
+}
 
 /** The parts Other holds, the first few by name with their values, the rest counted with their sum. */
 function heldItems(cell: Cell, at: TreemapAt): Omit<HoverItem, "color" | "x" | "y">[] {
@@ -53,7 +95,7 @@ export function stopOf(cell: Cell, at: TreemapAt): HoverStop {
 	const color = colorOf(cell, at);
 	const items = [
 		{ key: "value", label: at.measure.label, value: cell.text, bounds: box },
-		{ key: "share", label: at.words.share, value: at.percent(cell.share) },
+		{ key: "share", label: at.share, value: at.percent(cell.share) },
 		...heldItems(cell, at),
 	];
 	return {
@@ -69,10 +111,15 @@ export function stopOf(cell: Cell, at: TreemapAt): HoverStop {
 export type Wording = { measure: Measure; percent: Percent };
 
 /**
- * What a treemap's summary speaks of: its rows, sorted by what can be drawn, the parts folded
- * into Other, and the parts left out as too small to find.
+ * What a treemap's summary speaks of: its rows, sorted by what can be drawn, what Other holds
+ * and the name it goes by, and what is left out as too small to find.
  */
-export type Folded = Parted & { folded: readonly Part[]; small: readonly Part[] };
+export type Folded = Parted & {
+	folded: readonly Part[];
+	small: readonly Part[];
+	/** The name of the Other cell: the host's own Other's, else the chart's own word. */
+	otherLabel: string;
+};
 
 /** Some names in a list: the first few one by one, then how many more. */
 function listed(names: readonly string[]): string {
@@ -116,6 +163,16 @@ function withoutCells(opening: string, parts: readonly Part[], at: Wording): str
 	return `${opening}: ${counted(parts.length, "part")}, ${at.measure.text(value)}, ${at.percent(share)}: ${names}`;
 }
 
+/**
+ * What the Other cell holds, by its own name ("Other: 16 parts, …", "Other +3: 4 parts, …"):
+ * nothing when it is only the host's own Other, a cell like any other.
+ */
+function otherSaid(data: Folded, at: Wording): string | undefined {
+	const [one] = data.folded;
+	if (data.folded.length === 1 && one !== undefined && data.hosted.includes(one)) return undefined;
+	return withoutCells(data.otherLabel, data.folded, at);
+}
+
 /** "Below zero, not drawn: Refunds −$40": a value below zero has no area, so is named with its value. */
 function belowOf(rows: readonly TreemapRow[], measure: Measure): string | undefined {
 	const named = rows.flatMap((row) =>
@@ -125,22 +182,35 @@ function belowOf(rows: readonly TreemapRow[], measure: Measure): string | undefi
 }
 
 /**
+ * How many rows have no value: a missing value is not zero, and the shares, which are of the
+ * parts with a value, leave it out. Said so when shares are written: when some part has one.
+ */
+function noneOf(data: Folded): string | undefined {
+	const shared = data.parts.length + data.hosted.length > 0;
+	return (shared ? noShare : noValue)(data.none.length, "part");
+}
+
+/**
  * The treemap in words: how many parts and how many have a cell of their own, the largest, how
  * few make up half, what Other holds, the parts too small to draw, and the rows with no area:
- * below zero, at zero, and with no value.
+ * below zero, at zero, and with no value. A measure whose values do not add up has no whole,
+ * so no part is drawn, and it says so.
  */
-export function describeTreemap(data: Folded, at: Wording & { shown: number }): string {
+export function describeTreemap(
+	data: Folded,
+	at: Wording & { shown: number; adds: boolean },
+): string {
 	const { parts, zero } = data;
-	return summary(
-		[`Treemap of ${at.measure.label}`, shownOf(data.rows.length, at.shown, "part")],
-		[
-			largestOf(parts, at),
-			halfOf(parts, at),
-			withoutCells("Other", data.folded, at),
-			withoutCells("Too small to draw", data.small, at),
-			belowOf(data.below, at.measure),
-			zero.length === 0 ? undefined : `At zero, no area: ${listed(zero.map((row) => row.label))}`,
-			noValue(data.none.length, "part"),
-		],
-	);
+	const opening = [`Treemap of ${at.measure.label}`, shownOf(data.rows.length, at.shown, "part")];
+	if (!at.adds)
+		return summary(opening, ["Its values do not add up to a whole, so no part is drawn"]);
+	return summary(opening, [
+		largestOf(parts, at),
+		halfOf(parts, at),
+		otherSaid(data, at),
+		withoutCells("Too small to draw", data.small, at),
+		belowOf(data.below, at.measure),
+		zero.length === 0 ? undefined : `At zero, no area: ${listed(zero.map((row) => row.label))}`,
+		noneOf(data),
+	]);
 }

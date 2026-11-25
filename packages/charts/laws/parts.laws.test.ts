@@ -15,17 +15,19 @@ import {
 	colors,
 	envs,
 	headers,
-	keyed,
+	keyedApart,
 	measures,
 	names,
 	rowsOf,
 	settled,
+	twinless,
 	values,
 } from "./arbitraries";
 import { leadersAstray, leadersCrossing, leadersThroughText } from "./parts-leaders";
 import {
 	crowded,
 	leftKeys,
+	missingSaid,
 	namedOf,
 	orderDrawn,
 	orderOwed,
@@ -36,6 +38,7 @@ import {
 	sharesOff,
 	unaccounted,
 	unfilled,
+	unread,
 } from "./parts-reads";
 import { closed, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
@@ -49,8 +52,8 @@ import { paintsOff } from "./scene-reads";
  * gaps; they keep their order and never overlap; every part given is a segment, folded into
  * Other, or named as not drawn; only the smallest parts fold, and no two named parts share a
  * colour; each label's share is its part's share of the parts drawn; every leader runs from its
- * label to its own segment, crosses no other and no text; a pointer finds every segment; and
- * the summary names every part with no value.
+ * label to its own segment, crosses no other and no text; a pointer finds every segment; the
+ * reader's table carries every part given; and the summary names every part with no value.
  */
 const part = fc
 	.record({
@@ -77,7 +80,7 @@ const plain = fc
 
 /** Parts as a host might send them, or a few plain ones. */
 const partLists: fc.Arbitrary<PartRow<number | null>[]> = fc.oneof(
-	{ weight: 3, arbitrary: keyed(rowsOf(part)) },
+	{ weight: 3, arbitrary: twinless(rowsOf(part)) },
 	{ weight: 2, arbitrary: plain },
 );
 
@@ -114,7 +117,9 @@ const fewParts: fc.Arbitrary<PartRow<number | null>[]> = fc.oneof(
 		weight: 3,
 		arbitrary: fc
 			.array(fc.tuple(part, fc.boolean()), { maxLength: 36 })
-			.map((list) => list.map(([one, own], i) => (own ? { ...one, key: `#${String(i)}` } : one))),
+			.map((list) =>
+				keyedApart(list.map(([one, own], i) => (own ? { ...one, key: `#${String(i)}` } : one))),
+			),
 	},
 	{ weight: 2, arbitrary: plain },
 );
@@ -296,16 +301,22 @@ describe("a parts chart", () => {
 		);
 	});
 
-	it("names in its summary every part given with no value, in the order given", () => {
+	it("names in its summary every part given with no value, in the order given, and that the shares leave them out", () => {
 		fc.assert(
 			fc.property(charts, (given) => {
-				const none = given.parts.filter((p) => settled(p.value) === null).map((p) => p.label);
-				const owed = given.measure.additive === false || none.length === 0 ? [] : none;
+				const said = missingSaid(given);
 				const { summary } = chart(given);
 				// The names are the summary's last sentence, closed as every sentence is.
-				const said = owed.length === 0 ? "" : closed(`No value: ${owed.join(", ")}`);
-				expect(summary.endsWith(said)).toBe(true);
-				expect(summary.includes("No value: ")).toBe(owed.length > 0);
+				expect(summary.endsWith(said === undefined ? "" : closed(said))).toBe(true);
+				expect(summary.includes("No value")).toBe(said !== undefined);
+			}),
+		);
+	});
+
+	it("carries in its reader's table every part given, once: as a segment, held by Other, or with why it has none", () => {
+		fc.assert(
+			fc.property(charts, (given) => {
+				expect(unread(chart(given), given.parts)).toEqual([]);
 			}),
 		);
 	});

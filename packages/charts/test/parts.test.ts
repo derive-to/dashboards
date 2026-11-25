@@ -84,7 +84,12 @@ describe("a parts chart", () => {
 	});
 
 	it.each([
-		{ why: "no value", value: null, says: ["no value"], summary: "No value: Refunds." },
+		{
+			why: "no value",
+			value: null,
+			says: ["no value, not in the shares"],
+			summary: "No value, not in the shares: Refunds.",
+		},
 		{
 			why: "below zero",
 			value: -24,
@@ -102,6 +107,69 @@ describe("a parts chart", () => {
 			expect(scene.left).toEqual([{ key: "Refunds", label: "Refunds" }]);
 		},
 	);
+
+	it("labels a pointer's share as of the parts with a value when a part has none", () => {
+		const scene = chart([...REASONS, { label: "Refunds", value: null }], sized(640, 240));
+		expect(stopsOf(scene)[0]?.items[1]).toMatchObject({
+			key: "share",
+			label: "Share of those with a value",
+			value: "46%",
+		});
+		expect(stopsOf(chart(REASONS))[0]?.items[1]?.label).toBe("Share of total");
+	});
+
+	it("says in the line for rows it has no room for which parts have no value and are not in the shares", () => {
+		const rows = [
+			{ label: "Email", value: 412 },
+			{ label: "Chat", value: 389 },
+			{ label: "Phone", value: null },
+			{ label: "Fax", value: null },
+			{ label: "Adjustments", value: -24 },
+		];
+		const scene = partsChart(rows, { measure: cancels }, sized(640, 92));
+		expect(texts(scene, "more")).toEqual([
+			"No value, not in the shares: Phone, Fax. Not drawn: Adjustments",
+		]);
+	});
+
+	it("carries every part with no segment in its reader table, after the segments, with its value and why", () => {
+		const scene = chart(
+			[
+				...REASONS,
+				{ label: "Refunds", value: -24 },
+				{ label: "Unknown", value: null },
+				{ label: "Spam", value: 0 },
+			],
+			sized(640, 300),
+		);
+		expect(scene.hover?.columns).toEqual([
+			{ key: "value", label: "Cancellations" },
+			{ key: "share", label: "Share of those with a value" },
+		]);
+		expect(scene.hover?.unseen).toEqual([
+			{
+				key: "Refunds",
+				title: "Refunds",
+				items: [
+					{ key: "value", value: "−24" },
+					{ key: "share", value: "below zero, not drawn" },
+				],
+			},
+			{
+				key: "Unknown",
+				title: "Unknown",
+				items: [{ key: "share", value: "no value, not in the shares" }],
+			},
+			{
+				key: "Spam",
+				title: "Spam",
+				items: [
+					{ key: "value", value: "0" },
+					{ key: "share", value: "0%" },
+				],
+			},
+		]);
+	});
 
 	it.each([
 		{ name: "only a part with no value", rows: [{ label: "Unreported", value: null }] },
@@ -152,13 +220,20 @@ describe("a parts chart", () => {
 		expect(of(scene, "leader", "path")).toEqual([]);
 	});
 
-	it("draws nothing of a measure whose values do not add up, and says so", () => {
+	it("draws nothing of a measure whose values do not add up, and says so on screen", () => {
 		const rate = measure("Churn", { percent: true });
-		const scene = partsChart(REASONS, { measure: rate }, env);
+		const scene = partsChart(REASONS, { title: "Churn", measure: rate }, env);
 		expect(of(scene, "bar", "rect")).toEqual([]);
+		expect(texts(scene, "more")).toEqual(["These values do not add up to a whole"]);
 		expect(scene.summary).toBe(
 			"Parts of Churn, 5 parts. Its values do not add up to a whole, so no part is drawn.",
 		);
+	});
+
+	it("says on screen that it was given no rows", () => {
+		const scene = partsChart([], { title: "Why they left", measure: cancels }, env);
+		expect(scene.nodes.map((node) => node.part)).toEqual(["header", "more"]);
+		expect(texts(scene, "more")).toEqual(["No rows"]);
 	});
 
 	it("draws the host's own words", () => {
@@ -180,6 +255,14 @@ describe("a parts chart", () => {
 			rows: [
 				{ label: "A", value: 1 },
 				{ label: "B", value: "lots" },
+			],
+		},
+		{
+			field: 'rows[1].key: Expected a key no other part has; rows[0] has "A".',
+			options: { measure: cancels },
+			rows: [
+				{ label: "A", value: 1 },
+				{ label: "A", value: 2 },
 			],
 		},
 	])("refuses $field", ({ field, options, rows }) => {

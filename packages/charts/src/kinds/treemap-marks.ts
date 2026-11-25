@@ -1,7 +1,7 @@
 import type { Percent } from "../data/format";
 import type { Env, Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { leftLine } from "../marks/more";
+import { groupsLine } from "../marks/more";
 import { strengthOf } from "../marks/shade";
 import type { HoverColumn, Paint, SceneNode, TextNode } from "../scene/types";
 import { LINE, MARK, OTHER, SPACE, TEXT } from "../theme";
@@ -26,12 +26,14 @@ export type TreemapAt = LabelRule & {
 	percent: Percent;
 	/** The words it draws: the host's, else English. */
 	words: AllWords;
+	/** What a share is called in a tooltip and the table: of the total, or of the parts with a value. */
+	share: string;
 	env: Env;
 };
 
 /** A cell's colour: the chart's own, or Other's quiet grey. What its stop's swatch wears too. */
-export const colorOf = (cell: Pick<Cell, "held">, at: Pick<TreemapAt, "own">): Paint =>
-	cell.held.length > 0 ? OTHER : at.own;
+export const colorOf = (cell: Pick<Cell, "other">, at: Pick<TreemapAt, "own">): Paint =>
+	cell.other ? OTHER : at.own;
 
 /** How a cell is filled: its colour, as strong as its share is large next to the largest. */
 const fillOf = (cell: Cell, at: TreemapAt) => ({
@@ -92,10 +94,23 @@ export function cellNodes(at: TreemapAt): SceneNode[] {
 	return cells.flatMap((cell, i) => cellOf(cell, labels[i], at));
 }
 
-/** The line under the plot that names the rows with no area to draw; nothing when there are none. */
-export function footNodes(rows: readonly HoverColumn[], at: TreemapAt): SceneNode[] {
+/**
+ * The line under the plot that names the rows not drawn: first those with no value, which the
+ * shares written in the cells leave out, then those with no area or too small; nothing when
+ * there are none.
+ */
+export function footNodes(
+	rows: { undrawn: readonly HoverColumn[]; none: readonly HoverColumn[] },
+	at: TreemapAt,
+): SceneNode[] {
 	const y = at.layout.foot;
 	if (y === undefined) return [];
 	const { env, words } = at;
-	return leftLine(rows, { y, width: env.width, env, says: words.notDrawn });
+	return groupsLine(
+		[
+			{ left: rows.none, says: words.notInShares },
+			{ left: rows.undrawn, says: words.notDrawn },
+		],
+		{ y, width: env.width, env },
+	);
 }

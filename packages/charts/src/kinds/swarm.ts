@@ -2,7 +2,7 @@ import { checkInput, HEADER, keysOf } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
 import { keyOf } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
-import { wordsOf } from "../data/words";
+import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
 import { leftOut } from "../marks/more";
 import type { Marked } from "../marks/notes";
@@ -36,7 +36,8 @@ import { describeSwarm, stopOf } from "./swarm-words";
 // every row gives up its name's lane, the lines stay, the line under the plot says what they
 // are, and the summary says each row's median.
 // Rows that do not fit are left out and named under the axis; a point with no value has no dot
-// and is counted under the plot and in the summary.
+// and is counted under the plot and in the summary. Given no points, or none with a value, it
+// says why where it would be.
 
 /** A point of a swarm as a host gives it: its value and size each a number, decimal text, or null. */
 export type SwarmPoint<V extends ValueIn = ValueIn> = Given<V>;
@@ -122,6 +123,15 @@ function refuseUnknownFocus(points: readonly SwarmPoint[], focus: readonly strin
 	throw new ChartInputError(`focus[${String(unknown)}]`, `Expected a point's key: ${some}${more}.`);
 }
 
+/**
+ * Why a swarm draws nothing, said where it would be: it was given no points, or none with a
+ * value. Nothing to say when it has points to place and no room.
+ */
+function whyBare(given: number, valued: number, words: AllWords): string | undefined {
+	if (given === 0) return words.noRows;
+	return valued === 0 ? words.everyMissing : undefined;
+}
+
 /** A swarm of things along one measure, in rows by group when they have groups. */
 export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions, env: Env): Scene {
 	checkInput({ what: "points", data: points }, options, env, {
@@ -176,7 +186,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 			medians: unnamedOf(layout, medians),
 		},
 	);
-	if (!roomy) return bare(env, options, summary);
+	if (!roomy) return bare(env, options, summary, whyBare(points.length, all.length, words));
 	const left = leftOut(layout.rows, layout.kept);
 	return {
 		width: env.width,

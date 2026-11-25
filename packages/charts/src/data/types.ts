@@ -75,9 +75,9 @@ export type Tint = {
 export type Toned = Tint & {
 	/**
 	 * Whether it is Other. `true` makes it Other, and `false` keeps it a thing of its own,
-	 * whatever its name. Left out, a part of a whole (a parts chart's, a stack's) is Other when
-	 * its name is the host's own word for Other (`words.other`: "Sonstige" for a host that draws
-	 * in German, "Other" by default).
+	 * whatever its name. Left out, a part of a whole (a parts chart's, a treemap's, a stack's) is
+	 * Other when its name is the host's own word for Other (`words.other`: "Sonstige" for a host
+	 * that draws in German, "Other" by default), as a query with a limit names its rest.
 	 */
 	other?: boolean;
 };

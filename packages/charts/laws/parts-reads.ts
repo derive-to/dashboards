@@ -5,7 +5,7 @@ import {
 	type Scene,
 	type SceneNode,
 } from "../src/index";
-import { of, pastHeader } from "./scene";
+import { of, pastWords, stopsOf } from "./scene";
 import { type Datum, offScale, PARTING, type Placed } from "./scene-data";
 import type { Painted } from "./scene-reads";
 
@@ -41,7 +41,7 @@ export const leftKeys = (scene: Scene) => new Set((scene.left ?? []).map((left) 
  */
 export const namedOf = (scene: Scene, parts: readonly PartRow[]) => {
 	const left = leftKeys(scene);
-	const drawn = pastHeader(scene).length > 0;
+	const drawn = pastWords(scene).length > 0;
 	return parts.filter((p) => drawn && valued(p) && !otherGiven(p) && !left.has(keyOf(p)));
 };
 
@@ -107,8 +107,9 @@ export function paintedOf(scene: Scene, parts: readonly PartRow[]): Painted[] {
 
 /** The keys of the parts given that no segment, no fold and no line names. */
 export function unaccounted(scene: Scene, parts: readonly PartRow[]): string[] {
-	// A chart that is its header alone names its parts in its summary, which a law of its own reads.
-	if (pastHeader(scene).length === 0) return [];
+	// A chart that is its header and its words names its parts in its summary, which a law of its
+	// own reads.
+	if (pastWords(scene).length === 0) return [];
 	const drawn = new Set(segmentsOf(scene).map((s) => s.key));
 	const left = leftKeys(scene);
 	return parts.map((p) => keyOf(p)).filter((key) => !drawn.has(key) && !left.has(key));
@@ -151,3 +152,40 @@ const labelShares = (scene: Scene) =>
 			? [{ key: node.key, share: node.text.split(" ")[0] ?? "" }]
 			: [],
 	);
+
+/**
+ * The sentence a parts chart's summary ends on for its parts with no value, in the order given:
+ * "No value: A, B", or, when it writes shares (some part has a length), "No value, not in the
+ * shares: A, B". None for none, or for a measure that does not add up, which has no parts.
+ */
+export function missingSaid(given: {
+	parts: readonly PartRow[];
+	measure: { additive?: boolean };
+}): string | undefined {
+	const none = given.parts.filter((p) => !Number.isFinite(p.value)).map((p) => p.label);
+	if (given.measure.additive === false || none.length === 0) return;
+	const shared = given.parts.some((p) => valued(p));
+	return `${shared ? "No value, not in the shares" : "No value"}: ${none.join(", ")}`;
+}
+
+/**
+ * Every part given the reader's table does not carry exactly once: as a segment's stop, as a
+ * row it carries with no mark (`hover.unseen`), or folded into Other (left out with a length),
+ * whose stop names what it holds. A chart that is its header and its words says its parts in
+ * its summary.
+ */
+export function unread(scene: Scene, parts: readonly PartRow[]): string[] {
+	if (pastWords(scene).length === 0) return [];
+	const stops = new Set(stopsOf(scene).map((stop) => stop.key));
+	const unseen = new Set((scene.hover?.unseen ?? []).map((row) => row.key));
+	const left = leftKeys(scene);
+	return parts.flatMap((p) => {
+		const key = keyOf(p);
+		const places = [
+			stops.has(key),
+			unseen.has(key),
+			left.has(key) && valued(p) && !unseen.has(key),
+		];
+		return places.filter(Boolean).length === 1 ? [] : [key];
+	});
+}

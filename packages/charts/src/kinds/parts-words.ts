@@ -1,15 +1,17 @@
 import { topAsWritten } from "../data/format";
-import { rankable } from "../data/rows";
+import { keyOf, rankable } from "../data/rows";
+import type { AllWords } from "../data/words";
 import { counted, summary } from "../describe";
-import type { HoverStop } from "../scene/types";
-import { type PartRow, partText, type Slice, type Whole } from "./parts-data";
+import type { HoverColumn, HoverStop, UnseenRow } from "../scene/types";
+import { type PartRow, partText, type Slice, sharesLeaveOut, type Whole } from "./parts-data";
 import type { Segment } from "./parts-layout";
 import { colorOf, type PartsAt } from "./parts-marks";
-import type { Says } from "./parts-table";
+import { type Says, wordsOf } from "./parts-table";
 
-// What a parts chart says: the summary for a reader who cannot see it, and what a pointer finds
-// on a segment. The summary speaks of every part given, drawn or not, from the same whole as
-// the picture. The words the picture draws are the shared table's (`Words`).
+// What a parts chart says: the summary for a reader who cannot see it, what a pointer finds on
+// a segment, and the table a screen reader reads, whose rows are the segments and then the parts
+// with none, each with why. The summary speaks of every part given, drawn or not, from the same
+// whole as the picture. The words the picture draws are the shared table's (`Words`).
 
 /** The most parts an Other's tooltip names one by one; the rest are counted. */
 const HELD = 6;
@@ -22,6 +24,36 @@ function heldOf(slice: Slice, at: Pick<Says, "measure" | "words">): string | und
 		.map((part) => `${part.label} ${partText(part, part.value ?? 0, at.measure)}`);
 	const rest = slice.holds.length - HELD;
 	return [...named, ...(rest > 0 ? [at.words.more(rest)] : [])].join(", ");
+}
+
+/**
+ * What a share is labelled in a tooltip and the table: of the total, or, when the shares leave
+ * out a part with no value, of the parts with one.
+ */
+const shareLabel = (whole: Whole, words: Pick<AllWords, "share" | "shareOfValued">) =>
+	sharesLeaveOut(whole) ? words.shareOfValued : words.share;
+
+/** The columns of a parts chart's table: each part's value and its share. */
+export const columnsOf = (whole: Whole, at: Pick<Says, "measure" | "words">): HoverColumn[] => [
+	{ key: "value", label: at.measure.label },
+	{ key: "share", label: shareLabel(whole, at.words) },
+];
+
+/**
+ * The parts with no segment as rows of the table, after the segments, in the order given: each
+ * with its value where it has one, and why it has none where its share would be, as the rows
+ * under the bar write them.
+ */
+export function unseenRows(whole: Whole, says: Says): UnseenRow[] {
+	return whole.unseen.map((unseen) => {
+		const words = wordsOf({ unseen }, says, whole.slices.length > 0);
+		const item = (key: string, value: string) => (value === "" ? [] : [{ key, value }]);
+		return {
+			key: keyOf(unseen.part),
+			title: unseen.part.label,
+			items: [...item("value", words.value.text), ...item("share", words.share.text)],
+		};
+	});
 }
 
 /** What a pointer finds on a segment: the part's name, its value, and its share; for Other, what it holds. */
@@ -47,7 +79,7 @@ export function stopOf(segment: Segment, at: PartsAt): HoverStop {
 				value: slice.text,
 				...(held === undefined ? {} : { aside: held }),
 			},
-			{ ...item, key: "share", label: at.words.share, value: slice.percent },
+			{ ...item, key: "share", label: shareLabel(at.whole, at.words), value: slice.percent },
 		],
 	};
 }
@@ -88,10 +120,14 @@ function belowOf(whole: Whole, at: Wording): string | undefined {
 		: `Below zero, not drawn: ${below.map((part) => said(part)).join("; ")}`;
 }
 
-/** The parts with no value, by name: a missing value is not zero, so it is named as missing. */
+/**
+ * The parts with no value, by name: a missing value is not zero, so it is named as missing, and
+ * the shares, which are of the parts with a value, are said to leave it out.
+ */
 function missingOf(whole: Whole): string | undefined {
 	const none = whole.unseen.filter((u) => u.why === "none").map((u) => u.part.label);
-	return none.length === 0 ? undefined : `No value: ${none.join(", ")}`;
+	const said = sharesLeaveOut(whole) ? "No value, not in the shares" : "No value";
+	return none.length === 0 ? undefined : `${said}: ${none.join(", ")}`;
 }
 
 /** The parts of zero, which have no length. */

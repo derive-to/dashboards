@@ -36,7 +36,12 @@ const MANY: FlowData = {
 /** Whether a scene is its header alone: no mark and no stop. */
 const alone = (data: FlowData, width: number, height: number) => {
 	const scene = flowChart(data, { measure: sessions }, sized(width, height));
-	return { nodes: scene.nodes.length, stops: stopsOf(scene).length, summary: scene.summary };
+	return {
+		nodes: scene.nodes.map((node) => node.part),
+		why: texts(scene, "more"),
+		stops: stopsOf(scene).length,
+		summary: scene.summary,
+	};
 };
 
 /** Vitest types its asymmetric matcher as any; toThrow reads the error's name and field. */
@@ -266,24 +271,42 @@ describe("a flow", () => {
 	});
 
 	it.each([
-		["no link", { links: [] }, 640, 320, "Flow of Sessions, 0 paths."],
+		["no link", { links: [] }, 640, 320, ["No rows"], "Flow of Sessions, 0 paths."],
 		[
 			"no link with a value",
 			{ links: [{ from: "a", to: "b", value: null }] },
 			640,
 			320,
+			["Every value is missing"],
 			"Flow of Sessions, 1 path. No value: 1 path.",
+		],
+		[
+			"no link above zero",
+			{ links: [{ from: "a", to: "b", value: 0 }] },
+			640,
+			320,
+			["No value above zero"],
+			"Flow of Sessions, 1 path. Zero: 1 path.",
 		],
 		[
 			"too little room",
 			CANCELS,
 			100,
 			40,
+			[],
 			"Flow of Sessions, 3 stages, 5 nodes, 4 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 68%; Discount, 700, 18%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 68% of all.",
 		],
-	])("is its header and its words with %s", (_name, data, width, height, summary) => {
-		expect(alone(data, width, height)).toEqual({ nodes: 0, stops: 0, summary });
-	});
+	])(
+		"is its header and its words with %s, and says why it draws nothing where it is not for want of room",
+		(_name, data, width, height, why, summary) => {
+			expect(alone(data, width, height)).toEqual({
+				nodes: why.map(() => "more"),
+				why,
+				stops: 0,
+				summary,
+			});
+		},
+	);
 
 	it.each([
 		["a link to itself", { links: [{ from: "a", to: "a", value: 1 }] }, {}, "links[0]"],

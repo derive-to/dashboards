@@ -52,6 +52,13 @@ export function summary(
 export const noValue = (count: number, one: string, many?: string) =>
 	count > 0 ? `No value: ${counted(count, one, many)}` : undefined;
 
+/**
+ * What had no value in a whole whose shares are written: the shares are of the values given,
+ * so they leave it out. "No value, not in the shares: 2 parts"; nothing to say for none.
+ */
+export const noShare = (count: number, one: string, many?: string) =>
+	count > 0 ? `No value, not in the shares: ${counted(count, one, many)}` : undefined;
+
 /** What the chart keeps in colour while the rest is grey context; nothing to say for none. */
 export const focusSaid = (labels: readonly string[]) =>
 	labels.length > 0 ? `In focus: ${labels.join(", ")}` : undefined;

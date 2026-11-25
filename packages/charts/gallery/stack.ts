@@ -171,7 +171,7 @@ export const stack: Section = {
 		},
 		{
 			title: "Missing and below zero",
-			note: "Integrations kept no phone log, so it has no segment rather than a zero one; the enterprise desk's phone hours were adjusted below zero, which has no length in a stack. Neither row's total is written, and the line under the rows names both.",
+			note: "Integrations kept no phone log, so it has no segment rather than a zero one, and a pointer on its row is told its shares are of the channels with a value; the enterprise desk's phone hours were adjusted below zero, which has no length in a stack. Neither row's total is written, and the line under the rows names both.",
 			span: 6,
 			height: 220,
 			draw: (env) =>

@@ -3,14 +3,14 @@ import { percentText } from "../data/format";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
-import { leftOf, leftOut } from "../marks/more";
+import { leftOf, leftOut, unseenOf } from "../marks/more";
 import type { Scene } from "../scene/types";
 import { paintAt, paintsOf } from "../theme";
 import { cleaned, type PartRow as Given, type PartSort } from "./parts-data";
 import { layoutOf, leastShare } from "./parts-layout";
 import { labelsOf, type PartsAt, segmentNodes, tableNodes, totalNodes } from "./parts-marks";
 import { drawnOf, wholeOf } from "./parts-whole";
-import { describeParts, stopOf } from "./parts-words";
+import { columnsOf, describeParts, stopOf, unseenRows } from "./parts-words";
 
 // Parts of a whole drawn as one bar: each part a segment as long as its share, in the order
 // given or by value, parted by a gap of the surface. It is what this library draws where others
@@ -21,7 +21,10 @@ import { describeParts, stopOf } from "./parts-words";
 // in rows under the bar. With no room over the bar, the bar stands alone with a row per part
 // under it. Past the palette's colours, or too thin for a pointer to find, the smallest parts
 // fold into Other, which says how many it holds. A part with no value has no segment, nor does
-// one below zero (it has no length in a whole): each is named in the rows and the summary.
+// one below zero (it has no length in a whole): each is named in the rows, the reader's table
+// and the summary, and the shares, of the parts with a value, are said to leave out one with
+// none. Given no rows, or a measure that does not add up (it has no whole), it draws no bar
+// and says why where the bar would be.
 
 /** A part of a whole as a host gives it: its value a number, decimal text, or null. */
 export type PartRow<V extends ValueIn = ValueIn> = Given<V>;
@@ -48,7 +51,8 @@ export function partsChart(rows: readonly PartRow[], options: PartsOptions, env:
 	});
 	const { measure } = options;
 	const parts = cleaned(rows, measure);
-	const says = { measure, percent: percentText(env.locale), words: wordsOf(env) };
+	const words = wordsOf(env);
+	const says = { measure, percent: percentText(env.locale), words };
 	const adds = measure.additive !== false;
 	const whole = wholeOf(adds ? parts : [], { ...says, least: leastShare(env), sort: options.sort });
 	const layout = layoutOf(whole, { header: options, env, says });
@@ -57,6 +61,8 @@ export function partsChart(rows: readonly PartRow[], options: PartsOptions, env:
 	if (env.sizing === true)
 		return { ...bare(env, options, ""), ...(layout.across ? { natural: layout.natural } : {}) };
 	const summary = describeParts(parts, { ...says, adds, whole });
+	if (parts.length === 0) return bare(env, options, summary, words.noRows);
+	if (!adds) return bare(env, options, summary, words.notWhole);
 	if (!layout.roomy) return bare(env, options, summary);
 	const tones = paintsOf(whole.slices.map((s) => s.tint));
 	const paints = new Map(whole.slices.map((slice, i) => [slice, paintAt(tones, i)]));
@@ -75,6 +81,11 @@ export function partsChart(rows: readonly PartRow[], options: PartsOptions, env:
 			...totalNodes(at),
 			...tableNodes(at),
 		],
-		hover: { snap: "x", stops: layout.segments.map((segment) => stopOf(segment, at)) },
+		hover: {
+			snap: "x",
+			stops: layout.segments.map((segment) => stopOf(segment, at)),
+			columns: columnsOf(whole, says),
+			...unseenOf(unseenRows(whole, says)),
+		},
 	};
 }

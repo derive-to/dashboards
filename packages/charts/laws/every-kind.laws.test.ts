@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { BAD, type Env, GOOD, measure, type Scene } from "../src/index";
 import { env, GERMAN, KINDS, sized } from "./every-kind";
-import { flat, pastHeader, stopsOf } from "./scene";
+import { flat, pastHeader, stopsOf, texts } from "./scene";
 import { doubled, outside } from "./scene-laws";
 
 /**
  * What every one of the eighteen kinds keeps, on one small input each, side by side so no kind is
  * held to less than another: in a tiny room it draws nothing outside the picture, its header
- * too; with nothing to draw it is its header alone and still says what it is of (a kind that
- * names in rows each thing with no value names them, and draws nothing else); two things
- * with one label and different keys are two things to a pointer, both drawn; its summary is
- * English whatever words the host draws with; a stop's items are keyed as one table; in German
- * every number it writes itself is German and its summary's counts English; and among values
- * too close to write apart it names no highest, no rise and no fall, and colours none good or bad.
+ * too; with nothing to draw it is its header alone, or its header and one muted line saying why
+ * in the host's words, and still says what it is of (a kind that names in rows each thing with
+ * no value names them, and draws nothing else); two things with one label and different keys
+ * are two things to a pointer, both drawn; its summary is English whatever words the host
+ * draws with; a stop's items are keyed as one table; in German every number it writes itself
+ * is German and its summary's counts English; and among values too close to write apart it
+ * names no highest, no rise and no fall, and colours none good or bad.
  */
 
 /**
@@ -90,6 +91,9 @@ const MANY = Array.from({ length: 2400 }, (_v, i) => (i % 2 === 0 ? 1500 + i : n
 const CLOSE = [100, 100.0004, 100.0008];
 const dollars = measure("Revenue", { currency: "USD", better: "up" });
 
+/** The lines a chart that draws nothing writes past its header: the one saying why, or none. */
+const said = (why: string | undefined): string[] => (why === undefined ? [] : [why]);
+
 describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
 	it.each([
 		[40, 30],
@@ -100,13 +104,26 @@ describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
 	});
 
 	it.each([
-		...(kind.missingNamed === undefined ? [["every value missing", kind.missing] as const] : []),
-		["no rows at all", kind.empty] as const,
-	])("with %s is its header alone, still saying what it is of", (_case, draw) => {
-		const scene = draw(env);
-		expect(pastHeader(scene)).toEqual([]);
-		expect(scene.summary).toMatch(/Revenue.*\.$/su);
-	});
+		...(kind.missingNamed === undefined
+			? [["every value missing", kind.missing, said(kind.why?.missing)] as const]
+			: []),
+		["no rows at all", kind.empty, said(kind.why?.empty)] as const,
+	])(
+		"with %s is its header alone, or its header and one muted line saying why, still saying what it is of",
+		(_case, draw, why) => {
+			const scene = draw(env);
+			expect(pastHeader(scene)).toEqual(why.map(() => "more"));
+			expect(texts(scene, "more")).toEqual(why);
+			expect(scene.summary).toMatch(/Revenue.*\.$/su);
+		},
+	);
+
+	it.each(kind.why === undefined ? [] : [[kind.empty, said(GERMAN.noRows)] as const])(
+		"with no rows at all says why in the host's own words",
+		(draw, why) => {
+			expect(texts(draw({ ...env, words: GERMAN }), "more")).toEqual(why);
+		},
+	);
 
 	it.each(kind.missingNamed === undefined ? [] : [kind.missingNamed])(
 		"with every value missing names each thing given and why, with no mark and no stop",

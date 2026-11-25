@@ -226,16 +226,19 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 			make: (value, i) => ({ label: name(i), x: i, y: value }),
 		},
 	),
-	swarm: rowKind<SwarmPoint<Value>>(
-		(points, e, of = revenue, h = HEADER) => swarmChart(points, { ...h, measure: of }, e),
-		[
-			{ label: "Pro", value: 30, group: "Paid" },
-			{ label: "Team", value: null, group: "Paid" },
-			{ label: "Starter", value: 12, group: "Free" },
-		],
-		{
-			blank: (point) => ({ ...point, value: Number.NaN }),
-			make: (value, i) => ({ label: name(i), value }),
-		},
-	),
+	swarm: {
+		...rowKind<SwarmPoint<Value>>(
+			(points, e, of = revenue, h = HEADER) => swarmChart(points, { ...h, measure: of }, e),
+			[
+				{ label: "Pro", value: 30, group: "Paid" },
+				{ label: "Team", value: null, group: "Paid" },
+				{ label: "Starter", value: 12, group: "Free" },
+			],
+			{
+				blank: (point) => ({ ...point, value: Number.NaN }),
+				make: (value, i) => ({ label: name(i), value }),
+			},
+		),
+		why: { empty: "No rows", missing: "Every value is missing" },
+	},
 };

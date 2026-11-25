@@ -121,11 +121,61 @@ describe("a stack", () => {
 		const scene = chart(data, {}, sized(640, 260));
 		expect(totals(scene)).toEqual(["1,140"]);
 		expect(texts(scene, "more")).toEqual(["Not drawn: Growth · Paused, Scale · Left"]);
-		expect(scene.summary).toContain("Below zero, not drawn: Scale · Left, −6. No value: 1 value.");
+		expect(scene.summary).toContain(
+			"Below zero, not drawn: Scale · Left, −6. No value, not in the shares: 1 value.",
+		);
 		expect(stopsOf(scene)[2]?.items.at(-1)).toMatchObject({
 			value: "−6",
 			aside: "below zero, not drawn",
 		});
+		expect(stopsOf(scene)[1]?.items.map((item) => item.aside)).toEqual([
+			"62% of those with a value",
+			"38% of those with a value",
+		]);
+	});
+
+	it("as shares, says under the rows that a value missing is not in its row's shares, and so does a pointer", () => {
+		const data = {
+			rows: [{ label: "Starter" }, { label: "Growth" }],
+			parts: [{ label: "Kept" }, { label: "Paused" }],
+			values: [
+				[5, null],
+				[3, 4],
+			],
+		};
+		const scene = chart(data, { arrange: "share" }, sized(640, 220));
+		expect(texts(scene, "more")).toEqual(["No value, not in the shares: Starter · Paused"]);
+		expect(stopsOf(scene).map((stop) => stop.items.map((item) => item.aside))).toEqual([
+			["100% of those with a value"],
+			["43%", "57%"],
+		]);
+		expect(stopsOf(scene)[0]?.note).toBeUndefined();
+	});
+
+	it.each([
+		{
+			name: "no rows",
+			data: { rows: [], parts: [{ label: "Kept" }], values: [] },
+			says: "No rows",
+		},
+		{
+			name: "every value missing",
+			data: { rows: [{ label: "Starter" }], parts: [{ label: "Kept" }], values: [[null]] },
+			says: "Every value is missing",
+		},
+		{
+			name: "no value above zero",
+			data: {
+				rows: [{ label: "Starter" }],
+				parts: [{ label: "Kept" }, { label: "Left" }],
+				values: [[0, -4]],
+			},
+			says: "No value above zero",
+		},
+	])("with $name says why on screen, and draws nothing else", ({ data, says }) => {
+		const scene = chart(data, { title: "Sessions" });
+		expect(scene.nodes.map((node) => node.part)).toEqual(["header", "more"]);
+		expect(texts(scene, "more")).toEqual([says]);
 	});
 
 	it("stands a measure that does not add up side by side, whatever is asked, and says why", () => {

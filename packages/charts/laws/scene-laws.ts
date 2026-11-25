@@ -8,6 +8,7 @@ import {
 	numbersIn,
 	overlappingTexts,
 	pastHeader,
+	pastWords,
 	sizes,
 	stopsOf,
 	tokensIn,
@@ -27,7 +28,8 @@ export type Drawn = {
 	settled: () => Scene;
 	/**
 	 * Whether the data has anything to draw: a finite value, in a row, a point or a series. A
-	 * chart with something to draw and room draws it; a chart with nothing is its header alone.
+	 * chart with something to draw and room draws it; a chart with nothing is its header alone,
+	 * or its header and one muted line that says why.
 	 */
 	some: boolean;
 	/**
@@ -39,18 +41,21 @@ export type Drawn = {
 };
 
 /**
- * Whether a chart with something to draw, and the room to draw it, is its header alone. The
- * laws that read marks back from a scene hold of an empty scene with nothing checked, so a
- * kind that wrongly drew nothing would pass them all.
+ * Whether a chart with something to draw, and the room to draw it, is its header and its words
+ * alone. The laws that read marks back from a scene hold of an empty scene with nothing checked,
+ * so a kind that wrongly drew nothing would pass them all.
  */
 const blank = (drawn: Drawn) =>
 	drawn.some &&
 	drawn.env.width >= ROOMY &&
 	drawn.env.height >= ROOMY &&
-	pastHeader(drawn.draw()).length === 0;
+	pastWords(drawn.draw()).length === 0;
 
-/** Whether a chart with nothing to draw draws something past its header: a mark or a stop. */
-const drawsFromNothing = (drawn: Drawn) => !drawn.some && pastHeader(drawn.draw()).length > 0;
+/**
+ * Whether a chart with nothing to draw draws something past its header and the line that says
+ * why: a mark or a stop.
+ */
+const drawsFromNothing = (drawn: Drawn) => !drawn.some && pastWords(drawn.draw()).length > 0;
 
 /** Every mark's box that reaches outside the picture, its header's too. */
 export const outside = (scene: Scene, env: Pick<Env, "width" | "height" | "measure">): Bounds[] =>
@@ -98,7 +103,7 @@ function pictureLaws(charts: fc.Arbitrary<Drawn>): void {
 		);
 	});
 
-	it("is its header alone when it has nothing to draw", () => {
+	it("is its header alone, or its header and why, when it has nothing to draw", () => {
 		fc.assert(
 			fc.property(charts, (drawn) => {
 				expect(drawsFromNothing(drawn)).toBe(false);

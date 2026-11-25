@@ -1,8 +1,10 @@
+import { ChartInputError } from "./input-error";
+
 // What every row, step or point a chart is given has in common: the label it is drawn with,
 // and the name the data knows it by. Two rows may share a label; no two share a key. This file
 // owns identity: what a thing's key is, what the key of a thing in two parts is (a cell, a bar
-// of one series in one bucket), and the order rows are ranked in. It also says where a list of
-// values ends, which every "last value" in a chart asks.
+// of one series in one bucket), the refusal of two things of one key, and the order rows are
+// ranked in. It also says where a list of values ends, which every "last value" in a chart asks.
 
 /** A thing a chart draws one of: a row, a step, a point. */
 export type Named = {
@@ -13,6 +15,25 @@ export type Named = {
 
 /** A thing's identity: its key, else its label. A hover stop, a focus and a mark all use this. */
 export const keyOf = (thing: Named) => thing.key ?? thing.label;
+
+/**
+ * Refuses two things of one key, at the second's path (`rows[3].key`): a thing is found by its
+ * key (a host's `onSelect`, a part in every row of a stack, a series' column), so a key names
+ * one thing. `list` names where they were given, and `one` what one of them is.
+ */
+export function refuseTwins(things: readonly Named[], at: { list: string; one: string }): void {
+	const first = new Map<string, number>();
+	for (const [i, thing] of things.entries()) {
+		const key = keyOf(thing);
+		const before = first.get(key);
+		if (before !== undefined)
+			throw new ChartInputError(
+				`${at.list}[${String(i)}].key`,
+				`Expected a key no other ${at.one} has; ${at.list}[${String(before)}] has "${key}".`,
+			);
+		first.set(key, i);
+	}
+}
 
 /** The place of the last value there is in a list; -1 when there is none. */
 export const lastAt = (values: readonly (number | null)[]) =>
@@ -56,8 +77,8 @@ export const rankable = <T extends { other?: boolean }>(things: readonly T[]): T
 /**
  * Whether a thing of a whole is Other, what was left over: as the host's `other` flag says,
  * either way; with no flag, when its name is the host's own word for Other (`words.other`,
- * "Sonstige" for a host that draws in German, "Other" by default). A parts chart and a stack
- * read a host's Other by this.
+ * "Sonstige" for a host that draws in German, "Other" by default). A parts chart, a treemap and
+ * a stack read a host's Other by this.
  */
 export const isOther = (thing: Named & { other?: boolean }, other: string) =>
 	thing.other ?? thing.label.trim().toLowerCase() === other.toLowerCase();

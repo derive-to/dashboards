@@ -132,7 +132,7 @@ export const treemap: Section = {
 		},
 		{
 			title: "What has no area is named",
-			note: "A credit is below zero and one service was not reported. Neither is a part of the whole, so neither has a cell: the line under the plot names them, and the summary says why.",
+			note: "A credit is below zero and one service was not reported. Neither has a cell. The line under the plot names both, the one not reported first: the shares the cells write are of the services with a value, so it is not in them.",
 			span: 7,
 			height: 280,
 			draw: (env) =>
@@ -149,7 +149,7 @@ export const treemap: Section = {
 						{ label: "Machine learning", value: null },
 					],
 					{
-						title: "Compute is half of cloud spend",
+						title: "Compute is nearly half of reported cloud spend",
 						subtitle: "Cloud bill by service, October",
 						measure: spend,
 						slot: 1,

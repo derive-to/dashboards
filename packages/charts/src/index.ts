@@ -97,6 +97,7 @@ export type {
 	SceneNode,
 	TextNode,
 	TextRun,
+	UnseenRow,
 } from "./scene/types";
 export { type Font, type TextMeasurer, tableMeasure } from "./text/measure";
 export { PALETTE, paintsOf, seriesPaint, THEMES } from "./theme";
