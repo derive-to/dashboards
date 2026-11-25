@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { keyOf, treemapChart } from "../src/index";
+import { keyOf, measure as measureOf, pairKey, tableMeasure, treemapChart } from "../src/index";
 import {
 	anySlots,
 	envs,
@@ -26,9 +26,13 @@ import {
 	foldedOf,
 	footOwed,
 	type Given,
+	leftKeys,
 	namesOff,
 	othersIn,
+	ownCells,
 	shadesOff,
+	smallOf,
+	smallOff,
 	strayCells,
 	unaccounted,
 	wordsAstray,
@@ -41,7 +45,8 @@ import {
  * the sum of the rows it holds; cells never overlap, are parted by the gap, lie inside the plot
  * and are large enough to find; the cells of rows and the rows named as left out are exactly the
  * rows given; no word lies outside its cell or touches its edge; a larger value is never paler;
- * the largest is at the top left; every cell wears the chart's colour and Other the grey; and
+ * the largest is at the top left; every cell wears the chart's colour and Other the grey; parts
+ * too small to find even together are left out and named, and take no row's cell with them; and
  * what has no area is said.
  */
 const treemaps = fc.record({
@@ -73,6 +78,36 @@ const roomy = fc.record({
 	measure: measures,
 	slot: anySlots,
 });
+
+/** The key Other's cell goes by, stated here: written in two parts, as no row's label reads. */
+const OTHER_KEY = pairKey("other", "");
+
+/**
+ * A case a law once failed on: every part folded into Other, and a row named as the pointer's
+ * own "value" line is keyed, so the grey of Other's line read as that row's colour.
+ */
+const NAMED_AS_AN_ITEM: Case = {
+	rows: [
+		{ label: "value", value: 0 },
+		{ label: "Small", value: 100 },
+		{ label: "Large", value: 9_931_018.5 },
+	],
+	env: { width: 120, height: 80, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measureOf("Value", { currency: "USD" }),
+	slot: 0,
+};
+
+/**
+ * One to three parts far too small to draw beside rows of tens: a billionth of one, so together
+ * they are under a pixel square of any plot, and move no cell by more than rounding does.
+ */
+const slivers = fc
+	.array(fc.constant(1e-9), { minLength: 1, maxLength: 3 })
+	.map((sizes) => sizes.map((value, i) => ({ label: `Tiny${String(i)}`, value })));
+
+/** A row with no value: it has no cell, and the line under the plot names it. */
+const NO_VALUE = { label: "None", value: null };
 
 /** The rows as the laws read them: a value that is not finite is missing. */
 const read = (rows: Case["rows"]): Given[] =>
@@ -128,6 +163,33 @@ describe("a treemap", () => {
 		);
 	});
 
+	it("leaves out as too small only the smallest rows, with no Other drawn, and says so", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				const scene = chart(given);
+				const rows = read(given.rows);
+				expect(smallOff(scene, rows)).toBe(false);
+				expect(scene.summary.includes("Too small to draw: ")).toBe(smallOf(scene, rows) > 0);
+			}),
+		);
+	});
+
+	it("takes no row's cell, and draws no Other, for parts too small to draw even together, and names them", () => {
+		fc.assert(
+			fc.property(roomy, slivers, (given, tiny) => {
+				// Both charts have a line under the plot, so the parts added take no room from the cells.
+				const rows = [...given.rows, NO_VALUE];
+				const before = chart({ ...given, rows });
+				const scene = chart({ ...given, rows: [...rows, ...tiny] });
+				expect(ownCells(scene)).toEqual(ownCells(before));
+				expect(othersIn(scene)).toBe(othersIn(before));
+				expect(leftKeys(scene).filter((key) => key.startsWith("Tiny"))).toEqual(
+					leftKeys(scene).length > 0 ? tiny.map((row) => row.label) : [],
+				);
+			}),
+		);
+	});
+
 	it("keeps every word clear inside its own cell", () => {
 		fc.assert(
 			fc.property(treemaps, (given) => {
@@ -152,12 +214,15 @@ describe("a treemap", () => {
 		);
 	});
 
-	it("draws every row's cell in the chart's own colour at its slot, and what a pointer finds in it", () => {
+	it("draws every row's cell in the chart's own colour at its slot and Other in grey, and what a pointer finds in each", () => {
 		fc.assert(
 			fc.property(treemaps, (given) => {
-				const things = given.rows.map((row) => ({ keys: [keyOf(row)] }));
+				const rows = given.rows.map((row) => ({ keys: [keyOf(row)] }));
+				// Other is a thing too, in its grey: a chart may be Other alone, and its stop is no row's.
+				const things = [...rows, { keys: [OTHER_KEY], other: true }];
 				expect(paintsOff(chart(given), things, palette(given.slot))).toEqual([]);
 			}),
+			{ examples: [[NAMED_AS_AN_ITEM]] },
 		);
 	});
 

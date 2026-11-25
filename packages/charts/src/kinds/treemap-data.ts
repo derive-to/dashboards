@@ -78,3 +78,12 @@ export function partedOf(rows: readonly TreemapRow[]): Parted {
 /** The rows that have no area to draw: at zero, below zero, or with no value, in the order given. */
 export const undrawable = (data: Parted): TreemapRow[] =>
 	data.rows.filter((row) => row.value === null || row.value <= 0);
+
+/**
+ * The rows a line under the plot names, in the order given: those with no area to draw, and the
+ * parts left out as too small to find.
+ */
+export function notDrawn(data: Parted, small: readonly Part[]): TreemapRow[] {
+	const left = new Set(small.map((part) => part.at));
+	return data.rows.filter((row, at) => row.value === null || row.value <= 0 || left.has(at));
+}

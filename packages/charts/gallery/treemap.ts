@@ -8,6 +8,7 @@ const answers = measure("Answers", { whole: true });
 const mrr = measure("MRR", { currency: "USD" });
 const tickets = measure("Tickets", { whole: true });
 const spend = measure("Cloud spend", { currency: "USD" });
+const trials = measure("Trials", { whole: true });
 
 /** Why customers said they cancelled, last quarter. */
 const reasons = [
@@ -152,6 +153,30 @@ export const treemap: Section = {
 						subtitle: "Cloud bill by service, October",
 						measure: spend,
 						slot: 1,
+					},
+					env,
+				),
+		},
+		{
+			title: "Too small to draw is named, not folded",
+			note: "Two channels brought five trials between them: too few for a cell a pointer could find, even together. Other does not take a larger channel to make room for them. They are left out, the line under the plot names them, and the summary gives their sum.",
+			span: 5,
+			height: 280,
+			draw: (env) =>
+				treemapChart(
+					[
+						{ label: "Organic search", value: 4120 },
+						{ label: "Referral", value: 2260 },
+						{ label: "Paid search", value: 1480 },
+						{ label: "Partner", value: 640 },
+						{ label: "Conference", value: 3 },
+						{ label: "Podcast", value: 2 },
+					],
+					{
+						title: "Organic search brings nearly half of trials",
+						subtitle: "Trials started by channel, October",
+						measure: trials,
+						slot: 2,
 					},
 					env,
 				),

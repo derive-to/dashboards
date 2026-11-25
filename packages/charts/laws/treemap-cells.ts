@@ -32,7 +32,14 @@ export const cellsOf = (scene: Scene): Drawn[] =>
 const sized = (row: Given) => row.value !== null && Number.isFinite(row.value) && row.value > 0;
 
 /** The keys of what a scene names as left out. */
-const leftKeys = (scene: Scene) => (scene.left ?? []).map((one) => one.key);
+export const leftKeys = (scene: Scene) => (scene.left ?? []).map((one) => one.key);
+
+/** The keys of the cells drawn as rows of their own, sorted: every cell but Other. */
+export const ownCells = (scene: Scene) =>
+	cellsOf(scene)
+		.filter((cell) => cell.fill !== OTHER)
+		.map((cell) => cell.key)
+		.toSorted();
 
 /** The value a cell is owed: its row's, or for Other the sum of the rows above zero left out; none for a cell with no row. */
 function owed(cell: Drawn, rows: readonly Given[], scene: Scene): number | undefined {
@@ -135,11 +142,30 @@ function accounted(scene: Scene, rows: readonly Given[]): boolean {
 	return JSON.stringify(named) === JSON.stringify(given);
 }
 
-/** How many rows above zero a scene names as left out: what its Other cell holds. */
-export const foldedOf = (scene: Scene, rows: readonly Given[]) => {
+/** The rows above zero a scene names as left out: what its Other cell holds, or what is too small to draw. */
+const sizedLeft = (scene: Scene, rows: readonly Given[]) => {
 	const left = leftKeys(scene);
-	return rows.filter((row) => sized(row) && left.includes(keyOf(row))).length;
+	return rows.filter((row) => sized(row) && left.includes(keyOf(row)));
 };
+
+/** How many rows a scene's Other cell holds: the rows above zero it leaves out, when it draws Other. */
+export const foldedOf = (scene: Scene, rows: readonly Given[]) =>
+	othersIn(scene) > 0 ? sizedLeft(scene, rows).length : 0;
+
+/** How many rows above zero a scene leaves out as too small to draw: those left out with no Other to hold them. */
+export const smallOf = (scene: Scene, rows: readonly Given[]) =>
+	othersIn(scene) > 0 ? 0 : sizedLeft(scene, rows).length;
+
+/**
+ * Whether a row left out as too small is larger than a row with a cell of its own (rows keyed
+ * apart): the smallest are left out, never one larger than a part that is drawn.
+ */
+export function smallOff(scene: Scene, rows: readonly Given[]): boolean {
+	if (othersIn(scene) > 0) return false;
+	const drawn = cellsOf(scene).map((cell) => valueAt(rows, cell.key) ?? 0);
+	const left = sizedLeft(scene, rows).map((row) => row.value ?? 0);
+	return drawn.length > 0 && Math.max(0, ...left) > Math.min(...drawn);
+}
 
 /** Every two cells whose shade runs against their values: a larger value drawn paler. */
 export function shadesOff(scene: Scene, rows: readonly Given[]): string[] {
@@ -188,10 +214,13 @@ export function cornerOff(scene: Scene, rows: readonly Given[]): boolean {
 /** Whether a row's value is below zero. */
 export const belowZero = (row: Given) => row.value !== null && row.value < 0;
 
-/** How many lines under the plot a scene owes: one when it draws cells and some row has no area. */
+/**
+ * How many lines under the plot a scene owes: one when it draws cells and some row is not drawn,
+ * for having no area or for being too small to find.
+ */
 export function footOwed(scene: Scene, rows: readonly Given[]): number {
 	const undrawn = rows.some((row) => row.value === null || row.value <= 0);
-	return cellsIn(scene) && undrawn ? 1 : 0;
+	return cellsIn(scene) && (undrawn || smallOf(scene, rows) > 0) ? 1 : 0;
 }
 
 /** A name's words with each run of spaces as one: a name broken over lines is broken at its spaces. */

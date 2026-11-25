@@ -7,7 +7,7 @@ import { leftOf, leftOut } from "../marks/more";
 import { deepestOn } from "../marks/shade";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { cleaned, type TreemapRow as Given, partedOf, undrawable } from "./treemap-data";
+import { cleaned, type TreemapRow as Given, notDrawn, partedOf } from "./treemap-data";
 import { layoutOf } from "./treemap-layout";
 import { cellNodes, footNodes, type TreemapAt } from "./treemap-marks";
 import { columnsOf, describeTreemap, stopOf } from "./treemap-words";
@@ -18,9 +18,11 @@ import { columnsOf, describeTreemap, stopOf } from "./treemap-words";
 // one hue, the largest deepest. A cell writes its name, value and share inside itself as room
 // allows, else fewer of them, else nothing; a pointer finds every cell. Parts too small for a
 // pointer to find are folded into one Other cell, in grey, which says how many it holds; the
-// summary and `scene.left` name them. A value that is missing, zero or below zero has no area:
-// it has no cell, a line under the plot names it, and the summary says why. With no part above
-// zero, or no room, the chart is its header and its words.
+// summary and `scene.left` name them. Parts too small to find even together are left out, so
+// Other never takes a part that has room of its own: a line under the plot names them, and the
+// summary gives their values. A value that is missing, zero or below zero has no area: it has no
+// cell, the line under the plot names it, and the summary says why. With no part above zero, or
+// no room, the chart is its header and its words.
 
 /** A row of a treemap as a host gives it: its value a number, decimal text, or null. */
 export type TreemapRow<V extends ValueIn = ValueIn> = Given<V>;
@@ -50,7 +52,7 @@ export function treemapChart(
 	// says of its rows what they hold, not what was folded for want of room.
 	const roomy = layout.drawn && plotFits(layout.plot);
 	const summary = describeTreemap(
-		{ ...data, folded: roomy ? layout.folded : [] },
+		{ ...data, folded: roomy ? layout.folded : [], small: roomy ? layout.small : [] },
 		{ measure, percent, shown: roomy ? layout.kept.length : 0 },
 	);
 	if (!roomy) return bare(env, options, summary);
@@ -76,7 +78,7 @@ export function treemapChart(
 		nodes: [
 			...headerNodes(env, options),
 			...cellNodes(at),
-			...footNodes(leftOut(undrawable(data), []), at),
+			...footNodes(leftOut(notDrawn(data, layout.small), []), at),
 		],
 		hover: {
 			snap: "nearest",

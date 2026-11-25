@@ -15,18 +15,24 @@ import { env, sized, stopsOf, texts } from "./helpers";
 
 const answers = measure("Answers", { whole: true });
 
-/** Five parts, a zero, one below zero, one with no value, and a long tail too small to find. */
-const MIXED: TreemapRow[] = [
+/** Five parts, a zero, one below zero, one with no value, and a long tail of parts of one size. */
+const tailed = (each: number): TreemapRow[] => [
 	{ label: "Too expensive", value: 1240 },
 	{ label: "Missing a feature", value: 860 },
 	{ label: "Switched tools", value: 610 },
 	{ label: "No longer needed", value: 470 },
 	{ label: "Hard to set up", value: 330 },
-	...Array.from({ length: 12 }, (_v, i) => ({ label: `Tail ${String(i + 1)}`, value: 1 })),
+	...Array.from({ length: 12 }, (_v, i) => ({ label: `Tail ${String(i + 1)}`, value: each })),
 	{ label: "Refunded", value: -40 },
 	{ label: "Unsure", value: 0 },
 	{ label: "Not asked", value: null },
 ];
+
+/** A tail each too small to find, and together large enough: Other holds it. */
+const MIXED = tailed(3);
+
+/** A tail too small to find even together: it is left out, and no part with room is folded. */
+const SLIVERS = tailed(1);
 
 /** The cell Other is drawn as, found by its colour. */
 const otherStop = (scene: Scene) =>
@@ -35,18 +41,29 @@ const otherStop = (scene: Scene) =>
 describe("a treemap's words", () => {
 	const scene = treemapChart(MIXED, { measure: answers }, env);
 
-	// Other of the twelve tails alone would be a sliver too thin to find, so it holds the next
-	// smallest part too.
 	it("says how many parts, the largest, how few make half, what Other holds, and what has no area", () => {
 		expect(scene.summary).toBe(
-			"Treemap of Answers, 20 parts, 4 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Other: 13 parts, 342, 9.7%: Hard to set up, Tail 1, Tail 2, Tail 3 and 9 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value: 1 part.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 2, Tail 3, Tail 4 and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value: 1 part.",
 		);
+	});
+
+	// Other of these twelve alone would be a sliver too thin to find. It does not take the next
+	// smallest part to be found: that part keeps its cell, and the twelve are named as not drawn.
+	it("leaves out parts too small to find even together, with their sum, and folds no part that has room", () => {
+		const slivers = treemapChart(SLIVERS, { measure: answers }, env);
+		expect(slivers.summary).toBe(
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 2, Tail 3, Tail 4 and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value: 1 part.",
+		);
+		expect(otherStop(slivers)).toBeUndefined();
+		expect(stopsOf(slivers).map((stop) => stop.title)).toContain("Hard to set up");
+		expect(texts(slivers, "more")).toEqual([
+			"Not drawn: Tail 1, Tail 2, Tail 3, Tail 4, Tail 5, Tail 6, Tail 7, Tail 8, Tail 9, Tail 10, Tail 11, Tail 12, Refunded, 2 more",
+		]);
 	});
 
 	it("names every row with no area in one line under the plot, and every row with no cell of its own in the scene", () => {
 		expect(texts(scene, "more")).toEqual(["Not drawn: Refunded, Unsure, Not asked"]);
 		expect(scene.left?.map((one) => one.label)).toEqual([
-			"Hard to set up",
 			...Array.from({ length: 12 }, (_v, i) => `Tail ${String(i + 1)}`),
 			"Refunded",
 			"Unsure",
@@ -64,11 +81,10 @@ describe("a treemap's words", () => {
 			],
 		});
 		expect(otherStop(scene)?.items.map((item) => `${item.label} ${item.value}`)).toEqual([
-			"Answers 342",
-			"Share of total 9.7%",
-			"Hard to set up 330",
-			...Array.from({ length: 7 }, (_v, i) => `Tail ${String(i + 1)} 1`),
-			"and 5 more 5",
+			"Answers 36",
+			"Share of total 1.0%",
+			...Array.from({ length: 8 }, (_v, i) => `Tail ${String(i + 1)} 3`),
+			"and 4 more 12",
 		]);
 	});
 });

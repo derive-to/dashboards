@@ -63,7 +63,7 @@ const sessions = {
 const svg = renderSvg(stackChart(sessions, { measure: measure("Sessions") }, { width: 560, height: 220, measure: tableMeasure }));
 ```
 
-`treemapChart(rows, { measure, slot }, size)` draws the parts of one whole as cells whose areas are their shares, laid out largest first from the top left and shaded in one hue, deepest for the largest: it is for a whole of too many parts for one bar. A cell writes its name, value and share as its room allows, then fewer of them, a long name broken over lines before it is cut; a cell too small to point at folds into one grey Other cell, which says how many it holds. A value that is missing, zero or below zero has no area: a line under the plot names it ("Not drawn: …") and the summary says why.
+`treemapChart(rows, { measure, slot }, size)` draws the parts of one whole as cells whose areas are their shares, laid out largest first from the top left and shaded in one hue, deepest for the largest: it is for a whole of too many parts for one bar. A cell writes its name, value and share as its room allows, then fewer of them, a long name broken over lines before it is cut; a cell too small to point at folds into one grey Other cell, which says how many it holds. Other holds only parts with no room of their own: when the smallest are too small to find even together, they are left out, the same line under the plot names them, and the summary gives their sum ("Too small to draw: …"). A value that is missing, zero or below zero has no area: a line under the plot names it ("Not drawn: …") and the summary says why.
 
 ```js
 import { measure, renderSvg, tableMeasure, treemapChart } from "derive-dashboards/charts";

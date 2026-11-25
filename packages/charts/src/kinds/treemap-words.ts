@@ -68,8 +68,11 @@ export function stopOf(cell: Cell, at: TreemapAt): HoverStop {
 /** What a treemap's words are written with: its measure and its percent writer. */
 export type Wording = { measure: Measure; percent: Percent };
 
-/** What a treemap's summary speaks of: its rows, sorted by what can be drawn, and the parts folded into Other. */
-export type Folded = Parted & { folded: readonly Part[] };
+/**
+ * What a treemap's summary speaks of: its rows, sorted by what can be drawn, the parts folded
+ * into Other, and the parts left out as too small to find.
+ */
+export type Folded = Parted & { folded: readonly Part[]; small: readonly Part[] };
 
 /** Some names in a list: the first few one by one, then how many more. */
 function listed(names: readonly string[]): string {
@@ -100,13 +103,17 @@ function halfOf(parts: readonly Part[], at: Wording): string | undefined {
 	return `Largest ${String(count + 1)} together: ${at.percent(sum)}`;
 }
 
-/** "Other: 16 parts, 1,240, 3.1%: Billing, Setup, Docs, Speed and 12 more"; nothing when none were folded. */
-function otherOf(folded: readonly Part[], at: Wording): string | undefined {
-	if (folded.length === 0) return undefined;
-	const value = addUp(folded, (part) => part.value);
-	const share = addUp(folded, (part) => part.share);
-	const names = listed(folded.map((part) => part.label));
-	return `Other: ${counted(folded.length, "part")}, ${at.measure.text(value)}, ${at.percent(share)}: ${names}`;
+/**
+ * "Other: 16 parts, 1,240, 3.1%: Billing, Setup, Docs, Speed and 12 more": some parts with no
+ * cell of their own, after the words for why (`opening`): how many, their sum, its share, and
+ * their names. Nothing for none.
+ */
+function withoutCells(opening: string, parts: readonly Part[], at: Wording): string | undefined {
+	if (parts.length === 0) return undefined;
+	const value = addUp(parts, (part) => part.value);
+	const share = addUp(parts, (part) => part.share);
+	const names = listed(parts.map((part) => part.label));
+	return `${opening}: ${counted(parts.length, "part")}, ${at.measure.text(value)}, ${at.percent(share)}: ${names}`;
 }
 
 /** "Below zero, not drawn: Refunds −$40": a value below zero has no area, so is named with its value. */
@@ -119,8 +126,8 @@ function belowOf(rows: readonly TreemapRow[], measure: Measure): string | undefi
 
 /**
  * The treemap in words: how many parts and how many have a cell of their own, the largest, how
- * few make up half, what Other holds, and the rows with no area: below zero, at zero, and with
- * no value.
+ * few make up half, what Other holds, the parts too small to draw, and the rows with no area:
+ * below zero, at zero, and with no value.
  */
 export function describeTreemap(data: Folded, at: Wording & { shown: number }): string {
 	const { parts, zero } = data;
@@ -129,7 +136,8 @@ export function describeTreemap(data: Folded, at: Wording & { shown: number }): 
 		[
 			largestOf(parts, at),
 			halfOf(parts, at),
-			otherOf(data.folded, at),
+			withoutCells("Other", data.folded, at),
+			withoutCells("Too small to draw", data.small, at),
 			belowOf(data.below, at.measure),
 			zero.length === 0 ? undefined : `At zero, no area: ${listed(zero.map((row) => row.label))}`,
 			noValue(data.none.length, "part"),
