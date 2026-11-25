@@ -1,6 +1,6 @@
 import { pathRound } from "../scene/markup";
 import type { HoverStop, Scene, SceneNode } from "../scene/types";
-import { INK, MARK, MUTED } from "../theme";
+import { INK, MARK, MUTED, SURFACE } from "../theme";
 import { dot, dotReach } from "./dot";
 
 // What lights when a pointer finds a stop: the band it names as a soft box, the outline it names
@@ -76,4 +76,42 @@ export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop):
 					];
 		}),
 	];
+}
+
+/** How far the marks not held fade back toward the surface: a value on them still reads. */
+const VEIL = 0.4;
+
+/** The stretch two stretches share, or nothing where they do not meet. */
+function shared(a: { from: number; to: number }, b: { from: number; to: number }) {
+	const from = Math.max(a.from, b.from);
+	const to = Math.min(a.to, b.to);
+	return to > from ? { from, to } : undefined;
+}
+
+/**
+ * What a picture wears while one of its stops is held (the value a caller is showing what is
+ * behind): the marks of every other stop fade back toward the surface, so the held one is the
+ * one at full strength. It is the stop's plot with the stop's band left clear, as one shape, so
+ * no seam shows; the names and ticks outside the plot keep their strength, and stay readable.
+ * Rows lie across the plot and a row's value may stand past the plot's edge (the longest
+ * bar's does), so over rows it reaches as far as their bands do. A stop with no band of its
+ * own (a point along a line) fades nothing: its mark is lit instead.
+ */
+export function heldNodes(scene: Pick<Scene, "plot">, stop: HoverStop): SceneNode[] {
+	const { band } = stop;
+	if (band === undefined) return [];
+	const plot = stop.plot ?? scene.plot;
+	const bandEnd = band.x + band.width;
+	const rows = band.x <= plot.x && bandEnd >= plot.x + plot.width;
+	const right = rows ? bandEnd : plot.x + plot.width;
+	const bottom = plot.y + plot.height;
+	const across = shared({ from: plot.x, to: right }, { from: band.x, to: bandEnd });
+	const down = shared({ from: plot.y, to: bottom }, { from: band.y, to: band.y + band.height });
+	// The plot clockwise, then the band the other way round, which leaves it out of the fill.
+	const all = `M${String(plot.x)} ${String(plot.y)}H${String(right)}V${String(bottom)}H${String(plot.x)}Z`;
+	const clear =
+		across === undefined || down === undefined
+			? ""
+			: `M${String(across.from)} ${String(down.from)}V${String(down.to)}H${String(across.to)}V${String(down.from)}Z`;
+	return [{ kind: "path", part: "guide", d: all + clear, fill: SURFACE, opacity: VEIL }];
 }

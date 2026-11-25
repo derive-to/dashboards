@@ -35,7 +35,7 @@ export type GridProps = {
 };
 
 /** Each filter control's label by id, made once per set of controls rather than per tile. */
-function useControlLabels(controls: Doc["controls"]) {
+export function useControlLabels(controls: Doc["controls"]) {
 	return useMemo(() => new Map(controls.map((c) => [c.id, c.label])), [controls]);
 }
 

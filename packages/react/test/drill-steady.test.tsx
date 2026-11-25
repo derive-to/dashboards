@@ -38,7 +38,8 @@ describe("a drill loading a new view of the same step", () => {
 				<DrillPanel state={state} onStateChange={ignore} title="By status" />
 			</DashboardsProvider>,
 		);
-		expect(await screen.findByRole("combobox")).toBeTruthy();
+		// The field drawn is the pressed one of the buttons Breakdown offers.
+		expect(await screen.findByRole("button", { name: "Team", pressed: true })).toBeTruthy();
 		const searched = { ...state, view: { ...state.view, search: "Co" } };
 		act(() => {
 			rerender(
@@ -47,7 +48,7 @@ describe("a drill loading a new view of the same step", () => {
 				</DashboardsProvider>,
 			);
 		});
-		expect(screen.getByRole("combobox")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Team", pressed: true })).toBeTruthy();
 		expect(document.querySelector(".dd-drill-body[aria-busy=true]")).not.toBeNull();
 		expect(document.querySelector(".dd-drill-skeleton")).toBeNull();
 	});

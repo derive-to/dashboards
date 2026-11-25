@@ -31,6 +31,23 @@
 		display: block;
 		overflow: visible;
 	}
+	/*
+	 * What fades the marks a held value is not of (`held`): it comes in softly, so the picture
+	 * a reader just pressed does not change under the pointer at a stroke.
+	 */
+	.dd-c-veil {
+		animation: dd-c-veil-in 260ms ease-out both;
+	}
+	@keyframes dd-c-veil-in {
+		from {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.dd-c-veil {
+			animation: none;
+		}
+	}
 
 	.dd-c-tip {
 		display: grid;

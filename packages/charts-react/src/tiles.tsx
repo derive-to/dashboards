@@ -31,7 +31,13 @@ import { noteOf } from "./words";
  * to the stop, and a key that moves between a stop's values says the value alone, whether or
  * not it opens.
  */
-export function selectOf(props: TileRendererProps, plan: Plan) {
+export function selectOf(
+	props: {
+		drill?: TileRendererProps["drill"] | undefined;
+		messages: TileRendererProps["messages"];
+	},
+	plan: Plan,
+) {
 	const { drill, messages } = props;
 	if (drill === undefined || plan.seriesOf === undefined) return {};
 	const opened = (stop: HoverStop, item: HoverItem) => {
@@ -49,6 +55,11 @@ export function selectOf(props: TileRendererProps, plan: Plan) {
 		onSelect: (stop: HoverStop, item: HoverItem) => {
 			const at = opened(stop, item);
 			if (at !== undefined) drill.open(at.row, at.entry);
+		},
+		// The value the open drill started from stays lit while what is behind it is read.
+		held: (stop: HoverStop, item: HoverItem) => {
+			const at = rowOf(plan, stop, item);
+			return at !== undefined && drill.isOpen?.(at.row, at.series.column.id) === true;
 		},
 	};
 }
@@ -134,6 +145,12 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 		[answer, slots, locale, messages, widget, planned],
 	);
 	const words = useMemo(() => chartWords(messages), [messages]);
+	// Made again only when the drill or the plan is, so the chart looks for its held value once.
+	const { drill } = props;
+	const select = useMemo(
+		() => (plan === undefined ? {} : selectOf({ drill, messages }, plan)),
+		[drill, messages, plan],
+	);
 	const said =
 		plan === undefined
 			? ""
@@ -166,7 +183,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 			// (README, Known gaps).
 			noValue={messages.noValue}
 			{...(locale === undefined ? {} : { locale })}
-			{...selectOf(props, plan)}
+			{...select}
 		>
 			{note}
 		</Chart>

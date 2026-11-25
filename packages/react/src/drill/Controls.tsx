@@ -4,63 +4,104 @@ import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import { TrendPeriod } from "./Notes";
 import type { DrillController } from "./useDrill";
+import { ENGLISH_DRILL } from "./words";
 
-/** Over time's range in words and its grain picker. */
-function TrendControls({ d }: { d: DrillController }) {
-	const format = useDashboards();
-	const { messages } = format;
-	const shown = d.shown;
-	if (shown?.by !== "trend") return null;
+/**
+ * One choice among a few, each a button and the one chosen pressed: every way to look at the
+ * step is in view and one click away. A fieldset named for a screen reader; for the eye a word
+ * before the buttons, which take a second line under the first button, never under the word.
+ */
+function Choice<T extends string>(props: {
+	/** What is being chosen, as a screen reader hears it: "Break down by". */
+	name: string;
+	options: readonly { id: T; label: string }[];
+	chosen: T | undefined;
+	onPick: (id: T) => void;
+}) {
+	const { messages } = useDashboards();
 	return (
-		<div className="dd-drill-controls">
-			<TrendPeriod range={shown.range} summary={d.summary} />
-			{(shown.grains ?? []).length < 2 ? null : (
-				<label className="dd-drill-by">
-					<span className="dd-sr-only">{messages.drillViews.trend}</span>
-					<select
-						value={shown.grain ?? ""}
-						onChange={(e) => {
-							// The options are the grains the server offered.
-							// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-							d.setView({ by: "trend", grain: e.target.value as Grain });
+		<fieldset className="dd-drill-by">
+			<legend className="dd-sr-only">{props.name}</legend>
+			<span aria-hidden="true">{messages.drillByShort ?? ENGLISH_DRILL.drillByShort}</span>
+			<div className="dd-drill-chips">
+				{props.options.map((option) => (
+					<button
+						key={option.id}
+						type="button"
+						className="dd-drill-chip"
+						aria-pressed={option.id === props.chosen}
+						onClick={() => {
+							props.onPick(option.id);
 						}}
 					>
-						{(shown.grains ?? []).map((g) => (
-							<option key={g} value={g}>
-								{messages.drillGrains[g]}
-							</option>
-						))}
-					</select>
-				</label>
+						{option.label}
+					</button>
+				))}
+			</div>
+		</fieldset>
+	);
+}
+
+/** Over time's grain, and its range in words where that is not the selection's own. */
+function TrendControls({ d }: { d: DrillController }) {
+	const { messages } = useDashboards();
+	const shown = d.shown;
+	if (shown?.by !== "trend") return null;
+	const grains: readonly Grain[] = shown.grains ?? [];
+	return (
+		<div className="dd-drill-controls">
+			{grains.length < 2 ? null : (
+				<Choice
+					name={messages.drillViews.trend}
+					options={grains.map((id) => ({ id, label: messages.drillGrains[id] }))}
+					chosen={shown.grain}
+					onPick={(grain) => {
+						d.setView({ by: "trend", grain });
+					}}
+				/>
 			)}
+			<TrendPeriod range={shown.range} summary={d.summary} />
 		</div>
 	);
 }
 
-/** Breakdown's field picker, and a search in a field with more values than it draws; Over time's grain. */
+/** Past this many fields a row of them is a wall: they go in a menu instead. */
+const MOST_CHIPS = 8;
+
+/**
+ * Breakdown's field: each one it offers as a button, or a menu where there are too many to lay
+ * out. A search in a field with more values than it draws; Over time's grain.
+ */
 export function FieldPicker({ d }: { d: DrillController }) {
 	const { messages } = useDashboards();
 	const shown = d.shown;
 	if (shown?.by === "trend") return <TrendControls d={d} />;
 	if (shown?.by !== "breakdown") return null;
 	const member = shown.member ?? "";
+	const pick = (id: string) => {
+		d.setView({ by: "breakdown", member: id });
+	};
 	return (
 		<div className="dd-drill-controls">
-			<label className="dd-drill-by">
-				{messages.drillBy}{" "}
-				<select
-					value={member}
-					onChange={(e) => {
-						d.setView({ by: "breakdown", member: e.target.value });
-					}}
-				>
-					{shown.offered.map((f) => (
-						<option key={f.id} value={f.id}>
-							{f.label}
-						</option>
-					))}
-				</select>
-			</label>
+			{shown.offered.length > MOST_CHIPS ? (
+				<label className="dd-drill-by">
+					{messages.drillBy}{" "}
+					<select
+						value={member}
+						onChange={(e) => {
+							pick(e.target.value);
+						}}
+					>
+						{shown.offered.map((f) => (
+							<option key={f.id} value={f.id}>
+								{f.label}
+							</option>
+						))}
+					</select>
+				</label>
+			) : (
+				<Choice name={messages.drillBy} options={shown.offered} chosen={member} onPick={pick} />
+			)}
 			{shown.searchable === true ? (
 				<Search d={d} member={member} text={shown.search ?? ""} />
 			) : null}

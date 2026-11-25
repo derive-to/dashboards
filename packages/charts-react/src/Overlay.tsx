@@ -2,10 +2,12 @@ import {
 	ENGLISH,
 	type HoverItem,
 	type HoverStop,
+	heldNodes,
 	litNodes,
 	paintCss,
 	renderNodes,
 	type Scene,
+	type SceneNode,
 } from "@derive-to/dashboards-charts";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { anchorOf, tipPlace } from "./tip-place";
@@ -23,13 +25,33 @@ import { useClientLayoutEffect } from "./useClientLayoutEffect";
 const LAYER: CSSProperties = { position: "absolute", inset: 0, pointerEvents: "none" };
 const TIP: CSSProperties = { position: "absolute", left: 0, top: 0, pointerEvents: "none" };
 
-/** The marks of a lit stop, in the scene's own coordinates. */
-function LitMarks({ scene, stop }: { scene: Scene; stop: HoverStop }) {
-	const marks = useMemo(() => renderNodes(litNodes(scene, stop)), [scene, stop]);
+/**
+ * What a caller's held stop (`ChartProps.held`) draws: the marks of the other stops faded back
+ * (`heldNodes`), for as long as it is held, and the stop itself lit as a pointer over it lights
+ * it, with no tooltip, while no stop is lit by a pointer or a key: one stop is lit at a time.
+ */
+export function HeldMarks(props: {
+	scene: Scene | undefined;
+	held: HoverStop | undefined;
+	lit: HoverStop | undefined;
+}) {
+	const { scene, held } = props;
+	if (scene === undefined || held === undefined) return null;
+	return (
+		<>
+			<Veil scene={scene} stop={held} />
+			{props.lit === undefined ? <LitMarks scene={scene} stop={held} /> : null}
+		</>
+	);
+}
+
+/** Scene nodes over the picture, in the scene's own coordinates. */
+function Layer({ scene, nodes, veil }: { scene: Scene; nodes: SceneNode[]; veil?: boolean }) {
+	const marks = useMemo(() => renderNodes(nodes), [nodes]);
 	const { width, height } = scene;
 	return (
 		<svg
-			className="dd-c-layer"
+			className={veil === true ? "dd-c-layer dd-c-veil" : "dd-c-layer"}
 			aria-hidden="true"
 			width={width}
 			height={height}
@@ -39,6 +61,18 @@ function LitMarks({ scene, stop }: { scene: Scene; stop: HoverStop }) {
 			dangerouslySetInnerHTML={{ __html: marks }}
 		/>
 	);
+}
+
+/** What fades the marks a held stop is not of; nothing for a stop that fades none. */
+function Veil({ scene, stop }: { scene: Scene; stop: HoverStop }) {
+	const nodes = useMemo(() => heldNodes(scene, stop), [scene, stop]);
+	return nodes.length === 0 ? null : <Layer scene={scene} nodes={nodes} veil />;
+}
+
+/** The marks of a lit stop. */
+function LitMarks({ scene, stop }: { scene: Scene; stop: HoverStop }) {
+	const nodes = useMemo(() => litNodes(scene, stop), [scene, stop]);
+	return <Layer scene={scene} nodes={nodes} />;
 }
 
 /**

@@ -1,9 +1,29 @@
 import type { DrillView } from "@derive-to/dashboards-core";
 import type { KeyboardEvent } from "react";
 import { useDashboards } from "../context";
+import { countText, headOf } from "./counts";
 import type { DrillController } from "./useDrill";
 
 const VIEWS = ["breakdown", "trend", "items", "explanation"] as const;
+
+/**
+ * The rows' tab, named for what the rows are where the source says ("Sessions"), with how many
+ * there are behind this step: a reader knows what the tab lists before opening it.
+ */
+function RowsTab({ d }: { d: DrillController }) {
+	const format = useDashboards();
+	const count = d.summary?.itemCount;
+	const name = headOf(d.summary?.noun?.other, format.locale) ?? format.messages.drillViews.items;
+	return (
+		<>
+			{name}
+			{count === undefined ? null : " "}
+			{count === undefined ? null : (
+				<span className="dd-drill-tab-count">{countText(count, format)}</span>
+			)}
+		</>
+	);
+}
 
 /** The views as tabs, a roving tab stop moved by the arrow keys; one the drill cannot show is disabled, with its reason. */
 export function Tabs({ d }: { d: DrillController }) {
@@ -46,7 +66,7 @@ export function Tabs({ d }: { d: DrillController }) {
 							open(v);
 						}}
 					>
-						{messages.drillViews[v]}
+						{v === "items" ? <RowsTab d={d} /> : messages.drillViews[v]}
 					</button>
 				);
 			})}

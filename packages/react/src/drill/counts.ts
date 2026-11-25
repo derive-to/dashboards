@@ -18,3 +18,10 @@ export function countText(cell: Cell, format: CellFormat): string {
 		? `${formatCell(MANY, { type: "int" }, format)}+`
 		: formatCell(cell, { type: "int" }, format);
 }
+
+/**
+ * A noun as a heading, in the reader's language: "task" reads "Task". The one place a noun is
+ * capitalised: the records' column and the rows' tab say it alike.
+ */
+export const headOf = (noun: string | undefined, locale: string | undefined) =>
+	noun === undefined ? undefined : `${noun.charAt(0).toLocaleUpperCase(locale)}${noun.slice(1)}`;

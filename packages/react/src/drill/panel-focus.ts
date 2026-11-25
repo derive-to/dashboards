@@ -1,23 +1,17 @@
 import { type RefObject, useContext, useEffect, useRef, useState } from "react";
 
-import { InDrillDrawer } from "./drawer-context";
+import { InDrillModal } from "./modal-context";
+import { cellOf, dashboardOf } from "./modal-tile";
+import { onPhone } from "./phone";
 
 /** A standalone panel is a named landmark. An embedded panel belongs to the named dialog. */
 export function usePanelLandmark(title: string) {
-	return useContext(InDrillDrawer) ? { role: "presentation" } : { "aria-label": title };
+	return useContext(InDrillModal) ? { role: "presentation" } : { "aria-label": title };
 }
 
-/** A phone-sized screen, where the drill is a page of its own. */
-const PHONE = "(max-width: 640px)";
-
-const onPhone = () =>
-	typeof globalThis.matchMedia === "function" && globalThis.matchMedia(PHONE).matches;
-
-/** The heading of a dashboard's tile, by its widget: where focus goes when what opened the drill is gone. */
-const tileOf = (widgetId: string | undefined) =>
-	widgetId === undefined
-		? null
-		: document.querySelector<HTMLElement>(`[data-widget="${CSS.escape(widgetId)}"]`);
+/** A dashboard's tile by its widget, in the dashboard the panel is in: where focus goes when what opened the drill is gone. */
+const tileOf = (widgetId: string | undefined, board: ParentNode) =>
+	widgetId === undefined ? null : cellOf(widgetId, board);
 
 /** Whether focus has moved on purpose outside the panel, to something other than the page. */
 function movedAway(inside: HTMLElement | null): boolean {
@@ -26,10 +20,10 @@ function movedAway(inside: HTMLElement | null): boolean {
 }
 
 /** What focus returns to: what opened the drill while it is still there, else its tile's title. */
-function returnTarget(back: Element | null, widgetId: string | undefined) {
+function returnTarget(back: Element | null, tile: HTMLElement | null) {
 	return back instanceof HTMLElement && back.isConnected && back !== document.body
 		? back
-		: tileOf(widgetId)?.querySelector<HTMLElement>(".dd-tile-title");
+		: tile?.querySelector<HTMLElement>(".dd-tile-title");
 }
 
 /**
@@ -49,19 +43,21 @@ export function useFocusReturn(
 	}
 	useEffect(() => {
 		if (embedded) return;
-		const tile = tileOf(widgetId);
-		if (tile) tile.dataset.drilling = "";
 		const inside = panel.current;
+		// Found now, while the panel is on the page: when it goes, it is in no dashboard to ask.
+		const board = dashboardOf(inside);
+		const tile = tileOf(widgetId, board);
+		if (tile) tile.dataset.drilling = "";
 		return () => {
 			if (tile) delete tile.dataset.drilling;
 			if (movedAway(inside)) return;
-			const target = returnTarget(opener.current, widgetId);
+			const target = returnTarget(opener.current, tileOf(widgetId, board));
 			target?.focus({ preventScroll: true });
 			// On a phone the drill was a page of its own: once the dashboard is back, bring the tile
 			// it came from into view rather than the page's top.
 			if (onPhone())
 				requestAnimationFrame(() => {
-					(tileOf(widgetId) ?? target)?.scrollIntoView({ block: "center" });
+					(tileOf(widgetId, board) ?? target)?.scrollIntoView({ block: "center" });
 				});
 		};
 	}, [panel, widgetId, embedded]);

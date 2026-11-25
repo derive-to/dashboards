@@ -87,6 +87,10 @@ export function useComparisons(
 	}, [columns, groups, drill, locale, messages, timeZone]);
 }
 
+/** Whether the open drill started from this row: it stays marked while what is behind it is read. */
+const openOf = (drill: TileDrill | undefined, cells: RowProps["cells"]) =>
+	drill?.isOpen?.(cells) === true ? true : undefined;
+
 /** One table row. A row that folds dimensions is a summary, labelled where it folds them. */
 function RowOf(props: RowProps) {
 	const { cells, columns, ruled, drill, ...at } = props;
@@ -108,6 +112,7 @@ function RowOf(props: RowProps) {
 			className={mark === undefined ? undefined : "dd-table-summary"}
 			data-mark={mark}
 			data-rule={ruled ? "full" : undefined}
+			data-open={openOf(drill, cells)}
 			role={at.cards ? "row" : undefined}
 			{...whole.row}
 		>

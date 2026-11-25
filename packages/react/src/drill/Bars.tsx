@@ -1,5 +1,7 @@
 import {
+	addsUp,
 	type DrillGroupedView,
+	type DrillSummary,
 	isMark,
 	MAX_DRILL_ROWS,
 	parseTextTime,
@@ -14,8 +16,10 @@ import { ENGLISH } from "../english";
 import { formatCell, plotValue } from "../format";
 import { formatPeriod } from "../format-time";
 import { formatFull } from "../headline";
+import { valueColumn } from "./Notes";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
+import { ENGLISH_DRILL } from "./words";
 
 type Format = ReturnType<typeof useDashboards>;
 
@@ -48,6 +52,8 @@ export type Bar = {
 	width: number;
 	negative: boolean;
 	text: string;
+	/** In a Breakdown whose rows are parts of the step's value: this row's part of it, "42%". */
+	share?: string | undefined;
 	/** In a Breakdown of the change: the value now, before and the change, each in its column. */
 	cells?: { now: string; before: string; change: string } | undefined;
 };
@@ -121,10 +127,41 @@ function written(row: readonly ResultCell[], r: Reading): Pick<Bar, "text" | "ce
 }
 
 /**
- * Each row as a bar: sized by its value, or for a Breakdown of the change by its change, and
- * read as the value, or as now, before and the change. A total is not drawn.
+ * Whether a Breakdown's rows are parts of the step's value: their column says its values add
+ * up (a count, a sum: core's `addsUp`), or, for an answer that does not say, the step has a
+ * share of its own or counts rows. An average, a rate or a distinct count does not add up.
  */
-function barsOf(view: DrillGroupedView, entry: string | undefined, format: Format) {
+function partsAddUp(view: DrillGroupedView, entry: string | undefined, summary: DrillSummary) {
+	const column = view.answer.columns[lineAt(view, entry)];
+	const said = column !== undefined && addsUp(column);
+	return said || summary.share !== undefined || summary.counted === true;
+}
+
+/**
+ * The value a Breakdown's rows are parts of, when they are (`partsAddUp`), so each row has a
+ * share of it; a whole of nothing or less has no parts to speak of.
+ */
+function wholeOf(
+	view: DrillGroupedView,
+	entry: string | undefined,
+	summary: DrillSummary | undefined,
+): number | undefined {
+	if (summary === undefined || view.by !== "breakdown" || view.change === true) return undefined;
+	const whole = plotValue(summary.value);
+	return partsAddUp(view, entry, summary) && whole !== null && whole > 0 ? whole : undefined;
+}
+
+/**
+ * Each row as a bar: its part of the step's value where the rows are parts of it, else sized
+ * against the largest; for a Breakdown of the change by its change. It reads as the value, or
+ * as now, before and the change. A total is not drawn.
+ */
+export function barsOf(
+	view: DrillGroupedView,
+	entry: string | undefined,
+	format: Format,
+	whole?: number,
+) {
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
 	const before = columns.findIndex((c) => c.id === "c1");
@@ -135,7 +172,10 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	const change = columns.findIndex((c) => c.id === "c2");
 	const compared = view.change === true && before >= 0 && change >= 0;
 	const sized = compared ? change : at;
-	const max = Math.max(0, ...rows.map(({ row }) => Math.abs(plotValue(row[sized] ?? null) ?? 0)));
+	const sizes = rows.map(({ row }) => plotValue(row[sized] ?? null) ?? 0);
+	// A row with less than nothing is no part of a whole: the rows are then sized against the largest.
+	const parts = whole !== undefined && sizes.every((size) => size >= 0) ? whole : undefined;
+	const max = parts ?? Math.max(0, ...sizes.map((size) => Math.abs(size)));
 	const reading: Reading = { at, before, change, compared, columns, format };
 	const notes = partialNotes(view, format);
 	return rows.map(({ row, selection }) => {
@@ -143,7 +183,11 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 		const bar: Bar = {
 			name: rowName(view, row, format),
 			note: typeof row[0] === "string" ? notes.get(row[0]) : undefined,
-			width: max === 0 ? 0 : (Math.abs(size) / max) * 100,
+			share:
+				parts === undefined
+					? undefined
+					: formatCell(size / parts, { format: "percent", fraction: true }, format),
+			width: max === 0 ? 0 : Math.min(100, (Math.abs(size) / max) * 100),
 			negative: size < 0,
 			...written(row, reading),
 		};
@@ -151,7 +195,23 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	});
 }
 
-/** One bar: its name, its bar to scale, its value; a button when it goes deeper. */
+/** A mark that a row opens: drawn, never said. */
+const GO = (
+	<svg viewBox="0 0 10 10" width="10" height="10" fill="none" aria-hidden="true">
+		<path
+			d="M3.5 1.5 7 5 3.5 8.5"
+			stroke="currentColor"
+			strokeWidth="1.6"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+		/>
+	</svg>
+);
+
+/**
+ * One row: its name with the row's width to itself, its value and its share each in a column,
+ * and under them its bar to scale; a button, marked as one, when it goes deeper.
+ */
 function BarRow(props: {
 	bar: Bar;
 	selection: string | undefined;
@@ -161,6 +221,9 @@ function BarRow(props: {
 	const body = (
 		<>
 			<span className="dd-drill-bar-name">{bar.name}</span>
+			<span className="dd-drill-bar-value">{bar.text}</span>
+			{bar.share === undefined ? null : <span className="dd-drill-bar-share">{bar.share}</span>}
+			<span className="dd-drill-bar-go dd-direction">{selection === undefined ? null : GO}</span>
 			<span className="dd-drill-bar-track" aria-hidden="true">
 				<span
 					className="dd-drill-bar"
@@ -168,11 +231,10 @@ function BarRow(props: {
 					style={{ inlineSize: `${bar.width}%` }}
 				/>
 			</span>
-			<span className="dd-drill-bar-value">{bar.text}</span>
 		</>
 	);
-	// The accessible name keeps the name and the value apart: "Ada Park, 14".
-	const label = `${bar.name}, ${bar.text}`;
+	// The accessible name says what the row shows, each part apart: "Ada Park, 14, 60%".
+	const label = [bar.name, bar.text, ...(bar.share === undefined ? [] : [bar.share])].join(", ");
 	if (selection === undefined) return <div className="dd-drill-bar-row">{body}</div>;
 	return (
 		<button
@@ -301,16 +363,52 @@ function ChangeTable(props: {
 	);
 }
 
+/**
+ * What a Breakdown's columns are, over its rows: the field, the value, and the share where its
+ * rows have one. For the eye: a row's own name says its value to a screen reader.
+ */
+function BarsHead(props: { view: DrillGroupedView; entry: string | undefined; shares: boolean }) {
+	const { messages } = useDashboards();
+	const { columns } = props.view.answer;
+	return (
+		<li className="dd-drill-bars-head" aria-hidden="true">
+			<span>{columns[0]?.label}</span>
+			<span>{columns[lineAt(props.view, props.entry)]?.label}</span>
+			{props.shares ? <span>{messages.drillShareHead ?? ENGLISH_DRILL.drillShareHead}</span> : null}
+			<span />
+		</li>
+	);
+}
+
+/**
+ * What the rows add up to, under them: the step's own value, so a reader sees the rows are
+ * parts of the number at the top. Not under a search, whose rows are only those it found.
+ */
+function BarsFoot({ summary }: { summary: DrillSummary }) {
+	const format = useDashboards();
+	return (
+		<li className="dd-drill-bars-foot">
+			<span>{format.messages.total}</span>
+			<span>{formatFull(summary.value, valueColumn(summary), format)}</span>
+			<span>{formatCell(1, { format: "percent", fraction: true }, format)}</span>
+			<span />
+		</li>
+	);
+}
+
 /** A breakdown shows groups and their changes. A trend shows the same values in time order. */
 export function Bars(props: {
 	view: DrillGroupedView;
 	entry?: string;
+	/** The step's summary: where its line adds up, each row says its share of it. */
+	summary?: DrillSummary | undefined;
 	onOpen: (selection: string) => void;
 }) {
 	const format = useDashboards();
-	const { view } = props;
+	const { view, summary } = props;
 	const { messages } = format;
-	const bars = barsOf(view, props.entry, format);
+	const bars = barsOf(view, props.entry, format, wholeOf(view, props.entry, summary));
+	const shares = bars.some(({ bar }) => bar.share !== undefined);
 	if (bars.length === 0)
 		return (
 			<p className="dd-tile-state">
@@ -332,15 +430,22 @@ export function Bars(props: {
 	if (bars.some(({ bar }) => bar.cells !== undefined))
 		return <ChangeTable view={view} entry={props.entry} bars={bars} onOpen={props.onOpen} />;
 	return (
-		<>
-			<ul className="dd-drill-bars" data-by={view.by} data-change={view.change === true}>
-				{bars.map(({ bar, selection }, i) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: an answer's rows are in its own order; a row's place is its identity.
-					<li key={i}>
-						<BarRow bar={bar} selection={selection} onOpen={props.onOpen} />
-					</li>
-				))}
-			</ul>
-		</>
+		<ul
+			className="dd-drill-bars"
+			data-by={view.by}
+			data-change={view.change === true}
+			data-shares={shares || undefined}
+		>
+			<BarsHead view={view} entry={props.entry} shares={shares} />
+			{bars.map(({ bar, selection }, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: an answer's rows are in its own order; a row's place is its identity.
+				<li key={i}>
+					<BarRow bar={bar} selection={selection} onOpen={props.onOpen} />
+				</li>
+			))}
+			{shares && summary !== undefined && view.search === undefined ? (
+				<BarsFoot summary={summary} />
+			) : null}
+		</ul>
 	);
 }
