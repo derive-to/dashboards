@@ -49,9 +49,10 @@ describe("the first load", () => {
 			</DashboardsProvider>,
 		);
 		for (const title of ["Open tasks", "By status", "Revenue"]) expect(html).toContain(title);
-		expect(html.match(/class="dd-tile-state"[^>]*aria-busy="true"[^>]*>Loading</gu)).toHaveLength(
-			3,
-		);
+		// Each holds its place, and says Loading to a screen reader: the theme draws the shapes.
+		expect(
+			html.match(/class="dd-tile-state"[^>]*aria-busy="true"[^>]*><span class="dd-sr">Loading</gu),
+		).toHaveLength(3);
 	});
 });
 

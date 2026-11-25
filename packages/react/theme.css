@@ -248,6 +248,11 @@
 			opacity: 0;
 		}
 	}
+	/* Remove takes a tile away, so it does not look like the Edit beside it: a word with no
+	   box until the pointer is on it, then the colour of what it does. */
+	.dd-tile-rows.dd-tile-remove {
+		border-color: transparent;
+	}
 	.dd-tile-remove:hover {
 		color: var(--dd-danger);
 		border-color: var(--dd-danger);
@@ -560,6 +565,16 @@
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 2px;
 	}
+	/* With a pointer, a tile shows its grip and its corner while the pointer or the keyboard is
+	   on it: on every tile at once, the corners were the darkest marks on the page. Where
+	   nothing hovers (a touch screen) they stay on every tile. */
+	@media (hover: hover) {
+		.dd-dashboard[data-editing="true"]
+			.dd-cell:not(:hover, :focus-within, [data-moving="true"])
+			:is(.dd-move, .dd-resize) {
+			opacity: 0;
+		}
+	}
 	.dd-cell[data-moving="true"] {
 		z-index: 3;
 	}
@@ -846,6 +861,39 @@
 	}
 	.dd-tile-error {
 		color: var(--dd-danger);
+	}
+	/* What failed and the way to ask again stay together, in the middle of the tile: as two
+	   cells of a grid they drifted apart in a tall one. */
+	.dd-tile-state.dd-tile-error:has(> .dd-button) {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+	}
+	/*
+	 * A tile waiting for its first answer holds its place with the shapes of what is coming:
+	 * quiet lines where rows or bars will be, and for a number its figure and the line under
+	 * it, at the height they will have, so the page does not move when the answer comes. The
+	 * word "Loading" is said to a screen reader (`.dd-sr`), and the line moving along the tile's
+	 * top says it is at work.
+	 */
+	.dd-tile-state[aria-busy="true"] {
+		--dd-shape: color-mix(in srgb, var(--dd-line) 70%, transparent);
+		min-block-size: 62px;
+		border-radius: 4px;
+		background:
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 6px / 58% 10px no-repeat,
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 36px / 100% 10px no-repeat,
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 66px / 86% 10px no-repeat,
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 96px / 94% 10px no-repeat,
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 126px / 72% 10px no-repeat,
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 156px / 80% 10px no-repeat;
+	}
+	.dd-tile[data-kind="number"] .dd-tile-state[aria-busy="true"] {
+		background:
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 4px / min(46%, 170px) 32px no-repeat,
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 48px / min(72%, 250px) 10px no-repeat;
 	}
 	.dd-number {
 		display: flex;
@@ -2535,10 +2583,15 @@
 		font-size: 12px;
 		color: var(--dd-muted);
 	}
+	/* The title is the size it is read at while it is edited: at 20 pixels it shrank as Edit
+	   was pressed, and the header with it. */
 	.dd-title-input {
 		font: inherit;
-		font-size: 20px;
-		font-weight: 600;
+		font-family: var(--dd-font-display, var(--dd-font));
+		font-size: 25px;
+		line-height: 1.2;
+		letter-spacing: -0.028em;
+		font-weight: 620;
 		color: var(--dd-ink);
 		background: transparent;
 		border: 1px dashed var(--dd-line);

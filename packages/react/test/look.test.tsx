@@ -174,6 +174,44 @@ describe("a number's change that is neither for the better nor the worse", () =>
 	});
 });
 
+describe("a tile waiting for its first answer", () => {
+	it("holds its place with shapes of what is coming, a number's figure and its line for a number", () => {
+		const waiting = '.dd-tile-state[aria-busy="true"]';
+		expect(rule(waiting)).toMatch(
+			/min-block-size: 62px;[\s\S]*linear-gradient\(var\(--dd-shape\)/u,
+		);
+		expect(rule(`.dd-tile[data-kind="number"] ${waiting}`)).toContain("32px no-repeat");
+	});
+});
+
+describe("a tile that could not be read", () => {
+	it("keeps what failed and the way to ask again together", () => {
+		expect(rule(".dd-tile-state.dd-tile-error:has(> .dd-button)")).toMatch(
+			/flex-direction: column;[\s\S]*justify-content: center;[\s\S]*gap: 10px;/u,
+		);
+	});
+});
+
+describe("a tile while its dashboard is edited", () => {
+	it("shows its grip and its corner while the pointer or the keyboard is on it, where a pointer hovers", () => {
+		const hovering = media("(hover: hover)").join("");
+		expect(hovering).toMatch(
+			/\.dd-cell:not\(:hover, :focus-within, \[data-moving="true"\]\)\s+:is\(\.dd-move, \.dd-resize\) \{\s+opacity: 0;/u,
+		);
+	});
+
+	it("draws Remove unlike the Edit beside it: a word with no box until the pointer is on it", () => {
+		expect(rule(".dd-tile-rows.dd-tile-remove")).toContain("border-color: transparent;");
+	});
+});
+
+describe("the dashboard's title while it is edited", () => {
+	it("is the size it is read at", () => {
+		expect(rule(".dd-title")).toContain("font-size: 25px;");
+		expect(rule(".dd-title-input")).toContain("font-size: 25px;");
+	});
+});
+
 /** Every `:has(` in the stylesheet with what its brackets hold. */
 function hasArguments(css: string): string[] {
 	const found: string[] = [];

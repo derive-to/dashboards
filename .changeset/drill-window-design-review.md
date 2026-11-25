@@ -37,3 +37,11 @@ Tiles, tables and charts, from the same review:
 - **A heatmap's rows named by numbers stand against their cells.** The names' column is as wide as the title over it ("Length, months"), and from its left a row's "7" stood a title's width from its row. Figures are set from the column's end, their title with them, as a table sets a column of numbers.
 - **A heatmap's numbers are at a name's weight**, not a value's bold: the shade is what a grid is read by.
 - **A heatmap's legend names its ends as its cells write them**: "15% to 41%" under cells that say so, not "15.5% to 41.2%".
+
+Loading, failing and editing, from the same review:
+
+- **A tile waiting for its first answer holds its place with shapes**, not the word "Loading": quiet lines where rows or bars will be, and for a number its figure and the line under it, at the height they will have. The word is still said to a screen reader (`.dd-sr` inside `.dd-tile-state[aria-busy]`).
+- **"Try again" is a button, right under what failed.** It was grey text, and in a tall tile it drifted about 90 pixels from its message.
+- **The dashboard's title is the same size while it is edited.** It shrank from 25 pixels to 20 as Edit was pressed.
+- **A tile shows its grip and its resize corner while the pointer or the keyboard is on it**, where a pointer hovers. On every tile at once the corners were the darkest marks on the page. On a touch screen they stay.
+- **Remove does not look like the Edit beside it**: a word with no box until the pointer is on it.
