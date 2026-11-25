@@ -150,8 +150,8 @@ function legendFit(
 	const fit = rampFit(options, data, env, ends);
 	if (fit === undefined) return undefined;
 	const { needs, beside, ...legend } = fit;
-	// The best cell is keyed after everything else.
-	const which = bestOf(data, options.measure)?.which;
+	// The best cell is keyed after everything else, where the picture marks it at all.
+	const which = options.best === false ? undefined : bestOf(data, options.measure)?.which;
 	const word = which === undefined ? undefined : wordsOf(env).best(which);
 	const key =
 		word === undefined
@@ -271,7 +271,7 @@ export function layoutOf(
 		plot: rowPlot(frame, across, frame.shown),
 	};
 	const filled = cellsOf(data, placed);
-	const best = bestOf(data, options.measure)?.key;
+	const best = options.best === false ? undefined : bestOf(data, options.measure)?.key;
 	return {
 		...placed,
 		best: best === undefined ? undefined : filled.find((cell) => cell.key === best),

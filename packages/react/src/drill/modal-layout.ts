@@ -30,6 +30,15 @@ const TALLEST = 780;
 const within = (value: number, least: number, most: number) =>
 	Math.min(Math.max(value, least), Math.max(least, most));
 
+/**
+ * How wide the details may be: the widths they read well at, or the one width a host asks for
+ * (`--dd-drill-panel`), which they are then held to wherever the window has the room.
+ */
+function detailOf(asked: number | undefined) {
+	if (asked === undefined || !(asked > 0)) return { ...DETAIL, alone: ALONE };
+	return { least: asked, usual: asked, most: asked, alone: asked };
+}
+
 /** The sheet centred in the window at a width, as tall as the window lets it be. */
 function centred(view: { width: number; height: number }, width: number): Box {
 	const height = within(view.height - EDGE * 2, 0, TALLEST);
@@ -47,10 +56,11 @@ function centred(view: { width: number; height: number }, width: number): Box {
  * to their most. A wider tile is drawn narrower, at the width the details leave it. With no
  * tile, or no room for one beside the details, the details stand alone. On a phone the modal
  * is the screen: whether the window is a phone's is the caller's to say (`phone.ts`), as the
- * stylesheet says it, since the width measured here leaves out a scrollbar.
+ * stylesheet says it, since the width measured here leaves out a scrollbar. A host may ask for
+ * the details' width (`detail`): they are that wide, never wider than the window has room for.
  */
 export function modalLayout(
-	view: { width: number; height: number; phone: boolean },
+	view: { width: number; height: number; phone: boolean; detail?: number | undefined },
 	tile: { width: number } | undefined,
 ): ModalLayout {
 	if (view.phone)
@@ -60,8 +70,9 @@ export function modalLayout(
 			carried: false,
 		};
 	const room = view.width - EDGE * 2 - FRAME;
-	if (tile !== undefined && tile.width + DETAIL.least <= room) {
-		const detail = within(room - tile.width, DETAIL.least, DETAIL.most);
+	const wide = detailOf(view.detail);
+	if (tile !== undefined && tile.width + wide.least <= room) {
+		const detail = within(room - tile.width, wide.least, wide.most);
 		return {
 			sheet: centred(view, tile.width + detail + FRAME),
 			pane: tile.width,
@@ -69,11 +80,11 @@ export function modalLayout(
 			carried: true,
 		};
 	}
-	if (tile === undefined || room < PANE_LEAST + DETAIL.least) {
-		const detail = within(room, 0, ALONE);
+	if (tile === undefined || room < PANE_LEAST + wide.least) {
+		const detail = within(room, 0, wide.alone);
 		return { sheet: centred(view, detail + FRAME), detail, carried: false };
 	}
-	const detail = within(room - PANE_LEAST, DETAIL.least, DETAIL.usual);
+	const detail = within(room - PANE_LEAST, wide.least, wide.usual);
 	return { sheet: centred(view, room + FRAME), pane: room - detail, detail, carried: false };
 }
 

@@ -210,7 +210,7 @@ describe("law: building a chart does work for what it draws", () => {
 		expect(measured(4000)).toBeLessThan(measured(400) * 15);
 	});
 
-	it("time buckets: placing twenty times the rows takes about twenty times as long, not four hundred", async () => {
+	it("time buckets: placing a hundred times the rows in one table takes about as long as in a hundred tables, not a hundred times as long", async () => {
 		// A zone's edges cost far more than placing a row; UTC read as itself leaves the rows to time.
 		vi.resetModules();
 		vi.doMock("@derive-to/dashboards-core", async (real) => ({
@@ -218,28 +218,42 @@ describe("law: building a chart does work for what it draws", () => {
 			wallClock: () => ({ instant: (ms: number) => ms, dayStart: (ms: number) => ms }),
 		}));
 		const { timeBuckets: bucketsIn } = await import("../src/data/buckets");
-		const took = (count: number) => {
-			const rows = Array.from({ length: count }, (_r, i) => ({
+		const daysOf = (count: number) =>
+			Array.from({ length: count }, (_r, i) => ({
 				day: new Date(Date.UTC(2024, 0, 1) + i * 86_400_000),
 			}));
+		/** How long placing some tables' rows takes, one table after another. */
+		const took = (tables: readonly { day: Date }[][]) => {
 			const start = performance.now();
-			bucketsIn("2024-01-01", { grain: "day", count, rows, at: "day", series: {} });
+			for (const rows of tables)
+				bucketsIn("2024-01-01", { grain: "day", count: rows.length, rows, at: "day", series: {} });
 			return performance.now() - start;
 		};
-		took(1000);
-		// The least of several runs of each, taken turn about. A busy machine only ever adds time
-		// to a run, so the least is the nearest to what the work costs: one median of three read
-		// 36 times on a build server running every package's tests at once, for work that is ten.
-		// Twenty times the rows, so linear (20) and quadratic (400) work are far apart: the bound sits
-		// near their geometric middle, with four times linear's room for a busy machine. At ten
-		// times the rows the two were 10 and 100 under a bound of 30, and a busy build server read
-		// 30.9 for linear work.
-		const runs = Array.from({ length: 9 }, () => ({ few: took(2000), many: took(40_000) }));
+		took([daysOf(1000)]);
+		// The same forty thousand rows placed two ways: as a hundred tables of four hundred, and as
+		// one table of forty thousand. Work that grows with the rows costs the same either way (a
+		// ratio near 1); work that grows with their square costs a hundred times as much in the
+		// one table. The bound is the geometric middle of 1 and 100.
+		//
+		// Both sides run about as long, so a busy machine slows both alike. The law used to time
+		// one small table against one large: the small one fitted in a moment the machine gave it
+		// whole, the large one was interrupted, and on a build server running every package's
+		// tests at once linear work read 30.9 against a bound of 30 at ten times the rows, then 89
+		// against 80 at twenty. Placed this way, with twice as many busy programs as the machine
+		// has cores, linear work read from 0.45 to 3.8 over twenty-four tries, and 1.2 with the
+		// machine quiet. The least of several runs of each, taken turn about, is still the nearest
+		// to what the work costs.
+		const SMALL = 400;
+		const TIMES = 100;
+		const runs = Array.from({ length: 9 }, () => ({
+			apart: took(Array.from({ length: TIMES }, () => daysOf(SMALL))),
+			together: took([daysOf(SMALL * TIMES)]),
+		}));
 		const least = (times: readonly number[]) => Math.min(...times);
-		const ratio = least(runs.map((run) => run.many)) / least(runs.map((run) => run.few));
+		const ratio = least(runs.map((run) => run.together)) / least(runs.map((run) => run.apart));
 		vi.doUnmock("@derive-to/dashboards-core");
 		vi.resetModules();
-		expect(ratio).toBeLessThan(80);
+		expect(ratio).toBeLessThan(10);
 	});
 
 	it("small multiples: building one makes no stop until its stops are read", () => {

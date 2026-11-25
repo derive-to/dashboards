@@ -51,11 +51,14 @@ export async function explanationView(
 	const operands = await Promise.all(
 		parts.map(async (p): Promise<DrillOperand> => {
 			const value: Cell = summed.scoped[p.scope]?.get(p.entry) ?? null;
+			const column = columns.find((c) => c.id === p.entry);
 			return {
 				entry: p.entry,
 				scope: p.scope,
-				label: columns.find((c) => c.id === p.entry)?.label ?? p.entry,
+				label: column?.label ?? p.entry,
 				value,
+				// Its own column, so a page writes a rate as a percent and an amount in its currency.
+				...(column === undefined ? {} : { column }),
 				state: await operandState(o, p.entry, p.scope),
 				can: { ok: true },
 			};

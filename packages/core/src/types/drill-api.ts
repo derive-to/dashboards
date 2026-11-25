@@ -78,6 +78,12 @@ export type DrillSummary = {
 	semantics: DrillSemantics;
 	/** The line counts rows (a count, not a sum that may equal one): its value is its rows. */
 	counted?: true;
+	/**
+	 * That count has a condition of its own ("Times picked": the offers that were picked), so
+	 * it counts some of the source's rows. The source's noun names all of them, and the rows
+	 * behind the line are named by the line's own label instead.
+	 */
+	conditional?: true;
 	/** `parent`: of the step before; `tile`: of the whole chart. */
 	share?: { value: number; of: "parent" | "tile"; total?: Cell };
 	can: DrillAbilities;
@@ -218,6 +224,8 @@ export type DrillOperand = {
 	scope: "row" | "total" | "bucket" | "previous";
 	label: string;
 	value: Cell;
+	/** The part's own column: its type, unit and format, so its value is written as its tile writes it (a rate as a percent). */
+	column?: ResultColumn;
 	/** The drill that opens this part on its own, already sealed; absent when it cannot open. */
 	state?: DrillState;
 	can: DrillCan;

@@ -10,7 +10,7 @@ import {
 	LineTile,
 	MultiplesTile,
 } from "../src/index";
-import { answer, sealedProps, TASKS, tileProps, WEEK } from "./answer-parts";
+import { answer, DONE, sealedProps, TASKS, tileProps, WEEK } from "./answer-parts";
 import {
 	byStatus,
 	byStatusAndPriority,
@@ -237,6 +237,56 @@ describe("a tile with nothing to draw", () => {
 		const { container } = render(<BarTile {...tileProps(blank, "bar")} />);
 		expect(container.querySelector(".dd-tile-state")?.textContent).toBe(ENGLISH.noData);
 		expect(screen.queryByRole("group")).toBeNull();
+	});
+
+	// A query that fills the periods it has no rows for (`fill: "zero"`) answers an account with
+	// no data with a zero for every week: a line along zero, on an axis from 0 to 1.
+	it.each([
+		["a line", LineTile, "line"],
+		["an area", AreaTile, "area"],
+		["columns", BarTile, "bar"],
+	] as const)(
+		"says so for %s over time whose every week is a zero of a count",
+		(_name, Tile, kind) => {
+			const zeros = answer(
+				[WEEK, TASKS],
+				[
+					["2026-11-09", 0],
+					["2026-11-16", 0],
+				],
+				{ time: weekly.time },
+			);
+			const { container } = render(<Tile {...tileProps(zeros, kind)} />);
+			expect(container.querySelector(".dd-tile-state")?.textContent).toBe(ENGLISH.noData);
+			expect(screen.queryByRole("group")).toBeNull();
+		},
+	);
+
+	it("still draws a rate of zero every week: its weeks had rows, and none of them counted", () => {
+		const none = answer(
+			[WEEK, DONE],
+			[
+				["2026-11-09", 0],
+				["2026-11-16", 0],
+			],
+			{ time: weekly.time },
+		);
+		const { container } = render(<LineTile {...tileProps(none, "line")} />);
+		expect(container.querySelector(".dd-tile-state")).toBeNull();
+		expect(screen.getByRole("group")).toBeTruthy();
+	});
+
+	it("still draws a count with a zero among its weeks", () => {
+		const some = answer(
+			[WEEK, TASKS],
+			[
+				["2026-11-09", 0],
+				["2026-11-16", 3],
+			],
+			{ time: weekly.time },
+		);
+		render(<LineTile {...tileProps(some, "line")} />);
+		expect(screen.getByRole("group")).toBeTruthy();
 	});
 });
 

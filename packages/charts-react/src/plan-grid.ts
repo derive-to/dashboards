@@ -6,6 +6,7 @@ import {
 	type TimeX,
 	type Value,
 } from "@derive-to/dashboards-charts";
+import { type ResultCell, type ResultColumn, roleOf } from "@derive-to/dashboards-core";
 import {
 	type Drawn,
 	isValue,
@@ -77,9 +78,54 @@ function overTime(props: TileRendererProps, drawn: Drawn, from: From): Grid | un
 	};
 }
 
+/** A cell's own text, before any formatting; nothing for none, a total or Other. */
+function rawText(cell: ResultCell | undefined): string | undefined {
+	if (cell === undefined || cell === null) return undefined;
+	if (typeof cell !== "object") return String(cell);
+	return "v" in cell ? cell.v : undefined;
+}
+
+const NUMBERS = new Set(["number", "int", "decimal", "float"]);
+
+/** How a field's values are put in order, where they have one of their own: numbers by size, times by when. None for names. */
+function orderOf(column: ResultColumn | undefined): ((text: string) => number) | undefined {
+	if (column === undefined) return undefined;
+	if (column.type === "time" || roleOf(column) === "time") return (text) => Date.parse(text);
+	return NUMBERS.has(column.type) ? Number : undefined;
+}
+
+/** The answer's fields that say what a row is of, in its columns' order. */
+const keysOf = (answer: From["answer"]) =>
+	answer.columns.flatMap((column, i) =>
+		roleOf(column) === "time" || roleOf(column) === "dimension" ? [{ column, i }] : [],
+	);
+
+/**
+ * The series across a grid, in their field's own order where it has one. They come in the
+ * order their values first appear in the answer, and an answer ordered by both its fields can
+ * still meet a value late: discounts of 10 to 20 percent offered only at twelve months came
+ * after 25 to 50, so the columns read 25, 30, … 50, 10, 15, 20. A number or a time has an
+ * order of its own, and is read in it. Names keep the answer's order; Other and a value with
+ * no number stay last.
+ */
+function inOrder(series: Series[], drawn: Drawn, from: From): Series[] {
+	const [, split, ...more] = keysOf(from.answer);
+	const order = more.length === 0 ? orderOf(split?.column) : undefined;
+	if (split === undefined || order === undefined) return series;
+	const placeOf = (s: Series) => {
+		const point = drawn.points.findIndex((_p, i) => drawn.rowAt(i, s.key) !== undefined);
+		const row = point === -1 ? undefined : drawn.rowAt(point, s.key);
+		const text = row === undefined ? undefined : rawText(from.answer.rows[row]?.[split.i]);
+		const at = text === undefined ? Number.NaN : order(text);
+		return Number.isFinite(at) ? at : Number.POSITIVE_INFINITY;
+	};
+	const placed = new Map(series.map((s) => [s, placeOf(s)]));
+	return series.toSorted((a, b) => (placed.get(a) ?? 0) - (placed.get(b) ?? 0));
+}
+
 /** The first field's values down, the second's (or the one measure) across. */
 function byRows(drawn: Drawn, from: From): Grid {
-	const series = drawnSeries(drawn);
+	const series = inOrder(drawnSeries(drawn), drawn, from);
 	const keyed = keyedPoints(drawn);
 	const rows = keyed.map(({ point, key }) => ({ label: point.x, key }));
 	const columns = series.map((s) => ({ label: s.label, key: s.key }));
@@ -123,7 +169,7 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 		drawn,
 		drew: "heatmap",
 		lying: true,
-		draw: (env) =>
+		draw: (env, how) =>
 			gridChart(
 				grid.data,
 				{
@@ -132,6 +178,8 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 					...(grid.time === undefined ? {} : { time: grid.time }),
 					...titles,
 					...slot,
+					// A cell a reader opened is the one marked: the best cell's outline gives way to it.
+					...(how?.held === true ? { best: false } : {}),
 				},
 				env,
 			),

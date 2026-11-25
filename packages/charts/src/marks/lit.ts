@@ -179,6 +179,35 @@ function clearOf(
 	return bars.length === held.length ? bars : [band];
 }
 
+/** How thick the line round a held cell is: as strong as any mark a grid draws on a cell. */
+const HELD = 2;
+
+/**
+ * A line round a box, inside its edge, its corners turned as a mark's are: what marks the one
+ * cell of a grid that is held.
+ */
+function outline(box: Box): SceneNode {
+	const inset = HELD / 2;
+	const [left, top] = [box.x + inset, box.y + inset];
+	const [right, bottom] = [box.x + box.width - inset, box.y + box.height - inset];
+	const r = Math.max(0, Math.min(MARK.round, (right - left) / 2, (bottom - top) / 2));
+	const turn = (x: number, y: number) =>
+		`A${String(r)} ${String(r)} 0 0 1 ${String(x)} ${String(y)}`;
+	const d = [
+		`M${String(left + r)} ${String(top)}`,
+		`H${String(right - r)}`,
+		turn(right, top + r),
+		`V${String(bottom - r)}`,
+		turn(right - r, bottom),
+		`H${String(left + r)}`,
+		turn(left, bottom - r),
+		`V${String(top + r)}`,
+		turn(left + r, top),
+		"Z",
+	].join("");
+	return { kind: "path", part: "guide", d, stroke: INK, strokeWidth: HELD };
+}
+
 /** A box left out of a fill drawn clockwise: its outline the other way round, kept inside the fill. */
 function hole(box: Box, within: { across: Stretch; down: Stretch }): string {
 	const across = shared(within.across, { from: box.x, to: box.x + box.width });
@@ -199,6 +228,9 @@ function hole(box: Box, within: { across: Stretch; down: Stretch }): string {
  * `held` names which of the stop's values are held, where a stop has several (a stack's parts,
  * a group's columns): given some of them, and a scene with its `nodes`, only their own bars are
  * left clear. Left out, or naming them all, the whole band is.
+ *
+ * A cell of a grid (a stop with its `cell`) is also drawn round: among a hundred cells that
+ * differ by a shade, one a little stronger than its neighbours is not found.
  */
 export function heldNodes(
 	scene: Pick<Scene, "plot"> & { nodes?: readonly SceneNode[] },
@@ -218,5 +250,12 @@ export function heldNodes(
 	const clear = clearOf(scene, stop, band, held)
 		.map((box) => hole(box, within))
 		.join("");
-	return [{ kind: "path", part: "guide", d: all + clear, fill: SURFACE, opacity: VEIL }];
+	const veil: SceneNode = {
+		kind: "path",
+		part: "guide",
+		d: all + clear,
+		fill: SURFACE,
+		opacity: VEIL,
+	};
+	return stop.cell === undefined ? [veil] : [veil, outline(band)];
 }

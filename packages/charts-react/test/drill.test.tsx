@@ -53,4 +53,18 @@ describe("a tile", () => {
 		expect(told()).toEqual({ described: undefined, drillable: "false" });
 		expect(group().hasAttribute("aria-describedby")).toBe(false);
 	});
+
+	it("says the order it reads its marks in: bars ranked by value, whatever order the answer came in", () => {
+		const orders: unknown[][] = [];
+		const drill = {
+			...fakeDrill(),
+			order: (marks: readonly { row: unknown }[]) => {
+				orders.push(marks.map((mark) => mark.row));
+			},
+		};
+		render(<BarTile {...tileProps(byStatus, "bar", drill)} />);
+		// The answer came open, done, blocked, Other: the picture reads done, open, Other, and has
+		// no mark for blocked, which has no value.
+		expect(orders.at(-1)).toEqual([1, 0, 3]);
+	});
 });

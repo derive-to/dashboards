@@ -124,6 +124,17 @@ function holeOf(scene: Scene, key: string) {
 const veilOf = (container: HTMLElement) =>
 	container.querySelector("svg.dd-c-veil path")?.getAttribute("d") ?? "";
 
+describe("a chart", () => {
+	it("tells a caller the scene it drew", () => {
+		const scenes: Scene[] = [];
+		const told = (scene: Scene) => {
+			scenes.push(scene);
+		};
+		render(<Chart draw={() => STACKED} width={300} height={200} onScene={told} />);
+		expect(scenes).toEqual([STACKED]);
+	});
+});
+
 describe("a chart with one of a stop's several values held", () => {
 	it("keeps only that part of a stacked column at full strength", () => {
 		const { container } = render(

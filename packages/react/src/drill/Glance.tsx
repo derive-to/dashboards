@@ -69,8 +69,8 @@ function Drawn({ label, bars }: { label: string; bars: readonly Bar[] }) {
 			<span className="dd-drill-glance-said">
 				<span>{label}</span>
 				{last === undefined ? null : (
-					<span>
-						{last.name} <strong>{last.text}</strong>
+					<span className="dd-drill-glance-at">
+						<span>{last.name}</span> <strong>{last.text}</strong>
 					</span>
 				)}
 			</span>
