@@ -50,8 +50,8 @@ const placesOf = (stop: HoverStop) =>
 	);
 
 /** An outline as a closed path through its points. */
-const outlinePath = (outline: readonly (readonly [number, number])[]) =>
-	`${outline.map(([x, y], i) => `${i === 0 ? "M" : "L"}${pathRound(x)},${pathRound(y)}`).join("")}Z`;
+const outlinePath = (points: readonly (readonly [number, number])[]) =>
+	`${points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${pathRound(x)},${pathRound(y)}`).join("")}Z`;
 
 /** A box drawn in from its edge by some pixels, never below nothing. */
 const inset = (box: Box, by: number): Box => ({
@@ -91,14 +91,14 @@ function markRing(mark: Box): SceneNode[] {
 }
 
 /** The ring that lights an outline (a ribbon): ink along it, on a ring of the surface twice as wide each side. */
-const outlineRing = (outline: readonly (readonly [number, number])[]): SceneNode[] =>
+const outlineRing = (points: readonly (readonly [number, number])[]): SceneNode[] =>
 	[
 		{ paint: SURFACE, width: 3 * RING },
 		{ paint: INK, width: RING },
 	].map(({ paint, width }) => ({
 		kind: "path" as const,
 		part: "guide" as const,
-		d: outlinePath(outline),
+		d: outlinePath(points),
 		stroke: paint,
 		strokeWidth: width,
 	}));
@@ -187,9 +187,9 @@ const HELD = 2;
  * cell of a grid that is held.
  */
 function outline(box: Box): SceneNode {
-	const inset = HELD / 2;
-	const [left, top] = [box.x + inset, box.y + inset];
-	const [right, bottom] = [box.x + box.width - inset, box.y + box.height - inset];
+	const half = HELD / 2;
+	const [left, top] = [box.x + half, box.y + half];
+	const [right, bottom] = [box.x + box.width - half, box.y + box.height - half];
 	const r = Math.max(0, Math.min(MARK.round, (right - left) / 2, (bottom - top) / 2));
 	const turn = (x: number, y: number) =>
 		`A${String(r)} ${String(r)} 0 0 1 ${String(x)} ${String(y)}`;
