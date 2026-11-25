@@ -12,9 +12,19 @@ export type PageTile = {
 	corners: string;
 };
 
-/** The cell of a dashboard's tile by its widget, while it is on the page shown. */
-const cellOf = (widgetId: string) =>
-	document.querySelector<HTMLElement>(`.dd-grid .dd-cell[data-widget="${CSS.escape(widgetId)}"]`);
+/**
+ * The dashboard an element is in, to look for its tiles in: two dashboards on a page may each
+ * have a widget of one name. The page itself for an element a host placed outside any.
+ */
+export const dashboardOf = (near: Element | null): ParentNode =>
+	near?.closest(".dd-dashboard") ?? document;
+
+/**
+ * The cell of a dashboard's tile by its widget, while it is on the page shown. The one way a
+ * drill finds its tile: the modal that grows from it, and the focus that returns to it.
+ */
+export const cellOf = (widgetId: string, within: ParentNode) =>
+	within.querySelector<HTMLElement>(`.dd-grid .dd-cell[data-widget="${CSS.escape(widgetId)}"]`);
 
 /**
  * The tile measured; undefined when it is not on the page or has no size. The modal's frame has
@@ -22,8 +32,11 @@ const cellOf = (widgetId: string) =>
  * where it has none (a sheet's tile, ruled by its neighbours), the frame starts a pixel outside
  * it. Either way what is inside the edge starts exactly where the tile's did.
  */
-export function measureTile(widgetId: string | undefined): PageTile | undefined {
-	const cell = widgetId === undefined ? null : cellOf(widgetId);
+export function measureTile(
+	widgetId: string | undefined,
+	within: ParentNode,
+): PageTile | undefined {
+	const cell = widgetId === undefined ? null : cellOf(widgetId, within);
 	const tile = cell?.querySelector<HTMLElement>(".dd-tile") ?? null;
 	if (cell === null || tile === null) return undefined;
 	const at = tile.getBoundingClientRect();

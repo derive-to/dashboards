@@ -183,7 +183,8 @@ describe("a Breakdown's rows", () => {
 
 	it("each say their share of the step's value, and end in the total they add up to", async () => {
 		show({ summary: summary(), path: [OPEN], view: byTeam() });
-		await screen.findByRole("button", { name: "Core, 6" });
+		// A screen reader hears what the row shows, its share with it.
+		await screen.findByRole("button", { name: "Core, 6, 60%" });
 		expect(rows()).toEqual([
 			["Team", "Tasks", "Share"],
 			["Core", "6", "60%"],
@@ -207,9 +208,45 @@ describe("a Breakdown's rows", () => {
 		expect(bars[0]?.style.inlineSize).toBe("100%");
 	});
 
+	it("say their share of a sum, whose column says its parts add up, though it counts no rows", async () => {
+		// A tile's total revenue, split: the step has no share of its own and counts no rows.
+		const { counted: _counted, ...sum } = summary({ value: { t: "decimal", v: "120" } });
+		const usd = { type: "decimal", unit: "USD" } as const;
+		const split: DrillAnswer["view"] = {
+			by: "breakdown",
+			member: "task.team.name",
+			offered: summary().offered,
+			drill: { answer: "team" },
+			answer: {
+				columns: [
+					{ id: "d1", role: "dimension", label: "Team", type: "string", member: "task.team.name" },
+					{ id: "m1", role: "measure", label: "Revenue", ...usd, additive: true },
+				],
+				rows: [
+					["Core", { t: "decimal", v: "90" }],
+					["Growth", { t: "decimal", v: "30" }],
+				],
+				status: "complete",
+				receipt,
+			},
+		};
+		show({
+			summary: { ...sum, column: { id: "m1", role: "measure", label: "Revenue", ...usd } },
+			path: [OPEN],
+			view: split,
+		});
+		await screen.findByRole("button", { name: "Core, $90, 75%" });
+		expect(rows()).toEqual([
+			["Team", "Revenue", "Share"],
+			["Core", "$90", "75%"],
+			["Growth", "$30", "25%"],
+			["Total", "$120", "100%"],
+		]);
+	});
+
 	it("end in no total under a search, whose rows are only those it found", async () => {
 		show({ summary: summary(), path: [OPEN], view: byTeam("Co") });
-		await screen.findByRole("button", { name: "Core, 6" });
+		await screen.findByRole("button", { name: "Core, 6, 60%" });
 		expect(rows().at(-1)).toEqual(["Growth", "4", "40%"]);
 	});
 

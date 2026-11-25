@@ -8,17 +8,19 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { InDrillModal } from "./modal-context";
-import { boxStyle, type ModalLayout, modalLayout, PHONE } from "./modal-layout";
+import { InDrillModal, TileBeside } from "./modal-context";
+import { boxStyle, inSight, type ModalLayout, modalLayout } from "./modal-layout";
 import { type MoveParts, runMove } from "./modal-move";
-import { measureTile, type PageTile, pictureOf, whenDrawn } from "./modal-tile";
+import { dashboardOf, measureTile, type PageTile, pictureOf, whenDrawn } from "./modal-tile";
 import { useFocusReturn } from "./panel-focus";
+import { onPhone } from "./phone";
 
 const useLayout = typeof document === "undefined" ? useEffect : useLayoutEffect;
 
 const windowSize = () => ({
 	width: document.documentElement.clientWidth,
 	height: window.innerHeight,
+	phone: onPhone(),
 });
 
 const prefersStill = () =>
@@ -71,7 +73,7 @@ function usePlace(refs: Refs, widgetId: string | undefined, tiled: boolean) {
 		node.showModal();
 		const view = windowSize();
 		// On a phone the drill is the screen, with no tile beside it to come from.
-		const tile = tiled && view.width > PHONE ? measureTile(widgetId) : undefined;
+		const tile = tiled && !view.phone ? measureTile(widgetId, dashboardOf(node)) : undefined;
 		setPlace({ layout: modalLayout(view, tile), tile });
 		const again = () => {
 			setPlace((was) => was && { ...was, layout: modalLayout(windowSize(), was.tile) });
@@ -88,6 +90,13 @@ function usePlace(refs: Refs, widgetId: string | undefined, tiled: boolean) {
 }
 
 /**
+ * The tile, where the modal can come from it: one scrolled out of the window (a link opened at
+ * the page's top) is not, and the modal rises instead, with the tile at its left all the same.
+ */
+const seen = (tile: PageTile | undefined) =>
+	tile !== undefined && inSight(tile.box, windowSize()) ? tile : undefined;
+
+/**
  * The modal shows itself: the page's tile gives way to the modal's, and the modal grows from
  * where the tile stood. A tile that cannot be carried leaves its picture behind for the move.
  */
@@ -98,13 +107,14 @@ function enter(parts: MoveParts, place: Place) {
 		.querySelector<HTMLElement>(".dd-drill-title, .dd-drill-close")
 		?.focus({ preventScroll: true });
 	if (tile !== undefined) tile.cell.dataset["drillLifted"] = "";
-	const picture = tile === undefined || layout.carried ? undefined : pictureOf(tile);
+	const from = seen(tile);
+	const picture = from === undefined || layout.carried ? undefined : pictureOf(from);
 	if (picture !== undefined) parts.from?.replaceChildren(picture);
 	const run = runMove(
 		parts,
 		{
-			small: tile?.box,
-			corners: tile?.corners,
+			small: from?.box,
+			corners: from?.corners,
 			large: layout.sheet,
 			carried: layout.carried,
 			opening: true,
@@ -120,13 +130,20 @@ function enter(parts: MoveParts, place: Place) {
 	return run;
 }
 
-/** The modal goes back to where its tile is now: a window resized may have moved it. */
+/** Where the modal's tile is now, if it is in the window: a window resized, or a page scrolled, may have moved it. */
+function tileNow(parts: MoveParts, tile: PageTile | undefined, widgetId: string | undefined) {
+	if (tile === undefined) return;
+	const box = measureTile(widgetId, dashboardOf(parts.dialog))?.box ?? tile.box;
+	return inSight(box, windowSize()) ? box : undefined;
+}
+
+/** The modal goes back to where its tile is now, or sinks away where the tile is out of the window. */
 function exit(parts: MoveParts, place: Place, widgetId: string | undefined) {
 	const { tile } = place;
 	return runMove(
 		parts,
 		{
-			small: tile === undefined ? undefined : (measureTile(widgetId)?.box ?? tile.box),
+			small: tileNow(parts, tile, widgetId),
 			corners: tile?.corners,
 			large: parts.sheet.getBoundingClientRect(),
 			carried: place.layout.carried,
@@ -278,7 +295,11 @@ export function DrillModal(props: DrillModalProps) {
 						<Origin refs={refs} place={place} origin={props.origin} />
 					)}
 					<div className="dd-drill-detail" ref={refs.detail}>
-						<InDrillModal.Provider value={true}>{props.children(leave)}</InDrillModal.Provider>
+						<InDrillModal.Provider value={true}>
+							<TileBeside.Provider value={props.origin !== undefined && layout?.pane !== undefined}>
+								{props.children(leave)}
+							</TileBeside.Provider>
+						</InDrillModal.Provider>
 					</div>
 				</div>
 			</div>

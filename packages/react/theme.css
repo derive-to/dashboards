@@ -3589,22 +3589,50 @@
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
+	/*
+	 * A column a period, each drawn in its own place in the lane: how tall and from where are
+	 * given it (`--dd-tall`, `--dd-from`), so values below nothing hang from a line of nothing
+	 * (`--dd-zero`) and the lane is the same size whatever it holds.
+	 */
 	.dd-drill-glance-columns {
+		position: relative;
 		display: flex;
-		align-items: flex-end;
 		gap: 2px;
 		block-size: 52px;
 		border-block-end: 1px solid var(--dd-line);
 	}
 	.dd-drill-glance-columns i {
+		position: relative;
 		flex: 1;
 		min-inline-size: 0;
+	}
+	.dd-drill-glance-columns i::before {
+		content: "";
+		position: absolute;
+		inset-inline: 0;
+		inset-block-end: var(--dd-from, 0%);
+		block-size: var(--dd-tall, 0%);
 		border-radius: 1.5px 1.5px 0 0;
 		background: var(--dd-drill-part);
 		opacity: 0.82;
 	}
-	.dd-drill-glance-columns i[data-partial] {
+	.dd-drill-glance-columns i[data-negative]::before {
+		border-radius: 0 0 1.5px 1.5px;
+		background: var(--dd-negative, var(--dd-other));
+	}
+	.dd-drill-glance-columns i[data-partial]::before {
 		background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--dd-bg) 2px 3.5px);
+	}
+	/* Where some value is below nothing, the line is where nothing is, not the lane's floor. */
+	.dd-drill-glance-columns[data-signed] {
+		border-block-end-color: transparent;
+	}
+	.dd-drill-glance-columns[data-signed]::after {
+		content: "";
+		position: absolute;
+		inset-inline: 0;
+		inset-block-end: var(--dd-zero, 0%);
+		border-block-start: 1px solid var(--dd-line);
 	}
 	/* Where the panel is narrow the value keeps its whole width. */
 	@container dd-drill (max-width: 560px) {

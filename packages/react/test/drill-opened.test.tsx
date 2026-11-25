@@ -1,5 +1,7 @@
-import type { DrillState, TileAnswer } from "@derive-to/dashboards-core";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { DrillState, TileAnswer, ViewState } from "@derive-to/dashboards-core";
+import { decodeView } from "@derive-to/dashboards-core/schema";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { OpenedMark } from "../src/drill/props";
 import { tileDrill } from "../src/drill/props";
@@ -83,4 +85,68 @@ describe("a dashboard's table", () => {
 		await screen.findByRole("dialog", { name: "By status" });
 		expect(document.querySelector("tr[data-open]")?.textContent).toContain("open");
 	});
+
+	it("marks no row for a drill of another row that no click here opened: Back, a link", async () => {
+		const page: Page = {};
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<Host page={page} />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(
+			await screen.findByRole("button", { name: /^open, 3\. Open what is behind it\.$/u }),
+		);
+		await screen.findByRole("dialog", { name: "By status" });
+		await waitFor(() => {
+			expect(marked()).toContain("open");
+		});
+		const clicked = viewOf(page);
+		// The address of a drill into another row of the same tile, read as a page reads it.
+		act(() => {
+			page.go?.(otherRow(clicked));
+		});
+		await waitFor(() => {
+			expect(pathShown(page)).toEqual(OTHER);
+		});
+		expect(marked()).toBe("");
+		// Back to the drill the click opened: its row is marked again.
+		act(() => {
+			page.go?.(clicked);
+		});
+		await waitFor(() => {
+			expect(marked()).toContain("open");
+		});
+	});
 });
+
+/** The text of the row marked as the one the drill opened from; "" when none is. */
+const marked = () => document.querySelector("tr[data-open]")?.textContent ?? "";
+
+/** What a page keeps of the dashboard: its view, and a way to set it as Back does. */
+type Page = { view?: ViewState; go?: (view: ViewState) => void };
+
+const viewOf = (page: Page) => page.view ?? decodeView([]).view;
+
+const OTHER = ["status#1"];
+const pathShown = (page: Page) => page.view?.drill?.path;
+
+/** The view with its drill moved to another row of the same tile. */
+function otherRow(at: ViewState): ViewState {
+	return at.drill === undefined ? at : { ...at, drill: { ...at.drill, path: OTHER } };
+}
+
+/** A host that keeps the view, as a page with the view in its address does. */
+function Host({ page }: { page: Page }) {
+	const [view, setView] = useState<ViewState>(decodeView([]).view);
+	page.view = view;
+	page.go = setView;
+	return (
+		<Dashboard
+			id="default:acme"
+			view={view}
+			onViewChange={(next) => {
+				setView(next);
+			}}
+		/>
+	);
+}

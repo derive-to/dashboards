@@ -6,7 +6,7 @@ import { Tabs } from "./DrillTabs";
 import { Glance } from "./Glance";
 import { crumbText, DrillHead, pathPeriod, Steps, Title, Value } from "./Header";
 import type { ItemOptions } from "./Items";
-import { InDrillModal } from "./modal-context";
+import { InDrillModal, TileBeside } from "./modal-context";
 import { valueColumn } from "./Notes";
 import { Main, SeeRows } from "./PanelBody";
 import { useFocusReturn, usePanelLandmark, usePeek } from "./panel-focus";
@@ -151,9 +151,10 @@ function PanelHead({
 	close: () => void;
 	wide: boolean;
 }) {
-	// In the dashboard's modal the tile is beside the panel, title and all; where the panel
-	// takes the modal's whole width, or stands alone, its head says which tile it is of.
-	const beside = useContext(InDrillModal) && !wide;
+	// Where the tile is drawn beside the panel, title and all, the head leaves the title to it;
+	// where the panel takes the modal's whole width, or no tile is beside it (a phone, a tile on
+	// another tab, a panel a host placed), its head says which tile it is of.
+	const beside = useContext(TileBeside) && !wide;
 	const comparison = isComparison(d);
 	return (
 		<>

@@ -1,4 +1,5 @@
 import {
+	addsUp,
 	type DrillGroupedView,
 	type DrillSummary,
 	isMark,
@@ -126,15 +127,28 @@ function written(row: readonly ResultCell[], r: Reading): Pick<Bar, "text" | "ce
 }
 
 /**
- * The value a Breakdown's rows are parts of, when they are: the step's line adds up (it has a
- * share of its own, or it counts rows), so each row has a share of it. An average, a rate or a
- * distinct count does not add up, and its rows have none.
+ * Whether a Breakdown's rows are parts of the step's value: their column says its values add
+ * up (a count, a sum: core's `addsUp`), or, for an answer that does not say, the step has a
+ * share of its own or counts rows. An average, a rate or a distinct count does not add up.
  */
-function wholeOf(view: DrillGroupedView, summary: DrillSummary | undefined): number | undefined {
+function partsAddUp(view: DrillGroupedView, entry: string | undefined, summary: DrillSummary) {
+	const column = view.answer.columns[lineAt(view, entry)];
+	const said = column !== undefined && addsUp(column);
+	return said || summary.share !== undefined || summary.counted === true;
+}
+
+/**
+ * The value a Breakdown's rows are parts of, when they are (`partsAddUp`), so each row has a
+ * share of it; a whole of nothing or less has no parts to speak of.
+ */
+function wholeOf(
+	view: DrillGroupedView,
+	entry: string | undefined,
+	summary: DrillSummary | undefined,
+): number | undefined {
 	if (summary === undefined || view.by !== "breakdown" || view.change === true) return undefined;
-	const adds = summary.share !== undefined || summary.counted === true;
 	const whole = plotValue(summary.value);
-	return adds && whole !== null && whole > 0 ? whole : undefined;
+	return partsAddUp(view, entry, summary) && whole !== null && whole > 0 ? whole : undefined;
 }
 
 /**
@@ -219,8 +233,8 @@ function BarRow(props: {
 			</span>
 		</>
 	);
-	// The accessible name keeps the name and the value apart: "Ada Park, 14".
-	const label = `${bar.name}, ${bar.text}`;
+	// The accessible name says what the row shows, each part apart: "Ada Park, 14, 60%".
+	const label = [bar.name, bar.text, ...(bar.share === undefined ? [] : [bar.share])].join(", ");
 	if (selection === undefined) return <div className="dd-drill-bar-row">{body}</div>;
 	return (
 		<button
@@ -393,7 +407,7 @@ export function Bars(props: {
 	const format = useDashboards();
 	const { view, summary } = props;
 	const { messages } = format;
-	const bars = barsOf(view, props.entry, format, wholeOf(view, summary));
+	const bars = barsOf(view, props.entry, format, wholeOf(view, props.entry, summary));
 	const shares = bars.some(({ bar }) => bar.share !== undefined);
 	if (bars.length === 0)
 		return (

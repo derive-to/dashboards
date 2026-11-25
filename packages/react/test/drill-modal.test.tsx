@@ -10,14 +10,12 @@ import { fakeClient } from "./fake";
 const WINDOW = { width: 1440, height: 900 };
 const TILE = { left: 600, top: 200, width: 500, height: 300 };
 
-function layOut() {
-	vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(WINDOW.width);
-	vi.stubGlobal("innerWidth", WINDOW.width);
-	vi.stubGlobal("innerHeight", WINDOW.height);
+/** Every box empty but a tile's, which stands where it is told. */
+function boxes(tile: typeof TILE) {
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function box(
 		this: HTMLElement,
 	) {
-		const at = this.classList.contains("dd-tile") ? TILE : { left: 0, top: 0, width: 0, height: 0 };
+		const at = this.classList.contains("dd-tile") ? tile : { left: 0, top: 0, width: 0, height: 0 };
 		return {
 			...at,
 			x: at.left,
@@ -27,6 +25,13 @@ function layOut() {
 			toJSON: () => at,
 		};
 	});
+}
+
+function layOut() {
+	vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(WINDOW.width);
+	vi.stubGlobal("innerWidth", WINDOW.width);
+	vi.stubGlobal("innerHeight", WINDOW.height);
+	boxes(TILE);
 }
 
 beforeEach(layOut);
@@ -65,6 +70,9 @@ describe("the dashboard's drill, opened from a tile in view", () => {
 		// The tile is the tile: its title, its rows, and the row that was clicked marked.
 		expect(within(origin as HTMLElement).getByRole("heading", { name: "By status" })).toBeTruthy();
 		expect(origin?.querySelector("tr[data-open]")?.textContent).toContain("open");
+		// The tile says its own title: the panel beside it does not say it again.
+		await within(modal).findByRole("button", { name: "Close" });
+		expect(modal.querySelector(".dd-drill-source")).toBeNull();
 	});
 
 	it("rests inside the window, the tile and the details side by side in it", async () => {
@@ -120,13 +128,55 @@ describe("the dashboard's drill, with less motion asked for", () => {
 	});
 });
 
+/** Whether a move began from a box of its own: the frame's place is among what it animates. */
+const fromABox = (frames: unknown) => JSON.stringify(frames).includes('"top"');
+
+describe("the dashboard's drill, opened from a tile scrolled out of the window", () => {
+	it("rises where it rests, and does not fly in from under the page", async () => {
+		// The same tile, far below the window's foot.
+		boxes({ ...TILE, top: WINDOW.height + 400 });
+		const moves = vi.spyOn(HTMLElement.prototype, "animate");
+		show();
+		const modal = await openRow();
+		await waitFor(() => {
+			expect(modal.dataset).toHaveProperty("shown");
+		});
+		// The tile is still drawn at its left, at its own width; only the move is another.
+		expect(px(modal.querySelector<HTMLElement>(".dd-drill-origin")?.style.inlineSize)).toBe(
+			TILE.width,
+		);
+		expect(moves.mock.calls.length).toBeGreaterThan(0);
+		expect(moves.mock.calls.filter(([frames]) => fromABox(frames))).toEqual([]);
+	});
+
+	it("grows from its tile's own box when the tile is in the window", async () => {
+		const moves = vi.spyOn(HTMLElement.prototype, "animate");
+		show();
+		const modal = await openRow();
+		await waitFor(() => {
+			expect(modal.dataset).toHaveProperty("shown");
+		});
+		expect(moves.mock.calls.filter(([frames]) => fromABox(frames)).length).toBeGreaterThan(0);
+	});
+});
+
 describe("the dashboard's drill on a phone", () => {
 	it("is the screen, with no tile beside the details", async () => {
 		vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(390);
+		// A phone is what the stylesheet's own question says is one, asked of the window.
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === "(max-width: 640px)",
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		}));
 		show();
 		const modal = await openRow();
 		expect(modal.querySelector(".dd-drill-origin")).toBeNull();
 		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
 		expect([px(sheet?.style.left), px(sheet?.style.width)]).toEqual([0, 390]);
+		// With no tile beside it, the panel's head says which tile the drill is of.
+		await waitFor(() => {
+			expect(modal.querySelector(".dd-drill-source")?.textContent).toBe("By status");
+		});
 	});
 });

@@ -1,5 +1,13 @@
 import type { DrillOrigin, DrillState } from "@derive-to/dashboards-core";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import {
+	createContext,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { useDashboards } from "../context";
 import { sharedSpan } from "../dates-shown";
 import { useControlLabels } from "../Grid";
@@ -10,6 +18,7 @@ import { DrillModal } from "./DrillModal";
 import { type DrillHost, DrillHostContext, OpenedMarkContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
+import { followed, markOf, type Opened, withOpened } from "./opened-mark";
 import type { OpenedMark } from "./props";
 
 /** A drill about to open: the host may take it (`preventDefault`) and open it its own way. */
@@ -23,8 +32,10 @@ export type DashboardDrillProps = ItemOptions & {
 	onDrill?: (event: DrillEvent) => void;
 };
 
-/** The mark a drill opened from, with its tile: what the modal keeps lit. */
-type Opened = { widgetId: string; mark: OpenedMark } | undefined;
+/** Tells the dashboard its panel moved the drill, so the mark it opened from stays with it. */
+const FollowContext = createContext<(from: DrillState, to: DrillState) => void>(() => {
+	// Outside a dashboard there is no mark to keep.
+});
 
 /** Which document a drill reads, as the tiles shown read it: the draft, an earlier version, or the published one. */
 type Document = Extract<DrillOrigin, { kind: "dashboard" }>["document"];
@@ -44,7 +55,7 @@ function useDrillHost(
 	dashboardId: string,
 	board: Board,
 	props: DashboardDrillProps,
-	onOpened: (opened: Opened) => void,
+	onOpened: (state: DrillState, from: OpenedMark | undefined) => void,
 ): DrillHost | null {
 	const latest = useRef({ board, props, onOpened });
 	latest.current = { board, props, onOpened };
@@ -62,12 +73,7 @@ function useDrillHost(
 				...(document === undefined ? {} : { document }),
 			}),
 			onDrill: (state: DrillState, from?: OpenedMark) => {
-				const { origin } = state;
-				latest.current.onOpened(
-					from === undefined || origin.kind !== "dashboard"
-						? undefined
-						: { widgetId: origin.widgetId, mark: from },
-				);
+				latest.current.onOpened(state, from);
 				let prevented = false;
 				latest.current.props.onDrill?.({
 					state,
@@ -119,6 +125,7 @@ const onTab = (board: Board, widgetId: string) =>
  */
 export function DrillSide({ board, props }: { board: Board; props: DashboardDrillProps }) {
 	const { messages } = useDashboards();
+	const follow = useContext(FollowContext);
 	const { drill } = board.view;
 	if (drill === undefined || drill.origin.kind !== "dashboard") return null;
 	const widgetId = drill.origin.widgetId;
@@ -145,13 +152,34 @@ export function DrillSide({ board, props }: { board: Board; props: DashboardDril
 					title={title}
 					onClose={leave}
 					onStateChange={(next, history) => {
-						if (next === undefined) leave();
-						else board.view.setDrill(next, history);
+						if (next === undefined) {
+							leave();
+							return;
+						}
+						follow(drill, next);
+						board.view.setDrill(next, history);
 					}}
 				/>
 			)}
 		</DrillModal>
 	);
+}
+
+/**
+ * The dashboard's drill host, and the mark the drill shown was opened from. A click's mark is
+ * kept with the drill it opened and followed as the panel moves that drill (`opened-mark.ts`):
+ * a drill reached another way, Back to another row's or a link, is of no mark here.
+ */
+function useOpened(id: string, board: Board, drill: DashboardDrillProps) {
+	const [kept, setKept] = useState<readonly Opened[]>([]);
+	const onOpened = useCallback((state: DrillState, from: OpenedMark | undefined) => {
+		setKept((was) => withOpened(was, state, from));
+	}, []);
+	const follow = useCallback((from: DrillState, to: DrillState) => {
+		setKept((was) => followed(was, from, to));
+	}, []);
+	const host = useDrillHost(id, board, drill, onOpened);
+	return { host, follow, mark: markOf(kept, board.view.drill) };
 }
 
 /**
@@ -167,24 +195,24 @@ export function DrillScope(props: {
 	children: ReactNode;
 }) {
 	const { board } = props;
-	// The mark the open drill started from, kept while it is open: a drill opened from a link has none.
-	const [opened, setOpened] = useState<Opened>();
-	const host = useDrillHost(props.id, board, props.drill, setOpened);
+	const { host, mark, follow } = useOpened(props.id, board, props.drill);
 	const panel = board.panels.panel;
 	const drilling = board.view.drill !== undefined;
 	return (
 		// While editing, a click on a tile selects it to move or change it; it never opens a drill.
 		<DrillHostContext.Provider value={board.edit.draft === undefined ? host : null}>
-			<OpenedMarkContext.Provider value={drilling ? opened : undefined}>
-				<div
-					className="dd-dashboard"
-					data-editing={board.edit.draft !== undefined}
-					data-tiles={props.tiles}
-					data-panel={panel !== undefined}
-					data-drill={panel === undefined && drilling}
-				>
-					{props.children}
-				</div>
+			<OpenedMarkContext.Provider value={mark}>
+				<FollowContext.Provider value={follow}>
+					<div
+						className="dd-dashboard"
+						data-editing={board.edit.draft !== undefined}
+						data-tiles={props.tiles}
+						data-panel={panel !== undefined}
+						data-drill={panel === undefined && drilling}
+					>
+						{props.children}
+					</div>
+				</FollowContext.Provider>
 			</OpenedMarkContext.Provider>
 		</DrillHostContext.Provider>
 	);

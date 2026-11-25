@@ -97,7 +97,6 @@ export function DrillHead(props: {
 	);
 }
 
-/** One breadcrumb's text: a time point at its grain in the dashboard's zone, Other of its field, a missing value by its field. */
 /** A step that is not one value: Other, the whole tile, or a search. */
 function markedText(c: DrillCrumb, messages: Format["messages"]): string | undefined {
 	if (c.kind === "other") return messages.drillOtherOf(c.label);
@@ -131,6 +130,7 @@ function isFigure(value: DrillCrumb["value"]): boolean {
 	return value !== null && "v" in value;
 }
 
+/** One breadcrumb's text: a time point at its grain in the dashboard's zone, Other of its field, a missing value by its field. */
 export function crumbText(c: DrillCrumb, format: Format, timeZone: string | undefined): string {
 	const { messages } = format;
 	if (c.parts !== undefined)

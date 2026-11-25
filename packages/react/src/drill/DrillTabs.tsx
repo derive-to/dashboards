@@ -1,7 +1,7 @@
 import type { DrillView } from "@derive-to/dashboards-core";
 import type { KeyboardEvent } from "react";
 import { useDashboards } from "../context";
-import { countText } from "./counts";
+import { countText, headOf } from "./counts";
 import type { DrillController } from "./useDrill";
 
 const VIEWS = ["breakdown", "trend", "items", "explanation"] as const;
@@ -12,12 +12,8 @@ const VIEWS = ["breakdown", "trend", "items", "explanation"] as const;
  */
 function RowsTab({ d }: { d: DrillController }) {
 	const format = useDashboards();
-	const noun = d.summary?.noun?.other;
 	const count = d.summary?.itemCount;
-	const name =
-		noun === undefined
-			? format.messages.drillViews.items
-			: noun.charAt(0).toLocaleUpperCase(format.locale) + noun.slice(1);
+	const name = headOf(d.summary?.noun?.other, format.locale) ?? format.messages.drillViews.items;
 	return (
 		<>
 			{name}

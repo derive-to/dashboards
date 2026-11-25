@@ -27,9 +27,6 @@ const PANE_LEAST = 320;
 const ALONE = 640;
 /** The modal is never taller than this, however tall the window. */
 const TALLEST = 780;
-/** At a phone's width the drill is the whole screen. */
-export const PHONE = 640;
-
 const within = (value: number, least: number, most: number) =>
 	Math.min(Math.max(value, least), Math.max(least, most));
 
@@ -49,13 +46,14 @@ function centred(view: { width: number; height: number }, width: number): Box {
  * details their least room is carried at its own width, and the details take what is left, up
  * to their most. A wider tile is drawn narrower, at the width the details leave it. With no
  * tile, or no room for one beside the details, the details stand alone. On a phone the modal
- * is the screen.
+ * is the screen: whether the window is a phone's is the caller's to say (`phone.ts`), as the
+ * stylesheet says it, since the width measured here leaves out a scrollbar.
  */
 export function modalLayout(
-	view: { width: number; height: number },
+	view: { width: number; height: number; phone: boolean },
 	tile: { width: number } | undefined,
 ): ModalLayout {
-	if (view.width <= PHONE)
+	if (view.phone)
 		return {
 			sheet: { left: 0, top: 0, width: view.width, height: view.height },
 			detail: view.width,
@@ -78,6 +76,16 @@ export function modalLayout(
 	const detail = within(room - PANE_LEAST, DETAIL.least, DETAIL.usual);
 	return { sheet: centred(view, room + FRAME), pane: room - detail, detail, carried: false };
 }
+
+/**
+ * Whether any of a box is in the window. A tile scrolled out of it is nowhere for the modal to
+ * come from or go back to: a frame flying in from under the page would point at nothing.
+ */
+export const inSight = (box: Box, view: { width: number; height: number }) =>
+	box.left < view.width &&
+	box.left + box.width > 0 &&
+	box.top < view.height &&
+	box.top + box.height > 0;
 
 /** A box as the inline styles that place it. */
 export const boxStyle = (box: Box) => ({

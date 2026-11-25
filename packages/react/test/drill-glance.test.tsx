@@ -1,5 +1,11 @@
-import type { DrillAnswer, DrillBody, DrillState } from "@derive-to/dashboards-core";
+import type {
+	DrillAnswer,
+	DrillBody,
+	DrillGroupedView,
+	DrillState,
+} from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { SWRConfig } from "swr";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider, DrillPanel } from "../src/index";
 import { fakeClient, receipt } from "./fake";
@@ -15,7 +21,7 @@ const november = {
 };
 
 /** A step over time: one whole month and the month now running. */
-const overTime: DrillAnswer["view"] = {
+const overTime: DrillGroupedView = {
 	by: "trend",
 	grain: "month",
 	offered: [],
@@ -36,17 +42,55 @@ const overTime: DrillAnswer["view"] = {
 };
 
 /** The fake client, with a step's Over time answered as a server would. */
-function client(asked: DrillBody[]): DashboardsClient {
+function client(asked: DrillBody[], trend: DrillAnswer["view"] = overTime): DashboardsClient {
 	const base = fakeClient([], asked);
 	return {
 		...base,
 		drill: async (body, signal) => {
 			const answer = await base.drill(body, signal);
 			return body.state.view.by === "trend"
-				? { ...answer, state: body.state, view: overTime }
+				? { ...answer, state: body.state, view: trend }
 				: answer;
 		},
 	};
+}
+
+/** A step over time with these values, a period each, whole months from January. */
+function monthsOf(values: readonly number[]): DrillGroupedView {
+	const buckets = values.map((_, i) => ({
+		label: `2026-${String((i % 12) + 1).padStart(2, "0")}-01#${String(i)}`,
+		from: october.from,
+		to: october.to,
+	}));
+	return {
+		...overTime,
+		answer: {
+			...overTime.answer,
+			rows: values.map((value, i) => [buckets[i]?.label ?? "", value]),
+			time: { grain: "month", buckets },
+		},
+	};
+}
+
+/** The glance's columns as drawn: how many, and which hang below nothing. */
+const columnsIn = (glance: Element) =>
+	[...glance.querySelectorAll<HTMLElement>(".dd-drill-glance-columns i")].map(
+		(column) => column.dataset.negative === "true",
+	);
+
+/** How far up its lane the line of nothing is, in hundredths of the lane. */
+const zeroOf = (lane: HTMLElement | null) =>
+	Number((lane?.style.getPropertyValue("--dd-zero") ?? "").replace("%", ""));
+
+/** The dashboard with a row opened, over a step whose Over time is these values. */
+async function glanceOf(values: readonly number[]) {
+	render(
+		<DashboardsProvider client={client([], monthsOf(values))} locale="en-US">
+			<Dashboard id="default:acme" />
+		</DashboardsProvider>,
+	);
+	const panel = await openRow();
+	return within(panel).findByRole("button", { name: "Over time" });
 }
 
 /** That client, its Over time held back until it is let go. */
@@ -70,6 +114,28 @@ function heldOverTime(asked: DrillBody[]) {
 		},
 	};
 }
+
+/** A step as a server writes it back: sealed, however the click wrote it. */
+const seal = (step: string) => (step.startsWith("sealed:") ? step : `sealed:${step}`);
+
+/** That client, sealing each state it answers, as a server does a click. */
+function sealing(asked: DrillBody[]): DashboardsClient {
+	const base = client(asked);
+	return {
+		...base,
+		drill: async (body, signal) => {
+			const answer = await base.drill(body, signal);
+			return { ...answer, state: { ...answer.state, path: answer.state.path.map(seal) } };
+		},
+	};
+}
+
+/** The trend reads among what was asked, each as the path it was asked of. */
+const trends = (asked: DrillBody[]) =>
+	asked.filter((body) => body.state.view.by === "trend").map((body) => body.state.path);
+
+/** A page whose cache calls every answer stale at once: what a reader finds after a pause. */
+const afterAPause = { dedupingInterval: 0, provider: () => new Map<string, never>() };
 
 const openRow = async () => {
 	fireEvent.click(
@@ -114,6 +180,36 @@ describe("the step over time at a glance, in the dashboard's modal", () => {
 		expect(asked.filter((body) => body.state.view.by === "trend")).toHaveLength(1);
 	});
 
+	it("is read once for a click the server seals: of the step as sealed, not as clicked too", async () => {
+		const asked: DrillBody[] = [];
+		render(
+			<DashboardsProvider client={sealing(asked)} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		const panel = await openRow();
+		await within(panel).findByRole("button", { name: "Over time" });
+		expect(trends(asked)).toEqual([["sealed:status#0"]]);
+	});
+
+	it("opens Over time with nothing more asked, however long after it was read", async () => {
+		const asked: DrillBody[] = [];
+		render(
+			<SWRConfig value={afterAPause}>
+				<DashboardsProvider client={sealing(asked)} locale="en-US">
+					<Dashboard id="default:acme" />
+				</DashboardsProvider>
+			</SWRConfig>,
+		);
+		const panel = await openRow();
+		fireEvent.click(await within(panel).findByRole("button", { name: "Over time" }));
+		await within(panel).findByRole("tab", { name: "Over time", selected: true });
+		await waitFor(() => {
+			expect(panel.querySelector(".dd-drill-columns")).not.toBeNull();
+		});
+		expect(trends(asked)).toHaveLength(1);
+	});
+
 	it("stays beside Over time as a picture, so the header is the same on every view", async () => {
 		render(
 			<DashboardsProvider client={client([])} locale="en-US">
@@ -151,6 +247,33 @@ describe("the step over time at a glance, in the dashboard's modal", () => {
 		letGo();
 		expect(await within(panel).findByRole("button", { name: "Over time" })).toBeTruthy();
 		expect(panel.querySelector(".dd-drill-glance[data-loading]")).toBeNull();
+	});
+});
+
+describe("whatever a step's Over time holds, the glance is drawn in its place", () => {
+	it("draws one period as one column", async () => {
+		expect(columnsIn(await glanceOf([7]))).toEqual([false]);
+	});
+
+	it("hangs a value below nothing from a line of nothing", async () => {
+		const glance = await glanceOf([-12, 112]);
+		expect(columnsIn(glance)).toEqual([true, false]);
+		const lane = glance.querySelector<HTMLElement>(".dd-drill-glance-columns");
+		expect(lane?.dataset.signed).toBe("true");
+		// A tenth of the lane is below nothing, as 12 is of 124.
+		expect(zeroOf(lane)).toBeCloseTo(9.68, 1);
+	});
+
+	it("gives more periods than there is room for a column between them", async () => {
+		const columns = columnsIn(await glanceOf(Array.from({ length: 200 }, (_, i) => i + 1)));
+		expect(columns.length).toBeLessThanOrEqual(60);
+		expect(columns.length).toBeGreaterThan(30);
+	});
+
+	it("draws a step with no period as its label over an empty lane", async () => {
+		const glance = await glanceOf([]);
+		expect(glance.textContent).toBe("Over time");
+		expect(columnsIn(glance)).toEqual([]);
 	});
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ModalLayout, modalLayout } from "../src/drill/modal-layout";
+import { inSight, type ModalLayout, modalLayout } from "../src/drill/modal-layout";
 
 // Laws of where the drill's modal rests, over a small world: every window from a phone to a
 // wide desk, crossed with no tile and with tiles from a narrow number to one wider than any
@@ -7,25 +7,36 @@ import { type ModalLayout, modalLayout } from "../src/drill/modal-layout";
 // what must hold whatever they decide.
 
 const WIDTHS = [320, 390, 640, 641, 700, 807, 808, 900, 1024, 1280, 1440, 1920, 2560];
+// Whether a window is a phone's is the stylesheet's question, asked of the window with its
+// scrollbar; the width the modal is laid out in leaves the scrollbar out. So a window a little
+// over a phone's width, with a scrollbar, is laid out as a desk in under a phone's width.
+const SCROLLBAR = { width: 628, phone: false };
+const SCREENS = [...WIDTHS.map((width) => ({ width, phone: width <= 640 })), SCROLLBAR];
 const HEIGHTS = [480, 700, 900, 1400];
 const TILES = [undefined, 200, 320, 500, 701, 900, 1203, 4000];
 const EDGE = 24;
-const PHONE = 640;
 
-type Case = { width: number; height: number; tile: number | undefined; at: ModalLayout };
+type Case = {
+	width: number;
+	height: number;
+	phone: boolean;
+	tile: number | undefined;
+	at: ModalLayout;
+};
 
-const WORLD: Case[] = WIDTHS.flatMap((width) =>
+const WORLD: Case[] = SCREENS.flatMap(({ width, phone }) =>
 	HEIGHTS.flatMap((height) =>
 		TILES.map((tile) => ({
 			width,
 			height,
+			phone,
 			tile,
-			at: modalLayout({ width, height }, tile === undefined ? undefined : { width: tile }),
+			at: modalLayout({ width, height, phone }, tile === undefined ? undefined : { width: tile }),
 		})),
 	),
 );
-const desk = WORLD.filter((c) => c.width > PHONE);
-const phones = WORLD.filter((c) => c.width <= PHONE);
+const desk = WORLD.filter((c) => !c.phone);
+const phones = WORLD.filter((c) => c.phone);
 const untiled = WORLD.filter((c) => c.tile === undefined);
 
 /** The cases a law does not hold for, as the window and tile they are. */
@@ -97,5 +108,27 @@ describe("where the drill's modal rests", () => {
 
 	it("carries the tile wherever the details would still have their least room beside it", () => {
 		expect(broken(desk, carriedWhereItFits)).toEqual([]);
+	});
+});
+
+// A tile is somewhere to come from only while some of it is in the window.
+
+const VIEW = { width: 1000, height: 800 };
+const PLACES = [-600, -300, -1, 0, 400, 799, 800, 1300];
+const BOXES = PLACES.flatMap((left) =>
+	PLACES.map((top) => ({ left, top, width: 300, height: 300 })),
+);
+/** How much of a box is inside the window, in whole pixels, counted the slow way: side by side. */
+const overlap = (from: number, size: number, room: number) =>
+	Math.max(0, Math.min(from + size, room) - Math.max(from, 0));
+
+describe("whether a tile is in the window", () => {
+	it("is so exactly when some of it is: a box that only touches an edge from outside is not", () => {
+		expect(BOXES.map((box) => inSight(box, VIEW))).toEqual(
+			BOXES.map(
+				(box) =>
+					overlap(box.left, box.width, VIEW.width) * overlap(box.top, box.height, VIEW.height) > 0,
+			),
+		);
 	});
 });
