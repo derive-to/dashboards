@@ -78,7 +78,7 @@ export function answerFlow({ answer, slots, ...format }: AnswerOf): AnswerFlow {
 		link: {
 			from: name(nodeKey(drawn.xAt(cell.i), "from"), cell.point.x),
 			to: name(nodeKey(answer.rows[cell.row]?.[to] ?? null, "to"), cell.series.label),
-			value: valueAt(answer, cell),
+			value: valueAt(answer, cell.row, cell.series.column),
 		},
 		row: cell.row,
 	}));
@@ -86,6 +86,6 @@ export function answerFlow({ answer, slots, ...format }: AnswerOf): AnswerFlow {
 	return {
 		data: { links: read.map(({ link }) => link), nodes: [...nodes.values()] },
 		measure: measureOf(value, format),
-		rowAt: rowsBy(rows, "stop"),
+		rowAt: rowsBy(rows),
 	};
 }

@@ -104,28 +104,46 @@ function selected(scene: typeof flow, keys: readonly string[]) {
 	return picked;
 }
 
-describe("what a key reads out when it chooses a value within a stop", () => {
+describe("what a key reads out", () => {
 	it.each([
 		[
-			"a part's share, with the part it is of",
+			"at a flow's first node: no share of a source it does not have",
+			flow,
+			["Home"],
+			"Started cancel. Cancellations 4,000. Share of all 100%",
+		],
+		[
+			"at a flow's path: no share of all, which a path does not have",
+			flow,
+			["End"],
+			"Started cancel to Left. Cancellations 2,700. Share of source 68%, Started cancel",
+		],
+		[
+			"at a stack's row with a part that has no value: the part said to have none",
+			stack,
+			["Home"],
+			`Growth. Kept 655, 62% of those with a value. Paused ${ENGLISH.unvalued}. Left 402, 38% of those with a value`,
+		],
+		[
+			"within a stop, a part's share, with the part it is of",
 			parts,
 			["ArrowRight", "ArrowRight", "ArrowDown"],
 			"Missing features, Share of total 26%",
 		],
 		[
-			"a dot's size, with the point it is of",
+			"within a stop, a dot's size, with the point it is of",
 			sizedSwarm,
 			["ArrowRight", "ArrowDown"],
 			"Cobalt Freight, MRR $900",
 		],
 		[
-			"no step onto a point's group, which says what the point is and is no value of it",
+			"within a stop, no step onto a point's group, which says what the point is and is no value of it",
 			sizedSwarm,
 			["ArrowRight", "ArrowDown", "ArrowDown"],
 			"Cobalt Freight, MRR $900",
 		],
 		[
-			"a point's group with the point, when the key lights it",
+			"within a stop, a point's group with the point, when the key lights it",
 			swarm,
 			["ArrowRight", "ArrowDown"],
 			"Cobalt Freight. Health score 64. Group Team",
@@ -138,31 +156,6 @@ describe("what a key reads out when it chooses a value within a stop", () => {
 		expect(selected(sizedSwarm, ["ArrowRight", "ArrowDown", "ArrowDown"])).toEqual(["c size"]);
 		cleanup();
 		expect(selected(swarm, ["ArrowRight", "ArrowDown"])).toEqual(["c value"]);
-	});
-});
-
-describe("what a key reads out at a stop", () => {
-	it.each([
-		[
-			"a flow's first node: no share of a source it does not have",
-			flow,
-			["Home"],
-			"Started cancel. Cancellations 4,000. Share of all 100%",
-		],
-		[
-			"a flow's path: no share of all, which a path does not have",
-			flow,
-			["End"],
-			"Started cancel to Left. Cancellations 2,700. Share of source 68%, Started cancel",
-		],
-		[
-			"a stack's row with a part that has no value: the part said to have none",
-			stack,
-			["Home"],
-			`Growth. Kept 655, 62% of those with a value. Paused ${ENGLISH.unvalued}. Left 402, 38% of those with a value`,
-		],
-	])("%s", (_case, scene, keys, read) => {
-		expect(said(scene, keys)).toBe(read);
 	});
 
 	it("says a value a row lacks in the host's own word for no value", () => {

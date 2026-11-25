@@ -159,9 +159,10 @@ export type Words = {
 	 */
 	noValues?: (named: readonly string[], more: number) => string;
 	/**
-	 * Said to a screen reader of a value that is missing: a flow's path with no value, in its
-	 * table, and a value a stop's row lacks, as the keyboard reaches the stop ("Paused no value"),
-	 * unless `<Chart noValue>` says it another way. English when left out.
+	 * Said of a value that is missing: a flow's path with no value, in its table; a part with no
+	 * value in a parts bar's rows, when no share is written; and, to a screen reader, a value a
+	 * stop's row lacks, as the keyboard reaches the stop ("Paused no value"), unless `<Chart
+	 * noValue>` says it another way. English when left out.
 	 */
 	unvalued?: string;
 	/**
@@ -234,11 +235,6 @@ export type Words = {
 		 * beside it. Both are of a node's value, so a node and the one path into it say one number.
 		 */
 		ofSource: string;
-	};
-	/** A parts chart's words. English when left out. */
-	parts?: {
-		/** In the rows under the bar, said of a part with no value. */
-		noValue: string;
 	};
 	/**
 	 * A swarm's words. English when left out. A handful's values in its tooltip, lowest and
@@ -345,7 +341,6 @@ export const ENGLISH: AllWords = {
 		ofAll: "Share of all",
 		ofSource: "Share of source",
 	},
-	parts: { noValue: "no value" },
 	swarm: {
 		median: "median",
 		dashed: "Dashed lines: median",

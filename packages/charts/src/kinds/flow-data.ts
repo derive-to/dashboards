@@ -1,8 +1,8 @@
 import { digitsOf, drawable } from "../data/clean";
 import type { Reading } from "../data/digits";
-import { byPair, type PairWords, pairKey, refuseTwins } from "../data/rows";
-import type { Value, ValueIn } from "../data/types";
-import { byText, refuseLoops } from "./flow-check";
+import { byPair, type PairWords, pairKey, refuseTwins, textOrder } from "../data/rows";
+import { type NoMark, type ValueIn, whyNoMark } from "../data/types";
+import { refuseLoops } from "./flow-check";
 
 // A flow's data: links from one node to another, each with how much went that way, and the
 // nodes' names. Links are read the way rows of (from, to, value) arrive from a query, one a pair
@@ -37,9 +37,6 @@ export type FlowData<V extends ValueIn = ValueIn> = {
  */
 export type Path = Reading & { key: string; from: string; to: string };
 
-/** Why a link has nothing to draw: it has no value, it is below zero, or it is zero. */
-export type Why = "missing" | "below" | "zero";
-
 /**
  * A link with nothing to draw: its key (its pair's), its two ends, why, and its value, as a
  * reader reads it (none for a link with no value).
@@ -48,7 +45,7 @@ export type Unseen = {
 	key: string;
 	from: string;
 	to: string;
-	why: Why;
+	why: NoMark;
 	value: Reading | undefined;
 };
 
@@ -76,16 +73,9 @@ const LINKS = byPair<FlowLink>("links", {
 	words: FLOW_LINKS,
 });
 
-/** Why a link has nothing to draw; nothing for one above zero. */
-const whyNot = (value: Value): Why | undefined => {
-	if (value === null) return "missing";
-	if (value < 0) return "below";
-	return value === 0 ? "zero" : undefined;
-};
-
 /** Code-unit order of two links' ends: the order paths and links not drawn are kept in. */
 const byEnds = (a: { from: string; to: string }, b: { from: string; to: string }) =>
-	byText(a.from, b.from) || byText(a.to, b.to);
+	textOrder(a.from, b.from) || textOrder(a.to, b.to);
 
 /**
  * The paths between nodes, a link above zero each, and the links with nothing to draw, each
@@ -104,11 +94,11 @@ export function cleaned(links: readonly FlowLink[]): Cleaned {
 		value !== null && value > 0 ? [{ ...ends, value, digits }] : [],
 	);
 	const unseen = read.flatMap(({ ends, value, digits }) => {
-		const why = whyNot(value);
+		const why = whyNoMark(value);
 		if (why === undefined) return [];
 		return [{ ...ends, why, value: value === null ? undefined : { value, digits } }];
 	});
-	const missing = unseen.filter((one) => one.why === "missing");
+	const missing = unseen.filter((one) => one.why === "none");
 	return {
 		paths: paths.toSorted(byEnds),
 		unseen: unseen.toSorted(byEnds),

@@ -3,13 +3,13 @@ import { percentText } from "../data/format";
 import { type Kept, once } from "../data/remember";
 import { keyOf } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
-import { type AllWords, wordsOf } from "../data/words";
-import { bare, headerNodes } from "../layout/frame";
+import { wordsOf } from "../data/words";
+import { bare, headerNodes, whyBare } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { hasRoom, leftOf, leftOut, rowsMore, wantsOf } from "./row-chart";
 import { noteNodes, scaleNodes } from "./stack-chrome";
 import { cleaned, type StackData as Given, type StackArrange, type StackSort } from "./stack-data";
-import { layoutOf, type StackLayout, sharesOf } from "./stack-layout";
+import { layoutOf, sharesOf } from "./stack-layout";
 import { paintedOf, rowNodes, type StackAt } from "./stack-marks";
 import { splitOf } from "./stack-split";
 import { describeStack, stackSaid, stopOf } from "./stack-words";
@@ -71,17 +71,6 @@ const SPLIT: Kept<ReturnType<typeof cleaned>, ReturnType<typeof splitOf>> = new 
  */
 const SAID: Kept<ReturnType<typeof splitOf>, (string | undefined)[]> = new WeakMap();
 
-/**
- * Why a stack draws nothing, said where its rows would be: it was given no rows, no value, or
- * nothing to stack (no value above zero); or it has something and no room for a row and a
- * legend that names every colour its rows would wear.
- */
-function whyBare(data: Given, layout: StackLayout, words: AllWords): string {
-	if (data.rows.length === 0) return words.noRows;
-	if (data.values.every((row) => row.every((value) => value === null))) return words.everyMissing;
-	return layout.drawn ? words.noRoom : words.noneAbove;
-}
-
 /** Bars by category, each split into the same parts. */
 export function stackChart(data: StackData, options: StackOptions, env: Env): Scene {
 	const checked = checkInput({ what: "stack", data }, options, env, {
@@ -120,7 +109,12 @@ export function stackChart(data: StackData, options: StackOptions, env: Env): Sc
 		shown: roomy ? kept.length : 0,
 		said,
 	});
-	if (!roomy) return bare(env, options, summary, whyBare(clean, layout, words));
+	const has = {
+		rows: clean.rows.length > 0,
+		values: clean.values.some((row) => row.some((value) => value !== null)),
+		above: layout.drawn,
+	};
+	if (!roomy) return bare(env, options, summary, whyBare(has, words));
 	const at: StackAt = { layout, arrange, paints, measure, shares, words, env };
 	const placed = kept.map(({ row, slot }) => ({ row, slot, nodes: rowNodes(row, slot, at) }));
 	const rows = leftOut(

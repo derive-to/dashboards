@@ -1,4 +1,4 @@
-import { type Circle, firstFree } from "../layout/boxes";
+import { type Circle, firstFree, overlaps } from "../layout/boxes";
 import type { Box } from "../scene/types";
 
 // Where a name goes when its dot is buried in a pile, with no free spot beside it: over the pile
@@ -31,10 +31,6 @@ function edgeOver(
 	if (under.length === 0) return undefined;
 	return up ? Math.min(...under.map((d) => d.y - d.r)) : Math.max(...under.map((d) => d.y + d.r));
 }
-
-/** Whether two boxes share any area. */
-const crosses = (a: Box, b: Box) =>
-	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /** The spots a name of a size may take over or under a dot, in the order tried. */
 function spotsOf(dot: Circle, size: { width: number; height: number }, dots: readonly Circle[]) {
@@ -72,7 +68,7 @@ export function lifted(
 			width: 1,
 			height: Math.abs(spot.leader.y2 - spot.leader.y1),
 		};
-		return !room.taken.some((box) => crosses(line, box));
+		return !room.taken.some((box) => overlaps(line, box));
 	});
 	return firstFree(spots, (spot) => spot.box, room);
 }

@@ -2,7 +2,7 @@ import { exactText, type Reading, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, FEW, firstFew, shownOf, summary } from "../describe";
+import { counted, FEW, firstFew, notWholeSaid, shownOf, summary } from "../describe";
 import type { Box, HoverColumn, HoverItem, HoverStop } from "../scene/types";
 import type { Cleaned } from "./flow-data";
 import { type Amount, amountOf, type Graph, type GraphNode, shareIn } from "./flow-graph";
@@ -275,8 +275,7 @@ export function describeFlow(
 		graph.nodes.length > 0 ? shownOf(graph.nodes.length, at.shown, "node") : undefined,
 		counted(cleaned.given, "path"),
 	];
-	if (!at.adds)
-		return summary(opening, ["Its values do not add up to a whole, so no path is drawn"]);
+	if (!at.adds) return summary(opening, [notWholeSaid("path")]);
 	return summary(opening, [
 		starts.length > 0 ? `Starts: ${listed(starts, told)}` : undefined,
 		ends.length > 0 ? `Ends: ${listed(ends, told)}` : undefined,

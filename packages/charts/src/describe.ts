@@ -67,6 +67,27 @@ export function whySaid(why: Unseen, shared = false): string {
 }
 
 /**
+ * A summary's sentence naming what is not drawn for one reason, in the words of `whySaid`, the
+ * first few by `name` and the rest counted ("Below zero: Refunds, −$40"); nothing for none.
+ */
+export const whyListed = <T>(
+	why: Unseen,
+	list: readonly T[],
+	name: (one: T) => string,
+	shared = false,
+) => (list.length === 0 ? undefined : `${whySaid(why, shared)}: ${firstFew(list, name)}`);
+
+/** What Other holds: "Other holds 16 parts: A, B, C, D, and 12 more"; nothing for none. */
+export const otherHolds = (folded: readonly { label: string }[]) =>
+	folded.length === 0
+		? undefined
+		: `Other holds ${counted(folded.length, "part")}: ${firstFew(folded, (one) => one.label)}`;
+
+/** Said of a chart of a whole whose values do not add up: no part or path is drawn. */
+export const notWholeSaid = (what: "part" | "path") =>
+	`Its values do not add up to a whole, so no ${what} is drawn`;
+
+/**
  * What a sized chart draws hollow, said apart from what has no value (which has no dot), in the
  * words its key says them by: the points with no size counted ("Drawn hollow, no MRR: 2
  * points"), and those whose size is below zero, which no area can show, each named with its size

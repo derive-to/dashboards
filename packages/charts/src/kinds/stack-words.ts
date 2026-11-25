@@ -4,7 +4,7 @@ import { keyOf, rankable } from "../data/rows";
 import { type Share, shareAside, shareOf, sharesOfParts } from "../data/shares";
 import type { Measure } from "../data/types";
 import { type AllWords, ENGLISH } from "../data/words";
-import { counted, firstFew, summary, whySaid } from "../describe";
+import { counted, otherHolds, summary, whyListed } from "../describe";
 import { OTHER } from "../scene/paint";
 import type { HoverItem, HoverStop, SceneNode } from "../scene/types";
 import { rowStop } from "./row-chart";
@@ -208,6 +208,9 @@ function highestOf(split: Split, at: Wording): string | undefined {
 		: `Highest: ${top.bar.label} · ${top.cell.column.label}, ${top.cell.written()}`;
 }
 
+/** A thing by its name. */
+const labelOf = (one: { label: string }) => one.label;
+
 /**
  * The values below zero, by row and part with their values, the values missing, and the values
  * of zero, by row and part: in the groups the line under the rows names them in. Where shares
@@ -222,31 +225,20 @@ function unseenSaid(split: Split): (string | undefined)[] {
 		: split.bars.flatMap((bar) => bar.unseen.filter((u) => u.why === "below"));
 	const none = split.bars.flatMap((bar) => bar.unseen.filter((u) => u.why === "none"));
 	const zero = split.bars.flatMap((bar) => bar.zero);
-	const said = (
-		why: "none" | "below" | "zero",
-		list: readonly { label: string; text: string }[],
-	) => {
-		const name = (u: { label: string; text: string }) =>
-			why === "below" ? `${u.label}, ${u.text}` : u.label;
-		const left = why !== "zero" && shared;
-		return list.length === 0 ? undefined : `${whySaid(why, left)}: ${firstFew(list, name)}`;
-	};
-	return [said("below", below), said("none", none), said("zero", zero)];
+	const valued = (u: { label: string; text: string }) => `${u.label}, ${u.text}`;
+	return [
+		whyListed("below", below, valued, shared),
+		whyListed("none", none, labelOf, shared),
+		whyListed("zero", zero, labelOf),
+	];
 }
 
 /** What was folded or left out past the palette, and what is not drawn or not in the shares. */
-function asideOf(split: Split): (string | undefined)[] {
-	const label = (part: { label: string }) => part.label;
-	return [
-		split.folded.length === 0
-			? undefined
-			: `Other holds ${counted(split.folded.length, "part")}: ${firstFew(split.folded, label)}`,
-		split.dropped.length === 0
-			? undefined
-			: `${whySaid("past")}: ${firstFew(split.dropped, label)}`,
-		...unseenSaid(split),
-	];
-}
+const asideOf = (split: Split): (string | undefined)[] => [
+	otherHolds(split.folded),
+	whyListed("past", split.dropped, labelOf),
+	...unseenSaid(split),
+];
 
 /**
  * What a stack says that hangs on no size: the largest row and the largest part with every

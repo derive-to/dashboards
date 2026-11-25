@@ -1,4 +1,4 @@
-import { byText } from "./flow-check";
+import { textOrder } from "../data/rows";
 import type { GraphNode, SizedPath } from "./flow-graph";
 
 // The order of the nodes in each stage, top to bottom, chosen to keep ribbons from crossing: a
@@ -16,7 +16,7 @@ const tie = (a: GraphNode, b: GraphNode) =>
 	Number(a.holds !== undefined) - Number(b.holds !== undefined) ||
 	a.listed - b.listed ||
 	b.size - a.size ||
-	byText(a.key, b.key);
+	textOrder(a.key, b.key);
 
 /** Where each node stands in its stage, as a share of the stage's length: the middle of its place. */
 function placesOf(order: readonly (readonly GraphNode[])[]): Map<string, number> {

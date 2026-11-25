@@ -3,8 +3,8 @@ import { percentText } from "../data/format";
 import { type Kept, once } from "../data/remember";
 import { byKey, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
-import { type AllWords, wordsOf } from "../data/words";
-import { bare, headerNodes } from "../layout/frame";
+import { wordsOf } from "../data/words";
+import { bare, headerNodes, whyBare } from "../layout/frame";
 import { leftOf, unseenOf } from "../marks/more";
 import type { Paint, Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
@@ -61,18 +61,6 @@ export type FlowOptions = Header & {
 /** The keys flowChart takes: any other is refused, with the one it most likely meant. */
 const KEYS = keysOf<FlowOptions>({ ...HEADER, measure: true, slot: true, branches: true });
 
-/**
- * Why a flow draws nothing, said where it would be: it was given no links, a measure that does
- * not add up, no value, or none above zero; or it has paths and no room for them.
- */
-function whyBare(data: Cleaned, at: { adds: boolean; words: AllWords }): string {
-	const { words } = at;
-	if (data.given === 0) return words.noRows;
-	if (!at.adds) return words.notWhole;
-	if (data.missing === data.given) return words.everyMissing;
-	return data.paths.length === 0 ? words.noneAbove : words.noRoom;
-}
-
 /** Each flow as read and made a graph, while it holds what it held (`once`, by the flow as checked): a resize reads it no more. */
 const READ: Kept<Checked<FlowData>, { data: Cleaned; graph: Graph }> = new WeakMap();
 
@@ -105,7 +93,13 @@ export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scen
 	const fits = at !== undefined;
 	const shown = fits ? graph.nodes.length - at.layout.folded.length : 0;
 	const summary = describeFlow({ cleaned: data, graph }, { measure, percent, shown, adds });
-	if (!fits) return bare(env, options, summary, whyBare(data, { adds, ...rule }));
+	const has = {
+		rows: data.given > 0,
+		whole: adds,
+		values: data.missing < data.given,
+		above: data.paths.length > 0,
+	};
+	if (!fits) return bare(env, options, summary, whyBare(has, rule.words));
 	return drawn(graph, { at, options, summary });
 }
 

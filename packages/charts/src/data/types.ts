@@ -159,6 +159,16 @@ export type Env = {
  */
 export type Unseen = "none" | "below" | "zero" | "small" | "paths" | "past";
 
+/** Why a value given has no mark of its own: it has no value, it is below zero, or it is zero. */
+export type NoMark = Extract<Unseen, "none" | "below" | "zero">;
+
+/** Why a value has no mark (`NoMark`); nothing for one above zero. */
+export function whyNoMark(value: Value): NoMark | undefined {
+	if (value === null) return "none";
+	if (value < 0) return "below";
+	return value === 0 ? "zero" : undefined;
+}
+
 /** What a chart says of itself, drawn inside it so a saved picture stands alone. */
 export type Header = { title?: string; subtitle?: string; source?: string };
 

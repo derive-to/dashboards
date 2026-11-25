@@ -13,11 +13,11 @@ import {
 	type Series,
 	type SeriesSlots,
 	seriesSlots,
+	splitSlot,
 	toSeries,
 } from "@derive-to/dashboards-react";
 import { chartValue, rowsBy } from "./answer-cells";
 import { type Answer, checkRead, fieldsOf, type RowAt, type Shape, shapeOf } from "./answer-check";
-import { slotOf } from "./answer-slots";
 import { exactSum } from "./exact-sum";
 import { barRowsOf, measureOf } from "./from-answer";
 
@@ -152,9 +152,7 @@ function slotted(
 ): BarRow[] {
 	const { column } = at;
 	if (column === undefined) return [...rows];
-	return rows.map((row, i) =>
-		row.other === true ? row : { ...row, ...slotOf(at.slots, { column, cell: at.xAt(i) }) },
-	);
+	return rows.map((row, i) => ({ ...row, ...splitSlot(at.slots, [column], [at.xAt(i)]) }));
 }
 
 /**
@@ -181,7 +179,7 @@ export function answerRows({ answer: given, slots, value: id, ...format }: RowsO
 		return {
 			rows: [],
 			measure: measureOf(value, format),
-			rowAt: rowsBy(new Map(), "stop"),
+			rowAt: rowsBy(new Map()),
 			unused,
 		};
 	const bars = barRowsOf(drawn, { answer, format, series: drew.series });

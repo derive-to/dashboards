@@ -1,8 +1,8 @@
 import { type Reading, readingOf } from "../data/digits";
 import { most } from "../data/range";
+import { textOrder } from "../data/rows";
 import { type Share, shareOf } from "../data/shares";
 import { addUp } from "../data/sum";
-import { byText } from "./flow-check";
 import type { Cleaned, FlowNode, FlowTone, Path, Unseen } from "./flow-data";
 
 // A flow as a graph of stages: each node's stage is its longest path from a node nothing flows
@@ -145,7 +145,7 @@ export function graphOf(data: Cleaned, named: readonly FlowNode[] = []): Graph {
 		0,
 	);
 	const paths = data.paths.map((path) => ({ ...path, size: path.value / largest }));
-	const keys = [...new Set(paths.flatMap((path) => [path.from, path.to]))].toSorted(byText);
+	const keys = [...new Set(paths.flatMap((path) => [path.from, path.to]))].toSorted(textOrder);
 	const stage = stagesOf(keys, paths);
 	const flows = flowsOf(paths);
 	const listed = new Map(named.map((node, i) => [node.key, { node, i }]));

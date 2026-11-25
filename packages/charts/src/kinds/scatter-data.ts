@@ -1,5 +1,6 @@
 import { quantile } from "d3-array";
 import { drawable } from "../data/clean";
+import { tintOf } from "../data/fold";
 import { keyOf, type Named } from "../data/rows";
 import type { Tint, Value, ValueIn } from "../data/types";
 import { largestSize, sizedRadii } from "../scale/sized";
@@ -72,11 +73,7 @@ export function groupsOf(points: readonly Placed[]): (Tint & { name: string })[]
 	const names = [...new Set(points.flatMap((p) => (p.group === undefined ? [] : [p.group])))];
 	return names.map((name) => {
 		const asks = points.find((p) => p.group === name && tinted(p));
-		return {
-			name,
-			...(asks?.color === undefined ? {} : { color: asks.color }),
-			...(asks?.slot === undefined ? {} : { slot: asks.slot }),
-		};
+		return { name, ...(asks === undefined ? {} : tintOf(asks)) };
 	});
 }
 

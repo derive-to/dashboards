@@ -1,5 +1,6 @@
 import { said } from "../data/format";
 import type { Env, Header } from "../data/types";
+import type { AllWords } from "../data/words";
 import type { Box, Scene, SceneNode } from "../scene/types";
 import { fitsWhole, fitted } from "../text/measure";
 import { LINE, SPACE, TEXT } from "../theme";
@@ -77,6 +78,21 @@ export function bare(env: Env, header: Header, summary: string, reason?: string)
 		summary,
 		nodes: [...headerNodes(env, header), ...reasonNodes(reason, box, env)],
 	};
+}
+
+/**
+ * Why a chart draws nothing (`bare`'s reason), in the order every kind asks it: it was given no
+ * rows, its values make no whole, every value is missing, none is above zero; else it has
+ * something to draw and no room for it. A kind leaves out what it does not ask.
+ */
+export function whyBare(
+	has: { rows: boolean; whole?: boolean; values?: boolean; above?: boolean },
+	words: AllWords,
+): string {
+	if (!has.rows) return words.noRows;
+	if (has.whole === false) return words.notWhole;
+	if (has.values === false) return words.everyMissing;
+	return has.above === false ? words.noneAbove : words.noRoom;
 }
 
 /**

@@ -1,12 +1,12 @@
 import { exactText } from "../data/digits";
 import type { Percent } from "../data/format";
-import type { Env, Measure, Unseen as Reason } from "../data/types";
+import type { Env, Measure, NoMark } from "../data/types";
 import type { AllWords } from "../data/words";
-import { firstFew, whySaid } from "../describe";
+import { whyListed } from "../describe";
 import { type UnseenThing, unseenLine, unseenLines } from "../marks/more";
 import { lazyRow } from "../scene/lazy";
 import type { SceneNode, UnseenRow } from "../scene/types";
-import type { Unseen, Why } from "./flow-data";
+import type { Unseen } from "./flow-data";
 import type { Graph } from "./flow-graph";
 
 // The links a flow does not draw, and the nodes the host names that no link has, named wherever
@@ -30,15 +30,12 @@ const writtenOf = (one: Unseen, measure: Measure) =>
 /** What the line under the plot and the table name the links not drawn with. */
 type Naming = { graph: Graph; words: AllWords };
 
-/** How a link's reason not to be drawn is named in every kind: a missing value is one with none. */
-const WHY: Record<Why, Reason> = { missing: "none", below: "below", zero: "zero" };
-
 /** The links and nodes not drawn, each by why, as the line under the plot names them. */
 function footThings(at: Naming): UnseenThing[] {
 	const links = at.graph.unseen.map((one) => ({
 		key: one.key,
 		label: titleOf(one, at),
-		why: WHY[one.why],
+		why: one.why,
 	}));
 	const nodes = at.graph.unlinked.map((node) => ({
 		key: node.key,
@@ -80,7 +77,7 @@ export function unseenRows(at: Naming & { measure: Measure; percent: Percent }):
 	const links = at.graph.unseen.map((one) =>
 		lazyRow({ key: one.key, title: titleOf(one, at) }, () => {
 			const value = writtenOf(one, at.measure);
-			const why = { missing: words.unvalued, below: words.belowZero, zero: at.percent(0) }[one.why];
+			const why = { none: words.unvalued, below: words.belowZero, zero: at.percent(0) }[one.why];
 			return [
 				...(value === undefined ? [] : [{ key: "value", value }]),
 				{ key: "share", value: why },
@@ -111,19 +108,13 @@ export function unseenKeys(graph: Graph): string[] {
  */
 export function unseenSaid(graph: Graph, measure: Measure): (string | undefined)[] {
 	const name = (one: Unseen) => `${graph.nameOf(one.from)} to ${graph.nameOf(one.to)}`;
-	const said = (opening: string, why: Why, each = name) => {
-		const list = graph.unseen.filter((one) => one.why === why);
-		return list.length === 0 ? undefined : `${opening}: ${firstFew(list, each)}`;
-	};
+	const why = (reason: NoMark) => graph.unseen.filter((one) => one.why === reason);
 	const valued = (one: Unseen) =>
 		[name(one), writtenOf(one, measure)].filter((part) => part !== undefined).join(", ");
-	const { unlinked } = graph;
 	return [
-		said(whySaid("none"), "missing"),
-		said(whySaid("below"), "below", valued),
-		said(whySaid("zero"), "zero"),
-		unlinked.length === 0
-			? undefined
-			: `${whySaid("paths")}: ${firstFew(unlinked, (node) => node.label)}`,
+		whyListed("none", why("none"), name),
+		whyListed("below", why("below"), valued),
+		whyListed("zero", why("zero"), name),
+		whyListed("paths", graph.unlinked, (node) => node.label),
 	];
 }

@@ -1,4 +1,5 @@
 import { exactText, readingOf } from "../data/digits";
+import { otherNamed } from "../data/fold";
 import { keyOf, OTHER_KEY } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Env, Header, Measure } from "../data/types";
@@ -6,9 +7,9 @@ import type { AllWords } from "../data/words";
 import { contentBox, roomy } from "../layout/frame";
 import { MORE_ROOM, unseenLines } from "../marks/more";
 import type { Box } from "../scene/types";
-import { isolated } from "../text/bidi";
 import { LINE, MARK } from "../theme";
-import { notDrawn, type Part, type Parted, textOf, undrawable } from "./treemap-data";
+import { partText } from "./parts-data";
+import { notDrawn, type Part, type Parted, undrawable } from "./treemap-data";
 import { squarify } from "./treemap-squarify";
 
 // Where a treemap's cells go. The parts are laid out largest first by the squarified layout, in
@@ -200,16 +201,16 @@ const ownCell = (part: Part, at: { box: Box; measure: Measure }): Cell => ({
 	label: part.label,
 	value: part.value,
 	share: part.share,
-	text: textOf(part, part.value, at.measure),
+	text: partText(part, part.value, at.measure),
 	box: inset(at.box),
 	other: false,
 	held: [],
 });
 
 /**
- * The Other cell, holding the rest, in its box. Named by the host's first Other when it gave
- * one ("Other", "Other +3" with the parts it took), its key that row's; else by the chart's own
- * word, saying how many it holds where that fits ("Other (16)"), keyed as no row is.
+ * The Other cell, holding the rest, in its box. Named and keyed by the host's first Other when
+ * it gave one (`otherNamed`); else by the chart's own word, saying how many it holds where that
+ * fits ("Other (16)"), keyed as no row is.
  */
 function otherCell(rest: readonly Part[], at: { box: Box; laid: Laid; rule: TreemapRule }): Cell {
 	const { measure, words } = at.rule;
@@ -223,12 +224,8 @@ function otherCell(rest: readonly Part[], at: { box: Box; laid: Laid; rule: Tree
 	const text = exactText(value, sum.digits, measure);
 	if (host === undefined)
 		return { ...named, key: OTHER_KEY, label: words.other, text, long: words.holds(held.length) };
-	return {
-		...named,
-		key: keyOf(host),
-		label: held.length === 0 ? host.label : words.otherPlus(isolated(host.label), held.length),
-		text: held.length === 0 ? textOf(host, value, measure) : text,
-	};
+	const { key, label } = otherNamed(host, held.length, words);
+	return { ...named, key, label, text: held.length === 0 ? partText(host, value, measure) : text };
 }
 
 /**

@@ -311,6 +311,23 @@ export function knownKeys(given: unknown, known: readonly string[]): void {
 	if (typeof given === "object" && given !== null) refuseUnknown(given, "options", known);
 }
 
+/**
+ * Refuses a focus key that names nothing given, with the keys there are (the first `most`, then
+ * how many more): a misspelt key would grey every mark and say nothing of it.
+ */
+export function refuseUnknownKeys(
+	focus: readonly string[] | undefined,
+	known: { keys: ReadonlySet<string>; what: string; most?: number },
+): void {
+	const unknown = (focus ?? []).findIndex((key) => !known.keys.has(key));
+	if (unknown < 0) return;
+	const { keys } = known;
+	const most = known.most ?? keys.size;
+	const some = [...keys].slice(0, most).join(", ");
+	const more = keys.size > most ? `, and ${String(keys.size - most)} more` : "";
+	throw new ChartInputError(`focus[${String(unknown)}]`, `Expected ${known.what}: ${some}${more}.`);
+}
+
 /** Whether data checked was given at all: a stat may be given no course. */
 export const isGiven = <T>(checked: Checked<T | undefined>): checked is Checked<T> =>
 	checked.data !== undefined;

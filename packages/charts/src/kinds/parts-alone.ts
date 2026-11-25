@@ -8,7 +8,7 @@ import { leastShare, rowsAlone } from "./parts-layout";
 import { tableNodes } from "./parts-marks";
 import { rowsSaid } from "./parts-table";
 import { wholeOf } from "./parts-whole";
-import { columnsOf, unseenRows } from "./parts-words";
+import { columnsOf, labelOfShare, unseenRows } from "./parts-words";
 
 // Parts none of which has a length (each missing, zero or below zero), named in rows with why,
 // as a parts chart names them when it has no bar. Any chart of a whole draws them so: a treemap
@@ -36,7 +36,7 @@ export function partsUnseen(
 	return {
 		plot: layout.plot,
 		nodes: tableNodes({ ...says, layout, whole, paints: new Map(), env }),
-		columns: columnsOf(whole, says),
-		unseen: unseenRows(whole, says),
+		columns: columnsOf(at.measure, labelOfShare(whole, says.words)),
+		unseen: unseenRows(whole.unseen, says, whole.slices.length > 0),
 	};
 }

@@ -3,11 +3,11 @@ import type { Reading } from "../data/digits";
 import { said } from "../data/format";
 import { byKey, type Named, refuseTwins } from "../data/rows";
 import { type SharesOf, sharesOfParts } from "../data/shares";
-import type { Measure, Toned, Value, ValueIn } from "../data/types";
+import type { Measure, NoMark, Toned, Value, ValueIn } from "../data/types";
 
-// The parts of a whole as a parts chart takes them: what a part is, cleaned; what the whole
-// they make is drawn as (its segments, and the parts with none). Its words are the shared table's.
-// How the whole is worked out from the parts is `parts-whole.ts`.
+// The parts of a whole as a parts chart and a treemap take them: what a part is, cleaned; what
+// the whole they make is drawn as in a parts chart (its segments, and the parts with none). Its
+// words are the shared table's. How the whole is worked out from the parts is `parts-whole.ts`.
 
 /** A part of a whole as a host gives it, or as cleaned: its value a number, decimal text, or null. */
 export type PartRow<V extends ValueIn = Value> = Named &
@@ -23,11 +23,8 @@ export type Part = PartRow & { digits?: string | undefined };
 /** How parts are ordered along the bar: as given (the default), or by value, largest first. */
 export type PartSort = "given" | "value";
 
-/** Why a part given has no segment: it has no value, it is below zero, or it is zero. */
-export type Unseen = "none" | "below" | "zero";
-
-/** A part not drawn as a segment, and why. */
-export type UnseenPart = { part: PartRow; why: Unseen };
+/** A part with no mark, and why: in a treemap, also a part too small to draw beside the others. */
+export type UnseenPart = { part: PartRow; why: NoMark | "small" };
 
 /**
  * A segment of the bar: one part, or Other holding the parts folded into it. Its value is read

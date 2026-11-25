@@ -4,16 +4,18 @@ import { type Kept, once } from "../data/remember";
 import { keyOf } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
-import { bare, headerNodes, roomy as plotFits } from "../layout/frame";
+import { bare, headerNodes, roomy as plotFits, whyBare } from "../layout/frame";
 import { leftOf, leftOut, unseenOf } from "../marks/more";
 import { deepestOn } from "../marks/shade";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { partsUnseen } from "./parts-alone";
-import { cleaned, type TreemapRow as Given, notDrawn, type Parted, partedOf } from "./treemap-data";
+import { cleaned, type PartRow } from "./parts-data";
+import { columnsOf, unseenRows } from "./parts-words";
+import { notDrawn, type Parted, partedOf, unseenParts } from "./treemap-data";
 import { layoutOf, type TreemapLayout } from "./treemap-layout";
 import { cellNodes, footNodes, type TreemapAt } from "./treemap-marks";
-import { columnsOf, describeTreemap, shareLabelOf, stopOf, unseenRows } from "./treemap-words";
+import { describeTreemap, shareLabelOf, stopOf } from "./treemap-words";
 
 // A treemap: the parts of one whole, each a cell whose area is its share of the total, so a
 // reader sees what makes up the whole and which few parts are most of it. Cells are laid out
@@ -33,7 +35,7 @@ import { columnsOf, describeTreemap, shareLabelOf, stopOf, unseenRows } from "./
 // too small to draw.
 
 /** A row of a treemap as a host gives it: its value a number, decimal text, or null. */
-export type TreemapRow<V extends ValueIn = ValueIn> = Given<V>;
+export type TreemapRow<V extends ValueIn = ValueIn> = Omit<PartRow<V>, "slot" | "color">;
 
 export type TreemapOptions = Header & {
 	measure: Measure;
@@ -73,10 +75,9 @@ export function treemapChart(
 	const roomy = adds && layout.drawn && plotFits(layout.plot);
 	const said = saidOf(data, { layout, roomy, adds, words, env, measure });
 	const { summary } = said;
-	if (data.rows.length === 0) return bare(env, options, summary, words.noRows);
-	if (!adds) return bare(env, options, summary, words.notWhole);
-	if (!layout.drawn) return namedRows(data, { options, summary, env });
-	if (!roomy) return bare(env, options, summary, words.noRoom);
+	const rows = data.rows.length > 0;
+	if (rows && adds && !layout.drawn) return namedRows(data, { options, summary, env });
+	if (!roomy) return bare(env, options, summary, whyBare({ rows, whole: adds }, words));
 	const own = seriesPaint(options.slot ?? 0);
 	const at: TreemapAt = {
 		layout,
@@ -152,7 +153,7 @@ function namedRows(
 /** A treemap's cells drawn, the line under them, and what a pointer and a screen reader find. */
 function drawn(
 	data: Parted,
-	given: { at: TreemapAt; options: TreemapOptions; summary: string; shown: readonly Given[] },
+	given: { at: TreemapAt; options: TreemapOptions; summary: string; shown: readonly PartRow[] },
 ): Scene {
 	const { at, options } = given;
 	const { layout, env } = at;
@@ -171,7 +172,8 @@ function drawn(
 			snap: "nearest",
 			stops: layout.cells.map((cell) => stopOf(cell, at)),
 			columns: columnsOf(at.measure, at.share),
-			...unseenOf(unseenRows(data, { ...at, small: layout.small })),
+			// A treemap with cells writes shares.
+			...unseenOf(unseenRows(unseenParts(data, layout.small), at, true)),
 		},
 	};
 }

@@ -480,6 +480,8 @@ Helpers for that, all from `derive-dashboards/react`:
   Undefined for a cell that is no number. Use it to add cells up without a float.
 - `valueColumns(answer.columns)` is the values `toSeries` draws, in order: the calcs when there
   are any (what the widget was built to see), else the measures. A split draws the first.
+  `isValue(column)` says whether a column is a value (a measure or a calc) rather than a field
+  the rows are grouped by.
 - `toSeries(answer).xAt(point)` is a point's raw x cell (what the point is of, however it
   reads), and `.isOther(point)` says whether the point is the values a limit folded together,
   to draw it grey and last.
@@ -539,7 +541,7 @@ Four things a renderer reads and never works out:
   pair of values, and series that are measures go by position. A value of a field your chart
   colours that is no series (a category of your own chart) asks the book as a split of that
   field does, so it wears the colour the split's series wears:
-  `slots.of({ by: [column], key: splitKey([cell]), cells: [cell] })`. `chartColors(series, size)`
+  `splitSlot(slots, [column], [cell])` (no slot for Other). `chartColors(series, size)`
   turns the slots of one chart into palette colours: two series of a chart share a colour
   only when it has more series than the palette has colours. The price of that: once a page
   has drawn more values of a field than the palette has colours, two values whose slots are a
@@ -1585,15 +1587,16 @@ chart that draws nothing writes where it would be (`noRows`, `everyMissing`, `no
 `tooSmall`, `unshown` ("not shown", beside the value of a part a stack of a rate leaves
 out past the palette), a flow's `atLeast` ("at
 least 1,300", a node that a link with no value enters or leaves), `unvalued` (said of a link, or a
-swarm's point, with no value in its table; also what `<Chart>`'s live region says of a value a stop's row lacks,
+swarm's point, with no value in its table, and of a part with no value in a parts bar's rows when no
+share is written; also what `<Chart>`'s live region says of a value a stop's row lacks,
 "Paused no value", when it is given no `noValue`), `pathless` (its listed nodes no link has),
 `outcome` ("worse outcome", "after a worse outcome", beside a flow's node in an outcome's colour
 in its tooltip and table), a swarm's
 `dotArea` ("Dot area: MRR", its key in words), `noSize` ("no MRR", after its key's ring),
 `ringNoSize` ("Ring: no MRR", the ring in words), `sizeBelow` ("MRR below zero", after its ring
-when a size is below zero) and `ringSizeBelow` ("Ring: MRR below zero"), and three
+when a size is below zero) and `ringSizeBelow` ("Ring: MRR below zero"), and two
 groups: `flow`
-(`link`, `ofAll`, `ofSource`), `parts` (`noValue`) and `swarm` (`median`, `dashed`,
+(`link`, `ofAll`, `ofSource`) and `swarm` (`median`, `dashed`,
 `ungrouped`, `group`, `noValue`, `unit`, `perDot`, `perDotShort`, `fewer`, `handful`). Each is optional in a
 table written before them. The summaries stay English.
 

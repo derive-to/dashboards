@@ -1,9 +1,8 @@
-import { foldedOf, pastPalette } from "../data/fold";
-import { isOther, keyOf, keyOrder, OTHER_KEY, otherLast } from "../data/rows";
+import { foldedOf, otherNamed, pastPalette, tintOf } from "../data/fold";
+import { isOther, keyOf, keyOrder, otherLast } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Toned } from "../data/types";
 import type { AllWords } from "../data/words";
-import { isolated } from "../text/bidi";
 import type { StackData, StackPart } from "./stack-data";
 
 // Which parts a stack draws apart and which it folds. Each part takes a palette place, the same
@@ -51,43 +50,24 @@ function pastOf(data: StackData, own: readonly number[], at: { adds: boolean; ot
 const columnOf = (part: StackPart, i: number): Column => ({
 	key: keyOf(part),
 	label: part.label,
-	tint: {
-		...(part.slot === undefined ? {} : { slot: part.slot }),
-		...(part.color === undefined ? {} : { color: part.color }),
-		...(part.other === true ? { other: true } : {}),
-	},
+	tint: { ...tintOf(part), ...(part.other === true ? { other: true } : {}) },
 	other: part.other === true,
 	from: [i],
 	holds: [],
 });
 
 /**
- * Other's column: the host's first Other with the parts folded into it, named for how many it
- * holds. Its key is the host's Other's, else the one key of an Other the chart makes, so it does
- * not grow with what it holds: `scene.left` lists every part it holds.
+ * Other's column: the host's first Other with the parts folded into it, named and keyed as
+ * `otherNamed` says: `scene.left` lists every part it holds.
  */
 function otherOf(
 	parts: readonly StackPart[],
 	at: { from: readonly number[]; host: number | undefined; folded: readonly number[] },
 	words: AllWords,
 ): Column {
-	// The host's first Other names it; with none, it is named for how many it holds.
 	const first = at.host === undefined ? undefined : parts[at.host];
 	const holds = at.folded.flatMap((p) => parts[p] ?? []);
-	const label =
-		first === undefined
-			? words.holds(holds.length)
-			: holds.length === 0
-				? first.label
-				: words.otherPlus(isolated(first.label), holds.length);
-	return {
-		key: first === undefined ? OTHER_KEY : keyOf(first),
-		label,
-		tint: { other: true, ...(first?.color === undefined ? {} : { color: first.color }) },
-		other: true,
-		from: at.from,
-		holds,
-	};
+	return { ...otherNamed(first, holds.length, words), other: true, from: at.from, holds };
 }
 
 /** The parts as drawn, the parts folded into Other, and the parts left out. */

@@ -64,11 +64,13 @@ export function selectOf(
 	};
 }
 
-/** Wording for marks and tooltips. Hosts can translate notes about partial and merged periods. */
+/**
+ * Wording for marks and tooltips: the charts' English, with the dashboards' own words where they
+ * have them. Hosts can translate notes about partial and merged periods.
+ */
 export const chartWords = (messages: Messages): Words => ({
+	...ENGLISH,
 	soFar: messages.soFar,
-	before: ENGLISH.before,
-	versus: ENGLISH.versus,
 	partial: messages.chartPartial ?? ENGLISH.partial,
 	averaged: messages.chartAveraged ?? ENGLISH.averaged,
 	merged: messages.chartMerged ?? ENGLISH.merged,
@@ -77,47 +79,7 @@ export const chartWords = (messages: Messages): Words => ({
 	// in the dashboards' own words, the first few by name and the rest counted.
 	notShown: (named, more) =>
 		messages.notDrawn([...named, ...(more > 0 ? [messages.moreRows(more)] : [])]),
-	notDrawn: ENGLISH.notDrawn,
 	funnel: messages.chartFunnel ?? ENGLISH.funnel,
-	waterfall: ENGLISH.waterfall,
-	histogram: ENGLISH.histogram,
-	// The words of the charts of a whole, of a flow and of a swarm, which no tile draws yet: English.
-	other: ENGLISH.other,
-	holds: ENGLISH.holds,
-	share: ENGLISH.share,
-	otherPlus: ENGLISH.otherPlus,
-	belowZero: ENGLISH.belowZero,
-	total: ENGLISH.total,
-	noRows: ENGLISH.noRows,
-	everyMissing: ENGLISH.everyMissing,
-	noneAbove: ENGLISH.noneAbove,
-	notWhole: ENGLISH.notWhole,
-	noRoom: ENGLISH.noRoom,
-	shareOfValued: ENGLISH.shareOfValued,
-	ofValued: ENGLISH.ofValued,
-	shareOfAbove: ENGLISH.shareOfAbove,
-	ofAbove: ENGLISH.ofAbove,
-	unshared: ENGLISH.unshared,
-	notInShares: ENGLISH.notInShares,
-	belowZeros: ENGLISH.belowZeros,
-	zeros: ENGLISH.zeros,
-	tooSmalls: ENGLISH.tooSmalls,
-	tooSmall: ENGLISH.tooSmall,
-	unshown: ENGLISH.unshown,
-	atLeast: ENGLISH.atLeast,
-	noValues: ENGLISH.noValues,
-	unvalued: ENGLISH.unvalued,
-	noPaths: ENGLISH.noPaths,
-	pathless: ENGLISH.pathless,
-	outcome: ENGLISH.outcome,
-	dotArea: ENGLISH.dotArea,
-	noSize: ENGLISH.noSize,
-	ringNoSize: ENGLISH.ringNoSize,
-	sizeBelow: ENGLISH.sizeBelow,
-	ringSizeBelow: ENGLISH.ringSizeBelow,
-	flow: ENGLISH.flow,
-	parts: ENGLISH.parts,
-	swarm: ENGLISH.swarm,
 });
 
 /**

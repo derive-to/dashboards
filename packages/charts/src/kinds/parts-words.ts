@@ -2,12 +2,19 @@ import { exactText } from "../data/digits";
 import { topAsWritten } from "../data/format";
 import { keyOf, rankable } from "../data/rows";
 import { shareLabel } from "../data/shares";
-import type { Unseen } from "../data/types";
+import type { Measure, Unseen } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, firstFew, summary, whySaid } from "../describe";
+import { counted, firstFew, notWholeSaid, otherHolds, summary, whyListed } from "../describe";
 import { lazyRow } from "../scene/lazy";
 import type { HoverColumn, HoverStop, UnseenRow } from "../scene/types";
-import { type PartRow, partText, type Slice, type Whole, wholeShares } from "./parts-data";
+import {
+	type PartRow,
+	partText,
+	type Slice,
+	type UnseenPart,
+	type Whole,
+	wholeShares,
+} from "./parts-data";
 import { bandOf, type Segment } from "./parts-layout";
 import { colorOf, type PartsAt } from "./parts-marks";
 import { type Says, wordsOf } from "./parts-table";
@@ -31,24 +38,30 @@ function heldOf(slice: Slice, at: Pick<Says, "measure" | "words">): string | und
  * What a share is labelled in a tooltip and the table: of the total, or, when the shares leave
  * out a part with no value or one below zero, of the parts with a value or above zero.
  */
-const labelOfShare = (whole: Whole, words: AllWords) => shareLabel(wholeShares(whole), words);
+export const labelOfShare = (whole: Whole, words: AllWords) =>
+	shareLabel(wholeShares(whole), words);
 
-/** The columns of a parts chart's table: each part's value and its share. */
-export const columnsOf = (whole: Whole, at: Pick<Says, "measure" | "words">): HoverColumn[] => [
-	{ key: "value", label: at.measure.label },
-	{ key: "share", label: labelOfShare(whole, at.words) },
+/** The columns of a whole's table, a parts chart's or a treemap's: each part's value and share. */
+export const columnsOf = (measure: Measure, share: string): HoverColumn[] => [
+	{ key: "value", label: measure.label },
+	{ key: "share", label: share },
 ];
 
 /**
- * The parts with no segment as rows of the table, after the segments, in the order given: each
+ * The parts with no mark as rows of the table, after the marks' rows, in the order given: each
  * with its value where it has one, and why it has none where its share would be, as the rows
- * under the bar write them, written when the row is first read (`lazyRow`).
+ * under a parts chart's bar write them (`shared` when some part has a share), written when the
+ * row is first read (`lazyRow`).
  */
-export function unseenRows(whole: Whole, says: Says): UnseenRow[] {
+export function unseenRows(
+	unseen: readonly UnseenPart[],
+	says: Says,
+	shared: boolean,
+): UnseenRow[] {
 	const item = (key: string, value: string) => (value === "" ? [] : [{ key, value }]);
-	return whole.unseen.map((unseen) =>
-		lazyRow({ key: keyOf(unseen.part), title: unseen.part.label }, () => {
-			const words = wordsOf({ unseen }, says, whole.slices.length > 0);
+	return unseen.map((one) =>
+		lazyRow({ key: keyOf(one.part), title: one.part.label }, () => {
+			const words = wordsOf({ unseen: one }, says, shared);
 			return [...item("value", words.value.text), ...item("share", words.share.text)];
 		}),
 	);
@@ -111,42 +124,9 @@ const splitOf = (whole: Whole) =>
 		? undefined
 		: `Parts: ${whole.slices.map((slice) => sliceSaid(slice)).join("; ")}`;
 
-/** What Other holds: "Other holds 16 parts: A, B, C, D, and 12 more". */
-const foldedOf = (whole: Whole) =>
-	whole.folded.length === 0
-		? undefined
-		: `Other holds ${counted(whole.folded.length, "part")}: ${firstFew(whole.folded, labelOf)}`;
-
 /** The parts given with no segment for one reason. */
 const unseenFor = (whole: Whole, why: Unseen) =>
 	whole.unseen.filter((u) => u.why === why).map((u) => u.part);
-
-/**
- * The parts below zero, which have no length in a whole and are not drawn, with their values;
- * where shares are written, said to be left out of them, as they are.
- */
-function belowOf(whole: Whole, at: Wording): string | undefined {
-	const below = unseenFor(whole, "below");
-	const said = (part: PartRow) => `${part.label}, ${partText(part, part.value ?? 0, at.measure)}`;
-	const head = whySaid("below", whole.slices.length > 0);
-	return below.length === 0 ? undefined : `${head}: ${firstFew(below, said)}`;
-}
-
-/**
- * The parts with no value, by name: a missing value is not zero, so it is named as missing, and
- * the shares, which are of the parts with a value, are said to leave it out.
- */
-function missingOf(whole: Whole): string | undefined {
-	const none = unseenFor(whole, "none");
-	const head = whySaid("none", whole.slices.length > 0);
-	return none.length === 0 ? undefined : `${head}: ${firstFew(none, labelOf)}`;
-}
-
-/** The parts of zero, which have no length. */
-function zeroOf(whole: Whole): string | undefined {
-	const zero = unseenFor(whole, "zero");
-	return zero.length === 0 ? undefined : `${whySaid("zero")}: ${firstFew(zero, labelOf)}`;
-}
 
 /** The total, when every part given has a value of zero or more. */
 const totalOf = (whole: Whole, at: Wording) =>
@@ -156,21 +136,24 @@ const totalOf = (whole: Whole, at: Wording) =>
 
 /**
  * The chart in words: what it is of and how many parts, the total, the largest part, every
- * part with its value and share, what Other holds, and what is not drawn and why. A measure
- * whose values do not add up has no parts to speak of, and says so.
+ * part with its value and share, what Other holds, and what is not drawn and why: below zero
+ * with its value, zero, and no value. Where shares are written, a part below zero or with no
+ * value is said to be left out of them. A measure whose values do not add up has no parts to
+ * speak of, and says so.
  */
 export function describeParts(parts: readonly PartRow[], at: Wording & { whole: Whole }): string {
 	const opening = [`Parts of ${at.measure.label}`, counted(parts.length, "part")];
-	if (!at.adds)
-		return summary(opening, ["Its values do not add up to a whole, so no part is drawn"]);
+	if (!at.adds) return summary(opening, [notWholeSaid("part")]);
 	const { whole } = at;
+	const shared = whole.slices.length > 0;
+	const valued = (part: PartRow) => `${part.label}, ${partText(part, part.value ?? 0, at.measure)}`;
 	return summary(opening, [
 		totalOf(whole, at),
 		largestOf(whole, at),
 		splitOf(whole),
-		foldedOf(whole),
-		belowOf(whole, at),
-		zeroOf(whole),
-		missingOf(whole),
+		otherHolds(whole.folded),
+		whyListed("below", unseenFor(whole, "below"), valued, shared),
+		whyListed("zero", unseenFor(whole, "zero"), labelOf),
+		whyListed("none", unseenFor(whole, "none"), labelOf, shared),
 	]);
 }

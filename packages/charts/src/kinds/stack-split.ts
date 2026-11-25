@@ -2,7 +2,7 @@ import { digitsSum, exactText, type Reading, readingOf } from "../data/digits";
 import { most } from "../data/range";
 import { keyOf, keyOrder, pairKey, ranked } from "../data/rows";
 import { addUp } from "../data/sum";
-import type { Measure, Value } from "../data/types";
+import { type Measure, type NoMark, type Value, whyNoMark } from "../data/types";
 import type { AllWords } from "../data/words";
 import { type Grid, type StackPart, type StackRow, type StackSort, valueText } from "./stack-data";
 import { type Column, columnsOf } from "./stack-fold";
@@ -23,7 +23,7 @@ export type { Column } from "./stack-fold";
 export type Cell = Omit<Reading, "value"> & { column: Column; value: Value; written: () => string };
 
 /** A value given that has no mark, or none in the shares, by why: missing, below zero, or zero. Named "Row · Part". */
-type Unseen = { key: string; label: string; why: "none" | "below" | "zero"; text: string };
+type Unseen = { key: string; label: string; why: NoMark; text: string };
 
 /**
  * A row's value for a part left out past the palette (a measure that does not add up has no
@@ -111,14 +111,11 @@ function unseenOf(data: Grid, at: { row: number; parts: readonly number[]; rule:
 	return at.parts.flatMap((p): Unseen[] => {
 		const part = data.parts[p];
 		const value = data.values[row]?.[p] ?? null;
-		if (part === undefined || (value !== null && value > 0)) return [];
-		const named = {
-			key: pairKey(keyOf(part), keyOf(given)),
-			label: `${given.label} · ${part.label}`,
-		};
-		if (value === null) return [{ ...named, why: "none", text: "" }];
-		const text = valueText(data, { row, part: p, value }, rule.measure);
-		return [{ ...named, why: value === 0 ? "zero" : "below", text }];
+		const why = whyNoMark(value);
+		if (part === undefined || why === undefined) return [];
+		const key = pairKey(keyOf(part), keyOf(given));
+		const text = value === null ? "" : valueText(data, { row, part: p, value }, rule.measure);
+		return [{ key, label: `${given.label} · ${part.label}`, why, text }];
 	});
 }
 

@@ -1,28 +1,16 @@
-import { digitsOf, drawable, writtenOf } from "../data/clean";
-import { said } from "../data/format";
-import { byKey, isOther, keyOf, keyOrder, type Named, ranked, refuseTwins } from "../data/rows";
+import { isOther, keyOf, keyOrder, ranked } from "../data/rows";
 import { type Share, type SharesOf, shareOf, sharesOfParts } from "../data/shares";
 import { tailSums } from "../data/sum";
-import type { Measure, Toned, Unseen, Value, ValueIn } from "../data/types";
+import { type Unseen, whyNoMark } from "../data/types";
 import type { UnseenThing } from "../marks/more";
+import type { PartRow, Part as Row, UnseenPart } from "./parts-data";
 
-// A treemap's rows before any of them is drawn: what a row is, cleaned, and sorted by what can
-// be drawn of it. Only a value above zero has an area. A value that is missing is not zero and
-// has no cell; a value of zero is a part with no area; a value below zero is no part of a whole
-// at all. Each of the three is kept apart, so the chart can say what it did not draw and why. A
-// host's own Other (what a query with a limit returns for its rest) is kept apart too: it is
-// never a cell of its own, only the Other cell.
-
-/** A part of a whole, as a host gives it: its name and its value, and whether it is Other. */
-export type TreemapRow<V extends ValueIn = Value> = Named &
-	Pick<Toned, "other"> & {
-		value: V;
-		/** The value as the host writes it, when it has a more exact way than the measure's. */
-		text?: string;
-	};
-
-/** A row as the chart reads it: cleaned, with the decimal text its value came as, when it did. */
-export type Row = TreemapRow & { digits?: string | undefined };
+// A treemap's rows before any of them is drawn, cleaned as a parts chart's parts are
+// (`parts-data.ts`), sorted by what can be drawn of each. Only a value above zero has an area. A
+// value that is missing is not zero and has no cell; a value of zero is a part with no area; a
+// value below zero is no part of a whole at all. Each of the three is kept apart, so the chart
+// can say what it did not draw and why. A host's own Other (what a query with a limit returns
+// for its rest) is kept apart too: it is never a cell of its own, only the Other cell.
 
 /** A row with a value above zero, and its share of the whole. */
 export type Part = Row & {
@@ -55,30 +43,6 @@ export type Parted = {
 	below: readonly Row[];
 	none: readonly Row[];
 };
-
-/** How a row's value is written: the host's own text for it, else the measure's. */
-export const textOf = (row: TreemapRow, value: number, measure: Measure) =>
-	said(row.text) ?? measure.text(value);
-
-/**
- * The rows as they can be drawn: a value that is not a finite number is none, and a value given
- * as decimal text is written with every digit. Two rows of one key are refused: a part is found
- * by its key (its cell, its stop, a host's `onSelect`), so a key names one part.
- */
-export function cleaned(rows: readonly TreemapRow<ValueIn>[], measure: Measure): Row[] {
-	refuseTwins(rows, byKey("rows", "part"));
-	return rows.map((row, i) => {
-		const value = drawable(row.value, "rows[#].value", i);
-		const text = row.text ?? writtenOf(row.value, measure);
-		const digits = digitsOf(row.value);
-		return {
-			...row,
-			value,
-			...(text === undefined ? {} : { text }),
-			...(digits === undefined ? {} : { digits }),
-		};
-	});
-}
 
 /**
  * The rows sorted by what can be drawn of each: parts above zero, largest first, the host's own
@@ -113,33 +77,25 @@ export function partedOf(rows: readonly Row[], other: string): Parted {
 }
 
 /** The rows that have no area to draw: at zero, below zero, or with no value, in the order given. */
-export const undrawable = (data: Parted): TreemapRow[] =>
+export const undrawable = (data: Parted): PartRow[] =>
 	data.rows.filter((row) => row.value === null || row.value <= 0);
 
-/** Why a row has no area to draw: none for one above zero. */
-function whyNot(row: TreemapRow): Unseen | undefined {
-	if (row.value === null) return "none";
-	if (row.value < 0) return "below";
-	return row.value === 0 ? "zero" : undefined;
+/**
+ * The rows with no cell, each with why: those with no area to draw (no value, below zero, at
+ * zero) in the order given, then the parts left out as too small to find, in the order they are
+ * laid (largest first, ties by key), so the same parts in any order name alike.
+ */
+export function unseenParts(data: Parted, small: readonly Part[]): UnseenPart[] {
+	const none = data.rows.flatMap((part) => {
+		const why = whyNoMark(part.value);
+		return why === undefined ? [] : [{ part, why }];
+	});
+	return [...none, ...small.map((part) => ({ part, why: "small" as const }))];
 }
 
-/**
- * The rows a line under the plot names, each with why: those with no area to draw (no value,
- * below zero, at zero) in the order given, then the parts left out as too small to find, in the
- * order they are laid (largest first, ties by key), so the same parts in any order name alike.
- */
-export function notDrawn(data: Parted, small: readonly Part[]): UnseenThing[] {
-	const none = data.rows.flatMap((row) => {
-		const why = whyNot(row);
-		return why === undefined ? [] : [{ key: keyOf(row), label: row.label, why }];
-	});
-	const left = small.map((part) => ({
-		key: keyOf(part),
-		label: part.label,
-		why: "small" as const,
-	}));
-	return [...none, ...left];
-}
+/** The rows the line under the plot names, each with why (`unseenParts`). */
+export const notDrawn = (data: Parted, small: readonly Part[]): UnseenThing[] =>
+	unseenParts(data, small).map(({ part, why }) => ({ key: keyOf(part), label: part.label, why }));
 
 /** What the shares the cells write are of: every part, those with a value, or those above zero. */
 export const treemapShares = (data: Parted): SharesOf =>

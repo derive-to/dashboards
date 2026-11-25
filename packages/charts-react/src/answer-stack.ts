@@ -8,7 +8,7 @@ import {
 	stackOf,
 } from "@derive-to/dashboards-charts";
 import { OTHER_KEY, pointText, type Series, toSeries } from "@derive-to/dashboards-react";
-import { type AnswerCell, cellsOf, rowsBy, valueAt } from "./answer-cells";
+import { type AnswerCell, cellsOf, valueAt } from "./answer-cells";
 import { checkRead, type RowAt, refuseRepeats, type Shape, shapeOf } from "./answer-check";
 import type { AnswerOf } from "./answer-rows";
 import { measureOf } from "./from-answer";
@@ -84,13 +84,15 @@ export function answerStack({ answer, slots, ...format }: AnswerOf): AnswerStack
 			return {
 				row: cell.key,
 				part: cell.series.key,
-				value: valueAt(answer, cell),
+				value: valueAt(answer, cell.row, cell.series.column),
 				...(text === undefined ? {} : { text }),
 			};
 		}),
 	);
 	const rows = new Map(cells.map((cell) => [cell.key, rowOf(cell, drawn.isOther)]));
 	const parts = new Map(drawn.series.map((series) => [series.key, partOf(series)]));
+	// A segment is its row's and its part's: the stop and its item.
+	const segments = new Map(cells.map((cell) => [pairKey(cell.key, cell.series.key), cell.row]));
 	return {
 		data: {
 			...long,
@@ -98,9 +100,7 @@ export function answerStack({ answer, slots, ...format }: AnswerOf): AnswerStack
 			parts: long.parts.flatMap((part) => parts.get(part.label) ?? []),
 		},
 		measure: measureOf(value, format),
-		rowAt: rowsBy(
-			new Map(cells.map((cell) => [pairKey(cell.key, cell.series.key), cell.row])),
-			"item",
-		),
+		rowAt: (stop, item) =>
+			item === undefined ? undefined : segments.get(pairKey(stop.key, item.key)),
 	};
 }

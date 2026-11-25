@@ -216,7 +216,7 @@ function splitSeries(rows: Rows, values: readonly ResultColumn[], shape: Shape):
 			label,
 			column: first,
 			axis: "left" as const,
-			...(key === OTHER_KEY ? {} : { slot: shape.slots.of({ by, key, cells }) }),
+			...splitSlot(shape.slots, by, cells),
 		}))
 		.toSorted((a, b) => Number(a.key === OTHER_KEY) - Number(b.key === OTHER_KEY));
 	return { points: [...byX.values()], series, split: true, notDrawn: rest, xs };
@@ -231,6 +231,20 @@ export function splitKey(cells: readonly ResultCell[]): string {
 	const [only] = cells;
 	if (cells.length === 1 && only !== undefined && isMark(only)) return only.mark;
 	return `s${JSON.stringify(cells.length === 1 ? (only ?? null) : cells)}`;
+}
+
+/**
+ * A split's palette place in the book, by the fields it splits by and its cells; none for
+ * Other, the grey. A chart of a kit of its own asks it of a value of a field it colours
+ * (`by: [column]`, `cells: [cell]`), so the value wears the colour that field's split gives it.
+ */
+export function splitSlot(
+	slots: SeriesSlots,
+	by: readonly ResultColumn[],
+	cells: readonly ResultCell[],
+): { slot?: number } {
+	const key = splitKey(cells);
+	return key === OTHER_KEY ? {} : { slot: slots.of({ by, key, cells }) };
 }
 
 /**

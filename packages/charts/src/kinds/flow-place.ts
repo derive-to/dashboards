@@ -1,6 +1,6 @@
 import { most } from "../data/range";
+import { textOrder } from "../data/rows";
 import { dodge } from "../layout/dodge";
-import { byText } from "./flow-check";
 import type { GraphNode, SizedPath } from "./flow-graph";
 
 // Where each node of a flow stands, and where each ribbon runs. The first stage is stacked in
@@ -108,7 +108,7 @@ export function placeNodes(
 	const ahead = (a: SizedPath, b: SizedPath) =>
 		(rank.get(a.to) ?? 0) - (rank.get(b.to) ?? 0) ||
 		(stageOf.get(a.to) ?? 0) - (stageOf.get(b.to) ?? 0) ||
-		byText(a.to, b.to);
+		textOrder(a.to, b.to);
 	const middles = new Map<string, number>();
 	const placed: Placed[][] = [];
 	for (const [s, stage] of order.entries()) {
@@ -137,7 +137,7 @@ function stacked(
 		(a, b) =>
 			a.other.y + a.other.height / 2 - (b.other.y + b.other.height / 2) ||
 			a.other.stage - b.other.stage ||
-			byText(a.other.key, b.other.key),
+			textOrder(a.other.key, b.other.key),
 	);
 	const whole = order.reduce((sum, { path }) => sum + path.size * at.scale, 0);
 	let y = node.y + (node.height - whole) / 2;

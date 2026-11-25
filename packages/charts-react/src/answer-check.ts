@@ -13,7 +13,13 @@ import {
 	roleOf,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
-import { type CellFormat, formatCell, splitKey, valueColumns } from "@derive-to/dashboards-react";
+import {
+	type CellFormat,
+	formatCell,
+	isValue,
+	splitKey,
+	valueColumns,
+} from "@derive-to/dashboards-react";
 
 // What a reader of a tile's answer checks before it reads: that it was given an answer, with
 // columns and rows; that a column is one; and, for a kind of a fixed shape, that the answer has
@@ -95,9 +101,6 @@ export function checkColumn(column: unknown, field = "column"): asserts column i
 		`Expected a column of the answer (one of \`answer.columns\`); ${given ? `got one with no ${missing.join(" and no ")}` : `got ${what(column)}`}.`,
 	);
 }
-
-/** Whether a column is a value (a measure or a calc), not a field the rows are grouped by. */
-const isValue = (column: ResultColumn) => ["measure", "calc"].includes(roleOf(column));
 
 /** The fields an answer's rows are grouped by, in the order of its columns: the time bucket and the dimensions. */
 export const fieldsOf = (answer: Answer): ResultColumn[] =>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { percentText } from "../src/data/format";
 import {
 	ChartInputError,
 	ENGLISH,
@@ -7,6 +8,8 @@ import {
 	partsChart,
 	type Scene,
 } from "../src/index";
+import { leftThings } from "../src/kinds/parts-marks";
+import { wordsOf } from "../src/kinds/parts-table";
 import { apart, env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a parts chart that a law over all data cannot say: the words of its
@@ -161,6 +164,14 @@ describe("a parts chart", () => {
 		expect(texts(scene, "more")).toEqual([
 			`No value, not in the shares: ${apart("Phone")}, ${apart("Fax")}. Below zero: ${apart("Adjustments")}`,
 		]);
+	});
+
+	it("keys a part on the line for rows it has no room for by its own key, so two of one label stay two", () => {
+		const says = { measure: cancels, percent: percentText("en-US"), words: ENGLISH };
+		const rows = (["a", "b"] as const).map((key) =>
+			wordsOf({ unseen: { part: { label: "Phone", key, value: null }, why: "none" } }, says, true),
+		);
+		expect(leftThings(rows).map((thing) => thing.key)).toEqual(["a", "b"]);
 	});
 
 	it("carries every part with no segment in its reader table, after the segments, with its value and why", () => {

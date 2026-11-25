@@ -19,13 +19,11 @@ const format = { locale: "en-US", messages: ENGLISH };
 /** The rows, the measure and the drill rows of an answer, as a parts chart draws them. */
 function read(answer: typeof byStatus) {
 	const parts = answerRows({ answer, ...format });
-	const scene =
-		parts === undefined ? undefined : partsChart(parts.rows, { measure: parts.measure }, env);
-	const stops = scene?.hover?.stops ?? [];
+	const scene = partsChart(parts.rows, { measure: parts.measure }, env);
 	return {
-		rows: parts?.rows.map((row) => [row.label, row.value, row.other ?? false]),
-		measure: parts === undefined ? undefined : [parts.measure.label, parts.measure.additive],
-		opens: stops.map((stop) => [stop.title, parts?.rowAt(stop)]),
+		rows: parts.rows.map((row) => [row.label, row.value, row.other ?? false]),
+		measure: [parts.measure.label, parts.measure.additive],
+		opens: (scene.hover?.stops ?? []).map((stop) => [stop.title, parts.rowAt(stop)]),
 	};
 }
 

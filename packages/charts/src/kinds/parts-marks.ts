@@ -1,7 +1,8 @@
 import { exactText } from "../data/digits";
+import { keyOf } from "../data/rows";
 import type { Env } from "../data/types";
 import { SWATCH, SWATCH_CORNER } from "../marks/legend";
-import { unseenLine } from "../marks/more";
+import { type UnseenThing, unseenLine } from "../marks/more";
 import { pathRound } from "../scene/markup";
 import type { Paint, SceneNode } from "../scene/types";
 import { fitted } from "../text/measure";
@@ -146,6 +147,12 @@ function rowNodes(row: Table["rows"][number], at: PartsAt & { table: Table }): S
 	];
 }
 
+/** The parts with no segment among rows there was no room for, by key and name, and why. */
+export const leftThings = (left: readonly RowWords[]): UnseenThing[] =>
+	left.flatMap(({ unseen, name }) =>
+		unseen === undefined ? [] : [{ key: keyOf(unseen.part), label: name, why: unseen.why }],
+	);
+
 /**
  * The line for the rows there was no room for: the parts with no segment, named by why, as
  * every chart names what it does not draw (`unseenLine`); where shares are written, those with
@@ -153,10 +160,7 @@ function rowNodes(row: Table["rows"][number], at: PartsAt & { table: Table }): S
  * line never stands for a colour on the bar.
  */
 function leftNodes(table: Table, at: PartsAt): SceneNode[] {
-	const things = table.left.flatMap((row: RowWords) =>
-		row.why === undefined ? [] : [{ key: row.name, label: row.name, why: row.why }],
-	);
-	return unseenLine(things, {
+	return unseenLine(leftThings(table.left), {
 		x: at.layout.plot.x,
 		y: table.moreY,
 		width: at.env.width,

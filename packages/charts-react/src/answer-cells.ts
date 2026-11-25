@@ -1,5 +1,5 @@
-import { type HoverStop, pairKey, type ValueIn } from "@derive-to/dashboards-charts";
-import { cellDigits, type ResultCell } from "@derive-to/dashboards-core";
+import type { ValueIn } from "@derive-to/dashboards-charts";
+import { cellDigits, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import { type Drawn, type Point, plotValue, type Series } from "@derive-to/dashboards-react";
 import type { Answer, RowAt } from "./answer-check";
 import { keyedPoints } from "./point-keys";
@@ -26,12 +26,8 @@ export function chartValue(cell: ResultCell | undefined): ValueIn {
 }
 
 /** The value of an answer's row in a column, as a chart takes it (`chartValue`). */
-export const valueIn = (answer: Answer, at: { row: number; column: number }): ValueIn =>
-	chartValue(answer.rows[at.row]?.[at.column]);
-
-/** The value at a cell as a chart takes it (`chartValue`): its row's, in its series' column. */
-export const valueAt = (answer: Answer, cell: AnswerCell): ValueIn =>
-	valueIn(answer, { row: cell.row, column: answer.columns.indexOf(cell.series.column) });
+export const valueAt = (answer: Answer, row: number, column: ResultColumn): ValueIn =>
+	chartValue(answer.rows[row]?.[answer.columns.indexOf(column)]);
 
 /** The answer's values of these series, one a row of the answer, in the answer's order. */
 export function cellsOf(drawn: Drawn, series: readonly Series[]): AnswerCell[] {
@@ -46,15 +42,10 @@ export function cellsOf(drawn: Drawn, series: readonly Series[]): AnswerCell[] {
 }
 
 /**
- * The way back from a value a host selects to the answer's row, by the keys a chart gives its
- * marks: a stop's own key (a flow's path, a swarm's dot), or a stop's and its item's (a stack's
- * segment, its row and its part).
+ * The way back from a value a host selects to the answer's row, by the key a chart gives its
+ * mark: a stop's own (a flow's path, a swarm's dot).
  */
-export function rowsBy(rows: ReadonlyMap<string, number>, by: "stop" | "item"): RowAt {
-	const keyOf = (stop: HoverStop, item: { key: string } | undefined) =>
-		by === "stop" ? stop.key : item === undefined ? undefined : pairKey(stop.key, item.key);
-	return (stop, item) => {
-		const key = keyOf(stop, item);
-		return key === undefined ? undefined : rows.get(key);
-	};
-}
+export const rowsBy =
+	(rows: ReadonlyMap<string, number>): RowAt =>
+	(stop) =>
+		rows.get(stop.key);

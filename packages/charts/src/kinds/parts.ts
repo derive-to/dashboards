@@ -3,7 +3,7 @@ import { percentText } from "../data/format";
 import { type Kept, once } from "../data/remember";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
-import { bare, headerNodes } from "../layout/frame";
+import { bare, headerNodes, whyBare } from "../layout/frame";
 import { leftOf, leftOut, unseenOf } from "../marks/more";
 import type { Scene } from "../scene/types";
 import { paintAt, paintsOf } from "../theme";
@@ -11,7 +11,7 @@ import { cleaned, type PartRow as Given, type PartSort } from "./parts-data";
 import { layoutOf, leastShare } from "./parts-layout";
 import { labelsOf, type PartsAt, segmentNodes, tableNodes, totalNodes } from "./parts-marks";
 import { drawnOf, wholeOf } from "./parts-whole";
-import { columnsOf, describeParts, stopOf, unseenRows } from "./parts-words";
+import { columnsOf, describeParts, labelOfShare, stopOf, unseenRows } from "./parts-words";
 
 // Parts of a whole drawn as one bar: each part a segment as long as its share, in the order
 // given or by value, parted by a gap of the surface. It is what this library draws where others
@@ -71,10 +71,9 @@ export function partsChart(rows: readonly PartRow[], options: PartsOptions, env:
 	if (env.sizing === true)
 		return { ...bare(env, options, ""), ...(layout.across ? { natural: layout.natural } : {}) };
 	const summary = describeParts(parts, { ...says, adds, whole });
-	if (parts.length === 0) return bare(env, options, summary, words.noRows);
-	if (!adds) return bare(env, options, summary, words.notWhole);
 	// With no room for the bar and a way to name every part it would draw, it says it is too small.
-	if (!layout.roomy) return bare(env, options, summary, words.noRoom);
+	if (parts.length === 0 || !adds || !layout.roomy)
+		return bare(env, options, summary, whyBare({ rows: parts.length > 0, whole: adds }, words));
 	const tones = paintsOf(whole.slices.map((s) => s.tint));
 	const paints = new Map(whole.slices.map((slice, i) => [slice, paintAt(tones, i)]));
 	const at: PartsAt = { ...says, layout, whole, paints, env };
@@ -95,8 +94,8 @@ export function partsChart(rows: readonly PartRow[], options: PartsOptions, env:
 		hover: {
 			snap: "x",
 			stops: layout.segments.map((segment) => stopOf(segment, at)),
-			columns: columnsOf(whole, says),
-			...unseenOf(unseenRows(whole, says)),
+			columns: columnsOf(measure, labelOfShare(whole, words)),
+			...unseenOf(unseenRows(whole.unseen, says, whole.slices.length > 0)),
 		},
 	};
 }

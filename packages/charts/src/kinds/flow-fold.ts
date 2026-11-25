@@ -1,7 +1,6 @@
 import { readingOf } from "../data/digits";
-import { pairKey } from "../data/rows";
+import { pairKey, textOrder } from "../data/rows";
 import { addUp } from "../data/sum";
-import { byText } from "./flow-check";
 import type { Graph, GraphNode, SizedPath } from "./flow-graph";
 
 // When a stage has more nodes than its height has room for, the smallest of it fold into one
@@ -26,7 +25,7 @@ function foldedInto(graph: Graph, most: number): Map<string, Held> {
 	for (const [stage, list] of Map.groupBy(graph.nodes, (node) => node.stage)) {
 		if (list.length <= most) continue;
 		// The largest keep their own place; ties go by key, so the same nodes fold every time.
-		const ranked = list.toSorted((a, b) => b.size - a.size || byText(a.key, b.key));
+		const ranked = list.toSorted((a, b) => b.size - a.size || textOrder(a.key, b.key));
 		held.set(otherKey(stage), { stage, nodes: ranked.slice(most - 1) });
 	}
 	return held;
@@ -50,7 +49,7 @@ function pathsThrough(paths: readonly SizedPath[], moved: ReadonlyMap<string, st
 			const { value, digits, seen } = readingOf(list);
 			return { key, from, to, value, digits, seen, size: addUp(list, (path) => path.size) };
 		})
-		.toSorted((a, b) => byText(a.from, b.from) || byText(a.to, b.to));
+		.toSorted((a, b) => textOrder(a.from, b.from) || textOrder(a.to, b.to));
 }
 
 /** Other, for the nodes it holds in one stage, from the paths that now run through it. */

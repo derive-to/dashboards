@@ -115,7 +115,6 @@ export const GERMAN: Words = {
 		ofAll: "Anteil an allem",
 		ofSource: "Anteil an der Quelle",
 	},
-	parts: { noValue: "kein Wert" },
 	swarm: {
 		median: "Median",
 		dashed: "Gestrichelte Linien: Median",

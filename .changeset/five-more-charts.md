@@ -38,7 +38,7 @@ A renderer of your own draws them from a tile's answer, with readers from `deriv
 - A decimal the answer gives as text reaches the chart as its own digits, so a total past what a float holds says what its parts say.
 - A category of a parts chart and a part of a stack take their palette place from the dashboard's book, so a value wears one colour on every tile.
 - Each refuses alike, with a `ChartInputError` that names what is missing and what there is: a missing answer, a missing column, an answer of another shape (`answerRows` too, which gives rows for an answer of no rows), two rows for one pair of a stack or one path of a flow, and a locale that is none ("en_US"), as `measure` refuses it. `checkLocale` from `derive-dashboards/charts` is that check.
-- `derive-dashboards/react` exports `splitKey` and `valueColumns`, so a chart kit of your own can ask the book for a value's place and read the values `toSeries` draws.
+- `derive-dashboards/react` exports `splitKey`, `splitSlot`, `valueColumns` and `isValue`, so a chart kit of your own can ask the book for a value's place and read the values `toSeries` draws.
 - Two rows of an answer for one pair are refused in the chart's own words ("Expected one value for each row and part; answer.rows[0] already gives …"), by the one rule `derive-dashboards/charts` checks long rows and links with (`refuseTwins`, `byPair`, and the words `STACK_PAIRS` and `FLOW_LINKS`).
 - `derive-dashboards/core` adds `alignedUnits` and `addDecimalTexts`: decimal texts lined up at one scale, and added exactly, with no decimal library. The charts, the readers and the tables add and compare decimal text through them.
 

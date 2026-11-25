@@ -57,27 +57,23 @@ describe("a chart with no room for its plot", () => {
 	const ENLARGE = "Enlarge the tile to see the chart.";
 
 	it.each([
-		["nothing at all", []],
-		["only its title", [words("header", "Revenue by plan")]],
-	])("shows the host's words in place of a picture that draws %s", (_case, nodes) => {
-		const bare = { ...SCENE, nodes, hover: { snap: "x" as const, stops: [] } };
-		const { container } = render(
-			<Chart draw={() => bare} width={200} height={100} noPlot={ENLARGE} />,
-		);
-		expect(shown(container)).toBe(ENLARGE);
-	});
-
-	it("leaves to a picture that says why it draws nothing its own words", () => {
-		const said = {
-			...SCENE,
-			nodes: [words("header", "Revenue by plan"), words("more", "No rows")],
-			hover: { snap: "x" as const, stops: [] },
-		};
-		const { container } = render(
-			<Chart draw={() => said} width={200} height={100} noPlot={ENLARGE} />,
-		);
-		expect(shown(container)).toBeNull();
-	});
+		["nothing at all", [], ENLARGE],
+		["only its title", [words("header", "Revenue by plan")], ENLARGE],
+		[
+			"its title and why it draws nothing",
+			[words("header", "Revenue by plan"), words("more", "No rows")],
+			null,
+		],
+	])(
+		"shows the host's words, unless the picture says why it draws nothing, over a picture that draws %s",
+		(_case, nodes, host) => {
+			const bare = { ...SCENE, nodes, hover: { snap: "x" as const, stops: [] } };
+			const { container } = render(
+				<Chart draw={() => bare} width={200} height={100} noPlot={ENLARGE} />,
+			);
+			expect(shown(container)).toBe(host);
+		},
+	);
 });
 
 describe("a chart", () => {

@@ -1,7 +1,7 @@
 import { exactText, halfwayDigits } from "../data/digits";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, firstFew, focusSaid, hollowSaid, shownOf, summary, whySaid } from "../describe";
+import { counted, focusSaid, hollowSaid, shownOf, summary, whyListed } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverItem, HoverStop, UnseenRow } from "../scene/types";
 import { medianAll, type Placed, type SwarmRow, type Unplaced } from "./swarm-data";
@@ -160,18 +160,11 @@ export function describeSwarm(
 			at.said.lowest,
 			at.said.highest,
 			focusSaid([...new Set(focused)]),
-			unplacedSaid(data.unplaced),
+			whyListed("none", data.unplaced, (p) => p.label),
 			...hollowOf(data.drawn, sized),
 		],
 	);
 }
-
-/**
- * The points with no value, by name, the first few and the rest counted, as every kind names
- * what it does not draw ("No value: Cedar, Birch, and 3 more"); nothing for none.
- */
-const unplacedSaid = (unplaced: readonly Unplaced[]) =>
-	unplaced.length === 0 ? undefined : `${whySaid("none")}: ${firstFew(unplaced, (p) => p.label)}`;
 
 /**
  * The points with no value as rows of the reader's table, after the dots, in the order of their

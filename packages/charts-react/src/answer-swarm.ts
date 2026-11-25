@@ -1,10 +1,10 @@
 import type { Measure, SwarmPoint } from "@derive-to/dashboards-charts";
-import type { ResultColumn } from "@derive-to/dashboards-core";
 import { toSeries } from "@derive-to/dashboards-react";
-import { type AnswerCell, cellsOf, rowsBy, valueIn } from "./answer-cells";
-import { type Answer, checkRead, type RowAt, type Shape, shapeOf } from "./answer-check";
+import { type AnswerCell, cellsOf, rowsBy, valueAt } from "./answer-cells";
+import { checkRead, type RowAt, type Shape, shapeOf } from "./answer-check";
 import type { AnswerOf } from "./answer-rows";
 import { measureOf } from "./from-answer";
+import { toldApart } from "./point-keys";
 
 // A tile's answer read as a swarm: each row a point, a value of the first field, lying where its
 // first value says; a second field is the group each point is in, and a second value its size.
@@ -44,18 +44,10 @@ export type AnswerSwarm = {
 	keyAt: (row: number) => string | undefined;
 };
 
-/** A cell of the answer's row as a chart takes it (`chartValue`). */
-const cellValue = (answer: Answer, row: number, column: ResultColumn) =>
-	valueIn(answer, { row, column: answer.columns.indexOf(column) });
-
-/** Each cell with its key: its point's, told apart by how many times it has come when it comes again. */
+/** Each cell with its key: its point's, told apart when it comes again (`toldApart`). */
 function keyed(cells: readonly AnswerCell[]): { cell: AnswerCell; key: string }[] {
-	const seen = new Map<string, number>();
-	return cells.map((cell) => {
-		const times = (seen.get(cell.key) ?? 0) + 1;
-		seen.set(cell.key, times);
-		return { cell, key: times === 1 ? cell.key : `${cell.key}#${String(times)}` };
-	});
+	const keyOf = toldApart();
+	return cells.map((cell) => ({ cell, key: keyOf(cell.key) }));
 }
 
 /**
@@ -81,16 +73,16 @@ export function answerSwarm({ answer, slots, ...format }: AnswerOf): AnswerSwarm
 	const points = cells.map(({ cell, key }) => ({
 		key,
 		label: cell.point.x,
-		value: cellValue(answer, cell.row, value),
+		value: valueAt(answer, cell.row, value),
 		...(grouped ? { group: cell.series.label } : {}),
-		...(size === undefined ? {} : { size: cellValue(answer, cell.row, size) }),
+		...(size === undefined ? {} : { size: valueAt(answer, cell.row, size) }),
 	}));
 	const keys = new Map(cells.map(({ cell, key }) => [cell.row, key]));
 	return {
 		points,
 		measure: measureOf(value, format),
 		...(size === undefined ? {} : { size: measureOf(size, format) }),
-		rowAt: rowsBy(new Map(cells.map(({ cell, key }) => [key, cell.row])), "stop"),
+		rowAt: rowsBy(new Map(cells.map(({ cell, key }) => [key, cell.row]))),
 		keyAt: (row) => keys.get(row),
 	};
 }

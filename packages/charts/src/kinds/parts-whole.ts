@@ -1,19 +1,17 @@
 import { digitsSum, exactText, type Reading, readingOf } from "../data/digits";
-import { foldedOf } from "../data/fold";
+import { foldedOf, otherNamed, tintOf } from "../data/fold";
 import type { Percent } from "../data/format";
-import { isOther, keyOf, keyOrder, OTHER_KEY, ranked } from "../data/rows";
+import { isOther, keyOf, keyOrder, ranked } from "../data/rows";
 import { type Share, shareOf } from "../data/shares";
 import { addUp } from "../data/sum";
-import type { Measure, Value } from "../data/types";
+import { type Measure, whyNoMark } from "../data/types";
 import type { AllWords } from "../data/words";
-import { isolated } from "../text/bidi";
 import {
 	type Part,
 	type PartRow,
 	type PartSort,
 	partText,
 	type Slice,
-	type Unseen,
 	type Whole,
 } from "./parts-data";
 
@@ -21,13 +19,6 @@ import {
 // the order they are drawn in, and which are folded into Other. A part is drawn only when it
 // has a length: a missing value is not zero, a value below zero has no length in a whole, and
 // a zero has none either. Those are kept aside, by why, so the chart can name them.
-
-/** Why a part has no segment, or nothing when it has one. */
-function unseenOf(value: Value): Unseen | undefined {
-	if (value === null) return "none";
-	if (value < 0) return "below";
-	return value === 0 ? "zero" : undefined;
-}
 
 /** What folding is decided by: the least share a pointer can find, and the order of the parts. */
 export type Fold = { least: number; sort: PartSort | undefined; words: AllWords };
@@ -67,17 +58,12 @@ const sliceOf = (one: Valued, measure: Measure): Omit<Slice, "share" | "percent"
 	text: partText(one.part, one.value, measure),
 	other: false,
 	holds: [],
-	tint: {
-		...(one.part.slot === undefined ? {} : { slot: one.part.slot }),
-		...(one.part.color === undefined ? {} : { color: one.part.color }),
-	},
+	tint: tintOf(one.part),
 });
 
 /**
  * Other's segment: the host's first Other with the parts folded into it (a host's second Other
- * among them), as one, its value theirs added up. Its name says how many it holds; its key is
- * the host's Other's, else the one key of an Other the chart makes, so it is never a part's own
- * and does not grow with what it holds.
+ * among them), as one, its value theirs added up, named and keyed as `otherNamed` says.
  */
 function otherOf(
 	first: Valued | undefined,
@@ -85,15 +71,10 @@ function otherOf(
 	at: Fold & { measure: Measure },
 ): Omit<Slice, "share" | "percent"> {
 	const sum = readingOf([...(first === undefined ? [] : [first]), ...folded]);
-	const label =
-		first === undefined
-			? at.words.holds(folded.length)
-			: folded.length === 0
-				? first.part.label
-				: at.words.otherPlus(isolated(first.part.label), folded.length);
 	const plain = folded.length === 0 && first !== undefined;
+	const { key, label, tint } = otherNamed(first?.part, folded.length, at.words);
 	return {
-		key: first === undefined ? OTHER_KEY : keyOf(first.part),
+		key,
 		label,
 		value: sum.value,
 		digits: sum.digits,
@@ -103,7 +84,7 @@ function otherOf(
 			: exactText(sum.value, sum.digits, at.measure),
 		other: true,
 		holds: folded.map((v) => v.part),
-		tint: { other: true, ...(first?.part.color === undefined ? {} : { color: first.part.color }) },
+		tint,
 	};
 }
 
@@ -132,7 +113,7 @@ export function wholeOf(
 	at: Fold & { measure: Measure; percent: Percent },
 ): Whole {
 	const unseen = parts.flatMap((part) => {
-		const why = unseenOf(part.value);
+		const why = whyNoMark(part.value);
 		return why === undefined ? [] : [{ part, why }];
 	});
 	const valued = parts.flatMap((part) =>

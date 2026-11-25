@@ -16,6 +16,7 @@ export {
 	type DashboardsServer,
 	type TypedCall,
 } from "./client";
+export { isValue } from "./columns";
 export {
 	type Components,
 	type DashboardRead,
@@ -97,6 +98,7 @@ export {
 	type Point,
 	type Series,
 	splitKey,
+	splitSlot,
 	toSeries,
 	valueColumns,
 } from "./series";

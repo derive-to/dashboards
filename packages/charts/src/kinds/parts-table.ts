@@ -6,7 +6,7 @@ import { SWATCH_ROOM } from "../marks/legend";
 import type { Box } from "../scene/types";
 import { type Font, widest } from "../text/measure";
 import { LINE, SPACE, TEXT } from "../theme";
-import { partText, type Slice, type Unseen, type UnseenPart, type Whole } from "./parts-data";
+import { partText, type Slice, type UnseenPart, type Whole } from "./parts-data";
 
 // The rows under the bar: a small table naming parts the bar does not label, one row each: a
 // swatch, the name, the value, the share. Names sit at the left; the numbers are right-aligned
@@ -21,13 +21,13 @@ export type TableRow = { slice: Slice } | { unseen: UnseenPart };
 export type Says = { measure: Measure; percent: Percent; words: AllWords };
 
 /**
- * A row's words: its key (none for a part not drawn, which no mark may carry), why a part not
- * drawn has no segment, its name, its value and its share, each with its font.
+ * A row's words: its key (none for a part not drawn, which no mark may carry), the part not
+ * drawn and why it has no segment, its name, its value and its share, each with its font.
  */
 export type RowWords = {
 	key: string | undefined;
 	slice: Slice | undefined;
-	why: Unseen | undefined;
+	unseen: UnseenPart | undefined;
 	name: string;
 	value: { text: string; style: Style };
 	share: { text: string; style: Style };
@@ -55,30 +55,32 @@ export function wordsOf(row: TableRow, says: Says, shared: boolean): RowWords {
 		return {
 			key: slice.key,
 			slice,
-			why: undefined,
+			unseen: undefined,
 			name: slice.label,
 			value: { text: slice.text, style: quiet },
 			share: { text: slice.percent, style: TEXT.value },
 		};
 	}
-	const { part, why } = row.unseen;
+	const { unseen } = row;
+	const { part, why } = unseen;
 	// A part with no value has none to write.
 	const value = why === "none" ? "" : partText(part, part.value ?? 0, says.measure);
 	return {
 		key: undefined,
 		slice: undefined,
-		why,
+		unseen,
 		name: part.label,
 		value: { text: value, style: quiet },
 		share: { text: shareSaid(why, says, shared), style: why === "zero" ? TEXT.value : quiet },
 	};
 }
 
-/** What a part with no segment says where its share would be, by why it has none. */
-function shareSaid(why: Unseen, says: Says, shared: boolean): string {
+/** What a part with no mark says where its share would be, by why it has none. */
+function shareSaid(why: UnseenPart["why"], says: Says, shared: boolean): string {
+	if (why === "small") return says.words.tooSmall;
 	if (why === "below") return says.words.belowZero;
 	if (why === "zero") return shared ? says.percent(0) : "";
-	return shared ? says.words.unshared : says.words.parts.noValue;
+	return shared ? says.words.unshared : says.words.unvalued;
 }
 
 /** Each row's words in a draw (`wordsOf`), by its row. */

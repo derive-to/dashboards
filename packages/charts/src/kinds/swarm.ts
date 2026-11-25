@@ -1,10 +1,17 @@
-import { type Checked, checkInput, drawable, HEADER, keysOf } from "../data/clean";
+import {
+	type Checked,
+	checkInput,
+	drawable,
+	HEADER,
+	keysOf,
+	refuseUnknownKeys,
+} from "../data/clean";
 import { ChartInputError } from "../data/input-error";
 import { type Kept, once } from "../data/remember";
 import { byKey, keyOf, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
-import { bare, headerNodes } from "../layout/frame";
+import { bare, headerNodes, whyBare } from "../layout/frame";
 import { leftOut, unseenOf } from "../marks/more";
 import type { Marked } from "../marks/notes";
 import type { Scene } from "../scene/types";
@@ -189,27 +196,6 @@ function refuseUnsized(sized: number, size: Measure | undefined) {
 }
 
 /**
- * Refuses a focus key that names no point given, with the keys there are: it would grey every
- * dot, as a misspelt key, and say nothing of it.
- */
-function refuseUnknownFocus(keys: ReadonlySet<string>, focus: readonly string[] | undefined) {
-	const unknown = (focus ?? []).findIndex((key) => !keys.has(key));
-	if (unknown < 0) return;
-	const some = [...keys].slice(0, 10).join(", ");
-	const more = keys.size > 10 ? `, and ${String(keys.size - 10)} more` : "";
-	throw new ChartInputError(`focus[${String(unknown)}]`, `Expected a point's key: ${some}${more}.`);
-}
-
-/**
- * Why a swarm draws nothing, said where it would be: it was given no points, or none with a
- * value; or it has points to place and no room for a row of them.
- */
-function whyBare(given: number, valued: number, words: AllWords): string {
-	if (given === 0) return words.noRows;
-	return valued === 0 ? words.everyMissing : words.noRoom;
-}
-
-/**
  * The points with no value as rows of the reader's table (`unplacedRows`), their value keyed as
  * a dot's of one point is, or as a handful's span when every dot is a handful.
  */
@@ -230,7 +216,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 	});
 	const { all, unplaced, keys, sized } = once(READ, checked, [], () => readOf(points));
 	const words = wordsOf(env);
-	refuseUnknownFocus(keys, options.focus);
+	refuseUnknownKeys(options.focus, { keys, what: "a point's key", most: 10 });
 	refuseUnsized(sized, options.size);
 	const focus =
 		options.focus === undefined || options.focus.length === 0 ? undefined : options.focus;
@@ -275,7 +261,8 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 			said,
 		},
 	);
-	if (!roomy) return bare(env, options, summary, whyBare(points.length, all.length, words));
+	const has = { rows: points.length > 0, values: all.length > 0 };
+	if (!roomy) return bare(env, options, summary, whyBare(has, words));
 	const left = leftOut(layout.rows, layout.kept);
 	const { medians, under } = underOf(wanted, {
 		...at,

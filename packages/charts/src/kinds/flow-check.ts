@@ -1,4 +1,5 @@
 import { ChartInputError } from "../data/input-error";
+import { textOrder } from "../data/rows";
 
 // What is wrong with a flow beyond its shape, which the shared input check refuses first (two
 // nodes that name one key are refused by the shared check, `refuseTwins`): a link from a node to
@@ -10,16 +11,13 @@ import { ChartInputError } from "../data/input-error";
 /** A link's two ends, by key. */
 type Ends = { from: string; to: string };
 
-/** Code-unit order of two texts: the same everywhere, whatever the locale. */
-export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
 /** Each node's next nodes, each list in code-unit order and each once. */
 function nextOf(links: readonly Ends[]): Map<string, string[]> {
 	const next = new Map<string, Set<string>>();
 	// Each node's set is its own, made here: a link adds to it in place, so a node of many
 	// links is not copied once a link.
 	for (const { from, to } of links) next.set(from, (next.get(from) ?? new Set()).add(to));
-	return new Map([...next.entries()].map(([key, tos]) => [key, [...tos].toSorted(byText)]));
+	return new Map([...next.entries()].map(([key, tos]) => [key, [...tos].toSorted(textOrder)]));
 }
 
 /** The first link, by a walk in code-unit order, that leads back to a node it came through. */
@@ -40,7 +38,7 @@ function loopOf(links: readonly Ends[]): Ends | undefined {
 		done.add(key);
 		return undefined;
 	};
-	for (const key of [...next.keys()].toSorted(byText)) {
+	for (const key of [...next.keys()].toSorted(textOrder)) {
 		const found = walk(key);
 		if (found !== undefined) return found;
 	}
