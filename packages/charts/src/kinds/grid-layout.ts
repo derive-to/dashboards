@@ -115,6 +115,42 @@ function sizesOf(options: GridOptions, env: Env): number {
 	return sized.length === 0 ? 0 : Math.ceil(widest(sized, TEXT.name, env.measure)) + SIZE_ROOM;
 }
 
+/** The first cell that holds a value, as the grid writes it. */
+function writtenAt(data: GridData, measure: Measure, value: number): string | undefined {
+	for (const [row, values] of data.values.entries()) {
+		const column = values.indexOf(value);
+		if (column !== -1) return cellText(data, measure, { row, column, value });
+	}
+	return undefined;
+}
+
+/**
+ * The range's two ends as the cells that hold them are written, where two cells do and read
+ * apart: a legend from 15.5% to 41.2% under cells that say 15% and 41% named two numbers the
+ * grid nowhere shows. None where the range's ends are no cell's (a range that takes zero in).
+ */
+function endsAsCells(
+	data: GridData,
+	measure: Measure,
+	ends: readonly [number, number],
+): readonly [string, string] | undefined {
+	const low = writtenAt(data, measure, ends[0]);
+	const high = writtenAt(data, measure, ends[1]);
+	return low === undefined || high === undefined || low === high ? undefined : [low, high];
+}
+
+/**
+ * The range's ends as the legend says them: as its cells write them where that is no longer
+ * than the legend's own short writing, so a narrow grid's legend still fits; else that writing.
+ */
+function endsSaid(data: GridData, measure: Measure, ends: readonly [number, number]) {
+	const own = endsWritten(ends, measure);
+	const cells = endsAsCells(data, measure, ends);
+	if (own === undefined || cells === undefined) return own;
+	const long = (pair: readonly [string, string]) => pair[0].length + pair[1].length;
+	return long(cells) <= long(own) ? cells : own;
+}
+
 /**
  * The range's two ends as a legend writes them: short, as an axis tick is, or in full where
  * short they read alike (1,001 and 1,004 are both "1K"). None when they are one value, or read
@@ -174,7 +210,7 @@ function rampFit(
 	ends: readonly [number, number],
 ): (Pick<LegendFit, "ends" | "words" | "named"> & { needs: number; beside: number }) | undefined {
 	const { label } = options.measure;
-	const words = endsWritten(ends, options.measure);
+	const words = endsSaid(data, options.measure, ends);
 	if (words === undefined) return undefined;
 	const [low, high] = words;
 	const rows = data.rows.slice(0, capOf(data, env)).map((row) => row.label);

@@ -2,7 +2,7 @@ import { keyOf } from "../data/rows";
 import type { Env, Measure } from "../data/types";
 import type { Place } from "../scale/value";
 import type { Paint, SceneNode } from "../scene/types";
-import { INK, MARK, OTHER, SPACE, SURFACE, TEXT } from "../theme";
+import { MARK, MUTED, OTHER, SPACE, SURFACE, TEXT } from "../theme";
 import { type BarRow, inFocus, textOf } from "./bars-data";
 import type { Write } from "./bars-layout";
 import { barThick, type RowFrame, rowBar, rowName, rowValue } from "./row-chart";
@@ -34,10 +34,15 @@ export function colorOf(row: BarRow, at: Pick<BarAt, "focus" | "own" | "paints">
 	return inFocus(row, at.focus) ? (at.paints.get(row) ?? at.own) : OTHER;
 }
 
-/** How far the tick reaches past its bar, above and below. */
-const OVER = 3;
+/** How far the tick reaches past its bar, above and below: a hair, so it reads as the bar's own. */
+const OVER = 1;
 
-/** The tick on a bar at what it is read against, ringed so it reads on the bar and off it. */
+/**
+ * The tick on a bar at what it is read against, ringed so it reads on the bar and off it. It
+ * is context for the bar, so it is drawn as context is: thin, in the quiet ink, about as tall
+ * as the bar. In full ink, thicker and taller than the bars, a chart's ticks were the heaviest
+ * marks on it.
+ */
 function tick(x: number, mid: number, thick: number): SceneNode[] {
 	const line = {
 		kind: "line" as const,
@@ -48,8 +53,8 @@ function tick(x: number, mid: number, thick: number): SceneNode[] {
 		y2: mid + thick / 2 + OVER,
 	};
 	return [
-		{ ...line, stroke: SURFACE, strokeWidth: MARK.line + 2 * MARK.ring },
-		{ ...line, stroke: INK, strokeWidth: MARK.line },
+		{ ...line, stroke: SURFACE, strokeWidth: MARK.context + 2 * MARK.hair },
+		{ ...line, stroke: MUTED, strokeWidth: MARK.context },
 	];
 }
 

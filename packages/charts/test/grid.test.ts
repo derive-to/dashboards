@@ -137,6 +137,76 @@ describe("the numbers in a grid's cells", () => {
 	it("stay short where a cell has no room for its number in full", () => {
 		expect(new Set(close(sized(130, 300)))).toEqual(new Set([usd.tick(1_000_001)]));
 	});
+
+	it("are set at a name's weight: the shade is what the grid is read by", () => {
+		const scene = gridChart(
+			{ rows: labelled(["a"]), columns: labelled(["x", "y"]), values: [[1, 2]] },
+			{ measure: usd },
+			sized(900, 300),
+		);
+		expect(of(scene, "value", "text").map((node) => node.weight)).toEqual([
+			TEXT.name.weight,
+			TEXT.name.weight,
+		]);
+	});
+});
+
+describe("a grid's legend", () => {
+	it("names its two ends as the cells that hold them are written, not to more figures than any cell shows", () => {
+		// A rate's cells are written "16%" and "41%" by the host; the legend's own writing of
+		// their values is to three figures.
+		const scene = gridChart(
+			{
+				rows: labelled(["a"]),
+				columns: labelled(["x", "y"]),
+				values: [[0.155, 0.412]],
+				texts: [["16%", "41%"]],
+			},
+			{
+				measure: {
+					...usd,
+					tick: (v) => `${(v * 100).toFixed(1)}%`,
+					text: (v) => `${(v * 100).toFixed(1)}%`,
+				},
+			},
+			sized(900, 300),
+		);
+		const said = texts(scene, "legend");
+		expect(said).toContain("16%");
+		expect(said).toContain("41%");
+		expect(said).not.toContain("15.5%");
+		expect(said).not.toContain("41.2%");
+	});
+});
+
+describe("the rows' names", () => {
+	const months = (rows: readonly string[]) =>
+		gridChart(
+			{ rows: labelled(rows), columns: labelled(["x", "y"]), values: rows.map(() => [1, 2]) },
+			{ measure: usd, rowTitle: "Length, months" },
+			sized(900, 300),
+		);
+
+	it("stand against their cells where they are figures: a column of numbers is set from its end", () => {
+		const scene = months(["1", "2", "12"]);
+		const names = of(scene, "name", "text");
+		// The column is as wide as the title over it; from its left a "7" stood that far from its row.
+		expect(new Set(names.map((name) => name.anchor))).toEqual(new Set(["end"]));
+		const edge = first(names).x;
+		expect(edge).toBeGreaterThan(40);
+		expect(new Set(names.map((name) => name.x))).toEqual(new Set([edge]));
+		// The title over them ends on the same edge.
+		const title = first(of(scene, "column", "text").filter((t) => t.text === "Length, months"));
+		expect([title.anchor, title.x]).toEqual(["end", edge]);
+	});
+
+	it("are set from the left where they are words", () => {
+		const names = of(months(["Discount", "Pause"]), "name", "text");
+		expect(names.map((name) => [name.x, name.anchor])).toEqual([
+			[0, "start"],
+			[0, "start"],
+		]);
+	});
 });
 
 describe("the size column", () => {

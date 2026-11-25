@@ -135,6 +135,45 @@ describe("the header's controls", () => {
 	});
 });
 
+describe("a tile's dates", () => {
+	it("stand tight under its title, with the title's room over the body under them", () => {
+		const tile = '.dd-tile:not([data-kind="number"])';
+		expect(rule(`${tile} > .dd-tile-header:has(+ .dd-tile-span)`)).toContain("margin-bottom: 2px;");
+		expect(rule(`${tile} > .dd-tile-span`)).toContain("margin-bottom: 12px;");
+	});
+});
+
+describe("a table in a tile", () => {
+	it("starts its first words under the tile's title: its body reaches a cell's padding into the tile's", () => {
+		expect(rule('.dd-tile-body:has(> .dd-table:not([data-layout="cards"]))')).toContain(
+			"margin-inline: calc(-1 * var(--dd-table-pad-x));",
+		);
+	});
+
+	it("ends a number's heading where its numbers end: the sort arrow stands before the name", () => {
+		expect(rule('.dd-table th[data-numeric="true"] .dd-table-sort')).toContain(
+			"flex-direction: row-reverse;",
+		);
+	});
+
+	it("offers its other rows in a quiet line at the rows' own edge, not a boxed button in their middle", () => {
+		expect(rule(".dd-table tbody .dd-table-more-row > td")).toContain("text-align: start;");
+		expect(rule(".dd-table .dd-table-more")).toMatch(/border: 0;[\s\S]*color: var\(--dd-muted\);/u);
+	});
+
+	it("says nothing faintly: an empty cell's dash is half the quiet ink", () => {
+		expect(rule('.dd-table [data-empty="true"]')).toContain(
+			"color: color-mix(in srgb, var(--dd-muted) 50%, transparent);",
+		);
+	});
+});
+
+describe("a number's change that is neither for the better nor the worse", () => {
+	it("has its arrow in the quiet ink, so it is no third verdict beside a green one and a red one", () => {
+		expect(rule(".dd-number-way:not([data-better])")).toContain("color: var(--dd-muted);");
+	});
+});
+
 /** Every `:has(` in the stylesheet with what its brackets hold. */
 function hasArguments(css: string): string[] {
 	const found: string[] = [];

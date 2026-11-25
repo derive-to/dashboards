@@ -25,3 +25,15 @@ The dashboard's header and its filters, from the same review:
 - **A list of long names is as wide as it needs**, up to half as wide again as before, not cut at 280 pixels.
 - **The dates' menu draws the choice in force in ink.** "Dashboard default" was grey with a tick, and read as the one that could not be picked.
 - **Filter's menu does not list the dates** until they are typed for: they have their own control beside it.
+
+Tiles, tables and charts, from the same review:
+
+- **A tile's dates belong to its title.** They stood ten pixels under it and four over the chart; they are tight under the title, with the title's room over the body under them. A tile is as tall as it was.
+- **A table starts where its tile's title does, and a number's heading ends where its numbers do.** Every cell was a padding's width in from the title, and each heading over numbers stood a dozen pixels left of them, for the room kept for its sort arrow: the arrow now stands before the name. A list's rows start on the title's edge too.
+- **"Show 3 more of 15 rows" is a quiet line at the rows' left edge**, not a boxed button in the middle of the table.
+- **An empty cell's dash is faint.** A column of ten dashes and two numbers read as twelve values.
+- **A change that is neither for the better nor the worse has a grey arrow.** Black, beside a green one and a red one, it read as a third verdict.
+- **The tick on a ranked bar at what it is read against is thin and grey, about as tall as its bar.** In full ink, thicker and taller than the bars, the ticks were the heaviest marks on the chart.
+- **A heatmap's rows named by numbers stand against their cells.** The names' column is as wide as the title over it ("Length, months"), and from its left a row's "7" stood a title's width from its row. Figures are set from the column's end, their title with them, as a table sets a column of numbers.
+- **A heatmap's numbers are at a name's weight**, not a value's bold: the shade is what a grid is read by.
+- **A heatmap's legend names its ends as its cells write them**: "15% to 41%" under cells that say so, not "15.5% to 41.2%".
