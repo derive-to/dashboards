@@ -1,4 +1,5 @@
-import type { HoverStop, Scene, SceneNode } from "../scene/types";
+import { pairKey } from "../data/rows";
+import type { Box, HoverItem, HoverStop, Scene, SceneNode } from "../scene/types";
 import { INK, MARK, MUTED, SURFACE } from "../theme";
 import { dot, dotReach } from "./dot";
 
@@ -66,11 +67,51 @@ export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop):
 /** How far the marks not held fade back toward the surface: a value on them still reads. */
 const VEIL = 0.4;
 
+type Stretch = { from: number; to: number };
+
 /** The stretch two stretches share, or nothing where they do not meet. */
-function shared(a: { from: number; to: number }, b: { from: number; to: number }) {
+function shared(a: Stretch, b: Stretch): Stretch | undefined {
 	const from = Math.max(a.from, b.from);
 	const to = Math.min(a.to, b.to);
 	return to > from ? { from, to } : undefined;
+}
+
+/** Every node of some nodes, a group's children in its place. */
+const every = (nodes: readonly SceneNode[]): SceneNode[] =>
+	nodes.flatMap((node) => (node.kind === "group" ? every(node.children) : [node]));
+
+/** The bars drawn for some of a stop's values: a bar carries the key of its series and its stop. */
+function barsOf(nodes: readonly SceneNode[], stop: HoverStop, items: readonly HoverItem[]): Box[] {
+	const keys = new Set(items.map((item) => pairKey(item.key, stop.key)));
+	return every(nodes).flatMap((node) =>
+		node.kind === "rect" && node.part === "bar" && keys.has(node.key ?? "")
+			? [{ x: node.x, y: node.y, width: node.width, height: node.height }]
+			: [],
+	);
+}
+
+/**
+ * What stays clear while a stop is held: the stop's band; or, where only some of the stop's
+ * values are held and each has a bar of its own (one part of a stack, one column of a group),
+ * those bars alone, so the parts beside them fade back with the rest.
+ */
+function clearOf(
+	scene: { nodes?: readonly SceneNode[] },
+	stop: HoverStop,
+	band: Box,
+	held: readonly HoverItem[] | undefined,
+): Box[] {
+	if (held === undefined || held.length === 0 || held.length >= stop.items.length) return [band];
+	const bars = barsOf(scene.nodes ?? [], stop, held);
+	return bars.length === held.length ? bars : [band];
+}
+
+/** A box left out of a fill drawn clockwise: its outline the other way round, kept inside the fill. */
+function hole(box: Box, within: { across: Stretch; down: Stretch }): string {
+	const across = shared(within.across, { from: box.x, to: box.x + box.width });
+	const down = shared(within.down, { from: box.y, to: box.y + box.height });
+	if (across === undefined || down === undefined) return "";
+	return `M${String(across.from)} ${String(down.from)}V${String(down.to)}H${String(across.to)}V${String(down.from)}Z`;
 }
 
 /**
@@ -81,8 +122,16 @@ function shared(a: { from: number; to: number }, b: { from: number; to: number }
  * Rows lie across the plot and a row's value may stand past the plot's edge (the longest
  * bar's does), so over rows it reaches as far as their bands do. A stop with no band of its
  * own (a point along a line) fades nothing: its mark is lit instead.
+ *
+ * `held` names which of the stop's values are held, where a stop has several (a stack's parts,
+ * a group's columns): given some of them, and a scene with its `nodes`, only their own bars are
+ * left clear. Left out, or naming them all, the whole band is.
  */
-export function heldNodes(scene: Pick<Scene, "plot">, stop: HoverStop): SceneNode[] {
+export function heldNodes(
+	scene: Pick<Scene, "plot"> & { nodes?: readonly SceneNode[] },
+	stop: HoverStop,
+	held?: readonly HoverItem[],
+): SceneNode[] {
 	const { band } = stop;
 	if (band === undefined) return [];
 	const plot = stop.plot ?? scene.plot;
@@ -90,13 +139,11 @@ export function heldNodes(scene: Pick<Scene, "plot">, stop: HoverStop): SceneNod
 	const rows = band.x <= plot.x && bandEnd >= plot.x + plot.width;
 	const right = rows ? bandEnd : plot.x + plot.width;
 	const bottom = plot.y + plot.height;
-	const across = shared({ from: plot.x, to: right }, { from: band.x, to: bandEnd });
-	const down = shared({ from: plot.y, to: bottom }, { from: band.y, to: band.y + band.height });
-	// The plot clockwise, then the band the other way round, which leaves it out of the fill.
+	const within = { across: { from: plot.x, to: right }, down: { from: plot.y, to: bottom } };
+	// The plot clockwise, then what is held the other way round, which leaves it out of the fill.
 	const all = `M${String(plot.x)} ${String(plot.y)}H${String(right)}V${String(bottom)}H${String(plot.x)}Z`;
-	const clear =
-		across === undefined || down === undefined
-			? ""
-			: `M${String(across.from)} ${String(down.from)}V${String(down.to)}H${String(across.to)}V${String(down.from)}Z`;
+	const clear = clearOf(scene, stop, band, held)
+		.map((box) => hole(box, within))
+		.join("");
 	return [{ kind: "path", part: "guide", d: all + clear, fill: SURFACE, opacity: VEIL }];
 }

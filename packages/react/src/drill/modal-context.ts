@@ -9,3 +9,10 @@ export const InDrillModal = createContext(false);
  * room, a tile on another tab) the head says which tile the drill is of.
  */
 export const TileBeside = createContext(false);
+
+/**
+ * Makes the link to the dashboard as it is shown, its drill with it. Given where a dashboard
+ * draws the drill and offers Share: its own Share is behind the modal then, out of reach, so
+ * the panel's head offers it.
+ */
+export const DrillLink = createContext<(() => string) | undefined>(undefined);

@@ -18,6 +18,7 @@ import { DrillModal } from "./DrillModal";
 import { type DrillHost, DrillHostContext, OpenedMarkContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
+import { DrillLink } from "./modal-context";
 import { followed, markOf, type Opened, withOpened } from "./opened-mark";
 import type { OpenedMark } from "./props";
 
@@ -123,7 +124,16 @@ const onTab = (board: Board, widgetId: string) =>
  * beside what is behind its mark. Closing, by its own Close, Escape, a click outside or Back at
  * the first step, sends it back into the tile before the dashboard hears the drill is closed.
  */
-export function DrillSide({ board, props }: { board: Board; props: DashboardDrillProps }) {
+export function DrillSide({
+	board,
+	props,
+	link,
+}: {
+	board: Board;
+	props: DashboardDrillProps;
+	/** Makes the link Share copies, where the dashboard offers Share. */
+	link?: (() => string) | undefined;
+}) {
 	const { messages } = useDashboards();
 	const follow = useContext(FollowContext);
 	const { drill } = board.view;
@@ -146,20 +156,22 @@ export function DrillSide({ board, props }: { board: Board; props: DashboardDril
 			}}
 		>
 			{(leave) => (
-				<DrillPanel
-					{...props}
-					state={drill}
-					title={title}
-					onClose={leave}
-					onStateChange={(next, history) => {
-						if (next === undefined) {
-							leave();
-							return;
-						}
-						follow(drill, next);
-						board.view.setDrill(next, history);
-					}}
-				/>
+				<DrillLink.Provider value={link}>
+					<DrillPanel
+						{...props}
+						state={drill}
+						title={title}
+						onClose={leave}
+						onStateChange={(next, history) => {
+							if (next === undefined) {
+								leave();
+								return;
+							}
+							follow(drill, next);
+							board.view.setDrill(next, history);
+						}}
+					/>
+				</DrillLink.Provider>
 			)}
 		</DrillModal>
 	);

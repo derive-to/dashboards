@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
 	barChart,
+	columnChart,
 	type HoverStop,
 	heldNodes,
 	lineChart,
 	litNodes,
 	measure,
+	pairKey,
+	type Scene,
 	type SceneNode,
 	SURFACE,
 	scatterChart,
@@ -98,5 +101,64 @@ describe("a held stop", () => {
 	it("fades nothing for a value along a line, which is lit by its own mark", () => {
 		const scene = lineChart(table([[10, 20, 30]]), {}, env);
 		expect(heldNodes(scene, first(stopsOf(scene)))).toEqual([]);
+	});
+});
+
+/** A box as edges. */
+type Edges = { left: number; top: number; right: number; bottom: number };
+
+/** What a veil leaves clear inside the plot it fades: the second box its path is written with. */
+function clearOf(veil: SceneNode): Edges {
+	const [, , , , , left, top, bottom, right] = numbers(written(veil));
+	return { left: Number(left), top: Number(top), right: Number(right), bottom: Number(bottom) };
+}
+
+/** The keys of the bars that lie, in any part, in a box: bars that only touch its edge do not. */
+const barsIn = (scene: Scene, box: Edges) =>
+	of(scene, "bar", "rect")
+		.filter(
+			(bar) =>
+				bar.x < box.right - 1e-6 &&
+				bar.x + bar.width > box.left + 1e-6 &&
+				bar.y < box.bottom - 1e-6 &&
+				bar.y + bar.height > box.top + 1e-6,
+		)
+		.map((bar) => bar.key);
+
+describe("a held value at a stop that has several", () => {
+	const two = [
+		[10, 20, 30],
+		[5, 15, 25],
+	];
+
+	it.each(["stacked", "grouped"] as const)(
+		"leaves its own bar clear and no other, in %s columns",
+		(arrange) => {
+			const scene = columnChart(table(two), { arrange }, env);
+			const stop = first(stopsOf(scene).slice(1));
+			const item = first(stop.items.slice(1));
+			const veil = first(heldNodes(scene, stop, [item]));
+			expect(barsIn(scene, clearOf(veil))).toEqual([pairKey(item.key, stop.key)]);
+		},
+	);
+
+	it("leaves the whole band clear when every value of the stop is held, and when none is named", () => {
+		const scene = columnChart(table(two), { arrange: "stacked" }, env);
+		const stop = first(stopsOf(scene).slice(1));
+		const whole = heldNodes(scene, stop);
+		expect(barsIn(scene, clearOf(first(whole)))).toHaveLength(2);
+		expect(heldNodes(scene, stop, stop.items)).toEqual(whole);
+		expect(heldNodes(scene, stop, [])).toEqual(whole);
+	});
+
+	it("leaves the whole band clear for a value that has no bar of its own", () => {
+		const scene = columnChart(table(two), { arrange: "stacked" }, env);
+		const stop = first(stopsOf(scene).slice(1));
+		const stray = { ...first(stop.items), key: "no such series" };
+		expect(heldNodes(scene, stop, [stray])).toEqual(heldNodes(scene, stop));
+		// A scene handed over without its marks cannot say where a bar is.
+		expect(heldNodes({ plot: scene.plot }, stop, [first(stop.items)])).toEqual(
+			heldNodes(scene, stop),
+		);
 	});
 });

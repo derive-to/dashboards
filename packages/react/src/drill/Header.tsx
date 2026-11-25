@@ -4,6 +4,7 @@ import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
 import { formatFull, formatHeadline } from "../headline";
+import { ShareButton } from "../Share";
 import { countOf, countText } from "./counts";
 import { Notes, valueColumn } from "./Notes";
 import { ENGLISH_DRILL } from "./words";
@@ -60,6 +61,8 @@ export function DrillHead(props: {
 	title?: string | undefined;
 	onRoot?: (() => void) | undefined;
 	onBack?: (() => void) | undefined;
+	/** Makes the link to this drill, where the dashboard's own Share is behind the panel. */
+	share?: (() => string) | undefined;
 	onClose: () => void;
 }) {
 	const { messages } = useDashboards();
@@ -82,6 +85,11 @@ export function DrillHead(props: {
 				<button type="button" className="dd-drill-source dd-drill-root" onClick={props.onRoot}>
 					{messages.drillRoot(props.title)}
 				</button>
+			)}
+			{props.share === undefined ? null : (
+				<span className="dd-drill-link">
+					<ShareButton link={props.share} />
+				</span>
 			)}
 			<button
 				type="button"

@@ -55,6 +55,22 @@ export type Focused = { point: number; key: string } | null;
 export type Mark = NonNullable<Focused>;
 export const sameMark = (a: Mark, b: Mark): boolean => a.point === b.point && a.key === b.key;
 
+/**
+ * The mark the tile's open drill started from, so the picture can keep it at full strength
+ * while what is behind it is read; none while no drill of the tile is open, or where the drill
+ * started from no mark here (a link, the tile's Rows button).
+ */
+export function openMark(drill: TileRendererProps["drill"], drawn: Drawn): Mark | undefined {
+	const isOpen = drill?.isOpen;
+	if (isOpen === undefined) return undefined;
+	return drawn.series
+		.flatMap((s) => drawn.points.map((_point, point) => ({ point, key: s.key, entry: entryOf(s) })))
+		.find((mark) => {
+			const row = drawn.rowAt(mark.point, mark.key);
+			return row !== undefined && isOpen(row, mark.entry);
+		});
+}
+
 /** Where an arrow key moves along `count` marks from `at`; undefined for any other key. */
 function nextMark(key: string, at: number, count: number): number | undefined {
 	if (key === "ArrowRight" || key === "ArrowDown") return Math.min(at + 1, count - 1);
