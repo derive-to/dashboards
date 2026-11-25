@@ -86,6 +86,28 @@ const SIDE_BY_SIDE = {
 	arrange: "grouped",
 } satisfies Given;
 
+/** A case a law once failed on: the line naming zero values beside the line counting the rows left out. */
+const ZERO_BESIDE_THE_REST = {
+	data: {
+		rows: [
+			{ label: "T", key: "r0" },
+			{ label: "Lapsed", key: "r1" },
+			{ label: "Paused", key: "r2" },
+		],
+		parts: [{ label: "Seats", key: "p0" }],
+		values: [[0], [0], []],
+	},
+	env: { width: 120, height: 181, measure: tableMeasure, locale: "en-US" },
+	header: {
+		title: "A title long enough that a narrow chart must cut it short",
+		subtitle: "And what it shows",
+		source: "Where it came from",
+	},
+	measure: measure("Value", { currency: "USD" }),
+	arrange: "grouped",
+	sort: undefined,
+} satisfies Given;
+
 describe("a stack", () => {
 	sceneLaws(
 		stackCases.map(
@@ -170,6 +192,7 @@ describe("a stack", () => {
 			fc.property(apart, (given) => {
 				expect(rowsWrong(given)).toEqual([]);
 			}),
+			{ examples: [[ZERO_BESIDE_THE_REST]] },
 		);
 	});
 

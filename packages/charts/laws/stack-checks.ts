@@ -61,7 +61,7 @@ export function foldedWrong(given: Given): string[] {
 
 /** The words of a line that is not the line counting the rows left out: the values with no mark, or why nothing is drawn. */
 const NOT_ROWS =
-	/^(?:No value|Below zero|No rows$|Every value is missing$|No value above zero$|Too small to draw$)/u;
+	/^(?:No value|Below zero|Zero:|No rows$|Every value is missing$|No value above zero$|Too small to draw$)/u;
 
 /**
  * The scene as a chart of rows alone: without the lines that are not the line counting the rows
