@@ -7,17 +7,22 @@ import {
 	columnChart,
 	courseChart,
 	dumbbellChart,
+	flowChart,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
 	multiplesChart,
+	partsChart,
 	renderSvg,
 	scatterChart,
+	stackChart,
 	statChart,
+	swarmChart,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 	waterfallChart,
 } from "../src/index";
 
@@ -39,8 +44,13 @@ const x = timeBuckets("2026-01-01", { grain: "month", count: 3 });
 const series = (key: string) => ({ key, label: key, measure: visits, values: [1, 2, 3] });
 const table = { x, series: [series("a"), series("b")] };
 const rows = [
-	{ key: "a", label: "A", value: 1, from: 1, to: 2, x: 1, y: 2 },
+	{ key: "a", label: "A", value: 1, from: 1, to: 2, x: 1, y: 2, text: "one" },
 	{ key: "b", label: "B", value: 2, from: 2, to: 1, x: 2, y: 1 },
+];
+/** Parts of a whole, with only a part's own keys: the newer kinds refuse any other. */
+const cells = [
+	{ key: "a", label: "A", value: 1, text: "one", slot: 1 },
+	{ key: "b", label: "B", value: "2.5", color: "#123456", other: false },
 ];
 
 /** Each public entry, its three arguments given as plain data. */
@@ -57,6 +67,46 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 	waterfall: [waterfallChart, rows, { measure: visits }],
 	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
 	scatter: [scatterChart, rows, { x: visits, y: visits }],
+	treemap: [treemapChart, cells, { measure: visits, slot: 1 }],
+	stack: [
+		stackChart,
+		{
+			rows: [
+				{ key: "a", label: "A" },
+				{ label: "B", other: true },
+			],
+			parts: [
+				{ key: "n", label: "New", slot: 1 },
+				{ label: "Old", color: "#123456" },
+			],
+			values: [
+				[1, "2.5"],
+				[null, 3],
+			],
+			texts: [["one", undefined], []],
+		},
+		{ measure: visits, arrange: "share", sort: "value" },
+	],
+	swarm: [
+		swarmChart,
+		[
+			{ key: "a", label: "A", value: 1, group: "g", size: 2 },
+			{ key: "b", label: "B", value: "2.5", group: "h" },
+		],
+		{ measure: visits, size: visits, focus: ["a"], label: "ends", colors: "group", unit: "teams" },
+	],
+	parts: [partsChart, cells, { measure: visits, sort: "value" }],
+	flow: [
+		flowChart,
+		{
+			links: [
+				{ from: "a", to: "b", value: 2 },
+				{ from: "b", to: "c", value: "1.5" },
+			],
+			nodes: [{ key: "c", label: "C", tone: "good" }],
+		},
+		{ measure: visits, branches: true },
+	],
 	grid: [
 		gridChart,
 		{ rows: [{ label: "r" }], columns: [{ label: "c" }, { label: "d" }], values: [[1, 2]] },
@@ -112,7 +162,9 @@ describe("law: every public chart function draws or refuses with the path", () =
 					/^(drew|refused)$/u,
 				);
 			}),
-			{ numRuns: 300 },
+			// A key that is empty, in the data a newer kind takes only its own keys of, was refused
+			// at an empty path.
+			{ numRuns: 300, examples: [[[0], { "": 0 }]] },
 		);
 	});
 
@@ -131,12 +183,29 @@ describe("law: every public chart function draws or refuses with the path", () =
 			field(() => lineChart(loosely({ ...table, x: { ...x, grain: "daily" } }), {}, env)),
 		).toBe("x.grain");
 		expect(field(() => lineChart(table, { focus: ["zzz"] }, env))).toBe("focus[0]");
-		expect(field(() => barChart(rows, { measure: visits }, { ...env, width: 0 }))).toBe("width");
+		expect(field(() => barChart(rows, { measure: visits }, { ...env, width: 0 }))).toBe(
+			"env.width",
+		);
 		const scene = barChart(rows, { measure: visits }, env);
 		expect(field(() => renderSvg({ ...scene, width: -10 }))).toBe("width");
 		expect(field(() => barChart(rows, { measure: visits }, { ...env, height: Number.NaN }))).toBe(
-			"height",
+			"env.height",
 		);
+		const texted = [{ label: "A", value: 1, text: 5 }];
+		expect(field(() => partsChart(loosely(texted), { measure: visits }, env))).toBe("rows[0].text");
+		expect(field(() => treemapChart(loosely(texted), { measure: visits }, env))).toBe(
+			"rows[0].text",
+		);
+		expect(field(() => barChart(loosely(texted), { measure: visits }, env))).toBe("rows[0].text");
+		const stacked = (texts: unknown) =>
+			stackChart(
+				loosely({ rows: [{ label: "r" }], parts: [{ label: "p" }], values: [[1]], texts }),
+				{ measure: visits },
+				env,
+			);
+		expect(field(() => stacked([[{}]]))).toBe("texts[0][0]");
+		expect(field(() => stacked([[5]]))).toBe("texts[0][0]");
+		expect(field(() => stacked([[undefined]]))).toBe("drew");
 		expect(
 			field(() =>
 				gridChart(

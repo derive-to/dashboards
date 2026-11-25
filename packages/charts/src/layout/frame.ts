@@ -1,7 +1,8 @@
 import { said } from "../data/format";
 import type { Env, Header } from "../data/types";
+import type { AllWords } from "../data/words";
 import type { Box, Scene, SceneNode } from "../scene/types";
-import { fitted } from "../text/measure";
+import { fitsWhole, fitted } from "../text/measure";
 import { LINE, SPACE, TEXT } from "../theme";
 
 // The room around a plot: the chart's own title, subtitle and source, and the margins its axis
@@ -63,17 +64,56 @@ export const roomy = (plot: Box) => plot.width >= LEAST_PLOT && plot.height >= L
 
 /**
  * A chart with no room for a plot, or with nothing to draw: its header alone, and still what it
- * would show, in words. Every kind bends the same way when it is given too little room.
+ * would show, in words. Every kind bends the same way when it is given too little room. Given a
+ * reason it draws nothing (no rows, every value missing), it says it where the plot would be, in
+ * one muted line, whole or not at all: for want of room it says nothing there, as there is no
+ * room to say it.
  */
-export function bare(env: Env, header: Header, summary: string): Scene {
+export function bare(env: Env, header: Header, summary: string, reason?: string): Scene {
 	const box = contentBox(env, header);
 	return {
 		width: env.width,
 		height: env.height,
 		plot: { ...box, width: Math.max(1, box.width), height: Math.max(1, box.height) },
 		summary,
-		nodes: headerNodes(env, header),
+		nodes: [...headerNodes(env, header), ...reasonNodes(reason, box, env)],
 	};
+}
+
+/**
+ * Why a chart draws nothing (`bare`'s reason), in the order every kind asks it: it was given no
+ * rows, its values make no whole, every value is missing, none is above zero; else it has
+ * something to draw and no room for it. A kind leaves out what it does not ask.
+ */
+export function whyBare(
+	has: { rows: boolean; whole?: boolean; values?: boolean; above?: boolean },
+	words: AllWords,
+): string {
+	if (!has.rows) return words.noRows;
+	if (has.whole === false) return words.notWhole;
+	if (has.values === false) return words.everyMissing;
+	return has.above === false ? words.noneAbove : words.noRoom;
+}
+
+/**
+ * Why a chart draws nothing, as one line of the house's small grey words at the top of the
+ * room under its header, whole: a reason cut short says nothing a reader can trust. Nothing for
+ * no reason, or no room for the whole line; the summary still says it.
+ */
+function reasonNodes(reason: string | undefined, box: Box, env: Env): SceneNode[] {
+	if (reason === undefined || box.height < LINE.tick) return [];
+	if (!fitsWhole(reason, box.width, TEXT.tick, env.measure)) return [];
+	return [
+		{
+			kind: "text",
+			part: "more",
+			x: box.x,
+			y: box.y + LINE.tick / 2,
+			text: reason,
+			...TEXT.tick,
+			baseline: "middle",
+		},
+	];
 }
 
 /** The title and subtitle at the top left, and the source at the bottom left. */

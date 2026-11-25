@@ -1,8 +1,9 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import type { Env, Header, Measure, TimeX, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
+import { deepestOn } from "../marks/shade";
 import type { Scene } from "../scene/types";
-import { MARK, seriesPaint } from "../theme";
+import { seriesPaint } from "../theme";
 import { cleaned, colorsOf, type GridData as Given } from "./grid-data";
 import { layoutOf, rowRule } from "./grid-layout";
 import { legendNodes } from "./grid-legend";
@@ -80,15 +81,17 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 	const roomy = hasRoom(frame, layout.across, layout.drawn);
 	const summary = describeGrid(data, { measure, shown: roomy ? layout.kept.length : 0 });
 	if (!roomy) return bare(env, options, summary);
+	const own = seriesPaint(options.slot ?? 0);
+	const negative = seriesPaint((options.slot ?? 0) + 1);
 	const at: GridAt = {
 		layout,
 		measure,
 		...colors,
-		negative: seriesPaint((options.slot ?? 0) + 1),
-		own: seriesPaint(options.slot ?? 0),
-		// The palette's first two colours, a grid's own and its negative unless it is told a
-		// slot, take the ink further than the palest and darkest of the six do.
-		deepest: (options.slot ?? 0) === 0 ? MARK.deepest : MARK.deepestAny,
+		negative,
+		own,
+		// A grid's own colour, and its negative when a cell below zero wears it, take the ink as
+		// deep as the shallowest of them can carry its words.
+		deepest: deepestOn(colors.mixed ? [own, negative] : [own]),
 		env,
 	};
 	const left = leftOut(data.rows, layout.kept);

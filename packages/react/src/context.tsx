@@ -12,6 +12,7 @@ import type { DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
+import type { TileError } from "./tile-boundary";
 
 /** The props every link the library draws passes: a router's link component takes them. */
 export type LinkProps = {
@@ -38,6 +39,8 @@ type Value = {
 	cacheScope: string;
 	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
 	served?: ServedTiles;
+	/** Told of what a tile's renderer threw, and the tile, for the host's own error log. */
+	onError?: (failed: TileError) => void;
 };
 
 /** Tile answers already read, by dashboard id, each list as the tiles endpoint answers. */
@@ -97,6 +100,12 @@ export type DashboardsProviderProps = {
 	 * on the server too, and the browser takes them over without asking for them again.
 	 */
 	tiles?: ServedTiles;
+	/**
+	 * Told of what a tile's renderer threw while it drew, for the host's own error log, in one
+	 * object: the error, the widget's id and kind, and React's component stack (`TileError`).
+	 * The tile says so in its error state, and every other tile and the dashboard go on.
+	 */
+	onError?: (failed: TileError) => void;
 	children: ReactNode;
 };
 
@@ -127,6 +136,7 @@ const ownCache = { provider: () => new Map() };
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components, tiles } =
 		props;
+	const { onError } = props;
 	const csv = props.csv !== false;
 	const cache = useCacheConfig(props.dashboards);
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
@@ -142,8 +152,21 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
 			...(tiles === undefined ? {} : { served: tiles }),
+			...(onError === undefined ? {} : { onError }),
 		}),
-		[client, cacheScope, renderers, locale, messages, csv, authorName, link, components, tiles],
+		[
+			client,
+			cacheScope,
+			renderers,
+			locale,
+			messages,
+			csv,
+			authorName,
+			link,
+			components,
+			tiles,
+			onError,
+		],
 	);
 	return (
 		<SWRConfig key={cacheScope} value={cache}>

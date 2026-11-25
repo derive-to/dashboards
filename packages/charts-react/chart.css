@@ -15,10 +15,12 @@
 	/*
 	 * The theme's ring for what opens (`[data-drill]:focus-visible`), which does not reach a
 	 * chart's box: the box takes focus to move through its stops, whether or not anything opens.
+	 * A page themed by the charts' own `THEMES` alone has no accent: the ring is then the
+	 * palette's first colour, which those themes give at 3:1 or more on the surface.
 	 */
 	.dd-chart:focus-visible {
 		border-radius: var(--dd-radius);
-		outline: 2px solid var(--dd-accent);
+		outline: 2px solid var(--dd-accent, var(--dd-series-1));
 		outline-offset: 2px;
 	}
 	/* Over the picture, the pointer cursor while the value under the pointer opens. */

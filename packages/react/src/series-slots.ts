@@ -27,12 +27,48 @@ function declaredSlot(series: SplitSeries): number | undefined {
 	return index === -1 ? undefined : index;
 }
 
-/** The lowest place no value of the field has, at or after the places its declared values hold. */
-function freeSlot(taken: ReadonlyMap<string, number>, from: number): number {
-	const used = new Set(taken.values());
-	let slot = from;
-	while (used.has(slot)) slot += 1;
+/**
+ * The places of one field's values: each value's place, how many values hold each place, and,
+ * for each place a search starts from, a place at or after it below which every place is held.
+ */
+type Field = {
+	taken: Map<string, number>;
+	holders: Map<number, number>;
+	searched: Map<number, number>;
+};
+
+const fieldOf = (): Field => ({ taken: new Map(), holders: new Map(), searched: new Map() });
+
+/**
+ * The lowest place no value of the field has, at or after `from` (the places its declared
+ * values hold). Each search goes on from where the last one from `from` stopped, so asking for
+ * a place is not a walk over every place given before it.
+ */
+function freeSlot(field: Field, from: number): number {
+	let slot = field.searched.get(from) ?? from;
+	while (field.holders.has(slot)) slot += 1;
+	field.searched.set(from, slot);
 	return slot;
+}
+
+/**
+ * Gives a value a place. A place its value moved from (to the model's place) that no value holds
+ * now is free again: each search that went past it starts from it next time.
+ */
+function place(field: Field, key: string, slot: number): void {
+	const was = field.taken.get(key);
+	if (was === slot) return;
+	field.taken.set(key, slot);
+	field.holders.set(slot, (field.holders.get(slot) ?? 0) + 1);
+	if (was === undefined) return;
+	const left = (field.holders.get(was) ?? 1) - 1;
+	if (left > 0) {
+		field.holders.set(was, left);
+		return;
+	}
+	field.holders.delete(was);
+	for (const [from, reached] of field.searched)
+		if (from <= was && was < reached) field.searched.set(from, was);
 }
 
 /**
@@ -47,22 +83,18 @@ function freeSlot(taken: ReadonlyMap<string, number>, from: number): number {
  * split by two fields places each pair of values, and series that are measures go by position.
  */
 export function seriesSlots(): SeriesSlots {
-	const fields = new Map<string, Map<string, number>>();
+	const fields = new Map<string, Field>();
 	return {
 		of(series) {
-			const field = series.by.map((c) => c.member ?? c.id).join("|");
-			const taken = fields.get(field) ?? new Map<string, number>();
-			fields.set(field, taken);
+			const name = series.by.map((c) => c.member ?? c.id).join("|");
+			const field = fields.get(name) ?? fieldOf();
+			fields.set(name, field);
 			// The model's place first: a value placed before its field declared it moves to it.
 			const declared = declaredSlot(series);
-			const had = declared ?? taken.get(series.key);
-			if (had !== undefined) {
-				taken.set(series.key, had);
-				return had;
-			}
+			const had = declared ?? field.taken.get(series.key);
 			const after = series.by.length === 1 ? (series.by[0]?.values?.length ?? 0) : 0;
-			const slot = freeSlot(taken, after);
-			taken.set(series.key, slot);
+			const slot = had ?? freeSlot(field, after);
+			place(field, series.key, slot);
 			return slot;
 		},
 	};

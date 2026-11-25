@@ -64,6 +64,43 @@ export const GERMAN: Words = {
 	versus: (what) => `gegenüber ${what}`,
 	partial: "Teil des Zeitraums",
 	more: (count) => `und ${String(count)} weitere`,
+	other: "Andere",
+	holds: (count) => `Andere (${String(count)})`,
+	share: "Anteil am Ganzen",
+	otherPlus: (other, count) => `${other} +${String(count)}`,
+	belowZero: "unter null, nicht gezeichnet",
+	total: (value) => `Summe ${value}`,
+	noRows: "Keine Zeilen",
+	everyMissing: "Jeder Wert fehlt",
+	noneAbove: "Kein Wert über null",
+	notWhole: "Diese Werte ergeben kein Ganzes",
+	shareOfValued: "Anteil an denen mit Wert",
+	ofValued: (percent) => `${percent} derer mit Wert`,
+	unshared: "kein Wert, nicht in den Anteilen",
+	notInShares: (named, more) =>
+		`Kein Wert, nicht in den Anteilen: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	tooSmall: "zu klein zum Zeichnen",
+	shareOfAbove: "Anteil an denen über null",
+	ofAbove: (percent) => `${percent} derer über null`,
+	belowZeros: (named, more) =>
+		`Unter null: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	zeros: (named, more) =>
+		`Null: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	tooSmalls: (named, more) =>
+		`Zu klein zum Zeichnen: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	noRoom: "Zu klein zum Zeichnen",
+	atLeast: (value) => `mindestens ${value}`,
+	noValues: (named, more) =>
+		`Ohne Wert: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	unvalued: "kein Wert",
+	noPaths: (named, more) =>
+		`Ohne Pfad: ${[...named, ...(more > 0 ? [`${String(more)} weitere`] : [])].join(", ")}`,
+	pathless: "ohne Pfad",
+	dotArea: (name) => `Punktfläche: ${name}`,
+	noSize: (name) => `ohne ${name}`,
+	ringNoSize: (name) => `Ring: ohne ${name}`,
+	sizeBelow: (name) => `${name} unter null`,
+	ringSizeBelow: (name) => `Ring: ${name} unter null`,
 	funnel: {
 		continues: (percent) => `${percent} gehen weiter`,
 		largestDrop: "größter Verlust",
@@ -73,6 +110,23 @@ export const GERMAN: Words = {
 	},
 	waterfall: { runningTotal: (value) => `Zwischensumme ${value}` },
 	histogram: { count: "Anzahl", range: (from, to) => `${from} bis ${to}` },
+	flow: {
+		link: (from, to) => `${from} nach ${to}`,
+		ofAll: "Anteil an allem",
+		ofSource: "Anteil an der Quelle",
+	},
+	swarm: {
+		median: "Median",
+		dashed: "Gestrichelte Linien: Median",
+		ungrouped: "Ohne Gruppe",
+		group: "Gruppe",
+		noValue: (count) => `Ohne Wert: ${String(count)} ${count === 1 ? "Punkt" : "Punkte"}`,
+		unit: "Punkte",
+		perDot: (count, unit) => `Jeder Punkt steht für ${String(count)} ${unit}`,
+		perDotShort: (count) => `${String(count)} je Punkt`,
+		fewer: "ein Ring steht für weniger",
+		handful: (count, unit) => `${String(count)} ${unit}`,
+	},
 };
 
 /** The header every kind is drawn under, unless a law asks for another. */
@@ -90,6 +144,17 @@ export type Kind = {
 	draw: (env: Env) => Scene;
 	missing: (env: Env) => Scene;
 	empty: (env: Env) => Scene;
+	/**
+	 * What a kind names, in rows and in nothing else, when every value is missing: each thing
+	 * given and why it has no mark. A kind with none is its header alone.
+	 */
+	missingNamed?: readonly string[];
+	/**
+	 * The one line a kind writes under its header, in English, when it has no rows (`empty`) or
+	 * every value is missing (`missing`), saying why it draws nothing. A kind with none for a
+	 * case is its header alone there.
+	 */
+	why?: { empty: string; missing?: string };
 	twins?: { draw: (env: Env) => Scene; apart: "stops" | "items"; count: number };
 	from: (values: readonly Value[], measure: Measure, env: Env) => Scene;
 };

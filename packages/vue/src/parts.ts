@@ -2,6 +2,7 @@ import type {
 	DashboardListProps,
 	DashboardProps,
 	DashboardsProviderProps,
+	TileError,
 } from "@derive-to/dashboards-react";
 
 // What the Vue side and the React side say to each other. Types only: the Vue side reads this
@@ -10,9 +11,10 @@ import type {
 
 /**
  * What the Vue provider is given: the React provider's own props, and a way to follow the
- * links the library draws through the app's own router.
+ * links the library draws through the app's own router. Its `onError` is the provider's own
+ * (`@error`), which the island hands React's, so it hears of a tile's renderer that threw too.
  */
-export type Settings = Omit<DashboardsProviderProps, "children"> & {
+export type Settings = Omit<DashboardsProviderProps, "children" | "onError"> & {
 	/**
 	 * Opens a link to a page of this app (a drill item's page, a list tile's row), as a router
 	 * does: `(href) => router.push(href)`. A plain left click on such a link calls it in place
@@ -21,6 +23,15 @@ export type Settings = Omit<DashboardsProviderProps, "children"> & {
 	 */
 	navigate?: (href: string) => void;
 };
+
+/** The tile a renderer threw in: the widget's id and kind, and React's component stack. */
+export type TileAt = Omit<TileError, "error">;
+
+/**
+ * What the provider's `@error` hears: what was thrown, and, when a tile's renderer threw it,
+ * which tile (`TileAt`); none for a part that threw or React that could not be loaded.
+ */
+export type Told = (error: unknown, tile?: TileAt) => void;
 
 /** What every part carries, whatever it draws. */
 type Placed = {
@@ -54,4 +65,4 @@ export type Stage = {
  * Loads the React side: React, the dashboards and their charts, in a chunk of their own. What
  * it answers opens the stage, given where to tell of a part that threw while it was drawn.
  */
-export type Load = () => Promise<(onError: (error: unknown) => void) => Stage>;
+export type Load = () => Promise<(onError: Told) => Stage>;

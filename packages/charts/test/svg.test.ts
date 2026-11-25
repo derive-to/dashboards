@@ -32,6 +32,27 @@ describe("the SVG", () => {
 		expect(svg).toContain('id="one-f0"');
 	});
 
+	it.each([
+		["light", THEMES.light],
+		["dark", THEMES.dark],
+	])(
+		"paints the %s theme's surface behind a picture that stands alone, so its words read on any page",
+		(_name, theme) => {
+			const scene = picture([0, 20, 30]);
+			const svg = renderSvg(scene, { theme });
+			const first = /^<svg[^>]*>(?<first><[^>]*>)/u.exec(svg)?.groups?.first;
+			expect(first).toBe(
+				`<rect width="${String(scene.width)}" height="${String(scene.height)}" fill="${theme["--dd-surface"]}"/>`,
+			);
+		},
+	);
+
+	it("paints nothing behind a picture the page styles: its surface is the page's", () => {
+		const svg = renderSvg(picture([0, 20, 30]));
+		expect(svg).not.toMatch(/^<svg[^>]*><rect/u);
+		expect(svg).not.toContain('var(--dd-surface)"/>');
+	});
+
 	it("gives two pictures with no prefix their own ids, and the same picture the same ones", () => {
 		const one = renderSvg(picture([0, 2, 3]));
 		expect(idOf(one)).not.toBe(idOf(renderSvg(picture([3, 2, 0]))));

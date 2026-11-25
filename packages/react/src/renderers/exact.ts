@@ -1,15 +1,9 @@
-import {
-	cellDigits,
-	decimalPlaces,
-	formatExact,
-	parseExact,
-	type ResultCell,
-} from "@derive-to/dashboards-core";
+import { alignedUnits, cellDigits, formatExact, type ResultCell } from "@derive-to/dashboards-core";
 
 // How two exact values compare and differ without a float between them. An amount past 2^53
 // that moved by one moved by one, and sorts one place from its neighbour. Which cells have
-// digits, and how exact values are read and written, is core's (`cellDigits`, `exact/text.ts`,
-// which bring no decimal library): this only lines two of them up at one scale.
+// digits, and how exact values are read, lined up and written, is core's (`cellDigits`,
+// `alignedUnits`, `exact/text.ts`, which bring no decimal library).
 
 /**
  * A cell's digits when they are exact ("12.50"): an exact cell's, and a whole number a float
@@ -21,17 +15,16 @@ export const exactDigits = (cell: ResultCell | undefined): string | undefined =>
 	return typeof cell === "string" ? undefined : cellDigits(cell);
 };
 
-/** Plain decimal text as minor units at a scale it fits; anything else is a caller's fault, not zero. */
-function unitsOf(text: string, scale: number): bigint {
-	const units = parseExact(text, scale);
-	if (units === undefined) throw new TypeError(`"${text}" is not plain decimal text (cellDigits).`);
-	return units;
-}
-
-/** a − b of two plain decimals in minor units at the longer scale of the two, by core. */
+/**
+ * a − b of two plain decimals in minor units at the longer scale of the two, lined up by core;
+ * text that is not plain decimal text is a caller's fault, not zero.
+ */
 function minus(a: string, b: string) {
-	const scale = Math.max(decimalPlaces(a), decimalPlaces(b));
-	return { d: unitsOf(a, scale) - unitsOf(b, scale), scale };
+	const aligned = alignedUnits([a, b]);
+	const [x, y] = aligned?.units ?? [];
+	if (aligned === undefined || x === undefined || y === undefined)
+		throw new TypeError(`"${a}" or "${b}" is not plain decimal text (cellDigits).`);
+	return { d: x - y, scale: aligned.scale };
 }
 
 const signOf = (d: bigint) => (d === 0n ? 0 : d > 0n ? 1 : -1);

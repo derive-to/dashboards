@@ -38,10 +38,7 @@ export function funnelChart(given: readonly FunnelStep[], options: FunnelOptions
 		return sizingOf(env, rowRule(options), { count: steps.length, drawn });
 	}
 	const percent = percentText(env.locale);
-	const flow = flowOf(
-		steps.map((s) => s.value),
-		{ measure, percent },
-	);
+	const flow = flowOf(steps, { measure, percent });
 	const layout = layoutOf(steps, options, env);
 	const { frame, kept, plot } = layout;
 	// With nothing to draw, or no room for a row, the chart is its header and its words, and

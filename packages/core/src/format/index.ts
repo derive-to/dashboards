@@ -1,5 +1,5 @@
 import { type NumberShape, type NumberValue, textOf, tickOf } from "./number";
-import { formatsIn, placesIn, type Writable, writeStyled } from "./write";
+import { formatsIn, type Writable, writeStyled } from "./write";
 
 // The one writer of numbers. The React kit and the charts write every number they show by
 // this one (a cell, a headline, a tick, a label, a tooltip, a summary): one rounding rule
@@ -27,18 +27,11 @@ export function numberWriters(): (locale?: string) => NumberWriter {
 		const found = made.get(locale ?? "");
 		if (found !== undefined) return found;
 		const formats = formatsIn(locale);
-		// A currency's places are read from Intl once: a table asks them of every cell it writes.
-		const places = new Map<string | undefined, number>();
-		const placesOf = (currency: string | undefined) => {
-			const known = places.get(currency) ?? placesIn(formats, currency);
-			places.set(currency, known);
-			return known;
-		};
 		const writer: NumberWriter = {
 			text: (value, shape = {}) => textOf(value, shape, formats),
 			tick: (value, shape = {}) => tickOf(value, shape, formats),
 			styled: (style, value) => writeStyled(formats, style, value),
-			places: placesOf,
+			places: formats.places,
 		};
 		made.set(locale ?? "", writer);
 		return writer;

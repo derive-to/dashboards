@@ -203,6 +203,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	removedTile: (title) => `Removed “${title}”. Undo brings it back.`,
 	tileUnreachable: "Couldn't load this tile: the server can't be reached.",
 	tileServerFailed: "The server couldn't load this tile.",
+	tileFailed: "This tile could not be drawn.",
 	readFailed: "Could not load this list.",
 	noValues: "No values to pick.",
 	copyByHand: "The browser would not copy it. Select the text below and copy it.",

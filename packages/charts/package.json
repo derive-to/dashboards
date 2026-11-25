@@ -16,7 +16,8 @@
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
 		"lint:types-package": "attw --profile esm-only --pack .",
-		"gallery": "jiti gallery/build.ts"
+		"gallery": "jiti gallery/build.ts",
+		"images": "jiti gallery/images.ts"
 	},
 	"files": [
 		"dist",

@@ -5,18 +5,20 @@ import {
 	DashboardsProvider,
 	type LinkComponent,
 	type LinkProps,
+	type TileError,
 } from "@derive-to/dashboards-react";
 import {
 	Component,
 	type MouseEvent,
 	type ReactNode,
+	useCallback,
 	useLayoutEffect,
 	useMemo,
 	useRef,
 } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import type { Part, Settings, Stage } from "../parts";
+import type { Part, Settings, Stage, Told } from "../parts";
 
 // The React side of the island, and the only file of this package that imports React: the Vue
 // side asks for it when a dashboard is first shown. One root holds one provider; each part is
@@ -114,19 +116,29 @@ function Drawn({ part }: { part: Part }) {
 
 /**
  * The provider, with the chart tiles a dashboard draws, and every part in its own element. A
- * part that throws is caught on its own, so the parts beside it stay.
+ * part that throws is caught on its own, so the parts beside it stay; a tile whose renderer
+ * throws is caught by the tile, which says so, and `onError` is told of both.
  */
-function Island(props: {
-	settings: Settings;
-	parts: readonly Part[];
-	onError: (error: unknown) => void;
-}) {
+function Island(props: { settings: Settings; parts: readonly Part[]; onError: Told }) {
 	const { navigate, renderers, link, ...rest } = props.settings;
 	const all = useMemo(() => ({ ...CHARTS_RENDERERS, ...renderers }), [renderers]);
 	const routed = useRouted(navigate);
 	const drawn = link ?? routed;
+	const { onError } = props;
+	// A tile that threw is told with the tile it threw in, after what it threw.
+	const tileFailed = useCallback<(failed: TileError) => void>(
+		({ error, ...tile }) => {
+			onError(error, tile);
+		},
+		[onError],
+	);
 	return (
-		<DashboardsProvider {...rest} renderers={all} {...(drawn === undefined ? {} : { link: drawn })}>
+		<DashboardsProvider
+			{...rest}
+			renderers={all}
+			onError={tileFailed}
+			{...(drawn === undefined ? {} : { link: drawn })}
+		>
 			{props.parts.map((part) =>
 				createPortal(
 					<Guard
@@ -153,7 +165,7 @@ function Island(props: {
  * drawn, so each is told, and `onError` once; the whole is tried again when a part is, or when
  * the provider's settings change.
  */
-export function openStage(onError: (error: unknown) => void): Stage {
+export function openStage(onError: Told): Stage {
 	const root = createRoot(document.createElement("div"));
 	return {
 		draw: (settings, parts) => {

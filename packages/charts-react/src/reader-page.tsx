@@ -16,6 +16,8 @@ const ENGLISH: ReaderPages = {
 type Props = {
 	table: Table;
 	caption: string | undefined;
+	/** The table's name when it has no caption: what the chart is. */
+	name: string;
 	noValue: string;
 	words: ReaderPages | undefined;
 	hidden: CSSProperties;
@@ -63,14 +65,16 @@ function Grid({
 	heads,
 }: {
 	view: Window;
-	caption: string | undefined;
+	caption: string | { name: string };
 	noValue: string;
 	id: string;
 	heads: Heads;
 }) {
+	// A table is named by its caption; with none, by what the chart is, so it is never unnamed.
+	const named = typeof caption === "string" ? {} : { "aria-label": caption.name };
 	return (
-		<table id={id}>
-			{caption === undefined ? null : <caption>{caption}</caption>}
+		<table id={id} {...named}>
+			{typeof caption === "string" ? <caption>{caption}</caption> : null}
 			<thead>
 				{/* The word over the columns' names (the field that runs across), over all of them. */}
 				{heads.across === undefined ? null : (
@@ -171,7 +175,14 @@ function PageControls({ view, data, words, choose, focus, id }: Controls) {
 	);
 }
 
-export function ReaderPage({ table: data, caption, noValue, words = ENGLISH, hidden }: Props) {
+export function ReaderPage({
+	table: data,
+	caption,
+	name,
+	noValue,
+	words = ENGLISH,
+	hidden,
+}: Props) {
 	const [chosen, choose] = useState(0);
 	const [focused, focus] = useState(false);
 	const id = useId();
@@ -182,7 +193,7 @@ export function ReaderPage({ table: data, caption, noValue, words = ENGLISH, hid
 			style={focused ? openStyle : hidden}
 		>
 			<PageControls view={view} data={data} words={words} choose={choose} focus={focus} id={id} />
-			<Grid view={view} caption={caption} noValue={noValue} heads={data} id={id} />
+			<Grid view={view} caption={caption ?? { name }} noValue={noValue} heads={data} id={id} />
 		</div>
 	);
 }

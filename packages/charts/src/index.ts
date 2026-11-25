@@ -1,13 +1,22 @@
-// What a user of the library needs: the twelve kinds and their options, the picture they make
+// What a user of the library needs: the eighteen kinds and their options, the picture they make
 // and the functions that draw it and light a stop on it, measures and words, text measuring,
-// and the theme. The parts kinds are built from (scales, layouts, marks) are not exported,
+// and the theme. The pieces kinds are built from (scales, layouts, marks) are not exported,
 // apart from what a renderer needs to light a hover stop, and the value axis's rule, which the
 // Recharts kit draws its axis by.
 
 export { timeBuckets } from "./data/buckets";
-export { type MeasureStyle, measure, type Points } from "./data/format";
+export { checkLocale, type MeasureStyle, measure, type Points } from "./data/format";
 export { ChartInputError } from "./data/input-error";
-export { keyOf, type Named, pairKey } from "./data/rows";
+// How two of one pair are refused, for the answer readers that check the same rule on an answer.
+export {
+	byPair,
+	keyOf,
+	type Named,
+	type PairWords,
+	pairKey,
+	refuseTwins,
+	type Twins,
+} from "./data/rows";
 export type {
 	Bucket,
 	Env,
@@ -35,11 +44,21 @@ export {
 	type DumbbellSort,
 	dumbbellChart,
 } from "./kinds/dumbbell";
+export {
+	type FlowData,
+	type FlowLink,
+	type FlowNode,
+	type FlowOptions,
+	type FlowTone,
+	flowChart,
+} from "./kinds/flow";
+export { FLOW_LINKS } from "./kinds/flow-data";
 export { type FunnelOptions, type FunnelStep, funnelChart } from "./kinds/funnel";
 export { type GridData, type GridOptions, gridChart } from "./kinds/grid";
 export { type HistogramOptions, histogramChart } from "./kinds/histogram";
 export { type LineOptions, lineChart } from "./kinds/line";
 export { type MultiplesOptions, multiplesChart } from "./kinds/multiples";
+export { type PartRow, type PartSort, type PartsOptions, partsChart } from "./kinds/parts";
 // What a row of a chart of rows measures, for another kit that draws rows beside these.
 export { ROW as ROW_SIZES } from "./kinds/row-chart";
 export {
@@ -48,8 +67,20 @@ export {
 	type ScatterPoint,
 	scatterChart,
 } from "./kinds/scatter";
+export {
+	type StackArrange,
+	type StackData,
+	type StackOptions,
+	type StackPart,
+	type StackRow,
+	type StackSort,
+	stackChart,
+} from "./kinds/stack";
+export { STACK_PAIRS, type StackPair, stackOf } from "./kinds/stack-rows";
 export { type StatOptions, statChart } from "./kinds/stat";
+export { type SwarmOptions, type SwarmPoint, swarmChart } from "./kinds/swarm";
 export type { Naming, TimeNotes } from "./kinds/time-chart";
+export { type TreemapOptions, type TreemapRow, treemapChart } from "./kinds/treemap";
 export { type WaterfallOptions, type WaterfallStep, waterfallChart } from "./kinds/waterfall";
 export type { Curve } from "./marks/lines";
 export { heldNodes, litNodes } from "./marks/lit";
@@ -77,6 +108,7 @@ export type {
 	SceneNode,
 	TextNode,
 	TextRun,
+	UnseenRow,
 } from "./scene/types";
 export { type Font, type TextMeasurer, tableMeasure } from "./text/measure";
 export { PALETTE, paintsOf, seriesPaint, THEMES } from "./theme";

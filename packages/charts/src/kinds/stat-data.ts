@@ -1,5 +1,5 @@
 import { isRunning, isStarting } from "@derive-to/dashboards-core";
-import { cleanTable, drawable, writtenOf } from "../data/clean";
+import { type Checked, cleanTable, drawable, isGiven, writtenOf } from "../data/clean";
 import {
 	arrowed,
 	arrowOf,
@@ -106,8 +106,8 @@ export function changeParts(change: Change, versus: (what: string) => string) {
  * a point is unfinished, so a period still running, or one the data starts part of the way
  * into, is left out; and it is one line, the comparison period being said in the change.
  */
-export function settled(given: TimeTable<ValueIn> | undefined): TimeTable | undefined {
-	if (given === undefined) return undefined;
+export function settled(given: Checked<TimeTable<ValueIn> | undefined>): TimeTable | undefined {
+	if (!isGiven(given)) return undefined;
 	const table = cleanTable(given);
 	const { buckets } = table.x;
 	const from = isStarting(buckets[0]) ? 1 : 0;

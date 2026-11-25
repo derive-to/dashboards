@@ -1,6 +1,6 @@
 import type { Hover, HoverStop, Scene } from "@derive-to/dashboards-charts";
 import type { KeyboardEvent } from "react";
-import { stepHover, stepItem } from "./keys";
+import { stepHover, stepValue } from "./keys";
 import { type Callbacks, opens, valued } from "./opens";
 import { type Boxed, usePointer } from "./pointer";
 import { type Told, useStop } from "./useStop";
@@ -10,8 +10,10 @@ import { type Told, useStop } from "./useStop";
 // finger by a tap on the value it lit). A key lights the next stop along, a gap too: a reader
 // moving through a chart hears that a stop has no value (`liveText`). With the keyboard, the
 // arrow keys across the way the stops run choose among a stop's items (`stepItem`), so every
-// item a click can select the keyboard can reach, and Enter or Space selects it when it opens. A
-// gap has nothing to open, and neither has a value the caller says does not open (`opens.ts`).
+// item a click can select the keyboard can reach, and Enter or Space selects it when it opens. An
+// item that says what its stop is (a swarm point's group) is read with the stop and chosen by
+// neither. A gap has nothing to open, and neither has a value the caller says does not open
+// (`opens.ts`).
 
 const isSelect = (key: string) => key === "Enter" || key === " ";
 
@@ -24,7 +26,7 @@ function chosenOf(stops: readonly HoverStop[], was: Told) {
 	const item = found?.stop.items[was.item];
 	return found === undefined || item === undefined
 		? undefined
-		: { stop: found.stop, item, place: was.item, count: found.stop.items.length };
+		: { stop: found.stop, item, place: was.item };
 }
 
 /** Where a key moves: to another stop, else to another item of the chosen stop; nowhere for none. */
@@ -34,7 +36,7 @@ function moveOf(key: string, hover: Hover, was: Told, chosen: ReturnType<typeof 
 	const item =
 		chosen === undefined
 			? undefined
-			: stepItem(key, hover.snap, { index: chosen.place, count: chosen.count });
+			: stepValue(key, hover.snap, { stop: chosen.stop, item: chosen.place });
 	return item === undefined ? undefined : { item };
 }
 

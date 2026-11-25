@@ -120,3 +120,21 @@ export function stepItem(
 	if (key === CHOOSE[snap].back) return Math.max(at.index - 1, 0);
 	return undefined;
 }
+
+/**
+ * The item of a stop a key moves to from item `at` (`stepItem`), among the stop's values only:
+ * an item that says what the stop is (`describes`, a swarm point's group) is read with the stop
+ * and is no step of its own. Undefined for a key that chooses no other value.
+ */
+export function stepValue(
+	key: string,
+	snap: Hover["snap"],
+	at: { stop: HoverStop; item: number },
+): number | undefined {
+	const values = at.stop.items.flatMap((item, i) => (item.describes === true ? [] : [i]));
+	const next = stepItem(key, snap, {
+		index: Math.max(0, values.indexOf(at.item)),
+		count: values.length,
+	});
+	return next === undefined ? undefined : values[next];
+}

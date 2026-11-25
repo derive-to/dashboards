@@ -1,4 +1,4 @@
-import { checkInput, cleanTable, HEADER, keysOf, NOTES } from "../data/clean";
+import { checkInput, cleanGiven, cleanTable, HEADER, keysOf, NOTES } from "../data/clean";
 import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
 import type { Env, Header, TimeTable, Value, ValueIn } from "../data/types";
 import { stackOf } from "../layout/stack";
@@ -56,7 +56,7 @@ const crossesZero = (values: readonly Value[]) =>
  * caption, a legend) asks this, so it names what is drawn.
  */
 export function areaDraws(given: TimeTable<ValueIn>): "area" | "lines" | "columns" {
-	const table = cleanTable(given);
+	const table = cleanGiven(given);
 	if (!addsUp(table.series)) return "lines";
 	const columns = table.x.buckets.length < 2 || table.series.some((s) => crossesZero(s.values));
 	return columns ? "columns" : "area";
@@ -67,8 +67,8 @@ const KEYS = keysOf<AreaOptions>({ ...HEADER, ...NOTES, arrange: true, curve: tr
 
 /** A stacked area chart of series over time. */
 export function areaChart(given: TimeTable<ValueIn>, options: AreaOptions, env: Env): Scene {
-	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
-	const table = cleanTable(given);
+	const checked = checkInput({ what: "table", data: given }, options, env, { known: KEYS });
+	const table = cleanTable(checked);
 	const draws = areaDraws(table);
 	if (draws === "lines") return lineChart(table, asLines(options), env);
 	if (draws === "columns") return columnChart(table, asColumns(options), env);

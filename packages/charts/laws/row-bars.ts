@@ -7,7 +7,7 @@ import {
 	type SceneNode,
 } from "../src/index";
 import { reach } from "./drawn";
-import { of, stopsOf } from "./scene";
+import { apart, of, stopsOf } from "./scene";
 import { type Datum, offScale, type Placed } from "./scene-data";
 
 // What the laws of every chart of rows read off a scene, worked out from the scene alone: which
@@ -70,18 +70,23 @@ export const sameKeys = (a: readonly string[], b: readonly string[]) =>
 
 /**
  * Whether a line names what was left out, as the words are written out here and not read from
- * the code: "Not shown: " and the first few by name (at least one, as many as the line has room
- * for), then how many more; or, where the width cut even one name, the start of that, ending in
- * an ellipsis.
+ * the code: "Not shown: " and the first few by name, each set apart (at least one, as many as
+ * the line has room for), then how many more; where not one name fits, how many in all ("14 not
+ * drawn"); or, where the width cut even that, the start of the first name's line, ending in an
+ * ellipsis.
  */
 export function namesLeft(text: string | undefined, left: readonly { label: string }[]): boolean {
 	const named = (count: number) => {
 		const more = left.length - count;
-		return `Not shown: ${[...left.slice(0, count).map((t) => t.label), ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`;
+		return `Not shown: ${[...left.slice(0, count).map((t) => apart(t.label)), ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`;
 	};
 	if (text === undefined) return false;
 	const whole = left.map((_t, i) => named(i + 1));
-	return whole.includes(text) || (text.endsWith("…") && named(1).startsWith(text.slice(0, -1)));
+	return (
+		whole.includes(text) ||
+		text === `${String(left.length)} not drawn` ||
+		(text.endsWith("…") && named(1).startsWith(text.slice(0, -1)))
+	);
 }
 
 /** The line that counts what a chart left out, and how many rows sit under it. */

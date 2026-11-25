@@ -79,11 +79,13 @@ export function selectOf(
 	};
 }
 
-/** Wording for marks and tooltips. Hosts can translate notes about partial and merged periods. */
+/**
+ * Wording for marks and tooltips: the charts' English, with the dashboards' own words where they
+ * have them. Hosts can translate notes about partial and merged periods.
+ */
 export const chartWords = (messages: Messages): Words => ({
+	...ENGLISH,
 	soFar: messages.soFar,
-	before: ENGLISH.before,
-	versus: ENGLISH.versus,
 	partial: messages.chartPartial ?? ENGLISH.partial,
 	averaged: messages.chartAveraged ?? ENGLISH.averaged,
 	merged: messages.chartMerged ?? ENGLISH.merged,
@@ -93,8 +95,6 @@ export const chartWords = (messages: Messages): Words => ({
 	notShown: (named, more) =>
 		messages.notDrawn([...named, ...(more > 0 ? [messages.moreRows(more)] : [])]),
 	funnel: messages.chartFunnel ?? ENGLISH.funnel,
-	waterfall: ENGLISH.waterfall,
-	histogram: ENGLISH.histogram,
 });
 
 /**

@@ -1,6 +1,6 @@
 import { defineComponent, type InjectionKey, inject, onUnmounted, provide, watchEffect } from "vue";
 import { createIsland, type Island } from "./island";
-import type { Load, Settings } from "./parts";
+import type { Load, Settings, Told } from "./parts";
 import { given, prop, settingsProps } from "./props";
 import { type Words, wordsOf } from "./words";
 
@@ -26,11 +26,13 @@ export function providerWith(load: Load) {
 		props: {
 			...settingsProps,
 			/**
-			 * React could not be loaded (the page is behind a deploy, the network dropped), or a part
-			 * threw while it was drawn. The part says so in its place and offers to try again; this is
-			 * for the host's own error log.
+			 * React could not be loaded (the page is behind a deploy, the network dropped), a part
+			 * threw while it was drawn, or a tile's renderer threw. The part says so in its place and
+			 * offers to try again, and a tile in its own error state; this is for the host's own error
+			 * log: what was thrown, and, for a tile, which (`TileAt`: the widget's id and kind, and
+			 * React's component stack).
 			 */
-			onError: prop<(error: unknown) => void>(Function),
+			onError: prop<Told>(Function),
 		},
 		setup(props, { slots }) {
 			const read = (): Settings => {
@@ -41,7 +43,7 @@ export function providerWith(load: Load) {
 			const island = createIsland({
 				load,
 				settings: () => settings,
-				onError: (error) => props.onError?.(error),
+				onError: (error, tile) => props.onError?.(error, tile),
 			});
 			// Any setting the host changes is read again, and every part drawn with it.
 			watchEffect(() => {

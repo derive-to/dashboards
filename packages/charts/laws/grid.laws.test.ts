@@ -4,9 +4,12 @@ import {
 	type GridData,
 	gridChart,
 	keyOf,
+	measure,
 	pairKey,
+	renderSvg,
 	type Scene,
 	tableMeasure,
+	treemapChart,
 	type Value,
 } from "../src/index";
 import { numbers, roomyEnvs, settled, unfinite } from "./arbitraries";
@@ -14,7 +17,7 @@ import { cellsOffData, outlinesOff } from "./drawn-rows";
 import { bestIn, grids } from "./grid-cases";
 import { asRows, countsTheRest } from "./row-bars";
 import { noValueSaid, of, pathBounds, stopsOf } from "./scene";
-import { type Drawn, sceneLaws } from "./scene-laws";
+import { type Drawn, sceneLaws, wordless } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 
 /** The keys of the cells a grid must draw: those with a value, in the rows it had room for. */
@@ -91,6 +94,17 @@ describe("a grid chart", () => {
 		),
 	);
 
+	// A case a law once failed on: a row named "N" beside a column named "aN" keys a cell "1:NaN".
+	it("writes no number that is not a number when names spell one", () => {
+		const scene = gridChart(
+			{ rows: [{ label: "N" }, { label: "" }], columns: [{ label: "aN" }], values: [[0], [0]] },
+			{ measure: measure("Value", { currency: "USD" }) },
+			{ width: 120, height: 80, measure: tableMeasure, locale: "en-US" },
+		);
+		expect(renderSvg(scene)).toMatch(/NaN/u);
+		expect(wordless(renderSvg(scene))).not.toMatch(/NaN|undefined|Infinity/u);
+	});
+
 	it("draws a cell for each value it has room for, and gives a pointer every place of the rows drawn, in order, a value only where there is one", () => {
 		fc.assert(
 			fc.property(grids, ({ data, env, options }) => {
@@ -120,10 +134,10 @@ describe("a grid chart", () => {
 
 	it("distinguishes zero from the adjacent negative value on the heat scale", () => {
 		const data = { ...TWO_BY_ONE, values: [[0], [-Number.MIN_VALUE]] };
-		const measure = { label: "Count", tick: String, text: String };
+		const count = { label: "Count", tick: String, text: String };
 		fc.assert(
 			fc.property(roomyEnvs, (env) => {
-				expect(cellsOffData(gridChart(data, { measure }, env), data)).toEqual([]);
+				expect(cellsOffData(gridChart(data, { measure: count }, env), data)).toEqual([]);
 			}),
 		);
 	});
@@ -282,6 +296,28 @@ describe("a grid chart", () => {
 						);
 					const [, deepest] = drawn([[0], [value]]);
 					expect(drawn([[value], [value]])).toEqual([deepest, deepest]);
+				},
+			),
+		);
+	});
+
+	it("shades its deepest cell as deep as its own colour goes, as a treemap's largest cell of that colour, when no cell is below zero", () => {
+		fc.assert(
+			fc.property(
+				roomyEnvs,
+				fc.integer({ min: 0, max: 5 }),
+				fc.double({ min: 1, max: 1e6, noNaN: true }),
+				(env, slot, value) => {
+					const visits = measure("Visits");
+					const grid = gridChart(
+						{ ...TWO_BY_ONE, values: [[0], [value]] },
+						{ measure: visits, slot },
+						env,
+					);
+					const tree = treemapChart([{ label: "A", value }], { measure: visits, slot }, env);
+					const deepest = (scene: Scene) =>
+						Math.max(...of(scene, "cell", "rect").map((cell) => cell.opacity ?? 1));
+					expect(deepest(grid)).toBe(deepest(tree));
 				},
 			),
 		);

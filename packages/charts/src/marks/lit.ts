@@ -1,10 +1,15 @@
 import { pairKey } from "../data/rows";
+import { pathRound } from "../scene/markup";
 import type { Box, HoverItem, HoverStop, Scene, SceneNode } from "../scene/types";
 import { INK, MARK, MUTED, SURFACE } from "../theme";
-import { dot, dotReach } from "./dot";
+import { dot, dotReach, ringAround } from "./dot";
 
-// What lights when a pointer finds a stop: the band it names as a soft box, or a hairline down
-// the stop's plot and a mark on each value: a ringed dot where the value has none of its own (a
+// What lights when a pointer finds a stop. A mark of area of its own (a cell, a segment, a node's
+// bar, a ribbon) is ringed, as a dot is: a ring of ink at its edge with the surface beside it,
+// so one of the two stands at least 4:1 from whatever fill or surface it lies on, in either
+// theme, and the lit mark is told from its unlit self at a glance. A row's band (a bar's, a
+// column's) is a soft box over the row, its name and value with it. Else a hairline down the
+// stop's plot and a mark on each value: a ringed dot where the value has none of its own (a
 // point along a line), and a ring round the dot it is drawn as (a scatter's dot), so what is lit
 // is never the same picture as what was there. These are scene nodes like any other, so every
 // renderer lights a stop the same way and none types its own.
@@ -15,6 +20,8 @@ const GUIDE = 0.6;
 const DOT = 4;
 /** The surface left between a dot's own ring and the ring that lights it. */
 const HALO = 2;
+/** How wide the ring of ink that lights a mark of area is, and the surface beside it. */
+const RING = 2;
 
 /** The hairline down a stop's plot: for stops along x, and for a stop that names its own plot. */
 function guide(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop): SceneNode[] {
@@ -42,12 +49,73 @@ const placesOf = (stop: HoverStop) =>
 		(item, i) => stop.items.findIndex((one) => one.x === item.x && one.y === item.y) === i,
 	);
 
+/** An outline as a closed path through its points. */
+const outlinePath = (points: readonly (readonly [number, number])[]) =>
+	`${points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${pathRound(x)},${pathRound(y)}`).join("")}Z`;
+
+/** A box drawn in from its edge by some pixels, never below nothing. */
+const inset = (box: Box, by: number): Box => ({
+	x: box.x + by,
+	y: box.y + by,
+	width: Math.max(0, box.width - 2 * by),
+	height: Math.max(0, box.height - 2 * by),
+});
+
+/** A ring of one paint `RING` wide, its middle `at` pixels inside a box's edge (outside it, below zero). */
+const ringIn = (box: Box, at: { paint: string; by: number }): SceneNode => ({
+	kind: "rect",
+	part: "guide",
+	...inset(box, at.by),
+	radius: Math.max(0, MARK.round - at.by),
+	fill: "none",
+	stroke: at.paint,
+	strokeWidth: RING,
+});
+
+/** The least a mark is across, for a ring inside it: both rings each side, and its own fill between. */
+const RINGED_IN = 6 * RING;
+
+/**
+ * The ring that lights a box of a mark: ink along the inside of its edge, then the surface inside
+ * that, each `RING` wide, within the mark, so it never runs onto a neighbour. A mark too thin to
+ * hold both and still show its own fill (a node's bar, a sliver of a segment) is ringed in ink
+ * just outside its edge instead, on the gap of the surface that parts it from its neighbours.
+ */
+function markRing(mark: Box): SceneNode[] {
+	if (Math.min(mark.width, mark.height) < RINGED_IN)
+		return [ringIn(mark, { paint: INK, by: -RING / 2 })];
+	return [
+		ringIn(mark, { paint: INK, by: RING / 2 }),
+		ringIn(mark, { paint: SURFACE, by: (3 * RING) / 2 }),
+	];
+}
+
+/** The ring that lights an outline (a ribbon): ink along it, on a ring of the surface twice as wide each side. */
+const outlineRing = (points: readonly (readonly [number, number])[]): SceneNode[] =>
+	[
+		{ paint: SURFACE, width: 3 * RING },
+		{ paint: INK, width: RING },
+	].map(({ paint, width }) => ({
+		kind: "path" as const,
+		part: "guide" as const,
+		d: outlinePath(points),
+		stroke: paint,
+		strokeWidth: width,
+	}));
+
 /** The marks to draw over a picture while one of its stops is lit. */
 export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop): SceneNode[] {
+	if (stop.mark !== undefined) return markRing(stop.mark);
+	if (stop.outline !== undefined) return outlineRing(stop.outline);
 	if (stop.band !== undefined)
-		return [
-			{ kind: "rect", part: "guide", ...stop.band, radius: MARK.round, fill: INK, opacity: BAND },
-		];
+		return [stop.band, ...(stop.boxes ?? [])].map((box) => ({
+			kind: "rect" as const,
+			part: "guide" as const,
+			...box,
+			radius: MARK.round,
+			fill: INK,
+			opacity: BAND,
+		}));
 	return [
 		...guide(scene, stop),
 		...placesOf(stop).flatMap((item) => {
@@ -57,7 +125,12 @@ export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop):
 			return item.r === undefined
 				? [dot({ ...at, r: DOT, part: "dot", key: item.key })]
 				: [
-						dot({ ...at, r: dotReach(item.r) + HALO, hollow: true, part: "guide" }),
+						dot({
+							...at,
+							r: ringAround(dotReach(item.r) + HALO + MARK.hollow / 2),
+							hollow: true,
+							part: "guide",
+						}),
 						dot({ ...at, r: item.r, part: "dot", key: item.key }),
 					];
 		}),
@@ -114,9 +187,9 @@ const HELD = 2;
  * cell of a grid that is held.
  */
 function outline(box: Box): SceneNode {
-	const inset = HELD / 2;
-	const [left, top] = [box.x + inset, box.y + inset];
-	const [right, bottom] = [box.x + box.width - inset, box.y + box.height - inset];
+	const half = HELD / 2;
+	const [left, top] = [box.x + half, box.y + half];
+	const [right, bottom] = [box.x + box.width - half, box.y + box.height - half];
 	const r = Math.max(0, Math.min(MARK.round, (right - left) / 2, (bottom - top) / 2));
 	const turn = (x: number, y: number) =>
 		`A${String(r)} ${String(r)} 0 0 1 ${String(x)} ${String(y)}`;

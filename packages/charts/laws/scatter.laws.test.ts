@@ -35,8 +35,8 @@ import { wideLegendNames } from "./time-reads";
  * size is never a smaller dot, it says its dots are sized only when they are, wears several
  * colours only beside a legend that names them, keeps the legend to its rows and its names to
  * the legend's cap, writes two numbers or none up each axis, names only the dots asked for,
- * draws a point with no size in a sized chart hollow at the plain dot's radius, and counts
- * missing values and missing sizes.
+ * draws a point with no size, or one below zero, in a sized chart hollow at the plain dot's
+ * radius, and counts missing values and says what it draws hollow apart from them.
  */
 
 /** The most rows a legend takes, in every kind: the laws' own, never the chart's. */
@@ -168,7 +168,7 @@ describe("a scatter", () => {
 		);
 	});
 
-	it("draws a sized chart's point with no size hollow at the plain dot's radius, and counts it", () => {
+	it("draws a sized chart's point with no size, or one below zero, hollow at the plain dot's radius, and says it apart from no value", () => {
 		fc.assert(
 			fc.property(scatters, (given) => {
 				const sized = { ...optionsOf(given), size: given.y, named: [] };

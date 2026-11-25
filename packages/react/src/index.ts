@@ -16,6 +16,7 @@ export {
 	type DashboardsServer,
 	type TypedCall,
 } from "./client";
+export { isValue } from "./columns";
 export {
 	type Components,
 	type DashboardRead,
@@ -96,11 +97,15 @@ export {
 	OTHER_KEY,
 	type Point,
 	type Series,
+	splitKey,
+	splitSlot,
 	toSeries,
+	valueColumns,
 } from "./series";
 export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";
 export { Tile } from "./Tile";
+export type { TileError } from "./tile-boundary";
 export { tapOpens, useTapPreview } from "./touch";
 // The layers <Dashboard> is made of, for a view of a host's own: the dashboard and its
 // current version, its tiles as they stream in, and the whole board (view, draft, review, panels).
