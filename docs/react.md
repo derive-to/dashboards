@@ -390,6 +390,25 @@ A renderer of your own gets `drill` in its props when drilling is on; spread
 `data-roving` and an `aria-label`, or undefined for a mark that does not drill). `entry` names
 the line (`m1`) when the answer has more than one.
 
+A renderer that throws (one refusing an answer of a shape it does not draw) takes down only its
+own tile: the tile says "This tile could not be drawn." (`messages.tileFailed`, in your words
+when you pass `messages`) in the error state a refused query shows, and every other tile and the
+dashboard go on. The error itself, a `ChartInputError` too, is a developer's: the provider's
+`onError` is told of it for your error log, and React writes it to the console; the viewer never
+sees it. `onError` gets one object (`TileError`): the `error`, the tile's `widgetId` and `kind`
+(the renderer that threw; the builder's preview is `"preview"`), and React's `componentStack`:
+
+```tsx
+<DashboardsProvider
+	client={client}
+	onError={({ error, widgetId, kind, componentStack }) => {
+		log.error(error, { widgetId, kind, componentStack });
+	}}
+>
+```
+
+The tile tries again when its answer, its widget or the renderers change.
+
 A tile's marks are one tab stop together, as a grid is in React Aria, whatever drew them: a
 table, a list, a number and its period before, or a renderer of your own that spreads
 `drill.props`. Tab reaches one mark and leaves the tile on the next press; the arrow keys move
@@ -459,6 +478,10 @@ Helpers for that, all from `derive-dashboards/react`:
 - `cellDigits(cell)`, from `derive-dashboards/core`, gives a cell's number as plain decimal text
   ("12.50"): an exact cell's digits, a float's shortest digits, or a driver's decimal text.
   Undefined for a cell that is no number. Use it to add cells up without a float.
+- `valueColumns(answer.columns)` is the values `toSeries` draws, in order: the calcs when there
+  are any (what the widget was built to see), else the measures. A split draws the first.
+  `isValue(column)` says whether a column is a value (a measure or a calc) rather than a field
+  the rows are grouped by.
 - `toSeries(answer).xAt(point)` is a point's raw x cell (what the point is of, however it
   reads), and `.isOther(point)` says whether the point is the values a limit folded together,
   to draw it grey and last.
@@ -515,7 +538,10 @@ Four things a renderer reads and never works out:
   load. Any other field's values take a place the first time they are drawn and keep it while
   the page is open; after a reload they are placed again, so declare the field's `values`, or
   set `display.colors`, to fix a colour for good. A chart split by two fields places each
-  pair of values, and series that are measures go by position. `chartColors(series, size)`
+  pair of values, and series that are measures go by position. A value of a field your chart
+  colours that is no series (a category of your own chart) asks the book as a split of that
+  field does, so it wears the colour the split's series wears:
+  `splitSlot(slots, [column], [cell])` (no slot for Other). `chartColors(series, size)`
   turns the slots of one chart into palette colours: two series of a chart share a colour
   only when it has more series than the palette has colours. The price of that: once a page
   has drawn more values of a field than the palette has colours, two values whose slots are a
@@ -1008,7 +1034,7 @@ values a step, in the query's order: three counts of one source read "Started", 
 offer", "Saved". The steps are the values read in the first one's unit: an amount beside counts
 is named under the chart, not drawn as a step. A query grouped by one field makes each group a
 step, in the answer's order (so order the query), by its first value. A negative or rising step switches the tile to bars in step order. This preserves values such as refunds and avoids describing an increase in separate counts as a continuation rate. A share that is not nothing is never written as nothing: three of a
-million read "0.0003%", by its own figures as every number is.
+million read "<0.01%", as every share under a hundredth of a percent is.
 
 A chart over time takes a query with a time grain; the bucket is the x axis and a second field
 splits the series:
@@ -1057,7 +1083,7 @@ The small-multiples table has a row per period and a column per visible panel. H
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
-end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`.
+end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`; a chart function called on its own takes its words from `env.words` ([Parts, stacks, treemaps, flows and swarms](#parts-stacks-treemaps-flows-and-swarms) lists the newest).
 
 The charts themselves are plain functions with no React in them, for a server-rendered
 picture or a kit of your own. Data in, a scene out, `renderSvg` to draw it; `Chart` from
@@ -1075,8 +1101,10 @@ const rows = [
 ];
 
 // On a server, or anywhere with no DOM: the picture as SVG text. Its colours are the theme's
-// variables (`var(--dd-ink)`), which a page with the theme's stylesheet fills in. For a picture
-// that stands alone (an <img>, an email, a PDF), give it the colours: THEMES.light or THEMES.dark.
+// variables (`var(--dd-ink)`), which a page with the theme's stylesheet fills in, and nothing is
+// painted behind it. For a picture that stands alone (an <img>, an email, a PDF), give it the
+// colours: THEMES.light or THEMES.dark. It is then drawn on that theme's surface, so a dark
+// picture's light words read on a white page too.
 const svg = renderSvg(
 	barChart(rows, { measure: revenue, sort: "value" }, { width: 480, height: 200, measure: tableMeasure }),
 	{ theme: THEMES.light },
@@ -1114,6 +1142,472 @@ const svg = renderSvg(grid);
 cut with an ellipsis where it is wider than the cells. Both are checked as every option is: a
 value that is no text is refused with `ChartInputError`, naming the option.
 
+### Parts, stacks, treemaps, flows and swarms
+
+Five kinds draw what no tile draws yet: the parts of one whole (`partsChart`, one bar cut into segments, where another library would draw a pie, and `treemapChart`, cells whose areas are their shares, for a whole of many parts), several wholes split into the same parts (`stackChart`), where a quantity goes stage by stage (`flowChart`), and every point of a spread as its own dot (`swarmChart`). Each is a plain function of `derive-dashboards/charts`; [A tile of one of them](#a-tile-of-one-of-them) draws one from a tile's answer. Below, each kind's picture, use, data, options and what it does when things do not fit; then what they share. The pictures are gallery cards drawn by `packages/charts/gallery/images.ts` (`pnpm --filter @derive-to/dashboards-charts images` writes them to `docs/images/`), so they are made again from the library as it draws.
+
+#### partsChart
+
+![A parts chart: one bar of five reasons for cancelling, each segment named over it with its share and value, the total under its right end.](images/parts.svg)
+
+`partsChart(rows, options, env)` draws the parts of one whole as one bar cut into segments, each as long as its share and named over it with its share and value: what another library draws as a pie, read along one line, where lengths compare more truly than angles. For a whole of a few parts; a treemap takes many.
+
+A row is a part: its `label` and `value` (a number, decimal text, or null), and, when it has them, a `key` (when two parts share a label), its own `text` for the value, `other` (`true` makes it Other; `false` keeps a part named Other a part of its own) and a palette `slot` (a whole number from 0 to 5) or its own `color`.
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `measure` | `Measure` | required | What the values are and how they are written. One that does not add up (`additive: false`, an average or a rate; a percent never adds up) has no whole: no bar is drawn, and the chart says why. |
+| `sort` | `"given"` or `"value"` | `"given"` | The parts in the order given, or largest first, ties by key; what Other holds and the parts with no segment follow the same order. Other is last either way. |
+| `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
+
+When things do not fit:
+
+- Labels that would collide slide apart, tied to their segments by thin leaders, then take a second line; then each gives up its value and keeps its name and share; then the bar stands alone with a row per part under it; only then do the smallest parts lose their labels and get a row under the bar.
+- Past the palette's six colours the smallest parts fold into one grey Other ("Other (4)"), and so do parts too thin to point at when two or more are. A lone part that thin keeps its segment, and a pointer finds it in a band 4 pixels wide centred on it (cut at the bar's ends).
+- A part with no value, or one below zero, has no segment. Its row under the bar names it with why (with no room for its row, the line under the rows names it, by why), and so does the summary. The shares are of the parts drawn, and say so: a pointer is told "Share of those with a value" or "Share of those above zero", and the summary names such a part as not in the shares. No total is written, since the parts drawn are not the whole.
+- With no part above zero there is no bar: a row for each part says why.
+- Every segment is named, over the bar or in a row under it: with no room for that, it writes "Too small to draw" where the bar would be. Given no rows, or a measure that does not add up, it says why there.
+- It says how tall it would like to be (`scene.natural`), as a chart of rows does.
+
+#### stackChart
+
+![A stack: five plans as bars split into kept, paused and left, a legend over them and each bar's total past its end.](images/stack.svg)
+
+`stackChart(data, options, env)` draws bars by category, each split into the same parts: sessions by plan, split by outcome. It answers how the split differs from one row to the next and, stacked, which rows are largest. A legend over the rows names the parts in their palette colours, in the order given, the same in every row. Stacked, each segment is as long as its value on one scale every row shares, the 2 px partings between segments aside, so a part reads the same in every row and a bar runs past its total by its partings; as shares, each row's partings come out of its width first, as a parts bar's do. Sorted by total (`sort: "value"`), rows that tie go by key, so the same rows in any order draw alike.
+
+The data is `{ rows, parts, values }`: each row and part a `label` (and a `key` when two share one; a row may be `other`, a part `other`, a `slot` (a whole number from 0 to 5) or a `color`), `values[row][part]` a number, decimal text or null (a row's list may be shorter than the parts, the rest missing), and `texts[row][part]` the host's own text for a value. A query of category, part and value returns long rows instead, one a pair: `stackOf(rows)` makes the stack of them (`{ row, part, value }`, and `text` when the host writes a value its own way), its rows and parts in the order they first come, a pair no row gives missing (never zero), and two rows for one pair refused with a `ChartInputError` that names both.
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `measure` | `Measure` | required | What the values are and how they are written. One that does not add up (`additive: false`, an average or a rate; a percent never adds up) is always drawn side by side, whatever `arrange` asks: a sum of rates means nothing. |
+| `arrange` | `"stacked"`, `"share"` or `"grouped"` | `"stacked"`; `"grouped"` for a measure that does not add up | Each bar as long as its row's total, the total written past its end (in full, else short, else not at all); every bar the whole width, cut by each part's share of its row; or each part a thin bar of its own, read on an axis along the foot. |
+| `sort` | `"given"` or `"value"` | `"given"` | The rows in the order given, or by total, largest first. Other is last either way. |
+| `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
+
+When things do not fit:
+
+- Rows that do not fit are left out: the first that fit are drawn, and a line where the next would be names the rest ("Not shown: Plan 8, Plan 9, 13 more").
+- The legend takes as many lines as it needs to name every colour the rows drawn wear. With no room for that and a row, nothing is drawn in colours it cannot name: it writes "Too small to draw".
+- Past the palette's six colours, the parts smallest over all rows fold into one grey Other, last in every bar; a host's own Other folds into it too. A measure that does not add up has no sum to fold: its parts past six are not drawn, and the line under the rows names them ("Not shown: Merged, Closed"), as do the summary and `scene.left`; its tooltip and the reader's table give each row's value for them, said to be not shown.
+- A missing value has no segment, and in a stack neither has a value below zero, nor anywhere a value of zero: the line under the rows names each by why ("No value: Growth · Paused. Below zero: Scale · Left. Zero: Starter · Paused"), and so does the summary; a row's total is written only when it has every value, a zero among them. A row's shares are of its values above zero: its tooltip and the summary say so, and as shares the line under the rows says a missing value is not in them.
+- Given no rows, no value, or no value above zero to stack, it draws nothing and says why where the rows would be.
+- It says how tall it would like to be (`scene.natural`), the same at every height.
+
+#### treemapChart
+
+![A treemap: reasons for cancelling as cells laid largest first from the top left, each with its name, value and share, deepest for the largest.](images/treemap.svg)
+
+`treemapChart(rows, options, env)` draws the parts of one whole as cells whose areas are their shares, laid out largest first from the top left, near square, and shaded in one hue, deepest for the largest: for a whole of more parts than one bar can name, where a reader looks for the few that are most of it.
+
+A row is a part, as the parts chart's: its `label` and `value`, and, when it has them, a `key`, its own `text` and `other`. The cells wear one hue, so a row takes no colour of its own.
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `measure` | `Measure` | required | What the values are and how they are written. One that does not add up has no whole: no cell is drawn, and the chart says why. |
+| `slot` | `number` | `0` | The palette place of the cells' one hue: a whole number from 0 to 5. |
+| `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
+
+When things do not fit:
+
+- A cell writes its name, value and share as its room allows, then fewer of them, a long name broken over lines before it is cut.
+- A cell too small to point at folds into one grey Other cell, laid last, which says how many it holds; its tooltip names the first few, and `scene.left` every one. Other holds only parts with no room of their own: when the smallest are too small to find even together, they are left out, the line under the plot names them ("Too small to draw: …"), and the summary gives their sum. The room they would have taken is left as surface, so every cell's area is still its share of the whole.
+- Parts that tie are laid by key, and the rows with no cell are named by value and key too, so the same rows in any order draw the same picture.
+- A host's own Other (a row with `other: true`, or named the host's word for Other, as a query with a limit returns its rest) is that grey cell, laid last under its own name, and holds whatever is folded ("Other +3").
+- A value that is missing, zero or below zero has no area: the line under the plot names it by why ("No value, not in the shares: …", since the shares are of the parts with a value, then "Below zero: …", "Zero: …"), and the summary in the same groups. With a part below zero, a share is of those above zero.
+- With no part above zero it names each row and why in rows, as the parts chart does. Given no rows, or a measure that does not add up, it says why where the cells would be; with no room for them, "Too small to draw".
+
+#### flowChart
+
+![A flow: cancel sessions from started to kept or left, and kept on to a discount, a pause or a plan change, kept in green and left in red.](images/flow.svg)
+
+`flowChart(data, options, env)` draws where a quantity goes, stage by stage: each node an upright bar as tall as what passes through it, each path a ribbon as thick as what took it, on one scale, in a tint of the colour of the node it leaves. A node's stage is its longest path from a start, by every link given: a link that is not drawn (of zero, below zero or with no value) still places its nodes, so a node only such a link enters is no start. Beside each node are its name, its value and its share of the first stage, as many of those as fit.
+
+The data is `{ links, nodes }`. A link is `{ from, to, value }`, by node key, as rows of a query of from, to and value arrive, one a pair; its value a number, decimal text or null. `nodes` names nodes (`{ key, label, tone }`, `label` and `tone` each optional): a node it does not name is drawn under its key, so a host lists only the nodes it renames or gives an outcome, and one listed only for its outcome keeps its key as its name. A `tone` of `"good"`, `"bad"` or `"neutral"` draws the node green, red or grey, and that colour runs on to where it ends. Green and red differ by hue alone to many readers, so the words say it too: beside the node's name in its tooltip and the reader's table, "better outcome", "worse outcome" or "neutral outcome", and on a node that wears the colour after it, "after a worse outcome" (the `outcome` word).
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `measure` | `Measure` | required | What the values are and how they are written. One that does not add up (`additive: false`, an average or a rate) has no path to draw: what goes one way and what goes another make no whole, so nothing is summed, no share is written, and the chart says why where it would be. |
+| `slot` | `number` | `0` | The palette place of the chart's own colour: every node's, but for one a `tone` colours. A whole number from 0 to 5. |
+| `branches` | `boolean` | `false` | Each node of the second stage in a palette colour of its own, top to bottom, and every node after them in the colour of the node most of it came from: a flow told apart by branch. When a node is good or bad, the branches skip the palette's green, which beside those would read as better. |
+| `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
+
+A pointer on a node is told its value, its share of the first stage, and its share of all that passed through the nodes it came from, named, when none of those is upstream of another (else no sum of them is a whole, and that share is not said). A pointer on a path is told its value and its share of all that passed through the node it leaves, the same whole, so a node with one source and the path into it say one number (Paid 1,200, Paid to Renewed 900: both 75% of Paid, though only 900 left Paid). A node's name is set apart from its numbers in Unicode isolates, so a name read right to left does not reorder them, and every label sits on a thin ring of the surface, so it reads wherever ribbons cross under it. The ribbons are light tints, under 3:1 against the surface: what a path carries is written at its nodes, and a path is found by pointer and by keyboard, its value in its tooltip and the reader's table. Where a row of that table has no share to give, its cell says why: "no source" for a node no path enters, "not known" for a share that is not known; a path's share of all, which it does not have, is blank.
+
+When things do not fit:
+
+- A stage's labels give up their shares first, then cut their names to the room their values leave (the whole name in each label's title), as the value is what a flow is read for; only where even a cut name and its value do not fit does the stage write names alone.
+- A stage with more nodes than its height has room for folds its smallest into Other, which says how many it holds ("Other (2)", written whole or not at all, never cut so its count is lost); their paths become Other's, so every path is still drawn, in a ribbon it shares.
+- With no room for the ribbons between two stages, it writes "Too small to draw" where it would be.
+- Every colour it draws but its own is named on screen by some node that wears it, whole or cut. Where a branch's colour has no such name, the flow is drawn by no branch; where an outcome's or Other's grey has none (its nodes in a middle stage too narrow for a name), the nodes that would wear it wear the chart's own colour, and a colour that is named keeps it. It gives up a colour, never the picture.
+- A link with no value, below zero, or of zero is not drawn, nor is a `nodes` entry whose key no link has (a stage a fixed list names that has no rows this period, or a misspelt key, which is then seen beside the node drawn under its own key). The line under the plot names each, links by their two nodes, grouped by why ("No value: Kept to Paused. Below zero: Kept to Refund. Zero: Kept to Pause. No paths: Escalated"), and so do the summary and the reader's table (`scene.hover.unseen`).
+- A missing value is not zero: a node a link with no value enters or leaves is at least what its other links add up to. Its label writes "≥ 1,300", its pointer "at least 1,300", and the summary says each such node once as at least its value; no share is written of it, or of a whole it is part of, since that share is not known. A node a link enters with more out than in holds more than came to it, and writes its value alone.
+- Two links for one pair of nodes are refused with a `ChartInputError` that names both, as `stackOf` refuses two rows for one pair: a query that repeats a pair (a join that fans out) is never added up in silence. A link from a node to itself, and links in a loop, are refused naming the link that closes it.
+
+#### swarmChart
+
+![A swarm: net revenue retention of every account, a row a plan, each dot sized by its MRR, a dashed median in each row and a key to the sizes under the axis.](images/swarm.svg)
+
+`swarmChart(points, options, env)` draws every point as its own dot along one value axis, piled up where values are close: the shape of a spread, with every point still there to point at. With a `group`, each group is a row of its own on the same axis, the highest median first. A dot's place across is exactly its value; only its height moves, by rule, never by a simulation. The axis runs from the lowest value to the highest (from zero when the values sit near it), never further, its round numbers marked inside it, so the dots fill the plot at every width. A dashed line marks the median of each row of three or more points, named over it. The summary writes the median, the lowest and the highest (by name; where points tie at an end, its value and those points, "Highest: 94 (Amber, Birch)"; neither when every point reads alike) with every digit when the points came as decimal text, and orders points a float cannot tell apart by those digits, so it names the true median and ends whatever the points are called.
+
+A point is its `label` and `value` (a number, decimal text, or null), and, when it has them, a `key` (its label when it has none), a `group` (the row it lies in) and a `size`.
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `measure` | `Measure` | required | What the values are and how they are written. |
+| `size` | `Measure` | none | What each point's `size` is in. A dot's area is then in proportion to its size from zero up to the largest, which is drawn widest; no dot is smaller than a pointer can find, so the smallest sizes may share that least dot; no size is capped. A scatter sizes its dots by the same rule. Points given a `size` with no `size` measure are refused with a `ChartInputError` that names this option. |
+| `focus` | `string[]` | none | The points kept in colour on a dot of their own, by key; the rest are grey. Each is named beside its dot where its name fits, else in its tooltip and the summary, which names every one. A key no point has is refused. |
+| `label` | `"focus"` or `"ends"` | `"focus"` | Which dots are named: those in focus, or also the few furthest out at each row's ends. |
+| `colors` | `"one"` or `"group"` | `"one"` | One colour for every dot, or a palette colour for each group's row, top to bottom (the row of points with no group, and rows past the palette's six, grey). |
+| `slot` | `number` | `0` | The palette place of the chart's own colour: a whole number from 0 to 5. |
+| `unit` | `string` | `"points"` (`words.swarm.unit`) | What the points are, counted many, in the host's language: "accounts" in "Each dot is 5 accounts". |
+| `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
+
+When things do not fit:
+
+- When the piles do not fit, the rows first give up the medians' names: the lines stay, and the line under the plot says what they are ("Dashed lines: median"). Where that line has no room to say it, no dashed line is drawn, and the summary names each row's median.
+- Past that, each dot stands for up to 2, 5, 10 or more points, the same count in every row, and the line under the plot says so ("Each dot is 10 accounts"; where that does not fit whole, "10 per dot"; with no room for either, nothing, never cut: the summary and each handful's tooltip still say it). A row's points are taken in value order, never further apart than a dot is wide, and each dot is drawn at the middle of their values, so it holds every one of them, the lowest and the highest too: a point out on its own is never folded in with points far from it. A dot that holds fewer is a ring, drawn inside a full dot's edge, so it never looks larger than one. The points in focus keep their own dots while that fits; when even that does not, they fold into grey handfuls like the rest, and the summary still names them.
+- Sizes are drawn while every point has a dot of its own and the sizes have room to be told apart; else every dot is one size, and there is no key.
+- The line under the axis keys the sizes: two dots at the true areas of a small round value and the round value at or just under the largest size, each value after its dot, then the size's name ("● $200 ● $6K MRR"), the line as tall as its larger dot needs where the rows keep their room with it; else, and where the dots do not fit across, in words ("Dot area: MRR"). A point with no size, or a size below zero (which no area can show), is a hollow dot, and the key then draws a ring and says "no MRR" or "MRR below zero" (in words, "Ring: no MRR"); with room for the key's dots or its ring but not both, the ring keeps its words. The key's words are written whole or not at all, never cut: it falls back to its shorter words, and with no room for the ring and its words it writes nothing, the summary saying what is hollow. The summary says what is drawn hollow apart from what has no value ("Drawn hollow, no MRR: 2 points"; a size below zero by name with its value, which a pointer is told too).
+- A point with no value has no dot. It is counted under the plot, named in the summary in the order of the points' keys ("No value: Cedar, Birch, and 3 more"), and is a row of the reader's table after the dots, its value "no value" (`scene.hover.unseen`). The line under the plot keeps that count longer than it keeps what the dashed lines are, and gives it up before a key to the sizes.
+- Rows that do not fit are left out and named under the axis. With no room for a row, it writes "Too small to draw".
+- Two points with one key are refused with a `ChartInputError` naming both.
+
+#### What the five share
+
+- **Values.** A number, decimal text as a driver sends a numeric (`"1240.50"`), or null. A missing value is never zero: it has no mark, and the chart names it.
+- **Shares.** Every share (a part's, a cell's, a row's, a node's) is worked out from the digits a reader reads: a value's decimal text when it came as one, else the shortest digits that read back as its number. They are added and divided exactly and rounded once, so $4.02 of $10.72 is 38%, as 9 of 24 is. A share above zero and under a hundredth of a percent is written "<0.01%", never 0% and never with a power of ten; one under the whole is never written as the whole, however small the rest: "99.6%" (9,960 of 10,000), and ">99.99%" within a hundredth of a percent of it (1 beside 1e-21 too); a part is written "100%" only when no other part is above zero. A funnel writes its shares by the same rule.
+- **Totals.** A total with any value given as decimal text (the parts chart's, a stack row's, a flow node's) is added exactly, each value given as a number by the shortest digits that read back as it, so no digit a float would lose is lost, a host's number beside a driver's text too; it is written in the measure's places, as any value is: in dollars, "4.02", "6.70" and "0.000001" add up to "$10.72", and "12345678901234567.89" and the number 0.12 to "$12,345,678,901,234,568.01". A total of numbers alone is a number.
+- **Shares of what.** Shares are of the parts drawn. Where a part has no value or is below zero the chart says what they are of, wherever it writes one ("Share of those with a value", "Share of those above zero", "75% of those above zero"), a stack's summary too ("Largest part: Kept, 64% of those above zero"), and its summary names that part as not in the shares.
+- **What is not drawn.** The line under the plot names it, a group a reason, in the same words in every kind ("No value", "No value, not in the shares", "Below zero", "Zero", "Too small to draw", "No paths", and a stack's "Not shown"), and the summary names it in the same groups. The line is never cut: every group names one at least, and a count of the rest only follows a name. Where one name a group does not fit, a treemap and a flow give it a second line when the plot has room for it (a treemap only when the second line costs no part its cell); else it says one count that fits ("5 not drawn", the `notDrawn` word), every name still in the summary and the reader's table. A part the parts chart or the treemap draws no mark for, a link a flow does not draw, and a point a swarm has no value for, is a row of the reader's table after those drawn (`scene.hover.unseen`), with why; its value is written when the row is first read, so a treemap of thousands too small to draw writes none of them to draw its cells.
+- **Nothing to draw.** Given no rows or no value, each says why where it would be, in one muted line ("No rows", "Every value is missing"), or, in the parts chart and the treemap, a row for each part with why. Given data and no room, it writes "Too small to draw" (`words.noRoom`). The line is written whole or not at all: it is its header alone in a picture too low or too narrow for the whole line, where `<Chart noPlot>` shows the host's words. The parts chart, the stack and the flow draw no colour they cannot name on screen.
+- **Other.** The Other a chart makes of what it folds has one key, however many parts it holds, so a picture of thousands of parts stays small; a host's own Other keeps its own. Its tooltip names the first few it holds, and `scene.left` lists every one.
+- **Summaries.** A summary names the first four of a long list and counts the rest ("Other holds 16 parts: Billing, Setup, Docs, Speed, and 12 more"), in one form in every kind, a swarm's points with no value too; the swarm names every point in focus, since the host chose each. A treemap with no one largest part (one part, or two largest that read alike) names its parts that way.
+- **Keys.** Their data takes only the keys it reads. Any other key of the data object, a row, a part, a link, a node or a point is refused with a `ChartInputError` at its path, with the key it most likely meant and the keys there are, as an unknown option key is: a misspelt `nodes` ("node: Unknown key "node". Did you mean "nodes"?"), a node's `name` for its `label` ("nodes[0].name: … The keys here are key, label, tone."), a part's `colour`. A treemap takes a row's `slot` and `color` and draws its cells in its one hue, so rows read for a parts chart draw as they are. Long rows handed to `stackChart` are refused naming its shape and the fix ("data: Expected an object { rows, parts, values }. For long rows of a row, a part and a value each, as a query returns them, make it with stackOf(rows)."), and so is a list handed to `flowChart` ("Expected an object { links, nodes? }. For a list of links, pass { links }."). A label or key must be text: a driver's integer id or a year is refused with the fix ("Expected text. Convert a number with String() before drawing."), and so is a NULL group's null label ("Expected text, not null. Give the group a name, for example with ?? "None"."). The older kinds pass over a key they do not read, as before.
+- **Twins.** Two things one would be refused with a `ChartInputError` that names both: two parts of one whole with one key (a parts chart, a treemap, a stack), two rows of a stack with one key, two links of a flow for one pair of nodes, and two points of a swarm with one key (a part, a row or a point given no key is known by its label). The older kinds (bars, a funnel, a waterfall, a grid) draw twin rows as they always have.
+- **Resizing.** Each reads its data once a list: drawn again at a new size, it redoes only its layout and what it says of the size (how many rows are shown). It reads the list again only to see it holds what it held, once a draw, each value once and nothing made; a list changed in place (a value set, a row pushed, as a store that updates its rows does) is read again, never drawn as it was. The time kinds and the histogram keep their tables and values so too. What hangs on the width (a swarm's handfuls) is kept for the last width only, so a list resized across many widths keeps one width's worth; a swarm too crowded for a dot a point starts its search for how many points a dot holds from the count the last width took, which finds the same count as a search from the smallest.
+- **Keyboard.** A value a key chooses within a stop is read with the stop's name ("Missing features, Share of total 26%"). A swarm point's group says what the point is, not a value of it (`HoverItem.describes`): it is read with the point and is a column of the table, but neither a key nor a click chooses it.
+
+#### Their data, one example each
+
+
+```tsx
+import {
+	type FlowData,
+	flowChart,
+	measure,
+	partsChart,
+	renderSvg,
+	stackChart,
+	stackOf,
+	swarmChart,
+	tableMeasure,
+	treemapChart,
+} from "derive-dashboards/charts";
+
+const env = { width: 560, height: 240, measure: tableMeasure };
+const cancels = measure("Cancellations");
+
+// Parts and a treemap: rows, each a label (and a key, when two share a label) and a value.
+// A row may carry its own `text` for its value, and `other: true` to be drawn as Other; a row
+// named Other (what a query with a limit returns for its rest) is Other unless `other: false`.
+const reasons = [
+	{ label: "Too expensive", value: 1240 },
+	{ label: "Missing features", value: 590 },
+	{ label: "Switched tools", value: "410" },
+];
+renderSvg(partsChart(reasons, { measure: cancels, sort: "value" }, env));
+renderSvg(treemapChart(reasons, { measure: cancels }, env));
+
+// A stack: rows, parts, and values[row][part] (`texts[row][part]`, when given, writes a value
+// the host's own way). A query of category, part and value returns long rows, one a pair:
+// `stackOf` makes the stack of them, rows and parts in the order they first come, a pair no row
+// gives missing (Growth has no Paused row), two rows for one pair refused.
+const stack = stackOf([
+	{ row: "Starter", part: "Kept", value: 412 },
+	{ row: "Starter", part: "Paused", value: 138 },
+	{ row: "Starter", part: "Left", value: 590 },
+	{ row: "Growth", part: "Kept", value: 655 },
+	{ row: "Growth", part: "Left", value: 402 },
+]);
+renderSvg(stackChart(stack, { measure: measure("Sessions"), arrange: "share" }, env));
+
+// An average does not add up: say so (`additive: false`), and it is drawn side by side,
+// never stacked and summed, whatever `arrange` asks. `measure` takes values as adding up unless
+// told, a percent aside.
+const minutes = stackOf([
+	{ row: "Starter", part: "Web", value: 12.5 },
+	{ row: "Starter", part: "App", value: 18 },
+	{ row: "Growth", part: "Web", value: 21 },
+	{ row: "Growth", part: "App", value: 30.5 },
+]);
+renderSvg(stackChart(minutes, { measure: measure("Avg session minutes", { additive: false }) }, env));
+
+// A flow: links from one node to another by key, and the nodes a host names or gives an
+// outcome. A node no entry of `nodes` names is drawn under its key, so list only the nodes you
+// rename or tone. An entry whose key no link has (a stage with no rows this period, or a
+// misspelt key) is not drawn, and is named under the chart as having no paths.
+// `satisfies FlowData` keeps each tone the word it is, where a plain object would widen it to
+// any string.
+const flow = {
+	links: [
+		{ from: "started", to: "kept", value: 1300 },
+		{ from: "started", to: "left", value: 2700 },
+		{ from: "kept", to: "discount", value: 700 },
+	],
+	nodes: [
+		{ key: "started", label: "Started cancel" },
+		{ key: "kept", label: "Kept", tone: "good" },
+		{ key: "left", label: "Left", tone: "bad" },
+	],
+} satisfies FlowData;
+renderSvg(flowChart(flow, { measure: measure("Sessions") }, env));
+
+// A swarm: points, each a label (and a key), a value, and a group and a size when it has them.
+const accounts = [
+	{ key: "a", label: "Amber Labs", value: 92, group: "Pro", size: 4800 },
+	{ key: "d", label: "Delta Studio", value: 18, group: "Starter", size: 180 },
+	{ key: "e", label: "Ember Health", value: 55, group: "Starter", size: 900 },
+];
+renderSvg(
+	swarmChart(
+		accounts,
+		{ measure: measure("Health score"), size: measure("MRR", { currency: "USD" }), focus: ["d"] },
+		env,
+	),
+);
+```
+
+#### A tile of one of them
+
+There is no dashboard tile for these five yet: draw one in a renderer of your own, a widget
+kind you name (`widgetKinds`, as [the quick start](quick-start.md) says). `derive-dashboards/charts-react`
+reads a tile's answer for each, by the rules the built-in tiles read theirs by: a value of a
+field is named as the tile names it and keyed by its raw cell, Other is Other where a limit
+folded it, a value keeps the answer's own text for it, a decimal the answer gives as text is
+given to the chart by its own digits (so a total past what a float holds says what its parts
+say), and the measure is made from the value's column by `measureOf(column, format)`, which
+says whether the values add up (`additive`, from `addsUp(column)`), so a rate is never stacked,
+summed or cut into shares, and writes a decimal's digits as the tile writes its cell. Each takes the
+renderer's `{ answer, locale, messages, timeZone, slots }` and gives the kind's data, its
+`measure`, and `rowAt(stop, item)`, the answer's row behind a mark a host selects, with the
+arguments `<Chart onSelect>` gives, for `drill.open` and `drill.props`; a host never reads a
+stop's key.
+
+| Reader | The answer it reads | What it gives | `rowAt` finds a row for |
+| --- | --- | --- | --- |
+| `answerRows` | a field and a value: a row a category; a split's parts summed (exactly) where they add up, else its first part; of several values, the first, or the one `value` names by its column's id (`value: "m2"`) | `rows` for `partsChart` or `treemapChart`, `measure`, and `unused`: the values it did not draw, each column's `id` and `label` | a part or cell of one category (not a split summed, not an Other the chart made) |
+| `answerStack` | two fields, the rows' then the parts', and one value; one row for each pair | `data` for `stackChart` (made by `stackOf`), `measure` | a segment: the row's stop and the part's item |
+| `answerFlow` | two fields, where a path comes from then where it goes, and one value; one row for each pair | `data` (`links`, and `nodes` named as the tile names them, keyed by their raw cells), `measure` | a path (not a node, not a path through an Other the chart made) |
+| `answerSwarm` | a field of points and a value, then a field of groups and a value of sizes when it has them | `points` (keyed by their raw cell), `measure`, `size` when there is a second value, and `keyAt(row)`, the key of the point a row of the answer is, for `focus` | a dot of one point (not a handful) |
+
+One colour for one value: a category of a parts chart and a part of a stack take their palette
+place (`slot`) from the dashboard's book of places (the renderer's `slots`), as a built-in tile
+split by that field does, so "Bugs" wears one colour in a parts tile, in a stack tile beside it
+and in a line tile split by reason. A treemap's cells wear one hue. Every reader refuses alike,
+with a `ChartInputError` that names what is missing and what there is: what is no answer, a
+column that is none, an answer of another shape than the reader reads ("answer.columns:
+Expected two fields to group by (the rows, then the parts) and one value; the answer has Status
+(dimension), Tasks (measure)."; a widget of the kind should ask the query for that shape), two
+rows for one row and part of a stack or one path of a flow, both named ("answer.rows[2]:
+Expected one value for each row and part; answer.rows[0] already gives "Starter" and
+"Price"."; the chart's own words for it), and a locale that is none, as `measure` refuses it ("locale: Expected a locale
+such as en-US, not "en_US"."). An answer of the right shape and no rows is read as nothing to
+draw. A chart of rows draws one value a category: given an answer of several (Cancels and
+Revenue by reason), `answerRows` draws the first and names the rest in `unused`
+(`[{ id: "m2", label: "Revenue" }]`), so a tile can say what it leaves out
+(`` `Also in this answer: ${parts.unused.map((one) => one.label).join(", ")}` ``), or draw
+another: `answerRows({ answer, locale, messages, timeZone, slots, value: "m2" })`. A `value`
+no value column has is refused, naming those there are. Thrown in a renderer, a refusal is shown in that tile's error state, and the other tiles
+go on. To keep a swarm's point in colour, find its row by the cells you know it by and give
+its key, or none when this answer has no row for it (a filter left it out), as `keyAt` then
+gives none:
+
+```ts
+const key = swarm.keyAt(answer.rows.findIndex((row) => row[0] === accountId));
+const scene = swarmChart(swarm.points, { measure: swarm.measure, focus: key === undefined ? [] : [key] }, env);
+```
+
+Give `<Chart>` a stable `draw` (`useCallback`), so it lays out again only when its rows or its
+size change:
+
+```tsx
+import { useCallback, useMemo } from "react";
+import { type Env, type HoverStop, partsChart } from "derive-dashboards/charts";
+import { type AnswerRows, answerRows, CHARTS_RENDERERS, Chart } from "derive-dashboards/charts-react";
+import type { TileRendererProps } from "derive-dashboards/react";
+
+// A tile of a kind of your own ("parts"), drawn from its answer: a category and a value a row.
+export function PartsTile(props: TileRendererProps) {
+	const { answer, locale, messages, timeZone, slots } = props;
+	// Read once an answer: the rows, their measure from the column (whether it adds up), the way back.
+	const parts = useMemo(
+		() => answerRows({ answer, locale, messages, timeZone, slots }),
+		[answer, locale, messages, timeZone, slots],
+	);
+	return <PartsOf parts={parts} {...props} />;
+}
+
+function PartsOf({ parts, drill, fit, messages }: TileRendererProps & { parts: AnswerRows }) {
+	// A stable `draw`: the chart is laid out again only when its rows or its size change.
+	const draw = useCallback(
+		(env: Env) => partsChart(parts.rows, { measure: parts.measure, sort: "value" }, env),
+		[parts],
+	);
+	// A part opens the row behind it where the drill says that row opens.
+	const opens = useCallback(
+		(stop: HoverStop) => {
+			const row = parts.rowAt(stop);
+			return row !== undefined && drill?.props(row) !== undefined;
+		},
+		[parts, drill],
+	);
+	const open = useCallback((stop: HoverStop) => drill?.open(parts.rowAt(stop)), [parts, drill]);
+	return (
+		<Chart
+			draw={draw}
+			fit={fit === true}
+			selectable={opens}
+			onSelect={open}
+			hint={messages.drillHint}
+		/>
+	);
+}
+
+// The server is told of the kind too: `deriveDashboards({ widgetKinds: ["parts"] })`.
+export const renderers = { ...CHARTS_RENDERERS, parts: PartsTile };
+```
+
+A stack, a flow and a swarm are drawn the same way; one chart that opens the row behind a mark
+serves all three, since each reader's `rowAt` takes what `onSelect` gives:
+
+```tsx
+import { useCallback, useMemo } from "react";
+import {
+	type Env,
+	type FlowTone,
+	flowChart,
+	type HoverItem,
+	type HoverStop,
+	type Scene,
+	stackChart,
+	swarmChart,
+} from "derive-dashboards/charts";
+import {
+	answerFlow,
+	answerStack,
+	answerSwarm,
+	Chart,
+	type RowAt,
+} from "derive-dashboards/charts-react";
+import type { TileRendererProps } from "derive-dashboards/react";
+
+type Drawn = { draw: (env: Env) => Scene; rowAt: RowAt };
+
+// A chart whose marks open the row behind them where the drill says that row opens.
+function Opening({ draw, rowAt, drill, fit, messages }: TileRendererProps & Drawn) {
+	const opens = useCallback(
+		(stop: HoverStop, item: HoverItem) => {
+			const row = rowAt(stop, item);
+			return row !== undefined && drill?.props(row) !== undefined;
+		},
+		[rowAt, drill],
+	);
+	const open = useCallback(
+		(stop: HoverStop, item: HoverItem) => drill?.open(rowAt(stop, item)),
+		[rowAt, drill],
+	);
+	return (
+		<Chart draw={draw} fit={fit === true} selectable={opens} onSelect={open} hint={messages.drillHint} />
+	);
+}
+
+// Plan and reason by count: a bar a plan, split by reason; a segment opens its row.
+export function StackTile(props: TileRendererProps) {
+	const { answer, locale, messages, timeZone, slots } = props;
+	const stack = useMemo(
+		() => answerStack({ answer, locale, messages, timeZone, slots }),
+		[answer, locale, messages, timeZone, slots],
+	);
+	const draw = useCallback(
+		(env: Env) => stackChart(stack.data, { measure: stack.measure }, env),
+		[stack],
+	);
+	return <Opening {...props} draw={draw} rowAt={stack.rowAt} />;
+}
+
+// From stage, to stage, by count: each path opens its row; two nodes are given an outcome by name.
+const TONES: Readonly<Record<string, FlowTone>> = { Kept: "good", Left: "bad" };
+
+export function FlowTile(props: TileRendererProps) {
+	const { answer, locale, messages, timeZone, slots } = props;
+	// Read and toned once an answer: a flow is read once a list, so a resize redoes only its layout.
+	const flow = useMemo(() => {
+		const read = answerFlow({ answer, locale, messages, timeZone, slots });
+		const nodes = read.data.nodes.map((node) => {
+			const tone = TONES[node.label];
+			return tone === undefined ? node : { ...node, tone };
+		});
+		return { ...read, data: { ...read.data, nodes } };
+	}, [answer, locale, messages, timeZone, slots]);
+	const draw = useCallback(
+		(env: Env) => flowChart(flow.data, { measure: flow.measure }, env),
+		[flow],
+	);
+	return <Opening {...props} draw={draw} rowAt={flow.rowAt} />;
+}
+
+// Account, plan, health and MRR: a dot an account in its plan's row, sized by MRR.
+export function SwarmTile(props: TileRendererProps) {
+	const { answer, locale, messages, timeZone, slots } = props;
+	const swarm = useMemo(
+		() => answerSwarm({ answer, locale, messages, timeZone, slots }),
+		[answer, locale, messages, timeZone, slots],
+	);
+	const draw = useCallback(
+		(env: Env) =>
+			swarmChart(
+				swarm.points,
+				{
+					measure: swarm.measure,
+					...(swarm.size === undefined ? {} : { size: swarm.size }),
+					unit: "accounts",
+				},
+				env,
+			),
+		[swarm],
+	);
+	return <Opening {...props} draw={draw} rowAt={swarm.rowAt} />;
+}
+```
+
+Their words come from `env.words` with every other chart word (`ENGLISH` from
+`derive-dashboards/charts` is the default; give a whole table of your own, in your language).
+The five add: `other` (Other's name, and the name a host's own Other row is known by), `holds`
+("Other (4)"), `otherPlus` ("Other +3"), `share`, `total` ("Total 2,690"), `belowZero` (said of a
+value below zero, which has no length in a whole), the groups of the line naming what has no
+mark (`noValues`, `notInShares`, `belowZeros`, `zeros`, `tooSmalls`, `noPaths`) and its one
+count when no name a group fits (`notDrawn`, "5 not drawn"), the line a
+chart that draws nothing writes where it would be (`noRows`, `everyMissing`, `noneAbove`,
+`notWhole`, `noRoom`), the words for shares of the parts drawn (`shareOfValued`, `ofValued`
+"62% of those with a value", `shareOfAbove`, `ofAbove` "75% of those above zero", `unshared`),
+`tooSmall`, `unshown` ("not shown", beside the value of a part a stack of a rate leaves
+out past the palette), a flow's `atLeast` ("at
+least 1,300", a node that a link with no value enters or leaves), `unvalued` (said of a link, or a
+swarm's point, with no value in its table, and of a part with no value in a parts bar's rows when no
+share is written; also what `<Chart>`'s live region says of a value a stop's row lacks,
+"Paused no value", when it is given no `noValue`), `pathless` (its listed nodes no link has),
+`noSource` ("no source") and `notKnown` ("not known"), what a flow's table says where a node has
+no path into it to have a share of its source, and where a share is not known,
+`outcome` ("worse outcome", "after a worse outcome", beside a flow's node in an outcome's colour
+in its tooltip and table), a swarm's
+`dotArea` ("Dot area: MRR", its key in words), `noSize` ("no MRR", after its key's ring),
+`ringNoSize` ("Ring: no MRR", the ring in words), `sizeBelow` ("MRR below zero", after its ring
+when a size is below zero) and `ringSizeBelow` ("Ring: MRR below zero"), and two
+groups: `flow`
+(`link`, `ofAll`, `ofSource`) and `swarm` (`median`, `dashed`,
+`ungrouped`, `group`, `noValue`, `unit`, `perDot`, `perDotShort`, `fewer`, `handful`). Each is optional in a
+table written before them. The summaries stay English.
+
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
 its buckets and one list of values per series, a value for each bucket in order, `null` for a
 bucket with none. `timeBuckets` makes the buckets, and given your own rows with a date field
@@ -1143,11 +1637,16 @@ const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: t
 
 The chart functions, called on their own, check their input before they read it and refuse what
 they cannot draw with a `ChartInputError` (code `CHART_INPUT`), whose `field` names the input to
-fix: a list that is not a list (`rows`), a measure left out (`measure`), a grain they do not know
-(`x.grain`), a `focus` key that names no series (`focus[0]`), two series with one key
-(`series[1].key`), a `timeBuckets` series key no row has (`series.signups`), a grid with more or
-fewer rows of values than rows (`values`), a size that is not a number of pixels above zero
-(`width`), more or fewer values than buckets, buckets out of order, text that is no number, an
+fix: a list that is not a list (`rows`), a measure left out (`measure`: "Expected a measure, such
+as measure("Sessions")."), a grain they do not know (`x.grain`), a `focus` key that names no
+series (`focus[0]`), two series with one key (`series[1].key`), a `timeBuckets` series key no row
+has (`series.signups`), a grid with more or fewer rows of values than rows (`values`), where it is
+drawn named at `env` (a size that is not a number of pixels above zero, `env.width`; no text
+measurer, `env.measure`: "Expected a function that measures text, such as tableMeasure."), a
+number where text belongs ("Expected text. Convert a number with String() before drawing."), a
+row's name that is null, as a query's NULL group is ("Expected text, not null. Give the group a
+name, for example with ?? "None"."),
+more or fewer values than buckets, buckets out of order, text that is no number, an
 infinity, a currency that is no ISO 4217 code (`currency`, in any case) and a locale that is not
 one (`locale`). `renderSvg` refuses a scene of no size the same way. Pass numbers, decimal text
 as a driver sends a numeric (`"31900.50"`, drawn as its number and written with every digit by a

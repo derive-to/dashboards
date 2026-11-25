@@ -30,7 +30,7 @@ export function chosenOf(stops: readonly HoverStop[], was: Told) {
 	const item = found?.stop.items[was.item];
 	return found === undefined || item === undefined
 		? undefined
-		: { stop: found.stop, item, place: was.item, count: found.stop.items.length };
+		: { stop: found.stop, item, place: was.item };
 }
 
 /** The item the lit stop means: the one the keyboard chose, or the one nearest the pointer. */

@@ -14,11 +14,20 @@ import type { Measure, Series } from "./types";
 export type MeasureStyle = {
 	/** An ISO 4217 code, in any case: the values are money. */
 	currency?: string;
-	/** The values are fractions of one, read as percents. */
+	/** The values are fractions of one, read as percents. A percent never adds up. */
 	percent?: boolean;
+	/** The values are counts: an axis steps in whole numbers. */
 	whole?: boolean;
+	/**
+	 * Whether the values add up to a whole: true unless `percent`. Say false for an average, a
+	 * rate, a median or a distinct count: a chart then never stacks or sums them (a stack draws
+	 * them side by side), and a parts chart, a treemap or a flow, which has no whole to cut, draws
+	 * no part or path.
+	 */
 	additive?: boolean;
+	/** Which way is good, so a change is read as better or worse. */
 	better?: "up" | "down";
+	/** The locale the numbers are written in. */
 	locale?: string;
 };
 
@@ -43,8 +52,12 @@ function currencyOf(code: string): string {
 	return upper;
 }
 
-/** A locale as given, refused with its field when it is not one, never the platform's RangeError. */
-function localeOf(locale: string | undefined): string | undefined {
+/**
+ * A locale as given, refused with a `ChartInputError` at `locale` when it is not one ("en_US"),
+ * naming the form to write it in, never the platform's RangeError from the first number written.
+ * A measure's locale is checked so, and so is a reader's of a tile's answer.
+ */
+export function checkLocale(locale: string | undefined): string | undefined {
 	if (locale === undefined) return undefined;
 	try {
 		Intl.getCanonicalLocales(locale);
@@ -73,7 +86,7 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 	knownKeys(style, STYLE);
 	const percent = style.percent === true;
 	const shape = shapeOf(style);
-	const writer = writerIn(localeOf(style.locale));
+	const writer = writerIn(checkLocale(style.locale));
 	return {
 		label,
 		...(percent ? { share: true } : {}),
@@ -91,13 +104,66 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 /** Writes a share of a whole as a percent. A chart makes one and hands it to all that say a share. */
 export type Percent = (share: number) => string;
 
+/** The least share written as a number: a hundredth of a percent. */
+const LEAST_SHARE = 1e-4;
+/** The most places a share near the whole is written to: a hundredth of a percent's. */
+const NEAR_PLACES = 2;
+
+/**
+ * A share under the whole that its percent would write as the whole, written to as many places
+ * as tell the two apart ("99.6%", "99.96%").
+ */
+function nearWhole(locale: string | undefined): (share: number) => string {
+	const writer = writerIn(locale);
+	const at = (share: number, places: number) =>
+		writer.styled(
+			{ style: "percent", minimumFractionDigits: places, maximumFractionDigits: places },
+			share,
+		);
+	return (share) => {
+		const places = Array.from({ length: NEAR_PLACES }, (_v, i) => i + 1);
+		const apart = places.find((count) => at(share, count) !== at(1, count)) ?? NEAR_PLACES;
+		return at(share, apart);
+	};
+}
+
 /**
  * How a share of a whole is written wherever a chart says one (a step's share of the first, a
  * bin's share of all values, a change): a percent in full, as every percent is written (67%,
- * 4.5%, 0.06%).
+ * 4.5%, 0.06%). A share above zero under a hundredth of a percent is written as under that
+ * ("<0.01%"): never as none, and never by its power of ten, which a reader of shares does not read.
+ * So at the other end: a share under the whole that would be written as the whole is written to
+ * as many more places as tell it apart ("99.6%"), and within a hundredth of a percent of the whole,
+ * as over what is left (">99.99%"): never as all of it beside a part that is not nothing.
  */
 export function percentText(locale?: string): Percent {
-	return measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
+	const known = PERCENTS.get(locale);
+	if (known !== undefined) return known;
+	const made = percentWriter(locale);
+	PERCENTS.set(locale, made);
+	return made;
+}
+
+/**
+ * Each locale's percent writer (`percentText`), made once: a chart drawn again at a new size
+ * writes its shares by the very same one, so what it worked out with it is kept.
+ */
+const PERCENTS = new Map<string | undefined, Percent>();
+
+/** A locale's percent writer, made. */
+function percentWriter(locale: string | undefined): Percent {
+	const write = measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
+	const under = `<${write(LEAST_SHARE)}`;
+	const whole = write(1);
+	const near = nearWhole(locale);
+	const over = `>${near(1 - LEAST_SHARE)}`;
+	return (share) => {
+		if (share > 0 && share < LEAST_SHARE) return under;
+		if (!(share > 0 && share < 1)) return write(share);
+		if (share > 1 - LEAST_SHARE) return over;
+		const written = write(share);
+		return written === whole ? near(share) : written;
+	};
 }
 
 /**

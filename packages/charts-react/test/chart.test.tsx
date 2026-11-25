@@ -45,6 +45,37 @@ describe("a chart with rows it had no room for", () => {
 	});
 });
 
+/** A text of the house's small grey words, of some part of a scene. */
+const words = (part: "header" | "more", text: string) =>
+	({ kind: "text", part, x: 0, y: 8, text, size: 11, fill: "--dd-muted" }) as const;
+
+/** What a host's words for a chart with no room say over its picture; nothing when not shown. */
+const shown = (container: HTMLElement) =>
+	container.querySelector(".dd-tile-state")?.textContent ?? null;
+
+describe("a chart with no room for its plot", () => {
+	const ENLARGE = "Enlarge the tile to see the chart.";
+
+	it.each([
+		["nothing at all", [], ENLARGE],
+		["only its title", [words("header", "Revenue by plan")], ENLARGE],
+		[
+			"its title and why it draws nothing",
+			[words("header", "Revenue by plan"), words("more", "No rows")],
+			null,
+		],
+	])(
+		"shows the host's words, unless the picture says why it draws nothing, over a picture that draws %s",
+		(_case, nodes, host) => {
+			const bare = { ...SCENE, nodes, hover: { snap: "x" as const, stops: [] } };
+			const { container } = render(
+				<Chart draw={() => bare} width={200} height={100} noPlot={ENLARGE} />,
+			);
+			expect(shown(container)).toBe(host);
+		},
+	);
+});
+
 describe("a chart", () => {
 	it("draws the scene's picture, named by its summary", () => {
 		const { container } = render(<Chart draw={draw} width={200} height={100} />);
@@ -177,7 +208,9 @@ describe("a chart", () => {
 		render(<Chart draw={alike} width={200} height={100} onSelect={onSelect} hint="Open" />);
 		fireEvent.click(chart(), { clientX: 100, clientY: 75 });
 		keys("End", "ArrowDown");
-		expect(screen.getByRole("group").querySelector("[aria-live]")?.textContent).toBe("Tasks 4");
+		expect(screen.getByRole("group").querySelector("[aria-live]")?.textContent).toBe(
+			"Feb, Tasks 4",
+		);
 		keys("Enter", "ArrowUp", "Enter");
 		expect(onSelect.mock.calls).toEqual([
 			[feb, feb?.items[1]],

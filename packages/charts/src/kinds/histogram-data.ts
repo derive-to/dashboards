@@ -1,7 +1,8 @@
 import { bisectLeft, quantileSorted, thresholdSturges } from "d3-array";
-import { drawable } from "../data/clean";
+import { type Checked, drawable } from "../data/clean";
 import { measure as measureOf } from "../data/format";
 import { least, most } from "../data/range";
+import { type Kept, once } from "../data/remember";
 import type { Env, Measure, Reference, ValueIn } from "../data/types";
 import { niceSpan, spanTicks } from "../scale/linear";
 
@@ -26,20 +27,19 @@ const THINNEST = 6;
 
 // What does not change with the width (the values that can be drawn, sorted) is worked out
 // once a list of values: a chart drawn again for a new size (a resize) bins them again, and
-// does not read and sort them again. A list is read as it was given: new values are a new list.
-const FINITE = new WeakMap<readonly ValueIn[], readonly number[]>();
+// does not read and sort them again. A list changed in place is checked anew, so read again
+// (`once`, by the list as checked).
+const FINITE: Kept<Checked<readonly ValueIn[]>, readonly number[]> = new WeakMap();
 const SORTED = new WeakMap<readonly number[], Sorted>();
 
 /** The values that can be drawn: missing and non-finite values are left out. */
-export function finiteOf(values: readonly ValueIn[]): readonly number[] {
-	const known = FINITE.get(values);
-	if (known !== undefined) return known;
-	const finite = values.flatMap((v, i) => {
-		const value = drawable(v, "values[#]", i);
-		return value === null ? [] : [value];
-	});
-	FINITE.set(values, finite);
-	return finite;
+export function finiteOf(checked: Checked<readonly ValueIn[]>): readonly number[] {
+	return once(FINITE, checked, [], () =>
+		checked.data.flatMap((v, i) => {
+			const value = drawable(v, "values[#]", i);
+			return value === null ? [] : [value];
+		}),
+	);
 }
 
 /**

@@ -83,6 +83,17 @@ saves the same file from a button of your own.
 
 Your own rows, not the model: `timeBuckets(start, { grain, count, rows, at, series })` from
 `derive-dashboards/charts` makes the `TimeTable` a `lineChart` or `columnChart` draws (`docs/react.md`, Charts).
+Five more kinds there have no tile yet: `partsChart` and `treemapChart` (the parts of one whole),
+`stackChart` (bars split into the same parts; `stackOf(rows)` makes its data from long rows of
+row, part and value), `flowChart` (a quantity stage by stage) and `swarmChart` (every point of a
+spread as a dot). Make a measure with `measure(label, { additive: false })` for an average or a
+rate, so it is never stacked or summed. Their data takes only the keys it reads: any other is
+refused with the key it most likely meant. In a renderer of your own, `answerRows` (a parts chart,
+a treemap), `answerStack`, `answerFlow` and `answerSwarm` from `derive-dashboards/charts-react`
+read a tile's answer as the kind's data and measure, with `rowAt(stop, item)` back to the
+answer's row for drill; `answerRows` draws one value of several and names the rest in `unused`
+(`value: "m2"` draws another); `measureOf` makes a measure from a column
+([Parts, stacks, treemaps, flows and swarms](https://github.com/derive-to/dashboards/blob/main/docs/react.md#parts-stacks-treemaps-flows-and-swarms)).
 Server rendering: pass a dashboard and its first tab's tile answers read on the server
 (`dashboards.api.getDashboard`, `dashboards.api.tile`) to `<DashboardsProvider dashboards={{ id:
 read }} tiles={{ id: answers }}>` and its tiles are drawn in the HTML, then hydrate with no refetch.

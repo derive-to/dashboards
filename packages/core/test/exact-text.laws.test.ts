@@ -2,7 +2,15 @@ import { Big } from "big.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { plainDecimal, plainDecimalText } from "../src/exact/text";
-import { cellDigits, formatExact, movePoint, parseExact } from "../src/index";
+import {
+	addDecimalTexts,
+	alignedUnits,
+	cellDigits,
+	decimalPlaces,
+	formatExact,
+	movePoint,
+	parseExact,
+} from "../src/index";
 
 // Exact values are written as decimal text, and read back, with whole numbers and text alone,
 // so a browser that reads a cell needs no decimal library. The decimal library is the oracle:
@@ -47,6 +55,42 @@ describe("an exact value as decimal text", () => {
 				expect(parseExact(text, scale)).toBe(readByLibrary(text, scale));
 			}),
 		);
+	});
+});
+
+describe("decimal texts at one scale", () => {
+	const lists = fc.array(decimals, { minLength: 1, maxLength: 8 });
+	const finest = (texts: readonly string[]) => Math.max(...texts.map((one) => decimalPlaces(one)));
+
+	it("are lined up at the finest scale among them, each the number the decimal library reads", () => {
+		fc.assert(
+			fc.property(lists, (texts) => {
+				const scale = finest(texts);
+				expect(alignedUnits(texts)).toEqual({
+					units: texts.map((one) => readByLibrary(one, scale)),
+					scale,
+				});
+			}),
+		);
+	});
+
+	it("are added as the decimal library adds them, written at that scale", () => {
+		fc.assert(
+			fc.property(lists, (texts) => {
+				const scale = finest(texts);
+				const sum = texts.reduce((all, one) => all.plus(one), new Big(0));
+				const minor = BigInt(sum.times(new Big(10).pow(scale)).toFixed(0));
+				expect(addDecimalTexts(texts)).toBe(formatExact(minor, scale));
+			}),
+		);
+	});
+
+	it("are none for no texts, or for one that is not plain decimal text", () => {
+		expect(addDecimalTexts([])).toBeUndefined();
+		expect(addDecimalTexts(["1.5", "1e3"])).toBeUndefined();
+		expect(alignedUnits(["2", "Infinity"])).toBeUndefined();
+		expect(addDecimalTexts(["0.1", "0.2"])).toBe("0.3");
+		expect(addDecimalTexts(["12345678901234567.89", "0.12"])).toBe("12345678901234568.01");
 	});
 });
 

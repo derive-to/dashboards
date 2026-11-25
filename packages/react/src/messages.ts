@@ -260,6 +260,11 @@ export type Messages = ReviewMessages &
 		/** A tile whose request never reached the server, and one the server failed (5xx). */
 		tileUnreachable: string;
 		tileServerFailed: string;
+		/**
+		 * A tile whose chart could not be drawn: what draws it threw. The error itself is a
+		 * developer's, and goes to the provider's `onError` and the console, never to the viewer.
+		 */
+		tileFailed: string;
 		/** A list (a field's values, the history) that could not be read; with drillRetry beside it. */
 		readFailed: string;
 		/** A field with no values this viewer can see (or none matching the search). */

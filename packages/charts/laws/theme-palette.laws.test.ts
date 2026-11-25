@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { strengthOf } from "../src/kinds/grid-marks";
+import { strengthOf } from "../src/marks/shade";
 import { MARK, THEMES } from "../src/theme";
+import { WORD_PAINTS } from "./flow-ground";
 
 const root = new URL("../../../", import.meta.url);
 const audit = fileURLToPath(new URL(".agents/skills/ux-audit/references/contrast.py", root));
@@ -60,6 +61,10 @@ function deepestCells(name: string, theme: Readonly<Record<string, string>>) {
 			(series) => [`${name} ${series} own`, cell(series, MARK.deepest)] as const,
 		),
 		...SERIES.map((series) => [`${name} ${series} any`, cell(series, MARK.deepestAny)] as const),
+		...SERIES.map(
+			(series, at) =>
+				[`${name} ${series} own place`, cell(series, Number(MARK.deepestBy[at]))] as const,
+		),
 	]);
 }
 
@@ -85,6 +90,15 @@ it("keeps a heat cell's number readable on its deepest shade, in every colour a 
 		...deepestCells("light", THEMES.light),
 		...deepestCells("dark", THEMES.dark),
 	});
+	expect(result).toMatch(/\n0 failure\(s\)/u);
+});
+
+it("writes a flow's words, on their ring of the surface, at 4.5:1 in both themes", () => {
+	const words = (theme: Readonly<Record<string, string>>) => ({
+		surface: String(theme["--dd-surface"]),
+		text: Object.fromEntries(WORD_PAINTS.map((paint) => [paint, String(theme[paint])])),
+	});
+	const result = audited({ light: words(THEMES.light), dark: words(THEMES.dark) });
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 

@@ -5,7 +5,8 @@ import { noValueSaid } from "./scene";
 import { offScale } from "./scene-data";
 
 // What the laws of a scatter read of its dots' sizes: whether each filled dot is as wide as its
-// size on one scale, which dots are hollow for a size they lack, and whether the chart says so.
+// size on one scale, which dots are hollow for a size they lack or have below zero, and whether
+// the chart says so.
 // Passed on by `scatter-dots.ts`.
 
 type Dot = ReturnType<typeof dots>[number];
@@ -19,8 +20,18 @@ const hollow = (d: Dot) => d.fill === SURFACE;
  */
 const PLAIN = 4;
 
-/** Whether a point can be plotted and has no size: in a sized chart, a dot drawn hollow. */
-const sizeless = (p: ScatterPoint<Value>) => settled(p.size ?? null) === null;
+/** The ring of the surface a filled dot wears, as the laws state it: its colour ends half of it inside its radius. */
+const SURFACE_RING = 1.5;
+
+/** Where a dot's colour ends: a filled one's inside its surface ring, a hollow one's at the outside of its stroke. */
+const colourEdge = (d: Dot) =>
+	hollow(d) ? d.r + (d.strokeWidth ?? 0) / 2 : d.r - SURFACE_RING / 2;
+
+/** The least radius of a sized dot, as the laws state it: a dot of any size above it is in proportion. */
+const SMALLEST = 3;
+
+/** Whether a point can be plotted and has no size an area can show (none, or below zero): in a sized chart, a dot drawn hollow. */
+const sizeless = (p: ScatterPoint<Value>) => (settled(p.size ?? null) ?? -1) < 0;
 
 /**
  * Each sized point with the radius of a filled dot of its key: among points that share a key,
@@ -33,7 +44,9 @@ function sizesAndRadii(scene: Scene, points: readonly ScatterPoint<Value>[]) {
 		(d) => d.key,
 	);
 	return [...Map.groupBy(plottable(points), (p) => keyOf(p))].flatMap(([key, group]) => {
-		const sizes = group.flatMap((p) => settled(p.size ?? null) ?? []).toSorted((a, b) => a - b);
+		const sizes = group
+			.flatMap((p) => (sizeless(p) ? [] : (settled(p.size ?? null) ?? [])))
+			.toSorted((a, b) => a - b);
 		const radii = (drawn.get(key) ?? []).map((d) => d.r).toSorted((a, b) => a - b);
 		return radii.flatMap((r, i) => {
 			const size = sizes[i];
@@ -42,49 +55,51 @@ function sizesAndRadii(scene: Scene, points: readonly ScatterPoint<Value>[]) {
 	});
 }
 
-/**
- * The size past which a dot is no wider, as the laws state it: the 95th percentile of the sizes
- * given, the value 95% of the way along them in order, between two of them in proportion. One
- * for sizes that are all zero.
- */
-function capOf(points: readonly ScatterPoint<Value>[]): number {
-	const sizes = plottable(points)
-		.flatMap((p) => settled(p.size ?? null) ?? [])
-		.map((size) => Math.max(0, size))
-		.toSorted((a, b) => a - b);
-	const at = (sizes.length - 1) * 0.95;
-	const low = sizes[Math.floor(at)] ?? 0;
-	const cap = low + ((sizes[Math.ceil(at)] ?? low) - low) * (at - Math.floor(at));
-	return cap > 0 ? cap : 1;
-}
+/** The largest size, the one a dot is drawn widest at; one for sizes that are all zero. */
+const largestOf = (given: readonly number[]) => Math.max(0, ...given) || 1;
 
 /**
- * Every way a scatter that says its dots are sized breaks "a dot's area is its size on one
- * scale": each filled dot's radius against the root of its point's size, as a share of the size
- * past which a dot is no wider (`capOf`), by the one checker of marks on a scale (`offScale`).
- * A larger size drawn as a smaller dot, sizes that differ drawn alike, and a dot off the scale
- * the rest are on are each a fault. A scatter that does not say so draws every dot one size
- * (`saysWhatItSizes`).
+ * Every way some sized dots break "a dot's area is in proportion to its size, from zero up to the
+ * largest size": each dot's radius against the root of its size as a share of the largest, on
+ * one scale through zero, by the one checker of marks on a scale (`offScale`); a dot at the least
+ * radius need only stand for a size no larger. A larger size drawn as a smaller dot, sizes that
+ * differ drawn alike (as a cap draws them), and a dot off the scale the rest are on are each a
+ * fault.
  */
-export function sizesOff(scene: Scene, points: readonly ScatterPoint<Value>[]): string[] {
-	if (!scene.summary.includes("sized by")) return [];
-	const cap = capOf(points);
-	const pairs = sizesAndRadii(scene, points);
+export function areasOff(pairs: readonly { size: number; r: number }[], least: number): string[] {
+	const largest = largestOf(pairs.map((pair) => pair.size));
 	return offScale(
 		pairs.map(({ r }, i) => ({ key: String(i), at: r })),
-		pairs.map(({ size }, i) => ({
-			key: String(i),
-			value: Math.sqrt(Math.min(1, Math.max(0, size) / cap)),
-		})),
-		{ span: 1 },
+		pairs.map(({ size }, i) => ({ key: String(i), value: Math.sqrt(Math.max(0, size) / largest) })),
+		{ span: 1, zero: 0, least },
 	);
 }
 
 /**
- * What breaks the rule of a missing size, read from the points given: where the summary says
- * the dots are sized, each point that can be plotted and has no size is a hollow dot of its key
- * at the plain dot's radius (`PLAIN`), no point with a size is, and the summary counts them; where it does not, no dot is hollow and none is counted.
- * Each key whose dots break it, and the count the summary gives when it is not the count owed.
+ * Every way a scatter that says its dots are sized breaks "a dot's area is in proportion to its
+ * size, up to the largest, never under a least radius" (`areasOff`). A scatter that does not say
+ * so draws every dot one size (`saysWhatItSizes`).
+ */
+export function sizesOff(scene: Scene, points: readonly ScatterPoint<Value>[]): string[] {
+	if (!scene.summary.includes("sized by")) return [];
+	return areasOff(sizesAndRadii(scene, points), SMALLEST);
+}
+
+/** How many points a summary says were drawn hollow for want of a size: "Drawn hollow, no Tickets: 2 points". */
+const hollowCount = (summary: string) =>
+	Number(/Drawn hollow, no [^:]*: (?<count>[\d,]+) points?\./u.exec(summary)?.groups?.count ?? 0);
+
+/** The points a summary names as drawn hollow for a size below zero: "Drawn hollow, Tickets below zero: A, −5". */
+const belowSaid = (summary: string) => /Drawn hollow, [^:]* below zero: /u.test(summary);
+
+/**
+ * What breaks the rule of a size that cannot be drawn, read from the points given: where the
+ * summary says the dots are sized, each point that can be plotted and has no size, or one below
+ * zero, is a hollow dot of its key at the plain dot's radius (`PLAIN`: its ring ends where a plain
+ * filled dot's colour does), no point with a size is,
+ * the summary counts those with none apart from any with no value, and says it of those below
+ * zero; where it does not, no dot is hollow and none is said. Each key whose dots break it, and
+ * what the summary says when it is not what is owed.
  */
 export function sizelessHollow(scene: Scene, points: readonly ScatterPoint<Value>[]): string[] {
 	const sized = scene.summary.includes("sized by");
@@ -99,12 +114,22 @@ export function sizelessHollow(scene: Scene, points: readonly ScatterPoint<Value
 	const keys = new Set([...due.keys(), ...drawn.keys()]);
 	const wrong = [...keys].flatMap((key) => {
 		const rings = drawn.get(key) ?? [];
-		const wide = rings.every((d) => Math.abs(d.r - PLAIN) < 1e-9);
+		// A ring at the plain radius ends where a plain filled dot's colour does.
+		const wide = rings.every((d) => Math.abs(colourEdge(d) - (PLAIN - SURFACE_RING / 2)) < 1e-9);
 		return rings.length === (due.get(key) ?? []).length && wide ? [] : [key];
 	});
-	const said = noValueSaid(scene.summary, "point with no size", "points with no size");
-	const owedCount = [...due.values()].flat().length;
-	return said === owedCount ? wrong : [...wrong, `said ${String(said)} with no size`];
+	const owing = [...due.values()].flat();
+	const none = owing.filter((p) => settled(p.size ?? null) === null).length;
+	const below = owing.length > none;
+	const said = hollowCount(scene.summary);
+	return [
+		...wrong,
+		...(said === none ? [] : [`said ${String(said)} with no size, not ${String(none)}`]),
+		...(belowSaid(scene.summary) === below ? [] : [`said a size below zero wrongly`]),
+		...(noValueSaid(scene.summary, "point with no size", "points with no size") === 0
+			? []
+			: ["counted points with a value under no value"]),
+	];
 }
 
 /** Whether a scene draws its dots at one size, or says they are sized. */

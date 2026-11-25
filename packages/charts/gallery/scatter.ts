@@ -94,7 +94,7 @@ export const scatter: Section = {
 	cards: [
 		{
 			title: "Sized, grouped, named where it fits",
-			note: "Each dot's area is its ticket count, capped at the 95th percentile so one heavy account does not shrink the rest. Only the notable dots are named, and a name never covers a dot.",
+			note: "Each dot's area is in proportion to its ticket count, from zero up to the largest: Kite Logistics, with more than twice the tickets of any other account, is the widest dot, and the rest are in proportion to it, none smaller than a pointer can find. Only the notable dots are named, and a name never covers a dot.",
 			span: 7,
 			height: 400,
 			draw: (env) =>

@@ -30,8 +30,9 @@ const KEYS = keysOf<CourseOptions>({ shape: true, slot: true });
 
 /** A course of the table's first series over time, alone in its box. */
 export function courseChart(given: TimeTable | undefined, options: CourseOptions, env: Env): Scene {
-	checkInput({ what: "course", data: given }, options, env, { known: KEYS, needs: [] });
-	const drawn = courseOf(given);
+	const drawn = courseOf(
+		checkInput({ what: "course", data: given }, options, env, { known: KEYS, needs: [] }),
+	);
 	const shape = shapeOf(drawn?.series, options.shape);
 	const layout = drawn === undefined || !anyValue(drawn) ? undefined : layoutOf(drawn, shape, env);
 	if (drawn === undefined || layout === undefined)

@@ -13,6 +13,8 @@ export const SURFACE: Paint = "--dd-surface";
 /** The quiet grey of what is not the point: Other, and marks out of focus. */
 export const OTHER: Paint = "--dd-other";
 export const GOOD: Paint = "--dd-good";
+/** The palette's colours, `--dd-series-1` to `--dd-series-6`: a place in it is a slot. */
+export const PALETTE = 6;
 export const BAD: Paint = "--dd-danger";
 
 /** A paint as a CSS colour: a token's variable on a page, or its colour in a theme that is given. */

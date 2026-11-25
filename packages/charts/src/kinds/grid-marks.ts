@@ -1,8 +1,9 @@
 import { keyOf } from "../data/rows";
 import type { Env, Measure } from "../data/types";
+import { strengthOf } from "../marks/shade";
 import { pathRound } from "../scene/markup";
 import type { Box, Paint, SceneNode } from "../scene/types";
-import { fitOrNone, fitted, wholeOf } from "../text/measure";
+import { fitOrNone, fitted, keepsLetters, wholeOf } from "../text/measure";
 import { INK, LINE, MARK, RULE, SPACE, SURFACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
 import type { GridData } from "./grid-data";
@@ -17,9 +18,6 @@ const OVER = LINE.tick / 2;
 
 type Word = { text: string; x: number; y?: number; anchor: "start" | "middle" | "end" };
 
-/** The fewest letters a cut name keeps before its ellipsis: fewer name nothing. */
-const LEAST_LETTERS = 3;
-
 /**
  * Every column's name cut to its own column, for columns that are categories: a plan cannot be
  * inferred from its neighbours as a date can. Nothing where a column has no room for the first
@@ -27,8 +25,7 @@ const LEAST_LETTERS = 3;
  * another names neither.
  */
 function cutNames(names: readonly string[], room: number, env: Env): string[] | undefined {
-	const reads = (cut: string, name: string) =>
-		cut === name || cut.slice(0, cut.indexOf("…")).length >= LEAST_LETTERS;
+	const reads = (cut: string, name: string) => cut === name || keepsLetters(cut);
 	const cuts = names.flatMap((name) => {
 		const cut = fitOrNone(name, { width: room, font: TEXT.tick, measure: env.measure });
 		return cut !== undefined && reads(cut, name) ? [cut] : [];
@@ -223,15 +220,6 @@ export const colorOf = (
 	cell: Pick<Cell, "value">,
 	at: Pick<GridAt, "own" | "negative" | "mixed">,
 ): Paint => (at.mixed && cell.value < 0 ? at.negative : at.own);
-
-/**
- * How strong a cell's hue is, from the palest to `deepest`, for its shade from 0 to 1: eased
- * (`MARK.heatEase`), so low values lie further apart than high ones. A hue thinly laid over a
- * surface, most of all a dark one, changes least where it is faintest, and a grid's low cells
- * would otherwise read as one.
- */
-export const strengthOf = (shade: number, deepest: number) =>
-	MARK.palest + (deepest - MARK.palest) * shade ** MARK.heatEase;
 
 /**
  * How a cell holding a value is filled: its colour, as strong as its value is high. A cell with

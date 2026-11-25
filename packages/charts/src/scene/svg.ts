@@ -19,14 +19,16 @@ import type {
 
 // A scene as SVG text. It needs no DOM, so the same picture is made on a server (an email, a
 // file, a page before its script runs) as in a browser. With a theme, every token is written as
-// its colour and the picture stands alone; without, tokens are CSS variables the page resolves.
+// its colour and the picture stands alone, on the theme's surface, painted behind it, so its
+// words read on whatever page it lands on (a dark theme's near-white words on a white email);
+// without, tokens are CSS variables the page resolves, and the page's own surface shows through.
 
 export type SvgOptions = {
 	/** Keep mark identities as data-key attributes. Defaults to true. */
 	markKeys?: boolean;
 	/** A prefix for the ids the picture defines; unique on its page. */
 	id?: string;
-	/** A colour for each token, for a picture with no stylesheet. */
+	/** A colour for each token, for a picture with no stylesheet: the theme's surface is painted behind it. */
 	theme?: Readonly<Record<string, string>>;
 	/** The font family: the page's `--dd-font` by default, and the system's font in a picture given a `theme`. */
 	font?: string;
@@ -47,6 +49,11 @@ type Context = {
 	paint: (paint: Paint) => string;
 	fill: (fill: Fill | undefined) => string | undefined;
 	clip: (box: Box | undefined) => string | undefined;
+	/**
+	 * The paint the group a mark is in writes for it (`groupPaint`): none outside such a group, or
+	 * in one whose marks share none.
+	 */
+	inherited?: Attrs;
 };
 
 const isFade = (fill: Fill | undefined): fill is Fade => typeof fill === "object";
@@ -96,8 +103,14 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 		"font-family": options.font ?? (options.theme === undefined ? PAGE_FONT : OWN_FONT),
 		style: "font-variant-numeric: tabular-nums",
 	});
-	return `<svg${root}>${renderNodes(scene.nodes, options)}</svg>`;
+	return `<svg${root}>${surfaceOf(scene, options.theme)}${renderNodes(scene.nodes, options)}</svg>`;
 }
+
+/** The theme's surface behind a picture that stands alone; nothing behind one the page styles. */
+const surfaceOf = (scene: Scene, theme: SvgOptions["theme"]) =>
+	theme === undefined
+		? ""
+		: `<rect${attrs({ width: scene.width, height: scene.height, fill: paintCss(SURFACE, theme) })}/>`;
 
 const shared = (node: SceneNode, context: Context): Attrs => ({
 	opacity: node.opacity,
@@ -105,12 +118,34 @@ const shared = (node: SceneNode, context: Context): Attrs => ({
 	"data-key": context.markKeys ? node.key : undefined,
 });
 
+/**
+ * The paint every child of a group of dots shares, each of its fill, its stroke and the stroke's
+ * width that every one has alike: written once on the group, which its circles take as theirs,
+ * so a swarm of hundreds of dots in one colour does not write that colour hundreds of times.
+ * None for a group of other marks, or of one.
+ */
+function groupPaint(children: readonly SceneNode[], context: Context): Attrs {
+	const circles = children.flatMap((child) => (child.kind === "circle" ? [child] : []));
+	const [first, ...rest] = circles.map((circle) => circlePaint(circle, context));
+	if (first === undefined || rest.length === 0 || circles.length < children.length) return {};
+	return Object.fromEntries(
+		Object.entries(first).filter(([name, value]) => rest.every((one) => one[name] === value)),
+	);
+}
+
+function groupSvg(node: Extract<SceneNode, { kind: "group" }>, context: Context): string {
+	const paint = groupPaint(node.children, context);
+	const { inherited: _outer, ...outside } = context;
+	const inner = Object.keys(paint).length === 0 ? outside : { ...outside, inherited: paint };
+	const children = node.children.map((child) => nodeSvg(child, inner)).join("");
+	const own = { ...shared(node, context), "clip-path": context.clip(node.clip), ...paint };
+	return `<g${attrs(own)}>${children}</g>`;
+}
+
 function nodeSvg(node: SceneNode, context: Context): string {
 	switch (node.kind) {
-		case "group": {
-			const children = node.children.map((child) => nodeSvg(child, context)).join("");
-			return `<g${attrs({ ...shared(node, context), "clip-path": context.clip(node.clip) })}>${children}</g>`;
-		}
+		case "group":
+			return groupSvg(node, context);
 		case "rect":
 			return rectSvg(node, context);
 		case "path":
@@ -135,14 +170,26 @@ function pathSvg(node: PathNode, context: Context): string {
 	})}/>`;
 }
 
+/** A circle's paint as written: its fill ("none" for none) and its stroke. */
+const circlePaint = (node: CircleNode, context: Context): Attrs => ({
+	fill: context.fill(node.fill) ?? "none",
+	...stroke(node, context),
+});
+
+/** A circle, with the paint its group writes for it left out. */
 function circleSvg(node: CircleNode, context: Context): string {
+	const own = circlePaint(node, context);
+	const { inherited } = context;
+	const paint =
+		inherited === undefined
+			? own
+			: Object.fromEntries(Object.entries(own).filter(([name]) => inherited[name] === undefined));
 	return `<circle${attrs({
 		...shared(node, context),
 		cx: node.cx,
 		cy: node.cy,
 		r: node.r,
-		fill: context.fill(node.fill) ?? "none",
-		...stroke(node, context),
+		...paint,
 	})}/>`;
 }
 

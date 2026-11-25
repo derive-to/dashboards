@@ -17,16 +17,20 @@ import { barsFromZero, paintsOff, palette, wayIn } from "./scene-reads";
 // rows, the row marked as the largest drop, its bars' lengths, each paired with the step it
 // stands for, and the colour its bars wear. The lengths owed are read from the steps given, never from what the scene drew.
 
+/** A share as a text writes it: "↓ 49.7% continue" is 0.497; "<0.01%" is under 0.0001. */
+type Written = { share: number; under: boolean };
+
 /**
- * The share a text writes as a percent: "↓ 49.7% continue" is 0.497; null when it writes none.
- * It reads English digits only ("1,234.5%"), so the laws that use it draw in the fixed locale
- * the arbitraries give; the table of every kind checks a chart in another locale.
+ * The share a text writes as a percent; null when it writes none. It reads English digits only
+ * ("1,234.5%"), so the laws that use it draw in the fixed locale the arbitraries give; the table
+ * of every kind checks a chart in another locale.
  */
-function percentIn(text: string): number | null {
-	const found = /(\d[\d,]*(?:\.\d+)?)(?:E([−-]?\d+))?%/u.exec(text);
+function percentIn(text: string): Written | null {
+	const found = /(<?)(\d[\d,]*(?:\.\d+)?)(?:E([−-]?\d+))?%/u.exec(text);
 	if (found === null) return null;
-	const power = Number((found[2] ?? "0").replace("−", "-"));
-	return Number(`${(found[1] ?? "").replaceAll(",", "")}e${String(power - 2)}`);
+	const power = Number((found[3] ?? "0").replace("−", "-"));
+	const share = Number(`${(found[2] ?? "").replaceAll(",", "")}e${String(power - 2)}`);
+	return { share, under: found[1] === "<" };
 }
 
 /**
@@ -63,13 +67,16 @@ export const markedDrops = (scene: Scene): number[] =>
 
 /**
  * Whether a share is written truly: within a tenth of itself, as every number is (a share too
- * small for a float is read by its parts), and written as nothing only when it is nothing.
+ * small for a float is read by its parts), and written as nothing only when it is nothing; or,
+ * under a hundredth of a percent and above nothing, as under that.
  */
-function closeTo(written: number, part: number, whole: number): boolean {
+function closeTo(written: Written, part: number, whole: number): boolean {
 	const rate = part / whole;
+	if (written.under) return part > 0 && rate < written.share;
+	const { share } = written;
 	const near =
-		Math.abs(written - rate) <= 0.1 * rate * (1 + 1e-9) || (rate === 0 && part > 0 && written > 0);
-	const matchesZero = (written === 0) === (part === 0);
+		Math.abs(share - rate) <= 0.1 * rate * (1 + 1e-9) || (rate === 0 && part > 0 && share > 0);
+	const matchesZero = (share === 0) === (part === 0);
 	return Number.isFinite(rate) && near && matchesZero;
 }
 
@@ -90,7 +97,7 @@ export function ratesMiswritten(scene: Scene, steps: readonly FunnelStep<Value>[
 		const written = percentIn(node.text);
 		if (value === null || before === null || before <= 0 || written === null) return [node.text];
 		const close = closeTo(written, value, before);
-		return close && wayIn(node.text) === Math.sign(written - 1) ? [] : [node.text];
+		return close && wayIn(node.text) === Math.sign(written.share - 1) ? [] : [node.text];
 	});
 }
 

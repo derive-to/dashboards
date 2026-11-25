@@ -1,6 +1,19 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Hover, type HoverItem, type HoverStop, nearestItem, nearestStop } from "../src/index";
+import {
+	type Hover,
+	type HoverItem,
+	type HoverStop,
+	measure,
+	nearestItem,
+	nearestStop,
+	partsChart,
+	type Scene,
+	treemapChart,
+} from "../src/index";
+import { coveredReading, heldStop } from "../src/scene/nearest";
+import { roomyEnvs } from "./arbitraries";
+import { of } from "./scene";
 
 /**
  * What a pointer finds, in every renderer: the stop no other stop is nearer to, by the way the
@@ -8,6 +21,12 @@ import { type Hover, type HoverItem, type HoverStop, nearestItem, nearestStop } 
  * scene with no stops; then, of that stop's items, the one no other is nearer to (the first of
  * two equally near), and nothing for a stop with no items. Places are whole pixels, so how far
  * each thing is is worked out here exactly, apart from the code: as a square, never a root.
+ *
+ * A stop that stands for a place is found anywhere in it, whatever centre is nearer: a pointer
+ * inside a treemap's cell finds that cell, inside a parts bar's segment that segment (a flow's
+ * ribbons, bars and labels have laws of their own). Where no stop has a place to hold a pointer,
+ * or stops have only bands and none holds it or the nearest's own does, the nearest is found
+ * without asking the others: always the stop the whole search finds.
  */
 
 /** A place on a picture, in whole pixels, and past its edges; often a few pixels apart, so two things are as near. */
@@ -33,6 +52,43 @@ const hovers: fc.Arbitrary<Hover> = fc.record({
 });
 
 const pointers = fc.record({ x: place, y: place });
+
+/** A box on a picture, in whole pixels. */
+const box = fc.record({
+	x: place,
+	y: place,
+	width: fc.integer({ min: 0, max: 600 }),
+	height: fc.integer({ min: 0, max: 600 }),
+});
+
+/** Stops each of which may have a band, boxes, an outline or a dot's radius to hold a pointer. */
+const holding: fc.Arbitrary<HoverStop[]> = fc.array(
+	fc
+		.record(
+			{
+				key: fc.string({ maxLength: 4 }),
+				x: place,
+				y: place,
+				band: box,
+				boxes: fc.array(box, { maxLength: 2 }),
+				outline: fc.array(fc.tuple(place, place), { minLength: 3, maxLength: 5 }),
+				r: fc.integer({ min: 0, max: 40 }),
+			},
+			{ requiredKeys: ["key", "x", "y"] },
+		)
+		.map((stop): HoverStop => ({ ...stop, title: stop.key, items: [] })),
+	{ maxLength: 12 },
+);
+
+/** Hovers whose stops hold a pointer: none of them, only by bands and boxes, or by outlines and dots too. */
+const holdingHovers: fc.Arbitrary<Hover> = fc.record({
+	snap: fc.constantFrom("x" as const, "y" as const, "nearest" as const),
+	stops: fc.oneof(
+		stops,
+		holding.map((list) => list.map(({ outline: _o, r: _r, ...stop }) => stop)),
+		holding,
+	),
+});
 
 type At = { x: number; y: number };
 
@@ -78,12 +134,82 @@ describe("the pointer", () => {
 		);
 	});
 
+	it("finds the stop the whole search finds, however its stops hold a pointer", () => {
+		fc.assert(
+			fc.property(holdingHovers, pointers, (hover, at) => {
+				const whole = coveredReading(hover.stops, heldStop(hover, at.x, at.y), at.x, at.y);
+				expect(nearestStop(hover, at.x, at.y)).toBe(whole);
+			}),
+			{ numRuns: 1000 },
+		);
+	});
+
 	it("chooses, of the stop it finds, the item nearest it (the first of two as near), and none for a stop with no items", () => {
 		fc.assert(
 			fc.property(hovers, pointers, (hover, at) => {
 				const given = itemsOf(nearestStop(hover, at.x, at.y));
 				const nearest = firstNearest(given, (item) => farness("nearest", item, at));
 				expect(nearestItem(given, at)).toBe(given[nearest]);
+			}),
+		);
+	});
+});
+
+/** Shares of a box's width and height: where in a mark a pointer is put. */
+const within = fc.array(
+	fc.record({
+		u: fc.double({ min: 0.02, max: 0.98, noNaN: true }),
+		v: fc.double({ min: 0.02, max: 0.98, noNaN: true }),
+	}),
+	{ minLength: 1, maxLength: 4 },
+);
+
+/** Some values above zero, each its own part by key: a few large and many small, so sizes differ widely. */
+const valued = fc
+	.array(fc.oneof(fc.integer({ min: 1, max: 40 }), fc.integer({ min: 200, max: 90_000 })), {
+		minLength: 1,
+		maxLength: 30,
+	})
+	.map((values) =>
+		values.map((value, i) => ({ key: `k${String(i)}`, label: `Part ${String(i)}`, value })),
+	);
+
+const visits = measure("Visits");
+
+/** Every mark of a part whose key the pointer does not find, put at some places inside it. */
+function foundElsewhere(
+	scene: Scene,
+	part: "cell" | "bar",
+	places: readonly { u: number; v: number }[],
+): string[] {
+	const hover = scene.hover ?? { snap: "nearest" as const, stops: [] };
+	return of(scene, part, "rect").flatMap((rect) =>
+		places.flatMap(({ u, v }) => {
+			const x = rect.x + u * rect.width;
+			const y = rect.y + v * rect.height;
+			const found = nearestStop(hover, x, y)?.key;
+			return found === rect.key
+				? []
+				: [`${String(rect.key)} at ${String(x)},${String(y)} finds ${String(found)}`];
+		}),
+	);
+}
+
+describe("a pointer inside a place", () => {
+	it("finds the treemap cell it is in, whatever cell's centre is nearer", () => {
+		fc.assert(
+			fc.property(valued, roomyEnvs, within, (rows, env, places) => {
+				const scene = treemapChart(rows, { measure: visits }, env);
+				expect(foundElsewhere(scene, "cell", places)).toEqual([]);
+			}),
+		);
+	});
+
+	it("finds the parts bar's segment it is in, however thin its neighbour", () => {
+		fc.assert(
+			fc.property(valued, roomyEnvs, within, (rows, env, places) => {
+				const scene = partsChart(rows, { measure: visits }, env);
+				expect(foundElsewhere(scene, "bar", places)).toEqual([]);
 			}),
 		);
 	});

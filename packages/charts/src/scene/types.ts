@@ -173,6 +173,12 @@ export type HoverItem = {
 	r?: number;
 	/** A second, quieter text beside the value: the comparison period's, what it is read against, a share, a running total, a change in points. */
 	aside?: string;
+	/**
+	 * Set on an item that says what its stop is rather than giving it a value (a swarm point's
+	 * group): it is a column of the table and is read with its stop, but a key never steps to it
+	 * and a click never selects it, as it is no value of its own.
+	 */
+	describes?: true;
 };
 
 /** A place a pointer snaps to: its title, its series values, and the band it lights. */
@@ -184,12 +190,57 @@ export type HoverStop = {
 	x: number;
 	y: number;
 	title: string;
-	/** Said beside the title: "so far" on a period still running, "part of the period" on one the data starts part of the way into. */
+	/**
+	 * Said beside the title, in the tooltip, the table and what a screen reader hears: "so far"
+	 * on a period still running, "part of the period" on one the data starts part of the way
+	 * into, a stacked row's total ("Total 2,690").
+	 */
 	note?: string;
 	items: readonly HoverItem[];
+	/**
+	 * The keys of the table's columns that apply to this stop, when some do not: a flow's first
+	 * node has no source to have a share of, and a path no share of all. A screen reader is read
+	 * only these, and the table leaves the others blank. Left out, every column applies, and one
+	 * the stop has no item for is said to have no value (a stack's part a row lacks).
+	 */
+	applies?: readonly string[];
+	/**
+	 * Why the stop has no value in a column that does not apply to it, by the column's key, as the
+	 * table writes it there: a flow's start has "no source", and a share of a node known only to
+	 * be at least its value is "not known". A column that does not apply with none is blank.
+	 */
+	reasons?: Readonly<Record<string, string>>;
 	/** Stop indices in the same merged time column, end exclusive. */
 	span?: readonly [number, number];
+	/**
+	 * The box the stop lights, and the place it stands for: a pointer inside it finds this stop
+	 * before any stop whose centre is nearer (a large cell beside a small one).
+	 */
 	band?: Box;
+	/**
+	 * More boxes that are this stop's own, beside its band: a pointer in one finds this stop as
+	 * in its band (a flow's node, found on its bar and on its label), and each lights with it
+	 * when the stop has no `mark`.
+	 */
+	boxes?: readonly Box[];
+	/**
+	 * The box of the one mark of area a stop stands for (a treemap's cell, a parts chart's
+	 * segment, a flow's node's bar), which may be narrower than its band, where a thin one is
+	 * found: lit by a ring of ink just inside its edge, the surface inside that, so it is told
+	 * from its unlit self on any fill. A stop with none lights its band.
+	 */
+	mark?: Box;
+	/**
+	 * For a mark that is no box (a flow's ribbon), the outline it fills, as points in order: a
+	 * pointer inside it finds this stop when no band or box holds the pointer, and a ring of ink
+	 * along it, on a wider one of the surface, is what lights.
+	 */
+	outline?: readonly (readonly [number, number])[];
+	/**
+	 * For a stop that is a dot of its own (a swarm's), its radius round the stop's place: a
+	 * pointer on the dot finds it, as inside an outline, though a smaller dot's centre is nearer.
+	 */
+	r?: number;
 	/** On a row's stop: how far right the row's marks and words reach, so a tooltip sits past them. */
 	end?: number;
 	/** In a scene of several plots: the one this stop is in, which a guide line is drawn across. */
@@ -198,6 +249,18 @@ export type HoverStop = {
 
 /** What some of a stop's values are of: the key their items carry, and its name. */
 export type HoverColumn = { key: string; label: string };
+
+/**
+ * A thing given that no mark stands for, as a row of the table after the stops' rows: a part of
+ * a whole with no value, below zero, at zero, or too small to draw. Its items are its value,
+ * where it has one, and why it has no mark, each under the key of the column it is in. No
+ * pointer finds it.
+ */
+export type UnseenRow = {
+	key: string;
+	title: string;
+	items: readonly Pick<HoverItem, "key" | "value">[];
+};
 
 /**
  * What a pointer finds: stops along x (a crosshair), along y (ranked bars), or the nearest in
@@ -209,6 +272,11 @@ export type Hover = {
 	snap: "x" | "y" | "nearest";
 	stops: readonly HoverStop[];
 	columns?: readonly HoverColumn[];
+	/**
+	 * What the chart was given and draws no mark for, a row of its table each after the stops',
+	 * saying why: what the picture names under it, a screen reader reads in the table too.
+	 */
+	unseen?: readonly UnseenRow[];
 	/** Table axes when stops represent single cells. Rows can include periods with no value in any panel. */
 	matrix?: {
 		rows: readonly HoverColumn[];

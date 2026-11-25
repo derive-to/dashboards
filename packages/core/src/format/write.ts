@@ -7,25 +7,51 @@ export const MINUS = "−";
 /** A number as Intl takes it: a float, or decimal text that Intl formats exactly (ES2023 NumberFormat v3). */
 export type Writable = number | `${number}`;
 
-/** Intl's number format for a style, made once by whoever holds the cache. */
-export type Formats = (style: Intl.NumberFormatOptions) => Intl.NumberFormat;
+/**
+ * How numbers are written in one locale, each part worked out once by whoever holds it: Intl's
+ * number format for a style, and the places a currency's amounts are written to.
+ */
+export type Formats = {
+	/** Intl's number format for a style. */
+	of: (style: Intl.NumberFormatOptions) => Intl.NumberFormat;
+	/**
+	 * The places a number with a fraction is written to: two, or its currency's own where that
+	 * has more, as a dinar has three. A thousandth of a dinar is not rounded away as a cent's part.
+	 */
+	places: (currency: string | undefined) => number;
+};
 
 /** Every number's sign rule, and a tie rounded half away from zero, as exact values are (`exact/decimal.ts`). */
 const EVERY_FORMAT = { signDisplay: "negative", roundingMode: "halfExpand" } as const;
 
 /**
  * Number formats in one locale, each made once: making one costs fifty times a format, and a
- * table or a chart would make one for every cell. The cache is the caller's, never the module's.
+ * table or a chart would make one for every cell. A currency's places are read from Intl once
+ * too: reading a format's options costs as much as writing a number, and every amount asks them.
+ * The caches are the caller's, never the module's.
  */
 export function formatsIn(locale: string | undefined): Formats {
 	const made = new Map<string, Intl.NumberFormat>();
-	return (style) => {
+	const of = (style: Intl.NumberFormatOptions) => {
 		const key = JSON.stringify(style);
 		const format = made.get(key) ?? new Intl.NumberFormat(locale, { ...EVERY_FORMAT, ...style });
 		made.set(key, format);
 		return format;
 	};
+	const read = new Map<string | undefined, number>();
+	const places = (currency: string | undefined) => {
+		const known = read.get(currency) ?? placesOf(of, currency);
+		read.set(currency, known);
+		return known;
+	};
+	return { of, places };
 }
+
+/** A currency's places as Intl writes its amounts, two at the least: read from the format's options. */
+const placesOf = (of: Formats["of"], currency: string | undefined): number =>
+	currency === undefined
+		? 2
+		: Math.max(2, of({ style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2);
 
 /** Whether a part of a written number is its sign, wherever the locale writes it, or its exponent's. */
 const isSign = (type: string) => type === "minusSign" || type === "exponentMinusSign";
@@ -39,7 +65,7 @@ export function writeStyled(
 	style: Intl.NumberFormatOptions,
 	value: Writable,
 ): string {
-	const format = formats(style);
+	const format = formats.of(style);
 	const written = format.format(value);
 	if (!written.includes("-")) return written;
 	// Intl types `formatToParts` as taking a number or bigint; it reads decimal text as `format` does.
@@ -55,18 +81,6 @@ const CURRENCIES: readonly string[] = Object.freeze(Intl.supportedValuesOf("curr
 export function currencyOf(unit: string | undefined): string | undefined {
 	return unit !== undefined && CURRENCIES.includes(unit) ? unit : undefined;
 }
-
-/**
- * The places a number with a fraction is written to: two, or its currency's own where that
- * has more, as a dinar has three. A thousandth of a dinar is not rounded away as a cent's part.
- */
-export const placesIn = (formats: Formats, currency: string | undefined): number =>
-	currency === undefined
-		? 2
-		: Math.max(
-				2,
-				formats({ style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2,
-			);
 
 /** The style of an amount of a currency, which drops its cents when it has none ($1,200, $4.50). */
 export const moneyOf = (currency: string | undefined): Intl.NumberFormatOptions =>
