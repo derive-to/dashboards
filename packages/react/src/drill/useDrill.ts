@@ -1,5 +1,11 @@
-import type { DrillAnswer, DrillState, DrillSummary, DrillView } from "@derive-to/dashboards-core";
-import { useEffect, useRef } from "react";
+import type {
+	DrillAnswer,
+	DrillState,
+	DrillSummary,
+	DrillView,
+	Grain,
+} from "@derive-to/dashboards-core";
+import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import type { DashboardsClient } from "../client";
 import { useDashboards } from "../context";
@@ -125,15 +131,36 @@ export type DrillOptions = {
 	trendGlance?: boolean | undefined;
 };
 
-const OVER_TIME: DrillView = { by: "trend" };
+/** Over time at a grain, or at the step's first where none is picked. */
+const overTime = (grain: Grain | undefined): DrillView =>
+	grain === undefined ? { by: "trend" } : { by: "trend", grain };
 
 /**
  * What the glance reads: the step over time, once its summary says it has one, whichever of
  * the step's views is shown (a comparison is of two periods, not of a step).
  */
-function glanceOf(state: DrillState | undefined, summary: DrillSummary | undefined, on: boolean) {
-	if (!on || state === undefined || summary?.can.trend.ok !== true) return;
-	return state.view.by === "comparison" ? undefined : { ...state, view: OVER_TIME };
+function glanceOf(
+	state: DrillState | undefined,
+	summary: DrillSummary | undefined,
+	at: { on: boolean; grain: Grain | undefined },
+) {
+	if (!at.on || state === undefined || summary?.can.trend.ok !== true) return;
+	return state.view.by === "comparison" ? undefined : { ...state, view: overTime(at.grain) };
+}
+
+/**
+ * The grain a reader picked for the glance, kept for the step it was picked on: the next step
+ * opens at its own first grain.
+ */
+function useGlanceGrain(state: DrillState | undefined) {
+	const [picked, setPicked] = useState<{ step: string; grain: Grain }>();
+	const step = state === undefined ? undefined : pathKey(state);
+	return {
+		grain: picked !== undefined && picked.step === step ? picked.grain : undefined,
+		setGrain: (grain: Grain) => {
+			if (step !== undefined) setPicked({ step, grain });
+		},
+	};
 }
 
 /** One read at a time: a new one stops the one before, and so does the end of what reads. */
@@ -162,6 +189,20 @@ function glanceIn(asked: { data?: DrillAnswer | undefined; error?: unknown }, re
 	};
 }
 
+type Glance = ReturnType<typeof glanceIn>;
+
+/**
+ * The glance to show: the one read, or while the same step is read at another grain, the last
+ * one, so the picture stays where it is until the next is here. Another step's is never held.
+ */
+function useSteadyGlance(read: DrillState | undefined, now: Glance): Glance {
+	const last = useRef<{ step: string; view: NonNullable<Glance["view"]> } | undefined>(undefined);
+	const step = read === undefined ? undefined : pathKey(read);
+	if (now.view !== undefined && step !== undefined) last.current = { step, view: now.view };
+	const held = now.loading && last.current?.step === step ? last.current?.view : undefined;
+	return held === undefined ? now : { view: held, loading: false };
+}
+
 /**
  * The step over time, read once its summary says it has one: of the step as its answer writes
  * it (sealed), so a click the server seals is read once, not as clicked and again as sealed.
@@ -176,10 +217,11 @@ function useGlance(a: {
 	state: DrillState | undefined;
 	summary: DrillSummary | undefined;
 	on: boolean;
+	grain: Grain | undefined;
 	glanced: Set<string>;
 }) {
 	const { client, summary, glanced } = a;
-	const read = glanceOf(a.state, summary, a.on);
+	const read = glanceOf(a.state, summary, a);
 	const next = useOneAtATime();
 	const asked = useSWR(
 		read === undefined ? null : (["dd-drill", a.scope, drillKey(read)] as const),
@@ -191,8 +233,9 @@ function useGlance(a: {
 		},
 		{ revalidateOnFocus: false, revalidateIfStale: false, shouldRetryOnError: false },
 	);
+	const steady = useSteadyGlance(read, glanceIn(asked, read !== undefined));
 	return {
-		...glanceIn(asked, read !== undefined),
+		...steady,
 		/** Read it again, as Refresh reads the step again. */
 		refresh: () => {
 			if (read !== undefined) void asked.mutate();
@@ -289,6 +332,7 @@ export function useDrill({ state, onStateChange, trendGlance }: DrillOptions) {
 	const shown = answer?.view;
 	const itemsView = shown?.by === "items" ? shown : undefined;
 	const pages = useMorePages(`${cacheScope}|${key?.[2] ?? ""}`, read, itemsView, ask);
+	const picked = useGlanceGrain(answer?.state);
 	const glance = useGlance({
 		client,
 		scope: cacheScope,
@@ -296,6 +340,7 @@ export function useDrill({ state, onStateChange, trendGlance }: DrillOptions) {
 		state: answer?.state,
 		summary: answer?.summary,
 		on: trendGlance === true,
+		grain: picked.grain,
 		glanced: glanced.current,
 	});
 	return {
@@ -305,6 +350,8 @@ export function useDrill({ state, onStateChange, trendGlance }: DrillOptions) {
 		glance: glance.view,
 		/** That glance is on its way: a surface can hold its place, so nothing moves when it comes. */
 		glanceLoading: glance.loading,
+		/** Reads the glance at another grain, for this step: the view shown stays as it is. */
+		setGlanceGrain: picked.setGrain,
 		...answered(answer),
 		view: state?.view,
 		items: { ...pages, view: itemsView },

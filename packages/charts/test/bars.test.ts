@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barChart, ENGLISH, OTHER } from "../src/index";
+import { barChart, ENGLISH, MUTED, OTHER, SURFACE } from "../src/index";
 import { count, env, first, of, sized, stopsOf, texts, usd } from "./helpers";
 
 // One case for each rule ranked bars keep that a law over all data cannot say: a missing value,
@@ -55,6 +55,20 @@ describe("the mark each bar is read against", () => {
 		{ label: "low", value: 9, against: 14 },
 		{ label: "urgent", value: 1, against: 2 },
 	];
+
+	it("is drawn as context: thin, in the quiet ink over a ring of the surface, about as tall as its bar", () => {
+		const scene = barChart(rows, { measure: usd, againstLabel: "90th percentile" }, env);
+		const ticks = of(scene, "against", "line");
+		// A ring and a tick for each of the two rows.
+		expect(ticks.map((tick) => tick.stroke)).toEqual([SURFACE, MUTED, SURFACE, MUTED]);
+		const tick = first(ticks.filter((line) => line.stroke === MUTED));
+		expect(tick.strokeWidth).toBeLessThan(2);
+		// A tick thicker and taller than the bars was the heaviest mark on the chart: it is
+		// a bar's height and a hair over, never a row's.
+		const tall = tick.y2 - tick.y1;
+		expect(tall).toBeGreaterThan(8);
+		expect(tall).toBeLessThan(scene.plot.height / rows.length);
+	});
 
 	it("is named under the chart, so a line on a bar is never a mark with no name", () => {
 		const scene = barChart(rows, { measure: usd, againstLabel: "90th percentile" }, env);

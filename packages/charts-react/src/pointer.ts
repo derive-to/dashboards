@@ -6,7 +6,7 @@ import {
 	type Scene,
 } from "@derive-to/dashboards-charts";
 import { type MouseEvent, type PointerEvent, useEffect, useRef } from "react";
-import { type Callbacks, opens, valued } from "./opens";
+import { type Callbacks, chosenOf, opens, valued } from "./opens";
 import type { At, useStop } from "./useStop";
 
 // How a chart answers a pointer. A pointer means the stop nearest it by the charts package's
@@ -89,6 +89,13 @@ type PointerOf = {
 	stopped: Stopped;
 };
 
+/**
+ * Whether an event is on the tooltip's own way in: a finger's "Open details", which opens what
+ * is lit wherever the tooltip floats, and is no place on the chart to light.
+ */
+const onWayIn = (event: { target: EventTarget }) =>
+	event.target instanceof Element && event.target.closest("[data-tip-open]") !== null;
+
 /** The handlers that light, clear and select by a mouse or a finger. */
 export function usePointer({ scene, callbacks, stage, stopped }: PointerOf) {
 	// The touch that is down or was last lifted, and whether it moved the light. A click is that
@@ -114,6 +121,7 @@ export function usePointer({ scene, callbacks, stage, stopped }: PointerOf) {
 		touch.current = event.pointerType === "touch" ? { moved: false } : undefined;
 	};
 	const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+		if (onWayIn(event)) return;
 		const found = find(event);
 		const finger = event.pointerType === "touch";
 		if (finger && touch.current !== undefined && !isLit(found)) touch.current.moved = true;
@@ -126,7 +134,17 @@ export function usePointer({ scene, callbacks, stage, stopped }: PointerOf) {
 		touch.current = undefined;
 		stopped.clear();
 	};
+	const openLit = () => {
+		const chosen = chosenOf(scene?.hover?.stops ?? [], stopped.current());
+		if (chosen !== undefined && opens(callbacks, chosen.stop, chosen.item))
+			callbacks.onSelect?.(chosen.stop, chosen.item);
+	};
 	const onClick = (event: MouseEvent<HTMLDivElement>) => {
+		if (onWayIn(event)) {
+			touch.current = undefined;
+			openLit();
+			return;
+		}
 		const found = find(event);
 		const tapped = touch.current;
 		touch.current = undefined;

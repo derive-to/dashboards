@@ -45,11 +45,12 @@ describe("<Dashboard> drills as is", () => {
 		expect((await within(panel).findByRole("heading", { name: "open" })).textContent).toBe("open");
 		expect(drills[0]?.state.path).toEqual(["status#0"]);
 		expect(await within(panel).findByText("Core")).toBeTruthy();
-		// One read for the step. Beside it the dashboard's modal reads the step over time, for the
-		// glance in its header, without asking for the summary it already has.
-		const glances = drills.filter((d) => d.state.view.by === "trend");
-		expect(drills.length - glances.length).toBe(1);
-		expect(glances.map((d) => d.summary)).toEqual([false]);
+		// One read for the step. Where the modal has a side for the step over time it reads that
+		// beside it, without asking for the summary it already has; this page's window has no
+		// width, so the details stand alone and nothing more is read.
+		const beside = drills.filter((d) => d.state.view.by === "trend");
+		expect(drills.length - beside.length).toBe(1);
+		expect(beside.every((d) => d.summary === false)).toBe(true);
 	});
 
 	it("opens Records directly when a phone user chooses Rows", async () => {

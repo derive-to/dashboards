@@ -89,6 +89,23 @@ function columnNames(
 	];
 }
 
+/** A name that is a figure: digits with their separators, a sign before them, a percent after. */
+const FIGURE = /^[-−+]?\d[\d.,\s]*%?$/u;
+
+/**
+ * Which side of their column the rows' names and the title over them are set from. Names are
+ * words, set from the left. Rows named by figures (months after an offer, a discount's size)
+ * are a column of numbers, set from its end as a table sets one: the title over them is as
+ * wide as its words, and from the left a row's "7" stood a title's width away from its cells.
+ */
+function namesSide(layout: Pick<GridLayout, "frame" | "kept">) {
+	const figures =
+		layout.kept.length > 0 && layout.kept.every((row) => FIGURE.test(row.label.trim()));
+	return figures
+		? { x: layout.frame.names, anchor: "end" as const }
+		: { x: 0, anchor: "start" as const };
+}
+
 /**
  * The words over the grid: the title over the names, the one over the sizes, the columns' names,
  * and the word over those on a line of its own, from the first cell's left edge.
@@ -111,7 +128,7 @@ export function heads(data: GridData, options: GridOptions, at: GridAt): SceneNo
 				]),
 		...(options.rowTitle === undefined
 			? []
-			: [{ ...fit(options.rowTitle, names), x: 0, anchor: "start" as const }]),
+			: [{ ...fit(options.rowTitle, names), ...namesSide(layout) }]),
 		...(options.sizeTitle === undefined
 			? []
 			: [
@@ -150,11 +167,17 @@ export type GridAt = {
 	env: Env;
 };
 
-/** Each row's name at the left, and its size beside it. */
+/** Each row's name on its side of the names' column, and its size beside it. */
 export function sides(options: GridOptions, at: GridAt): SceneNode[] {
 	const { frame, kept } = at.layout;
+	const side = namesSide(at.layout);
 	return [
-		...kept.map((row, slot) => rowName(row.label, { frame, slot, env: at.env, key: keyOf(row) })),
+		...kept.map(
+			(row, slot): SceneNode => ({
+				...rowName(row.label, { frame, slot, env: at.env, key: keyOf(row) }),
+				...side,
+			}),
+		),
 		...(options.sizes ?? []).slice(0, kept.length).map(
 			(text, slot): SceneNode => ({
 				kind: "text",
@@ -209,6 +232,12 @@ export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
 }
 
 /**
+ * A cell's number: a value's size and ink at a name's weight. The shade is what a grid is read
+ * by; sixty numbers in a value's bold stood heavier than the rows' names beside them.
+ */
+const CELL_TEXT = { ...TEXT.value, weight: TEXT.name.weight };
+
+/**
  * A cell: its shade, and its number when the cells' numbers are written. They are written in
  * every cell or in none, so a cell with no number is never taken for a cell with no value.
  */
@@ -233,7 +262,7 @@ export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 						x: box.x + box.width / 2,
 						y: box.y + box.height / 2,
 						text: write(cell),
-						...TEXT.value,
+						...CELL_TEXT,
 						anchor: "middle" as const,
 						baseline: "middle" as const,
 					},

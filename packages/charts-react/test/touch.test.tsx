@@ -58,6 +58,32 @@ describe("a chart under a finger", () => {
 		expect(onSelect.mock.calls).toEqual([[SCENE.hover?.stops[1], SCENE.hover?.stops[1]?.items[0]]]);
 	});
 
+	it("offers the hint to a finger as a button, which opens the lit value wherever the tooltip floats", () => {
+		const { onSelect, container } = openable();
+		tap(100);
+		const way = container.querySelector<HTMLElement>("button.dd-c-tip-hint");
+		expect(way?.textContent).toBe("Tap to open");
+		// Out of the tab order, as the tooltip is out of a screen reader's reading.
+		expect(way?.tabIndex).toBe(-1);
+		// The tooltip floats over another month's place: the tap is on the button, not on March.
+		// A finger's press moves focus from the chart to the button before its click comes: the
+		// chart must not take that for focus leaving it, and clear the tooltip under the finger.
+		chart().focus();
+		fireEvent.pointerDown(way as HTMLElement, finger(180, 20));
+		fireEvent.blur(chart(), { relatedTarget: way });
+		expect(container.querySelector("button.dd-c-tip-hint")).not.toBeNull();
+		fireEvent.pointerMove(way as HTMLElement, finger(180, 20));
+		fireEvent.pointerUp(way as HTMLElement, finger(180, 20));
+		fireEvent.click(way as HTMLElement, { clientX: 180, clientY: 20 });
+		expect(onSelect.mock.calls).toEqual([[SCENE.hover?.stops[1], SCENE.hover?.stops[1]?.items[0]]]);
+	});
+
+	it("keeps the hint a line of words for a mouse, which clicks the mark itself", () => {
+		const { container } = openable();
+		fireEvent.pointerMove(chart(), { clientX: 100, clientY: 50, pointerType: "mouse" });
+		expect(container.querySelector(".dd-c-tip-hint")?.tagName).toBe("DIV");
+	});
+
 	it("moves the light on a tap elsewhere, and opens only the value tapped twice", () => {
 		const { onSelect, container } = openable();
 		tap(100);

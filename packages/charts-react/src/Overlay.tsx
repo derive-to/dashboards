@@ -105,6 +105,8 @@ export type TipAt = {
 	pointer?: { x: number } | undefined;
 	/** What selecting the stop does, said under its values. */
 	hint?: string | undefined;
+	/** A finger lit the stop: the hint is its way in, a button. */
+	tappable?: boolean | undefined;
 	/** The place of the item the keyboard chose, marked when the stop has more than one. */
 	chosen?: number | undefined;
 	/** What a stop with no value (a gap) says under its title, as the hidden table writes it. */
@@ -139,7 +141,7 @@ function Values(at: Pick<TipAt, "stop" | "chosen" | "more"> & { rows: number }) 
  * rest (`tip-room.ts`). A stop with no value says `noValue` under its title. Hidden from
  * screen readers, which hear the stop from the chart's live region instead.
  */
-export function Tip({ scene, stop, pointer, hint, chosen, noValue, more }: TipAt) {
+export function Tip({ scene, stop, pointer, hint, tappable, chosen, noValue, more }: TipAt) {
 	const ref = useRef<HTMLDivElement>(null);
 	// How many of this stop's values its box had room for when it was last drawn too tall.
 	const [room, setRoom] = useState<{ stop: HoverStop; rows: number }>();
@@ -181,9 +183,31 @@ export function Tip({ scene, stop, pointer, hint, chosen, noValue, more }: TipAt
 				<div className="dd-c-tip-empty">{noValue}</div>
 			)}
 			{hint === undefined || stop.items.length === 0 ? null : (
-				<div className="dd-c-tip-hint">{hint}</div>
+				<Hint hint={hint} tappable={tappable === true} />
 			)}
 		</div>
+	);
+}
+
+/**
+ * What selecting the stop does, under its values. A pointer reads it and clicks the mark. A
+ * finger lit the stop with a tap and has no hover to read by, so for a finger it is the way in:
+ * a button, which the chart opens the lit value by (`pointer.ts`), wherever the tooltip floats.
+ * It is out of the tab order, as the tooltip is out of a screen reader's reading: the keyboard
+ * and a screen reader open a value by the chart's own keys and its table.
+ */
+function Hint({ hint, tappable }: { hint: string; tappable: boolean }) {
+	if (!tappable) return <div className="dd-c-tip-hint">{hint}</div>;
+	return (
+		<button
+			type="button"
+			tabIndex={-1}
+			className="dd-c-tip-hint"
+			data-tip-open=""
+			style={{ pointerEvents: "auto" }}
+		>
+			{hint}
+		</button>
 	);
 }
 
@@ -199,6 +223,7 @@ export function LitLayer(at: Omit<TipAt, "stop"> & { stop: HoverStop | undefined
 				stop={stop}
 				pointer={at.pointer}
 				hint={at.hint}
+				tappable={at.tappable}
 				chosen={at.chosen}
 				noValue={at.noValue}
 				more={at.more}

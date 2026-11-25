@@ -11,11 +11,20 @@ import { useDashboards } from "../context";
 import { formatHeadline } from "../headline";
 import { stepOnArrow } from "./Beside";
 import { Tabs } from "./DrillTabs";
-import { Glance } from "./Glance";
-import { crumbText, DrillHead, pathPeriod, Steps, Title, Value } from "./Header";
+import {
+	crumbText,
+	DrillHead,
+	FieldLine,
+	pathPeriod,
+	Steps,
+	Title,
+	useStepName,
+	Value,
+} from "./Header";
 import type { ItemOptions } from "./Items";
-import { DrillLink, DrillNamed, DrillSiblings, InDrillModal, TileBeside } from "./modal-context";
+import { DrillLink, DrillNamed, DrillSiblings, TileBeside } from "./modal-context";
 import { valueColumn } from "./Notes";
+import { OverTime, usePictured } from "./OverTime";
 import { Main, SeeRows } from "./PanelBody";
 import { useFocusReturn, usePanelLandmark, usePeek } from "./panel-focus";
 import { type DrillChange, showsFields } from "./state";
@@ -46,8 +55,8 @@ export type DrillPanelProps = PanelOptions &
 function OwnController(
 	props: PanelOptions & { state: DrillState | undefined; onStateChange: DrillChange },
 ) {
-	// In the dashboard's modal there is room beside the value for the step over time.
-	const trendGlance = useContext(InDrillModal);
+	// Where the dashboard's modal has a side for it, the step over time is read beside the view.
+	const trendGlance = usePictured();
 	const d = useDrill({ state: props.state, onStateChange: props.onStateChange, trendGlance });
 	return <Panel {...props} d={d} />;
 }
@@ -105,58 +114,86 @@ function useCountAt(d: DrillController) {
 	};
 }
 
-/** Opens Over time, from a view that is not it: there the glance is only a picture. */
-function overTimeOf(d: DrillController) {
-	if (d.view?.by === "trend") return;
-	return () => {
-		d.setView({ by: "trend" });
-	};
+/** The marks beside this one are the tile's: only while the step shown is that mark itself. */
+function useBeside(d: DrillController) {
+	const beside = useContext(DrillSiblings);
+	return d.state?.path.length === 1 ? beside : undefined;
 }
+
+/** The first answer is on its way: no step is named yet. */
+const isWaiting = (d: DrillController) => d.status === "loading" && d.path.length === 0;
 
 /**
  * What the drill is of. The steps before it, then its name and its value: while the answer is
  * on its way the name's place is held, so nothing under it jumps when it comes.
  */
-function Subject({ d, title }: { d: DrillController; title: string }) {
+function Subject(props: {
+	d: DrillController;
+	title: string;
+	name: string;
+	over: ReactNode;
+	/** `false` where the picture beside the details says the step's dates. */
+	dated: boolean;
+}) {
+	const { d, title } = props;
 	const format = useDashboards();
 	const countAt = useCountAt(d);
 	const zone = d.summary?.receipt.calendar.timezone;
 	const parent = d.path.at(-2);
-	const waiting = d.status === "loading" && d.path.length === 0;
-	// The marks beside this one are the tile's: only while the step shown is that mark itself.
-	const beside = useContext(DrillSiblings);
-	const siblings = d.state?.path.length === 1 ? beside : undefined;
+	const waiting = isWaiting(d);
 	return (
 		<div className="dd-drill-subject" aria-busy={waiting || undefined}>
 			<Steps path={d.path} timeZone={zone} countAt={countAt} onGoTo={d.goTo} />
-			<div className="dd-drill-about">
-				<div className="dd-drill-what">
-					<Title
-						crumb={d.path.at(-1)}
-						title={title}
-						timeZone={zone}
-						step={JSON.stringify(d.state?.path)}
-						waiting={waiting}
-						siblings={siblings}
-					/>
-					{d.summary === undefined ? null : (
-						<Value
-							summary={d.summary}
-							period={pathPeriod(d.path)}
-							parent={parentText(parent, title, (c) => crumbText(c, format, zone))}
-							onRefresh={d.retry}
-						/>
-					)}
-				</div>
-				<Glance
-					view={d.glance}
-					loading={d.glanceLoading}
-					entry={d.state?.entry}
-					onOpen={overTimeOf(d)}
+			<Title
+				name={props.name}
+				step={JSON.stringify(d.state?.path)}
+				waiting={waiting}
+				over={props.over}
+			/>
+			{d.summary === undefined ? null : (
+				<Value
+					summary={d.summary}
+					period={pathPeriod(d.path)}
+					parent={parentText(parent, title, (c) => crumbText(c, format, zone))}
+					dated={props.dated}
+					onRefresh={d.retry}
 				/>
-			</div>
+			)}
 		</div>
 	);
+}
+
+/**
+ * What the head's row says before its buttons: which tile the drill is of, where that needs
+ * saying, and the way back. Where the tile is drawn beside the panel, title and all, the head
+ * leaves the title to it; where the panel takes the modal's whole width, or no tile is beside it
+ * (a phone, a tile on another tab, a panel a host placed), its head says which tile it is of.
+ * The whole tile's own step is named by the tile's title, large, right under the head: said
+ * there too it was read twice (a phone's sheet, a number tile's drill).
+ */
+function useHeadWords(d: DrillController, title: string, wide: boolean) {
+	const beside = useContext(TileBeside) && !wide;
+	const comparison = isComparison(d);
+	const named = !comparison && ofWholeTile(d);
+	return {
+		comparison,
+		source: beside || named ? undefined : title,
+		onRoot: comparison ? undefined : rootLink(d),
+		onBack: hasParent(d) ? d.back : undefined,
+	};
+}
+
+/** The step as it is named, and the marks beside it. */
+function useStep(d: DrillController, title: string) {
+	const siblings = useBeside(d);
+	const step = useStepName({
+		crumb: d.path.at(-1),
+		title,
+		timeZone: d.summary?.receipt.calendar.timezone,
+		waiting: isWaiting(d),
+		siblings,
+	});
+	return { ...step, siblings };
 }
 
 function PanelHead({
@@ -170,27 +207,59 @@ function PanelHead({
 	close: () => void;
 	wide: boolean;
 }) {
-	// Where the tile is drawn beside the panel, title and all, the head leaves the title to it;
-	// where the panel takes the modal's whole width, or no tile is beside it (a phone, a tile on
-	// another tab, a panel a host placed), its head says which tile it is of.
-	const beside = useContext(TileBeside) && !wide;
 	const share = useContext(DrillLink);
-	const comparison = isComparison(d);
-	// The whole tile's own step is named by the tile's title, large, right under the head: said
-	// there too it was read twice (a phone's sheet, a number tile's drill).
-	const named = !comparison && ofWholeTile(d);
+	const head = useHeadWords(d, title, wide);
+	const step = useStep(d, title);
+	// The picture's side says the step's dates, except while a wide view has taken its place.
+	const pictured = usePictured();
+	if (head.comparison)
+		return <DrillHead title={head.source} onBack={head.onBack} share={share} onClose={close} />;
+	const over = <FieldLine field={step.field} siblings={step.siblings} />;
+	// The field's line begins the head's row where nothing else does, and so has no row of its own.
+	const leads = head.source === undefined && head.onBack === undefined;
 	return (
 		<>
 			<DrillHead
-				title={beside || named ? undefined : title}
-				onRoot={comparison ? undefined : rootLink(d)}
-				onBack={hasParent(d) ? d.back : undefined}
+				title={head.source}
+				onRoot={head.onRoot}
+				onBack={head.onBack}
 				share={share}
 				onClose={close}
+			>
+				{leads ? over : null}
+			</DrillHead>
+			<Subject
+				d={d}
+				title={title}
+				name={step.name}
+				over={leads ? null : over}
+				dated={!pictured || wide}
 			/>
-			{comparison ? null : <Subject d={d} title={title} />}
+			<OverTime d={d} name={step.name} />
 		</>
 	);
+}
+
+/** The first of the step's other views, where it has one: its rows broken down, else the rows themselves. */
+function besidesOverTime(d: DrillController): "breakdown" | "items" | undefined {
+	const can = d.summary?.can;
+	if (can?.breakdown.ok === true) return "breakdown";
+	return can?.items.ok === true ? "items" : undefined;
+}
+
+/**
+ * With the step over time drawn beside the details, a drill opened on Over time (a link made
+ * on a phone, where it is a view) shows the step's first other view: the same columns twice
+ * say nothing more.
+ */
+function useOnePicture(d: DrillController) {
+	const twice = usePictured() && d.view?.by === "trend";
+	const other = besidesOverTime(d);
+	const latest = useRef(d.setView);
+	latest.current = d.setView;
+	useEffect(() => {
+		if (twice && other !== undefined) latest.current({ by: other });
+	}, [twice, other]);
 }
 
 const explicitRecords = (d: DrillController) => d.state?.view?.by === "items";
@@ -220,6 +289,7 @@ function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const [peek, expand] = usePeek(wide, explicitRecords(d));
 	const siblings = useContext(DrillSiblings);
 	useNamedStep(d);
+	useOnePicture(d);
 	if (d.state === undefined) return null;
 	const close = props.onClose ?? d.close;
 	return (

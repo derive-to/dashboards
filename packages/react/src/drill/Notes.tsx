@@ -32,7 +32,14 @@ export function TrendPeriod({
 	return <span className="dd-drill-range">{summary && !selected ? window(period) : period}</span>;
 }
 
-function Period({ summary, range }: { summary: DrillSummary; range: ResolvedRange | undefined }) {
+/** The dates a step's value is of, and that they are the period before's where they are. */
+export function Period({
+	summary,
+	range,
+}: {
+	summary: DrillSummary;
+	range: ResolvedRange | undefined;
+}) {
 	const format = useDashboards();
 	const { messages } = format;
 	if (range === undefined) return null;
@@ -44,16 +51,31 @@ function Period({ summary, range }: { summary: DrillSummary; range: ResolvedRang
 	);
 }
 
-/** The notes under the value: the period before, a moved value (the viewer's own link only), a shared link's limits. */
+/** A value's dates: its own time step's, else the tile's; nothing where something else says them. */
+function Dated(props: {
+	summary: DrillSummary;
+	period: ResolvedRange | undefined;
+	dated: boolean | undefined;
+}) {
+	if (props.dated === false) return null;
+	return <Period summary={props.summary} range={props.period ?? props.summary.range} />;
+}
+
+/**
+ * The notes under the value: its dates (unless the picture beside the details says them,
+ * `dated: false`), a moved value (the viewer's own link only), a shared link's limits.
+ */
 export function Notes({
 	summary,
 	period,
 	value,
+	dated,
 	onRefresh,
 }: {
 	summary: DrillSummary;
 	period?: ResolvedRange | undefined;
 	value: string;
+	dated?: boolean | undefined;
 	onRefresh: () => void;
 }) {
 	const format = useDashboards();
@@ -68,7 +90,7 @@ export function Notes({
 
 	return (
 		<>
-			<Period summary={summary} range={period ?? summary.range} />
+			<Dated summary={summary} period={period} dated={dated} />
 			{previous !== undefined && previous !== value ? (
 				<p className="dd-tile-note" role="status">
 					{messages.drillMoved(value, previous)}{" "}

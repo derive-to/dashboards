@@ -12,12 +12,15 @@ import { FAILED, RETRY } from "./tile-store";
 /** Refusals that last only until the dashboard is read again, never shown as errors. */
 const PASSING: ReadonlySet<string> = new Set(["VERSION_CONFLICT", "TILE_UNKNOWN"]);
 
-/** Loading, in words a person sees and a screen reader is told of. */
+/**
+ * Loading: the theme draws the shapes of what is coming in the place it will take, and the
+ * word is said to a screen reader. With no theme the word is there to see.
+ */
 export function Loading({ busy = true }: { busy?: boolean }) {
 	const { messages } = useDashboards();
 	return (
 		<div className="dd-tile-state" aria-busy={busy}>
-			{busy ? messages.loading : ""}
+			{busy ? <span className="dd-sr">{messages.loading}</span> : null}
 		</div>
 	);
 }
@@ -47,10 +50,10 @@ export function TileState({
 	if ("error" in result && FAILED.has(result.error.code))
 		return (
 			<div className="dd-tile-state dd-tile-error">
-				{failedWords(result.error.code, messages)}{" "}
+				<span>{failedWords(result.error.code, messages)}</span>
 				<button
 					type="button"
-					className="dd-button dd-quiet"
+					className="dd-button"
 					onClick={() => {
 						globalThis.dispatchEvent(new Event(RETRY));
 					}}

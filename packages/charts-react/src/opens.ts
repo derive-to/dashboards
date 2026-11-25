@@ -1,6 +1,6 @@
 import type { HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
 import type { ChartProps } from "./Chart";
-import type { Lit } from "./useStop";
+import type { Lit, Told } from "./useStop";
 
 // Which values of a chart open something, asked the same way by a pointer, the keyboard, the
 // tooltip's hint and what a screen reader hears. What is selected is an item of a stop, one
@@ -22,6 +22,16 @@ export const opensAny = (callbacks: Callbacks, scene: Scene | undefined) =>
 	(scene?.hover?.stops ?? []).some((stop) =>
 		stop.items.some((item) => opens(callbacks, stop, item)),
 	);
+
+/** The stop a chart is on, when it has a value, with the item chosen in it: what Enter, or the tooltip's own way in, selects. */
+export function chosenOf(stops: readonly HoverStop[], was: Told) {
+	if (was === undefined) return;
+	const found = valued(stops, was.index);
+	const item = found?.stop.items[was.item];
+	return found === undefined || item === undefined
+		? undefined
+		: { stop: found.stop, item, place: was.item };
+}
 
 /** The item the lit stop means: the one the keyboard chose, or the one nearest the pointer. */
 function chosenItem(lit: Lit | undefined, stop: HoverStop | undefined) {

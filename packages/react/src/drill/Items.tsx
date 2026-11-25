@@ -33,19 +33,20 @@ export type ItemOptions = {
 };
 
 /**
- * Every column of the items as a plain table. Its first column names each row as the list does
- * (its title, or "Task 12" when no field names it) and opens the item; the title's own column is
- * not repeated.
+ * The items as a plain table, a column a field. Its first column names each row as the list
+ * does (its title, or "Task 12" when no field names it) and opens the item; the title's own
+ * column is not repeated, and neither is a field the drill's path fixes.
  */
 function Table(props: PageProps) {
 	const format = useDashboards();
 	const { view } = props;
 	const body = useAppendedRow<HTMLTableSectionElement>(props);
 	const cell = { ...format, timeZone: props.timeZone };
-	const priority = (member: string) =>
-		member === view.sorted?.member ? 0 : view.fixed?.includes(member) === true ? 2 : 1;
+	// The field the rows are sorted by comes first. A field the path fixes is the same on every
+	// row, and the panel's head already says it: it has no column.
+	const priority = (member: string) => (member === view.sorted?.member ? 0 : 1);
 	const rest = view.columns
-		.filter((c) => c.member !== view.title)
+		.filter((c) => c.member !== view.title && view.fixed?.includes(c.member) !== true)
 		.toSorted((a, b) => priority(a.member) - priority(b.member));
 	const named = view.columns.find((c) => c.member === view.title);
 	return (

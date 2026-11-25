@@ -1,4 +1,4 @@
-import { type KeyboardEvent, memo, useCallback, useMemo, useState } from "react";
+import { type KeyboardEvent, memo, type ReactNode, useCallback, useMemo, useState } from "react";
 import { useTapPreview } from "../touch";
 import type { Bar } from "./Bars";
 import { ENGLISH_DRILL, RECORD_PAGES } from "./words";
@@ -7,6 +7,8 @@ type Period = { bar: Bar; selection?: string | undefined };
 type TrendProps = {
 	bars: Period[];
 	onOpen: (selection: string) => void;
+	/** What the columns are a picture of, at the start of the line that names a period. */
+	title?: ReactNode;
 	details?: string;
 	limitNote?: string | undefined;
 	pages?: Pick<typeof RECORD_PAGES, "previous" | "next"> | undefined;
@@ -175,7 +177,10 @@ function TrendPage(props: TrendProps) {
 	return (
 		<figure className="dd-drill-trend">
 			<figcaption>
-				{p.active && periodName(p.active)} <strong>{p.active?.text}</strong>
+				{props.title}
+				<span className="dd-drill-trend-at">
+					{p.active && periodName(p.active)} <strong>{p.active?.text}</strong>
+				</span>
 				{selection !== undefined && (
 					<button
 						type="button"

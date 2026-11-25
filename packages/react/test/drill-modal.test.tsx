@@ -8,7 +8,10 @@ import { fakeClient } from "./fake";
 // holds when it opens from a tile in view.
 
 const WINDOW = { width: 1440, height: 900 };
-const TILE = { left: 600, top: 200, width: 500, height: 300 };
+// A tile half the page wide: beside it, in the modal's one width, the details read well.
+const TILE = { left: 600, top: 200, width: 700, height: 300 };
+/** The modal's one width in this window: the room inside its edges, and its frame. */
+const SHEET = WINDOW.width - 24 * 2;
 
 const NOWHERE = { left: 0, top: 0, width: 0, height: 0 };
 
@@ -96,6 +99,28 @@ describe("the dashboard's drill, opened from a tile in view", () => {
 		expect(width).toBeGreaterThanOrEqual(TILE.width + 440);
 	});
 
+	it("has a place for the step over time under the tile, on the tile's side", async () => {
+		show();
+		const modal = await openRow();
+		const origin = modal.querySelector<HTMLElement>(".dd-drill-origin");
+		expect(origin?.lastElementChild?.className).toBe("dd-drill-picture");
+		expect(origin?.firstElementChild?.className).toContain("dd-drill-origin-cell");
+	});
+
+	it("draws a narrow tile again at the width the details leave, and stays the one size", async () => {
+		vi.restoreAllMocks();
+		layOut();
+		boxes({ ...TILE, width: 400 });
+		show();
+		const modal = await openRow();
+		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
+		expect(px(sheet?.style.width)).toBe(SHEET);
+		const origin = modal.querySelector<HTMLElement>(".dd-drill-origin");
+		// The details at the most they read well at; the tile has the rest, not its own 400.
+		expect(px(origin?.style.inlineSize)).toBe(SHEET - 2 - 720);
+		expect(origin?.querySelector<HTMLElement>(".dd-drill-origin-cell")?.style.blockSize).toBe("");
+	});
+
 	it("takes the page's tile while it is open and gives it back when it closes", async () => {
 		show();
 		const modal = await openRow();
@@ -128,13 +153,16 @@ describe("the dashboard's drill, opened from a tile that is one number", () => {
 		return screen.findByRole("dialog", { name: "Open tasks" });
 	};
 
-	it("holds the details alone: the number is said large at their head, not again in a column of its own", async () => {
+	it("is the size it is from any tile, and does not draw the number again: its side holds the step over time alone", async () => {
 		show();
 		const modal = await openNumber();
-		expect(modal.querySelector(".dd-drill-origin")).toBeNull();
 		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
-		// The details at their own width and the frame's two pixels: no side for the tile.
-		expect(px(sheet?.style.width)).toBe(640 + 2);
+		expect(px(sheet?.style.width)).toBe(SHEET);
+		const origin = modal.querySelector<HTMLElement>(".dd-drill-origin");
+		expect(origin?.querySelector(".dd-drill-origin-cell")).toBeNull();
+		expect(origin?.querySelector(".dd-drill-picture")).not.toBeNull();
+		// The details say the number large at their head.
+		expect((await within(modal).findByRole("heading", { name: "Open tasks" })).tagName).toBe("H3");
 	});
 
 	it("still takes the page's tile while it is open: the modal grows out of it", async () => {

@@ -4,7 +4,10 @@ export type Box = { left: number; top: number; width: number; height: number };
 /** Where the drill's modal rests, and how its two sides share it. */
 export type ModalLayout = {
 	sheet: Box;
-	/** How wide the tile's side is; absent when the modal holds the details alone. */
+	/**
+	 * How wide the picture's side is: the tile the drill opened from, and the step over time
+	 * under it. Absent when the modal holds the details alone.
+	 */
 	pane?: number;
 	/** How wide the details are. */
 	detail: number;
@@ -19,25 +22,21 @@ export type ModalLayout = {
 const EDGE = 24;
 /** The modal's frame, which the widths its sides are given do not count. */
 const FRAME = 2;
+/** The modal is this wide wherever the window has the room, whatever it opened from. */
+const WIDEST = 1440;
 /** The details read well from this wide to this wide. */
-const DETAIL = { least: 440, usual: 540, most: 620 };
-/** The least a tile is drawn at beside the details. */
+const DETAIL = { least: 440, usual: 560, most: 720 };
+/** The least the picture's side is drawn at beside the details. */
 const PANE_LEAST = 320;
-/** The details alone, with no tile beside them. */
+/** The details alone, with no room for a picture beside them. */
 const ALONE = 640;
 /** The modal is never taller than this, however tall the window. */
 const TALLEST = 780;
 const within = (value: number, least: number, most: number) =>
 	Math.min(Math.max(value, least), Math.max(least, most));
 
-/**
- * How wide the details may be: the widths they read well at, or the one width a host asks for
- * (`--dd-drill-panel`), which they are then held to wherever the window has the room.
- */
-function detailOf(asked: number | undefined) {
-	if (asked === undefined || !(asked > 0)) return { ...DETAIL, alone: ALONE };
-	return { least: asked, usual: asked, most: asked, alone: asked };
-}
+type View = { width: number; height: number; phone: boolean; detail?: number | undefined };
+type Tile = { width: number } | undefined;
 
 /** The sheet centred in the window at a width, as tall as the window lets it be. */
 function centred(view: { width: number; height: number }, width: number): Box {
@@ -50,42 +49,68 @@ function centred(view: { width: number; height: number }, width: number): Box {
 	};
 }
 
+/** The details alone, as wide as they read well and the window lets them be. */
+function alone(view: View, room: number, most: number): ModalLayout {
+	const detail = within(room, 0, most);
+	return { sheet: centred(view, detail + FRAME), detail, carried: false };
+}
+
 /**
- * Where the modal rests in a window, given the tile it opened from. A tile that leaves the
- * details their least room is carried at its own width, and the details take what is left, up
- * to their most. A wider tile is drawn narrower, at the width the details leave it. With no
- * tile, or no room for one beside the details, the details stand alone. On a phone the modal
- * is the screen: whether the window is a phone's is the caller's to say (`phone.ts`), as the
- * stylesheet says it, since the width measured here leaves out a scrollbar. A host may ask for
- * the details' width (`detail`): they are that wide, never wider than the window has room for.
+ * The modal with its details held to the one width a host asks for (`--dd-drill-panel`): a
+ * tile that leaves them that room is carried at its own width, a wider one is drawn in what
+ * is left, and with no tile, or no room for one, the details stand alone.
  */
-export function modalLayout(
-	view: { width: number; height: number; phone: boolean; detail?: number | undefined },
-	tile: { width: number } | undefined,
-): ModalLayout {
-	if (view.phone)
-		return {
-			sheet: { left: 0, top: 0, width: view.width, height: view.height },
-			detail: view.width,
-			carried: false,
-		};
+function asked(view: View, tile: Tile, detail: number): ModalLayout {
 	const room = view.width - EDGE * 2 - FRAME;
-	const wide = detailOf(view.detail);
-	if (tile !== undefined && tile.width + wide.least <= room) {
-		const detail = within(room - tile.width, wide.least, wide.most);
+	if (tile !== undefined && tile.width + detail <= room)
 		return {
 			sheet: centred(view, tile.width + detail + FRAME),
 			pane: tile.width,
 			detail,
 			carried: true,
 		};
-	}
-	if (tile === undefined || room < PANE_LEAST + wide.least) {
-		const detail = within(room, 0, wide.alone);
-		return { sheet: centred(view, detail + FRAME), detail, carried: false };
-	}
-	const detail = within(room - PANE_LEAST, wide.least, wide.usual);
+	if (tile === undefined || room < PANE_LEAST + detail) return alone(view, room, detail);
 	return { sheet: centred(view, room + FRAME), pane: room - detail, detail, carried: false };
+}
+
+/** How wide the details are beside a tile that cannot ride in at its own width, or beside none. */
+function detailBeside(tile: Tile, width: number) {
+	// A tile too wide to carry is drawn narrower, and keeps what the details can spare; a narrow
+	// one, or the step over time alone, has a picture's room and the details their most.
+	const wide = tile !== undefined && tile.width > width - DETAIL.least;
+	return within(wide ? DETAIL.usual : DETAIL.most, DETAIL.least, width - PANE_LEAST);
+}
+
+/**
+ * Where the modal rests in a window, given the tile it opened from. It is one width whatever
+ * opened it: as wide as the window has room for, up to its widest, the picture on one side
+ * (the tile, the step over time) and the details on the other. A tile that leaves the details
+ * a width they read well at rides in at its own width, and the details take the rest; any
+ * other is drawn at the width the details leave it; with no tile the picture's side holds the
+ * step over time alone. In a window with no room for both, the details stand alone. On a phone
+ * the modal is the screen: whether the window is a phone's is the caller's to say (`phone.ts`),
+ * as the stylesheet says it, since the width measured here leaves out a scrollbar. A host may
+ * ask for the details' width (`detail`): they are that wide, never wider than the window has
+ * room for, and the modal is as wide as that makes it.
+ */
+export function modalLayout(view: View, tile: Tile): ModalLayout {
+	if (view.phone)
+		return {
+			sheet: { left: 0, top: 0, width: view.width, height: view.height },
+			detail: view.width,
+			carried: false,
+		};
+	if (view.detail !== undefined && view.detail > 0) return asked(view, tile, view.detail);
+	const room = view.width - EDGE * 2 - FRAME;
+	const width = Math.min(room, WIDEST);
+	if (width < PANE_LEAST + DETAIL.least) return alone(view, room, ALONE);
+	const sheet = centred(view, width + FRAME);
+	// What a tile at its own width leaves the details: where they read well at that, it is carried.
+	const left = tile === undefined ? 0 : width - tile.width;
+	if (tile !== undefined && left >= DETAIL.least && left <= DETAIL.most)
+		return { sheet, pane: tile.width, detail: left, carried: true };
+	const detail = detailBeside(tile, width);
+	return { sheet, pane: width - detail, detail, carried: false };
 }
 
 /**

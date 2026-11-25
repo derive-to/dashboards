@@ -95,10 +95,142 @@ describe("a chart's tile", () => {
 	});
 });
 
+/** A filter bar that shows filters of its own beside the dates, or is a phone's: it has its own row. */
+const OWN_ROW = ":is([data-narrow], :has(.dd-fb-unset, .dd-fb-chip:not([data-dates])))";
+
 describe("the header's controls", () => {
 	it("move as one: the filter bar gives way inside the group and the buttons stay on its line", () => {
 		expect(rule(".dd-header-controls")).not.toContain("flex-wrap");
 		expect(rule(".dd-header-controls > .dd-fb-bar")).toMatch(/flex: 0 1 auto;\s+min-width: 0;/u);
+	});
+
+	it("give the filters a row of their own, from the left, where there are more than the dates and Filter", () => {
+		// Beside the title, a chip that grew pushed the bar under it and the page down with it.
+		const bar = theme.slice(theme.indexOf(`> .dd-fb-bar${OWN_ROW} {`));
+		expect(bar.slice(0, bar.indexOf("}"))).toMatch(
+			/order: 3;\s+flex: 1 1 100%;\s+min-width: 0;\s+justify-content: flex-start;/u,
+		);
+		// The group gives its row up, so the buttons stay beside the title.
+		expect(theme).toMatch(
+			/\.dd-header-controls:has\(\s+> \.dd-fb-bar\[data-narrow\],\s+> \.dd-fb-bar \.dd-fb-unset,\s+> \.dd-fb-bar \.dd-fb-chip:not\(\[data-dates\]\)\s+\) \{\s+display: contents;/u,
+		);
+	});
+
+	it("start from the left wherever they have no room beside the title", () => {
+		expect(rule(".dd-header-row")).toContain("justify-content: space-between;");
+		expect(rule(".dd-header-controls")).not.toContain("margin-inline-start: auto");
+	});
+
+	it("are one height: a button is as tall as a filter's chip", () => {
+		// 18 of line, 6 of padding above and below, a pixel of edge above and below: 32.
+		expect(rule(".dd-button")).toMatch(/line-height: 18px;\s+padding: 6px 12px;/u);
+		expect(rule(".dd-button")).toContain("border: 1px solid var(--dd-line);");
+		expect(rule(".dd-fb")).toContain("--dd-fb-height: 32px;");
+	});
+
+	it("draw a quiet button as its word alone, on whatever it stands on", () => {
+		expect(rule(".dd-button.dd-quiet")).toMatch(
+			/border-color: transparent;\s+background: transparent;/u,
+		);
+	});
+});
+
+describe("a tile's dates", () => {
+	it("stand tight under its title, with the title's room over the body under them", () => {
+		const tile = '.dd-tile:not([data-kind="number"])';
+		expect(rule(`${tile} > .dd-tile-header:has(+ .dd-tile-span)`)).toContain("margin-bottom: 2px;");
+		expect(rule(`${tile} > .dd-tile-span`)).toContain("margin-bottom: 12px;");
+	});
+});
+
+describe("a table in a tile", () => {
+	it("starts its first words under the tile's title: its body reaches a cell's padding into the tile's", () => {
+		expect(rule('.dd-tile-body:has(> .dd-table:not([data-layout="cards"]))')).toContain(
+			"margin-inline: calc(-1 * var(--dd-table-pad-x));",
+		);
+	});
+
+	it("ends a number's heading where its numbers end: the sort arrow stands before the name", () => {
+		expect(rule('.dd-table th[data-numeric="true"] .dd-table-sort')).toContain(
+			"flex-direction: row-reverse;",
+		);
+	});
+
+	it("offers its other rows in a quiet line at the rows' own edge, not a boxed button in their middle", () => {
+		expect(rule(".dd-table tbody .dd-table-more-row > td")).toContain("text-align: start;");
+		expect(rule(".dd-table .dd-table-more")).toMatch(/border: 0;[\s\S]*color: var\(--dd-muted\);/u);
+	});
+
+	it("says nothing faintly: an empty cell's dash is half the quiet ink", () => {
+		expect(rule('.dd-table [data-empty="true"]')).toContain(
+			"color: color-mix(in srgb, var(--dd-muted) 50%, transparent);",
+		);
+	});
+});
+
+describe("a number's change that is neither for the better nor the worse", () => {
+	it("has its arrow in the quiet ink, so it is no third verdict beside a green one and a red one", () => {
+		expect(rule(".dd-number-way:not([data-better])")).toContain("color: var(--dd-muted);");
+	});
+});
+
+describe("a tile waiting for its first answer", () => {
+	it("holds its place with shapes of what is coming, a number's figure and its line for a number", () => {
+		const waiting = '.dd-tile-state[aria-busy="true"]';
+		expect(rule(waiting)).toMatch(
+			/min-block-size: 62px;[\s\S]*linear-gradient\(var\(--dd-shape\)/u,
+		);
+		expect(rule(`.dd-tile[data-kind="number"] ${waiting}`)).toContain("32px no-repeat");
+	});
+});
+
+describe("a tile that could not be read", () => {
+	it("keeps what failed and the way to ask again together", () => {
+		expect(rule(".dd-tile-state.dd-tile-error:has(> .dd-button)")).toMatch(
+			/flex-direction: column;[\s\S]*justify-content: center;[\s\S]*gap: 10px;/u,
+		);
+	});
+});
+
+describe("a tile while its dashboard is edited", () => {
+	it("shows its grip and its corner while the pointer or the keyboard is on it, where a pointer hovers", () => {
+		const hovering = media("(hover: hover)").join("");
+		expect(hovering).toMatch(
+			/\.dd-cell:not\(:hover, :focus-within, \[data-moving="true"\]\)\s+:is\(\.dd-move, \.dd-resize\) \{\s+opacity: 0;/u,
+		);
+	});
+
+	it("draws Remove unlike the Edit beside it: a word with no box until the pointer is on it", () => {
+		expect(rule(".dd-tile-rows.dd-tile-remove")).toContain("border-color: transparent;");
+	});
+});
+
+describe("the dashboard's title while it is edited", () => {
+	it("is the size it is read at", () => {
+		expect(rule(".dd-title")).toContain("font-size: 25px;");
+		expect(rule(".dd-title-input")).toContain("font-size: 25px;");
+	});
+});
+
+/** Every `:has(` in the stylesheet with what its brackets hold. */
+function hasArguments(css: string): string[] {
+	const found: string[] = [];
+	for (let at = css.indexOf(":has("); at !== -1; at = css.indexOf(":has(", at + 1)) {
+		let depth = 1;
+		let end = at + 5;
+		while (depth > 0 && end < css.length) {
+			depth += Number(css[end] === "(") - Number(css[end] === ")");
+			end += 1;
+		}
+		found.push(css.slice(at + 5, end - 1));
+	}
+	return found;
+}
+
+describe("the stylesheet's selectors", () => {
+	// A browser drops the whole rule of a selector it cannot read, and says nothing.
+	it("never ask `:has()` inside `:has()`, which no browser reads", () => {
+		expect(hasArguments(theme).filter((inside) => inside.includes(":has("))).toEqual([]);
 	});
 });
 

@@ -1,5 +1,5 @@
 import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboards-core";
-import { type CSSProperties, useEffect, useId, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
 import { formatCell, formatInstantAt } from "../format";
@@ -54,11 +54,14 @@ const CLOSE = (
 );
 
 /**
- * The panel's head: Back, Close, and between them the tile's title where the panel stands
- * alone (in the dashboard's modal the tile itself is beside it, title and all). The title
- * goes back to the whole tile when the drill is of a part of it.
+ * The panel's head, one row: Back, then the tile's title where the panel stands alone (in the
+ * dashboard's modal the tile itself is beside it, title and all), then Share and Close. The
+ * title goes back to the whole tile when the drill is of a part of it. Where the row begins
+ * with neither, it begins with what it is given (`children`): the line that names the step's
+ * field, which then needs no row of its own.
  */
 export function DrillHead(props: {
+	children?: ReactNode;
 	/** The tile's title; left out where the tile itself is in view. */
 	title?: string | undefined;
 	onRoot?: (() => void) | undefined;
@@ -88,6 +91,7 @@ export function DrillHead(props: {
 					{messages.drillRoot(props.title)}
 				</button>
 			)}
+			{props.children}
 			{props.share === undefined ? null : (
 				<span className="dd-drill-link">
 					<ShareButton link={props.share} />
@@ -235,53 +239,76 @@ function useHeadingFocus(step: string, waiting: boolean) {
 }
 
 /**
- * The field's line over a step's name. The marks beside a mark are of its field, so while the
- * next one is on its way the line stays as it was, the count and its buttons with it, and they
+ * The field a step is a value of. The marks beside a mark are of its field, so while the next
+ * one is on its way the field stays as it was, the count and its buttons with it, and they
  * can be pressed again.
  */
-function useFieldLine(named: string | undefined, waiting: boolean, siblings: Siblings | undefined) {
+function useField(named: string | undefined, waiting: boolean, siblings: Siblings | undefined) {
 	const last = useRef(named);
 	if (!waiting) last.current = named;
 	return waiting && siblings !== undefined ? last.current : named;
 }
 
-/**
- * What the drill is of: the field above its value, the value large. It is the panel's heading,
- * and takes focus whenever the step changes, so a keyboard and a screen reader land on what
- * was opened.
- */
-export function Title(props: {
+/** What names a step: its last crumb, the tile it is of, and the marks beside it. */
+export type StepNaming = {
 	/** The step: its last crumb; absent while the answer is on its way. */
 	crumb: DrillCrumb | undefined;
 	/** The tile's title, which names the whole tile's own step. */
 	title: string;
 	timeZone: string | undefined;
+	/** The answer is on its way: the name's place is held. */
+	waiting: boolean;
+	/** The marks beside this step's, where it is one of its tile's: which this is, and the way along them. */
+	siblings: Siblings | undefined;
+};
+
+/** A step's field and its name, as its line and its heading say them. */
+export function useStepName(a: StepNaming) {
+	const format = useDashboards();
+	const said = namedBy(a.crumb, format, a.timeZone);
+	return {
+		field: useField(said?.field, a.waiting, a.siblings),
+		name: said?.name ?? a.title,
+	};
+}
+
+/**
+ * The field's line: the field a step is a value of, and at its end the marks beside this
+ * one, "2 of 8" between the two ways along them. Nothing for a step with no field to name
+ * (the whole tile's own).
+ */
+export function FieldLine(props: { field: string | undefined; siblings: Siblings | undefined }) {
+	if (props.field === undefined) return null;
+	return (
+		<div className="dd-drill-over">
+			<p className="dd-drill-field">{props.field}</p>
+			{props.siblings === undefined ? null : <Beside siblings={props.siblings} />}
+		</div>
+	);
+}
+
+/**
+ * What the drill is of, large. It is the panel's heading, and takes focus whenever the step
+ * changes, so a keyboard and a screen reader land on what was opened. The field's line is
+ * over it (`over`) unless the panel's head carries it.
+ */
+export function Title(props: {
+	name: string;
 	/** A key that changes with the step. */
 	step: string;
 	/** The answer is on its way: the name's place is held. */
-	waiting?: boolean;
-	/** The marks beside this step's, where it is one of its tile's: which this is, and the way along them. */
-	siblings?: Siblings | undefined;
+	waiting: boolean;
+	over?: ReactNode;
 }) {
-	const format = useDashboards();
-	const { siblings } = props;
-	const waiting = props.waiting === true;
-	const heading = useHeadingFocus(props.step, waiting);
-	const said = namedBy(props.crumb, format, props.timeZone);
-	const field = useFieldLine(said?.field, waiting, siblings);
+	const heading = useHeadingFocus(props.step, props.waiting);
 	return (
 		<div className="dd-drill-name">
-			{field === undefined ? null : (
-				<div className="dd-drill-over">
-					<p className="dd-drill-field">{field}</p>
-					{siblings === undefined ? null : <Beside siblings={siblings} />}
-				</div>
-			)}
-			{waiting ? (
-				<div className="dd-drill-pending" data-named={field === undefined ? undefined : ""} />
+			{props.over}
+			{props.waiting ? (
+				<div className="dd-drill-pending" />
 			) : (
 				<h3 ref={heading} tabIndex={-1} className="dd-drill-title">
-					{said?.name ?? props.title}
+					{props.name}
 				</h3>
 			)}
 		</div>
@@ -329,7 +356,7 @@ function wholeName(
 }
 
 /**
- * What the share is a share of, as the line under its bar says it: "of 3,654 in this chart",
+ * What the share is a share of, as the words after its percent say it: "of 3,654 in this chart",
  * "of Canceled". The chart's total stands beside the large value, so it is written in that
  * value's places: "$77,643" is "of $1,473,058", not of an amount to the cent.
  */
@@ -345,8 +372,9 @@ function wholeText(summary: DrillSummary, parent: string | undefined, format: Fo
 }
 
 /**
- * The share, drawn: the percent, a bar that is this much of its whole, and what the whole is.
- * The picture is for the eye; a screen reader hears the one sentence that says it.
+ * The share, drawn: at the end of the value's line the percent and what it is a percent of,
+ * and under the line a bar that is this much of its whole. The picture is for the eye; a
+ * screen reader hears the one sentence that says it.
  */
 function Share(props: { summary: DrillSummary; parent: string | undefined }) {
 	const format = useDashboards();
@@ -359,13 +387,12 @@ function Share(props: { summary: DrillSummary; parent: string | undefined }) {
 	return (
 		<>
 			<p className="dd-drill-share">
-				<span aria-hidden="true">{percent}</span>
+				<span aria-hidden="true">
+					<strong>{percent}</strong> {wholeText(props.summary, props.parent, format)}
+				</span>
 				<span className="dd-sr-only">{said}</span>
 			</p>
 			<span className="dd-drill-whole" aria-hidden="true" style={fill} />
-			<p className="dd-drill-of" aria-hidden="true">
-				{wholeText(props.summary, props.parent, format)}
-			</p>
 		</>
 	);
 }
@@ -401,11 +428,14 @@ export function Value({
 	summary,
 	period,
 	parent,
+	dated,
 	onRefresh,
 }: {
 	summary: DrillSummary;
 	period?: ResolvedRange | undefined;
 	parent: string | undefined;
+	/** `false` where the picture beside the details says the dates. */
+	dated?: boolean | undefined;
 	onRefresh: () => void;
 }) {
 	const format = useDashboards();
@@ -424,7 +454,7 @@ export function Value({
 			</p>
 			<Share summary={summary} parent={parent} />
 			{rows !== undefined && !counted ? <p className="dd-drill-rows">{rows}</p> : null}
-			<Notes summary={summary} period={period} value={value} onRefresh={onRefresh} />
+			<Notes summary={summary} period={period} value={value} dated={dated} onRefresh={onRefresh} />
 		</div>
 	);
 }

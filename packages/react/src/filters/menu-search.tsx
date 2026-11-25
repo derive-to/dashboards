@@ -143,6 +143,16 @@ function FieldRow({ control }: { control: Control }) {
 
 type Known = Readonly<Record<string, readonly Primitive[]>>;
 
+/**
+ * The fields the menu lists. Before anything is typed, not the dates: they have a control of
+ * their own right beside the menu, and listed here they read as one more filter to add. Typed
+ * for ("per", "last 90"), they are found as any field is.
+ */
+function offeredFields(controls: readonly Control[], query: string, dates: readonly string[]) {
+	const found = matchingFields(controls, query, dates);
+	return query.trim() === "" ? found.filter((c) => c.kind !== "date_range") : found;
+}
+
 /** The menu's first step: typed suggestions, then the fields that match. */
 function useMenuOptions(
 	controls: readonly Control[],
@@ -180,7 +190,7 @@ function useMenuOptions(
 			},
 			content: <SuggestionRow s={s} />,
 		})),
-		...matchingFields(controls, query, grammar.dates).map((c) => ({
+		...offeredFields(controls, query, grammar.dates).map((c) => ({
 			id: `field:${c.id}`,
 			group: words.fields,
 			onPick: () => {

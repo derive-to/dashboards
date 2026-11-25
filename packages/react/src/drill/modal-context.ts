@@ -12,6 +12,14 @@ export const InDrillModal = createContext(false);
 export const TileBeside = createContext(false);
 
 /**
+ * Where the panel draws the step over time: the picture's side of the dashboard's modal, under
+ * the tile. `undefined` where there is no such side (a phone, a narrow window, a panel a host
+ * placed), and Over time is then one of the panel's own views; `null` until the side is on
+ * the page.
+ */
+export const DrillPicture = createContext<HTMLElement | null | undefined>(undefined);
+
+/**
  * Makes the link to the dashboard as it is shown, its drill with it. Given where a dashboard
  * draws the drill and offers Share: its own Share is behind the modal then, out of reach, so
  * the panel's head offers it.

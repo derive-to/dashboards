@@ -156,4 +156,36 @@
 		border-top: 1px solid var(--dd-line-soft, var(--dd-line));
 		color: var(--dd-muted);
 	}
+	/* For a finger the hint is the way in, and looks it: a button in the accent, as tall as a
+	   finger needs, with a mark that it goes somewhere. */
+	button.dd-c-tip-hint {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		inline-size: 100%;
+		min-block-size: 36px;
+		margin-block: 4px -6px;
+		padding: 0;
+		border-inline: 0;
+		border-block-end: 0;
+		background: none;
+		color: var(--dd-accent);
+		font: inherit;
+		font-weight: 600;
+		text-align: start;
+		cursor: pointer;
+	}
+	button.dd-c-tip-hint::after {
+		content: "";
+		flex: none;
+		inline-size: 6px;
+		block-size: 6px;
+		border-block-start: 1.5px solid currentColor;
+		border-inline-end: 1.5px solid currentColor;
+		rotate: 45deg;
+	}
+	button.dd-c-tip-hint:dir(rtl)::after {
+		rotate: -45deg;
+	}
 }
