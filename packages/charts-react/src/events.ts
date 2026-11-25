@@ -1,7 +1,7 @@
-import type { Hover, HoverStop, Scene } from "@derive-to/dashboards-charts";
-import type { KeyboardEvent } from "react";
+import type { Hover, Scene } from "@derive-to/dashboards-charts";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { stepHover, stepItem } from "./keys";
-import { type Callbacks, opens, valued } from "./opens";
+import { type Callbacks, chosenOf, opens } from "./opens";
 import { type Boxed, usePointer } from "./pointer";
 import { type Told, useStop } from "./useStop";
 
@@ -16,16 +16,6 @@ import { type Told, useStop } from "./useStop";
 const isSelect = (key: string) => key === "Enter" || key === " ";
 
 type Stopped = ReturnType<typeof useStop>;
-
-/** The stop the keyboard is on, when it has a value, with the item chosen in it. */
-function chosenOf(stops: readonly HoverStop[], was: Told) {
-	if (was === undefined) return;
-	const found = valued(stops, was.index);
-	const item = found?.stop.items[was.item];
-	return found === undefined || item === undefined
-		? undefined
-		: { stop: found.stop, item, place: was.item, count: found.stop.items.length };
-}
 
 /** Where a key moves: to another stop, else to another item of the chosen stop; nowhere for none. */
 function moveOf(key: string, hover: Hover, was: Told, chosen: ReturnType<typeof chosenOf>) {
@@ -71,9 +61,15 @@ export function useChartEvents(
 	const stopped = useStop(scene, callbacks.onHover);
 	const pointer = usePointer({ scene, callbacks, stage, stopped });
 	const onKeyDown = keyHandler(scene, callbacks, stopped);
+	// Focus that leaves the chart clears what is lit. Focus that moves within it does not: a
+	// finger on the tooltip's own way in takes focus from the chart, and clearing then took the
+	// tooltip away under the finger, before its tap was a click.
+	const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+		if (!event.currentTarget.contains(event.relatedTarget)) stopped.clear();
+	};
 	return {
 		lit: stopped.lit,
 		stop: stopped.stop,
-		handlers: { ...pointer, onKeyDown, onBlur: stopped.clear },
+		handlers: { ...pointer, onKeyDown, onBlur },
 	};
 }

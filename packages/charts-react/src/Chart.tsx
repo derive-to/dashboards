@@ -213,6 +213,7 @@ export function Chart(props: ChartProps) {
 						stop={stop}
 						pointer={lit?.at}
 						hint={open ? props.hint : undefined}
+						tappable={lit?.via === "touch"}
 						chosen={lit?.item}
 						noValue={props.noValue}
 						more={props.words?.more}

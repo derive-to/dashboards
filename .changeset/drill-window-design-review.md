@@ -45,3 +45,9 @@ Loading, failing and editing, from the same review:
 - **The dashboard's title is the same size while it is edited.** It shrank from 25 pixels to 20 as Edit was pressed.
 - **A tile shows its grip and its resize corner while the pointer or the keyboard is on it**, where a pointer hovers. On every tile at once the corners were the darkest marks on the page. On a touch screen they stay.
 - **Remove does not look like the Edit beside it**: a word with no box until the pointer is on it.
+
+Narrow screens, from the same review:
+
+- **A row of number tiles keeps its figures on one line.** A narrow number tile holds two lines for its label whether or not the label takes both: at 820 pixels two of three labels wrapped, and the third tile's figure stood a line higher.
+- **On a phone, "Open details" in a chart's tooltip is a button.** It was grey words in a tooltip no tap could reach: the way in was a second tap on the mark, which nothing said. Under a finger the line is a button in the accent, and it opens the value that is lit. (Focus moving within a chart no longer clears what is lit.)
+- **The header's buttons start from the left under the title** where they have no room beside it, with the filters under them: five rows that alternated between left and right are four from one edge.

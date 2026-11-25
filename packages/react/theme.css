@@ -787,6 +787,17 @@
 	.dd-cell[data-kind="number"] .dd-tile-header {
 		margin-bottom: 4px;
 	}
+	/* A narrow number tile holds two lines for its label, whether or not the label takes both:
+	   in a row of three, two labels wrapped and one did not, and its figure stood a line higher
+	   than its neighbours'. */
+	.dd-cell[data-kind="number"] .dd-tile {
+		container: dd-number-tile / inline-size;
+	}
+	@container dd-number-tile (max-width: 300px) {
+		.dd-cell[data-kind="number"] .dd-tile-title {
+			min-block-size: calc(2 * 1.35em);
+		}
+	}
 	.dd-tile-span {
 		font-size: 12px;
 		color: var(--dd-muted);
