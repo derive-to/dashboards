@@ -184,6 +184,9 @@ function useSceneTold(scene: Scene | undefined, onScene: ChartProps["onScene"]) 
 	}, [scene, onScene]);
 }
 
+/** Whether a finger lit the stop: its tooltip's hint is then the way in, a button. */
+const byFinger = (lit: { via: string } | undefined) => lit?.via === "touch";
+
 export function Chart(props: ChartProps) {
 	const stage = useRef<HTMLDivElement>(null);
 	const { scene, said, asked } = useScenes(props, stage);
@@ -213,7 +216,7 @@ export function Chart(props: ChartProps) {
 						stop={stop}
 						pointer={lit?.at}
 						hint={open ? props.hint : undefined}
-						tappable={lit?.via === "touch"}
+						tappable={byFinger(lit)}
 						chosen={lit?.item}
 						noValue={props.noValue}
 						more={props.words?.more}
