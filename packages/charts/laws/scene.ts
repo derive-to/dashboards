@@ -1,4 +1,5 @@
-import type { Part, Scene, SceneNode, TextMeasurer, TextNode } from "../src/index";
+import type { Named, Part, Scene, SceneNode, TextMeasurer, TextNode } from "../src/index";
+import { keyOf } from "../src/index";
 import { runsOf } from "./scene-data";
 
 // What the laws ask of any scene, whatever chart made it: where each mark and each text is, so a
@@ -64,7 +65,7 @@ export function anchored(at: Anchor, size: { width: number; height: number }): B
 }
 
 /** A text's box, by its anchor and baseline. */
-const textBounds = (node: TextNode, measure: TextMeasurer): Bounds =>
+export const textBounds = (node: TextNode, measure: TextMeasurer): Bounds =>
 	anchored(node, { width: textWidth(node, measure), height: node.size });
 
 /** The box of a mark that is not a group. */
@@ -112,6 +113,22 @@ export const overlap = (a: Bounds, b: Bounds, hair = 0.5) =>
 	b.left < a.right - hair &&
 	a.top < b.bottom - hair &&
 	b.top < a.bottom - hair;
+
+/**
+ * Whether a box reaches outside a frame given by its corner and size, past a slack on every
+ * side; a box with a side that is no number is outside too.
+ */
+export const outsideOf = (
+	box: Bounds,
+	frame: { x: number; y: number; width: number; height: number },
+	slack: number,
+) =>
+	!(
+		box.left >= frame.x - slack &&
+		box.top >= frame.y - slack &&
+		box.right <= frame.x + frame.width + slack &&
+		box.bottom <= frame.y + frame.height + slack
+	);
 
 /** A box given by its corner and size, as bounds. */
 export const asBounds = (box: { x: number; y: number; width: number; height: number }): Bounds => ({
@@ -175,18 +192,32 @@ export const of = <K extends SceneNode["kind"]>(scene: Scene, part: Part, kind: 
 /** The words of every text of a part, in drawing order. */
 export const texts = (scene: Scene, part: Part) => of(scene, part, "text").map((n) => n.text);
 
+/**
+ * A name as a line of words sets it among other words and numbers: apart, in an isolate of its
+ * own (U+2068 to U+2069), so a name read right to left cannot move what is beside it. The laws'
+ * names hold no marks of their own that open or close one.
+ */
+export const apart = (name: string) => `\u2068${name}\u2069`;
+
 /** What a pointer finds on a scene, stop by stop; none for a scene with no hover. */
 export const stopsOf = (scene: Scene) => scene.hover?.stops ?? [];
+
+/** The keys of what a scene names as left out, each as often as it names it. */
+export const leftKeys = (scene: Scene) => (scene.left ?? []).map((one) => one.key);
 
 /** A sentence as a summary writes it: closed by a full stop, unless its last word (a host's own) ends in one. */
 export const closed = (sentence: string) => (sentence.endsWith(".") ? sentence : `${sentence}.`);
 
 /**
  * How many of something a summary says had no value: 1200 for "No value: 1,200 points.", none
- * when it does not say. Every kind says it this way, so every law reads it here.
+ * when it does not say. Every kind says it this way, so every law reads it here; a chart of a
+ * whole that writes shares says too that they leave it out ("No value, not in the shares: …").
  */
 export function noValueSaid(summary: string, one: string, many = `${one}s`): number {
-	const said = new RegExp(`No value: (?<count>[\\d,]+) (?:${one}|${many})\\.`, "u").exec(summary);
+	const said = new RegExp(
+		`No value(?:, not in the shares)?: (?<count>[\\d,]+) (?:${one}|${many})\\.`,
+		"u",
+	).exec(summary);
 	return Number((said?.groups?.count ?? "0").replaceAll(",", ""));
 }
 
@@ -197,4 +228,33 @@ export function noValueSaid(summary: string, one: string, many = `${one}s`): num
 export function pastHeader(scene: Scene): string[] {
 	const marks = flat(scene.nodes).flatMap((n) => (n.part === "header" ? [] : [n.part ?? n.kind]));
 	return [...marks, ...stopsOf(scene).map(() => "stop")];
+}
+
+/**
+ * What a scene draws besides its header and its words: nothing for a chart that is its header
+ * alone, or its header and the one muted line that says why it draws nothing.
+ */
+export function pastWords(scene: Scene): string[] {
+	const past = pastHeader(scene);
+	return past.length === 1 && past[0] === "more" ? [] : past;
+}
+
+/**
+ * Every thing given the reader's table does not carry exactly once: as a stop, as a row it
+ * carries with no mark (`hover.unseen`), or held by Other, as the kind says (`held`). A chart
+ * that is its header and its words says its things in its summary.
+ */
+export function readOnce<T extends Named>(
+	scene: Scene,
+	things: readonly T[],
+	held: (thing: T, at: { stop: boolean; unseen: boolean }) => boolean,
+): string[] {
+	if (pastWords(scene).length === 0) return [];
+	const stops = new Set(stopsOf(scene).map((stop) => stop.key));
+	const unseen = new Set((scene.hover?.unseen ?? []).map((row) => row.key));
+	return things.flatMap((thing) => {
+		const key = keyOf(thing);
+		const at = { stop: stops.has(key), unseen: unseen.has(key) };
+		return [at.stop, at.unseen, held(thing, at)].filter(Boolean).length === 1 ? [] : [key];
+	});
 }

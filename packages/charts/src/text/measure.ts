@@ -46,8 +46,15 @@ const WIDTHS: Readonly<Record<string, number>> = {
 	"–": 556,
 	"—": 1000,
 	"…": 1000,
-	// A right-to-left mark sets nothing: it only says which way what is beside it reads.
+	// The marks that say which way what is beside them reads set nothing: left to right, right
+	// to left, and those that open and close an isolate around a name (`isolated`).
+	"\u200E": 0,
 	"\u200F": 0,
+	"\u2066": 0,
+	"\u2067": 0,
+	"\u2068": 0,
+	"\u2069": 0,
+	"\u2265": 584,
 	"’": 222,
 	"€": 610,
 	"£": 610,
@@ -132,6 +139,14 @@ function cutOff(chars: readonly string[], keep: number): string {
 }
 
 /**
+ * Whether a text fits a width whole: what a line that is written whole or not at all asks (the
+ * line naming what a chart does not draw, the reason it draws nothing). A text measured to fit
+ * exactly is not refused for a rounding error in the sum it was fitted to.
+ */
+export const fitsWhole = (text: string, width: number, font: Font, measure: TextMeasurer) =>
+	measure(text, font) <= width + SLACK;
+
+/**
  * A text cut to a width, ending in an ellipsis when it was cut; the whole text when it fits.
  * Cut no shorter than two characters and the ellipsis (a shorter text that does not fit is cut
  * to what it has, down to the ellipsis alone), even where that is still too wide: a label
@@ -160,6 +175,12 @@ export function fitted(
 	const cut = fitText(text, width, font, measure);
 	return { text: cut, ...wholeOf(cut, text) };
 }
+
+/** The fewest letters a name cut short keeps before its ellipsis: fewer name nothing. */
+const LEAST_LETTERS = 3;
+
+/** Whether a text cut short still names something: it keeps its first few letters before the ellipsis. */
+export const keepsLetters = (cut: string) => cut.slice(0, cut.indexOf("…")).length >= LEAST_LETTERS;
 
 /** A text node's whole text, when what it shows was cut from it; nothing for a text shown whole. */
 export const wholeOf = (shown: string, whole: string): { full?: string } =>

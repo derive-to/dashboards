@@ -9,6 +9,7 @@ import {
 import { type ResultCell, type ResultColumn, roleOf } from "@derive-to/dashboards-core";
 import {
 	type Drawn,
+	isValue,
 	pointText,
 	type Series,
 	type TileRendererProps,
@@ -145,9 +146,7 @@ function byRows(drawn: Drawn, from: From): Grid {
  * down and across. Over time the columns are dates, which need no word over them.
  */
 function titlesOf(props: TileRendererProps, timed: boolean) {
-	const [first, second] = props.answer.columns
-		.filter((c) => roleOf(c) === "time" || roleOf(c) === "dimension")
-		.map((c) => c.label);
+	const [first, second] = props.answer.columns.filter((c) => !isValue(c)).map((c) => c.label);
 	const [rowTitle, columnTitle] = timed ? [second] : [first, second];
 	return {
 		...(rowTitle === undefined ? {} : { rowTitle }),

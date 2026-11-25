@@ -137,15 +137,24 @@ describe("a funnel", () => {
 		expect(grew.summary).not.toContain("drop");
 	});
 
-	it("writes a rate that reads as 100% with no arrow, and marks no drop for it", () => {
+	it("writes a rate a hair under the whole to the places that tell it from 100%, and marks no drop of two that read alike", () => {
 		const flat = draw([
 			{ label: "A", value: 1000.2 },
 			{ label: "B", value: 1000 },
 			{ label: "C", value: 999.8 },
 		]);
-		expect(conversions(flat)).toEqual(["100% continue", "100% continue"]);
+		expect(conversions(flat)).toEqual(["↓ 99.98% continue", "↓ 99.98% continue"]);
 		expect(of(flat, "leak", "text")).toEqual([]);
-		expect(flat.summary).toBe("Funnel of People, 3 steps. Overall: A to C, 100% continue.");
+		expect(flat.summary).toBe("Funnel of People, 3 steps. Overall: A to C, 99.96% continue.");
+	});
+
+	it("writes a rate of the whole as 100% with no arrow, and marks no drop for it", () => {
+		const flat = draw([
+			{ label: "A", value: 1000 },
+			{ label: "B", value: 1000 },
+		]);
+		expect(conversions(flat)).toEqual(["100% continue"]);
+		expect(of(flat, "leak", "text")).toEqual([]);
 	});
 
 	it("marks no drop between steps whose numbers read alike, whatever their rates", () => {

@@ -2,9 +2,11 @@ import {
 	type HoverStop,
 	measure,
 	multiplesChart,
+	partsChart,
 	type Scene,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 } from "@derive-to/dashboards-charts";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -102,4 +104,47 @@ describe("the hidden table of small multiples with no room for every series", ()
 		expect(table.columns).toHaveLength(7);
 		expect(table.row(0)?.cells.filter((cell) => cell !== undefined)).toHaveLength(7);
 	});
+});
+
+/** Every row of a scene's table, its name before its cells. */
+function tableRows(scene: Scene): (string | undefined)[][] {
+	const table = readTable(scene);
+	return Array.from({ length: table.size }, (_r, i) => {
+		const row = table.row(i);
+		return row === undefined ? [] : [row.label, ...Array.from(row.cells)];
+	});
+}
+
+describe("the hidden table of a chart of a whole", () => {
+	const hours = measure("Support hours");
+	const channels = [
+		{ label: "Email", value: 412 },
+		{ label: "Chat", value: 389 },
+		{ label: "Phone", value: null },
+		{ label: "Adjustments", value: -24 },
+	];
+	const env = { width: 480, height: 240, measure: tableMeasure };
+
+	const phone = ["Phone", undefined, "no value, not in the shares"];
+	const adjustments = ["Adjustments", "−24", "below zero, not drawn"];
+
+	// A parts chart in the order given keeps its parts with no mark so; a treemap lays its parts
+	// by value, and names them so too.
+	it.each([
+		["parts", partsChart(channels, { measure: hours }, env), [phone, adjustments]],
+		["treemap", treemapChart(channels, { measure: hours }, env), [adjustments, phone]],
+	])(
+		"of %s carries the parts with no mark after those drawn, each with why",
+		(_kind, scene, unseen) => {
+			expect(readTable(scene).columns.map((column) => column.label)).toEqual([
+				"Support hours",
+				"Share of those above zero",
+			]);
+			expect(tableRows(scene)).toEqual([
+				["Email", "412", "51%"],
+				["Chat", "389", "49%"],
+				...unseen,
+			]);
+		},
+	);
 });

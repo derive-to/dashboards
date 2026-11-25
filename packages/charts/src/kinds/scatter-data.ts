@@ -1,11 +1,12 @@
 import { quantile } from "d3-array";
 import { drawable } from "../data/clean";
+import { tintOf } from "../data/fold";
 import { keyOf, type Named } from "../data/rows";
 import type { Tint, Value, ValueIn } from "../data/types";
-import { sqrtScale } from "../scale/linear";
+import { largestSize, sizedRadii } from "../scale/sized";
 
 // What a scatter's dots are before they are placed: the points that can be drawn, the groups
-// they fall into, each one's radius (its area is its size, when it has one) and which of them
+// they fall into, each one's radius (its area in proportion to its size, when it has one) and which of them
 // are named. All of it comes from the points alone, so the same points always draw the same dots.
 
 /**
@@ -47,7 +48,7 @@ export function cleaned(points: readonly ScatterPoint<ValueIn>[]): Placed[] {
 	});
 }
 
-/** The smallest a sized dot is drawn: a size of zero. */
+/** The smallest a sized dot is drawn: a size whose area would be less, zero among them. */
 const SMALLEST = 3;
 /** The plain dot's radius: every dot's when unsized, and in a sized chart a dot's with no size. */
 export const DOT = 4;
@@ -56,8 +57,6 @@ export const DOT = 4;
  * any less and every dot looks the same, and the chart would claim a size it does not show.
  */
 const TOLD_APART = 2;
-/** Sizes above this share of all sizes are drawn as large as the largest allowed. */
-const CAP = 0.95;
 /** The most dots named when the chart picks which to name. */
 const NOTABLE = 8;
 
@@ -74,38 +73,39 @@ export function groupsOf(points: readonly Placed[]): (Tint & { name: string })[]
 	const names = [...new Set(points.flatMap((p) => (p.group === undefined ? [] : [p.group])))];
 	return names.map((name) => {
 		const asks = points.find((p) => p.group === name && tinted(p));
-		return {
-			name,
-			...(asks?.color === undefined ? {} : { color: asks.color }),
-			...(asks?.slot === undefined ? {} : { slot: asks.slot }),
-		};
+		return { name, ...(asks === undefined ? {} : tintOf(asks)) };
 	});
 }
 
-/** A size, never below zero; nothing for a point with none. */
-const sizeOf = (point: Placed) => (point.size === undefined ? undefined : Math.max(0, point.size));
+/**
+ * A size an area can show: at zero or above; nothing for a point with none, or with one below
+ * zero, which is drawn hollow as one with none is and said with its value.
+ */
+const sizeOf = (point: Placed) =>
+	point.size === undefined || point.size < 0 ? undefined : point.size;
 
 /**
- * Whether the dots can show sizes: some point has one, and the widest a dot may be is far
- * enough past the smallest to be seen.
+ * Whether the dots can show sizes: some point has one an area can show, and the widest a dot
+ * may be is far enough past the smallest to be seen.
  */
 export const sizesShow = (points: readonly Placed[], biggest: number) =>
-	biggest >= TOLD_APART * SMALLEST && points.some((p) => p.size !== undefined);
+	biggest >= TOLD_APART * SMALLEST && points.some((p) => sizeOf(p) !== undefined);
 
 /**
- * Each point's radius. With sizes, a dot's area is its value: the smallest radius at zero up to
- * the widest allowed at the 95th percentile of the sizes, so one huge value does not shrink every
- * other dot; a point with no size is the plain dot, drawn hollow (`sizeless`), never the
- * smallest size. Without sizes, every dot is the plain dot.
+ * Each point's radius. With sizes, a dot's area is in proportion to its size from zero up to the
+ * largest size, drawn the widest allowed (`largestSize`), and never less than the smallest radius
+ * (`sizedRadii`); a point with no size, or one below zero, is the plain dot, drawn hollow
+ * (`sizeless`), never the smallest size. Without sizes, every dot is the plain dot.
  */
 export function radiiOf(
 	points: readonly Placed[],
 	at: { sized: boolean; biggest: number },
 ): number[] {
 	if (!at.sized) return points.map(() => DOT);
-	const sizes = points.flatMap((p) => sizeOf(p) ?? []).toSorted((a, b) => a - b);
-	const cap = quantile(sizes, CAP) ?? 0;
-	const scale = sqrtScale([0, cap > 0 ? cap : 1], [SMALLEST, at.biggest]);
+	const scale = sizedRadii(largestSize(points.flatMap((p) => sizeOf(p) ?? [])), {
+		least: SMALLEST,
+		most: at.biggest,
+	});
 	return points.map((p) => {
 		const size = sizeOf(p);
 		return size === undefined ? DOT : scale(size);
@@ -113,11 +113,12 @@ export function radiiOf(
 }
 
 /**
- * Whether a point's dot is drawn hollow: in a sized chart, a point with no size. Its place is
- * known and its size is not, so it is drawn as a value that is not whole, as a hollow dot is in
- * every kind (a period still running): a filled dot of any width would read as some size.
+ * Whether a point's dot is drawn hollow: in a sized chart, a point with no size, or with one
+ * below zero, which no area can show. Its place is known and its size cannot be drawn, so it is
+ * drawn as a value that is not whole, as a hollow dot is in every kind (a period still running):
+ * a filled dot of any width would read as some size.
  */
-export const sizeless = (point: Placed, sized: boolean) => sized && point.size === undefined;
+export const sizeless = (point: Placed, sized: boolean) => sized && sizeOf(point) === undefined;
 
 /** Index of the point that is best by a score, the first among equals; nothing for no points. */
 function best(points: readonly Placed[], score: (p: Placed) => number): number[] {

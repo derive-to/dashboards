@@ -29,7 +29,11 @@ export type ChartProps = {
 	markKeys?: boolean;
 	/** Navigation text for paged reader tables. */
 	tablePages?: ReaderPages;
-	/** Shown instead of a bare picture when the data needs a larger plot. */
+	/**
+	 * Shown over a picture that draws nothing past its header, when the data needs a larger plot:
+	 * under the chart's title too. A chart that writes why it draws nothing ("No rows", "Too
+	 * small to draw") keeps its own words.
+	 */
 	noPlot?: string;
 	/**
 	 * Lays the chart out for a size: a chart kind with its data and options bound. The scene is
@@ -107,7 +111,11 @@ export type ChartProps = {
 	caption?: string;
 	/**
 	 * What the hidden table writes for a value a stop does not have (a gap), and what the tooltip
-	 * and the live region say at a stop with no value; blank when left out.
+	 * and the live region say at a stop with no value. Left out, the table and the tooltip leave
+	 * it blank, and the live region, which has no blank to read, says the words' `unvalued` ("no
+	 * value": "Paused no value"). A column that does not apply to a stop (`HoverStop.applies`: a
+	 * flow's path has no share of all) is not said, and its cell is blank, or says why where the
+	 * stop does (`HoverStop.reasons`: a flow's start has "no source").
 	 */
 	noValue?: string;
 	/** The stop lit, or undefined when none is: for a caller that links charts. */
@@ -148,6 +156,9 @@ function useDrillable(props: ChartProps, scene: Scene | undefined) {
 	const id = `${useId()}-how`;
 	return { drillable, described: drillable && instruction !== undefined ? id : undefined };
 }
+
+/** What the live region says of a value a stop lacks: the host's `noValue`, else the words' "no value". */
+const spokenNone = (props: ChartProps) => props.noValue ?? props.words?.unvalued;
 
 /**
  * A chart, drawn from a scene. It is one tab stop: arrow keys along the way its stops run move
@@ -229,7 +240,7 @@ export function Chart(props: ChartProps) {
 					pages={props.tablePages}
 				/>
 			)}
-			<Live said={liveText(lit, stop, { said: spoken, noValue: props.noValue, scene })} />
+			<Live said={liveText(lit, stop, { said: spoken, noValue: spokenNone(props), scene })} />
 			{described === undefined ? null : (
 				<div id={described} className="dd-sr-only" style={readerStyle}>
 					{props.instruction}

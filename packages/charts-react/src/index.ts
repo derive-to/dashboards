@@ -1,5 +1,11 @@
 "use client";
+export type { RowAt } from "./answer-check";
+export { type AnswerFlow, type AnswerNode, answerFlow } from "./answer-flow";
+export { type AnswerOf, type AnswerRows, answerRows, type RowsOf } from "./answer-rows";
+export { type AnswerStack, answerStack } from "./answer-stack";
+export { type AnswerSwarm, answerSwarm } from "./answer-swarm";
 export { Chart, type ChartProps } from "./Chart";
+export { measureOf } from "./from-answer";
 export { AreaTile } from "./kinds/area";
 export { BarTile } from "./kinds/bar";
 export { FunnelTile } from "./kinds/funnel";

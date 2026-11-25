@@ -62,8 +62,8 @@ const KEYS = keysOf<ColumnOptions>({ ...HEADER, ...NOTES, arrange: true, naming:
 
 /** A column chart of series over time. */
 export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, env: Env): Scene {
-	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
-	const { table, left: otherUnit } = inFirstUnit(cleanTable(given));
+	const checked = checkInput({ what: "table", data: given }, options, env, { known: KEYS });
+	const { table, left: otherUnit } = inFirstUnit(cleanTable(checked));
 	const shape = arranged(table, options, env);
 	const paints = paintsOf(shape.series);
 	const count = shape.series.length;

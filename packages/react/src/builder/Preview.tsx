@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useDashboards } from "../context";
 import { TableTile } from "../renderers/index";
 import { Loading, Refused, rendererOf, Unrendered } from "../TileState";
+import { TileBoundary } from "../tile-boundary";
 import { KindSketch } from "./KindSketch";
 import { type Builder, useBuilder } from "./useBuilder";
 import { kindLine } from "./words";
@@ -88,7 +89,7 @@ function Empty({ b }: { b: Builder }) {
 
 /** The live chart, drawn by the same renderer a tile uses; with `data`, its rows under it. */
 export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
-	const { messages } = useDashboards();
+	const { messages, renderers, onError } = useDashboards();
 	const widget = b.widget;
 	if (widget === undefined) return <Empty b={b} />;
 	const answer = b.preview.answer;
@@ -101,7 +102,15 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 					<h3 className="dd-tile-title">{b.state.title || messages.untitledWidget}</h3>
 				</header>
 				<div className="dd-tile-body">
-					<Body b={b} tile={tile} widget={widget} />
+					{/* A renderer that throws says why here, as on a tile, and the builder goes on. */}
+					<TileBoundary
+						of={[answer, b.state.kind, renderers]}
+						said={messages.tileFailed}
+						tile={{ widgetId: "preview", kind: widget.kind }}
+						told={onError}
+					>
+						<Body b={b} tile={tile} widget={widget} />
+					</TileBoundary>
 				</div>
 			</div>
 			{data && b.state.kind !== "table" && tile !== undefined && tile.rows.length > 0 ? (

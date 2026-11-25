@@ -114,55 +114,43 @@ function roundAxis(low: number, high: number, count: number): ValueAxis {
 /** How many more ticks than the plot has room to write an axis on its values' own ends may ask for. */
 const SPARE = 3;
 
-/** The step between round ticks, where there are two to take it from. */
-function stepIn(ticks: readonly number[]): number | undefined {
-	const [a, b] = ticks;
-	return a === undefined || b === undefined ? undefined : b - a;
-}
-
 /**
  * Round ticks with one more step on top where the last falls short of the highest value: the
  * axis then ends on a number, so no value peaks above the last line a reader can read across to.
- * One step more is less than the span the ticks lie in, so the axis is not stretched past twice
- * it. The step is the ticks' own, or the one given where they are too few to say it (one tick
- * left of every other).
+ * One step more is less than the span the ticks lie in, so the axis is not stretched past twice it.
  */
-function toppedOff(
-	ticks: readonly number[],
-	high: number,
-	step = stepIn(ticks),
-): readonly number[] {
+function toppedOff(ticks: readonly number[], high: number): readonly number[] {
+	const [a, b] = ticks;
 	const last = ticks.at(-1);
-	if (step === undefined || last === undefined || last >= high) return ticks;
+	if (a === undefined || b === undefined || last === undefined || last >= high) return ticks;
+	const step = b - a;
 	return [...ticks, Number((last + step).toPrecision(12))];
-}
-
-/**
- * The ways some round ticks may end on one at or above the highest value, the first that fits
- * being the one to take: all of them topped off; every other one, topped off by the wider step
- * (though that leave one alone); and, where all of them are too many, the highest of them: the
- * axis's foot is its values' own end, which no tick has to stand on.
- */
-function toppedWays(ticks: readonly number[], high: number, count: number) {
-	const step = stepIn(ticks);
-	const wide = step === undefined ? undefined : 2 * step;
-	const all = toppedOff(ticks, high, step);
-	return [all, toppedOff(everyOther(ticks), high, wide), all.slice(-(count + 1))];
 }
 
 /**
  * An axis that ends where its values do at its foot and on a round number at its top, naming
  * the round numbers between: for a plot too
  * short for round ends that would not stretch the span. It takes the fewest round numbers that
- * are at least two, though that be one more than the plot has room to write: where numbers
- * are written, one with no room is left out and its hairline stays.
+ * are at least two and fit the plot; only where none fits, the fewest, though that be more than
+ * the plot has room to write: where numbers are written, one with no room is left out and its
+ * hairline stays.
  */
 function ownEnds(low: number, high: number, count: number): ValueAxis {
 	let first: ValueAxis | undefined;
 	for (let ask = 1; ask <= count + SPARE; ask++) {
 		const ticks = stepped(low, high, ask);
 		if (ticks.length < 2) continue;
-		const topped = toppedWays(ticks, high, count);
+		// Every other tick is tried before and after the top is added: 20K to 60K topped to 80K
+		// and then halved is 40K and 80K, where halved first it was 40K alone. Where they are
+		// still too many, the highest of them: the axis's foot is its values' own end, which no
+		// tick has to stand on, and a top below zero cannot be reached by a wider step.
+		const all = toppedOff(ticks, high);
+		const topped = [
+			all,
+			toppedOff(everyOther(ticks), high),
+			toppedOff(everyOther(all), high),
+			all.slice(-(count + 1)),
+		];
 		const keeps = (some: readonly number[]) => {
 			const top = some.at(-1) ?? high;
 			// Topped off, an axis that left zero out does not reach back to it.
@@ -180,6 +168,53 @@ function ownEnds(low: number, high: number, count: number): ValueAxis {
 	if (first !== undefined) return first;
 	// A span too small for the float to round keeps its own ends.
 	return { min: low, max: high, ticks: [low, high] };
+}
+
+/**
+ * An axis that runs from its values' lowest to their highest (from zero, or to it, when the
+ * rule keeps it), never further, with the round numbers inside it named: for dots placed along
+ * it, whose spread is the picture, so no stretch of it past them is left empty. Its numbers are
+ * the finest round step that fits the room, every other one of a finer step where that alone
+ * fits; for a measure counted in several units, in the largest whose steps are whole, and for
+ * counts, whole. A span with no round number twice in it names its own ends.
+ */
+export function spanAxis(values: readonly number[], rule: AxisRule): ValueAxis {
+	const [low, high] = spanOf(values, rule.zero);
+	if (!Number.isFinite(high - low)) return { min: low, max: high, ticks: [low, 0, high] };
+	const unit = rule.reads?.units?.find(
+		(size) => tickStep(low / size, high / size, rule.count) >= 1,
+	);
+	const whole = unit !== undefined || rule.reads?.whole === true;
+	const size = unit ?? 1;
+	const ticks = insideTicks(low / size, high / size, { count: rule.count, whole });
+	return {
+		min: low,
+		max: high,
+		ticks: ticks === undefined ? [low, high] : ticks.map((tick) => tick * size),
+		...(unit === undefined ? {} : { unit }),
+	};
+}
+
+/**
+ * The round numbers inside a span that fit the room, the finest step first: every step's own,
+ * then every other one of each. Counts step in whole numbers. None when no step puts two in it.
+ */
+function insideTicks(
+	low: number,
+	high: number,
+	at: { count: number; whole: boolean },
+): readonly number[] | undefined {
+	const asks = Array.from({ length: at.count + SPARE }, (_v, i) => at.count + SPARE - i);
+	const tried = [
+		...asks.map((ask) => stepped(low, high, ask)),
+		...asks.map((ask) => everyOther(stepped(low, high, ask))),
+	];
+	return tried.find(
+		(ticks) =>
+			ticks.length >= 2 &&
+			ticks.length <= at.count + 1 &&
+			(!at.whole || ticks.every((tick) => Number.isInteger(tick))),
+	);
 }
 
 /** Round ticks twice as far apart: those on a whole number of the wider step, zero among them. */

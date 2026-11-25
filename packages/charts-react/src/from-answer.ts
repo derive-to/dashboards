@@ -25,6 +25,7 @@ import {
 	pointText,
 	type Series,
 } from "@derive-to/dashboards-react";
+import { checkColumn } from "./answer-check";
 import { titlesOf } from "./bucket-names";
 import { exactSum } from "./exact-sum";
 import { keyedPoints } from "./point-keys";
@@ -44,8 +45,12 @@ import { keyedPoints } from "./point-keys";
  * Whether a column's values add up is the answer's to say (a measure by the model's merge
  * rule, a calc by its formula), and core's `addsUp` is the one reader of it: the parts of a
  * split are summed or stacked only where it says so, never for an answer that does not say.
+ *
+ * What is not a column of an answer (none, or one with no id, label or type) is refused with a
+ * `ChartInputError` at `column`.
  */
 export function measureOf(column: ResultColumn, format: CellFormat): Measure {
+	checkColumn(column);
 	const units = durationUnits(column);
 	return {
 		label: column.label,
@@ -54,6 +59,8 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 		// A duration's axis steps in whole days, hours, minutes or seconds.
 		...(units === undefined ? {} : { units }),
 		text: (value) => formatCell(value, column, format),
+		// A decimal given as text is written with every digit, as the tile writes its cell.
+		exact: (digits) => formatCell({ t: "decimal", v: digits }, column, format),
 		...(column.type === "int" ? { whole: true } : {}),
 		additive: addsUp(column),
 		...(column.format === "percent" ? { share: true } : {}),

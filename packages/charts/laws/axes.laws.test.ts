@@ -141,13 +141,16 @@ describe("the value axis", () => {
 				expect(axis.ticks[0]).toBeGreaterThanOrEqual(axis.min);
 				expect(axis.ticks.at(-1)).toBeLessThanOrEqual(axis.max);
 			}),
+			// Found by a fresh seed: room for two steps, and 40,000 and 80,000 hold the span and
+			// end on a tick, where the axis once took four.
+			{ examples: [[[15_001, 60_001], 2, "near"]] },
 		);
 	});
 
 	// Found by the law above: 15,001 to 60,001 with room for two ticks. Zero is just left out, so
 	// round ends would bring it back, and the fewest round numbers between the values (20K, 40K,
 	// 60K) need 80K on top to end on a tick: four, where three have room. Every other one of them
-	// is 40K alone, which was not topped off for want of a second tick to take the step from.
+	// is 40K alone; every other one after the top is added is 40K and 80K.
 	it("has no more ticks than asked for and one where its fewest round numbers are too many", () => {
 		const axis = valueAxis([15001, 60001], { zero: "near", count: 2, reads: undefined });
 		expect(axis).toEqual({ min: 15001, max: 80000, ticks: [40000, 80000] });

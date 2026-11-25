@@ -5,27 +5,34 @@ import {
 	ChartInputError,
 	courseChart,
 	dumbbellChart,
+	flowChart,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
+	partsChart,
 	renderSvg,
 	scatterChart,
+	stackChart,
+	swarmChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 	waterfallChart,
 } from "../src/index";
 
 // Law: a value a chart cannot draw is refused at its own path. Put text that is no number
-// ("12.5 kg") anywhere in any kind's input, and the `ChartInputError` names exactly that place,
-// as the caller wrote it (`rows[3].value`, `series[1].values[0]`, `values[2][4]`), never just
-// "value". Decimal text, as a driver sends a numeric ("12.5"), is drawn as its number.
+// ("12.5 kg", "lots") anywhere in any kind's input, and the `ChartInputError` names exactly that
+// place, as the caller wrote it (`rows[3].value`, `series[1].values[0]`, `values[2][4]`), never
+// just "value". Decimal text, as a driver sends a numeric ("12.5"), is drawn as its number.
 
 const env = { width: 480, height: 240, measure: tableMeasure };
 const visits = measure("Visits");
-const TEXT = "12.5 kg";
+
+/** Text that is no number: one that opens as a number does, and words alone. */
+const unread = fc.constantFrom("12.5 kg", "lots", "many");
 
 /** The field a chart refused, or nothing when it drew. */
 function refused(draw: () => unknown): string | undefined {
@@ -108,6 +115,80 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 		],
 	],
 	[
+		"treemap",
+		(at, sent) => [
+			() =>
+				treemapChart(
+					withText(ROWS, at, sent).map((value, i) =>
+						loosely({ key: `r${i}`, label: `R${i}`, value }),
+					),
+					{ measure: visits },
+					env,
+				),
+			`rows[${at}].value`,
+		],
+	],
+	[
+		"parts",
+		(at, sent) => [
+			() =>
+				partsChart(
+					withText(ROWS, at, sent).map((value, i) =>
+						loosely({ key: `r${i}`, label: `R${i}`, value }),
+					),
+					{ measure: visits },
+					env,
+				),
+			`rows[${at}].value`,
+		],
+	],
+	[
+		"flow",
+		(at, sent) => [
+			() =>
+				flowChart(
+					{
+						links: withText(ROWS, at, sent).map((value, i) =>
+							loosely({ from: "start", to: `n${i}`, value }),
+						),
+					},
+					{ measure: visits },
+					env,
+				),
+			`links[${at}].value`,
+		],
+	],
+	[
+		"stack, second row",
+		(at, sent) => [
+			() =>
+				stackChart(
+					{
+						rows: [0, 1].map((r) => ({ key: `r${r}`, label: `R${r}` })),
+						parts: Array.from({ length: ROWS }, (_p, p) => ({ key: `p${p}`, label: `P${p}` })),
+						values: [withText(ROWS, -1, sent), withText(ROWS, at, sent)].map((row) => loosely(row)),
+					},
+					{ measure: visits },
+					env,
+				),
+			`values[1][${at}]`,
+		],
+	],
+	[
+		"swarm",
+		(at, sent) => [
+			() =>
+				swarmChart(
+					withText(ROWS, at, sent).map((value, i) =>
+						loosely({ key: `p${i}`, label: `P${i}`, value, group: `g${i % 2}` }),
+					),
+					{ measure: visits },
+					env,
+				),
+			`points[${at}].value`,
+		],
+	],
+	[
 		"histogram",
 		(at, sent) => [
 			() => histogramChart(loosely(withText(ROWS, at, sent)), { measure: visits }, env),
@@ -176,11 +257,18 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 describe("law: a refused value is named by its own path", () => {
 	it.each(CASES)("%s", (_kind, make) => {
 		fc.assert(
-			fc.property(place(ROWS), (at) => {
-				const [draw, path] = make(at, TEXT);
+			fc.property(place(ROWS), unread, (at, text) => {
+				const [draw, path] = make(at, text);
 				expect(refused(draw)).toBe(path);
 			}),
-			{ numRuns: 30 },
+			// Words alone in every kind, as the second value and as the first.
+			{
+				numRuns: 30,
+				examples: [
+					[1, "lots"],
+					[0, "many"],
+				],
+			},
 		);
 	});
 });

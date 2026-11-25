@@ -16,7 +16,7 @@ const inside = (box: Box, bounds: Box) =>
 	box.y + box.height <= bounds.y + bounds.height;
 
 /** Whether two boxes share any area, with `pad` of room wanted between them. */
-const overlaps = (a: Box, b: Box, pad = 0) =>
+export const overlaps = (a: Box, b: Box, pad = 0) =>
 	a.x < b.x + b.width + pad &&
 	b.x < a.x + a.width + pad &&
 	a.y < b.y + b.height + pad &&

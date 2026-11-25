@@ -9,7 +9,7 @@ import {
 	type Value,
 } from "../src/index";
 import { settled } from "./arbitraries";
-import { flat, of, pastHeader, stopsOf } from "./scene";
+import { flat, of, pastWords, stopsOf } from "./scene";
 import {
 	type Datum,
 	offPaths,
@@ -80,11 +80,12 @@ export const zeroOf = (scene: Scene) => of(scene, "zero", "line")[0]?.y1;
 
 /**
  * The data a scene must draw: all of it, read from the data given, unless the scene is its
- * header alone (a chart with no room). The base law holds a chart with room to drawing
- * something, so this never lets a chart that should draw off with drawing nothing.
+ * header and its words (a chart with no room, which may say so in one muted line). The base law
+ * holds a chart with room to drawing something, so this never lets a chart that should draw
+ * off with drawing nothing.
  */
 export const owed = <T>(scene: Scene, data: readonly T[]): readonly T[] =>
-	pastHeader(scene).length === 0 ? [] : data;
+	pastWords(scene).length === 0 ? [] : data;
 
 /** Marks that must stand on a zero line a scene does not have. */
 export const noZero = (marks: readonly unknown[]) => (marks.length === 0 ? [] : ["no zero line"]);

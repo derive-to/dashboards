@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type DumbbellRow, dumbbellChart, keyOf, type Value } from "../src/index";
+import { type DumbbellRow, dumbbellChart, keyOf, measure, type Value } from "../src/index";
 import {
 	anySlots,
 	envs,
@@ -22,6 +22,7 @@ import {
 	movedMostOff,
 	offTheScale,
 } from "./dumbbell-dots";
+import { sized } from "./every-kind-cases";
 import { countsTheRest, shownRows } from "./row-bars";
 import { noValueSaid, of, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
@@ -124,17 +125,35 @@ const endsOf = (row: DumbbellRow<Value>) => [
 const anyEnd = (list: readonly DumbbellRow<Value>[]) =>
 	list.some((r) => settled(r.from) !== null || settled(r.to) !== null);
 
+/** A dumbbell as the laws of every chart read it. */
+const drawnOf = (given: Given): Drawn => ({
+	env: given.env,
+	draw: () => draw(given),
+	settled: () => draw({ ...given, rows: settledRows(given) }),
+	some: anyEnd(given.rows),
+	valuesUnder: true,
+});
+
+/** Rows named as a pointer's items are keyed, "to" and "from": a row's own dots are its own still. */
+const ROWS_KEYED_AS_ENDS: Given = {
+	rows: [
+		{ label: "to", from: 3, to: 5 },
+		{ label: "from", from: 4, to: 2 },
+	],
+	env: sized(120, 269),
+	header: {},
+	measure: measure("Value"),
+	sort: "given",
+	slot: 0,
+	fromLabel: "Before",
+	toLabel: "After",
+	points: undefined,
+};
+
 describe("a dumbbell", () => {
 	sceneLaws(
-		dumbbells.map(
-			(given): Drawn => ({
-				env: given.env,
-				draw: () => draw(given),
-				settled: () => draw({ ...given, rows: settledRows(given) }),
-				some: anyEnd(given.rows),
-				valuesUnder: true,
-			}),
-		),
+		dumbbells.map((given) => drawnOf(given)),
+		[drawnOf(ROWS_KEYED_AS_ENDS)],
 	);
 
 	it("draws the first rows that fit, and counts the rest in one line", () => {

@@ -1,7 +1,8 @@
 import { isRunning } from "@derive-to/dashboards-core";
 import { betterWay, textAt, writerIn } from "./data/format";
 import { lastAt } from "./data/rows";
-import type { Bucket, Measure, Series, TimeTable } from "./data/types";
+import type { Bucket, Measure, Series, TimeTable, Unseen } from "./data/types";
+import { ENGLISH } from "./data/words";
 
 // A chart in a sentence or two, for a reader who cannot see it. Every kind's summary is built
 // the same way: what the chart is and of what, how much of it there is, then the one or two
@@ -52,6 +53,59 @@ export function summary(
 export const noValue = (count: number, one: string, many?: string) =>
 	count > 0 ? `No value: ${counted(count, one, many)}` : undefined;
 
+/**
+ * How a summary opens what it names as not drawn for one reason: the words of the line under the
+ * plot (`unseenLine`), in English ("No value", "Below zero", "Zero", "Too small to draw", "No
+ * paths", "Not shown"). Where the chart writes shares that leave them out, a missing value and one below zero
+ * say so ("Below zero, not in the shares").
+ */
+export function whySaid(why: Unseen, shared = false): string {
+	const left = shared ? ", not in the shares" : "";
+	if (why === "none") return `No value${left}`;
+	if (why === "below") return `Below zero${left}`;
+	return { zero: "Zero", small: "Too small to draw", paths: "No paths", past: "Not shown" }[why];
+}
+
+/**
+ * A summary's sentence naming what is not drawn for one reason, in the words of `whySaid`, the
+ * first few by `name` and the rest counted ("Below zero: Refunds, −$40"); nothing for none.
+ */
+export const whyListed = <T>(
+	why: Unseen,
+	list: readonly T[],
+	name: (one: T) => string,
+	shared = false,
+) => (list.length === 0 ? undefined : `${whySaid(why, shared)}: ${firstFew(list, name)}`);
+
+/** What Other holds: "Other holds 16 parts: A, B, C, D, and 12 more"; nothing for none. */
+export const otherHolds = (folded: readonly { label: string }[]) =>
+	folded.length === 0
+		? undefined
+		: `Other holds ${counted(folded.length, "part")}: ${firstFew(folded, (one) => one.label)}`;
+
+/** Said of a chart of a whole whose values do not add up: no part or path is drawn. */
+export const notWholeSaid = (what: "part" | "path") =>
+	`Its values do not add up to a whole, so no ${what} is drawn`;
+
+/**
+ * What a sized chart draws hollow, said apart from what has no value (which has no dot), in the
+ * words its key says them by: the points with no size counted ("Drawn hollow, no MRR: 2
+ * points"), and those whose size is below zero, which no area can show, each named with its size
+ * as written, the first few and the rest counted ("Drawn hollow, MRR below zero: Acme, −$5").
+ */
+export function hollowSaid(
+	points: { none: number; below: readonly string[] },
+	name: string,
+): (string | undefined)[] {
+	const { none, below } = points;
+	return [
+		none > 0 ? `Drawn hollow, ${ENGLISH.noSize(name)}: ${counted(none, "point")}` : undefined,
+		below.length > 0
+			? `Drawn hollow, ${ENGLISH.sizeBelow(name)}: ${firstFew(below, (one) => one)}`
+			: undefined,
+	];
+}
+
 /** What the chart keeps in colour while the rest is grey context; nothing to say for none. */
 export const focusSaid = (labels: readonly string[]) =>
 	labels.length > 0 ? `In focus: ${labels.join(", ")}` : undefined;
@@ -88,19 +142,47 @@ export function course(
 	return `${series.label} went from ${from} to ${to}${open}`;
 }
 
-/** The most series a summary names one by one; the rest are counted. */
-const NAMED = 4;
+/** How many of a list a sentence of a summary names before it counts the rest. */
+export const FEW = 4;
+
+/** How a list goes on: as it does, or with its rest counted. */
+type FirstFew = {
+	/** How many are named before the rest are counted: `FEW` in a sentence of a summary. */
+	most?: number;
+	/** How the rest are counted: "and 12 more" in a summary; in a tooltip, its host's words. */
+	more?: (count: number) => string;
+	/** What parts one from the next when none holds a comma of its own: ", " for names, "; " for clauses. */
+	parted?: ", " | "; ";
+};
+
+/**
+ * Some things in one list, the one form every kind names many in: the first few one by one,
+ * each by `name`, then how many more as one more of the list ("Billing, Setup, Docs, Speed, and
+ * 12 more"). Things that hold commas of their own are parted by semicolons ("Left, 2,700, 68%;
+ * Right, 1,300, 32%; and 3 more"), so a reader can tell where one ends. Only the few named are
+ * written, so a list of thousands costs a few. Every summary and tooltip that names many names
+ * them here.
+ */
+export function firstFew<T>(
+	things: readonly T[],
+	name: (thing: T) => string,
+	at: FirstFew = {},
+): string {
+	const named = things.slice(0, at.most ?? FEW).map((thing) => name(thing));
+	const rest = things.length - named.length;
+	const more = at.more ?? ((count: number) => `and ${COUNT.text(count)} more`);
+	const parted = named.some((one) => one.includes(",")) ? "; " : (at.parted ?? ", ");
+	return [...named, ...(rest > 0 ? [more(rest)] : [])].join(parted);
+}
 
 /**
  * What each series of a table did, in one sentence: the first few one by one, the rest counted
- * ("A went from $1 to $3; B was $2 in March 2026; 3 more series"). Every chart of a table over
- * time says it. Nothing when no series has a value.
+ * ("A went from $1 to $3; B was $2 in March 2026; and 3 more"). Every chart of a table over time
+ * says it. Nothing when no series has a value.
  */
 export function coursesSaid(table: TimeTable, titles: readonly string[]): string | undefined {
 	const courses = table.series.flatMap((s) => course(s, { titles, table }) ?? []);
-	const left = courses.length - NAMED;
-	const more = left > 0 ? [counted(left, "more series", "more series")] : [];
-	return courses.length === 0 ? undefined : [...courses.slice(0, NAMED), ...more].join("; ");
+	return courses.length === 0 ? undefined : firstFew(courses, (one) => one, { parted: "; " });
 }
 
 /**

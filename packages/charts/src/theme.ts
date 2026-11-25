@@ -1,16 +1,16 @@
 import { betterWay } from "./data/format";
 import type { Measure, Toned } from "./data/types";
-import { BAD, GOOD, INK, MUTED, OTHER } from "./scene/paint";
+import { BAD, GOOD, INK, MUTED, OTHER, PALETTE } from "./scene/paint";
 import type { Corners, Paint } from "./scene/types";
 
 // The look every kind shares: the palette, the sizes and weights of text, and the few numbers a
 // bar, a line and a dot are drawn with. A kind takes these and types none of its own, so the
 // house style is kept in one place. The colour tokens themselves belong to the scene.
 
-export { INK, MUTED, OTHER, RULE, SURFACE } from "./scene/paint";
+export { INK, MUTED, OTHER, PALETTE, RULE, SURFACE } from "./scene/paint";
 
-/** The palette's colours, `--dd-series-1` to `--dd-series-6`. */
-export const PALETTE = 6;
+/** The palette's place whose colour is green in every theme: beside good and bad it reads as good. */
+export const GREEN = 2;
 
 /**
  * How a text is set by the job it does, in every kind: a name is plain ink, the value beside
@@ -46,15 +46,17 @@ export const LINE = {
 /**
  * The few numbers the look is made of, so every kind draws the same bar, line and dot: a bar's
  * corner at its data end; a line's width, and a context line's; the hair of surface that
- * parts two marks that touch (segments of a stack, bins, cells), and the least a mark with a
+ * parts two marks that touch (segments of a stack, bins, cells), the wider gap that parts the
+ * fills one whole is cut into (a treemap's cells, a parts bar's segments), so a whole of many
+ * parts still reads as its parts, and the least a mark with a
  * value is drawn at (a column's height, a cell's side), so a value is never drawn as nothing; the surface ring that parts a
  * dot from what is under it, and a hollow dot's own stroke; how strong the zero line is; how
  * faint a mark that is not the point is drawn (a period still running, a comparison), and how
  * strong a band's tint, a partial fill and a background wash are; how strong the hue is in a
  * gridline is beside a border in the same colour, so a host's heavy border leaves a plot quiet; how strong the hue is in a
  * heat grid's palest cell and its deepest (with its number on it, in the palette's first two
- * colours and in any of them, and with no number), and the power a cell's shade is eased by on
- * the way there (`kinds/grid-marks.ts`); and the dashes: of a line the data is read against, of a
+ * colours, in any of them, and in each of the six by its place, and with no number), and the power a cell's shade is eased by on
+ * the way there (`marks/shade.ts`); and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
  * line, and of a step into or out of a period that is not whole.
  */
@@ -63,6 +65,7 @@ export const MARK = {
 	line: 2,
 	context: 1.5,
 	hair: 1,
+	parting: 2,
 	least: 0.5,
 	ring: 1.5,
 	hollow: 2,
@@ -73,6 +76,7 @@ export const MARK = {
 	palest: 0.08,
 	deepest: 0.72,
 	deepestAny: 0.44,
+	deepestBy: [0.72, 0.72, 0.64, 0.56, 0.56, 0.44],
 	deepestBare: 0.9,
 	heatEase: 0.6,
 	partialFill: 0.55,
@@ -123,8 +127,14 @@ export function signPaint(sign: number, measure: Pick<Measure, "better">, own: P
  * a second cue, its line dashed or its shape hollow (`MARK.repeat`), so no two things are told
  * apart by colour alone. Other's grey tells nothing apart, and is never cued.
  */
-export const repeatsOf = (paints: readonly Paint[]): boolean[] =>
-	paints.map((paint, i) => paint !== OTHER && paints.indexOf(paint) < i);
+export function repeatsOf(paints: readonly Paint[]): boolean[] {
+	const seen = new Set<Paint>();
+	return paints.map((paint) => {
+		const again = paint !== OTHER && seen.has(paint);
+		seen.add(paint);
+		return again;
+	});
+}
 
 /** The palette's colour at a place. */
 export const seriesPaint = (place: number): Paint => `--dd-series-${String(placeOf(place) + 1)}`;

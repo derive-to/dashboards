@@ -1,5 +1,5 @@
 import { isRunning, isStarting } from "@derive-to/dashboards-core";
-import { cleanTable } from "../data/clean";
+import { type Checked, cleanTable, isGiven } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
 import type { Series, TimeTable } from "../data/types";
 
@@ -18,8 +18,8 @@ export type Course = { table: TimeTable; series: Series };
  * reads as a fall, and a course has no room to say it is a part. A bucket still running is
  * kept, and drawn as running. A series' comparison period is not drawn: a course is one line.
  */
-export function courseOf(given: TimeTable | undefined): Course | undefined {
-	if (given === undefined) return undefined;
+export function courseOf(given: Checked<TimeTable | undefined>): Course | undefined {
+	if (!isGiven(given)) return undefined;
 	const table = cleanTable(given);
 	const [first] = table.series;
 	if (first === undefined) return undefined;

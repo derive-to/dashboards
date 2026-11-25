@@ -1,7 +1,7 @@
 import { barChart, type FunnelStep, funnelChart, type Value } from "@derive-to/dashboards-charts";
-import { roleOf } from "@derive-to/dashboards-core";
 import {
 	type Drawn,
+	isValue,
 	pointText,
 	type Series,
 	type TileRendererProps,
@@ -75,8 +75,7 @@ function needsBars(steps: readonly FunnelStep<Value>[]): boolean {
 
 /** Whether the answer is one row with no field to group by: its values are then the steps. */
 const ungrouped = (props: TileRendererProps, drawn: Drawn) =>
-	drawn.points.length === 1 &&
-	props.answer.columns.every((column) => !["time", "dimension"].includes(roleOf(column)));
+	drawn.points.length === 1 && props.answer.columns.every((column) => isValue(column));
 
 /**
  * A funnel of the answer's steps. None for an answer with no value. An answer over time is

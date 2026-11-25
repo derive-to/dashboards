@@ -1,17 +1,22 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BAD, type Env, GOOD, measure, type Scene } from "../src/index";
+import { LINE, TEXT } from "../src/theme";
+import { envsWithin, headers } from "./arbitraries";
 import { env, GERMAN, KINDS, sized } from "./every-kind";
-import { flat, pastHeader, stopsOf } from "./scene";
+import { flat, of, pastHeader, stopsOf, texts } from "./scene";
 import { doubled, outside } from "./scene-laws";
 
 /**
- * What every one of the thirteen kinds keeps, on one small input each, side by side so no kind is
+ * What every one of the eighteen kinds keeps, on one small input each, side by side so no kind is
  * held to less than another: in a tiny room it draws nothing outside the picture, its header
- * too; with nothing to draw it is its header alone and still says what it is of; two things
- * with one label and different keys are two things to a pointer, both drawn; its summary is
- * English whatever words the host draws with; a stop's items are keyed as one table; in German
- * every number it writes itself is German and its summary's counts English; and among values
- * too close to write apart it names no highest, no rise and no fall, and colours none good or bad.
+ * too; with nothing to draw it is its header alone, or its header and one muted line saying why
+ * in the host's words, and still says what it is of (a kind that names in rows each thing with
+ * no value names them, and draws nothing else); two things with one label and different keys
+ * are two things to a pointer, both drawn; its summary is English whatever words the host
+ * draws with; a stop's items are keyed as one table; in German every number it writes itself
+ * is German and its summary's counts English; and among values too close to write apart it
+ * names no highest, no rise and no fall, and colours none good or bad.
  */
 
 /**
@@ -59,7 +64,7 @@ const ENGLISH_NUMBER = /\d%|\d,\d{3}(?!\d)|\d\.\d{1,2}(?![\d.])/u;
 const countsIn = (summary: string) =>
 	[
 		...summary.matchAll(
-			/(?<count>\d[\d.,]*) (?:rows?|steps?|points?|values?|columns?|series|cells?|bars?|bins?)\b/gu,
+			/(?<count>\d[\d.,]*) (?:rows?|steps?|points?|values?|columns?|series|cells?|bars?|bins?|parts?|nodes?|paths?|stages?|groups?)\b/gu,
 		),
 	].map((found) => found.groups?.count ?? "");
 
@@ -89,6 +94,9 @@ const MANY = Array.from({ length: 2400 }, (_v, i) => (i % 2 === 0 ? 1500 + i : n
 const CLOSE = [100, 100.0004, 100.0008];
 const dollars = measure("Revenue", { currency: "USD", better: "up" });
 
+/** The lines a chart that draws nothing writes past its header: the one saying why, or none. */
+const said = (why: string | undefined): string[] => (why === undefined ? [] : [why]);
+
 describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
 	it.each([
 		[40, 30],
@@ -99,13 +107,40 @@ describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
 	});
 
 	it.each([
-		["every value missing", kind.missing],
-		["no rows at all", kind.empty],
-	])("with %s is its header alone, still saying what it is of", (_case, draw) => {
-		const scene = draw(env);
-		expect(pastHeader(scene)).toEqual([]);
-		expect(scene.summary).toMatch(/Revenue.*\.$/su);
-	});
+		...(kind.missingNamed === undefined
+			? [["every value missing", kind.missing, said(kind.why?.missing)] as const]
+			: []),
+		["no rows at all", kind.empty, said(kind.why?.empty)] as const,
+	])(
+		"with %s is its header alone, or its header and one muted line saying why, still saying what it is of",
+		(_case, draw, why) => {
+			const scene = draw(env);
+			expect(pastHeader(scene)).toEqual(why.map(() => "more"));
+			expect(texts(scene, "more")).toEqual(why);
+			expect(scene.summary).toMatch(/Revenue.*\.$/su);
+		},
+	);
+
+	it.each(kind.why === undefined ? [] : [[kind.empty, said(GERMAN.noRows)] as const])(
+		"with no rows at all says why in the host's own words",
+		(draw, why) => {
+			expect(texts(draw({ ...env, words: GERMAN }), "more")).toEqual(why);
+		},
+	);
+
+	it.each(kind.missingNamed === undefined ? [] : [kind.missingNamed])(
+		"with every value missing names each thing given and why, with no mark and no stop",
+		(...names) => {
+			const scene = kind.missing(env);
+			const words = flat(scene.nodes).filter((n) => n.part !== "header");
+			expect(words.filter((n) => n.kind !== "text")).toEqual([]);
+			expect(
+				words.flatMap((n) => (n.part === "name" && n.kind === "text" ? [n.text] : [])),
+			).toEqual(names);
+			expect(stopsOf(scene)).toEqual([]);
+			expect(scene.summary).toMatch(/Revenue.*\.$/su);
+		},
+	);
 
 	it("says its summary in English, whatever words the host draws with", () => {
 		expect(kind.draw({ ...env, words: GERMAN }).summary).toBe(kind.draw(env).summary);
@@ -149,5 +184,60 @@ describe.each(
 		const keys = parted(twins.draw(env), twins.apart);
 		expect(keys.length).toBeGreaterThan(0);
 		expect(apartIn(keys)).toEqual(keys.map(() => twins.count));
+	});
+});
+
+/** The kinds that say why they draw nothing when they have data and no room: a whole, a stack, a flow, a swarm. */
+const ROOMED = ["parts", "treemap", "stack", "flow", "swarm"] as const;
+
+/** Any size, from far too small for anything past a header to a wide page. */
+const anySize = envsWithin([20, 1400], [20, 900]);
+
+/** What a chart with no room for its plot writes where the plot would be. */
+const TOO_SMALL = "Too small to draw";
+
+/**
+ * Whether a picture has room for nothing past its header: the room under it (a bare chart's
+ * plot) is lower than a line of the small grey words, or too narrow for the whole line that it
+ * is too small to draw, which is written whole or not at all.
+ */
+const noRoom = (scene: Scene, at: Env) =>
+	scene.plot.height < LINE.tick || at.measure(TOO_SMALL, TEXT.tick) > scene.plot.width + 0.01;
+
+/**
+ * What is wrong with a chart that has data, at its size: nothing when it draws its plot (a
+ * pointer finds something), says in one muted line that it is too small to draw, or is its
+ * header alone in a picture with no room past it for that line.
+ */
+function roomless(scene: Scene, at: Env): string[] {
+	const past = pastHeader(scene);
+	if (stopsOf(scene).length > 0) return [];
+	const [line] = of(scene, "more", "text");
+	if (past.length === 1 && line?.text === TOO_SMALL) return [];
+	if (past.length === 0 && noRoom(scene, at)) return [];
+	return [
+		`at ${String(at.width)} by ${String(at.height)}: ${past.join()} ${texts(scene, "more").join()}`,
+	];
+}
+
+describe.each(
+	ROOMED.flatMap((name) => {
+		const kind = KINDS[name];
+		return kind === undefined ? [] : [[name, kind] as const];
+	}),
+)("a %s chart with data", (_name, kind) => {
+	it("at every size draws its plot, or says in one muted line it is too small to draw, or has room for nothing past its header", () => {
+		fc.assert(
+			fc.property(anySize, headers, (at, header) => {
+				expect(roomless(kind.headed(header, at), at)).toEqual([]);
+			}),
+			{
+				examples: [
+					[sized(160, 100), {}],
+					[sized(160, 100), { title: "A title" }],
+					[sized(120, 60), {}],
+				],
+			},
+		);
 	});
 });

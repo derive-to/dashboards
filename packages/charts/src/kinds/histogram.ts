@@ -42,8 +42,9 @@ export function histogramChart(
 	options: HistogramOptions,
 	env: Env,
 ): Scene {
-	checkInput({ what: "values", data: given }, options, env, { known: KEYS, needs: ["measure"] });
-	const values = finiteOf(given);
+	const values = finiteOf(
+		checkInput({ what: "values", data: given }, options, env, { known: KEYS, needs: ["measure"] }),
+	);
 	const highlight = finiteRange(options.highlight);
 	const layout = layoutOf(values, options, env);
 	const at: HistogramAt = {

@@ -15,6 +15,7 @@ import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
+import { TileBoundary } from "./tile-boundary";
 import { NotUpdatedContext } from "./useTiles";
 
 type Props = {
@@ -61,6 +62,8 @@ function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 }
 
 type BodyProps = {
+	/** The widget's id in the dashboard, which `onError` names a tile that threw by. */
+	widgetId: string;
 	widget: Widget;
 	result: TileResult | undefined;
 	loading: boolean;
@@ -108,11 +111,23 @@ const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyPro
 	);
 });
 
-/** A tile's body: its answer or its state. */
+/**
+ * A tile's body: its answer or its state. What draws the answer may throw (a host's renderer
+ * refusing an answer of another shape): the tile then says why in its error state, and the
+ * dashboard goes on; it tries again when its answer, its widget or the renderers change.
+ */
 function TileBody(props: BodyProps) {
+	const { renderers, onError, messages } = useDashboards();
 	return (
 		<div className="dd-tile-body">
-			<Body {...props} />
+			<TileBoundary
+				of={[props.result, props.widget, renderers]}
+				said={messages.tileFailed}
+				tile={{ widgetId: props.widgetId, kind: props.widget.kind }}
+				told={onError}
+			>
+				<Body {...props} />
+			</TileBoundary>
 		</div>
 	);
 }
@@ -207,6 +222,7 @@ export const Tile = memo(function Tile(props: Props) {
 				</p>
 			) : null}
 			<TileBody
+				widgetId={props.widgetId}
 				widget={props.widget}
 				result={props.result}
 				loading={props.result === undefined && props.loading}

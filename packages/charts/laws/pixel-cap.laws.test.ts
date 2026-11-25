@@ -6,19 +6,24 @@ import {
 	courseChart,
 	dumbbellChart,
 	type Env,
+	flowChart,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
 	measure,
 	multiplesChart,
+	partsChart,
 	renderSvg,
 	type Scene,
 	scatterChart,
+	stackChart,
 	statChart,
+	swarmChart,
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	treemapChart,
 	waterfallChart,
 } from "../src/index";
 import { POINTS_PER_COLUMN, SHAPES_PER_COLUMN } from "../src/marks/budget";
@@ -183,6 +188,54 @@ const CASES: Record<string, Case> = {
 	},
 	"waterfall, 2,000 steps": {
 		draw: (e) => waterfallChart(rows(2000), { measure: visits }, e),
+	},
+	"stack, 2,000 rows by 12 parts": {
+		draw: (e) => {
+			const all = numbers(24_000, 17);
+			return stackChart(
+				{
+					rows: rows(2000).map(({ key, label }) => ({ key, label })),
+					parts: Array.from({ length: 12 }, (_p, p) => ({
+						key: `p${String(p)}`,
+						label: `Part ${String(p)}`,
+					})),
+					values: Array.from({ length: 2000 }, (_r, r) =>
+						all.slice(r * 12, (r + 1) * 12).map((v) => Math.round(v * 1000)),
+					),
+				},
+				{ measure: visits },
+				e,
+			);
+		},
+	},
+	"swarm, 20,000 points in 5 groups": {
+		draw: (e) =>
+			swarmChart(
+				numbers(20_000, 13).map((v, i) => ({
+					key: `p${String(i)}`,
+					label: `Point ${String(i)}`,
+					value: Math.round(v * 1000),
+					group: `g${String(i % 5)}`,
+				})),
+				{ measure: visits },
+				e,
+			),
+	},
+	"treemap, 2,000 parts": { draw: (e) => treemapChart(rows(2000), { measure: visits }, e) },
+	"parts, 2,000 parts": { draw: (e) => partsChart(rows(2000), { measure: visits }, e) },
+	"flow, 2,000 links over three stages": {
+		draw: (e) =>
+			flowChart(
+				{
+					links: rows(2000).map((r, i) => ({
+						from: i < 1000 ? "start" : `Thing ${String(i - 1000)}`,
+						to: r.label,
+						value: r.value,
+					})),
+				},
+				{ measure: visits },
+				e,
+			),
 	},
 };
 
