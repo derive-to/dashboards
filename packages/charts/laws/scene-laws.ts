@@ -86,6 +86,14 @@ const strayStops = (scene: Scene, env: Pick<Env, "width" | "height">) =>
 			stop.items.some((item) => item.value === ""),
 	);
 
+/**
+ * An SVG with the host's own words taken out: what its texts and titles say, and the keys and
+ * labels made of its names. A row named "N" beside a column named "aN" makes the key "1:NaN";
+ * that is a name, not a number that is not one.
+ */
+export const wordless = (svg: string) =>
+	svg.replaceAll(/>[^<]*</gu, "><").replaceAll(/ (?:data-key|aria-label)="[^"]*"/gu, "");
+
 /** The laws of any chart, over the charts an arbitrary makes. Call inside a `describe`. */
 export function sceneLaws(charts: fc.Arbitrary<Drawn>): void {
 	pictureLaws(charts);
@@ -129,7 +137,7 @@ function pictureLaws(charts: fc.Arbitrary<Drawn>): void {
 					[],
 				);
 				expect(sizes(scene).every((size) => size >= 0)).toBe(true);
-				expect(renderSvg(scene)).not.toMatch(/NaN|undefined|Infinity/u);
+				expect(wordless(renderSvg(scene))).not.toMatch(/NaN|undefined|Infinity/u);
 			}),
 		);
 	});

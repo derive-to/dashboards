@@ -6,6 +6,7 @@ import {
 	keyOf,
 	measure,
 	pairKey,
+	renderSvg,
 	type Scene,
 	tableMeasure,
 	treemapChart,
@@ -16,7 +17,7 @@ import { cellsOffData, outlinesOff } from "./drawn-rows";
 import { bestIn, grids } from "./grid-cases";
 import { asRows, countsTheRest } from "./row-bars";
 import { noValueSaid, of, pathBounds, stopsOf } from "./scene";
-import { type Drawn, sceneLaws } from "./scene-laws";
+import { type Drawn, sceneLaws, wordless } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 
 /** The keys of the cells a grid must draw: those with a value, in the rows it had room for. */
@@ -92,6 +93,17 @@ describe("a grid chart", () => {
 			}),
 		),
 	);
+
+	// A case a law once failed on: a row named "N" beside a column named "aN" keys a cell "1:NaN".
+	it("writes no number that is not a number when names spell one", () => {
+		const scene = gridChart(
+			{ rows: [{ label: "N" }, { label: "" }], columns: [{ label: "aN" }], values: [[0], [0]] },
+			{ measure: measure("Value", { currency: "USD" }) },
+			{ width: 120, height: 80, measure: tableMeasure, locale: "en-US" },
+		);
+		expect(renderSvg(scene)).toMatch(/NaN/u);
+		expect(wordless(renderSvg(scene))).not.toMatch(/NaN|undefined|Infinity/u);
+	});
 
 	it("draws a cell for each value it has room for, and gives a pointer every place of the rows drawn, in order, a value only where there is one", () => {
 		fc.assert(
