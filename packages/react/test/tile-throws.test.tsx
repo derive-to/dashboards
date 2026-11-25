@@ -68,6 +68,19 @@ const board = (table: TileRenderer, onError?: (failed: TileError) => void) => (
 /** The tile of a title. */
 const tileOf = (title: string) => screen.getByText(title).closest(".dd-tile");
 
+/**
+ * Whether React told the console of a tile's error: React 19 logs the error itself; React 18 says
+ * which component threw ("The above error occurred in …") and reports the error as uncaught in a
+ * browser, which this test's page does not record.
+ */
+const consoleTold = (calls: readonly (readonly unknown[])[], error: unknown) =>
+	calls
+		.flat()
+		.some(
+			(said) =>
+				said === error || (typeof said === "string" && said.startsWith("The above error occurred")),
+		);
+
 describe("a tile whose renderer throws", () => {
 	it.each([
 		["a reader refusing an answer of another shape", refusing],
@@ -101,7 +114,7 @@ describe("a tile whose renderer throws", () => {
 					componentStack: expect.stringContaining("Body") as string,
 				},
 			]);
-			expect(logged.mock.calls.flat()).toContain(told[0]?.error);
+			expect(consoleTold(logged.mock.calls, told[0]?.error)).toBe(true);
 		},
 	);
 
