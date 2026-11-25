@@ -6,7 +6,7 @@ import { contentBox, LEAST_PLOT } from "../layout/frame";
 import type { Box } from "../scene/types";
 import { LINE, MARK, SPACE, TEXT } from "../theme";
 import { foldOf } from "./flow-fold";
-import { type Amount, type Graph, type GraphNode, shareBy } from "./flow-graph";
+import type { Amount, Graph, GraphNode } from "./flow-graph";
 import { orderOf } from "./flow-order";
 import { type Placed, placeNodes, type Ribbon, ribbonsOf } from "./flow-place";
 
@@ -45,7 +45,7 @@ export type Pieces = { name: string; value: string; share: string | undefined };
 export function piecesOf(node: GraphNode, at: { rule: FlowRule; whole: Amount }): Pieces {
 	// The one start of a flow is all of the first stage: its share says nothing.
 	const all = node.stage === 0 && node.size === at.whole.size;
-	const share = all ? null : shareBy(node, at.whole);
+	const share = all ? null : at.whole.share(node);
 	return {
 		name: node.label,
 		value: ` ${exactText(node.value, node.digits, at.rule.measure)}`,

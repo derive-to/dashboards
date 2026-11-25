@@ -95,19 +95,44 @@ export function course(
 	return `${series.label} went from ${from} to ${to}${open}`;
 }
 
-/** The most series a summary names one by one; the rest are counted. */
-const NAMED = 4;
+/** How a list goes on: as it does, or with its rest counted. */
+type FirstFew = {
+	/** How many are named before the rest are counted: four in a sentence of a summary. */
+	most?: number;
+	/** How the rest are counted: "and 12 more" in a summary; in a tooltip, its host's words. */
+	more?: (count: number) => string;
+	/** What parts one from the next when none holds a comma of its own: ", " for names, "; " for clauses. */
+	parted?: ", " | "; ";
+};
+
+/**
+ * Some things in one list, the one form every kind names many in: the first few one by one,
+ * each by `name`, then how many more as one more of the list ("Billing, Setup, Docs, Speed, and
+ * 12 more"). Things that hold commas of their own are parted by semicolons ("Left, 2,700, 68%;
+ * Right, 1,300, 32%; and 3 more"), so a reader can tell where one ends. Only the few named are
+ * written, so a list of thousands costs a few. Every summary and tooltip that names many names
+ * them here.
+ */
+export function firstFew<T>(
+	things: readonly T[],
+	name: (thing: T) => string,
+	at: FirstFew = {},
+): string {
+	const named = things.slice(0, at.most ?? 4).map((thing) => name(thing));
+	const rest = things.length - named.length;
+	const more = at.more ?? ((count: number) => `and ${COUNT.text(count)} more`);
+	const parted = named.some((one) => one.includes(",")) ? "; " : (at.parted ?? ", ");
+	return [...named, ...(rest > 0 ? [more(rest)] : [])].join(parted);
+}
 
 /**
  * What each series of a table did, in one sentence: the first few one by one, the rest counted
- * ("A went from $1 to $3; B was $2 in March 2026; 3 more series"). Every chart of a table over
- * time says it. Nothing when no series has a value.
+ * ("A went from $1 to $3; B was $2 in March 2026; and 3 more"). Every chart of a table over time
+ * says it. Nothing when no series has a value.
  */
 export function coursesSaid(table: TimeTable, titles: readonly string[]): string | undefined {
 	const courses = table.series.flatMap((s) => course(s, { titles, table }) ?? []);
-	const left = courses.length - NAMED;
-	const more = left > 0 ? [counted(left, "more series", "more series")] : [];
-	return courses.length === 0 ? undefined : [...courses.slice(0, NAMED), ...more].join("; ");
+	return courses.length === 0 ? undefined : firstFew(courses, (one) => one, { parted: "; " });
 }
 
 /**

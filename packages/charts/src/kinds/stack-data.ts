@@ -1,4 +1,4 @@
-import { drawable, readValues } from "../data/clean";
+import { digitsOf, drawable, readValues } from "../data/clean";
 import { said } from "../data/format";
 import { ChartInputError } from "../data/input-error";
 import { type Named, refuseTwins } from "../data/rows";
@@ -25,6 +25,12 @@ export type StackData<V extends ValueIn = Value> = {
 	texts?: readonly (readonly (string | undefined)[])[];
 };
 
+/**
+ * A stack as the chart reads it: cleaned, with the decimal text each value came as, when it
+ * did (`digits[row][part]`), so a share and a total are worked out from the digits a reader reads.
+ */
+export type Grid = StackData & { digits: readonly (readonly (string | undefined)[])[] };
+
 /** How the bars stand: each as long as its total, cut into its parts; each the whole width, cut by shares; or the parts side by side. */
 export type StackArrange = "stacked" | "share" | "grouped";
 
@@ -33,10 +39,10 @@ export type StackSort = "given" | "value";
 
 /**
  * The stack as it can be drawn: a list of values a row, none longer than the parts; a value
- * that is not a finite number is none, and one given as decimal text is written with every
- * digit.
+ * that is not a finite number is none, and one given as decimal text keeps its digits, written
+ * in full and read by its share.
  */
-export function cleaned(data: StackData<ValueIn>, measure: Measure): StackData {
+export function cleaned(data: StackData<ValueIn>, measure: Measure): Grid {
 	const { rows, parts, values } = data;
 	// A part is found by its key in every row, its colour and its tooltip's column.
 	refuseTwins(parts, { list: "parts", one: "part" });
@@ -57,7 +63,8 @@ export function cleaned(data: StackData<ValueIn>, measure: Measure): StackData {
 		});
 	});
 	const texts = read.map((row, r) => row.texts ?? data.texts?.[r] ?? []);
-	return { rows, parts, values: read.map((row) => row.values), texts };
+	const digits = values.map((row) => row.map((value) => digitsOf(value)));
+	return { rows, parts, values: read.map((row) => row.values), texts, digits };
 }
 
 /** A value as it is written: the host's own text for it, else the measure's. */

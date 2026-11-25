@@ -8,6 +8,8 @@ import {
 	type StackOptions,
 	stackChart,
 } from "../src/index";
+import { cleaned } from "../src/kinds/stack-data";
+import { splitOf } from "../src/kinds/stack-split";
 import { env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a stack that a law over all data cannot say: the words of its
@@ -243,6 +245,37 @@ describe("a stack", () => {
 			{ measure: measure("Revenue", { currency: "USD" }) },
 		);
 		expect(stopsOf(exact)[0]?.items[0]?.value).toBe("$412.25");
+	});
+
+	// A list that long does not fit on the stack as the arguments of one call.
+	it("ranks a row of a measure that does not add up by its largest value, however many values it has", () => {
+		const parts = Array.from({ length: 150_000 }, (_v, i) => ({
+			key: `p${String(i)}`,
+			label: "Other",
+			other: true,
+		}));
+		const grid = cleaned(
+			{ rows: [{ label: "Pro" }], parts, values: [parts.map((_p, i) => i % 7)] },
+			churn,
+		);
+		const split = splitOf(grid, { measure: churn, words: ENGLISH, sort: "value", stacks: false });
+		expect(split.bars[0]?.rank).toBe(6);
+	});
+
+	it("adds up a row's values given as decimal text exactly, so its total says what its parts say", () => {
+		const exact = chart(
+			{
+				rows: [{ label: "Enterprise" }, { label: "Team" }],
+				parts: [{ label: "Seats" }, { label: "Add-ons" }],
+				values: [
+					["12345678901234567.89", "0.01"],
+					["10.25", "0.50"],
+				],
+			},
+			{ measure: measure("Revenue", { currency: "USD" }) },
+		);
+		expect(stopsOf(exact)[0]?.note).toBe("Total $12,345,678,901,234,567.90");
+		expect(exact.summary).toContain("Largest row: Enterprise, $12,345,678,901,234,567.90.");
 	});
 
 	it.each([

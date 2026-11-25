@@ -1,4 +1,5 @@
-import { keyOf, pairKey } from "../data/rows";
+import { exactText, readingOf } from "../data/digits";
+import { keyOf, OTHER_KEY } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Env, Header, Measure } from "../data/types";
 import type { AllWords } from "../data/words";
@@ -73,9 +74,6 @@ export type TreemapRule = {
 	words: Pick<AllWords, "other" | "holds" | "otherPlus">;
 };
 
-/** Other's key: written in two parts (`pairKey`), as no plain label reads. */
-const OTHER_KEY = pairKey("other", "");
-
 /** A box with a half gap taken off every side, so two boxes that touch are parted by a whole gap. */
 const inset = (box: Box): Box => ({
 	x: box.x + GAP / 2,
@@ -90,8 +88,11 @@ const inset = (box: Box): Box => ({
  */
 type Plan = { kept: number; other: boolean };
 
-/** The rows above zero as they are laid: the parts, largest first, and the host's own Others, which only Other holds. */
-type Laid = Pick<Parted, "parts" | "hosted">;
+/**
+ * The rows above zero as they are laid: the parts, largest first, and the host's own Others,
+ * which only Other holds; and a share of their whole, which Other's is worked out by.
+ */
+type Laid = Pick<Parted, "parts" | "hosted" | "share">;
 
 /** What has no cell of its own past the first `kept` parts: the host's own Others, then the rest of the parts. */
 const restOf = (laid: Laid, kept: number) => [...laid.hosted, ...laid.parts.slice(kept)];
@@ -201,22 +202,19 @@ function otherCell(rest: readonly Part[], at: { box: Box; laid: Laid; rule: Tree
 	const { measure, words } = at.rule;
 	const [host] = at.laid.hosted;
 	const held = rest.filter((part) => part !== host).toSorted((a, b) => b.value - a.value);
-	const value = addUp(rest, (part) => part.value);
-	const share = addUp(rest, (part) => part.share);
+	// Other's value is its parts' added up, and its share that sum's, as a reader works it out.
+	const sum = readingOf(rest);
+	const { value } = sum;
+	const share = at.laid.share(sum) ?? addUp(rest, (part) => part.share);
 	const named = { box: inset(at.box), value, share, other: true, held };
+	const text = exactText(value, sum.digits, measure);
 	if (host === undefined)
-		return {
-			...named,
-			key: OTHER_KEY,
-			label: words.other,
-			text: measure.text(value),
-			long: words.holds(held.length),
-		};
+		return { ...named, key: OTHER_KEY, label: words.other, text, long: words.holds(held.length) };
 	return {
 		...named,
 		key: keyOf(host),
 		label: held.length === 0 ? host.label : words.otherPlus(host.label, held.length),
-		text: held.length === 0 ? textOf(host, value, measure) : measure.text(value),
+		text: held.length === 0 ? textOf(host, value, measure) : text,
 	};
 }
 

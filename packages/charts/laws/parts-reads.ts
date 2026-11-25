@@ -1,10 +1,5 @@
-import {
-	keyOf,
-	measure as measureOf,
-	type PartRow,
-	type Scene,
-	type SceneNode,
-} from "../src/index";
+import { percentText } from "../src/data/format";
+import { keyOf, type PartRow, type Scene, type SceneNode } from "../src/index";
 import { of, pastWords, stopsOf } from "./scene";
 import { type Datum, offScale, PARTING, type Placed } from "./scene-data";
 import type { Painted } from "./scene-reads";
@@ -129,8 +124,8 @@ export function orderDrawn(scene: Scene, given: Ordered): string[] {
 	return segmentsOf(scene).flatMap((s) => (s.key !== undefined && keys.has(s.key) ? [s.key] : []));
 }
 
-/** A share as the laws write it. */
-const percent = measureOf("", { percent: true }).text;
+/** A share as every chart writes one. */
+const percent = percentText();
 
 /** Every label whose share is not its segment's share of what the parts drawn add up to, never none. */
 export function sharesOff(scene: Scene, given: Ordered): string[] {
@@ -154,9 +149,10 @@ const labelShares = (scene: Scene) =>
 	);
 
 /**
- * The sentence a parts chart's summary ends on for its parts with no value, in the order given:
- * "No value: A, B", or, when it writes shares (some part has a length), "No value, not in the
- * shares: A, B". None for none, or for a measure that does not add up, which has no parts.
+ * The sentence a parts chart's summary ends on for its parts with no value, in the order given,
+ * the first four named and the rest counted: "No value: A, B", or, when it writes shares (some
+ * part has a length), "No value, not in the shares: A, B, C, D, and 2 more". None for none, or
+ * for a measure that does not add up, which has no parts.
  */
 export function missingSaid(given: {
 	parts: readonly PartRow[];
@@ -165,7 +161,17 @@ export function missingSaid(given: {
 	const none = given.parts.filter((p) => !Number.isFinite(p.value)).map((p) => p.label);
 	if (given.measure.additive === false || none.length === 0) return;
 	const shared = given.parts.some((p) => valued(p));
-	return `${shared ? "No value, not in the shares" : "No value"}: ${none.join(", ")}`;
+	return `${shared ? "No value, not in the shares" : "No value"}: ${firstFour(none)}`;
+}
+
+/**
+ * Names as a summary lists them: the first four, then how many more; parted by semicolons when
+ * one holds a comma.
+ */
+function firstFour(names: readonly string[]): string {
+	const named = names.slice(0, 4);
+	const more = names.length > 4 ? [`and ${String(names.length - 4)} more`] : [];
+	return [...named, ...more].join(named.some((name) => name.includes(",")) ? "; " : ", ");
 }
 
 /**

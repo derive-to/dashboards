@@ -1,4 +1,4 @@
-import { digitsSum } from "../data/digits";
+import { readingOf } from "../data/digits";
 import { pairKey } from "../data/rows";
 import { addUp } from "../data/sum";
 import { byText } from "./flow-check";
@@ -45,14 +45,10 @@ function pathsThrough(paths: readonly SizedPath[], moved: ReadonlyMap<string, st
 		pairs.set(key, pair);
 	}
 	return [...pairs.entries()]
-		.map(([key, { from, to, list }]) => ({
-			key,
-			from,
-			to,
-			value: addUp(list, (path) => path.value),
-			digits: digitsSum(list.map((path) => path.digits)),
-			size: addUp(list, (path) => path.size),
-		}))
+		.map(([key, { from, to, list }]) => {
+			const { value, digits, seen } = readingOf(list);
+			return { key, from, to, value, digits, seen, size: addUp(list, (path) => path.size) };
+		})
 		.toSorted((a, b) => byText(a.from, b.from) || byText(a.to, b.to));
 }
 
@@ -68,11 +64,13 @@ function otherOf(key: string, held: Held, paths: readonly SizedPath[]) {
 	const inward = sum("to", "value");
 	const outward = sum("from", "value");
 	const side = inward >= outward ? "to" : "from";
+	const { digits, seen } = readingOf(paths.filter((path) => path[side] === key));
 	return {
 		key,
 		label: "",
 		value: Math.max(inward, outward),
-		digits: digitsSum(paths.filter((path) => path[side] === key).map((path) => path.digits)),
+		digits,
+		seen,
 		size: Math.max(into, out),
 		into,
 		out,

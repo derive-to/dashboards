@@ -85,6 +85,23 @@ const SOME = new Map([
 	[32, -80_000_000_000.05],
 	[35, 100],
 ]);
+/**
+ * Two values so small a float holds them in few figures, read as "4.4e-323" and "5e-324": a
+ * reader shares them as read, 4.4 of 4.9, not as their binary values, 9 of 10.
+ */
+const SUBNORMAL = {
+	table: {
+		x: timeBuckets("2025-04-09", { grain: "day", count: 2 }),
+		series: [
+			{ key: "s0", label: "", slot: 0, values: [100, 4.4e-323], measure: measure("Value") },
+			{ key: "s1", label: "", slot: 0, values: [0, 5e-324], measure: measure("Value") },
+		],
+	},
+	env: { width: 120, height: 172, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	look: { curve: "straight" as const, zero: false },
+};
+
 /** A picture narrower than forty columns can stand in. */
 const NARROW = { width: 120, height: 163, measure: tableMeasure, locale: "en-US" };
 
@@ -162,6 +179,7 @@ describe("an area chart of shares", () => {
 				const scene = shares(given, { ...header, ...unstepped(look) }, env);
 				expect(bandsOffData(scene, asShares(given))).toEqual([]);
 			}),
+			{ examples: [[SUBNORMAL]] },
 		);
 	});
 

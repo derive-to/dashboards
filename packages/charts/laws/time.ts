@@ -1,14 +1,17 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type {
-	Curve,
-	Env,
-	EventMark,
-	Header,
-	Naming,
-	Reference,
-	Scene,
-	TimeTable,
+import {
+	type Curve,
+	type Env,
+	type EventMark,
+	type Header,
+	measure,
+	type Naming,
+	type Reference,
+	type Scene,
+	type TimeTable,
+	tableMeasure,
+	timeBuckets,
 } from "../src/index";
 import {
 	anySlots,
@@ -96,6 +99,23 @@ const slotted = (table: TimeTable, slot: number | undefined): TimeTable => ({
 	...table,
 	series: table.series.map((s, i) => (i === 0 && slot !== undefined ? { ...s, slot } : s)),
 });
+
+/**
+ * A bucket where the one value is the smallest float beside a zero and a gap: as a share it is
+ * all of its bucket, and the gap is the one value missing.
+ */
+const ALONE_TINY = {
+	table: {
+		x: timeBuckets("2025-04-09", { grain: "day", count: 2 }),
+		series: [
+			{ key: "s0", label: "", slot: 0, values: [0, Number.MIN_VALUE], measure: measure("Value") },
+			{ key: "s1", label: "", slot: 0, values: [0, null], measure: measure("Value") },
+		],
+	},
+	env: { width: 120, height: 80, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	look: { curve: "straight" as const, zero: false },
+};
 
 /** Any series over time, in any room, under any header, asked to look any way. */
 export const charts = fc
@@ -192,6 +212,7 @@ export function timeLaws(
 					const scene = chart(table, { ...header, ...look }, env);
 					expect(missingSaid(scene.summary)).toEqual(missingIn(reads(table)));
 				}),
+				{ examples: [[ALONE_TINY]] },
 			);
 		});
 	});

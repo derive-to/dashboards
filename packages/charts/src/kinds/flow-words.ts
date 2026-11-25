@@ -1,11 +1,10 @@
-import { exactText } from "../data/digits";
+import { exactText, type Reading, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
-import { addUp } from "../data/sum";
 import type { Measure } from "../data/types";
-import { counted, noValue, shownOf, summary } from "../describe";
+import { counted, firstFew, noValue, shownOf, summary } from "../describe";
 import type { Box, HoverItem, HoverStop } from "../scene/types";
 import type { Cleaned } from "./flow-data";
-import { type Amount, type Graph, type GraphNode, shareBy } from "./flow-graph";
+import { type Amount, amountOf, type Graph, type GraphNode } from "./flow-graph";
 import { labelBoxes } from "./flow-labels";
 import { NODE } from "./flow-layout";
 import { colorOf, type FlowAt, ribbonOutline } from "./flow-marks";
@@ -16,8 +15,8 @@ import type { Placed, Ribbon } from "./flow-place";
 // whatever had room: where it starts, where it ends, its largest path, and what was not drawn.
 
 /** A share of a whole, written; none when there is no whole. */
-const shareText = (part: Amount, whole: Amount, percent: Percent) => {
-	const share = shareBy(part, whole);
+const shareText = (part: Reading, whole: Amount, percent: Percent) => {
+	const share = whole.share(part);
 	return share === null ? undefined : percent(share);
 };
 
@@ -59,13 +58,9 @@ function parentItem(node: Placed, at: NodeAt): HoverItem[] {
 	const nested = parents.some((one) =>
 		parents.some((other) => at.upstream.get(one.key)?.has(other.key) === true),
 	);
-	const whole = {
-		value: addUp(parents, (parent) => parent.value),
-		size: addUp(parents, (parent) => parent.size),
-		of: parents.map((parent) => parent.value),
-	};
-	const into = { value: node.flowed.into, size: node.into };
-	const value = shareText(into, whole, percent);
+	// What came in, as a reader adds it up: the paths into it.
+	const into = readingOf(at.into.map((ribbon) => ribbon.path));
+	const value = shareText(into, amountOf(parents), percent);
 	if (parents.length === 0 || nested || value === undefined) return [];
 	const ranked = parents.toSorted((a, b) => b.value - a.value || a.listed - b.listed);
 	const aside = ranked.map((parent) => parent.label).join(", ");
@@ -126,8 +121,8 @@ function ribbonStop(
 	const x = (from.x + NODE + to.x) / 2;
 	const y = (ribbon.y0 + ribbon.y1 + ribbon.thick) / 2;
 	const color = colorOf(from, at);
-	const outs = (at.outs.get(from.key) ?? []).map((one) => one.path.value);
-	const share = shareText(path, { value: from.flowed.out, size: from.out, of: outs }, percent);
+	const outs = (at.outs.get(from.key) ?? []).map((one) => one.path);
+	const share = shareText(path, amountOf(outs), percent);
 	return {
 		key: path.key,
 		x,
@@ -177,24 +172,21 @@ export function stopsOf(at: FlowAt): HoverStop[] {
 /** What a flow's words are written with: its measure, and its percent writer. */
 export type Wording = { measure: Measure; percent: Percent };
 
-/** The most nodes a sentence names one by one; the rest are counted. */
-const NAMED = 4;
-
 /**
- * Some nodes, largest first, each with its value and its share of all: "Left, 2,700, 68%". One
- * node alone that is all of the first stage has no share worth saying.
+ * Some nodes, largest first, each with its value and its share of all: "Left, 2,700, 68%"; the
+ * first few, the rest counted. One node alone that is all of the first stage has no share worth
+ * saying.
  */
 function listed(nodes: readonly GraphNode[], at: Wording & { whole: Amount }): string {
 	const ranked = nodes.toSorted((a, b) => b.value - a.value || a.listed - b.listed);
 	const alone = nodes.length === 1 && nodes[0]?.stage === 0;
-	const said = ranked.slice(0, NAMED).map((node) => {
+	const said = (node: GraphNode) => {
 		const share = alone ? undefined : shareText(node, at.whole, at.percent);
 		return [node.label, exactText(node.value, node.digits, at.measure), share]
 			.filter((p) => p !== undefined)
 			.join(", ");
-	});
-	const more = ranked.length > NAMED ? [counted(ranked.length - NAMED, "more", "more")] : [];
-	return [...said, ...more].join("; ");
+	};
+	return firstFew(ranked, said, { parted: "; " });
 }
 
 /** The largest path, as its value is written: none of one path alone, or when the two largest read alike. */

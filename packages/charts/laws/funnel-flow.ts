@@ -148,9 +148,11 @@ export function lowestDrop(steps: readonly FunnelStep<Value>[], writes: Writes):
 	// than any positive continuation, even one whose quotient underflows.
 	const complete = rates.find(({ i }) => whole[i] === 0);
 	if (complete !== undefined) return complete.i;
-	// All candidates now have positive counts. Those rounding below a tenth read alike.
+	// All candidates now have positive counts, so a rate too small for a float is above nothing
+	// and reads as one. Those written alike read alike.
+	const read = (rate: number) => percentRead(rate === 0 ? Number.MIN_VALUE : rate);
 	const least = Math.min(...rates.map((r) => r.rate));
-	const lows = rates.filter((r) => percentRead(r.rate) === percentRead(least));
+	const lows = rates.filter((r) => read(r.rate) === read(least));
 	return lows.length === 1 ? (lows[0]?.i ?? null) : null;
 }
 

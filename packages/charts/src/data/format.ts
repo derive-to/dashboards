@@ -91,13 +91,19 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 /** Writes a share of a whole as a percent. A chart makes one and hands it to all that say a share. */
 export type Percent = (share: number) => string;
 
+/** The least share written as a number: a hundredth of a percent. */
+const LEAST_SHARE = 1e-4;
+
 /**
  * How a share of a whole is written wherever a chart says one (a step's share of the first, a
  * bin's share of all values, a change): a percent in full, as every percent is written (67%,
- * 4.5%, 0.06%).
+ * 4.5%, 0.06%). A share above zero under a hundredth of a percent is written as under that
+ * ("<0.01%"): never as none, and never by its power of ten, which a reader of shares does not read.
  */
 export function percentText(locale?: string): Percent {
-	return measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
+	const write = measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
+	const under = `<${write(LEAST_SHARE)}`;
+	return (share) => (share > 0 && share < LEAST_SHARE ? under : write(share));
 }
 
 /**

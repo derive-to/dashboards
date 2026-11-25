@@ -53,7 +53,7 @@ import { paintsOff } from "./scene-reads";
  * Other, or named as not drawn; only the smallest parts fold, and no two named parts share a
  * colour; each label's share is its part's share of the parts drawn; every leader runs from its
  * label to its own segment, crosses no other and no text; a pointer finds every segment; the
- * reader's table carries every part given; and the summary names every part with no value.
+ * reader's table carries every part given; and the summary names the parts with no value.
  */
 const part = fc
 	.record({
@@ -301,7 +301,7 @@ describe("a parts chart", () => {
 		);
 	});
 
-	it("names in its summary every part given with no value, in the order given, and that the shares leave them out", () => {
+	it("names in its summary the parts given with no value, the first few in the order given and the rest counted, and that the shares leave them out", () => {
 		fc.assert(
 			fc.property(charts, (given) => {
 				const said = missingSaid(given);

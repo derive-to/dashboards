@@ -974,7 +974,7 @@ values a step, in the query's order: three counts of one source read "Started", 
 offer", "Saved". The steps are the values read in the first one's unit: an amount beside counts
 is named under the chart, not drawn as a step. A query grouped by one field makes each group a
 step, in the answer's order (so order the query), by its first value. A negative or rising step switches the tile to bars in step order. This preserves values such as refunds and avoids describing an increase in separate counts as a continuation rate. A share that is not nothing is never written as nothing: three of a
-million read "0.0003%", by its own figures as every number is.
+million read "<0.01%", as every share under a hundredth of a percent is.
 
 A chart over time takes a query with a time grain; the bucket is the x axis and a second field
 splits the series:
@@ -1090,7 +1090,11 @@ by `flowChart` (bars joined by ribbons); and every point of a spread as its own 
 values are close and in a row per group, by `swarmChart`. Each says what it left out and why,
 and, given no rows or no value to draw, says why where it would be. In the parts chart, the
 treemap and the stack, a missing value has no mark and is named; shares and totals are of the
-values given, and the chart says so. Two parts of one whole with one key are refused (a part
+values given, and the chart says so. A share is worked out from the digits a reader reads,
+added and divided exactly ($4.02 of $10.72 is 38%, as 9 of 24 is), and one under a hundredth of a
+percent reads "<0.01%"; a total of decimal text is added exactly. The Other a chart makes has one
+key however many parts it holds, and a summary names the first four of a long list and counts
+the rest. Two parts of one whole with one key are refused (a part
 given no key is known by its label). Their data, one example each:
 
 ```tsx

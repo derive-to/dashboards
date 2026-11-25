@@ -1,3 +1,4 @@
+import { exactText } from "../data/digits";
 import type { Env } from "../data/types";
 import { SWATCH, SWATCH_CORNER } from "../marks/legend";
 import { groupsLine, moreLine } from "../marks/more";
@@ -92,7 +93,7 @@ export function totalNodes(at: PartsAt): SceneNode[] {
 	const { total: place } = at.layout;
 	const { total } = at.whole;
 	if (place === undefined || total === null) return [];
-	const text = at.words.total(at.measure.text(total));
+	const text = at.words.total(exactText(total.value, total.digits, at.measure));
 	return [
 		{
 			kind: "text",

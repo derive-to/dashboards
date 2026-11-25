@@ -1,9 +1,10 @@
+import { exactText, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
 import { keyOf, pairKey } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, noShare, noValue, shownOf, summary } from "../describe";
+import { counted, firstFew, noShare, noValue, shownOf, summary } from "../describe";
 import type { HoverColumn, HoverItem, HoverStop, UnseenRow } from "../scene/types";
 import { type Part, type Parted, type TreemapRow, textOf } from "./treemap-data";
 import type { Cell } from "./treemap-layout";
@@ -12,15 +13,13 @@ import { colorOf, type TreemapAt } from "./treemap-marks";
 // What a treemap says: the summary for a reader who cannot see it, what a pointer finds on a
 // cell, and the table a screen reader reads, whose rows are the cells and then the rows with no
 // cell, each with why. The words it draws are the shared table's (`Words`). The summary speaks of
-// every row, drawn or not: the largest part and its share, how few of the largest make up half
-// the whole, what Other holds, and every row with no area, by why it has none. A share is of the
-// parts with a value: with a row that has none, the summary and the table say so.
+// every row, drawn or not: the largest part and its share (with no one largest, the parts
+// themselves), how few of the largest make up half the whole, what Other holds, and every row
+// with no area, by why it has none. A share is of the parts with a value: with a row that has
+// none, the summary and the table say so.
 
 /** The most parts Other's tooltip names one by one; the rest are counted, with their sum. */
 const HELD = 8;
-
-/** The most names a sentence of the summary lists one by one; the rest are counted. */
-const LISTED = 4;
 
 /** The columns a table of a treemap's stops has: each cell's value and its share, under its name. */
 export const columnsOf = (measure: Measure, share: string): HoverColumn[] => [
@@ -117,68 +116,92 @@ export type Wording = { measure: Measure; percent: Percent };
 export type Folded = Parted & {
 	folded: readonly Part[];
 	small: readonly Part[];
-	/** The name of the Other cell: the host's own Other's, else the chart's own word. */
-	otherLabel: string;
+	/** The Other cell: its name (the host's own Other's, else the chart's own word), its value as written and its share. */
+	other: Pick<Cell, "label" | "text" | "share"> | undefined;
 };
 
-/** Some names in a list: the first few one by one, then how many more. */
-function listed(names: readonly string[]): string {
-	const more = names.length - LISTED;
-	const first = names.slice(0, LISTED).join(", ");
-	return more > 0 ? `${first} and ${String(more)} more` : first;
-}
+/** A row by its name. */
+const labelOf = (row: TreemapRow) => row.label;
 
-/** "Largest: Too expensive, 1,240, 31%": the largest part as written, of two or more. */
+/** "Too expensive, 1,240, 31%": a part as the summary says it. */
+const partSaid = (part: Part, at: Wording) =>
+	`${part.label}, ${textOf(part, part.value, at.measure)}, ${at.percent(part.share)}`;
+
+/**
+ * "Largest: Too expensive, 1,240, 31%": the largest part as written, of two or more. With no
+ * one largest (one part, or two largest that read alike), the parts as written, largest first:
+ * the first few, the rest counted.
+ */
 function largestOf(parts: readonly Part[], at: Wording): string | undefined {
+	if (parts.length === 0) return undefined;
 	const top = topAsWritten(parts, (part) => part.value, at.measure.text);
-	if (top === undefined) return undefined;
-	return `Largest: ${top.label}, ${textOf(top, top.value, at.measure)}, ${at.percent(top.share)}`;
+	if (top === undefined) return `Parts: ${firstFew(parts, (part) => partSaid(part, at))}`;
+	return `Largest: ${partSaid(top, at)}`;
 }
 
 /**
  * "Largest 3 together: 72%": how few of the largest parts make up half the whole or more, said
  * of four parts or more when it takes two or more of them (one alone is said as the largest).
  */
-function halfOf(parts: readonly Part[], at: Wording): string | undefined {
+function halfOf(data: Folded, at: Wording): string | undefined {
+	const { parts } = data;
 	if (parts.length < 4) return undefined;
+	// Found on the shares as floats; the share written is the largest few's added up exactly.
 	let sum = 0;
 	const count = parts.findIndex((part) => {
 		sum += part.share;
 		return sum >= 0.5;
 	});
 	if (count < 1) return undefined;
-	return `Largest ${String(count + 1)} together: ${at.percent(sum)}`;
+	const together = data.share(readingOf(parts.slice(0, count + 1))) ?? sum;
+	return `Largest ${String(count + 1)} together: ${at.percent(together)}`;
+}
+
+/** Some parts added up: their value as written, and their share of the whole. */
+type Together = Pick<Cell, "text" | "share">;
+
+/** Some parts with no cell of their own, added up as a reader adds them. */
+function togetherOf(parts: readonly Part[], at: Wording & { data: Folded }): Together {
+	const sum = readingOf(parts);
+	return {
+		text: exactText(sum.value, sum.digits, at.measure),
+		share: at.data.share(sum) ?? addUp(parts, (part) => part.share),
+	};
 }
 
 /**
- * "Other: 16 parts, 1,240, 3.1%: Billing, Setup, Docs, Speed and 12 more": some parts with no
+ * "Other: 16 parts, 1,240, 3.1%: Billing, Setup, Docs, Speed, and 12 more": some parts with no
  * cell of their own, after the words for why (`opening`): how many, their sum, its share, and
  * their names. Nothing for none.
  */
-function withoutCells(opening: string, parts: readonly Part[], at: Wording): string | undefined {
+function withoutCells(
+	opening: string,
+	parts: readonly Part[],
+	at: Wording & { together: () => Together },
+): string | undefined {
 	if (parts.length === 0) return undefined;
-	const value = addUp(parts, (part) => part.value);
-	const share = addUp(parts, (part) => part.share);
-	const names = listed(parts.map((part) => part.label));
-	return `${opening}: ${counted(parts.length, "part")}, ${at.measure.text(value)}, ${at.percent(share)}: ${names}`;
+	const { text, share } = at.together();
+	const names = firstFew(parts, labelOf);
+	return `${opening}: ${counted(parts.length, "part")}, ${text}, ${at.percent(share)}: ${names}`;
 }
 
 /**
- * What the Other cell holds, by its own name ("Other: 16 parts, …", "Other +3: 4 parts, …"):
- * nothing when it is only the host's own Other, a cell like any other.
+ * What the Other cell holds, by its own name ("Other: 16 parts, …", "Other +3: 4 parts, …"),
+ * its value and share the cell's own: nothing when it is only the host's own Other, a cell like
+ * any other.
  */
 function otherSaid(data: Folded, at: Wording): string | undefined {
 	const [one] = data.folded;
+	const { other } = data;
+	if (other === undefined) return undefined;
 	if (data.folded.length === 1 && one !== undefined && data.hosted.includes(one)) return undefined;
-	return withoutCells(data.otherLabel, data.folded, at);
+	return withoutCells(other.label, data.folded, { ...at, together: () => other });
 }
 
 /** "Below zero, not drawn: Refunds −$40": a value below zero has no area, so is named with its value. */
 function belowOf(rows: readonly TreemapRow[], measure: Measure): string | undefined {
-	const named = rows.flatMap((row) =>
-		row.value === null ? [] : [`${row.label} ${textOf(row, row.value, measure)}`],
-	);
-	return named.length === 0 ? undefined : `Below zero, not drawn: ${listed(named)}`;
+	const said = (row: TreemapRow) => `${row.label} ${textOf(row, row.value ?? 0, measure)}`;
+	return rows.length === 0 ? undefined : `Below zero, not drawn: ${firstFew(rows, said)}`;
 }
 
 /**
@@ -206,11 +229,14 @@ export function describeTreemap(
 		return summary(opening, ["Its values do not add up to a whole, so no part is drawn"]);
 	return summary(opening, [
 		largestOf(parts, at),
-		halfOf(parts, at),
+		halfOf(data, at),
 		otherSaid(data, at),
-		withoutCells("Too small to draw", data.small, at),
+		withoutCells("Too small to draw", data.small, {
+			...at,
+			together: () => togetherOf(data.small, { ...at, data }),
+		}),
 		belowOf(data.below, at.measure),
-		zero.length === 0 ? undefined : `At zero, no area: ${listed(zero.map((row) => row.label))}`,
+		zero.length === 0 ? undefined : `At zero, no area: ${firstFew(zero, labelOf)}`,
 		noneOf(data),
 	]);
 }

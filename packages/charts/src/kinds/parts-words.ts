@@ -1,7 +1,8 @@
+import { exactText } from "../data/digits";
 import { topAsWritten } from "../data/format";
 import { keyOf, rankable } from "../data/rows";
 import type { AllWords } from "../data/words";
-import { counted, summary } from "../describe";
+import { counted, firstFew, summary } from "../describe";
 import type { HoverColumn, HoverStop, UnseenRow } from "../scene/types";
 import { type PartRow, partText, type Slice, sharesLeaveOut, type Whole } from "./parts-data";
 import type { Segment } from "./parts-layout";
@@ -19,11 +20,8 @@ const HELD = 6;
 /** What Other holds, by name and value, the first few and a count of the rest. */
 function heldOf(slice: Slice, at: Pick<Says, "measure" | "words">): string | undefined {
 	if (slice.holds.length === 0) return undefined;
-	const named = slice.holds
-		.slice(0, HELD)
-		.map((part) => `${part.label} ${partText(part, part.value ?? 0, at.measure)}`);
-	const rest = slice.holds.length - HELD;
-	return [...named, ...(rest > 0 ? [at.words.more(rest)] : [])].join(", ");
+	const named = (part: PartRow) => `${part.label} ${partText(part, part.value ?? 0, at.measure)}`;
+	return firstFew(slice.holds, named, { most: HELD, more: at.words.more });
 }
 
 /**
@@ -90,6 +88,9 @@ export type Wording = Says & {
 	adds: boolean;
 };
 
+/** A part by its name. */
+const labelOf = (part: PartRow) => part.label;
+
 /** "Discount, 1,240, 46%": a slice as the summary says it. */
 const sliceSaid = (slice: Slice) => `${slice.label}, ${slice.text}, ${slice.percent}`;
 
@@ -105,19 +106,17 @@ const splitOf = (whole: Whole) =>
 		? undefined
 		: `Parts: ${whole.slices.map((slice) => sliceSaid(slice)).join("; ")}`;
 
-/** What Other holds: "Other holds 4 parts: A, B, C, D". */
+/** What Other holds: "Other holds 16 parts: A, B, C, D, and 12 more". */
 const foldedOf = (whole: Whole) =>
 	whole.folded.length === 0
 		? undefined
-		: `Other holds ${counted(whole.folded.length, "part")}: ${whole.folded.map((p) => p.label).join(", ")}`;
+		: `Other holds ${counted(whole.folded.length, "part")}: ${firstFew(whole.folded, labelOf)}`;
 
 /** The parts below zero, which have no length in a whole and are not drawn. */
 function belowOf(whole: Whole, at: Wording): string | undefined {
 	const below = whole.unseen.filter((u) => u.why === "below").map((u) => u.part);
 	const said = (part: PartRow) => `${part.label}, ${partText(part, part.value ?? 0, at.measure)}`;
-	return below.length === 0
-		? undefined
-		: `Below zero, not drawn: ${below.map((part) => said(part)).join("; ")}`;
+	return below.length === 0 ? undefined : `Below zero, not drawn: ${firstFew(below, said)}`;
 }
 
 /**
@@ -125,22 +124,22 @@ function belowOf(whole: Whole, at: Wording): string | undefined {
  * the shares, which are of the parts with a value, are said to leave it out.
  */
 function missingOf(whole: Whole): string | undefined {
-	const none = whole.unseen.filter((u) => u.why === "none").map((u) => u.part.label);
+	const none = whole.unseen.filter((u) => u.why === "none").map((u) => u.part);
 	const said = sharesLeaveOut(whole) ? "No value, not in the shares" : "No value";
-	return none.length === 0 ? undefined : `${said}: ${none.join(", ")}`;
+	return none.length === 0 ? undefined : `${said}: ${firstFew(none, labelOf)}`;
 }
 
 /** The parts of zero, which have no length. */
 function zeroOf(whole: Whole): string | undefined {
-	const zero = whole.unseen.filter((u) => u.why === "zero").map((u) => u.part.label);
-	return zero.length === 0 ? undefined : `Zero: ${zero.join(", ")}`;
+	const zero = whole.unseen.filter((u) => u.why === "zero").map((u) => u.part);
+	return zero.length === 0 ? undefined : `Zero: ${firstFew(zero, labelOf)}`;
 }
 
 /** The total, when every part given has a value of zero or more. */
 const totalOf = (whole: Whole, at: Wording) =>
 	whole.total === null || !whole.complete || whole.slices.length === 0
 		? undefined
-		: `Total: ${at.measure.text(whole.total)}`;
+		: `Total: ${exactText(whole.total.value, whole.total.digits, at.measure)}`;
 
 /**
  * The chart in words: what it is of and how many parts, the total, the largest part, every

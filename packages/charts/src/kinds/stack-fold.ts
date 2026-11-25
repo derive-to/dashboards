@@ -1,4 +1,4 @@
-import { isOther, keyOf, otherLast, pairKey } from "../data/rows";
+import { isOther, keyOf, OTHER_KEY, otherLast } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Toned } from "../data/types";
 import type { AllWords } from "../data/words";
@@ -34,7 +34,11 @@ function sizeOf(data: StackData, part: number, adds: boolean): number {
  * into an Other of its own would only rename it, so the next smallest goes with it.
  */
 function pastOf(data: StackData, own: readonly number[], at: { adds: boolean; others: number }) {
-	const bySize = own.toSorted((a, b) => sizeOf(data, b, at.adds) - sizeOf(data, a, at.adds));
+	// Each part's size is worked out once, not once a comparison.
+	const bySize = own
+		.map((p) => ({ p, size: sizeOf(data, p, at.adds) }))
+		.toSorted((a, b) => b.size - a.size)
+		.map((one) => one.p);
 	const past = new Set(bySize.slice(PALETTE));
 	if (at.adds && past.size === 1 && at.others === 0) {
 		const next = bySize.findLast((p) => !past.has(p));
@@ -58,17 +62,19 @@ const columnOf = (part: StackPart, i: number): Column => ({
 	holds: [],
 });
 
-/** Other's column: the host's first Other with the parts folded into it, named for how many it holds. */
+/**
+ * Other's column: the host's first Other with the parts folded into it, named for how many it
+ * holds. Its key is the host's Other's, else the one key of an Other the chart makes, so it does
+ * not grow with what it holds: `scene.left` lists every part it holds.
+ */
 function otherOf(
 	parts: readonly StackPart[],
-	from: readonly number[],
-	folded: readonly number[],
+	at: { from: readonly number[]; host: number | undefined; folded: readonly number[] },
 	words: AllWords,
 ): Column {
-	const host = from.find((p) => !folded.includes(p));
 	// The host's first Other names it; with none, it is named for how many it holds.
-	const first = host === undefined ? undefined : parts[host];
-	const holds = folded.flatMap((p) => parts[p] ?? []);
+	const first = at.host === undefined ? undefined : parts[at.host];
+	const holds = at.folded.flatMap((p) => parts[p] ?? []);
 	const label =
 		first === undefined
 			? words.holds(holds.length)
@@ -76,14 +82,11 @@ function otherOf(
 				? first.label
 				: words.otherPlus(first.label, holds.length);
 	return {
-		key:
-			first === undefined
-				? pairKey(words.other, holds.map((p) => keyOf(p)).join(","))
-				: keyOf(first),
+		key: first === undefined ? OTHER_KEY : keyOf(first),
 		label,
 		tint: { other: true, ...(first?.color === undefined ? {} : { color: first.color }) },
 		other: true,
-		from,
+		from: at.from,
 		holds,
 	};
 }
@@ -95,17 +98,16 @@ export function columnsOf(
 ): { columns: Column[]; folded: number[]; dropped: number[] } {
 	const { parts } = data;
 	const all = parts.map((_p, i) => i);
-	const others = all.filter((p) => isOther(parts[p] ?? { label: "" }, rule.words.other));
-	const own = all.filter((p) => !others.includes(p));
+	const others = parts.flatMap((part, p) => (isOther(part, rule.words.other) ? [p] : []));
+	const hosted = new Set(others);
+	const own = all.filter((p) => !hosted.has(p));
 	const past = pastOf(data, own, { adds: rule.adds, others: others.length });
 	if (!rule.adds) {
-		const kept = all.filter((p) => !past.has(p));
 		const columns = otherLast(
-			kept.flatMap((p) => {
-				const part = parts[p];
-				if (part === undefined) return [];
+			parts.flatMap((part, p) => {
+				if (past.has(p)) return [];
 				const column = columnOf(part, p);
-				return others.includes(p)
+				return hosted.has(p)
 					? [{ ...column, other: true, tint: { ...column.tint, other: true } }]
 					: [column];
 			}),
@@ -121,7 +123,9 @@ export function columnsOf(
 		});
 	// A host's Others past the first fold into it, as the smallest parts do.
 	const into = [...others, ...folded].toSorted((a, b) => a - b);
-	const held = into.filter((p) => p !== others[0]);
-	const other = into.length === 0 ? [] : [otherOf(parts, into, held, rule.words)];
+	const [host] = others;
+	const held = into.filter((p) => p !== host);
+	const other =
+		into.length === 0 ? [] : [otherOf(parts, { from: into, host, folded: held }, rule.words)];
 	return { columns: [...plain, ...other], folded: held, dropped: [] };
 }

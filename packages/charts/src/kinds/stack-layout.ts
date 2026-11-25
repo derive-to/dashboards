@@ -1,3 +1,4 @@
+import { exactText, type Reading } from "../data/digits";
 import { shareMeasure } from "../data/shares";
 import type { Env, Header, Measure, Reads } from "../data/types";
 import { tickTexts, X_ROOM } from "../marks/axes";
@@ -54,7 +55,7 @@ export type StackLayout = {
 	/** The axis along the foot, when the bars are not read by their totals. */
 	axis: ValueAxis | undefined;
 	/** How a total is written past its bar's end; none when the totals are not written. */
-	write: ((total: number) => string) | undefined;
+	write: ((total: Reading) => string) | undefined;
 	kept: Slotted<Bar>[];
 	/** The slot of the line that counts the rows left out, and its middle's height. */
 	moreSlot: number;
@@ -140,8 +141,11 @@ function totalsOf(split: Split, frame: RowFrame, rule: StackRule) {
 	// Only the rows there is room for are drawn, so only their totals ask for room past the bars.
 	const drawn = keptRows(split.bars, frame.shown, () => false);
 	const totals = drawn.flatMap((bar) => (bar.total === null ? [] : [bar.total]));
-	const writes =
-		rule.arrange === "stacked" && totals.length > 0 ? [rule.measure.text, rule.measure.tick] : [];
+	// In full with every digit a total has; short, by its number.
+	const { measure } = rule;
+	const full = (total: Reading) => exactText(total.value, total.digits, measure);
+	const short = (total: Reading) => measure.tick(total.value);
+	const writes = rule.arrange === "stacked" && totals.length > 0 ? [full, short] : [];
 	return writes
 		.map((write) => ({
 			write,

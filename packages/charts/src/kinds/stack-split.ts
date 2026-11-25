@@ -1,15 +1,10 @@
-import { finiteOrNone } from "../data/clean";
+import { digitsSum, exactText, type Reading, readingOf } from "../data/digits";
+import { most } from "../data/range";
 import { keyOf, pairKey, ranked } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Measure, Value } from "../data/types";
 import type { AllWords } from "../data/words";
-import {
-	type StackData,
-	type StackPart,
-	type StackRow,
-	type StackSort,
-	valueText,
-} from "./stack-data";
+import { type Grid, type StackPart, type StackRow, type StackSort, valueText } from "./stack-data";
 import { type Column, columnsOf } from "./stack-fold";
 
 export type { Column } from "./stack-fold";
@@ -22,8 +17,9 @@ export type { Column } from "./stack-fold";
 /**
  * A row's value for a column, and how it is written: worked out only when read (a pointer's
  * stop, the summary's highest), so a stack of many rows writes the values of the rows it draws.
+ * Its digits are as a reader reads it (`Reading`): Other's, its parts' added up.
  */
-export type Cell = { column: Column; value: Value; written: () => string };
+export type Cell = Omit<Reading, "value"> & { column: Column; value: Value; written: () => string };
 
 /** A value given that has no mark, by why: missing, or below zero in a whole. Named "Row · Part". */
 type Unseen = { key: string; label: string; why: "none" | "below"; text: string };
@@ -35,8 +31,11 @@ export type Bar = StackRow & {
 	cells: readonly Cell[];
 	/** What its values above zero add up to: its stacked bar's length. */
 	length: number;
-	/** Its total, when it has every value (and in a stack none below zero): else no total is known. */
-	total: Value;
+	/**
+	 * Its total, when it has every value (and in a stack none below zero), with its digits added
+	 * exactly when each came as decimal text: else no total is known.
+	 */
+	total: Reading | null;
 	/** What it is ranked by: its length for a measure that adds up, its largest value for one that does not. */
 	rank: Value;
 	unseen: readonly Unseen[];
@@ -65,25 +64,31 @@ export type SplitRule = {
 };
 
 /** A row's value for a column: a part's own, or the values Other holds added up (in a stack, those of zero or more). */
-function cellOf(data: StackData, at: { row: number; column: Column; rule: SplitRule }): Cell {
+function cellOf(data: Grid, at: { row: number; column: Column; rule: SplitRule }): Cell {
 	const { row, column } = at;
-	const given = column.from.map((p) => data.values[row]?.[p] ?? null);
+	const given = column.from.map((p) => ({
+		value: data.values[row]?.[p] ?? null,
+		digits: data.digits[row]?.[p],
+	}));
 	const [only] = column.from;
 	if (column.from.length === 1 && only !== undefined) {
-		const value = given[0] ?? null;
+		const value = data.values[row]?.[only] ?? null;
 		const written = () =>
 			value === null ? "" : valueText(data, { row, part: only, value }, at.rule.measure);
-		return { column, value, written };
+		return { column, value, digits: data.digits[row]?.[only], written };
 	}
 	// In a stack, a value below zero has no length and is named apart; side by side, Other is
 	// what its parts come to, losses and all.
-	const kept = given.filter((v): v is number => v !== null && (v >= 0 || !at.rule.stacks));
-	const value = kept.length === 0 ? null : addUp(kept);
-	return { column, value, written: () => (value === null ? "" : at.rule.measure.text(value)) };
+	const kept = given.flatMap((one) =>
+		one.value !== null && (one.value >= 0 || !at.rule.stacks) ? [{ ...one, value: one.value }] : [],
+	);
+	if (kept.length === 0) return { column, value: null, written: () => "" };
+	const sum = readingOf(kept);
+	return { column, ...sum, written: () => exactText(sum.value, sum.digits, at.rule.measure) };
 }
 
 /** The values a row was given that have no mark, by why, named by row and part. */
-function unseenOf(data: StackData, at: { row: number; parts: readonly number[]; rule: SplitRule }) {
+function unseenOf(data: Grid, at: { row: number; parts: readonly number[]; rule: SplitRule }) {
 	const { row, rule } = at;
 	const given = data.rows[row] ?? { label: "" };
 	return at.parts.flatMap((p): Unseen[] => {
@@ -101,9 +106,20 @@ function unseenOf(data: StackData, at: { row: number; parts: readonly number[]; 
 	});
 }
 
+/**
+ * A row's total, when it has every value (and in a stack none below zero): its values added up,
+ * with their digits added exactly when each came as decimal text; none when it is too large for
+ * a number and has no digits to write it by.
+ */
+function totalOf(data: Grid, row: number, drawn: readonly number[]): Reading | null {
+	const value = addUp(drawn, (p) => data.values[row]?.[p] ?? 0);
+	const digits = digitsSum(drawn.map((p) => data.digits[row]?.[p]));
+	return Number.isFinite(value) || digits !== undefined ? { value, digits } : null;
+}
+
 /** A row as drawn. */
 function barOf(
-	data: StackData,
+	data: Grid,
 	row: number,
 	at: { columns: readonly Column[]; drawn: readonly number[]; rule: SplitRule & { adds: boolean } },
 ): Bar {
@@ -120,20 +136,20 @@ function barOf(
 			: null
 		: values.length === 0
 			? null
-			: Math.max(...values);
+			: most(values);
 	return {
 		...(data.rows[row] ?? { label: "" }),
 		index: row,
 		cells,
 		length,
-		total: complete ? finiteOrNone(addUp(whole, (v) => v ?? 0)) : null,
+		total: complete ? totalOf(data, row, at.drawn) : null,
 		rank,
 		unseen,
 	};
 }
 
 /** The stack worked out: its columns, its rows in drawing order, and what was folded or left out. */
-export function splitOf(data: StackData, rule: SplitRule): Split {
+export function splitOf(data: Grid, rule: SplitRule): Split {
 	const adds = rule.measure.additive !== false;
 	const { columns, folded, dropped } = columnsOf(data, { ...rule, adds });
 	const drawn = data.parts.map((_p, i) => i).filter((p) => !dropped.includes(p));

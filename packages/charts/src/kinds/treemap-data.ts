@@ -1,7 +1,7 @@
-import { drawable, writtenOf } from "../data/clean";
+import { digitsOf, drawable, writtenOf } from "../data/clean";
 import { said } from "../data/format";
 import { isOther, type Named, ranked, refuseTwins } from "../data/rows";
-import { shareOf } from "../data/shares";
+import { type Share, shareOf } from "../data/shares";
 import type { Measure, Toned, Value, ValueIn } from "../data/types";
 
 // A treemap's rows before any of them is drawn: what a row is, cleaned, and sorted by what can
@@ -19,8 +19,12 @@ export type TreemapRow<V extends ValueIn = Value> = Named &
 		text?: string;
 	};
 
+/** A row as the chart reads it: cleaned, with the decimal text its value came as, when it did. */
+export type Row = TreemapRow & { digits?: string | undefined };
+
 /** A row with a value above zero, and its share of the whole. */
-export type Part = TreemapRow<number> & {
+export type Part = Row & {
+	value: number;
 	/** Its value as a share of every part's together, from 0 to 1. */
 	share: number;
 	/** Its place among the rows given. */
@@ -30,15 +34,17 @@ export type Part = TreemapRow<number> & {
 /** The rows, sorted by what can be drawn of each. */
 export type Parted = {
 	/** Every row, cleaned, in the order given. */
-	rows: readonly TreemapRow[];
+	rows: readonly Row[];
+	/** A part's share of the whole, or of several added up (`readingOf`). */
+	share: Share;
 	/** The rows above zero that are not Other, largest first; ties keep the order given. */
 	parts: readonly Part[];
 	/** The rows above zero that are the host's own Other, in the order given: only Other holds them. */
 	hosted: readonly Part[];
 	/** The rows at zero, below zero, and with no value, each in the order given. */
-	zero: readonly TreemapRow[];
-	below: readonly TreemapRow[];
-	none: readonly TreemapRow[];
+	zero: readonly Row[];
+	below: readonly Row[];
+	none: readonly Row[];
 };
 
 /** How a row's value is written: the host's own text for it, else the measure's. */
@@ -50,12 +56,18 @@ export const textOf = (row: TreemapRow, value: number, measure: Measure) =>
  * as decimal text is written with every digit. Two rows of one key are refused: a part is found
  * by its key (its cell, its stop, a host's `onSelect`), so a key names one part.
  */
-export function cleaned(rows: readonly TreemapRow<ValueIn>[], measure: Measure): TreemapRow[] {
+export function cleaned(rows: readonly TreemapRow<ValueIn>[], measure: Measure): Row[] {
 	refuseTwins(rows, { list: "rows", one: "part" });
 	return rows.map((row, i) => {
 		const value = drawable(row.value, "rows[#].value", i);
 		const text = row.text ?? writtenOf(row.value, measure);
-		return { ...row, value, ...(text === undefined ? {} : { text }) };
+		const digits = digitsOf(row.value);
+		return {
+			...row,
+			value,
+			...(text === undefined ? {} : { text }),
+			...(digits === undefined ? {} : { digits }),
+		};
 	});
 }
 
@@ -64,21 +76,22 @@ export function cleaned(rows: readonly TreemapRow<ValueIn>[], measure: Measure):
  * Others (by its flag, else by its name, `isOther`), and the rest. `other` is the host's word
  * for Other.
  */
-export function partedOf(rows: readonly TreemapRow[], other: string): Parted {
+export function partedOf(rows: readonly Row[], other: string): Parted {
 	const valued = rows.flatMap((row, at) =>
 		row.value === null ? [] : [{ ...row, value: row.value, at }],
 	);
 	const above = valued.filter((row) => row.value > 0);
-	const share = shareOf(above.map((row) => row.value));
+	const share = shareOf(above);
 	// Every part is above zero, so the parts have a whole and each a share.
 	const shared = (list: typeof above) =>
 		list.flatMap((row) => {
-			const part = share(row.value);
+			const part = share(row);
 			return part === null ? [] : [{ ...row, share: part }];
 		});
 	const own = above.filter((row) => !isOther(row, other));
 	return {
 		rows,
+		share,
 		parts: shared(ranked(own, { value: (row) => row.value, given: false })),
 		hosted: shared(above.filter((row) => isOther(row, other))),
 		zero: rows.filter((row) => row.value === 0),

@@ -1,12 +1,13 @@
-import { finiteOrNone } from "../data/clean";
+import { digitsSum, exactText, type Reading, readingOf } from "../data/digits";
 import type { Percent } from "../data/format";
-import { isOther, keyOf, pairKey, ranked } from "../data/rows";
-import { shareOf } from "../data/shares";
+import { isOther, keyOf, OTHER_KEY, ranked } from "../data/rows";
+import { type Share, shareOf } from "../data/shares";
 import { addUp } from "../data/sum";
 import type { Measure, Value } from "../data/types";
 import type { AllWords } from "../data/words";
 import { PALETTE } from "../theme";
 import {
+	type Part,
 	type PartRow,
 	type PartSort,
 	partText,
@@ -30,8 +31,8 @@ function unseenOf(value: Value): Unseen | undefined {
 /** What folding is decided by: the least share a pointer can find, and the order of the parts. */
 export type Fold = { least: number; sort: PartSort | undefined; words: AllWords };
 
-/** A part with its value, which is above zero. */
-type Valued = { part: PartRow; value: number };
+/** A part with its value, which is above zero, read as a reader reads it. */
+type Valued = Reading & { part: Part };
 
 /**
  * The parts to fold into Other: those past the palette's colours (the smallest go), and those
@@ -41,13 +42,13 @@ type Valued = { part: PartRow; value: number };
  */
 function foldedOf(
 	own: readonly Valued[],
-	at: Fold & { share: (value: number) => number | null; others: number },
+	at: Fold & { share: Share; others: number },
 ): Set<PartRow> {
 	const bySize = own.toSorted((a, b) => b.value - a.value);
 	const past = new Set(bySize.slice(PALETTE).map((v) => v.part));
 	const thin = own
 		.filter((v) => {
-			const share = at.share(v.value);
+			const share = at.share(v);
 			return share !== null && share < at.least;
 		})
 		.map((v) => v.part);
@@ -65,6 +66,7 @@ const sliceOf = (one: Valued, measure: Measure): Omit<Slice, "share" | "percent"
 	key: keyOf(one.part),
 	label: one.part.label,
 	value: one.value,
+	digits: one.digits,
 	text: partText(one.part, one.value, measure),
 	other: false,
 	holds: [],
@@ -76,15 +78,16 @@ const sliceOf = (one: Valued, measure: Measure): Omit<Slice, "share" | "percent"
 
 /**
  * Other's segment: the host's first Other with the parts folded into it (a host's second Other
- * among them), as one. Its name says how many it holds; its key is the host's Other's, else one
- * made from what it holds, so it is never a part's own key.
+ * among them), as one, its value theirs added up. Its name says how many it holds; its key is
+ * the host's Other's, else the one key of an Other the chart makes, so it is never a part's own
+ * and does not grow with what it holds.
  */
 function otherOf(
 	first: Valued | undefined,
 	folded: readonly Valued[],
 	at: Fold & { measure: Measure },
 ): Omit<Slice, "share" | "percent"> {
-	const value = addUp([...(first === undefined ? [] : [first]), ...folded], (v) => v.value);
+	const sum = readingOf([...(first === undefined ? [] : [first]), ...folded]);
 	const label =
 		first === undefined
 			? at.words.holds(folded.length)
@@ -93,13 +96,14 @@ function otherOf(
 				: at.words.otherPlus(first.part.label, folded.length);
 	const plain = folded.length === 0 && first !== undefined;
 	return {
-		key:
-			first === undefined
-				? pairKey(at.words.other, folded.map((v) => keyOf(v.part)).join(","))
-				: keyOf(first.part),
+		key: first === undefined ? OTHER_KEY : keyOf(first.part),
 		label,
-		value,
-		text: plain ? partText(first.part, value, at.measure) : at.measure.text(value),
+		value: sum.value,
+		digits: sum.digits,
+		seen: sum.seen,
+		text: plain
+			? partText(first.part, sum.value, at.measure)
+			: exactText(sum.value, sum.digits, at.measure),
 		other: true,
 		holds: folded.map((v) => v.part),
 		tint: { other: true, ...(first?.part.color === undefined ? {} : { color: first.part.color }) },
@@ -107,13 +111,27 @@ function otherOf(
 }
 
 /**
+ * What the parts drawn add up to: with their digits added exactly when each came as decimal
+ * text, so the total says what its parts say; none when it is too large for a number and has
+ * no digits to write it by.
+ */
+function totalOf(valued: readonly Valued[]): Reading | null {
+	const total = {
+		value: addUp(valued, (v) => v.value),
+		digits: digitsSum(valued.map((v) => v.digits)),
+	};
+	return Number.isFinite(total.value) || total.digits !== undefined ? total : null;
+}
+
+/**
  * The whole as drawn from parts given in order: each part with a length is a segment, in the
  * order given or by value, the smallest folded into Other as `Fold` says, Other last; each
- * part with none is kept aside by why. Shares are of the parts drawn, worked out over the
- * largest so a total past what a number holds still parts them truly.
+ * part with none is kept aside by why. Shares are of the parts drawn, as a reader works them
+ * out from the digits they read (`shareOf`), so a total past what a number holds still parts
+ * them truly.
  */
 export function wholeOf(
-	parts: readonly PartRow[],
+	parts: readonly Part[],
 	at: Fold & { measure: Measure; percent: Percent },
 ): Whole {
 	const unseen = parts.flatMap((part) => {
@@ -121,9 +139,9 @@ export function wholeOf(
 		return why === undefined ? [] : [{ part, why }];
 	});
 	const valued = parts.flatMap((part) =>
-		part.value !== null && part.value > 0 ? [{ part, value: part.value }] : [],
+		part.value !== null && part.value > 0 ? [{ part, value: part.value, digits: part.digits }] : [],
 	);
-	const share = shareOf(valued.map((v) => v.value));
+	const share = shareOf(valued);
 	const given = valued.filter((v) => isOther(v.part, at.words.other));
 	const own = valued.filter((v) => !isOther(v.part, at.words.other));
 	const fold = foldedOf(own, { ...at, share, others: given.length });
@@ -139,7 +157,7 @@ export function wholeOf(
 	];
 	// Every segment is of parts above zero, so the parts have a whole and each a share.
 	const slices = raw.flatMap((s) => {
-		const part = share(s.value);
+		const part = share(s);
 		return part === null ? [] : [{ ...s, share: part, percent: at.percent(part) }];
 	});
 	return {
@@ -147,7 +165,7 @@ export function wholeOf(
 		slices,
 		unseen,
 		folded: folded.map((v) => v.part),
-		total: finiteOrNone(addUp(valued, (v) => v.value)),
+		total: totalOf(valued),
 		complete: unseen.every((u) => u.why === "zero"),
 	};
 }

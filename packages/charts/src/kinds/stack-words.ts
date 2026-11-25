@@ -1,15 +1,15 @@
+import { exactText, type Reading, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
 import { keyOf, rankable } from "../data/rows";
-import { shareOf } from "../data/shares";
-import { addUp } from "../data/sum";
+import { type Share, shareOf } from "../data/shares";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, noShare, noValue, summary } from "../describe";
+import { counted, firstFew, noShare, noValue, summary } from "../describe";
 import type { HoverItem, HoverStop, SceneNode } from "../scene/types";
 import { rowStop } from "./row-chart";
 import { colorOf, type StackAt } from "./stack-marks";
 import { placesOf } from "./stack-places";
-import type { Bar, Split } from "./stack-split";
+import type { Bar, Cell, Split } from "./stack-split";
 
 // What a stack says: the summary for a reader who cannot see it, and what a pointer finds on a
 // row: each part's value and its share of the row, the pointer finding the segment it is on. A
@@ -30,10 +30,10 @@ export type Wording = {
  * segment. In a row with a value missing (`partial`), the share says it is of the values given.
  */
 function itemOf(
-	cell: Bar["cells"][number],
+	cell: Cell,
 	at: StackAt & {
 		percent: (share: number) => string;
-		share: (value: number) => number | null;
+		share: Share;
 		place?: HoverItem["bounds"];
 		y: number;
 	},
@@ -41,7 +41,7 @@ function itemOf(
 	const value = cell.value ?? 0;
 	const { place } = at;
 	const below = at.arrange !== "grouped" && value < 0;
-	const share = at.measure.additive === false || value < 0 ? null : at.share(value);
+	const share = at.measure.additive === false || value < 0 ? null : at.share({ ...cell, value });
 	return {
 		key: cell.column.key,
 		label: cell.column.label,
@@ -54,9 +54,11 @@ function itemOf(
 	};
 }
 
-/** A row's values above zero: what its shares are of. */
-const aboveZero = (bar: Bar) =>
-	bar.cells.flatMap((cell) => (cell.value !== null && cell.value > 0 ? [cell.value] : []));
+/** A row's values above zero, as a reader reads them: what its shares are of. */
+const aboveZero = (bar: Bar): Reading[] =>
+	bar.cells.flatMap((cell) =>
+		cell.value !== null && cell.value > 0 ? [{ ...cell, value: cell.value }] : [],
+	);
 
 /** What a pointer finds on a row: every part with a value, at its segment; the row's total beside its name. */
 export function stopOf(
@@ -87,7 +89,11 @@ export function stopOf(
 		nodes: at.nodes,
 		env: at.env,
 	});
-	return bar.total === null ? stop : { ...stop, note: at.words.total(at.measure.text(bar.total)) };
+	if (bar.total === null) return stop;
+	return {
+		...stop,
+		note: at.words.total(exactText(bar.total.value, bar.total.digits, at.measure)),
+	};
 }
 
 /** How the summary opens: what it is, of what, and how many rows by how many parts. */
@@ -107,10 +113,9 @@ function largestRow(split: Split, at: Wording): string | undefined {
 	const totals = rankable(split.bars).flatMap((bar) =>
 		bar.total === null ? [] : [{ bar, total: bar.total }],
 	);
-	const top = topAsWritten(totals, (one) => one.total, at.measure.text);
-	return top === undefined
-		? undefined
-		: `Largest row: ${top.bar.label}, ${at.measure.text(top.total)}`;
+	const top = topAsWritten(totals, (one) => one.total.value, at.measure.text);
+	if (top === undefined) return undefined;
+	return `Largest row: ${top.bar.label}, ${exactText(top.total.value, top.total.digits, at.measure)}`;
 }
 
 /**
@@ -119,12 +124,14 @@ function largestRow(split: Split, at: Wording): string | undefined {
  * for any part when the parts add up to nothing.
  */
 function partsOf(split: Split, at: Wording) {
-	const sums = split.columns.map((column) => {
-		const values = split.bars.flatMap((bar) => {
-			const value = bar.cells.find((c) => c.column === column)?.value ?? null;
-			return value === null || value < 0 ? [] : [value];
+	const sums = split.columns.map((column, c) => {
+		const values = split.bars.flatMap((bar): Reading[] => {
+			const cell = bar.cells[c];
+			return cell === undefined || cell.value === null || cell.value < 0
+				? []
+				: [{ ...cell, value: cell.value }];
 		});
-		return { column, sum: addUp(values), valued: values.length > 0 };
+		return { column, sum: readingOf(values), valued: values.length > 0 };
 	});
 	const share = shareOf(sums.map((one) => one.sum));
 	return sums.flatMap((one) => {
@@ -138,7 +145,7 @@ function splitSaid(split: Split, at: Wording): (string | undefined)[] {
 	const parts = partsOf(split, at);
 	const top = topAsWritten(
 		rankable(parts.map((p) => ({ ...p, other: p.column.other }))),
-		(p) => p.sum,
+		(p) => p.sum.value,
 		at.measure.text,
 	);
 	return [
@@ -170,17 +177,17 @@ function asideOf(split: Split): (string | undefined)[] {
 	const shared = split.adds && split.bars.some((bar) => bar.length > 0);
 	const unseen = split.bars.flatMap((bar) => bar.unseen);
 	const below = unseen.filter((u) => u.why === "below");
-	const labels = (parts: readonly { label: string }[]) => parts.map((p) => p.label).join(", ");
+	const label = (part: { label: string }) => part.label;
 	return [
 		split.folded.length === 0
 			? undefined
-			: `Other holds ${counted(split.folded.length, "part")}: ${labels(split.folded)}`,
+			: `Other holds ${counted(split.folded.length, "part")}: ${firstFew(split.folded, label)}`,
 		split.dropped.length === 0
 			? undefined
-			: `Past the palette, not drawn: ${labels(split.dropped)}`,
+			: `Past the palette, not drawn: ${firstFew(split.dropped, label)}`,
 		below.length === 0
 			? undefined
-			: `Below zero, not drawn: ${below.map((u) => `${u.label}, ${u.text}`).join("; ")}`,
+			: `Below zero, not drawn: ${firstFew(below, (u) => `${u.label}, ${u.text}`)}`,
 		(shared ? noShare : noValue)(split.missing, "value"),
 	];
 }

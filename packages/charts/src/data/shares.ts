@@ -1,6 +1,8 @@
+import { decimalPlaces, parseExact } from "@derive-to/dashboards-core";
 import { finiteOrNone } from "./clean";
+import { isCount, type Reading, readDigits } from "./digits";
 import { measure } from "./format";
-import { exactShares } from "./ratio";
+import { nearest } from "./ratio";
 import { otherLast } from "./rows";
 import { addUp } from "./sum";
 import type { Reference, Series, Value } from "./types";
@@ -9,30 +11,82 @@ import type { Reference, Series, Value } from "./types";
 // an average on top of another is a height that means nothing, so a chart asked to stack them
 // draws them apart instead: columns side by side, and an area as lines.
 
+/** A part's share of one whole: none when there is no whole. */
+export type Share = (part: Reading) => number | null;
+
+/** A value's digits as whole units of its last place, and how many places that is; none for no number. */
+function unitsOf(one: Reading): { units: bigint; places: number } | undefined {
+	const read = readDigits(one);
+	if (read === undefined) return undefined;
+	const places = decimalPlaces(read);
+	const units = parseExact(read, places);
+	return units === undefined ? undefined : { units, places };
+}
+
+/** Digits read as whole units of their last place, as units of a finer place. */
+const unitsAt = (one: { units: bigint; places: number }, places: number) =>
+	one.units * 10n ** BigInt(places - one.places);
+
+/**
+ * Each part's share of a whole, from the digits each is read by, added and divided exactly. A
+ * part that is one of the whole's values is read once, with the whole.
+ */
+function exactShares(whole: readonly Reading[]): (part: Reading) => number {
+	const read = whole.map((one) => unitsOf(one));
+	// Not a spread: a long list would not fit on the stack.
+	const scale = read.reduce((most, one) => Math.max(most, one?.places ?? 0), 0);
+	const scaled = read.map((one) => (one === undefined ? undefined : unitsAt(one, scale)));
+	const units = scaled.filter((one) => one !== undefined);
+	if (units.length < whole.length) return () => Number.NaN;
+	const sum = units.reduce((all, one) => all + one, 0n);
+	const own = new Map(whole.map((one, i) => [one, scaled[i]]));
+	return (part) => {
+		const given = own.get(part);
+		if (given !== undefined) return nearest(given, sum);
+		const other = unitsOf(part);
+		if (other === undefined) return Number.NaN;
+		const finest = Math.max(other.places, scale);
+		return nearest(unitsAt(other, finest), sum * 10n ** BigInt(finest - scale));
+	};
+}
+
+/**
+ * Each part's share of a whole of counts whose sum a float holds exactly: divided as floats,
+ * so rounded once; a part that is not a count, exactly. None when the whole is not such.
+ */
+function countShares(whole: readonly Reading[]): ((part: Reading) => number) | undefined {
+	if (!whole.every((one) => isCount(one))) return undefined;
+	const sum = addUp(whole, (one) => one.value);
+	if (!Number.isSafeInteger(sum)) return undefined;
+	// A part that is not a count is worked out exactly, against the whole read once.
+	let exact: ((part: Reading) => number) | undefined;
+	return (part) => {
+		if (isCount(part)) return part.value / sum;
+		exact ??= exactShares(whole);
+		return exact(part);
+	};
+}
+
 /**
  * Shares of one whole, what some values add up to: a value's share is it over their sum, as a
- * reader works it out. Values whose sum is past what a number holds are added exactly in whole
- * numbers: two values near that limit are each a half, not each nothing of a sum past it. There is no whole, and so no share, when the values add up to nothing, or when one
- * is below zero or not a finite number: a whole with a negative part has no parts to speak of.
- * A share above zero too small for a number stays above zero, so it is never written as none.
- * Every chart that says a share of a whole takes it from here.
+ * reader works it out from the digits they read (`readDigits`: a host's decimal text, else the
+ * shortest digits that read back as the number), added and divided exactly and rounded once.
+ * So $4.02 of $10.72 is 37.5% as 9 of 24 is, never a hair under, and values whose sum is past
+ * what a number holds still share it truly. There is no whole, and so no share, when the values
+ * add up to nothing, or when one is below zero or not a finite number: a whole with a negative
+ * part has no parts to speak of. A share above zero too small for a number stays above zero, so
+ * it is never written as none. Every chart that says a share of a whole takes it from here; a
+ * part that is several values (Other) is read as their sum (`readingOf`).
  */
-export function shareOf(values: readonly number[]): (value: number) => number | null {
+export function shareOf(whole: readonly Reading[]): Share {
 	// Not a spread: a long list would not fit on the stack.
-	const most = values.reduce((top, value) => Math.max(top, value), 0);
-	const whole = most > 0 && Number.isFinite(most) && values.every((value) => value >= 0);
-	if (!whole) return () => null;
-	// A share is the quotient a reader works out, rounded once (9 of 24 is 0.375, not a hair
-	// under): a sum a float holds exactly is divided by; any other is added exactly in whole
-	// numbers first (`exactShares`).
-	const sum = addUp(values);
-	// The sum is exact (as whole numbers' sums are) when what is left of the values less it is
-	// none; then one division rounds once. Else it was rounded, or is past what a number holds.
-	const exact = Number.isFinite(sum) && addUp([...values, -sum]) === 0;
-	const of = exact ? (value: number) => value / sum : exactShares(values);
-	return (value) => {
-		const share = of(value);
-		return share === 0 && value > 0 ? Number.MIN_VALUE : finiteOrNone(share);
+	const most = whole.reduce((top, one) => Math.max(top, one.value), 0);
+	const any = most > 0 && Number.isFinite(most) && whole.every((one) => one.value >= 0);
+	if (!any) return () => null;
+	const of = countShares(whole) ?? exactShares(whole);
+	return (part) => {
+		const share = of(part);
+		return share === 0 && part.value > 0 ? Number.MIN_VALUE : finiteOrNone(share);
 	};
 }
 
@@ -44,13 +98,13 @@ export function shareOf(values: readonly number[]): (value: number) => number | 
 function shares(series: readonly (readonly Value[])[], places: number): Value[][] {
 	const at = (values: readonly Value[], i: number) => values[i] ?? null;
 	const wholes = Array.from({ length: places }, (_v, i) =>
-		shareOf(series.map((values) => at(values, i) ?? 0)),
+		shareOf(series.map((values) => ({ value: at(values, i) ?? 0 }))),
 	);
 	return series.map((values) =>
 		Array.from({ length: places }, (_v, i) => {
 			const value = at(values, i);
 			const share = wholes[i];
-			return value === null || share === undefined ? null : share(value);
+			return value === null || share === undefined ? null : share({ value });
 		}),
 	);
 }

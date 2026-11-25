@@ -49,6 +49,13 @@ export const pairKey = (first: string, second: string) =>
 	`${String(first.length)}:${first}${second}`;
 
 /**
+ * The key of the Other a chart makes of what it folds, when the host gave none: written in two
+ * parts (`pairKey`), as no plain label reads, and one key however many it holds, so a picture
+ * of thousands folded writes it once in a few characters. What it holds is in `scene.left`.
+ */
+export const OTHER_KEY = pairKey("other", "");
+
+/**
  * Rows in ranked order: those with a value to rank by first, largest first, then those with
  * none, then those `last` names (Other); ties, and every row when the order is given, keep the
  * order they came in.

@@ -1,7 +1,6 @@
 import { digitsOf, drawable } from "../data/clean";
-import { digitsSum } from "../data/digits";
+import { type Reading, readingOf } from "../data/digits";
 import { pairKey } from "../data/rows";
-import { addUp } from "../data/sum";
 import type { Value, ValueIn } from "../data/types";
 import { byText, refuseLoops } from "./flow-check";
 
@@ -29,15 +28,10 @@ export type FlowData<V extends ValueIn = ValueIn> = {
 
 /**
  * A path drawn: its key, its two ends, and its value above zero, every link between them added
- * up; and that sum's digits, added exactly, when every link was given as decimal text.
+ * up, read as a reader reads it (`Reading`): that sum's digits, added exactly, when every link
+ * was given as decimal text, and the digits each link is read by, added exactly.
  */
-export type Path = {
-	key: string;
-	from: string;
-	to: string;
-	value: number;
-	digits?: string | undefined;
-};
+export type Path = Reading & { key: string; from: string; to: string };
 
 /** The links given, as drawn: the paths, and how many links were not drawn, and why. */
 export type Cleaned = {
@@ -94,8 +88,7 @@ export function cleaned(links: readonly FlowLink[]): Cleaned {
 			key,
 			from: pair.from,
 			to: pair.to,
-			value: addUp(pair.values),
-			digits: digitsSum(pair.digits),
+			...readingOf(pair.values.map((value, i) => ({ value, digits: pair.digits[i] }))),
 		}))
 		.toSorted((a, b) => byText(a.from, b.from) || byText(a.to, b.to));
 	return { paths, given: links.length, ...counts };

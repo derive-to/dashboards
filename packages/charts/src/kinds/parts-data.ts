@@ -1,4 +1,5 @@
-import { drawable, writtenOf } from "../data/clean";
+import { digitsOf, drawable, writtenOf } from "../data/clean";
+import type { Reading } from "../data/digits";
 import { said } from "../data/format";
 import { type Named, refuseTwins } from "../data/rows";
 import type { Measure, Toned, Value, ValueIn } from "../data/types";
@@ -15,6 +16,9 @@ export type PartRow<V extends ValueIn = Value> = Named &
 		text?: string;
 	};
 
+/** A part as the chart reads it: cleaned, with the decimal text its value came as, when it did. */
+export type Part = PartRow & { digits?: string | undefined };
+
 /** How parts are ordered along the bar: as given (the default), or by value, largest first. */
 export type PartSort = "given" | "value";
 
@@ -24,11 +28,13 @@ export type Unseen = "none" | "below" | "zero";
 /** A part not drawn as a segment, and why. */
 export type UnseenPart = { part: PartRow; why: Unseen };
 
-/** A segment of the bar: one part, or Other holding the parts folded into it. */
-export type Slice = {
+/**
+ * A segment of the bar: one part, or Other holding the parts folded into it. Its value is read
+ * as a reader reads it (`Reading`): Other's as its parts' added up.
+ */
+export type Slice = Reading & {
 	key: string;
 	label: string;
-	value: number;
 	/** The value as written: the host's own text, else the measure's. */
 	text: string;
 	/** Its share of the parts drawn, and that share as written. */
@@ -51,8 +57,11 @@ export type Whole = {
 	unseen: readonly UnseenPart[];
 	/** The parts folded into Other, in the order given. */
 	folded: readonly PartRow[];
-	/** The sum of the parts drawn; none when it is too large for a number. */
-	total: Value;
+	/**
+	 * The sum of the parts drawn, with its digits added exactly when each came as decimal text;
+	 * none when it is too large for a number and has no digits.
+	 */
+	total: Reading | null;
 	/**
 	 * Whether that sum is the whole: every part given has a value of zero or more. With one
 	 * missing or below zero, the parts drawn are not all there is, and no total is written.
@@ -74,14 +83,21 @@ export const partText = (part: PartRow, value: number, measure: Measure) =>
 
 /**
  * The parts as they can be drawn: a value that is not a finite number is none, and one given
- * as decimal text is written with every digit. Two parts of one key are refused: a part is
- * found by its key (its segment, its stop, a host's `onSelect`), so a key names one part.
+ * as decimal text keeps its digits, written in full and read by its share. Two parts of one
+ * key are refused: a part is found by its key (its segment, its stop, a host's `onSelect`), so
+ * a key names one part.
  */
-export function cleaned(rows: readonly PartRow<ValueIn>[], measure: Measure): PartRow[] {
+export function cleaned(rows: readonly PartRow<ValueIn>[], measure: Measure): Part[] {
 	refuseTwins(rows, { list: "rows", one: "part" });
 	return rows.map((row, i) => {
 		const value = drawable(row.value, "rows[#].value", i);
 		const text = row.text ?? writtenOf(row.value, measure);
-		return { ...row, value, ...(text === undefined ? {} : { text }) };
+		const digits = digitsOf(row.value);
+		return {
+			...row,
+			value,
+			...(text === undefined ? {} : { text }),
+			...(digits === undefined ? {} : { digits }),
+		};
 	});
 }

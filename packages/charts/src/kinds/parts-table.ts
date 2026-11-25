@@ -1,3 +1,4 @@
+import { exactText } from "../data/digits";
 import type { Percent } from "../data/format";
 import type { Env, Measure } from "../data/types";
 import type { AllWords } from "../data/words";
@@ -182,7 +183,9 @@ function tableEnd(table: Table | undefined): number | undefined {
 export function totalOf(table: Table | undefined, at: Under & { y: number }) {
 	const { whole, box, y } = at;
 	if (whole.total === null || !whole.complete || y + ROW_LINE / 2 > box.y + box.height) return;
-	const text = at.says.words.total(at.says.measure.text(whole.total));
+	const text = at.says.words.total(
+		exactText(whole.total.value, whole.total.digits, at.says.measure),
+	);
 	const right = box.x + box.width;
 	const left = right - at.env.measure(text, TEXT.tick);
 	const end = tableEnd(table);

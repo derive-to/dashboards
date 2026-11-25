@@ -83,6 +83,19 @@ describe("a parts chart", () => {
 		expect(texts(missing, "value")).not.toContain("Total 2,690");
 	});
 
+	it("adds up values given as decimal text exactly, so its total says what its parts say", () => {
+		const exact = partsChart(
+			[
+				{ label: "Enterprise", value: "12345678901234567.89" },
+				{ label: "Team", value: "0.01" },
+			],
+			{ measure: measure("Revenue", { currency: "USD" }) },
+			sized(640, 160),
+		);
+		expect(exact.summary).toContain("Total: $12,345,678,901,234,567.90.");
+		expect(texts(exact, "value")).toEqual(["Total $12,345,678,901,234,567.90"]);
+	});
+
 	it.each([
 		{
 			why: "no value",

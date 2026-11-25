@@ -1,6 +1,5 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { percentText } from "../src/data/format";
 import {
 	type Env,
 	flowChart,
@@ -17,53 +16,89 @@ import { stopsOf } from "./scene";
 /**
  * A part's share of a whole is one number whichever kind writes it: the parts chart, the
  * treemap, a stack of one row and a flow from one start all write, for the same values, the
- * share a reader works out by hand (the part over what the parts above zero add up to), or
- * none at all when those add up to nothing. Values come whole and, now and then, so large that
- * their sum is past what a number holds, and the share must not change. And a whole with a
- * part that has no value never writes a share as if it were of the total: the parts chart, the
- * treemap and the stack say it is of the parts with a value, at every stop and in the summary.
+ * share a reader works out by hand from the digits they read (the part over what the parts above
+ * zero add up to, in exact decimals, rounded once), or none at all when those add up to nothing.
+ * Values come in whole cents, as money does: as numbers, as a driver's decimal text, and now and
+ * then so large that their sum is past what a number holds, and the share must not change. And
+ * a whole with a part that has no value never writes a share as if it were of the total: the
+ * parts chart, the treemap and the stack say it is of the parts with a value, at every stop and
+ * in the summary.
  */
 
-/** Values for some parts: everyday, zero, below zero, missing. */
-const valueLists = fc.array(
+/** Values for some parts, in whole cents: everyday, zero, below zero, missing. */
+const centLists = fc.array(
 	fc.option(
 		fc.oneof(
-			{ weight: 4, arbitrary: fc.integer({ min: 1, max: 90_000 }) },
+			{ weight: 4, arbitrary: fc.integer({ min: 1, max: 9_000_000 }) },
 			{ weight: 1, arbitrary: fc.constant(0) },
-			{ weight: 1, arbitrary: fc.integer({ min: -500, max: -1 }) },
+			{ weight: 1, arbitrary: fc.integer({ min: -50_000, max: -1 }) },
 		),
 		{ nil: null, freq: 5 },
 	),
 	{ minLength: 1, maxLength: 7 },
 );
 
-/** How much every value is scaled by: not at all, or so much that their sum is past a number. */
-const scales = fc.constantFrom(1, 1e303);
+/**
+ * How the values are given: as numbers, as decimal text, or a hundred trillion trillion times as
+ * large (as numbers and as text), so their sum is past what a number holds. A number is the one
+ * nearest its cents, so it is written back as them, and a reader reads them.
+ */
+const FORMS = {
+	number: (cents: number) => Number(`${String(cents)}e-2`),
+	text: (cents: number) => {
+		const size = String(Math.abs(cents)).padStart(3, "0");
+		return `${cents < 0 ? "-" : ""}${size.slice(0, -2)}.${size.slice(-2)}`;
+	},
+	huge: (cents: number) => Number(`${String(cents)}e301`),
+	hugeText: (cents: number) => `${String(cents)}e301`,
+};
+
+type Form = keyof typeof FORMS;
+
+const forms = fc.constantFrom<Form>("number", "text", "huge", "hugeText");
 
 const visits = measure("Visits");
 
-/** The share a reader works out of each part, by key: the unscaled values, added up exactly. */
-function byHand(values: readonly (number | null)[]): Map<string, string | undefined> {
-	const whole = values.reduce<number>((sum, v) => sum + Math.max(0, v ?? 0), 0);
-	const percent = percentText("en-US");
+/** How many places a share is worked out to by hand: far past any a share is written to. */
+const PLACES = 40;
+
+/**
+ * A share as exact decimal text, to `PLACES` places: a last 1 is kept when there is more, so
+ * the text is never taken for a tie it is not.
+ */
+function exactShare(part: bigint, whole: bigint): string {
+	const scaled = part * 10n ** BigInt(PLACES);
+	const digits = (scaled / whole).toString().padStart(PLACES + 1, "0");
+	const more = scaled % whole === 0n ? "" : "1";
+	return `${digits.slice(0, -PLACES)}.${digits.slice(-PLACES)}${more}`;
+}
+
+/** How a share is written from its exact digits: as under a hundredth of a percent, or by the percent writer, rounded once. */
+const percentOf = measure("", { percent: true, locale: "en-US" });
+const shareText = (part: bigint, whole: bigint) =>
+	part > 0n && part * 10_000n < whole ? "<0.01%" : percentOf.exact?.(exactShare(part, whole));
+
+/** The share a reader works out of each part, by key: the cents added up and divided exactly. */
+function byHand(cents: readonly (number | null)[]): Map<string, string | undefined> {
+	const whole = cents.reduce<bigint>((sum, c) => sum + BigInt(Math.max(0, c ?? 0)), 0n);
 	return new Map(
-		values.map((v, i) => [
+		cents.map((c, i) => [
 			`k${String(i)}`,
-			v === null || v < 0 || whole === 0 ? undefined : percent(v / whole),
+			c === null || c < 0 || whole === 0n ? undefined : shareText(BigInt(c), whole),
 		]),
 	);
 }
 
-/** Each kind's chart of the same values, scaled. */
-function charts(values: readonly (number | null)[], scale: number, env: Env) {
-	const scaled = values.map((v) => (v === null ? null : v * scale));
-	const rows = scaled.map((value, i) => ({ key: `k${String(i)}`, label: `P${String(i)}`, value }));
+/** Each kind's chart of the same values, given in one form. */
+function charts(cents: readonly (number | null)[], form: Form, env: Env) {
+	const given = cents.map((c) => (c === null ? null : FORMS[form](c)));
+	const rows = given.map((value, i) => ({ key: `k${String(i)}`, label: `P${String(i)}`, value }));
 	const parts = rows.map(({ key, label }) => ({ key, label }));
 	return {
 		parts: partsChart(rows, { measure: visits }, env),
 		treemap: treemapChart(rows, { measure: visits }, env),
 		stack: stackChart(
-			{ rows: [{ key: "row", label: "Row" }], parts, values: [scaled] },
+			{ rows: [{ key: "row", label: "Row" }], parts, values: [given] },
 			{ measure: visits },
 			env,
 		),
@@ -148,11 +183,11 @@ describe("a share of a whole", () => {
 	it("is never written unqualified where a part of the whole has no value: it is of the parts with one", () => {
 		fc.assert(
 			fc.property(
-				valueLists.filter((values) => values.includes(null)),
-				scales,
+				centLists.filter((cents) => cents.includes(null)),
+				forms,
 				roomyEnvs,
-				(values, scale, env) => {
-					const { parts, treemap, stack } = charts(values, scale, env);
+				(cents, form, env) => {
+					const { parts, treemap, stack } = charts(cents, form, env);
 					expect(unqualified({ parts, treemap, stack })).toEqual([]);
 				},
 			),
@@ -161,9 +196,9 @@ describe("a share of a whole", () => {
 
 	it("is the share worked out by hand in every kind that writes it, and none where the parts add up to nothing", () => {
 		fc.assert(
-			fc.property(valueLists, scales, roomyEnvs, (values, scale, env) => {
-				const hand = byHand(values);
-				const drawn = charts(values, scale, env);
+			fc.property(centLists, forms, roomyEnvs, (cents, form, env) => {
+				const hand = byHand(cents);
+				const drawn = charts(cents, form, env);
 				expect([
 					...unlike("parts", ownStops(drawn.parts), hand),
 					...unlike("treemap", ownStops(drawn.treemap), hand),
@@ -172,16 +207,33 @@ describe("a share of a whole", () => {
 					...unlike("stack summary", stackSaid(drawn.stack), hand),
 				]).toEqual([]);
 			}),
-			// 9 of 24 is 0.375, written 38%: a share worked out other than as a reader does is a
-			// hair under, and written 37%.
 			{
 				examples: [
-					[[9, 15], 1, { width: 640, height: 320, measure: tableMeasure, locale: "en-US" }],
+					// 9 of 24 is 0.375, written 38%: a share worked out other than as a reader does is a
+					// hair under, and written 37%.
+					[
+						[900, 1500],
+						"number",
+						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
+					],
+					// $4.02 of $10.72 is 0.375 too: in the floats' binary values it is a hair under.
+					[
+						[402, 670],
+						"number",
+						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
+					],
+					[[402, 670], "text", { width: 640, height: 320, measure: tableMeasure, locale: "en-US" }],
 					// 62,130 of 165,680 is 0.375 too, with values so large their sum is past a number.
 					[
-						[58209, 62130, 45341],
-						1e303,
+						[5_820_900, 6_213_000, 4_534_100],
+						"huge",
 						{ width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
+					],
+					// A cent of $90,000 is under a hundredth of a percent: never 0%, nor in E notation.
+					[
+						[1, 9_000_000],
+						"number",
+						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
 					],
 				],
 			},

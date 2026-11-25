@@ -1,4 +1,5 @@
 import { type NumberShape, numberWriters } from "@derive-to/dashboards-core";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
 	LAW_VALUES,
@@ -36,8 +37,53 @@ describe.each(STYLES)("a measure of %s", (_name, style) => {
 	numberLaws(writers(style));
 });
 
+/** The least share written as a number: a hundredth of a percent. */
+const LEAST = 1e-4;
+
+/** The locales a share too small to write is tried in. */
+const LOCALES = ["en-US", "de-DE", "fr-FR", "ar-EG", "ja-JP"];
+
 describe("a share", () => {
-	numberLaws([{ name: "percentText", write: percentText("en-US"), read: readFraction }]);
+	// A share under the least step is written as under it, so it is not read back as a number:
+	// the laws of nearness hold for sizes far enough above it that a neighbour is not under it.
+	numberLaws(
+		[{ name: "percentText", write: percentText("en-US"), read: readFraction }],
+		LAW_VALUES.filter((v) => Math.abs(v) >= LEAST * 1.2),
+	);
+
+	it("above zero and under a hundredth of a percent is written as under that, never in E notation and never as none", () => {
+		fc.assert(
+			fc.property(
+				fc.double({ min: Number.MIN_VALUE, max: LEAST, maxExcluded: true, noNaN: true }),
+				fc.constantFrom(...LOCALES),
+				(share, locale) => {
+					const write = percentText(locale);
+					expect(write(share)).toBe(`<${write(LEAST)}`);
+				},
+			),
+			{
+				examples: [
+					[1 / 100_000_001, "en-US"],
+					[Number.MIN_VALUE, "en-US"],
+				],
+			},
+		);
+		expect(percentText("en-US")(1e-8)).toBe("<0.01%");
+	});
+
+	it("from a hundredth of a percent up is written as any percent is, never in E notation", () => {
+		fc.assert(
+			fc.property(
+				fc.double({ min: LEAST, max: 1, noNaN: true }),
+				fc.constantFrom(...LOCALES),
+				(share, locale) => {
+					const written = percentText(locale)(share);
+					expect(written).toBe(measure("", { percent: true, locale }).text(share));
+					expect(written).not.toMatch(/E/u);
+				},
+			),
+		);
+	});
 });
 
 describe("one sign", () => {

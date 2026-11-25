@@ -162,7 +162,9 @@ describe("a funnel", () => {
 
 	it.each([
 		{ counts: [2, Number.MIN_VALUE, 0], largest: [2] },
-		{ counts: [1e10, 1e-318, Number.MIN_VALUE], largest: [1] },
+		// Two rates above nothing, each under a hundredth of a percent, both read "<0.01%": a
+		// reader cannot tell which lost more, so neither is the largest drop.
+		{ counts: [1e10, 1e-318, Number.MIN_VALUE], largest: [] },
 	])(
 		"distinguishes zero from a positive share below float range in $counts",
 		({ counts, largest }) => {
@@ -177,14 +179,14 @@ describe("a funnel", () => {
 		},
 	);
 
-	it("says in its summary that a share below float range continues, not none: 5E−322%", () => {
+	it("says in its summary that a share below float range continues, not none: <0.01%", () => {
 		const steps = [1e308, Number.MIN_VALUE].map((value, i) => ({
 			label: `Step ${String(i)}`,
 			value,
 		}));
 		const reads = measureOf("Value", { locale: "en-US" });
 		const env = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
-		expect(funnelChart(steps, { measure: reads }, env).summary).toContain("5E−322% continue");
+		expect(funnelChart(steps, { measure: reads }, env).summary).toContain("<0.01% continue");
 	});
 
 	it("writes a number beside every bar or beside none, and a rate between every two steps that have one or between none", () => {

@@ -57,8 +57,15 @@ export function paintFor(way: number, better: "up" | "down" | undefined, neutral
 
 /** A percent as every writer of the library writes one (core's one writer), in the laws' locale. */
 const EN = numberWriters()("en-US");
+
+/** The least share written as a number: a smaller one above zero reads "<0.01%". */
+const LEAST_SHARE = 1e-4;
+
+/** A share as a reader reads it: a percent by core's one writer, and under a hundredth of a percent as under it. */
 export const percentRead = (share: number): string =>
-	EN.text(share, { format: "percent", fraction: true });
+	share > 0 && share < LEAST_SHARE
+		? "<0.01%"
+		: EN.text(share, { format: "percent", fraction: true });
 
 /** Each time a text says a change was better or worse, in the order it says them. */
 export const worthsIn = (text: string) =>

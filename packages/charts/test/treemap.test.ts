@@ -14,6 +14,7 @@ import { env, of, sized, stopsOf, texts } from "./helpers";
 // line that names what has no area, the words in another language, and the input it refuses.
 
 const answers = measure("Answers", { whole: true });
+const mrr = measure("MRR", { currency: "USD" });
 
 /** Five parts, a zero, one below zero, one with no value, and a long tail of parts of one size. */
 const tailed = (each: number): TreemapRow[] => [
@@ -43,7 +44,7 @@ describe("a treemap's words", () => {
 
 	it("says how many parts, the largest, how few make half, what Other holds, and what has no area", () => {
 		expect(scene.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 2, Tail 3, Tail 4 and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value, not in the shares: 1 part.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 2, Tail 3, Tail 4, and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value, not in the shares: 1 part.",
 		);
 	});
 
@@ -52,7 +53,7 @@ describe("a treemap's words", () => {
 	it("leaves out parts too small to find even together, with their sum, and folds no part that has room", () => {
 		const slivers = treemapChart(SLIVERS, { measure: answers }, env);
 		expect(slivers.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 2, Tail 3, Tail 4 and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value, not in the shares: 1 part.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 2, Tail 3, Tail 4, and 8 more. Below zero, not drawn: Refunded −40. At zero, no area: Unsure. No value, not in the shares: 1 part.",
 		);
 		expect(otherStop(slivers)).toBeUndefined();
 		expect(stopsOf(slivers).map((stop) => stop.title)).toContain("Hard to set up");
@@ -88,6 +89,27 @@ describe("a treemap's words", () => {
 			...Array.from({ length: 8 }, (_v, i) => `Tail ${String(i + 1)} 3`),
 			"and 4 more 12",
 		]);
+	});
+
+	// With no one largest to name, the summary names the parts themselves, as a parts chart does.
+	it.each([
+		["one part", [{ label: "Pro", value: 500 }], "Treemap of MRR, 1 part. Parts: Pro, $500, 100%."],
+		[
+			"two largest that read alike",
+			[
+				{ label: "Pro", value: 500 },
+				{ label: "Team", value: 500 },
+				{ label: "Basic", value: 100 },
+			],
+			"Treemap of MRR, 3 parts. Parts: Pro, $500, 45%; Team, $500, 45%; Basic, $100, 9.1%.",
+		],
+		[
+			"six that read alike, the first few named and the rest counted",
+			["A", "B", "C", "D", "E", "F"].map((label) => ({ label, value: 100 })),
+			"Treemap of MRR, 6 parts. Parts: A, $100, 17%; B, $100, 17%; C, $100, 17%; D, $100, 17%; and 2 more. Largest 3 together: 50%.",
+		],
+	])("names the parts when no one is largest: %s", (_name, rows, said) => {
+		expect(treemapChart(rows, { measure: mrr }, env).summary).toBe(said);
 	});
 });
 

@@ -106,7 +106,7 @@ function saidOf(data: Parted, at: Saying) {
 			...data,
 			folded: roomy ? layout.folded : [],
 			small: roomy ? layout.small : [],
-			otherLabel: other?.label ?? at.words.other,
+			other: roomy ? other : undefined,
 		},
 		{ measure: at.measure, percent, shown: shown.length, adds: at.adds },
 	);

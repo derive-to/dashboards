@@ -11,24 +11,54 @@ import { type Chart, charts } from "./time";
 /** What a share is read as: a percent of its bucket's whole. */
 const SHARE = measure("Share", { percent: true });
 
+/** A number as a reader reads it: the shortest digits that read back as it, as figures and a power of ten. */
+function readOf(value: number): { figures: number; power: number } {
+	const [figures = "0", power = "0"] = String(value).split("e");
+	return { figures: Number(figures), power: Number(power) };
+}
+
+/**
+ * Each of a bucket's values over their sum, as a reader works it out from the digits they read:
+ * each value's figures, at the power of ten of the largest, added up. Subnormal numbers read
+ * by a few figures ("4.4e-323") are shared as read, not by their binary values.
+ */
+function sharesOf(parts: readonly number[]): (value: number) => number {
+	// The power of ten of the largest part above zero (a zero has none). Not a spread: a long list
+	// would not fit on the stack.
+	const top = parts.reduce(
+		(most, part) => (part > 0 ? Math.max(most, readOf(part).power) : most),
+		-400,
+	);
+	const scaled = (value: number) => {
+		if (value === 0) return 0;
+		const { figures, power } = readOf(value);
+		return figures * 10 ** (power - top);
+	};
+	const whole = parts.reduce((sum, part) => sum + scaled(part), 0);
+	return (value) => scaled(value) / whole;
+}
+
 /**
  * A table as a chart of shares shows it, worked out apart from the chart: each value as its
- * share of its bucket's whole. A bucket has no shares when its whole is not above zero or a
- * part of it is below zero. Values that do not add up are not shares, and are shown as given.
- * A share is read as a percent: that is the measure its axis is written in.
+ * share of its bucket's whole, as a reader works it out from the digits they read. A bucket has
+ * no shares when its whole is not above zero or a part of it is below zero. Values that do not
+ * add up are not shares, and are shown as given. A share is read as a percent: that is the
+ * measure its axis is written in.
  */
 export function asShares(table: TimeTable): TimeTable {
 	if (table.series.some((s) => s.measure.additive === false)) return table;
 	const at = (values: readonly (number | null)[], i: number) => settled(values[i] ?? null);
 	const wholes = table.x.buckets.map((_b, i) => {
 		const parts = table.series.map((s) => at(s.values, i) ?? 0);
-		return parts.some((part) => part < 0) ? 0 : parts.reduce((sum, part) => sum + part, 0);
+		const none = parts.some((part) => part < 0) || !parts.some((part) => part > 0);
+		return none ? undefined : sharesOf(parts);
 	});
 	// A part above zero is a share above zero, as a chart draws it: the smallest float over a
 	// whole underflows to zero, and a value that is something is never read as nothing.
-	const share = (value: number | null, whole: number) => {
-		if (value === null || whole <= 0) return null;
-		return value > 0 && value / whole === 0 ? Number.MIN_VALUE : value / whole;
+	const share = (value: number | null, whole: ((value: number) => number) | undefined) => {
+		if (value === null || whole === undefined) return null;
+		const part = whole(value);
+		return value > 0 && part === 0 ? Number.MIN_VALUE : part;
 	};
 	return {
 		...table,
