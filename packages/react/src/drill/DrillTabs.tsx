@@ -2,6 +2,7 @@ import type { DrillSummary, DrillView } from "@derive-to/dashboards-core";
 import type { KeyboardEvent } from "react";
 import { useDashboards } from "../context";
 import { countText, headOf } from "./counts";
+import { usePictured } from "./OverTime";
 import type { DrillController } from "./useDrill";
 
 const VIEWS = ["breakdown", "trend", "items", "explanation"] as const;
@@ -40,9 +41,13 @@ function RowsTab({ d }: { d: DrillController }) {
 export function Tabs({ d }: { d: DrillController }) {
 	const { messages } = useDashboards();
 	const can = d.summary?.can;
+	// Where the step over time is drawn beside the details, it is not also a view of theirs.
+	const pictured = usePictured();
 	if (can === undefined) return null;
 	// Only the views this drill can show: a greyed tab with no words says nothing useful.
-	const shown = VIEWS.filter((v) => can[v].ok || d.view?.by === v);
+	const shown = VIEWS.filter(
+		(v) => (can[v].ok && !(pictured && v === "trend")) || d.view?.by === v,
+	);
 	const open = (v: (typeof VIEWS)[number]) => {
 		// Breakdown opens on the first field it offers, as a fresh step would.
 		const first = d.summary?.offered[0]?.id;

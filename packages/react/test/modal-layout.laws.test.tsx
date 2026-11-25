@@ -61,13 +61,26 @@ const addsUp = ({ at }: Case) => (at.pane ?? 0) + at.detail + 2 === at.sheet.wid
 const carriedAtOwnWidth = ({ tile, at }: Case) => !at.carried || at.pane === tile;
 const leastRoom = ({ at }: Case) =>
 	at.pane === undefined || (at.detail >= 440 && (at.carried || at.pane >= 320));
-const neverWider = ({ tile, at }: Case) => at.pane === undefined || at.pane <= (tile ?? 0);
-const holdsNone = ({ at }: Case) => at.pane === undefined && !at.carried;
+const readsWell = ({ at }: Case) => at.pane === undefined || at.detail <= 720;
+const carriesNone = ({ at }: Case) => !at.carried;
+/** The room a window has for the modal's two sides, inside its edge and its frame. */
+const roomIn = (c: { width: number }) => c.width - EDGE * 2 - 2;
+/** Whether a window has room for a picture's side beside the details. */
+const twoSided = (c: Case) => Math.min(roomIn(c), 1440) >= 320 + 440;
+const sidedWhereRoom = (c: Case) => (c.at.pane !== undefined) === twoSided(c);
+/** Each window's cases, one for each tile and one for none. */
+const byWindow = Map.groupBy(desk, (c) => `${c.width}x${c.height}`);
+/** The windows the modal does not rest in one box in, whatever it opened from. */
+const manySized = [...byWindow].filter(
+	([, cases]) => new Set(cases.map((c) => JSON.stringify(c.at.sheet))).size > 1,
+);
 const centred = ({ width, height, at }: Case) =>
 	Math.abs(at.sheet.left * 2 + at.sheet.width - width) <= 1 &&
 	Math.abs(at.sheet.top * 2 + at.sheet.height - height) <= 1;
-const carriedWhereItFits = ({ width, tile, at }: Case) =>
-	at.carried === (tile ?? Number.POSITIVE_INFINITY) + 440 <= width - EDGE * 2 - 2;
+/** What a tile at its own width would leave the details in the modal's one width. */
+const leftBeside = (c: Case) => Math.min(roomIn(c), 1440) - (c.tile ?? Number.NaN);
+const carriedWhereItReads = (c: Case) =>
+	c.at.carried === (twoSided(c) && leftBeside(c) >= 440 && leftBeside(c) <= 720);
 
 describe("where the drill's modal rests", () => {
 	it("is inside the window", () => {
@@ -94,20 +107,28 @@ describe("where the drill's modal rests", () => {
 		expect(broken(desk, leastRoom)).toEqual([]);
 	});
 
-	it("never draws a tile wider than it is", () => {
-		expect(broken(desk, neverWider)).toEqual([]);
+	it("is one size in a window whatever it opened from: a wide tile, a narrow one, or none", () => {
+		expect(manySized.map(([window]) => window)).toEqual([]);
 	});
 
-	it("holds no tile where there is none", () => {
-		expect(broken(untiled, holdsNone)).toEqual([]);
+	it("has a side for the picture exactly where the window has room for both sides", () => {
+		expect(broken(desk, sidedWhereRoom)).toEqual([]);
+	});
+
+	it("gives the details no more than they read well at beside a picture", () => {
+		expect(broken(desk, readsWell)).toEqual([]);
+	});
+
+	it("carries nothing where there is no tile: the picture's side holds the step over time alone", () => {
+		expect(broken(untiled, carriesNone)).toEqual([]);
 	});
 
 	it("is centred in the window", () => {
 		expect(broken(desk, centred)).toEqual([]);
 	});
 
-	it("carries the tile wherever the details would still have their least room beside it", () => {
-		expect(broken(desk, carriedWhereItFits)).toEqual([]);
+	it("carries the tile wherever the details beside it at its own width are a width they read well at", () => {
+		expect(broken(desk, carriedWhereItReads)).toEqual([]);
 	});
 });
 
@@ -149,8 +170,6 @@ const ASKING: Asked[] = desk.flatMap((c) =>
 		),
 	})),
 );
-/** The room a window has for the modal's two sides, inside its edge and its frame. */
-const roomIn = (c: Case) => c.width - EDGE * 2 - 2;
 const asAsked = (c: Asked) => c.at.detail === Math.min(c.asked, roomIn(c));
 const brokenAsked = (holds: (c: Asked) => boolean) =>
 	ASKING.filter((c) => !holds(c)).map(

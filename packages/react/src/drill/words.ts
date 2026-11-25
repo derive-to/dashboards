@@ -41,6 +41,11 @@ export type DrillMessages = {
 	drillOfWhole?: (whole: string | undefined) => string;
 	/** The head of a Breakdown's share column. */
 	drillShareHead?: string;
+	/**
+	 * Over the step over time, where the dashboard's modal draws it under the tile: what it is
+	 * a picture of. "Canceled over time".
+	 */
+	drillOverTime?: (name: string) => string;
 	/** Beside a step's field, its place among the marks beside it in its tile: "2 of 8". */
 	drillBesideAt?: (at: string, count: string) => string;
 	/** The buttons to the mark before it and the mark after. */
@@ -62,6 +67,8 @@ export type DrillMessages = {
 	drillBy: string;
 	/** The same, in a word, before the fields laid out as buttons: "By". */
 	drillByShort?: string;
+	/** The menu of the fields a line of them had no room for: "More". */
+	drillMoreFields?: string;
 	/** Accessible action name on a table group that opens a comparison. */
 	drillCompareGroup?: (group: string) => string;
 	/** Heading under the selected group, for example "Grouped by Coupon". */
@@ -229,6 +236,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillOfChart: (total) => `of ${total} in this chart`,
 	drillOfWhole: (whole) => `of ${whole ?? "the tile total"}`,
 	drillShareHead: "Share",
+	drillOverTime: (name) => `${name} over time`,
 	drillBesideAt: (at, count) => `${at} of ${count}`,
 	drillBesidePrevious: "Previous",
 	drillBesideNext: "Next",
@@ -240,6 +248,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillHint: "Open details",
 	drillBy: "Break down by",
 	drillByShort: "By",
+	drillMoreFields: "More",
 	drillCompareGroup: compareGroupLabel,
 	drillGroupedBy: (field) => `Grouped by ${field}`,
 	drillRecordPages: RECORD_PAGES,

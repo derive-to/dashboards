@@ -1,10 +1,19 @@
-import type { DrillAnswer, DrillBody, DrillState, DrillSummary } from "@derive-to/dashboards-core";
+import type {
+	DrillAnswer,
+	DrillBody,
+	DrillGroupedView,
+	DrillState,
+	DrillSummary,
+} from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type DashboardsClient, DashboardsProvider, DrillPanel } from "../src/index";
 import { fakeClient, receipt } from "./fake";
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.restoreAllMocks();
+});
 
 const ignore = () => {
 	// The host keeps its state.
@@ -12,6 +21,11 @@ const ignore = () => {
 
 const ON = { ok: true } as const;
 const int = (v: number) => ({ t: "int", v: String(v) }) as const;
+
+/** Where a field's button came to rest, in a row with room for Team alone: Priority is on a second line. */
+function topOfField(this: HTMLElement) {
+	return this.textContent === "Priority" ? 30 : 0;
+}
 
 /** A step's summary: 10 tasks, which the caller may give a share, or take the count from. */
 const summary = (over: Partial<DrillSummary> = {}): DrillSummary => ({
@@ -36,7 +50,7 @@ const summary = (over: Partial<DrillSummary> = {}): DrillSummary => ({
 });
 
 /** A Breakdown by team of two rows that add up to the step's ten. */
-const byTeam = (search?: string): DrillAnswer["view"] => ({
+const byTeam = (search?: string): DrillGroupedView => ({
 	by: "breakdown",
 	member: "task.team.name",
 	offered: summary().offered,
@@ -97,10 +111,13 @@ describe("what a drill is of", () => {
 			path: [OPEN],
 			view: byTeam(),
 		});
-		// One sentence for a screen reader; the percent, the bar and the line under it for the eye.
+		// One sentence for a screen reader; for the eye the percent and its whole at the end of
+		// the value's line, and the bar under the line.
 		expect(await screen.findByText("25% of this chart's total of 40")).toBeTruthy();
-		expect(document.querySelector(".dd-drill-share [aria-hidden]")?.textContent).toBe("25%");
-		expect(document.querySelector(".dd-drill-of")?.textContent).toBe("of 40 in this chart");
+		expect(document.querySelector(".dd-drill-share strong")?.textContent).toBe("25%");
+		expect(document.querySelector(".dd-drill-share [aria-hidden]")?.textContent).toBe(
+			"25% of 40 in this chart",
+		);
 		const bar = document.querySelector<HTMLElement>(".dd-drill-whole");
 		expect(bar?.style.getPropertyValue("--dd-fill")).toBe("25%");
 	});
@@ -117,9 +134,11 @@ describe("what a drill is of", () => {
 			view: byTeam(),
 		});
 		await screen.findByRole("heading", { name: "open" });
-		// The large value is a headline, in whole dollars; the total under it is written to match.
+		// The large value is a headline, in whole dollars; the total beside it is written to match.
 		expect(document.querySelector(".dd-drill-stat strong")?.textContent).toBe("$77,643");
-		expect(document.querySelector(".dd-drill-of")?.textContent).toBe("of $1,473,058 in this chart");
+		expect(document.querySelector(".dd-drill-share [aria-hidden]")?.textContent).toBe(
+			"5.3% of $1,473,058 in this chart",
+		);
 	});
 
 	it("says a deeper step's share of the step before, by that step's name", async () => {
@@ -132,8 +151,10 @@ describe("what a drill is of", () => {
 			},
 			deeper,
 		);
-		expect(await screen.findByText("50% of open")).toBeTruthy();
-		expect(document.querySelector(".dd-drill-of")?.textContent).toBe("of open");
+		expect(await screen.findByText("50% of open", { selector: ".dd-sr-only" })).toBeTruthy();
+		expect(document.querySelector(".dd-drill-share [aria-hidden]")?.textContent).toBe(
+			"50% of open",
+		);
 	});
 
 	it("lists the steps before it, each a way back, and not the step it is at", async () => {
@@ -196,31 +217,79 @@ describe("a Breakdown's rows", () => {
 				.filter((text) => text !== ""),
 		);
 
-	it("each say their share of the step's value, and end in the total they add up to", async () => {
+	it("each say their share of the step's value, under heads that do not say the field again", async () => {
 		show({ summary: summary(), path: [OPEN], view: byTeam() });
 		// A screen reader hears what the row shows, its share with it.
 		await screen.findByRole("button", { name: "Core, 6, 60%" });
+		// The field is the one picked, right over the rows; the step's value is at the panel's head.
 		expect(rows()).toEqual([
-			["Team", "Tasks", "Share"],
+			["Tasks", "Share"],
 			["Core", "6", "60%"],
 			["Growth", "4", "40%"],
-			["Total", "10", "100%"],
 		]);
 		const bars = [...document.querySelectorAll<HTMLElement>(".dd-drill-bar")];
 		expect(bars.map((bar) => bar.style.inlineSize)).toEqual(["60%", "40%"]);
+		expect(document.querySelector<HTMLElement>(".dd-drill-bars")?.dataset["whole"]).toBe("true");
+	});
+
+	it("write a share in whole percents, and never a part as none or as all of it", async () => {
+		const lopsided = byTeam();
+		const view = {
+			...lopsided,
+			answer: {
+				...lopsided.answer,
+				rows: [
+					["Core", int(2488)],
+					["Growth", int(8)],
+					["Labs", int(4)],
+				],
+			},
+		};
+		show({ summary: summary({ value: int(2500) }), path: [OPEN], view });
+		await screen.findByRole("button", { name: /^Core/u });
+		expect(
+			[...document.querySelectorAll(".dd-drill-bar-share")].map((share) => share.textContent),
+		).toEqual([">99%", "<1%", "<1%"]);
+	});
+
+	it("draw a rate as that much of a whole: a quarter is a quarter of its track", async () => {
+		const { counted: _counted, ...rate } = summary({
+			semantics: "ratio",
+			value: 0.3,
+			column: {
+				id: "m1",
+				role: "measure",
+				label: "Save rate",
+				type: "float",
+				format: "percent",
+				fraction: true,
+			},
+		});
+		const rates = byTeam();
+		const view = {
+			...rates,
+			answer: {
+				...rates.answer,
+				columns: [rates.answer.columns[0], rate.column].filter((c) => c !== undefined),
+				rows: [["Core", 0.25]],
+			},
+		};
+		show({ summary: rate, path: [OPEN], view });
+		await screen.findByRole("button", { name: "Core, 25%" });
+		// Sized against the largest it would run from end to end, and read as all of it.
+		expect(document.querySelector<HTMLElement>(".dd-drill-bar")?.style.inlineSize).toBe("25%");
+		expect(document.querySelector<HTMLElement>(".dd-drill-bars")?.dataset["whole"]).toBe("true");
 	});
 
 	it("say no share where the step's value does not add up, and are sized against the largest", async () => {
 		const { counted: _counted, ...rate } = summary({ semantics: "ratio" });
 		show({ summary: rate, path: [OPEN], view: byTeam() });
 		await screen.findByRole("button", { name: "Core, 6" });
-		expect(rows()).toEqual([
-			["Team", "Tasks"],
-			["Core", "6"],
-			["Growth", "4"],
-		]);
+		expect(rows()).toEqual([["Tasks"], ["Core", "6"], ["Growth", "4"]]);
 		const bars = [...document.querySelectorAll<HTMLElement>(".dd-drill-bar")];
 		expect(bars[0]?.style.inlineSize).toBe("100%");
+		// No whole to be a part of: the bar has no track behind it.
+		expect(document.querySelector<HTMLElement>(".dd-drill-bars")?.dataset["whole"]).toBeUndefined();
 	});
 
 	it("say their share of a sum, whose column says its parts add up, though it counts no rows", async () => {
@@ -252,17 +321,17 @@ describe("a Breakdown's rows", () => {
 		});
 		await screen.findByRole("button", { name: "Core, $90, 75%" });
 		expect(rows()).toEqual([
-			["Team", "Revenue", "Share"],
+			["Revenue", "Share"],
 			["Core", "$90", "75%"],
 			["Growth", "$30", "25%"],
-			["Total", "$120", "100%"],
 		]);
 	});
 
-	it("end in no total under a search, whose rows are only those it found", async () => {
-		show({ summary: summary(), path: [OPEN], view: byTeam("Co") });
+	it("end in no total: the step's value, at the panel's head, is what they add up to", async () => {
+		show({ summary: summary(), path: [OPEN], view: byTeam() });
 		await screen.findByRole("button", { name: "Core, 6, 60%" });
 		expect(rows().at(-1)).toEqual(["Growth", "4", "40%"]);
+		expect(document.querySelector(".dd-drill-stat strong")?.textContent).toBe("10");
 	});
 
 	it("offer each field as a button, the one drawn pressed, and ask for another when it is picked", async () => {
@@ -287,5 +356,74 @@ describe("a Breakdown's rows", () => {
 		expect(within(fields).getByRole("button", { name: "Team", pressed: true })).toBeTruthy();
 		fireEvent.click(within(fields).getByRole("button", { name: "Priority", pressed: false }));
 		expect(asked.at(-1)?.view).toEqual({ by: "breakdown", member: "task.priority" });
+	});
+	it("keep the fields to one line: those a second line would take are in a menu at its end", async () => {
+		// The test page lays nothing out, so a second line is said here: Priority came to rest on it.
+		vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(topOfField);
+		const asked: (DrillState | undefined)[] = [];
+		const client: DashboardsClient = {
+			...fakeClient([]),
+			drill: (body) =>
+				Promise.resolve({ summary: summary(), path: [OPEN], view: byTeam(), state: body.state }),
+		};
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<DrillPanel
+					state={state}
+					onStateChange={(next) => {
+						asked.push(next);
+					}}
+					title="By status"
+				/>
+			</DashboardsProvider>,
+		);
+		const fields = await screen.findByRole("group", { name: "Break down by" });
+		expect(
+			within(fields)
+				.getAllByRole("button")
+				.map((b) => b.textContent),
+		).toEqual(["Team"]);
+		const more = within(fields).getByRole<HTMLSelectElement>("combobox", { name: "More" });
+		expect([...more.options].filter((o) => !o.disabled).map((o) => o.textContent)).toEqual([
+			"Priority",
+		]);
+		fireEvent.change(more, { target: { value: "task.priority" } });
+		expect(asked.at(-1)?.view).toEqual({ by: "breakdown", member: "task.priority" });
+	});
+});
+
+describe("the rows with every field", () => {
+	it("give no column to a field the drill's path fixes: it is the same on every row, and the head says it", async () => {
+		const rows: DrillAnswer["view"] = {
+			by: "items",
+			source: "task",
+			columns: [
+				{ member: "task.title", label: "Title", type: "string" },
+				{ member: "task.status", label: "Status", type: "string" },
+				{ member: "task.priority", label: "Priority", type: "string" },
+			],
+			items: [
+				{
+					source: "task",
+					id: "t1",
+					values: { "task.title": "Fix login", "task.status": "open", "task.priority": "high" },
+				},
+			],
+			sort: "records",
+			title: "task.title",
+			fixed: ["task.status"],
+		};
+		show(
+			{ summary: summary(), path: [OPEN], view: rows },
+			{
+				...state,
+				view: { by: "items", fields: true },
+			},
+		);
+		await screen.findByText("Fix login");
+		expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+			"Title",
+			"Priority",
+		]);
 	});
 });

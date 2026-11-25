@@ -159,12 +159,29 @@ describe("the panel's controls", () => {
 		await screen.findByText("Ada");
 		const cells = [...document.querySelectorAll(".dd-drill-cell")].map((c) => c.textContent);
 		expect(cells).toEqual(["9", "3", "+6"]);
-		fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
-			target: { value: "ad" },
-		});
+		// The search is a button until it is wanted: it opens a field, with focus in it.
+		fireEvent.click(screen.getByRole("button", { name: "Search" }));
+		const field = screen.getByRole("searchbox", { name: "Search" });
+		expect(document.activeElement).toBe(field);
+		fireEvent.change(field, { target: { value: "ad" } });
 		await expect
 			.poll(() => asked.at(-1)?.state.view)
 			.toEqual({ by: "breakdown", member: "deal.owner", search: "ad" });
+	});
+
+	it("clears a search on Escape, then shuts its field, and only then lets Escape close the panel", async () => {
+		show({ by: "breakdown", member: "deal.owner" });
+		await screen.findByText("Ada");
+		fireEvent.click(screen.getByRole("button", { name: "Search" }));
+		const field = screen.getByRole("searchbox", { name: "Search" });
+		fireEvent.change(field, { target: { value: "ad" } });
+		// Each is prevented: a modal dialog closes on an Escape that nothing prevented.
+		expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(false);
+		expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" }).value).toBe("");
+		expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(false);
+		expect(screen.queryByRole("searchbox")).toBeNull();
+		// Focus is back on the button the field came from.
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Search" }));
 	});
 
 	it("marks a ratio's rows its numerator counts, and lists only those on request", async () => {

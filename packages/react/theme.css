@@ -3099,25 +3099,150 @@
 	.dd-drill-inside {
 		display: flex;
 	}
-	/* The tile, at the modal's left: the box the tile has on the page, with the sheet's edge for its own. */
+	/* The ground the picture's side stands on, a colour so it can move from one to another. */
+	@property --dd-drill-ground {
+		syntax: "<color>";
+		inherits: true;
+		initial-value: transparent;
+	}
+	/*
+	 * The picture's side, at the modal's left: the tile that was clicked, in the box it has on
+	 * the page, and under it the one part of it the drill is of, over time. It stands on the
+	 * page's ground, the details on the surface, so the two sides read as two things. It takes
+	 * that ground as the modal opens and gives it up as it closes: the tile leaves the page, and
+	 * comes back to it, on the tile's own.
+	 */
 	.dd-drill-origin {
+		--dd-drill-ground: var(--dd-surface);
 		flex: none;
+		display: flex;
+		flex-direction: column;
 		box-sizing: border-box;
 		block-size: 100%;
 		overflow: auto;
 		border-inline-end: 1px solid var(--dd-line);
-		background: var(--dd-surface);
+		background: var(--dd-drill-ground);
+		transition: --dd-drill-ground 360ms;
 		scrollbar-width: thin;
 		scrollbar-color: var(--dd-line) transparent;
 	}
+	.dd-drill-modal[data-shown]:not([data-leaving]) .dd-drill-origin {
+		--dd-drill-ground: var(--dd-bg);
+	}
+	/* What a chart draws in the surface's colour (the veil over what is not held, a dot's ring)
+	   is drawn in the ground it stands on here. */
 	.dd-drill-origin-cell {
+		--dd-surface: var(--dd-drill-ground);
 		position: static;
+		flex: none;
 	}
 	.dd-drill-origin-cell > .dd-tile,
 	.dd-drill-from > .dd-tile {
 		border: 0;
 		border-radius: 0;
 		box-shadow: none;
+	}
+	.dd-drill-origin-cell > .dd-tile {
+		background: none;
+	}
+	/* Where the panel draws the step over time: what the tile leaves of the side. */
+	.dd-drill-picture {
+		flex: 1 1 auto;
+		display: flex;
+		flex-direction: column;
+		min-block-size: 0;
+	}
+	.dd-drill-picture:empty {
+		display: none;
+	}
+	/*
+	 * The step over time: its title where a tile's is, the period under the pointer at the
+	 * line's end, then the columns, as tall as the side has room for.
+	 */
+	.dd-drill-over-time {
+		flex: 1 1 auto;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		min-block-size: 248px;
+		max-block-size: 340px;
+		padding: 18px 22px 20px;
+		color: var(--dd-ink);
+		font: 475 13px / 1.45 var(--dd-font);
+	}
+	.dd-drill-origin-cell + .dd-drill-picture > .dd-drill-over-time {
+		margin-inline: 22px;
+		padding-inline: 0;
+		border-block-start: 1px solid var(--dd-line);
+	}
+	.dd-drill-over-time[data-loading] {
+		background:
+			linear-gradient(var(--dd-line), var(--dd-line)) 22px 22px / 150px 12px no-repeat,
+			linear-gradient(var(--dd-line), var(--dd-line)) 22px calc(100% - 44px) / calc(100% - 44px) 1px
+			no-repeat;
+		opacity: 0.7;
+	}
+	.dd-drill-origin-cell + .dd-drill-picture > .dd-drill-over-time[data-loading] {
+		background-position:
+			0 22px,
+			0 calc(100% - 44px);
+		background-size:
+			150px 12px,
+			100% 1px;
+	}
+	.dd-drill-over-time .dd-drill-trend {
+		flex: 1 1 auto;
+		display: flex;
+		flex-direction: column;
+		min-block-size: 0;
+	}
+	.dd-drill-over-time .dd-drill-trend figcaption {
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 4px 16px;
+	}
+	.dd-drill-over-head {
+		min-inline-size: 0;
+	}
+	.dd-drill .dd-drill-over-title,
+	.dd-drill-over-title {
+		margin: 0;
+		color: var(--dd-ink);
+		font: 600 15px / 1.35 var(--dd-font-display, var(--dd-font));
+		letter-spacing: -0.012em;
+		text-transform: none;
+		overflow-wrap: anywhere;
+	}
+	.dd-drill-over-head .dd-drill-period {
+		margin-block-start: 2px;
+		font-size: 13px;
+	}
+	.dd-drill-over-time .dd-drill-trend-at {
+		flex: none;
+		line-height: 20px;
+	}
+	.dd-drill-over-time .dd-drill-columns {
+		flex: 1 1 auto;
+		min-block-size: 96px;
+		block-size: auto;
+	}
+	.dd-drill-over-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 12px;
+	}
+	.dd-drill-over-foot:not(:empty) {
+		margin-block-start: 14px;
+	}
+	.dd-drill-over-none {
+		margin: auto;
+		padding: 24px;
+		max-inline-size: 32ch;
+		color: var(--dd-muted);
+		font: 475 13px / 1.45 var(--dd-font);
+		text-align: center;
 	}
 	.dd-drill-detail {
 		flex: 1 1 0;
@@ -3179,9 +3304,10 @@
 		outline-offset: 2px;
 	}
 	/*
-	 * The drill panel. From the top: a head (Back, Close), the subject (what set of rows this is),
-	 * the views as tabs, then the view. The head and the subject share one band, apart from what
-	 * is inside the set. Everything in it starts at one left edge, `--dd-drill-pad` in.
+	 * The drill panel. From the top: a head (Back, the step's field, Share, Close), the subject
+	 * (what set of rows this is), the views as tabs, then the view. Everything in it starts at
+	 * one left edge and ends at one right edge, `--dd-drill-pad` in. It is set in four sizes
+	 * (the value, the name, what is read, what is said about it) and three weights.
 	 */
 	.dd-drill {
 		--dd-drill-pad: 28px;
@@ -3201,6 +3327,7 @@
 			--dd-drill-pad: 18px;
 		}
 	}
+	/* One row. Its buttons' marks, not their boxes, stand on the panel's two edges. */
 	.dd-drill-head {
 		position: sticky;
 		inset-block-start: 0;
@@ -3208,10 +3335,16 @@
 		box-sizing: border-box;
 		justify-content: flex-start;
 		gap: 4px;
-		min-block-size: 44px;
-		padding-block: 8px 4px;
-		padding-inline: calc(var(--dd-drill-pad) - 10px) 10px;
-		background: var(--dd-bg);
+		min-block-size: 52px;
+		padding-block: 14px 6px;
+		padding-inline: var(--dd-drill-pad) calc(var(--dd-drill-pad) - 11px);
+		background: var(--dd-surface);
+	}
+	.dd-drill-head > .dd-drill-icon:first-child {
+		margin-inline-start: -8px;
+	}
+	.dd-drill-head > .dd-drill-source:first-child {
+		margin-inline-start: -10px;
 	}
 	.dd-drill-source {
 		min-inline-size: 0;
@@ -3222,7 +3355,7 @@
 		border-radius: var(--dd-radius-small);
 		background: none;
 		color: var(--dd-muted);
-		font: 550 13px / 1.4 var(--dd-font);
+		font: 500 13px / 1.4 var(--dd-font);
 		text-align: start;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -3273,22 +3406,35 @@
 		box-shadow: none;
 		color: var(--dd-muted);
 		font-size: 13px;
+		font-weight: 500;
 	}
 	.dd-drill-link .dd-button:hover {
 		color: var(--dd-ink);
 		background: var(--dd-hover);
 	}
+	/* The view's controls on one line: what the rows are split by, and the search at its end. */
 	.dd-drill-controls {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: flex-start;
 		gap: 10px 12px;
 		padding: 16px var(--dd-drill-pad) 0;
 	}
+	.dd-drill-controls > .dd-drill-by {
+		flex: 1 1 0;
+	}
+	.dd-drill-find {
+		flex: none;
+		block-size: 30px;
+		inline-size: 30px;
+		border: 1px solid var(--dd-line);
+	}
 	.dd-drill-search {
-		flex: 1;
+		flex: 0 1 200px;
+		box-sizing: border-box;
 		min-inline-size: 8em;
-		padding-block: 5px;
+		block-size: 30px;
+		padding-block: 0;
 		padding-inline: 10px;
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius-small);
@@ -3414,8 +3560,9 @@
 		min-block-size: 24px;
 	}
 	.dd-drill-trend figcaption strong {
+		margin-inline-start: 4px;
 		color: var(--dd-ink);
-		font-size: 15px;
+		font-size: 14px;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
@@ -3468,21 +3615,21 @@
 	}
 	/* Every column a little back, and the one being read at full strength. */
 	.dd-drill-column {
+		box-sizing: border-box;
 		inline-size: 100%;
 		border-radius: 2px 2px 0 0;
 		background: var(--dd-series-1);
-		opacity: 0.62;
+		opacity: 0.5;
 		transition: opacity 120ms;
 	}
 	.dd-drill-column[data-negative="true"] {
 		background: var(--dd-negative, var(--dd-other));
 	}
+	/* A period not yet over, as a dashboard's own charts draw one: pale, inside a dashed edge. */
 	.dd-drill-column[data-partial] {
-		background-image: repeating-linear-gradient(
-			135deg,
-			transparent 0 3px,
-			var(--dd-surface) 3px 4px
-		);
+		border: 1px dashed var(--dd-series-1);
+		border-block-end: 0;
+		background: color-mix(in srgb, var(--dd-series-1) 36%, transparent);
 	}
 	.dd-drill[data-peek="true"] {
 		position: fixed;
@@ -3502,9 +3649,7 @@
 	}
 
 	.dd-drill-subject {
-		padding: 0 var(--dd-drill-pad) 22px;
-		background: var(--dd-bg);
-		border-block-end: 1px solid var(--dd-line);
+		padding: 0 var(--dd-drill-pad) 24px;
 	}
 	/*
 	 * The steps taken before this one, down a rail that hangs in the margin: each a mark on it,
@@ -3531,7 +3676,7 @@
 		border-radius: var(--dd-radius-small);
 		background: none;
 		color: var(--dd-drill-ink-2);
-		font: 550 13px / 1.45 var(--dd-font);
+		font: 500 13px / 1.45 var(--dd-font);
 		text-align: start;
 		cursor: pointer;
 	}
@@ -3554,7 +3699,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-drill-steps button::before,
-	.dd-drill-steps ~ .dd-drill-about .dd-drill-name::before {
+	.dd-drill-steps ~ .dd-drill-name::before {
 		content: "";
 		position: absolute;
 		inset-inline-start: -9px;
@@ -3566,7 +3711,7 @@
 	.dd-drill-steps button::before {
 		inset-block-start: 11px;
 		border: 1.5px solid color-mix(in srgb, var(--dd-muted) 62%, transparent);
-		background: var(--dd-bg);
+		background: var(--dd-surface);
 	}
 	.dd-drill-steps button::after {
 		content: "";
@@ -3579,132 +3724,28 @@
 	.dd-drill-steps li:last-child button::after {
 		inset-block-end: -15px;
 	}
-	/* What the drill is of, and beside it the same over time, their feet on one line. */
-	.dd-drill-about {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: end;
-	}
-	.dd-drill-what {
-		min-inline-size: 0;
-	}
-	.dd-drill-glance {
-		display: grid;
-		gap: 8px;
-		box-sizing: content-box;
-		inline-size: 188px;
-		/* The space between it and the value is its own: with no glance the value has the width. */
-		margin-block: 0 -8px;
-		margin-inline: 32px -10px;
-		padding: 8px 10px;
-		border: 0;
-		border-radius: var(--dd-radius-control);
-		background: none;
-		color: var(--dd-muted);
-		font: 475 12.5px / 1.4 var(--dd-font);
-		text-align: start;
-	}
-	button.dd-drill-glance {
-		cursor: pointer;
-	}
-	button.dd-drill-glance:hover {
-		background: var(--dd-hover);
-	}
-	.dd-drill-glance-said {
-		display: flex;
-		justify-content: space-between;
-		gap: 10px;
-		white-space: nowrap;
-	}
-	.dd-drill-glance-said strong {
-		flex: none;
-		margin-inline-start: 2px;
-		color: var(--dd-ink);
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-	}
-	/* The period named and its value: a long name (an hour of a day, in full) gives way, and
-	   the value is always whole. It ran out of the panel's edge. */
-	.dd-drill-glance-said > :first-child {
-		flex: none;
-	}
-	.dd-drill-glance-at {
-		display: flex;
-		min-inline-size: 0;
-	}
-	.dd-drill-glance-at > span {
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	/*
-	 * A column a period, each drawn in its own place in the lane: how tall and from where are
-	 * given it (`--dd-tall`, `--dd-from`), so values below nothing hang from a line of nothing
-	 * (`--dd-zero`) and the lane is the same size whatever it holds.
-	 */
-	.dd-drill-glance-columns {
-		position: relative;
-		display: flex;
-		gap: 2px;
-		block-size: 52px;
-		border-block-end: 1px solid var(--dd-line);
-	}
-	.dd-drill-glance-columns i {
-		position: relative;
-		flex: 1;
-		min-inline-size: 0;
-	}
-	.dd-drill-glance-columns i::before {
-		content: "";
-		position: absolute;
-		inset-inline: 0;
-		inset-block-end: var(--dd-from, 0%);
-		block-size: var(--dd-tall, 0%);
-		border-radius: 1.5px 1.5px 0 0;
-		background: var(--dd-drill-part);
-		opacity: 0.82;
-	}
-	.dd-drill-glance-columns i[data-negative]::before {
-		border-radius: 0 0 1.5px 1.5px;
-		background: var(--dd-negative, var(--dd-other));
-	}
-	.dd-drill-glance-columns i[data-partial]::before {
-		background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--dd-bg) 2px 3.5px);
-	}
-	/* Where some value is below nothing, the line is where nothing is, not the lane's floor. */
-	.dd-drill-glance-columns[data-signed] {
-		border-block-end-color: transparent;
-	}
-	.dd-drill-glance-columns[data-signed]::after {
-		content: "";
-		position: absolute;
-		inset-inline: 0;
-		inset-block-end: var(--dd-zero, 0%);
-		border-block-start: 1px solid var(--dd-line);
-	}
-	/* Where the panel is narrow the value keeps its whole width. */
-	@container dd-drill (max-width: 560px) {
-		.dd-drill-glance {
-			display: none;
-		}
-	}
 	.dd-drill-name {
 		position: relative;
 	}
-	.dd-drill-steps ~ .dd-drill-about .dd-drill-name::before {
-		inset-block-start: 6px;
+	.dd-drill-steps ~ .dd-drill-name::before {
+		inset-block-start: 9px;
 		inset-inline-start: -17px;
 		border-radius: 2px;
 		background: var(--dd-drill-part);
 	}
 	.dd-drill-field {
 		margin: 0;
+		overflow: hidden;
 		color: var(--dd-muted);
-		font: 500 13px / 1.45 var(--dd-font);
+		font: 475 13px / 1.45 var(--dd-font);
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	/*
 	 * The field's line, with the marks beside this one at its end: "2 of 8" between the two
 	 * ways. The line is as tall as those buttons whether or not they are there, so the name
-	 * under it stands at one height on every step.
+	 * under it stands at one height on every step. In the head it takes the row to itself up
+	 * to Share and Close.
 	 */
 	.dd-drill-over {
 		display: flex;
@@ -3712,6 +3753,16 @@
 		justify-content: space-between;
 		gap: 12px;
 		min-block-size: 24px;
+	}
+	.dd-drill-head > .dd-drill-over {
+		flex: 1 1 0;
+		min-inline-size: 0;
+	}
+	.dd-drill-head > .dd-drill-over + .dd-drill-link {
+		margin-inline-start: 4px;
+	}
+	.dd-drill-head > .dd-drill-over + .dd-drill-close {
+		margin-inline-start: 4px;
 	}
 	.dd-drill-over .dd-drill-field {
 		min-inline-size: 0;
@@ -3721,17 +3772,15 @@
 		flex: none;
 		align-items: center;
 		gap: 2px;
-		/* The arrow's own edge, not its button's, ends where the lines under it end. */
-		margin-inline-end: -5px;
 		color: var(--dd-muted);
-		font: 500 12.5px / 1 var(--dd-font);
+		font: 475 13px / 1 var(--dd-font);
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-drill-beside .dd-drill-icon {
 		inline-size: 24px;
 		block-size: 24px;
 	}
-	/* The line stands right under the panel's head, which would cover a ring drawn outside the button. */
+	/* The line stands right under the panel's edge, which would cover a ring drawn outside the button. */
 	.dd-drill-beside .dd-drill-icon:focus-visible {
 		outline-offset: -2px;
 	}
@@ -3745,59 +3794,46 @@
 		min-inline-size: 5.2ch;
 		text-align: center;
 	}
+	/* The name has the panel's whole width: a long one runs on, and wraps only where it must. */
 	.dd-drill .dd-drill-title {
-		margin: 1px 0 0;
+		margin: 0;
 		color: var(--dd-ink);
 		font: 600 24px / 1.2 var(--dd-font-display, var(--dd-font));
 		letter-spacing: -0.022em;
 		overflow-wrap: anywhere;
-		text-wrap: balance;
 	}
 	/* While the answer is on its way the name's and the value's places are held. */
 	.dd-drill-pending {
-		block-size: 124px;
+		block-size: 96px;
 		background:
-			linear-gradient(var(--dd-line), var(--dd-line)) 0 6px / 96px 10px no-repeat,
-			linear-gradient(var(--dd-line), var(--dd-line)) 0 30px / min(62%, 260px) 22px no-repeat,
-			linear-gradient(var(--dd-line), var(--dd-line)) 0 80px / min(40%, 150px) 28px no-repeat;
+			linear-gradient(var(--dd-line), var(--dd-line)) 0 4px / min(62%, 260px) 22px no-repeat,
+			linear-gradient(var(--dd-line), var(--dd-line)) 0 50px / min(40%, 150px) 28px no-repeat;
 		border-radius: 4px;
 		opacity: 0.7;
 	}
-	/* Under a field's line that stays while the next mark is on its way: the name and the value alone. */
-	.dd-drill-pending[data-named] {
-		block-size: 104px;
-		background:
-			linear-gradient(var(--dd-line), var(--dd-line)) 0 10px / min(62%, 260px) 22px no-repeat,
-			linear-gradient(var(--dd-line), var(--dd-line)) 0 60px / min(40%, 150px) 28px no-repeat;
-	}
 	/*
-	 * The value, large, with what it counts; its share at the line's end; under them the share
-	 * drawn as the solid part of its whole, and what the whole is. One grid, so each line's two
-	 * ends share their edges.
+	 * The value, large, with what it counts; at the line's end its share and what that is a
+	 * share of; under the line the share drawn as the solid part of its whole, from one edge of
+	 * the panel to the other.
 	 */
 	.dd-drill-value {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas:
-			"stat share"
-			"rows rows"
-			"whole whole"
-			"of period";
+		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
-		column-gap: 16px;
+		justify-content: space-between;
+		gap: 2px 20px;
 		margin-block-start: 14px;
 	}
 	.dd-drill-value p {
 		margin: 0;
 	}
 	.dd-drill-stat {
-		grid-area: stat;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 0 8px;
 		color: var(--dd-drill-ink-2);
-		font: 500 15px / 1.3 var(--dd-font);
+		font: 475 14px / 1.3 var(--dd-font);
 	}
 	.dd-drill-stat strong {
 		color: var(--dd-ink);
@@ -3806,24 +3842,26 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-drill-share {
-		grid-area: share;
-		color: var(--dd-ink);
-		font: 600 17px / 1.3 var(--dd-font);
-		letter-spacing: -0.01em;
+		color: var(--dd-muted);
+		font: 475 14px / 1.3 var(--dd-font);
 		font-variant-numeric: tabular-nums;
 		text-align: end;
 	}
+	.dd-drill-share strong {
+		color: var(--dd-ink);
+		font-weight: 600;
+	}
+	.dd-drill-value > :is(.dd-drill-whole, .dd-drill-rows, .dd-drill-period, .dd-tile-note) {
+		flex: 0 0 100%;
+	}
 	.dd-drill-rows {
-		grid-area: rows;
-		margin-block-start: 2px;
 		color: var(--dd-muted);
 		font-size: 13px;
 	}
 	.dd-drill-whole {
-		grid-area: whole;
 		display: block;
 		block-size: 8px;
-		margin-block: 10px 9px;
+		margin-block: 10px 0;
 		overflow: hidden;
 		border-radius: 3px;
 		background: var(--dd-drill-whole);
@@ -3838,33 +3876,24 @@
 		border-radius: inherit;
 		background: var(--dd-drill-part);
 	}
-	.dd-drill-of {
-		grid-area: of;
-		color: var(--dd-muted);
-		font-size: 13px;
-	}
 	.dd-drill-value .dd-drill-period {
-		grid-area: period;
-		font-size: 13px;
-		text-align: end;
-	}
-	.dd-drill-value:not([data-share]) .dd-drill-period {
-		grid-area: of;
 		margin-block-start: 8px;
-		text-align: start;
+		font-size: 13px;
+	}
+	.dd-drill-value > .dd-drill-whole + .dd-drill-rows {
+		margin-block-start: 8px;
 	}
 	.dd-drill-value > .dd-tile-note {
-		grid-column: 1 / -1;
 		margin-block-start: 10px;
 	}
 	/* The views. They stay in reach as the panel scrolls, under its head. */
 	.dd-drill-tabs {
 		position: sticky;
-		inset-block-start: 44px;
+		inset-block-start: 52px;
 		z-index: 2;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0 22px;
+		gap: 0 24px;
 		padding-inline: var(--dd-drill-pad);
 		background: var(--dd-surface);
 		border-block-end: 1px solid var(--dd-line);
@@ -3872,7 +3901,7 @@
 	.dd-drill-tabs button,
 	.dd-record-pager button,
 	.dd-records-switch {
-		font: 550 14px / 1.35 var(--dd-font);
+		font: 500 14px / 1.4 var(--dd-font);
 		padding: 8px;
 		color: var(--dd-muted);
 		background: none;
@@ -3882,15 +3911,16 @@
 	.dd-drill-tabs button {
 		min-block-size: 44px;
 		margin-block-end: -1px;
-		padding: 12px 0 10px;
+		padding: 11px 0 9px;
 		border-block-end: 2px solid transparent;
 	}
 	.dd-drill-tabs button:hover {
 		color: var(--dd-ink);
 	}
+	/* The view that is open, as a dashboard's open tab is: in ink, under a line of ink. */
 	.dd-drill-tabs [aria-selected="true"] {
 		color: var(--dd-ink);
-		border-block-end-color: var(--dd-accent);
+		border-block-end-color: var(--dd-ink);
 	}
 	.dd-drill-tabs button:disabled {
 		cursor: not-allowed;
@@ -3935,7 +3965,7 @@
 		color: var(--dd-muted);
 		font-size: 12px;
 	}
-	/* Breakdown's fields, each a button: the one drawn is filled, quietly, in ink. */
+	/* Breakdown's fields, each a button: the one drawn is solid ink, and no other look comes near it. */
 	.dd-drill-by {
 		display: flex;
 		align-items: baseline;
@@ -3947,39 +3977,82 @@
 		color: var(--dd-muted);
 		font-size: 13px;
 	}
-	/* Fields that take a second line start under the first field, not under the word before them. */
+	/* The fields on one line: the panel counts those a second line would take (`fit.ts`) and
+	   offers them in a menu at the line's end. */
 	.dd-drill-chips {
 		display: flex;
+		flex: 0 1 auto;
 		flex-wrap: wrap;
 		gap: 6px;
 		min-inline-size: 0;
 	}
 	.dd-drill-chip {
-		padding: 4px 10px;
+		box-sizing: border-box;
+		min-block-size: 30px;
+		padding: 0 10px;
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius-small);
 		background: none;
 		color: var(--dd-drill-ink-2);
-		font: 525 13px / 1.4 var(--dd-font);
+		font: 500 13px / 1.4 var(--dd-font);
+		white-space: nowrap;
 		cursor: pointer;
 	}
 	.dd-drill-chip:hover {
-		border-color: color-mix(in srgb, var(--dd-muted) 60%, transparent);
+		background: var(--dd-hover);
 		color: var(--dd-ink);
 	}
 	.dd-drill-chip[aria-pressed="true"] {
-		border-color: transparent;
-		background: color-mix(in srgb, var(--dd-ink) 9%, transparent);
-		color: var(--dd-ink);
+		border-color: var(--dd-ink);
+		background: var(--dd-ink);
+		color: var(--dd-surface);
 	}
-	.dd-drill-by select {
-		font: 550 14px / 1.4 var(--dd-font);
-		max-inline-size: 100%;
-		padding: 5px 8px;
-		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius-small);
-		background: var(--dd-surface);
-		color: var(--dd-ink);
+	/* The fields the line had no room for: a button like the others that opens a menu of them. */
+	.dd-drill-more {
+		position: relative;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		padding: 0;
+	}
+	.dd-drill-more[data-pressed] {
+		border-color: var(--dd-ink);
+		background: var(--dd-ink);
+		color: var(--dd-surface);
+	}
+	.dd-drill-more select {
+		appearance: none;
+		/* As wide as what it reads, where a browser can size a menu so; else as its longest field. */
+		field-sizing: content;
+		max-inline-size: 16ch;
+		min-block-size: 28px;
+		margin: 0;
+		padding-block: 0;
+		padding-inline: 10px 24px;
+		overflow: hidden;
+		border: 0;
+		border-radius: inherit;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-overflow: ellipsis;
+		cursor: pointer;
+	}
+	.dd-drill-more option {
+		background: Canvas;
+		color: CanvasText;
+	}
+	.dd-drill-more::after {
+		content: "";
+		position: absolute;
+		inset-block-start: 50%;
+		inset-inline-end: 10px;
+		inline-size: 5px;
+		block-size: 5px;
+		border-block-end: 1.5px solid currentColor;
+		border-inline-end: 1.5px solid currentColor;
+		transform: translateY(-70%) rotate(45deg);
+		pointer-events: none;
 	}
 	.dd-drill-bars,
 	.dd-items,
@@ -4002,48 +4075,42 @@
 		list-style: none;
 	}
 	/*
-	 * A Breakdown's rows. The name has the row's width to itself; the value and the share each
-	 * have a column, right-aligned under their heads; a mark at the end says the row opens. Under
-	 * them the row's bar: where the rows are parts of the step's value it is the solid part of a
-	 * whole, in the two strengths the share above is drawn in, and the rows end in their total.
+	 * A Breakdown's rows, as a dashboard's table draws a number with its bar: the name, the bar
+	 * in a column of its own, then the value and the share, right-aligned under their heads, and
+	 * a mark at the end that says the row opens. Where the rows are parts of the step's value
+	 * the bar is the solid part of a whole, in the two strengths the share above is drawn in.
+	 * A hair between rows, from one edge of the panel to the other.
 	 */
 	.dd-drill-bars {
+		--dd-drill-track: clamp(72px, 22cqi, 152px);
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) max-content 10px;
-		column-gap: 14px;
+		grid-template-columns: minmax(0, 1fr) var(--dd-drill-track) max-content 10px;
+		column-gap: 16px;
 	}
 	.dd-drill-bars[data-shares] {
-		grid-template-columns: minmax(0, 1fr) max-content minmax(4.6ch, max-content) 10px;
+		grid-template-columns:
+			minmax(0, 1fr) var(--dd-drill-track) max-content minmax(4ch, max-content)
+			10px;
 	}
 	.dd-drill-bars > li {
 		display: grid;
 		grid-template-columns: subgrid;
 		grid-column: 1 / -1;
-		align-items: baseline;
+		align-items: center;
 	}
-	.dd-drill-bars-head,
-	.dd-drill-bars-foot {
-		color: var(--dd-muted);
-		font-size: 12.5px;
-		font-weight: 500;
+	.dd-drill-bars > li + li {
+		border-block-start: 1px solid var(--dd-line-soft);
 	}
 	.dd-drill-bars > .dd-drill-bars-head {
-		margin-block-end: 2px;
 		padding-block-end: 8px;
-		border-block-end: 1px solid var(--dd-line);
-	}
-	.dd-drill-bars > .dd-drill-bars-foot {
-		margin-block-start: 4px;
-		padding-block-start: 10px;
-		border-block-start: 1px solid var(--dd-line);
+		color: var(--dd-muted);
 		font-size: 13px;
+		font-weight: 475;
 	}
-	.dd-drill-bars-foot > :nth-child(2) {
-		color: var(--dd-ink);
-		font-weight: 600;
+	.dd-drill-bars > .dd-drill-bars-head + li {
+		border-block-start-color: var(--dd-line);
 	}
-	.dd-drill-bars-head > :nth-child(n + 2),
-	.dd-drill-bars-foot > :nth-child(n + 2),
+	.dd-drill-bars-head > :nth-child(n + 3),
 	.dd-drill-bar-value,
 	.dd-drill-bar-share {
 		text-align: end;
@@ -4054,24 +4121,25 @@
 		box-sizing: border-box;
 		grid-template-columns: subgrid;
 		grid-column: 1 / -1;
-		align-items: baseline;
-		row-gap: 6px;
-		inline-size: calc(100% + 24px);
-		margin-inline: -12px;
-		padding: 9px 12px 11px;
+		align-items: center;
+		min-block-size: 44px;
+		padding: 10px 0;
 		font: 500 14px / 1.4 var(--dd-font);
 		text-align: start;
 		color: var(--dd-ink);
 		background: none;
 		border: 0;
-		border-radius: var(--dd-radius-control);
 	}
 	button.dd-drill-bar-row {
 		cursor: pointer;
 	}
+	/* The wash under the pointer runs past the row's two ends, which keep the panel's edges. */
 	button.dd-drill-bar-row:hover,
 	button.dd-drill-bar-row:focus-visible {
-		background: color-mix(in srgb, var(--dd-drill-part) 8%, transparent);
+		background: color-mix(in srgb, var(--dd-drill-part) 7%, transparent);
+		box-shadow:
+			-12px 0 0 color-mix(in srgb, var(--dd-drill-part) 7%, transparent),
+			12px 0 0 color-mix(in srgb, var(--dd-drill-part) 7%, transparent);
 	}
 	.dd-drill-bar-name {
 		overflow-wrap: anywhere;
@@ -4081,11 +4149,14 @@
 	}
 	.dd-drill-bar-share {
 		color: var(--dd-muted);
+		font-weight: 475;
 	}
 	.dd-drill-bar-go {
 		display: inline-grid;
-		align-self: center;
 		place-items: center;
+		justify-self: end;
+		/* The mark's point, not its box, stands on the panel's edge. */
+		margin-inline-end: -3px;
 		color: color-mix(in srgb, var(--dd-muted) 62%, transparent);
 		transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
@@ -4097,29 +4168,48 @@
 		transform: translateX(-2px);
 	}
 	.dd-drill-bar-track {
-		grid-column: 1 / -2;
-		block-size: 4px;
+		block-size: 6px;
 		overflow: hidden;
-		border-radius: 2px;
+		border-radius: 3px;
 	}
-	.dd-drill-bars[data-shares] .dd-drill-bar-track {
+	.dd-drill-bars[data-whole] .dd-drill-bar-track {
 		background: var(--dd-drill-whole);
 	}
 	.dd-drill-bar {
 		display: block;
 		block-size: 100%;
 		min-inline-size: 3px;
-		border-radius: 2px;
+		border-radius: 3px;
 		background: var(--dd-drill-part);
 	}
 	.dd-drill-bar[data-negative="true"] {
 		background: var(--dd-warn);
 	}
-	.dd-drill-bar-value {
-		font-variant-numeric: tabular-nums;
+	/* In a narrow panel (a phone, a host's column) the bar has no column to itself: it runs
+	   under its row, the name keeping the width. */
+	@container dd-drill (max-width: 460px) {
+		.dd-drill-bars {
+			grid-template-columns: minmax(0, 1fr) max-content 10px;
+			column-gap: 12px;
+		}
+		.dd-drill-bars[data-shares] {
+			grid-template-columns: minmax(0, 1fr) max-content minmax(4ch, max-content) 10px;
+		}
+		.dd-drill-bars-head > :nth-child(2) {
+			display: none;
+		}
+		.dd-drill-bar-row {
+			row-gap: 7px;
+		}
+		.dd-drill-bar-track {
+			grid-row: 2;
+			grid-column: 1 / -1;
+			block-size: 4px;
+		}
 	}
 	/* A Breakdown of the change: a table of the field, now, before and the change, each period
-	   heading its own column, so no value has to say which period it is. */
+	   heading its own column, so no value has to say which period it is. Its rows are a
+	   Breakdown's rows: as tall, as heavy, a hair between them. */
 	.dd-drill-change {
 		width: 100%;
 		table-layout: fixed;
@@ -4131,9 +4221,13 @@
 		font: 500 14px / 1.4 var(--dd-font);
 	}
 	.dd-drill-change :is(th, td) {
-		padding: 9px 4px;
+		padding: 12px 4px;
+		font-weight: inherit;
 		text-align: end;
 		font-variant-numeric: tabular-nums;
+	}
+	.dd-drill-change tbody tr + tr > :is(th, td) {
+		border-block-start: 1px solid var(--dd-line-soft);
 	}
 	.dd-drill-change th:first-child {
 		width: 32%;
@@ -4148,9 +4242,10 @@
 	}
 	.dd-drill-change thead {
 		color: var(--dd-muted);
-		font: 500 12px / 1.3 var(--dd-font);
+		font: 475 13px / 1.4 var(--dd-font);
 	}
 	.dd-drill-change thead th {
+		padding-block: 0 8px;
 		border-block-end: 1px solid var(--dd-line);
 	}
 	.dd-drill-change tbody tr {
@@ -4172,31 +4267,28 @@
 		inset: 0;
 	}
 	.dd-drill-change tr:has(button:hover, button:focus-visible) {
-		background: var(--dd-accent-soft);
+		--dd-drill-wash: color-mix(in srgb, var(--dd-drill-part) 7%, transparent);
+		background: var(--dd-drill-wash);
 	}
-	/* The wash reaches past the text on both sides, rounded, as a bar row's does. */
+	/* The wash reaches past the text on both sides, as a bar row's does. */
 	.dd-drill-change tr:has(button:hover, button:focus-visible) > :first-child {
-		border-start-start-radius: var(--dd-radius-control);
-		border-end-start-radius: var(--dd-radius-control);
-		box-shadow: -12px 0 0 var(--dd-accent-soft);
+		box-shadow: -12px 0 0 var(--dd-drill-wash);
 	}
 	.dd-drill-change tr:has(button:hover, button:focus-visible) > :last-child {
-		border-start-end-radius: var(--dd-radius-control);
-		border-end-end-radius: var(--dd-radius-control);
-		box-shadow: 12px 0 0 var(--dd-accent-soft);
+		box-shadow: 12px 0 0 var(--dd-drill-wash);
 	}
 	.dd-drill-change tr:has(button:hover, button:focus-visible) > :first-child:dir(rtl) {
-		box-shadow: 12px 0 0 var(--dd-accent-soft);
+		box-shadow: 12px 0 0 var(--dd-drill-wash);
 	}
 	.dd-drill-change tr:has(button:hover, button:focus-visible) > :last-child:dir(rtl) {
-		box-shadow: -12px 0 0 var(--dd-accent-soft);
+		box-shadow: -12px 0 0 var(--dd-drill-wash);
 	}
 	.dd-drill-cell {
 		font-weight: 600;
 	}
 	.dd-drill-cell.dd-quiet-cell {
 		color: var(--dd-muted);
-		font-weight: 500;
+		font-weight: 475;
 	}
 	.dd-drill-change tfoot :is(th, td) {
 		border-block-start: 1px solid var(--dd-line);
@@ -4240,24 +4332,27 @@
 		font-size: 14px;
 		line-height: 1.4;
 	}
+	/* The wash a Breakdown's row has under the pointer, past the row's two ends as its is. */
 	a.dd-item:hover,
 	button.dd-item:hover,
 	.dd-item:focus-visible {
+		--dd-drill-wash: color-mix(in srgb, var(--dd-series-1, var(--dd-accent)) 7%, transparent);
+		background: var(--dd-drill-wash);
 		box-shadow:
-			-12px 0 0 var(--dd-accent-soft),
-			12px 0 0 var(--dd-accent-soft);
+			-12px 0 0 var(--dd-drill-wash),
+			12px 0 0 var(--dd-drill-wash);
 	}
 	.dd-record-name {
 		display: block;
 	}
 	.dd-record-name strong {
-		font-weight: 575;
+		font-weight: 500;
 	}
 	.dd-record-name small {
 		display: block;
 		color: var(--dd-muted);
-		font-size: 12px;
-		font-weight: 450;
+		font-size: 13px;
+		font-weight: 475;
 		line-height: 1.5;
 		font-variant-numeric: tabular-nums;
 	}
@@ -4273,7 +4368,7 @@
 		padding: 8px 0;
 		border-block-end: 1px solid var(--dd-line);
 		color: var(--dd-muted);
-		font: 550 12px / 1.4 var(--dd-font);
+		font: 475 13px / 1.4 var(--dd-font);
 	}
 	.dd-item-badge {
 		padding: 1px 8px;
@@ -4353,6 +4448,12 @@
 		position: sticky;
 		inset-block-start: 0;
 		background: var(--dd-surface);
+		color: var(--dd-muted);
+		font: 475 13px / 1.4 var(--dd-font);
+	}
+	/* A row's name at the weight a Breakdown's row has, not a heading's. */
+	.dd-drill .dd-records-scroll tbody th {
+		font-weight: 500;
 	}
 	/* Hosts can place the standalone panel in a narrower column than a phone. */
 	@container dd-drill (max-width: 300px) {
@@ -4375,14 +4476,16 @@
 	}
 	/*
 	 * A view that needs the width (every field of the rows, a comparison of groups) takes the
-	 * whole modal: the tile gives its side up, and the modal is as wide as the window allows.
+	 * whole modal: the picture gives its side up, and the modal stays the size it is. Only a
+	 * modal that held the details alone (a narrow window, a width a host asked for) grows, to as
+	 * wide as the window allows.
 	 */
 	@media (min-width: 641px) {
-		.dd-drill-sheet:has(.dd-drill[data-wide]) {
+		.dd-drill-sheet[data-alone]:has(.dd-drill[data-wide]) {
 			inset-inline-start: max(24px, calc(50vw - 640px)) !important;
 			inline-size: min(calc(100vw - 48px), 1280px) !important;
 		}
-		.dd-drill-sheet:has(.dd-drill[data-wide]) > .dd-drill-inside {
+		.dd-drill-sheet[data-alone]:has(.dd-drill[data-wide]) > .dd-drill-inside {
 			inline-size: 100% !important;
 		}
 		.dd-drill-sheet:has(.dd-drill[data-wide]) .dd-drill-origin {
@@ -4573,7 +4676,7 @@
 		.dd-drill-tabs button,
 		.dd-record-pager button,
 		.dd-records-switch,
-		.dd-drill-by select,
+		.dd-drill-more select,
 		.dd-drill-chip,
 		.dd-drill-steps button,
 		.dd-item,
@@ -4585,7 +4688,7 @@
 			min-inline-size: 44px;
 		}
 		.dd-drill-search,
-		.dd-drill-by select {
+		.dd-drill-more select {
 			font-size: 16px;
 		}
 	}

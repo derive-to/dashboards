@@ -8,7 +8,7 @@ import {
 	useState,
 } from "react";
 import type { Held } from "../held";
-import { InDrillModal, TileBeside } from "./modal-context";
+import { DrillPicture, InDrillModal, TileBeside } from "./modal-context";
 import { boxStyle, inSight, type ModalLayout, modalLayout } from "./modal-layout";
 import { type MoveParts, runMove } from "./modal-move";
 import { dashboardOf, measureTile, type PageTile, pictureOf, whenDrawn } from "./modal-tile";
@@ -91,8 +91,8 @@ function usePlace(
 		const view = roomOf(refs);
 		// On a phone the drill is the screen, with no tile beside it to come from.
 		const tile = tiled && !view.phone ? measureTile(widgetId, dashboardOf(node)) : undefined;
-		// The tile is where the modal comes from either way; it has a side of the modal only
-		// where it is drawn again.
+		// The tile is where the modal comes from either way; it is laid out for only where it is
+		// drawn again.
 		const drawn = (from: PageTile | undefined) => (beside ? from : undefined);
 		setPlace({ layout: modalLayout(view, drawn(tile)), tile });
 		const again = () => {
@@ -160,6 +160,8 @@ function tileNow(parts: MoveParts, tile: PageTile | undefined, widgetId: string 
 /** The modal goes back to where its tile is now, or sinks away where the tile is out of the window. */
 function exit(parts: MoveParts, place: Place, widgetId: string | undefined) {
 	const { tile } = place;
+	// The tile goes back to the page's ground: the picture's side gives up its own on the way.
+	parts.dialog.dataset["leaving"] = "";
 	return runMove(
 		parts,
 		{
@@ -232,8 +234,8 @@ export type DrillModalProps = {
 	/**
 	 * The tile the drill opened from, drawn again inside; absent when it is not on the page
 	 * shown. `beside: false` says the modal grows out of the tile but does not draw it again: a
-	 * tile that is one number, which the details say large at their head, would stand alone at
-	 * the top of a column otherwise empty.
+	 * tile that is one number, which the details say large at their head. The picture's side
+	 * then holds the step over time alone.
 	 */
 	origin?: { kind: string; tile: ReactNode; beside?: boolean } | undefined;
 	/** The drill is closed: called once the modal has gone back to its tile. */
@@ -242,27 +244,38 @@ export type DrillModalProps = {
 	children: (leave: () => void) => ReactNode;
 };
 
-/** The tile at the modal's left, in a cell of its own kind, at the size the page's has when it is carried. */
+/**
+ * The picture's side, at the modal's left: the tile the drill opened from, in a cell of its
+ * own kind and at the size the page's has when it is carried, and under it a place the panel
+ * draws the step over time into (`DrillPicture`). A tile that is one number is not drawn
+ * again (the details say it large at their head), and the place has the side to itself.
+ */
 function Origin(props: {
 	refs: Refs;
 	place: Place;
-	origin: NonNullable<DrillModalProps["origin"]>;
+	origin: DrillModalProps["origin"];
+	onPicture: (place: HTMLElement | null) => void;
 }) {
 	const { layout, tile } = props.place;
-	if (layout.pane === undefined || tile === undefined) return null;
+	const { origin } = props;
+	if (layout.pane === undefined) return null;
+	const drawn = origin !== undefined && origin.beside !== false && tile !== undefined;
 	return (
 		<div
 			className="dd-drill-origin"
 			ref={props.refs.origin}
 			style={{ inlineSize: `${String(layout.pane)}px` }}
 		>
-			<div
-				className="dd-cell dd-drill-origin-cell"
-				data-kind={props.origin.kind}
-				style={layout.carried ? { blockSize: `${String(tile.height)}px` } : undefined}
-			>
-				{props.origin.tile}
-			</div>
+			{drawn ? (
+				<div
+					className="dd-cell dd-drill-origin-cell"
+					data-kind={origin.kind}
+					style={layout.carried ? { blockSize: `${String(tile.height)}px` } : undefined}
+				>
+					{origin.tile}
+				</div>
+			) : null}
+			<div className="dd-drill-picture" ref={props.onPicture} />
 		</div>
 	);
 }
@@ -272,6 +285,52 @@ const insideOf = (layout: ModalLayout) => ({
 	width: `${String(layout.sheet.width - 2)}px`,
 	height: `${String(layout.sheet.height - 2)}px`,
 });
+
+/**
+ * The modal's two sides: the picture's, where it has one, and the details, which are told what
+ * stands beside them (the tile drawn again, a place for the step over time).
+ */
+function Sides(props: {
+	refs: Refs;
+	place: Place | undefined;
+	origin: DrillModalProps["origin"];
+	children: ReactNode;
+}) {
+	// Where the panel draws the step over time: the picture's side, once it is on the page.
+	const [picture, setPicture] = useState<HTMLElement | null>(null);
+	const { place, origin } = props;
+	const paned = place?.layout.pane !== undefined;
+	const drawn = origin !== undefined && origin.beside !== false;
+	return (
+		<>
+			{place === undefined ? null : (
+				<Origin refs={props.refs} place={place} origin={origin} onPicture={setPicture} />
+			)}
+			<div className="dd-drill-detail" ref={props.refs.detail}>
+				<InDrillModal.Provider value={true}>
+					<TileBeside.Provider value={drawn && paned}>
+						<DrillPicture.Provider value={paned ? picture : undefined}>
+							{props.children}
+						</DrillPicture.Provider>
+					</TileBeside.Provider>
+				</InDrillModal.Provider>
+			</div>
+		</>
+	);
+}
+
+/**
+ * The sheet as its layout places it, once it has one: its own box, the size of what it holds,
+ * and whether it holds the details alone, which a view that needs the width may then widen.
+ */
+function placedAs(layout: ModalLayout | undefined) {
+	if (layout === undefined) return {};
+	return {
+		sheet: boxStyle(layout.sheet),
+		inside: insideOf(layout),
+		alone: layout.pane === undefined ? "" : undefined,
+	};
+}
 
 /**
  * The dashboard's drill. The tile that was clicked lifts off the page and grows into a modal:
@@ -288,7 +347,7 @@ export function DrillModal(props: DrillModalProps) {
 	});
 	const leave = useMoves(refs, place, props);
 	useFocusReturn(refs.dialog, props.widgetId);
-	const layout = place?.layout;
+	const placed = placedAs(place?.layout);
 	return (
 		<dialog
 			className="dd-drill-modal"
@@ -310,26 +369,16 @@ export function DrillModal(props: DrillModalProps) {
 		>
 			<div
 				className="dd-drill-sheet"
+				data-alone={placed.alone}
 				ref={refs.sheet}
-				style={layout === undefined ? undefined : boxStyle(layout.sheet)}
+				style={placed.sheet}
 			>
 				<div className="dd-drill-from" ref={refs.from} aria-hidden="true" />
 				<i className="dd-drill-asked" ref={refs.asked} aria-hidden="true" />
-				<div
-					className="dd-drill-inside"
-					ref={refs.inside}
-					style={layout === undefined ? undefined : insideOf(layout)}
-				>
-					{place === undefined || props.origin === undefined ? null : (
-						<Origin refs={refs} place={place} origin={props.origin} />
-					)}
-					<div className="dd-drill-detail" ref={refs.detail}>
-						<InDrillModal.Provider value={true}>
-							<TileBeside.Provider value={props.origin !== undefined && layout?.pane !== undefined}>
-								{props.children(leave)}
-							</TileBeside.Provider>
-						</InDrillModal.Provider>
-					</div>
+				<div className="dd-drill-inside" ref={refs.inside} style={placed.inside}>
+					<Sides refs={refs} place={place} origin={props.origin}>
+						{props.children(leave)}
+					</Sides>
 				</div>
 			</div>
 		</dialog>

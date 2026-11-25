@@ -1,31 +1,73 @@
 import type { Grain } from "@derive-to/dashboards-core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import { formatFull } from "../headline";
+import { useFit } from "./fit";
 import { TrendPeriod } from "./Notes";
 import type { DrillController } from "./useDrill";
 import { ENGLISH_DRILL } from "./words";
 
+type Option<T extends string> = { id: T; label: string };
+
 /**
- * One choice among a few, each a button and the one chosen pressed: every way to look at the
- * step is in view and one click away. A fieldset named for a screen reader; for the eye a word
- * before the buttons, which take a second line under the first button, never under the word.
+ * The choices a row had no room for, in a menu at its end, drawn as one more button. It reads
+ * as the one chosen when that one is among them, and as pressed.
  */
-function Choice<T extends string>(props: {
-	/** What is being chosen, as a screen reader hears it: "Break down by". */
-	name: string;
-	options: readonly { id: T; label: string }[];
+function More<T extends string>(props: {
+	options: readonly Option<T>[];
 	chosen: T | undefined;
 	onPick: (id: T) => void;
 }) {
 	const { messages } = useDashboards();
+	const label = messages.drillMoreFields ?? ENGLISH_DRILL.drillMoreFields;
+	const held = props.options.some((option) => option.id === props.chosen);
 	return (
-		<fieldset className="dd-drill-by">
+		<span className="dd-drill-chip dd-drill-more" data-pressed={held || undefined}>
+			<select
+				aria-label={label}
+				value={held ? props.chosen : ""}
+				onChange={(event) => {
+					const picked = props.options.find((option) => option.id === event.target.value);
+					if (picked !== undefined) props.onPick(picked.id);
+				}}
+			>
+				<option value="" disabled hidden>
+					{label}
+				</option>
+				{props.options.map((option) => (
+					<option key={option.id} value={option.id}>
+						{option.label}
+					</option>
+				))}
+			</select>
+		</span>
+	);
+}
+
+/**
+ * One choice among a few, each a button and the one chosen pressed: every way to look at the
+ * step is in view and one click away. They keep to one line: those it has no room for are in a
+ * menu at its end (`More`), so none stands alone on a second line. A fieldset named for a
+ * screen reader; for the eye a word before the buttons.
+ */
+export function Choice<T extends string>(props: {
+	/** What is being chosen, as a screen reader hears it: "Break down by". */
+	name: string;
+	options: readonly Option<T>[];
+	chosen: T | undefined;
+	onPick: (id: T) => void;
+}) {
+	const { messages } = useDashboards();
+	const { row, within, fit } = useFit<HTMLDivElement, HTMLFieldSetElement>();
+	const shown = fit === undefined ? props.options : props.options.slice(0, fit);
+	const rest = props.options.slice(shown.length);
+	return (
+		<fieldset className="dd-drill-by" ref={within}>
 			<legend className="dd-sr-only">{props.name}</legend>
 			<span aria-hidden="true">{messages.drillByShort ?? ENGLISH_DRILL.drillByShort}</span>
-			<div className="dd-drill-chips">
-				{props.options.map((option) => (
+			<div className="dd-drill-chips" ref={row}>
+				{shown.map((option) => (
 					<button
 						key={option.id}
 						type="button"
@@ -39,6 +81,9 @@ function Choice<T extends string>(props: {
 					</button>
 				))}
 			</div>
+			{rest.length === 0 ? null : (
+				<More options={rest} chosen={props.chosen} onPick={props.onPick} />
+			)}
 		</fieldset>
 	);
 }
@@ -66,12 +111,12 @@ function TrendControls({ d }: { d: DrillController }) {
 	);
 }
 
-/** Past this many fields a row of them is a wall: they go in a menu instead. */
-const MOST_CHIPS = 8;
+/** The fields as one name, so a row of them counts again what fits when they change. */
+const fieldsKey = (fields: readonly { id: string }[]) => fields.map((f) => f.id).join("|");
 
 /**
- * Breakdown's field: each one it offers as a button, or a menu where there are too many to lay
- * out. A search in a field with more values than it draws; Over time's grain.
+ * Breakdown's field: each one it offers as a button on one line, those past its end in a menu.
+ * A search in a field with more values than it draws; Over time's grain.
  */
 export function FieldPicker({ d }: { d: DrillController }) {
 	const { messages } = useDashboards();
@@ -79,30 +124,17 @@ export function FieldPicker({ d }: { d: DrillController }) {
 	if (shown?.by === "trend") return <TrendControls d={d} />;
 	if (shown?.by !== "breakdown") return null;
 	const member = shown.member ?? "";
-	const pick = (id: string) => {
-		d.setView({ by: "breakdown", member: id });
-	};
 	return (
 		<div className="dd-drill-controls">
-			{shown.offered.length > MOST_CHIPS ? (
-				<label className="dd-drill-by">
-					{messages.drillBy}{" "}
-					<select
-						value={member}
-						onChange={(e) => {
-							pick(e.target.value);
-						}}
-					>
-						{shown.offered.map((f) => (
-							<option key={f.id} value={f.id}>
-								{f.label}
-							</option>
-						))}
-					</select>
-				</label>
-			) : (
-				<Choice name={messages.drillBy} options={shown.offered} chosen={member} onPick={pick} />
-			)}
+			<Choice
+				key={fieldsKey(shown.offered)}
+				name={messages.drillBy}
+				options={shown.offered}
+				chosen={member}
+				onPick={(id) => {
+					d.setView({ by: "breakdown", member: id });
+				}}
+			/>
 			{shown.searchable === true ? (
 				<Search d={d} member={member} text={shown.search ?? ""} />
 			) : null}
@@ -110,10 +142,46 @@ export function FieldPicker({ d }: { d: DrillController }) {
 	);
 }
 
-/** A search in a field's values; it asks again a moment after the person stops typing. */
+const FIND = (
+	<svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+		<circle cx="7" cy="7" r="4.25" stroke="currentColor" strokeWidth="1.6" />
+		<path d="m10.4 10.4 3.1 3.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+	</svg>
+);
+
+/**
+ * Whether the search's field is open, and where focus goes as it opens and shuts: into the
+ * field when its button is pressed, back to the button when it closes. A search already made
+ * (a link, Back) is open from the start and takes no focus.
+ */
+function useSearchField(text: string) {
+	const [open, setOpen] = useState(text !== "");
+	const field = useRef<HTMLInputElement>(null);
+	const button = useRef<HTMLButtonElement>(null);
+	const asked = useRef(false);
+	useEffect(() => {
+		if (!asked.current) return;
+		(open ? field.current : button.current)?.focus({ preventScroll: true });
+	}, [open]);
+	return {
+		open,
+		field,
+		button,
+		show: (next: boolean) => {
+			asked.current = true;
+			setOpen(next);
+		},
+	};
+}
+
+/**
+ * A search in a field's values: a button until it is wanted, then a field at the end of the
+ * line the fields are on. It asks again a moment after the person stops typing.
+ */
 function Search({ d, member, text }: { d: DrillController; member: string; text: string }) {
 	const { messages } = useDashboards();
 	const [typed, setTyped] = useState(text);
+	const s = useSearchField(text);
 	const { setView } = d;
 	useEffect(() => {
 		if (typed === text) return;
@@ -124,8 +192,25 @@ function Search({ d, member, text }: { d: DrillController; member: string; text:
 			clearTimeout(wait);
 		};
 	}, [typed, text, member, setView]);
+	if (!s.open)
+		return (
+			<button
+				ref={s.button}
+				type="button"
+				className="dd-drill-icon dd-drill-find"
+				aria-label={messages.drillSearch}
+				title={messages.drillSearch}
+				aria-expanded={false}
+				onClick={() => {
+					s.show(true);
+				}}
+			>
+				{FIND}
+			</button>
+		);
 	return (
 		<input
+			ref={s.field}
 			type="search"
 			className="dd-drill-search"
 			aria-label={messages.drillSearch}
@@ -134,11 +219,18 @@ function Search({ d, member, text }: { d: DrillController; member: string; text:
 			onChange={(e) => {
 				setTyped(e.target.value);
 			}}
+			onBlur={() => {
+				// An empty field that focus has left is a button again.
+				if (typed === "") s.show(false);
+			}}
 			onKeyDown={(e) => {
-				// Escape clears a search first; only an empty search lets Escape close the panel.
-				if (e.key !== "Escape" || typed === "") return;
+				// Escape clears a search first, then shuts the field; only then does it close the panel.
+				// Prevented, too: a modal dialog closes on an Escape nothing prevented.
+				if (e.key !== "Escape") return;
+				e.preventDefault();
 				e.stopPropagation();
-				setTyped("");
+				if (typed === "") s.show(false);
+				else setTyped("");
 			}}
 		/>
 	);
