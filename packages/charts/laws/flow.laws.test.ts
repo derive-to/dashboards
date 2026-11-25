@@ -1,13 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	type Env,
-	type FlowData,
-	flowChart,
-	measure,
-	tableMeasure,
-	type Value,
-} from "../src/index";
+import { type Env, type FlowData, flowChart, measure, type Value } from "../src/index";
+import { sized } from "./every-kind-cases";
 import {
 	anyDrawn,
 	envs,
@@ -80,6 +74,9 @@ const reordered = flows.chain((given) =>
 		.map((links) => ({ given, again: { ...given, flow: { ...given.flow, links } } })),
 );
 
+/** How the fixed cases look, unless they say otherwise: no header, the first place, not by branch. */
+const LOOK = { header: {}, slot: 0, branches: false };
+
 /** A flow by branch in a picture 160 by 100: its branches' nodes had no room for their names. */
 const BRANCHED_SMALL: Given = {
 	flow: {
@@ -94,8 +91,8 @@ const BRANCHED_SMALL: Given = {
 			{ from: "Scale", to: "Annual", value: 20 },
 		],
 	},
-	env: { width: 160, height: 100, measure: tableMeasure, locale: "en-US" },
-	look: { header: {}, measure: measure("Accounts"), slot: 0, branches: true },
+	env: sized(160, 100),
+	look: { ...LOOK, measure: measure("Accounts"), branches: true },
 };
 
 /** A flow with a path of every kind it does not draw, and a node no path has: four reasons to name. */
@@ -116,8 +113,8 @@ const HOSTILE: Given = {
 			{ key: "escalated", label: "Escalated" },
 		],
 	},
-	env: { width: 400, height: 240, measure: tableMeasure, locale: "en-US" },
-	look: { header: {}, measure: measure("Sessions"), slot: 0, branches: false },
+	env: sized(400, 240),
+	look: { ...LOOK, measure: measure("Sessions") },
 };
 
 /**
@@ -133,8 +130,8 @@ const UNNAMED_OUTCOME: Given = {
 			{ key: "n1.0", label: "", tone: "bad" },
 		],
 	},
-	env: { width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
-	look: { header: {}, measure: measure("Value", { currency: "USD" }), slot: 0, branches: false },
+	env: sized(240, 240),
+	look: { ...LOOK, measure: measure("Value", { currency: "USD" }) },
 };
 
 /** The same with no outcome, by branch: its one branch wears a colour of its own. */
@@ -146,8 +143,8 @@ const UNNAMED_BRANCH: Given = {
 			{ key: "n1.0", label: "" },
 		],
 	},
-	env: { width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
-	look: { header: {}, measure: measure("Value", { currency: "USD" }), slot: 0, branches: true },
+	env: sized(240, 240),
+	look: { ...LOOK, measure: measure("Value", { currency: "USD" }), branches: true },
 };
 
 /**
@@ -172,8 +169,8 @@ const CRAMPED_OUTCOME: Given = {
 			{ key: "renewed", label: "Renewed", tone: "good" },
 		],
 	},
-	env: { width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
-	look: { header: {}, measure: measure("Accounts", { whole: true }), slot: 0, branches: false },
+	env: sized(240, 240),
+	look: { ...LOOK, measure: measure("Accounts", { whole: true }) },
 };
 
 /** The same flow with no node's outcome. */
@@ -259,13 +256,8 @@ describe("a flow", () => {
 					[
 						{
 							flow: kept,
-							env: { width: 900, height: 400, measure: tableMeasure, locale: "en-US" },
-							look: {
-								header: {},
-								measure: measure("Accounts", { whole: true }),
-								slot: 0,
-								branches: false,
-							},
+							env: sized(900, 400),
+							look: { ...LOOK, measure: measure("Accounts", { whole: true }) },
 						},
 					],
 					// A path so small its size is nothing beside the largest: its node is no end.
@@ -278,13 +270,8 @@ describe("a flow", () => {
 									{ from: "n0.1", to: "n1.1", value: 5e-324 },
 								],
 							},
-							env: { width: 720, height: 480, measure: tableMeasure, locale: "en-US" },
-							look: {
-								header: {},
-								measure: measure("Value", { currency: "USD" }),
-								slot: 0,
-								branches: false,
-							},
+							env: sized(720, 480),
+							look: { ...LOOK, measure: measure("Value", { currency: "USD" }) },
 						},
 					],
 				],
@@ -335,8 +322,8 @@ describe("a flow", () => {
 					{ from: "paid", to: "renewed", value: 900 },
 				],
 			},
-			env: { width: 900, height: 400, measure: tableMeasure, locale: "en-US" },
-			look: { header: {}, measure: measure("Accounts", { whole: true }), slot: 0, branches: false },
+			env: sized(900, 400),
+			look: { ...LOOK, measure: measure("Accounts", { whole: true }) },
 		};
 		fc.assert(
 			fc.property(roomy, (given) => {
@@ -401,10 +388,7 @@ describe("a flow", () => {
 				expect(linesUnderCut(chart(given))).toEqual([]);
 			}),
 			{
-				examples: [
-					[{ ...HOSTILE, env: { ...HOSTILE.env, width: 400, height: 240 } }],
-					[{ ...HOSTILE, env: { ...HOSTILE.env, width: 375, height: 300 } }],
-				],
+				examples: [[HOSTILE], [{ ...HOSTILE, env: sized(375, 300) }]],
 			},
 		);
 	});

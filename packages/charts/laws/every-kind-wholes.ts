@@ -5,17 +5,41 @@ import {
 	type PartRow,
 	partsChart,
 	type StackData,
+	type StackRow,
 	stackChart,
 	type TreemapRow,
 	treemapChart,
 	type Value,
+	type ValueIn,
 } from "../src/index";
 import { HEADER, type Kind, revenue, rowKind } from "./every-kind-cases";
 
 // The charts of a whole, the stack and the flow, each on one small input, for the laws every
 // kind keeps (`every-kind.ts` holds the rest): a treemap and a parts bar drawn from rows, one
 // with no value; bars by plan split into two parts, one value missing; and a flow from a start
-// to outcomes good and bad, one path with no value.
+// to outcomes good and bad, one path with no value. And the same things a parts chart is drawn
+// from, as a stack of one row and as a flow from one start, for the laws that hold them alike.
+
+/** The row a stack of one row is, unless told. */
+const ROW: StackRow = { key: "row", label: "Row" };
+
+/** A stack of one row, a part for each thing given, its value the thing's. */
+export const oneRow = (
+	things: readonly { key: string; label: string; value: ValueIn }[],
+	row = ROW,
+): StackData => ({
+	rows: [row],
+	parts: things.map(({ key, label }) => ({ key, label })),
+	values: [things.map((thing) => thing.value)],
+});
+
+/** A flow from one start to an end for each thing given, by its key, of the thing's value. */
+export const fromOneStart = (
+	things: readonly { key: string; value: ValueIn }[],
+	start = "start",
+): FlowData => ({
+	links: things.map((thing) => ({ from: start, to: thing.key, value: thing.value })),
+});
 
 const name = (i: number) => `Row ${String(i + 1)}`;
 

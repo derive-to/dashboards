@@ -1,6 +1,5 @@
 import * as fc from "fast-check";
 import {
-	type Env,
 	type FlowData,
 	flowChart,
 	measure,
@@ -9,10 +8,10 @@ import {
 	type StackArrange,
 	stackChart,
 	swarmChart,
-	tableMeasure,
 	treemapChart,
 	type Value,
 } from "../src/index";
+import { envsWithin, gridOf } from "./arbitraries";
 import { of } from "./scene";
 
 // What the five kinds of a whole, a stack, a flow and a swarm name on the lines under a plot of
@@ -80,12 +79,7 @@ const wholeValues = fc.array(
 );
 
 /** Any size a chart is drawn at, small ones often, so lines are cut short and rows left out. */
-const sizes: fc.Arbitrary<Env> = fc
-	.record({
-		width: fc.integer({ min: 160, max: 1400 }),
-		height: fc.integer({ min: 100, max: 700 }),
-	})
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+const sizes = envsWithin([160, 1400], [100, 700]);
 
 const visits = measure("Visits");
 
@@ -121,15 +115,8 @@ const stacks = fc
 		env: sizes,
 	})
 	.map(({ rows, parts, values, arrange, adds, env }): Case[] => {
-		const grid = Array.from({ length: rows }, (_r, r) =>
-			Array.from({ length: parts }, (_p, p) => values[r]?.[p] ?? 1),
-		);
-		const data = {
-			rows: grid.map((_v, r) => ({ label: `R${String(r)}` })),
-			parts: Array.from({ length: parts }, (_p, p) => ({ label: `P${String(p)}` })),
-			values: grid,
-		};
-		const pairs = grid.flatMap((row, r) =>
+		const data = gridOf(rows, parts, values);
+		const pairs = data.values.flatMap((row, r) =>
 			row.flatMap((value, p) => {
 				const why = valueReason(value);
 				return why === undefined ? [] : [[`R${String(r)} · P${String(p)}`, why] as const];

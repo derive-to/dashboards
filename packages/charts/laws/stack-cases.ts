@@ -14,12 +14,14 @@ import {
 import {
 	colors,
 	envs,
+	gridOf,
 	headers,
 	measures,
 	names,
 	placeSlots,
 	rowsOf,
 	settled,
+	sometimes,
 	twinless,
 	values,
 } from "./arbitraries";
@@ -42,7 +44,7 @@ export type Given = {
 /** A part: any name, sometimes Other, sometimes a slot or a colour of its own. Every part has a key of its own. */
 const part = fc.record({
 	label: names,
-	other: fc.option(fc.constant(true), { nil: undefined, freq: 8 }),
+	other: sometimes(fc.constant(true), 8),
 	slot: fc.option(placeSlots, { nil: undefined, freq: 3 }),
 	color: colors,
 });
@@ -62,7 +64,7 @@ const partLists: fc.Arbitrary<StackPart[]> = fc
 
 /** A row: any name, sometimes Other. Two may share a name, never a key: a stack refuses twin rows. */
 const row = fc
-	.record({ label: names, other: fc.option(fc.constant(true), { nil: undefined, freq: 10 }) })
+	.record({ label: names, other: sometimes(fc.constant(true), 8) })
 	.map(({ label, other }): StackRow => ({ label, ...(other === undefined ? {} : { other }) }));
 
 /** A row's values, one a part, sometimes fewer: the rest are missing. */
@@ -155,11 +157,7 @@ export const pastCases: fc.Arbitrary<Given> = fc
 		env: envs,
 	})
 	.map(({ rows, parts, values: table, env }) => ({
-		data: {
-			rows: Array.from({ length: rows }, (_r, r) => ({ label: `R${String(r)}` })),
-			parts: Array.from({ length: parts }, (_p, p) => ({ label: `P${String(p)}` })),
-			values: table.slice(0, rows).map((list) => list.slice(0, parts)),
-		},
+		data: gridOf(rows, parts, table),
 		env,
 		header: {},
 		measure: measure("Churn", { percent: true }),

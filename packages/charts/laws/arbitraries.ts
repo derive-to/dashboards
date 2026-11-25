@@ -9,19 +9,28 @@ import {
 	type TimeTable,
 	tableMeasure,
 	timeBuckets,
+	type Value,
+	type ValueIn,
 } from "../src/index";
 
 // What every law file draws its charts from: one range of sizes, one family of hard values,
 // one set of names and headers. A law file adds only the shape of its own kind's data, so every
 // kind is held to the same hard cases.
 
+/** Any size from the least to the most across and down, measured as every law measures. */
+export const envsWithin = (
+	width: readonly [number, number],
+	height: readonly [number, number],
+): fc.Arbitrary<Env> =>
+	fc
+		.record({
+			width: fc.integer({ min: width[0], max: width[1] }),
+			height: fc.integer({ min: height[0], max: height[1] }),
+		})
+		.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+
 /** Any size from a thumbnail to a wide page: a chart must lay out in all of them. */
-export const envs: fc.Arbitrary<Env> = fc
-	.record({
-		width: fc.integer({ min: 120, max: 1600 }),
-		height: fc.integer({ min: 80, max: 900 }),
-	})
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+export const envs = envsWithin([120, 1600], [80, 900]);
 
 /**
  * The side of a picture with room for a plot under any header and legend: a chart at least this
@@ -30,12 +39,15 @@ export const envs: fc.Arbitrary<Env> = fc
 export const ROOMY = 240;
 
 /** A picture with room for a plot under any header and legend, `ROOMY` by `ROOMY` at least. */
-export const roomyEnvs: fc.Arbitrary<Env> = fc
-	.record({
-		width: fc.integer({ min: ROOMY, max: 1600 }),
-		height: fc.integer({ min: ROOMY, max: 900 }),
-	})
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+export const roomyEnvs = envsWithin([ROOMY, 1600], [ROOMY, 900]);
+
+/** A value about one time in `oneIn`, else none: a flag or a choice a host sets now and then. */
+export const sometimes = <T>(value: fc.Arbitrary<T>, oneIn: number): fc.Arbitrary<T | undefined> =>
+	fc.oneof(
+		// oxlint-disable-next-line unicorn/no-useless-undefined -- what it gives most times is none
+		{ weight: oneIn - 1, arbitrary: fc.constant(undefined) },
+		{ weight: 1, arbitrary: value },
+	);
 
 /**
  * A finite number as data has them: everyday, below zero, huge, tiny, exactly zero, and some
@@ -67,6 +79,16 @@ export const values: fc.Arbitrary<number | null> = fc.oneof(
 	{ weight: 1, arbitrary: fc.constant(Number.NaN) },
 );
 
+/**
+ * A value as a database driver sends it: a number (below zero too), decimal text of whole cents,
+ * or none.
+ */
+export const driverValues: fc.Arbitrary<ValueIn> = fc.oneof(
+	fc.integer({ min: -500, max: 90_000 }),
+	fc.integer({ min: 0, max: 999_999 }).map((cents) => (cents / 100).toFixed(2)),
+	fc.constant(null),
+);
+
 /** A value with NaN taken as missing: what a chart must draw the same as. */
 export const settled = (value: number | null): number | null =>
 	value !== null && Number.isFinite(value) ? value : null;
@@ -79,16 +101,15 @@ export const names: fc.Arbitrary<string> = fc
 	.string({ maxLength: 40 })
 	.filter((name) => !/NaN|undefined|Infinity/u.test(name));
 
+/** All three lines of a header, the title long enough that a narrow chart cuts it. */
+export const LONG_HEADER: Header = {
+	title: "A title long enough that a narrow chart must cut it short",
+	subtitle: "And what it shows",
+	source: "Where it came from",
+};
+
 /** No header, a title alone, or all three lines, the title long enough to be cut. */
-export const headers: fc.Arbitrary<Header> = fc.constantFrom<Header>(
-	{},
-	{ title: "A title" },
-	{
-		title: "A title long enough that a narrow chart must cut it short",
-		subtitle: "And what it shows",
-		source: "Where it came from",
-	},
-);
+export const headers = fc.constantFrom<Header>({}, { title: "A title" }, LONG_HEADER);
 
 /** Money, a rate, a count or a plain number, with or without a better way. */
 export const measures: fc.Arbitrary<Measure> = fc
@@ -252,3 +273,12 @@ export function keyedApart<T extends { label: string; key?: string }>(list: read
 		return twin ? { ...row, key } : row;
 	});
 }
+
+/** A stack of rows "R0" on by parts "P0" on, each value at its place in a table, or missing. */
+export const gridOf = (rows: number, parts: number, table: readonly (readonly Value[])[]) => ({
+	rows: Array.from({ length: rows }, (_r, r) => ({ label: `R${String(r)}` })),
+	parts: Array.from({ length: parts }, (_p, p) => ({ label: `P${String(p)}` })),
+	values: Array.from({ length: rows }, (_r, r) =>
+		Array.from({ length: parts }, (_p, p) => table[r]?.[p] ?? null),
+	),
+});

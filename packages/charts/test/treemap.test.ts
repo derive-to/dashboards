@@ -357,18 +357,6 @@ describe("a treemap's input", () => {
 		},
 		{ field: "measure", call: () => treemapChart([], {} as never, env) },
 		{
-			field: "rows[1].value",
-			call: () =>
-				treemapChart(
-					[
-						{ label: "A", value: 1 },
-						{ label: "B", value: "lots" },
-					],
-					{ measure: answers },
-					env,
-				),
-		},
-		{
 			field: "rows[0].text",
 			call: () =>
 				treemapChart([{ label: "A", value: 1, text: 5 } as never], { measure: answers }, env),

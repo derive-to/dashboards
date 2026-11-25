@@ -7,6 +7,7 @@ import {
 	type Bounds,
 	flat,
 	numbersIn,
+	outsideOf,
 	overlappingTexts,
 	pastHeader,
 	pastWords,
@@ -60,12 +61,8 @@ const drawsFromNothing = (drawn: Drawn) => !drawn.some && pastWords(drawn.draw()
 
 /** Every mark's box that reaches outside the picture, its header's too. */
 export const outside = (scene: Scene, env: Pick<Env, "width" | "height" | "measure">): Bounds[] =>
-	allBounds(scene, env.measure).filter(
-		(box) =>
-			box.left < -0.5 ||
-			box.top < -0.5 ||
-			box.right > env.width + 0.5 ||
-			box.bottom > env.height + 0.5,
+	allBounds(scene, env.measure).filter((box) =>
+		outsideOf(box, { x: 0, y: 0, width: env.width, height: env.height }, 0.5),
 	);
 
 /** Every stop that holds two items of one key: two values that would share one column of a table. */
@@ -83,9 +80,12 @@ const cutReason = (scene: Scene) =>
 				node.kind === "text" && node.part === "more" && node.full !== undefined ? [node.text] : [],
 			);
 
-/** Whether a chart that is its header alone says in its summary that it shows something. */
+/**
+ * Whether a chart that is its header alone says in its summary that it shows something ("3
+ * shown"). A list of what it does not show ("Not shown: …") says no such thing.
+ */
 const headerAloneShows = (scene: Scene) =>
-	pastHeader(scene).length === 0 && /\bshown\b/u.test(scene.summary);
+	pastHeader(scene).length === 0 && /(?<!Not )\bshown\b/u.test(scene.summary);
 
 /** Every stop outside the picture, or with a value it does not say in words. */
 const strayStops = (scene: Scene, env: Pick<Env, "width" | "height">) =>

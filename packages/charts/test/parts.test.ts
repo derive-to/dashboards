@@ -285,12 +285,6 @@ describe("a parts chart", () => {
 		);
 	});
 
-	it("says on screen that it was given no rows", () => {
-		const scene = partsChart([], { title: "Why they left", measure: cancels }, env);
-		expect(scene.nodes.map((node) => node.part)).toEqual(["header", "more"]);
-		expect(texts(scene, "more")).toEqual(["No rows"]);
-	});
-
 	it("draws the host's own words", () => {
 		const words = {
 			...ENGLISH,
@@ -309,14 +303,6 @@ describe("a parts chart", () => {
 			options: { measure: cancels },
 			rows: [{ label: "A", value: 1, slot }],
 		})),
-		{
-			field: "rows[1].value",
-			options: { measure: cancels },
-			rows: [
-				{ label: "A", value: 1 },
-				{ label: "B", value: "lots" },
-			],
-		},
 		{
 			field: 'rows[1].key: Expected a key no other part has; rows[0] has "A".',
 			options: { measure: cancels },

@@ -1,6 +1,6 @@
 import { ENGLISH, keyOf, type Scene } from "../src/index";
 import { countsTheRest } from "./row-bars";
-import { of, stopsOf } from "./scene";
+import { closed, leftKeys, of, pastWords, stopsOf } from "./scene";
 import { chartOf, type Given, standing, valueAt } from "./stack-cases";
 import {
 	drawnRows,
@@ -11,6 +11,7 @@ import {
 	shortShares,
 	stackedOff,
 } from "./stack-reads";
+import { firstFour, otherGiven } from "./whole-reads";
 
 // The checks a stack's laws make, each a list of what is wrong with one chart (empty for a
 // sound one), so a law's body only draws and compares. Each holds the chart to what its data
@@ -31,10 +32,6 @@ export function sharesWrong(given: Given): string[] {
 export const groupedWrong = (given: Given) =>
 	standing(given) === "grouped" ? groupedOff(chartOf(given), given) : [];
 
-/** Whether a part is Other, as a host says it. */
-const otherGiven = (part: { label: string; other?: boolean }) =>
-	part.other === true || part.label.trim().toLowerCase() === "other";
-
 /** How large a part is over all rows, as owed: its values above zero added up, or the size of each where values do not add up. */
 const sizeOf = (given: Given, part: number) =>
 	given.data.rows.reduce((sum, _r, i) => {
@@ -42,15 +39,21 @@ const sizeOf = (given: Given, part: number) =>
 		return sum + (given.measure.additive === false ? Math.abs(v) : Math.max(0, v));
 	}, 0);
 
-/** A part folded or left out that is larger than one drawn apart, and more than six drawn apart. */
+/**
+ * A part folded or left out that is larger than one drawn apart, and more than six drawn apart.
+ * A chart that is its header and its words draws no part apart.
+ */
 export function foldedWrong(given: Given): string[] {
 	const scene = chartOf(given);
-	const left = new Set((scene.left ?? []).map((l) => l.key));
+	if (pastWords(scene).length === 0) return [];
+	const left = leftKeys(scene);
 	const own = given.data.parts
 		.map((part, p) => ({ part, p }))
 		.filter(({ part }) => !otherGiven(part));
-	const out = own.filter(({ part }) => left.has(keyOf(part))).map(({ p }) => sizeOf(given, p));
-	const kept = own.filter(({ part }) => !left.has(keyOf(part))).map(({ p }) => sizeOf(given, p));
+	const out = own.filter(({ part }) => left.includes(keyOf(part))).map(({ p }) => sizeOf(given, p));
+	const kept = own
+		.filter(({ part }) => !left.includes(keyOf(part)))
+		.map(({ p }) => sizeOf(given, p));
 	const largest = Math.max(0, ...out);
 	const least = Math.min(Number.POSITIVE_INFINITY, ...kept);
 	return [
@@ -66,11 +69,11 @@ const NOT_ROWS =
 /**
  * The scene as a chart of rows alone: without the lines that are not the line counting the rows
  * left out (the legend's count of the parts it has no room to name, the line naming the values
- * that have no mark, "Not drawn: …", and the line that says why nothing is drawn), and with
- * only rows in what it left out.
+ * that have no mark and the parts past the palette, and the line that says why nothing is
+ * drawn), and with only rows in what it left out.
  */
 const rowsAlone = (scene: Scene, given: Given): Scene => {
-	const counted = countOfUnseen(scene, given);
+	const note = noteOf(scene, given);
 	return {
 		...scene,
 		// What it left out, rows alone: the parts it folded or left out are a law of their own.
@@ -80,18 +83,20 @@ const rowsAlone = (scene: Scene, given: Given): Scene => {
 				!(
 					n.part === "more" &&
 					n.kind === "text" &&
-					(n.y < scene.plot.y || NOT_ROWS.test(n.full ?? n.text) || n === counted)
+					(n.y < scene.plot.y || NOT_ROWS.test(n.full ?? n.text) || n === note)
 				),
 		),
 	};
 };
 
 /**
- * The line naming the values with no mark when, with no room for one name a reason, it says one
- * count ("13 not drawn"): the lowest line under the legend, under the rows' own when the rows'
- * is drawn too, or alone when no row is left out. None when the lowest line is no such count.
+ * The line naming the values with no mark, where its words do not say so: the lowest line under
+ * the legend. It is there when the chart leaves parts out past the palette, whose line names
+ * them ("Not shown: …", the words the rows' own line opens with too); or when, with no room for
+ * one name a reason, it says one count ("13 not drawn"), under the rows' own when the rows' is
+ * drawn too, or alone when no row is left out. None when the lowest line is no such line.
  */
-function countOfUnseen(scene: Scene, given: Given) {
+function noteOf(scene: Scene, given: Given) {
 	const lines = of(scene, "more", "text")
 		.filter((line) => line.y > scene.plot.y)
 		.toSorted((a, b) => b.y - a.y);
@@ -99,7 +104,8 @@ function countOfUnseen(scene: Scene, given: Given) {
 	const rows = new Set(given.data.rows.map((row) => keyOf(row)));
 	const rowsLeft = (scene.left ?? []).some((left) => rows.has(left.key));
 	const count = lowest !== undefined && /^\d+ not drawn$/u.test(lowest.text);
-	return count && (lines.length > 1 || !rowsLeft) ? lowest : undefined;
+	const past = given.measure.additive === false && pastOf(scene, given).length > 0;
+	return past || (count && (lines.length > 1 || !rowsLeft)) ? lowest : undefined;
 }
 
 /** The rows drawn out of the order owed, and a line counting the rest that is wrong or missing. */
@@ -166,16 +172,6 @@ export function itemsWrong(given: Given): string[] {
 }
 
 /**
- * Names as a summary lists them: the first four, then how many more; parted by semicolons when
- * one holds a comma.
- */
-function firstFour(names: readonly string[]): string {
-	const named = names.slice(0, 4);
-	const more = names.length > 4 ? [`and ${String(names.length - 4)} more`] : [];
-	return [...named, ...more].join(named.some((name) => name.includes(",")) ? "; " : ", ");
-}
-
-/**
  * The sentence a summary owes of the values given that are missing, for a measure that adds up:
  * each by row and part, the rows in the order owed and each row's parts in the order given, the
  * first four by name and the rest counted, said to be left out of the shares when some value is
@@ -185,11 +181,8 @@ export function missingOwed(given: Given): string | undefined {
 	const missing = cellsOwed(given, (value) => value === null);
 	if (missing.length === 0) return undefined;
 	const shared = sharesWritten(chartOf(given), given);
-	return ended(`${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}`);
+	return closed(`${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}`);
 }
-
-/** A sentence as a summary ends it: one that already ends in a full stop (a part named ".") takes no second one. */
-const ended = (said: string) => (said.endsWith(".") ? said : `${said}.`);
 
 /** The values given that pass a test, each by row and part, the rows in the order owed and each row's parts in the order given. */
 function cellsOwed(given: Given, test: (value: number | null) => boolean): string[] {
@@ -213,7 +206,7 @@ function cellsOwed(given: Given, test: (value: number | null) => boolean): strin
  */
 export function zeroOwed(given: Given): string | undefined {
 	const zero = cellsOwed(given, (value) => value === 0);
-	return zero.length === 0 ? undefined : ended(`Zero: ${firstFour(zero)}`);
+	return zero.length === 0 ? undefined : closed(`Zero: ${firstFour(zero)}`);
 }
 
 /** The names a line sets apart in isolates, after the words that open its group. */
@@ -225,7 +218,7 @@ function namedUnder(line: string, head: string): { named: string[]; more: number
 	return { named, more };
 }
 
-/** The parts a scene leaves out that are no row: in a stack of a rate, those past the palette. */
+/** The parts a scene leaves out that are no row: in a stack of a rate, those past the palette; in one that adds up, those folded. */
 function pastOf(scene: Scene, given: Given) {
 	const rows = new Set(given.data.rows.map((row) => keyOf(row)));
 	return (scene.left ?? []).filter((left) => !rows.has(left.key));

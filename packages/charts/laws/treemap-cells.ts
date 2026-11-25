@@ -6,8 +6,18 @@ import {
 	type TextMeasurer,
 	type TextNode,
 } from "../src/index";
-import { anchored, asBounds, type Bounds, of, overlap, pastWords, stopsOf } from "./scene";
+import {
+	anchored,
+	asBounds,
+	type Bounds,
+	leftKeys,
+	of,
+	outsideOf,
+	overlap,
+	readOnce,
+} from "./scene";
 import { PARTING } from "./scene-data";
+import { otherGiven } from "./whole-reads";
 
 // How the laws read a treemap: its cells, off the scene alone, and what each is owed from the
 // rows given. A cell is a rect of part "cell"; Other is the cell in the quiet grey, and owes the
@@ -24,9 +34,6 @@ const CLEAR = 2;
 /** A row as the laws give it: a name, perhaps a key, a value, which may be missing, and perhaps a flag that it is Other. */
 export type Given = Named & { value: number | null; other?: boolean };
 
-/** Whether a row is Other as a host says it: by its flag, else by its name. */
-export const otherGiven = (row: Given) => row.other ?? row.label.trim().toLowerCase() === "other";
-
 /** A cell as drawn: its key, its box, its colour and how strong it is. */
 type Drawn = { key: string; box: Bounds; fill: string; opacity: number };
 
@@ -41,9 +48,6 @@ export const cellsOf = (scene: Scene): Drawn[] =>
 
 /** A value above zero, as a row given owes a cell. */
 const sized = (row: Given) => row.value !== null && Number.isFinite(row.value) && row.value > 0;
-
-/** The keys of what a scene names as left out. */
-export const leftKeys = (scene: Scene) => (scene.left ?? []).map((one) => one.key);
 
 /** The keys of the cells drawn as rows of their own, sorted: every cell but Other. */
 export const ownCells = (scene: Scene) =>
@@ -93,15 +97,16 @@ export function areasOff(scene: Scene, rows: readonly Given[]): string[] {
 /**
  * The room a treemap leaves where Other would be laid, last, at the plot's bottom right: from
  * the cells along the plot's foot to its right edge, and from the cells along its right edge to
- * its foot, each cell with its half gap given back. None when the cells fill the plot.
+ * its foot, each cell with its half gap given back. None when the cells fill the plot. A cell is
+ * along an edge when it meets it but for float error: a hundredth of a pixel short is room.
  */
 function roomLeft(scene: Scene, cells: readonly Drawn[]): { width: number; height: number } {
 	const { plot } = scene;
 	const right = plot.x + plot.width;
 	const foot = plot.y + plot.height;
 	const half = PARTING / 2;
-	const along = cells.filter(({ box }) => box.bottom + half >= foot - 0.01);
-	const down = cells.filter(({ box }) => box.right + half >= right - 0.01);
+	const along = cells.filter(({ box }) => box.bottom + half >= foot - 1e-6);
+	const down = cells.filter(({ box }) => box.right + half >= right - 1e-6);
 	return {
 		width: right - Math.max(plot.x, ...along.map(({ box }) => box.right + half)),
 		height: foot - Math.max(plot.y, ...down.map(({ box }) => box.bottom + half)),
@@ -152,11 +157,7 @@ export function crowded(scene: Scene): string[] {
 export function strayCells(scene: Scene): string[] {
 	const { plot } = scene;
 	return cellsOf(scene).flatMap(({ key, box }) => {
-		const within =
-			box.left >= plot.x - 0.01 &&
-			box.top >= plot.y - 0.01 &&
-			box.right <= plot.x + plot.width + 0.01 &&
-			box.bottom <= plot.y + plot.height + 0.01;
+		const within = !outsideOf(box, plot, 0.01);
 		const small = Math.min(box.right - box.left, box.bottom - box.top) < FINDABLE_PX - 0.01;
 		return within && !small ? [] : [key];
 	});
@@ -248,15 +249,8 @@ export const otherNotLast = (scene: Scene) => {
  * it holds. A chart that is its header and its words says its rows in its summary.
  */
 export function unread(scene: Scene, rows: readonly Given[]): string[] {
-	if (pastWords(scene).length === 0) return [];
-	const stops = new Set(stopsOf(scene).map((stop) => stop.key));
-	const unseen = new Set((scene.hover?.unseen ?? []).map((row) => row.key));
 	const held = new Set(heldOf(scene, rows).map((row) => keyOf(row)));
-	return rows.flatMap((row) => {
-		const key = keyOf(row);
-		const places = [stops.has(key), unseen.has(key), held.has(key) && !stops.has(key)];
-		return places.filter(Boolean).length === 1 ? [] : [key];
-	});
+	return readOnce(scene, rows, (row, at) => held.has(keyOf(row)) && !at.stop);
 }
 
 /** How many rows above zero a scene leaves out as too small to draw: those left out with no Other to hold them. */

@@ -1,17 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-	type Env,
-	keyOf,
-	measure,
-	type Scene,
-	SURFACE,
-	scatterChart,
-	swarmChart,
-	tableMeasure,
-} from "../src/index";
+import { type Env, keyOf, measure, scatterChart, swarmChart, tableMeasure } from "../src/index";
 import { areasOff, sizesOff } from "./scatter-sizes";
-import { dots } from "./swarm-dots";
+import { dots, LEAST, sizedDots } from "./swarm-dots";
 
 // The law of a sized dot, which a scatter and a swarm share: its area is in proportion to its
 // size from zero up to the largest size, so a size four times another is drawn with four times
@@ -79,19 +70,6 @@ const pointsOf = (given: readonly number[]) =>
 const swarmOf = (points: ReturnType<typeof pointsOf>) =>
 	points.map(({ x: _x, y: _y, ...point }) => point);
 
-/** Each filled dot of a swarm with its point's size, when the swarm says it is sized. */
-function swarmSized(scene: Scene, points: ReturnType<typeof pointsOf>) {
-	if (!scene.summary.includes("sized by")) return [];
-	const byKey = new Map(points.map((p) => [keyOf(p), p.size]));
-	return dots(scene).flatMap((d) => {
-		const one = byKey.get(d.key ?? "");
-		return one === undefined || d.fill === SURFACE ? [] : [{ size: one, r: d.r }];
-	});
-}
-
-/** The least radius of a swarm's sized dot, as the laws state it. */
-const LEAST = 2.5;
-
 describe("law: a sized dot's area is in proportion to its size, from zero up to the largest", () => {
 	it("in a swarm, for any sizes", () => {
 		fc.assert(
@@ -102,7 +80,8 @@ describe("law: a sized dot's area is in proportion to its size, from zero up to 
 					{ measure: measure("Score"), size: measure("MRR") },
 					env,
 				);
-				expect(areasOff(swarmSized(scene, points), LEAST)).toEqual([]);
+				const byKey = new Map(points.map((p) => [keyOf(p), p.size]));
+				expect(areasOff(sizedDots(scene, byKey), LEAST)).toEqual([]);
 			}),
 			{ examples: LADDERS.map((one): [number[]] => [one]) },
 		);

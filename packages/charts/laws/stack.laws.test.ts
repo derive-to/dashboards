@@ -1,6 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { measure, tableMeasure } from "../src/index";
+import { measure } from "../src/index";
+import { LONG_HEADER } from "./arbitraries";
+import { sized } from "./every-kind-cases";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { linesUnderCut, paintsOff, unnamedColours } from "./scene-reads";
 import {
@@ -39,8 +41,13 @@ import { outOfOrder, paintedOf, unaccounted } from "./stack-reads";
  * row's total is written for every row drawn with one, or for none; a pointer finds every
  * segment; every missing value is counted.
  */
+
+/** What the fixed cases share, unless they say otherwise: no header, stood and ordered by default. */
+const BASE = { header: {}, arrange: undefined, sort: undefined };
+
 /** Seven parts in a picture 160 by 100: a legend there names two, and the rows would draw all seven. */
 const SEVEN_SMALL: Given = {
+	...BASE,
 	data: {
 		rows: [{ label: "North" }, { label: "South" }],
 		parts: ["New", "Expansion", "Reactivated", "Upgrade", "Partner", "Annual", "Other plan"].map(
@@ -51,15 +58,13 @@ const SEVEN_SMALL: Given = {
 			[35, 28, 18, 10, 8, 5, 3],
 		],
 	},
-	env: { width: 160, height: 100, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(160, 100),
 	measure: measure("Revenue"),
-	arrange: undefined,
-	sort: undefined,
 };
 
 /** Two rows whose last parts are 90 and 30: they were drawn 4.6 to 1, each after the first two px short. */
 const PARTED: Given = {
+	...BASE,
 	data: {
 		rows: [{ label: "Growth" }, { label: "Scale" }],
 		parts: [{ label: "Kept" }, { label: "Paused" }, { label: "Left" }],
@@ -68,21 +73,16 @@ const PARTED: Given = {
 			[1500, 400, 30],
 		],
 	},
-	env: { width: 400, height: 160, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(400, 160),
 	measure: measure("Sessions"),
-	arrange: undefined,
-	sort: undefined,
 };
 
 /** A case a law once failed on: a part named ".", whose sentence ends in its own full stop. */
 const ENDS_IN_A_STOP = {
+	...BASE,
 	data: { rows: [{ label: "" }], parts: [{ label: ".", key: "p0" }], values: [[]] },
-	env: { width: 120, height: 80, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(120, 80),
 	measure: measure("Value", { currency: "USD" }),
-	arrange: undefined,
-	sort: undefined,
 } satisfies Given;
 
 /**
@@ -106,6 +106,7 @@ const SIDE_BY_SIDE = {
 
 /** A case a law once failed on: the line naming zero values beside the line counting the rows left out. */
 const ZERO_BESIDE_THE_REST = {
+	...BASE,
 	data: {
 		rows: [
 			{ label: "T", key: "r0" },
@@ -115,19 +116,15 @@ const ZERO_BESIDE_THE_REST = {
 		parts: [{ label: "Seats", key: "p0" }],
 		values: [[0], [0], []],
 	},
-	env: { width: 120, height: 181, measure: tableMeasure, locale: "en-US" },
-	header: {
-		title: "A title long enough that a narrow chart must cut it short",
-		subtitle: "And what it shows",
-		source: "Where it came from",
-	},
+	env: sized(120, 181),
+	header: LONG_HEADER,
 	measure: measure("Value", { currency: "USD" }),
 	arrange: "grouped",
-	sort: undefined,
 } satisfies Given;
 
 /** Rows by value, two of them tied and given out of their keys' order: ties go by key. */
 const TIED_ROWS = {
+	...BASE,
 	data: {
 		rows: [{ label: "Setup" }, { label: "Billing" }, { label: "Docs" }],
 		parts: [{ label: "Open" }, { label: "Closed" }],
@@ -137,15 +134,14 @@ const TIED_ROWS = {
 			[1, 0],
 		],
 	},
-	env: { width: 400, height: 240, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(400, 240),
 	measure: measure("Tickets"),
-	arrange: undefined,
 	sort: "value",
 } satisfies Given;
 
 /** Two rows, a value of the second part below zero in the first: its shares are of those above zero. */
 const BELOW_IN_A_SHARE: Given = {
+	...BASE,
 	data: {
 		rows: [{ label: "A" }, { label: "B" }],
 		parts: [{ label: "x" }, { label: "y" }],
@@ -154,23 +150,86 @@ const BELOW_IN_A_SHARE: Given = {
 			[2, 4],
 		],
 	},
-	env: { width: 400, height: 200, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(400, 200),
 	measure: measure("Hours"),
-	arrange: undefined,
-	sort: undefined,
 };
+
+// Cases laws failed on once a generated part was Other about one time in eight, not seven: each
+// a stack of seven parts or more, none of them Other.
+
+/** Seven parts with no name, none Other: past the palette's six. */
+const SEVEN = Array.from({ length: 7 }, (_v, i) => ({ label: "", key: `p${String(i)}` }));
+
+/** No rows of seven parts: nothing drawn, so no part drawn apart. */
+const NO_ROWS = { ...BASE, data: { rows: [], parts: SEVEN, values: [] }, env: sized(120, 80) };
+const NOTHING_DRAWN_APART: Given = { ...NO_ROWS, measure: measure("Value", { currency: "USD" }) };
+
+/**
+ * A row of a rate, its seventh part past the palette: named on the line of what has no mark, not
+ * on the rows' own.
+ */
+const PAST_ALONE: Given = {
+	...BASE,
+	data: { rows: [{ label: "", key: "r0" }], parts: SEVEN, values: [[1, 1, 1, 1, 1, 1, 1]] },
+	env: sized(120, 107),
+	measure: measure("Value", { percent: true }),
+};
+
+/** Other of two parts with no value: it has no swatch, and goes by Other's key, not the last swatch's. */
+const OTHER_OF_NOTHING: Given = {
+	...BASE,
+	data: {
+		rows: [
+			{ label: "", key: "r0" },
+			{ label: "", key: "r1" },
+		],
+		parts: ["", " ", " ", "00 ", "", "", "", ""].map((label, i) => ({
+			label,
+			key: `p${String(i)}`,
+		})),
+		values: [[], [0, 0, 0, 1]],
+	},
+	env: sized(120, 127),
+	measure: measure("Value", { currency: "USD" }),
+	arrange: "stacked",
+};
+
+/** A rate with no rows under a long header, its picture the header alone: "Not shown: …" says nothing shown. */
+const HEADER_ALONE: Given = {
+	...NO_ROWS,
+	header: LONG_HEADER,
+	measure: measure("Value", { percent: true }),
+};
+
+/**
+ * A row of a rate keyed as a part is ("p0", its name): the seventh part's value, not shown, was
+ * judged by the colour of the part that shares the row's key.
+ */
+const ROW_KEYED_AS_A_PART: Given = {
+	...PAST_ALONE,
+	data: {
+		rows: [{ label: "p0" }, { label: "" }],
+		parts: SEVEN,
+		values: [
+			[1, 1, 1, 1, 1, 1, 1],
+			[20_418, 1, 1, 1, 1, 1, 1],
+		],
+	},
+	env: sized(120, 127),
+};
+
+/** A stack as the laws of every chart read it. */
+const drawnOf = (given: Given): Drawn => ({
+	env: given.env,
+	some: someOf(given),
+	draw: () => chartOf(given),
+	settled: () => chartOf(settledOf(given)),
+});
 
 describe("a stack", () => {
 	sceneLaws(
-		stackCases.map(
-			(given): Drawn => ({
-				env: given.env,
-				some: someOf(given),
-				draw: () => chartOf(given),
-				settled: () => chartOf(settledOf(given)),
-			}),
-		),
+		stackCases.map((given) => drawnOf(given)),
+		[drawnOf(HEADER_ALONE), drawnOf(ROW_KEYED_AS_A_PART)],
 	);
 
 	const asked = (arrange: Given["arrange"]) => apart.map((given): Given => ({ ...given, arrange }));
@@ -180,7 +239,7 @@ describe("a stack", () => {
 			fc.property(asked("stacked"), (given) => {
 				expect(stackedWrong(given)).toEqual([]);
 			}),
-			{ examples: [[PARTED]] },
+			{ examples: [[PARTED], [OTHER_OF_NOTHING]] },
 		);
 	});
 
@@ -285,6 +344,7 @@ describe("a stack", () => {
 			fc.property(apart, (given) => {
 				expect(foldedWrong(given)).toEqual([]);
 			}),
+			{ examples: [[NOTHING_DRAWN_APART]] },
 		);
 	});
 
@@ -293,7 +353,7 @@ describe("a stack", () => {
 			fc.property(apart, (given) => {
 				expect(rowsWrong(given)).toEqual([]);
 			}),
-			{ examples: [[ZERO_BESIDE_THE_REST], [TIED_ROWS]] },
+			{ examples: [[ZERO_BESIDE_THE_REST], [TIED_ROWS], [PAST_ALONE]] },
 		);
 	});
 

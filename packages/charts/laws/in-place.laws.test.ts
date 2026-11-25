@@ -21,6 +21,7 @@ import {
 	treemapChart,
 	type ValueIn,
 } from "../src/index";
+import { driverValues as value } from "./arbitraries";
 
 /**
  * A list changed in place (a value set, a name or a group changed, a row pushed or taken off)
@@ -32,13 +33,6 @@ import {
 
 const visits = measure("Visits");
 const env = { width: 520, height: 300, measure: tableMeasure };
-
-/** A value as a host sends it: a number, decimal text, or none. */
-const value: fc.Arbitrary<ValueIn> = fc.oneof(
-	fc.integer({ min: 0, max: 900 }),
-	fc.integer({ min: 0, max: 90_000 }).map((cents) => (cents / 100).toFixed(2)),
-	fc.constant(null),
-);
 
 /** A change made in place: which entry, what to, and how. */
 const changes = fc.record({

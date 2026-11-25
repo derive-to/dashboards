@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { ChartInputError, type StackPair, stackOf } from "../src/index";
+import { driverValues } from "./arbitraries";
 
 // Law: a stack made from a query's long rows (`stackOf`) holds what they say and nothing else.
 // Its rows and its parts are the names the rows give, each once, in the order they first come;
@@ -11,18 +12,11 @@ import { ChartInputError, type StackPair, stackOf } from "../src/index";
 const ROWS = ["Starter", "Growth", "Scale", "Other"];
 const PARTS = ["Kept", "Paused", "Left"];
 
-/** A row's value as a driver may send it: a number, decimal text, or none. */
-const value = fc.oneof(
-	fc.integer({ min: -500, max: 90_000 }),
-	fc.integer({ min: 0, max: 9999 }).map((n) => `${String(n)}.50`),
-	fc.constant(null),
-);
-
 const pair = fc.record(
 	{
 		row: fc.constantFrom(...ROWS),
 		part: fc.constantFrom(...PARTS),
-		value,
+		value: driverValues,
 		text: fc.constantFrom("a", "b"),
 	},
 	{ requiredKeys: ["row", "part", "value"] },

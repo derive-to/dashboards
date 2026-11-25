@@ -255,13 +255,18 @@ const smallOf = (data: Parted, plan: Plan) => (plan.other ? [] : restOf(data, pl
 
 /**
  * The room the line naming what is not drawn takes under the plot: one line; or two, where one
- * name a reason fits only on two (`unseenLines`) and the plot keeps the room to draw with them.
+ * name a reason fits only on two (`unseenLines`) and the plot keeps the room to draw with them
+ * and every cell it draws with one. A part too small to draw never costs another its cell for
+ * its name: the line says a count instead.
  */
 function footRoom(data: Parted, at: { content: Box; plan: Plan; env: Env }): number {
 	const things = notDrawn(data, smallOf(data, at.plan));
 	const two = unseenLines(things, { width: at.env.width, env: at.env, shared: true }) > 1;
 	const room = MORE_ROOM + LINE.tick;
-	return two && roomy(plotOf(at.content, room)) ? room : MORE_ROOM;
+	if (!two || !roomy(plotOf(at.content, room))) return MORE_ROOM;
+	const one = planOf(data, plotOf(at.content, MORE_ROOM));
+	const both = planOf(data, plotOf(at.content, room));
+	return both.kept === one.kept && both.other === one.other ? room : MORE_ROOM;
 }
 
 /**

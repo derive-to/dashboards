@@ -8,7 +8,6 @@ import {
 	type PartRow,
 	partsChart,
 	type Scene,
-	tableMeasure,
 } from "../src/index";
 
 import {
@@ -21,18 +20,18 @@ import {
 	placeSlots,
 	rowsOf,
 	settled,
+	sometimes,
 	twinless,
 	values,
 } from "./arbitraries";
+import { sized } from "./every-kind-cases";
 import { leadersAstray, leadersCrossing, leadersThroughText } from "./parts-leaders";
 import {
 	crowded,
-	leftKeys,
 	missingSaid,
 	namedOf,
 	orderDrawn,
 	orderOwed,
-	otherGiven,
 	paintedOf,
 	segmentsOf,
 	segmentsOffData,
@@ -41,9 +40,10 @@ import {
 	unfilled,
 	unread,
 } from "./parts-reads";
-import { closed, stopsOf } from "./scene";
+import { closed, leftKeys, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { linesUnderCut, paintsOff, unnamedColours } from "./scene-reads";
+import { otherGiven } from "./whole-reads";
 
 /**
  * A parts chart keeps every law of a chart, for any parts: none, one, more than the palette,
@@ -60,7 +60,7 @@ const part = fc
 	.record({
 		label: names,
 		value: values,
-		other: fc.option(fc.constant(true), { nil: undefined, freq: 8 }),
+		other: sometimes(fc.constant(true), 8),
 		slot: fc.option(placeSlots, { nil: undefined, freq: 3 }),
 		color: colors,
 	})
@@ -74,10 +74,14 @@ const part = fc
 		}),
 	);
 
+/** Plain parts named "Part 0", "Part 1" and so on, one for each value. */
+const plainParts = (counts: readonly number[]) =>
+	counts.map((value, i) => ({ label: `Part ${String(i)}`, value }));
+
 /** A few parts named apart, each with a value above zero: what a whole most often is. */
 const plain = fc
 	.array(fc.integer({ min: 1, max: 90_000 }), { minLength: 2, maxLength: 8 })
-	.map((counts) => counts.map((value, i) => ({ label: `Part ${String(i)}`, value })));
+	.map((counts) => plainParts(counts));
 
 /** Parts as a host might send them, or a few plain ones. */
 const partLists: fc.Arbitrary<PartRow<number | null>[]> = fc.oneof(
@@ -133,83 +137,45 @@ const labelled: fc.Arbitrary<Given> = fc.record({
 	sort: fc.constantFrom(undefined, "given" as const, "value" as const),
 });
 
-const dollars = measureOf("Value", { currency: "USD" });
-
-/** Plain parts named "Part 0", "Part 1" and so on, one for each value. */
-const plainParts = (counts: readonly number[]) =>
-	counts.map((value, i) => ({ label: `Part ${String(i)}`, value }));
-
-/** A box of a width and a height, measured as every law measures. */
-const boxOf = (width: number, height: number) => ({
-	width,
-	height,
-	measure: tableMeasure,
-	locale: "en-US",
-});
+/** What the fixed cases share, unless they say otherwise: no header, dollars, the order given. */
+const BASE = { header: {}, measure: measureOf("Value", { currency: "USD" }), sort: undefined };
 
 /**
  * Charts whose leaders once met, found among many thousands of generated ones: two leaders that
  * turn the same way, one starting where the other drops, a float apart, were not kept apart.
  */
 const LEADERS_MET: Given[] = [
+	{ ...BASE, parts: plainParts([1, 50, 1421]), env: sized(120, 108) },
+	{ ...BASE, parts: plainParts([135, 135, 1, 135, 1152, 1]), env: sized(202, 108), sort: "value" },
 	{
-		parts: plainParts([1, 50, 1421]),
-		env: boxOf(120, 108),
-		header: {},
-		measure: dollars,
-		sort: undefined,
-	},
-	{
-		parts: plainParts([135, 135, 1, 135, 1152, 1]),
-		env: boxOf(202, 108),
-		header: {},
-		measure: dollars,
-		sort: "value",
-	},
-	{
+		...BASE,
 		parts: plainParts([1, 8074, 1, 30059, 27640, 34714, 89988]),
-		env: boxOf(216, 108),
-		header: {},
-		measure: dollars,
+		env: sized(216, 108),
 		sort: "value",
 	},
-	{
-		parts: plainParts([1, 223, 3228, 370, 5916, 1, 518]),
-		env: boxOf(184, 108),
-		header: {},
-		measure: dollars,
-		sort: undefined,
-	},
+	{ ...BASE, parts: plainParts([1, 223, 3228, 370, 5916, 1, 518]), env: sized(184, 108) },
 ];
 
 /** Five parts under a title in a picture 160 by 100: room for the bar and one line under it. */
 const FIVE_TITLED: Given = {
+	...BASE,
 	parts: plainParts([1240, 590, 410, 280, 170]),
-	env: boxOf(160, 100),
+	env: sized(160, 100),
 	header: { title: "A title" },
-	measure: dollars,
-	sort: undefined,
 };
 
 /** Two large parts and one of a hundred-thousandth of them, too thin to point at and alone. */
-const LONE_THIN: Given = {
-	parts: plainParts([100_000, 50_000, 1]),
-	env: boxOf(560, 200),
-	header: {},
-	measure: dollars,
-	sort: undefined,
-};
+const LONE_THIN: Given = { ...BASE, parts: plainParts([100_000, 50_000, 1]), env: sized(560, 200) };
 
 /** Three parts by value, two of them tied and given out of their keys' order: ties go by key. */
 const TIED: Given = {
+	...BASE,
 	parts: [
 		{ label: "Setup", value: 3 },
 		{ label: "Billing", value: 3 },
 		{ label: "Docs", value: 1 },
 	],
-	env: boxOf(560, 200),
-	header: {},
-	measure: dollars,
+	env: sized(560, 200),
 	sort: "value",
 };
 
@@ -308,7 +274,10 @@ describe("a parts chart", () => {
 				const folded = given.parts
 					.filter(
 						(p) =>
-							left.has(keyOf(p)) && typeof p.value === "number" && p.value > 0 && !otherGiven(p),
+							left.includes(keyOf(p)) &&
+							typeof p.value === "number" &&
+							p.value > 0 &&
+							!otherGiven(p),
 					)
 					.map((p) => Number(p.value));
 				expect(Math.max(0, ...folded)).toBeLessThanOrEqual(
@@ -339,14 +308,12 @@ describe("a parts chart", () => {
 				examples: [
 					[
 						{
+							...BASE,
 							parts: [
 								{ label: "", value: 2, key: "k0" },
 								{ label: "", value: 5e-324, key: "k1" },
 							],
-							env: boxOf(120, 108),
-							header: {},
-							measure: dollars,
-							sort: undefined,
+							env: sized(120, 108),
 						},
 					],
 				],
@@ -383,7 +350,7 @@ describe("a parts chart", () => {
 			fc.property(charts, (given) => {
 				expect(unfound(chart(given))).toEqual([]);
 			}),
-			{ examples: [[{ ...LONE_THIN, env: boxOf(560, 200) }]] },
+			{ examples: [[LONE_THIN]] },
 		);
 	});
 

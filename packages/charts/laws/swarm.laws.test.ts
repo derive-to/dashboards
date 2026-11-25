@@ -1,20 +1,23 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { keyOf, measure, type Scene, SURFACE, swarmChart, tableMeasure } from "../src/index";
+import { keyOf, measure, swarmChart, tableMeasure } from "../src/index";
 import { envs, settled } from "./arbitraries";
+import { writesOf } from "./counting";
+import { sized } from "./every-kind-cases";
 import { namesOverDots } from "./scatter-dots";
 import { areasOff } from "./scatter-sizes";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { draw, focusOf, type Given, swarms, uniquely } from "./swarm-cases";
 import {
-	dots,
 	dotsOwed,
+	LEAST,
 	namesUnasked,
 	outsidePlot,
 	paintsAstray,
 	plottable,
 	ringsWider,
 	rowsCrossed,
+	sizedDots,
 	touching,
 	uncounted,
 	unvaluedAstray,
@@ -74,22 +77,28 @@ const BY_NAME = [
 	{ label: "Cora", cent: 91, value: "12345678901234567.91" },
 ];
 
+/** What the fixed cases share, unless they say otherwise: no header, no sizes, no focus, one colour. */
+const BASE = {
+	header: {},
+	sized: false,
+	focus: [],
+	label: "focus",
+	colors: "one",
+	slot: 0,
+} as const satisfies Partial<Given>;
+
 /** Two thousand points in a card: each dot a handful, the tails' dots rings that hold fewer. */
 const THRONG: Given = {
+	...BASE,
 	points: Array.from({ length: 2000 }, (_v, i) => ({
 		key: `a${String(i)}`,
 		label: `Account ${String(i)}`,
 		value: ((i * 7919) % 1000) / 10 + ((i * 104_729) % 997) / 20,
 		group: ["Pro", "Team", "Starter"][i % 3] ?? "Pro",
 	})),
-	env: { width: 640, height: 300, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(640, 300),
 	measure: measure("Health score"),
-	sized: false,
-	focus: [],
 	label: "ends",
-	colors: "one",
-	slot: 0,
 };
 
 /** The measure the law of values past a float's digits writes them in. */
@@ -138,37 +147,27 @@ function reordered(given: Given, order: readonly number[]): Given {
 	};
 }
 
-/** Each filled dot of one point that shows a size, with that point's size. */
-function sizedDots(scene: Scene, given: Given) {
-	if (!scene.summary.includes("sized by")) return [];
-	const sizes = new Map(
+/** Each point's size by its key, for a point with a size at zero or above. */
+const sizesOf = (given: Given) =>
+	new Map(
 		given.points.flatMap((p) => {
 			const size = settled(p.size ?? null);
 			return size === null || size < 0 ? [] : [[keyOf(p), size] as const];
 		}),
 	);
-	return dots(scene).flatMap((dot) => {
-		const size = sizes.get(dot.key ?? "");
-		return size === undefined || dot.fill === SURFACE ? [] : [{ size, r: dot.r }];
-	});
-}
 
 /** A swarm whose lane for its median's words once went unused. */
 const LANE_UNUSED: Given = {
+	...BASE,
 	points: [55_759, 38_648, 0, 55_759].map((value, i) => ({
 		key: `#${String(i)}`,
 		label: "",
 		value,
 		group: "Group 7 with a longish name",
 	})),
-	env: { width: 314, height: 91, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(314, 91),
 	measure: measure("Value", { percent: true }),
 	sized: true,
-	focus: [],
-	label: "focus",
-	colors: "one",
-	slot: 0,
 };
 
 /** A number from a seed, the next seed after it, as a plain congruence: no clock and no chance. */
@@ -189,42 +188,34 @@ function bunched(count: number, seed: number): number[] {
 
 /** Three rows of 103, 57 and 31 scores in a card 240 wide: the lines once stayed with no words. */
 const MEDIANS_UNSAID: Given = {
+	...BASE,
 	points: bunched(191, 11).map((value, i) => ({
 		key: `k${String(i)}`,
 		label: `A${String(i)}`,
 		value,
 		group: i < 103 ? "Starter" : i < 160 ? "Growth" : "Pro",
 	})),
-	env: { width: 240, height: 140, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(240, 140),
 	measure: measure("Score"),
-	sized: false,
-	focus: [],
-	label: "focus",
-	colors: "one",
-	slot: 0,
 };
 
 /** Two hundred and forty-two points all of one value in three groups, their ends named. */
 const ONE_VALUE: Given = {
+	...BASE,
 	points: Array.from({ length: 242 }, (_v, i) => ({
 		key: `c${String(i)}`,
 		label: `C${String(i)}`,
 		value: 0,
 		group: `G${String(i % 3)}`,
 	})),
-	env: { width: 191, height: 216, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(191, 216),
 	measure: measure("Score"),
-	sized: false,
-	focus: [],
 	label: "ends",
-	colors: "one",
-	slot: 0,
 };
 
 /** Five accounts sized by a measure of a long name, one with no size, one below zero, one with no value, in a narrow card. */
 const RINGS_NARROW: Given = {
+	...BASE,
 	points: [
 		{ key: "a", label: "Amber Labs", value: 12, size: 2586, group: "Pro" },
 		{ key: "b", label: "Birch Works", value: 29, size: null, group: "Pro" },
@@ -232,42 +223,20 @@ const RINGS_NARROW: Given = {
 		{ key: "d", label: "Delta", value: null, size: 50, group: "Team" },
 		{ key: "e", label: "Ember", value: 44, size: 12_000, group: "Team" },
 	],
-	env: { width: 200, height: 200, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(200, 200),
 	measure: measure("Monthly recurring revenue", { currency: "USD" }),
 	sized: true,
-	focus: [],
-	label: "focus",
-	colors: "one",
-	slot: 0,
 };
 
-/** Two thousand accounts in a card too narrow to say whole that each dot is ten of them. */
-const THRONG_NARROW: Given = {
-	points: Array.from({ length: 2000 }, (_v, i) => ({
-		key: `a${String(i)}`,
-		label: `Account ${String(i)}`,
-		value: ((i * 7919) % 1000) / 10 + ((i * 104_729) % 997) / 20,
-		group: ["Pro", "Team", "Starter"][i % 3] ?? "Pro",
-	})),
-	env: { width: 180, height: 160, measure: tableMeasure, locale: "en-US" },
-	header: {},
-	measure: measure("Health score"),
-	sized: false,
-	focus: [],
-	label: "focus",
-	colors: "one",
-	slot: 0,
-};
-
-/** The least radius of a sized dot, as the laws state it. */
-const LEAST = 2.5;
+/** The same two thousand accounts in a card too narrow to say whole that each dot is ten of them. */
+const THRONG_NARROW: Given = { ...THRONG, env: sized(180, 160), label: "focus" };
 
 /** A number from a seed, the next seed after it: a fixed spread of values with no clock or chance. */
 const nextSeed = (seed: number) => (seed * 16_807) % 2_147_483_647;
 
 /** Three thousand scores spread round 50, from −11 to 106, in two rows: on a phone, handfuls. */
 const PHONE_THRONG: Given = {
+	...BASE,
 	points: Array.from({ length: 3000 }, (_v, i) => {
 		const a = nextSeed(11 + 2 * i) / 2_147_483_647;
 		const b = nextSeed(nextSeed(11 + 2 * i)) / 2_147_483_647;
@@ -279,14 +248,9 @@ const PHONE_THRONG: Given = {
 			group: i % 2 === 0 ? "B" : "A",
 		};
 	}),
-	env: { width: 343, height: 320, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(343, 320),
 	measure: measure("Sessions"),
-	sized: false,
 	focus: [5],
-	label: "focus",
-	colors: "one",
-	slot: 0,
 };
 
 /**
@@ -296,6 +260,7 @@ const PHONE_THRONG: Given = {
  * past the foot of the picture.
  */
 const KEY_GROWN: Given = {
+	...BASE,
 	points: [
 		{ label: "", value: 0, group: "Group 2" },
 		{ key: "#1", label: "", value: 0, group: "Group 6" },
@@ -307,14 +272,10 @@ const KEY_GROWN: Given = {
 		{ key: "#7", label: "", value: 0, group: "Group 8" },
 		{ key: "#8", label: "", value: 1, size: 1300, group: "Group 6" },
 	],
-	env: { width: 377, height: 309, measure: tableMeasure, locale: "en-US" },
+	env: sized(377, 309),
 	header: { title: "A title" },
 	measure: measure("Value", { whole: true }),
 	sized: true,
-	focus: [],
-	label: "focus",
-	colors: "one",
-	slot: 0,
 };
 
 /** A swarm as the laws of every chart read it. */
@@ -336,7 +297,7 @@ describe("a swarm", () => {
 		fc.assert(
 			fc.property(swarms, (some) => {
 				const given = uniquely(some);
-				expect(areasOff(sizedDots(draw(given), given), LEAST)).toEqual([]);
+				expect(areasOff(sizedDots(draw(given), sizesOf(given)), LEAST)).toEqual([]);
 			}),
 		);
 	});
@@ -419,10 +380,9 @@ describe("a swarm", () => {
 	it("says the median, the lowest and the highest of values a float cannot tell apart by their digits, whatever the points are named", () => {
 		fc.assert(
 			fc.property(pastFloats, (points) => {
-				const env = { width: 640, height: 240, measure: tableMeasure, locale: "en-US" };
 				// A swarm takes only a point's own keys: the hundredths are the law's.
 				const given = points.map(({ cent: _cent, ...point }) => point);
-				const { summary } = swarmChart(given, { measure: DOLLARS }, env);
+				const { summary } = swarmChart(given, { measure: DOLLARS }, sized(640, 240));
 				for (const said of endsOwed(points)) expect(summary).toContain(said);
 			}),
 			{ examples: [[BY_NAME]] },
@@ -525,32 +485,17 @@ describe("a swarm", () => {
 	});
 
 	it("writes no dot's value to build the picture: ten times the points writes no more", () => {
+		const env = { width: 640, height: 320, measure: tableMeasure };
 		const built = (count: number) => {
-			let written = 0;
-			const own = measure("Score");
-			const counting = {
-				...own,
-				text: (value: number) => {
-					written += 1;
-					return own.text(value);
-				},
-			};
 			const points = Array.from({ length: count }, (_v, i) => ({
 				label: `P${String(i)}`,
 				value: (i * 7919) % 100,
 			}));
-			const scene = swarmChart(
-				points,
-				{ measure: counting },
-				{ width: 640, height: 320, measure: tableMeasure },
-			);
-			const drawing = written;
-			const items = scene.hover?.stops.reduce((n, stop) => n + stop.items.length, 0) ?? 0;
-			return { drawing, read: written - drawing, items };
+			return writesOf((of) => swarmChart(points, { measure: of }, env), measure("Score"));
 		};
 		const few = built(80);
 		const many = built(800);
-		expect(many.drawing).toBeLessThanOrEqual(few.drawing + 3);
+		expect(many.built).toBeLessThanOrEqual(few.built + 3);
 		// A handful's span writes its two ends; a dot of one point, its one value.
 		expect(many.read).toBeLessThanOrEqual(2 * many.items);
 	});

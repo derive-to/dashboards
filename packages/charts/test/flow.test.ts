@@ -375,6 +375,7 @@ describe("a flow", () => {
 				{ measure: sessions },
 				env,
 			);
+		expect(twice).toThrow(invalid("links[2]"));
 		expect(twice).toThrow(
 			'links[2]: Expected one link for each pair of nodes; links[0] already goes from "a" to "b".',
 		);
@@ -628,26 +629,8 @@ describe("a flow", () => {
 			{},
 			"links[2]",
 		],
-		[
-			"two links of one pair, by the second",
-			{
-				links: [
-					{ from: "a", to: "b", value: 1 },
-					{ from: "a", to: "c", value: 1 },
-					{ from: "a", to: "b", value: null },
-				],
-			},
-			{},
-			"links[2]",
-		],
 		["links that are not a list", { links: "a" }, {}, "links"],
 		["a link with no end", { links: [{ from: "a", value: 1 }] }, {}, "links[0].to"],
-		[
-			"a value that is not a number",
-			{ links: [{ from: "a", to: "b", value: "many" }] },
-			{},
-			"links[0].value",
-		],
 		[
 			"two nodes of one key",
 			{

@@ -1,8 +1,9 @@
 import { percentText } from "../src/data/format";
 import { keyOf, type PartRow, type Scene, type SceneNode } from "../src/index";
-import { of, pastWords, stopsOf } from "./scene";
+import { leftKeys, of, pastWords, readOnce } from "./scene";
 import { type Datum, offScale, PARTING, type Placed } from "./scene-data";
 import type { Painted } from "./scene-reads";
+import { firstFour, keyOrder, otherGiven } from "./whole-reads";
 
 // Readers of a parts chart, for its laws: its segments as drawn, and what the data owes them. What is owed is worked out from the parts given, never from
 // the chart's own numbers; the only thing read off the picture is which parts it folded into
@@ -22,13 +23,6 @@ export const segmentsOf = (scene: Scene): Rect[] =>
 const valued = (part: PartRow): part is PartRow & { value: number } =>
 	typeof part.value === "number" && Number.isFinite(part.value) && part.value > 0;
 
-/** Whether a part is Other, as a host says it: by its flag or its name. */
-export const otherGiven = (part: PartRow) =>
-	part.other === true || part.label.trim().toLowerCase() === "other";
-
-/** The keys a scene names as left out: folded into Other, or not drawn. */
-export const leftKeys = (scene: Scene) => new Set((scene.left ?? []).map((left) => left.key));
-
 /**
  * The parts given that stand for a segment of their own: with a length, not Other, not left
  * out. None in a chart that is its header alone, which owes no segment (a law of every chart
@@ -37,7 +31,7 @@ export const leftKeys = (scene: Scene) => new Set((scene.left ?? []).map((left) 
 export const namedOf = (scene: Scene, parts: readonly PartRow[]) => {
 	const left = leftKeys(scene);
 	const drawn = pastWords(scene).length > 0;
-	return parts.filter((p) => drawn && valued(p) && !otherGiven(p) && !left.has(keyOf(p)));
+	return parts.filter((p) => drawn && valued(p) && !otherGiven(p) && !left.includes(keyOf(p)));
 };
 
 /**
@@ -107,11 +101,8 @@ export function unaccounted(scene: Scene, parts: readonly PartRow[]): string[] {
 	if (pastWords(scene).length === 0) return [];
 	const drawn = new Set(segmentsOf(scene).map((s) => s.key));
 	const left = leftKeys(scene);
-	return parts.map((p) => keyOf(p)).filter((key) => !drawn.has(key) && !left.has(key));
+	return parts.map((p) => keyOf(p)).filter((key) => !drawn.has(key) && !left.includes(key));
 }
-
-/** Two keys in a fixed order that does not hang on the reader's locale. */
-const keyOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The keys of the named segments in the order they owe: as given, or by value, largest first,
@@ -183,33 +174,12 @@ export function missingSaid(given: {
 }
 
 /**
- * Names as a summary lists them: the first four, then how many more; parted by semicolons when
- * one holds a comma.
- */
-function firstFour(names: readonly string[]): string {
-	const named = names.slice(0, 4);
-	const more = names.length > 4 ? [`and ${String(names.length - 4)} more`] : [];
-	return [...named, ...more].join(named.some((name) => name.includes(",")) ? "; " : ", ");
-}
-
-/**
  * Every part given the reader's table does not carry exactly once: as a segment's stop, as a
  * row it carries with no mark (`hover.unseen`), or folded into Other (left out with a length),
  * whose stop names what it holds. A chart that is its header and its words says its parts in
  * its summary.
  */
 export function unread(scene: Scene, parts: readonly PartRow[]): string[] {
-	if (pastWords(scene).length === 0) return [];
-	const stops = new Set(stopsOf(scene).map((stop) => stop.key));
-	const unseen = new Set((scene.hover?.unseen ?? []).map((row) => row.key));
 	const left = leftKeys(scene);
-	return parts.flatMap((p) => {
-		const key = keyOf(p);
-		const places = [
-			stops.has(key),
-			unseen.has(key),
-			left.has(key) && valued(p) && !unseen.has(key),
-		];
-		return places.filter(Boolean).length === 1 ? [] : [key];
-	});
+	return readOnce(scene, parts, (p, at) => left.includes(keyOf(p)) && valued(p) && !at.unseen);
 }

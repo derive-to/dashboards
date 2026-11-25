@@ -29,26 +29,20 @@ const tail = (count: number) =>
 		value: 600 / count,
 	}));
 
+/** The heads as parts, "Head 0" on. */
+const headsOf = (values: readonly number[]) =>
+	values.map((value, i) => ({ key: `h${String(i)}`, label: `Head ${String(i)}`, value }));
+
 const seats = measure("Seats");
 
 /** A parts chart's picture of the heads and a tail of `count`. */
 function partsSvg(values: readonly number[], count: number, env: Env): string {
-	const rows = values.map((value, i) => ({
-		key: `h${String(i)}`,
-		label: `Head ${String(i)}`,
-		value,
-	}));
-	return renderSvg(partsChart([...rows, ...tail(count)], { measure: seats }, env));
+	return renderSvg(partsChart([...headsOf(values), ...tail(count)], { measure: seats }, env));
 }
 
 /** A stack's picture of three rows, each split into the heads and a tail of `count`. */
 function stackSvg(values: readonly number[], count: number, env: Env): string {
-	const own = values.map((value, i) => ({
-		key: `h${String(i)}`,
-		label: `Head ${String(i)}`,
-		value,
-	}));
-	const parts = [...own, ...tail(count)];
+	const parts = [...headsOf(values), ...tail(count)];
 	const rows = ["North", "South", "West"].map((label) => ({ label }));
 	const row = parts.map((part) => part.value);
 	return renderSvg(

@@ -1,5 +1,5 @@
 import { type FlowData, pairKey, type Scene, type Value } from "../src/index";
-import { of } from "./scene";
+import { asBounds, leftKeys, of, outsideOf } from "./scene";
 import { offScale, runsOf } from "./scene-data";
 
 // How a law reads a flow: what the data owes (each pair of nodes' links added up, each node's
@@ -10,11 +10,11 @@ import { offScale, runsOf } from "./scene-data";
 /** How far a place read off a path may be from the true one: a path's numbers are written to a tenth, at each edge. */
 const PATH = 0.11;
 
-/** What a flow's links owe the picture: each pair's links added up, and the links with nothing to draw. */
+/** What a flow's links owe the picture: each pair's links added up, and the links with nothing to draw, by why (`NoMark`). */
 export type Owed = {
 	pairs: Map<string, { from: string; to: string; value: number }>;
 	/** Links with no value. */
-	missing: number;
+	none: number;
 	/** Links below zero. */
 	below: number;
 	/** Links of zero, whatever else runs between their two nodes. */
@@ -36,7 +36,7 @@ export function owedOf(flow: FlowData<Value>): Owed {
 	}
 	return {
 		pairs,
-		missing: values.filter((v) => v === null).length,
+		none: values.filter((v) => v === null).length,
 		below: values.filter((v) => v !== null && v < 0).length,
 		zero: values.filter((v) => v === 0).length,
 	};
@@ -153,17 +153,11 @@ export function unstacked(scene: Scene): string[] {
 	];
 }
 
-/** Every bar outside the plot, and every two bars of one stage (one column) that overlap. */
+/** Every bar outside the plot (its left edge with no slack), and every two bars of one stage (one column) that overlap. */
 export function crowded(scene: Scene): string[] {
 	const { plot } = scene;
 	const bars = barsIn(scene);
-	const outside = bars.filter(
-		(b) =>
-			b.y < plot.y - 1e-6 ||
-			b.y + b.height > plot.y + plot.height + 1e-6 ||
-			b.x < plot.x ||
-			b.x + b.width > plot.x + plot.width + 1e-6,
-	);
+	const outside = bars.filter((b) => outsideOf(asBounds(b), plot, 1e-6) || b.x < plot.x);
 	const columns = [...Map.groupBy(bars, (b) => b.x.toFixed(3)).values()];
 	const overlapping = columns.flatMap((column) => {
 		const sorted = column.toSorted((a, b) => a.y - b.y);
@@ -176,7 +170,7 @@ export function crowded(scene: Scene): string[] {
 
 /** The sentence of a summary that names the links not drawn for each reason. */
 const SAID = {
-	missing: /(?:^|\. )No value: /u,
+	none: /(?:^|\. )No value: /u,
 	below: /(?:^|\. )Below zero: /u,
 	zero: /(?:^|\. )Zero: /u,
 };
@@ -184,16 +178,16 @@ const SAID = {
 /**
  * Every link given that is neither drawn, nor in a ribbon of the Other its end folded into (an
  * end named in `scene.left`), nor named as not drawn: each pair owed a ribbon, and a sentence
- * of the summary for each reason a link has nothing to draw, there exactly when the law's own
- * count of it is not none.
+ * of the summary for each reason a link has nothing to draw (none, below zero, zero), there
+ * exactly when the law's own count of it is above zero.
  */
 export function unaccounted(scene: Scene, owed: Owed): string[] {
 	const drawn = new Set(ribbonsIn(scene).map((r) => r.key));
-	const folded = new Set((scene.left ?? []).map((thing) => thing.key));
+	const folded = leftKeys(scene);
 	const lost = [...owed.pairs.entries()]
-		.filter(([key, p]) => !drawn.has(key) && !folded.has(p.from) && !folded.has(p.to))
+		.filter(([key, p]) => !drawn.has(key) && !folded.includes(p.from) && !folded.includes(p.to))
 		.map(([, p]) => `${p.from} to ${p.to} is not drawn`);
-	const wrong = (["missing", "below", "zero"] as const).filter(
+	const wrong = (["none", "below", "zero"] as const).filter(
 		(why) => SAID[why].test(scene.summary) !== owed[why] > 0,
 	);
 	return [...lost, ...wrong.map((why) => `says ${why} wrongly: ${scene.summary}`)];

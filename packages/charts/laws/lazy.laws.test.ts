@@ -25,6 +25,8 @@ import {
 	type Value,
 } from "../src/index";
 import { lazyStop } from "../src/scene/lazy";
+import { counting, writesOf } from "./counting";
+import { fromOneStart } from "./every-kind-wholes";
 
 // Every stop made is counted: a scene that makes its stops only when they are read makes none.
 vi.mock("../src/scene/lazy", async (real) => {
@@ -37,17 +39,6 @@ const made = vi.mocked(lazyStop);
 // buckets writes as many values as it draws words for (ticks, ends, the summary), not N: a
 // stop's values are written the first time the stop is read. Reading every stop then writes
 // each value once, so the table a screen reader is given is still whole.
-
-/** A measure that counts how many values it has written. */
-function counting(): { measure: Measure; written: () => number } {
-	const own = measure("Visits");
-	let written = 0;
-	const text = (value: number) => {
-		written += 1;
-		return own.text(value);
-	};
-	return { measure: { ...own, text }, written: () => written };
-}
 
 /** Series of `count` days each, every value there. */
 function days(series: number, count: number, of: Measure): TimeTable {
@@ -73,13 +64,8 @@ const KINDS: Record<string, (table: TimeTable) => Scene> = {
 };
 
 /** Values written to build a chart of so many buckets, and then to read every one of its stops. */
-function writes(draw: (table: TimeTable) => Scene, count: number) {
-	const { measure: of, written } = counting();
-	const scene = draw(days(3, count, of));
-	const built = written();
-	const items = (scene.hover?.stops ?? []).reduce((n, stop) => n + stop.items.length, 0);
-	return { built, read: written() - built, items };
-}
+const writes = (draw: (table: TimeTable) => Scene, count: number) =>
+	writesOf((of) => draw(days(3, count, of)));
 
 describe("law: building a chart over time writes no stop's value", () => {
 	it.each(Object.entries(KINDS))("%s: ten times the buckets writes no more to draw", (_k, draw) => {
@@ -146,12 +132,7 @@ const kindsOf = (
 			{ measure: of },
 			env,
 		),
-	flow: (count, of) =>
-		flowChart(
-			{ links: wholeOf(count).map((p) => ({ from: "start", to: p.key, value: p.value })) },
-			{ measure: of },
-			env,
-		),
+	flow: (count, of) => flowChart(fromOneStart(wholeOf(count)), { measure: of }, env),
 });
 
 /** Each kind, of things of about one size and of a few large ones and a long tail. */

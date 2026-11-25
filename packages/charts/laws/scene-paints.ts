@@ -113,9 +113,14 @@ export const paintsIn = (nodes: readonly SceneNode[]): string[] =>
 		return [...fill, ...("stroke" in n && n.stroke !== undefined ? [n.stroke] : [])];
 	});
 
-/** The colours a scene's marks wear for some keys: the marks that carry one, and the marks in a group that does. */
-function marksWear(scene: Scene, keys: ReadonlySet<string>): string[] {
-	const marks = flat(scene.nodes).filter((n) => n.key !== undefined && keys.has(n.key));
+/**
+ * The colours a scene's marks wear for some keys: the marks that carry one, and the marks in a
+ * group that does; a legend's swatches too, unless `swatches` is false.
+ */
+function marksWear(scene: Scene, keys: ReadonlySet<string>, swatches = true): string[] {
+	const marks = flat(scene.nodes).filter(
+		(n) => n.key !== undefined && keys.has(n.key) && (swatches || n.part !== "legend"),
+	);
 	const groups = of(scene, "series", "group").filter((g) => g.key !== undefined && keys.has(g.key));
 	return [...paintsIn(marks), ...groups.flatMap((g) => paintsIn(g.children))];
 }
@@ -155,13 +160,14 @@ export function paintsOff(scene: Scene, things: readonly Painted[], own?: string
  * Every value a pointer is shown in a colour none of its marks wears: an item's swatch is the
  * colour of the mark it is about (its stop's, its own key's, or its own at its stop), so a
  * tooltip never says another colour than the picture. A value with no keyed mark to read is
- * not judged.
+ * not judged. A legend's swatch stands for an item, never for a stop: a stack's row may share a
+ * key with a part, whose swatch is the part's.
  */
 export function swatchesOff(scene: Scene): string[] {
 	return stopsOf(scene).flatMap((stop) =>
 		stop.items.flatMap((item) => {
-			const keys = new Set([stop.key, item.key, pairKey(item.key, stop.key)]);
-			const worn = marksWear(scene, keys);
+			const keys = new Set([item.key, pairKey(item.key, stop.key)]);
+			const worn = [...marksWear(scene, keys), ...marksWear(scene, new Set([stop.key]), false)];
 			return worn.length === 0 || worn.includes(item.color)
 				? []
 				: [`${stop.key} ${item.key} is shown ${item.color}, drawn ${worn.join(" ")}`];

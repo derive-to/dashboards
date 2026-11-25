@@ -7,10 +7,12 @@ import {
 	partsChart,
 	type Scene,
 	stackChart,
-	tableMeasure,
 	treemapChart,
+	type ValueIn,
 } from "../src/index";
 import { roomyEnvs } from "./arbitraries";
+import { sized } from "./every-kind-cases";
+import { fromOneStart, oneRow } from "./every-kind-wholes";
 import { stopsOf } from "./scene";
 
 /**
@@ -119,25 +121,21 @@ const flowByHand = (
 	hand: ReadonlyMap<string, string | undefined>,
 ) => (cents.includes(null) ? new Map([...hand.keys()].map((key) => [key, undefined])) : hand);
 
-/** Each kind's chart of the same values, given in one form. */
-function charts(cents: readonly (number | null)[], form: Form, env: Env) {
-	const given = cents.map((c) => (c === null ? null : FORMS[form](c)));
+/** Each kind's chart of the same values, a part a value, "P0" keyed "k0" on. */
+function chartsOf(given: readonly ValueIn[], env: Env) {
 	const rows = given.map((value, i) => ({ key: `k${String(i)}`, label: `P${String(i)}`, value }));
-	const parts = rows.map(({ key, label }) => ({ key, label }));
 	return {
 		parts: partsChart(rows, { measure: visits }, env),
 		treemap: treemapChart(rows, { measure: visits }, env),
-		stack: stackChart(
-			{ rows: [{ key: "row", label: "Row" }], parts, values: [given] },
-			{ measure: visits },
-			env,
-		),
-		flow: flowChart(
-			{ links: rows.map((row) => ({ from: "start", to: row.key, value: row.value })) },
-			{ measure: visits },
-			env,
-		),
+		stack: stackChart(oneRow(rows), { measure: visits }, env),
+		flow: flowChart(fromOneStart(rows), { measure: visits }, env),
 	};
+}
+
+/** Each kind's chart of the same values, given in one form. */
+function charts(cents: readonly (number | null)[], form: Form, env: Env) {
+	const given = cents.map((c) => (c === null ? null : FORMS[form](c)));
+	return chartsOf(given, env);
 }
 
 /** The share a stop of its own writes for each part (a parts chart's, a treemap's, a flow's nodes'). */
@@ -237,27 +235,16 @@ const farApart = fc.array(
  * above zero: the parts chart, the treemap, a stack of one row and a flow from one start.
  */
 function wholeBesideMore(values: readonly number[], env: Env): string[] {
-	const rows = values.map((value, i) => ({ key: `k${String(i)}`, label: `P${String(i)}`, value }));
+	const keys = values.map((_v, i) => `k${String(i)}`);
 	// A part's own key, beside another part above zero: a flow's start is the whole itself.
 	const more = (key: string) =>
-		rows.some((row) => row.key === key) && rows.some((row) => row.key !== key && row.value > 0);
-	const parts = rows.map(({ key, label }) => ({ key, label }));
-	const stack = stackChart(
-		{ rows: [{ key: "row", label: "Row" }], parts, values: [values] },
-		{ measure: visits },
-		env,
-	);
+		keys.includes(key) && values.some((value, i) => keys[i] !== key && value > 0);
+	const drawn = chartsOf(values, env);
 	const written = {
-		parts: ownStops(partsChart(rows, { measure: visits }, env)),
-		treemap: ownStops(treemapChart(rows, { measure: visits }, env)),
-		flow: ownStops(
-			flowChart(
-				{ links: rows.map((row) => ({ from: "start", to: row.key, value: row.value })) },
-				{ measure: visits },
-				env,
-			),
-		),
-		stack: [...stackItems(stack, "below zero, not drawn"), ...stackSaid(stack)],
+		parts: ownStops(drawn.parts),
+		treemap: ownStops(drawn.treemap),
+		flow: ownStops(drawn.flow),
+		stack: [...stackItems(drawn.stack, "below zero, not drawn"), ...stackSaid(drawn.stack)],
 	};
 	return Object.entries(written).flatMap(([kind, shares]) =>
 		shares
@@ -275,8 +262,8 @@ describe("a share of a whole", () => {
 			{
 				examples: [
 					// One beside 1e-21: the large part's share rounds to 1 as a number.
-					[[1, 1e-21], { width: 640, height: 320, measure: tableMeasure, locale: "en-US" }],
-					[[1e17, 1], { width: 640, height: 320, measure: tableMeasure, locale: "en-US" }],
+					[[1, 1e-21], sized(640, 320)],
+					[[1e17, 1], sized(640, 320)],
 				],
 			},
 		);
@@ -296,11 +283,7 @@ describe("a share of a whole", () => {
 			{
 				examples: [
 					// Kept 30, Paused 10, Refunded −20: Kept is 75% of those above zero, not of a total of 20.
-					[
-						[3000, 1000, -2000],
-						"number",
-						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
-					],
+					[[3000, 1000, -2000], "number", sized(640, 320)],
 				],
 			},
 		);
@@ -323,36 +306,16 @@ describe("a share of a whole", () => {
 				examples: [
 					// 9 of 24 is 0.375, written 38%: a share worked out other than as a reader does is a
 					// hair under, and written 37%.
-					[
-						[900, 1500],
-						"number",
-						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
-					],
+					[[900, 1500], "number", sized(640, 320)],
 					// $4.02 of $10.72 is 0.375 too: in the floats' binary values it is a hair under.
-					[
-						[402, 670],
-						"number",
-						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
-					],
-					[[402, 670], "text", { width: 640, height: 320, measure: tableMeasure, locale: "en-US" }],
+					[[402, 670], "number", sized(640, 320)],
+					[[402, 670], "text", sized(640, 320)],
 					// 62,130 of 165,680 is 0.375 too, with values so large their sum is past a number.
-					[
-						[5_820_900, 6_213_000, 4_534_100],
-						"huge",
-						{ width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
-					],
+					[[5_820_900, 6_213_000, 4_534_100], "huge", sized(240, 240)],
 					// A cent of $90,000 is under a hundredth of a percent: never 0%, nor in E notation.
-					[
-						[1, 9_000_000],
-						"number",
-						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
-					],
+					[[1, 9_000_000], "number", sized(640, 320)],
 					// 9,960 of 10,000 is 99.6% beside 0.4%: never 100%.
-					[
-						[996_000, 4000],
-						"number",
-						{ width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
-					],
+					[[996_000, 4000], "number", sized(640, 320)],
 				],
 			},
 		);

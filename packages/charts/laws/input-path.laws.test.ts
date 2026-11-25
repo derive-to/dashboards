@@ -24,13 +24,15 @@ import {
 } from "../src/index";
 
 // Law: a value a chart cannot draw is refused at its own path. Put text that is no number
-// ("12.5 kg") anywhere in any kind's input, and the `ChartInputError` names exactly that place,
-// as the caller wrote it (`rows[3].value`, `series[1].values[0]`, `values[2][4]`), never just
-// "value". Decimal text, as a driver sends a numeric ("12.5"), is drawn as its number.
+// ("12.5 kg", "lots") anywhere in any kind's input, and the `ChartInputError` names exactly that
+// place, as the caller wrote it (`rows[3].value`, `series[1].values[0]`, `values[2][4]`), never
+// just "value". Decimal text, as a driver sends a numeric ("12.5"), is drawn as its number.
 
 const env = { width: 480, height: 240, measure: tableMeasure };
 const visits = measure("Visits");
-const TEXT = "12.5 kg";
+
+/** Text that is no number: one that opens as a number does, and words alone. */
+const unread = fc.constantFrom("12.5 kg", "lots", "many");
 
 /** The field a chart refused, or nothing when it drew. */
 function refused(draw: () => unknown): string | undefined {
@@ -255,11 +257,18 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 describe("law: a refused value is named by its own path", () => {
 	it.each(CASES)("%s", (_kind, make) => {
 		fc.assert(
-			fc.property(place(ROWS), (at) => {
-				const [draw, path] = make(at, TEXT);
+			fc.property(place(ROWS), unread, (at, text) => {
+				const [draw, path] = make(at, text);
 				expect(refused(draw)).toBe(path);
 			}),
-			{ numRuns: 30 },
+			// Words alone in every kind, as the second value and as the first.
+			{
+				numRuns: 30,
+				examples: [
+					[1, "lots"],
+					[0, "many"],
+				],
+			},
 		);
 	});
 });

@@ -9,14 +9,11 @@ import {
 } from "../src/index";
 import { settled } from "./arbitraries";
 import { of, reaches, textBoxes } from "./scene";
-import { dots } from "./swarm-dots";
+import { dots, LEAST } from "./swarm-dots";
 
 // What the laws of a swarm read of the key to its dots' sizes, in the line under its axis: two
 // dots, each with its value after it, then the size's name; and, when some dot is hollow (a
 // point with no size), a ring and the words for it, or those words alone.
-
-/** The least radius of a sized dot, as the laws state it. */
-const LEAST = 2.5;
 /** How much wider a key's larger dot is than its smaller, at least, as the laws state it. */
 const APART = 2;
 /**

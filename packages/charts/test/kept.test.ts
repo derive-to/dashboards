@@ -2,6 +2,7 @@ import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { measure, type SwarmPoint, swarmChart, tableMeasure } from "../src/index";
+import { stream } from "./helpers";
 
 // Memory guards: what a chart keeps of its data between draws. What does not hang on the size
 // (the data checked and read, its rows, its words) is kept while the data lives, so a resize
@@ -21,15 +22,6 @@ function heldNow(): number {
 	collect();
 	collect();
 	return process.memoryUsage().heapUsed / 1e6;
-}
-
-/** A seeded stream of numbers from 0 to 1, the same on every run. */
-function stream(seed: number): () => number {
-	let s = seed;
-	return () => {
-		s = (s * 1_103_515_245 + 12_345) % 2_147_483_648;
-		return s / 2_147_483_648;
-	};
 }
 
 /** Accounts' health scores in four plans, most high and a tail low: rows that pile densely. */

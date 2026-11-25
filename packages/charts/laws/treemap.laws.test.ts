@@ -1,27 +1,23 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import {
-	keyOf,
-	measure as measureOf,
-	pairKey,
-	renderSvg,
-	tableMeasure,
-	treemapChart,
-} from "../src/index";
+import { keyOf, measure as measureOf, renderSvg, treemapChart } from "../src/index";
 import {
 	envs,
 	headers,
+	LONG_HEADER,
 	measures,
 	names,
 	placeSlots,
 	roomyEnvs,
 	rowsOf,
 	settled,
+	sometimes,
 	twinless,
 	values,
 } from "./arbitraries";
-import { stopsOf, texts } from "./scene";
+import { sized } from "./every-kind-cases";
+import { leftKeys, stopsOf, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { linesUnderCut, paintsOff, palette } from "./scene-reads";
 import {
@@ -34,12 +30,10 @@ import {
 	footOwed,
 	type Given,
 	heldOf,
-	leftKeys,
 	leftWithRoom,
 	namesOff,
 	otherAlone,
 	otherApart,
-	otherGiven,
 	otherNotLast,
 	othersIn,
 	ownCells,
@@ -51,6 +45,7 @@ import {
 	unread,
 	wordsAstray,
 } from "./treemap-cells";
+import { OTHER_KEY, otherGiven } from "./whole-reads";
 
 /**
  * A treemap keeps every law of a chart, for any rows: none, one, more than any plot has room
@@ -72,7 +67,7 @@ const oneRow: fc.Arbitrary<Given> = fc
 			{ weight: 1, arbitrary: fc.constant("Other") },
 		),
 		value: values,
-		other: fc.option(fc.constant(true), { nil: undefined, freq: 10 }),
+		other: sometimes(fc.constant(true), 8),
 	})
 	.map(({ label, value, other }) => ({ label, value, ...(other === undefined ? {} : { other }) }));
 
@@ -106,23 +101,22 @@ const roomy = fc.record({
 	slot: placeSlots,
 });
 
-/** The key Other's cell goes by, stated here: written in two parts, as no row's label reads. */
-const OTHER_KEY = pairKey("other", "");
+/** What the fixed cases share, unless they say otherwise: no header, the first palette place. */
+const BASE = { header: {}, slot: 0 };
 
 /**
  * A case a law once failed on: every part folded into Other, and a row named as the pointer's
  * own "value" line is keyed, so the grey of Other's line read as that row's colour.
  */
 const NAMED_AS_AN_ITEM: Case = {
+	...BASE,
 	rows: [
 		{ label: "value", value: 0 },
 		{ label: "Small", value: 100 },
 		{ label: "Large", value: 9_931_018.5 },
 	],
-	env: { width: 120, height: 80, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(120, 80),
 	measure: measureOf("Value", { currency: "USD" }),
-	slot: 0,
 };
 
 /**
@@ -131,15 +125,29 @@ const NAMED_AS_AN_ITEM: Case = {
  * share; together they are large enough for an Other cell, so they fold into it.
  */
 const SIXTY: Case = {
+	...BASE,
 	rows: Array.from({ length: 60 }, (_v, i) => ({
 		label: `Account ${String(i + 1)}`,
 		key: `#${String(i)}`,
 		value: Math.round(200_000 / (i + 1) ** 1.3),
 	})),
-	env: { width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(640, 320),
 	measure: measureOf("MRR", { currency: "USD" }),
-	slot: 0,
+};
+
+/**
+ * A case a law once failed on: a large part and one too small to draw, in a plot wider than
+ * tall. What is left out leaves a strip of surface down the right edge nine thousandths of a
+ * pixel wide, which the law took for no room at all.
+ */
+const SLIVER: Case = {
+	...BASE,
+	rows: [
+		{ label: "Accounts", value: 3_333_000 },
+		{ label: "Tiny", value: 100 },
+	],
+	env: sized(300, 170),
+	measure: measureOf("Value", { currency: "USD" }),
 };
 
 /**
@@ -170,11 +178,10 @@ const shuffled = fc
 
 /** The three rows the order law once failed on: two tied, given in either order. */
 const TIED: typeof shuffled extends fc.Arbitrary<infer T> ? T : never = {
+	...BASE,
 	values: [3, 3, 1],
-	env: { width: 400, height: 240, measure: tableMeasure, locale: "en-US" },
+	env: sized(400, 240),
 	measure: measureOf("Tickets"),
-	slot: 0,
-	header: {},
 	rows: [
 		{ label: "Billing", value: 3 },
 		{ label: "Setup", value: 3 },
@@ -189,6 +196,7 @@ const TIED: typeof shuffled extends fc.Arbitrary<infer T> ? T : never = {
 
 /** Rows of every kind a treemap does not draw, beside a few it does: the line under it names four reasons. */
 const HOSTILE: Case = {
+	...BASE,
 	rows: [
 		{ label: "Enterprise", value: 182_400 },
 		{ label: "Business", value: null },
@@ -198,11 +206,27 @@ const HOSTILE: Case = {
 		{ label: "عميل كبير جداً في المنطقة", value: 50_000 },
 		{ label: "大客户", value: 30_000 },
 	],
-	env: { width: 400, height: 240, measure: tableMeasure, locale: "en-US" },
-	header: {},
+	env: sized(400, 240),
 	measure: measureOf("MRR", { currency: "USD" }),
-	slot: 0,
 };
+
+/**
+ * A case a law once failed on: to name a part of a billionth, the line under the plot took a
+ * second line, and the plot it left had no room to find a part of 5%, left out with it.
+ */
+const SECOND_LINE: [
+	typeof roomy extends fc.Arbitrary<infer T> ? T : never,
+	typeof slivers extends fc.Arbitrary<infer T> ? T : never,
+] = [
+	{
+		...BASE,
+		rows: [40, 46, 46, 46, 10].map((value, i) => ({ label: `R${String(i)}`, value })),
+		env: sized(253, 240),
+		header: LONG_HEADER,
+		measure: measureOf("Value", { currency: "USD" }),
+	},
+	[{ label: "Tiny0", value: 1e-9 }],
+];
 
 /** A row with no value: it has no cell, and the line under the plot names it. */
 const NO_VALUE = { label: "None", value: null };
@@ -316,7 +340,7 @@ describe("a treemap", () => {
 			fc.property(apart, (given) => {
 				expect(leftWithRoom(chart(given), read(given.rows))).toEqual([]);
 			}),
-			{ examples: [[SIXTY]] },
+			{ examples: [[SIXTY], [SLIVER]] },
 		);
 	});
 
@@ -333,6 +357,7 @@ describe("a treemap", () => {
 					leftKeys(scene).length > 0 ? tiny.map((row) => row.label) : [],
 				);
 			}),
+			{ examples: [SECOND_LINE] },
 		);
 	});
 
@@ -355,10 +380,7 @@ describe("a treemap", () => {
 				expect(linesUnderCut(chart(given))).toEqual([]);
 			}),
 			{
-				examples: [
-					[{ ...HOSTILE, env: { ...HOSTILE.env, width: 400, height: 240 } }],
-					[{ ...HOSTILE, env: { ...HOSTILE.env, width: 375, height: 280 } }],
-				],
+				examples: [[HOSTILE], [{ ...HOSTILE, env: sized(375, 280) }]],
 			},
 		);
 	});

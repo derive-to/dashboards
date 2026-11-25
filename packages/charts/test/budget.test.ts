@@ -20,6 +20,7 @@ import {
 	treemapChart,
 	type Value,
 } from "../src/index";
+import { stream } from "./helpers";
 
 // Benchmark guards: the large charts the perf audit measured grow no faster than their data.
 // Ten times the data may take at most about ten times the work (twenty, for a log factor): a
@@ -103,15 +104,6 @@ const counted = <A extends readonly unknown[]>(values: A, of: keyof typeof reads
 
 /** How many points a dot stands for, each count a swarm's layout asked its handfuls for. */
 const asked = new Set<number>();
-
-/** A seeded stream of numbers from 0 to 1, the same on every run. */
-function stream(seed: number): () => number {
-	let s = seed;
-	return () => {
-		s = (s * 1_103_515_245 + 12_345) % 2_147_483_648;
-		return s / 2_147_483_648;
-	};
-}
 
 /** A seeded run of numbers, the same on every run. */
 const numbers = (count: number, seed: number): number[] =>

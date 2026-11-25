@@ -1,24 +1,18 @@
 import { keyOf, pairKey, type Scene } from "../src/index";
 import { LEAST_BAR } from "./row-bars";
-import { of, pastWords, stopsOf } from "./scene";
+import { leftKeys, of, pastWords, stopsOf } from "./scene";
 import { type Datum, LEAST, offScale, PARTING, type Placed } from "./scene-data";
 import { barsFromZero, type Painted } from "./scene-reads";
 import { type Given, standing, valueAt } from "./stack-cases";
+import { keyOrder, OTHER_KEY, otherGiven } from "./whole-reads";
 
 // Readers of a stack, for its laws. What each mark owes is worked out from the data given:
 // which parts are drawn apart and which fold into Other, each row's value for each, its share.
 // The only things read off the picture are which parts it left out (`scene.left`, which a law of
-// its own holds to the rule), Other's key when the host gave no Other, and which rows it drew.
+// its own holds to the rule) and which rows it drew.
 
 /** A part as drawn, as owed: its key, and the places of the parts given it stands for. */
 export type Owed = { key: string; parts: readonly number[]; other: boolean };
-
-/** Whether a part is Other, as a host says it: by its flag or its name. */
-const otherGiven = (part: { label: string; other?: boolean }) =>
-	part.other === true || part.label.trim().toLowerCase() === "other";
-
-/** The keys a scene names as left out. */
-const leftKeys = (scene: Scene) => new Set((scene.left ?? []).map((left) => left.key));
 
 /** The legend's swatches, in order. */
 const swatches = (scene: Scene) => of(scene, "legend", "rect");
@@ -26,8 +20,8 @@ const swatches = (scene: Scene) => of(scene, "legend", "rect");
 /**
  * The parts drawn, in their order, as owed: each part that is no Other and is not left out, in
  * the order given; then, when there is a host's Other or a part folded, Other, keyed by the
- * host's first Other or else (a key no part has) by the legend's last swatch. A measure that does
- * not add up folds nothing: its Others are parts like any other, drawn last.
+ * host's first Other or else by the key Other of the chart's own folding goes by. A measure that
+ * does not add up folds nothing: its Others are parts like any other, drawn last.
  */
 export function owedColumns(scene: Scene, given: Given): Owed[] {
 	const left = leftKeys(scene);
@@ -36,14 +30,14 @@ export function owedColumns(scene: Scene, given: Given): Owed[] {
 	const others = parts.filter(({ part }) => otherGiven(part));
 	const plain = (list: typeof parts) =>
 		list
-			.filter(({ part }) => !left.has(keyOf(part)))
+			.filter(({ part }) => !left.includes(keyOf(part)))
 			.map(({ part, i }) => ({ key: keyOf(part), parts: [i], other: false }));
 	if (given.measure.additive === false)
 		return [...plain(own), ...plain(others).map((o) => ({ ...o, other: true }))];
-	const folded = own.filter(({ part }) => left.has(keyOf(part)));
+	const folded = own.filter(({ part }) => left.includes(keyOf(part)));
 	const into = [...others, ...folded].map(({ i }) => i).toSorted((a, b) => a - b);
 	const [host] = others;
-	const key = host === undefined ? (swatches(scene).at(-1)?.key ?? "") : keyOf(host.part);
+	const key = host === undefined ? OTHER_KEY : keyOf(host.part);
 	return [...plain(own), ...(into.length === 0 ? [] : [{ key, parts: into, other: true }])];
 }
 
@@ -211,7 +205,7 @@ export function unaccounted(scene: Scene, given: Given): string[] {
 	const stops = new Set(stopsOf(scene).map((s) => s.key));
 	const rows = given.data.rows
 		.map((r) => keyOf(r))
-		.filter((key) => !stops.has(key) && !left.has(key));
+		.filter((key) => !stops.has(key) && !left.includes(key));
 	const columns = owedColumns(scene, given);
 	const named = swatches(scene).map((s) => s.key);
 	const counted = of(scene, "more", "text").some((t) => t.y < scene.plot.y);
@@ -223,9 +217,6 @@ export function unaccounted(scene: Scene, given: Given): string[] {
 		...(legend ? [] : [`legend ${named.join()} for ${columns.map((c) => c.key).join()}`]),
 	];
 }
-
-/** Two keys in a fixed order that does not hang on the reader's locale. */
-const keyOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The rows' keys in the order owed: as given, or by what their values above zero add up to,

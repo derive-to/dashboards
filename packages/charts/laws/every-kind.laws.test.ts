@@ -1,8 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { BAD, type Env, GOOD, measure, type Scene, tableMeasure } from "../src/index";
+import { BAD, type Env, GOOD, measure, type Scene } from "../src/index";
 import { LINE, TEXT } from "../src/theme";
-import { headers } from "./arbitraries";
+import { envsWithin, headers } from "./arbitraries";
 import { env, GERMAN, KINDS, sized } from "./every-kind";
 import { flat, of, pastHeader, stopsOf, texts } from "./scene";
 import { doubled, outside } from "./scene-laws";
@@ -191,9 +191,7 @@ describe.each(
 const ROOMED = ["parts", "treemap", "stack", "flow", "swarm"] as const;
 
 /** Any size, from far too small for anything past a header to a wide page. */
-const anySize: fc.Arbitrary<Env> = fc
-	.record({ width: fc.integer({ min: 20, max: 1400 }), height: fc.integer({ min: 20, max: 900 }) })
-	.map((size) => ({ ...size, measure: tableMeasure, locale: "en-US" }));
+const anySize = envsWithin([20, 1400], [20, 900]);
 
 /** What a chart with no room for its plot writes where the plot would be. */
 const TOO_SMALL = "Too small to draw";

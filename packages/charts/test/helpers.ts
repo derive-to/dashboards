@@ -64,3 +64,12 @@ export const idOf = (svg: string) => first(/id="([^"]+)"/u.exec(svg)?.slice(1) ?
 
 /** How many times a path's text holds a command. */
 export const times = (d: string, command: string) => d.split(command).length - 1;
+
+/** A seeded stream of numbers from 0 to 1, the same on every run. */
+export function stream(seed: number): () => number {
+	let s = seed;
+	return () => {
+		s = (s * 1_103_515_245 + 12_345) % 2_147_483_648;
+		return s / 2_147_483_648;
+	};
+}

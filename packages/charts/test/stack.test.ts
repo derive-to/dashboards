@@ -188,16 +188,6 @@ describe("a stack", () => {
 
 	it.each([
 		{
-			name: "no rows",
-			data: { rows: [], parts: [{ label: "Kept" }], values: [] },
-			says: "No rows",
-		},
-		{
-			name: "every value missing",
-			data: { rows: [{ label: "Starter" }], parts: [{ label: "Kept" }], values: [[null]] },
-			says: "Every value is missing",
-		},
-		{
 			name: "no value above zero",
 			data: {
 				rows: [{ label: "Starter" }],
@@ -413,13 +403,6 @@ describe("a stack made from long rows", () => {
 			given: [
 				{ row: "A", part: "B", value: 1 },
 				{ row: "A", part: "C", value: "lots" },
-			],
-		},
-		{
-			field: "rows[1]",
-			given: [
-				{ row: "A", part: "B", value: 1 },
-				{ row: "A", part: "B", value: 2 },
 			],
 		},
 	])("refuses $field", ({ field, given }) => {

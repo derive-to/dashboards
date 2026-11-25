@@ -1,12 +1,13 @@
 import * as fc from "fast-check";
-import type { Env, FlowData, FlowNode, Value } from "../src/index";
+import type { FlowData, FlowNode, Value } from "../src/index";
 import {
 	envs,
+	envsWithin,
 	headers,
 	measures,
 	names,
 	placeSlots,
-	roomyEnvs,
+	ROOMY,
 	settled,
 	values,
 } from "./arbitraries";
@@ -173,10 +174,6 @@ export const looks = fc.record({
 });
 
 /** A wide, tall picture with no header: room for every stage a flow here has. */
-export const spacious: fc.Arbitrary<Env> = roomyEnvs.map((env) => ({
-	...env,
-	width: env.width + 480,
-	height: env.height + 240,
-}));
+export const spacious = envsWithin([ROOMY + 480, 2080], [ROOMY + 240, 1140]);
 
 export { envs };

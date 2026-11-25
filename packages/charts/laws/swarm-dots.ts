@@ -12,7 +12,7 @@ import {
 } from "../src/index";
 import { ROOMY, settled } from "./arbitraries";
 import { owed } from "./drawn";
-import { of, stopsOf } from "./scene";
+import { leftKeys, of, outsideOf, stopsOf } from "./scene";
 import { palette } from "./scene-reads";
 import { heldDots } from "./swarm-held";
 
@@ -26,6 +26,21 @@ type Point = SwarmPoint<Value>;
 /** The scene's dots. */
 export const dots = (scene: Scene) => of(scene, "dot", "circle");
 
+/** The least radius of a sized dot, as the laws state it. */
+export const LEAST = 2.5;
+
+/**
+ * Each filled dot of a point whose size is known, with that size, when the swarm says its dots
+ * are sized: what the law of a dot's area reads (`areasOff`).
+ */
+export function sizedDots(scene: Scene, sizes: ReadonlyMap<string, number>) {
+	if (!scene.summary.includes("sized by")) return [];
+	return dots(scene).flatMap((dot) => {
+		const size = sizes.get(dot.key ?? "");
+		return size === undefined || dot.fill === SURFACE ? [] : [{ size, r: dot.r }];
+	});
+}
+
 type Dot = ReturnType<typeof dots>[number];
 
 /** The points that can be drawn: their value a number. */
@@ -37,8 +52,8 @@ const rowOf = (p: Point) => (p.group === undefined || p.group === "" ? "" : p.gr
 
 /** The plottable points in rows the scene says it had no room for. */
 function inRowsLeft(scene: Scene, points: readonly Point[]): Point[] {
-	const left = new Set((scene.left ?? []).map((row) => row.key));
-	return plottable(points).filter((p) => left.has(rowOf(p)));
+	const left = leftKeys(scene);
+	return plottable(points).filter((p) => left.includes(rowOf(p)));
 }
 
 /** The points a scene owes a dot: every plottable one, but for rows it names as left out; none when it is its header alone. */
@@ -66,16 +81,10 @@ const strokeOf = (d: Dot) => (d.strokeWidth ?? 0) / 2;
 
 /** Every dot whose stroke reaches outside the plot. */
 export function outsidePlot(scene: Scene): string[] {
-	const { plot } = scene;
-	const slack = 0.5;
 	return dots(scene).flatMap((d) => {
 		const r = d.r + strokeOf(d);
-		const inside =
-			d.cx - r >= plot.x - slack &&
-			d.cx + r <= plot.x + plot.width + slack &&
-			d.cy - r >= plot.y - slack &&
-			d.cy + r <= plot.y + plot.height + slack;
-		return inside ? [] : [String(d.key)];
+		const box = { left: d.cx - r, right: d.cx + r, top: d.cy - r, bottom: d.cy + r };
+		return outsideOf(box, scene.plot, 0.5) ? [String(d.key)] : [];
 	});
 }
 

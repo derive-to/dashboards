@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type Reading, readingOf } from "../src/data/digits";
 import { measure, partsChart, stackChart, tableMeasure } from "../src/index";
+import { oneRow } from "./every-kind-wholes";
 
 /**
  * A total of some values, any of them given as decimal text (a driver's numeric), is added
@@ -82,11 +83,7 @@ describe("a total of numbers and decimal text", () => {
 			{ key: "a", label: "Annual", value: "12345678901234567.89" },
 			{ key: "b", label: "Monthly", value: 0.12 },
 		];
-		const stack = {
-			rows: [{ key: "r", label: "All" }],
-			parts: parts.map(({ key, label }) => ({ key, label })),
-			values: [parts.map((part) => part.value)],
-		};
+		const stack = oneRow(parts, { key: "r", label: "All" });
 		const total = "$12,345,678,901,234,568.01";
 		expect(partsChart(parts, { measure: visits }, env).summary).toContain(`Total: ${total}`);
 		const row = stackChart(stack, { measure: visits }, env).hover?.stops[0];
