@@ -1,5 +1,7 @@
 "use client";
+export { type AnswerOf, type AnswerRows, answerRows } from "./answer-rows";
 export { Chart, type ChartProps } from "./Chart";
+export { measureOf } from "./from-answer";
 export { AreaTile } from "./kinds/area";
 export { BarTile } from "./kinds/bar";
 export { FunnelTile } from "./kinds/funnel";

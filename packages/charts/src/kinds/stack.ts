@@ -129,6 +129,9 @@ export function stackChart(data: StackData, options: StackOptions, env: Env): Sc
 		],
 		hover: {
 			snap: "y",
+			// The table's columns are the parts in the legend's order, a part no row drawn has a
+			// value for too: a value missing is said as missing, in its part's place.
+			columns: split.columns.map(({ key, label }) => ({ key, label })),
 			stops: placed.map(({ row, slot, nodes }) => stopOf(row, slot, { ...at, percent, nodes })),
 		},
 	};

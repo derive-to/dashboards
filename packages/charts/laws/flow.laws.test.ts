@@ -11,6 +11,7 @@ import {
 	settledFlow,
 	spacious,
 } from "./flow-cases";
+import { unringed } from "./flow-ground";
 import { crowded, offOneScale, owedOf, unaccounted, unstacked } from "./flow-links";
 import { notAtLeast, overWhole, unisolated, unnamed } from "./flow-said";
 import { sourcesOverlapping } from "./flow-sources";
@@ -26,8 +27,9 @@ import { type Drawn, sceneLaws } from "./scene-laws";
  * reader's table with why; a node a link with no value enters or leaves, and a path with such a
  * link, is written as at least its value, with no share; no share is more than its whole; a
  * node's share of its sources is said only of sources none of which is upstream of another; a
- * label's numbers are set apart from its name, whatever script the name is in; and the picture
- * is the same whatever order the links are given in.
+ * label's numbers are set apart from its name, whatever script the name is in; every word over a
+ * ribbon is set on a ring of the surface, in a paint that reads there, so it reads wherever
+ * ribbons cross under it; and the picture is the same whatever order the links are given in.
  */
 type Given = {
 	flow: FlowData<Value>;
@@ -115,6 +117,14 @@ describe("a flow", () => {
 		fc.assert(
 			fc.property(roomy, (given) => {
 				expect(overWhole(chart(given))).toEqual([]);
+			}),
+		);
+	});
+
+	it("sets every word over a ribbon on a ring of the surface, in a paint that reads there", () => {
+		fc.assert(
+			fc.property(flows, (given) => {
+				expect(unringed(chart(given), given.env.measure)).toEqual([]);
 			}),
 		);
 	});

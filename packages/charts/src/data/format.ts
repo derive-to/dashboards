@@ -14,11 +14,19 @@ import type { Measure, Series } from "./types";
 export type MeasureStyle = {
 	/** An ISO 4217 code, in any case: the values are money. */
 	currency?: string;
-	/** The values are fractions of one, read as percents. */
+	/** The values are fractions of one, read as percents. A percent never adds up. */
 	percent?: boolean;
+	/** The values are counts: an axis steps in whole numbers. */
 	whole?: boolean;
+	/**
+	 * Whether the values add up to a whole: true unless `percent`. Say false for an average, a
+	 * rate, a median or a distinct count: a chart then never stacks or sums them (a stack draws
+	 * them side by side), and a parts chart or a treemap, which has no whole to cut, draws no part.
+	 */
 	additive?: boolean;
+	/** Which way is good, so a change is read as better or worse. */
 	better?: "up" | "down";
+	/** The locale the numbers are written in. */
 	locale?: string;
 };
 

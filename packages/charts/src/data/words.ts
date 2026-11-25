@@ -120,7 +120,11 @@ export type Words = {
 	 * counted, written as `notShown` is ("No value: Team to Churned"). English when left out.
 	 */
 	noValues?: (named: readonly string[], more: number) => string;
-	/** Said of a flow's path with no value in the table a screen reader reads ("no value"). English when left out. */
+	/**
+	 * Said to a screen reader of a value that is missing: a flow's path with no value, in its
+	 * table, and a value a stop's row lacks, as the keyboard reaches the stop ("Paused no value"),
+	 * unless `<Chart noValue>` says it another way. English when left out.
+	 */
 	unvalued?: string;
 	/**
 	 * Under a flow, names the nodes the host lists that no link has, so not drawn (a stage with no

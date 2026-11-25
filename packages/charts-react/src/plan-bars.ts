@@ -6,14 +6,12 @@ import {
 	type Series,
 	type TileRendererProps,
 } from "@derive-to/dashboards-react";
-import { barRowsOf, type From, measureOf } from "./from-answer";
+import { categoryOf, type Split } from "./answer-rows";
+import { barRowsOf, type From } from "./from-answer";
 import { byKey, type Kind, leftOut, noValue, oneOf, type Plan } from "./plan-parts";
 
 // Bars by category: one value per category, ranked or in the answer's order, each read against
 // a tick when the widget names what to read it against.
-
-/** The bars' part of a split that is summed, or drawn alone; none when it is not split. */
-type Split = "summed" | "first" | undefined;
 
 /**
  * What the bars hold and what they leave to the table. A summed split's parts are each inside
@@ -61,13 +59,10 @@ function againstOf(props: TileRendererProps, drawn: Drawn): Series | undefined {
 }
 
 /**
- * Bars by category. A split of a measure that adds up is drawn whole: each bar the sum of its
- * parts, which has no one cell behind it. One that does not (a rate) cannot be summed, so its
- * first part is drawn, its measure named by its column and then that part ("Done · high"), as
- * the dashboards join a split's names. Of several measures, the first is drawn, and the one a
- * widget names to read the bars against is a tick on each. A bar tile ranks the bars, empty
- * rows after those with a value; any other kind keeps the answer's order. Either way the chart
- * puts Other last.
+ * Bars by category, of what `categoryOf` draws: a split summed where it adds up, else its first
+ * part; of several measures the first, and the one a widget names to read the bars against is a
+ * tick on each. A bar tile ranks the bars, empty rows after those with a value; any other kind
+ * keeps the answer's order. Either way the chart puts Other last.
  */
 export function byCategory(
 	props: TileRendererProps,
@@ -77,12 +72,10 @@ export function byCategory(
 ): Plan | undefined {
 	const mark = againstOf(props, drawn);
 	const rest = drawn.series.filter((s) => s !== mark);
+	const drew = categoryOf(rest, { split: drawn.split, format: props });
 	const [first] = rest;
-	if (first === undefined) return undefined;
-	const own = measureOf(first.column, props);
-	const split: Split = drawn.split ? (own.additive === false ? "first" : "summed") : undefined;
-	const series = split === "summed" ? rest : [first];
-	const measure = split === "first" ? { ...own, label: `${own.label} · ${first.label}` } : own;
+	if (drew === undefined || first === undefined) return undefined;
+	const { split, series, measure } = drew;
 	const bars = barRowsOf(drawn, { ...from, series });
 	const rows = bars.data.map((row) => {
 		const point = bars.pointOf.get(row.key ?? row.label);

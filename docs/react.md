@@ -1088,13 +1088,19 @@ shares, for a whole of many parts); several wholes split into the same parts by 
 (bars by category, stacked, as shares or side by side); where a quantity goes, stage by stage,
 by `flowChart` (bars joined by ribbons); and every point of a spread as its own dot, piled where
 values are close and in a row per group, by `swarmChart`. Each says what it left out and why,
-and, given no rows or no value to draw, says why where it would be. In the parts chart, the
+and, given no rows or no value to draw, says why where it would be. A measure made by `measure`
+adds up unless it is a percent or says `additive: false`, as an average or a rate must: a stack
+then draws its parts side by side, never summed, and a parts chart or a treemap, with no whole
+to cut, draws no part and says so. In the parts chart, the
 treemap and the stack, a missing value has no mark and is named; shares and totals are of the
 values given, and the chart says so. In a flow, a link with no value has no ribbon and is named
 under the plot; a node it enters or leaves is written as at least what its other links add up
 to ("≥ 1,300", in words "at least 1,300"), and no share is written of that node or of a whole it
 is part of, since that share is not known. A node's name is set apart from its numbers, so a
-name read right to left does not reorder them. A share is worked out from the digits a reader reads,
+name read right to left does not reorder them, and every label sits on a thin ring of the
+surface, so it reads wherever ribbons cross under it. The ribbons are light tints, under 3:1
+against the surface: what a path carries is written at its nodes, and a path is found by pointer
+and by keyboard. A share is worked out from the digits a reader reads,
 added and divided exactly ($4.02 of $10.72 is 38%, as 9 of 24 is), and one under a hundredth of a
 percent reads "<0.01%"; a total of decimal text is added exactly. The Other a chart makes has one
 key however many parts it holds, and a summary names the first four of a long list and counts
@@ -1113,6 +1119,7 @@ import {
 	partsChart,
 	renderSvg,
 	stackChart,
+	stackOf,
 	swarmChart,
 	tableMeasure,
 	treemapChart,
@@ -1132,17 +1139,29 @@ const reasons = [
 renderSvg(partsChart(reasons, { measure: cancels, sort: "value" }, env));
 renderSvg(treemapChart(reasons, { measure: cancels }, env));
 
-// A stack: rows, parts, and values[row][part], the shape a query of category, part and value
-// gives; `texts[row][part]`, when given, writes a value the host's own way.
-const stack = {
-	rows: [{ label: "Starter" }, { label: "Growth" }],
-	parts: [{ label: "Kept" }, { label: "Paused" }, { label: "Left" }],
-	values: [
-		[412, 138, 590],
-		[655, null, 402],
-	],
-};
+// A stack: rows, parts, and values[row][part] (`texts[row][part]`, when given, writes a value
+// the host's own way). A query of category, part and value returns long rows, one a pair:
+// `stackOf` makes the stack of them, rows and parts in the order they first come, a pair no row
+// gives missing (Growth has no Paused row), two rows for one pair refused.
+const stack = stackOf([
+	{ row: "Starter", part: "Kept", value: 412 },
+	{ row: "Starter", part: "Paused", value: 138 },
+	{ row: "Starter", part: "Left", value: 590 },
+	{ row: "Growth", part: "Kept", value: 655 },
+	{ row: "Growth", part: "Left", value: 402 },
+]);
 renderSvg(stackChart(stack, { measure: measure("Sessions"), arrange: "share" }, env));
+
+// An average does not add up: say so (`additive: false`), and it is drawn side by side,
+// never stacked and summed, whatever `arrange` asks. `measure` takes values as adding up unless
+// told, a percent aside.
+const minutes = stackOf([
+	{ row: "Starter", part: "Web", value: 12.5 },
+	{ row: "Starter", part: "App", value: 18 },
+	{ row: "Growth", part: "Web", value: 21 },
+	{ row: "Growth", part: "App", value: 30.5 },
+]);
+renderSvg(stackChart(minutes, { measure: measure("Avg session minutes", { additive: false }) }, env));
 
 // A flow: links from one node to another by key, and the nodes a host names or gives an
 // outcome. A node no entry of `nodes` names is drawn under its key, so list only the nodes you
@@ -1180,8 +1199,66 @@ renderSvg(
 ```
 
 What each draws, folds and leaves out is in the [charts README](https://github.com/derive-to/dashboards/blob/main/packages/charts/README.md).
-There is no dashboard tile for these five yet: draw one in a renderer of your own with
-`<Chart draw={(env) => partsChart(rows, options, env)} />` from `derive-dashboards/charts-react`.
+There is no dashboard tile for these five yet: draw one in a renderer of your own, a widget
+kind you name (`widgetKinds`, as [the quick start](quick-start.md) says). From
+`derive-dashboards/charts-react`, `answerRows({ answer, locale, messages, timeZone, slots })`
+reads a tile's answer as the rows a parts chart, a treemap or ranked bars take, by the rule the
+built-in bar tile reads its bars by: a row a category in the answer's order, named and written
+as the tile writes it, Other where a limit folded it; one value column, or a split's parts
+summed where they add up (else its first part); its `measure`, made from the column by
+`measureOf(column, format)`, which says whether the values add up (`additive`, from
+`addsUp(column)`), so a rate is never cut into shares; and `rowAt(stop)`, the answer's row
+behind a stop, for `drill`. `measureOf` alone gives any other kind its measure from a column.
+Give `<Chart>` a stable `draw` (`useCallback`), so it lays out again only when its rows or its
+size change:
+
+```tsx
+import { useCallback, useMemo } from "react";
+import { type Env, type HoverStop, partsChart } from "derive-dashboards/charts";
+import { type AnswerRows, answerRows, CHARTS_RENDERERS, Chart } from "derive-dashboards/charts-react";
+import type { TileRendererProps } from "derive-dashboards/react";
+
+// A tile of a kind of your own ("parts"), drawn from its answer: a category and a value a row.
+export function PartsTile(props: TileRendererProps) {
+	const { answer, locale, messages, timeZone, slots } = props;
+	// Read once an answer: the rows, their measure from the column (whether it adds up), the way back.
+	const parts = useMemo(
+		() => answerRows({ answer, locale, messages, timeZone, slots }),
+		[answer, locale, messages, timeZone, slots],
+	);
+	if (parts === undefined) return <div className="dd-tile-state">{messages.noData}</div>;
+	return <PartsOf parts={parts} {...props} />;
+}
+
+function PartsOf({ parts, drill, fit, messages }: TileRendererProps & { parts: AnswerRows }) {
+	// A stable `draw`: the chart is laid out again only when its rows or its size change.
+	const draw = useCallback(
+		(env: Env) => partsChart(parts.rows, { measure: parts.measure, sort: "value" }, env),
+		[parts],
+	);
+	// A part opens the row behind it where the drill says that row opens.
+	const opens = useCallback(
+		(stop: HoverStop) => {
+			const row = parts.rowAt(stop);
+			return row !== undefined && drill?.props(row) !== undefined;
+		},
+		[parts, drill],
+	);
+	const open = useCallback((stop: HoverStop) => drill?.open(parts.rowAt(stop)), [parts, drill]);
+	return (
+		<Chart
+			draw={draw}
+			fit={fit === true}
+			selectable={opens}
+			onSelect={open}
+			hint={messages.drillHint}
+		/>
+	);
+}
+
+// The server is told of the kind too: `deriveDashboards({ widgetKinds: ["parts"] })`.
+export const renderers = { ...CHARTS_RENDERERS, parts: PartsTile };
+```
 
 Their words come from `env.words` with every other chart word (`ENGLISH` from
 `derive-dashboards/charts` is the default; give a whole table of your own, in your language).
@@ -1192,7 +1269,8 @@ mark), the line a chart that draws nothing writes where it would be (`noRows`, `
 `noneAbove`, `notWhole`), the words for shares of the values given (`shareOfValued`, `ofValued`
 "62% of those with a value", `unshared`, `notInShares`), `tooSmall`, a flow's `atLeast` ("at
 least 1,300", a node that a link with no value enters or leaves), `noValues` and `unvalued` (its
-links with no value), `noPaths` and `pathless` (its listed nodes no link has), a swarm's
+links with no value; `unvalued` is also what `<Chart>`'s live region says of a value a stop's
+row lacks, "Paused no value", when it is given no `noValue`), `noPaths` and `pathless` (its listed nodes no link has), a swarm's
 `dotArea` ("Dot area: MRR", its key in words), `noSize` ("no MRR", after its key's ring) and
 `ringNoSize` ("Ring: no MRR", the ring in words), and three
 groups: `flow`

@@ -1,7 +1,7 @@
 import type { Box, SceneNode, TextNode } from "../scene/types";
 import { isolated } from "../text/bidi";
 import { fitOrNone } from "../text/measure";
-import { INK, LINE, MUTED, SPACE, TEXT } from "../theme";
+import { LINE, MUTED, SPACE, TEXT } from "../theme";
 import { labelWidth, NODE, type Pieces, piecesOf } from "./flow-layout";
 import type { FlowAt } from "./flow-marks";
 import type { Placed } from "./flow-place";
@@ -13,9 +13,9 @@ import type { Placed } from "./flow-place";
 // first, then the values; then each name is cut to its room, or left out. Two nodes of a stage
 // are a label's height apart at least, so two labels never meet. A name is set apart from the
 // numbers after it (`isolated`), so a name read right to left cannot reorder them. A share is
-// quieter than its value: grey past the last stage, on the surface; between two stages, where
-// the label sits over the ribbons, in ink, as grey there would not read, and lighter than the
-// value.
+// quieter than its value, in grey. Every label is set on a thin ring of the surface (`halo`):
+// between two stages a label sits over the ribbons, whose tints add up where they cross, and
+// no ink reads on every ground they make; on the ring, ink and grey read as on the surface.
 
 /** How much of a label a stage writes: the whole of it, its name and value, or its name alone. */
 type Level = 0 | 1 | 2;
@@ -36,9 +36,6 @@ function levelOf(pieces: Pieces, room: number, at: FlowAt): Level {
 /** A node's label as drawn, and how wide it is. */
 type Label = { key: string; node: TextNode; width: number };
 
-/** Whether a node's label sits over the ribbons to the next stage: every stage's but the last's. */
-const overRibbons = (node: Placed, at: FlowAt) => node.stage < at.layout.ends.length - 1;
-
 /** A node's label at a level: one line, its name set apart, its value in a value's weight and its share quieter. */
 function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined {
 	const { env } = at;
@@ -51,6 +48,7 @@ function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined
 		x,
 		y: node.y + node.height / 2,
 		baseline: "middle" as const,
+		halo: true,
 		...TEXT.name,
 	};
 	if (at.level === 0) {
@@ -73,7 +71,7 @@ function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined
 	const runs = [
 		{ text: isolated(pieces.name) },
 		{ text: pieces.value, weight: TEXT.value.weight },
-		...(share === undefined ? [] : [{ text: share, fill: overRibbons(node, at) ? INK : MUTED }]),
+		...(share === undefined ? [] : [{ text: share, fill: MUTED }]),
 	];
 	const text = runs.map((run) => run.text).join("");
 	return {

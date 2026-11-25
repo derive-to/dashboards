@@ -110,6 +110,21 @@ function cellsOf(
 	return cells;
 }
 
+/**
+ * A stop's cells: a column that does not apply to it (one `applies` leaves out) blank, never
+ * written as a value missing, as a flow's path has no share of all.
+ */
+function stopCells(
+	stop: HoverStop,
+	columns: readonly HoverColumn[],
+	slots: ReadonlyMap<string, number>,
+) {
+	const cells = cellsOf(stop.items, slots);
+	const { applies } = stop;
+	if (applies === undefined) return cells;
+	return columns.map((column, i) => (applies.includes(column.key) ? cells[i] : ""));
+}
+
 /** The table of a scene: a grid's by its matrix, any other chart's a row per stop, then a row per thing it drew no mark for. */
 function tableOf(scene: Scene): Table {
 	const hover = scene.hover;
@@ -124,7 +139,7 @@ function tableOf(scene: Scene): Table {
 	const row = (index: number): TableRow | undefined => {
 		const stop = stops[index];
 		if (stop !== undefined)
-			return { key: stop.key, label: rowTitle(stop), cells: cellsOf(stop.items, slots) };
+			return { key: stop.key, label: rowTitle(stop), cells: stopCells(stop, columns, slots) };
 		const none = unseen[index - stops.length];
 		return none === undefined
 			? undefined

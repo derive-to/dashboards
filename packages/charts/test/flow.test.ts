@@ -87,15 +87,14 @@ describe("a flow", () => {
 		]);
 	});
 
-	it("writes a share over ribbons in ink, and past the last stage muted, the value in a value's weight either way", () => {
-		const runs = (key: string) =>
-			of(scene, "name", "text")
-				.find((label) => label.key === key)
-				?.runs?.map((run) => [run.fill, run.weight]);
+	it("writes a share muted and the value in a value's weight, every label on a ring of the surface", () => {
+		const label = (key: string) => of(scene, "name", "text").find((one) => one.key === key);
+		const runs = (key: string) => label(key)?.runs?.map((run) => [run.fill, run.weight]);
+		expect([label("kept")?.halo, label("pause")?.halo]).toEqual([true, true]);
 		expect(runs("kept")).toEqual([
 			[undefined, undefined],
 			[undefined, 600],
-			["--dd-ink", undefined],
+			["--dd-muted", undefined],
 		]);
 		expect(runs("pause")).toEqual([
 			[undefined, undefined],

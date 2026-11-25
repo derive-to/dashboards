@@ -1,4 +1,4 @@
-import type { HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
+import { ENGLISH, type HoverItem, type HoverStop, type Scene } from "@derive-to/dashboards-charts";
 import { memo } from "react";
 import { ReaderPage, type ReaderPages } from "./reader-page";
 import { readTable, type Table } from "./table";
@@ -7,14 +7,16 @@ import type { Lit } from "./useStop";
 // What a screen reader is told of a chart: the chart as a table, read with a screen reader's
 // table keys, and the stop the keyboard lights, said in sentences. Both read one description,
 // the scene's table (`table.ts`): the live text says a stop's row as the table has it, every
-// column in it, so a value missing at a stop is said as missing, never left out.
+// column in it that applies to the stop, so a value missing at a stop is said as missing (in the
+// words' "no value"), never left out, and a column that does not apply is not said.
 // The reader-only boxes carry their own clipping and positioning so hosts can omit the theme.
 //
 // The table says what the picture shows: the rows drawn, and the things the picture names as
 // having no mark (a part with no value, or below zero), each with why. Rows there was no room
 // to draw are counted in the summary ("30 rows, 3 shown"), as the picture counts them. The
 // summary names the chart around the table, so the table does not say it again: a caller may
-// caption it in its own words (a tile, as the dashboards caption their charts' tables).
+// caption it in its own words (a tile, as the dashboards caption their charts' tables). With no
+// caption, the table is named by the summary's first sentence, what the chart is.
 
 /** What the table is drawn from: the scene, its caption, and the word for a value a stop lacks. */
 type TableOf = {
@@ -38,6 +40,13 @@ export const readerStyle = {
 	border: 0,
 } as const;
 
+/**
+ * What a chart is, as its summary opens: its first sentence, less its full stop ("Bar chart of
+ * Revenue, 2 rows"). A full stop ends a sentence where a space or the end follows it, never in
+ * a number ("$1.2M").
+ */
+const openingOf = (summary: string) => /^.+?(?=\.(?:\s|$))/su.exec(summary)?.[0] ?? summary;
+
 function TableOfScene({ scene, caption, noValue = "", pages }: TableOf) {
 	const table = readTable(scene);
 	if (table.size === 0) return null;
@@ -45,6 +54,7 @@ function TableOfScene({ scene, caption, noValue = "", pages }: TableOf) {
 		<ReaderPage
 			table={table}
 			caption={caption}
+			name={openingOf(scene.summary)}
 			noValue={noValue}
 			words={pages}
 			hidden={readerStyle}
@@ -81,8 +91,9 @@ const sentences = (phrases: readonly string[]) =>
 	);
 
 /**
- * How the live region says a stop: the chosen value's spoken form, the word for no value, and
- * the scene, whose table says which columns a stop's row has.
+ * How the live region says a stop: the chosen value's spoken form, the word for no value (the
+ * words' `unvalued`, "no value", when left out), and the scene, whose table says which columns
+ * a stop's row has.
  */
 type Saying = {
 	said?: string | undefined;
@@ -90,23 +101,30 @@ type Saying = {
 	scene?: Scene | undefined;
 };
 
-/** A phrase per column of a stop's row: its value, or the column's name and `noValue`. */
+/**
+ * A phrase per column of a stop's row that applies to it (`applies`, every column when it does
+ * not say): its value, or the column's name and `noValue`.
+ */
 function rowPhrases(stop: HoverStop, table: Table, noValue: string) {
-	return table.columns.map((column) => {
-		const item = stop.items.find((one) => one.key === column.key);
-		return {
-			key: column.key,
-			phrase: item === undefined ? `${column.label} ${noValue}` : itemText(item),
-		};
-	});
+	const { applies } = stop;
+	return table.columns
+		.filter((column) => applies === undefined || applies.includes(column.key))
+		.map((column) => {
+			const item = stop.items.find((one) => one.key === column.key);
+			return {
+				key: column.key,
+				phrase: item === undefined ? `${column.label} ${noValue}` : itemText(item),
+			};
+		});
 }
 
 /**
- * A stop's values as its row of the table has them: every column, a missing value said as
- * `noValue`; a grid's stop is one cell, said as its one value; a stop with none says `noValue`.
+ * A stop's values as its row of the table has them: every column that applies to it, a missing
+ * value said as `noValue` (the words' "no value" when the caller gives none); a grid's stop is
+ * one cell, said as its one value; a stop with none says `noValue`.
  */
 function valuesAt(stop: HoverStop, saying: Saying) {
-	const noValue = saying.noValue ?? "";
+	const noValue = saying.noValue ?? ENGLISH.unvalued;
 	const table = saying.scene === undefined ? undefined : readTable(saying.scene);
 	if (table !== undefined && stop.cell === undefined && table.columns.length > 0)
 		return rowPhrases(stop, table, noValue);

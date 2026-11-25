@@ -7,6 +7,7 @@ import {
 	type StackData,
 	type StackOptions,
 	stackChart,
+	stackOf,
 } from "../src/index";
 import { cleaned } from "../src/kinds/stack-data";
 import { splitOf } from "../src/kinds/stack-split";
@@ -312,5 +313,72 @@ describe("a stack", () => {
 		const call = () => stackChart(OUTCOMES, options as never, env);
 		expect(call).toThrow(ChartInputError);
 		expect(call).toThrow(field);
+	});
+});
+
+describe("a stack made from long rows", () => {
+	/** Cancel sessions as a query of plan, outcome and count returns them, Growth with no Paused row. */
+	const rows = [
+		{ row: "Starter", part: "Kept", value: 412 },
+		{ row: "Starter", part: "Paused", value: 138 },
+		{ row: "Starter", part: "Left", value: 590 },
+		{ row: "Growth", part: "Kept", value: "655", text: "655 sessions" },
+		{ row: "Growth", part: "Left", value: 402 },
+	];
+
+	it("takes its rows and parts in the order they first come, a pair no row gives missing", () => {
+		expect(stackOf(rows)).toEqual({
+			rows: [{ label: "Starter" }, { label: "Growth" }],
+			parts: [{ label: "Kept" }, { label: "Paused" }, { label: "Left" }],
+			values: [
+				[412, 138, 590],
+				["655", null, 402],
+			],
+			texts: [
+				[undefined, undefined, undefined],
+				["655 sessions", undefined, undefined],
+			],
+		});
+	});
+
+	it("draws the stack its matrix draws", () => {
+		const matrix = {
+			rows: [{ label: "Starter" }, { label: "Growth" }],
+			parts: [{ label: "Kept" }, { label: "Paused" }, { label: "Left" }],
+			values: [
+				[412, 138, 590],
+				["655", null, 402],
+			],
+		};
+		const long = stackOf(rows.map(({ row, part, value }) => ({ row, part, value })));
+		expect(stackChart(long, { measure: sessions }, env)).toEqual(
+			stackChart(matrix, { measure: sessions }, env),
+		);
+	});
+
+	it.each([
+		{ field: "rows", given: { row: "A" } },
+		{ field: "rows[0].part", given: [{ row: "A", value: 1 }] },
+		{ field: "rows[0].row", given: [{ row: 3, part: "A", value: 1 }] },
+		{ field: "rows[0].text", given: [{ row: "A", part: "B", value: 1, text: 4 }] },
+		{
+			field: "rows[1].value",
+			given: [
+				{ row: "A", part: "B", value: 1 },
+				{ row: "A", part: "C", value: "lots" },
+			],
+		},
+		{
+			field: "rows[1]",
+			given: [
+				{ row: "A", part: "B", value: 1 },
+				{ row: "A", part: "B", value: 2 },
+			],
+		},
+	])("refuses $field", ({ field, given }) => {
+		// A JavaScript caller can send what the types do not allow: the helper names the field.
+		const call = () => stackOf(given as never);
+		expect(call).toThrow(ChartInputError);
+		expect(call).toThrow(`${field}: `);
 	});
 });

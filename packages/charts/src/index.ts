@@ -66,6 +66,7 @@ export {
 	type StackSort,
 	stackChart,
 } from "./kinds/stack";
+export { type StackPair, stackOf } from "./kinds/stack-rows";
 export { type StatOptions, statChart } from "./kinds/stat";
 export { type SwarmOptions, type SwarmPoint, swarmChart } from "./kinds/swarm";
 export type { Naming, TimeNotes } from "./kinds/time-chart";

@@ -99,6 +99,13 @@ const barOf = (node: Placed) => ({ x: node.x, y: node.y, width: NODE, height: no
 const boxesOf = (label: Box | undefined) => (label === undefined ? {} : { boxes: [label] });
 
 /**
+ * The columns of the table that apply to a stop: those it says. A share a flow does not say
+ * there has no value to be missing: a first node has no source, a path no share of all, and no
+ * share is known of a node known only to be at least its value.
+ */
+const appliesOf = (items: readonly HoverItem[]) => items.map((item) => item.key);
+
+/**
  * What a pointer finds on a node: its value, its share of the first stage, and of where it came
  * from. It is found on its painted bar and on its label's own box, and both light; the room
  * around a label is the ribbons'.
@@ -110,19 +117,21 @@ function nodeStop(node: Placed, at: NodeAt): HoverStop {
 	const color = colorOf(node, at);
 	const middle = middleOf(node);
 	const share = shareText(node, at.whole, percent);
+	const items = [
+		{ key: "value", label: measure.label, value: valueText(node, told), color, ...middle },
+		...(share === undefined
+			? []
+			: [{ key: "share", label: words.ofAll, value: share, color, ...middle }]),
+		...parentItem(node, at),
+	];
 	return {
 		key: node.key,
 		...middle,
 		title: node.label,
 		band: barOf(node),
 		...boxesOf(at.labels.get(node.key)),
-		items: [
-			{ key: "value", label: measure.label, value: valueText(node, told), color, ...middle },
-			...(share === undefined
-				? []
-				: [{ key: "share", label: words.ofAll, value: share, color, ...middle }]),
-			...parentItem(node, at),
-		],
+		items,
+		applies: appliesOf(items),
 	};
 }
 
@@ -140,35 +149,27 @@ function ribbonStop(
 	const outs = (at.outs.get(from.key) ?? []).map((one) => one.path);
 	// What left a node known only to be at least its value is a share of no known whole.
 	const share = shareText(path, { ...amountOf(outs), open: from.open }, percent);
+	const items = [
+		{
+			key: "value",
+			label: measure.label,
+			value: valueText(path, { measure, words: at.rule.words }),
+			color,
+			x,
+			y,
+		},
+		...(share === undefined
+			? []
+			: [{ key: "source", label: words.ofSource, value: share, aside: from.label, color, x, y }]),
+	];
 	return {
 		key: path.key,
 		x,
 		y,
 		title: words.link(from.label, to.label),
 		outline: ribbonOutline(ribbon),
-		items: [
-			{
-				key: "value",
-				label: measure.label,
-				value: valueText(path, { measure, words: at.rule.words }),
-				color,
-				x,
-				y,
-			},
-			...(share === undefined
-				? []
-				: [
-						{
-							key: "source",
-							label: words.ofSource,
-							value: share,
-							aside: from.label,
-							color,
-							x,
-							y,
-						},
-					]),
-		],
+		items,
+		applies: appliesOf(items),
 	};
 }
 

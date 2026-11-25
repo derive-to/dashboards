@@ -191,6 +191,13 @@ export type HoverStop = {
 	 */
 	note?: string;
 	items: readonly HoverItem[];
+	/**
+	 * The keys of the table's columns that apply to this stop, when some do not: a flow's first
+	 * node has no source to have a share of, and a path no share of all. A screen reader is read
+	 * only these, and the table leaves the others blank. Left out, every column applies, and one
+	 * the stop has no item for is said to have no value (a stack's part a row lacks).
+	 */
+	applies?: readonly string[];
 	/** Stop indices in the same merged time column, end exclusive. */
 	span?: readonly [number, number];
 	/**

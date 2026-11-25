@@ -137,6 +137,8 @@ const SHAPES = {
 		),
 		"stack",
 	),
+	// A query's rows a stack is made from (`stackOf`): each names its row and its part.
+	pairs: listOf(shape({ row: TEXT, part: TEXT }, { text: TEXT })),
 	// A flow's links name their two ends by key; its nodes name a key each, and the outcome it is.
 	flow: rooted(
 		shape(
@@ -217,6 +219,11 @@ function checkData(given: { what: keyof typeof SHAPES; data: unknown }, root: st
 	SHAPES[what](data, root);
 	if (kept) CHECKED.set(data, what);
 }
+
+/** The rows a stack is made from (`stackOf`) checked, at `rows`: a list, each naming its row and its part in text. */
+export const checkPairs = (rows: unknown) => {
+	checkData({ what: "pairs", data: rows }, "rows");
+};
 
 /**
  * The input of a public entry checked: what it is given (by the name it is given under, which is
