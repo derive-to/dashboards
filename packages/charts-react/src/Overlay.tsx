@@ -25,6 +25,9 @@ import { useClientLayoutEffect } from "./useClientLayoutEffect";
 const LAYER: CSSProperties = { position: "absolute", inset: 0, pointerEvents: "none" };
 const TIP: CSSProperties = { position: "absolute", left: 0, top: 0, pointerEvents: "none" };
 
+/** A stop with a value a caller holds, and which of its values those are. */
+export type Held = { stop: HoverStop; items: readonly HoverItem[] };
+
 /**
  * What a caller's held stop (`ChartProps.held`) draws: the marks of the other stops faded back
  * (`heldNodes`), for as long as it is held, and the stop itself lit as a pointer over it lights
@@ -32,15 +35,20 @@ const TIP: CSSProperties = { position: "absolute", left: 0, top: 0, pointerEvent
  */
 export function HeldMarks(props: {
 	scene: Scene | undefined;
-	held: HoverStop | undefined;
+	held: Held | undefined;
 	lit: HoverStop | undefined;
 }) {
 	const { scene, held } = props;
-	if (scene === undefined || held === undefined) return null;
+	// The stop as its held values alone: along a line, only their own marks are lit.
+	const own = useMemo(
+		() => (held === undefined ? undefined : { ...held.stop, items: held.items }),
+		[held],
+	);
+	if (scene === undefined || held === undefined || own === undefined) return null;
 	return (
 		<>
-			<Veil scene={scene} stop={held} />
-			{props.lit === undefined ? <LitMarks scene={scene} stop={held} /> : null}
+			<Veil scene={scene} held={held} />
+			{props.lit === undefined ? <LitMarks scene={scene} stop={own} /> : null}
 		</>
 	);
 }
@@ -63,9 +71,9 @@ function Layer({ scene, nodes, veil }: { scene: Scene; nodes: SceneNode[]; veil?
 	);
 }
 
-/** What fades the marks a held stop is not of; nothing for a stop that fades none. */
-function Veil({ scene, stop }: { scene: Scene; stop: HoverStop }) {
-	const nodes = useMemo(() => heldNodes(scene, stop), [scene, stop]);
+/** What fades the marks that are not of the values held; nothing for a stop that fades none. */
+function Veil({ scene, held }: { scene: Scene; held: Held }) {
+	const nodes = useMemo(() => heldNodes(scene, held.stop, held.items), [scene, held]);
 	return nodes.length === 0 ? null : <Layer scene={scene} nodes={nodes} veil />;
 }
 

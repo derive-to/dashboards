@@ -6,6 +6,7 @@ import { failureWords } from "./failure-words";
 import { lazyPart } from "./lazy";
 import { PublishedNotice } from "./Notice";
 import type { Board } from "./useBoard";
+import { linkTo } from "./view";
 
 // The parts an editor opens: a viewer who only reads never downloads them. The package exports
 // these, so a bundler keeps them out of the first load.
@@ -103,5 +104,8 @@ export function Side({ board, props }: { board: Board; props: DashboardProps }) 
 				onClose={panels.close}
 			/>
 		);
-	return <DrillSide board={board} props={props} />;
+	// Share is behind the drill's modal while it is open, so the modal offers the same link: not
+	// for a dashboard no one else can open yet, which has no Share either.
+	const link = board.unpublished ? undefined : () => linkTo(board.view.current, props.linkFor);
+	return <DrillSide board={board} props={props} link={link} />;
 }
