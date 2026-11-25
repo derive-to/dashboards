@@ -19,7 +19,15 @@ import {
 	UNDER,
 	wantsIn,
 } from "./parts-plans";
-import { ROW_LINE, type Says, type Table, type TableRow, tableOf, totalOf } from "./parts-table";
+import {
+	ROW_LINE,
+	rowsSaid,
+	type Says,
+	type Table,
+	type TableRow,
+	tableOf,
+	totalOf,
+} from "./parts-table";
 import { LABEL_REACH, type Label, labelOf } from "./parts-text";
 
 // Where a parts chart's marks go. The bar runs the plot's whole width, each segment as long as
@@ -103,7 +111,7 @@ export function rowsAlone(from: Omit<From, "segments">, header: Header): PartsLa
 	const { box } = from;
 	const rows = from.whole.unseen.map((u): TableRow => ({ unseen: u }));
 	const columns = columnsFor(rows, from);
-	const under = { box, says: from.says, env: from.env, whole: from.whole };
+	const under = { box, says: from.says, env: from.env, whole: from.whole, words: from.words };
 	const table = tableOf(rows, { ...under, columns, y: box.y });
 	const across = columns !== undefined && box.width >= LEAST_PLOT;
 	return {
@@ -122,7 +130,8 @@ export function rowsAlone(from: Omit<From, "segments">, header: Header): PartsLa
 export function layoutOf(whole: Whole, at: { header: Header; env: Env; says: Says }): PartsLayout {
 	const box = contentBox(at.env, at.header);
 	const segments = segmentsOf(whole.slices, box);
-	const from: From = { whole, segments, box, env: at.env, says: at.says };
+	const words = rowsSaid(at.says, whole.slices.length > 0);
+	const from: From = { whole, segments, box, env: at.env, says: at.says, words };
 	return segments.length === 0 && whole.unseen.length > 0
 		? rowsAlone(from, at.header)
 		: barOf(from, at.header);
@@ -177,7 +186,7 @@ function drawnBy(
 		const label = labelOf(s.slice, plan.form, from.env);
 		return [{ slice: s.slice, label, x: spot.centre, y: centre(spot.line), leader: leaders[i] }];
 	});
-	const under = { box, says: from.says, env: from.env, whole: from.whole };
+	const under = { box, says: from.says, env: from.env, whole: from.whole, words: from.words };
 	const columns = columnsFor(plan.rows, from);
 	const table = tableOf(plan.rows, { ...under, columns, y: top + THICK + UNDER });
 	return {

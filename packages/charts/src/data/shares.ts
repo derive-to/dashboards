@@ -1,4 +1,4 @@
-import { decimalPlaces, parseExact } from "@derive-to/dashboards-core";
+import { alignedUnits, formatExact } from "@derive-to/dashboards-core";
 import { finiteOrNone } from "./clean";
 import { isCount, type Reading, readDigits } from "./digits";
 import { measure } from "./format";
@@ -14,19 +14,6 @@ import type { AllWords } from "./words";
 
 /** A part's share of one whole: none when there is no whole. */
 export type Share = (part: Reading) => number | null;
-
-/** A value's digits as whole units of its last place, and how many places that is; none for no number. */
-function unitsOf(one: Reading): { units: bigint; places: number } | undefined {
-	const read = readDigits(one);
-	if (read === undefined) return undefined;
-	const places = decimalPlaces(read);
-	const units = parseExact(read, places);
-	return units === undefined ? undefined : { units, places };
-}
-
-/** Digits read as whole units of their last place, as units of a finer place. */
-const unitsAt = (one: { units: bigint; places: number }, places: number) =>
-	one.units * 10n ** BigInt(places - one.places);
 
 /** The largest share under the whole a number holds: what a part under it nearest the whole is. */
 const UNDER_WHOLE = 1 - Number.EPSILON / 2;
@@ -46,22 +33,23 @@ function shareIn(part: bigint, whole: bigint): number {
  * part that is one of the whole's values is read once, with the whole.
  */
 function exactShares(whole: readonly Reading[]): (part: Reading) => number {
-	const read = whole.map((one) => unitsOf(one));
-	// Not a spread: a long list would not fit on the stack.
-	const scale = read.reduce((most, one) => Math.max(most, one?.places ?? 0), 0);
-	const scaled = read.map((one) => (one === undefined ? undefined : unitsAt(one, scale)));
-	const units = scaled.filter((one) => one !== undefined);
-	if (units.length < whole.length) return () => Number.NaN;
-	const sum = units.reduce((all, one) => all + one, 0n);
-	const own = new Map(whole.map((one, i) => [one, scaled[i]]));
+	const digits = whole.map((one) => readDigits(one)).filter((one) => one !== undefined);
+	const aligned = digits.length < whole.length ? undefined : alignedUnits(digits);
+	if (aligned === undefined) return () => Number.NaN;
+	const sum = aligned.units.reduce((all, one) => all + one, 0n);
+	const own = new Map(whole.map((one, i) => [one, aligned.units[i]]));
+	const total = formatExact(sum, aligned.scale);
 	return (part) => {
 		const given = own.get(part);
-		if (given !== undefined) return shareIn(given, sum);
-		const other = unitsOf(part);
-		if (other === undefined) return Number.NaN;
-		const finest = Math.max(other.places, scale);
-		return shareIn(unitsAt(other, finest), sum * 10n ** BigInt(finest - scale));
+		return given === undefined ? shareApart(part, total) : shareIn(given, sum);
 	};
+}
+
+/** The share of a part that is not one of the whole's values: lined up with the whole's total on its own. */
+function shareApart(part: Reading, total: string): number {
+	const digits = readDigits(part);
+	const [one, all] = digits === undefined ? [] : (alignedUnits([digits, total])?.units ?? []);
+	return one === undefined || all === undefined ? Number.NaN : shareIn(one, all);
 }
 
 /**

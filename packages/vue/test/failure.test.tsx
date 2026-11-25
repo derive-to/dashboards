@@ -3,7 +3,7 @@ import type { DashboardsClient } from "@derive-to/dashboards-react/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { h, shallowRef } from "vue";
 import { Dashboard, DashboardList } from "../src/components";
-import type { Load } from "../src/parts";
+import type { Load, TileAt } from "../src/parts";
 import { DashboardsProvider, providerWith } from "../src/provider";
 import { openStage } from "../src/react/stage";
 import { doc, fakeClient, nothingAsked } from "./fake";
@@ -43,13 +43,15 @@ describe("React could not be loaded", () => {
 		const { load, tries } = flaky(1);
 		const Provider = providerWith(load);
 		const told: unknown[] = [];
+		const tiles: unknown[] = [];
 		const { el } = page(() =>
 			h(
 				Provider,
 				{
 					client: fakeClient(nothingAsked()),
-					onError: (error: unknown) => {
+					onError: (error: unknown, tile?: TileAt) => {
 						told.push(error);
+						tiles.push(tile);
 					},
 				},
 				() => [
@@ -68,6 +70,8 @@ describe("React could not be loaded", () => {
 			"The dashboards could not be loaded. Try again",
 		);
 		expect(told.map(String)).toEqual(["Error: Failed to fetch dynamically imported module"]);
+		// No tile threw: React was never loaded.
+		expect(tiles).toEqual([undefined]);
 		button(board, "Try again")?.click();
 		// The one retry loads React for both: the list beside it is drawn too.
 		await expect.poll(() => board.textContent).toContain("1,234");
@@ -121,6 +125,7 @@ describe("a tile whose renderer throws while React draws it", () => {
 		// React writes what a boundary caught to the console.
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const told: unknown[] = [];
+		const tiles: unknown[] = [];
 		const broken = {
 			...doc,
 			widgets: { open: { kind: "boom", title: "Open tasks", queries: {} } },
@@ -134,8 +139,9 @@ describe("a tile whose renderer throws while React draws it", () => {
 				{
 					client: fakeClient(nothingAsked(), broken),
 					renderers: { boom: Boom },
-					onError: (error: unknown) => {
+					onError: (error: unknown, tile?: TileAt) => {
 						told.push(error);
+						tiles.push(tile);
 					},
 				},
 				() => [
@@ -154,6 +160,9 @@ describe("a tile whose renderer throws while React draws it", () => {
 		);
 		expect(list.querySelectorAll(".dd-list-open")).toHaveLength(2);
 		expect(told.map(String)).toEqual(["Error: A renderer of the host's threw."]);
+		expect(tiles).toEqual([
+			{ widgetId: "open", kind: "boom", componentStack: expect.stringContaining("Boom") as string },
+		]);
 	});
 });
 
@@ -164,13 +173,15 @@ describe("the provider itself cannot be drawn", () => {
 		// A host whose client is not there yet: nothing a single part did, and no part can be drawn.
 		const client = shallowRef<DashboardsClient | null>(null);
 		const told: unknown[] = [];
+		const tiles: unknown[] = [];
 		const { el } = page(() =>
 			h(
 				DashboardsProvider,
 				{
 					client: client.value as DashboardsClient,
-					onError: (error: unknown) => {
+					onError: (error: unknown, tile?: TileAt) => {
 						told.push(error);
+						tiles.push(tile);
 					},
 				},
 				() => [
@@ -188,6 +199,8 @@ describe("the provider itself cannot be drawn", () => {
 			"This dashboard could not be loaded. Try again",
 		);
 		expect(told).toHaveLength(1);
+		// What threw is the provider, no tile.
+		expect(tiles).toEqual([undefined]);
 		// Try again draws nothing while the client is still missing, and says so again.
 		button(board, "Try again")?.click();
 		await expect.poll(() => told.length).toBe(2);

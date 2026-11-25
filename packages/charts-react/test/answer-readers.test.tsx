@@ -381,7 +381,7 @@ describe("what is no answer, no column, or an answer of another shape", () => {
 					...format,
 				}),
 			"answer.rows[2]",
-			'answer.rows[2]: Expected one row of the answer for each row and part; answer.rows[0] already gives "Starter" and "Price".',
+			'answer.rows[2]: Expected one value for each row and part; answer.rows[0] already gives "Starter" and "Price".',
 		],
 		[
 			"a flow with two rows for one path",
@@ -397,7 +397,7 @@ describe("what is no answer, no column, or an answer of another shape", () => {
 					...format,
 				}),
 			"answer.rows[1]",
-			'answer.rows[1]: Expected one row of the answer for each pair of nodes; answer.rows[0] already goes from "trial" to "paid".',
+			'answer.rows[1]: Expected one link for each pair of nodes; answer.rows[0] already goes from "trial" to "paid".',
 		],
 		[
 			"rows in a locale that is none",

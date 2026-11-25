@@ -2,6 +2,7 @@ import type {
 	DashboardListProps,
 	DashboardProps,
 	DashboardsProviderProps,
+	TileError,
 } from "@derive-to/dashboards-react";
 
 // What the Vue side and the React side say to each other. Types only: the Vue side reads this
@@ -22,6 +23,15 @@ export type Settings = Omit<DashboardsProviderProps, "children" | "onError"> & {
 	 */
 	navigate?: (href: string) => void;
 };
+
+/** The tile a renderer threw in: the widget's id and kind, and React's component stack. */
+export type TileAt = Omit<TileError, "error">;
+
+/**
+ * What the provider's `@error` hears: what was thrown, and, when a tile's renderer threw it,
+ * which tile (`TileAt`); none for a part that threw or React that could not be loaded.
+ */
+export type Told = (error: unknown, tile?: TileAt) => void;
 
 /** What every part carries, whatever it draws. */
 type Placed = {
@@ -55,4 +65,4 @@ export type Stage = {
  * Loads the React side: React, the dashboards and their charts, in a chunk of their own. What
  * it answers opens the stage, given where to tell of a part that threw while it was drawn.
  */
-export type Load = () => Promise<(onError: (error: unknown) => void) => Stage>;
+export type Load = () => Promise<(onError: Told) => Stage>;

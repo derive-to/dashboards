@@ -56,7 +56,7 @@ export function treemapChart(
 	options: TreemapOptions,
 	env: Env,
 ): Scene {
-	const checked = checkInput({ what: "rows", data: given }, options, env, {
+	const checked = checkInput({ what: "cells", data: given }, options, env, {
 		known: KEYS,
 		needs: ["measure"],
 		slot: true,

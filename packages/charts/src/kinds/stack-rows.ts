@@ -1,5 +1,5 @@
 import { checkPairs, drawable } from "../data/clean";
-import { pairKey, refuseTwins, type Twins } from "../data/rows";
+import { byPair, type PairWords, pairKey, refuseTwins } from "../data/rows";
 import type { ValueIn } from "../data/types";
 import type { StackData } from "./stack-data";
 
@@ -19,13 +19,15 @@ export type StackPair = {
 };
 
 /** Two long rows for one row and part are twins: a stack holds one value a pair. */
-const PAIRS: Twins<StackPair> = {
-	list: "rows",
-	same: (pair) => pairKey(pair.row, pair.part),
-	field: "",
+export const STACK_PAIRS: PairWords = {
 	expected: "one value for each row and part",
-	first: (pair) => `already gives "${pair.row}" and "${pair.part}"`,
+	first: (row, part) => `already gives "${row}" and "${part}"`,
 };
+
+const PAIRS = byPair<StackPair>("rows", {
+	names: (pair) => [pair.row, pair.part],
+	words: STACK_PAIRS,
+});
 
 /**
  * A stack's data from long rows (`{ row, part, value, text }`, as a query returns them): its

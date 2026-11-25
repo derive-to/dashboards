@@ -75,6 +75,10 @@ const pointsOf = (given: readonly number[]) =>
 		size: one,
 	}));
 
+/** The points as a swarm takes them: a scatter's x and y are no keys of a swarm's point. */
+const swarmOf = (points: ReturnType<typeof pointsOf>) =>
+	points.map(({ x: _x, y: _y, ...point }) => point);
+
 /** Each filled dot of a swarm with its point's size, when the swarm says it is sized. */
 function swarmSized(scene: Scene, points: ReturnType<typeof pointsOf>) {
 	if (!scene.summary.includes("sized by")) return [];
@@ -93,7 +97,11 @@ describe("law: a sized dot's area is in proportion to its size, from zero up to 
 		fc.assert(
 			fc.property(sizes, (given) => {
 				const points = pointsOf(given);
-				const scene = swarmChart(points, { measure: measure("Score"), size: measure("MRR") }, env);
+				const scene = swarmChart(
+					swarmOf(points),
+					{ measure: measure("Score"), size: measure("MRR") },
+					env,
+				);
 				expect(areasOff(swarmSized(scene, points), LEAST)).toEqual([]);
 			}),
 			{ examples: LADDERS.map((one): [number[]] => [one]) },
@@ -117,7 +125,11 @@ describe("law: a sized dot's area is in proportion to its size, from zero up to 
 
 	it("draws a price ladder's tiers at three sizes in both kinds", () => {
 		const points = pointsOf([49, 199, 999]);
-		const swarm = swarmChart(points, { measure: measure("Score"), size: measure("MRR") }, env);
+		const swarm = swarmChart(
+			swarmOf(points),
+			{ measure: measure("Score"), size: measure("MRR") },
+			env,
+		);
 		const scatter = scatterChart(
 			points,
 			{ x: measure("Seats"), y: measure("Revenue"), size: measure("MRR") },

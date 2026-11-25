@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Refused } from "./TileState";
 
 // What a tile does when what draws its answer throws: a host's renderer refusing an answer of a
@@ -6,10 +6,26 @@ import { Refused } from "./TileState";
 // drawn, in the dashboard's own words (`messages.tileFailed`), in its own error state, the one a
 // refused query shows; every other tile, and the dashboard, go on. The error's own words are a
 // developer's (a chart's refusal of its input too), so they go where a developer looks: the
-// host's `onError`, and the console, where React logs what a boundary caught. It tries again
+// host's `onError`, with the tile it threw in, and the console, where React logs what a
+// boundary caught. It tries again
 // once what it draws changes (its answer, its renderer), and not before, so an answer that fails
 // is not drawn again on every render. React catches a throw only in a class that says what it
 // shows instead.
+
+/**
+ * What a tile's renderer threw, and the tile it threw in, for a host's error log: on a dashboard
+ * of a dozen tiles, which one failed, which renderer drew it, and where in the tree it threw.
+ */
+export type TileError = {
+	/** What was thrown: a `ChartInputError` when a chart or a reader refused its input. */
+	error: unknown;
+	/** The widget the tile draws, by its id in the dashboard's document ("preview" in the builder). */
+	widgetId: string;
+	/** The widget's kind: the renderer that threw. */
+	kind: string;
+	/** Where in React's tree it threw, as React writes it; none when React gives none. */
+	componentStack: string | undefined;
+};
 
 type Props = {
 	children: ReactNode;
@@ -17,8 +33,10 @@ type Props = {
 	of: readonly unknown[];
 	/** What a viewer reads in place of a body that threw: the dashboard's words for it. */
 	said: string;
+	/** The tile it draws, named to `told` with what it caught. */
+	tile: Pick<TileError, "widgetId" | "kind">;
 	/** Told of what it caught, for the host's own error log (the provider's `onError`). */
-	told?: ((error: unknown) => void) | undefined;
+	told?: ((failed: TileError) => void) | undefined;
 };
 
 /** What it caught, for what it drew; nothing caught while it draws. */
@@ -41,8 +59,9 @@ export class TileBoundary extends Component<Props, State> {
 		return same(props.of, state.of) ? null : { caught: undefined, of: props.of };
 	}
 
-	override componentDidCatch(error: unknown): void {
-		this.props.told?.(error);
+	override componentDidCatch(error: unknown, info: ErrorInfo): void {
+		const { widgetId, kind } = this.props.tile;
+		this.props.told?.({ error, widgetId, kind, componentStack: info.componentStack ?? undefined });
 	}
 
 	override render(): ReactNode {

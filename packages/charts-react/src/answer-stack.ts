@@ -1,6 +1,7 @@
 import {
 	type Measure,
 	pairKey,
+	STACK_PAIRS,
 	type StackData,
 	type StackPart,
 	type StackRow,
@@ -61,12 +62,6 @@ const partOf = (series: Series): StackPart => ({
 	...(series.key === OTHER_KEY ? { other: true } : {}),
 });
 
-/** How a stack names two rows of an answer for one of its pairs. */
-const PAIRS = {
-	expected: "one row of the answer for each row and part",
-	first: (row: string, part: string) => `already gives "${row}" and "${part}"`,
-};
-
 /**
  * A tile's answer read as a stack (`stackChart`): two fields to group by, the rows' and the
  * parts', and one value. What is no answer, an answer of another shape, one with two rows for
@@ -79,7 +74,7 @@ export function answerStack({ answer, slots, ...format }: AnswerOf): AnswerStack
 		fields,
 		values: [value],
 	} = shapeOf(answer, STACK);
-	refuseRepeats(answer, { fields, pairs: PAIRS, format });
+	refuseRepeats(answer, { fields, words: STACK_PAIRS, format });
 	const drawn = toSeries(answer, format, slots);
 	const cells = cellsOf(drawn, drawn.series);
 	// The pairs by key, so two values that read alike stay apart; named after.

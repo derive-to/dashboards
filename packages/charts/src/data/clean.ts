@@ -39,7 +39,15 @@ const ANY: Check = () => {
 	// Anything: a value is checked where it is read (`drawable`).
 };
 const FUNCTION = is((v) => typeof v === "function", "a function");
-const TEXT = is((v) => typeof v === "string", "text");
+/** Text: a number or a bigint (a driver's id, a year) is refused with the fix, as a bigint value is. */
+const TEXT: Check = (value, field) => {
+	if (typeof value === "string") return;
+	const number = typeof value === "number" || typeof value === "bigint";
+	throw new ChartInputError(
+		field,
+		number ? "Expected text. Convert a number with String() before drawing." : "Expected text.",
+	);
+};
 const NUMBER = is((v) => typeof v === "number", "a number");
 const FLAG = is((v) => typeof v === "boolean", "true or false");
 /** A picture is drawn a pixel column at a time: one past this is no screen's, and no page's. */
@@ -57,11 +65,13 @@ const listOf =
 		// A list of values is checked value by value as it is read (`drawable`), not here.
 		if (item !== ANY) for (const [i, one] of value.entries()) item(one, at(field, i));
 	};
+/** Whether a value is an object of named fields: not a list, not null. */
+const isObject = (value: unknown): value is object =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
 const shape =
 	(needs: Record<string, Check>, may: Record<string, Check> = {}): Check =>
 	(value, field) => {
-		if (typeof value !== "object" || value === null || Array.isArray(value))
-			throw new ChartInputError(field, "Expected an object.");
+		if (!isObject(value)) throw new ChartInputError(field, "Expected an object.");
 		for (const [key, check] of Object.entries(needs))
 			check(Reflect.get(value, key), at(field, key));
 		for (const [key, check] of Object.entries(may)) {
@@ -70,12 +80,55 @@ const shape =
 		}
 	};
 
+/** A name a path may write after a dot: a key that is anything else is written as JSON in brackets. */
+const NAME = /^[A-Za-z_$][\w$]*$/u;
+
+/** The path to a key as a caller writes it: `rows[0].colour`, or `rows[0]["a key"]` (`[""]` for none). */
+const keyAt = (field: string, key: string) =>
+	NAME.test(key) ? at(field, key) : `${field}[${JSON.stringify(key)}]`;
+
+/**
+ * Refuses a key an object has that is not one of `known`, at its path, with the key it most
+ * likely meant (core's `didYouMean`, as the server says it): from JavaScript a misspelt key would
+ * otherwise be read as no key at all, and what it held dropped in silence.
+ */
+function refuseUnknown(given: object, field: string, known: readonly string[]): void {
+	const unknown = Object.keys(given).find((key) => !known.includes(key));
+	if (unknown !== undefined)
+		throw new ChartInputError(
+			keyAt(field, unknown),
+			`Unknown key "${unknown}".${didYouMean(unknown, known)} The keys here are ${known.join(", ")}.`,
+		);
+}
+
+/**
+ * An object of the keys it names and no other (`shape`, and `refuseUnknown` first, so a key
+ * misspelt is named before the key it was meant for is missed). The newer kinds read their data
+ * so: a node's `name` for its `label`, or a stack's `colour`, is refused, never dropped.
+ */
+const closed = (needs: Record<string, Check>, may: Record<string, Check> = {}): Check => {
+	const check = shape(needs, may);
+	const known = [...Object.keys(needs), ...Object.keys(may)];
+	return (value, field) => {
+		if (isObject(value)) refuseUnknown(value, field, known);
+		check(value, field);
+	};
+};
+
+/**
+ * What the root of an input is named, and the shape it is said to want when it is not an
+ * object (`wanted`), with how to make it from what was likely given (`hint`).
+ */
+type Root = { name: string; wanted?: string; hint?: string };
+
 /** A check at the root of an input, an object there named by what it is (a list names itself). */
 const rooted =
-	(check: Check, name: string): Check =>
+	(check: Check, root: Root): Check =>
 	(value, field) => {
-		if (field === "" && (typeof value !== "object" || value === null || Array.isArray(value)))
-			throw new ChartInputError(name, "Expected an object.");
+		if (field === "" && !isObject(value)) {
+			const hint = root.hint === undefined ? "" : ` ${root.hint}`;
+			throw new ChartInputError(root.name, `Expected ${root.wanted ?? "an object"}.${hint}`);
+		}
 		check(value, field);
 	};
 
@@ -97,11 +150,28 @@ const SLOT = is(
 	(v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < PALETTE,
 	`a whole number from 0 to ${String(PALETTE - 1)}, a place in the palette`,
 );
-/** A named thing that takes a palette place as the newer kinds do (`SLOT`). */
-const PLACED = shape({ label: TEXT }, { key: TEXT, text: TEXT, ...TINT, slot: SLOT });
 // A named thing's own text for its value, when the host writes it its own way.
 const NAMED = shape({ label: TEXT }, { key: TEXT, text: TEXT, ...TINT });
-const MEASURE = shape(
+/** A value, checked where it is read (`drawable`), named so a data key it is not is refused. */
+const VALUE = { value: ANY };
+/** A part of a whole, which takes its palette place as the newer kinds do (`SLOT`). */
+const PART = closed({ label: TEXT }, { key: TEXT, ...VALUE, text: TEXT, ...TINT, slot: SLOT });
+/**
+ * A treemap's cell. Its cells wear one hue (the options' `slot`), so a row's own palette place
+ * or colour is taken and not drawn: rows read for a parts chart (`answerRows`) draw as they are.
+ */
+const CELL = closed({ label: TEXT }, { key: TEXT, ...VALUE, text: TEXT, ...TINT });
+/** A stack's row (a bar), and a part every row is split into, which takes a palette place. */
+const STACK_ROW = closed({ label: TEXT }, { key: TEXT, other: FLAG });
+const STACK_PART = closed({ label: TEXT }, { key: TEXT, ...TINT, slot: SLOT });
+/** A swarm's point: where it lies, the row of its group, and the size its dot shows. */
+const SWARM_POINT = closed({ label: TEXT }, { key: TEXT, ...VALUE, group: TEXT, size: ANY });
+/** How wide a text is drawn, which a chart lays out by. */
+const MEASURER = is(
+	(v) => typeof v === "function",
+	"a function that measures text, such as tableMeasure",
+);
+const MEASURE_SHAPE = shape(
 	{ label: TEXT, tick: FUNCTION, text: FUNCTION },
 	{
 		whole: FLAG,
@@ -113,6 +183,12 @@ const MEASURE = shape(
 		exact: FUNCTION,
 	},
 );
+/** How values read: what `measure("Sessions")` makes, named so when something else is given. */
+const MEASURE: Check = (value, field) => {
+	if (!isObject(value))
+		throw new ChartInputError(field, 'Expected a measure, such as measure("Sessions").');
+	MEASURE_SHAPE(value, field);
+};
 const LEVELS = listOf(shape({ value: NUMBER, label: TEXT }));
 const TIME = shape({
 	grain: oneOf("hour", "day", "week", "month", "quarter", "year"),
@@ -135,38 +211,57 @@ const SHAPES = {
 	steps: listOf(NAMED),
 	// A point of a scatter or a swarm may name its group, which is text.
 	points: listOf(shape({ label: TEXT }, { key: TEXT, group: TEXT, ...TINT })),
-	// The parts of a whole, which take their palette places as the newer kinds do.
-	parts: listOf(PLACED),
 	values: listOf(ANY),
-	table: rooted(TABLE, "table"),
+	table: rooted(TABLE, { name: "table" }),
 	// A stat's course, which it may be given none of.
-	course: maybe(rooted(TABLE, "course")),
+	course: maybe(rooted(TABLE, { name: "course" })),
 	grid: rooted(
 		shape({ rows: listOf(NAMED), columns: listOf(NAMED), values: listOf(listOf(ANY)) }),
-		"grid",
+		{ name: "grid" },
 	),
+	// The five newer kinds take no key they do not read (`closed`): one misspelt is refused.
+	// The parts of a whole, which take their palette places as the newer kinds do.
+	parts: listOf(PART),
+	cells: listOf(CELL),
 	// A stack's rows and parts are named things, and `values[row][part]` a list a row, as a grid's.
 	stack: rooted(
-		shape(
-			{ rows: listOf(NAMED), parts: listOf(PLACED), values: listOf(listOf(ANY)) },
+		closed(
+			{ rows: listOf(STACK_ROW), parts: listOf(STACK_PART), values: listOf(listOf(ANY)) },
 			{ texts: listOf(listOf(maybe(TEXT))) },
 		),
-		"stack",
+		{
+			name: "data",
+			wanted: "an object { rows, parts, values }",
+			hint: "For long rows of a row, a part and a value each, as a query returns them, make it with stackOf(rows).",
+		},
 	),
 	// A query's rows a stack is made from (`stackOf`): each names its row and its part.
-	pairs: listOf(shape({ row: TEXT, part: TEXT }, { text: TEXT })),
+	pairs: listOf(closed({ row: TEXT, part: TEXT }, { ...VALUE, text: TEXT })),
 	// A flow's links name their two ends by key; its nodes name a key each, and the outcome it is.
 	flow: rooted(
-		shape(
-			{ links: listOf(shape({ from: TEXT, to: TEXT })) },
+		closed(
+			{ links: listOf(closed({ from: TEXT, to: TEXT }, VALUE)) },
 			{
 				// A node may be listed only for its outcome: it is then named by its key.
-				nodes: listOf(shape({ key: TEXT }, { label: TEXT, tone: oneOf("good", "bad", "neutral") })),
+				nodes: listOf(
+					closed({ key: TEXT }, { label: TEXT, tone: oneOf("good", "bad", "neutral") }),
+				),
 			},
 		),
-		"flow",
+		{
+			name: "data",
+			wanted: "an object { links, nodes? }",
+			hint: "For a list of links, pass { links }.",
+		},
 	),
+	swarm: listOf(SWARM_POINT),
 } satisfies Record<string, Check>;
+
+/**
+ * Where a chart is drawn, at its own path (`env.width`, `env.measure`): named apart from the
+ * options, whose `measure` is how values read, where this one is how wide a text is drawn.
+ */
+const ENV = shape({ width: SIZE, height: SIZE, measure: MEASURER });
 
 /** The options every kind may take, checked when given. */
 const OPTIONS: Record<string, Check> = {
@@ -213,13 +308,7 @@ export const NOTES = { references: true, events: true } as const;
  * `fokus` would otherwise be read as no option at all.
  */
 export function knownKeys(given: unknown, known: readonly string[]): void {
-	if (typeof given !== "object" || given === null) return;
-	const unknown = Object.keys(given).find((key) => !known.includes(key));
-	if (unknown !== undefined)
-		throw new ChartInputError(
-			`options.${unknown}`,
-			`Unknown key "${unknown}".${didYouMean(unknown, known)} The keys here are ${known.join(", ")}.`,
-		);
+	if (typeof given === "object" && given !== null) refuseUnknown(given, "options", known);
 }
 
 /** Whether data checked was given at all: a stat may be given no course. */
@@ -267,7 +356,8 @@ export const checkPairs = (rows: unknown) => {
 
 /** Where the paths of what an entry is given start: none for a whole object, the rows for the parts of a whole. */
 function rootOf(what: Shape): string {
-	if (what === "parts") return "rows";
+	if (what === "parts" || what === "cells") return "rows";
+	if (what === "swarm") return "points";
 	return ["table", "course", "grid", "stack", "flow"].includes(what) ? "" : what;
 }
 
@@ -305,15 +395,15 @@ export function checkInput<T>(
 		...Object.fromEntries(own),
 		...(keys.slot === true ? { slot: SLOT } : {}),
 	};
-	rooted(shape(Object.fromEntries(needed), known), "options")(options, "");
+	rooted(shape(Object.fromEntries(needed), known), { name: "options" })(options, "");
 	knownKeys(options, keys.known);
-	rooted(shape({ width: SIZE, height: SIZE, measure: FUNCTION }), "env")(env, "");
+	ENV(env, "env");
 	return checked;
 }
 
 /** A picture's size checked before it is written: SVG of no size, or of NaN, is not a picture. */
 export function checkSize(scene: unknown): void {
-	rooted(shape({ width: SIZE, height: SIZE }), "scene")(scene, "");
+	rooted(shape({ width: SIZE, height: SIZE }), { name: "scene" })(scene, "");
 }
 
 /** A number worked out from drawn values when it can be drawn, else none: a quotient may be infinite. */

@@ -222,7 +222,7 @@ const unplacedOf = (unplaced: Read["unplaced"], at: { layout: SwarmLayout; words
 
 /** A swarm of things along one measure, in rows by group when they have groups. */
 export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions, env: Env): Scene {
-	const checked = checkInput({ what: "points", data: points }, options, env, {
+	const checked = checkInput({ what: "swarm", data: points }, options, env, {
 		known: KEYS,
 		needs: ["measure"],
 		choices: CHOICES,

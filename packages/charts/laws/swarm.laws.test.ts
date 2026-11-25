@@ -20,7 +20,7 @@ import {
 	unvaluedAstray,
 } from "./swarm-dots";
 import { focusFolded, offTheirMiddles } from "./swarm-held";
-import { hollowAstray, keyAstray, keyCut } from "./swarm-key";
+import { footCut, hollowAstray, keyAstray } from "./swarm-key";
 import { dashedAstray, lanesAstray, layoutFor } from "./swarm-lanes";
 import { axisAstray, heldAstray } from "./swarm-reach";
 
@@ -242,6 +242,24 @@ const RINGS_NARROW: Given = {
 	slot: 0,
 };
 
+/** Two thousand accounts in a card too narrow to say whole that each dot is ten of them. */
+const THRONG_NARROW: Given = {
+	points: Array.from({ length: 2000 }, (_v, i) => ({
+		key: `a${String(i)}`,
+		label: `Account ${String(i)}`,
+		value: ((i * 7919) % 1000) / 10 + ((i * 104_729) % 997) / 20,
+		group: ["Pro", "Team", "Starter"][i % 3] ?? "Pro",
+	})),
+	env: { width: 180, height: 160, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Health score"),
+	sized: false,
+	focus: [],
+	label: "focus",
+	colors: "one",
+	slot: 0,
+};
+
 /** The least radius of a sized dot, as the laws state it. */
 const LEAST = 2.5;
 
@@ -302,14 +320,15 @@ describe("a swarm", () => {
 		);
 	});
 
-	it("writes a sized swarm's key whole, or its shorter words, or none: never cut", () => {
+	it("writes the line under its axis (a sized swarm's key, how many points a dot is) whole, or its shorter words, or none: never cut", () => {
 		fc.assert(
 			fc.property(swarms, (given) => {
-				expect(keyCut(draw(given))).toEqual([]);
+				expect(footCut(draw(given))).toEqual([]);
 			}),
 			// A size with a long name, a dot with no size and one below zero, in a narrow card: the
-			// ring's words were cut to "no Monthly r…".
-			{ examples: [[RINGS_NARROW]] },
+			// ring's words were cut to "no Monthly r…". Two thousand accounts in a card 180 wide:
+			// "Each dot is 10 accounts" was cut to "Each dot is 10…".
+			{ examples: [[RINGS_NARROW], [THRONG_NARROW]] },
 		);
 	});
 
@@ -371,7 +390,9 @@ describe("a swarm", () => {
 		fc.assert(
 			fc.property(pastFloats, (points) => {
 				const env = { width: 640, height: 240, measure: tableMeasure, locale: "en-US" };
-				const { summary } = swarmChart(points, { measure: DOLLARS }, env);
+				// A swarm takes only a point's own keys: the hundredths are the law's.
+				const given = points.map(({ cent: _cent, ...point }) => point);
+				const { summary } = swarmChart(given, { measure: DOLLARS }, env);
 				for (const said of endsOwed(points)) expect(summary).toContain(said);
 			}),
 			{ examples: [[BY_NAME]] },

@@ -133,7 +133,7 @@ const kindsOf = (
 	stack: (count, of) =>
 		stackChart(
 			{
-				rows: wholeOf(count),
+				rows: wholeOf(count).map(({ key, label }) => ({ key, label })),
 				parts: [{ label: "New" }, { label: "Kept" }],
 				values: wholeOf(count).map((p) => [p.value, p.value / 2]),
 			},
@@ -175,6 +175,25 @@ describe("law: building a chart of many things one by one writes values for what
 		};
 		expect(built(4000)).toBeLessThanOrEqual(built(400) + 3);
 	});
+
+	it.each([
+		["below zero", (_i: number) => -1],
+		["three above zero, the rest below", (i: number) => (i < 3 ? 1000 : -1)],
+		["three above zero, the rest with no value", (i: number) => (i < 3 ? 1000 : null)],
+	])(
+		"a parts chart of parts %s writes each part's value once a draw, its table's rows too",
+		(_k, value) => {
+			const built = (count: number) => {
+				const { measure: of, written } = counting();
+				const rows = evenOf(count).map((p, i) => ({ ...p, value: value(i) }));
+				partsChart(rows, { measure: of }, env);
+				return written();
+			};
+			// One a part at most, and a few for the summary and the total.
+			expect(built(400)).toBeLessThanOrEqual(400 + 8);
+			expect(built(4000)).toBeLessThanOrEqual(4000 + 8);
+		},
+	);
 
 	it("a treemap leaves a long tail out and lists it in the reader's table, every row's value written when read", () => {
 		const { measure: of, written } = counting();

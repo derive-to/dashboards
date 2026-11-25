@@ -12,6 +12,7 @@ import type { DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
+import type { TileError } from "./tile-boundary";
 
 /** The props every link the library draws passes: a router's link component takes them. */
 export type LinkProps = {
@@ -38,8 +39,8 @@ type Value = {
 	cacheScope: string;
 	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
 	served?: ServedTiles;
-	/** Told of what a tile's renderer threw, for the host's own error log. */
-	onError?: (error: unknown) => void;
+	/** Told of what a tile's renderer threw, and the tile, for the host's own error log. */
+	onError?: (failed: TileError) => void;
 };
 
 /** Tile answers already read, by dashboard id, each list as the tiles endpoint answers. */
@@ -100,10 +101,11 @@ export type DashboardsProviderProps = {
 	 */
 	tiles?: ServedTiles;
 	/**
-	 * Told of what a tile's renderer threw while it drew, for the host's own error log. The tile
-	 * says so in its error state, and every other tile and the dashboard go on.
+	 * Told of what a tile's renderer threw while it drew, for the host's own error log, in one
+	 * object: the error, the widget's id and kind, and React's component stack (`TileError`).
+	 * The tile says so in its error state, and every other tile and the dashboard go on.
 	 */
-	onError?: (error: unknown) => void;
+	onError?: (failed: TileError) => void;
 	children: ReactNode;
 };
 

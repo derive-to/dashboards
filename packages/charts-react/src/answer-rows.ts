@@ -1,4 +1,10 @@
-import type { BarRow, Measure, Value, ValueIn } from "@derive-to/dashboards-charts";
+import {
+	type BarRow,
+	ChartInputError,
+	type Measure,
+	type Value,
+	type ValueIn,
+} from "@derive-to/dashboards-charts";
 import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import {
 	type CellFormat,
@@ -80,7 +86,43 @@ export type AnswerRows = {
 	 * no one row stands behind (a split's parts summed, an Other the chart made).
 	 */
 	rowAt: RowAt;
+	/**
+	 * The answer's values not drawn, by their columns' ids and names: a chart of rows draws one
+	 * value a category, the first of several, or the one `value` names. Say them under the
+	 * chart, or draw another by its id (`value: "m2"`). None when the answer has one value.
+	 */
+	unused: Pick<ResultColumn, "id" | "label">[];
 };
+
+/** What `answerRows` reads: a renderer's answer, and, of several values, the one to draw. */
+export type RowsOf = AnswerOf & {
+	/** The value to draw of several, by its column's id ("m2"); the first when left out. */
+	value?: string | undefined;
+};
+
+/** The value to draw of an answer's values, by its column's id; the first when none is named. */
+function chosen(values: readonly [ResultColumn, ...ResultColumn[]], id: string | undefined) {
+	const found = id === undefined ? values[0] : values.find((column) => column.id === id);
+	if (found !== undefined) return found;
+	const there = values.map((column) => `${column.id} (${column.label})`).join(", ");
+	throw new ChartInputError(
+		"value",
+		`Expected the id of a value of the answer: ${there}; not "${String(id)}".`,
+	);
+}
+
+/**
+ * The answer read with one of its values first and alone, the others' columns and cells left
+ * out: a chart of rows draws the first value of several.
+ */
+function withOnly(answer: Answer, keep: ResultColumn, values: readonly ResultColumn[]): Answer {
+	const kept = answer.columns.map((column) => column === keep || !values.includes(column));
+	return {
+		...answer,
+		columns: answer.columns.filter((_column, i) => kept[i] === true),
+		rows: answer.rows.map((row) => row.filter((_cell, i) => kept[i] === true)),
+	};
+}
 
 /**
  * A row's value as a chart takes it: its one cell's (`chartValue`), or its parts' cells added up
@@ -117,22 +159,31 @@ function slotted(
 
 /**
  * A renderer's answer read as rows of one value a category, by the rule the built-in bar tile
- * reads its bars by (`categoryOf`), for a kind no tile draws: `partsChart`, `treemapChart`. An
- * answer with no rows is read as no rows. What is no answer (none, or one whose columns or rows
+ * reads its bars by (`categoryOf`), for a kind no tile draws: `partsChart`, `treemapChart`. Of
+ * several values it draws the first, or the one `value` names, and names the others (`unused`).
+ * An answer with no rows is read as no rows. What is no answer (none, or one whose columns or rows
  * are not lists), an answer of another shape (no field to group by, or no value), or a locale
  * that is none, is refused with a `ChartInputError` that says what it has, as every reader's.
  */
-export function answerRows({ answer, slots, ...format }: AnswerOf): AnswerRows {
-	checkRead(answer, format);
-	const {
-		values: [value],
-	} = shapeOf(answer, ROWS);
+export function answerRows({ answer: given, slots, value: id, ...format }: RowsOf): AnswerRows {
+	checkRead(given, format);
+	const { values } = shapeOf(given, ROWS);
+	const value = chosen(values, id);
+	const answer = value === values[0] ? given : withOnly(given, value, values);
+	const unused = values
+		.filter((column) => column !== value)
+		.map((column) => ({ id: column.id, label: column.label }));
 	const book = slots ?? seriesSlots();
 	const drawn = toSeries(answer, format, book);
 	const drew = categoryOf(drawn.series, { split: drawn.split, format });
 	// A split of no rows has no series yet: no rows, of its value.
 	if (drew === undefined)
-		return { rows: [], measure: measureOf(value, format), rowAt: rowsBy(new Map(), "stop") };
+		return {
+			rows: [],
+			measure: measureOf(value, format),
+			rowAt: rowsBy(new Map(), "stop"),
+			unused,
+		};
 	const bars = barRowsOf(drawn, { answer, format, series: drew.series });
 	const one = drew.split === "summed" ? undefined : drew.series[0];
 	const [column] = fieldsOf(answer);
@@ -148,5 +199,6 @@ export function answerRows({ answer, slots, ...format }: AnswerOf): AnswerRows {
 			const point = bars.pointOf.get(stop.key);
 			return point === undefined || one === undefined ? undefined : drawn.rowAt(point, one.key);
 		},
+		unused,
 	};
 }

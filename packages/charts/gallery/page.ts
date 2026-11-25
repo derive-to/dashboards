@@ -49,7 +49,7 @@ const GAP = 16;
 const PAD = 40;
 
 /** The room a chart has in a card that spans some of the grid's columns. */
-const roomOf = (card: Card): Env => ({
+export const roomOf = (card: Card): Env => ({
 	width: Math.floor(((PAGE - 11 * GAP) / 12) * card.span + (card.span - 1) * GAP - PAD),
 	height: card.height,
 	measure: tableMeasure,

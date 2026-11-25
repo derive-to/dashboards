@@ -4,7 +4,7 @@ import { SPACE } from "../theme";
 import type { Slice, Whole } from "./parts-data";
 import { type Spot, spotsOf, type Want } from "./parts-labels";
 import { over } from "./parts-leaders";
-import { columnsOf, ROW_LINE, type Says, type TableRow, wordsOf } from "./parts-table";
+import { columnsOf, ROW_LINE, type RowsSaid, type Says, type TableRow } from "./parts-table";
 import { type Form, LABEL_HEIGHT, labelOf } from "./parts-text";
 
 // The ways a parts chart may be laid out, best first, and how tall each is. Every label whole
@@ -25,8 +25,15 @@ export const UNDER = SPACE.under + 3;
 /** A segment of the bar: its slice, and where it runs. */
 export type Segment = { slice: Slice; x: number; width: number };
 
-/** What a layout is worked out from. */
-export type From = { whole: Whole; segments: readonly Segment[]; box: Box; env: Env; says: Says };
+/** What a layout is worked out from, and each row's words, written once a draw (`rowsSaid`). */
+export type From = {
+	whole: Whole;
+	segments: readonly Segment[];
+	box: Box;
+	env: Env;
+	says: Says;
+	words: RowsSaid;
+};
 
 /** One way to lay the chart out: its labels' form and spots (none in a table alone), and the rows under the bar. */
 export type Plan = { form: Form; spots: readonly (Spot | undefined)[]; rows: readonly TableRow[] };
@@ -93,7 +100,7 @@ function labelled(from: From, tried: (typeof TRIES)[number], unseen: readonly Ta
 /** Whether a plan's rows, if any, have room across for the table's names. */
 export const columnsFor = (rows: readonly TableRow[], from: Omit<From, "segments">) =>
 	columnsOf(
-		rows.map((r) => wordsOf(r, from.says, from.whole.slices.length > 0)),
+		rows.map((r) => from.words(r)),
 		{ x: from.box.x, width: from.box.width, env: from.env },
 	);
 

@@ -1,7 +1,12 @@
 import type { Widget, WireQuery } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DashboardsProvider, type TileRendererProps, WidgetBuilder } from "../src/index";
+import {
+	DashboardsProvider,
+	type TileError,
+	type TileRendererProps,
+	WidgetBuilder,
+} from "../src/index";
 import { client } from "./builder-client";
 import { rule } from "./stylesheet";
 
@@ -59,13 +64,23 @@ describe("the builder's preview", () => {
 		expect(zones.at(-1)).toBe("America/New_York");
 	});
 
-	it("says it could not be drawn in its error state when its renderer throws, and the builder goes on", async () => {
+	it("says it could not be drawn in its error state when its renderer throws, tells the host which, and the builder goes on", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
+		const thrown = new Error("Expected two fields to group by.");
 		const Throws = () => {
-			throw new Error("Expected two fields to group by.");
+			throw thrown;
+		};
+		const told: TileError[] = [];
+		const onError = (failed: TileError) => {
+			told.push(failed);
 		};
 		render(
-			<DashboardsProvider client={client([])} locale="en-US" renderers={{ number: Throws }}>
+			<DashboardsProvider
+				client={client([])}
+				locale="en-US"
+				renderers={{ number: Throws }}
+				onError={onError}
+			>
 				<WidgetBuilder backLabel="Team overview" onSave={noop} onCancel={noop} />
 			</DashboardsProvider>,
 		);
@@ -78,5 +93,8 @@ describe("the builder's preview", () => {
 		expect(said.className).toBe("dd-tile-state dd-tile-error");
 		expect(said.closest(".dd-builder-preview")).not.toBeNull();
 		expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+		expect(told.map(({ componentStack: _stack, ...one }) => one)).toEqual([
+			{ error: thrown, widgetId: "preview", kind: "number" },
+		]);
 	});
 });

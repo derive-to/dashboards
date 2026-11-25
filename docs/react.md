@@ -394,7 +394,19 @@ own tile: the tile says "This tile could not be drawn." (`messages.tileFailed`, 
 when you pass `messages`) in the error state a refused query shows, and every other tile and the
 dashboard go on. The error itself, a `ChartInputError` too, is a developer's: the provider's
 `onError` is told of it for your error log, and React writes it to the console; the viewer never
-sees it. The tile tries again when its answer, its widget or the renderers change.
+sees it. `onError` gets one object (`TileError`): the `error`, the tile's `widgetId` and `kind`
+(the renderer that threw; the builder's preview is `"preview"`), and React's `componentStack`:
+
+```tsx
+<DashboardsProvider
+	client={client}
+	onError={({ error, widgetId, kind, componentStack }) => {
+		log.error(error, { widgetId, kind, componentStack });
+	}}
+>
+```
+
+The tile tries again when its answer, its widget or the renderers change.
 
 A tile's marks are one tab stop together, as a grid is in React Aria, whatever drew them: a
 table, a list, a number and its period before, or a renderer of your own that spreads
@@ -1128,9 +1140,11 @@ value that is no text is refused with `ChartInputError`, naming the option.
 
 ### Parts, stacks, treemaps, flows and swarms
 
-Five kinds draw what no tile draws yet: the parts of one whole (`partsChart`, one bar cut into segments, where another library would draw a pie, and `treemapChart`, cells whose areas are their shares, for a whole of many parts), several wholes split into the same parts (`stackChart`), where a quantity goes stage by stage (`flowChart`), and every point of a spread as its own dot (`swarmChart`). Each is a plain function of `derive-dashboards/charts`; [A tile of one of them](#a-tile-of-one-of-them) draws one from a tile's answer. Below, each kind's use, data, options and what it does when things do not fit; then what they share.
+Five kinds draw what no tile draws yet: the parts of one whole (`partsChart`, one bar cut into segments, where another library would draw a pie, and `treemapChart`, cells whose areas are their shares, for a whole of many parts), several wholes split into the same parts (`stackChart`), where a quantity goes stage by stage (`flowChart`), and every point of a spread as its own dot (`swarmChart`). Each is a plain function of `derive-dashboards/charts`; [A tile of one of them](#a-tile-of-one-of-them) draws one from a tile's answer. Below, each kind's picture, use, data, options and what it does when things do not fit; then what they share. The pictures are gallery cards drawn by `packages/charts/gallery/images.ts` (`pnpm --filter @derive-to/dashboards-charts images` writes them to `docs/images/`), so they are made again from the library as it draws.
 
 #### partsChart
+
+![A parts chart: one bar of five reasons for cancelling, each segment named over it with its share and value, the total under its right end.](images/parts.svg)
 
 `partsChart(rows, options, size)` draws the parts of one whole as one bar cut into segments, each as long as its share and named over it with its share and value: what another library draws as a pie, read along one line, where lengths compare more truly than angles. For a whole of a few parts; a treemap takes many.
 
@@ -1152,6 +1166,8 @@ When things do not fit:
 - It says how tall it would like to be (`scene.natural`), as a chart of rows does.
 
 #### stackChart
+
+![A stack: five plans as bars split into kept, paused and left, a legend over them and each bar's total past its end.](images/stack.svg)
 
 `stackChart(data, options, size)` draws bars by category, each split into the same parts: sessions by plan, split by outcome. It answers how the split differs from one row to the next and, stacked, which rows are largest. A legend over the rows names the parts in their palette colours, in the order given, the same in every row. Stacked, each segment is as long as its value on one scale every row shares, the 2 px partings between segments aside, so a part reads the same in every row and a bar runs past its total by its partings; as shares, each row's partings come out of its width first, as a parts bar's do. Sorted by total (`sort: "value"`), rows that tie go by key, so the same rows in any order draw alike.
 
@@ -1175,6 +1191,8 @@ When things do not fit:
 
 #### treemapChart
 
+![A treemap: reasons for cancelling as cells laid largest first from the top left, each with its name, value and share, deepest for the largest.](images/treemap.svg)
+
 `treemapChart(rows, options, size)` draws the parts of one whole as cells whose areas are their shares, laid out largest first from the top left, near square, and shaded in one hue, deepest for the largest: for a whole of more parts than one bar can name, where a reader looks for the few that are most of it.
 
 A row is a part, as the parts chart's: its `label` and `value`, and, when it has them, a `key`, its own `text` and `other`. The cells wear one hue, so a row takes no colour of its own.
@@ -1195,6 +1213,8 @@ When things do not fit:
 - With no part above zero it names each row and why in rows, as the parts chart does. Given no rows, or a measure that does not add up, it says why where the cells would be; with no room for them, "Too small to draw".
 
 #### flowChart
+
+![A flow: cancel sessions from started to kept or left, and kept on to a discount, a pause or a plan change, kept in green and left in red.](images/flow.svg)
 
 `flowChart(data, options, size)` draws where a quantity goes, stage by stage: each node an upright bar as tall as what passes through it, each path a ribbon as thick as what took it, on one scale, in a tint of the colour of the node it leaves. A node's stage is its longest path from a start. Beside each node are its name, its value and its share of the first stage, as many of those as fit.
 
@@ -1221,6 +1241,8 @@ When things do not fit:
 
 #### swarmChart
 
+![A swarm: net revenue retention of every account, a row a plan, each dot sized by its MRR, a dashed median in each row and a key to the sizes under the axis.](images/swarm.svg)
+
 `swarmChart(points, options, size)` draws every point as its own dot along one value axis, piled up where values are close: the shape of a spread, with every point still there to point at. With a `group`, each group is a row of its own on the same axis, the highest median first. A dot's place across is exactly its value; only its height moves, by rule, never by a simulation. The axis runs from the lowest value to the highest (from zero when the values sit near it), never further, its round numbers marked inside it, so the dots fill the plot at every width. A dashed line marks the median of each row of three or more points, named over it. The summary writes the median, the lowest and the highest with every digit when the points came as decimal text, and orders points a float cannot tell apart by those digits, so it names the true median and ends whatever the points are called.
 
 A point is its `label` and `value` (a number, decimal text, or null), and, when it has them, a `key` (its label when it has none), a `group` (the row it lies in) and a `size`.
@@ -1239,7 +1261,7 @@ A point is its `label` and `value` (a number, decimal text, or null), and, when 
 When things do not fit:
 
 - When the piles do not fit, the rows first give up the medians' names: the lines stay, and the line under the plot says what they are ("Dashed lines: median"). Where that line has no room to say it, no dashed line is drawn, and the summary names each row's median.
-- Past that, each dot stands for up to 2, 5, 10 or more points, the same count in every row, and the line under the plot says so ("Each dot is 10 accounts"). A row's points are taken in value order, never further apart than a dot is wide, and each dot is drawn at the middle of their values, so it holds every one of them, the lowest and the highest too: a point out on its own is never folded in with points far from it. A dot that holds fewer is a ring, drawn inside a full dot's edge, so it never looks larger than one. The points in focus keep their own dots while that fits; when even that does not, they fold into grey handfuls like the rest, and the summary still names them.
+- Past that, each dot stands for up to 2, 5, 10 or more points, the same count in every row, and the line under the plot says so ("Each dot is 10 accounts"; where that does not fit whole, "10 per dot"; with no room for either, nothing, never cut: the summary and each handful's tooltip still say it). A row's points are taken in value order, never further apart than a dot is wide, and each dot is drawn at the middle of their values, so it holds every one of them, the lowest and the highest too: a point out on its own is never folded in with points far from it. A dot that holds fewer is a ring, drawn inside a full dot's edge, so it never looks larger than one. The points in focus keep their own dots while that fits; when even that does not, they fold into grey handfuls like the rest, and the summary still names them.
 - Sizes are drawn while every point has a dot of its own and the sizes have room to be told apart; else every dot is one size, and there is no key.
 - The line under the axis keys the sizes: two dots at the true areas of a small round value and the round value at or just under the largest size, each value after its dot, then the size's name ("● $200 ● $6K MRR"), the line as tall as its larger dot needs where the rows keep their room with it; else, and where the dots do not fit across, in words ("Dot area: MRR"). A point with no size, or a size below zero (which no area can show), is a hollow dot, and the key then draws a ring and says "no MRR" or "MRR below zero" (in words, "Ring: no MRR"); with room for the key's dots or its ring but not both, the ring keeps its words. The key's words are written whole or not at all, never cut: it falls back to its shorter words, and with no room for the ring and its words it writes nothing, the summary saying what is hollow. The summary says what is drawn hollow apart from what has no value ("Drawn hollow, no MRR: 2 points"; a size below zero by name with its value, which a pointer is told too).
 - A point with no value has no dot. It is counted under the plot, named in the summary in the order of the points' keys ("No value: Cedar, Birch, and 3 more"), and is a row of the reader's table after the dots, its value "no value" (`scene.hover.unseen`). The line under the plot keeps that count longer than it keeps what the dashed lines are, and gives it up before a key to the sizes.
@@ -1256,6 +1278,7 @@ When things do not fit:
 - **Nothing to draw.** Given no rows or no value, each says why where it would be, in one muted line ("No rows", "Every value is missing"), or, in the parts chart and the treemap, a row for each part with why. Given data and no room, it writes "Too small to draw" (`words.noRoom`). The line is written whole or not at all: it is its header alone in a picture too low or too narrow for the whole line, where `<Chart noPlot>` shows the host's words. The parts chart, the stack and the flow draw no colour they cannot name on screen.
 - **Other.** The Other a chart makes of what it folds has one key, however many parts it holds, so a picture of thousands of parts stays small; a host's own Other keeps its own. Its tooltip names the first few it holds, and `scene.left` lists every one.
 - **Summaries.** A summary names the first four of a long list and counts the rest ("Other holds 16 parts: Billing, Setup, Docs, Speed, and 12 more"), in one form in every kind, a swarm's points with no value too; the swarm names every point in focus, since the host chose each. A treemap with no one largest part (one part, or two largest that read alike) names its parts that way.
+- **Keys.** Their data takes only the keys it reads. Any other key of the data object, a row, a part, a link, a node or a point is refused with a `ChartInputError` at its path, with the key it most likely meant and the keys there are, as an unknown option key is: a misspelt `nodes` ("node: Unknown key "node". Did you mean "nodes"?"), a node's `name` for its `label` ("nodes[0].name: … The keys here are key, label, tone."), a part's `colour`. A treemap takes a row's `slot` and `color` and draws its cells in its one hue, so rows read for a parts chart draw as they are. Long rows handed to `stackChart` are refused naming its shape and the fix ("data: Expected an object { rows, parts, values }. For long rows of a row, a part and a value each, as a query returns them, make it with stackOf(rows)."), and so is a list handed to `flowChart` ("Expected an object { links, nodes? }. For a list of links, pass { links }."). A label or key must be text: a driver's integer id or a year is refused with the fix ("Expected text. Convert a number with String() before drawing."). The older kinds pass over a key they do not read, as before.
 - **Twins.** Two things one would be refused with a `ChartInputError` that names both: two parts of one whole with one key (a parts chart, a treemap, a stack), two rows of a stack with one key, two links of a flow for one pair of nodes, and two points of a swarm with one key (a part, a row or a point given no key is known by its label). The older kinds (bars, a funnel, a waterfall, a grid) draw twin rows as they always have.
 - **Resizing.** Each reads its data once a list: drawn again at a new size, it redoes only its layout and what it says of the size (how many rows are shown). It reads the list again only to see it holds what it held, once a draw, each value once and nothing made; a list changed in place (a value set, a row pushed, as a store that updates its rows does) is read again, never drawn as it was. The time kinds and the histogram keep their tables and values so too. What hangs on the width (a swarm's handfuls) is kept for the last width only, so a list resized across many widths keeps one width's worth; a swarm too crowded for a dot a point starts its search for how many points a dot holds from the count the last width took, which finds the same count as a search from the smallest.
 - **Keyboard.** A value a key chooses within a stop is read with the stop's name ("Missing features, Share of total 26%"). A swarm point's group says what the point is, not a value of it (`HoverItem.describes`): it is read with the point and is a column of the table, but neither a key nor a click chooses it.
@@ -1368,7 +1391,7 @@ stop's key.
 
 | Reader | The answer it reads | What it gives | `rowAt` finds a row for |
 | --- | --- | --- | --- |
-| `answerRows` | a field and a value: a row a category; a split's parts summed (exactly) where they add up, else its first part | `rows` for `partsChart` or `treemapChart`, `measure` | a part or cell of one category (not a split summed, not an Other the chart made) |
+| `answerRows` | a field and a value: a row a category; a split's parts summed (exactly) where they add up, else its first part; of several values, the first, or the one `value` names by its column's id (`value: "m2"`) | `rows` for `partsChart` or `treemapChart`, `measure`, and `unused`: the values it did not draw, each column's `id` and `label` | a part or cell of one category (not a split summed, not an Other the chart made) |
 | `answerStack` | two fields, the rows' then the parts', and one value; one row for each pair | `data` for `stackChart` (made by `stackOf`), `measure` | a segment: the row's stop and the part's item |
 | `answerFlow` | two fields, where a path comes from then where it goes, and one value; one row for each pair | `data` (`links`, and `nodes` named as the tile names them, keyed by their raw cells), `measure` | a path (not a node, not a path through an Other the chart made) |
 | `answerSwarm` | a field of points and a value, then a field of groups and a value of sizes when it has them | `points` (keyed by their raw cell), `measure`, `size` when there is a second value, and `keyAt(row)`, the key of the point a row of the answer is, for `focus` | a dot of one point (not a handful) |
@@ -1382,10 +1405,15 @@ column that is none, an answer of another shape than the reader reads ("answer.c
 Expected two fields to group by (the rows, then the parts) and one value; the answer has Status
 (dimension), Tasks (measure)."; a widget of the kind should ask the query for that shape), two
 rows for one row and part of a stack or one path of a flow, both named ("answer.rows[2]:
-Expected one row of the answer for each row and part; answer.rows[0] already gives "Starter"
-and "Price"."), and a locale that is none, as `measure` refuses it ("locale: Expected a locale
+Expected one value for each row and part; answer.rows[0] already gives "Starter" and
+"Price"."; the chart's own words for it), and a locale that is none, as `measure` refuses it ("locale: Expected a locale
 such as en-US, not "en_US"."). An answer of the right shape and no rows is read as nothing to
-draw. Thrown in a renderer, a refusal is shown in that tile's error state, and the other tiles
+draw. A chart of rows draws one value a category: given an answer of several (Cancels and
+Revenue by reason), `answerRows` draws the first and names the rest in `unused`
+(`[{ id: "m2", label: "Revenue" }]`), so a tile can say what it leaves out
+(`` `Also in this answer: ${parts.unused.map((one) => one.label).join(", ")}` ``), or draw
+another: `answerRows({ answer, locale, messages, timeZone, slots, value: "m2" })`. A `value`
+no value column has is refused, naming those there are. Thrown in a renderer, a refusal is shown in that tile's error state, and the other tiles
 go on. To keep a swarm's point in colour, find its row by the cells you know it by and give
 its key: `focus: [swarm.keyAt(answer.rows.findIndex((row) => row[0] === accountId))]`.
 
@@ -1564,7 +1592,7 @@ in its tooltip and table), a swarm's
 when a size is below zero) and `ringSizeBelow` ("Ring: MRR below zero"), and three
 groups: `flow`
 (`link`, `ofAll`, `ofSource`), `parts` (`noValue`) and `swarm` (`median`, `dashed`,
-`ungrouped`, `group`, `noValue`, `unit`, `perDot`, `fewer`, `handful`). Each is optional in a
+`ungrouped`, `group`, `noValue`, `unit`, `perDot`, `perDotShort`, `fewer`, `handful`). Each is optional in a
 table written before them. The summaries stay English.
 
 A time chart (`lineChart`, `areaChart`, `columnChart`, `multiplesChart`) reads a `TimeTable`:
@@ -1596,11 +1624,14 @@ const svg = renderSvg(lineChart(table, {}, { width: 480, height: 200, measure: t
 
 The chart functions, called on their own, check their input before they read it and refuse what
 they cannot draw with a `ChartInputError` (code `CHART_INPUT`), whose `field` names the input to
-fix: a list that is not a list (`rows`), a measure left out (`measure`), a grain they do not know
-(`x.grain`), a `focus` key that names no series (`focus[0]`), two series with one key
-(`series[1].key`), a `timeBuckets` series key no row has (`series.signups`), a grid with more or
-fewer rows of values than rows (`values`), a size that is not a number of pixels above zero
-(`width`), more or fewer values than buckets, buckets out of order, text that is no number, an
+fix: a list that is not a list (`rows`), a measure left out (`measure`: "Expected a measure, such
+as measure("Sessions")."), a grain they do not know (`x.grain`), a `focus` key that names no
+series (`focus[0]`), two series with one key (`series[1].key`), a `timeBuckets` series key no row
+has (`series.signups`), a grid with more or fewer rows of values than rows (`values`), where it is
+drawn named at `env` (a size that is not a number of pixels above zero, `env.width`; no text
+measurer, `env.measure`: "Expected a function that measures text, such as tableMeasure."), a
+number where text belongs ("Expected text. Convert a number with String() before drawing."),
+more or fewer values than buckets, buckets out of order, text that is no number, an
 infinity, a currency that is no ISO 4217 code (`currency`, in any case) and a locale that is not
 one (`locale`). `renderSvg` refuses a scene of no size the same way. Pass numbers, decimal text
 as a driver sends a numeric (`"31900.50"`, drawn as its number and written with every digit by a

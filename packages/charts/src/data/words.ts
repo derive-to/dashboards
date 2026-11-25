@@ -259,6 +259,8 @@ export type Words = {
 		unit: string;
 		/** Under the plot, when each dot stands for a handful: "Each dot is 5 accounts". */
 		perDot: (count: number, unit: string) => string;
+		/** The same, shorter, where `perDot` does not fit whole: "5 per dot". */
+		perDotShort: (count: number) => string;
 		/** Under the plot, after it, when some dot stands for fewer: "a ring holds fewer". */
 		fewer: string;
 		/** A handful's tooltip title: how many points it holds, "5 accounts". */
@@ -352,6 +354,7 @@ export const ENGLISH: AllWords = {
 		noValue: (count) => `No value: ${String(count)} ${count === 1 ? "point" : "points"}`,
 		unit: "points",
 		perDot: (count, unit) => `Each dot is ${String(count)} ${unit}`,
+		perDotShort: (count) => `${String(count)} per dot`,
 		fewer: "a ring holds fewer",
 		handful: (count, unit) => `${String(count)} ${unit}`,
 	},

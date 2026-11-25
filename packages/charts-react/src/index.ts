@@ -1,7 +1,7 @@
 "use client";
 export type { RowAt } from "./answer-check";
-export { type AnswerFlow, answerFlow } from "./answer-flow";
-export { type AnswerOf, type AnswerRows, answerRows } from "./answer-rows";
+export { type AnswerFlow, type AnswerNode, answerFlow } from "./answer-flow";
+export { type AnswerOf, type AnswerRows, answerRows, type RowsOf } from "./answer-rows";
 export { type AnswerStack, answerStack } from "./answer-stack";
 export { type AnswerSwarm, answerSwarm } from "./answer-swarm";
 export { Chart, type ChartProps } from "./Chart";

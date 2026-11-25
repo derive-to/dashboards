@@ -5,6 +5,7 @@ import {
 	Dashboard,
 	DashboardsProvider,
 	ENGLISH,
+	type TileError,
 	type TileRenderer,
 } from "../src/index";
 import { TileBoundary } from "../src/tile-boundary";
@@ -53,7 +54,7 @@ const faulty: TileRenderer = () => {
 const drawing: TileRenderer = () => <p>Drawn again</p>;
 
 /** The dashboard, its table tiles drawn by the renderer given, what throws told to `onError`. */
-const board = (table: TileRenderer, onError?: (error: unknown) => void) => (
+const board = (table: TileRenderer, onError?: (failed: TileError) => void) => (
 	<DashboardsProvider
 		client={fakeClient([])}
 		locale="en-US"
@@ -75,10 +76,10 @@ describe("a tile whose renderer throws", () => {
 		"from %s, says it could not be drawn in the dashboard's words, gives the error to the host and the console, and the other tiles still draw",
 		async (_case, table) => {
 			const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-			const told: unknown[] = [];
+			const told: TileError[] = [];
 			render(
-				board(table, (error) => {
-					told.push(error);
+				board(table, (failed) => {
+					told.push(failed);
 				}),
 			);
 			const said = await screen.findByText(FAILED);
@@ -92,8 +93,15 @@ describe("a tile whose renderer throws", () => {
 			]);
 			expect(await screen.findByText("1,234")).toBeTruthy();
 			expect(screen.getByRole("heading", { name: "By status" })).toBeTruthy();
-			expect(told).toHaveLength(1);
-			expect(logged.mock.calls.flat()).toContain(told[0]);
+			expect(told).toEqual([
+				{
+					error: expect.any(Error) as Error,
+					widgetId: "byStatus",
+					kind: "table",
+					componentStack: expect.stringContaining("Body") as string,
+				},
+			]);
+			expect(logged.mock.calls.flat()).toContain(told[0]?.error);
 		},
 	);
 
@@ -133,21 +141,22 @@ describe("the boundary round a tile's body", () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const fails = { now: true };
 		const answer = { rows: [] };
+		const tile = { widgetId: "w", kind: "table" };
 		const { rerender } = render(
-			<TileBoundary of={[answer]} said={FAILED}>
+			<TileBoundary of={[answer]} said={FAILED} tile={tile}>
 				<Body fails={fails} />
 			</TileBoundary>,
 		);
 		expect(screen.getByRole("alert").textContent).toBe(FAILED);
 		fails.now = false;
 		rerender(
-			<TileBoundary of={[answer]} said={FAILED}>
+			<TileBoundary of={[answer]} said={FAILED} tile={tile}>
 				<Body fails={fails} />
 			</TileBoundary>,
 		);
 		expect(screen.getByRole("alert").textContent).toBe(FAILED);
 		rerender(
-			<TileBoundary of={[{ rows: [] }]} said={FAILED}>
+			<TileBoundary of={[{ rows: [] }]} said={FAILED} tile={tile}>
 				<Body fails={fails} />
 			</TileBoundary>,
 		);

@@ -1,6 +1,6 @@
 import { digitsOf, drawable } from "../data/clean";
 import type { Reading } from "../data/digits";
-import { pairKey, refuseTwins, type Twins } from "../data/rows";
+import { byPair, type PairWords, pairKey, refuseTwins } from "../data/rows";
 import type { Value, ValueIn } from "../data/types";
 import { byText, refuseLoops } from "./flow-check";
 
@@ -66,13 +66,15 @@ export type Cleaned = {
 };
 
 /** Two links of one pair are twins: a path is found by its two ends (its ribbon, its stop, a host's `onSelect`). */
-const LINKS: Twins<FlowLink> = {
-	list: "links",
-	same: (link) => pairKey(link.from, link.to),
-	field: "",
+export const FLOW_LINKS: PairWords = {
 	expected: "one link for each pair of nodes",
-	first: (link) => `already goes from "${link.from}" to "${link.to}"`,
+	first: (from, to) => `already goes from "${from}" to "${to}"`,
 };
+
+const LINKS = byPair<FlowLink>("links", {
+	names: (link) => [link.from, link.to],
+	words: FLOW_LINKS,
+});
 
 /** Why a link has nothing to draw; nothing for one above zero. */
 const whyNot = (value: Value): Why | undefined => {

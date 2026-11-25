@@ -43,6 +43,33 @@ export const byKey = (list: string, one: string): Twins<Named> => ({
 });
 
 /**
+ * How two of one pair are refused, by the pair's two names: what one pair has, and what the
+ * first of the two gives. Written once a rule, beside it (a stack's long rows, a flow's links),
+ * and said in the same words wherever the rule is checked (a tile's answer read as either).
+ */
+export type PairWords = { expected: string; first: (one: string, other: string) => string };
+
+/**
+ * Things told apart by a pair of names (a stack's row and part, a flow's two ends): two of one
+ * pair are twins, said in the pair's own words. Two pairs are one when their names are, or when
+ * `same` says so (a tile's answer tells its values apart by their raw cells).
+ */
+export const byPair = <T>(
+	list: string,
+	pair: {
+		names: (thing: T) => readonly [string, string];
+		words: PairWords;
+		same?: (thing: T) => string;
+	},
+): Twins<T> => ({
+	list,
+	same: pair.same ?? ((thing) => pairKey(...pair.names(thing))),
+	field: "",
+	expected: pair.words.expected,
+	first: (thing) => pair.words.first(...pair.names(thing)),
+});
+
+/**
  * Refuses two things that are one, at the second's path (`rows[3].key`), naming the first: a
  * thing is found by what makes it one (its key, for a host's `onSelect`, a part in every row of
  * a stack, a series' column; a pair, for a stack's long row or a flow's link), so it names one

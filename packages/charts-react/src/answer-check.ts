@@ -1,8 +1,11 @@
 import {
+	byPair,
 	ChartInputError,
 	checkLocale,
 	type HoverItem,
 	type HoverStop,
+	type PairWords,
+	refuseTwins,
 } from "@derive-to/dashboards-charts";
 import {
 	type ResultCell,
@@ -135,35 +138,26 @@ export function shapeOf(
 	);
 }
 
-/** How a refusal of two rows for one pair says the pair: what it expects, and what the first row gives. */
-export type Pairs = { expected: string; first: (one: string, other: string) => string };
-
 /**
  * Refuses an answer with two rows for one pair of values of its two fields (a join that fans
  * out), at the second row, naming the first and the pair as the tile names it: read as one, one
  * row's value would be drawn and the other's dropped in silence, and a pair is what a stack's
- * segment or a flow's path is, so it names one row.
+ * segment or a flow's path is, so it names one row. The rule and its words are the chart's own
+ * (`refuseTwins`, `words`); two values that read alike are told apart by their raw cells.
  */
 export function refuseRepeats(
 	answer: Answer,
-	at: { fields: readonly ResultColumn[]; pairs: Pairs; format: CellFormat },
+	at: { fields: readonly ResultColumn[]; words: PairWords; format: CellFormat },
 ): void {
 	const [one, other] = at.fields.map((column) => answer.columns.indexOf(column));
-	const first = new Map<string, number>();
-	for (const [i, row] of answer.rows.entries()) {
-		const pair: [ResultCell, ResultCell] = [row[one ?? -1] ?? null, row[other ?? -1] ?? null];
-		const key = splitKey(pair);
-		const before = first.get(key);
-		if (before !== undefined) {
-			const said = at.pairs.first(
-				formatCell(pair[0], at.fields[0], at.format),
-				formatCell(pair[1], at.fields[1], at.format),
-			);
-			throw new ChartInputError(
-				`answer.rows[${String(i)}]`,
-				`Expected ${at.pairs.expected}; answer.rows[${String(before)}] ${said}.`,
-			);
-		}
-		first.set(key, i);
-	}
+	const pairs = answer.rows.map((row): [ResultCell, ResultCell] => [
+		row[one ?? -1] ?? null,
+		row[other ?? -1] ?? null,
+	]);
+	const names = (pair: readonly [ResultCell, ResultCell]) =>
+		[
+			formatCell(pair[0], at.fields[0], at.format),
+			formatCell(pair[1], at.fields[1], at.format),
+		] as const;
+	refuseTwins(pairs, byPair("answer.rows", { names, words: at.words, same: splitKey }));
 }

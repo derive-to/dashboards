@@ -21,5 +21,5 @@ export {
 	type TypedCall,
 } from "@derive-to/dashboards-react/client";
 export { Dashboard, DashboardList } from "./components";
-export type { Settings as DashboardsProviderProps } from "./parts";
+export type { Settings as DashboardsProviderProps, TileAt, Told } from "./parts";
 export { DashboardsProvider } from "./provider";

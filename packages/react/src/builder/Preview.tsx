@@ -106,6 +106,7 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 					<TileBoundary
 						of={[answer, b.state.kind, renderers]}
 						said={messages.tileFailed}
+						tile={{ widgetId: "preview", kind: widget.kind }}
 						told={onError}
 					>
 						<Body b={b} tile={tile} widget={widget} />

@@ -7,7 +7,16 @@
 export { timeBuckets } from "./data/buckets";
 export { checkLocale, type MeasureStyle, measure, type Points } from "./data/format";
 export { ChartInputError } from "./data/input-error";
-export { keyOf, type Named, pairKey } from "./data/rows";
+// How two of one pair are refused, for the answer readers that check the same rule on an answer.
+export {
+	byPair,
+	keyOf,
+	type Named,
+	type PairWords,
+	pairKey,
+	refuseTwins,
+	type Twins,
+} from "./data/rows";
 export type {
 	Bucket,
 	Env,
@@ -43,6 +52,7 @@ export {
 	type FlowTone,
 	flowChart,
 } from "./kinds/flow";
+export { FLOW_LINKS } from "./kinds/flow-data";
 export { type FunnelOptions, type FunnelStep, funnelChart } from "./kinds/funnel";
 export { type GridData, type GridOptions, gridChart } from "./kinds/grid";
 export { type HistogramOptions, histogramChart } from "./kinds/histogram";
@@ -66,7 +76,7 @@ export {
 	type StackSort,
 	stackChart,
 } from "./kinds/stack";
-export { type StackPair, stackOf } from "./kinds/stack-rows";
+export { STACK_PAIRS, type StackPair, stackOf } from "./kinds/stack-rows";
 export { type StatOptions, statChart } from "./kinds/stat";
 export { type SwarmOptions, type SwarmPoint, swarmChart } from "./kinds/swarm";
 export type { Naming, TimeNotes } from "./kinds/time-chart";

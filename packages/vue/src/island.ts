@@ -1,4 +1,4 @@
-import type { Load, Part, Settings, Stage } from "./parts";
+import type { Load, Part, Settings, Stage, Told } from "./parts";
 
 // One provider's island: every Vue component under it is a part of one React tree, so they
 // share one React provider and its cache. A dashboard published in one part is fresh in the
@@ -27,11 +27,7 @@ function withPart(parts: ReadonlyMap<string, Part>, part: Part): Map<string, Par
  * was drawn. Changes made in one turn are drawn once. A failed load is told to every part
  * shown, and tried again when a part is next shown.
  */
-export function createIsland(a: {
-	load: Load;
-	settings: () => Settings;
-	onError: (error: unknown) => void;
-}): Island {
+export function createIsland(a: { load: Load; settings: () => Settings; onError: Told }): Island {
 	let parts: ReadonlyMap<string, Part> = new Map();
 	let stage: Stage | undefined;
 	let asked = false;

@@ -1,4 +1,10 @@
-import { type FlowData, type FlowNode, type Measure, pairKey } from "@derive-to/dashboards-charts";
+import {
+	FLOW_LINKS,
+	type FlowData,
+	type FlowNode,
+	type Measure,
+	pairKey,
+} from "@derive-to/dashboards-charts";
 import { isMark, type ResultCell } from "@derive-to/dashboards-core";
 import { toSeries } from "@derive-to/dashboards-react";
 import { cellsOf, rowsBy, valueAt } from "./answer-cells";
@@ -21,6 +27,9 @@ const FLOW: Shape = {
 	expected: "two fields to group by (where a path comes from, then where it goes) and one value",
 };
 
+/** A node of a flow read from an answer: named, always, as the tile names its value. */
+export type AnswerNode = FlowNode & { label: string };
+
 /** An answer read as a flow, with its measure and the way back from a path to the answer. */
 export type AnswerFlow = {
 	/**
@@ -29,7 +38,7 @@ export type AnswerFlow = {
 	 * names it (`nodes`). A node's key is its raw cell as JSON, so give it a tone by its key or
 	 * its name: `nodes.map((node) => node.label === "Kept" ? { ...node, tone: "good" } : node)`.
 	 */
-	data: { links: FlowData["links"]; nodes: FlowNode[] };
+	data: { links: FlowData["links"]; nodes: AnswerNode[] };
 	/** How the values read, from their column (`measureOf`): a rate has no path to draw. */
 	measure: Measure;
 	/** The answer's row behind a path; none for a node, and for a path through an Other the chart made. */
@@ -44,12 +53,6 @@ export type AnswerFlow = {
 const nodeKey = (cell: ResultCell, side: "from" | "to") =>
 	cell === null || isMark(cell) ? pairKey(side, JSON.stringify(cell)) : JSON.stringify(cell);
 
-/** How a flow names two rows of an answer for one of its paths. */
-const PAIRS = {
-	expected: "one row of the answer for each pair of nodes",
-	first: (from: string, to: string) => `already goes from "${from}" to "${to}"`,
-};
-
 /**
  * A tile's answer read as a flow (`flowChart`): two fields to group by, where each path comes
  * from and where it goes, and one value. What is no answer, an answer of another shape, one with
@@ -62,11 +65,11 @@ export function answerFlow({ answer, slots, ...format }: AnswerOf): AnswerFlow {
 		fields,
 		values: [value],
 	} = shapeOf(answer, FLOW);
-	refuseRepeats(answer, { fields, pairs: PAIRS, format });
+	refuseRepeats(answer, { fields, words: FLOW_LINKS, format });
 	// Where a path goes is the second field's cell in its row; where it comes from is its point's.
 	const to = fields.map((column) => answer.columns.indexOf(column))[1] ?? -1;
 	const drawn = toSeries(answer, format, slots);
-	const nodes = new Map<string, FlowNode>();
+	const nodes = new Map<string, AnswerNode>();
 	const name = (key: string, label: string) => {
 		if (!nodes.has(key)) nodes.set(key, { key, label });
 		return key;

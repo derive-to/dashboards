@@ -62,6 +62,8 @@ function Notes({ result, controlLabels, stale }: Props & { stale: boolean }) {
 }
 
 type BodyProps = {
+	/** The widget's id in the dashboard, which `onError` names a tile that threw by. */
+	widgetId: string;
 	widget: Widget;
 	result: TileResult | undefined;
 	loading: boolean;
@@ -121,6 +123,7 @@ function TileBody(props: BodyProps) {
 			<TileBoundary
 				of={[props.result, props.widget, renderers]}
 				said={messages.tileFailed}
+				tile={{ widgetId: props.widgetId, kind: props.widget.kind }}
 				told={onError}
 			>
 				<Body {...props} />
@@ -219,6 +222,7 @@ export const Tile = memo(function Tile(props: Props) {
 				</p>
 			) : null}
 			<TileBody
+				widgetId={props.widgetId}
 				widget={props.widget}
 				result={props.result}
 				loading={props.result === undefined && props.loading}

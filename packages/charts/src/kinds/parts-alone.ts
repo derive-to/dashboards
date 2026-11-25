@@ -6,6 +6,7 @@ import type { Box, HoverColumn, SceneNode, UnseenRow } from "../scene/types";
 import type { PartRow } from "./parts-data";
 import { leastShare, rowsAlone } from "./parts-layout";
 import { tableNodes } from "./parts-marks";
+import { rowsSaid } from "./parts-table";
 import { wholeOf } from "./parts-whole";
 import { columnsOf, unseenRows } from "./parts-words";
 
@@ -29,7 +30,8 @@ export function partsUnseen(
 	const { env } = at;
 	const says = { measure: at.measure, percent: percentText(env.locale), words: wordsOf(env) };
 	const whole = wholeOf(rows, { ...says, least: leastShare(env), sort: undefined });
-	const layout = rowsAlone({ whole, box: contentBox(env, at.header), env, says }, at.header);
+	const words = rowsSaid(says, whole.slices.length > 0);
+	const layout = rowsAlone({ whole, box: contentBox(env, at.header), env, says, words }, at.header);
 	if (!layout.roomy) return undefined;
 	return {
 		plot: layout.plot,

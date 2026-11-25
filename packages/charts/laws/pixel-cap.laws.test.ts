@@ -194,7 +194,7 @@ const CASES: Record<string, Case> = {
 			const all = numbers(24_000, 17);
 			return stackChart(
 				{
-					rows: rows(2000),
+					rows: rows(2000).map(({ key, label }) => ({ key, label })),
 					parts: Array.from({ length: 12 }, (_p, p) => ({
 						key: `p${String(p)}`,
 						label: `Part ${String(p)}`,

@@ -62,20 +62,41 @@ export function wordsOf(row: TableRow, says: Says, shared: boolean): RowWords {
 		};
 	}
 	const { part, why } = row.unseen;
-	const value = part.value ?? 0;
-	const written = partText(part, value, says.measure);
-	const words = {
-		none: { value: "", share: shared ? says.words.unshared : says.words.parts.noValue },
-		below: { value: written, share: says.words.belowZero },
-		zero: { value: written, share: shared ? says.percent(0) : "" },
-	}[why];
+	// A part with no value has none to write.
+	const value = why === "none" ? "" : partText(part, part.value ?? 0, says.measure);
 	return {
 		key: undefined,
 		slice: undefined,
 		why,
 		name: part.label,
-		value: { text: words.value, style: quiet },
-		share: { text: words.share, style: why === "zero" ? TEXT.value : quiet },
+		value: { text: value, style: quiet },
+		share: { text: shareSaid(why, says, shared), style: why === "zero" ? TEXT.value : quiet },
+	};
+}
+
+/** What a part with no segment says where its share would be, by why it has none. */
+function shareSaid(why: Unseen, says: Says, shared: boolean): string {
+	if (why === "below") return says.words.belowZero;
+	if (why === "zero") return shared ? says.percent(0) : "";
+	return shared ? says.words.unshared : says.words.parts.noValue;
+}
+
+/** Each row's words in a draw (`wordsOf`), by its row. */
+export type RowsSaid = (row: TableRow) => RowWords;
+
+/**
+ * Each row's words, written once a draw: every plan tried lays its table out from rows that are
+ * the same slices and parts, so a part's value is written once however many plans are tried.
+ */
+export function rowsSaid(says: Says, shared: boolean): RowsSaid {
+	const said = new Map<Slice | UnseenPart, RowWords>();
+	return (row) => {
+		const of = "slice" in row ? row.slice : row.unseen;
+		const known = said.get(of);
+		if (known !== undefined) return known;
+		const words = wordsOf(row, says, shared);
+		said.set(of, words);
+		return words;
 	};
 }
 
@@ -145,8 +166,11 @@ export type Table = {
 	moreY: number;
 };
 
-/** What goes under the bar is placed in: the content's box, and what its words are written with. */
-export type Under = { box: Box; says: Says; env: Env; whole: Whole };
+/**
+ * What goes under the bar is placed in: the content's box, what its words are written with, and
+ * each row's words, written once a draw (`rowsSaid`).
+ */
+export type Under = { box: Box; says: Says; env: Env; whole: Whole; words: RowsSaid };
 
 /** The table under the bar from `y`: as many rows as fit, the last place given to a line for the rest. */
 export function tableOf(
@@ -157,7 +181,7 @@ export function tableOf(
 	if (rows.length === 0 || columns === undefined) return undefined;
 	const fit = Math.floor((at.box.y + at.box.height - y) / ROW_LINE);
 	const shown = rows.length <= fit ? rows.length : Math.max(0, fit - 1);
-	const all = rows.map((r) => wordsOf(r, at.says, at.whole.slices.length > 0));
+	const all = rows.map((r) => at.words(r));
 	return {
 		rows: all.slice(0, shown).map((words, i) => ({ words, y: y + (i + 0.5) * ROW_LINE })),
 		columns,

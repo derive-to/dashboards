@@ -47,6 +47,11 @@ const rows = [
 	{ key: "a", label: "A", value: 1, from: 1, to: 2, x: 1, y: 2, text: "one" },
 	{ key: "b", label: "B", value: 2, from: 2, to: 1, x: 2, y: 1 },
 ];
+/** Parts of a whole, with only a part's own keys: the newer kinds refuse any other. */
+const cells = [
+	{ key: "a", label: "A", value: 1, text: "one", slot: 1 },
+	{ key: "b", label: "B", value: "2.5", color: "#123456", other: false },
+];
 
 /** Each public entry, its three arguments given as plain data. */
 const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]> = {
@@ -62,7 +67,7 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 	waterfall: [waterfallChart, rows, { measure: visits }],
 	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
 	scatter: [scatterChart, rows, { x: visits, y: visits }],
-	treemap: [treemapChart, rows, { measure: visits, slot: 1 }],
+	treemap: [treemapChart, cells, { measure: visits, slot: 1 }],
 	stack: [
 		stackChart,
 		{
@@ -90,7 +95,7 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 		],
 		{ measure: visits, size: visits, focus: ["a"], label: "ends", colors: "group", unit: "teams" },
 	],
-	parts: [partsChart, rows, { measure: visits, sort: "value" }],
+	parts: [partsChart, cells, { measure: visits, sort: "value" }],
 	flow: [
 		flowChart,
 		{
@@ -157,7 +162,9 @@ describe("law: every public chart function draws or refuses with the path", () =
 					/^(drew|refused)$/u,
 				);
 			}),
-			{ numRuns: 300 },
+			// A key that is empty, in the data a newer kind takes only its own keys of, was refused
+			// at an empty path.
+			{ numRuns: 300, examples: [[[0], { "": 0 }]] },
 		);
 	});
 
@@ -176,11 +183,13 @@ describe("law: every public chart function draws or refuses with the path", () =
 			field(() => lineChart(loosely({ ...table, x: { ...x, grain: "daily" } }), {}, env)),
 		).toBe("x.grain");
 		expect(field(() => lineChart(table, { focus: ["zzz"] }, env))).toBe("focus[0]");
-		expect(field(() => barChart(rows, { measure: visits }, { ...env, width: 0 }))).toBe("width");
+		expect(field(() => barChart(rows, { measure: visits }, { ...env, width: 0 }))).toBe(
+			"env.width",
+		);
 		const scene = barChart(rows, { measure: visits }, env);
 		expect(field(() => renderSvg({ ...scene, width: -10 }))).toBe("width");
 		expect(field(() => barChart(rows, { measure: visits }, { ...env, height: Number.NaN }))).toBe(
-			"height",
+			"env.height",
 		);
 		const texted = [{ label: "A", value: 1, text: 5 }];
 		expect(field(() => partsChart(loosely(texted), { measure: visits }, env))).toBe("rows[0].text");

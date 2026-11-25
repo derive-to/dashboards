@@ -1,4 +1,4 @@
-import { cellDigits, decimalPlaces, formatExact, parseExact } from "@derive-to/dashboards-core";
+import { addDecimalTexts, alignedUnits, cellDigits, formatExact } from "@derive-to/dashboards-core";
 import { addUp } from "./sum";
 import type { Measure } from "./types";
 
@@ -10,28 +10,10 @@ import type { Measure } from "./types";
 // reads (`Reading`): a host's decimal text, else the shortest digits that read back as the
 // number, which is what a reader is shown; added and divided exactly, by core's exact decimals.
 
-/** Decimal text added up exactly: whole units of its finest place, and how many places that is. */
-type ExactSum = { units: bigint; scale: number };
-
-/** Some decimal texts added up exactly; none when one is not a plain decimal. */
-function exactSum(list: readonly string[]): ExactSum | undefined {
-	// Not a spread: a long list would not fit on the stack.
-	const scale = list.reduce((most, one) => Math.max(most, decimalPlaces(one)), 0);
-	let units = 0n;
-	for (const one of list) {
-		const part = parseExact(one, scale);
-		if (part === undefined) return undefined;
-		units += part;
-	}
-	return { units, scale };
-}
-
-/** Some digits added up exactly; none when any is missing, or there are none. */
+/** Some digits added up exactly, by core; none when any is missing, or there are none. */
 function digitsAdded(list: readonly (string | undefined)[]): string | undefined {
 	const digits = list.filter((one) => one !== undefined);
-	if (digits.length === 0 || digits.length < list.length) return undefined;
-	const sum = exactSum(digits);
-	return sum === undefined ? undefined : formatExact(sum.units, sum.scale);
+	return digits.length < list.length ? undefined : addDecimalTexts(digits);
 }
 
 /** A value as written: with every digit when it has them and its measure writes them, else as its measure writes the number. */
@@ -66,10 +48,12 @@ export function readOrder(a: Reading, b: Reading): number {
 	// Two numbers given as numbers read as their own digits: their order is the numbers'.
 	const given = (one: Reading) => one.seen ?? one.digits;
 	if (given(a) === undefined && given(b) === undefined) return Math.sign(a.value - b.value);
-	const [x, y] = [readDigits(a), readDigits(b)];
-	if (x === undefined || y === undefined) return 0;
-	const places = Math.max(decimalPlaces(x), decimalPlaces(y));
-	const [p, q] = [parseExact(x, places), parseExact(y, places)];
+	return digitsOrder(readDigits(a), readDigits(b));
+}
+
+/** Two plain decimals in order, lined up by core and compared exactly; 0 when either is none. */
+function digitsOrder(x: string | undefined, y: string | undefined): number {
+	const [p, q] = x === undefined || y === undefined ? [] : (alignedUnits([x, y])?.units ?? []);
 	if (p === undefined || q === undefined) return 0;
 	return p < q ? -1 : p > q ? 1 : 0;
 }
@@ -104,12 +88,13 @@ export function digitsSum(list: readonly Reading[]): string | undefined {
 export function halfwayDigits(a: Reading, b: Reading): string | undefined {
 	if (a.digits === undefined && b.digits === undefined) return undefined;
 	const both = [readDigits(a), readDigits(b)].filter((one) => one !== undefined);
-	const sum = both.length === 2 ? exactSum(both) : undefined;
-	if (sum === undefined) return undefined;
+	const aligned = both.length === 2 ? alignedUnits(both) : undefined;
+	if (aligned === undefined) return undefined;
+	const units = aligned.units.reduce((sum, one) => sum + one, 0n);
 	// Half of a whole number of units: half as many when it is even, else five of the next place.
-	return sum.units % 2n === 0n
-		? formatExact(sum.units / 2n, sum.scale)
-		: formatExact(sum.units * 5n, sum.scale + 1);
+	return units % 2n === 0n
+		? formatExact(units / 2n, aligned.scale)
+		: formatExact(units * 5n, aligned.scale + 1);
 }
 
 /**

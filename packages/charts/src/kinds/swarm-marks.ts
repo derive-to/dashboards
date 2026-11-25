@@ -140,11 +140,12 @@ type Said = { words: string[]; dashed: boolean };
  * What the line under the axis says at the left, longest first: each a way to say it, the next
  * shorter. When the medians' lines are drawn and not named, it says what they are first. As
  * room runs out it gives up, in turn, that a ring holds fewer, what the dashed lines are (and
- * then the lines go too: the summary names each median), and what had no value; never how many
- * points a dot stands for, without which no dot is read right. What had no value outlasts the
- * dashed lines' words: a line not drawn misleads no one, while points left out unsaid read as
- * drawn. With a dot a point, the last way says none of it, so a key to the dots' sizes keeps the
- * room, and words that do not fit whole are not written.
+ * then the lines go too: the summary names each median), and what had no value; how many points
+ * a dot stands for is said last, in shorter words last of all ("10 per dot"), without which no
+ * dot is read right. What had no value outlasts the dashed lines' words: a line not drawn
+ * misleads no one, while points left out unsaid read as drawn. With a dot a point, the last way
+ * says none of it, so a key to the dots' sizes keeps the room, and words that do not fit whole
+ * are not written.
  */
 function footSaid(counts: Foot, at: Pick<SwarmAt, "words" | "unit">): Said[] {
 	const words = at.words.swarm;
@@ -157,7 +158,8 @@ function footSaid(counts: Foot, at: Pick<SwarmAt, "words" | "unit">): Said[] {
 	const each = words.perDot(counts.count, at.unit);
 	const kept = [each, ...missing];
 	const full = counts.fewer ? [`${each} · ${words.fewer}`, ...missing] : kept;
-	return [...dashed(full), ...dashed(kept), plain(full), plain(kept), plain([each])];
+	const short = plain([words.perDotShort(counts.count)]);
+	return [...dashed(full), ...dashed(kept), plain(full), plain(kept), plain([each]), short];
 }
 
 /** The line under the axis as drawn: its pieces left to right, and whether it says what the dashed lines are. */
@@ -199,16 +201,15 @@ const UNSAID: FootWay = { pieces: [], dashed: false };
 /**
  * What the line under the axis's numbers says: the key to the dots' sizes when they are sized,
  * what the dashed lines are, what each dot stands for and what was not drawn (points with no
- * value), the longest way that fits whole. A key's words are whole or not written: with no room
- * for its shortest, the line says nothing at the left, and the summary says what is hollow.
- * Else, the shortest, how many points a dot stands for, cut to the room the measure's name
- * leaves. Chosen before the medians' lines are drawn: a line it has no room to say is not.
+ * value), the longest way that fits whole. Its words are whole or not written: with no room for
+ * its shortest, the line says nothing at the left, and the summary says what is hollow and how
+ * many points a dot stands for, as each handful's tooltip does. Chosen before the medians' lines
+ * are drawn: a line it has no room to say is not.
  */
 export function footChosen(counts: Foot, at: SwarmAt, key?: SizeKey): FootWay {
 	const { room } = footRoom(at);
 	const ways = footWays(counts, at, key);
-	const whole = ways.find((way) => lineWidth(way.pieces, at.env) <= room);
-	return whole ?? (key === undefined ? ways.at(-1) : undefined) ?? UNSAID;
+	return ways.find((way) => lineWidth(way.pieces, at.env) <= room) ?? UNSAID;
 }
 
 /** The line under the axis's numbers: its words as chosen (`footChosen`) at the left, the measure's name at the right. */
