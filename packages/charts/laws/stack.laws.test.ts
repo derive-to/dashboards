@@ -56,6 +56,16 @@ const SEVEN_SMALL: Given = {
 	sort: undefined,
 };
 
+/** A case a law once failed on: a part named ".", whose sentence ends in its own full stop. */
+const ENDS_IN_A_STOP = {
+	data: { rows: [{ label: "" }], parts: [{ label: ".", key: "p0" }], values: [[]] },
+	env: { width: 120, height: 80, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Value", { currency: "USD" }),
+	arrange: undefined,
+	sort: undefined,
+} satisfies Given;
+
 describe("a stack", () => {
 	sceneLaws(
 		stackCases.map(
@@ -178,6 +188,7 @@ describe("a stack", () => {
 					expect(chartOf(given).summary.includes("No value")).toBe(owed !== "");
 				},
 			),
+			{ examples: [[ENDS_IN_A_STOP]] },
 		);
 	});
 });

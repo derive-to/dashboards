@@ -177,7 +177,9 @@ export function missingOwed(given: Given): string | undefined {
 	const shared = given.data.rows.some((_r, i) =>
 		given.data.parts.some((_p, j) => (valueAt(given, i, j) ?? 0) > 0),
 	);
-	return `${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}.`;
+	const said = `${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}`;
+	// A sentence that already ends in a full stop (a part named ".") takes no second one.
+	return said.endsWith(".") ? said : `${said}.`;
 }
 
 /** The names a line sets apart in isolates, after the words that open its group. */
