@@ -147,6 +147,23 @@ describe("the value axis", () => {
 		);
 	});
 
+	// Found by the law above: 15,001 to 60,001 with room for two ticks. Zero is just left out, so
+	// round ends would bring it back, and the fewest round numbers between the values (20K, 40K,
+	// 60K) need 80K on top to end on a tick: four, where three have room. Every other one of them
+	// is 40K alone; every other one after the top is added is 40K and 80K.
+	it("has no more ticks than asked for and one where its fewest round numbers are too many", () => {
+		const axis = valueAxis([15001, 60001], { zero: "near", count: 2, reads: undefined });
+		expect(axis).toEqual({ min: 15001, max: 80000, ticks: [40000, 80000] });
+	});
+
+	// Values all below zero, zero just left out: −20,000 to −5,001 with room for two ticks. One
+	// step on top of −20K and −10K is zero, which the axis left out, so it ended at −5,001 above
+	// its last tick. The round numbers a step of 5K names are four; the highest three end on −5K.
+	it("ends at its highest tick below zero too, on the highest of its round numbers", () => {
+		const axis = valueAxis([-5001, -20000], { zero: "near", count: 2, reads: undefined });
+		expect(axis).toEqual({ min: -20000, max: -5000, ticks: [-15000, -10000, -5000] });
+	});
+
 	/**
 	 * Law: the axis covers the data with a labelled top. Its top is a tick, so the highest line
 	 * a reader can read across to has a number, and no value peaks above the last number named.

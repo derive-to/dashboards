@@ -141,10 +141,15 @@ function ownEnds(low: number, high: number, count: number): ValueAxis {
 		const ticks = stepped(low, high, ask);
 		if (ticks.length < 2) continue;
 		// Every other tick is tried before and after the top is added: 20K to 60K topped to 80K
-		// and then halved is 40K and 80K, where halved first it was 40K alone.
+		// and then halved is 40K and 80K, where halved first it was 40K alone. Where they are
+		// still too many, the highest of them: the axis's foot is its values' own end, which no
+		// tick has to stand on, and a top below zero cannot be reached by a wider step.
+		const all = toppedOff(ticks, high);
 		const topped = [
-			...[ticks, everyOther(ticks)].map((some) => toppedOff(some, high)),
-			toppedOff(everyOther(toppedOff(ticks, high)), high),
+			all,
+			toppedOff(everyOther(ticks), high),
+			toppedOff(everyOther(all), high),
+			all.slice(-(count + 1)),
 		];
 		const keeps = (some: readonly number[]) => {
 			const top = some.at(-1) ?? high;
