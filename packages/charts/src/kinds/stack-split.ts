@@ -1,6 +1,6 @@
 import { digitsSum, exactText, type Reading, readingOf } from "../data/digits";
 import { most } from "../data/range";
-import { keyOf, pairKey, ranked } from "../data/rows";
+import { keyOf, keyOrder, pairKey, ranked } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Measure, Value } from "../data/types";
 import type { AllWords } from "../data/words";
@@ -38,6 +38,8 @@ export type Bar = StackRow & {
 	cells: readonly Cell[];
 	/** What its values above zero add up to: its stacked bar's length. */
 	length: number;
+	/** How many of its values are above zero: the segments its stack draws, a parting between each two. */
+	segments: number;
 	/**
 	 * Its total, when it has every value (and in a stack none below zero), with its digits added
 	 * exactly when each came as decimal text: else no total is known.
@@ -177,6 +179,7 @@ function barOf(
 		index: row,
 		cells,
 		length,
+		segments: values.filter((v) => v > 0).length,
 		total: complete ? totalOf(data, row, at.drawn) : null,
 		rank,
 		unseen,
@@ -200,6 +203,7 @@ export function splitOf(data: Grid, rule: SplitRule): Split {
 			value: (b) => b.rank,
 			given: rule.sort !== "value",
 			last: (b) => b.other === true,
+			tie: keyOrder,
 		}),
 		folded: folded.flatMap((p) => data.parts[p] ?? []),
 		dropped: dropped.flatMap((p) => data.parts[p] ?? []),

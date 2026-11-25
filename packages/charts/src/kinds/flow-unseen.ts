@@ -3,7 +3,7 @@ import type { Percent } from "../data/format";
 import type { Env, Measure, Unseen as Reason } from "../data/types";
 import type { AllWords } from "../data/words";
 import { firstFew, whySaid } from "../describe";
-import { unseenLine } from "../marks/more";
+import { type UnseenThing, unseenLine, unseenLines } from "../marks/more";
 import type { SceneNode, UnseenRow } from "../scene/types";
 import type { Unseen, Why } from "./flow-data";
 import type { Graph } from "./flow-graph";
@@ -32,25 +32,40 @@ type Naming = { graph: Graph; words: AllWords };
 /** How a link's reason not to be drawn is named in every kind: a missing value is one with none. */
 const WHY: Record<Why, Reason> = { missing: "none", below: "below", zero: "zero" };
 
-/** The line under the plot that names the links and nodes not drawn, by why; nothing when there is no room for it. */
-export function footNodes(at: Naming & { foot: number | undefined; env: Env }): SceneNode[] {
-	const { foot, graph } = at;
-	if (foot === undefined) return [];
-	const links = graph.unseen.map((one) => ({
+/** The links and nodes not drawn, each by why, as the line under the plot names them. */
+function footThings(at: Naming): UnseenThing[] {
+	const links = at.graph.unseen.map((one) => ({
 		key: one.key,
 		label: titleOf(one, at),
 		why: WHY[one.why],
 	}));
-	const nodes = graph.unlinked.map((node) => ({
+	const nodes = at.graph.unlinked.map((node) => ({
 		key: node.key,
 		label: node.label,
 		why: "paths" as const,
 	}));
-	return unseenLine([...links, ...nodes], {
+	return [...links, ...nodes];
+}
+
+/** How many lines the line under the plot takes at a width: two where one name a reason fits only on two (`unseenLines`). */
+export const footLines = (at: Naming & { env: Env }) =>
+	unseenLines(footThings(at), { width: at.env.width, env: at.env, shared: false });
+
+/**
+ * The line under the plot that names the links and nodes not drawn, by why, on as many lines as
+ * the layout gave it room for; nothing when there is no room for it.
+ */
+export function footNodes(
+	at: Naming & { foot: number | undefined; lines: number; env: Env },
+): SceneNode[] {
+	const { foot } = at;
+	if (foot === undefined) return [];
+	return unseenLine(footThings(at), {
 		y: foot,
 		width: at.env.width,
 		env: at.env,
 		shared: false,
+		lines: at.lines,
 	});
 }
 

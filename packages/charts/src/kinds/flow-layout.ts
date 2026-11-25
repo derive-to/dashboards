@@ -11,6 +11,7 @@ import { foldOf } from "./flow-fold";
 import { type Amount, type Graph, type GraphNode, shareIn } from "./flow-graph";
 import { orderOf } from "./flow-order";
 import { type Placed, placeNodes, type Ribbon, ribbonsOf } from "./flow-place";
+import { footLines } from "./flow-unseen";
 
 // Where a flow goes. Its stages are columns, left to right, across the picture less the room
 // the last stage's labels take at its right. Every node is an upright bar, its height its
@@ -78,6 +79,8 @@ export type FlowLayout = {
 	ends: number[];
 	/** The middle of the line under the plot that names the links and nodes not drawn; none when everything given is drawn. */
 	foot: number | undefined;
+	/** How many lines the line under the plot takes: two where it needs them and the plot has room. */
+	lines: number;
 };
 
 /** How many nodes a stage has room for: the gaps between them take no more than half its height. */
@@ -105,13 +108,25 @@ function labelRoom(last: readonly GraphNode[], at: { rule: FlowRule; whole: Amou
 }
 
 /**
+ * The room under the plot for the line naming the links and nodes not drawn: none when there
+ * are none; one line; or two where one name a reason fits only on two and the plot keeps the
+ * least height a plot is drawn at.
+ */
+function footRoom(graph: Graph, at: { rule: FlowRule; env: Env; height: number }): number {
+	if (graph.unseen.length + graph.unlinked.length === 0) return 0;
+	const two = footLines({ graph, words: at.rule.words, env: at.env }) > 1;
+	const room = MORE_ROOM + LINE.tick;
+	return two && at.height - room >= LEAST_PLOT ? room : MORE_ROOM;
+}
+
+/**
  * Where a flow's nodes and ribbons go, and the line under them that names the links not drawn,
  * which takes its room from the plot; nothing when it has no room, or nothing to draw.
  */
 export function layoutOf(graph: Graph, rule: FlowRule, env: Env): FlowLayout | undefined {
 	const content = contentBox(env, rule.header);
-	const lined = graph.unseen.length + graph.unlinked.length > 0;
-	const height = content.height - 2 * INSET - (lined ? MORE_ROOM : 0);
+	const under = footRoom(graph, { rule, env, height: content.height - 2 * INSET });
+	const height = content.height - 2 * INSET - under;
 	const room = mostIn(height);
 	if (graph.stages < 2 || height < LEAST_PLOT || room < 2) return undefined;
 	const fold = foldOf(graph, room, rule.words.holds);
@@ -131,6 +146,7 @@ export function layoutOf(graph: Graph, rule: FlowRule, env: Env): FlowLayout | u
 		ribbons: ribbonsOf(nodes, fold.paths, scale),
 		folded: fold.folded,
 		ends: columns.map((_x, s) => columns[s + 1] ?? env.width),
-		foot: lined ? content.y + content.height - LINE.tick / 2 : undefined,
+		foot: under > 0 ? content.y + content.height - LINE.tick / 2 : undefined,
+		lines: under > MORE_ROOM ? 2 : 1,
 	};
 }

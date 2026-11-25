@@ -3,7 +3,7 @@ import { isolated } from "../text/bidi";
 import { fitOrNone } from "../text/measure";
 import { LINE, MUTED, SPACE, TEXT } from "../theme";
 import { labelWidth, NODE, type Pieces, piecesOf } from "./flow-layout";
-import type { FlowAt } from "./flow-marks";
+import { colorOf, type FlowAt } from "./flow-marks";
 import type { Placed } from "./flow-place";
 
 // The words beside a flow's nodes: each node's name, its value and its share of the whole first
@@ -117,6 +117,19 @@ function labelsOf(at: FlowAt): Label[] {
 
 /** Every node's label, as drawn. */
 export const labelNodes = (at: FlowAt): SceneNode[] => labelsOf(at).map((label) => label.node);
+
+/**
+ * Whether every colour the nodes wear but the chart's own is named on screen: some node that
+ * wears it writes its name, whole or cut. A colour a node brings (an outcome's, Other's grey, a
+ * branch's) means what that node is; with no name to say it, the flow is too small to draw.
+ */
+export function paintsNamed(at: FlowAt): boolean {
+	const named = new Set(labelsOf(at).map((label) => label.key));
+	const worn = Map.groupBy(at.layout.nodes, (node) => colorOf(node, at));
+	return [...worn.entries()].every(
+		([paint, nodes]) => paint === at.own || nodes.some((node) => named.has(node.key)),
+	);
+}
 
 /**
  * The box of each node's label, by key: as wide as its text and a line of it tall (its size and

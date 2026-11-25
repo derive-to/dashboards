@@ -195,7 +195,7 @@ export const swarm: Section = {
 		},
 		{
 			title: "Three thousand accounts, a handful a dot",
-			note: "Too many for one dot each even at the smallest size, so each dot stands for up to the same number of accounts in every row, never further apart than a dot is wide, at the middle of their scores, and the line under the axis says how many. A ring holds fewer: the accounts in trouble lie too far apart to share a dot, so the tail is rings where it lies. Rows take the height their piles need.",
+			note: "Too many for one dot each even at the smallest size, so each dot stands for up to the same number of accounts in every row, never further apart than a dot is wide, at the middle of their scores, and the line under the axis says how many. A ring holds fewer, drawn no larger than a full dot: the accounts in trouble lie too far apart to share a dot, so the tail is rings where it lies. Rows take the height their piles need.",
 			span: 12,
 			height: 260,
 			draw: (env) =>

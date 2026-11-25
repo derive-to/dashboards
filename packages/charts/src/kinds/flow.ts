@@ -10,8 +10,8 @@ import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { type Cleaned, cleaned, type FlowData as Given } from "./flow-data";
 import { type Graph, graphOf } from "./flow-graph";
-import { labelNodes } from "./flow-labels";
-import { layoutOf } from "./flow-layout";
+import { labelNodes, paintsNamed } from "./flow-labels";
+import { type FlowLayout, layoutOf } from "./flow-layout";
 import { barNodes, type FlowAt, nodePaints, ribbonNodes } from "./flow-marks";
 import { footNodes, unseenRows } from "./flow-unseen";
 import { columnsOf, describeFlow, stopsOf } from "./flow-words";
@@ -23,7 +23,8 @@ import { columnsOf, describeFlow, stopsOf } from "./flow-words";
 // start. Beside each node, its name, its value and its share of the whole first stage, as many
 // of those as fit. When a stage has more nodes than its height has room for, its smallest fold
 // into Other, which says how many it holds; with no room for that, or for the ribbons between
-// two stages, the chart is its header and its words, and says it is too small to draw. Given no
+// two stages, or for a name on a colour it would draw (a branch's, an outcome's, Other's), the
+// chart is its header and its words, and says it is too small to draw. Given no
 // links, no value, none above zero, or a measure that does not add up (an average, a rate: what
 // goes each way makes no whole, so no path is summed and no share written), it says why where it
 // would be. A link with no value, or one of zero or below, is not drawn: a line under the plot
@@ -96,10 +97,22 @@ export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scen
 	// and what goes another make no whole, so nothing is summed and no share is written.
 	const adds = measure.additive !== false;
 	const layout = adds ? layoutOf(graph, rule, env) : undefined;
-	// With nothing to draw, or no room, the chart is its header and its words.
-	const shown = layout === undefined ? 0 : graph.nodes.length - layout.folded.length;
+	const at = layout === undefined ? undefined : paintedOf(graph, { layout, rule, options, env });
+	// With nothing to draw, no room, or no room to name a colour it would draw, the chart is its
+	// header and its words.
+	const fits = at !== undefined && paintsNamed(at);
+	const shown = fits ? graph.nodes.length - at.layout.folded.length : 0;
 	const summary = describeFlow({ cleaned: data, graph }, { measure, percent, shown, adds });
-	if (layout === undefined) return bare(env, options, summary, whyBare(data, { adds, ...rule }));
+	if (!fits) return bare(env, options, summary, whyBare(data, { adds, ...rule }));
+	return drawn(graph, { at, options, summary });
+}
+
+/** What a flow laid out is drawn with: its colour, and each node's. */
+function paintedOf(
+	graph: Graph,
+	given: { layout: FlowLayout; rule: FlowAt["rule"]; options: FlowOptions; env: Env },
+): FlowAt {
+	const { layout, options } = given;
 	const own = seriesPaint(options.slot ?? 0);
 	const paints = nodePaints(layout, {
 		own,
@@ -107,8 +120,7 @@ export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scen
 		branches: options.branches === true,
 		toned: graph.nodes.some((node) => node.tone === "good" || node.tone === "bad"),
 	});
-	const at: FlowAt = { layout, rule, whole: graph.whole, own, paints, env };
-	return drawn(graph, { at, options, summary });
+	return { layout, rule: given.rule, whole: graph.whole, own, paints, env: given.env };
 }
 
 /** A flow drawn: its ribbons, bars and labels, the line naming what it does not draw, and what a pointer and a screen reader find. */
@@ -117,7 +129,7 @@ function drawn(graph: Graph, given: { at: FlowAt; options: FlowOptions; summary:
 	const { layout, rule, env } = at;
 	const stops = stopsOf(at);
 	const unseen = unseenRows({ graph, ...rule });
-	const naming = { graph, words: rule.words, foot: layout.foot, env };
+	const naming = { graph, words: rule.words, foot: layout.foot, lines: layout.lines, env };
 	return {
 		width: env.width,
 		height: env.height,

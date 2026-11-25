@@ -97,10 +97,12 @@ export function cellNodes(at: TreemapAt): SceneNode[] {
 /**
  * The line under the plot that names the rows not drawn, by why (`unseenLine`): with no value,
  * below zero, at zero, and too small to draw; the first two said to be left out of the shares
- * written in the cells. Nothing when there are none.
+ * written in the cells; on two lines where the layout gave it room for them. Nothing when there
+ * are none.
  */
 export function footNodes(rows: readonly UnseenThing[], at: TreemapAt): SceneNode[] {
 	const y = at.layout.foot;
 	if (y === undefined) return [];
-	return unseenLine(rows, { y, width: at.env.width, env: at.env, shared: true });
+	const { lines } = at.layout;
+	return unseenLine(rows, { y, width: at.env.width, env: at.env, shared: true, lines });
 }

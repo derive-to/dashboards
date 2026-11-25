@@ -1,7 +1,7 @@
 import { pathRound } from "../scene/markup";
 import type { Box, HoverStop, Scene, SceneNode } from "../scene/types";
 import { INK, MARK, MUTED, SURFACE } from "../theme";
-import { dot, dotReach } from "./dot";
+import { dot, dotReach, ringAround } from "./dot";
 
 // What lights when a pointer finds a stop. A mark of area of its own (a cell, a segment, a node's
 // bar, a ribbon) is ringed, as a dot is: a ring of ink at its edge with the surface beside it,
@@ -124,7 +124,12 @@ export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop):
 			return item.r === undefined
 				? [dot({ ...at, r: DOT, part: "dot", key: item.key })]
 				: [
-						dot({ ...at, r: dotReach(item.r) + HALO, hollow: true, part: "guide" }),
+						dot({
+							...at,
+							r: ringAround(dotReach(item.r) + HALO + MARK.hollow / 2),
+							hollow: true,
+							part: "guide",
+						}),
 						dot({ ...at, r: item.r, part: "dot", key: item.key }),
 					];
 		}),

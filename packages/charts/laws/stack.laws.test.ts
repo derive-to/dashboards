@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { measure, tableMeasure } from "../src/index";
 import { type Drawn, sceneLaws } from "./scene-laws";
-import { paintsOff, unnamedColours } from "./scene-reads";
+import { linesUnderCut, paintsOff, unnamedColours } from "./scene-reads";
 import {
 	apart,
 	chartOf,
@@ -16,6 +16,7 @@ import {
 	foldedWrong,
 	groupedWrong,
 	itemsWrong,
+	largestShareWrong,
 	missingOwed,
 	pastUnnamed,
 	rowsWrong,
@@ -28,9 +29,9 @@ import { outOfOrder, paintedOf, unaccounted } from "./stack-reads";
 
 /**
  * A stack keeps every law of a chart, for any rows and parts (`stack-cases.ts`). Its own laws:
- * stacked, each segment and the parting before it are as long as its value on the one scale
- * every row shares, so a row's segments together are its total's length less the partings; as
- * shares, every bar drawn is the whole width and its segments are in proportion to their
+ * stacked, each segment is as long as its value on the one scale every row shares, the partings
+ * between segments aside, so a part reads the same in every row; as shares, every bar drawn is
+ * the whole width and its segments, the partings taken out first, are in proportion to their
  * shares; side by side, each bar is its value's length from the zero line; a measure that does
  * not add up is never stacked, whatever is asked; a part wears one colour in every row, the one
  * the palette rule owes it; a row's marks keep the parts' order and never overlap; every row and
@@ -53,6 +54,23 @@ const SEVEN_SMALL: Given = {
 	env: { width: 160, height: 100, measure: tableMeasure, locale: "en-US" },
 	header: {},
 	measure: measure("Revenue"),
+	arrange: undefined,
+	sort: undefined,
+};
+
+/** Two rows whose last parts are 90 and 30: they were drawn 4.6 to 1, each after the first two px short. */
+const PARTED: Given = {
+	data: {
+		rows: [{ label: "Growth" }, { label: "Scale" }],
+		parts: [{ label: "Kept" }, { label: "Paused" }, { label: "Left" }],
+		values: [
+			[1500, 400, 90],
+			[1500, 400, 30],
+		],
+	},
+	env: { width: 400, height: 160, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Sessions"),
 	arrange: undefined,
 	sort: undefined,
 };
@@ -108,6 +126,41 @@ const ZERO_BESIDE_THE_REST = {
 	sort: undefined,
 } satisfies Given;
 
+/** Rows by value, two of them tied and given out of their keys' order: ties go by key. */
+const TIED_ROWS = {
+	data: {
+		rows: [{ label: "Setup" }, { label: "Billing" }, { label: "Docs" }],
+		parts: [{ label: "Open" }, { label: "Closed" }],
+		values: [
+			[2, 1],
+			[1, 2],
+			[1, 0],
+		],
+	},
+	env: { width: 400, height: 240, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Tickets"),
+	arrange: undefined,
+	sort: "value",
+} satisfies Given;
+
+/** Two rows, a value of the second part below zero in the first: its shares are of those above zero. */
+const BELOW_IN_A_SHARE: Given = {
+	data: {
+		rows: [{ label: "A" }, { label: "B" }],
+		parts: [{ label: "x" }, { label: "y" }],
+		values: [
+			[5, -3],
+			[2, 4],
+		],
+	},
+	env: { width: 400, height: 200, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Hours"),
+	arrange: undefined,
+	sort: undefined,
+};
+
 describe("a stack", () => {
 	sceneLaws(
 		stackCases.map(
@@ -122,11 +175,37 @@ describe("a stack", () => {
 
 	const asked = (arrange: Given["arrange"]) => apart.map((given): Given => ({ ...given, arrange }));
 
-	it("stacks each segment as long as its value, on one scale every row shares", () => {
+	it("stacks each segment as long as its value, the partings aside, on one scale every row shares", () => {
 		fc.assert(
 			fc.property(asked("stacked"), (given) => {
 				expect(stackedWrong(given)).toEqual([]);
 			}),
+			{ examples: [[PARTED]] },
+		);
+	});
+
+	it("says in its summary what the largest part's share is of, as a pointer says beside each share", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				expect(largestShareWrong(given)).toEqual([]);
+			}),
+			{
+				examples: [
+					[BELOW_IN_A_SHARE],
+					[
+						{
+							...BELOW_IN_A_SHARE,
+							data: {
+								...BELOW_IN_A_SHARE.data,
+								values: [
+									[5, null],
+									[2, 4],
+								],
+							},
+						},
+					],
+				],
+			},
 		);
 	});
 
@@ -135,6 +214,20 @@ describe("a stack", () => {
 			fc.property(asked("share"), (given) => {
 				expect(sharesWrong(given)).toEqual([]);
 			}),
+			{
+				examples: [
+					[{ ...PARTED, arrange: "share" }],
+					// Found by a law on the way: a row of shares whose one value is the least a float
+					// holds, whose width over its value was more than a float holds.
+					[
+						{
+							...PARTED,
+							data: { rows: [{ label: "Tiny" }], parts: [{ label: "Kept" }], values: [[5e-324]] },
+							arrange: "share",
+						},
+					],
+				],
+			},
 		);
 	});
 
@@ -142,6 +235,14 @@ describe("a stack", () => {
 		fc.assert(
 			fc.property(apart, (given) => {
 				expect(groupedWrong(given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes the line naming what it does not draw whole, a count of the rest only after a name", () => {
+		fc.assert(
+			fc.property(stackCases, (given) => {
+				expect(linesUnderCut(chartOf(given))).toEqual([]);
 			}),
 		);
 	});
@@ -187,12 +288,12 @@ describe("a stack", () => {
 		);
 	});
 
-	it("draws its rows in the order asked, the first that fit, and counts the rest in one line", () => {
+	it("draws its rows in the order asked, ties by key, the first that fit, and counts the rest in one line", () => {
 		fc.assert(
 			fc.property(apart, (given) => {
 				expect(rowsWrong(given)).toEqual([]);
 			}),
-			{ examples: [[ZERO_BESIDE_THE_REST]] },
+			{ examples: [[ZERO_BESIDE_THE_REST], [TIED_ROWS]] },
 		);
 	});
 

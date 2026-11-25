@@ -232,3 +232,21 @@ export function unnamedColours(scene: Scene, by: "legend" | "name"): string[] {
 		)
 		.map((mark) => `${String(mark.key)} in ${JSON.stringify(mark.fill)}`);
 }
+
+/**
+ * Every line under a plot that names or counts what a chart did not draw, when it is cut or
+ * counts the rest of a reason after no name ("Below zero: 1 more"): such a line is written
+ * whole, a count of the rest follows a name, and with no room for one name a reason it says one
+ * count that fits, the names in the summary and the reader's table.
+ */
+export function linesUnderCut(scene: Scene): string[] {
+	const foot = scene.plot.y + scene.plot.height - 0.5;
+	return flat(scene.nodes).flatMap((node) =>
+		node.kind === "text" &&
+		node.part === "more" &&
+		node.y > foot &&
+		(node.full !== undefined || /(?:^|[:.] )\d+ more\b/u.test(node.text))
+			? [node.text]
+			: [],
+	);
+}

@@ -90,7 +90,7 @@ export const stack: Section = {
 	cards: [
 		{
 			title: "Stacked, totals at the ends",
-			note: "Each bar is as long as its plan's sessions, cut into what the customer did. The parts keep their order and colour in every bar, named once in the legend; the total sits past each bar's end, as ranked bars write theirs.",
+			note: "Each bar is as long as its plan's sessions, cut into what the customer did, each segment as long as its value on the one scale, the gaps between them aside, so a part compares across plans. The parts keep their order and colour in every bar, named once in the legend; the total sits past each bar's end, as ranked bars write theirs.",
 			span: 7,
 			height: 250,
 			draw: (env) =>

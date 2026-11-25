@@ -69,14 +69,15 @@ function owed(cell: Drawn, rows: readonly Given[], scene: Scene): number | undef
 const outer = (box: Bounds) => (box.right - box.left + PARTING) * (box.bottom - box.top + PARTING);
 
 /**
- * Every cell whose area is not its value's share of the plot among the cells drawn, rows keyed
- * one apiece: by its key, the area drawn and the area owed. A cell with no row to owe it is one.
- * Within a pixel square and a millionth of the plot, for rounding.
+ * Every cell whose area is not its value's share of the plot, rows keyed one apiece: by its key,
+ * the area drawn and the area owed. A share is of the whole, every row above zero, whether or
+ * not each has a cell: what is left out leaves its room as surface, and no cell takes it. A cell
+ * with no row to owe it is one. Within a pixel square and a millionth of the plot, for rounding.
  */
 export function areasOff(scene: Scene, rows: readonly Given[]): string[] {
 	const cells = cellsOf(scene);
 	const values = cells.map((cell) => owed(cell, rows, scene));
-	const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+	const total = rows.reduce((sum, row) => sum + (sized(row) ? (row.value ?? 0) : 0), 0);
 	const plot = scene.plot.width * scene.plot.height;
 	return cells.flatMap((cell, i) => {
 		const value = values[i];
@@ -87,6 +88,48 @@ export function areasOff(scene: Scene, rows: readonly Given[]): string[] {
 			? []
 			: [`${cell.key}: ${String(area)}, owed ${String(want)}`];
 	});
+}
+
+/**
+ * The room a treemap leaves where Other would be laid, last, at the plot's bottom right: from
+ * the cells along the plot's foot to its right edge, and from the cells along its right edge to
+ * its foot, each cell with its half gap given back. None when the cells fill the plot.
+ */
+function roomLeft(scene: Scene, cells: readonly Drawn[]): { width: number; height: number } {
+	const { plot } = scene;
+	const right = plot.x + plot.width;
+	const foot = plot.y + plot.height;
+	const half = PARTING / 2;
+	const along = cells.filter(({ box }) => box.bottom + half >= foot - 0.01);
+	const down = cells.filter(({ box }) => box.right + half >= right - 0.01);
+	return {
+		width: right - Math.max(plot.x, ...along.map(({ box }) => box.right + half)),
+		height: foot - Math.max(plot.y, ...down.map(({ box }) => box.bottom + half)),
+	};
+}
+
+/**
+ * Whether a treemap leaves room in its plot anywhere but the one box Other would take, or leaves
+ * parts out as too small where an Other cell of them, in that box, could be found: parts are
+ * left out only when even together they are too small to find, and every other part's cell is
+ * at its share of the whole, so what is left out leaves its room as surface. A chart of no cells
+ * owes nothing.
+ */
+export function leftWithRoom(scene: Scene, rows: readonly Given[]): string[] {
+	const cells = cellsOf(scene);
+	if (cells.length === 0) return [];
+	const room = roomLeft(scene, cells);
+	const plot = scene.plot.width * scene.plot.height;
+	const covered = cells.reduce((sum, cell) => sum + outer(cell.box), 0);
+	const apart = Math.abs(plot - covered - room.width * room.height) > 1 + plot * 1e-6;
+	const findable = Math.min(room.width, room.height) - PARTING >= FINDABLE_PX + 0.01;
+	const size = `${String(room.width)} by ${String(room.height)}`;
+	return [
+		...(apart ? [`room left apart from the corner's ${size}`] : []),
+		...(smallOf(scene, rows) > 0 && findable
+			? [`parts left out with room for Other: ${size}`]
+			: []),
+	];
 }
 
 /** Every two cells nearer each other than the gap, or overlapping, by their keys. */
@@ -291,8 +334,8 @@ export function footOwed(scene: Scene, rows: readonly Given[]): number {
 }
 
 /**
- * How many lines a scene of cells draws under its plot: none for a chart of no cells, whose
- * muted line says why it has none, or whose rows name its parts.
+ * How many lines a scene of cells draws under its plot (two where its names take two): none for
+ * a chart of no cells, whose muted line says why it has none, or whose rows name its parts.
  */
 export const footLines = (scene: Scene) => (cellsIn(scene) ? of(scene, "more", "text").length : 0);
 

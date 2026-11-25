@@ -82,24 +82,41 @@ export const pairKey = (first: string, second: string) =>
  */
 export const OTHER_KEY = pairKey("other", "");
 
+/** Two texts in a fixed order that does not hang on the reader's locale. */
+export const textOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Two things in the order of their keys (`keyOf`): what breaks a tie, so the same things in any order draw alike. */
+export const keyOrder = (a: Named, b: Named) => textOrder(keyOf(a), keyOf(b));
+
 /**
  * Rows in ranked order: those with a value to rank by first, largest first, then those with
- * none, then those `last` names (Other); ties, and every row when the order is given, keep the
- * order they came in.
+ * none, then those `last` names (Other). Ties are broken by `tie` when it is given (a chart that
+ * draws the same picture whatever order its rows come in breaks them by key); else ties, and
+ * every row when the order is given, keep the order they came in.
  */
 export function ranked<T>(
 	rows: readonly T[],
-	by: { value: (row: T) => number | null; given: boolean; last?: (row: T) => boolean },
+	by: {
+		value: (row: T) => number | null;
+		given: boolean;
+		last?: (row: T) => boolean;
+		tie?: (a: T, b: T) => number;
+	},
 ): T[] {
 	const group = (row: T) => {
 		if (by.last?.(row) === true) return 2;
 		return by.value(row) === null && !by.given ? 1 : 0;
 	};
 	const size = (row: T) => (by.given ? 0 : (by.value(row) ?? 0));
+	const tie = (a: T, b: T) => (by.given || by.tie === undefined ? 0 : by.tie(a, b));
 	return rows
 		.map((row, index) => ({ row, index }))
 		.toSorted(
-			(a, b) => group(a.row) - group(b.row) || size(b.row) - size(a.row) || a.index - b.index,
+			(a, b) =>
+				group(a.row) - group(b.row) ||
+				size(b.row) - size(a.row) ||
+				tie(a.row, b.row) ||
+				a.index - b.index,
 		)
 		.map(({ row }) => row);
 }

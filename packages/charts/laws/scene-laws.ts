@@ -5,6 +5,7 @@ import { ROOMY } from "./arbitraries";
 import {
 	allBounds,
 	type Bounds,
+	flat,
 	numbersIn,
 	overlappingTexts,
 	pastHeader,
@@ -70,6 +71,17 @@ export const outside = (scene: Scene, env: Pick<Env, "width" | "height" | "measu
 /** Every stop that holds two items of one key: two values that would share one column of a table. */
 export const doubled = (scene: Scene) =>
 	stopsOf(scene).filter((stop) => new Set(stop.items.map((i) => i.key)).size < stop.items.length);
+
+/**
+ * The line a chart that draws nothing writes where it would be, when it is cut: it says why in
+ * its whole words, or not at all, and the chart is then its header alone.
+ */
+const cutReason = (scene: Scene) =>
+	pastWords(scene).length > 0
+		? []
+		: flat(scene.nodes).flatMap((node) =>
+				node.kind === "text" && node.part === "more" && node.full !== undefined ? [node.text] : [],
+			);
 
 /** Whether a chart that is its header alone says in its summary that it shows something. */
 const headerAloneShows = (scene: Scene) =>
@@ -157,6 +169,14 @@ function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
 		fc.assert(
 			fc.property(charts, ({ draw }) => {
 				expect(draw().summary).toMatch(/\S.*\.$/su);
+			}),
+		);
+	});
+
+	it("says why it draws nothing in whole words, or is its header alone", () => {
+		fc.assert(
+			fc.property(charts, ({ draw }) => {
+				expect(cutReason(draw())).toEqual([]);
 			}),
 		);
 	});

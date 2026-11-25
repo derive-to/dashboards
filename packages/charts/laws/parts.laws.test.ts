@@ -43,7 +43,7 @@ import {
 } from "./parts-reads";
 import { closed, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
-import { paintsOff, unnamedColours } from "./scene-reads";
+import { linesUnderCut, paintsOff, unnamedColours } from "./scene-reads";
 
 /**
  * A parts chart keeps every law of a chart, for any parts: none, one, more than the palette,
@@ -200,6 +200,19 @@ const LONE_THIN: Given = {
 	sort: undefined,
 };
 
+/** Three parts by value, two of them tied and given out of their keys' order: ties go by key. */
+const TIED: Given = {
+	parts: [
+		{ label: "Setup", value: 3 },
+		{ label: "Billing", value: 3 },
+		{ label: "Docs", value: 1 },
+	],
+	env: boxOf(560, 200),
+	header: {},
+	measure: dollars,
+	sort: "value",
+};
+
 /** The least width a pointer can find a segment in: a band at least this wide is a segment's own. */
 const FINDABLE = 4;
 
@@ -249,6 +262,14 @@ describe("a parts chart", () => {
 		),
 	);
 
+	it("writes the line naming what it does not draw whole, a count of the rest only after a name", () => {
+		fc.assert(
+			fc.property(charts, (given) => {
+				expect(linesUnderCut(chart(given))).toEqual([]);
+			}),
+		);
+	});
+
 	it("draws each segment as long as its share of the bar, the segments and their gaps filling it", () => {
 		fc.assert(
 			fc.property(apart, (given) => {
@@ -259,13 +280,14 @@ describe("a parts chart", () => {
 		);
 	});
 
-	it("keeps its segments in order, each a gap of the surface after the one before", () => {
+	it("keeps its segments in order, ties by key, each a gap of the surface after the one before", () => {
 		fc.assert(
 			fc.property(apart, (given) => {
 				const scene = chart(given);
 				expect(crowded(scene)).toEqual([]);
 				expect(orderDrawn(scene, given)).toEqual(orderOwed(scene, given));
 			}),
+			{ examples: [[TIED]] },
 		);
 	});
 

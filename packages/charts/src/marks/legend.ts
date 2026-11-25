@@ -85,12 +85,13 @@ function swatch(item: LegendItem, x: number, mid: number, repeats: boolean): Sce
 		};
 	if (item.shape === "dot" || item.shape === "ring") {
 		// The dot with its ring fills the swatch's square: the half of its stroke that lies
-		// outside its radius stays inside the swatch, and so inside the picture.
+		// outside its radius stays inside the swatch, and so inside the picture. A ring is drawn
+		// at the same radius, inside a full dot's edge, as on the plot.
 		const hollow = item.shape === "ring";
 		return dot({
 			x: x + SWATCH / 2,
 			y: mid,
-			r: SWATCH / 2 - dotReach(0, hollow),
+			r: SWATCH / 2 - dotReach(0),
 			color: item.color,
 			hollow,
 			part: "legend",

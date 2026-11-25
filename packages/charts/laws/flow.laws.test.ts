@@ -20,10 +20,19 @@ import {
 } from "./flow-cases";
 import { unringed } from "./flow-ground";
 import { crowded, offOneScale, owedOf, unaccounted, unstacked } from "./flow-links";
-import { notAtLeast, openUnsaid, overWhole, unisolated, unnamed } from "./flow-said";
+import {
+	notAtLeast,
+	openUnsaid,
+	outcomesUnsaid,
+	overWhole,
+	unisolated,
+	unnamed,
+	unnamedPaints,
+} from "./flow-said";
 import { sourcesDisagreeing, sourcesOverlapping } from "./flow-sources";
 import { pastHeader, stopsOf, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
+import { linesUnderCut, palette } from "./scene-reads";
 
 /**
  * A flow keeps every law of a chart, for any flow: none, two stages or five, a few nodes a
@@ -38,7 +47,9 @@ import { type Drawn, sceneLaws } from "./scene-laws";
  * a path's share of its source is of the node it leaves, as a node's is, so the two agree; a
  * label's numbers are set apart from its name, whatever script the name is in; every word over a
  * ribbon is set on a ring of the surface, in a paint that reads there, so it reads wherever
- * ribbons cross under it; and the picture is the same whatever order the links are given in.
+ * ribbons cross under it; every colour it draws but its own is named on some bar that wears it,
+ * or it is too small to draw; a node that wears an outcome's colour says which outcome beside
+ * its name; and the picture is the same whatever order the links are given in.
  */
 type Given = {
 	flow: FlowData<Value>;
@@ -67,6 +78,46 @@ const reordered = flows.chain((given) =>
 		})
 		.map((links) => ({ given, again: { ...given, flow: { ...given.flow, links } } })),
 );
+
+/** A flow by branch in a picture 160 by 100: its branches' nodes had no room for their names. */
+const BRANCHED_SMALL: Given = {
+	flow: {
+		links: [
+			{ from: "Start", to: "Starter", value: 50 },
+			{ from: "Start", to: "Growth", value: 30 },
+			{ from: "Start", to: "Scale", value: 20 },
+			{ from: "Starter", to: "Monthly", value: 30 },
+			{ from: "Starter", to: "Annual", value: 20 },
+			{ from: "Growth", to: "Monthly", value: 10 },
+			{ from: "Growth", to: "Annual", value: 20 },
+			{ from: "Scale", to: "Annual", value: 20 },
+		],
+	},
+	env: { width: 160, height: 100, measure: tableMeasure, locale: "en-US" },
+	look: { header: {}, measure: measure("Accounts"), slot: 0, branches: true },
+};
+
+/** A flow with a path of every kind it does not draw, and a node no path has: four reasons to name. */
+const HOSTILE: Given = {
+	flow: {
+		links: [
+			{ from: "started", to: "kept", value: 1300 },
+			{ from: "started", to: "left", value: 2700 },
+			{ from: "kept", to: "discount", value: null },
+			{ from: "kept", to: "pause", value: 400 },
+			{ from: "kept", to: "refund", value: -50 },
+			{ from: "kept", to: "zero", value: 0 },
+		],
+		nodes: [
+			{ key: "started", label: "Started cancel" },
+			{ key: "kept", label: "Kept", tone: "good" },
+			{ key: "left", label: "Left", tone: "bad" },
+			{ key: "escalated", label: "Escalated" },
+		],
+	},
+	env: { width: 400, height: 240, measure: tableMeasure, locale: "en-US" },
+	look: { header: {}, measure: measure("Sessions"), slot: 0, branches: false },
+};
 
 describe("a flow", () => {
 	sceneLaws(
@@ -245,6 +296,37 @@ describe("a flow", () => {
 					);
 				},
 			),
+		);
+	});
+
+	it("names every colour it draws but its own on some bar that wears it, or is too small to draw", () => {
+		fc.assert(
+			fc.property(flows, (given) => {
+				expect(unnamedPaints(chart(given), palette(given.look.slot))).toEqual([]);
+			}),
+			{ examples: [[BRANCHED_SMALL]] },
+		);
+	});
+
+	it("says beside every node that wears an outcome's colour which outcome, so its colour is not the only cue", () => {
+		fc.assert(
+			fc.property(roomy, (given) => {
+				expect(outcomesUnsaid(chart(given))).toEqual([]);
+			}),
+		);
+	});
+
+	it("writes the line naming what it does not draw whole, a count of the rest only after a name", () => {
+		fc.assert(
+			fc.property(flows, (given) => {
+				expect(linesUnderCut(chart(given))).toEqual([]);
+			}),
+			{
+				examples: [
+					[{ ...HOSTILE, env: { ...HOSTILE.env, width: 400, height: 240 } }],
+					[{ ...HOSTILE, env: { ...HOSTILE.env, width: 375, height: 300 } }],
+				],
+			},
 		);
 	});
 

@@ -3,7 +3,7 @@ import { type Percent, topAsWritten } from "../data/format";
 import { keyOf, rankable } from "../data/rows";
 import { type Share, shareAside, shareOf, sharesOfParts } from "../data/shares";
 import type { Measure } from "../data/types";
-import type { AllWords } from "../data/words";
+import { type AllWords, ENGLISH } from "../data/words";
 import { counted, firstFew, summary, whySaid } from "../describe";
 import { OTHER } from "../scene/paint";
 import type { HoverItem, HoverStop, SceneNode } from "../scene/types";
@@ -166,6 +166,17 @@ function partsOf(split: Split, at: Wording) {
 	});
 }
 
+/**
+ * What a stack's shares are of, by why each value not in them is not, as a pointer says it
+ * beside each share (`shareAside`): of all, of those with a value, or of those above zero.
+ */
+function ofSaid(split: Split): (percent: string) => string {
+	const whys = split.bars.flatMap((bar) => [...bar.unseen, ...bar.below]).map((u) => u.why);
+	const of = sharesOfParts(whys);
+	// The summary is English, whatever words the picture is drawn with.
+	return of === "all" ? (percent) => `${percent} of all` : shareAside(of, ENGLISH);
+}
+
 /** The largest part over all rows and every part's share of them, for a measure that adds up. */
 function splitSaid(split: Split, at: Wording): (string | undefined)[] {
 	const parts = partsOf(split, at);
@@ -175,7 +186,9 @@ function splitSaid(split: Split, at: Wording): (string | undefined)[] {
 		at.measure.text,
 	);
 	return [
-		top === undefined ? undefined : `Largest part: ${top.column.label}, ${top.share} of all`,
+		top === undefined
+			? undefined
+			: `Largest part: ${top.column.label}, ${ofSaid(split)(top.share)}`,
 		parts.length === 0
 			? undefined
 			: `Parts: ${parts.map((p) => `${p.column.label}, ${p.share}`).join("; ")}`,

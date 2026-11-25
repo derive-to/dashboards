@@ -1,6 +1,6 @@
 import { digitsOf, drawable, writtenOf } from "../data/clean";
 import { said } from "../data/format";
-import { byKey, isOther, keyOf, type Named, ranked, refuseTwins } from "../data/rows";
+import { byKey, isOther, keyOf, keyOrder, type Named, ranked, refuseTwins } from "../data/rows";
 import { type Share, type SharesOf, shareOf, sharesOfParts } from "../data/shares";
 import { tailSums } from "../data/sum";
 import type { Measure, Toned, Unseen, Value, ValueIn } from "../data/types";
@@ -39,7 +39,7 @@ export type Parted = {
 	rows: readonly Row[];
 	/** A part's share of the whole, or of several added up (`readingOf`). */
 	share: Share;
-	/** The rows above zero that are not Other, largest first; ties keep the order given. */
+	/** The rows above zero that are not Other, largest first; ties by key, so their order draws alike. */
 	parts: readonly Part[];
 	/** The rows above zero that are the host's own Other, in the order given: only Other holds them. */
 	hosted: readonly Part[];
@@ -98,7 +98,7 @@ export function partedOf(rows: readonly Row[], other: string): Parted {
 			return part === null ? [] : [{ ...row, share: part }];
 		});
 	const own = above.filter((row) => !isOther(row, other));
-	const parts = shared(ranked(own, { value: (row) => row.value, given: false }));
+	const parts = shared(ranked(own, { value: (row) => row.value, given: false, tie: keyOrder }));
 	const hosted = shared(above.filter((row) => isOther(row, other)));
 	return {
 		rows,
@@ -116,24 +116,29 @@ export function partedOf(rows: readonly Row[], other: string): Parted {
 export const undrawable = (data: Parted): TreemapRow[] =>
 	data.rows.filter((row) => row.value === null || row.value <= 0);
 
-/** Why a row has no cell of its own and is not in Other: none for one that has a cell or is in Other. */
-function whyNot(row: TreemapRow, small: boolean): Unseen | undefined {
+/** Why a row has no area to draw: none for one above zero. */
+function whyNot(row: TreemapRow): Unseen | undefined {
 	if (row.value === null) return "none";
 	if (row.value < 0) return "below";
-	if (row.value === 0) return "zero";
-	return small ? "small" : undefined;
+	return row.value === 0 ? "zero" : undefined;
 }
 
 /**
- * The rows a line under the plot names, in the order given, each with why: those with no area
- * to draw (no value, below zero, at zero), and the parts left out as too small to find.
+ * The rows a line under the plot names, each with why: those with no area to draw (no value,
+ * below zero, at zero) in the order given, then the parts left out as too small to find, in the
+ * order they are laid (largest first, ties by key), so the same parts in any order name alike.
  */
 export function notDrawn(data: Parted, small: readonly Part[]): UnseenThing[] {
-	const left = new Set(small.map((part) => part.at));
-	return data.rows.flatMap((row, at) => {
-		const why = whyNot(row, left.has(at));
+	const none = data.rows.flatMap((row) => {
+		const why = whyNot(row);
 		return why === undefined ? [] : [{ key: keyOf(row), label: row.label, why }];
 	});
+	const left = small.map((part) => ({
+		key: keyOf(part),
+		label: part.label,
+		why: "small" as const,
+	}));
+	return [...none, ...left];
 }
 
 /** What the shares the cells write are of: every part, those with a value, or those above zero. */

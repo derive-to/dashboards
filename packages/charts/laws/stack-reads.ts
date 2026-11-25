@@ -84,28 +84,45 @@ function segmentsIn(scene: Scene, rowKey: string, columns: readonly Owed[]) {
 		.toSorted((a, b) => a.bar.x - b.bar.x);
 }
 
+/** A drawn row's segments and the values they owe: its share of the row's values above zero, as shares. */
+function rowScaled(
+	scene: Scene,
+	row: { key: string; i: number },
+	at: { given: Given; shares: boolean },
+) {
+	const columns = owedColumns(scene, at.given);
+	const values = columns.map((c) => owedValue(at.given, row.i, c));
+	const whole = at.shares
+		? values.reduce<number>((sum, v) => sum + (v !== null && v > 0 ? v : 0), 0)
+		: 1;
+	const data: Datum[] = values.flatMap((value, c) =>
+		value !== null && value > 0
+			? [{ key: pairKey(columns[c]?.key ?? "", row.key), value: value / whole }]
+			: [],
+	);
+	const marks: Placed[] = segmentsIn(scene, row.key, columns).map(({ bar }) => ({
+		key: bar.key,
+		at: bar.width,
+	}));
+	return { marks, data };
+}
+
 /**
- * Every stacked segment off its value, on one scale from zero shared by every row: a segment
- * and the parting before it (none before a row's first) are as long as its value, a segment
- * thinner than a parting and its least only standing for a small value. As shares, the value is
- * the part's share of what its row's values above zero add up to.
+ * Every stacked segment off its value: each segment's own length, the partings between them
+ * aside, is in proportion to its value, so a part reads the same in any row and beside any
+ * other; a segment at its least only stands for a small value. Stacked, on one scale from zero
+ * shared by every row. As shares, each row's segments are in proportion to their shares of its
+ * values above zero, its partings taken out of the whole width first, as a parts bar's are.
  */
 export function stackedOff(scene: Scene, given: Given, shares: boolean): string[] {
-	const columns = owedColumns(scene, given);
-	const marks: Placed[] = [];
-	const data: Datum[] = [];
-	for (const row of drawnRows(scene, given)) {
-		const values = columns.map((c) => owedValue(given, row.i, c));
-		const whole = shares
-			? values.reduce<number>((sum, v) => sum + (v !== null && v > 0 ? v : 0), 0)
-			: 1;
-		for (const [c, value] of values.entries())
-			if (value !== null && value > 0)
-				data.push({ key: pairKey(columns[c]?.key ?? "", row.key), value: value / whole });
-		for (const [n, { bar }] of segmentsIn(scene, row.key, columns).entries())
-			marks.push({ key: bar.key, at: bar.width + (n === 0 ? 0 : PARTING) });
-	}
-	return offScale(marks, data, { zero: 0, least: PARTING + LEAST });
+	const rows = drawnRows(scene, given).map((row) => rowScaled(scene, row, { given, shares }));
+	const rule = { zero: 0, least: LEAST };
+	if (shares) return rows.flatMap(({ marks, data }) => offScale(marks, data, rule));
+	return offScale(
+		rows.flatMap((row) => row.marks),
+		rows.flatMap((row) => row.data),
+		rule,
+	);
 }
 
 /** Every row of shares whose bar does not run the plot's whole width, by its key. */
@@ -207,7 +224,13 @@ export function unaccounted(scene: Scene, given: Given): string[] {
 	];
 }
 
-/** The rows' keys in the order owed: as given, or by what their values above zero add up to, largest first; Other last. */
+/** Two keys in a fixed order that does not hang on the reader's locale. */
+const keyOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The rows' keys in the order owed: as given, or by what their values above zero add up to,
+ * largest first, ties by key; Other last.
+ */
 export function rowsOwed(scene: Scene, given: Given): string[] {
 	const columns = owedColumns(scene, given);
 	const rows = given.data.rows.map((row, i) => {
@@ -225,7 +248,9 @@ export function rowsOwed(scene: Scene, given: Given): string[] {
 		.map((r, i) => ({ r, i }))
 		.toSorted(
 			(a, b) =>
-				group(a.r) - group(b.r) || (byValue ? (b.r.size ?? 0) - (a.r.size ?? 0) : 0) || a.i - b.i,
+				group(a.r) - group(b.r) ||
+				(byValue ? (b.r.size ?? 0) - (a.r.size ?? 0) || keyOrder(a.r.key, b.r.key) : 0) ||
+				a.i - b.i,
 		)
 		.map(({ r }) => r.key);
 }

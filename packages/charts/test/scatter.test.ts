@@ -22,8 +22,14 @@ const plain = { x: seats, y: revenue };
 const bySize = { ...plain, size: tickets };
 
 /** Each dot's radius by its point's label. */
+/** Each dot's radius by its key, as far as its colour reaches: a ring is drawn inside a full dot's edge. */
 const radii = (scene: Scene) =>
-	Object.fromEntries(of(scene, "dot", "circle").map((d) => [d.key ?? "", d.r]));
+	Object.fromEntries(
+		of(scene, "dot", "circle").map((d) => [
+			d.key ?? "",
+			d.fill === "--dd-surface" ? d.r + (d.strokeWidth ?? 0) / 2 : d.r - (d.strokeWidth ?? 0) / 2,
+		]),
+	);
 
 /** How many sizes the dots are drawn at. */
 const widths = (scene: Scene) => new Set(of(scene, "dot", "circle").map((d) => d.r)).size;

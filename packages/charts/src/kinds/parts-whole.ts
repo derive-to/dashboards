@@ -1,7 +1,7 @@
 import { digitsSum, exactText, type Reading, readingOf } from "../data/digits";
 import { foldedOf } from "../data/fold";
 import type { Percent } from "../data/format";
-import { isOther, keyOf, OTHER_KEY, ranked } from "../data/rows";
+import { isOther, keyOf, keyOrder, OTHER_KEY, ranked } from "../data/rows";
 import { type Share, shareOf } from "../data/shares";
 import { addUp } from "../data/sum";
 import type { Measure, Value } from "../data/types";
@@ -45,7 +45,9 @@ function partsFolded(
 	own: readonly Valued[],
 	at: Fold & { share: Share; others: number },
 ): Set<PartRow> {
-	const bySize = own.toSorted((a, b) => b.value - a.value).map((v) => v.part);
+	const bySize = own
+		.toSorted((a, b) => b.value - a.value || keyOrder(a.part, b.part))
+		.map((v) => v.part);
 	const thin = own
 		.filter((v) => {
 			const share = at.share(v);
@@ -142,7 +144,7 @@ export function wholeOf(
 	const fold = partsFolded(own, { ...at, share, others: given.length });
 	const kept = ranked(
 		own.filter((v) => !fold.has(v.part)),
-		{ value: (v) => v.value, given: at.sort !== "value" },
+		{ value: (v) => v.value, given: at.sort !== "value", tie: (a, b) => keyOrder(a.part, b.part) },
 	);
 	// A host's Others past the first fold into it, as the smallest parts do.
 	const folded = valued.filter((v) => fold.has(v.part) || given.indexOf(v) > 0);

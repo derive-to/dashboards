@@ -7,7 +7,7 @@ import { MARK, OTHER, paintAt, paintsOf, roundedEnd } from "../theme";
 import { rowName, rowValue } from "./row-chart";
 import type { StackArrange } from "./stack-data";
 import type { StackLayout } from "./stack-layout";
-import { type Placed, placesOf } from "./stack-places";
+import { barEnd, type Placed, placesOf } from "./stack-places";
 import type { Bar, Column, Split } from "./stack-split";
 
 // A stack's rows: each row's name, its segments in their parts' colours parted by a gap of the
@@ -78,7 +78,7 @@ function totalNodes(bar: Bar, slot: number, at: StackAt): SceneNode[] {
 	if (layout.write === undefined || bar.total === null) return [];
 	return rowValue(layout.write(bar.total), {
 		left: layout.x(0),
-		right: layout.x(bar.length),
+		right: barEnd(bar, layout),
 		toRight: true,
 		y: layout.frame.middle(slot),
 		frame: layout.frame,

@@ -8,7 +8,7 @@ import type { Cleaned } from "./flow-data";
 import { type Amount, amountOf, type Graph, type GraphNode, shareIn } from "./flow-graph";
 import { labelBoxes } from "./flow-labels";
 import { NODE } from "./flow-layout";
-import { colorOf, type FlowAt, ribbonOutline } from "./flow-marks";
+import { colorOf, type FlowAt, ribbonOutline, toneOf } from "./flow-marks";
 import type { Placed, Ribbon } from "./flow-place";
 import { unseenSaid } from "./flow-unseen";
 
@@ -106,6 +106,17 @@ const boxesOf = (label: Box | undefined) => (label === undefined ? {} : { boxes:
 const appliesOf = (items: readonly HoverItem[]) => items.map((item) => item.key);
 
 /**
+ * The outcome a node wears the colour of, said beside its name: its own ("worse outcome"), or,
+ * for a node that wears it as all its sources do, theirs ("after a worse outcome"). Green and red
+ * differ by hue alone to many readers; this says which. None for a node of no outcome's colour.
+ */
+function outcomeNote(node: Placed, at: FlowAt): { note?: string } {
+	const tone = toneOf(node, at);
+	if (tone === undefined) return {};
+	return { note: at.rule.words.outcome(tone, node.tone === undefined) };
+}
+
+/**
  * What a pointer finds on a node: its value, its share of the first stage, and of where it came
  * from. It is found on its painted bar and on its label's own box, and its bar lights; the room
  * around a label is the ribbons'.
@@ -128,6 +139,7 @@ function nodeStop(node: Placed, at: NodeAt): HoverStop {
 		key: node.key,
 		...middle,
 		title: node.label,
+		...outcomeNote(node, at),
 		band: barOf(node),
 		mark: barOf(node),
 		...boxesOf(at.labels.get(node.key)),

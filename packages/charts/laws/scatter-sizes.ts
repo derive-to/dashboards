@@ -20,6 +20,13 @@ const hollow = (d: Dot) => d.fill === SURFACE;
  */
 const PLAIN = 4;
 
+/** The ring of the surface a filled dot wears, as the laws state it: its colour ends half of it inside its radius. */
+const SURFACE_RING = 1.5;
+
+/** Where a dot's colour ends: a filled one's inside its surface ring, a hollow one's at the outside of its stroke. */
+const colourEdge = (d: Dot) =>
+	hollow(d) ? d.r + (d.strokeWidth ?? 0) / 2 : d.r - SURFACE_RING / 2;
+
 /** The least radius of a sized dot, as the laws state it: a dot of any size above it is in proportion. */
 const SMALLEST = 3;
 
@@ -88,7 +95,8 @@ const belowSaid = (summary: string) => /Drawn hollow, [^:]* below zero: /u.test(
 /**
  * What breaks the rule of a size that cannot be drawn, read from the points given: where the
  * summary says the dots are sized, each point that can be plotted and has no size, or one below
- * zero, is a hollow dot of its key at the plain dot's radius (`PLAIN`), no point with a size is,
+ * zero, is a hollow dot of its key at the plain dot's radius (`PLAIN`: its ring ends where a plain
+ * filled dot's colour does), no point with a size is,
  * the summary counts those with none apart from any with no value, and says it of those below
  * zero; where it does not, no dot is hollow and none is said. Each key whose dots break it, and
  * what the summary says when it is not what is owed.
@@ -106,7 +114,8 @@ export function sizelessHollow(scene: Scene, points: readonly ScatterPoint<Value
 	const keys = new Set([...due.keys(), ...drawn.keys()]);
 	const wrong = [...keys].flatMap((key) => {
 		const rings = drawn.get(key) ?? [];
-		const wide = rings.every((d) => Math.abs(d.r - PLAIN) < 1e-9);
+		// A ring at the plain radius ends where a plain filled dot's colour does.
+		const wide = rings.every((d) => Math.abs(colourEdge(d) - (PLAIN - SURFACE_RING / 2)) < 1e-9);
 		return rings.length === (due.get(key) ?? []).length && wide ? [] : [key];
 	});
 	const owing = [...due.values()].flat();

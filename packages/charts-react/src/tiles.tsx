@@ -77,6 +77,7 @@ export const chartWords = (messages: Messages): Words => ({
 	// in the dashboards' own words, the first few by name and the rest counted.
 	notShown: (named, more) =>
 		messages.notDrawn([...named, ...(more > 0 ? [messages.moreRows(more)] : [])]),
+	notDrawn: ENGLISH.notDrawn,
 	funnel: messages.chartFunnel ?? ENGLISH.funnel,
 	waterfall: ENGLISH.waterfall,
 	histogram: ENGLISH.histogram,
@@ -108,6 +109,7 @@ export const chartWords = (messages: Messages): Words => ({
 	unvalued: ENGLISH.unvalued,
 	noPaths: ENGLISH.noPaths,
 	pathless: ENGLISH.pathless,
+	outcome: ENGLISH.outcome,
 	dotArea: ENGLISH.dotArea,
 	noSize: ENGLISH.noSize,
 	ringNoSize: ENGLISH.ringNoSize,

@@ -159,7 +159,7 @@ export const treemap: Section = {
 		},
 		{
 			title: "Too small to draw is named, not folded",
-			note: "Two channels brought five trials between them: too few for a cell a pointer could find, even together. Other does not take a larger channel to make room for them. They are left out, the line under the plot names them, and the summary gives their sum.",
+			note: "Two channels brought five trials between them: too few for a cell a pointer could find, even together. Other does not take a larger channel to make room for them. They are left out, their room is left as surface so every cell keeps its share of the whole, the line under the plot names them, and the summary gives their sum.",
 			span: 5,
 			height: 280,
 			draw: (env) =>

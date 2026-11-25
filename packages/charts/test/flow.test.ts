@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type ChartInputError, type FlowData, flowChart, measure, pairKey } from "../src/index";
+import {
+	type ChartInputError,
+	ENGLISH,
+	type FlowData,
+	flowChart,
+	measure,
+	pairKey,
+	type Scene,
+} from "../src/index";
 import { apart, env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a flow that a law over all data cannot say: the summary's words,
@@ -36,6 +44,12 @@ const LISTED: FlowData = {
 		{ key: "pause", label: "Pause" },
 		{ key: "plan", label: "Changed plan" },
 	],
+};
+
+/** A host's words for the outcome a node wears the colour of: its tone, and "nach" after one. */
+const TONE_WORDS = {
+	...ENGLISH,
+	outcome: (tone: string, after: boolean) => `${after ? "nach " : ""}${tone}`,
 };
 
 /** Fourteen sources into one end: more than a short stage has room for. */
@@ -258,6 +272,22 @@ describe("a flow", () => {
 	])("paints the nodes %s", (_name, branches, paints) => {
 		const drawn = flowChart(CANCELS, { measure: sessions, branches }, env);
 		expect(of(drawn, "bar", "rect").map((bar) => bar.fill)).toEqual(paints);
+	});
+
+	it("says beside each node in an outcome's colour which outcome, its own or the one it came after, in words a host may give", () => {
+		const notes = (drawn: Scene) => stopsOf(drawn).map((stop) => [stop.title, stop.note]);
+		expect(notes(scene).slice(0, 5)).toEqual([
+			["Started cancel", undefined],
+			["Kept", "better outcome"],
+			["Left", "worse outcome"],
+			["Discount", "after a better outcome"],
+			["Pause", "after a better outcome"],
+		]);
+		const told = flowChart(CANCELS, { measure: sessions }, { ...env, words: TONE_WORDS });
+		expect(notes(told).slice(2, 4)).toEqual([
+			["Left", "bad"],
+			["Discount", "nach good"],
+		]);
 	});
 
 	it("gives each node of the second stage its own palette colour by branch, and a node where branches meet the chart's own", () => {

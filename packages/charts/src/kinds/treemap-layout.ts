@@ -3,12 +3,12 @@ import { keyOf, OTHER_KEY } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Env, Header, Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { contentBox } from "../layout/frame";
-import { MORE_ROOM } from "../marks/more";
+import { contentBox, roomy } from "../layout/frame";
+import { MORE_ROOM, unseenLines } from "../marks/more";
 import type { Box } from "../scene/types";
 import { isolated } from "../text/bidi";
 import { LINE, MARK } from "../theme";
-import { type Part, type Parted, textOf, undrawable } from "./treemap-data";
+import { notDrawn, type Part, type Parted, textOf, undrawable } from "./treemap-data";
 import { squarify } from "./treemap-squarify";
 
 // Where a treemap's cells go. The parts are laid out largest first by the squarified layout, in
@@ -19,8 +19,9 @@ import { squarify } from "./treemap-squarify";
 // is never a cell of its own: it is the Other cell, under its own name, and holds whatever is
 // folded. Parts too small to find even together are not folded: Other would have to take a part
 // with room of its own to be found, and hide it. They are left out (a host's Other too small to
-// find with them), and the parts with room keep their cells. Under the cells, a line names the
-// rows that are not drawn, when there are any.
+// find with them), the parts with room keep their cells, and the room Other would have taken is
+// left as surface, so every cell is still its share of the whole. Under the cells, a line names
+// the rows that are not drawn, when there are any.
 
 /** The surface between two cells: the parting of a whole's fills. */
 const GAP = MARK.parting;
@@ -62,8 +63,10 @@ export type TreemapLayout = {
 	folded: readonly Part[];
 	/** What is left out as too small to find even together: the host's own Others, then parts, largest first. */
 	small: readonly Part[];
-	/** The middle of the line under the plot that names the rows not drawn; none when there are none. */
+	/** The middle of the (last) line under the plot that names the rows not drawn; none when there are none. */
 	foot: number | undefined;
+	/** How many lines that takes: two where one name a reason fits only on two and the plot has room for them. */
+	lines: number;
 	/** Whether any row has an area to draw. */
 	drawn: boolean;
 };
@@ -123,13 +126,12 @@ const findable = (laid: Laid, kept: number, plot: Box) =>
 
 /**
  * Whether the first `kept` parts can stand with the rest left out: each is large enough to find
- * beside the rest at their true shares, so it is the rest that are too small and not the plot
- * that is too full, and each is large enough still when laid without them.
+ * beside the rest laid as Other, at their true shares of the whole, as they are drawn.
  */
 function standsAlone(laid: Laid, kept: number, plot: Box): boolean {
-	const own = laid.parts.slice(0, kept).map((part) => part.share);
-	const beside = squarify(weightsOf(laid, kept), plot).slice(0, kept);
-	return beside.every((box) => large(box)) && squarify(own, plot).every((box) => large(box));
+	return squarify(weightsOf(laid, kept), plot)
+		.slice(0, kept)
+		.every((box) => large(box));
 }
 
 /**
@@ -172,17 +174,24 @@ function aloneCount(laid: Laid, folded: number, plot: Box): number {
 	return low;
 }
 
+/** Whether the rest past the first `kept` parts, laid as Other beside them, is large enough to find. */
+function otherFound(laid: Laid, kept: number, plot: Box): boolean {
+	const box = squarify(weightsOf(laid, kept), plot)[kept];
+	return box !== undefined && large(box);
+}
+
 /**
  * Which parts have cells. Every part, when each can be found, and Other the host's own Others
- * when it gave any. Else as few folded into Other as leave every cell large enough, unless more
- * parts can keep cells of their own with the rest left out: then the rest are too small to find
- * even together, and Other could be found only by taking a part that has room.
+ * when it gave any. Else as few folded into Other as leave every cell large enough; and more
+ * parts keep cells of their own where they can be found beside the rest. The rest fold into
+ * Other when it can be found too; they are left out only when even together they are too small
+ * to find, as Other could then be found only by taking a part that has room.
  */
 function planOf(laid: Laid, plot: Box): Plan {
 	const folded = keptCount(laid, plot);
 	if (folded >= laid.parts.length) return { kept: folded, other: laid.hosted.length > 0 };
 	const alone = aloneCount(laid, folded, plot);
-	return alone > folded ? { kept: alone, other: false } : { kept: folded, other: true };
+	return { kept: alone, other: alone === folded || otherFound(laid, alone, plot) };
 }
 
 /** A part's own cell, in its box. */
@@ -222,13 +231,14 @@ function otherCell(rest: readonly Part[], at: { box: Box; laid: Laid; rule: Tree
 	};
 }
 
-/** The cells of the parts kept, and of Other holding the rest when they are folded, each in its box. */
+/**
+ * The cells of the parts kept, and of Other holding the rest when they are folded, each in its
+ * box. The rest are laid as Other is whether or not it is drawn, so every cell is its share of
+ * the whole: what is left out leaves its room as surface.
+ */
 function cellsOf(laid: Laid, plan: Plan, at: { plot: Box; rule: TreemapRule }): Cell[] {
 	const { kept } = plan;
-	const weights = plan.other
-		? weightsOf(laid, kept)
-		: laid.parts.slice(0, kept).map((part) => part.share);
-	const boxes = squarify(weights, at.plot);
+	const boxes = squarify(weightsOf(laid, kept), at.plot);
 	const own = laid.parts
 		.slice(0, kept)
 		.map((part, i) => ownCell(part, { box: boxes[i] ?? at.plot, measure: at.rule.measure }));
@@ -237,34 +247,52 @@ function cellsOf(laid: Laid, plan: Plan, at: { plot: Box; rule: TreemapRule }): 
 	return [...own, otherCell(rest, { box: boxes[kept] ?? at.plot, laid, rule: at.rule })];
 }
 
-/** The plot with room under it for the line that names what is not drawn, when there is one. */
-const plotOf = (content: Box, foot: boolean): Box =>
-	foot ? { ...content, height: Math.max(0, content.height - MORE_ROOM) } : content;
+/** The plot with room under it for the lines that name what is not drawn. */
+const plotOf = (content: Box, room: number): Box => ({
+	...content,
+	height: Math.max(0, content.height - room),
+});
+
+/** The parts a plan leaves out as too small to find: what has no cell of its own when Other is not drawn. */
+const smallOf = (data: Parted, plan: Plan) => (plan.other ? [] : restOf(data, plan.kept));
+
+/**
+ * The room the line naming what is not drawn takes under the plot: one line; or two, where one
+ * name a reason fits only on two (`unseenLines`) and the plot keeps the room to draw with them.
+ */
+function footRoom(data: Parted, at: { content: Box; plan: Plan; env: Env }): number {
+	const things = notDrawn(data, smallOf(data, at.plan));
+	const two = unseenLines(things, { width: at.env.width, env: at.env, shared: true }) > 1;
+	const room = MORE_ROOM + LINE.tick;
+	return two && roomy(plotOf(at.content, room)) ? room : MORE_ROOM;
+}
 
 /**
  * Where the cells go, which parts are folded into Other or left out, and where the line under
- * them goes. The line takes room from the plot, and whether parts are left out as too small
- * depends on the plot: a plan that leaves some out with no line to name them is laid again in
- * the plot with the line's room taken.
+ * them goes. The line takes room from the plot, a second line too where it needs one, and
+ * whether parts are left out as too small depends on the plot: a plan that leaves some out
+ * with no line to name them, or whose names take a second line, is laid again in the plot with
+ * the line's room taken.
  */
 export function layoutOf(data: Parted, rule: TreemapRule, env: Env): TreemapLayout {
 	const content = contentBox(env, rule.header);
 	const { parts, hosted } = data;
 	const undrawn = undrawable(data).length > 0;
-	const first = planOf(data, plotOf(content, undrawn));
-	const leaves = (plan: Plan) => !plan.other && restOf(data, plan.kept).length > 0;
-	const lined = undrawn || leaves(first);
-	const plot = plotOf(content, lined);
-	const plan = lined === undrawn ? first : planOf(data, plot);
-	const named = undrawn || leaves(plan);
+	const first = planOf(data, plotOf(content, undrawn ? MORE_ROOM : 0));
+	const lined = undrawn || smallOf(data, first).length > 0;
+	const room = lined ? footRoom(data, { content, plan: first, env }) : 0;
+	const plot = plotOf(content, room);
+	const plan = room === (undrawn ? MORE_ROOM : 0) ? first : planOf(data, plot);
+	const named = undrawn || smallOf(data, plan).length > 0;
 	const rest = restOf(data, plan.kept);
 	return {
 		plot,
 		cells: cellsOf(data, plan, { plot, rule }),
 		kept: parts.slice(0, plan.kept),
 		folded: plan.other ? rest : [],
-		small: plan.other ? [] : rest,
-		foot: named ? plot.y + plot.height + MORE_ROOM - LINE.tick / 2 : undefined,
+		small: smallOf(data, plan),
+		foot: named ? plot.y + plot.height + Math.max(room, MORE_ROOM) - LINE.tick / 2 : undefined,
+		lines: room > MORE_ROOM ? 2 : 1,
 		drawn: parts.length + hosted.length > 0,
 	};
 }

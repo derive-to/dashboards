@@ -1,10 +1,10 @@
 import { exactText, halfwayDigits } from "../data/digits";
-import { topAsWritten } from "../data/format";
+import { textOrder } from "../data/rows";
 import type { Measure } from "../data/types";
 import { counted, focusSaid, hollowSaid, noValue, shownOf, summary } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverItem, HoverStop } from "../scene/types";
-import { medianAll, type Placed, type SwarmRow, textOrder } from "./swarm-data";
+import { medianAll, type Placed, type SwarmRow } from "./swarm-data";
 import { colorOf, type SwarmAt } from "./swarm-marks";
 import type { SwarmDot } from "./swarm-place";
 
@@ -39,16 +39,18 @@ export type Swarmed = {
 	count: number;
 };
 
-/** "Lowest: name, value" or "Highest: name, value"; nothing when the top two read alike. */
+/**
+ * "Lowest: name, value" or "Highest: name, value", as written with every digit given; nothing
+ * of one point, or when the end two read alike. The points are in placing order (`placeOrder`),
+ * by the digits given where a float cannot tell them apart, so the ends are the points first
+ * and last.
+ */
 function endSaid(all: readonly Placed[], way: 1 | -1, measure: Measure): string | undefined {
-	const top = topAsWritten(
-		all,
-		(p) => way * p.value,
-		(v) => measure.text(way * v),
-	);
+	const [top, next] = way > 0 ? [all.at(-1), all.at(-2)] : [all[0], all[1]];
+	if (top === undefined || next === undefined) return undefined;
+	const written = (p: Placed) => exactText(p.value, p.digits.value, measure);
 	const what = way > 0 ? "Highest" : "Lowest";
-	if (top === undefined) return undefined;
-	return `${what}: ${top.label}, ${exactText(top.value, top.digits.value, measure)}`;
+	return written(top) === written(next) ? undefined : `${what}: ${top.label}, ${written(top)}`;
 }
 
 /**

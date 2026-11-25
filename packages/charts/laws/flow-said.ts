@@ -233,3 +233,44 @@ export function openUnsaid(summary: string, links: FlowData<Value>["links"]): st
 		...(unsaid.length === more ? [] : [`counts ${String(more)} of ${unsaid.join(", ")}`]),
 	];
 }
+
+/**
+ * Every colour a flow's bars wear but its own that no name on screen names: a colour a node
+ * brings (an outcome's, Other's grey, a branch's) is named where some bar wearing it writes its
+ * name, cut or whole. A flow that cannot name a colour it would draw is too small to draw. Its
+ * own colour is the flow's, and names nothing.
+ */
+export function unnamedPaints(scene: Scene, own: string): string[] {
+	const named = new Set(of(scene, "name", "text").map((text) => text.key));
+	const bars = of(scene, "bar", "rect").map((bar) => ({
+		key: bar.key ?? "",
+		fill: typeof bar.fill === "string" ? bar.fill : bar.fill.fade,
+	}));
+	const worn = Map.groupBy(bars, (bar) => bar.fill);
+	return [...worn.entries()]
+		.filter(([fill, wearing]) => fill !== own && !wearing.some((bar) => named.has(bar.key)))
+		.map(([fill, wearing]) => `${fill}: ${wearing.map((bar) => bar.key).join(", ")}`);
+}
+
+/** The outcome each of the house's outcome colours stands for, as the law reads a note of it. */
+const OUTCOMES: Readonly<Record<string, string>> = {
+	"--dd-good": "better outcome",
+	"--dd-danger": "worse outcome",
+	"--dd-muted": "neutral outcome",
+};
+
+/**
+ * Every node that wears an outcome's colour whose stop does not say which outcome beside its
+ * name: green and red differ by hue alone to many readers, so the words say it too, in the
+ * tooltip and the reader's table. A node of its own outcome says it; one that wears it after its
+ * sources says it came after one.
+ */
+export function outcomesUnsaid(scene: Scene): string[] {
+	const notes = new Map(stopsOf(scene).map((stop) => [stop.key, stop.note ?? ""]));
+	return of(scene, "bar", "rect").flatMap((bar) => {
+		const fill = typeof bar.fill === "string" ? bar.fill : bar.fill.fade;
+		const owed = OUTCOMES[fill];
+		const note = notes.get(bar.key ?? "") ?? "";
+		return owed === undefined || note.endsWith(owed) ? [] : [`${String(bar.key)}: "${note}"`];
+	});
+}

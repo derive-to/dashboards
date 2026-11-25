@@ -57,6 +57,24 @@ export const readDigits = (one: Reading): string | undefined =>
 	one.seen ?? one.digits ?? cellDigits(one.value);
 
 /**
+ * Two values in order as a reader reads them, by their digits (`readDigits`) compared exactly:
+ * what tells apart values a float cannot (12345678901234567.89 and .91 are one number). It
+ * agrees with the numbers' order wherever they differ, as each number is its digits rounded. 0
+ * when they read alike, or either is not a plain decimal.
+ */
+export function readOrder(a: Reading, b: Reading): number {
+	// Two numbers given as numbers read as their own digits: their order is the numbers'.
+	const given = (one: Reading) => one.seen ?? one.digits;
+	if (given(a) === undefined && given(b) === undefined) return Math.sign(a.value - b.value);
+	const [x, y] = [readDigits(a), readDigits(b)];
+	if (x === undefined || y === undefined) return 0;
+	const places = Math.max(decimalPlaces(x), decimalPlaces(y));
+	const [p, q] = [parseExact(x, places), parseExact(y, places)];
+	if (p === undefined || q === undefined) return 0;
+	return p < q ? -1 : p > q ? 1 : 0;
+}
+
+/**
  * Whether a value is a count: a whole number a float holds exactly, read by its own digits. Counts
  * are added and divided as floats, which is exact for them, so their digits need no reading.
  */

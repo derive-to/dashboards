@@ -110,11 +110,19 @@ export function unaccounted(scene: Scene, parts: readonly PartRow[]): string[] {
 	return parts.map((p) => keyOf(p)).filter((key) => !drawn.has(key) && !left.has(key));
 }
 
-/** The keys of the named segments in the order they owe: as given, or by value, largest first. */
+/** Two keys in a fixed order that does not hang on the reader's locale. */
+const keyOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The keys of the named segments in the order they owe: as given, or by value, largest first,
+ * ties by key, so the same parts in any order draw alike.
+ */
 export function orderOwed(scene: Scene, given: Ordered): string[] {
 	const named = namedOf(scene, given.parts);
 	const ranked =
-		given.sort === "value" ? named.toSorted((a, b) => Number(b.value) - Number(a.value)) : named;
+		given.sort === "value"
+			? named.toSorted((a, b) => Number(b.value) - Number(a.value) || keyOrder(keyOf(a), keyOf(b)))
+			: named;
 	return ranked.map((p) => keyOf(p));
 }
 

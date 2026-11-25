@@ -11,11 +11,12 @@ import { apart } from "./scene";
 /**
  * A chart of rows with no room for them all writes one line naming what it left out: as many
  * names as fit the width, each set apart from the words and the count beside it, the rest
- * counted, and the first alone when even that does not fit. The laws, for any names and any
- * width:
+ * counted; when not even one name fits, one count of them all ("14 not drawn"); and the first
+ * alone, cut, only where not even that fits. The laws, for any names and any width:
  *
- * - it says the same words as the plain rule it replaced, which counted down from every name
- *   until the line fit, never below one (`linear`, kept here as the reference);
+ * - it says the same words as the plain rule, which counts down from every name until the
+ *   line fits, never below one, then says the count, then the first alone (`linear`, kept here
+ *   as the reference);
  * - it measures the line a few times per doubling of the names, not once per name, and reads
  *   few characters doing so, so a chart of thousands of rows draws in milliseconds;
  * - in a host's own words of the same shape (names parted by more than a digit is wide, then
@@ -26,7 +27,10 @@ import { apart } from "./scene";
  *   held to this alone: their line can get narrower as it names more.
  */
 
-/** The rule as it was: count down from every name until the words fit, never below one. */
+/**
+ * The plain rule: count down from every name until the words fit, never below one; where not
+ * even one fits, the count of them all; where not even that fits, the first alone.
+ */
 function linear(left: readonly HoverColumn[], at: { width: number; env: Env }): string {
 	const said = (named: number) =>
 		wordsOf(at.env).notShown(
@@ -36,7 +40,9 @@ function linear(left: readonly HoverColumn[], at: { width: number; env: Env }): 
 	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
 	let named = left.length;
 	while (named > 1 && !fits(named)) named -= 1;
-	return said(named);
+	if (fits(named)) return said(named);
+	const count = `${String(left.length)} not drawn`;
+	return at.env.measure(count, TEXT.tick) <= at.width ? count : said(1);
 }
 
 const envOf = (width: number, measure: TextMeasurer = tableMeasure, words?: Words): Env => ({
@@ -167,7 +173,7 @@ describe("the line naming what a chart left out", () => {
 		);
 	});
 
-	it("in any host's words, fits the width or names only the first", () => {
+	it("in any host's words, fits the width, counts them all, or names only the first", () => {
 		const hosts: AllWords["notShown"][] = [
 			(named, more) => `${String(more)} more: ${named.join(" · ")}`,
 			(named, more) => (more > 0 ? `${named.join("/")} +${String(more)}` : named.join("/")),
@@ -187,7 +193,10 @@ describe("the line naming what a chart left out", () => {
 						given.slice(0, 1).map((name) => apart(name)),
 						given.length - 1,
 					);
-					expect(said === first || tableMeasure(said, TEXT.tick) <= width).toBe(true);
+					const count = `${String(given.length)} not drawn`;
+					expect(said === first || said === count || tableMeasure(said, TEXT.tick) <= width).toBe(
+						true,
+					);
 				},
 			),
 		);

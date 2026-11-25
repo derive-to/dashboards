@@ -10,7 +10,10 @@ import { LINE, TEXT } from "../theme";
 // the next row, panel or legend entry would have gone. A chart that leaves things out (rows,
 // panels) names them there, as many by name as fit and the rest counted, and lists them in its
 // scene (`Scene.left`): the one description of what it did not draw, which the picture's line,
-// a host and the laws all read. A legend that has no room to name every series counts them:
+// a host and the laws all read. That line is written whole: a count of the rest only ever
+// follows a name, and where not even one name a reason fits, it takes a second line when the
+// chart gives it one, else it says one count that fits ("5 not drawn"), every name still in the
+// summary and the reader's table. A legend that has no room to name every series counts them:
 // their marks are drawn, only their names are not.
 
 /**
@@ -19,8 +22,11 @@ import { LINE, TEXT } from "../theme";
  */
 export const MORE_ROOM = LINE.tick + 6;
 
+/** Where a line of grey words goes: its middle at `y`, from `x`, in a width. */
+type At = { x?: number; y: number; width: number; env: Env };
+
 /** One line of grey words, its middle at `y`, cut to the width. */
-const line = (text: string, at: { x?: number; y: number; width: number; env: Env }): SceneNode => ({
+const line = (text: string, at: At): SceneNode => ({
 	kind: "text",
 	part: "more",
 	x: at.x ?? 0,
@@ -30,13 +36,21 @@ const line = (text: string, at: { x?: number; y: number; width: number; env: Env
 	baseline: "middle",
 });
 
+/** Whether a line of grey words fits a width whole. */
+const fits = (text: string, at: Pick<At, "width" | "env">) =>
+	at.env.measure(text, TEXT.tick) <= at.width;
+
+/** One line of grey words, whole, its middle at `y`: nothing when it does not fit. */
+const wholeLine = (text: string, at: At): SceneNode[] => (fits(text, at) ? [line(text, at)] : []);
+
 /** The line that says how many things there was no room for, its middle at `y`; nothing for none. */
-export function moreLine(
-	left: number,
-	at: { x?: number; y: number; width: number; env: Env },
-): SceneNode[] {
+export function moreLine(left: number, at: At): SceneNode[] {
 	return left <= 0 ? [] : [line(wordsOf(at.env).more(left), at)];
 }
+
+/** One count of everything a line would have named, when not one name a reason fits ("5 not drawn"); nothing when even that does not. */
+const countLine = (count: number, at: At): SceneNode[] =>
+	wholeLine(wordsOf(at.env).notDrawn(count), at);
 
 /** What some given things leave out when only some are drawn: each one not drawn, by key and name, in the given order. */
 export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverColumn[] {
@@ -71,42 +85,46 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
  */
 function leftText(
 	left: readonly HoverColumn[],
-	at: { width: number; env: Env; says?: Says },
-): string {
+	at: { width: number; env: Env; says?: Says; least?: number },
+): string | undefined {
 	const notShown = at.says ?? wordsOf(at.env).notShown;
 	const all = left.length;
+	const least = Math.min(all, at.least ?? 1);
 	// The names set apart so far, in order: a line of a few names sets apart only those.
 	const labels: string[] = [];
 	const said = (named: number) => {
 		for (const thing of left.slice(labels.length, named)) labels.push(isolated(thing.label));
 		return notShown(labels.slice(0, named), all - named);
 	};
-	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
+	const fit = (named: number) => fits(said(named), at);
 	// Names are parted by ", ", and the groups of a line of reasons by ". ".
 	const parted = Math.min(at.env.measure(", ", TEXT.tick), at.env.measure(". ", TEXT.tick));
 	const could = !(parted > 0) || (all - 1) * parted <= at.width;
-	if (all <= 1 || (could && fits(all))) return said(all);
-	return said(mostThatFit(fits, all - 1));
+	if (least >= all || (could && fit(all))) return fit(all) ? said(all) : undefined;
+	// The least may not fit where one more does: an empty name is narrower than a digit.
+	const named = mostThatFit(fit, { least, most: all - 1 });
+	return fit(named) ? said(named) : undefined;
 }
 
 /**
- * The most of `most` names that `fits` allows, at least one. It doubles from one name until a
- * count does not fit, so the lines measured are about as long as the answer however many names
- * there are; halves between the last that fit and the one that did not; then tries the two
- * counts past where it settles.
+ * The most names that `fits` allows, from `least` to `most`; `least` when none does. It doubles from the
+ * least until a count does not fit, so the lines measured are about as long as the answer
+ * however many names there are; halves between the last that fit and the one that did not;
+ * then tries the two counts past where it settles.
  */
-function mostThatFit(fits: (named: number) => boolean, most: number): number {
-	let low = 1;
-	while (low * 2 <= most && fits(low * 2)) low *= 2;
+function mostThatFit(fit: (named: number) => boolean, at: { least: number; most: number }): number {
+	const { most } = at;
+	let low = at.least;
+	while (low * 2 <= most && fit(low * 2)) low *= 2;
 	// The first doubling that did not fit rules itself out; past `most` there is nothing to name.
 	let high = Math.min(most, low * 2 - 1);
 	while (low < high) {
 		const middle = Math.ceil((low + high) / 2);
-		if (fits(middle)) low = middle;
+		if (fit(middle)) low = middle;
 		else high = middle - 1;
 	}
 	const past = [low + 2, low + 1].filter((named) => named <= most);
-	return past.find((named) => fits(named)) ?? low;
+	return past.find((named) => fit(named)) ?? low;
 }
 
 /** How a line names what it leaves out: the first few by name, the rest counted. */
@@ -115,13 +133,19 @@ export type Says = (named: readonly string[], more: number) => string;
 /**
  * The line that names what was left out, its middle at `y`; nothing when everything is drawn.
  * It says "Not shown" (`Words.notShown`) unless it is given the words to say it in (`says`): a
- * chart of a whole names the parts it cannot draw as not drawn.
+ * chart of a whole names the parts it cannot draw as not drawn. Whole, with one name at least;
+ * else one count that fits ("14 not drawn"); in a width too narrow even for that, the first
+ * name alone, cut, so a chart of rows always says where it cut them.
  */
-export function leftLine(
-	left: readonly HoverColumn[],
-	at: { x?: number; y: number; width: number; env: Env; says?: Says },
-): SceneNode[] {
-	return left.length === 0 ? [] : [line(leftText(left, at), at)];
+export function leftLine(left: readonly HoverColumn[], at: At & { says?: Says }): SceneNode[] {
+	const [first] = left;
+	if (first === undefined) return [];
+	const text = leftText(left, at);
+	if (text !== undefined) return [line(text, at)];
+	const count = countLine(left.length, at);
+	if (count.length > 0) return count;
+	const notShown = at.says ?? wordsOf(at.env).notShown;
+	return [line(notShown([isolated(first.label)], left.length - 1), at)];
 }
 
 /** Some things left out for one reason, and the words that name them for it: "Not drawn: A, B". */
@@ -143,28 +167,60 @@ function inTurn(groups: readonly Group[]): { group: number; thing: HoverColumn }
 }
 
 /**
- * The line that names what was left out for some reasons, a group a reason in its own words,
+ * The words that name what was left out for some reasons, a group a reason in its own words,
  * each group a sentence: "No value, not in the shares: Phone. Below zero: Refunds". (A dot
  * would part a stack's row from its part in a name: "Growth · Phone".) As many names as fit,
- * given room in turn, each group's first before any group's second; each group counts the rest
- * of its own. A group with nothing in it says nothing; nothing at all when no group has anything.
+ * given room in turn, each group's first before any group's second, so every group names one at
+ * least; each group counts the rest of its own. None when not even that fits whole.
  */
-function groupsLine(
-	groups: readonly Group[],
-	at: { x?: number; y: number; width: number; env: Env },
-): SceneNode[] {
-	const some = groups.filter((group) => group.left.length > 0);
-	const order = inTurn(some);
+function groupsText(groups: readonly Group[], at: Pick<At, "width" | "env">): string | undefined {
+	const order = inTurn(groups);
 	const says: Says = (named) =>
-		some
+		groups
 			.map((group, place) => {
 				const own = named.filter((_name, i) => order[i]?.group === place);
 				return group.says(own, group.left.length - own.length);
 			})
 			.join(". ");
-	return leftLine(
+	return leftText(
 		order.map((one) => one.thing),
-		{ ...at, says },
+		{ ...at, says, least: groups.length },
+	);
+}
+
+/**
+ * The groups on two lines, the first holding as many as name one each there: none when no way
+ * of parting them names one each on both.
+ */
+function twoLines(
+	groups: readonly Group[],
+	at: Pick<At, "width" | "env">,
+): readonly [string, string] | undefined {
+	let found: readonly [string, string] | undefined;
+	for (let first = groups.length - 1; first > 0 && found === undefined; first--) {
+		const top = groupsText(groups.slice(0, first), at);
+		const under = top === undefined ? undefined : groupsText(groups.slice(first), at);
+		if (top !== undefined && under !== undefined) found = [top, under];
+	}
+	return found;
+}
+
+/**
+ * The line that names what was left out for some reasons (`groupsText`), its last line's middle
+ * at `y`. Where one name a reason does not fit on one line, it takes two when it may (`lines`),
+ * the first a line over `y`; else one count of them all that fits. Nothing when no group has
+ * anything.
+ */
+function groupsLine(groups: readonly Group[], at: At & { lines: number }): SceneNode[] {
+	const some = groups.filter((group) => group.left.length > 0);
+	if (some.length === 0) return [];
+	const one = groupsText(some, at);
+	if (one !== undefined) return [line(one, at)];
+	const two = at.lines > 1 ? twoLines(some, at) : undefined;
+	if (two !== undefined) return [line(two[0], { ...at, y: at.y - LINE.tick }), line(two[1], at)];
+	return countLine(
+		some.reduce((all, group) => all + group.left.length, 0),
+		at,
 	);
 }
 
@@ -192,22 +248,41 @@ function whyWords(why: Unseen, at: { shared: boolean; words: AllWords }): Says {
 /** A thing not drawn, by key and name, and why. */
 export type UnseenThing = HoverColumn & { why: Unseen };
 
+/** The things not drawn in their groups, a reason each, in the order of `WHYS`, each in its own words. */
+function groupsOf(things: readonly UnseenThing[], at: { env: Env; shared: boolean }): Group[] {
+	const words = wordsOf(at.env);
+	return WHYS.map((why) => ({
+		left: things.filter((thing) => thing.why === why),
+		says: whyWords(why, { shared: at.shared, words }),
+	}));
+}
+
 /**
  * The line under a plot that names what a chart did not draw, a group a reason, each in its own
  * words ("No value: Phone. Below zero: Refunds. Zero: Fees"), in the order of `WHYS`; nothing
  * when everything is drawn. Every kind names what it did not draw by this, so the same reason
- * reads alike in every kind.
+ * reads alike in every kind. Its last line's middle is at `y`; given room for two (`lines`), it
+ * takes a second over it where one name a reason does not fit on one (`unseenLines`).
  */
 export function unseenLine(
 	things: readonly UnseenThing[],
-	at: { x?: number; y: number; width: number; env: Env; shared: boolean },
+	at: At & { shared: boolean; lines?: number },
 ): SceneNode[] {
-	const words = wordsOf(at.env);
-	const groups = WHYS.map((why) => ({
-		left: things.filter((thing) => thing.why === why),
-		says: whyWords(why, { shared: at.shared, words }),
-	}));
-	return groupsLine(groups, at);
+	return groupsLine(groupsOf(things, at), { ...at, lines: at.lines ?? 1 });
+}
+
+/**
+ * How many lines the line naming what a chart did not draw takes in a width: two where one name
+ * a reason fits on two lines and not on one, else one (a count, when one name a reason fits
+ * nowhere), none for nothing. A chart that has the room gives it a second line under its plot.
+ */
+export function unseenLines(
+	things: readonly UnseenThing[],
+	at: Pick<At, "width" | "env"> & { shared: boolean },
+): number {
+	const some = groupsOf(things, at).filter((group) => group.left.length > 0);
+	if (some.length === 0) return 0;
+	return groupsText(some, at) === undefined && twoLines(some, at) !== undefined ? 2 : 1;
 }
 
 /** A scene's list of what it left out: none when it drew everything. */

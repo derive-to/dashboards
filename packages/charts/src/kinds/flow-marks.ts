@@ -37,6 +37,21 @@ export const colorOf = (node: { key: string }, at: Pick<FlowAt, "paints" | "own"
 /** The house's colour of an outcome: green better, red worse, grey neither. */
 const TONED: Record<FlowTone, Paint> = { good: GOOD, bad: BAD, neutral: MUTED };
 
+/** Every outcome a node may stand for. */
+const TONES: readonly FlowTone[] = ["good", "bad", "neutral"];
+
+/**
+ * The outcome a node's colour stands for, by its colour: what a node of an outcome brings, and
+ * what a node all of whose sources wear it wears too. None for any other colour.
+ */
+export function toneOf(
+	node: { key: string },
+	at: Pick<FlowAt, "paints" | "own">,
+): FlowTone | undefined {
+	const paint = colorOf(node, at);
+	return TONES.find((tone) => TONED[tone] === paint);
+}
+
 /** The colour a node brings whatever the chart asks: its outcome's, or Other's grey. */
 const broughtOf = (node: Placed): Paint | undefined =>
 	node.tone === undefined ? (node.holds === undefined ? undefined : OTHER) : TONED[node.tone];

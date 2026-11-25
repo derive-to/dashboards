@@ -26,6 +26,12 @@ export type Words = {
 	 */
 	notShown?: (named: readonly string[], more: number) => string;
 	/**
+	 * In place of the line that names what a chart did not draw, where not one name a reason fits:
+	 * how many it did not draw, every one still named in the summary and the reader's table ("5
+	 * not drawn"). English when left out.
+	 */
+	notDrawn?: (count: number) => string;
+	/**
 	 * Beside a period drawn in one column with others, in a chart of more periods than pixels:
 	 * how many periods the column is the average of. English when left out.
 	 */
@@ -167,6 +173,14 @@ export type Words = {
 	/** Said of a flow's node no link has in the table a screen reader reads ("no paths"). English when left out. */
 	pathless?: string;
 	/**
+	 * Beside a flow's node in its tooltip and the table a screen reader reads, when the node wears
+	 * an outcome's colour: the outcome, so its colour is not the only way to tell good from bad.
+	 * A node that stands for one says it ("worse outcome", for Left); a node whose every source
+	 * wears one, and so wears it too, says where it came from (`after`: "after a worse outcome").
+	 * English when left out.
+	 */
+	outcome?: (tone: "good" | "bad" | "neutral", after: boolean) => string;
+	/**
 	 * Under a swarm whose dots are sized, when its key's dots find no room: what a dot's area
 	 * stands for, by the size's measure ("Dot area: MRR"). English when left out.
 	 */
@@ -267,6 +281,7 @@ export const ENGLISH: AllWords = {
 	more: (count) => `and ${String(count)} more`,
 	notShown: (named, more) =>
 		`Not shown: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
+	notDrawn: (count) => `${String(count)} not drawn`,
 	averaged: (count) => `drawn as an average of ${String(count)}`,
 	merged: (count, grain, approximate) =>
 		"Each column is the average of " +
@@ -307,6 +322,8 @@ export const ENGLISH: AllWords = {
 	noPaths: (named, more) =>
 		`No paths: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	pathless: "no paths",
+	outcome: (tone, after) =>
+		`${after ? "after a " : ""}${{ good: "better", bad: "worse", neutral: "neutral" }[tone]} outcome`,
 	dotArea: (name) => `Dot area: ${name}`,
 	noSize: (name) => `no ${name}`,
 	ringNoSize: (name) => `Ring: no ${name}`,

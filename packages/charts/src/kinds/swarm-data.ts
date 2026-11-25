@@ -1,7 +1,8 @@
 import { quantileSorted } from "d3-array";
 import { digitsOf, drawable } from "../data/clean";
+import { readOrder } from "../data/digits";
 import { said } from "../data/format";
-import { keyOf, type Named } from "../data/rows";
+import { keyOf, type Named, textOrder } from "../data/rows";
 import type { Value, ValueIn } from "../data/types";
 
 // What a swarm's dots are before they are placed: the points that can be drawn, in the one
@@ -41,9 +42,6 @@ export type SwarmRow = {
 	median: number;
 };
 
-/** Two texts in a fixed order that does not hang on the reader's locale. */
-export const textOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
 /** Two points' digits in a fixed order: one value written two ways ("1.5", "1.50") still places alike. */
 const digitsOrder = (a: Placed["digits"], b: Placed["digits"]) =>
 	textOrder(a.value ?? "", b.value ?? "") || textOrder(a.size ?? "", b.size ?? "");
@@ -52,12 +50,18 @@ const digitsOrder = (a: Placed["digits"], b: Placed["digits"]) =>
 const sizeGiven = (p: Placed) => p.size ?? p.below ?? Number.NEGATIVE_INFINITY;
 
 /**
- * The one order dots are placed in: by value, then by key, then by what is left to tell them
- * apart. Two points equal in all of it are the same dot twice, so which goes first draws alike.
+ * The one order dots are placed in: by value, by the digits it was given where a float cannot
+ * tell two values apart, then by key, then by what is left to tell them apart. Two points equal
+ * in all of it are the same dot twice, so which goes first draws alike. So the median and the
+ * ends a swarm says are of the values as given, whatever the points are named.
  */
 export function placeOrder(a: Placed, b: Placed): number {
 	return (
 		a.value - b.value ||
+		readOrder(
+			{ value: a.value, digits: a.digits.value },
+			{ value: b.value, digits: b.digits.value },
+		) ||
 		textOrder(a.key, b.key) ||
 		textOrder(a.group ?? "", b.group ?? "") ||
 		sizeGiven(a) - sizeGiven(b) ||

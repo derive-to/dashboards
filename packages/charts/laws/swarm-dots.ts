@@ -158,3 +158,22 @@ export function namesUnasked(
 		.filter((name) => !at.ends && !focus.has(name.key ?? ""))
 		.map((name) => name.text);
 }
+
+/**
+ * Every ring (a hollow dot, one that holds fewer points) that reaches further than a full dot's
+ * colour, in a swarm whose dots show no size, where every dot has one radius: the mark of fewer
+ * points never looks larger than the mark of more. A full dot's colour ends inside its surface
+ * ring; a ring's at the outside of its own stroke.
+ */
+export function ringsWider(scene: Scene): string[] {
+	if (scene.summary.includes("sized by")) return [];
+	const all = dots(scene);
+	const full = all.filter((d) => d.fill !== SURFACE).map((d) => d.r - strokeOf(d));
+	const most = Math.max(0, ...full);
+	return all
+		.filter((d) => d.fill === SURFACE && full.length > 0)
+		.filter((d) => d.r + strokeOf(d) > most + 1e-6)
+		.map(
+			(d) => `${String(d.key)} reaches ${String(d.r + strokeOf(d))}, a full dot ${String(most)}`,
+		);
+}

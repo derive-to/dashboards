@@ -1,5 +1,5 @@
 import { foldedOf, pastPalette } from "../data/fold";
-import { isOther, keyOf, OTHER_KEY, otherLast } from "../data/rows";
+import { isOther, keyOf, keyOrder, OTHER_KEY, otherLast } from "../data/rows";
 import { addUp } from "../data/sum";
 import type { Toned } from "../data/types";
 import type { AllWords } from "../data/words";
@@ -38,8 +38,11 @@ function sizeOf(data: StackData, part: number, adds: boolean): number {
 function pastOf(data: StackData, own: readonly number[], at: { adds: boolean; others: number }) {
 	// Each part's size is worked out once, not once a comparison.
 	const bySize = own
-		.map((p) => ({ p, size: sizeOf(data, p, at.adds) }))
-		.toSorted((a, b) => b.size - a.size)
+		.flatMap((p) => {
+			const part = data.parts[p];
+			return part === undefined ? [] : [{ p, part, size: sizeOf(data, p, at.adds) }];
+		})
+		.toSorted((a, b) => b.size - a.size || keyOrder(a.part, b.part))
 		.map((one) => one.p);
 	return at.adds ? foldedOf(bySize, { others: at.others }) : pastPalette(bySize);
 }

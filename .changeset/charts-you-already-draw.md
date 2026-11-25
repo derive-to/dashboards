@@ -13,6 +13,9 @@ Changes to charts and tiles you already draw, for a host upgrading: what changes
 - A line, area, column, small-multiples or stat chart's table, or a histogram's values, changed in place and drawn again is read again. It was drawn as it was when first drawn (a histogram said "7 values" over the bins of the first 4).
 - Time-chart summaries end their series' courses "…; and 3 more". They said "…; 3 more series".
 - The "Not shown" line sets each name apart in Unicode isolates (U+2068 to U+2069), so a name read right to left keeps the count after it. A snapshot of the scene's text or the SVG changes; the picture does not.
+- With no room for even one name, the "Not shown" line says how many it left out ("14 not drawn", the new optional word `notDrawn`). It cut the first name short ("Not sh…"); it still does in a width too narrow for the count.
+- The muted line a chart that draws nothing writes where it would be ("Too small to draw", "No rows") is whole or not drawn. It was cut ("Too sm…").
+- A hollow dot (a period still running at a line's end, a dumbbell's earlier value, a scatter point with no size, a ring in a legend) is drawn inside the edge of a full dot of its radius, with a thinner stroke on a small dot so it keeps its hole. Its stroke lay outside that edge, so a ring looked larger than a full dot.
 - Heat grids with a `slot` past the first shade their deepest cells as deep as their colour still carries the numbers, and as their negative colour does too where a cell is below zero. Every place but the first stopped at the lightest of the six.
 - Now refused with a `ChartInputError` at their path: a row's or a step's `text` that is not text (a bar, dumbbell, funnel, waterfall or grid chart), a scatter point's `group` that is not text, and a measure's `exact` that is not a function.
 - `<Chart noPlot>` shows over a picture that draws nothing past its header, under the chart's title too. It showed only over a picture with no marks at all.

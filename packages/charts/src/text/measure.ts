@@ -139,6 +139,14 @@ function cutOff(chars: readonly string[], keep: number): string {
 }
 
 /**
+ * Whether a text fits a width whole: what a line that is written whole or not at all asks (the
+ * line naming what a chart does not draw, the reason it draws nothing). A text measured to fit
+ * exactly is not refused for a rounding error in the sum it was fitted to.
+ */
+export const fitsWhole = (text: string, width: number, font: Font, measure: TextMeasurer) =>
+	measure(text, font) <= width + SLACK;
+
+/**
  * A text cut to a width, ending in an ellipsis when it was cut; the whole text when it fits.
  * Cut no shorter than two characters and the ellipsis (a shorter text that does not fit is cut
  * to what it has, down to the ellipsis alone), even where that is still too wide: a label

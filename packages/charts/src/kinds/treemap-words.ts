@@ -43,35 +43,37 @@ type Why = { row: TreemapRow; value: string | undefined; why: string };
 const WRITTEN: Kept<TreemapRow, string> = new WeakMap();
 
 /**
- * The rows with no cell as rows of the table, after the cells, in the order given: each with
- * its value where it has one, and why it has no cell where its share would be. A row with no
- * value is left out of the shares the cells write; a row of zero has a share of none.
+ * The rows with no cell as rows of the table, after the cells: those with no area in the order
+ * given, then the parts too small to draw in the order they are laid. Each with its value where
+ * it has one, and why it has no cell where its share would be. A row with no value is left out
+ * of the shares the cells write; a row of zero has a share of none.
  */
 export function unseenRows(
 	data: Parted,
 	at: { small: readonly Part[]; measure: Measure; percent: Percent; words: AllWords },
 ): UnseenRow[] {
-	const small = new Set(at.small.map((part) => part.at));
-	const why = (row: TreemapRow, i: number): Why[] => {
+	const why = (row: TreemapRow): Why[] => {
 		const given = row.value;
 		if (given === null) return [{ row, value: undefined, why: at.words.unshared }];
-		if (given > 0 && !small.has(i)) return [];
+		if (given > 0) return [];
 		// Only a row with no cell has its value written here, once a row and measure: a chart of
 		// thousands too small to draw writes them once, not again at every new size.
 		const value = once(WRITTEN, row, [at.measure], () => textOf(row, given, at.measure));
 		if (given < 0) return [{ row, value, why: at.words.belowZero }];
-		return [{ row, value, why: given === 0 ? at.percent(0) : at.words.tooSmall }];
+		return [{ row, value, why: at.percent(0) }];
 	};
-	return data.rows
-		.flatMap((row, i) => why(row, i))
-		.map((one) => ({
-			key: keyOf(one.row),
-			title: one.row.label,
-			items: [
-				...(one.value === undefined ? [] : [{ key: "value", value: one.value }]),
-				{ key: "share", value: one.why },
-			],
-		}));
+	const small = at.small.map((row): Why => {
+		const value = once(WRITTEN, row, [at.measure], () => textOf(row, row.value, at.measure));
+		return { row, value, why: at.words.tooSmall };
+	});
+	return [...data.rows.flatMap((row) => why(row)), ...small].map((one) => ({
+		key: keyOf(one.row),
+		title: one.row.label,
+		items: [
+			...(one.value === undefined ? [] : [{ key: "value", value: one.value }]),
+			{ key: "share", value: one.why },
+		],
+	}));
 }
 
 /** The parts Other holds, the first few by name with their values, the rest counted with their sum. */

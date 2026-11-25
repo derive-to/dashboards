@@ -35,6 +35,7 @@ import {
 	slotted,
 } from "./row-chart";
 import type { StackArrange } from "./stack-data";
+import { partingsOf } from "./stack-places";
 import type { Bar, Split } from "./stack-split";
 
 // Where a stack's marks go: the legend naming the parts under the header, the rows in the
@@ -122,7 +123,11 @@ function valuesOf(split: Split, arrange: StackArrange): number[] {
 	return split.bars.flatMap((bar) => bar.cells.flatMap((c) => (c.value === null ? [] : [c.value])));
 }
 
-/** The axis along the foot, and the stretch the bars run, inset so its end numbers are written whole. */
+/**
+ * The axis along the foot, and the stretch the bars run, inset so its end numbers are written
+ * whole. Stacked, the scale ends short of it by the most partings a row has, so every bar ends
+ * inside it.
+ */
 function axisOf(split: Split, frame: RowFrame, rule: StackRule) {
 	const { env } = rule;
 	const reads = rule.arrange === "share" ? rule.shares : rule.measure;
@@ -136,8 +141,17 @@ function axisOf(split: Split, frame: RowFrame, rule: StackRule) {
 	const half = (value: number) => Math.ceil(env.measure(tick(value), TEXT.tick) / 2) + 1;
 	const from = Math.max(base.from, frame.names + half(axis.min));
 	const to = Math.max(from + 1, Math.min(base.to, env.width - half(axis.max)));
-	return { axis, reach: { from, to, fits: true }, x: placeOn(axis, from, to) };
+	const end = Math.max(from + 1, to - partingsOf(split.bars, rule.arrange));
+	return { axis, reach: { from, to, fits: true }, x: placeOn(axis, from, end) };
 }
+
+/** The scale of the stacks' lengths over a stretch, ending short of it by the most partings a row has. */
+const stackedOn = (split: Split, reach: Reach) =>
+	lengthsOn(
+		valuesOf(split, "stacked"),
+		reach.from,
+		Math.max(reach.from + 1, reach.to - partingsOf(split.bars, "stacked")),
+	);
 
 /** The totals written past the bars' ends, in full where they have room, else short; none when neither has. */
 function totalsOf(split: Split, frame: RowFrame, rule: StackRule) {
@@ -158,11 +172,7 @@ function totalsOf(split: Split, frame: RowFrame, rule: StackRule) {
 				{ env: rule.env },
 			),
 		}))
-		.map(({ write, reach }) => ({
-			write,
-			reach,
-			x: lengthsOn(valuesOf(split, "stacked"), reach.from, reach.to),
-		}))
+		.map(({ write, reach }) => ({ write, reach, x: stackedOn(split, reach) }))
 		.find(({ reach }) => reach.fits);
 }
 
@@ -190,7 +200,7 @@ const byTotals = (split: Split, rule: StackRule) =>
 /** The stretch the bars run with no numbers past them, read on the stacks' lengths. */
 function bareOf(split: Split, frame: RowFrame, rule: StackRule) {
 	const reach = reachOf(frame, [], { env: rule.env });
-	return { reach, x: lengthsOn(valuesOf(split, "stacked"), reach.from, reach.to) };
+	return { reach, x: stackedOn(split, reach) };
 }
 
 /**

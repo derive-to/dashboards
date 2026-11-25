@@ -69,19 +69,38 @@ const NOT_ROWS =
  * that have no mark, "Not drawn: …", and the line that says why nothing is drawn), and with
  * only rows in what it left out.
  */
-const rowsAlone = (scene: Scene, given: Given): Scene => ({
-	...scene,
-	// What it left out, rows alone: the parts it folded or left out are a law of their own.
-	left: (scene.left ?? []).filter((l) => !given.data.parts.some((p) => keyOf(p) === l.key)),
-	nodes: scene.nodes.filter(
-		(n) =>
-			!(
-				n.part === "more" &&
-				n.kind === "text" &&
-				(n.y < scene.plot.y || NOT_ROWS.test(n.full ?? n.text))
-			),
-	),
-});
+const rowsAlone = (scene: Scene, given: Given): Scene => {
+	const counted = countOfUnseen(scene, given);
+	return {
+		...scene,
+		// What it left out, rows alone: the parts it folded or left out are a law of their own.
+		left: (scene.left ?? []).filter((l) => !given.data.parts.some((p) => keyOf(p) === l.key)),
+		nodes: scene.nodes.filter(
+			(n) =>
+				!(
+					n.part === "more" &&
+					n.kind === "text" &&
+					(n.y < scene.plot.y || NOT_ROWS.test(n.full ?? n.text) || n === counted)
+				),
+		),
+	};
+};
+
+/**
+ * The line naming the values with no mark when, with no room for one name a reason, it says one
+ * count ("13 not drawn"): the lowest line under the legend, under the rows' own when the rows'
+ * is drawn too, or alone when no row is left out. None when the lowest line is no such count.
+ */
+function countOfUnseen(scene: Scene, given: Given) {
+	const lines = of(scene, "more", "text")
+		.filter((line) => line.y > scene.plot.y)
+		.toSorted((a, b) => b.y - a.y);
+	const [lowest] = lines;
+	const rows = new Set(given.data.rows.map((row) => keyOf(row)));
+	const rowsLeft = (scene.left ?? []).some((left) => rows.has(left.key));
+	const count = lowest !== undefined && /^\d+ not drawn$/u.test(lowest.text);
+	return count && (lines.length > 1 || !rowsLeft) ? lowest : undefined;
+}
 
 /** The rows drawn out of the order owed, and a line counting the rest that is wrong or missing. */
 export function rowsWrong(given: Given): string[] {
@@ -214,17 +233,20 @@ function pastOf(scene: Scene, given: Given) {
 
 /**
  * Whether the line under the rows names each part left out under "Not shown", or counts it
- * there: the lowest line, as the rows' own "Not shown" line (which names rows) stands over the
- * axis.
+ * there: a group of the line naming what is not drawn (on one of its two lines, when it takes
+ * two), apart from the rows' own "Not shown" line, which names rows; or, where not one name a
+ * reason fits, that line's one count of all it does not draw, these parts among them.
  */
 function lineOwes(scene: Scene, past: readonly { label: string }[]): string[] {
-	const lowest = of(scene, "more", "text").toSorted((a, b) => b.y - a.y)[0];
-	const said = namedUnder(lowest?.full ?? lowest?.text ?? "", "Not shown");
-	const ofParts = said.named.every((name) => /^P\d+$/u.test(name));
-	const named = ofParts ? said.named : [];
-	const counted = ofParts ? said.more : 0;
+	const lines = of(scene, "more", "text").map((text) => text.text);
+	const count = lines.flatMap((text) => /^(?<all>\d+) not drawn$/u.exec(text)?.groups?.all ?? []);
+	if (count.some((all) => Number(all) >= past.length)) return [];
+	const said = lines
+		.map((text) => namedUnder(text, "Not shown"))
+		.find((one) => one.named.length > 0 && one.named.every((name) => /^P\d+$/u.test(name)));
+	const named = said?.named ?? [];
 	const each = named.every((name) => past.some((part) => part.label === name));
-	return each && named.length + counted === past.length
+	return each && named.length + (said?.more ?? 0) === past.length
 		? []
 		: [`line names ${named.join()} of ${past.map((part) => part.label).join()}`];
 }
@@ -259,4 +281,28 @@ export function pastUnnamed(given: Given): string[] {
 		...past.flatMap((part) => (columns.has(part.key) ? [] : [`no column ${part.label}`])),
 		...itemsOwe(scene, given, past),
 	];
+}
+
+/**
+ * What every share a stack writes is of, from its data: those above zero when a value is below
+ * zero, else those with a value when one is missing, else all. A pointer says so beside each
+ * share, and the summary of the largest part's.
+ */
+function sharesOwed(given: Given): "all" | "those with a value" | "those above zero" {
+	const values = given.data.rows.flatMap((_row, r) =>
+		given.data.parts.map((_part, p) => valueAt(given, r, p)),
+	);
+	if (values.some((value) => value !== null && value < 0)) return "those above zero";
+	return values.includes(null) ? "those with a value" : "all";
+}
+
+/** What a stack's summary says its largest part's share is of; none when it names no largest part. */
+const largestOf = (summary: string) =>
+	/Largest part: [\s\S]*? of (all|those with a value|those above zero)(?:\.|$)/u.exec(summary)?.[1];
+
+/** The summary's largest part's share said to be of what its shares are not of. */
+export function largestShareWrong(given: Given): string[] {
+	const said = largestOf(chartOf(given).summary);
+	const owed = sharesOwed(given);
+	return said === undefined || said === owed ? [] : [`said of ${said}, owed of ${owed}`];
 }

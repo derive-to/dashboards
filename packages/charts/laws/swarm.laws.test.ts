@@ -14,6 +14,7 @@ import {
 	outsidePlot,
 	paintsAstray,
 	plottable,
+	ringsWider,
 	rowsCrossed,
 	touching,
 	uncounted,
@@ -40,6 +41,78 @@ import { axisAstray, heldAstray } from "./swarm-reach";
  * under the plot says what the dashed lines are only when none is named, and placing
  * 800 points stays fast.
  */
+
+/** Names for points, in an order the law shuffles. */
+const NAMES = ["Acme", "Beta", "Cora", "Dune", "Echo", "Fern", "Gale", "Hale", "Iris"];
+
+/**
+ * An odd count of points whose values a float cannot tell apart, given as decimal text: one
+ * whole part past a float's digits, each a different hundredth, named in any order.
+ */
+const pastFloats = fc
+	.uniqueArray(fc.integer({ min: 1, max: 99 }), { minLength: 3, maxLength: 9 })
+	.filter((cents) => cents.length % 2 === 1)
+	.chain((cents) =>
+		fc
+			.shuffledSubarray(NAMES.slice(0, cents.length), {
+				minLength: cents.length,
+				maxLength: cents.length,
+			})
+			.map((names) =>
+				cents.map((cent, i) => ({
+					label: names[i] ?? "",
+					cent,
+					value: `12345678901234567.${String(cent).padStart(2, "0")}`,
+				})),
+			),
+	);
+
+/** A swarm's points as the spec once found them: their names and their order hid the median. */
+const BY_NAME = [
+	{ label: "Acme", cent: 97, value: "12345678901234567.97" },
+	{ label: "Beta", cent: 89, value: "12345678901234567.89" },
+	{ label: "Cora", cent: 91, value: "12345678901234567.91" },
+];
+
+/** Two thousand points in a card: each dot a handful, the tails' dots rings that hold fewer. */
+const THRONG: Given = {
+	points: Array.from({ length: 2000 }, (_v, i) => ({
+		key: `a${String(i)}`,
+		label: `Account ${String(i)}`,
+		value: ((i * 7919) % 1000) / 10 + ((i * 104_729) % 997) / 20,
+		group: ["Pro", "Team", "Starter"][i % 3] ?? "Pro",
+	})),
+	env: { width: 640, height: 300, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Health score"),
+	sized: false,
+	focus: [],
+	label: "ends",
+	colors: "one",
+	slot: 0,
+};
+
+/** The measure the law of values past a float's digits writes them in. */
+const DOLLARS = measure("Revenue", { currency: "USD" });
+
+/** A value as the measure writes its digits. */
+const inDollars = (digits: string) => DOLLARS.exact?.(digits) ?? digits;
+
+/**
+ * What a summary owes of an odd count of points past a float's digits, worked out from their
+ * hundredths: the middle one's value as its median, and the lowest and highest by name.
+ */
+function endsOwed(points: readonly { label: string; cent: number; value: string }[]): string[] {
+	const ranked = points.toSorted((a, b) => a.cent - b.cent);
+	const middle = ranked[(ranked.length - 1) / 2];
+	const [low, high] = [ranked[0], ranked.at(-1)];
+	if (middle === undefined || low === undefined || high === undefined) return ["no points"];
+	return [
+		`Median: ${inDollars(middle.value)}`,
+		`Lowest: ${low.label}, ${inDollars(low.value)}`,
+		`Highest: ${high.label}, ${inDollars(high.value)}`,
+	];
+}
 
 /** The points of a swarm with every value that is not finite taken as missing. */
 const settledOf = (given: Given): Given => ({
@@ -243,6 +316,26 @@ describe("a swarm", () => {
 				expect(outsidePlot(scene)).toEqual([]);
 				expect(rowsCrossed(scene)).toEqual([]);
 			}),
+		);
+	});
+
+	it("says the median, the lowest and the highest of values a float cannot tell apart by their digits, whatever the points are named", () => {
+		fc.assert(
+			fc.property(pastFloats, (points) => {
+				const env = { width: 640, height: 240, measure: tableMeasure, locale: "en-US" };
+				const { summary } = swarmChart(points, { measure: DOLLARS }, env);
+				for (const said of endsOwed(points)) expect(summary).toContain(said);
+			}),
+			{ examples: [[BY_NAME]] },
+		);
+	});
+
+	it("draws a ring that holds fewer points no wider than a full dot", () => {
+		fc.assert(
+			fc.property(swarms, (given) => {
+				expect(ringsWider(draw(given))).toEqual([]);
+			}),
+			{ examples: [[THRONG]] },
 		);
 	});
 

@@ -44,7 +44,7 @@ describe("a treemap's words", () => {
 
 	it("says how many parts, the largest, how few make half, what Other holds, and what has no area", () => {
 		expect(scene.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 2, Tail 3, Tail 4, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 59%. Other: 12 parts, 36, 1.0%: Tail 1, Tail 10, Tail 11, Tail 12, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
 		);
 	});
 
@@ -53,7 +53,7 @@ describe("a treemap's words", () => {
 	it("leaves out parts too small to find even together, with their sum, and folds no part that has room", () => {
 		const slivers = treemapChart(SLIVERS, { measure: answers }, env);
 		expect(slivers.summary).toBe(
-			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 2, Tail 3, Tail 4, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
+			"Treemap of Answers, 20 parts, 5 shown. Largest: Too expensive, 1,240, 35%. Largest 2 together: 60%. Too small to draw: 12 parts, 12, 0.34%: Tail 1, Tail 10, Tail 11, Tail 12, and 8 more. Below zero, not in the shares: Refunded, −40. Zero: Unsure. No value, not in the shares: Not asked.",
 		);
 		expect(otherStop(slivers)).toBeUndefined();
 		expect(stopsOf(slivers).map((stop) => stop.title)).toContain("Hard to set up");
@@ -86,7 +86,8 @@ describe("a treemap's words", () => {
 		expect(otherStop(scene)?.items.map((item) => `${item.label} ${item.value}`)).toEqual([
 			"Answers 36",
 			"Share of those above zero 1.0%",
-			...Array.from({ length: 8 }, (_v, i) => `Tail ${String(i + 1)} 3`),
+			// Tied parts go by key: "Tail 10" before "Tail 2".
+			...[1, 10, 11, 12, 2, 3, 4, 5].map((i) => `Tail ${String(i)} 3`),
 			"and 4 more 12",
 		]);
 	});
@@ -320,9 +321,10 @@ describe("a treemap's reader table", () => {
 		]);
 	});
 
-	it("carries the parts too small to draw, with their values and why", () => {
+	it("carries the parts too small to draw after those with no area, largest first and ties by key, with their values and why", () => {
 		const scene = treemapChart(SLIVERS, { measure: answers }, env);
-		expect(scene.hover?.unseen?.slice(0, 2)).toEqual([
+		// Refunded, Unsure and Not asked come first, in the order given.
+		expect(scene.hover?.unseen?.slice(3, 5)).toEqual([
 			{
 				key: "Tail 1",
 				title: "Tail 1",
@@ -332,8 +334,8 @@ describe("a treemap's reader table", () => {
 				],
 			},
 			{
-				key: "Tail 2",
-				title: "Tail 2",
+				key: "Tail 10",
+				title: "Tail 10",
 				items: [
 					{ key: "value", value: "1" },
 					{ key: "share", value: "too small to draw" },

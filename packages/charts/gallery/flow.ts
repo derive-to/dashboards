@@ -113,7 +113,7 @@ export const flow: Section = {
 	cards: [
 		{
 			title: "Where the cancels went",
-			note: "One colour for the flow; green and red only for the outcomes that are better and worse, and for what flows on from them. Each label gives its share of everyone who started.",
+			note: "One colour for the flow; green and red only for the outcomes that are better and worse, and for what flows on from them, and a pointer and the table say which in words too. Each label gives its share of everyone who started.",
 			span: 7,
 			height: 280,
 			draw: (env) =>

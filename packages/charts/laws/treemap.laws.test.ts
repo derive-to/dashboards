@@ -1,7 +1,14 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { keyOf, measure as measureOf, pairKey, tableMeasure, treemapChart } from "../src/index";
+import {
+	keyOf,
+	measure as measureOf,
+	pairKey,
+	renderSvg,
+	tableMeasure,
+	treemapChart,
+} from "../src/index";
 import {
 	envs,
 	headers,
@@ -16,7 +23,7 @@ import {
 } from "./arbitraries";
 import { stopsOf, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
-import { paintsOff, palette } from "./scene-reads";
+import { linesUnderCut, paintsOff, palette } from "./scene-reads";
 import {
 	areasOff,
 	belowZero,
@@ -28,6 +35,7 @@ import {
 	type Given,
 	heldOf,
 	leftKeys,
+	leftWithRoom,
 	namesOff,
 	otherAlone,
 	otherApart,
@@ -118,12 +126,83 @@ const NAMED_AS_AN_ITEM: Case = {
 };
 
 /**
+ * A case a law once failed on: sixty parts in a card, the smallest 21 together 4.5% of the
+ * whole. They were left out and the parts kept filled the plot, each drawn larger than its
+ * share; together they are large enough for an Other cell, so they fold into it.
+ */
+const SIXTY: Case = {
+	rows: Array.from({ length: 60 }, (_v, i) => ({
+		label: `Account ${String(i + 1)}`,
+		key: `#${String(i)}`,
+		value: Math.round(200_000 / (i + 1) ** 1.3),
+	})),
+	env: { width: 640, height: 320, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measureOf("MRR", { currency: "USD" }),
+	slot: 0,
+};
+
+/**
  * One to three parts far too small to draw beside rows of tens: a billionth of one, so together
  * they are under a pixel square of any plot, and move no cell by more than rounding does.
  */
 const slivers = fc
 	.array(fc.constant(1e-9), { minLength: 1, maxLength: 3 })
 	.map((sizes) => sizes.map((value, i) => ({ label: `Tiny${String(i)}`, value })));
+
+/**
+ * Rows above zero, keyed apart, their values few so that many tie, and the same rows in another
+ * order: a treemap lays them by value and ties by key, never by the order they came in.
+ */
+const shuffled = fc
+	.record({
+		values: fc.array(fc.constantFrom<number>(1, 2, 3, 5, 40), { minLength: 1, maxLength: 24 }),
+		env: envs,
+		measure: measures.filter((one) => one.additive !== false),
+		slot: placeSlots,
+	})
+	.chain((given) => {
+		const rows = given.values.map((value, i) => ({ label: `Part ${String(i)}`, value }));
+		return fc
+			.shuffledSubarray(rows, { minLength: rows.length, maxLength: rows.length })
+			.map((again) => ({ ...given, header: {}, rows, again }));
+	});
+
+/** The three rows the order law once failed on: two tied, given in either order. */
+const TIED: typeof shuffled extends fc.Arbitrary<infer T> ? T : never = {
+	values: [3, 3, 1],
+	env: { width: 400, height: 240, measure: tableMeasure, locale: "en-US" },
+	measure: measureOf("Tickets"),
+	slot: 0,
+	header: {},
+	rows: [
+		{ label: "Billing", value: 3 },
+		{ label: "Setup", value: 3 },
+		{ label: "Docs", value: 1 },
+	],
+	again: [
+		{ label: "Setup", value: 3 },
+		{ label: "Billing", value: 3 },
+		{ label: "Docs", value: 1 },
+	],
+};
+
+/** Rows of every kind a treemap does not draw, beside a few it does: the line under it names four reasons. */
+const HOSTILE: Case = {
+	rows: [
+		{ label: "Enterprise", value: 182_400 },
+		{ label: "Business", value: null },
+		{ label: "Refunds", value: -5000 },
+		{ label: "Zero plan", value: 0 },
+		{ label: "Tiny", value: 0.004 },
+		{ label: "عميل كبير جداً في المنطقة", value: 50_000 },
+		{ label: "大客户", value: 30_000 },
+	],
+	env: { width: 400, height: 240, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measureOf("MRR", { currency: "USD" }),
+	slot: 0,
+};
 
 /** A row with no value: it has no cell, and the line under the plot names it. */
 const NO_VALUE = { label: "None", value: null };
@@ -145,11 +224,12 @@ describe("a treemap", () => {
 		),
 	);
 
-	it("draws every cell's area as its value's share of the plot, Other's the sum of what it holds", () => {
+	it("draws every cell's area as its value's share of the whole, Other's the sum of what it holds, what is left out leaving its room", () => {
 		fc.assert(
 			fc.property(apart, (given) => {
 				expect(areasOff(chart(given), read(given.rows))).toEqual([]);
 			}),
+			{ examples: [[SIXTY]] },
 		);
 	});
 
@@ -231,6 +311,15 @@ describe("a treemap", () => {
 		);
 	});
 
+	it("leaves parts out only where an Other cell of them would be too small to find, their room left as surface", () => {
+		fc.assert(
+			fc.property(apart, (given) => {
+				expect(leftWithRoom(chart(given), read(given.rows))).toEqual([]);
+			}),
+			{ examples: [[SIXTY]] },
+		);
+	});
+
 	it("takes no row's cell, and draws no Other, for parts too small to draw even together, and names them", () => {
 		fc.assert(
 			fc.property(roomy, slivers, (given, tiny) => {
@@ -244,6 +333,33 @@ describe("a treemap", () => {
 					leftKeys(scene).length > 0 ? tiny.map((row) => row.label) : [],
 				);
 			}),
+		);
+	});
+
+	it("draws the same picture and says the same whatever order its rows come in, ties too", () => {
+		fc.assert(
+			fc.property(shuffled, (given) => {
+				const first = chart(given);
+				const again = chart({ ...given, rows: given.again });
+				expect(renderSvg(again)).toBe(renderSvg(first));
+				expect(again.summary).toBe(first.summary);
+				expect(stopsOf(again)).toEqual(stopsOf(first));
+			}),
+			{ examples: [[TIED]] },
+		);
+	});
+
+	it("writes the line naming what it does not draw whole, a count of the rest only after a name", () => {
+		fc.assert(
+			fc.property(treemaps, (given) => {
+				expect(linesUnderCut(chart(given))).toEqual([]);
+			}),
+			{
+				examples: [
+					[{ ...HOSTILE, env: { ...HOSTILE.env, width: 400, height: 240 } }],
+					[{ ...HOSTILE, env: { ...HOSTILE.env, width: 375, height: 280 } }],
+				],
+			},
 		);
 	});
 
@@ -305,7 +421,9 @@ describe("a treemap", () => {
 				const below = adds && rows.some((row) => belowZero(row));
 				expect(/(?:^|\. )No value(?:, not in the shares)?: /u.test(scene.summary)).toBe(none);
 				expect(/(?:^|\. )Below zero(?:, not in the shares)?: /u.test(scene.summary)).toBe(below);
-				expect(footLines(scene)).toBe(footOwed(scene, rows));
+				// The line may take a second line where one name a reason fits only on two.
+				expect(Math.min(1, footLines(scene))).toBe(footOwed(scene, rows));
+				expect(footLines(scene)).toBeLessThanOrEqual(2);
 			}),
 		);
 	});

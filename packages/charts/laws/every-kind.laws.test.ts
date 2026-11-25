@@ -200,12 +200,11 @@ const TOO_SMALL = "Too small to draw";
 
 /**
  * Whether a picture has room for nothing past its header: the room under it (a bare chart's
- * plot) is lower than a line of the small grey words, or too narrow for the least of them a cut
- * keeps, two letters and the mark that says they were cut.
+ * plot) is lower than a line of the small grey words, or too narrow for the whole line that it
+ * is too small to draw, which is written whole or not at all.
  */
 const noRoom = (scene: Scene, at: Env) =>
-	scene.plot.height < LINE.tick ||
-	at.measure(`${TOO_SMALL.slice(0, 2)}…`, TEXT.tick) > scene.plot.width;
+	scene.plot.height < LINE.tick || at.measure(TOO_SMALL, TEXT.tick) > scene.plot.width + 0.01;
 
 /**
  * What is wrong with a chart that has data, at its size: nothing when it draws its plot (a
@@ -216,7 +215,7 @@ function roomless(scene: Scene, at: Env): string[] {
 	const past = pastHeader(scene);
 	if (stopsOf(scene).length > 0) return [];
 	const [line] = of(scene, "more", "text");
-	if (past.length === 1 && (line?.full ?? line?.text) === TOO_SMALL) return [];
+	if (past.length === 1 && line?.text === TOO_SMALL) return [];
 	if (past.length === 0 && noRoom(scene, at)) return [];
 	return [
 		`at ${String(at.width)} by ${String(at.height)}: ${past.join()} ${texts(scene, "more").join()}`,
