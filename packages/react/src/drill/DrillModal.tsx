@@ -77,7 +77,11 @@ function roomOf(refs: Refs) {
  * Open the dialog and place the modal: once, where its tile stood when it opened, and again
  * for a window resized. The page's tile is given back when the modal goes.
  */
-function usePlace(refs: Refs, widgetId: string | undefined, tiled: boolean) {
+function usePlace(
+	refs: Refs,
+	widgetId: string | undefined,
+	{ tiled, beside }: { tiled: boolean; beside: boolean },
+) {
 	const [place, setPlace] = useState<Place>();
 	useLayout(() => {
 		const node = refs.dialog.current;
@@ -87,9 +91,12 @@ function usePlace(refs: Refs, widgetId: string | undefined, tiled: boolean) {
 		const view = roomOf(refs);
 		// On a phone the drill is the screen, with no tile beside it to come from.
 		const tile = tiled && !view.phone ? measureTile(widgetId, dashboardOf(node)) : undefined;
-		setPlace({ layout: modalLayout(view, tile), tile });
+		// The tile is where the modal comes from either way; it has a side of the modal only
+		// where it is drawn again.
+		const drawn = (from: PageTile | undefined) => (beside ? from : undefined);
+		setPlace({ layout: modalLayout(view, drawn(tile)), tile });
 		const again = () => {
-			setPlace((was) => was && { ...was, layout: modalLayout(roomOf(refs), was.tile) });
+			setPlace((was) => was && { ...was, layout: modalLayout(roomOf(refs), drawn(was.tile)) });
 		};
 		window.addEventListener("resize", again);
 		return () => {
@@ -222,8 +229,13 @@ export type DrillModalProps = {
 	/** The dialog's name: the tile's title. */
 	title: string;
 	widgetId: string | undefined;
-	/** The tile the drill opened from, drawn again inside; absent when it is not on the page shown. */
-	origin?: { kind: string; tile: ReactNode } | undefined;
+	/**
+	 * The tile the drill opened from, drawn again inside; absent when it is not on the page
+	 * shown. `beside: false` says the modal grows out of the tile but does not draw it again: a
+	 * tile that is one number, which the details say large at their head, would stand alone at
+	 * the top of a column otherwise empty.
+	 */
+	origin?: { kind: string; tile: ReactNode; beside?: boolean } | undefined;
 	/** The drill is closed: called once the modal has gone back to its tile. */
 	onClose: () => void;
 	/** What the modal holds beside the tile. `leave` closes it the way Escape does. */
@@ -270,7 +282,10 @@ const insideOf = (layout: ModalLayout) => ({
 export function DrillModal(props: DrillModalProps) {
 	const refs = useRefs();
 	const pressedOutside = useRef(false);
-	const place = usePlace(refs, props.widgetId, props.origin !== undefined);
+	const place = usePlace(refs, props.widgetId, {
+		tiled: props.origin !== undefined,
+		beside: props.origin?.beside !== false,
+	});
 	const leave = useMoves(refs, place, props);
 	useFocusReturn(refs.dialog, props.widgetId);
 	const layout = place?.layout;

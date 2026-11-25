@@ -13,7 +13,12 @@ export type Plan = {
 	drawn: Drawn;
 	/** The kind of chart drawn, which the table's caption names: a line tile by category draws bars. */
 	drew: Kind;
-	draw: (env: Env) => Scene;
+	/**
+	 * Draws the chart in a room. `how.held` says one of its values is held (the one a reader
+	 * opened), so a chart with a mark of its own choosing (a grid's best cell) leaves that out:
+	 * the held value is then the only one marked.
+	 */
+	draw: (env: Env, how?: { held?: boolean }) => Scene;
 	/**
 	 * Whether the chart is rows lying down (ranked bars, a funnel, a grid), which says how tall
 	 * its rows ask it to be: a tile sized by what it holds lets such a chart fit.
@@ -78,6 +83,21 @@ export const byKey = (points: ReadonlyMap<string, number>) => (stop: HoverStop) 
  */
 export const noValue = (value: number | null | undefined) =>
 	value === null || value === undefined || !Number.isFinite(value);
+
+/**
+ * Whether a series over time has nothing in it to draw: no value at all, or, for a measure
+ * that adds up (a count, a sum), nothing but zeros. A query that fills the periods it has no
+ * rows for answers an account with no data with a zero for every period, and a line along
+ * zero on an axis from 0 to 1 says less than the words every other tile says then. A rate of
+ * zero is not nothing: its periods had rows, and none of them counted.
+ */
+export const nothingOverTime = (series: {
+	values: readonly (number | null)[];
+	measure: { additive?: boolean };
+}) =>
+	series.values.every(
+		(value) => noValue(value) || (value === 0 && series.measure.additive !== false),
+	);
 
 /**
  * The row an item of a stop opens, with the series it is a value of: that series' row at the

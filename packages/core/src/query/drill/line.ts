@@ -110,6 +110,11 @@ export type LineSemantics = {
 	additive: boolean;
 	/** Its rows can only add to it: a count. A sum's may be negative. */
 	counted: boolean;
+	/**
+	 * The count has a condition of its own (`where`): it counts some of its source's rows, so
+	 * what one row of the source is called does not name what it counts.
+	 */
+	conditional?: true;
 };
 
 const off = (code: DrillReason): DrillCan => ({ ok: false, code, reason: DRILL_REASONS[code] });
@@ -172,7 +177,12 @@ export function lineSemantics(model: Model, set: WireQuery, drill: Drill): LineS
 	if (def.kind === "ratio") return ratioSemantics(model, set.source, line);
 	if (def.kind === "count" && def.distinct !== undefined)
 		return distinctSemantics(model, set.source, def.distinct);
-	return { ...valueSemantics(model, set.source, line), additive, counted: counts(def) };
+	return {
+		...valueSemantics(model, set.source, line),
+		additive,
+		counted: counts(def),
+		...(counts(def) && def.where !== undefined ? { conditional: true as const } : {}),
+	};
 }
 
 /** A distinct count's semantics: its distinct values, by a field the model shows or its own. */

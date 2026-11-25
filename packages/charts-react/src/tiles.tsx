@@ -1,5 +1,6 @@
 import {
 	ENGLISH,
+	type Env,
 	type HoverItem,
 	type HoverStop,
 	type Scene,
@@ -104,6 +105,24 @@ const fits = (props: TileRendererProps, plan: Plan) =>
 	props.fit === true && (plan.lying === true || plan.panels === true);
 
 /**
+ * How a tile's plan draws its picture, told whether a value of the tile is the one the open
+ * drill started from: the picture is then drawn with that value as its only mark (`Plan.draw`).
+ */
+function useDraw(plan: Plan | undefined, props: TileRendererProps) {
+	const { answer, drill } = props;
+	const held = useMemo(
+		() => answer.rows.some((_row, place) => drill?.isOpen?.(place) === true),
+		[answer, drill],
+	);
+	return useMemo(() => (env: Env) => (plan ?? unplanned()).draw(env, { held }), [plan, held]);
+}
+
+/** A tile with no plan says it has nothing to draw, and never asks for a picture. */
+function unplanned(): never {
+	throw new Error("A tile with no plan draws no picture.");
+}
+
+/**
  * A tile's chart, filling its box, with what it does not draw named under the picture, inside
  * the chart's box. The chart lays the picture over the note inline, so it holds without any
  * stylesheet; its look (the tooltip, the focus ring) is in `chart.css`, and its reader table stays out of layout even without the theme.
@@ -129,6 +148,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 		() => (plan === undefined ? {} : selectOf({ drill, messages }, plan)),
 		[drill, messages, plan],
 	);
+	const draw = useDraw(plan, props);
 	const said =
 		plan === undefined
 			? ""
@@ -148,7 +168,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 		);
 	return (
 		<Chart
-			draw={plan.draw}
+			draw={draw}
 			fit={fits(props, plan)}
 			markKeys={false}
 			{...(messages.chartTablePages === undefined ? {} : { tablePages: messages.chartTablePages })}

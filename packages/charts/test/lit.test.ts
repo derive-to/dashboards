@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	barChart,
 	columnChart,
+	gridChart,
 	type HoverStop,
 	heldNodes,
 	lineChart,
@@ -13,6 +14,7 @@ import {
 	SURFACE,
 	scatterChart,
 } from "../src/index";
+import { MARK } from "../src/theme";
 import { env, first, of, stopsOf, table, usd } from "./helpers";
 
 // What lights when a pointer finds a stop, one case for each kind of stop: a row's band, a
@@ -160,5 +162,40 @@ describe("a held value at a stop that has several", () => {
 		expect(heldNodes({ plot: scene.plot }, stop, [first(stop.items)])).toEqual(
 			heldNodes(scene, stop),
 		);
+	});
+});
+
+/** A stop's band's corner; nowhere for a stop with no band. */
+const cornerOf = (stop: HoverStop) => stop.band ?? { x: Number.NaN, y: Number.NaN };
+/** A node that is there, as a list of one; none for one that is not. */
+const known = (node: SceneNode | undefined) => (node === undefined ? [] : [node]);
+
+describe("a held cell of a grid", () => {
+	const grid = {
+		rows: [{ label: "A" }, { label: "B" }],
+		columns: [{ label: "1" }, { label: "2" }, { label: "3" }],
+		values: [
+			[1, 2, 3],
+			[4, 5, 6],
+		],
+	};
+
+	it("is drawn round, as well as left at full strength: one cell among many is found", () => {
+		const scene = gridChart(grid, { measure: usd, best: false }, env);
+		const stop = first(stopsOf(scene).slice(1));
+		const [veil, round] = heldNodes(scene, stop);
+		expect(veil).toMatchObject({ kind: "path", fill: SURFACE });
+		expect(round).toMatchObject({ kind: "path", part: "guide", strokeWidth: 2 });
+		expect(round).not.toHaveProperty("fill");
+		// The line starts a pixel inside the cell's own corner, where its first turn ends.
+		const corner = cornerOf(stop);
+		expect(written(first([round].flatMap((node) => known(node))))).toMatch(
+			new RegExp(`^M${String(corner.x + 1 + MARK.round)} ${String(corner.y + 1)}H`, "u"),
+		);
+	});
+
+	it("a held row of bars is not: its band is left clear, and that is its mark", () => {
+		const scene = barChart([{ label: "A", value: 3 }], { measure: usd }, env);
+		expect(heldNodes(scene, first(stopsOf(scene)))).toHaveLength(1);
 	});
 });

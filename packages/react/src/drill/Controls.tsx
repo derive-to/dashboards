@@ -2,6 +2,7 @@ import type { Grain } from "@derive-to/dashboards-core";
 import { useEffect, useState } from "react";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
+import { formatFull } from "../headline";
 import { TrendPeriod } from "./Notes";
 import type { DrillController } from "./useDrill";
 import { ENGLISH_DRILL } from "./words";
@@ -186,7 +187,8 @@ export function Operands({ d }: { d: DrillController }) {
 								{o.label}{" "}
 								<span className="dd-drill-scope">{format.messages.drillScope[o.scope]}</span>
 							</span>{" "}
-							<strong>{formatCell(o.value, {}, format)}</strong>
+							{/* As the header writes a value in full: a rate as a percent, an amount in its unit. */}
+							<strong>{formatFull(o.value, o.column ?? {}, format)}</strong>
 						</>
 					);
 					const state = o.state;

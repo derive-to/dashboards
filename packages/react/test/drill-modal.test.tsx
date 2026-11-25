@@ -122,6 +122,39 @@ describe("the dashboard's drill, opened from a tile in view", () => {
 	});
 });
 
+describe("the dashboard's drill, opened from a tile that is one number", () => {
+	const openNumber = async () => {
+		fireEvent.click(await screen.findByRole("button", { name: /^Open 1,234\. Open/u }));
+		return screen.findByRole("dialog", { name: "Open tasks" });
+	};
+
+	it("holds the details alone: the number is said large at their head, not again in a column of its own", async () => {
+		show();
+		const modal = await openNumber();
+		expect(modal.querySelector(".dd-drill-origin")).toBeNull();
+		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
+		// The details at their own width and the frame's two pixels: no side for the tile.
+		expect(px(sheet?.style.width)).toBe(640 + 2);
+	});
+
+	it("still takes the page's tile while it is open: the modal grows out of it", async () => {
+		show();
+		await openNumber();
+		await waitFor(() => {
+			expect(document.querySelectorAll("[data-drill-lifted]")).toHaveLength(1);
+		});
+	});
+
+	it("says the tile's title once: as the heading, not over it too", async () => {
+		show();
+		const modal = await openNumber();
+		expect(await within(modal).findByRole("heading", { name: "Open tasks" })).toBeTruthy();
+		await waitFor(() => {
+			expect(modal.querySelector(".dd-drill-source")).toBeNull();
+		});
+	});
+});
+
 describe("the dashboard's drill, with a width a host asks its details to be", () => {
 	it("gives the details that width beside the tile, where its own would be wider", async () => {
 		vi.restoreAllMocks();

@@ -146,7 +146,7 @@ describe("a grid chart", () => {
 		);
 	});
 
-	it("outlines the one cell that holds the best value, inside that cell, and none where two cells share it or its row is not drawn", () => {
+	it("outlines the one cell that holds the best value, inside that cell, and none where two cells share it, its row is not drawn or the legend has no room to name it", () => {
 		fc.assert(
 			fc.property(grids, ({ data, env, options }) => {
 				const scene = gridChart(data(false), options, env);
@@ -161,8 +161,12 @@ describe("a grid chart", () => {
 							);
 				const cell = of(scene, "cell", "rect").find((drawn) => drawn.key === key);
 				const outlines = of(scene, "best", "path");
-				// One outline exactly when the best cell is drawn, and it lies within that cell.
-				expect(outlines).toHaveLength(cell === undefined ? 0 : 1);
+				// One outline exactly when the best cell is drawn and the legend says what the
+				// outline means, and it lies within that cell. An outline with no key reads as a
+				// selection, or as one more empty cell.
+				const word = options.measure.better === "down" ? "Lowest" : "Highest";
+				const keyed = of(scene, "legend", "text").some((said) => said.text === word);
+				expect(outlines).toHaveLength(cell !== undefined && keyed ? 1 : 0);
 				const boxes = outlines.flatMap((outline) => pathBounds(outline.d));
 				const outside = boxes.filter(
 					(box) =>

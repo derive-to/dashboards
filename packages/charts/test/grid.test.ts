@@ -448,3 +448,60 @@ describe("a column whose period is still running", () => {
 		expect(scene.hover?.matrix?.columns.at(-1)?.label).toContain("so far");
 	});
 });
+
+// What a grid marks, and how strongly. From a pass over a customer's dashboards: a grid with a
+// column of empty cells drew each as a dark box, as strong as the outline of its best cell, and
+// in a narrow tile the legend had no room for the word that says what that outline is.
+
+/** A grid of months by discounts, its last column empty but for its last row. */
+const sparse = {
+	rows: labelled(["1", "2", "3", "12"]),
+	columns: labelled(["25", "50", "10"]),
+	values: [
+		[4, 9, null],
+		[5, 8, null],
+		[6, 30, null],
+		[7, 10, 2],
+	],
+};
+
+/** Whether a scene outlines its best cell, and whether its legend says what the outline is. */
+const marked = (scene: Scene) => ({
+	outlined: of(scene, "best", "path").length,
+	keyed: texts(scene, "legend").includes("Highest"),
+});
+
+describe("what a grid marks", () => {
+	it("draws a cell with no value in the hairline's colour, not the words'", () => {
+		const scene = gridChart(sparse, { measure: usd }, env);
+		const empty = of(scene, "grid", "rect");
+		expect(empty).toHaveLength(3);
+		expect(empty.map((cell) => cell.stroke)).toEqual([RULE, RULE, RULE]);
+	});
+
+	it("outlines its best cell and says so in its legend, where the legend has the room", () => {
+		expect(marked(gridChart(sparse, { measure: usd }, env))).toEqual({ outlined: 1, keyed: true });
+	});
+
+	it("outlines no cell where its legend has no room to say what the outline is", () => {
+		const narrow = widths.map((width) =>
+			marked(gridChart(sparse, { measure: usd }, sized(width, 300))),
+		);
+		// At every width the outline and its key come and go together.
+		expect(narrow.filter((at) => (at.outlined === 1) !== at.keyed)).toEqual([]);
+		// And there is a width with cells drawn that has no room for the key: no outline there.
+		expect(narrow.some((at) => at.outlined === 0)).toBe(true);
+		expect(narrow.some((at) => at.outlined === 1)).toBe(true);
+	});
+
+	it("leaves out the best cell's outline and its key when told another cell is the one marked", () => {
+		const scene = gridChart(sparse, { measure: usd, best: false }, env);
+		expect(marked(scene)).toEqual({ outlined: 0, keyed: false });
+		// Nothing else of the picture changes: the same cells, the same range in the legend.
+		const plain = gridChart(sparse, { measure: usd }, env);
+		expect(of(scene, "cell", "rect")).toEqual(of(plain, "cell", "rect"));
+	});
+});
+
+/** Widths from a wide tile down to one too narrow for a legend. */
+const widths = [640, 520, 440, 380, 320, 260, 200];

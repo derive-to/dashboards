@@ -82,6 +82,16 @@ function rootLink(d: DrillController) {
 }
 
 const isComparison = (d: DrillController) => d.view?.by === "comparison";
+
+/**
+ * Whether the step shown is the whole tile's own, which the heading names by the tile's title:
+ * a drill with no step, or one whose last step is the tile's total (a number tile's value).
+ */
+function ofWholeTile(d: DrillController) {
+	const last = d.path.at(-1);
+	if ((d.state?.path.length ?? 0) === 0) return true;
+	return last?.kind === "total" && last.previous !== true;
+}
 const hasParent = (d: DrillController) => showsFields(d.state) || (d.state?.path.length ?? 0) > 1;
 
 /** What a step held, as a step back to it says it: its value as the header wrote it. */
@@ -166,10 +176,13 @@ function PanelHead({
 	const beside = useContext(TileBeside) && !wide;
 	const share = useContext(DrillLink);
 	const comparison = isComparison(d);
+	// The whole tile's own step is named by the tile's title, large, right under the head: said
+	// there too it was read twice (a phone's sheet, a number tile's drill).
+	const named = !comparison && ofWholeTile(d);
 	return (
 		<>
 			<DrillHead
-				title={beside ? undefined : title}
+				title={beside || named ? undefined : title}
 				onRoot={comparison ? undefined : rootLink(d)}
 				onBack={hasParent(d) ? d.back : undefined}
 				share={share}

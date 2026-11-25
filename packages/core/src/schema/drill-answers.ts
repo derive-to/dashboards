@@ -42,6 +42,7 @@ const summary = z.looseObject({
 	itemCount: cell.exactOptional(),
 	semantics: z.enum(["rows", "non-null", "distinct", "ratio", "expression"]),
 	counted: z.literal(true).exactOptional(),
+	conditional: z.literal(true).exactOptional(),
 	share: z
 		.looseObject({ value: z.number(), of: z.enum(["parent", "tile"]), total: cell.exactOptional() })
 		.exactOptional(),
@@ -132,6 +133,7 @@ const explanation = z.looseObject({
 			scope: z.enum(["row", "total", "bucket", "previous"]),
 			label: z.string(),
 			value: cell,
+			column: column.exactOptional(),
 			state: drillStateSchema.exactOptional(),
 			can,
 		}),

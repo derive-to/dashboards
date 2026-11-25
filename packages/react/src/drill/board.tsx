@@ -163,7 +163,12 @@ export function DrillSide({
 			origin={
 				widget === undefined || !onTab(board, widgetId)
 					? undefined
-					: { kind: widget.kind, tile: <OriginTile board={board} widgetId={widgetId} /> }
+					: {
+							kind: widget.kind,
+							tile: <OriginTile board={board} widgetId={widgetId} />,
+							// A number tile is its number, which the details say large at their head.
+							beside: widget.kind !== "number",
+						}
 			}
 			onClose={() => {
 				board.view.setDrill(undefined, "push");
