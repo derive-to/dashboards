@@ -434,7 +434,7 @@ the drill itself for any measure, so a source needs no count measure), and the l
 that counts only rows whose field is set it also gives `rows` and `operand`, so the panel says
 "396 tasks with hours (57 without)". `share` is the value's share of the whole tile
 (`of: "tile"`) for a first step, and of the step before (`of: "parent"`) deeper; a sum's share is
-given only when no row can be negative. `offered` lists the fields Breakdown may group by, the
+given only when no row can be negative. For a first step, `share.total` carries the chart's measured total in its original numeric type. `offered` lists the fields Breakdown may group by, the
 one it opens on first. `range` is the window read, and `previous` marks a drill of the period
 before. `foreign` and `omitted` describe a link opened by someone else (below).
 

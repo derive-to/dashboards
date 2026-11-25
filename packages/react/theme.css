@@ -1840,10 +1840,12 @@
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 2px;
 	}
+	/* The one action a view asks for (Review and publish, Add widget, Apply). Ink by default; a
+	   host whose own primary buttons have a colour sets --dd-primary and --dd-on-primary. */
 	.dd-button.dd-primary {
-		background: var(--dd-ink);
-		border-color: var(--dd-ink);
-		color: var(--dd-bg);
+		background: var(--dd-primary, var(--dd-ink));
+		border-color: var(--dd-primary, var(--dd-ink));
+		color: var(--dd-on-primary, var(--dd-surface));
 	}
 	.dd-button.dd-quiet {
 		border-color: transparent;
@@ -3116,12 +3118,14 @@
 		justify-content: flex-start;
 		gap: 8px;
 	}
+	/* The chart's name above what was clicked in it, always two lines: side by side, a short pair
+	   read as one name ("Cancellation reasons I don't have enough time to use it"). */
 	.dd-drill-trail {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
+		flex-direction: column;
+		align-items: flex-start;
 		min-inline-size: 0;
-		gap: 2px 8px;
+		gap: 2px;
 		overflow-wrap: anywhere;
 	}
 	.dd-drill-icon {
@@ -3359,7 +3363,8 @@
 		list-style: none;
 		color: var(--dd-muted);
 	}
-	.dd-drill-crumbs li::before {
+	/* Between steps only: the first step is what the panel opened on, under the chart's name. */
+	.dd-drill-crumbs li + li::before {
 		content: "/";
 		color: var(--dd-muted);
 		margin-inline-end: 8px;
@@ -3571,6 +3576,61 @@
 	.dd-drill-bar-value {
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
+	}
+	/* A Breakdown of the change: a table of the field, now, before and the change, each period
+	   heading its own column, so no value has to say which period it is. */
+	.dd-drill-change {
+		width: 100%;
+		table-layout: fixed;
+		border-collapse: collapse;
+		overflow-wrap: anywhere;
+		color: var(--dd-ink);
+		font: 500 14px / 1.4 var(--dd-font);
+	}
+	.dd-drill-change :is(th, td) {
+		padding: 9px 4px;
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+	.dd-drill-change th:first-child {
+		width: 32%;
+		text-align: start;
+	}
+	.dd-drill-change thead {
+		color: var(--dd-muted);
+		font: 500 12px / 1.3 var(--dd-font);
+		border-block-end: 1px solid var(--dd-line);
+	}
+	.dd-drill-change tbody tr {
+		position: relative;
+	}
+	.dd-drill-change button {
+		border: 0;
+		padding: 0;
+		color: inherit;
+		background: none;
+		font: inherit;
+		text-align: inherit;
+		overflow-wrap: inherit;
+		cursor: pointer;
+	}
+	.dd-drill-change button::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+	.dd-drill-change tr:has(button:hover, button:focus-visible) {
+		background: var(--dd-accent-soft);
+	}
+	.dd-drill-cell {
+		font-weight: 600;
+	}
+	.dd-drill-cell.dd-quiet-cell {
+		color: var(--dd-muted);
+		font-weight: 500;
+	}
+	.dd-drill-change tfoot {
+		border-block-start: 1px solid var(--dd-line);
 	}
 	.dd-item {
 		display: flex;
@@ -4334,8 +4394,8 @@
 		place-items: center;
 	}
 	.dd-fb-check[data-on] {
-		background: var(--dd-ink);
-		border-color: var(--dd-ink);
+		background: var(--dd-primary, var(--dd-ink));
+		border-color: var(--dd-primary, var(--dd-ink));
 	}
 	/* A list that takes one value: a radio dot, not a checkbox. */
 	.dd-fb-check[data-single] {
@@ -4346,14 +4406,14 @@
 		height: 5px;
 		border: 0;
 		border-radius: 50%;
-		background: var(--dd-surface);
+		background: var(--dd-on-primary, var(--dd-surface));
 		transform: none;
 	}
 	.dd-fb-check[data-on]::after {
 		content: "";
 		width: 7px;
 		height: 4px;
-		border: 2px solid var(--dd-surface);
+		border: 2px solid var(--dd-on-primary, var(--dd-surface));
 		border-top: 0;
 		border-inline-end: 0;
 		transform: translateY(-1px) rotate(-45deg);
@@ -4462,8 +4522,8 @@
 		height: 30px;
 		padding: 0 12px;
 		border-radius: calc(var(--dd-fb-radius) - 1px);
-		background: var(--dd-ink);
-		color: var(--dd-surface);
+		background: var(--dd-primary, var(--dd-ink));
+		color: var(--dd-on-primary, var(--dd-surface));
 		font-weight: 600;
 	}
 	.dd-fb-number > .dd-fb-primary {
@@ -4553,8 +4613,8 @@
 		font-weight: 700;
 	}
 	.dd-fb-day[data-edge] {
-		background: var(--dd-ink);
-		color: var(--dd-surface);
+		background: var(--dd-primary, var(--dd-ink));
+		color: var(--dd-on-primary, var(--dd-surface));
 	}
 	.dd-fb-day:disabled {
 		opacity: 0.3;

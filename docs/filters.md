@@ -94,6 +94,31 @@ read the names (or for whom they are sensitive) is refused it. Records pages (`/
 `/dashboards/records`) carry the raw ids without labels: ask for the name field as a column.
 `shownAs` takes no `values` list of its own (`SHOWN_AS_VALUES`): its values come from the data.
 
+Names kept in a table of their own (plans, segments, projects) are named one join away:
+`shownAs: "plan.name"` names `name` on the source the `plan` join reaches, which must reach one
+row (`many_to_one` or `one_to_one`). Answers, value lists and a drill's path read the names
+through the join, under the viewer's tenant on both sides of it; a tile that does not show the
+names never reads the other table, so a name costs nothing on a count. Only a source's own
+dimension can be named this way: a dimension reached through a join is one join away already.
+
+```ts
+sources: {
+	session: {
+		// ...
+		joins: { plan: { to: "plan", on: [["org_id", "org_id"], ["plan_id", "price_id"]], relationship: "many_to_one" } },
+		dimensions: {
+			planId: { kind: "string", column: "plan_id", collation: "binary", shownAs: "plan.name" },
+		},
+	},
+	plan: {
+		sql: "SELECT org_id, price_id, MIN(nickname) AS name FROM prices GROUP BY org_id, price_id",
+		key: ["org_id", "price_id"],
+		// ...tenant, policy
+		dimensions: { name: { kind: "string", column: "name", collation: "binary" } },
+	},
+},
+```
+
 **Dates.** Presets beside a two-month calendar. "Dashboard default" leaves every widget its own
 range. The control says the dates the dashboard is showing: with nothing picked, the dates most
 of its tiles cover ("Aug 23 to Nov 20") in place of "Dashboard default", which it says only when
@@ -276,8 +301,8 @@ function MyFilterBar(props: FilterBarProps) {
   lucide-react. None by default.
 - `renderMark`: what sits before a value, such as an avatar. Return `undefined` to keep the
   tone dot.
-- `formatValue`: a value as words. Return `undefined` to keep the default ("None" for empty,
-  Yes or No for booleans, a capital first letter otherwise).
+- `formatValue`: a value as words. Return `undefined` to keep the default ("None" for null, "Empty text" for an empty string,
+  Yes or No for booleans, otherwise the value as stored, its case unchanged).
 
 ## Words
 

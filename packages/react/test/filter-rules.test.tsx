@@ -232,3 +232,7 @@ describe("finding a field", () => {
 		expect(r.matchingFields([date], "when")).toHaveLength(1);
 	});
 });
+
+it("distinguishes an empty string from an unset value in the filter", () => {
+	expect(r.listText(status, ["", null])).toBe("Empty text, None");
+});

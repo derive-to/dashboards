@@ -209,9 +209,15 @@ function shareText(summary: DrillSummary, parent: string | undefined, format: Fo
 	const share = summary.share;
 	if (share === undefined) return null;
 	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
+	const { messages } = format;
+	if (share.of === "tile") {
+		const total = share.total;
+		if (total !== undefined && messages.drillShareOfChart !== undefined)
+			return messages.drillShareOfChart(percent, formatFull(total, valueColumn(summary), format));
+	}
 	const metric = summary.column?.label;
-	const tile = metric === undefined ? undefined : format.messages.drillMetricTotal?.(metric);
-	return format.messages.drillShare(percent, share.of === "parent" ? parent : tile);
+	const tile = metric === undefined ? undefined : messages.drillMetricTotal?.(metric);
+	return messages.drillShare(percent, share.of === "parent" ? parent : tile);
 }
 
 /**

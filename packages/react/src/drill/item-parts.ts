@@ -5,11 +5,12 @@ import type { RowContent } from "../RowBody";
 
 type Format = CellFormat & { messages: Messages };
 
-/** A column's own format for a cell: its type, its unit (a currency) and its time zone. */
+/** A column's own format for a cell: its type, its unit (a currency), and its values' names. */
 export const columnShape = (c: ItemColumn) => ({
 	type: c.type,
 	...(c.unit === undefined ? {} : { unit: c.unit }),
 	...(c.format?.unit === undefined ? {} : { unit: c.format.unit }),
+	...(c.labels === undefined ? {} : { labels: c.labels }),
 });
 
 /**

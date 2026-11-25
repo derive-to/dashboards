@@ -14,11 +14,11 @@ describe("the filter bar", () => {
 	it("turns a pick into a chip that reads as a sentence, and Undo brings a removal back", async () => {
 		const seen = draw();
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
-		fireEvent.click(await option("Review"));
-		fireEvent.click(await option("Done"));
+		fireEvent.click(await option("review"));
+		fireEvent.click(await option("done"));
 		expect(seen.at(-1)).toEqual({ status: { op: "in", values: ["review", "done"] } });
 		fireEvent.keyDown(screen.getByRole("combobox", { name: "Search status…" }), { key: "Escape" });
-		expect(screen.getByRole("group", { name: "Status is any of Review, Done" })).toBeTruthy();
+		expect(screen.getByRole("group", { name: "Status is any of review, done" })).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Remove Status filter" }));
 		expect(seen.at(-1)).toEqual({});
 		expect((await screen.findByRole("status", { name: "" })).textContent).toContain(
@@ -41,7 +41,7 @@ describe("the filter bar", () => {
 	it("closes a list that takes one value once it has one", async () => {
 		const seen = draw();
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Team" }));
-		fireEvent.click(await option("Growth"));
+		fireEvent.click(await option("growth"));
 		expect(seen.at(-1)).toEqual({ team: { op: "equals", values: ["growth"] } });
 		expect(screen.queryByRole("dialog", { name: "Team" })).toBeNull();
 	});
@@ -59,7 +59,7 @@ describe("the filter bar", () => {
 		fireEvent.change(search, { target: { value: "proj beta" } });
 		fireEvent.keyDown(search, { key: "Enter" });
 		expect(seen.at(-1)).toEqual({ project: { op: "equals", values: ["beta"] } });
-		expect(await screen.findByRole("group", { name: "Project is Beta" })).toBeTruthy();
+		expect(await screen.findByRole("group", { name: "Project is beta" })).toBeTruthy();
 		fireEvent.keyDown(document.body, { key: "F", shiftKey: true });
 		expect(seen.at(-1)).toEqual({});
 	});
@@ -116,13 +116,13 @@ describe("the filter bar", () => {
 			</DashboardsProvider>,
 		);
 		expect(screen.queryByRole("button", { name: /Kind operator/u })).toBeNull();
-		expect(screen.getByRole("group", { name: "Kind is Bug" }).textContent).toContain("is");
+		expect(screen.getByRole("group", { name: "Kind is bug" }).textContent).toContain("is");
 	});
 
 	it("moves through the operator menu with the arrow keys", async () => {
 		draw();
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
-		fireEvent.click(await option("Done"));
+		fireEvent.click(await option("done"));
 		fireEvent.click(screen.getByRole("button", { name: /Status operator/u }));
 		const is = await screen.findByRole("menuitemradio", { name: "is" });
 		await vi.waitFor(() => {

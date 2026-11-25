@@ -68,10 +68,15 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 	const name = parseMemberId(id)?.name ?? id;
 	w.sources.add(resolved.source);
 	w.members.add(`${resolved.source}.${name}`);
-	// A dimension shown as another reads that one too (its names): whoever may not read the names
-	// may not read the dimension.
-	const shown = parseMemberId(shownAsMember(w.model, source, id) ?? "")?.name;
-	if (shown !== undefined) w.members.add(`${resolved.source}.${shown}`);
+	// A dimension shown as another reads that one too (its names), on its own source or one join
+	// away: whoever may not read the names may not read the dimension.
+	const shownId = shownAsMember(w.model, source, id);
+	const shown = shownId === undefined ? undefined : resolveDimension(w.model, source, shownId);
+	const shownName = parseMemberId(shownId ?? "")?.name;
+	if (shown !== undefined && shownName !== undefined) {
+		w.sources.add(shown.source);
+		w.members.add(`${shown.source}.${shownName}`);
+	}
 	return resolved;
 }
 

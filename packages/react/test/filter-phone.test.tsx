@@ -16,7 +16,7 @@ describe("the filter bar on a phone, and in other words", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Filters" }));
 		const sheet = await screen.findByRole("dialog", { name: "Filters" });
 		fireEvent.click(within(sheet).getByRole("button", { name: /Priority/u }));
-		fireEvent.click(await within(sheet).findByRole("option", { name: /High/u }));
+		fireEvent.click(await within(sheet).findByRole("option", { name: /high/u }));
 		expect(seen.at(-1)).toEqual({ priority: { op: "equals", values: ["high"] } });
 		await act(async () => {
 			fireEvent.keyDown(document, { key: "Escape" });
@@ -37,7 +37,7 @@ describe("the filter bar on a phone, and in other words", () => {
 				/>
 			</DashboardsProvider>,
 		);
-		expect(screen.getByRole("button", { name: "Status is not Done" }).textContent).toContain(
+		expect(screen.getByRole("button", { name: "Status is not done" }).textContent).toContain(
 			"is not",
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Filters · 1" }));
@@ -66,6 +66,6 @@ describe("the filter bar on a phone, and in other words", () => {
 			</DashboardsProvider>,
 		);
 		expect(screen.getByRole("button", { name: "Nach Status filtern" })).toBeTruthy();
-		expect(await screen.findByRole("group", { name: "Team ist Design" })).toBeTruthy();
+		expect(await screen.findByRole("group", { name: "Team ist design" })).toBeTruthy();
 	});
 });

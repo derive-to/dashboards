@@ -2,6 +2,7 @@ import type { DrillSummary } from "@derive-to/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { Value } from "../src/drill/Header";
+import { ENGLISH_DRILL } from "../src/drill/words";
 import { DashboardsProvider } from "../src/index";
 import { fakeClient, receipt } from "./fake";
 
@@ -59,6 +60,45 @@ it.each(["Accepted", "Declined"])(
 		expect(screen.queryByText(/offers shown/u)).toBeNull();
 	},
 );
+
+// "Times picked" counts the rows where a reason was picked; the source's noun is every time one
+// was offered. The share says what the whole is without naming it by either.
+it.each([
+	[1453, "3221", "45% of this chart's total of 3,221"],
+	[0, "9007199254740993", "0% of this chart's total of 9,007,199,254,740,993"],
+] as const)("writes the reported chart total for a group of %i", (part, total, expected) => {
+	const summary: DrillSummary = {
+		can: {
+			breakdown: { ok: true },
+			trend: { ok: true },
+			items: { ok: true },
+			explanation: { ok: true },
+		},
+		semantics: "rows",
+		offered: [],
+		receipt,
+		value: part,
+		itemCount: part,
+		counted: true,
+		share: { value: part / Number(total), of: "tile", total: { t: "int", v: total } },
+		column: { id: "m1", role: "measure", type: "int", label: "Times picked" },
+		noun: { one: "time it was offered", other: "times it was offered" },
+	};
+	render(
+		<DashboardsProvider client={fakeClient([])}>
+			<Value summary={summary} parent={undefined} onRefresh={() => {}} />
+		</DashboardsProvider>,
+	);
+	expect(screen.getByText(expected)).toBeTruthy();
+	expect(screen.queryByText(/offered/u)).toBeNull();
+});
+
+it("writes a change of one point as a point", () => {
+	expect(ENGLISH_DRILL.changePoints("+1")).toBe("+1 pt");
+	expect(ENGLISH_DRILL.changePoints("\u22121")).toBe("\u22121 pt");
+	expect(ENGLISH_DRILL.changePoints("+1.6")).toBe("+1.6 pts");
+	expect(ENGLISH_DRILL.changePoints("0")).toBe("0 pts");
+});
 
 /** A summary of an amount in dollars. */
 const amountOf = (v: string): DrillSummary => ({
