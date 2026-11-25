@@ -1,5 +1,41 @@
 # derive-dashboards
 
+## 0.17.0
+
+### Minor Changes
+
+- cf82278: The drill's modal marks the one value that was clicked, in more charts, and has Share in its head.
+  
+  - Where one place on a chart holds several values (a stack's parts, a group's columns), only the part that was clicked keeps its strength in the modal's tile; the parts beside it fade back with the rest. It was the whole column. Along lines that cross a period, only the clicked line's point is lit. `<Chart held>` does this on its own; `heldNodes(scene, stop, items)` takes the stop's held values as a third argument for a renderer that draws its own.
+  - The Recharts tiles mark the value too: a bar tile fades back every bar but the one the drill started from, and a line tile keeps a dot on its point. They marked none.
+  - The modal's head has Share. The dashboard's own Share is behind the modal while a drill is open, where nothing can be pressed, and the link it copies is the one with the drill in it; the modal's copies the same link. It is left out wherever the dashboard's is (a dashboard not yet published). Where the clipboard is refused, the link to copy by hand opens there, and Escape closes that alone.
+  - Still a known gap: a drill opened from a link marks no value in the modal's tile.
+
+## 0.16.0
+
+### Minor Changes
+
+- 6e0e2e4: A dashboard's drill grows out of the tile that was clicked, and says what it is of.
+  
+  - The drill is a modal that opens from the tile: the tile lifts off the page and the modal grows from where it stood, with the tile at its left, drawn as it was, and what is behind the mark beside it. Closing sends it back into its place. A tile that leaves the details room rides in at its own width, so nothing of it changes size on the way; a wider one (a full-width table) is drawn narrower. It was a drawer that slid over the dashboard from the right, often over the tile that was clicked. With no tile in the window (scrolled away, on another tab) the modal rises where it rests, and with none beside it the panel's head says which tile the drill is of. On a phone the drill is as it was: a sheet with the value, then the whole screen. A reader who asks for less motion gets none.
+  - The mark the drill opened from is the one at full strength in the modal's tile: a chart's other bars or columns fade back and its value stays lit as a pointer over it lights it; a table's row is marked. A click on another mark there moves the drill to it. A renderer of your own asks `drill.isOpen?.(row, entry)` (optional in the type, so a `TileDrill` built by hand still fits); `<Chart>` takes `held` to hold a value this way, and the charts package gives `heldNodes(scene, stop)` to a renderer of its own.
+  - The panel's header names the step: its field above its value, large, then the value and what it counts. Its share is drawn as the solid part of its whole, with what the whole is under it ("of 3,654 in this chart", "of Canceled"). The steps before it are listed above, each with what it held, each a way back. The tile's title is in the header only where the tile is not in view (a panel placed by a host, or a view that takes the modal's whole width).
+  - A Breakdown's rows give the name the row's width, with the value and its share each in a column, the share drawn under them, and the total they add up to at the foot. Rows have a share where they add up to the step's value (a count, a sum: what `addsUp` says of their column); a rate's or an average's rows do not, and are sized against the largest.
+  - Breakdown's fields and Over time's grains are buttons, the one drawn pressed. More than eight fields are a menu, as before.
+  - The rows' tab is named for what the rows are, with how many: "Sessions 2,114". It is "Records" where the source names no noun.
+  - In the dashboard's modal the header shows the step over time at a glance. It is one more read a step, of the view Over time shows, so opening Over time then asks for nothing. It is read once a step, of the step as the server seals it. It stays on every view (beside Over time itself it is a picture, not a button), its place is held while it is read, and whatever comes is drawn in that place, so the header keeps one shape. `useDrill({ trendGlance: true })` asks for it on a surface of your own; `d.glance` is the view and `d.glanceLoading` says it is on its way.
+  - Every line of the panel stands on one left edge, the records and the table of a change with it, and a row that opens is washed past that edge on both sides.
+  - New words, all optional: `drillOfChart(total)`, `drillOfWhole(whole)`, `drillShareHead` and `drillByShort`. A host that translates the drill's words adds these four; until it does, the header says them in English ("of 3,654 in this chart", "of Canceled", "Share", "By").
+  - `useDrill` also gives `summaryAt(steps)`: the summary of an earlier step, where the reader came through it.
+  - The dialog's class is `dd-drill-modal` (it was `dd-drill-drawer`), and `--dd-drill-panel` no longer sets a width: the modal sizes itself to the tile and the window.
+  - Known gaps, written down in the docs: a drill opened from a link marks no value in the modal's tile; where one place on a chart holds several values (grouped or stacked columns) all of them stay at full strength; the Recharts tiles mark no value; and the dashboard's Share button is under the modal while a drill is open, as it was under the drawer.
+
+### Patch Changes
+
+- a1835fc: A column that stands for several periods is their sum over how many they are, with nothing left over from rounding.
+  
+  Where a chart has more periods than room, neighbours share a column as tall as their average. That average was worked out a period at a time, and for periods that add up to nothing it often ended a hair to one side: days of −25, 1, 95 and −71 came to 3.6e−15, so a pointer over the column read "3.6E−15" (or "−$1.8E−15") where the average is 0, and the column stood on that side of zero. It is now the sum over the count wherever a float holds the sum, which is exact for whole numbers.
+
 ## 0.15.0
 
 ### Minor Changes

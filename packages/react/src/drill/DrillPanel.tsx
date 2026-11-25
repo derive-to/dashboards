@@ -6,7 +6,7 @@ import { Tabs } from "./DrillTabs";
 import { Glance } from "./Glance";
 import { crumbText, DrillHead, pathPeriod, Steps, Title, Value } from "./Header";
 import type { ItemOptions } from "./Items";
-import { InDrillModal, TileBeside } from "./modal-context";
+import { DrillLink, InDrillModal, TileBeside } from "./modal-context";
 import { valueColumn } from "./Notes";
 import { Main, SeeRows } from "./PanelBody";
 import { useFocusReturn, usePanelLandmark, usePeek } from "./panel-focus";
@@ -155,6 +155,7 @@ function PanelHead({
 	// where the panel takes the modal's whole width, or no tile is beside it (a phone, a tile on
 	// another tab, a panel a host placed), its head says which tile it is of.
 	const beside = useContext(TileBeside) && !wide;
+	const share = useContext(DrillLink);
 	const comparison = isComparison(d);
 	return (
 		<>
@@ -162,6 +163,7 @@ function PanelHead({
 				title={beside ? undefined : title}
 				onRoot={comparison ? undefined : rootLink(d)}
 				onBack={hasParent(d) ? d.back : undefined}
+				share={share}
 				onClose={close}
 			/>
 			{comparison ? null : <Subject d={d} title={title} />}

@@ -3245,6 +3245,30 @@
 	.dd-drill-close {
 		margin-inline-start: auto;
 	}
+	/* Share, where the dashboard's own is behind the modal: at the head's end, before Close. */
+	.dd-drill-link {
+		display: inline-flex;
+		flex: none;
+		margin-inline-start: auto;
+	}
+	.dd-drill-link + .dd-drill-close {
+		margin-inline-start: 0;
+	}
+	/* As quiet as the icons beside it: no box of its own until the pointer is on it. */
+	.dd-drill-link .dd-button {
+		min-block-size: 32px;
+		padding-block: 0;
+		padding-inline: 10px;
+		border-color: transparent;
+		background: transparent;
+		box-shadow: none;
+		color: var(--dd-muted);
+		font-size: 13px;
+	}
+	.dd-drill-link .dd-button:hover {
+		color: var(--dd-ink);
+		background: var(--dd-hover);
+	}
 	.dd-drill-controls {
 		display: flex;
 		flex-wrap: wrap;
@@ -4471,6 +4495,7 @@
 	}
 	@media (pointer: coarse) {
 		.dd-drill-icon,
+		.dd-drill-link .dd-button,
 		.dd-drill-tabs button,
 		.dd-record-pager button,
 		.dd-records-switch,

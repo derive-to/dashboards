@@ -20,7 +20,7 @@ import {
 } from "recharts";
 import { axisWidth, endRoom, yAxis } from "./axis";
 import { BAR_GAP, FIT_MOST, lyingHeight } from "./fit";
-import { type Focused, type Mark, openPoint, sameMark } from "./marks";
+import { type Focused, type Mark, openMark, openPoint, sameMark } from "./marks";
 
 type Tap = (mark: Mark, open: () => void) => void;
 
@@ -62,16 +62,29 @@ const barClick = (drill: TileRendererProps["drill"], drawn: Drawn, s: Series, ta
 /** A bucket still running: faint, and outlined in its own colour, dashed, so it stands at 3:1. */
 const RUNNING = { fillOpacity: 0.45, strokeWidth: 1.5, strokeDasharray: "4 3" } as const;
 
-/** A bar's shape: ringed when the keyboard or a finger is on it, faint and dashed while its bucket runs. */
-const barShape = (ringed: Focused, key: string, drawn: Drawn) => (props: BarShapeProps) => (
-	<Rectangle
-		{...props}
-		{...(isRunning(drawn.buckets?.[props.index]) ? { ...RUNNING, stroke: props.fill } : {})}
-		{...(ringed?.key === key && ringed.point === props.index
-			? { className: "dd-chart-focus", stroke: "var(--dd-ink)", strokeWidth: 2 }
-			: {})}
-	/>
-);
+/** How strong the other bars are while the bar a drill opened from is held: faded back as far as the charts' own are. */
+const FADED = { opacity: 0.6 } as const;
+
+/** Whether a bar is one of those faded back: any but the one held, while one is. */
+const fades = (held: Mark | undefined, key: string, point: number) =>
+	held !== undefined && !(held.key === key && held.point === point);
+
+/**
+ * A bar's shape: ringed when the keyboard or a finger is on it, faint and dashed while its
+ * bucket runs, and faded back while another bar is the one the open drill started from.
+ */
+const barShape =
+	(at: { ringed: Focused; held: Mark | undefined }, key: string, drawn: Drawn) =>
+	(props: BarShapeProps) => (
+		<Rectangle
+			{...props}
+			{...(isRunning(drawn.buckets?.[props.index]) ? { ...RUNNING, stroke: props.fill } : {})}
+			{...(fades(at.held, key, props.index) ? FADED : {})}
+			{...(at.ringed?.key === key && at.ringed.point === props.index
+				? { className: "dd-chart-focus", stroke: "var(--dd-ink)", strokeWidth: 2 }
+				: {})}
+		/>
+	);
 
 /** Round ends on the bar's outer end only: its top standing up, its right end lying down. */
 const barRadius = (inner: boolean, upright: boolean): [number, number, number, number] | 0 =>
@@ -186,6 +199,7 @@ export function BarTile(props: TileRendererProps) {
 	const fits = props.fit === true && !overTime;
 	const size = sizeOf(fits, drawn);
 	const legend = legendInside(series.length, fits);
+	const marked = { ringed: focused ?? tap.shown, held: openMark(drill, drawn) };
 	return (
 		<div className="dd-chart" data-drillable={drill !== undefined} {...size.root} {...tap.handlers}>
 			<div className="dd-chart-picture" aria-hidden="true" style={size.picture}>
@@ -217,7 +231,7 @@ export function BarTile(props: TileRendererProps) {
 								radius={barRadius(split && i < series.length - 1, overTime)}
 								isAnimationActive={false}
 								{...barClick(drill, drawn, s, tap.tap)}
-								shape={barShape(focused ?? tap.shown, s.key, drawn)}
+								shape={barShape(marked, s.key, drawn)}
 							/>
 						))}
 					</BarChart>

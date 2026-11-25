@@ -1,4 +1,15 @@
-import type { HoverItem, HoverStop } from "@derive-to/dashboards-charts";
+import {
+	columnChart,
+	type HoverItem,
+	type HoverStop,
+	lineChart,
+	measure,
+	pairKey,
+	type Scene,
+	type TimeTable,
+	tableMeasure,
+	timeBuckets,
+} from "@derive-to/dashboards-charts";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Chart } from "../src/index";
@@ -72,5 +83,63 @@ describe("a chart of bars with a row held", () => {
 		expect(veils(container)).toBe(1);
 		expect(layers(container)).toBe(2);
 		expect(tip(container)).toBeDefined();
+	});
+});
+
+const seats = measure("Seats", { whole: true });
+const TWO: TimeTable = {
+	x: timeBuckets("2026-01-01", { grain: "month", count: 3 }),
+	series: [
+		{ key: "core", label: "Core", measure: seats, values: [10, 20, 30] },
+		{ key: "plus", label: "Plus", measure: seats, values: [5, 15, 25] },
+	],
+};
+const ROOM = { width: 300, height: 200, measure: tableMeasure, locale: "en-US" };
+const STACKED = columnChart(TWO, { arrange: "stacked" }, ROOM);
+const LINES = lineChart(TWO, {}, ROOM);
+
+/** The second stop of a scene: February. */
+const february = (scene: Scene) => scene.hover?.stops[1];
+
+/** Holds Plus in February, and nothing else. */
+const plusInFebruary = (scene: Scene) => (stop: HoverStop, item: HoverItem) =>
+	stop.key === february(scene)?.key && item.key === "plus";
+
+/** The bar of a key in a scene, or a box of nothing where there is none. */
+const barOf = (scene: Scene, key: string) =>
+	scene.nodes
+		.flatMap((node) => (node.kind === "group" ? node.children : [node]))
+		.flatMap((node) => (node.kind === "rect" && node.key === key ? [node] : []))
+		.at(0) ?? { x: 0, y: 0, width: 0, height: 0 };
+
+/** A bar's box as a veil's path leaves it clear. */
+function holeOf(scene: Scene, key: string) {
+	const bar = barOf(scene, key);
+	const right = bar.x + bar.width;
+	const bottom = bar.y + bar.height;
+	return `M${String(bar.x)} ${String(bar.y)}V${String(bottom)}H${String(right)}V${String(bar.y)}Z`;
+}
+
+/** What a chart's veil is written with; nothing where it wears none. */
+const veilOf = (container: HTMLElement) =>
+	container.querySelector("svg.dd-c-veil path")?.getAttribute("d") ?? "";
+
+describe("a chart with one of a stop's several values held", () => {
+	it("keeps only that part of a stacked column at full strength", () => {
+		const { container } = render(
+			<Chart draw={() => STACKED} width={300} height={200} held={plusInFebruary(STACKED)} />,
+		);
+		const veil = veilOf(container);
+		const key = pairKey("plus", String(february(STACKED)?.key));
+		expect(veil.endsWith(holeOf(STACKED, key))).toBe(true);
+		// The plot, and one box left out of it: the part held, not the column's whole band.
+		expect(veil.match(/M/gu)).toHaveLength(2);
+	});
+
+	it("lights only that line's value where lines cross a stop", () => {
+		const { container } = render(
+			<Chart draw={() => LINES} width={300} height={200} held={plusInFebruary(LINES)} />,
+		);
+		expect(container.querySelectorAll("svg.dd-c-layer circle")).toHaveLength(1);
 	});
 });

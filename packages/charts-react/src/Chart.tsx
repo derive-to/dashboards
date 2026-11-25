@@ -9,7 +9,7 @@ import type {
 import { type ReactNode, useId, useMemo, useRef } from "react";
 import { boxOf, stageOf } from "./box";
 import { useChartEvents } from "./events";
-import { HeldMarks, LitLayer } from "./Overlay";
+import { type Held, HeldMarks, LitLayer } from "./Overlay";
 import { offers, opensAny, spokenOf } from "./opens";
 import { Picture } from "./Picture";
 import { Live, liveText, readerStyle, SceneTable } from "./Reader";
@@ -122,9 +122,10 @@ export type ChartProps = {
 	/**
 	 * A value held: the marks of the other stops fade back, so its own are the ones at full
 	 * strength (where stops are bands: bars, columns, cells), and its stop stays lit as a pointer
-	 * over it lights it, with no tooltip, while no other stop is lit. For a caller showing what
-	 * is behind a value beside the chart, so the reader keeps sight of which value that is. Pass
-	 * a stable function (`useCallback`).
+	 * over it lights it, with no tooltip, while no other stop is lit. Where one stop has several
+	 * values (a stack's parts, a group's columns) and some are held, only their own bars keep
+	 * their strength. For a caller showing what is behind a value beside the chart, so the
+	 * reader keeps sight of which value that is. Pass a stable function (`useCallback`).
 	 */
 	held?: (stop: HoverStop, item: HoverItem) => boolean;
 	className?: string;
@@ -164,13 +165,19 @@ const spokenNone = (props: ChartProps) => props.noValue ?? props.words?.unvalued
  * server's markup, the box already holds its summary and its table. Either way the page does
  * not jump when the picture comes. Include `chart.css` for the tooltip's look and the focus ring.
  */
-/** The stop of the value a caller holds, on this scene; undefined when none of its values is held. */
+/** The values a caller holds at a stop: the stop, and which of its values they are. */
+function heldAt(stop: HoverStop, held: NonNullable<ChartProps["held"]>): Held[] {
+	const items = stop.items.filter((item) => held(stop, item));
+	return items.length === 0 ? [] : [{ stop, items }];
+}
+
+/** The first stop with a value a caller holds, on this scene, and its values held; undefined when there is none. */
 function useHeld(scene: Scene | undefined, held: ChartProps["held"]) {
 	return useMemo(
 		() =>
 			held === undefined
 				? undefined
-				: scene?.hover?.stops.find((stop) => stop.items.some((item) => held(stop, item))),
+				: (scene?.hover?.stops ?? []).flatMap((stop) => heldAt(stop, held)).at(0),
 		[scene, held],
 	);
 }
