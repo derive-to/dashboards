@@ -27,8 +27,11 @@ export function Dashboards() {
 }
 ```
 
-That dashboard has the full bar, in its header: at the end of the title's row beside Share and
-Edit, or under the title when there is no room beside it. It needs React 18.2 or later (18 or 19) and React DOM, and no UI kit; it is a client
+That dashboard has the full bar, in its header. With no filter on it but the dates and Filter,
+it ends the title's row, a rule between it and Share and Edit. Once it shows a filter of its
+own (one the dashboard pins, or one a viewer adds) it has a row to itself under the title, from
+the left, and the buttons stay beside the title: setting a filter or clearing it then moves
+nothing on the page. Whatever has no room beside the title starts the next line from the left. It needs React 18.2 or later (18 or 19) and React DOM, and no UI kit; it is a client
 component (render it from a `"use client"` file in Next.js).
 
 ## How it behaves
@@ -64,9 +67,13 @@ rest wait in the **Filter** menu, which shows how many it holds (`+3`). A filter
 joins the bar and stays for the visit, even after it is cleared, so chips never jump while someone
 works. When the bar is full it wraps, and the last chip and Filter stay together.
 
+A filter with nothing set is its name and a small arrow, in ink: it opens. Every control in the
+header is one height (32 pixels): the dates, a filter, Filter, Reset, Share and Edit.
+
 **The Filter menu.** Press **F** anywhere (or click Filter). Type to find a field, or a field and
 a value at once: `stat rev` suggests Status is Review, `assignee not ada` suggests Assignee is
-not Ada, `last 90` suggests the date preset. Enter picks; **Shift+F** removes the last filter.
+not Ada, `last 90` suggests the date preset. Before anything is typed the menu lists the
+filters and not the dates, which have their own control beside it. Enter picks; **Shift+F** removes the last filter.
 
 **Values.** A searchable list with checkboxes for a multi-value filter; a one-value list closes
 once you pick. A control's own `values` are searched by what they show (`formatValue` included);

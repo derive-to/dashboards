@@ -46,6 +46,17 @@ describe("the filter bar", () => {
 		expect(screen.queryByRole("dialog", { name: "Team" })).toBeNull();
 	});
 
+	it("lists no dates among the Filter menu's fields until they are typed for: they have their own control beside it", async () => {
+		draw();
+		fireEvent.keyDown(document.body, { key: "f" });
+		const search = await screen.findByRole("combobox", { name: "Filter" });
+		const fields = () => screen.getAllByRole("option").map((o) => o.textContent);
+		expect(fields()).not.toContain("Created");
+		expect(fields()).toContain("Status");
+		fireEvent.change(search, { target: { value: "crea" } });
+		expect(fields()).toContain("Created");
+	});
+
 	it("keeps unset filters past `pinned` in the Filter menu, and F with typed words sets one", async () => {
 		const seen = draw({ pinned: 2 });
 		expect(screen.queryByRole("button", { name: "Filter by Project" })).toBeNull();

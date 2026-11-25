@@ -100,10 +100,13 @@
 		flex-direction: column;
 		gap: var(--dd-gap);
 	}
+	/* What shares the title's row ends the row; what has no room there starts the next line
+	   from the left, under the title, so the header keeps one left edge at any width. */
 	.dd-header-row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: space-between;
 		gap: 10px 16px;
 	}
 	/* The filters and the header's buttons end the title's row, and move under it as one when
@@ -113,7 +116,6 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: 8px 12px;
-		margin-inline-start: auto;
 		min-width: 0;
 		max-width: 100%;
 	}
@@ -129,18 +131,44 @@
 		gap: 8px;
 		flex-shrink: 0;
 	}
-	/* On a phone the filters are one row that scrolls: it takes a line of its own, and the
-	   buttons stay beside the title. */
-	.dd-header-controls:has(> .dd-fb-bar[data-narrow]) {
+	/* What is looked at, then what can be done: a rule between the filters and the buttons. */
+	.dd-header-controls > .dd-fb-bar + .dd-header-actions {
+		padding-inline-start: 12px;
+		border-inline-start: 1px solid var(--dd-line);
+	}
+	/*
+	 * The filters take a row of their own under the title, from the left, wherever they are more
+	 * than the dates and Filter: a dashboard that shows filters of its own, or a viewer who has
+	 * added one. Setting one, or clearing it, then moves nothing: beside the title a chip that
+	 * grew pushed the whole bar under it, and the page down with it. The buttons stay on the
+	 * title's row. On a phone the filters are one row that scrolls, placed the same way.
+	 */
+	.dd-header-controls:has(
+		> .dd-fb-bar[data-narrow],
+		> .dd-fb-bar .dd-fb-unset,
+		> .dd-fb-bar .dd-fb-chip:not([data-dates])
+	) {
 		display: contents;
 	}
-	.dd-header-controls > .dd-fb-bar[data-narrow] {
+	.dd-header-controls
+		> .dd-fb-bar:is([data-narrow], :has(.dd-fb-unset, .dd-fb-chip:not([data-dates]))) {
 		order: 3;
 		flex: 1 1 100%;
 		min-width: 0;
+		justify-content: flex-start;
 	}
-	.dd-header-controls:has(> .dd-fb-bar[data-narrow]) > .dd-header-actions {
-		margin-inline-start: auto;
+	.dd-header-controls
+		> .dd-fb-bar:is([data-narrow], :has(.dd-fb-unset, .dd-fb-chip:not([data-dates])))
+		+ .dd-header-actions {
+		padding-inline-start: 0;
+		border-inline-start: 0;
+	}
+	/* On its own row, Reset follows the filters it resets, not the row's far end. */
+	.dd-header-controls
+		> .dd-fb-bar:has(.dd-fb-unset, .dd-fb-chip:not([data-dates]))
+		> .dd-fb-status {
+		margin-inline-start: 0;
+		padding-inline-start: 0;
 	}
 	.dd-draft-bar {
 		display: flex;
@@ -1825,9 +1853,11 @@
 		border-bottom-color: var(--dd-line);
 		outline: none;
 	}
+	/* A button is as tall as a filter's chip (32px), so a row of both has one height. */
 	.dd-button {
 		font: inherit;
 		font-size: 13px;
+		line-height: 18px;
 		padding: 6px 12px;
 		border-radius: var(--dd-radius-control);
 		border: 1px solid var(--dd-line);
@@ -1835,6 +1865,9 @@
 		color: var(--dd-ink);
 		cursor: pointer;
 		white-space: nowrap;
+	}
+	.dd-button:hover:not(:disabled, .dd-primary, .dd-quiet, .dd-danger) {
+		border-color: color-mix(in srgb, var(--dd-ink) 22%, var(--dd-line));
 	}
 	.dd-button:focus-visible {
 		outline: 2px solid var(--dd-accent);
@@ -1847,9 +1880,15 @@
 		border-color: var(--dd-primary, var(--dd-ink));
 		color: var(--dd-on-primary, var(--dd-surface));
 	}
+	/* A quiet button is its word alone, on whatever it stands on, until the pointer is over it. */
 	.dd-button.dd-quiet {
 		border-color: transparent;
+		background: transparent;
 		color: var(--dd-muted);
+	}
+	.dd-button.dd-quiet:hover:not(:disabled) {
+		background: var(--dd-hover);
+		color: var(--dd-ink);
 	}
 	.dd-button:disabled {
 		opacity: 0.4;
@@ -3020,6 +3059,11 @@
 		}
 		.dd-header-actions {
 			flex-wrap: wrap;
+		}
+		/* The buttons with no room beside the name start under it: the first one's word, not
+		   its box, stands on the header's left edge. */
+		.dd-header-actions > .dd-button.dd-quiet:first-child {
+			margin-inline-start: -13px;
 		}
 	}
 
@@ -4840,6 +4884,12 @@
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 1px;
 	}
+	/* A chip clips what it holds, so a ring drawn outside one of its parts showed as one stray
+	   line at the part's edge: it is drawn inside the part. */
+	.dd-fb-chip .dd-fb-seg:focus-visible {
+		outline-offset: -2px;
+		border-radius: calc(var(--dd-fb-radius) - 1px);
+	}
 	.dd-fb-bar {
 		display: flex;
 		flex-wrap: wrap;
@@ -4940,8 +4990,21 @@
 		font-weight: 500;
 		white-space: nowrap;
 	}
+	/* A filter with nothing set is still a control: its name in ink, and the arrow the dates
+	   have, which says it opens. Muted, with no arrow, it read as switched off. */
 	.dd-fb-unset {
-		color: var(--dd-muted);
+		color: color-mix(in srgb, var(--dd-ink) 74%, var(--dd-surface));
+	}
+	.dd-fb-unset::after {
+		content: "";
+		flex: none;
+		inline-size: 6px;
+		block-size: 6px;
+		margin-inline-start: 2px;
+		margin-block-end: 3px;
+		border-inline-end: 1.5px solid var(--dd-muted);
+		border-block-end: 1.5px solid var(--dd-muted);
+		rotate: 45deg;
 	}
 	.dd-fb-unset:hover,
 	.dd-fb-add:hover {
@@ -4988,6 +5051,15 @@
 	.dd-fb-link:hover {
 		color: var(--dd-ink);
 	}
+	/* Reset, in the bar: a quiet button as tall as the chips it follows. */
+	.dd-fb-status > .dd-fb-link {
+		height: var(--dd-fb-height);
+		padding: 0 10px;
+		border-radius: var(--dd-fb-radius);
+	}
+	.dd-fb-status > .dd-fb-link:hover {
+		background: var(--dd-fb-hover);
+	}
 	.dd-fb-marks {
 		display: inline-flex;
 	}
@@ -5023,10 +5095,13 @@
 	}
 
 	/* popovers */
+	/* As wide as its longest line, from its usual width up to half as wide again: a list of
+	   long names was cut at 280 pixels with the page empty beside it. */
 	.dd-fb-pop {
 		z-index: 1000;
-		width: var(--dd-fb-pop-width);
-		max-width: calc(100vw - 16px);
+		width: max-content;
+		min-width: var(--dd-fb-pop-width);
+		max-width: min(calc(var(--dd-fb-pop-width) * 1.5), calc(100vw - 16px));
 		max-height: min(480px, calc(100vh - 16px));
 		overflow: auto;
 		background: var(--dd-surface);
@@ -5037,6 +5112,7 @@
 	}
 	.dd-fb-pop:has(.dd-fb-dates) {
 		width: auto;
+		max-width: calc(100vw - 16px);
 	}
 	@keyframes dd-fb-in {
 		from {
@@ -5093,11 +5169,13 @@
 		white-space: nowrap;
 		font-size: 12px;
 	}
+	/* A box's edge is what says it is a box: three to one against the surface, which the hair
+	   that rules a tile is nowhere near (a host's may be all but white). */
 	.dd-fb-check {
 		width: 15px;
 		height: 15px;
 		flex: none;
-		border: 1.5px solid var(--dd-line);
+		border: 1.5px solid color-mix(in srgb, var(--dd-muted) 76%, var(--dd-surface));
 		border-radius: 4px;
 		display: inline-grid;
 		place-items: center;
@@ -5191,6 +5269,11 @@
 	.dd-fb-preset[aria-pressed="true"]::after,
 	.dd-fb-preset[aria-checked="true"]::after {
 		content: "✓";
+	}
+	/* The one picked is in ink even where it is the quiet choice (the dashboard's own dates):
+	   muted with a tick, it read as the one that could not be picked. */
+	.dd-fb-preset.dd-fb-quiet:is([aria-pressed="true"], [aria-checked="true"]) {
+		color: var(--dd-ink);
 	}
 	.dd-fb-menu {
 		display: flex;

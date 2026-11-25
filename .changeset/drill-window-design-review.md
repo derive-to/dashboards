@@ -14,3 +14,14 @@ The drill's window, redrawn after a design review of a customer's dashboards: le
 - **Four type sizes and three weights** in the details, where there were seven and five. The open view's tab is underlined in ink, as a dashboard's open tab is.
 
 `useDrill` gains `setGlanceGrain(grain)`. New words, both optional: `drillOverTime(name)` and `drillMoreFields`. `drillOfChart` and `drillOfWhole` now follow the percent on its own line ("58% of 3,654 in this chart"). The `.dd-drill-glance*`, `.dd-drill-of` and `.dd-drill-bars-foot` classes are gone.
+
+The dashboard's header and its filters, from the same review:
+
+- **Setting a filter no longer moves the page.** A chip that grew pushed the whole bar under the title and everything below it down about 40 pixels. A bar that shows a filter of its own beside the dates (one the dashboard pins, or one a viewer adds) has a row to itself under the title, from the left; Share and Edit stay beside the title. With the dates and Filter alone the bar still ends the title's row, a rule between it and the buttons.
+- **One height, and nothing ragged.** A button is as tall as a filter's chip (32 pixels; it was 34). Share and History are their word alone on whatever they stand on (they were white boxes with no edge). Reset is a quiet button, not bare text. Whatever has no room beside the title starts the next line from the left: at 820 pixels the filters wrapped to the right under a first line that started left.
+- **A filter with nothing set reads as a control**: its name in ink and the arrow the dates have. It was grey with no arrow, and read as switched off.
+- **No stray line in a chip.** A chip clips what it holds, so the focus ring of one of its parts showed as a single blue line at the part's edge. The ring is drawn inside the part.
+- **An unticked box can be seen.** Its edge was the hair that rules a tile (1.1 to 1 against the surface in one host's colours); it is three to one now.
+- **A list of long names is as wide as it needs**, up to half as wide again as before, not cut at 280 pixels.
+- **The dates' menu draws the choice in force in ink.** "Dashboard default" was grey with a tick, and read as the one that could not be picked.
+- **Filter's menu does not list the dates** until they are typed for: they have their own control beside it.

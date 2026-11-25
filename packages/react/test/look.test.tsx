@@ -95,10 +95,65 @@ describe("a chart's tile", () => {
 	});
 });
 
+/** A filter bar that shows filters of its own beside the dates, or is a phone's: it has its own row. */
+const OWN_ROW = ":is([data-narrow], :has(.dd-fb-unset, .dd-fb-chip:not([data-dates])))";
+
 describe("the header's controls", () => {
 	it("move as one: the filter bar gives way inside the group and the buttons stay on its line", () => {
 		expect(rule(".dd-header-controls")).not.toContain("flex-wrap");
 		expect(rule(".dd-header-controls > .dd-fb-bar")).toMatch(/flex: 0 1 auto;\s+min-width: 0;/u);
+	});
+
+	it("give the filters a row of their own, from the left, where there are more than the dates and Filter", () => {
+		// Beside the title, a chip that grew pushed the bar under it and the page down with it.
+		const bar = theme.slice(theme.indexOf(`> .dd-fb-bar${OWN_ROW} {`));
+		expect(bar.slice(0, bar.indexOf("}"))).toMatch(
+			/order: 3;\s+flex: 1 1 100%;\s+min-width: 0;\s+justify-content: flex-start;/u,
+		);
+		// The group gives its row up, so the buttons stay beside the title.
+		expect(theme).toMatch(
+			/\.dd-header-controls:has\(\s+> \.dd-fb-bar\[data-narrow\],\s+> \.dd-fb-bar \.dd-fb-unset,\s+> \.dd-fb-bar \.dd-fb-chip:not\(\[data-dates\]\)\s+\) \{\s+display: contents;/u,
+		);
+	});
+
+	it("start from the left wherever they have no room beside the title", () => {
+		expect(rule(".dd-header-row")).toContain("justify-content: space-between;");
+		expect(rule(".dd-header-controls")).not.toContain("margin-inline-start: auto");
+	});
+
+	it("are one height: a button is as tall as a filter's chip", () => {
+		// 18 of line, 6 of padding above and below, a pixel of edge above and below: 32.
+		expect(rule(".dd-button")).toMatch(/line-height: 18px;\s+padding: 6px 12px;/u);
+		expect(rule(".dd-button")).toContain("border: 1px solid var(--dd-line);");
+		expect(rule(".dd-fb")).toContain("--dd-fb-height: 32px;");
+	});
+
+	it("draw a quiet button as its word alone, on whatever it stands on", () => {
+		expect(rule(".dd-button.dd-quiet")).toMatch(
+			/border-color: transparent;\s+background: transparent;/u,
+		);
+	});
+});
+
+/** Every `:has(` in the stylesheet with what its brackets hold. */
+function hasArguments(css: string): string[] {
+	const found: string[] = [];
+	for (let at = css.indexOf(":has("); at !== -1; at = css.indexOf(":has(", at + 1)) {
+		let depth = 1;
+		let end = at + 5;
+		while (depth > 0 && end < css.length) {
+			depth += Number(css[end] === "(") - Number(css[end] === ")");
+			end += 1;
+		}
+		found.push(css.slice(at + 5, end - 1));
+	}
+	return found;
+}
+
+describe("the stylesheet's selectors", () => {
+	// A browser drops the whole rule of a selector it cannot read, and says nothing.
+	it("never ask `:has()` inside `:has()`, which no browser reads", () => {
+		expect(hasArguments(theme).filter((inside) => inside.includes(":has("))).toEqual([]);
 	});
 });
 
