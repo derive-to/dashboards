@@ -1,10 +1,10 @@
 import { exactText, halfwayDigits } from "../data/digits";
-import { textOrder } from "../data/rows";
 import type { Measure } from "../data/types";
-import { counted, focusSaid, hollowSaid, noValue, shownOf, summary } from "../describe";
+import type { AllWords } from "../data/words";
+import { counted, firstFew, focusSaid, hollowSaid, shownOf, summary, whySaid } from "../describe";
 import { lazyStop } from "../scene/lazy";
-import type { HoverItem, HoverStop } from "../scene/types";
-import { medianAll, type Placed, type SwarmRow } from "./swarm-data";
+import type { HoverItem, HoverStop, UnseenRow } from "../scene/types";
+import { medianAll, type Placed, type SwarmRow, type Unplaced } from "./swarm-data";
 import { colorOf, type SwarmAt } from "./swarm-marks";
 import type { SwarmDot } from "./swarm-place";
 
@@ -31,8 +31,8 @@ export type Swarmed = {
 	all: readonly Placed[];
 	/** The points in the rows drawn: those a sized swarm may draw hollow. */
 	drawn: readonly Placed[];
-	/** The points given with no value, by key and name. */
-	unplaced: readonly { key: string; label: string }[];
+	/** The points given with no value, in the order of their keys. */
+	unplaced: readonly Unplaced[];
 	given: number;
 	rows: number;
 	grouped: boolean;
@@ -145,10 +145,7 @@ export function describeSwarm(
 	// in the order of their keys, so the points in any order say the same.
 	const focused = [
 		...focusedOf(all, keys, at.said),
-		...data.unplaced
-			.filter((p) => keys.has(p.key))
-			.toSorted((a, b) => textOrder(a.key, b.key) || textOrder(a.label, b.label))
-			.map((p) => `${p.label} (no value)`),
+		...data.unplaced.filter((p) => keys.has(p.key)).map((p) => `${p.label} (no value)`),
 	];
 	return summary(
 		[
@@ -163,10 +160,37 @@ export function describeSwarm(
 			at.said.lowest,
 			at.said.highest,
 			focusSaid([...new Set(focused)]),
-			noValue(data.given - all.length, "point"),
+			unplacedSaid(data.unplaced),
 			...hollowOf(data.drawn, sized),
 		],
 	);
+}
+
+/**
+ * The points with no value, by name, the first few and the rest counted, as every kind names
+ * what it does not draw ("No value: Cedar, Birch, and 3 more"); nothing for none.
+ */
+const unplacedSaid = (unplaced: readonly Unplaced[]) =>
+	unplaced.length === 0 ? undefined : `${whySaid("none")}: ${firstFew(unplaced, (p) => p.label)}`;
+
+/**
+ * The points with no value as rows of the reader's table, after the dots, in the order of their
+ * keys: each says it has no value where its value would be (the column `value` names, as the
+ * dots' values are keyed), and its group where the rows are groups.
+ */
+export function unplacedRows(
+	unplaced: readonly Unplaced[],
+	at: { value: string; grouped: boolean; words: AllWords },
+): UnseenRow[] {
+	const { words } = at;
+	return unplaced.map((p) => ({
+		key: p.key,
+		title: p.label,
+		items: [
+			{ key: at.value, value: words.unvalued },
+			...(at.grouped ? [{ key: "group", value: p.group ?? words.swarm.ungrouped }] : []),
+		],
+	}));
 }
 
 /** The title of a dot's stop: its point's name, or how many points a handful holds. */
@@ -223,7 +247,7 @@ export function stopOf(one: SwarmDot, at: SwarmAt & { size: Measure | undefined 
 				? []
 				: [{ ...item("size", at.size?.label ?? "", size.value), ...size }]),
 			...(at.layout.grouped && row !== undefined
-				? [item("group", at.words.swarm.group, row.label)]
+				? [{ ...item("group", at.words.swarm.group, row.label), describes: true as const }]
 				: []),
 		];
 	});

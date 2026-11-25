@@ -62,8 +62,8 @@ const KEYS = keysOf<LineOptions>({
 
 /** A line chart of series over time. */
 export function lineChart(given: TimeTable<ValueIn>, options: LineOptions, env: Env): Scene {
-	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
-	const { table, left } = inFirstUnit(cleanTable(given));
+	const checked = checkInput({ what: "table", data: given }, options, env, { known: KEYS });
+	const { table, left } = inFirstUnit(cleanTable(checked));
 	const lines = linesOf(table, options);
 	const bright = lines.flatMap((d, i) => (d.quiet ? [] : [i]));
 	return timeChart(

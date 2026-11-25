@@ -1,6 +1,6 @@
-import { checkInput, HEADER, keysOf } from "../data/clean";
+import { type Checked, checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
-import { type KeptGiven, onceGiven } from "../data/remember";
+import { type Kept, once } from "../data/remember";
 import { keyOf } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
@@ -45,10 +45,10 @@ export type TreemapOptions = Header & {
 const KEYS = keysOf<TreemapOptions>({ ...HEADER, measure: true, slot: true });
 
 /**
- * Each list of parts as read and parted, by the measure and the host's word for Other (`once`):
- * a resize reads it no more.
+ * Each list of parts as read and parted, by the measure and the host's word for Other, while it
+ * holds what it held (`once`, by the list as checked): a resize reads it no more.
  */
-const READ: KeptGiven<readonly TreemapRow[], Parted> = new WeakMap();
+const READ: Kept<Checked<readonly TreemapRow[]>, Parted> = new WeakMap();
 
 /** A treemap of the parts of one whole. */
 export function treemapChart(
@@ -56,14 +56,14 @@ export function treemapChart(
 	options: TreemapOptions,
 	env: Env,
 ): Scene {
-	checkInput({ what: "rows", data: given }, options, env, {
+	const checked = checkInput({ what: "rows", data: given }, options, env, {
 		known: KEYS,
 		needs: ["measure"],
 		slot: true,
 	});
 	const { measure } = options;
 	const words = wordsOf(env);
-	const data = onceGiven(READ, given, [measure, words.other], () =>
+	const data = once(READ, checked, [measure, words.other], () =>
 		partedOf(cleaned(given, measure), words.other),
 	);
 	const adds = measure.additive !== false;

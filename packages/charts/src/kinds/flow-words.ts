@@ -288,13 +288,12 @@ export function describeFlow(
 
 /**
  * The columns of a flow's table, each where a stop or a row of a link not drawn has a value in
- * it: a node's or path's value, its share of all, and of its source.
+ * it (`keys`): a node's or path's value, its share of all, and of its source.
  */
 export function columnsOf(
-	rows: readonly { items: readonly { key: string }[] }[],
+	keys: ReadonlySet<string>,
 	at: { measure: Measure; words: AllWords },
 ): HoverColumn[] {
-	const keys = new Set(rows.flatMap((row) => row.items.map((item) => item.key)));
 	return [
 		{ key: "value", label: at.measure.label },
 		{ key: "share", label: at.words.flow.ofAll },

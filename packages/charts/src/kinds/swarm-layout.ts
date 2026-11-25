@@ -200,7 +200,7 @@ function laidOut(all: readonly Placed[], rule: SwarmRule, at: LayoutAt): SwarmLa
 	const shared = { ...room, between: rows.length > 1 ? BETWEEN : 0 };
 	const placed = roomy
 		? dotsOf(
-				{ kept, x, room: shared, width, focus: rule.focus, ends: rule.ends },
+				{ every: rows, kept, x, room: shared, width, focus: rule.focus, ends: rule.ends },
 				rule.size !== undefined,
 			)
 		: { dots: [], bands: [], count: 1, sizing: undefined, lane: 0 };

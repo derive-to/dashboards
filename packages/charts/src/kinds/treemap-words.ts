@@ -1,12 +1,12 @@
 import { exactText, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
-import { type Kept, once } from "../data/remember";
 import { keyOf, pairKey } from "../data/rows";
 import { shareLabel } from "../data/shares";
 import { addUp } from "../data/sum";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
 import { counted, firstFew, shownOf, summary, whySaid } from "../describe";
+import { lazyRow } from "../scene/lazy";
 import type { HoverColumn, HoverItem, HoverStop, UnseenRow } from "../scene/types";
 import { type Part, type Parted, type TreemapRow, textOf, treemapShares } from "./treemap-data";
 import type { Cell } from "./treemap-layout";
@@ -36,17 +36,15 @@ export const columnsOf = (measure: Measure, share: string): HoverColumn[] => [
 export const shareLabelOf = (data: Parted, words: AllWords) =>
 	shareLabel(treemapShares(data), words);
 
-/** Why a row has no cell, where its share would be, by why: its value is written beside it, but for one with none. */
-type Why = { row: TreemapRow; value: string | undefined; why: string };
-
-/** Each row's value as written, by its measure (`once`). */
-const WRITTEN: Kept<TreemapRow, string> = new WeakMap();
+/** Why a row has no cell, where its share would be, and its value beside it, but for one with none. */
+type Why = { row: TreemapRow; value: number | undefined; why: string };
 
 /**
  * The rows with no cell as rows of the table, after the cells: those with no area in the order
  * given, then the parts too small to draw in the order they are laid. Each with its value where
- * it has one, and why it has no cell where its share would be. A row with no value is left out
- * of the shares the cells write; a row of zero has a share of none.
+ * it has one, written when the row is first read (`lazyRow`), and why it has no cell where its
+ * share would be. A row with no value is left out of the shares the cells write; a row of zero
+ * has a share of none.
  */
 export function unseenRows(
 	data: Parted,
@@ -56,24 +54,15 @@ export function unseenRows(
 		const given = row.value;
 		if (given === null) return [{ row, value: undefined, why: at.words.unshared }];
 		if (given > 0) return [];
-		// Only a row with no cell has its value written here, once a row and measure: a chart of
-		// thousands too small to draw writes them once, not again at every new size.
-		const value = once(WRITTEN, row, [at.measure], () => textOf(row, given, at.measure));
-		if (given < 0) return [{ row, value, why: at.words.belowZero }];
-		return [{ row, value, why: at.percent(0) }];
+		return [{ row, value: given, why: given < 0 ? at.words.belowZero : at.percent(0) }];
 	};
-	const small = at.small.map((row): Why => {
-		const value = once(WRITTEN, row, [at.measure], () => textOf(row, row.value, at.measure));
-		return { row, value, why: at.words.tooSmall };
-	});
-	return [...data.rows.flatMap((row) => why(row)), ...small].map((one) => ({
-		key: keyOf(one.row),
-		title: one.row.label,
-		items: [
-			...(one.value === undefined ? [] : [{ key: "value", value: one.value }]),
-			{ key: "share", value: one.why },
-		],
-	}));
+	const small = at.small.map((row): Why => ({ row, value: row.value, why: at.words.tooSmall }));
+	return [...data.rows.flatMap((row) => why(row)), ...small].map(({ row, value, why: said }) =>
+		lazyRow({ key: keyOf(row), title: row.label }, () => [
+			...(value === undefined ? [] : [{ key: "value", value: textOf(row, value, at.measure) }]),
+			{ key: "share", value: said },
+		]),
+	);
 }
 
 /** The parts Other holds, the first few by name with their values, the rest counted with their sum. */

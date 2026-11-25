@@ -6,8 +6,10 @@
 // with what the data held too: a list changed in place (a value set, a row pushed) is read
 // again, never drawn as it was. Seeing that it is unchanged reads each thing it holds once, and
 // makes nothing. What is kept by what a chart made of it (its cleaned rows) is kept by that
-// alone (`once`). What hangs on the data and one of a few choices besides (a swarm's handfuls of
-// a row, by how many points a dot stands for) is kept for each choice (`onceEach`).
+// alone (`once`). What hangs on the data, the width it is drawn at and one of a few choices
+// besides (a swarm's handfuls of a row, by how many points a dot stands for) is kept for each
+// choice at the last width only (`onceEach`): a host that keeps its data and is resized across
+// many widths holds one width's worth, never every width's.
 
 /** Where what a kind works out once is kept: by the data, with what else it hung on. */
 export type Kept<K extends object, T> = WeakMap<K, { also: readonly unknown[]; made: T }>;
@@ -106,25 +108,33 @@ export function onceGiven<K extends object, T>(
 	return made;
 }
 
-/** Where what a kind works out once for each of a few choices is kept: by the data, then by the choice. */
-export type KeptEach<K extends object, T> = WeakMap<K, Map<string, T>>;
+/**
+ * Where what a kind works out once for each of a few choices at one place is kept: by the data,
+ * then the last place it was worked out at, then by the choice.
+ */
+export type KeptEach<K extends object, T> = WeakMap<K, { place: string; each: Map<string, T> }>;
 
 /**
- * What `make` works out from some data for one choice (`key`): worked out once for each choice
- * of the same data, kept in `known`, and given again after. Every choice is kept, so a search
- * that tries the same few again at each new size works none of them out again.
+ * What `make` works out from some data for one choice (`key`) at one place (`place`: what every
+ * choice hangs on besides the data, such as the width it is drawn at): worked out once for each
+ * choice of the same data at the same place, kept in `known`, and given again after. Only the
+ * last place's choices are kept: a search that tries the same few again at one width works none
+ * of them out again, and a width left behind is let go.
  */
 export function onceEach<K extends object, T>(
 	known: KeptEach<K, T>,
 	data: K,
-	key: string,
+	at: { place: string; key: string },
 	make: () => T,
 ): T {
-	const each = known.get(data) ?? new Map<string, T>();
-	known.set(data, each);
-	const last = each.get(key);
+	let kept = known.get(data);
+	if (kept?.place !== at.place) {
+		kept = { place: at.place, each: new Map<string, T>() };
+		known.set(data, kept);
+	}
+	const last = kept.each.get(at.key);
 	if (last !== undefined) return last;
 	const made = make();
-	each.set(key, made);
+	kept.each.set(at.key, made);
 	return made;
 }

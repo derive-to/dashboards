@@ -5,6 +5,7 @@ import { shareLabel } from "../data/shares";
 import type { Unseen } from "../data/types";
 import type { AllWords } from "../data/words";
 import { counted, firstFew, summary, whySaid } from "../describe";
+import { lazyRow } from "../scene/lazy";
 import type { HoverColumn, HoverStop, UnseenRow } from "../scene/types";
 import { type PartRow, partText, type Slice, type Whole, wholeShares } from "./parts-data";
 import { bandOf, type Segment } from "./parts-layout";
@@ -41,18 +42,16 @@ export const columnsOf = (whole: Whole, at: Pick<Says, "measure" | "words">): Ho
 /**
  * The parts with no segment as rows of the table, after the segments, in the order given: each
  * with its value where it has one, and why it has none where its share would be, as the rows
- * under the bar write them.
+ * under the bar write them, written when the row is first read (`lazyRow`).
  */
 export function unseenRows(whole: Whole, says: Says): UnseenRow[] {
-	return whole.unseen.map((unseen) => {
-		const words = wordsOf({ unseen }, says, whole.slices.length > 0);
-		const item = (key: string, value: string) => (value === "" ? [] : [{ key, value }]);
-		return {
-			key: keyOf(unseen.part),
-			title: unseen.part.label,
-			items: [...item("value", words.value.text), ...item("share", words.share.text)],
-		};
-	});
+	const item = (key: string, value: string) => (value === "" ? [] : [{ key, value }]);
+	return whole.unseen.map((unseen) =>
+		lazyRow({ key: keyOf(unseen.part), title: unseen.part.label }, () => {
+			const words = wordsOf({ unseen }, says, whole.slices.length > 0);
+			return [...item("value", words.value.text), ...item("share", words.share.text)];
+		}),
+	);
 }
 
 /**

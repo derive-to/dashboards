@@ -110,15 +110,24 @@ describe("law: building a heatmap writes no cell's value", () => {
 });
 
 /** Many things of about one size: most fold into Other, or into handfuls. */
-const wholeOf = (count: number) =>
+const evenOf = (count: number) =>
 	Array.from({ length: count }, (_v, i) => ({
 		key: `p${String(i)}`,
 		label: `Part ${String(i)}`,
 		value: 100 + ((i * 7) % 50),
 	}));
 
+/**
+ * A few large things and a long tail of small ones, as a breakdown by customer is: the tail is
+ * too small to find even together, so a treemap leaves it out and a flow folds it.
+ */
+const skewedOf = (count: number) =>
+	evenOf(count).map((p, i) => ({ ...p, value: i < 3 ? 1e9 / (i + 1) : 1 + (i % 7) }));
+
 /** Each chart of many things one by one, drawn from them in a measure. */
-const MANY: Record<string, (count: number, of: Measure) => Scene> = {
+const kindsOf = (
+	wholeOf: typeof evenOf,
+): Record<string, (count: number, of: Measure) => Scene> => ({
 	treemap: (count, of) => treemapChart(wholeOf(count), { measure: of }, env),
 	parts: (count, of) => partsChart(wholeOf(count), { measure: of }, env),
 	stack: (count, of) =>
@@ -143,16 +152,38 @@ const MANY: Record<string, (count: number, of: Measure) => Scene> = {
 			{ measure: of },
 			env,
 		),
-};
+});
+
+/** Each kind, of things of about one size and of a few large ones and a long tail. */
+const MANY: [name: string, draw: (count: number, of: Measure) => Scene][] = [
+	...Object.entries(kindsOf(evenOf)).map(([kind, draw]): [string, typeof draw] => [
+		`${kind}, of about one size`,
+		draw,
+	]),
+	...Object.entries(kindsOf(skewedOf)).map(([kind, draw]): [string, typeof draw] => [
+		`${kind}, with a long tail`,
+		draw,
+	]),
+];
 
 describe("law: building a chart of many things one by one writes values for what it draws", () => {
-	it.each(Object.entries(MANY))("%s: ten times the things writes no more", (_k, draw) => {
+	it.each(MANY)("%s: ten times the things writes no more", (_k, draw) => {
 		const built = (count: number) => {
 			const { measure: of, written } = counting();
 			draw(count, of);
 			return written();
 		};
 		expect(built(4000)).toBeLessThanOrEqual(built(400) + 3);
+	});
+
+	it("a treemap leaves a long tail out and lists it in the reader's table, every row's value written when read", () => {
+		const { measure: of, written } = counting();
+		const scene = treemapChart(skewedOf(4000), { measure: of }, env);
+		const built = written();
+		const rows = scene.hover?.unseen ?? [];
+		expect(rows.length).toBeGreaterThan(3000);
+		expect(rows.every((row) => row.items.length > 0)).toBe(true);
+		expect(written() - built).toBeGreaterThanOrEqual(rows.length);
 	});
 });
 

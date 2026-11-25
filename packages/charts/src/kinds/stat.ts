@@ -56,12 +56,12 @@ export function statChart(
 	options: StatOptions,
 	env: Env,
 ): Scene {
-	checkInput({ what: "course", data: given }, options, env, {
+	const checked = checkInput({ what: "course", data: given }, options, env, {
 		known: KEYS,
 		needs: ["measure", "title"],
 	});
 	const stat = statOf(options, percentText(env.locale));
-	const table = settled(given);
+	const table = settled(checked);
 	const layout = layoutOf(stat, table, env);
 	const at = { stat, layout, own: seriesPaint(options.slot ?? 0), env };
 	const stops = table === undefined ? [] : stopsOf(at, table);

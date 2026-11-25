@@ -20,6 +20,8 @@ Changes to charts and tiles you already draw, for a host upgrading: what changes
 - Now refused with a `ChartInputError` at their path: a row's or a step's `text` that is not text (a bar, dumbbell, funnel, waterfall or grid chart), a scatter point's `group` that is not text, and a measure's `exact` that is not a function.
 - `<Chart noPlot>` shows over a picture that draws nothing past its header, under the chart's title too. It showed only over a picture with no marks at all.
 - With no `noValue` given, `<Chart>`'s live region says a value a stop lacks as "no value" (`words.unvalued`: "Paused no value"). It said the column's name alone.
+- When a key chooses another value within a stop (Up and Down over time, Left and Right on a dumbbell's row), `<Chart>`'s live region says the stop's name with it ("Feb, Tasks 4"). It said the value alone ("Tasks 4"), with no mark named.
+- A currency's places are read from Intl once a locale's writer, not once a value written: a table or a chart of thousands of amounts writes them a third to a half faster. Every value is written as it was.
 - A reader's table with no `caption` is named by the summary's first sentence ("Bar chart of Revenue, 2 rows"). It had no name.
 - On a page themed by the charts' `THEMES` alone, with no `--dd-accent`, a chart's focus ring is the palette's first colour. It drew none.
 - `renderSvg(scene, { theme })` paints the theme's surface behind the picture, so a picture that stands alone reads on any page: `THEMES.dark`'s near-white words on a white email were all but unreadable. It painted nothing behind it. Without a theme, nothing changes: the page's own surface shows through.

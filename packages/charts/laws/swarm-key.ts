@@ -74,6 +74,18 @@ function keyOver(scene: Scene, env: Env): string[] {
 }
 
 /**
+ * Every word of a sized swarm's line under its axis that is cut short: its key's words are
+ * written whole, or it falls back to its shorter words, or it writes none, and so are the
+ * line's other words. The line hangs from its top; the line naming rows left out does not.
+ */
+export function keyCut(scene: Scene): string[] {
+	if (!scene.summary.includes("sized by")) return [];
+	return of(scene, "more", "text")
+		.filter((text) => text.baseline === "hanging" && text.full !== undefined)
+		.map((text) => `"${text.text}" cut from "${String(text.full)}"`);
+}
+
+/**
  * Every way a swarm's key to its sizes breaks "two dots told apart, no smaller than a sized dot
  * may be and no larger than the chart's largest, the larger near it so the key reaches the
  * sizes a reader holds against it, the size's name written after them, a ring only when a dot

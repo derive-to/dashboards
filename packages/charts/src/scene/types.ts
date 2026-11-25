@@ -173,6 +173,12 @@ export type HoverItem = {
 	r?: number;
 	/** A second, quieter text beside the value: the comparison period's, what it is read against, a share, a running total, a change in points. */
 	aside?: string;
+	/**
+	 * Set on an item that says what its stop is rather than giving it a value (a swarm point's
+	 * group): it is a column of the table and is read with its stop, but a key never steps to it
+	 * and a click never selects it, as it is no value of its own.
+	 */
+	describes?: true;
 };
 
 /** A place a pointer snaps to: its title, its series values, and the band it lights. */

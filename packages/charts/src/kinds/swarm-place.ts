@@ -39,8 +39,13 @@ export type SwarmDot = Held & {
 	hollow: boolean;
 };
 
-/** What the dots are placed in: the rows drawn, where values sit across, the height they share, and which points stand alone. */
+/**
+ * What the dots are placed in: every row and the rows drawn, where values sit across, the height
+ * they share, and which points stand alone.
+ */
 export type Rows = {
+	/** Every row of the swarm, drawn or not: the same list while its points are, what the last width's handful is kept by. */
+	every: readonly SwarmRow[];
 	kept: readonly SwarmRow[];
 	x: Place;
 	room: Room;
@@ -124,15 +129,82 @@ const heldAt = (rows: Rows, count: number, alone: Alone) =>
 		heldOf(row, { count, alone: alone(row), across: { x: rows.x, width: 2 * RADIUS.least } }),
 	);
 
-/** The handfuls tried, smallest first, keeping the most points alone first: the last always fits. */
-function* handfulsTried(rows: Rows): Generator<{ count: number; held: Held[][] }> {
-	for (const alone of aloneWays(rows.focus, rows.ends)) {
-		const folded = mostFolded(rows.kept, alone);
-		for (let count = 2; ; count = nextCount(count)) {
-			yield { count, held: heldAt(rows, count, alone) };
-			if (count >= folded) break;
-		}
+/** A handful: which way of choosing the points that stand alone (its place in `aloneWays`), and how many points a dot stands for. */
+type Handful = { way: number; count: number };
+
+/**
+ * The handful each swarm's rows settled on at the width drawn last, by every row: where the
+ * search at the next width starts. Only the last is kept.
+ */
+const SETTLED = new WeakMap<readonly SwarmRow[], Handful>();
+
+/** The counts a dot may stand for, smallest first, up to the first that folds all a row may fold: past it, a larger changes nothing. */
+function countsUpTo(folded: number): number[] {
+	const counts: number[] = [];
+	for (let count = 2; ; count = nextCount(count)) {
+		counts.push(count);
+		if (count >= folded) return counts;
 	}
+}
+
+/**
+ * The first of some counts, smallest first, at which the dots fit, searched from the one at
+ * `start`: a larger count makes no more dots and does not fit worse (a law draws a swarm at one
+ * size after others and finds the same picture), so from one that fits it steps down while the
+ * one under it fits too, and from one that does not it steps up until one does. None when none
+ * fits. From the first count, it is the plain search.
+ */
+function firstFitting(
+	counts: readonly number[],
+	start: number,
+	fits: (count: number) => boolean,
+): number | undefined {
+	let at = Math.min(Math.max(start, 0), counts.length - 1);
+	if (fits(counts[at] ?? 0)) {
+		while (at > 0 && fits(counts[at - 1] ?? 0)) at -= 1;
+		return counts[at];
+	}
+	return counts.slice(at + 1).find((count) => fits(count));
+}
+
+/**
+ * Where a way's search starts, by the handful the last width settled on: at its count in its
+ * own way; at the largest count in a way before it, which fits when any of that way's does; and
+ * at the first in a way after it, or with none settled.
+ */
+function startOf(counts: readonly number[], way: number, last: Handful | undefined): number {
+	if (last === undefined || last.way < way) return 0;
+	if (last.way > way) return counts.length - 1;
+	const at = counts.findIndex((count) => count >= last.count);
+	return at < 0 ? counts.length - 1 : at;
+}
+
+/** The rows' dots in a handful, kept as where the next width's search starts. */
+function settle(rows: Rows, handful: Handful, alone: Alone) {
+	SETTLED.set(rows.every, handful);
+	return { count: handful.count, held: heldAt(rows, handful.count, alone) };
+}
+
+/**
+ * The handful the dots are drawn in: the smallest count that fits, keeping the most points alone
+ * first; else the last way's largest count, the fewest dots there are. The search starts from
+ * the handful the last width settled on, so a resize tries a count or two, not every count from
+ * the smallest again: the same handful a search from the smallest finds, as a larger count never
+ * fits worse.
+ */
+function handfulOf(rows: Rows, fits: (held: readonly Held[][]) => boolean) {
+	const last = SETTLED.get(rows.every);
+	const ways = aloneWays(rows.focus, rows.ends);
+	for (const [way, alone] of ways.entries()) {
+		const counts = countsUpTo(mostFolded(rows.kept, alone));
+		const count = firstFitting(counts, startOf(counts, way, last), (tried) =>
+			fits(heldAt(rows, tried, alone)),
+		);
+		if (count !== undefined) return settle(rows, { way, count }, alone);
+	}
+	const alone = ways.at(-1) ?? (() => new Set());
+	const count = countsUpTo(mostFolded(rows.kept, alone)).at(-1) ?? 2;
+	return settle(rows, { way: ways.length - 1, count }, alone);
 }
 
 /** The same rows with each row's lane this tall: the median's words over every row, or none. */
@@ -165,12 +237,7 @@ function planOf(rows: Rows, sized: boolean): Plan {
 	if (told !== undefined) return told;
 	const fits = (held: readonly Held[][], lane: number) =>
 		fitsAt(laned(rows, lane), held, { top: RADIUS.least, largest: undefined });
-	let plan = { count: 1, held: ones };
-	if (!fits(ones, 0))
-		for (const tried of handfulsTried(rows)) {
-			plan = tried;
-			if (fits(tried.held, 0)) break;
-		}
+	const plan = fits(ones, 0) ? { count: 1, held: ones } : handfulOf(rows, (held) => fits(held, 0));
 	const lane = lanesOf(rows).find((one) => fits(plan.held, one)) ?? 0;
 	return { ...plan, top: topFor(laned(rows, lane), plan.held), largest: undefined, lane };
 }

@@ -1,10 +1,9 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { keyOf, measure, type Scene, SURFACE, swarmChart, tableMeasure } from "../src/index";
-import { settled } from "./arbitraries";
+import { envs, settled } from "./arbitraries";
 import { namesOverDots } from "./scatter-dots";
 import { areasOff } from "./scatter-sizes";
-import { noValueSaid } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { draw, focusOf, type Given, swarms, uniquely } from "./swarm-cases";
 import {
@@ -18,9 +17,10 @@ import {
 	rowsCrossed,
 	touching,
 	uncounted,
+	unvaluedAstray,
 } from "./swarm-dots";
 import { focusFolded, offTheirMiddles } from "./swarm-held";
-import { hollowAstray, keyAstray } from "./swarm-key";
+import { hollowAstray, keyAstray, keyCut } from "./swarm-key";
 import { dashedAstray, lanesAstray, layoutFor } from "./swarm-lanes";
 import { axisAstray, heldAstray } from "./swarm-reach";
 
@@ -205,6 +205,43 @@ const MEDIANS_UNSAID: Given = {
 	slot: 0,
 };
 
+/** Two hundred and forty-two points all of one value in three groups, their ends named. */
+const ONE_VALUE: Given = {
+	points: Array.from({ length: 242 }, (_v, i) => ({
+		key: `c${String(i)}`,
+		label: `C${String(i)}`,
+		value: 0,
+		group: `G${String(i % 3)}`,
+	})),
+	env: { width: 191, height: 216, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Score"),
+	sized: false,
+	focus: [],
+	label: "ends",
+	colors: "one",
+	slot: 0,
+};
+
+/** Five accounts sized by a measure of a long name, one with no size, one below zero, one with no value, in a narrow card. */
+const RINGS_NARROW: Given = {
+	points: [
+		{ key: "a", label: "Amber Labs", value: 12, size: 2586, group: "Pro" },
+		{ key: "b", label: "Birch Works", value: 29, size: null, group: "Pro" },
+		{ key: "c", label: "Cobalt Freight", value: 64, size: -900, group: "Team" },
+		{ key: "d", label: "Delta", value: null, size: 50, group: "Team" },
+		{ key: "e", label: "Ember", value: 44, size: 12_000, group: "Team" },
+	],
+	env: { width: 200, height: 200, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Monthly recurring revenue", { currency: "USD" }),
+	sized: true,
+	focus: [],
+	label: "focus",
+	colors: "one",
+	slot: 0,
+};
+
 /** The least radius of a sized dot, as the laws state it. */
 const LEAST = 2.5;
 
@@ -262,6 +299,17 @@ describe("a swarm", () => {
 				const at = { env: given.env, name: given.measure.label };
 				expect(keyAstray(draw(given), at)).toEqual([]);
 			}),
+		);
+	});
+
+	it("writes a sized swarm's key whole, or its shorter words, or none: never cut", () => {
+		fc.assert(
+			fc.property(swarms, (given) => {
+				expect(keyCut(draw(given))).toEqual([]);
+			}),
+			// A size with a long name, a dot with no size and one below zero, in a narrow card: the
+			// ring's words were cut to "no Monthly r…".
+			{ examples: [[RINGS_NARROW]] },
 		);
 	});
 
@@ -351,14 +399,33 @@ describe("a swarm", () => {
 		);
 	});
 
+	it("draws the same picture at a size whatever sizes the same points were drawn at before", () => {
+		fc.assert(
+			fc.property(swarms, envs, (given, before) => {
+				const fresh = draw({ ...given, points: given.points.map((p) => ({ ...p })) });
+				draw({ ...given, env: before });
+				expect(JSON.stringify(draw(given))).toBe(JSON.stringify(fresh));
+			}),
+			// Points all of one value with their ends named: in a short card the ends cannot stand
+			// alone, and in a taller one they can, so a search started from the short card's
+			// handful must still find they can.
+			{ examples: [[ONE_VALUE, { ...ONE_VALUE.env, width: 545, height: 153 }]] },
+		);
+	});
+
 	it("holds every point it was given in exactly one dot's count, or counts it as having no value or in a row left out", () => {
 		fc.assert(
 			fc.property(swarms, (given) => {
 				const scene = draw(given);
 				expect(uncounted(scene, given.points, given.env)).toEqual([]);
-				expect(noValueSaid(scene.summary, "point")).toBe(
-					given.points.length - plottable(given.points).length,
-				);
+			}),
+		);
+	});
+
+	it("names each point with no value: the first few in the summary in the order of their keys, the rest counted, and every one a row of the reader's table", () => {
+		fc.assert(
+			fc.property(swarms, (given) => {
+				expect(unvaluedAstray(draw(given), given.points)).toEqual([]);
 			}),
 		);
 	});

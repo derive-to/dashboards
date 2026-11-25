@@ -220,13 +220,16 @@ export function nearestStop(hover: Hover, x: number, y: number): HoverStop | und
 }
 
 /**
- * Of a stop's items, the one nearest a point: the value a click there means. Nothing when the
- * stop has none (a gap). Of two items equally near, the first.
+ * Of a stop's items, the one nearest a point: the value a click there means, never an item that
+ * only says what the stop is (`describes`) while the stop has a value. Nothing when the stop has
+ * none (a gap). Of two items equally near, the first.
  */
 export function nearestItem(
-	items: readonly HoverItem[],
+	all: readonly HoverItem[],
 	at: { x: number; y: number },
 ): HoverItem | undefined {
+	const values = all.filter((item) => item.describes !== true);
+	const items = values.length > 0 ? values : all;
 	const hit = itemCovering(items, at.x, at.y);
 	if (hit !== undefined) return hit;
 	const far = (item: HoverItem) => Math.hypot(item.x - at.x, item.y - at.y);

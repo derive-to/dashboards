@@ -22,7 +22,10 @@ What the five share:
 - Shares are worked out exactly from the digits a reader reads. A total with any value given as decimal text is added exactly, a host's number beside it by its shortest digits.
 - Twins are refused with a `ChartInputError` that names both.
 - A palette place (`slot`, and a part's own) is a whole number from 0 to 5: text, a fraction or a place past the palette is refused, naming the range, where the older kinds go round the palette.
-- A list changed in place and drawn again is read again, never drawn as it was; a resize reads it only to see that.
+- A list changed in place and drawn again is read again, never drawn as it was; a resize reads it only to see that, once a draw.
+- What hangs on the width (a swarm's handfuls) is kept for the last width only, so a list resized across many widths keeps one width's worth. A crowded swarm's resize starts its search for how many points a dot holds from the last width's count.
+- A row of the reader's table for what has no mark (`scene.hover.unseen`) writes its value when it is first read, so a treemap of thousands too small to draw writes none of them to draw its cells.
+- A swarm names its points with no value in its summary ("No value: Cedar, Birch, and 3 more") and lists each in the reader's table; its key to the sizes is written whole or not at all.
 
 A renderer of your own draws them from a tile's answer, with readers from `derive-dashboards/charts-react`:
 
@@ -33,6 +36,6 @@ A renderer of your own draws them from a tile's answer, with readers from `deriv
 - Each refuses alike, with a `ChartInputError` that names what is missing and what there is: a missing answer, a missing column, an answer of another shape (`answerRows` too, which gives rows for an answer of no rows), two rows for one pair of a stack or one path of a flow, and a locale that is none ("en_US"), as `measure` refuses it. `checkLocale` from `derive-dashboards/charts` is that check.
 - `derive-dashboards/react` exports `splitKey` and `valueColumns`, so a chart kit of your own can ask the book for a value's place and read the values `toSeries` draws.
 
-`HoverStop` may now carry a `band`, `boxes`, an `outline`, a radius `r`, a `mark` (the box of the one mark of area it stands for), and `applies` (the table's columns that apply to it). A pointer inside a stop's band finds that stop first. A lit mark of area (a cell, a segment, a node, a ribbon) is ringed in ink with the surface beside it, at least 4.5:1 from its unlit self in either theme. The new words are in `Words`, each optional in a table written before them.
+`HoverStop` may now carry a `band`, `boxes`, an `outline`, a radius `r`, a `mark` (the box of the one mark of area it stands for), and `applies` (the table's columns that apply to it). A `HoverItem` may say it `describes` its stop (a swarm point's group): it is read with the stop and is a column of the table, but no key or click chooses it. A pointer inside a stop's band finds that stop first. A lit mark of area (a cell, a segment, a node, a ribbon) is ringed in ink with the surface beside it, at least 4.5:1 from its unlit self in either theme. The new words are in `Words`, each optional in a table written before them.
 
 Changes to charts you already draw have their own entry.

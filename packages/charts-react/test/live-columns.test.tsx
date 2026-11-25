@@ -2,7 +2,9 @@ import {
 	ENGLISH,
 	flowChart,
 	measure,
+	partsChart,
 	stackChart,
+	swarmChart,
 	tableMeasure,
 	type Words,
 } from "@derive-to/dashboards-charts";
@@ -49,12 +51,95 @@ const stack = stackChart(
 	env,
 );
 
+const parts = partsChart(
+	[
+		{ label: "Too expensive", value: 1240 },
+		{ label: "Missing features", value: 590 },
+		{ label: "Switched tools", value: 410 },
+	],
+	{ measure: measure("Sessions") },
+	env,
+);
+
+/** Three accounts in two plans, as a host would send them. */
+const ACCOUNTS = [
+	{ key: "a", label: "Amber Labs", value: 12, size: 2586, group: "Pro" },
+	{ key: "b", label: "Birch Works", value: 29, size: 2852, group: "Pro" },
+	{ key: "c", label: "Cobalt Freight", value: 64, size: 900, group: "Team" },
+];
+
+const swarm = swarmChart(
+	ACCOUNTS.map(({ size: _size, ...point }) => point),
+	{ measure: measure("Health score") },
+	env,
+);
+
+const sizedSwarm = swarmChart(
+	ACCOUNTS,
+	{ measure: measure("Health score"), size: measure("MRR", { currency: "USD" }) },
+	env,
+);
+
 /** What the live region says after these keys, on a chart drawn from this scene in these words. */
 function said(scene: typeof flow, keys: readonly string[], words: Words = ENGLISH) {
 	render(<Chart draw={() => scene} width={600} height={300} words={words} />);
 	for (const key of keys) fireEvent.keyDown(screen.getByRole("group"), { key });
 	return document.querySelector("[aria-live='polite']")?.textContent;
 }
+
+/** The value Enter selects after these keys, by its stop's key and its own. */
+function selected(scene: typeof flow, keys: readonly string[]) {
+	const picked: string[] = [];
+	render(
+		<Chart
+			draw={() => scene}
+			width={600}
+			height={300}
+			onSelect={(stop, item) => {
+				picked.push(`${stop.key} ${item.key}`);
+			}}
+		/>,
+	);
+	for (const key of [...keys, "Enter"]) fireEvent.keyDown(screen.getByRole("group"), { key });
+	return picked;
+}
+
+describe("what a key reads out when it chooses a value within a stop", () => {
+	it.each([
+		[
+			"a part's share, with the part it is of",
+			parts,
+			["ArrowRight", "ArrowRight", "ArrowDown"],
+			"Missing features, Share of total 26%",
+		],
+		[
+			"a dot's size, with the point it is of",
+			sizedSwarm,
+			["ArrowRight", "ArrowDown"],
+			"Cobalt Freight, MRR $900",
+		],
+		[
+			"no step onto a point's group, which says what the point is and is no value of it",
+			sizedSwarm,
+			["ArrowRight", "ArrowDown", "ArrowDown"],
+			"Cobalt Freight, MRR $900",
+		],
+		[
+			"a point's group with the point, when the key lights it",
+			swarm,
+			["ArrowRight", "ArrowDown"],
+			"Cobalt Freight. Health score 64. Group Team",
+		],
+	])("%s", (_case, scene, keys, read) => {
+		expect(said(scene, keys)).toBe(read);
+	});
+
+	it("selects a point's values and never its group", () => {
+		expect(selected(sizedSwarm, ["ArrowRight", "ArrowDown", "ArrowDown"])).toEqual(["c size"]);
+		cleanup();
+		expect(selected(swarm, ["ArrowRight", "ArrowDown"])).toEqual(["c value"]);
+	});
+});
 
 describe("what a key reads out at a stop", () => {
 	it.each([

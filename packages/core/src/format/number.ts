@@ -1,7 +1,7 @@
 import { plainDecimal, plainDecimalText } from "../exact/text";
 import type { ResultColumn } from "../result/types";
 import { digitsFor, fine, holds, percentDigits, tickDigits } from "./digits";
-import { currencyOf, type Formats, MINUS, moneyOf, placesIn, writeStyled } from "./write";
+import { currencyOf, type Formats, MINUS, moneyOf, writeStyled } from "./write";
 
 // A number by what its column says of it: a percent, a duration, money or a plain number, in
 // full or as an axis tick. The digits are `digits.ts`'s, the sign `write.ts`'s.
@@ -129,7 +129,7 @@ function exactText(text: string, formats: Formats, shape: NumberShape): string {
 	const currency = currencyOf(shape.unit);
 	const cents = text.split(".")[1] ?? "";
 	// Whole amounts read without ".00" (1,168,000); anything with cents keeps its currency's places.
-	const most = placesIn(formats, currency);
+	const most = formats.places(currency);
 	const places = /^0*$/u.test(cents)
 		? 0
 		: currency === undefined
@@ -158,7 +158,7 @@ export function textOf(value: NumberValue, shape: NumberShape, formats: Formats)
 	if (shape.format === "duration") return durationText(formats, count, { shape, tick: false });
 	if (typeof value !== "number") return exactText(value.v, formats, shape);
 	const currency = currencyOf(shape.unit);
-	const digits = digitsFor(value, placesIn(formats, currency));
+	const digits = digitsFor(value, formats.places(currency));
 	return writeStyled(formats, { ...digits, ...moneyOf(currency), ...signOf(shape) }, value);
 }
 

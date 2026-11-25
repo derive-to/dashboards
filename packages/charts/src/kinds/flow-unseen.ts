@@ -4,6 +4,7 @@ import type { Env, Measure, Unseen as Reason } from "../data/types";
 import type { AllWords } from "../data/words";
 import { firstFew, whySaid } from "../describe";
 import { type UnseenThing, unseenLine, unseenLines } from "../marks/more";
+import { lazyRow } from "../scene/lazy";
 import type { SceneNode, UnseenRow } from "../scene/types";
 import type { Unseen, Why } from "./flow-data";
 import type { Graph } from "./flow-graph";
@@ -71,29 +72,36 @@ export function footNodes(
 
 /**
  * Each link not drawn as a row of the reader's table, in the order of its two nodes, and then
- * each node no link has, in the order listed: a link's value where it has one, and why it has no
- * mark where a share would be.
+ * each node no link has, in the order listed: a link's value where it has one, written when the
+ * row is first read (`lazyRow`), and why it has no mark where a share would be.
  */
 export function unseenRows(at: Naming & { measure: Measure; percent: Percent }): UnseenRow[] {
 	const { words } = at;
-	const links = at.graph.unseen.map((one) => {
-		const value = writtenOf(one, at.measure);
-		const why = { missing: words.unvalued, below: words.belowZero, zero: at.percent(0) }[one.why];
-		return {
-			key: one.key,
-			title: titleOf(one, at),
-			items: [
+	const links = at.graph.unseen.map((one) =>
+		lazyRow({ key: one.key, title: titleOf(one, at) }, () => {
+			const value = writtenOf(one, at.measure);
+			const why = { missing: words.unvalued, below: words.belowZero, zero: at.percent(0) }[one.why];
+			return [
 				...(value === undefined ? [] : [{ key: "value", value }]),
 				{ key: "share", value: why },
-			],
-		};
-	});
+			];
+		}),
+	);
 	const nodes = at.graph.unlinked.map((node) => ({
 		key: node.key,
 		title: node.label,
 		items: [{ key: "share", value: words.pathless }],
 	}));
 	return [...links, ...nodes];
+}
+
+/**
+ * The columns the rows of what is not drawn have a value in, known without writing one: a link's
+ * value where any has one, and why where its share would be.
+ */
+export function unseenKeys(graph: Graph): string[] {
+	if (graph.unseen.length === 0 && graph.unlinked.length === 0) return [];
+	return graph.unseen.some((one) => one.value !== undefined) ? ["value", "share"] : ["share"];
 }
 
 /**

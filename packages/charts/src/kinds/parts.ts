@@ -1,6 +1,6 @@
-import { checkInput, HEADER, keysOf } from "../data/clean";
+import { type Checked, checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
-import { type KeptGiven, onceGiven } from "../data/remember";
+import { type Kept, once } from "../data/remember";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
@@ -46,18 +46,21 @@ const KEYS = keysOf<PartsOptions>({ ...HEADER, measure: true, sort: true });
 /** The orders the chart takes. */
 const SORTS: readonly PartSort[] = ["given", "value"];
 
-/** Each list of parts as read, with the measure it was read by (`once`): a resize reads it no more. */
-const READ: KeptGiven<readonly PartRow[], ReturnType<typeof cleaned>> = new WeakMap();
+/**
+ * Each list of parts as read, with the measure it was read by, while it holds what it held
+ * (`once`, by the list as checked): a resize reads it no more.
+ */
+const READ: Kept<Checked<readonly PartRow[]>, ReturnType<typeof cleaned>> = new WeakMap();
 
 /** A whole and its parts as one bar of segments. */
 export function partsChart(rows: readonly PartRow[], options: PartsOptions, env: Env): Scene {
-	checkInput({ what: "parts", data: rows }, options, env, {
+	const checked = checkInput({ what: "parts", data: rows }, options, env, {
 		known: KEYS,
 		needs: ["measure"],
 		choices: { sort: SORTS },
 	});
 	const { measure } = options;
-	const parts = onceGiven(READ, rows, [measure], () => cleaned(rows, measure));
+	const parts = once(READ, checked, [measure], () => cleaned(rows, measure));
 	const words = wordsOf(env);
 	const says = { measure, percent: percentText(env.locale), words };
 	const adds = measure.additive !== false;

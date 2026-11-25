@@ -46,22 +46,22 @@ describe("a swarm says", () => {
 		[
 			"its groups, median, ends and what had no value",
 			drawn({}),
-			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. No value: 1 point.",
+			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. No value: Granite Cloud.",
 		],
 		[
 			"no groups when it has none",
 			drawn({}, UNGROUPED),
-			"Swarm of Health score, 7 points. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. No value: 1 point.",
+			"Swarm of Health score, 7 points. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. No value: Granite Cloud.",
 		],
 		[
 			"what is in focus",
 			drawn({ focus: ["d", "a"] }),
-			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. In focus: Delta Studio, Amber Labs. No value: 1 point.",
+			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. In focus: Delta Studio, Amber Labs. No value: Granite Cloud.",
 		],
 		[
 			"a point in focus that has no value, and so no dot",
 			drawn({ focus: ["d", "g"] }),
-			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. In focus: Delta Studio, Granite Cloud (no value). No value: 1 point.",
+			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. In focus: Delta Studio, Granite Cloud (no value). No value: Granite Cloud.",
 		],
 	])("%s", (_case, scene, words) => {
 		expect(scene.summary).toBe(words);

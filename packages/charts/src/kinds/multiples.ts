@@ -78,8 +78,9 @@ export function multiplesChart(
 	options: MultiplesOptions,
 	env: Env,
 ): Scene {
-	checkInput({ what: "table", data: given }, options, env, { known: KEYS });
-	const table = panelTable(given);
+	const table = panelTable(
+		checkInput({ what: "table", data: given }, options, env, { known: KEYS }),
+	);
 	if (env.sizing === true) return asking(bare(env, options, ""), naturalOf(table, options, env));
 	const { panels, plot, moreY, natural } = layoutOf(table, options, env);
 	const summary = describeMultiples(table, {

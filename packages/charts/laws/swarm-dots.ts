@@ -1,7 +1,18 @@
-import { type Env, OTHER, type Scene, SURFACE, type SwarmPoint, type Value } from "../src/index";
+import { textOrder } from "../src/data/rows";
+import { firstFew } from "../src/describe";
+import {
+	ENGLISH,
+	type Env,
+	keyOf,
+	OTHER,
+	type Scene,
+	SURFACE,
+	type SwarmPoint,
+	type Value,
+} from "../src/index";
 import { ROOMY, settled } from "./arbitraries";
 import { owed } from "./drawn";
-import { noValueSaid, of, stopsOf } from "./scene";
+import { of, stopsOf } from "./scene";
 import { palette } from "./scene-reads";
 import { heldDots } from "./swarm-held";
 
@@ -95,9 +106,10 @@ export function rowsCrossed(scene: Scene): string[] {
 }
 
 /**
- * Every point given that is in no dot's count and not counted as not drawn: a scene's dots hold
- * one point each, or a handful each, the count its stop names; it says how many had no value,
- * and names the rows it left out. A stop for every dot. With no room it draws none.
+ * Every point given that is in no dot's count and has a value, or lies in no row it names as
+ * left out: a scene's dots hold one point each, or a handful each, the count its stop names. A
+ * stop for every dot. With no room it draws none. What it says of a point with no value is
+ * `unvaluedAstray`'s.
  */
 export function uncounted(
 	scene: Scene,
@@ -108,13 +120,42 @@ export function uncounted(
 	if (held.length !== dots(scene).length)
 		return [`${String(dots(scene).length)} dots, ${String(held.length)} stops`];
 	const drawn = held.reduce((sum, one) => sum + one.count, 0);
-	const missing = noValueSaid(scene.summary, "point");
+	const missing = points.length - plottable(points).length;
 	const accounted = drawn + missing + inRowsLeft(scene, points).length;
-	const roomy = env.width >= ROOMY && env.height >= ROOMY;
-	const none = drawn === 0 && !roomy && missing === points.length - plottable(points).length;
+	const none = drawn === 0 && !(env.width >= ROOMY && env.height >= ROOMY);
 	return accounted === points.length || none
 		? []
 		: [`${String(drawn)} held, ${String(missing)} missing for ${String(points.length)} points`];
+}
+
+/** The points given with no value, by key and name, in the order of their keys. */
+const unvalued = (points: readonly Point[]) =>
+	points
+		.filter((p) => settled(p.value) === null)
+		.map((p) => ({ key: keyOf(p), label: p.label }))
+		.toSorted((a, b) => textOrder(a.key, b.key) || textOrder(a.label, b.label));
+
+/**
+ * Every way a swarm does not name its points with no value as every kind names what it does not
+ * draw: the summary names the first few in the order of their keys and counts the rest, in the
+ * one counted list (`firstFew`), and says nothing of a point with no value when there is none;
+ * drawn, each is a row of the reader's table after the dots, that says it has no value.
+ */
+export function unvaluedAstray(scene: Scene, points: readonly Point[]): string[] {
+	const missing = unvalued(points);
+	const sentence = `No value: ${firstFew(missing, (p) => p.label)}`;
+	const said =
+		missing.length === 0
+			? !/(?:^|\. )No value: /u.test(scene.summary)
+			: scene.summary.includes(sentence);
+	const rows = new Map((scene.hover?.unseen ?? []).map((row) => [row.key, row]));
+	const listed = (key: string) =>
+		rows.get(key)?.items.some((item) => item.value === ENGLISH.unvalued) === true;
+	const unlisted = scene.hover === undefined ? [] : missing.filter((p) => !listed(p.key));
+	return [
+		...(said ? [] : [`says no "${sentence}"`]),
+		...unlisted.map((p) => `no row for ${p.key}`),
+	];
 }
 
 /**

@@ -212,7 +212,9 @@ describe("a chart", () => {
 		render(<Chart draw={alike} width={200} height={100} onSelect={onSelect} hint="Open" />);
 		fireEvent.click(chart(), { clientX: 100, clientY: 75 });
 		keys("End", "ArrowDown");
-		expect(screen.getByRole("group").querySelector("[aria-live]")?.textContent).toBe("Tasks 4");
+		expect(screen.getByRole("group").querySelector("[aria-live]")?.textContent).toBe(
+			"Feb, Tasks 4",
+		);
 		keys("Enter", "ArrowUp", "Enter");
 		expect(onSelect.mock.calls).toEqual([
 			[feb, feb?.items[1]],

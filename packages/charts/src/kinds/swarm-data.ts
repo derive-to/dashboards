@@ -101,13 +101,21 @@ export function cleaned(points: readonly SwarmPoint<ValueIn>[]): Placed[] {
 		.toSorted(placeOrder);
 }
 
-/** The points given with no value, which have no dot: each by its key and its name. */
-export const withoutValue = (points: readonly SwarmPoint<ValueIn>[]) =>
-	points.flatMap((point, i) =>
-		drawable(point.value, "points[#].value", i) === null
-			? [{ key: keyOf(point), label: point.label }]
-			: [],
-	);
+/** A point given with no value, which has no dot: its key, its name, and its group's name when it has one. */
+export type Unplaced = { key: string; label: string; group: string | undefined };
+
+/**
+ * The points given with no value, in the order of their keys, so the same points in any order
+ * name them alike.
+ */
+export const withoutValue = (points: readonly SwarmPoint<ValueIn>[]): Unplaced[] =>
+	points
+		.flatMap((point, i) =>
+			drawable(point.value, "points[#].value", i) === null
+				? [{ key: keyOf(point), label: point.label, group: said(point.group) }]
+				: [],
+		)
+		.toSorted((a, b) => textOrder(a.key, b.key) || textOrder(a.label, b.label));
 
 /** The middle value of some values in order. */
 const medianOf = (sorted: number[]) => quantileSorted(sorted, 0.5) ?? 0;

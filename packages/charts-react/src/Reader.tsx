@@ -136,16 +136,19 @@ function valuesAt(stop: HoverStop, saying: Saying) {
 /**
  * What the live region says: nothing for a stop the pointer lit, so a mouse is silent; the stop
  * a key moved to, then every value of its row in the table, in the table's order, the legend's
- * (`noValue` where a series has none, as the table writes it); or, when a key across the way
- * the stops run chose another value in it, that value. The value chosen is said in its spoken
- * form when it has one (`said`: what a screen reader hears for a value that opens, which names
- * it and says it opens), and last, so what it says to do comes after every value, not between
- * two: in its place when it is the row's last value, else after the row, which keeps its order.
+ * (`noValue` where a series has none, as the table writes it), what says what the stop is (a
+ * swarm point's group) among them; or, when a key across the way the stops run chose another
+ * value in it, the stop's name and that value ("Missing features, Share of total 23%"), so a
+ * value is never heard with no mark named. The value chosen is said in its spoken form when it
+ * has one (`said`: what a screen reader hears for a value that opens, which names it and says
+ * it opens), and last, so what it says to do comes after every value, not between two: in its
+ * place when it is the row's last value, else after the row, which keeps its order.
  */
 export function liveText(lit: Lit | undefined, stop: HoverStop | undefined, saying: Saying = {}) {
 	if (lit?.via !== "key" || stop === undefined) return "";
 	const chosen = stop.items[lit.item];
-	if (lit.moved === "item" && chosen !== undefined) return saying.said ?? itemText(chosen);
+	if (lit.moved === "item" && chosen !== undefined)
+		return `${headOf(stop)}, ${saying.said ?? itemText(chosen)}`;
 	return sentences([headOf(stop), ...rowSaid(valuesAt(stop, saying), chosen, saying.said)]);
 }
 

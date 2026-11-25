@@ -1,7 +1,7 @@
 import { cellDigits, didYouMean } from "@derive-to/dashboards-core";
 import { PALETTE } from "../scene/paint";
 import { ChartInputError } from "./input-error";
-import { type KeptGiven, onceGiven } from "./remember";
+import { type Kept, type KeptGiven, once, onceGiven } from "./remember";
 import { byKey, otherLast, refuseTwins } from "./rows";
 import type { Measure, Series, TimeTable, Value, ValueIn } from "./types";
 
@@ -222,21 +222,42 @@ export function knownKeys(given: unknown, known: readonly string[]): void {
 		);
 }
 
+/** Whether data checked was given at all: a stat may be given no course. */
+export const isGiven = <T>(checked: Checked<T | undefined>): checked is Checked<T> =>
+	checked.data !== undefined;
+
+/** The shapes data is checked as, by what an entry is given. */
+type Shape = keyof typeof SHAPES;
+
 /**
- * The data each kind was given, by the shape it was checked as (`onceGiven`): a chart drawn again
- * for a new size does not check it again, unless it was changed in place since.
+ * Data a kind was given, checked as a shape: the very same while the data holds what it held,
+ * and a new one once it was changed in place since. What a kind reads of its data is kept by
+ * this (`once`), so a draw walks the data once to see it is unchanged, never again for itself.
  */
-const CHECKED: KeptGiven<object, true> = new WeakMap();
+export type Checked<T> = { readonly data: T; readonly as: Shape };
+
+/**
+ * The data each kind was given, seen once a draw (`onceGiven`), with the shapes it was checked as
+ * since it last changed: a chart drawn again for a new size does not check it again, unless it
+ * was changed in place since.
+ */
+const CHECKED: KeptGiven<object, Map<Shape, Checked<unknown>>> = new WeakMap();
 
 /** Checks the data's shape, once a list or table for each shape while it holds what it held. */
-function checkData(given: { what: keyof typeof SHAPES; data: unknown }, root: string): void {
+function checkData<T>(given: { what: Shape; data: T }, root: string): Checked<T> {
 	const { what, data } = given;
-	const check = (): true => {
+	const checked = { data, as: what };
+	if (typeof data !== "object" || data === null) {
 		SHAPES[what](data, root);
-		return true;
-	};
-	if (typeof data === "object" && data !== null) onceGiven(CHECKED, data, [what], check);
-	else check();
+		return checked;
+	}
+	const shapes = onceGiven(CHECKED, data, [], () => new Map<Shape, Checked<unknown>>());
+	const known = shapes.get(what);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept under its own data, so it holds that very data
+	if (known !== undefined) return known as Checked<T>;
+	SHAPES[what](data, root);
+	shapes.set(what, checked);
+	return checked;
 }
 
 /** The rows a stack is made from (`stackOf`) checked, at `rows`: a list, each naming its row and its part in text. */
@@ -245,7 +266,7 @@ export const checkPairs = (rows: unknown) => {
 };
 
 /** Where the paths of what an entry is given start: none for a whole object, the rows for the parts of a whole. */
-function rootOf(what: keyof typeof SHAPES): string {
+function rootOf(what: Shape): string {
 	if (what === "parts") return "rows";
 	return ["table", "course", "grid", "stack", "flow"].includes(what) ? "" : what;
 }
@@ -255,10 +276,11 @@ function rootOf(what: keyof typeof SHAPES): string {
  * the root of its paths: `rows[2].label`, or for a table `x.grain`), the options (measures named
  * by their own field: `measure.tick`; only the keys the entry takes, `known`, and those it
  * `needs`; an option whose values the entry takes fewer of than every kind does, by the values
- * it takes, `choices`), and where it is drawn (`width`).
+ * it takes, `choices`), and where it is drawn (`width`). The data checked (`Checked`), the very
+ * same while it holds what it held: what the entry reads of it is kept by that.
  */
-export function checkInput(
-	given: { what: keyof typeof SHAPES; data: unknown },
+export function checkInput<T>(
+	given: { what: Shape; data: T },
 	options: unknown,
 	env: unknown,
 	keys: {
@@ -268,8 +290,8 @@ export function checkInput(
 		/** Whether the entry's own palette place (`slot`) is checked as the newer kinds check one (`SLOT`). */
 		slot?: boolean;
 	},
-): void {
-	checkData(given, rootOf(given.what));
+): Checked<T> {
+	const checked = checkData(given, rootOf(given.what));
 	const needed = (keys.needs ?? []).map((field): [string, Check] => [
 		field,
 		OPTIONS[field] ?? MEASURE,
@@ -286,6 +308,7 @@ export function checkInput(
 	rooted(shape(Object.fromEntries(needed), known), "options")(options, "");
 	knownKeys(options, keys.known);
 	rooted(shape({ width: SIZE, height: SIZE, measure: FUNCTION }), "env")(env, "");
+	return checked;
 }
 
 /** A picture's size checked before it is written: SVG of no size, or of NaN, is not a picture. */
@@ -381,10 +404,11 @@ function cleanSeries(series: Series<ValueIn>, index: number, buckets: number): S
 }
 
 /**
- * Each table cleaned once while it holds what it held (`onceGiven`): a chart drawn again for a
- * new size (a resize) does not clean it again, and one changed in place is cleaned again.
+ * Each table cleaned once while it holds what it held, by the table as checked (`Checked`): a
+ * chart drawn again for a new size (a resize) does not clean it again, and one changed in place
+ * is checked anew, so cleaned again.
  */
-const CLEANED: KeptGiven<TimeTable<ValueIn>, TimeTable> = new WeakMap();
+const CLEANED: Kept<Checked<TimeTable<ValueIn>>, TimeTable> = new WeakMap();
 /** The tables cleaning made: clean already, and never changed. */
 const MADE = new WeakSet<object>();
 
@@ -393,14 +417,19 @@ const isMade = (table: TimeTable<ValueIn>): table is TimeTable => MADE.has(table
 
 /**
  * Each bucket must cover a finite interval and follow the previous one. Calendar gaps are valid.
- * A table is cleaned once, and again when it was changed in place since.
+ * A table is cleaned once as checked, and again when it was changed in place since.
  */
-export function cleanTable(table: TimeTable<ValueIn>): TimeTable {
-	if (isMade(table)) return table;
-	const cleaned = onceGiven(CLEANED, table, [], () => cleanedOf(table));
+export function cleanTable(checked: Checked<TimeTable<ValueIn>>): TimeTable {
+	const { data } = checked;
+	if (isMade(data)) return data;
+	const cleaned = once(CLEANED, checked, [], () => cleanedOf(data));
 	MADE.add(cleaned);
 	return cleaned;
 }
+
+/** A table no chart has checked, checked as a table and cleaned (`cleanTable`): one cleaning made is clean already. */
+export const cleanGiven = (table: TimeTable<ValueIn>): TimeTable =>
+	isMade(table) ? table : cleanTable(checkData({ what: "table", data: table }, rootOf("table")));
 
 /** The table cleaned. */
 function cleanedOf(table: TimeTable<ValueIn>): TimeTable {
@@ -442,7 +471,7 @@ export function finiteRange(
  * A table cleaned for a chart of one panel per series: Other, the rest of the whole, is put
  * last wherever a host gave it, as every chart draws it last.
  */
-export function panelTable(table: TimeTable<ValueIn>): TimeTable {
-	const cleaned = cleanTable(table);
+export function panelTable(checked: Checked<TimeTable<ValueIn>>): TimeTable {
+	const cleaned = cleanTable(checked);
 	return { ...cleaned, series: otherLast(cleaned.series) };
 }

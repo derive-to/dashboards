@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { plainDecimal } from "../src/exact/text";
+import { textOf } from "../src/format/number";
+import { type Formats, formatsIn } from "../src/format/write";
 import { type NumberShape, numberWriters } from "../src/index";
 import { type NumberLawWriter, numberLaws, readBack, readFraction, signLaw } from "./numbers";
 
@@ -104,5 +106,68 @@ describe("what the audits found", () => {
 		const writerFor = numberWriters();
 		expect(writerFor("de-DE")).toBe(writerFor("de-DE"));
 		expect(writerFor("de-DE").text(1234.5)).toBe("1.234,5");
+	});
+});
+
+// A currency's places are read from Intl once a writer, not once a value: reading a format's
+// options costs as much as writing the number, and a chart writes a value a row. Read once or
+// read every time, every value is written the same.
+
+/** The currencies the laws write in: two places, three (a dinar), none (a yen), four (a unit of account). */
+const CURRENCIES = ["USD", "KWD", "JPY", "CLF", "EUR"];
+
+/** Amounts in each currency, and plain numbers. */
+const SHAPES: readonly NumberShape[] = [...CURRENCIES.map((unit) => ({ unit })), {}];
+
+/** Locales that write numbers their own ways: grouping, decimal marks, digits and where the sign goes. */
+const LOCALES = ["en-US", "de-DE", "fr-CH", "ar-EG", "hi-IN", "ja-JP"];
+
+/** Values from a seed: floats of many sizes, either sign, some near a rounding line. */
+const VALUES = Array.from({ length: 120 }, (_v, i) => {
+	const size = 10 ** ((i % 13) - 4);
+	const sign = i % 3 === 0 ? -1 : 1;
+	return sign * size * (1 + ((i * 7919) % 997) / 997);
+});
+
+/** A locale's formats that read a currency's places from Intl at every value, as every value once did. */
+function readEveryTime(locale: string): Formats {
+	const { of } = formatsIn(locale);
+	const places = (currency: string | undefined) =>
+		currency === undefined
+			? 2
+			: Math.max(
+					2,
+					of({ style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2,
+				);
+	return { of, places };
+}
+
+describe("a currency's places", () => {
+	it("are read from Intl once a writer, however many amounts it writes", () => {
+		const read = vi.spyOn(Intl.NumberFormat.prototype, "resolvedOptions");
+		const writer = numberWriters()("en-US");
+		for (const value of VALUES)
+			for (const shape of SHAPES) {
+				writer.text(value, shape);
+				writer.text({ v: plainDecimal(value) ?? "0" }, shape);
+			}
+		const reads = read.mock.calls.length;
+		read.mockRestore();
+		expect(reads).toBeLessThanOrEqual(CURRENCIES.length);
+	});
+
+	it("read once write every value as read every time, in every locale", () => {
+		for (const locale of LOCALES) {
+			const once = formatsIn(locale);
+			const every = readEveryTime(locale);
+			const written = (formats: Formats) =>
+				SHAPES.flatMap((shape) =>
+					VALUES.flatMap((value) => [
+						textOf(value, shape, formats),
+						textOf({ v: plainDecimal(value) ?? "0" }, shape, formats),
+					]),
+				);
+			expect(written(once)).toEqual(written(every));
+		}
 	});
 });

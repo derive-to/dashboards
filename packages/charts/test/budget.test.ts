@@ -56,6 +56,18 @@ vi.mock("../src/kinds/stack-split", async (original) => {
 	};
 });
 
+vi.mock("../src/kinds/swarm-hand", async (original) => {
+	const real = await original<typeof import("../src/kinds/swarm-hand")>();
+	type Args = Parameters<typeof real.heldOf>;
+	return {
+		...real,
+		heldOf: (row: Args[0], by: Args[1]) => {
+			asked.add(by.count);
+			return real.heldOf(row, by);
+		},
+	};
+});
+
 vi.mock("../src/kinds/swarm-pile", async (original) => {
 	const real = await original<typeof import("../src/kinds/swarm-pile")>();
 	type Dots = Parameters<typeof real.pile>[0];
@@ -88,6 +100,9 @@ const counted = <A extends readonly unknown[]>(values: A, of: keyof typeof reads
 			return Reflect.get(target, key, receiver) as unknown;
 		},
 	});
+
+/** How many points a dot stands for, each count a swarm's layout asked its handfuls for. */
+const asked = new Set<number>();
 
 /** A seeded stream of numbers from 0 to 1, the same on every run. */
 function stream(seed: number): () => number {
@@ -325,8 +340,9 @@ describe("benchmark guards: ten times the data takes at most about ten times the
 // A resize draws a chart again at a new width: what does not change with the width (the data
 // checked and cleaned, its values sorted, its buckets' names, a whole's parts folded, a swarm's
 // rows) is worked out once a table or a list. The data is read again only to see that it holds
-// what it held when that was worked out (a list changed in place is read again): each value once
-// for the check of its shape and once for what was read of it, no more than reading it twice.
+// what it held when that was worked out (a list changed in place is read again): each value
+// once, by the check of its shape, and what was read of it is kept by the data as checked, so
+// no more than reading it once.
 const atWidth = (width: number) => ({ ...env, width });
 
 /** A chart of some data, the data made when the case runs, drawn at any width. */
@@ -409,12 +425,12 @@ const RESIZED: [name: string, make: () => { data: unknown; draw: (width: number)
 	],
 ];
 
-describe("benchmark guards: a chart drawn again at a new width reads its data only to see it is unchanged", () => {
+describe("benchmark guards: a chart drawn again at a new width reads its data once, only to see it is unchanged", () => {
 	it.each(RESIZED)("%s", (_name, make) => {
 		const { data, draw } = make();
-		const twice = 2 * dataRead(() => JSON.stringify(data));
-		expect(dataRead(() => draw(600))).toBeGreaterThan(twice);
-		expect(dataRead(() => draw(640))).toBeLessThanOrEqual(twice);
+		const whole = dataRead(() => JSON.stringify(data));
+		expect(dataRead(() => draw(600))).toBeGreaterThan(whole);
+		expect(dataRead(() => draw(640))).toBeLessThanOrEqual(whole);
 	});
 });
 
@@ -446,5 +462,21 @@ describe("benchmark guards: a chart drawn again at a new width works out none of
 		const { draw } = make();
 		expect(keptRead(() => draw(600))).toBeGreaterThan(0);
 		expect(keptRead(() => draw(640))).toBeLessThan(count);
+	});
+});
+
+// A swarm too crowded for a dot a point tries handfuls of 2, 5, 10, 20 points and so on, and
+// takes the first that fits. Drawn again at a new width, it starts from the count the last
+// width took, steps down once to see the one under it still does not fit, and takes it: a
+// resize builds a count or two of handfuls, not every count from the smallest again.
+
+describe("benchmark guards: a swarm drawn again at a new width tries a count or two of handfuls", () => {
+	it("ten thousand scores, twenty to a dot", () => {
+		const points = unsized(scores(10_000));
+		const draw = (width: number) => swarmChart(points, { measure: visits }, { ...env, width });
+		draw(640);
+		asked.clear();
+		expect(draw(600).summary).toContain("each dot stands for 20");
+		expect([...asked].filter((count) => count > 1)).toEqual([20, 10]);
 	});
 });

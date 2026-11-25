@@ -188,7 +188,7 @@ export const swarm: Section = {
 		},
 		{
 			title: "Rows left out, values missing",
-			note: "Seven regions do not fit a short card: the first are drawn and the rest are named under the axis. Deals with no price have no dot and are counted. Each deal keeps its own dot because the rows give up the median's words for the room; the dashed lines still mark each median, the line under the axis says so, and the summary names it.",
+			note: "Seven regions do not fit a short card: the first are drawn and the rest are named under the axis. Deals with no price have no dot: they are counted under the axis, and the summary and the reader's table name them. Each deal keeps its own dot because the rows give up the median's words for the room; the dashed lines still mark each median, the line under the axis says so, and the summary names it.",
 			span: 6,
 			height: 220,
 			draw: (env) => swarmChart(deals(), { title: "Deal size by region", measure: mrr }, env),

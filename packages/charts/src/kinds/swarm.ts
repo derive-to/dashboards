@@ -1,11 +1,11 @@
-import { checkInput, drawable, HEADER, keysOf } from "../data/clean";
+import { type Checked, checkInput, drawable, HEADER, keysOf } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
-import { type Kept, type KeptGiven, once, onceGiven } from "../data/remember";
+import { type Kept, once } from "../data/remember";
 import { byKey, keyOf, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
-import { leftOut } from "../marks/more";
+import { leftOut, unseenOf } from "../marks/more";
 import type { Marked } from "../marks/notes";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
@@ -26,7 +26,7 @@ import {
 	type SwarmAt,
 } from "./swarm-marks";
 import { dotNames, medianNotes, withMedian } from "./swarm-names";
-import { describeSwarm, type SwarmSaid, stopOf, swarmSaid } from "./swarm-words";
+import { describeSwarm, type SwarmSaid, stopOf, swarmSaid, unplacedRows } from "./swarm-words";
 
 // A swarm: every thing as its own dot along one value axis, piled up where values are close, so
 // the picture shows the shape of the spread and still lets a reader point at one thing. A dot's
@@ -159,8 +159,8 @@ type Read = {
 	sized: number;
 };
 
-/** Each list of points as read (`once`): a resize reads it no more. */
-const READ: KeptGiven<readonly SwarmPoint[], Read> = new WeakMap();
+/** Each list of points as read, while it holds what it held (`once`, by the list as checked): a resize reads it no more. */
+const READ: Kept<Checked<readonly SwarmPoint[]>, Read> = new WeakMap();
 /** What each list of points says that hangs on no size (`swarmSaid`), by its measure. */
 const SAID: Kept<readonly Placed[], SwarmSaid> = new WeakMap();
 
@@ -209,15 +209,26 @@ function whyBare(given: number, valued: number, words: AllWords): string {
 	return valued === 0 ? words.everyMissing : words.noRoom;
 }
 
+/**
+ * The points with no value as rows of the reader's table (`unplacedRows`), their value keyed as
+ * a dot's of one point is, or as a handful's span when every dot is a handful.
+ */
+const unplacedOf = (unplaced: Read["unplaced"], at: { layout: SwarmLayout; words: AllWords }) =>
+	unplacedRows(unplaced, {
+		value: at.layout.dots.some((one) => one.points.length === 1) ? "value" : "range",
+		grouped: at.layout.grouped,
+		words: at.words,
+	});
+
 /** A swarm of things along one measure, in rows by group when they have groups. */
 export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions, env: Env): Scene {
-	checkInput({ what: "points", data: points }, options, env, {
+	const checked = checkInput({ what: "points", data: points }, options, env, {
 		known: KEYS,
 		needs: ["measure"],
 		choices: CHOICES,
 		slot: true,
 	});
-	const { all, unplaced, keys, sized } = onceGiven(READ, points, [], () => readOf(points));
+	const { all, unplaced, keys, sized } = once(READ, checked, [], () => readOf(points));
 	const words = wordsOf(env);
 	refuseUnknownFocus(keys, options.focus);
 	refuseUnsized(sized, options.size);
@@ -289,6 +300,10 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 			...footNodes(under, at),
 			...moreNodes(left, at),
 		],
-		hover: { snap: "nearest", stops: layout.dots.map((one) => stopOf(one, { ...at, size })) },
+		hover: {
+			snap: "nearest",
+			stops: layout.dots.map((one) => stopOf(one, { ...at, size })),
+			...unseenOf(unplacedOf(unplaced, { layout, words })),
+		},
 	};
 }

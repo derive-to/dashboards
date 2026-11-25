@@ -1,6 +1,6 @@
-import { checkInput, HEADER, keysOf } from "../data/clean";
+import { type Checked, checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
-import { type Kept, type KeptGiven, once, onceGiven } from "../data/remember";
+import { type Kept, once } from "../data/remember";
 import { keyOf } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
@@ -57,8 +57,8 @@ const KEYS = keysOf<StackOptions>({ ...HEADER, measure: true, arrange: true, sor
 /** The orders the chart takes. */
 const SORTS: readonly StackSort[] = ["given", "value"];
 
-/** Each stack as read, by its measure (`once`): a resize reads it no more. */
-const READ: KeptGiven<StackData, ReturnType<typeof cleaned>> = new WeakMap();
+/** Each stack as read, by its measure, while it holds what it held (`once`, by the stack as checked): a resize reads it no more. */
+const READ: Kept<Checked<StackData>, ReturnType<typeof cleaned>> = new WeakMap();
 /**
  * Each stack as read, split into the parts drawn and Other, by its measure, the host's words,
  * its order and whether its bars stack (`once`): none of it hangs on the size.
@@ -84,13 +84,13 @@ function whyBare(data: Given, layout: StackLayout, words: AllWords): string {
 
 /** Bars by category, each split into the same parts. */
 export function stackChart(data: StackData, options: StackOptions, env: Env): Scene {
-	checkInput({ what: "stack", data }, options, env, {
+	const checked = checkInput({ what: "stack", data }, options, env, {
 		known: KEYS,
 		needs: ["measure"],
 		choices: { sort: SORTS },
 	});
 	const { measure } = options;
-	const clean = onceGiven(READ, data, [measure], () => cleaned(data, measure));
+	const clean = once(READ, checked, [measure], () => cleaned(data, measure));
 	const words = wordsOf(env);
 	// A measure that does not add up is never stacked, whatever is asked.
 	const arrange = measure.additive === false ? "grouped" : (options.arrange ?? "stacked");

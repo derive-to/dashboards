@@ -1,6 +1,6 @@
-import { checkInput, HEADER, keysOf } from "../data/clean";
+import { type Checked, checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
-import { type KeptGiven, onceGiven } from "../data/remember";
+import { type Kept, once } from "../data/remember";
 import { byKey, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
@@ -13,7 +13,7 @@ import { type Graph, graphOf } from "./flow-graph";
 import { labelNodes, paintsNamed } from "./flow-labels";
 import { type FlowLayout, layoutOf } from "./flow-layout";
 import { barNodes, type FlowAt, nodePaints, ribbonNodes } from "./flow-marks";
-import { footNodes, unseenRows } from "./flow-unseen";
+import { footNodes, unseenKeys, unseenRows } from "./flow-unseen";
 import { columnsOf, describeFlow, stopsOf } from "./flow-words";
 
 // A flow: where a quantity goes, stage by stage. Each node is an upright bar as tall as what
@@ -70,8 +70,8 @@ function whyBare(data: Cleaned, at: { adds: boolean; words: AllWords }): string 
 	return data.paths.length === 0 ? words.noneAbove : words.noRoom;
 }
 
-/** Each flow as read and made a graph (`once`): a resize reads it no more. */
-const READ: KeptGiven<FlowData, { data: Cleaned; graph: Graph }> = new WeakMap();
+/** Each flow as read and made a graph, while it holds what it held (`once`, by the flow as checked): a resize reads it no more. */
+const READ: Kept<Checked<FlowData>, { data: Cleaned; graph: Graph }> = new WeakMap();
 
 /** A flow as read: its nodes' keys checked, its links cleaned, and its graph. */
 function readOf(given: FlowData): { data: Cleaned; graph: Graph } {
@@ -84,13 +84,13 @@ function readOf(given: FlowData): { data: Cleaned; graph: Graph } {
 
 /** A flow of a quantity through stages, drawn as bars joined by ribbons. */
 export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scene {
-	checkInput({ what: "flow", data: given }, options, env, {
+	const checked = checkInput({ what: "flow", data: given }, options, env, {
 		known: KEYS,
 		needs: ["measure"],
 		slot: true,
 	});
 	const { measure } = options;
-	const { data, graph } = onceGiven(READ, given, [], () => readOf(given));
+	const { data, graph } = once(READ, checked, [], () => readOf(given));
 	const percent = percentText(env.locale);
 	const rule = { header: options, measure, percent, words: wordsOf(env) };
 	// A measure that does not add up (an average, a rate) has no path to draw: what goes one way
@@ -146,7 +146,13 @@ function drawn(graph: Graph, given: { at: FlowAt; options: FlowOptions; summary:
 		hover: {
 			snap: "nearest",
 			stops,
-			columns: columnsOf([...stops, ...unseen], rule),
+			columns: columnsOf(
+				new Set([
+					...stops.flatMap((stop) => stop.items.map((item) => item.key)),
+					...unseenKeys(graph),
+				]),
+				rule,
+			),
 			...unseenOf(unseen),
 		},
 	};

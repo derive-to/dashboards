@@ -1,4 +1,4 @@
-import { type KeptEach, onceEach } from "../data/remember";
+import { type Kept, type KeptEach, once, onceEach } from "../data/remember";
 import type { Place } from "../scale/value";
 import { endsOf, type Placed, placeOrder, type SwarmRow } from "./swarm-data";
 
@@ -70,23 +70,31 @@ function heldMade(row: SwarmRow, by: HeldBy): Held[] {
 	].toSorted((a, b) => a.value - b.value || placeOrder(a.first, b.first));
 }
 
-/** Each row's dots, by how many points a dot stands for and which stand alone (`onceEach`). */
+/** Each row's dots one a point (`once`): they hang on no width, so they are kept while the row is. */
+const ONES: Kept<SwarmRow, Held[]> = new WeakMap();
+
+/**
+ * Each row's dots in handfuls, by how many points a dot stands for and which stand alone, at the
+ * last place across only (`onceEach`): a handful hangs on where its points lie across, which
+ * moves with the width, so a width left behind is let go.
+ */
 const HELD: KeptEach<SwarmRow, Held[]> = new WeakMap();
 
 /**
- * A row's dots when each stands for `count` points (`heldMade`), worked out once a row for each
- * count, each set of points standing alone and each place across of the row's ends, which with
- * the dot's width settle which points lie near: the layout tries one count with and without its
- * lanes, and builds it once. Rows are kept once a list of points.
+ * A row's dots when each stands for `count` points (`heldMade`). One a point, worked out once a
+ * row. In handfuls, worked out once a row for each count and each set of points standing alone
+ * at one place across of the row's ends, which with the dot's width settle which points lie
+ * near: the layout tries one count with and without its lanes, and builds it once. Rows are kept
+ * once a list of points.
  */
 export function heldOf(row: SwarmRow, by: HeldBy): Held[] {
+	if (by.count <= 1) return once(ONES, row, [], () => heldMade(row, by));
 	const low = row.points[0]?.value ?? 0;
 	const high = row.points.at(-1)?.value ?? low;
-	const near = [by.across.width, by.across.x(low), by.across.x(high)];
-	// One point a dot stands alone whatever is asked to; keys are told apart however they read.
-	const key =
-		by.count <= 1 ? "1" : JSON.stringify([by.count, ...near, ...[...by.alone].map((p) => p.key)]);
-	return onceEach(HELD, row, key, () => heldMade(row, by));
+	// Keys are told apart however they read.
+	const place = JSON.stringify([by.across.width, by.across.x(low), by.across.x(high)]);
+	const key = JSON.stringify([by.count, ...[...by.alone].map((p) => p.key)]);
+	return onceEach(HELD, row, { place, key }, () => heldMade(row, by));
 }
 
 /** The next count a dot may stand for, after this one: 2, 5, 10, 20, 50, 100 and so on. */
