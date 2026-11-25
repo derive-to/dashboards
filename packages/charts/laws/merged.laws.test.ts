@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { columnChart, type Scene, type TimeTable } from "../src/index";
+import { meanIn } from "../src/kinds/columns-data";
 import { columnsOffData } from "./drawn-columns";
 import { type Long, longCharts } from "./long";
 import { columnsOwed, mergedOwed, mergedSaid, overlapping } from "./merged";
@@ -39,6 +40,34 @@ function drawn(long: Long, way: Way): { table: TimeTable; scene: Scene } {
 
 /** How many bars a chart may draw: one for each series in each pixel column of its plot. */
 const mostBars = (scene: Scene, table: TimeTable) => columnsOf(scene) * table.series.length;
+
+describe("the average a column of several buckets is as tall as", () => {
+	// A chart's own average once left a hair over from rounding: −25, 1, 95 and −71 came to
+	// 3.6e−15, not nothing, and the column stood on that side of zero and was named by it.
+	it("is the sum of whole numbers over how many they are, with nothing left over from rounding", () => {
+		fc.assert(
+			fc.property(
+				fc.array(fc.integer({ min: -1e9, max: 1e9 }), { minLength: 1, maxLength: 31 }),
+				(values) => {
+					const sum = values.reduce((total, value) => total + value, 0);
+					expect(meanIn(values, { from: 0, to: values.length })).toBe(sum / values.length);
+				},
+			),
+		);
+	});
+
+	it("is nothing for −25, 1, 95 and −71, and for 2, −6 and 4", () => {
+		expect(meanIn([-25, 1, 95, -71], { from: 0, to: 4 })).toBe(0);
+		expect(meanIn([2, -6, 4], { from: 0, to: 3 })).toBe(0);
+	});
+
+	it("keeps the side of zero of a sum too small to divide, and holds values whose sum is past a float", () => {
+		expect(meanIn([0, -5e-324], { from: 0, to: 2 })).toBeLessThan(0);
+		const most = Number.MAX_VALUE;
+		expect(meanIn([most, most, most], { from: 0, to: 3 })).toBe(most);
+		expect(meanIn([most, most, -most, -most], { from: 0, to: 4 })).toBe(0);
+	});
+});
 
 describe.each(WAYS)("a column chart of more buckets than pixels, $arrange", (way) => {
 	it("draws no column over the one before it, and no more columns than its plot has pixels", () => {

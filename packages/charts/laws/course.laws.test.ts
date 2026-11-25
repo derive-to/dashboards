@@ -445,6 +445,20 @@ describe("a course", () => {
 		expect(offZero(courseChart(table, { shape: "columns" }, env), table)).toEqual([]);
 	});
 
+	// Found by the law above on CI (seed 944562908): four days a column, the last of them a day
+	// with no value, then 2, −6 and 4, which average nothing. The law added up a third of each
+	// and came to a hair under nothing, so it took the column to hang under zero, where it
+	// stands on it.
+	it("2. stands a column whose days add up to nothing on the line the others stand on", () => {
+		const days = [...Array.from({ length: 696 }, () => 0), null, 2, -6, 4];
+		const table: TimeTable = {
+			x: timeBuckets("2024-01-01", { grain: "day", count: days.length }),
+			series: [{ key: "s0", label: "Days", measure: measure("Value", {}), values: days }],
+		};
+		const env = { width: 244, height: 80, measure: tableMeasure, locale: "en-US" };
+		expect(offZero(courseChart(table, { shape: "columns" }, env), table)).toEqual([]);
+	});
+
 	it("3. keeps its line in its plot and its end whole in the box, its values on one scale on the line", () => {
 		fc.assert(
 			fc.property(shaped("line"), (given) => {
