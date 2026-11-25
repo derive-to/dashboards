@@ -11,7 +11,7 @@ import {
 import { count, env, first, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a scatter that a law over all data cannot say: which dots are named
-// and how, what the size cap does and when sizes are drawn at all, when a legend appears and how
+// and how, that no size is capped and when sizes are drawn at all, when a legend appears and how
 // it counts the groups it has no room for, what the summary dares to say, and what the axes and
 // a pointer read.
 
@@ -148,10 +148,12 @@ describe("a scatter", () => {
 		expect(of(scene, "legend", "circle").map((d) => d.fill)).toEqual(["#7c3aed", "--dd-series-5"]);
 	});
 
-	it("caps sizes at the 95th percentile, so one huge value shrinks no other dot", () => {
+	it("caps no size: one huge value is drawn largest and the rest in proportion to it, the smallest sharing the least radius", () => {
 		const some = radii(scatterChart(withOutlier(60), bySize, env));
 		const vast = radii(scatterChart(withOutlier(60_000), bySize, env));
-		expect(vast.A5).toBe(some.A5);
+		expect(vast.Huge).toBe(some.Huge);
+		expect(Number(vast.A19)).toBeLessThan(Number(some.A19));
+		expect(vast.A19).toBe(vast.A0);
 	});
 
 	it.each([
@@ -175,10 +177,30 @@ describe("a scatter", () => {
 		const scene = scatterChart(points, bySize, { ...env, height: 400 });
 		expect(radii(scene).Zero).toBeLessThan(Number(radii(scene).None));
 		expect(scene.summary).toBe(
-			"Scatter of Revenue against Seats, 4 points, sized by Tickets. No value: 2 points with no size.",
+			"Scatter of Revenue against Seats, 4 points, sized by Tickets. Drawn hollow, no Tickets: 2 points.",
 		);
 		const stop = first(stopsOf(scene).filter((s) => s.key === "None"));
 		expect(stop.items.map((i) => i.key)).toEqual(["x", "y"]);
+	});
+
+	it("draws a size below zero hollow as one with none, and says it below zero with its value", () => {
+		const points: ScatterPoint<Value>[] = [
+			{ label: "Refunded", x: 1, y: 10, size: -5 },
+			{ label: "None", x: 2, y: 30, size: null },
+			{ label: "Many", x: 4, y: 40, size: 90 },
+		];
+		const scene = scatterChart(points, bySize, { ...env, height: 400 });
+		const fills = Object.fromEntries(of(scene, "dot", "circle").map((d) => [d.key, d.fill]));
+		expect(fills).toMatchObject({ Refunded: "--dd-surface", None: "--dd-surface" });
+		expect(radii(scene).Refunded).toBe(radii(scene).None);
+		expect(scene.summary).toBe(
+			"Scatter of Revenue against Seats, 3 points, sized by Tickets. Drawn hollow, no Tickets: 1 point. Drawn hollow, Tickets below zero: Refunded, −5.",
+		);
+		expect(first(stopsOf(scene).filter((s) => s.key === "Refunded")).items.at(-1)).toMatchObject({
+			key: "size",
+			value: "−5",
+			aside: "below zero, not drawn",
+		});
 	});
 
 	it("draws the largest dots first, so small ones stay on top", () => {

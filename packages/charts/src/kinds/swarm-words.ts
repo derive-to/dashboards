@@ -1,7 +1,7 @@
 import { exactText } from "../data/digits";
 import { topAsWritten } from "../data/format";
 import type { Measure } from "../data/types";
-import { counted, focusSaid, noValue, shownOf, summary } from "../describe";
+import { counted, focusSaid, hollowSaid, noValue, shownOf, summary } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverItem, HoverStop } from "../scene/types";
 import { medianAll, type Placed, type SwarmRow, textOrder } from "./swarm-data";
@@ -11,8 +11,9 @@ import type { SwarmDot } from "./swarm-place";
 // A swarm in words: what it is of, how many points in how many groups, their median, the
 // lowest and the highest (by name, as written, and only when one reads apart from the next),
 // each row's median when its line is drawn and not named, how many points each dot stands for
-// when the dots are handfuls, what is in focus, and what had no value. And what a pointer finds
-// at a dot: its name, its value, its size and its group; at a handful, how many points it
+// when the dots are handfuls, what is in focus, what had no value, and, sized, what was drawn
+// hollow for a size it lacks or has below zero. And what a pointer finds at a dot: its name,
+// its value, its size (one below zero said so) and its group; at a handful, how many points it
 // holds, the span of their values, and its group.
 
 /** What a swarm's words are written with: its measures, and the keys in focus. */
@@ -28,6 +29,8 @@ export type Wording = {
 /** What a swarm's summary speaks of: the points that can be drawn, how many were given, its rows, and how many points a dot stands for. */
 export type Swarmed = {
 	all: readonly Placed[];
+	/** The points in the rows drawn: those a sized swarm may draw hollow. */
+	drawn: readonly Placed[];
 	/** The points given with no value, by key and name. */
 	unplaced: readonly { key: string; label: string }[];
 	given: number;
@@ -60,6 +63,19 @@ function countSaid(data: Swarmed, shown: number): string {
 	return data.grouped ? `${points} in ${shownOf(data.rows, shown, "group")}` : points;
 }
 
+/**
+ * The points a sized swarm draws hollow: those with no size, counted, and those whose size is
+ * below zero, each by name with its size as written (`hollowSaid`). None when it draws no size.
+ */
+function hollowOf(all: readonly Placed[], size: Measure | undefined) {
+	if (size === undefined) return [];
+	const below = all.flatMap((p) =>
+		p.below === undefined ? [] : [`${p.label}, ${exactText(p.below, p.digits.size, size)}`],
+	);
+	const none = all.filter((p) => p.size === undefined && p.below === undefined).length;
+	return hollowSaid({ none, below }, size.label);
+}
+
 /** The swarm in words, from the same points and rows as the picture. */
 export function describeSwarm(data: Swarmed, at: Wording & { shown: number }): string {
 	const { all, measure } = { ...data, measure: at.measure };
@@ -89,11 +105,7 @@ export function describeSwarm(data: Swarmed, at: Wording & { shown: number }): s
 			endSaid(all, 1, measure),
 			focusSaid([...new Set(focused)]),
 			noValue(data.given - all.length, "point"),
-			noValue(
-				sized === undefined ? 0 : all.filter((p) => p.size === undefined).length,
-				"point with no size",
-				"points with no size",
-			),
+			...hollowOf(data.drawn, sized),
 		],
 	);
 }
@@ -111,14 +123,28 @@ function writtenOf(one: SwarmDot, measure: Measure, words: SwarmAt["words"]): st
 }
 
 /**
- * What a pointer finds at a dot: its name, its value, its size when it shows one, and its row's
- * name when the rows are groups; at a handful, how many points it holds and the span of their
- * values. Each item carries the dot's radius, so the lit ring goes round the whole of it; its
- * values are written only when the stop is first read.
+ * A dot's size as a pointer is told it, when the dots show sizes: its size, or one below zero
+ * with the words every kind says that by; nothing for a point with none, or a handful.
+ */
+function sizeTold(
+	one: SwarmDot,
+	at: SwarmAt & { size: Measure | undefined },
+): { value: string; aside?: string } | undefined {
+	const { first } = one;
+	const given = first.size ?? first.below;
+	if (at.size === undefined || given === undefined || one.points.length > 1) return undefined;
+	const value = exactText(given, first.digits.size, at.size);
+	return first.below === undefined ? { value } : { value, aside: at.words.belowZero };
+}
+
+/**
+ * What a pointer finds at a dot: its name, its value, its size when it shows one (one below zero
+ * said so), and its row's name when the rows are groups; at a handful, how many points it holds
+ * and the span of their values. Each item carries the dot's radius, so the lit ring goes round
+ * the whole of it; its values are written only when the stop is first read.
  */
 export function stopOf(one: SwarmDot, at: SwarmAt & { size: Measure | undefined }): HoverStop {
 	const color = colorOf(one, at);
-	const { first } = one;
 	const item = (key: string, label: string, value: string): HoverItem => ({
 		key,
 		label,
@@ -130,13 +156,16 @@ export function stopOf(one: SwarmDot, at: SwarmAt & { size: Measure | undefined 
 	});
 	const row = at.layout.kept[one.slot];
 	const alone = one.points.length === 1;
-	return lazyStop({ key: one.key, x: one.x, y: one.y, r: one.r, title: titleOf(one, at) }, () => [
-		item(alone ? "value" : "range", at.measure.label, writtenOf(one, at.measure, at.words)),
-		...(at.size === undefined || first.size === undefined || !alone
-			? []
-			: [item("size", at.size.label, exactText(first.size, first.digits.size, at.size))]),
-		...(at.layout.grouped && row !== undefined
-			? [item("group", at.words.swarm.group, row.label)]
-			: []),
-	]);
+	return lazyStop({ key: one.key, x: one.x, y: one.y, r: one.r, title: titleOf(one, at) }, () => {
+		const size = sizeTold(one, at);
+		return [
+			item(alone ? "value" : "range", at.measure.label, writtenOf(one, at.measure, at.words)),
+			...(size === undefined
+				? []
+				: [{ ...item("size", at.size?.label ?? "", size.value), ...size }]),
+			...(at.layout.grouped && row !== undefined
+				? [item("group", at.words.swarm.group, row.label)]
+				: []),
+		];
+	});
 }

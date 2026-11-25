@@ -99,6 +99,8 @@ export const chartWords = (messages: Messages): Words => ({
 	dotArea: ENGLISH.dotArea,
 	noSize: ENGLISH.noSize,
 	ringNoSize: ENGLISH.ringNoSize,
+	sizeBelow: ENGLISH.sizeBelow,
+	ringSizeBelow: ENGLISH.ringSizeBelow,
 	flow: ENGLISH.flow,
 	parts: ENGLISH.parts,
 	swarm: ENGLISH.swarm,

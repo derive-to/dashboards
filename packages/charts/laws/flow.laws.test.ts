@@ -1,6 +1,13 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Env, type FlowData, flowChart, measure, type Value } from "../src/index";
+import {
+	type Env,
+	type FlowData,
+	flowChart,
+	measure,
+	tableMeasure,
+	type Value,
+} from "../src/index";
 import {
 	anyDrawn,
 	envs,
@@ -13,8 +20,8 @@ import {
 } from "./flow-cases";
 import { unringed } from "./flow-ground";
 import { crowded, offOneScale, owedOf, unaccounted, unstacked } from "./flow-links";
-import { notAtLeast, overWhole, unisolated, unnamed } from "./flow-said";
-import { sourcesOverlapping } from "./flow-sources";
+import { notAtLeast, openUnsaid, overWhole, unisolated, unnamed } from "./flow-said";
+import { sourcesDisagreeing, sourcesOverlapping } from "./flow-sources";
 import { pastHeader, stopsOf, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 
@@ -27,7 +34,8 @@ import { type Drawn, sceneLaws } from "./scene-laws";
  * inside the plot; every link given is drawn, folded into Other, or named as not drawn, in the
  * reader's table with why; a node a link with no value enters or leaves, and a path with such a
  * link, is written as at least its value, with no share; no share is more than its whole; a
- * node's share of its sources is said only of sources none of which is upstream of another; a
+ * node's share of its sources is said only of sources none of which is upstream of another, and
+ * a path's share of its source is of the node it leaves, as a node's is, so the two agree; a
  * label's numbers are set apart from its name, whatever script the name is in; every word over a
  * ribbon is set on a ring of the surface, in a paint that reads there, so it reads wherever
  * ribbons cross under it; and the picture is the same whatever order the links are given in.
@@ -114,6 +122,41 @@ describe("a flow", () => {
 		);
 	});
 
+	it("names every node known only in part in the summary, as at least its value", () => {
+		// The middle node of a cancel flow, whose link to Paused has no value.
+		const kept: Given["flow"] = {
+			links: [
+				{ from: "n0.0", to: "n1.0", value: 4000 },
+				{ from: "n1.0", to: "n2.0", value: 1300 },
+				{ from: "n1.0", to: "n2.1", value: null },
+				{ from: "n0.0", to: "n2.2", value: 2700 },
+			],
+		};
+		fc.assert(
+			fc.property(roomy, (given) => {
+				const links = { links: given.flow.links };
+				const scene = chart({ ...given, flow: links });
+				expect(openUnsaid(scene.summary, links.links)).toEqual([]);
+			}),
+			{
+				examples: [
+					[
+						{
+							flow: kept,
+							env: { width: 900, height: 400, measure: tableMeasure, locale: "en-US" },
+							look: {
+								header: {},
+								measure: measure("Accounts", { whole: true }),
+								slot: 0,
+								branches: false,
+							},
+						},
+					],
+				],
+			},
+		);
+	});
+
 	it("writes a node's share only when it is at most its whole", () => {
 		fc.assert(
 			fc.property(roomy, (given) => {
@@ -143,6 +186,28 @@ describe("a flow", () => {
 			fc.property(roomy, (given) => {
 				expect(sourcesOverlapping(chart(given))).toEqual([]);
 			}),
+		);
+	});
+
+	it("tells a path the same share of its source as the node it enters, when that node has one source", () => {
+		// A middle stage that keeps some of what enters it: the path from it, and the node it enters,
+		// are the same 900 of the same 1,200.
+		const kept: Given = {
+			flow: {
+				links: [
+					{ from: "trial", to: "paid", value: 1200 },
+					{ from: "trial", to: "lapsed", value: 3800 },
+					{ from: "paid", to: "renewed", value: 900 },
+				],
+			},
+			env: { width: 900, height: 400, measure: tableMeasure, locale: "en-US" },
+			look: { header: {}, measure: measure("Accounts", { whole: true }), slot: 0, branches: false },
+		};
+		fc.assert(
+			fc.property(roomy, (given) => {
+				expect(sourcesDisagreeing(chart(given))).toEqual([]);
+			}),
+			{ examples: [[kept]] },
 		);
 	});
 

@@ -99,6 +99,8 @@ export const GERMAN: Words = {
 	dotArea: (name) => `Punktfläche: ${name}`,
 	noSize: (name) => `ohne ${name}`,
 	ringNoSize: (name) => `Ring: ohne ${name}`,
+	sizeBelow: (name) => `${name} unter null`,
+	ringSizeBelow: (name) => `Ring: ${name} unter null`,
 	funnel: {
 		continues: (percent) => `${percent} gehen weiter`,
 		largestDrop: "größter Verlust",

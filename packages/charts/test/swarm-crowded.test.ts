@@ -47,6 +47,16 @@ const TEAMS = ["Billing", "Platform", "Support"].flatMap((group, t) =>
 	})),
 );
 
+/** Three teams of 60 scores each, every ninth with no value: handfuls in a short card, some missing. */
+const GAPPED = ["Billing", "Platform", "Support"].flatMap((group, t) =>
+	Array.from({ length: 60 }, (_v, i) => ({
+		key: `${group}-${String(i)}`,
+		label: `${group} ${String(i)}`,
+		value: i % 9 === 4 ? null : 40 + t * 10 + (i % 6),
+		group,
+	})),
+);
+
 /** The dots that stand for one point alone: each its key, its fill and its ring's colour. */
 const alone = (scene: Scene) =>
 	of(scene, "dot", "circle")
@@ -63,6 +73,12 @@ describe("a crowded swarm gives up", () => {
 		expect(scene.summary).toBe(
 			"Swarm of Health score, 72 points in 3 groups. Median: 52.5. Medians: Support 62.5, Platform 52.5, Billing 42.5.",
 		);
+	});
+
+	it("what the dashed lines are before what had no value, which a reader is told on the picture while it holds a word", () => {
+		const scene = drawn({}, GAPPED, sized(340, 160));
+		expect(of(scene, "reference", "line")).toHaveLength(3);
+		expect(texts(scene, "more")).toEqual(["Each dot is 2 points · No value: 21 points"]);
 	});
 
 	it("nothing when there is room for the medians' names and every point's dot", () => {

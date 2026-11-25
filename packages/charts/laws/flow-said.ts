@@ -202,3 +202,30 @@ export const unisolated = (scene: Scene): string[] =>
 	of(scene, "name", "text").flatMap((label) =>
 		(label.runs?.length ?? 0) > 1 && !isolatesName(label.text) ? [JSON.stringify(label.text)] : [],
 	);
+
+/** The list of a summary's sentence that names the nodes known only in part, up to the next sentence. */
+const IN_PART = /(?:^|\. )Known only in part: (?<list>.*?)(?:\.$|\. [A-Z])/u;
+
+/**
+ * Every way a flow's summary fails to say each node known only in part (one with a drawn path
+ * that a link with no value enters or leaves) as at least its value once: a node said so that
+ * is not one, one said twice, or one neither said so where the starts and ends name it nor
+ * counted among those known only in part. The flow is read with its nodes named by their keys,
+ * so the law reads the names back whatever they are.
+ */
+export function openUnsaid(summary: string, links: FlowData<Value>["links"]): string[] {
+	const drawn = links.filter((link) => (settled(link.value) ?? 0) > 0);
+	const keys = new Set(drawn.flatMap((link) => [link.from, link.to]));
+	const open = [...openOf({ links }).nodes].filter((key) => keys.has(key));
+	const said = [...summary.matchAll(/(?:: |; )(?<key>n\d+\.\d+), at least /gu)].map(
+		(match) => match.groups?.key ?? "",
+	);
+	const list = IN_PART.exec(summary)?.groups?.list ?? "";
+	const more = Number(/; and (?<count>\d+) more$/u.exec(list)?.groups?.count ?? 0);
+	const unsaid = open.filter((key) => !said.includes(key));
+	return [
+		...said.filter((key) => !open.includes(key)).map((key) => `says ${key} is known in part`),
+		...said.filter((key, i) => said.indexOf(key) !== i).map((key) => `says ${key} twice`),
+		...(unsaid.length === more ? [] : [`counts ${String(more)} of ${unsaid.join(", ")}`]),
+	];
+}

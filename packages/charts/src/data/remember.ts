@@ -4,6 +4,8 @@
 // data as given, a list or a table, with what else it hangs on, each the very same thing as
 // before or not: a list is read as it was given, so new data is a new list, and a new measure
 // or new words work it out again. The time kinds keep their tables cleaned so (`cleanTable`).
+// What hangs on the data and one of a few choices besides (a swarm's handfuls of a row, by how
+// many points a dot stands for) is kept for each choice (`onceEach`).
 
 /** Where what a kind works out once is kept: by the data, with what else it hung on. */
 export type Kept<K extends object, T> = WeakMap<K, { also: readonly unknown[]; made: T }>;
@@ -27,5 +29,28 @@ export function once<K extends object, T>(
 	if (last !== undefined && same(last.also, also)) return last.made;
 	const made = make();
 	known.set(data, { also, made });
+	return made;
+}
+
+/** Where what a kind works out once for each of a few choices is kept: by the data, then by the choice. */
+export type KeptEach<K extends object, T> = WeakMap<K, Map<string, T>>;
+
+/**
+ * What `make` works out from some data for one choice (`key`): worked out once for each choice
+ * of the same data, kept in `known`, and given again after. Every choice is kept, so a search
+ * that tries the same few again at each new size works none of them out again.
+ */
+export function onceEach<K extends object, T>(
+	known: KeptEach<K, T>,
+	data: K,
+	key: string,
+	make: () => T,
+): T {
+	const each = known.get(data) ?? new Map<string, T>();
+	known.set(data, each);
+	const last = each.get(key);
+	if (last !== undefined) return last;
+	const made = make();
+	each.set(key, made);
 	return made;
 }

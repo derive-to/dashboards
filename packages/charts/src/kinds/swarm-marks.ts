@@ -77,26 +77,48 @@ export function gridNodes(at: SwarmAt): SceneNode[] {
 	];
 }
 
+/** How a dot is painted, as one text: dots painted alike are drawn in one group. */
+const paintOf = (node: SceneNode) =>
+	node.kind === "circle" ? JSON.stringify([node.fill, node.stroke, node.strokeWidth]) : "";
+
+/**
+ * Dots in the order drawn, each run of two or more painted alike in one group, which writes the
+ * paint they share once (`renderSvg`): the same picture, in about half the text.
+ */
+function inRuns(nodes: readonly SceneNode[]): SceneNode[] {
+	const runs: SceneNode[][] = [];
+	for (const node of nodes) {
+		const run = runs.at(-1);
+		if (run !== undefined && paintOf(run[0] ?? node) === paintOf(node)) run.push(node);
+		else runs.push([node]);
+	}
+	return runs.flatMap((run) =>
+		run.length > 1 ? [{ kind: "group" as const, children: run }] : run,
+	);
+}
+
 /**
  * Every dot, the grey under those in colour, each wearing the surface ring; hollow, a dot with
  * no size, or a handful that holds fewer than the rest.
  */
 export function dotNodes(at: SwarmAt): SceneNode[] {
 	const { dots } = at.layout;
-	return dots
-		.map((one, i) => ({ one, layer: quiet(one, at) ? 0 : 1, i }))
-		.toSorted((a, b) => a.layer - b.layer || a.i - b.i)
-		.map(({ one }) =>
-			dot({
-				x: one.x,
-				y: one.y,
-				r: one.r,
-				color: colorOf(one, at),
-				hollow: one.hollow,
-				part: "dot",
-				key: one.key,
-			}),
-		);
+	return inRuns(
+		dots
+			.map((one, i) => ({ one, layer: quiet(one, at) ? 0 : 1, i }))
+			.toSorted((a, b) => a.layer - b.layer || a.i - b.i)
+			.map(({ one }) =>
+				dot({
+					x: one.x,
+					y: one.y,
+					r: one.r,
+					color: colorOf(one, at),
+					hollow: one.hollow,
+					part: "dot",
+					key: one.key,
+				}),
+			),
+	);
 }
 
 /** Each row's name at the left of its pile, when the rows are groups. */
@@ -113,16 +135,21 @@ export type Foot = { missing: number; count: number; fewer: boolean; dashed: boo
 
 /**
  * What the line under the axis says at the left, longest first: each a way to say it, the next
- * shorter. When the medians' lines are drawn and not named, it says what they are before the
- * rest, and gives that up only after everything but how many points a dot stands for.
+ * shorter. When the medians' lines are drawn and not named, it says what they are first. As
+ * room runs out it gives up, in turn, that a ring holds fewer, what the dashed lines are (the
+ * summary names each median), and what had no value; never how many points a dot stands for,
+ * without which no dot is read right. What had no value outlasts the dashed lines' words: a
+ * line unexplained misleads no one, while points left out unsaid read as drawn.
  */
 function footSaid(counts: Foot, at: Pick<SwarmAt, "words" | "unit">) {
 	const words = at.words.swarm;
 	const missing = counts.missing > 0 ? [words.noValue(counts.missing)] : [];
+	const dashed = (way: readonly string[]) => (counts.dashed ? [[words.dashed, ...way]] : []);
+	if (counts.count <= 1) return [...dashed(missing), missing];
 	const each = words.perDot(counts.count, at.unit);
-	const full = counts.fewer ? [`${each} · ${words.fewer}`, ...missing] : [each, ...missing];
-	const plain = counts.count <= 1 ? [missing] : [full, [each, ...missing], [each]];
-	return counts.dashed ? [...plain.map((way) => [words.dashed, ...way]), ...plain] : plain;
+	const kept = [each, ...missing];
+	const full = counts.fewer ? [`${each} · ${words.fewer}`, ...missing] : kept;
+	return [...dashed(full), ...dashed(kept), full, kept, [each]];
 }
 
 /**

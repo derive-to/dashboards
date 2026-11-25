@@ -1,4 +1,5 @@
 import { quantileSorted } from "d3-array";
+import { type KeptEach, onceEach } from "../data/remember";
 import { endsOf, type Placed, placeOrder, type SwarmRow } from "./swarm-data";
 
 // What each dot of a swarm stands for. When every pile fits, a dot is one point. When even the
@@ -40,13 +41,27 @@ function handfuls(rest: readonly Placed[], count: number): Held[] {
  * A row's dots when each stands for `count` points: those that stand alone, and the rest taken
  * in value order `count` at a time. In order across.
  */
-export function heldOf(row: SwarmRow, count: number, alone: ReadonlySet<Placed>): Held[] {
+function heldMade(row: SwarmRow, count: number, alone: ReadonlySet<Placed>): Held[] {
 	if (count <= 1) return row.points.map((p) => own(p));
 	const rest = row.points.filter((p) => !alone.has(p));
 	return [
 		...row.points.filter((p) => alone.has(p)).map((p) => own(p)),
 		...handfuls(rest, count),
 	].toSorted((a, b) => a.value - b.value || placeOrder(a.first, b.first));
+}
+
+/** Each row's dots, by how many points a dot stands for and which stand alone (`onceEach`). */
+const HELD: KeptEach<SwarmRow, Held[]> = new WeakMap();
+
+/**
+ * A row's dots when each stands for `count` points (`heldMade`), worked out once a row for each
+ * count and each set of points standing alone: which points a dot holds hangs on no size, so a
+ * resize tries the same counts and builds none again. Rows are kept once a list of points.
+ */
+export function heldOf(row: SwarmRow, count: number, alone: ReadonlySet<Placed>): Held[] {
+	// One point a dot stands alone whatever is asked to; keys are told apart however they read.
+	const key = count <= 1 ? "1" : JSON.stringify([count, ...[...alone].map((p) => p.key)]);
+	return onceEach(HELD, row, key, () => heldMade(row, count, alone));
 }
 
 /** The next count a dot may stand for, after this one: 2, 5, 10, 20, 50, 100 and so on. */

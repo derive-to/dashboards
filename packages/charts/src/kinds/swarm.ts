@@ -50,13 +50,15 @@ export type SwarmOptions = Header & {
 	measure: Measure;
 	/**
 	 * The measure each point's `size` is in, shown when the rows have room for it: a dot's area
-	 * is in proportion to its size between a least and a most size (the most at the 95th
-	 * percentile of the sizes; of fewer than 21, at the largest that is no more than four times
-	 * the next below it, so one huge value does not shrink the rest), and a dot is never smaller
-	 * than a pointer can find.
-	 * A point with no size is a hollow dot, and counted. The line under the axis keys the sizes:
-	 * two dots at round values and the measure's name where they fit, else its words ("Dot area:
-	 * MRR"); and, when a dot is hollow, a ring and "no MRR", else "Ring: no MRR".
+	 * is in proportion to its size from zero up to the largest size, which is drawn widest, and a
+	 * dot is never smaller than a pointer can find, so the smallest sizes may share the least. No
+	 * size is capped: one very large size draws the rest small, as the data says, and the key
+	 * gives the values. A point with no size, or with one below zero, is a hollow dot: the summary
+	 * counts the first and names the second with its size, and a pointer is told a size below
+	 * zero as such. The line under the axis keys the sizes: two dots at round values and the
+	 * measure's name where they fit, else its words ("Dot area: MRR"); and, when a dot is hollow,
+	 * a ring and "no MRR" (or "MRR below zero"), else "Ring: no MRR"; with room for one only, the
+	 * ring and its words.
 	 */
 	size?: Measure;
 	/**
@@ -196,6 +198,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 	const summary = describeSwarm(
 		{
 			all,
+			drawn: layout.kept.flatMap((row) => row.points),
 			unplaced,
 			given: points.length,
 			rows: layout.rows.length,
@@ -233,7 +236,10 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 					{
 						sizing: layout.sizing,
 						sizes: layout.dots.flatMap((one) => one.first.size ?? []),
-						hollow: layout.dots.some((one) => one.hollow),
+						hollow: {
+							none: layout.dots.some((one) => one.hollow && one.first.below === undefined),
+							below: layout.dots.some((one) => one.hollow && one.first.below !== undefined),
+						},
 					},
 					{ size, paint: keyPaint(at), env },
 				),

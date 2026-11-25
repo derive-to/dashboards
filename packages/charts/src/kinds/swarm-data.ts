@@ -27,6 +27,8 @@ export type Placed = {
 	value: number;
 	group: string | undefined;
 	size: number | undefined;
+	/** Its size when it was given below zero, which no area can show: it has no `size`, and is said with this. */
+	below: number | undefined;
 	/** Its value's and its size's digits, when given as decimal text, so each is written with every one. */
 	digits: { value: string | undefined; size: string | undefined };
 };
@@ -46,6 +48,9 @@ export const textOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const digitsOrder = (a: Placed["digits"], b: Placed["digits"]) =>
 	textOrder(a.value ?? "", b.value ?? "") || textOrder(a.size ?? "", b.size ?? "");
 
+/** A point's size as given, to order by: one below zero too, and none before any. */
+const sizeGiven = (p: Placed) => p.size ?? p.below ?? Number.NEGATIVE_INFINITY;
+
 /**
  * The one order dots are placed in: by value, then by key, then by what is left to tell them
  * apart. Two points equal in all of it are the same dot twice, so which goes first draws alike.
@@ -55,7 +60,7 @@ export function placeOrder(a: Placed, b: Placed): number {
 		a.value - b.value ||
 		textOrder(a.key, b.key) ||
 		textOrder(a.group ?? "", b.group ?? "") ||
-		(a.size ?? -1) - (b.size ?? -1) ||
+		sizeGiven(a) - sizeGiven(b) ||
 		textOrder(a.label, b.label) ||
 		digitsOrder(a.digits, b.digits)
 	);
@@ -64,7 +69,8 @@ export function placeOrder(a: Placed, b: Placed): number {
 /**
  * The points that can be drawn, in placing order, and how many given cannot be: a point with no
  * value, or NaN, has no place. A size below zero is no size an area can show, so the point keeps
- * its place and is drawn as one with no size. An empty group is no group.
+ * its place and is drawn as one with no size, and that size is kept to say it by. An empty
+ * group is no group.
  */
 export function cleaned(points: readonly SwarmPoint<ValueIn>[]): Placed[] {
 	return points
@@ -72,17 +78,18 @@ export function cleaned(points: readonly SwarmPoint<ValueIn>[]): Placed[] {
 			const value = drawable(point.value, "points[#].value", i);
 			const size = drawable(point.size, "points[#].size", i);
 			if (value === null) return [];
-			const kept = size === null || size < 0 ? undefined : size;
+			const below = size !== null && size < 0;
 			return [
 				{
 					key: keyOf(point),
 					label: point.label,
 					value,
 					group: said(point.group),
-					size: kept,
+					size: size === null || below ? undefined : size,
+					below: below ? size : undefined,
 					digits: {
 						value: digitsOf(point.value),
-						size: kept === undefined ? undefined : digitsOf(point.size),
+						size: size === null ? undefined : digitsOf(point.size),
 					},
 				},
 			];

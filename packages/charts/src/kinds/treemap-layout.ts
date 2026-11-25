@@ -93,16 +93,19 @@ type Plan = { kept: number; other: boolean };
  * The rows above zero as they are laid: the parts, largest first, and the host's own Others,
  * which only Other holds; and a share of their whole, which Other's is worked out by.
  */
-type Laid = Pick<Parted, "parts" | "hosted" | "share">;
+type Laid = Pick<Parted, "parts" | "hosted" | "share" | "rest">;
 
 /** What has no cell of its own past the first `kept` parts: the host's own Others, then the rest of the parts. */
 const restOf = (laid: Laid, kept: number) => [...laid.hosted, ...laid.parts.slice(kept)];
 
-/** The weights of the first `kept` parts, and of Other holding the rest when any are left. */
+/**
+ * The weights of the first `kept` parts, and of Other holding the rest when any are left: their
+ * shares added up once a list (`Parted.rest`), so a try costs the parts it keeps, not all.
+ */
 function weightsOf(laid: Laid, kept: number): number[] {
 	const own = laid.parts.slice(0, kept).map((part) => part.share);
-	const rest = restOf(laid, kept);
-	return rest.length === 0 ? own : [...own, addUp(rest, (part) => part.share)];
+	const left = laid.hosted.length + Math.max(0, laid.parts.length - kept);
+	return left === 0 ? own : [...own, laid.rest[Math.min(kept, laid.parts.length)] ?? 0];
 }
 
 /**

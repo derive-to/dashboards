@@ -19,7 +19,7 @@ import {
 	uncounted,
 } from "./swarm-dots";
 import { focusFolded, offTheirMiddles } from "./swarm-held";
-import { keyAstray } from "./swarm-key";
+import { hollowAstray, keyAstray } from "./swarm-key";
 import { dashedAstray, lanesAstray } from "./swarm-lanes";
 
 /**
@@ -28,7 +28,8 @@ import { dashedAstray, lanesAstray } from "./swarm-lanes";
  * groups or none or some in none, any focus, its ends named or not, one colour or one per row.
  * Besides, every dot sits across at the middle value of what it holds on the axis it writes, no
  * two dots ever touch, every dot lies inside the plot and inside its own row and no two rows
- * overlap, a sized dot's area is in proportion to its size between a least and a most radius,
+ * overlap, a sized dot's area is in proportion to its size up to the largest, never under a
+ * least radius, what it draws hollow is said apart from what has no value,
  * the same points in any order draw the same picture, every point given is in exactly
  * one dot's count or is counted as not drawn, a point in focus stands alone, colours follow the
  * focus and the rows, only the dots asked for are named and no name covers a dot, every row's
@@ -110,7 +111,7 @@ describe("a swarm", () => {
 		),
 	);
 
-	it("draws each sized dot's area in proportion to its size, between a least and a most radius", () => {
+	it("draws each sized dot's area in proportion to its size up to the largest, never under a least radius", () => {
 		fc.assert(
 			fc.property(swarms, (some) => {
 				const given = uniquely(some);
@@ -124,6 +125,15 @@ describe("a swarm", () => {
 			fc.property(swarms, (given) => {
 				const at = { env: given.env, name: given.measure.label };
 				expect(keyAstray(draw(given), at)).toEqual([]);
+			}),
+		);
+	});
+
+	it("says what it draws hollow apart from what has no value: the points with no size counted, a size below zero said so", () => {
+		fc.assert(
+			fc.property(swarms, (some) => {
+				const given = uniquely(some);
+				expect(hollowAstray(draw(given), given.points)).toEqual([]);
 			}),
 		);
 	});

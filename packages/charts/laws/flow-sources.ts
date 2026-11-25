@@ -38,3 +38,30 @@ export function sourcesOverlapping(scene: Scene): string[] {
 		return nested.map((one) => `${stop.key}: its source ${one} is downstream of another`);
 	});
 }
+
+/** What a stop tells a pointer of its share of source, as written: the share and the source named. */
+const sourceTold = (stop: { items: readonly { key: string; value: string; aside?: string }[] }) => {
+	const item = stop.items.find((one) => one.key === "source");
+	return item === undefined ? "none" : `${item.value} of ${item.aside ?? ""}`;
+};
+
+/**
+ * Every node with one source whose share of it is not the share the path into it tells: the
+ * same part of the same node, so one number. A node known only to be at least its value says no
+ * share of it, and is left out.
+ */
+export function sourcesDisagreeing(scene: Scene): string[] {
+	const stops = new Map(stopsOf(scene).map((stop) => [stop.key, stop]));
+	const keys = of(scene, "bar", "rect").map((bar) => bar.key ?? "");
+	const links = new Set(of(scene, "link", "path").map((ribbon) => ribbon.key));
+	return keys.flatMap((key) => {
+		const node = stops.get(key);
+		const sources = keys.filter((from) => links.has(pairKey(from, key)));
+		const path = stops.get(pairKey(sources[0] ?? "", key));
+		const open = node?.items.find((item) => item.key === "value")?.value.startsWith("at least");
+		if (node === undefined || path === undefined || sources.length !== 1 || open === true)
+			return [];
+		const said = { node: sourceTold(node), path: sourceTold(path) };
+		return said.node === said.path ? [] : [`${key} says ${said.node}, its path ${said.path}`];
+	});
+}

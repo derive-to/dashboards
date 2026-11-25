@@ -3,7 +3,8 @@ import type { Bucket, Grain } from "./types";
 // every word a chart draws comes from here. A word that goes with a value is a function of
 // the value's text, so a language places the two in its own order; `more` is given the count
 // itself, since a language may need the number to choose its word. A known gap: the sentences
-// of a chart's summary are English, written by each kind, and use none of these words.
+// of a chart's summary are English, written by each kind; the few that say what a mark on the
+// picture means (a hollow dot of a sized chart) say it in this table's English.
 
 export type Words = {
 	/** Beside a period still running: its value is not final. */
@@ -172,6 +173,14 @@ export type Words = {
 	noSize?: (name: string) => string;
 	/** The same in words alone, when the key's marks find no room ("Ring: no MRR"). English when left out. */
 	ringNoSize?: (name: string) => string;
+	/**
+	 * Under a swarm whose dots are sized, after the ring its key draws when a point's size is
+	 * below zero, which no area can show, so a hollow dot: what the ring stands for ("MRR below
+	 * zero"); after `noSize` when both are drawn. English when left out.
+	 */
+	sizeBelow?: (name: string) => string;
+	/** The same in words alone ("Ring: MRR below zero"). English when left out. */
+	ringSizeBelow?: (name: string) => string;
 	funnel: {
 		/** Between two steps: the share of the step above that went on, written as a percent. */
 		continues: (percent: string) => string;
@@ -200,8 +209,9 @@ export type Words = {
 		/** In a node's tooltip: its share of the whole first stage. */
 		ofAll: string;
 		/**
-		 * In a tooltip: a node's share of what flowed into the nodes it came from, or a path's of
-		 * what left the node it leaves, the name of that node written beside it.
+		 * In a tooltip: a node's share of all that passed through the nodes it came from, or a
+		 * path's of all that passed through the node it leaves, the name of that node written
+		 * beside it. Both are of a node's value, so a node and the one path into it say one number.
 		 */
 		ofSource: string;
 	};
@@ -293,6 +303,8 @@ export const ENGLISH: AllWords = {
 	dotArea: (name) => `Dot area: ${name}`,
 	noSize: (name) => `no ${name}`,
 	ringNoSize: (name) => `Ring: no ${name}`,
+	sizeBelow: (name) => `${name} below zero`,
+	ringSizeBelow: (name) => `Ring: ${name} below zero`,
 	funnel: {
 		continues: (percent) => `${percent} continue`,
 		largestDrop: "largest drop",

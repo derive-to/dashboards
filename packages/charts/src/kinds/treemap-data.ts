@@ -2,6 +2,7 @@ import { digitsOf, drawable, writtenOf } from "../data/clean";
 import { said } from "../data/format";
 import { byKey, isOther, keyOf, type Named, ranked, refuseTwins } from "../data/rows";
 import { type Share, type SharesOf, shareOf, sharesOfParts } from "../data/shares";
+import { tailSums } from "../data/sum";
 import type { Measure, Toned, Unseen, Value, ValueIn } from "../data/types";
 import type { UnseenThing } from "../marks/more";
 
@@ -42,6 +43,13 @@ export type Parted = {
 	parts: readonly Part[];
 	/** The rows above zero that are the host's own Other, in the order given: only Other holds them. */
 	hosted: readonly Part[];
+	/**
+	 * What Other weighs when the first i parts keep cells of their own: the shares of the host's
+	 * Others and of every part from the i-th on, added up (`tailSums`), the i-th for each i up to
+	 * one past the last part. Worked out once a list, so a layout's every try at how many parts
+	 * keep cells adds up none of them again.
+	 */
+	rest: readonly number[];
 	/** The rows at zero, below zero, and with no value, each in the order given. */
 	zero: readonly Row[];
 	below: readonly Row[];
@@ -90,11 +98,14 @@ export function partedOf(rows: readonly Row[], other: string): Parted {
 			return part === null ? [] : [{ ...row, share: part }];
 		});
 	const own = above.filter((row) => !isOther(row, other));
+	const parts = shared(ranked(own, { value: (row) => row.value, given: false }));
+	const hosted = shared(above.filter((row) => isOther(row, other)));
 	return {
 		rows,
 		share,
-		parts: shared(ranked(own, { value: (row) => row.value, given: false })),
-		hosted: shared(above.filter((row) => isOther(row, other))),
+		parts,
+		hosted,
+		rest: tailSums(parts, (part) => part.share, hosted),
 		zero: rows.filter((row) => row.value === 0),
 		below: rows.filter((row) => row.value !== null && row.value < 0),
 		none: rows.filter((row) => row.value === null),

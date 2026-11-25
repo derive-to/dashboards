@@ -50,10 +50,11 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
  * The words that name what was left out in a width: as many by name as fit there, the rest
  * counted; the first alone, cut, when even that does not fit. Each name is set apart from the
  * words and the count beside it (`isolated`), so a name read right to left cannot pull the
- * count into its own order. That is the most names whose
- * line fits, found by doubling from one name and then halving, rather than by trying every
- * count: a chart of thousands of rows measures a few dozen short lines, not thousands of long
- * ones.
+ * count into its own order, and only the names a line is tried with are set apart. That is the
+ * most names whose line fits, found by doubling from one name and then halving, rather than by
+ * trying every count: a chart of thousands of rows measures a few dozen short lines, not
+ * thousands of long ones. The line of every name is tried first only when it could fit: when
+ * even the ", " or ". " between each two is no wider than the width.
  *
  * The search assumes a line grows as it names more, and it nearly does. Naming them all drops
  * the count, so that line is tried first on its own. And naming one more can make a line
@@ -62,21 +63,29 @@ export function leftOut(all: readonly Named[], drawn: readonly Named[]): HoverCo
  * fit rules out every count two or more past it; the two counts past the one the search
  * settles on are tried too, and the answer is the one counting down from every name would
  * give. A law holds it to that for the built-in words, and for a host's own (`notShown`) of
- * the same shape: names parted by more than a digit is wide, then the count, written the same
- * way whatever its number. Words that part names by nothing, or whose count changes its form
- * with its number (", another" for one, ", 14 more not included" for more), can get narrower
- * as they name more: there the line may name fewer than counting down would, and still fits.
+ * the same shape: names parted by more than a digit is wide (so by more than ", " too), then
+ * the count, written the same way whatever its number. Words that part names by nothing, or
+ * whose count changes its form with its number (", another" for one, ", 14 more not included"
+ * for more), can get narrower as they name more: there the line may name fewer than counting
+ * down would, and still fits.
  */
 function leftText(
 	left: readonly HoverColumn[],
 	at: { width: number; env: Env; says?: Says },
 ): string {
-	const labels = left.map((thing) => isolated(thing.label));
 	const notShown = at.says ?? wordsOf(at.env).notShown;
-	const said = (named: number) => notShown(labels.slice(0, named), labels.length - named);
+	const all = left.length;
+	// The names set apart so far, in order: a line of a few names sets apart only those.
+	const labels: string[] = [];
+	const said = (named: number) => {
+		for (const thing of left.slice(labels.length, named)) labels.push(isolated(thing.label));
+		return notShown(labels.slice(0, named), all - named);
+	};
 	const fits = (named: number) => at.env.measure(said(named), TEXT.tick) <= at.width;
-	const all = labels.length;
-	if (all <= 1 || fits(all)) return said(all);
+	// Names are parted by ", ", and the groups of a line of reasons by ". ".
+	const parted = Math.min(at.env.measure(", ", TEXT.tick), at.env.measure(". ", TEXT.tick));
+	const could = !(parted > 0) || (all - 1) * parted <= at.width;
+	if (all <= 1 || (could && fits(all))) return said(all);
 	return said(mostThatFit(fits, all - 1));
 }
 

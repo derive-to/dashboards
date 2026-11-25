@@ -1105,8 +1105,10 @@ the parts drawn, and where a part has no value or is below zero the chart says s
 writes one ("Share of those with a value", "Share of those above zero", "75% of those above
 zero"), and the summary names them as not in the shares. In a flow, a link with no value has no ribbon and is named
 under the plot; a node it enters or leaves is written as at least what its other links add up
-to ("≥ 1,300", in words "at least 1,300"), and no share is written of that node or of a whole it
-is part of, since that share is not known. A node's name is set apart from its numbers, so a
+to ("≥ 1,300", in words "at least 1,300"; the summary says each such node so once), and no
+share is written of that node or of a whole it is part of, since that share is not known. A
+path's share of its source is of all that passed through the node it leaves, as a node's share
+of its source is, so a node with one source and the path into it say one number. A node's name is set apart from its numbers, so a
 name read right to left does not reorder them, and every label sits on a thin ring of the
 surface, so it reads wherever ribbons cross under it. The ribbons are light tints, under 3:1
 against the surface: what a path carries is written at its nodes, and a path is found by pointer
@@ -1120,9 +1122,12 @@ names the first four of a long list and counts the rest. Twins are refused with 
 treemap or a stack), two rows of a stack with one key, two links of a flow for one pair of nodes
 (a query that repeats a pair is never added up in silence), and two points of a swarm with one
 key (a part, a row or a point given no key is known by its label). The older kinds (bars, a
-funnel, a waterfall, a grid) draw twin rows as they always have. A swarm's sized dots are keyed under
-its axis: two dots at round values and the size's name where they fit, else "Dot area: MRR",
-and a ring and "no MRR" when some point has no size, so is drawn hollow. Each
+funnel, a waterfall, a grid) draw twin rows as they always have. A swarm's sized dots, as a scatter's, have
+areas in proportion to their sizes from zero up to the largest, none capped and none smaller
+than a pointer can find. They are keyed under its axis: two dots at round values and the
+size's name where they fit, else "Dot area: MRR", and a ring and "no MRR" (or "MRR below zero")
+when some point has no size or one below zero, so is drawn hollow; with room for one, the
+ring keeps its words. The summary says what is drawn hollow apart from what has no value. Each
 reads its data once a list: drawn again at a new size it redoes only its layout, so give new data
 as a new list, not the same one changed. Their data, one example each:
 
@@ -1288,8 +1293,9 @@ chart that draws nothing writes where it would be (`noRows`, `everyMissing`, `no
 least 1,300", a node that a link with no value enters or leaves), `unvalued` (said of a link with
 no value in its table; also what `<Chart>`'s live region says of a value a stop's row lacks,
 "Paused no value", when it is given no `noValue`), `pathless` (its listed nodes no link has), a swarm's
-`dotArea` ("Dot area: MRR", its key in words), `noSize` ("no MRR", after its key's ring) and
-`ringNoSize` ("Ring: no MRR", the ring in words), and three
+`dotArea` ("Dot area: MRR", its key in words), `noSize` ("no MRR", after its key's ring),
+`ringNoSize` ("Ring: no MRR", the ring in words), `sizeBelow` ("MRR below zero", after its ring
+when a size is below zero) and `ringSizeBelow` ("Ring: MRR below zero"), and three
 groups: `flow`
 (`link`, `ofAll`, `ofSource`), `parts` (`noValue`) and `swarm` (`median`, `dashed`,
 `ungrouped`, `group`, `noValue`, `unit`, `perDot`, `fewer`, `handful`). Each is optional in a

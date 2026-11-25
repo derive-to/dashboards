@@ -2,7 +2,7 @@ import { exactText, type Reading, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, firstFew, shownOf, summary } from "../describe";
+import { counted, FEW, firstFew, shownOf, summary } from "../describe";
 import type { Box, HoverColumn, HoverItem, HoverStop } from "../scene/types";
 import type { Cleaned } from "./flow-data";
 import { type Amount, amountOf, type Graph, type GraphNode, shareIn } from "./flow-graph";
@@ -135,20 +135,20 @@ function nodeStop(node: Placed, at: NodeAt): HoverStop {
 	};
 }
 
-/** What a pointer finds on a ribbon: how much went that way, and its share of the node it left. */
-function ribbonStop(
-	ribbon: Ribbon,
-	at: FlowAt & { outs: ReadonlyMap<string, Ribbon[]> },
-): HoverStop {
+/**
+ * What a pointer finds on a ribbon: how much went that way, and its share of the node it left,
+ * of all that passed through it, as the node it enters is told its share of it: so a middle stage
+ * that keeps some of what enters it gives the path from it and the node it enters one number.
+ */
+function ribbonStop(ribbon: Ribbon, at: FlowAt): HoverStop {
 	const { measure, percent } = at.rule;
 	const words = at.rule.words.flow;
 	const { from, to, path } = ribbon;
 	const x = (from.x + NODE + to.x) / 2;
 	const y = (ribbon.y0 + ribbon.y1 + ribbon.thick) / 2;
 	const color = colorOf(from, at);
-	const outs = (at.outs.get(from.key) ?? []).map((one) => one.path);
-	// What left a node known only to be at least its value is a share of no known whole.
-	const share = shareText(path, { ...amountOf(outs), open: from.open }, percent);
+	// A node known only to be at least its value is no known whole.
+	const share = shareText(path, amountOf([from]), percent);
 	const items = [
 		{
 			key: "value",
@@ -176,28 +176,30 @@ function ribbonStop(
 /** Every stop: each node, stage by stage, then each ribbon, found inside its outline. */
 export function stopsOf(at: FlowAt): HoverStop[] {
 	const into = Map.groupBy(at.layout.ribbons, (ribbon) => ribbon.to.key);
-	const outs = Map.groupBy(at.layout.ribbons, (ribbon) => ribbon.from.key);
 	const upstream = upstreamOf(at.layout.nodes, at.layout.ribbons);
 	const labels = labelBoxes(at);
 	return [
 		...at.layout.nodes.map((node) =>
 			nodeStop(node, { ...at, labels, upstream, into: into.get(node.key) ?? [] }),
 		),
-		...at.layout.ribbons.map((ribbon) => ribbonStop(ribbon, { ...at, outs })),
+		...at.layout.ribbons.map((ribbon) => ribbonStop(ribbon, at)),
 	];
 }
 
 /** What a flow's words are written with: its measure, and its percent writer. */
 export type Wording = { measure: Measure; percent: Percent };
 
+/** Some nodes, largest first, ties in the host's order. */
+const rankedOf = (nodes: readonly GraphNode[]) =>
+	nodes.toSorted((a, b) => b.value - a.value || a.listed - b.listed);
+
 /**
- * Some nodes, largest first, each with its value and its share of all: "Left, 2,700, 68%"; the
- * first few, the rest counted. One node alone that is all of the first stage has no share worth
+ * Some nodes, ranked, each with its value and its share of all: "Left, 2,700, 68%"; the first
+ * few, the rest counted. One node alone that is all of the first stage has no share worth
  * saying; one known only to be at least its value is said so, with none.
  */
-function listed(nodes: readonly GraphNode[], at: Wording & { whole: Amount }): string {
-	const ranked = nodes.toSorted((a, b) => b.value - a.value || a.listed - b.listed);
-	const alone = nodes.length === 1 && nodes[0]?.stage === 0;
+function listed(ranked: readonly GraphNode[], at: Wording & { whole: Amount }): string {
+	const alone = ranked.length === 1 && ranked[0]?.stage === 0;
 	const said = (node: GraphNode) => {
 		const share = alone ? undefined : shareText(node, at.whole, at.percent);
 		return [node.label, valueSaid(node, at.measure), share]
@@ -218,11 +220,30 @@ function largestOf(graph: Graph, at: Wording): string | undefined {
 }
 
 /**
+ * Every node known only to be at least its value that the starts and ends do not name, stage by
+ * stage, each with it: "Known only in part: Kept, at least 1,300". So every such node is said
+ * as at least its value once: a middle node, and a start or an end past the few those name. The
+ * first few are named here and the rest counted.
+ */
+function openSaid(
+	graph: Graph,
+	at: { measure: Measure; named: ReadonlySet<GraphNode> },
+): string | undefined {
+	const open = graph.nodes
+		.filter((node) => node.open && !at.named.has(node))
+		.toSorted((a, b) => a.stage - b.stage || a.listed - b.listed);
+	if (open.length === 0) return undefined;
+	const said = (node: GraphNode) => `${node.label}, ${valueSaid(node, at.measure)}`;
+	return `Known only in part: ${firstFew(open, said, { parted: "; " })}`;
+}
+
+/**
  * The flow in words: how many stages, nodes (and how many had room of their own) and paths it
  * was given; where it starts and where it ends, each with its share of the whole first stage;
- * its largest path; and the links with no value, below zero, or of zero, which were not drawn,
- * each by the names of its two nodes, under its own words. A measure whose values do not add up
- * has no path to draw, and says so.
+ * its largest path; every node known only to be at least its value not named so already; and
+ * the links with no value, below zero, or of zero, which were not drawn, each by the names of
+ * its two nodes, under its own words. A measure whose values do not add up has no path to draw,
+ * and says so.
  */
 export function describeFlow(
 	data: { cleaned: Cleaned; graph: Graph },
@@ -230,8 +251,9 @@ export function describeFlow(
 ): string {
 	const { cleaned, graph } = data;
 	const told = { ...at, whole: graph.whole };
-	const starts = graph.nodes.filter((node) => node.stage === 0);
-	const ends = graph.nodes.filter((node) => node.out === 0);
+	const starts = rankedOf(graph.nodes.filter((node) => node.stage === 0));
+	const ends = rankedOf(graph.nodes.filter((node) => node.out === 0));
+	const named = new Set([...starts.slice(0, FEW), ...ends.slice(0, FEW)]);
 	const opening = [
 		`Flow of ${at.measure.label}`,
 		graph.stages > 0 ? counted(graph.stages, "stage") : undefined,
@@ -244,6 +266,7 @@ export function describeFlow(
 		starts.length > 0 ? `Starts: ${listed(starts, told)}` : undefined,
 		ends.length > 0 ? `Ends: ${listed(ends, told)}` : undefined,
 		largestOf(graph, at),
+		openSaid(graph, { measure: at.measure, named }),
 		...unseenSaid(graph, at.measure),
 	]);
 }

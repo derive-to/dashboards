@@ -1,5 +1,6 @@
 import { exactText, readingOf } from "../data/digits";
 import { type Percent, topAsWritten } from "../data/format";
+import { type Kept, once } from "../data/remember";
 import { keyOf, pairKey } from "../data/rows";
 import { shareLabel } from "../data/shares";
 import { addUp } from "../data/sum";
@@ -38,6 +39,9 @@ export const shareLabelOf = (data: Parted, words: AllWords) =>
 /** Why a row has no cell, where its share would be, by why: its value is written beside it, but for one with none. */
 type Why = { row: TreemapRow; value: string | undefined; why: string };
 
+/** Each row's value as written, by its measure (`once`). */
+const WRITTEN: Kept<TreemapRow, string> = new WeakMap();
+
 /**
  * The rows with no cell as rows of the table, after the cells, in the order given: each with
  * its value where it has one, and why it has no cell where its share would be. A row with no
@@ -49,12 +53,14 @@ export function unseenRows(
 ): UnseenRow[] {
 	const small = new Set(at.small.map((part) => part.at));
 	const why = (row: TreemapRow, i: number): Why[] => {
-		if (row.value === null) return [{ row, value: undefined, why: at.words.unshared }];
-		if (row.value > 0 && !small.has(i)) return [];
-		// Only a row with no cell has its value written here: a chart of many writes few.
-		const value = textOf(row, row.value, at.measure);
-		if (row.value < 0) return [{ row, value, why: at.words.belowZero }];
-		return [{ row, value, why: row.value === 0 ? at.percent(0) : at.words.tooSmall }];
+		const given = row.value;
+		if (given === null) return [{ row, value: undefined, why: at.words.unshared }];
+		if (given > 0 && !small.has(i)) return [];
+		// Only a row with no cell has its value written here, once a row and measure: a chart of
+		// thousands too small to draw writes them once, not again at every new size.
+		const value = once(WRITTEN, row, [at.measure], () => textOf(row, given, at.measure));
+		if (given < 0) return [{ row, value, why: at.words.belowZero }];
+		return [{ row, value, why: given === 0 ? at.percent(0) : at.words.tooSmall }];
 	};
 	return data.rows
 		.flatMap((row, i) => why(row, i))

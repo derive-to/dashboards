@@ -30,10 +30,10 @@ export type ScatterOptions = Header & {
 	y: Measure;
 	/**
 	 * The measure each point's `size` is in, shown when the plot is tall enough: a dot's area is
-	 * in proportion to its size between a least and a most size (the most at the 95th percentile
-	 * of the sizes; of fewer than 21, at the largest that is no more than four times the next
-	 * below it, so one huge value does not shrink the rest), and a dot is never smaller than a
-	 * pointer can find.
+	 * in proportion to its size from zero up to the largest size, which is drawn widest, and a
+	 * dot is never smaller than a pointer can find, so the smallest sizes may share the least.
+	 * No size is capped: one very large size draws the rest small, as the data says. A point
+	 * with no size, or one below zero, is a hollow dot, and the summary says which.
 	 */
 	size?: Measure;
 	/** Which dots are named: the notable ones (the default), all of them, or those listed by key. */

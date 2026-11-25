@@ -121,7 +121,7 @@ describe("a swarm draws", () => {
 		expect(fills(drawn({ focus: ["a"], slot: 2 }))).toEqual(["--dd-other", "--dd-series-3"]);
 	});
 
-	it("each dot's area by its size, and a dot with no size hollow and counted", () => {
+	it("each dot's area by its size, and a dot with no size hollow and counted apart from those with no value", () => {
 		const points = [10, 1000, 4000, null].map((size, i) => ({
 			key: `s${String(i)}`,
 			label: `S${String(i)}`,
@@ -136,8 +136,27 @@ describe("a swarm draws", () => {
 		expect(radii).toEqual(radii.toSorted((a, b) => a - b));
 		expect(of(scene, "dot", "circle").at(-1)?.fill).toBe("--dd-surface");
 		expect(scene.summary).toBe(
-			"Swarm of Health score, 4 points, sized by MRR. Median: 40. Lowest: S0, 10. Highest: S3, 70. No value: 1 point with no size.",
+			"Swarm of Health score, 4 points, sized by MRR. Median: 40. Lowest: S0, 10. Highest: S3, 70. Drawn hollow, no MRR: 1 point.",
 		);
+	});
+
+	it("a size below zero as below zero, with its value, drawn hollow as one with no size is, and each apart", () => {
+		const points = [10, 1000, -5, null, 4000].map((size, i) => ({
+			key: `s${String(i)}`,
+			label: `S${String(i)}`,
+			value: 10 + i * 20,
+			size,
+		}));
+		const scene = swarmChart(points, { measure: score, size: mrr }, env);
+		const fills = Object.fromEntries(of(scene, "dot", "circle").map((d) => [d.key, d.fill]));
+		expect(fills).toMatchObject({ s2: "--dd-surface", s3: "--dd-surface" });
+		expect(scene.summary).toBe(
+			"Swarm of Health score, 5 points, sized by MRR. Median: 50. Lowest: S0, 10. Highest: S4, 90. Drawn hollow, no MRR: 1 point. Drawn hollow, MRR below zero: S2, −$5.",
+		);
+		expect(stopsOf(scene).find((stop) => stop.key === "s2")?.items).toMatchObject([
+			{ key: "value", value: "50" },
+			{ key: "size", value: "−$5", aside: "below zero, not drawn" },
+		]);
 	});
 });
 
@@ -151,6 +170,9 @@ const SIZED = Array.from({ length: 40 }, (_v, i) => ({
 
 /** The same accounts, the eighth with no MRR, so its dot is hollow. */
 const RINGED = SIZED.map((p, i) => (i === 7 ? { ...p, size: null } : p));
+
+/** Those, the tenth with an MRR below zero, so hollow too. */
+const BELOW = RINGED.map((p, i) => (i === 9 ? { ...p, size: -40 } : p));
 
 describe("a sized swarm's key under its axis", () => {
 	it.each([
@@ -192,6 +214,13 @@ describe("a sized swarm's key under its axis", () => {
 			["MRR", "no MRR"],
 		],
 		["the ring in words when its marks find no room", 260, [], 0, ["Dot area: MRR · Ring: no MRR"]],
+		[
+			"the ring and its words, before the size's name, when both find no room",
+			200,
+			[],
+			1,
+			["no MRR"],
+		],
 	])(
 		"says what a hollow dot is, a point with no size: %s",
 		(_case, width, values, rings, words) => {
@@ -199,6 +228,21 @@ describe("a sized swarm's key under its axis", () => {
 			const hollow = of(scene, "legend", "circle").filter((c) => c.fill === "--dd-surface");
 			expect(texts(scene, "legend")).toEqual(values);
 			expect(hollow).toHaveLength(rings);
+			expect(texts(scene, "more")).toEqual(words);
+		},
+	);
+
+	it.each([
+		["a ring and what it stands for", 640, ["MRR", "no MRR, MRR below zero"]],
+		[
+			"the ring and its words alone, when the dots and the ring find no room together",
+			260,
+			["no MRR, MRR below zero"],
+		],
+	])(
+		"says what a hollow dot is, a point with no size or one below zero: %s",
+		(_case, width, words) => {
+			const scene = swarmChart(BELOW, { measure: score, size: mrr }, sized(width, 240));
 			expect(texts(scene, "more")).toEqual(words);
 		},
 	);

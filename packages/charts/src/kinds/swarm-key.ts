@@ -13,11 +13,13 @@ import { TEXT } from "../theme";
 // ones whose dots fit it: from the least a dot shows apart from the smallest dots to the most
 // the line holds; a reader holds a larger dot of the chart against them. With no two such values
 // a reader can tell apart, the key is its words alone: "Dot area: MRR". When some dot is hollow,
-// a point with no size, the key draws a ring and says what it stands for ("○ no MRR"), or says
-// it in words where its marks find no room ("Dot area: MRR · Ring: no MRR").
+// a point with no size or with one below zero, the key draws a ring and says what it stands for
+// ("○ no MRR", "○ MRR below zero"), or says it in words where its marks find no room ("Dot area:
+// MRR · Ring: no MRR"). With no room for both, the ring keeps its words and the dots' go: a
+// sized dot reads as sized, a ring without its words reads as nothing.
 
-/** How a sized swarm's dots are scaled: the least radius, the largest, and the size the largest stands for and past. */
-export type Sizing = { least: number; top: number; cap: number };
+/** How a sized swarm's dots are scaled: the least radius, the largest, and the size the largest stands for, the largest given. */
+export type Sizing = { least: number; top: number; largest: number };
 
 /** The values a key's two dots stand for. */
 type KeyValues = { small: number; large: number };
@@ -44,10 +46,10 @@ const ROUNDS = 5;
  * and the last of them. None when there are not two, or their dots would not be told apart.
  */
 function keyValues(sizing: Sizing, smallest: number): KeyValues | undefined {
-	const { least, top, cap } = sizing;
-	const radius = sizedRadii(cap, { least, most: top });
-	const low = Math.max(cap * (least / top) ** 2, smallest);
-	const high = cap * Math.min(1, (KEY_MOST / top) ** 2);
+	const { least, top, largest } = sizing;
+	const radius = sizedRadii(largest, { least, most: top });
+	const low = Math.max(largest * (least / top) ** 2, smallest);
+	const high = largest * Math.min(1, (KEY_MOST / top) ** 2);
 	const rounds = low > 0 && high > low ? spanTicks(low, high, ROUNDS) : [];
 	const [small] = rounds;
 	const large = rounds.at(-1);
@@ -55,19 +57,25 @@ function keyValues(sizing: Sizing, smallest: number): KeyValues | undefined {
 	return radius(large) - radius(small) >= APART ? { small, large } : undefined;
 }
 
-/** The ring a key draws for a dot with no size: as wide as the chart's, where the line holds it, in the key's colour. */
+/** The ring a key draws for a hollow dot: as wide as the chart's, where the line holds it, in the key's colour. */
 type Ring = { r: number; paint: Paint };
+
+/** Why some dots are hollow: a point with no size, one with a size below zero, or both. */
+export type Hollow = { none: boolean; below: boolean };
 
 /**
  * The key to a swarm's sizes, when its dots show them: the size's name, its two dots when two
- * values can be told apart in the line, and its ring when some dot is hollow, a point with no
- * size.
+ * values can be told apart in the line, and its ring when some dot is hollow, with why.
  */
-export type SizeKey = { name: string; dots: KeyAt | undefined; ring: Ring | undefined };
+export type SizeKey = {
+	name: string;
+	dots: KeyAt | undefined;
+	ring: (Ring & Hollow) | undefined;
+};
 
 /** A sized swarm's key: the least size above zero among its dots sets where its values start. */
 export function sizeKey(
-	drawn: { sizing: Sizing | undefined; sizes: readonly number[]; hollow: boolean },
+	drawn: { sizing: Sizing | undefined; sizes: readonly number[]; hollow: Hollow },
 	at: { size: Measure | undefined; paint: Paint; env: Env },
 ): SizeKey | undefined {
 	const { sizing } = drawn;
@@ -81,34 +89,54 @@ export function sizeKey(
 		values === undefined
 			? undefined
 			: { values, sizing, size: at.size, paint: at.paint, env: at.env };
-	// A dot with no size is drawn halfway between the least and the largest radius.
-	const ring = drawn.hollow
-		? { r: Math.min((sizing.least + sizing.top) / 2, KEY_MOST), paint: at.paint }
-		: undefined;
+	// A hollow dot is drawn halfway between the least and the largest radius.
+	const { hollow } = drawn;
+	const ring =
+		hollow.none || hollow.below
+			? { r: Math.min((sizing.least + sizing.top) / 2, KEY_MOST), paint: at.paint, ...hollow }
+			: undefined;
 	return { name: at.size.label, dots, ring };
+}
+
+/** What a key's ring stands for, after its mark: "no MRR", "MRR below zero", or both. */
+const ringSaid = (ring: Hollow, at: { name: string; words: AllWords }) =>
+	[
+		ring.none ? at.words.noSize(at.name) : undefined,
+		ring.below ? at.words.sizeBelow(at.name) : undefined,
+	]
+		.filter((said) => said !== undefined)
+		.join(", ");
+
+/** The same in words alone, with no mark: "Ring: no MRR", "Ring: MRR below zero", or both. */
+function ringWords(ring: Hollow, at: { name: string; words: AllWords }): string {
+	const { name, words } = at;
+	if (!ring.none) return words.ringSizeBelow(name);
+	const below = ring.below ? `, ${words.sizeBelow(name)}` : "";
+	return `${words.ringNoSize(name)}${below}`;
 }
 
 /** A piece of the line under a swarm's axis, left to right: the key's two dots and their values, its ring, or words. */
 export type Piece = { dots: KeyAt } | { ring: Ring } | { words: string };
 
 /**
- * The ways a key is said, its marks first: its dots before the size's name ("● $4K ● $14K
- * MRR"), else that name in words ("Dot area: MRR"); then, when a dot is hollow, a ring before
- * what it stands for ("○ no MRR"). Else all of it in words: "Dot area: MRR · Ring: no MRR".
+ * The ways a key is said, longest first: its dots before the size's name ("● $4K ● $14K MRR"),
+ * else that name in words ("Dot area: MRR"); then, when a dot is hollow, a ring before what it
+ * stands for ("○ no MRR"). Else all of it in words: "Dot area: MRR · Ring: no MRR". Else the
+ * ring and its words alone: what the ring means is said nowhere else on the picture, while a
+ * sized dot reads as sized without its key.
  */
 export function keyWays(key: SizeKey, words: AllWords): Piece[][] {
+	const told = { name: key.name, words };
 	const sized: Piece[] =
 		key.dots === undefined
 			? [{ words: words.dotArea(key.name) }]
 			: [{ dots: key.dots }, { words: key.name }];
-	const ringed: Piece[] =
-		key.ring === undefined ? [] : [{ ring: key.ring }, { words: words.noSize(key.name) }];
-	const plain = [
-		words.dotArea(key.name),
-		...(key.ring === undefined ? [] : [words.ringNoSize(key.name)]),
-	].join(" · ");
-	const marked = [...sized, ...ringed];
-	return marked.length === 1 ? [marked] : [marked, [{ words: plain }]];
+	const { ring } = key;
+	if (ring === undefined)
+		return sized.length === 1 ? [sized] : [sized, [{ words: words.dotArea(key.name) }]];
+	const ringed: Piece[] = [{ ring }, { words: ringSaid(ring, told) }];
+	const plain = `${words.dotArea(key.name)} · ${ringWords(ring, told)}`;
+	return [[...sized, ...ringed], [{ words: plain }], ringed];
 }
 
 /** How wide a piece is, with the room after it before the next. */
@@ -175,7 +203,7 @@ type KeyAt = {
 /** Where each of a key's dots and its value lie from the key's left, and where the size's name starts. */
 function placesOf(at: KeyAt) {
 	const { values, sizing, size, env } = at;
-	const radius = sizedRadii(sizing.cap, { least: sizing.least, most: sizing.top });
+	const radius = sizedRadii(sizing.largest, { least: sizing.least, most: sizing.top });
 	let x = 0;
 	const places = [values.small, values.large].map((value, i) => {
 		const r = radius(value);

@@ -1,4 +1,13 @@
-import { ENGLISH, type Env, type Scene, SURFACE } from "../src/index";
+import {
+	ENGLISH,
+	type Env,
+	keyOf,
+	type Scene,
+	SURFACE,
+	type SwarmPoint,
+	type Value,
+} from "../src/index";
+import { settled } from "./arbitraries";
 import { of, reaches, textBoxes } from "./scene";
 import { dots } from "./swarm-dots";
 
@@ -31,11 +40,16 @@ const footWords = (scene: Scene) =>
  */
 function ringAstray(scene: Scene, at: { env: Env; name: string }): string[] {
 	const { name } = at;
-	const ring = (at.env.words?.ringNoSize ?? ENGLISH.ringNoSize)(name);
+	const rings = [
+		(at.env.words?.ringNoSize ?? ENGLISH.ringNoSize)(name),
+		(at.env.words?.ringSizeBelow ?? ENGLISH.ringSizeBelow)(name),
+	];
 	const owed = scene.summary.includes("sized by") && dots(scene).some((d) => hollow(d));
 	const words = footWords(scene);
 	if (!words.includes(name)) return [];
-	const said = of(scene, "legend", "circle").some((d) => hollow(d)) || words.includes(ring);
+	const said =
+		of(scene, "legend", "circle").some((d) => hollow(d)) ||
+		rings.some((ring) => words.includes(ring));
 	if (owed === said) return [];
 	return [owed ? "a hollow dot its key does not name" : "a ring in a key with no hollow dot"];
 }
@@ -86,5 +100,34 @@ export function keyAstray(scene: Scene, at: { env: Env; name: string }): string[
 		...sizes,
 		...keyOver(scene, at.env),
 		...ringAstray(scene, at),
+	];
+}
+
+/** How many points a swarm's summary says were drawn hollow for want of a size. */
+const hollowCount = (summary: string) =>
+	Number(/Drawn hollow, no [^:]*: (?<count>[\d,]+) points?\./u.exec(summary)?.groups?.count ?? 0);
+
+/**
+ * Every way a sized swarm says what it draws hollow wrongly, read from its hollow dots and the
+ * points given: the points with no size counted apart from those with no value, under their
+ * own words and never under "No value", and a size below zero said so, by the summary.
+ */
+export function hollowAstray(scene: Scene, points: readonly SwarmPoint<Value>[]): string[] {
+	if (!scene.summary.includes("sized by")) return [];
+	const sizes = new Map(points.map((p) => [keyOf(p), settled(p.size ?? null)]));
+	const rings = dots(scene).filter((d) => hollow(d));
+	const none = rings.filter((d) => sizes.get(d.key ?? "") === null).length;
+	const below = rings.some((d) => (sizes.get(d.key ?? "") ?? 0) < 0);
+	const said = hollowCount(scene.summary);
+	return [
+		...(said === none
+			? []
+			: [`says ${String(said)} drawn hollow with no size, not ${String(none)}`]),
+		...(/Drawn hollow, [^:]* below zero: /u.test(scene.summary) === below
+			? []
+			: ["says a size below zero wrongly"]),
+		...(/No value: [\d,]+ points? with no size/u.test(scene.summary)
+			? ["counts points with a value under no value"]
+			: []),
 	];
 }

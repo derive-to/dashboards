@@ -2,6 +2,7 @@ import { isRunning } from "@derive-to/dashboards-core";
 import { betterWay, textAt, writerIn } from "./data/format";
 import { lastAt } from "./data/rows";
 import type { Bucket, Measure, Series, TimeTable, Unseen } from "./data/types";
+import { ENGLISH } from "./data/words";
 
 // A chart in a sentence or two, for a reader who cannot see it. Every kind's summary is built
 // the same way: what the chart is and of what, how much of it there is, then the one or two
@@ -65,6 +66,25 @@ export function whySaid(why: Unseen, shared = false): string {
 	return { zero: "Zero", small: "Too small to draw", paths: "No paths" }[why];
 }
 
+/**
+ * What a sized chart draws hollow, said apart from what has no value (which has no dot), in the
+ * words its key says them by: the points with no size counted ("Drawn hollow, no MRR: 2
+ * points"), and those whose size is below zero, which no area can show, each named with its size
+ * as written, the first few and the rest counted ("Drawn hollow, MRR below zero: Acme, −$5").
+ */
+export function hollowSaid(
+	points: { none: number; below: readonly string[] },
+	name: string,
+): (string | undefined)[] {
+	const { none, below } = points;
+	return [
+		none > 0 ? `Drawn hollow, ${ENGLISH.noSize(name)}: ${counted(none, "point")}` : undefined,
+		below.length > 0
+			? `Drawn hollow, ${ENGLISH.sizeBelow(name)}: ${firstFew(below, (one) => one)}`
+			: undefined,
+	];
+}
+
 /** What the chart keeps in colour while the rest is grey context; nothing to say for none. */
 export const focusSaid = (labels: readonly string[]) =>
 	labels.length > 0 ? `In focus: ${labels.join(", ")}` : undefined;
@@ -101,9 +121,12 @@ export function course(
 	return `${series.label} went from ${from} to ${to}${open}`;
 }
 
+/** How many of a list a sentence of a summary names before it counts the rest. */
+export const FEW = 4;
+
 /** How a list goes on: as it does, or with its rest counted. */
 type FirstFew = {
-	/** How many are named before the rest are counted: four in a sentence of a summary. */
+	/** How many are named before the rest are counted: `FEW` in a sentence of a summary. */
 	most?: number;
 	/** How the rest are counted: "and 12 more" in a summary; in a tooltip, its host's words. */
 	more?: (count: number) => string;
@@ -124,7 +147,7 @@ export function firstFew<T>(
 	name: (thing: T) => string,
 	at: FirstFew = {},
 ): string {
-	const named = things.slice(0, at.most ?? 4).map((thing) => name(thing));
+	const named = things.slice(0, at.most ?? FEW).map((thing) => name(thing));
 	const rest = things.length - named.length;
 	const more = at.more ?? ((count: number) => `and ${COUNT.text(count)} more`);
 	const parted = named.some((one) => one.includes(",")) ? "; " : (at.parted ?? ", ");

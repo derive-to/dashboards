@@ -425,7 +425,7 @@ describe("a flow", () => {
 			{ key: "source", value: "33%" },
 		]);
 		expect(drawn.summary).toBe(
-			"Flow of Sessions, 3 stages, 5 nodes, 5 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 68%; Discount, 700, 18%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 68% of all. No value: Kept to plan.",
+			"Flow of Sessions, 3 stages, 5 nodes, 5 paths. Starts: Started cancel, 4,000. Ends: Left, 2,700, 68%; Discount, 700, 18%; Pause, 600, 15%. Largest path: Started cancel to Left, 2,700, 68% of all. Known only in part: Kept, at least 1,300. No value: Kept to plan.",
 		);
 	});
 
