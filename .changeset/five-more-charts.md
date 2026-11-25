@@ -16,7 +16,7 @@ What the five share:
 - A missing value is never drawn as zero. What is not drawn is named by why, under the plot and in the summary.
 - A chart with data and no room writes "Too small to draw", whole or not at all.
 - The line under the plot is never cut, and counts the rest of a reason only after a name. With no room for one name a reason, a treemap or a flow gives it a second line where the plot has room, else it says one count ("5 not drawn").
-- The parts chart, the stack and the flow draw no colour they cannot name on screen; a flow that cannot is too small to draw.
+- The parts chart, the stack and the flow draw no colour they cannot name on screen. A parts chart or a stack that cannot is too small to draw; a flow gives the colour up instead (its branches first, then an outcome's or Other's grey, for its own colour) and is drawn.
 - What sorts by value breaks ties by key, so the same rows in any order draw the same picture.
 - A measure that does not add up (`measure(label, { additive: false })`, an average or a rate) is drawn side by side in a stack, and draws no part or path in a parts chart, a treemap or a flow.
 - Shares are worked out exactly from the digits a reader reads. A total with any value given as decimal text is added exactly, a host's number beside it by its shortest digits.

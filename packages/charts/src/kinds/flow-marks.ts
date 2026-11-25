@@ -15,7 +15,9 @@ import type { Placed, Ribbon } from "./flow-place";
 // neither, in the house's colours for those) or is Other, which is grey; a node all of whose
 // sources wear one colour wears it too, so an outcome's colour runs on to its ends; asked to,
 // the nodes of the second stage take palette places in order, top to bottom, skipping green
-// when good and bad are drawn too, since green beside them would read as better.
+// when good and bad are drawn too, since green beside them would read as better. A colour is
+// drawn only where some node that wears it writes its name: else the branches go, and then
+// each colour a node brings that no name says is left for the chart's own (`namedPaints`).
 
 /** What a flow's marks are drawn with. */
 export type FlowAt = {
@@ -73,16 +75,28 @@ function sharedOf(parents: readonly Ribbon[], paints: ReadonlyMap<string, Paint>
 }
 
 /**
+ * What a flow asks its nodes to wear: its own colour and palette place, by branch or not,
+ * beside good and bad or not, and the colours it leaves for its own, having no name for them.
+ */
+export type PaintAsk = {
+	own: Paint;
+	slot: number;
+	branches: boolean;
+	toned: boolean;
+	dropped: ReadonlySet<Paint>;
+};
+
+/** A colour as worn: the chart's own where the flow leaves it (`dropped`), having no name for it. */
+const wornOf = (paint: Paint, at: PaintAsk): Paint => (at.dropped.has(paint) ? at.own : paint);
+
+/**
  * Each node's colour: what it brings (its outcome's, Other's grey); else, asked for
  * `branches`, a palette place for each node of the second stage, top to bottom (not green
  * beside good and bad); else the
  * colour every node it came from wears, so a branch keeps its colour to its ends; else the
- * chart's own, where branches meet.
+ * chart's own, where branches meet. A colour the flow leaves (`dropped`) is the chart's own.
  */
-export function nodePaints(
-	layout: FlowLayout,
-	at: { own: Paint; slot: number; branches: boolean; toned: boolean },
-): Map<string, Paint> {
+function nodePaints(layout: FlowLayout, at: PaintAsk): Map<string, Paint> {
 	const paints = new Map<string, Paint>();
 	const into = Map.groupBy(layout.ribbons, (ribbon) => ribbon.to.key);
 	const branches = branchPaints(at.slot, at.toned);
@@ -92,9 +106,47 @@ export function nodePaints(
 		const branch = branched ? (branches[place] ?? OTHER) : undefined;
 		if (branched) place += 1;
 		const shared = sharedOf(into.get(node.key) ?? [], paints);
-		paints.set(node.key, broughtOf(node) ?? branch ?? shared ?? at.own);
+		paints.set(node.key, wornOf(broughtOf(node) ?? branch ?? shared ?? at.own, at));
 	}
 	return paints;
+}
+
+/** The colours a node brings whatever the chart asks: the outcomes' and Other's grey. */
+const BROUGHT: ReadonlySet<Paint> = new Set([...Object.values(TONED), OTHER]);
+
+/** The colours the nodes wear, but the chart's own, that no node wearing them names (`named`, the nodes whose labels are written). */
+function unnamedOf(
+	layout: FlowLayout,
+	paints: ReadonlyMap<string, Paint>,
+	at: { own: Paint; named: ReadonlySet<string> },
+): Paint[] {
+	const worn = Map.groupBy(layout.nodes, (node) => paints.get(node.key) ?? at.own);
+	return [...worn.entries()].flatMap(([paint, nodes]) =>
+		paint === at.own || nodes.some((node) => at.named.has(node.key)) ? [] : [paint],
+	);
+}
+
+/**
+ * Each node's colour (`nodePaints`), every one but the chart's own named on screen by some node
+ * that wears it and writes its name (`named`): a colour with no name says nothing a reader can
+ * read. As asked; else, where a branch's colour has no name, by no branch; else each colour a
+ * node brings that has no name (an outcome's, Other's grey) is left for the chart's own, the
+ * colours named kept. The flow gives up colours, never its picture.
+ */
+export function namedPaints(
+	layout: FlowLayout,
+	ask: PaintAsk,
+	named: ReadonlySet<string>,
+): Map<string, Paint> {
+	const paints = nodePaints(layout, ask);
+	const unnamed = unnamedOf(layout, paints, { own: ask.own, named });
+	if (unnamed.length === 0) return paints;
+	// A colour left is worn by no node, so each round leaves one more, or the branches: it ends.
+	const branch = unnamed.some((paint) => !BROUGHT.has(paint));
+	const next = branch
+		? { ...ask, branches: false }
+		: { ...ask, dropped: new Set([...ask.dropped, ...unnamed]) };
+	return namedPaints(layout, next, named);
 }
 
 /** A ribbon's outline: a smooth curve along its top, down its far end, a curve back along its bottom. */

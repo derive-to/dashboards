@@ -237,8 +237,8 @@ export function openUnsaid(summary: string, links: FlowData<Value>["links"]): st
 /**
  * Every colour a flow's bars wear but its own that no name on screen names: a colour a node
  * brings (an outcome's, Other's grey, a branch's) is named where some bar wearing it writes its
- * name, cut or whole. A flow that cannot name a colour it would draw is too small to draw. Its
- * own colour is the flow's, and names nothing.
+ * name, cut or whole. A flow that cannot name a colour does not wear it. Its own colour is the
+ * flow's, and names nothing.
  */
 export function unnamedPaints(scene: Scene, own: string): string[] {
 	const named = new Set(of(scene, "name", "text").map((text) => text.key));

@@ -289,17 +289,47 @@ const PHONE_THRONG: Given = {
 	slot: 0,
 };
 
+/**
+ * Nine points in seven rows, one sized far past the rest, in a card 377 by 309: the line under
+ * the axis made room for the key's larger dot as the rows drew it with their lanes, then the
+ * rows gave their lanes up in the shorter height and drew it larger, and the key's dot hung
+ * past the foot of the picture.
+ */
+const KEY_GROWN: Given = {
+	points: [
+		{ label: "", value: 0, group: "Group 2" },
+		{ key: "#1", label: "", value: 0, group: "Group 6" },
+		{ key: "#2", label: "", value: 0, size: 0, group: "Group 6" },
+		{ key: "#3", label: "", value: 0, group: "Group 1 with a longish name" },
+		{ key: "#4", label: "", value: 0, group: "Group 7 with a longish name" },
+		{ key: "#5", label: "", value: 0, group: "Group 5" },
+		{ key: "#6", label: "", value: 0, size: 1, group: "Group 3" },
+		{ key: "#7", label: "", value: 0, group: "Group 8" },
+		{ key: "#8", label: "", value: 1, size: 1300, group: "Group 6" },
+	],
+	env: { width: 377, height: 309, measure: tableMeasure, locale: "en-US" },
+	header: { title: "A title" },
+	measure: measure("Value", { whole: true }),
+	sized: true,
+	focus: [],
+	label: "focus",
+	colors: "one",
+	slot: 0,
+};
+
+/** A swarm as the laws of every chart read it. */
+const drawnOf = (given: Given): Drawn => ({
+	env: given.env,
+	draw: () => draw(given),
+	settled: () => draw(settledOf(given)),
+	some: plottable(given.points).length > 0,
+	valuesUnder: true,
+});
+
 describe("a swarm", () => {
 	sceneLaws(
-		swarms.map(
-			(given): Drawn => ({
-				env: given.env,
-				draw: () => draw(given),
-				settled: () => draw(settledOf(given)),
-				some: plottable(given.points).length > 0,
-				valuesUnder: true,
-			}),
-		),
+		swarms.map((given) => drawnOf(given)),
+		[drawnOf(KEY_GROWN)],
 	);
 
 	it("draws each sized dot's area in proportion to its size up to the largest, never under a least radius", () => {

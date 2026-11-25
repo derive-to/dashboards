@@ -6,13 +6,13 @@ import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
 import { leftOf, unseenOf } from "../marks/more";
-import type { Scene } from "../scene/types";
+import type { Paint, Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { type Cleaned, cleaned, type FlowData as Given } from "./flow-data";
 import { type Graph, graphOf } from "./flow-graph";
-import { labelNodes, paintsNamed } from "./flow-labels";
+import { labelNodes, namedKeys } from "./flow-labels";
 import { type FlowLayout, layoutOf } from "./flow-layout";
-import { barNodes, type FlowAt, nodePaints, ribbonNodes } from "./flow-marks";
+import { barNodes, type FlowAt, namedPaints, ribbonNodes } from "./flow-marks";
 import { footNodes, unseenKeys, unseenRows } from "./flow-unseen";
 import { columnsOf, describeFlow, stopsOf } from "./flow-words";
 
@@ -23,8 +23,10 @@ import { columnsOf, describeFlow, stopsOf } from "./flow-words";
 // start. Beside each node, its name, its value and its share of the whole first stage, as many
 // of those as fit. When a stage has more nodes than its height has room for, its smallest fold
 // into Other, which says how many it holds; with no room for that, or for the ribbons between
-// two stages, or for a name on a colour it would draw (a branch's, an outcome's, Other's), the
-// chart is its header and its words, and says it is too small to draw. Given no
+// two stages, the chart is its header and its words, and says it is too small to draw. A colour
+// is drawn only where a node that wears it writes its name: where a branch's has no name, the
+// flow is drawn by no branch, and where an outcome's or Other's has none, the nodes that would
+// wear it wear the chart's own. Given no
 // links, no value, none above zero, or a measure that does not add up (an average, a rate: what
 // goes each way makes no whole, so no path is summed and no share written), it says why where it
 // would be. A link with no value, or one of zero or below, is not drawn: a line under the plot
@@ -50,7 +52,8 @@ export type FlowOptions = Header & {
 	 * The second stage's nodes each in their own palette colour, top to bottom, and every node
 	 * after them in the colour of the node most of it came from: a flow told apart by branch.
 	 * When any node stands for an outcome that is good or bad, the branches skip the palette's
-	 * green, which beside those would read as better.
+	 * green, which beside those would read as better. Where some branch's colour has no room for
+	 * a name on screen, the flow is drawn by no branch.
 	 */
 	branches?: boolean;
 };
@@ -98,29 +101,30 @@ export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scen
 	const adds = measure.additive !== false;
 	const layout = adds ? layoutOf(graph, rule, env) : undefined;
 	const at = layout === undefined ? undefined : paintedOf(graph, { layout, rule, options, env });
-	// With nothing to draw, no room, or no room to name a colour it would draw, the chart is its
-	// header and its words.
-	const fits = at !== undefined && paintsNamed(at);
+	// With nothing to draw, or no room, the chart is its header and its words.
+	const fits = at !== undefined;
 	const shown = fits ? graph.nodes.length - at.layout.folded.length : 0;
 	const summary = describeFlow({ cleaned: data, graph }, { measure, percent, shown, adds });
 	if (!fits) return bare(env, options, summary, whyBare(data, { adds, ...rule }));
 	return drawn(graph, { at, options, summary });
 }
 
-/** What a flow laid out is drawn with: its colour, and each node's. */
+/** What a flow laid out is drawn with: its colour, and each node's, every one but its own named on screen. */
 function paintedOf(
 	graph: Graph,
 	given: { layout: FlowLayout; rule: FlowAt["rule"]; options: FlowOptions; env: Env },
 ): FlowAt {
 	const { layout, options } = given;
 	const own = seriesPaint(options.slot ?? 0);
-	const paints = nodePaints(layout, {
+	const labelled = { layout, rule: given.rule, whole: graph.whole, env: given.env };
+	const ask = {
 		own,
 		slot: options.slot ?? 0,
 		branches: options.branches === true,
 		toned: graph.nodes.some((node) => node.tone === "good" || node.tone === "bad"),
-	});
-	return { layout, rule: given.rule, whole: graph.whole, own, paints, env: given.env };
+		dropped: new Set<Paint>(),
+	};
+	return { ...labelled, own, paints: namedPaints(layout, ask, namedKeys(labelled)) };
 }
 
 /** A flow drawn: its ribbons, bars and labels, the line naming what it does not draw, and what a pointer and a screen reader find. */

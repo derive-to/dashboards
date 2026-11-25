@@ -3,7 +3,7 @@ import { isolated } from "../text/bidi";
 import { fitOrNone } from "../text/measure";
 import { LINE, MUTED, SPACE, TEXT } from "../theme";
 import { labelWidth, NODE, type Pieces, piecesOf } from "./flow-layout";
-import { colorOf, type FlowAt } from "./flow-marks";
+import type { FlowAt } from "./flow-marks";
 import type { Placed } from "./flow-place";
 
 // The words beside a flow's nodes: each node's name, its value and its share of the whole first
@@ -22,27 +22,32 @@ import type { Placed } from "./flow-place";
 /** How much of a label a stage writes: the whole of it, its name (cut where it must be) and value, or its name alone. */
 type Level = 0 | 1 | 2;
 
-/** A node's name in a room: whole where it fits, else cut, if a cut one fits; none where not even that. */
-function nameIn(name: string, room: number, at: FlowAt): string | undefined {
+/** What a flow's labels are written from: its layout, its rule, its whole and its room, whatever its nodes wear. */
+type LabelAt = Pick<FlowAt, "layout" | "rule" | "whole" | "env">;
+
+/**
+ * A node's name in a room: whole where it fits (a name the host left empty fits any room), else
+ * cut, if a cut one fits; none where not even that.
+ */
+function nameIn(name: string, room: number, at: LabelAt): string | undefined {
 	const { env } = at;
 	const least = env.measure("Abc…", TEXT.name);
-	const fit = fitOrNone(name, { width: room, least, font: TEXT.name, measure: env.measure });
-	return fit === "" ? undefined : fit;
+	return fitOrNone(name, { width: room, least, font: TEXT.name, measure: env.measure });
 }
 
 /** The room a label's name has beside the numbers it writes. */
-const nameRoom = (pieces: Pieces, room: number, at: FlowAt) =>
+const nameRoom = (pieces: Pieces, room: number, at: LabelAt) =>
 	room - labelWidth({ ...pieces, name: "" }, at.env);
 
 /** The room a node's label has, from past its bar to before the next stage's nodes. */
-function roomOf(node: Placed, at: FlowAt): { x: number; room: number } {
+function roomOf(node: Placed, at: LabelAt): { x: number; room: number } {
 	const x = node.x + NODE + SPACE.value;
 	const end = at.layout.ends[node.stage] ?? at.env.width;
 	return { x, room: end - x - (end >= at.env.width ? 0 : SPACE.value) };
 }
 
 /** The most of a label that fits its room: whole, else its value and its name cut to the room left, else its name. */
-function levelOf(pieces: Pieces, room: number, at: FlowAt): Level {
+function levelOf(pieces: Pieces, room: number, at: LabelAt): Level {
 	if (labelWidth(pieces, at.env) <= room) return 2;
 	const valued = { ...pieces, share: undefined };
 	return nameIn(pieces.name, nameRoom(valued, room, at), at) === undefined ? 0 : 1;
@@ -52,7 +57,7 @@ function levelOf(pieces: Pieces, room: number, at: FlowAt): Level {
 type Label = { key: string; node: TextNode; width: number };
 
 /** A node's label at a level: one line, its name set apart, its value in a value's weight and its share quieter. */
-function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined {
+function labelOf(node: Placed, at: LabelAt & { level: Level }): Label | undefined {
 	const { env } = at;
 	const { x, room } = roomOf(node, at);
 	const pieces = piecesOf(node, { rule: at.rule, whole: at.whole });
@@ -68,7 +73,8 @@ function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined
 	};
 	if (at.level === 0) {
 		const name = nameIn(pieces.name, room, at);
-		if (name === undefined) return undefined;
+		// An empty name alone writes nothing, and a label that writes nothing is none.
+		if (name === undefined || name === "") return undefined;
 		const full = name === pieces.name ? {} : { full: pieces.name };
 		return {
 			key: node.key,
@@ -95,7 +101,7 @@ function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined
 }
 
 /** Each stage's level: what its tightest label allows. */
-function stageLevels(at: FlowAt): Map<number, Level> {
+function stageLevels(at: LabelAt): Map<number, Level> {
 	const stages = Map.groupBy(at.layout.nodes, (node) => node.stage);
 	return new Map(
 		[...stages.entries()].map(([s, stage]) => {
@@ -108,7 +114,7 @@ function stageLevels(at: FlowAt): Map<number, Level> {
 }
 
 /** Every node's label, each stage written to the level its tightest label allows. */
-function labelsOf(at: FlowAt): Label[] {
+function labelsOf(at: LabelAt): Label[] {
 	const levels = stageLevels(at);
 	return at.layout.nodes.flatMap(
 		(node) => labelOf(node, { ...at, level: levels.get(node.stage) ?? 0 }) ?? [],
@@ -119,17 +125,12 @@ function labelsOf(at: FlowAt): Label[] {
 export const labelNodes = (at: FlowAt): SceneNode[] => labelsOf(at).map((label) => label.node);
 
 /**
- * Whether every colour the nodes wear but the chart's own is named on screen: some node that
- * wears it writes its name, whole or cut. A colour a node brings (an outcome's, Other's grey, a
- * branch's) means what that node is; with no name to say it, the flow is too small to draw.
+ * The keys of the nodes whose labels are written: those that name the colour they wear on
+ * screen (`namedPaints`). A label is set in ink whatever its node wears, so these are found
+ * before the colours are.
  */
-export function paintsNamed(at: FlowAt): boolean {
-	const named = new Set(labelsOf(at).map((label) => label.key));
-	const worn = Map.groupBy(at.layout.nodes, (node) => colorOf(node, at));
-	return [...worn.entries()].every(
-		([paint, nodes]) => paint === at.own || nodes.some((node) => named.has(node.key)),
-	);
-}
+export const namedKeys = (at: LabelAt): Set<string> =>
+	new Set(labelsOf(at).map((label) => label.key));
 
 /**
  * The box of each node's label, by key: as wide as its text and a line of it tall (its size and

@@ -267,10 +267,38 @@ function keyRoomOf(layout: SwarmLayout, rule: SwarmRule, at: LayoutAt): KeyRoom 
 	return lineWidth(first, env) <= right - name ? keyRoom(keyReach(key.dots)) : undefined;
 }
 
+/** Whether a key's dots need no more room in the line under the axis than it was made with. */
+const within = (need: KeyRoom, made: KeyRoom) => need.shift <= made.shift && need.room <= made.room;
+
+/** How many times the rows are laid out again with room for the key's dots before its dots give way. */
+const KEY_TRIES = 2;
+
+/**
+ * The swarm laid out with room made for its key's dots, when its rows keep their count, stay
+ * sized, and the key's dots on their own scale need no more than the room made. With less
+ * height the rows may draw larger dots (giving up their lanes for the median's words, say), so
+ * a key that needs more is laid out once more with the room it needs. None when that does not
+ * hold either: the key is then words.
+ */
+function keyedOut(
+	all: readonly Placed[],
+	given: { rule: SwarmRule; room: KeyRoom; rows: number },
+	at: LayoutAt,
+	tries = KEY_TRIES,
+): SwarmLayout | undefined {
+	const tall = lanedOut(all, { ...given.rule, key: given.room }, at);
+	if (tall.sizing === undefined || tall.kept.length !== given.rows) return undefined;
+	const need = keyRoomOf(tall, given.rule, at);
+	if (need === undefined) return undefined;
+	if (within(need, given.room)) return tall;
+	return tries > 1 ? keyedOut(all, { ...given, room: need }, at, tries - 1) : undefined;
+}
+
 /**
  * Where a swarm's rows, axis and dots go (`lanedOut`). A sized swarm's key draws its dots at
  * their true areas in a line as tall as its largest needs, when the rows keep their room with
- * it: as many rows, still sized. Else its line makes no room, and the key is words.
+ * it: as many rows, still sized, its dots no larger than the line was made for. Else its line
+ * makes no room, and the key is words.
  */
 export function layoutOf(all: readonly Placed[], rule: SwarmRule, at: LayoutAt): SwarmLayout {
 	const plain = lanedOut(all, rule, at);
@@ -278,7 +306,6 @@ export function layoutOf(all: readonly Placed[], rule: SwarmRule, at: LayoutAt):
 	const room = keyRoomOf(plain, rule, at);
 	if (room === undefined) return { ...plain, key: undefined };
 	if (room.room === 0 && room.shift === 0) return plain;
-	const tall = lanedOut(all, { ...rule, key: room }, at);
-	const kept = tall.sizing !== undefined && tall.kept.length === plain.kept.length;
-	return kept ? tall : { ...plain, key: undefined };
+	const keyed = keyedOut(all, { rule, room, rows: plain.kept.length }, at);
+	return keyed ?? { ...plain, key: undefined };
 }

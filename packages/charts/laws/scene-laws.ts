@@ -106,20 +106,28 @@ const strayStops = (scene: Scene, env: Pick<Env, "width" | "height">) =>
 export const wordless = (svg: string) =>
 	svg.replaceAll(/>[^<]*</gu, "><").replaceAll(/ (?:data-key|aria-label)="[^"]*"/gu, "");
 
-/** The laws of any chart, over the charts an arbitrary makes. Call inside a `describe`. */
-export function sceneLaws(charts: fc.Arbitrary<Drawn>): void {
-	pictureLaws(charts);
-	meaningLaws(charts);
-	styleLaws(charts);
+/** The cases every law of a chart runs first: a kind's charts that once broke one. */
+type Fixed = { examples: [Drawn][] };
+
+/**
+ * The laws of any chart, over the charts an arbitrary makes, and first over the kind's charts
+ * that once broke one (`examples`). Call inside a `describe`.
+ */
+export function sceneLaws(charts: fc.Arbitrary<Drawn>, examples: readonly Drawn[] = []): void {
+	const fixed: Fixed = { examples: examples.map((drawn): [Drawn] => [drawn]) };
+	pictureLaws(charts, fixed);
+	meaningLaws(charts, fixed);
+	styleLaws(charts, fixed);
 }
 
 /** A chart is a sound picture: all of it inside its size, made of real numbers, the same every time. */
-function pictureLaws(charts: fc.Arbitrary<Drawn>): void {
+function pictureLaws(charts: fc.Arbitrary<Drawn>, fixed: Fixed): void {
 	it("draws what it has when it has the room, never its header alone", () => {
 		fc.assert(
 			fc.property(charts, (drawn) => {
 				expect(blank(drawn)).toBe(false);
 			}),
+			fixed,
 		);
 	});
 
@@ -128,6 +136,7 @@ function pictureLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, (drawn) => {
 				expect(drawsFromNothing(drawn)).toBe(false);
 			}),
+			fixed,
 		);
 	});
 
@@ -136,6 +145,7 @@ function pictureLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ env, draw }) => {
 				expect(outside(draw(), env)).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 
@@ -151,6 +161,7 @@ function pictureLaws(charts: fc.Arbitrary<Drawn>): void {
 				expect(sizes(scene).every((size) => size >= 0)).toBe(true);
 				expect(wordless(renderSvg(scene))).not.toMatch(/NaN|undefined|Infinity/u);
 			}),
+			fixed,
 		);
 	});
 
@@ -159,17 +170,19 @@ function pictureLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw }) => {
 				expect(JSON.stringify(draw())).toBe(JSON.stringify(draw()));
 			}),
+			fixed,
 		);
 	});
 }
 
 /** A chart can be read: it says what it shows, no text hides another, and missing is missing. */
-function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
+function meaningLaws(charts: fc.Arbitrary<Drawn>, fixed: Fixed): void {
 	it("says what it shows, in sentences that end", () => {
 		fc.assert(
 			fc.property(charts, ({ draw }) => {
 				expect(draw().summary).toMatch(/\S.*\.$/su);
 			}),
+			fixed,
 		);
 	});
 
@@ -178,6 +191,7 @@ function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw }) => {
 				expect(cutReason(draw())).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 
@@ -186,6 +200,7 @@ function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw }) => {
 				expect(headerAloneShows(draw())).toBe(false);
 			}),
+			fixed,
 		);
 	});
 
@@ -194,6 +209,7 @@ function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ env, draw }) => {
 				expect(overlappingTexts(draw(), env.measure)).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 
@@ -202,6 +218,7 @@ function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw, settled }) => {
 				expect(JSON.stringify(draw())).toBe(JSON.stringify(settled()));
 			}),
+			fixed,
 		);
 	});
 
@@ -212,6 +229,7 @@ function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
 				expect(strayStops(scene, env)).toEqual([]);
 				expect(doubled(scene)).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 }
@@ -221,12 +239,13 @@ function meaningLaws(charts: fc.Arbitrary<Drawn>): void {
  * ringed as every kind rings them, a tooltip's swatch the colour of its mark, and an axis that
  * says each number once and never one alone.
  */
-function styleLaws(charts: fc.Arbitrary<Drawn>): void {
+function styleLaws(charts: fc.Arbitrary<Drawn>, fixed: Fixed): void {
 	it("sets every name in the name style and every tick in the tick style", () => {
 		fc.assert(
 			fc.property(charts, ({ draw }) => {
 				expect(offStyle(draw())).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 
@@ -235,6 +254,7 @@ function styleLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw }) => {
 				expect(offRing(draw())).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 
@@ -243,6 +263,7 @@ function styleLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw }) => {
 				expect(repeatedTicks(draw())).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 
@@ -251,6 +272,7 @@ function styleLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw }) => {
 				expect(swatchesOff(draw())).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 
@@ -259,6 +281,7 @@ function styleLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw, valuesUnder }) => {
 				expect(loneTicks(draw(), valuesUnder)).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 	it("never cuts the number a level is named with: where its words are cut the name gives way, and the value is its last word, whole", () => {
@@ -266,6 +289,7 @@ function styleLaws(charts: fc.Arbitrary<Drawn>): void {
 			fc.property(charts, ({ draw }) => {
 				expect(cutLevels(draw())).toEqual([]);
 			}),
+			fixed,
 		);
 	});
 }

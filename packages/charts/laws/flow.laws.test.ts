@@ -30,7 +30,7 @@ import {
 	unnamedPaints,
 } from "./flow-said";
 import { sourcesDisagreeing, sourcesOverlapping } from "./flow-sources";
-import { pastHeader, stopsOf, texts } from "./scene";
+import { pastHeader, pastWords, stopsOf, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { linesUnderCut, palette } from "./scene-reads";
 
@@ -48,7 +48,8 @@ import { linesUnderCut, palette } from "./scene-reads";
  * label's numbers are set apart from its name, whatever script the name is in; every word over a
  * ribbon is set on a ring of the surface, in a paint that reads there, so it reads wherever
  * ribbons cross under it; every colour it draws but its own is named on some bar that wears it,
- * or it is too small to draw; a node that wears an outcome's colour says which outcome beside
+ * and a colour with no name gives way, so it draws wherever the same flow in its own colour
+ * alone draws; a node that wears an outcome's colour says which outcome beside
  * its name; and the picture is the same whatever order the links are given in.
  */
 type Given = {
@@ -119,16 +120,80 @@ const HOSTILE: Given = {
 	look: { header: {}, measure: measure("Sessions"), slot: 0, branches: false },
 };
 
+/**
+ * One path between two nodes the host names with no words, in a picture 240 by 240, one ending
+ * in a worse outcome: with no room for its share, its value alone fits, and the chart said it
+ * was too small to draw, taking an empty name for one cut to nothing.
+ */
+const UNNAMED_OUTCOME: Given = {
+	flow: {
+		links: [{ from: "n0.0", to: "n1.0", value: 100 }],
+		nodes: [
+			{ key: "n0.0", label: "" },
+			{ key: "n1.0", label: "", tone: "bad" },
+		],
+	},
+	env: { width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
+	look: { header: {}, measure: measure("Value", { currency: "USD" }), slot: 0, branches: false },
+};
+
+/** The same with no outcome, by branch: its one branch wears a colour of its own. */
+const UNNAMED_BRANCH: Given = {
+	flow: {
+		links: [{ from: "n0.0", to: "n1.0", value: 10 }],
+		nodes: [
+			{ key: "n0.0", label: "" },
+			{ key: "n1.0", label: "" },
+		],
+	},
+	env: { width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
+	look: { header: {}, measure: measure("Value", { currency: "USD" }), slot: 0, branches: true },
+};
+
+/**
+ * Five stages in a picture 240 by 240, two worse outcomes ending in middle stages too narrow
+ * for a name, and a better one at the end: the chart said it was too small to draw, for want
+ * of a name for red.
+ */
+const CRAMPED_OUTCOME: Given = {
+	flow: {
+		links: [
+			{ from: "visit", to: "trial", value: 1000 },
+			{ from: "visit", to: "bounce", value: 3000 },
+			{ from: "trial", to: "active", value: 600 },
+			{ from: "trial", to: "idle", value: 400 },
+			{ from: "active", to: "paid", value: 400 },
+			{ from: "active", to: "churned", value: 200 },
+			{ from: "paid", to: "renewed", value: 300 },
+		],
+		nodes: [
+			{ key: "bounce", label: "Bounced", tone: "bad" },
+			{ key: "churned", label: "Churned", tone: "bad" },
+			{ key: "renewed", label: "Renewed", tone: "good" },
+		],
+	},
+	env: { width: 240, height: 240, measure: tableMeasure, locale: "en-US" },
+	look: { header: {}, measure: measure("Accounts", { whole: true }), slot: 0, branches: false },
+};
+
+/** The same flow with no node's outcome. */
+const toneless = (flow: FlowData<Value>): FlowData<Value> => ({
+	links: flow.links,
+	nodes: (flow.nodes ?? []).map(({ tone: _tone, ...node }) => node),
+});
+
+/** A flow as the laws of every chart read it. */
+const drawnOf = (given: Given): Drawn => ({
+	env: given.env,
+	some: anyDrawn(given.flow),
+	draw: () => chart(given),
+	settled: () => chart({ ...given, flow: settledFlow(given.flow) }),
+});
+
 describe("a flow", () => {
 	sceneLaws(
-		flows.map(
-			(given): Drawn => ({
-				env: given.env,
-				some: anyDrawn(given.flow),
-				draw: () => chart(given),
-				settled: () => chart({ ...given, flow: settledFlow(given.flow) }),
-			}),
-		),
+		flows.map((given) => drawnOf(given)),
+		[UNNAMED_OUTCOME, UNNAMED_BRANCH, CRAMPED_OUTCOME].map((given) => drawnOf(given)),
 	);
 
 	it("draws every ribbon as thick as its value, and every node as tall as its throughput, on one scale", () => {
@@ -299,12 +364,26 @@ describe("a flow", () => {
 		);
 	});
 
-	it("names every colour it draws but its own on some bar that wears it, or is too small to draw", () => {
+	it("names every colour it draws but its own on some bar that wears it", () => {
 		fc.assert(
 			fc.property(flows, (given) => {
 				expect(unnamedPaints(chart(given), palette(given.look.slot))).toEqual([]);
 			}),
 			{ examples: [[BRANCHED_SMALL]] },
+		);
+	});
+
+	it("draws wherever the same flow in its own colour alone draws: a colour with no name gives way, never the picture", () => {
+		fc.assert(
+			fc.property(flows, (given) => {
+				const oneColour = chart({
+					...given,
+					flow: toneless(given.flow),
+					look: { ...given.look, branches: false },
+				});
+				expect(pastWords(chart(given)).length > 0).toBe(pastWords(oneColour).length > 0);
+			}),
+			{ examples: [[BRANCHED_SMALL], [UNNAMED_OUTCOME], [UNNAMED_BRANCH], [CRAMPED_OUTCOME]] },
 		);
 	});
 
