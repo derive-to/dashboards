@@ -56,6 +56,18 @@ function owedValue(given: Given, row: number, column: Owed): number | null {
 	return kept.length === 0 ? null : kept.reduce((sum, v) => sum + v, 0);
 }
 
+/**
+ * Whether a stack writes shares: a measure that adds up with a value above zero in some part
+ * drawn, Other's being its parts added up.
+ */
+export function sharesWritten(scene: Scene, given: Given): boolean {
+	if (given.measure.additive === false) return false;
+	const columns = owedColumns(scene, given);
+	return given.data.rows.some((_row, i) =>
+		columns.some((column) => (owedValue(given, i, column) ?? 0) > 0),
+	);
+}
+
 /** The rows drawn: each stop's key with the row given it names. Rows are keyed apart. */
 export function drawnRows(scene: Scene, given: Given) {
 	const rows = given.data.rows.map((row, i) => ({ key: keyOf(row), i }));

@@ -7,6 +7,7 @@ import {
 	groupedOff,
 	owedColumns,
 	rowsOwed,
+	sharesWritten,
 	shortShares,
 	stackedOff,
 } from "./stack-reads";
@@ -159,7 +160,7 @@ function firstFour(names: readonly string[]): string {
  * The sentence a summary owes of the values given that are missing, for a measure that adds up:
  * each by row and part, the rows in the order owed and each row's parts in the order given, the
  * first four by name and the rest counted, said to be left out of the shares when some value is
- * above zero. Nothing when none is missing.
+ * above zero in a part drawn (Other's being its parts added up, which may come to nothing). Nothing when none is missing.
  */
 export function missingOwed(given: Given): string | undefined {
 	const order = rowsOwed(chartOf(given), given);
@@ -174,9 +175,7 @@ export function missingOwed(given: Given): string | undefined {
 			),
 	);
 	if (missing.length === 0) return undefined;
-	const shared = given.data.rows.some((_r, i) =>
-		given.data.parts.some((_p, j) => (valueAt(given, i, j) ?? 0) > 0),
-	);
+	const shared = sharesWritten(chartOf(given), given);
 	const said = `${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}`;
 	// A sentence that already ends in a full stop (a part named ".") takes no second one.
 	return said.endsWith(".") ? said : `${said}.`;

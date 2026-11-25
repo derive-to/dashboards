@@ -66,6 +66,25 @@ const ENDS_IN_A_STOP = {
 	sort: undefined,
 } satisfies Given;
 
+/**
+ * A case a law once failed on: bars side by side, every part folded into Other, whose value above
+ * zero and value below zero add up to nothing, so no share is written and a missing value is
+ * plain "No value".
+ */
+const SIDE_BY_SIDE = {
+	...ENDS_IN_A_STOP,
+	data: {
+		rows: [{ label: "North" }],
+		parts: [
+			{ label: "New", key: "p0", other: true },
+			{ label: "Lost", key: "p1", other: true },
+			{ label: "Paused", key: "p2", other: true },
+		],
+		values: [[5, -5, null]],
+	},
+	arrange: "grouped",
+} satisfies Given;
+
 describe("a stack", () => {
 	sceneLaws(
 		stackCases.map(
@@ -188,7 +207,7 @@ describe("a stack", () => {
 					expect(chartOf(given).summary.includes("No value")).toBe(owed !== "");
 				},
 			),
-			{ examples: [[ENDS_IN_A_STOP]] },
+			{ examples: [[ENDS_IN_A_STOP], [SIDE_BY_SIDE]] },
 		);
 	});
 });
