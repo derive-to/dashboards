@@ -75,10 +75,11 @@ describe("a crowded swarm gives up", () => {
 		);
 	});
 
-	it("what the dashed lines are before what had no value, which a reader is told on the picture while it holds a word", () => {
+	it("what the dashed lines are, and the lines with them, before what had no value, which a reader is told on the picture while it holds a word", () => {
 		const scene = drawn({}, GAPPED, sized(340, 160));
-		expect(of(scene, "reference", "line")).toHaveLength(3);
+		expect(of(scene, "reference", "line")).toEqual([]);
 		expect(texts(scene, "more")).toEqual(["Each dot is 2 points · No value: 21 points"]);
+		expect(scene.summary).toMatch(/Medians: Support 62, Platform 52, Billing 42\./u);
 	});
 
 	it("nothing when there is room for the medians' names and every point's dot", () => {
@@ -96,7 +97,7 @@ describe("a crowded swarm gives up", () => {
 	});
 
 	it("the medians' names over handfuls when that keeps the handfuls smaller", () => {
-		const scene = swarmChart(THRONG, { measure: score }, sized(240, 100));
+		const scene = swarmChart(THRONG, { measure: score }, sized(220, 100));
 		expect(scene.summary).toMatch(/each dot stands for 10\./u);
 		expect(texts(scene, "reference")).toEqual([]);
 		expect(texts(scene, "more")).toEqual(["Each dot is 10 points"]);
@@ -155,7 +156,7 @@ describe("a crowded swarm draws", () => {
 		expect(of(scene, "name", "text").map((n) => n.text)).toEqual(["Sparse", "Dense"]);
 	});
 
-	it("each handful at its middle value, a last one that holds fewer as a ring", () => {
+	it("each handful at the middle of its values, a last one that holds fewer as a ring", () => {
 		const scene = drawn({}, CROWD.slice(1), sized(640, 120));
 		const dots = of(scene, "dot", "circle");
 		expect(dots.filter((d) => d.fill === "--dd-surface").map((d) => d.key)).toEqual(["k55…k99"]);
@@ -163,19 +164,24 @@ describe("a crowded swarm draws", () => {
 	});
 
 	it.each([
-		// The last of the points not in focus is a handful of one: itself, alone, and grey.
+		// Thirty points share each value, far apart across: with one standing alone, the rest of
+		// its value leave one over, a handful of one, itself, alone, and grey.
 		[
 			"the points in focus",
 			{ focus: ["s7"] },
 			[
-				["s899", "--dd-other"],
+				["s97", "--dd-other"],
 				["s7", "--dd-series-1"],
 			],
 		],
+		// Three ends a side, and the one left over at each end's value, a handful of one.
 		[
 			"the ends named",
 			{ label: "ends" as const },
-			["s0", "s120", "s150", "s869", "s89", "s899"].map((key) => [key, "--dd-series-1"]),
+			["s0", "s120", "s150", "s90", "s839", "s869", "s89", "s899"].map((key) => [
+				key,
+				"--dd-series-1",
+			]),
 		],
 	])("%s each as its own dot among handfuls, a ring", (_case, options, rings) => {
 		const scene = drawn(options, SPREAD, sized(400, 140));
@@ -184,7 +190,7 @@ describe("a crowded swarm draws", () => {
 	});
 
 	it("a handful, telling a pointer how many points it holds, the span of their values and its group", () => {
-		const scene = swarmChart(THRONG, { measure: score }, sized(200, 100));
+		const scene = swarmChart(THRONG, { measure: score }, sized(200, 90));
 		expect(scene.summary).toMatch(/each dot stands for 20\./u);
 		expect(stopsOf(scene)[0]).toMatchObject({
 			key: "a0…a19",

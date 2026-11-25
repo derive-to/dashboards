@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+	type Box,
 	barChart,
+	flowChart,
 	type HoverStop,
 	heldNodes,
+	INK,
 	lineChart,
 	litNodes,
 	measure,
+	partsChart,
 	type SceneNode,
 	SURFACE,
 	scatterChart,
+	treemapChart,
 } from "../src/index";
 import { env, first, of, stopsOf, table, usd } from "./helpers";
 
@@ -16,6 +21,28 @@ import { env, first, of, stopsOf, table, usd } from "./helpers";
 // value along a line, and a value drawn as a dot of its own.
 
 const seats = measure("Seats", { whole: true });
+
+/** A box a stop is sure to carry; a test that finds none fails here. */
+function sure(box: Box | undefined): Box {
+	if (box === undefined) throw new Error("The stop carries no such box.");
+	return box;
+}
+
+/** A node's stroke: none for a text. */
+const strokeOf = (node: SceneNode) => ("stroke" in node ? node.stroke : undefined);
+
+/** Whether a lit node is no box, or one that reaches past the mark its stop stands for. */
+function past(node: SceneNode, stop: HoverStop): boolean {
+	const mark = stop.mark;
+	if (node.kind !== "rect" || mark === undefined) return true;
+	const ends = { right: node.x + node.width, bottom: node.y + node.height };
+	return (
+		node.x < mark.x ||
+		node.y < mark.y ||
+		ends.right > mark.x + mark.width ||
+		ends.bottom > mark.y + mark.height
+	);
+}
 
 /** The circles among some nodes. */
 const circles = (nodes: readonly SceneNode[]) =>
@@ -33,6 +60,92 @@ describe("a lit stop", () => {
 		expect(lit.map((node) => [node.kind, node.part])).toEqual([
 			["line", "guide"],
 			["circle", "dot"],
+		]);
+	});
+
+	it.each([
+		[
+			"a treemap's cell",
+			() =>
+				treemapChart(
+					[
+						{ label: "A", value: 30 },
+						{ label: "B", value: 20 },
+						{ label: "C", value: 10 },
+					],
+					{ measure: seats },
+					env,
+				),
+		],
+		[
+			"a parts chart's segment",
+			() =>
+				partsChart(
+					[
+						{ label: "A", value: 60 },
+						{ label: "B", value: 40 },
+					],
+					{ measure: seats },
+					env,
+				),
+		],
+	])(
+		"is a ring of ink just inside the edge of %s, the surface inside it, every stop",
+		(_case, draw) => {
+			const scene = draw();
+			const own = stopsOf(scene).filter((stop) => stop.mark !== undefined);
+			expect(own.length).toBeGreaterThan(0);
+			expect(
+				own.map((stop) => litNodes(scene, stop).map((node) => [node.kind, strokeOf(node)])),
+			).toEqual(
+				own.map(() => [
+					["rect", INK],
+					["rect", SURFACE],
+				]),
+			);
+			expect(
+				own.flatMap((stop) => litNodes(scene, stop).filter((node) => past(node, stop))),
+			).toEqual([]);
+		},
+	);
+
+	it("is a ring of ink just outside a flow's node, too thin to ring inside and keep its colour, round its bar and not its label", () => {
+		const scene = flowChart({ links: [{ from: "a", to: "b", value: 3 }] }, { measure: seats }, env);
+		const node = first(stopsOf(scene));
+		const mark = sure(node.mark);
+		expect(litNodes(scene, node)).toMatchObject([
+			{ kind: "rect", stroke: INK, x: mark.x - 1, width: mark.width + 2 },
+		]);
+	});
+
+	it("is a ring of ink just outside a segment too thin to ring inside, though its band is wider to be found", () => {
+		const rows = [
+			{ label: "A", value: 1000 },
+			{ label: "B", value: 1 },
+		];
+		const scene = partsChart(rows, { measure: seats }, env);
+		const thin = first(stopsOf(scene).filter((stop) => stop.key === "B"));
+		const mark = sure(thin.mark);
+		expect(mark.width).toBeLessThan(sure(thin.band).width);
+		expect(litNodes(scene, thin)).toMatchObject([
+			{
+				kind: "rect",
+				stroke: INK,
+				strokeWidth: 2,
+				x: mark.x - 1,
+				y: mark.y - 1,
+				width: mark.width + 2,
+				height: mark.height + 2,
+			},
+		]);
+	});
+
+	it("is a ring of ink along a flow's ribbon, on a wider one of the surface", () => {
+		const scene = flowChart({ links: [{ from: "a", to: "b", value: 3 }] }, { measure: seats }, env);
+		const ribbon = first(stopsOf(scene).filter((stop) => stop.outline !== undefined));
+		expect(litNodes(scene, ribbon)).toMatchObject([
+			{ kind: "path", stroke: SURFACE, strokeWidth: 6 },
+			{ kind: "path", stroke: INK, strokeWidth: 2 },
 		]);
 	});
 

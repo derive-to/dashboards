@@ -144,6 +144,28 @@ describe("a stack", () => {
 		]);
 	});
 
+	it.each([
+		["stacked", {}],
+		["side by side", { arrange: "grouped" as const }],
+		["as shares", { arrange: "share" as const }],
+	])(
+		"%s, names a value of zero under the rows and in the summary, as it draws no segment, and keeps its row's total and shares",
+		(_case, options) => {
+			const data = {
+				...OUTCOMES,
+				values: [
+					[412, 0, 590],
+					[655, 120, 402],
+					[388, 71, 6],
+				],
+			};
+			const scene = chart(data, options, sized(640, 260));
+			expect(texts(scene, "more")).toEqual([`Zero: ${apart("Starter · Paused")}`]);
+			expect(scene.summary).toContain("Zero: Starter · Paused.");
+			expect(stopsOf(scene)[0]?.items.map((item) => item.aside)).toEqual(["41%", "0%", "59%"]);
+		},
+	);
+
 	it("as shares, says under the rows that a value missing is not in its row's shares, and so does a pointer", () => {
 		const data = {
 			rows: [{ label: "Starter" }, { label: "Growth" }],
@@ -204,9 +226,10 @@ describe("a stack", () => {
 		);
 		expect(scene.summary).toBe(
 			"Grouped bars of Churn, 3 rows by 3 parts. Its values do not add up, so the parts stand side by side. " +
-				"Highest: Starter · Kept, 6.0%.",
+				"Highest: Starter · Kept, 6.0%. Zero: Scale · Left.",
 		);
 		expect(totals(scene)).toEqual([]);
+		expect(texts(scene, "more")).toEqual([`Zero: ${apart("Scale · Left")}`]);
 	});
 
 	it("leaves out the parts past the palette of a measure that does not add up, and names them on screen and in its table", () => {
@@ -303,6 +326,10 @@ describe("a stack", () => {
 		{ field: "stack", data: [] },
 		{ field: "parts", data: { rows: [], parts: {}, values: [] } },
 		{ field: "parts[0].label", data: { rows: [], parts: [{}], values: [] } },
+		...[1.5, -1, 6, "1"].map((slot) => ({
+			field: "parts[0].slot: Expected a whole number from 0 to 5",
+			data: { rows: [], parts: [{ label: "A", slot }], values: [] },
+		})),
 		{
 			field: "parts[1].key",
 			data: { rows: [], parts: [{ label: "A" }, { label: "A" }], values: [] },

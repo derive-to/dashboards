@@ -22,6 +22,7 @@ import {
 	sharesWrong,
 	stackedWrong,
 	totalsWrong,
+	zeroOwed,
 } from "./stack-checks";
 import { outOfOrder, paintedOf, unaccounted } from "./stack-reads";
 
@@ -197,7 +198,7 @@ describe("a stack", () => {
 		);
 	});
 
-	it("names in its summary every value given that is missing, by row and part, the first few by name and the rest counted", () => {
+	it("names in its summary every value given that is missing, and every one of zero, by row and part, the first few by name and the rest counted", () => {
 		fc.assert(
 			fc.property(
 				stackCases.filter((given) => given.measure.additive !== false),
@@ -205,6 +206,9 @@ describe("a stack", () => {
 					const owed = missingOwed(given) ?? "";
 					expect(chartOf(given).summary.includes(owed)).toBe(true);
 					expect(chartOf(given).summary.includes("No value")).toBe(owed !== "");
+					const zero = zeroOwed(given) ?? "";
+					expect(chartOf(given).summary.includes(zero)).toBe(true);
+					expect(/Zero: /u.test(chartOf(given).summary)).toBe(zero !== "");
 				},
 			),
 			{ examples: [[ENDS_IN_A_STOP], [SIDE_BY_SIDE]] },

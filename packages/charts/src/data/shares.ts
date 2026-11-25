@@ -28,6 +28,19 @@ function unitsOf(one: Reading): { units: bigint; places: number } | undefined {
 const unitsAt = (one: { units: bigint; places: number }, places: number) =>
 	one.units * 10n ** BigInt(places - one.places);
 
+/** The largest share under the whole a number holds: what a part under it nearest the whole is. */
+const UNDER_WHOLE = 1 - Number.EPSILON / 2;
+
+/**
+ * A part's share of a whole, from both as whole units: the number nearest it, rounded once; and
+ * a part under the whole that rounds to it stays under it, so it is never written as the whole
+ * beside a part that is not nothing (1 beside 1e-21).
+ */
+function shareIn(part: bigint, whole: bigint): number {
+	const share = nearest(part, whole);
+	return share === 1 && part < whole ? UNDER_WHOLE : share;
+}
+
 /**
  * Each part's share of a whole, from the digits each is read by, added and divided exactly. A
  * part that is one of the whole's values is read once, with the whole.
@@ -43,17 +56,19 @@ function exactShares(whole: readonly Reading[]): (part: Reading) => number {
 	const own = new Map(whole.map((one, i) => [one, scaled[i]]));
 	return (part) => {
 		const given = own.get(part);
-		if (given !== undefined) return nearest(given, sum);
+		if (given !== undefined) return shareIn(given, sum);
 		const other = unitsOf(part);
 		if (other === undefined) return Number.NaN;
 		const finest = Math.max(other.places, scale);
-		return nearest(unitsAt(other, finest), sum * 10n ** BigInt(finest - scale));
+		return shareIn(unitsAt(other, finest), sum * 10n ** BigInt(finest - scale));
 	};
 }
 
 /**
  * Each part's share of a whole of counts whose sum a float holds exactly: divided as floats,
- * so rounded once; a part that is not a count, exactly. None when the whole is not such.
+ * so rounded once, and never to the whole for a part under it (a count under a whole a float
+ * holds is at least one under it, far more than the step under one); a part that is not a
+ * count, exactly. None when the whole is not such.
  */
 function countShares(whole: readonly Reading[]): ((part: Reading) => number) | undefined {
 	if (!whole.every((one) => isCount(one))) return undefined;
@@ -76,7 +91,8 @@ function countShares(whole: readonly Reading[]): ((part: Reading) => number) | u
  * what a number holds still share it truly. There is no whole, and so no share, when the values
  * add up to nothing, or when one is below zero or not a finite number: a whole with a negative
  * part has no parts to speak of. A share above zero too small for a number stays above zero, so
- * it is never written as none. Every chart that says a share of a whole takes it from here; a
+ * it is never written as none; and a share under the whole stays under it, so it is written as
+ * the whole only when no other part is above zero. Every chart that says a share of a whole takes it from here; a
  * part that is several values (Other) is read as their sum (`readingOf`).
  */
 export function shareOf(whole: readonly Reading[]): Share {

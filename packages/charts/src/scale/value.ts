@@ -165,6 +165,53 @@ function ownEnds(low: number, high: number, count: number): ValueAxis {
 	return { min: low, max: high, ticks: [low, high] };
 }
 
+/**
+ * An axis that runs from its values' lowest to their highest (from zero, or to it, when the
+ * rule keeps it), never further, with the round numbers inside it named: for dots placed along
+ * it, whose spread is the picture, so no stretch of it past them is left empty. Its numbers are
+ * the finest round step that fits the room, every other one of a finer step where that alone
+ * fits; for a measure counted in several units, in the largest whose steps are whole, and for
+ * counts, whole. A span with no round number twice in it names its own ends.
+ */
+export function spanAxis(values: readonly number[], rule: AxisRule): ValueAxis {
+	const [low, high] = spanOf(values, rule.zero);
+	if (!Number.isFinite(high - low)) return { min: low, max: high, ticks: [low, 0, high] };
+	const unit = rule.reads?.units?.find(
+		(size) => tickStep(low / size, high / size, rule.count) >= 1,
+	);
+	const whole = unit !== undefined || rule.reads?.whole === true;
+	const size = unit ?? 1;
+	const ticks = insideTicks(low / size, high / size, { count: rule.count, whole });
+	return {
+		min: low,
+		max: high,
+		ticks: ticks === undefined ? [low, high] : ticks.map((tick) => tick * size),
+		...(unit === undefined ? {} : { unit }),
+	};
+}
+
+/**
+ * The round numbers inside a span that fit the room, the finest step first: every step's own,
+ * then every other one of each. Counts step in whole numbers. None when no step puts two in it.
+ */
+function insideTicks(
+	low: number,
+	high: number,
+	at: { count: number; whole: boolean },
+): readonly number[] | undefined {
+	const asks = Array.from({ length: at.count + SPARE }, (_v, i) => at.count + SPARE - i);
+	const tried = [
+		...asks.map((ask) => stepped(low, high, ask)),
+		...asks.map((ask) => everyOther(stepped(low, high, ask))),
+	];
+	return tried.find(
+		(ticks) =>
+			ticks.length >= 2 &&
+			ticks.length <= at.count + 1 &&
+			(!at.whole || ticks.every((tick) => Number.isInteger(tick))),
+	);
+}
+
 /** Round ticks twice as far apart: those on a whole number of the wider step, zero among them. */
 function everyOther(ticks: readonly number[]): readonly number[] {
 	const [a, b] = ticks;

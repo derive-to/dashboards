@@ -19,14 +19,16 @@ import type {
 
 // A scene as SVG text. It needs no DOM, so the same picture is made on a server (an email, a
 // file, a page before its script runs) as in a browser. With a theme, every token is written as
-// its colour and the picture stands alone; without, tokens are CSS variables the page resolves.
+// its colour and the picture stands alone, on the theme's surface, painted behind it, so its
+// words read on whatever page it lands on (a dark theme's near-white words on a white email);
+// without, tokens are CSS variables the page resolves, and the page's own surface shows through.
 
 export type SvgOptions = {
 	/** Keep mark identities as data-key attributes. Defaults to true. */
 	markKeys?: boolean;
 	/** A prefix for the ids the picture defines; unique on its page. */
 	id?: string;
-	/** A colour for each token, for a picture with no stylesheet. */
+	/** A colour for each token, for a picture with no stylesheet: the theme's surface is painted behind it. */
 	theme?: Readonly<Record<string, string>>;
 	/** The font family: the page's `--dd-font` by default, and the system's font in a picture given a `theme`. */
 	font?: string;
@@ -101,8 +103,14 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
 		"font-family": options.font ?? (options.theme === undefined ? PAGE_FONT : OWN_FONT),
 		style: "font-variant-numeric: tabular-nums",
 	});
-	return `<svg${root}>${renderNodes(scene.nodes, options)}</svg>`;
+	return `<svg${root}>${surfaceOf(scene, options.theme)}${renderNodes(scene.nodes, options)}</svg>`;
 }
+
+/** The theme's surface behind a picture that stands alone; nothing behind one the page styles. */
+const surfaceOf = (scene: Scene, theme: SvgOptions["theme"]) =>
+	theme === undefined
+		? ""
+		: `<rect${attrs({ width: scene.width, height: scene.height, fill: paintCss(SURFACE, theme) })}/>`;
 
 const shared = (node: SceneNode, context: Context): Attrs => ({
 	opacity: node.opacity,

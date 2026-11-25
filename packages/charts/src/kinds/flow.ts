@@ -43,7 +43,7 @@ export type FlowData<V extends ValueIn = ValueIn> = Given<V>;
 
 export type FlowOptions = Header & {
 	measure: Measure;
-	/** The palette place of the chart's own colour: every node's, but for what one brings. */
+	/** The palette place of the chart's own colour, a whole number from 0 to 5: every node's, but for what one brings. */
 	slot?: number;
 	/**
 	 * The second stage's nodes each in their own palette colour, top to bottom, and every node
@@ -74,14 +74,20 @@ const READ: KeptGiven<FlowData, { data: Cleaned; graph: Graph }> = new WeakMap()
 
 /** A flow as read: its nodes' keys checked, its links cleaned, and its graph. */
 function readOf(given: FlowData): { data: Cleaned; graph: Graph } {
-	refuseTwins(given.nodes ?? [], byKey("nodes", "node"));
+	// A node listed with no name is named by its key, and twins are found by key alone.
+	const nodes = (given.nodes ?? []).map((node) => ({ ...node, label: node.label ?? node.key }));
+	refuseTwins(nodes, byKey("nodes", "node"));
 	const data = cleaned(given.links);
-	return { data, graph: graphOf(data, given.nodes) };
+	return { data, graph: graphOf(data, nodes) };
 }
 
 /** A flow of a quantity through stages, drawn as bars joined by ribbons. */
 export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scene {
-	checkInput({ what: "flow", data: given }, options, env, { known: KEYS, needs: ["measure"] });
+	checkInput({ what: "flow", data: given }, options, env, {
+		known: KEYS,
+		needs: ["measure"],
+		slot: true,
+	});
 	const { measure } = options;
 	const { data, graph } = onceGiven(READ, given, [], () => readOf(given));
 	const percent = percentText(env.locale);

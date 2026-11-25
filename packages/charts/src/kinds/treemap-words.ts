@@ -93,7 +93,7 @@ function heldItems(cell: Cell, at: TreemapAt): Omit<HoverItem, "color" | "x" | "
 
 /**
  * What a pointer finds on a cell: its name, its value and its share of the whole; on Other, the
- * parts it holds too. The cell is its band, lit whole.
+ * parts it holds too. The cell is its band, and the mark a ring lights.
  */
 export function stopOf(cell: Cell, at: TreemapAt): HoverStop {
 	const { box } = cell;
@@ -109,6 +109,7 @@ export function stopOf(cell: Cell, at: TreemapAt): HoverStop {
 		...centre,
 		title: cell.label,
 		band: box,
+		mark: box,
 		items: items.map((item) => ({ ...item, color, ...centre })),
 	};
 }

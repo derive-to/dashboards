@@ -1,6 +1,13 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { measure, nearestStop, type Scene, swarmChart } from "../src/index";
+import {
+	type Env,
+	measure,
+	nearestStop,
+	type Scene,
+	type SwarmPoint,
+	swarmChart,
+} from "../src/index";
 import { roomyEnvs } from "./arbitraries";
 import { of } from "./scene";
 
@@ -57,15 +64,18 @@ function dotsMissed(scene: Scene, places: readonly { out: number; turn: number }
 	);
 }
 
+/** A swarm of the points, sized by their sizes, or with none: sizes with no measure to draw them by are refused. */
+function swarmOf(points: readonly SwarmPoint[], at: { sized: boolean; env: Env }): Scene {
+	if (at.sized) return swarmChart(points, { measure: score, size: score }, at.env);
+	const unsized = points.map(({ size: _size, ...rest }) => rest);
+	return swarmChart(unsized, { measure: score }, at.env);
+}
+
 describe("a pointer on a dot", () => {
 	it("finds the swarm's dot it is on, sized or not", () => {
 		fc.assert(
 			fc.property(swarmed, roomyEnvs, fc.boolean(), onDot, (points, env, sized, places) => {
-				const scene = swarmChart(
-					points,
-					{ measure: score, ...(sized ? { size: score } : {}) },
-					env,
-				);
+				const scene = swarmOf(points, { sized, env });
 				expect(dotsMissed(scene, places)).toEqual([]);
 			}),
 		);

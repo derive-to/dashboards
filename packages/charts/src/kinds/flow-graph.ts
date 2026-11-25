@@ -52,7 +52,8 @@ export type Graph = {
 	stages: number;
 	whole: Amount;
 	unseen: readonly Unseen[];
-	unlinked: readonly FlowNode[];
+	/** The nodes the host lists that no link has, each with its name: the host's, else its key. */
+	unlinked: readonly (FlowNode & { label: string })[];
 	nameOf: (key: string) => string;
 };
 
@@ -173,6 +174,6 @@ export function graphOf(data: Cleaned, named: readonly FlowNode[] = []): Graph {
 	const linked = new Set([...keys, ...data.unseen.flatMap((one) => [one.from, one.to])]);
 	const unlinked = [...listed.values()]
 		.filter(({ node }) => !linked.has(node.key))
-		.map(({ node }) => node);
+		.map(({ node }) => ({ ...node, label: node.label ?? node.key }));
 	return { nodes, paths, stages, whole, unseen: data.unseen, unlinked, nameOf };
 }

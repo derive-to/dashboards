@@ -12,12 +12,12 @@ import {
 	stackChart,
 } from "../src/index";
 import {
-	anySlots,
 	colors,
 	envs,
 	headers,
 	measures,
 	names,
+	placeSlots,
 	rowsOf,
 	settled,
 	twinless,
@@ -43,7 +43,7 @@ export type Given = {
 const part = fc.record({
 	label: names,
 	other: fc.option(fc.constant(true), { nil: undefined, freq: 8 }),
-	slot: fc.option(anySlots, { nil: undefined, freq: 3 }),
+	slot: fc.option(placeSlots, { nil: undefined, freq: 3 }),
 	color: colors,
 });
 

@@ -115,10 +115,14 @@ const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyPro
  * dashboard goes on; it tries again when its answer, its widget or the renderers change.
  */
 function TileBody(props: BodyProps) {
-	const { renderers, onError } = useDashboards();
+	const { renderers, onError, messages } = useDashboards();
 	return (
 		<div className="dd-tile-body">
-			<TileBoundary of={[props.result, props.widget, renderers]} told={onError}>
+			<TileBoundary
+				of={[props.result, props.widget, renderers]}
+				said={messages.tileFailed}
+				told={onError}
+			>
 				<Body {...props} />
 			</TileBoundary>
 		</div>

@@ -59,7 +59,7 @@ describe("the builder's preview", () => {
 		expect(zones.at(-1)).toBe("America/New_York");
 	});
 
-	it("says why in its error state when its renderer throws, and the builder goes on", async () => {
+	it("says it could not be drawn in its error state when its renderer throws, and the builder goes on", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const Throws = () => {
 			throw new Error("Expected two fields to group by.");
@@ -73,7 +73,8 @@ describe("the builder's preview", () => {
 		await screen.findByText("Hours logged");
 		fireEvent.change(search, { target: { value: "hou" } });
 		fireEvent.keyDown(search, { key: "Enter" });
-		const said = await screen.findByText("Expected two fields to group by.");
+		const said = await screen.findByText("This tile could not be drawn.");
+		expect(screen.queryByText("Expected two fields to group by.")).toBeNull();
 		expect(said.className).toBe("dd-tile-state dd-tile-error");
 		expect(said.closest(".dd-builder-preview")).not.toBeNull();
 		expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();

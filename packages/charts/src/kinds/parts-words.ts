@@ -57,7 +57,8 @@ export function unseenRows(whole: Whole, says: Says): UnseenRow[] {
 
 /**
  * What a pointer finds on a segment: the part's name, its value, and its share; for Other, what
- * it holds. It is found in its band: the segment, or a band wide enough to find around a thin one.
+ * it holds. It is found in its band: the segment, or a band wide enough to find around a thin one;
+ * the segment itself is what lights.
  */
 export function stopOf(segment: Segment, at: PartsAt): HoverStop {
 	const { slice } = segment;
@@ -73,6 +74,7 @@ export function stopOf(segment: Segment, at: PartsAt): HoverStop {
 		y,
 		title: slice.label,
 		band: bandOf(segment, plot),
+		mark: bounds,
 		items: [
 			{
 				...item,

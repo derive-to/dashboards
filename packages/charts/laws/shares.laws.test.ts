@@ -220,7 +220,68 @@ const unlike = (
 		.filter((one) => hand.has(one.key) && hand.get(one.key) !== one.share)
 		.map((one) => `${kind} ${one.key}: ${String(one.share)}, by hand ${String(hand.get(one.key))}`);
 
+/**
+ * Values for some parts as numbers, some far under the rest: the least a float holds, a part
+ * under 2^-53 of the whole, a whole past 2^53 beside a part of one, and any size between.
+ */
+const farApart = fc.array(
+	fc.oneof(
+		fc.constantFrom(0, 5e-324, 1e-21, 1e-17, 1, 1e17),
+		fc.double({ min: 0, max: 1e300, noNaN: true }),
+	),
+	{ minLength: 2, maxLength: 5 },
+);
+
+/**
+ * Every share a chart writes as the whole ("100%") for a part that has another part beside it
+ * above zero: the parts chart, the treemap, a stack of one row and a flow from one start.
+ */
+function wholeBesideMore(values: readonly number[], env: Env): string[] {
+	const rows = values.map((value, i) => ({ key: `k${String(i)}`, label: `P${String(i)}`, value }));
+	// A part's own key, beside another part above zero: a flow's start is the whole itself.
+	const more = (key: string) =>
+		rows.some((row) => row.key === key) && rows.some((row) => row.key !== key && row.value > 0);
+	const parts = rows.map(({ key, label }) => ({ key, label }));
+	const stack = stackChart(
+		{ rows: [{ key: "row", label: "Row" }], parts, values: [values] },
+		{ measure: visits },
+		env,
+	);
+	const written = {
+		parts: ownStops(partsChart(rows, { measure: visits }, env)),
+		treemap: ownStops(treemapChart(rows, { measure: visits }, env)),
+		flow: ownStops(
+			flowChart(
+				{ links: rows.map((row) => ({ from: "start", to: row.key, value: row.value })) },
+				{ measure: visits },
+				env,
+			),
+		),
+		stack: [...stackItems(stack, "below zero, not drawn"), ...stackSaid(stack)],
+	};
+	return Object.entries(written).flatMap(([kind, shares]) =>
+		shares
+			.filter((one) => one.share === "100%" && more(one.key))
+			.map((one) => `${kind} ${one.key}: 100% beside ${JSON.stringify(values)}`),
+	);
+}
+
 describe("a share of a whole", () => {
+	it("is written as the whole only when no other part is above zero, however far under the rest the others are", () => {
+		fc.assert(
+			fc.property(farApart, roomyEnvs, (values, env) => {
+				expect(wholeBesideMore(values, env)).toEqual([]);
+			}),
+			{
+				examples: [
+					// One beside 1e-21: the large part's share rounds to 1 as a number.
+					[[1, 1e-21], { width: 640, height: 320, measure: tableMeasure, locale: "en-US" }],
+					[[1e17, 1], { width: 640, height: 320, measure: tableMeasure, locale: "en-US" }],
+				],
+			},
+		);
+	});
+
 	it("is never written unqualified where a part of the whole has no value or is below zero: it is of the parts with one, or above zero", () => {
 		fc.assert(
 			fc.property(

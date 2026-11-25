@@ -1,11 +1,11 @@
 import * as fc from "fast-check";
 import type { Env, FlowData, FlowNode, Value } from "../src/index";
 import {
-	anySlots,
 	envs,
 	headers,
 	measures,
 	names,
+	placeSlots,
 	roomyEnvs,
 	settled,
 	values,
@@ -168,7 +168,7 @@ export const anyDrawn = (flow: FlowData<Value>) =>
 export const looks = fc.record({
 	header: headers,
 	measure: measures.filter((measure) => measure.additive !== false),
-	slot: anySlots,
+	slot: placeSlots,
 	branches: fc.boolean(),
 });
 

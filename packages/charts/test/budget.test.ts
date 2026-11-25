@@ -106,6 +106,10 @@ const numbers = (count: number, seed: number): number[] =>
  * Accounts' health scores, whole numbers out of 100, most of them high and a tail low, in four
  * plans, each with an MRR to size it by: rows that pile densely, many dots on one place.
  */
+/** Scores with no sizes: a swarm drawn with no size measure is given none, as sizes with none to draw them by are refused. */
+const unsized = (points: ReturnType<typeof scores>) =>
+	points.map(({ size: _size, ...rest }) => rest);
+
 function scores(count: number) {
 	const next = stream(13);
 	return Array.from({ length: count }, (_v, i) => ({
@@ -287,7 +291,7 @@ const CASES: [name: string, at: (n: number) => () => Scene, n: number][] = [
 	],
 	[
 		"swarm, whole-number scores",
-		(n) => ready(counted(scores(n)), (p) => swarmChart(p, { measure: visits }, env)),
+		(n) => ready(counted(unsized(scores(n))), (p) => swarmChart(p, { measure: visits }, env)),
 		2000,
 	],
 	[
@@ -392,7 +396,7 @@ const RESIZED: [name: string, make: () => { data: unknown; draw: (width: number)
 	[
 		"swarm",
 		atWidths(
-			() => counted(scores(2400)),
+			() => counted(unsized(scores(2400))),
 			(p, at) => swarmChart(p, { measure: visits }, at),
 		),
 	],
@@ -430,7 +434,7 @@ const KEPT: [name: string, make: () => { draw: (width: number) => Scene }, count
 	[
 		"swarm",
 		atWidths(
-			() => scores(2400),
+			() => unsized(scores(2400)),
 			(p, at) => swarmChart(p, { measure: visits }, at),
 		),
 		2400,

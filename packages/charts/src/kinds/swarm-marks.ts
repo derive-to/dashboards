@@ -133,33 +133,47 @@ export function rowNames(at: SwarmAt): SceneNode[] {
 /** What the line under the axis tells: points with no value, how many a dot stands for, and whether the medians' lines go unnamed. */
 export type Foot = { missing: number; count: number; fewer: boolean; dashed: boolean };
 
+/** A way the line under the axis may say its words, and whether it says what the dashed lines are. */
+type Said = { words: string[]; dashed: boolean };
+
 /**
  * What the line under the axis says at the left, longest first: each a way to say it, the next
  * shorter. When the medians' lines are drawn and not named, it says what they are first. As
- * room runs out it gives up, in turn, that a ring holds fewer, what the dashed lines are (the
- * summary names each median), and what had no value; never how many points a dot stands for,
- * without which no dot is read right. What had no value outlasts the dashed lines' words: a
- * line unexplained misleads no one, while points left out unsaid read as drawn.
+ * room runs out it gives up, in turn, that a ring holds fewer, what the dashed lines are (and
+ * then the lines go too: the summary names each median), and what had no value; never how many
+ * points a dot stands for, without which no dot is read right. What had no value outlasts the
+ * dashed lines' words: a line not drawn misleads no one, while points left out unsaid read as
+ * drawn.
  */
-function footSaid(counts: Foot, at: Pick<SwarmAt, "words" | "unit">) {
+function footSaid(counts: Foot, at: Pick<SwarmAt, "words" | "unit">): Said[] {
 	const words = at.words.swarm;
 	const missing = counts.missing > 0 ? [words.noValue(counts.missing)] : [];
-	const dashed = (way: readonly string[]) => (counts.dashed ? [[words.dashed, ...way]] : []);
-	if (counts.count <= 1) return [...dashed(missing), missing];
+	const dashed = (way: readonly string[]): Said[] =>
+		counts.dashed ? [{ words: [words.dashed, ...way], dashed: true }] : [];
+	const plain = (way: string[]): Said => ({ words: way, dashed: false });
+	if (counts.count <= 1) return [...dashed(missing), plain(missing)];
 	const each = words.perDot(counts.count, at.unit);
 	const kept = [each, ...missing];
 	const full = counts.fewer ? [`${each} · ${words.fewer}`, ...missing] : kept;
-	return [...dashed(full), ...dashed(kept), full, kept, [each]];
+	return [...dashed(full), ...dashed(kept), plain(full), plain(kept), plain([each])];
 }
+
+/** The line under the axis as drawn: its pieces left to right, and whether it says what the dashed lines are. */
+export type FootWay = { pieces: Piece[]; dashed: boolean };
 
 /**
  * The ways the line under the axis may say its words, longest first. With a key to the dots'
  * sizes, each way says the key first, its marks where they fit, else in words (`keyWays`).
  */
-function footWays(counts: Foot, at: SwarmAt, key: SizeKey | undefined): Piece[][] {
-	const ways = footSaid(counts, at).map((said) => said.join(" · "));
-	if (key === undefined) return ways.map((words) => [{ words }]);
-	return ways.flatMap((way) => keyWays(key, at.words).map((pieces) => withWay(pieces, way)));
+function footWays(counts: Foot, at: SwarmAt, key: SizeKey | undefined): FootWay[] {
+	return footSaid(counts, at).flatMap((said) => {
+		const way = said.words.join(" · ");
+		if (key === undefined) return [{ pieces: [{ words: way }], dashed: said.dashed }];
+		return keyWays(key, at.words).map((pieces) => ({
+			pieces: withWay(pieces, way),
+			dashed: said.dashed,
+		}));
+	});
 }
 
 /** A key's pieces with the line's other words after its last words. */
@@ -169,21 +183,36 @@ function withWay(pieces: readonly Piece[], way: string): Piece[] {
 	return [...pieces.slice(0, -1), { words: `${last.words} · ${way}` }];
 }
 
-/**
- * The line under the axis's numbers: the key to the dots' sizes when they are sized, what each
- * dot stands for and what was not drawn (points with no value) at the left, the longest way that
- * fits whole, else the shortest cut to the room the measure's name leaves; the name at the right.
- */
-export function footNodes(counts: Foot, at: SwarmAt, key?: SizeKey): SceneNode[] {
+/** Where the line under the axis ends, the measure's name at its right as it fits, and the room left for its words. */
+function footRoom(at: SwarmAt) {
 	const { layout, env } = at;
 	const right = layout.plot.x + layout.plot.width;
 	const name = fitted(at.measure.label, right, TEXT.tick, env.measure);
-	const room = right - env.measure(name.text, TEXT.tick) - SPACE.ticks;
+	return { right, name, room: right - env.measure(name.text, TEXT.tick) - SPACE.ticks };
+}
+
+/**
+ * What the line under the axis's numbers says: the key to the dots' sizes when they are sized,
+ * what the dashed lines are, what each dot stands for and what was not drawn (points with no
+ * value), the longest way that fits whole, else the shortest, cut to the room the measure's
+ * name leaves. Chosen before the medians' lines are drawn: a line it has no room to say is not.
+ */
+export function footChosen(counts: Foot, at: SwarmAt, key?: SizeKey): FootWay {
+	const { room } = footRoom(at);
 	const ways = footWays(counts, at, key);
-	const said = ways.find((way) => lineWidth(way, env) <= room) ?? ways.at(-1) ?? [];
-	const empty = said.every((piece) => "words" in piece && piece.words === "");
+	return (
+		ways.find((way) => lineWidth(way.pieces, at.env) <= room) ??
+		ways.at(-1) ?? { pieces: [], dashed: false }
+	);
+}
+
+/** The line under the axis's numbers: its words as chosen (`footChosen`) at the left, the measure's name at the right. */
+export function footNodes(said: FootWay, at: SwarmAt): SceneNode[] {
+	const { layout, env } = at;
+	const { right, name, room } = footRoom(at);
+	const empty = said.pieces.every((piece) => "words" in piece && piece.words === "");
 	const left =
-		empty || room < SPACE.ticks ? [] : lineNodes(said, { x: 0, y: layout.footY, room, env });
+		empty || room < SPACE.ticks ? [] : lineNodes(said.pieces, { x: 0, y: layout.footY, room, env });
 	return [
 		...left,
 		{

@@ -36,12 +36,12 @@ export function scaleNodes(at: StackAt): SceneNode[] {
 
 /**
  * The line under the chart that names the values of the rows drawn that have no mark, by why, as
- * every chart names what it does not draw (`unseenLine`): missing, or below zero in a stack; and
+ * every chart names what it does not draw (`unseenLine`): missing, below zero in a stack, or zero; and
  * the parts a measure that does not add up leaves out past the palette ("Not shown"). Where the
  * bars are shares, each value is said to be left out of its row's shares too.
  */
 export function noteNodes(at: StackAt, past: readonly StackPart[]): SceneNode[] {
-	const unseen = at.layout.kept.flatMap(({ row }) => row.unseen);
+	const unseen = at.layout.kept.flatMap(({ row }) => [...row.unseen, ...row.zero]);
 	const left = past.map((part) => ({ key: keyOf(part), label: part.label, why: "past" as const }));
 	return unseenLine([...unseen, ...left], {
 		y: at.layout.noteY,

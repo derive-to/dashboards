@@ -1,16 +1,13 @@
 import { betterWay } from "./data/format";
 import type { Measure, Toned } from "./data/types";
-import { BAD, GOOD, INK, MUTED, OTHER } from "./scene/paint";
+import { BAD, GOOD, INK, MUTED, OTHER, PALETTE } from "./scene/paint";
 import type { Corners, Paint } from "./scene/types";
 
 // The look every kind shares: the palette, the sizes and weights of text, and the few numbers a
 // bar, a line and a dot are drawn with. A kind takes these and types none of its own, so the
 // house style is kept in one place. The colour tokens themselves belong to the scene.
 
-export { INK, MUTED, OTHER, RULE, SURFACE } from "./scene/paint";
-
-/** The palette's colours, `--dd-series-1` to `--dd-series-6`. */
-export const PALETTE = 6;
+export { INK, MUTED, OTHER, PALETTE, RULE, SURFACE } from "./scene/paint";
 
 /** The palette's place whose colour is green in every theme: beside good and bad it reads as good. */
 export const GREEN = 2;

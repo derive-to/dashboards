@@ -1,16 +1,26 @@
 import { type Kept, once } from "../data/remember";
 import type { Env, Header, Measure } from "../data/types";
+import type { AllWords } from "../data/words";
 import { contentBox, LEAST_PLOT } from "../layout/frame";
 import { tickTexts, X_ROOM } from "../marks/axes";
 import { widestReach } from "../marks/dot";
 import { MORE_ROOM } from "../marks/more";
-import { type Place, placeOn, ticksAcross, type ValueAxis, valueAxis } from "../scale/value";
+import { type Place, placeOn, spanAxis, ticksAcross, type ValueAxis } from "../scale/value";
 import type { Box } from "../scene/types";
-import { LINE, SPACE, TEXT } from "../theme";
+import { LINE, OTHER, SPACE, TEXT } from "../theme";
 import { namesWidth, type RowFrame } from "./row-chart";
 import { type Band, BETWEEN, LANE, LEAST_ROW } from "./swarm-bands";
 import { grouped, type Placed, rowsOf, type SwarmRow } from "./swarm-data";
-import type { Sizing } from "./swarm-key";
+import {
+	type KeyRoom,
+	keyDrawn,
+	keyReach,
+	keyRoom,
+	keyWays,
+	lineWidth,
+	type Sizing,
+	sizeKey,
+} from "./swarm-key";
 import { medianNotes, mediansWritable } from "./swarm-names";
 import { dotsOf, type SwarmDot, widestRadius } from "./swarm-place";
 
@@ -22,7 +32,7 @@ import { dotsOf, type SwarmDot, widestRadius } from "./swarm-place";
 // the bottom under every row: its hairlines up through all of them, its numbers under the
 // last, and under those a line of small words (what the dashed lines are when they go unnamed,
 // what each dot stands for and what was not drawn at the left, the measure's name at the
-// right). When the rows do not all fit at their least height, the first that do are drawn and
+// right), as tall as a sized swarm's key needs for its larger dot when the rows keep their room. When the rows do not all fit at their least height, the first that do are drawn and
 // a line under the axis names the rest. The value axis stops short of the plot's ends by the
 // widest dot's reach, so a dot at an end is drawn whole.
 
@@ -34,7 +44,12 @@ export type SwarmRule = Header & {
 	ends: boolean;
 	/** False when the rows keep no lane for the median's words, whatever room there is. */
 	lanes?: boolean;
+	/** The room the line under the axis makes for the key's largest dot, when it is drawn. */
+	key?: KeyRoom;
 };
+
+/** What a swarm's layout reads besides its points and options: the words it writes, and where it is drawn. */
+export type LayoutAt = { words: AllWords; env: Env };
 
 export type SwarmLayout = {
 	frame: RowFrame;
@@ -62,7 +77,12 @@ export type SwarmLayout = {
 	/** The top of the line of words under the axis's numbers, and the middle of the line under it. */
 	footY: number;
 	moreY: number;
+	/** The room the line under the axis makes for the key's dots: none when they have no room, and the key is words. */
+	key: KeyRoom | undefined;
 };
+
+/** A line under the axis that makes no room past its words. */
+const PLAIN: KeyRoom = { shift: 0, room: 0 };
 
 /** Each swarm's rows, by the words for points in no group (`once`): none of it hangs on the size. */
 const ROWS: Kept<readonly Placed[], SwarmRow[]> = new WeakMap();
@@ -107,11 +127,14 @@ function frameOf(
 	};
 }
 
-/** The value axis and where values sit across: inside the names and the numbers' halves at the ends. */
+/**
+ * The value axis and where values sit across: inside the names and the numbers' halves at the
+ * ends. It runs from the lowest value to the highest (`spanAxis`), so the dots fill the plot.
+ */
 function across(values: readonly number[], at: { rule: SwarmRule; left: number; env: Env }) {
 	const { env, rule } = at;
 	const inset = widestReach(widestRadius(rule.size !== undefined));
-	const axis = valueAxis(values, {
+	const axis = spanAxis(values, {
 		zero: "near",
 		count: ticksAcross(env.width - at.left - 2 * inset),
 		reads: rule.measure,
@@ -152,16 +175,14 @@ function roomOf(
 }
 
 /** Where a swarm's rows, axis and dots go, with lanes over the rows or none, as the rule says. */
-function laidOut(
-	all: readonly Placed[],
-	rule: SwarmRule,
-	at: { ungrouped: string; median: string; env: Env },
-): SwarmLayout {
+function laidOut(all: readonly Placed[], rule: SwarmRule, at: LayoutAt): SwarmLayout {
 	const { env } = at;
+	const { ungrouped, median } = at.words.swarm;
 	const named = grouped(all);
-	const rows = once(ROWS, all, [at.ungrouped], () => rowsOf(all, at.ungrouped));
+	const rows = once(ROWS, all, [ungrouped], () => rowsOf(all, ungrouped));
 	const box = contentBox(env, rule);
-	const fit = rowsIn(rows.length, box.height - BELOW);
+	const key = rule.key ?? PLAIN;
+	const fit = rowsIn(rows.length, box.height - BELOW - key.room);
 	const kept = rows.slice(0, fit.shown);
 	const names = named
 		? namesWidth(
@@ -175,7 +196,7 @@ function laidOut(
 	const width = Math.max(1, to - from + 2 * inset);
 	const roomy = to - from >= LEAST_PLOT && kept.length > 0;
 	const plot = { x: from - inset, y: box.y, width, height: 1 };
-	const room = roomOf(kept, { rule, axis, x, plot, median: at.median, env, height: fit.height });
+	const room = roomOf(kept, { rule, axis, x, plot, median, env, height: fit.height });
 	const shared = { ...room, between: rows.length > 1 ? BETWEEN : 0 };
 	const placed = roomy
 		? dotsOf(
@@ -210,26 +231,54 @@ function laidOut(
 		count: placed.count,
 		sizing: placed.sizing,
 		roomy,
-		footY: bottom + X_ROOM + 1,
-		moreY: bottom + BELOW + MORE_ROOM / 2,
+		footY: bottom + X_ROOM + 1 + key.shift,
+		moreY: bottom + BELOW + key.room + MORE_ROOM / 2,
+		key,
 	};
 }
 
 /**
- * Where a swarm's rows, axis and dots go. Its rows keep a lane for the median's words when every
- * row's can be written across; when, with the dots piled, no name finds a place clear of them,
- * the lanes are given up and the rows take their room, so no lane is kept for no words.
+ * Where a swarm's rows, axis and dots go, with the line under the axis as the rule says. Its
+ * rows keep a lane for the median's words when every row's can be written across; when, with
+ * the dots piled, no name finds a place clear of them, the lanes are given up and the rows take
+ * their room, so no lane is kept for no words.
  */
-export function layoutOf(
-	all: readonly Placed[],
-	rule: SwarmRule,
-	at: { ungrouped: string; median: string; env: Env },
-): SwarmLayout {
+function lanedOut(all: readonly Placed[], rule: SwarmRule, at: LayoutAt): SwarmLayout {
 	const layout = laidOut(all, rule, at);
 	if (layout.lane === 0) return layout;
-	const words = { swarm: { median: at.median } };
-	const notes = medianNotes({ layout, env: at.env, measure: rule.measure, words });
+	const notes = medianNotes({ layout, env: at.env, measure: rule.measure, words: at.words });
 	return notes.lines.length > 0 && notes.names.length === 0
 		? laidOut(all, { ...rule, lanes: false }, at)
 		: layout;
+}
+
+/**
+ * The room a sized swarm's key needs for its dots in the line under the axis: none when it has
+ * no two values to show, or its dots, their values and its ring do not fit across beside the
+ * measure's name.
+ */
+function keyRoomOf(layout: SwarmLayout, rule: SwarmRule, at: LayoutAt): KeyRoom | undefined {
+	const { env } = at;
+	const key = sizeKey(keyDrawn(layout), { size: rule.size, paint: OTHER, env, room: PLAIN });
+	if (key?.dots === undefined) return undefined;
+	const right = layout.plot.x + layout.plot.width;
+	const name = env.measure(rule.measure.label, TEXT.tick) + SPACE.ticks;
+	const first = keyWays(key, at.words)[0] ?? [];
+	return lineWidth(first, env) <= right - name ? keyRoom(keyReach(key.dots)) : undefined;
+}
+
+/**
+ * Where a swarm's rows, axis and dots go (`lanedOut`). A sized swarm's key draws its dots at
+ * their true areas in a line as tall as its largest needs, when the rows keep their room with
+ * it: as many rows, still sized. Else its line makes no room, and the key is words.
+ */
+export function layoutOf(all: readonly Placed[], rule: SwarmRule, at: LayoutAt): SwarmLayout {
+	const plain = lanedOut(all, rule, at);
+	if (plain.sizing === undefined) return plain;
+	const room = keyRoomOf(plain, rule, at);
+	if (room === undefined) return { ...plain, key: undefined };
+	if (room.room === 0 && room.shift === 0) return plain;
+	const tall = lanedOut(all, { ...rule, key: room }, at);
+	const kept = tall.sizing !== undefined && tall.kept.length === plain.kept.length;
+	return kept ? tall : { ...plain, key: undefined };
 }

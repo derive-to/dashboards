@@ -19,6 +19,11 @@ import { dots } from "./swarm-dots";
 const LEAST = 2.5;
 /** How much wider a key's larger dot is than its smaller, at least, as the laws state it. */
 const APART = 2;
+/**
+ * How wide a key's larger dot is beside the chart's widest, at least: it stands for the largest
+ * size or a round value near it, at most a sixth below it, so its area is at least five sixths.
+ */
+const NEAR = Math.sqrt(5 / 6);
 
 /** How far a circle reaches past its centre: its radius and the half of its stroke outside it. */
 const reachOf = (circle: { r: number; strokeWidth?: number | undefined }) =>
@@ -70,9 +75,10 @@ function keyOver(scene: Scene, env: Env): string[] {
 
 /**
  * Every way a swarm's key to its sizes breaks "two dots told apart, no smaller than a sized dot
- * may be and no larger than the chart's largest, the size's name written after them, a ring
- * only when a dot is hollow, each mark clear of every word and of every dot of the chart; and
- * only on a swarm that says it is sized".
+ * may be and no larger than the chart's largest, the larger near it so the key reaches the
+ * sizes a reader holds against it, the size's name written after them, a ring only when a dot
+ * is hollow, each mark clear of every word and of every dot of the chart; and only on a swarm
+ * that says it is sized".
  */
 export function keyAstray(scene: Scene, at: { env: Env; name: string }): string[] {
 	const key = of(scene, "legend", "circle");
@@ -91,6 +97,11 @@ export function keyAstray(scene: Scene, at: { env: Env; name: string }): string[
 						.filter((d) => d.r < LEAST - 1e-9 || d.r > largest + 1e-9)
 						.map((d) => `a key dot of radius ${String(d.r)}, off the chart's sizes`),
 					...(large - small >= APART - 1e-9 ? [] : ["two key dots alike"]),
+					...(large >= NEAR * largest - 1e-9
+						? []
+						: [
+								`a key's larger dot of radius ${String(large)}, far under the chart's ${String(largest)}`,
+							]),
 					...(named ? [] : [`no "${at.name}" after the key`]),
 				];
 	return [

@@ -12,7 +12,8 @@ export type { Column } from "./stack-fold";
 // A stack worked out before anything is drawn: the parts as drawn (columns, `stack-fold.ts`),
 // each row's value for each (Other's its parts' added up), its length and its total, and the
 // rows in the order they are drawn. A missing value is not zero and has no segment; in a stack a
-// value below zero has no length either, and both are kept aside so the chart can name them.
+// value below zero has no length either, nor anywhere does a value of zero, and each is kept
+// aside so the chart can name them.
 
 /**
  * A row's value for a column, and how it is written: worked out only when read (a pointer's
@@ -21,8 +22,8 @@ export type { Column } from "./stack-fold";
  */
 export type Cell = Omit<Reading, "value"> & { column: Column; value: Value; written: () => string };
 
-/** A value given that has no mark, or none in the shares, by why: missing, or below zero. Named "Row · Part". */
-type Unseen = { key: string; label: string; why: "none" | "below"; text: string };
+/** A value given that has no mark, or none in the shares, by why: missing, below zero, or zero. Named "Row · Part". */
+type Unseen = { key: string; label: string; why: "none" | "below" | "zero"; text: string };
 
 /**
  * A row's value for a part left out past the palette (a measure that does not add up has no
@@ -51,6 +52,8 @@ export type Bar = StackRow & {
 	 * which are of its values above zero.
 	 */
 	below: readonly Unseen[];
+	/** Its values of zero, which have no length and are in its shares, at none of them. */
+	zero: readonly Unseen[];
 	/** Its values for the parts left out past the palette, in the parts' order. */
 	past: readonly PastCell[];
 };
@@ -99,22 +102,21 @@ function cellOf(data: Grid, at: { row: number; column: Column; rule: SplitRule }
 	return { column, ...sum, written: () => exactText(sum.value, sum.digits, at.rule.measure) };
 }
 
-/** The values a row was given that are missing or below zero, by why, named by row and part. */
+/** The values a row was given that are missing, below zero or zero, by why, named by row and part. */
 function unseenOf(data: Grid, at: { row: number; parts: readonly number[]; rule: SplitRule }) {
 	const { row, rule } = at;
 	const given = data.rows[row] ?? { label: "" };
 	return at.parts.flatMap((p): Unseen[] => {
 		const part = data.parts[p];
 		const value = data.values[row]?.[p] ?? null;
-		if (part === undefined || (value !== null && value >= 0)) return [];
+		if (part === undefined || (value !== null && value > 0)) return [];
 		const named = {
 			key: pairKey(keyOf(part), keyOf(given)),
 			label: `${given.label} · ${part.label}`,
 		};
 		if (value === null) return [{ ...named, why: "none", text: "" }];
-		return [
-			{ ...named, why: "below", text: valueText(data, { row, part: p, value }, rule.measure) },
-		];
+		const text = valueText(data, { row, part: p, value }, rule.measure);
+		return [{ ...named, why: value === 0 ? "zero" : "below", text }];
 	});
 }
 
@@ -157,7 +159,7 @@ function barOf(
 	const cells = at.columns.map((column) => cellOf(data, { row, column, rule }));
 	const given = unseenOf(data, { row, parts: at.drawn, rule });
 	// Side by side, a value below zero is drawn, as a bar to the left of zero.
-	const unseen = given.filter((one) => one.why === "none" || rule.stacks);
+	const unseen = given.filter((one) => one.why === "none" || (one.why === "below" && rule.stacks));
 	const below = given.filter((one) => one.why === "below");
 	const values = cells.flatMap((c) => (c.value === null ? [] : [c.value]));
 	const length = addUp(values.filter((v) => v > 0));
@@ -179,6 +181,7 @@ function barOf(
 		rank,
 		unseen,
 		below,
+		zero: given.filter((one) => one.why === "zero"),
 		past: pastOf(data, row, at),
 	};
 }

@@ -129,6 +129,9 @@ export const references: fc.Arbitrary<Reference> = fc.record({
 /** A palette slot as a host might send it: far past the palette's six, and below zero. */
 const slots: fc.Arbitrary<number> = fc.integer({ min: -3, max: 20 });
 
+/** A palette place the newer kinds take: a whole number from the first place to the last. */
+export const placeSlots: fc.Arbitrary<number> = fc.integer({ min: 0, max: 5 });
+
 /** A palette slot as a host might send it, a number that is not finite too: the first place's. */
 export const anySlots: fc.Arbitrary<number> = fc.oneof(
 	{ weight: 6, arbitrary: slots },

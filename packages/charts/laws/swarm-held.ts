@@ -8,8 +8,10 @@ import { ticksAlong } from "./scene-ticks";
 // What the laws of a swarm read of the points each dot stands for, from the scene alone: the
 // count each dot holds (one, or a handful's, which its stop names in its title and marks by a
 // span of values), the count the summary says each dot stands for, and the dots a scene owes
-// when it takes a row's points in value order that many at a time. Worked out again here from
-// the points given, never from the kind's own code.
+// when it takes a row's points in value order up to that many at a time, a handful closed early
+// where the next point lies further across from its first than the least dot is wide. Worked
+// out again here from the points given and where the axis puts a value, never from the kind's
+// own rule of which points a dot holds.
 
 type Point = SwarmPoint<Value>;
 
@@ -43,20 +45,32 @@ function rowLabelOf(points: readonly Point[]): (p: Point) => string {
 	return (p) => (p.group !== undefined && p.group !== "" ? p.group : grouped ? "No group" : "");
 }
 
-/** The middle of some values in order, as a quantile at a half takes it. */
+/** The middle of some values in order: halfway from the lowest to the highest. */
 function middleOf(values: readonly number[]): number {
-	const at = (values.length - 1) / 2;
-	const low = values[Math.floor(at)] ?? 0;
-	const high = values[Math.ceil(at)] ?? low;
-	return low + (high - low) * (at - Math.floor(at));
+	const low = values[0] ?? 0;
+	const high = values.at(-1) ?? low;
+	return low === high ? low : low / 2 + high / 2;
 }
 
-/** A row's points not drawn alone, in value order, taken `count` at a time: each handful's size and middle value. */
-function handfulsOwed(points: readonly Point[], count: number) {
+/** Where values sit across, and how far apart across a handful's points may lie: the least dot's width. */
+export type Across = { x: (value: number) => number; width: number };
+
+/**
+ * A row's points not drawn alone, in value order, taken up to `count` at a time, a handful
+ * closed early where the next lies further across from its first than `across.width`: each
+ * handful's size and middle value.
+ */
+function handfulsOwed(points: readonly Point[], count: number, across: Across) {
 	const values = points.flatMap((p) => settled(p.value) ?? []).toSorted((a, b) => a - b);
-	return Array.from({ length: Math.ceil(values.length / count) }, (_v, i) =>
-		values.slice(i * count, (i + 1) * count),
-	).map((held) => ({ size: held.length, value: middleOf(held) }));
+	const held: number[][] = [];
+	for (const value of values) {
+		const last = held.at(-1);
+		const first = last?.[0];
+		const far = first === undefined || across.x(value) - across.x(first) > across.width;
+		if (last === undefined || last.length >= count || far) held.push([value]);
+		else last.push(value);
+	}
+	return held.map((some) => ({ size: some.length, value: middleOf(some) }));
 }
 
 /** A row's handful dots across, paired in order with the handfuls its points owe, each keyed by its row and place. */
@@ -78,13 +92,13 @@ function handfulPairs(
 /**
  * The dots not at the middle value of what they hold, on the one scale the axis numbers: a dot
  * of one point at its value, keyed as it; a handful at the middle of the points of its row not
- * drawn alone, taken in value order as many at a time as the summary says. Points are owed by
- * key, so every point given must have its own.
+ * drawn alone, taken in value order up to as many at a time as the summary says (`handfulsOwed`).
+ * Points are owed by key, so every point given must have its own.
  */
 export function offTheirMiddles(
 	scene: Scene,
 	points: readonly Point[],
-	at: { owed: readonly Point[]; measure: Measure },
+	at: { owed: readonly Point[]; measure: Measure; across: Across },
 ): string[] {
 	const count = perDotSaid(scene.summary);
 	const held = heldDots(scene);
@@ -98,6 +112,7 @@ export function offTheirMiddles(
 			handfulsOwed(
 				at.owed.filter((p) => rowOf(p) === row && !alone.has(keyOf(p))),
 				count,
+				at.across,
 			),
 		),
 	);

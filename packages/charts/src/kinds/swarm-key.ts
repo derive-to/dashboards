@@ -1,22 +1,25 @@
+import { tickStep } from "d3-array";
 import type { Env, Measure } from "../data/types";
 import type { AllWords } from "../data/words";
 import { dot, dotReach } from "../marks/dot";
-import { spanTicks } from "../scale/linear";
 import { sizedRadii } from "../scale/sized";
 import type { Paint, SceneNode } from "../scene/types";
 import { fitted } from "../text/measure";
-import { TEXT } from "../theme";
+import { LINE, TEXT } from "../theme";
+import type { SwarmDot } from "./swarm-place";
 
 // The key to a sized swarm's dots, in the line of small words under its axis: two dots each
-// drawn at the size of a round value, the value written after each, then the size's measure:
-// "● $4K ● $14K MRR". A dot in the key is no taller than that line, so its values are round
-// ones whose dots fit it: from the least a dot shows apart from the smallest dots to the most
-// the line holds; a reader holds a larger dot of the chart against them. With no two such values
-// a reader can tell apart, the key is its words alone: "Dot area: MRR". When some dot is hollow,
-// a point with no size or with one below zero, the key draws a ring and says what it stands for
-// ("○ no MRR", "○ MRR below zero"), or says it in words where its marks find no room ("Dot area:
-// MRR · Ring: no MRR"). With no room for both, the ring keeps its words and the dots' go: a
-// sized dot reads as sized, a ring without its words reads as nothing.
+// drawn at the true area of a round value, the value written after each, then the size's
+// measure: "● $200 ● $6K MRR". The values span what a reader holds the chart's dots against:
+// a small round value, from the least a dot shows apart from the smallest dots, and the round
+// value at or just under the largest size, whose dot is as wide, or nearly, as the chart's
+// widest. The line is as tall as that dot needs, its words beside the dots' middles, when the
+// rows keep their room with it (`keyRoom`); else, and with no two values a reader can tell
+// apart, the key is its words alone: "Dot area: MRR". When some dot is hollow, a point with no
+// size or with one below zero, the key draws a ring and says what it stands for ("○ no MRR",
+// "○ MRR below zero"), or says it in words where its marks find no room ("Dot area: MRR · Ring:
+// no MRR"). With no room for both, the ring keeps its words and the dots' go: a sized dot reads
+// as sized, a ring without its words reads as nothing.
 
 /** How a sized swarm's dots are scaled: the least radius, the largest, and the size the largest stands for, the largest given. */
 export type Sizing = { least: number; top: number; largest: number };
@@ -24,37 +27,57 @@ export type Sizing = { least: number; top: number; largest: number };
 /** The values a key's two dots stand for. */
 type KeyValues = { small: number; large: number };
 
-/** The most radius a dot of the key takes: as tall as the line of small words, its ring inside it. */
-const KEY_MOST = 6;
+/** The most radius a ring in the key takes: as tall as the line of small words, its ring inside it. */
+const RING_MOST = 6;
 /** How much wider the key's larger dot is than its smaller, at least, so the two are told apart. */
 const APART = 2;
 /**
  * The room after a dot of the key before its value, after the first value before the next dot,
- * and after the last before the size's name, which it reads with: "$14K MRR".
+ * and after the last before the size's name, which it reads with: "$6K MRR".
  */
 const GAP = { value: 4, next: 10, name: 4 } as const;
 /** How far below the top of the line's words the key's dots sit: the middle of their small letters. */
 const MIDDLE = TEXT.tick.size * 0.4;
+/** How many round steps the largest size is cut into, about, to find the round value at or under it. */
+const STEPS = 10;
 
-/** How many round values the span of the key's values is cut into, at most about, to find its two. */
-const ROUNDS = 5;
+/** The least round value at or above a value above zero: one, two or five of a power of ten. */
+function roundUp(value: number): number {
+	const power = 10 ** Math.floor(Math.log10(value));
+	return [1, 2, 5, 10].map((m) => m * power).find((round) => round >= value) ?? value;
+}
 
 /**
- * The two values a sized swarm's key shows, by the scale its dots are drawn on: round values,
- * as an axis's ticks are, between the least size whose dot is larger than the least radius (and
- * no less than the smallest size given) and the most whose dot the key's line holds; the first
- * and the last of them. None when there are not two, or their dots would not be told apart.
+ * The two values a sized swarm's key shows, by the scale its dots are drawn on: the least round
+ * value whose dot is larger than the least radius (and no less than the smallest size given),
+ * and the round value at or just under the largest size, on a step of about a tenth of it. None
+ * when the second is not above the first, or their dots would not be told apart.
  */
 function keyValues(sizing: Sizing, smallest: number): KeyValues | undefined {
 	const { least, top, largest } = sizing;
 	const radius = sizedRadii(largest, { least, most: top });
 	const low = Math.max(largest * (least / top) ** 2, smallest);
-	const high = largest * Math.min(1, (KEY_MOST / top) ** 2);
-	const rounds = low > 0 && high > low ? spanTicks(low, high, ROUNDS) : [];
-	const [small] = rounds;
-	const large = rounds.at(-1);
-	if (small === undefined || large === undefined) return undefined;
-	return radius(large) - radius(small) >= APART ? { small, large } : undefined;
+	const step = tickStep(0, largest, STEPS);
+	if (!(low > 0) || !(step > 0)) return undefined;
+	const small = roundUp(low);
+	const large = Math.floor(largest / step) * step;
+	return large > small && radius(large) - radius(small) >= APART ? { small, large } : undefined;
+}
+
+/**
+ * How the line under the axis makes room for a key's largest dot: how far its words move down
+ * so the dot's top stays in the line, its middle beside the words' small letters, and how much
+ * taller the line is so its foot stays in too. None for a dot the line holds as it is.
+ */
+export type KeyRoom = { shift: number; room: number };
+
+/** The pixel the line under the axis sits below the axis's numbers by. */
+const UNDER = 1;
+
+/** The room a key's dot of this reach needs in the line under the axis. */
+export function keyRoom(reach: number): KeyRoom {
+	const shift = Math.max(0, reach - MIDDLE);
+	return { shift, room: shift + Math.max(0, UNDER + MIDDLE + reach - LINE.tick) };
 }
 
 /** The ring a key draws for a hollow dot: as wide as the chart's, where the line holds it, in the key's colour. */
@@ -73,10 +96,26 @@ export type SizeKey = {
 	ring: (Ring & Hollow) | undefined;
 };
 
-/** A sized swarm's key: the least size above zero among its dots sets where its values start. */
+/** What a key is drawn from: how the dots are scaled, their sizes, and why any of them is hollow. */
+export function keyDrawn(layout: { sizing: Sizing | undefined; dots: readonly SwarmDot[] }) {
+	const { dots } = layout;
+	return {
+		sizing: layout.sizing,
+		sizes: dots.flatMap((one) => one.first.size ?? []),
+		hollow: {
+			none: dots.some((one) => one.hollow && one.first.below === undefined),
+			below: dots.some((one) => one.hollow && one.first.below !== undefined),
+		},
+	};
+}
+
+/**
+ * A sized swarm's key: the least size above zero among its dots sets where its values start. Its
+ * dots are drawn only where the line has the room they need (`room`); else the key is words.
+ */
 export function sizeKey(
 	drawn: { sizing: Sizing | undefined; sizes: readonly number[]; hollow: Hollow },
-	at: { size: Measure | undefined; paint: Paint; env: Env },
+	at: { size: Measure | undefined; paint: Paint; env: Env; room: KeyRoom | undefined },
 ): SizeKey | undefined {
 	const { sizing } = drawn;
 	if (sizing === undefined || at.size === undefined) return undefined;
@@ -84,7 +123,7 @@ export function sizeKey(
 		(least, size) => (size > 0 ? Math.min(least, size) : least),
 		Number.POSITIVE_INFINITY,
 	);
-	const values = keyValues(sizing, smallest);
+	const values = at.room === undefined ? undefined : keyValues(sizing, smallest);
 	const dots =
 		values === undefined
 			? undefined
@@ -93,7 +132,7 @@ export function sizeKey(
 	const { hollow } = drawn;
 	const ring =
 		hollow.none || hollow.below
-			? { r: Math.min((sizing.least + sizing.top) / 2, KEY_MOST), paint: at.paint, ...hollow }
+			? { r: Math.min((sizing.least + sizing.top) / 2, RING_MOST), paint: at.paint, ...hollow }
 			: undefined;
 	return { name: at.size.label, dots, ring };
 }
@@ -218,6 +257,9 @@ function placesOf(at: KeyAt) {
 
 /** How wide a key's two dots and their values are, up to where the size's name starts. */
 const keyWidth = (at: KeyAt): number => placesOf(at).width;
+
+/** How far a key's larger dot reaches from its middle: what the line under the axis makes room for. */
+export const keyReach = (at: KeyAt): number => Math.max(...placesOf(at).places.map((p) => p.reach));
 
 /** A key's two dots and their values, its line's words at `y` from `x`. */
 const keyNodes = (at: KeyAt & { x: number; y: number }): SceneNode[] =>

@@ -1,6 +1,15 @@
 import * as fc from "fast-check";
 import { keyOf, type SwarmPoint, swarmChart, type Value } from "../src/index";
-import { anySlots, envs, headers, measures, names, rowsOf, twinless, values } from "./arbitraries";
+import {
+	envs,
+	headers,
+	measures,
+	names,
+	placeSlots,
+	rowsOf,
+	twinless,
+	values,
+} from "./arbitraries";
 
 // The swarms every law of a swarm is run over: any points (none, one, many, a crowd of hundreds
 // on a narrow span, a throng of thousands; values missing or NaN; sizes or none; in no group, in
@@ -55,17 +64,26 @@ const pointsOf: fc.Arbitrary<SwarmPoint<Value>[]> = fc.oneof(
 	{ weight: 1, arbitrary: throng },
 );
 
-export const swarms = fc.record({
-	points: pointsOf,
-	env: envs,
-	header: headers,
-	measure: measures,
-	sized: fc.boolean(),
-	focus: fc.array(fc.nat({ max: 119 }), { maxLength: 4 }),
-	label: fc.constantFrom("focus" as const, "ends" as const),
-	colors: fc.constantFrom("one" as const, "group" as const),
-	slot: anySlots,
-});
+/** A point with no size: a swarm drawn with no size measure is given none, as sizes with none to draw them by are refused. */
+function unsized(p: SwarmPoint<Value>): SwarmPoint<Value> {
+	if (p.size === undefined) return p;
+	const { size: _size, ...rest } = p;
+	return rest;
+}
+
+export const swarms = fc
+	.record({
+		points: pointsOf,
+		env: envs,
+		header: headers,
+		measure: measures,
+		sized: fc.boolean(),
+		focus: fc.array(fc.nat({ max: 119 }), { maxLength: 4 }),
+		label: fc.constantFrom("focus" as const, "ends" as const),
+		colors: fc.constantFrom("one" as const, "group" as const),
+		slot: placeSlots,
+	})
+	.map((given) => (given.sized ? given : { ...given, points: given.points.map(unsized) }));
 
 export type Given = typeof swarms extends fc.Arbitrary<infer T> ? T : never;
 

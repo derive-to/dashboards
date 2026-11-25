@@ -1,4 +1,4 @@
-import { exactText } from "../data/digits";
+import { exactText, halfwayDigits } from "../data/digits";
 import { topAsWritten } from "../data/format";
 import type { Measure } from "../data/types";
 import { counted, focusSaid, hollowSaid, noValue, shownOf, summary } from "../describe";
@@ -51,10 +51,30 @@ function endSaid(all: readonly Placed[], way: 1 | -1, measure: Measure): string 
 	return `${what}: ${top.label}, ${exactText(top.value, top.digits.value, measure)}`;
 }
 
+/**
+ * The median of all the points as written: with every digit when the middle point, or either
+ * of the two middle points, came as decimal text, as the lowest and the highest are written;
+ * halfway between two, added and halved exactly.
+ */
+function medianWritten(all: readonly Placed[], measure: Measure): string {
+	const low = all[Math.floor((all.length - 1) / 2)];
+	const high = all[Math.floor(all.length / 2)];
+	const median = medianAll(all);
+	if (low === undefined || high === undefined) return measure.text(median);
+	const digits =
+		low === high
+			? low.digits.value
+			: halfwayDigits(
+					{ value: low.value, digits: low.digits.value },
+					{ value: high.value, digits: high.digits.value },
+				);
+	return exactText(median, digits, measure);
+}
+
 /** Each row's median, when the picture draws its line and does not name it: "Medians: Billing 3.2h, Platform 14.0h". */
 function mediansSaid(rows: readonly SwarmRow[], measure: Measure): string | undefined {
 	if (rows.length === 0) return undefined;
-	return `Medians: ${rows.map((row) => `${row.label} ${measure.text(row.median)}`).join(", ")}`;
+	return `Medians: ${rows.map((row) => `${row.label} ${medianWritten(row.points, measure)}`).join(", ")}`;
 }
 
 /** How many points and rows the swarm was given: "120 points in 5 groups, 3 shown". */
@@ -91,7 +111,7 @@ export type SwarmSaid = {
 /** What a swarm says of its points that hangs on no size (`SwarmSaid`). */
 export function swarmSaid(all: readonly Placed[], measure: Measure): SwarmSaid {
 	return {
-		median: all.length === 0 ? undefined : `Median: ${measure.text(medianAll(all))}`,
+		median: all.length === 0 ? undefined : `Median: ${medianWritten(all, measure)}`,
 		lowest: endSaid(all, -1, measure),
 		highest: endSaid(all, 1, measure),
 		places: new Map(all.map((p, i) => [p.key, i])),

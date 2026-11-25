@@ -1,4 +1,5 @@
 import { cellDigits, didYouMean } from "@derive-to/dashboards-core";
+import { PALETTE } from "../scene/paint";
 import { ChartInputError } from "./input-error";
 import { type KeptGiven, onceGiven } from "./remember";
 import { byKey, otherLast, refuseTwins } from "./rows";
@@ -86,6 +87,18 @@ const maybe =
 	};
 
 const TINT = { slot: NUMBER, color: TEXT, other: FLAG };
+/**
+ * A palette place as the newer kinds take it: a whole number from the first place to the last.
+ * The older kinds take any number and go round the palette; these refuse what would go round,
+ * a place given as text (from a JSON config) and a place between two, as each would draw a
+ * colour the host did not ask for, and say nothing.
+ */
+const SLOT = is(
+	(v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < PALETTE,
+	`a whole number from 0 to ${String(PALETTE - 1)}, a place in the palette`,
+);
+/** A named thing that takes a palette place as the newer kinds do (`SLOT`). */
+const PLACED = shape({ label: TEXT }, { key: TEXT, text: TEXT, ...TINT, slot: SLOT });
 // A named thing's own text for its value, when the host writes it its own way.
 const NAMED = shape({ label: TEXT }, { key: TEXT, text: TEXT, ...TINT });
 const MEASURE = shape(
@@ -122,6 +135,8 @@ const SHAPES = {
 	steps: listOf(NAMED),
 	// A point of a scatter or a swarm may name its group, which is text.
 	points: listOf(shape({ label: TEXT }, { key: TEXT, group: TEXT, ...TINT })),
+	// The parts of a whole, which take their palette places as the newer kinds do.
+	parts: listOf(PLACED),
 	values: listOf(ANY),
 	table: rooted(TABLE, "table"),
 	// A stat's course, which it may be given none of.
@@ -133,7 +148,7 @@ const SHAPES = {
 	// A stack's rows and parts are named things, and `values[row][part]` a list a row, as a grid's.
 	stack: rooted(
 		shape(
-			{ rows: listOf(NAMED), parts: listOf(NAMED), values: listOf(listOf(ANY)) },
+			{ rows: listOf(NAMED), parts: listOf(PLACED), values: listOf(listOf(ANY)) },
 			{ texts: listOf(listOf(maybe(TEXT))) },
 		),
 		"stack",
@@ -145,7 +160,8 @@ const SHAPES = {
 		shape(
 			{ links: listOf(shape({ from: TEXT, to: TEXT })) },
 			{
-				nodes: listOf(shape({ key: TEXT, label: TEXT }, { tone: oneOf("good", "bad", "neutral") })),
+				// A node may be listed only for its outcome: it is then named by its key.
+				nodes: listOf(shape({ key: TEXT }, { label: TEXT, tone: oneOf("good", "bad", "neutral") })),
 			},
 		),
 		"flow",
@@ -228,6 +244,12 @@ export const checkPairs = (rows: unknown) => {
 	checkData({ what: "pairs", data: rows }, "rows");
 };
 
+/** Where the paths of what an entry is given start: none for a whole object, the rows for the parts of a whole. */
+function rootOf(what: keyof typeof SHAPES): string {
+	if (what === "parts") return "rows";
+	return ["table", "course", "grid", "stack", "flow"].includes(what) ? "" : what;
+}
+
 /**
  * The input of a public entry checked: what it is given (by the name it is given under, which is
  * the root of its paths: `rows[2].label`, or for a table `x.grain`), the options (measures named
@@ -243,10 +265,11 @@ export function checkInput(
 		known: readonly string[];
 		needs?: readonly string[];
 		choices?: Readonly<Record<string, readonly string[]>>;
+		/** Whether the entry's own palette place (`slot`) is checked as the newer kinds check one (`SLOT`). */
+		slot?: boolean;
 	},
 ): void {
-	const root = ["table", "course", "grid", "stack", "flow"].includes(given.what) ? "" : given.what;
-	checkData(given, root);
+	checkData(given, rootOf(given.what));
 	const needed = (keys.needs ?? []).map((field): [string, Check] => [
 		field,
 		OPTIONS[field] ?? MEASURE,
@@ -255,7 +278,11 @@ export function checkInput(
 		field,
 		oneOf(...values),
 	]);
-	const known = { ...OPTIONS, ...Object.fromEntries(own) };
+	const known = {
+		...OPTIONS,
+		...Object.fromEntries(own),
+		...(keys.slot === true ? { slot: SLOT } : {}),
+	};
 	rooted(shape(Object.fromEntries(needed), known), "options")(options, "");
 	knownKeys(options, keys.known);
 	rooted(shape({ width: SIZE, height: SIZE, measure: FUNCTION }), "env")(env, "");

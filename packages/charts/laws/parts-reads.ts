@@ -129,15 +129,25 @@ const percent = percentText();
 
 /** Every label whose share is not its segment's share of what the parts drawn add up to, never none. */
 export function sharesOff(scene: Scene, given: Ordered): string[] {
-	const byKey = new Map(owed(scene, given.parts).map((d) => [d.key, d.value]));
+	const shares = owed(scene, given.parts);
+	const byKey = new Map(shares.map((d) => [d.key, d.value]));
 	return labelShares(scene).flatMap(({ key, share }) => {
 		const value = byKey.get(key ?? "");
-		// Every segment stands for parts with a length, so its share is above zero: one too small
-		// for a number is owed the least one, as no number above zero is written as none.
-		const wanted =
-			value === undefined ? undefined : percent(value === 0 ? Number.MIN_VALUE : value);
+		const wanted = value === undefined ? undefined : percent(edged(value, shares.length));
 		return share === wanted ? [] : [`${String(key)} reads ${share}, owes ${String(wanted)}`];
 	});
+}
+
+/**
+ * A segment's share as it is owed at the edges. Every segment stands for parts with a length,
+ * so its share is above zero: one too small for a number is owed the least one, as no number
+ * above zero is written as none. And beside another segment it is under the whole: one that
+ * rounds to the whole is owed the largest number under it, as a share under the whole is never
+ * written as the whole.
+ */
+function edged(share: number, segments: number): number {
+	if (share === 0) return Number.MIN_VALUE;
+	return share === 1 && segments > 1 ? 1 - Number.EPSILON / 2 : share;
 }
 
 /** Each label's key and the share it writes: the first word of its line of numbers. */

@@ -1,52 +1,72 @@
-import { quantileSorted } from "d3-array";
 import { type KeptEach, onceEach } from "../data/remember";
+import type { Place } from "../scale/value";
 import { endsOf, type Placed, placeOrder, type SwarmRow } from "./swarm-data";
 
 // What each dot of a swarm stands for. When every pile fits, a dot is one point. When even the
 // smallest dots do not fit, a dot stands for a handful: the smallest of 2, 5, 10, 20, 50, 100
 // and so on at which every pile fits, the same for every row, so a dot means one count
-// everywhere. A row's points are taken in value order that many at a time, and each handful is
-// drawn at the middle value of its points. The points the chart is about stand alone: those in
-// focus, and the ends when they are named. Only when even those do not fit alone are the ends
-// folded in, and then those in focus.
+// everywhere. A row's points are taken in value order up to that many at a time, never more
+// than a dot's width apart across, and each handful is drawn at the middle of its values: so
+// its dot holds every one of them, and a point out on its own, the lowest and the highest too,
+// is in a dot where it lies, never folded in with points far from it. A handful that holds
+// fewer than the rest is a ring. The points the chart is about stand alone: those in focus,
+// and the ends when they are named. Only when even those do not fit alone are the ends folded
+// in, and then those in focus.
 
-/** What a dot stands for: one point, or a handful in value order, the first of them, and their middle value. */
+/** What a dot stands for: one point, or a handful in value order, the first of them, and the middle of their values. */
 export type Held = { points: readonly Placed[]; first: Placed; value: number };
 
 /** Which points of a row stand alone, never in a handful. */
 export type Alone = (row: SwarmRow) => ReadonlySet<Placed>;
 
+/**
+ * How far apart across, in pixels, a handful's points may lie: a dot's least width, so the
+ * handful, drawn at the middle of its values, holds every one of them under its dot. And where
+ * values sit across, by which the points of a row are told near or far.
+ */
+type Spread = { x: Place; width: number };
+
 /** One point as its own dot. */
 const own = (p: Placed): Held => ({ points: [p], first: p, value: p.value });
 
-/** The middle value of some points in value order. */
-const middleOf = (points: readonly Placed[]) =>
-	quantileSorted(
-		points.map((p) => p.value),
-		0.5,
-	) ?? 0;
+/** The middle of the values of some points in value order: halfway from the first to the last. */
+const middleOf = (points: readonly Placed[]) => {
+	const low = points[0]?.value ?? 0;
+	const high = points.at(-1)?.value ?? low;
+	// Halved apart, so two values near the largest a float holds add up to no infinity.
+	return low === high ? low : low / 2 + high / 2;
+};
 
-/** Points in value order taken `count` at a time, each handful at its middle value; a last handful of one is that point. */
-function handfuls(rest: readonly Placed[], count: number): Held[] {
-	const taken: { first: Placed; points: Placed[] }[] = [];
-	for (const [i, p] of rest.entries()) {
+/**
+ * Points in value order taken up to `count` at a time, a handful closed early where the next
+ * point lies further across from its first than a dot is wide; each at the middle of its
+ * values. A handful of one is that point.
+ */
+function handfuls(rest: readonly Placed[], count: number, across: Spread): Held[] {
+	const taken: { first: Placed; points: Placed[]; at: number }[] = [];
+	for (const p of rest) {
 		const last = taken.at(-1);
-		if (last === undefined || i % count === 0) taken.push({ first: p, points: [p] });
+		const at = across.x(p.value);
+		if (last === undefined || last.points.length >= count || at - last.at > across.width)
+			taken.push({ first: p, points: [p], at });
 		else last.points.push(p);
 	}
-	return taken.map((one) => ({ ...one, value: middleOf(one.points) }));
+	return taken.map(({ first, points }) => ({ first, points, value: middleOf(points) }));
 }
+
+/** What a row's handfuls are made by: how many points a dot stands for, which stand alone, and where values sit across. */
+export type HeldBy = { count: number; alone: ReadonlySet<Placed>; across: Spread };
 
 /**
  * A row's dots when each stands for `count` points: those that stand alone, and the rest taken
- * in value order `count` at a time. In order across.
+ * in value order up to `count` at a time, never wider than a dot (`handfuls`). In order across.
  */
-function heldMade(row: SwarmRow, count: number, alone: ReadonlySet<Placed>): Held[] {
-	if (count <= 1) return row.points.map((p) => own(p));
-	const rest = row.points.filter((p) => !alone.has(p));
+function heldMade(row: SwarmRow, by: HeldBy): Held[] {
+	if (by.count <= 1) return row.points.map((p) => own(p));
+	const rest = row.points.filter((p) => !by.alone.has(p));
 	return [
-		...row.points.filter((p) => alone.has(p)).map((p) => own(p)),
-		...handfuls(rest, count),
+		...row.points.filter((p) => by.alone.has(p)).map((p) => own(p)),
+		...handfuls(rest, by.count, by.across),
 	].toSorted((a, b) => a.value - b.value || placeOrder(a.first, b.first));
 }
 
@@ -55,13 +75,18 @@ const HELD: KeptEach<SwarmRow, Held[]> = new WeakMap();
 
 /**
  * A row's dots when each stands for `count` points (`heldMade`), worked out once a row for each
- * count and each set of points standing alone: which points a dot holds hangs on no size, so a
- * resize tries the same counts and builds none again. Rows are kept once a list of points.
+ * count, each set of points standing alone and each place across of the row's ends, which with
+ * the dot's width settle which points lie near: the layout tries one count with and without its
+ * lanes, and builds it once. Rows are kept once a list of points.
  */
-export function heldOf(row: SwarmRow, count: number, alone: ReadonlySet<Placed>): Held[] {
+export function heldOf(row: SwarmRow, by: HeldBy): Held[] {
+	const low = row.points[0]?.value ?? 0;
+	const high = row.points.at(-1)?.value ?? low;
+	const near = [by.across.width, by.across.x(low), by.across.x(high)];
 	// One point a dot stands alone whatever is asked to; keys are told apart however they read.
-	const key = count <= 1 ? "1" : JSON.stringify([count, ...[...alone].map((p) => p.key)]);
-	return onceEach(HELD, row, key, () => heldMade(row, count, alone));
+	const key =
+		by.count <= 1 ? "1" : JSON.stringify([by.count, ...near, ...[...by.alone].map((p) => p.key)]);
+	return onceEach(HELD, row, key, () => heldMade(row, by));
 }
 
 /** The next count a dot may stand for, after this one: 2, 5, 10, 20, 50, 100 and so on. */

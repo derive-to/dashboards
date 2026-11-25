@@ -21,7 +21,8 @@ function whyOf(value: Value): string | undefined {
 /** A node's name: the host's, else its key. */
 const namer = (flow: FlowData<Value>) => {
 	const names = new Map<string, string>();
-	for (const node of flow.nodes ?? []) if (!names.has(node.key)) names.set(node.key, node.label);
+	for (const node of flow.nodes ?? [])
+		if (!names.has(node.key)) names.set(node.key, node.label ?? node.key);
 	return (key: string) => names.get(key) ?? key;
 };
 
@@ -53,7 +54,10 @@ function unseenOwed(flow: FlowData<Value>): Unseen[] {
 		const title = `${name(link.from)} to ${name(link.to)}`;
 		rows.set(pairKey(pairKey(link.from, link.to), why), { title, why });
 	}
-	const nodes = unlinkedOf(flow).map((node) => ({ title: node.label, why: "no paths" }));
+	const nodes = unlinkedOf(flow).map((node) => ({
+		title: node.label ?? node.key,
+		why: "no paths",
+	}));
 	return sorted([...rows.values(), ...nodes]);
 }
 

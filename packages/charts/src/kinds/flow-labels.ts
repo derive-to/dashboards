@@ -10,15 +10,29 @@ import type { Placed } from "./flow-place";
 // stage, in one line of text at the node's right, in its middle, before the next stage's nodes
 // (or the picture's edge, for the last stage). The pieces are written for every node of a
 // stage or for none of it: where one node's label has no room, the shares of the stage go
-// first, then the values; then each name is cut to its room, or left out. Two nodes of a stage
+// first; then each name is cut to the room its value leaves, as the value is what the chart is
+// read for; only where even a cut name and its value do not fit do the values go, each name cut
+// to its room, or left out. Two nodes of a stage
 // are a label's height apart at least, so two labels never meet. A name is set apart from the
 // numbers after it (`isolated`), so a name read right to left cannot reorder them. A share is
 // quieter than its value, in grey. Every label is set on a thin ring of the surface (`halo`):
 // between two stages a label sits over the ribbons, whose tints add up where they cross, and
 // no ink reads on every ground they make; on the ring, ink and grey read as on the surface.
 
-/** How much of a label a stage writes: the whole of it, its name and value, or its name alone. */
+/** How much of a label a stage writes: the whole of it, its name (cut where it must be) and value, or its name alone. */
 type Level = 0 | 1 | 2;
+
+/** A node's name in a room: whole where it fits, else cut, if a cut one fits; none where not even that. */
+function nameIn(name: string, room: number, at: FlowAt): string | undefined {
+	const { env } = at;
+	const least = env.measure("Abc…", TEXT.name);
+	const fit = fitOrNone(name, { width: room, least, font: TEXT.name, measure: env.measure });
+	return fit === "" ? undefined : fit;
+}
+
+/** The room a label's name has beside the numbers it writes. */
+const nameRoom = (pieces: Pieces, room: number, at: FlowAt) =>
+	room - labelWidth({ ...pieces, name: "" }, at.env);
 
 /** The room a node's label has, from past its bar to before the next stage's nodes. */
 function roomOf(node: Placed, at: FlowAt): { x: number; room: number } {
@@ -27,10 +41,11 @@ function roomOf(node: Placed, at: FlowAt): { x: number; room: number } {
 	return { x, room: end - x - (end >= at.env.width ? 0 : SPACE.value) };
 }
 
-/** The most of a label that fits its room whole. */
+/** The most of a label that fits its room: whole, else its value and its name cut to the room left, else its name. */
 function levelOf(pieces: Pieces, room: number, at: FlowAt): Level {
 	if (labelWidth(pieces, at.env) <= room) return 2;
-	return labelWidth({ ...pieces, share: undefined }, at.env) <= room ? 1 : 0;
+	const valued = { ...pieces, share: undefined };
+	return nameIn(pieces.name, nameRoom(valued, room, at), at) === undefined ? 0 : 1;
 }
 
 /** A node's label as drawn, and how wide it is. */
@@ -52,14 +67,8 @@ function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined
 		...TEXT.name,
 	};
 	if (at.level === 0) {
-		const least = env.measure("Abc…", TEXT.name);
-		const name = fitOrNone(pieces.name, {
-			width: room,
-			least,
-			font: TEXT.name,
-			measure: env.measure,
-		});
-		if (name === undefined || name === "") return undefined;
+		const name = nameIn(pieces.name, room, at);
+		if (name === undefined) return undefined;
 		const full = name === pieces.name ? {} : { full: pieces.name };
 		return {
 			key: node.key,
@@ -68,16 +77,20 @@ function labelOf(node: Placed, at: FlowAt & { level: Level }): Label | undefined
 		};
 	}
 	const share = at.level === 2 ? pieces.share : undefined;
+	const kept = { ...pieces, share };
+	const name = nameIn(pieces.name, nameRoom(kept, room, at), at) ?? pieces.name;
 	const runs = [
-		{ text: isolated(pieces.name) },
+		{ text: isolated(name) },
 		{ text: pieces.value, weight: TEXT.value.weight },
 		...(share === undefined ? [] : [{ text: share, fill: MUTED }]),
 	];
 	const text = runs.map((run) => run.text).join("");
+	// A cut name keeps the whole label to read, as every cut text does.
+	const full = name === pieces.name ? {} : { full: `${isolated(pieces.name)}${pieces.value}` };
 	return {
 		key: node.key,
-		node: { ...set, text, runs },
-		width: labelWidth({ ...pieces, share }, env),
+		node: { ...set, text, runs, ...full },
+		width: labelWidth({ ...kept, name }, env),
 	};
 }
 

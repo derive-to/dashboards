@@ -8,8 +8,9 @@ import { barChart, measure, renderSvg, tableMeasure, THEMES } from "derive-dashb
 const rows = [{ label: "Started", value: 1200 }, { label: "Saved", value: 310 }];
 const size = { width: 480, height: 180, measure: tableMeasure };
 const scene = barChart(rows, { measure: measure("Sessions"), sort: "given" }, size);
-// The colours of a picture that stands alone (a file, an email); left out, they are the
-// theme's variables, which only a page with the theme's stylesheet fills in.
+// The colours of a picture that stands alone (a file, an email), drawn on the theme's surface;
+// left out, they are the theme's variables, which only a page with the theme's stylesheet fills
+// in, and nothing is painted behind the picture.
 const svg = renderSvg(scene, { theme: THEMES.light });
 ```
 
@@ -41,7 +42,7 @@ Five kinds draw a whole and what it is made of (`partsChart`, `stackChart`, `tre
 
 `partsChart(rows, options, size)` draws the parts of one whole as one bar cut into segments, each as long as its share and named over it with its share and value: what another library draws as a pie, read along one line, where lengths compare more truly than angles. For a whole of a few parts; a treemap takes many.
 
-A row is a part: its `label` and `value` (a number, decimal text, or null), and, when it has them, a `key` (when two parts share a label), its own `text` for the value, `other` (`true` makes it Other; `false` keeps a part named Other a part of its own) and a palette `slot` or its own `color`.
+A row is a part: its `label` and `value` (a number, decimal text, or null), and, when it has them, a `key` (when two parts share a label), its own `text` for the value, `other` (`true` makes it Other; `false` keeps a part named Other a part of its own) and a palette `slot` (a whole number from 0 to 5) or its own `color`.
 
 ```js
 import { measure, partsChart, renderSvg, tableMeasure } from "derive-dashboards/charts";
@@ -73,7 +74,7 @@ When things do not fit:
 
 `stackChart(data, options, size)` draws bars by category, each split into the same parts: sessions by plan, split by outcome. It answers how the split differs from one row to the next and, stacked, which rows are largest. A legend over the rows names the parts in their palette colours, in the order given, the same in every row.
 
-The data is `{ rows, parts, values }`: each row and part a `label` (and a `key` when two share one; a row may be `other`, a part `other`, a `slot` or a `color`), `values[row][part]` a number, decimal text or null (a row's list may be shorter than the parts, the rest missing), and `texts[row][part]` the host's own text for a value. A query of category, part and value returns long rows instead, one a pair: `stackOf(rows)` makes the stack of them (`{ row, part, value }`, and `text` when the host writes a value its own way), its rows and parts in the order they first come, a pair no row gives missing (never zero), and two rows for one pair refused with a `ChartInputError` that names both.
+The data is `{ rows, parts, values }`: each row and part a `label` (and a `key` when two share one; a row may be `other`, a part `other`, a `slot` (a whole number from 0 to 5) or a `color`), `values[row][part]` a number, decimal text or null (a row's list may be shorter than the parts, the rest missing), and `texts[row][part]` the host's own text for a value. A query of category, part and value returns long rows instead, one a pair: `stackOf(rows)` makes the stack of them (`{ row, part, value }`, and `text` when the host writes a value its own way), its rows and parts in the order they first come, a pair no row gives missing (never zero), and two rows for one pair refused with a `ChartInputError` that names both.
 
 ```js
 import { measure, renderSvg, stackChart, stackOf, tableMeasure } from "derive-dashboards/charts";
@@ -113,7 +114,7 @@ When things do not fit:
 - Rows that do not fit are left out: the first that fit are drawn, and a line where the next would be names the rest ("Not shown: Plan 8, Plan 9, 13 more").
 - The legend takes as many lines as it needs to name every colour the rows drawn wear. With no room for that and a row, nothing is drawn in colours it cannot name: it writes "Too small to draw".
 - Past the palette's six colours, the parts smallest over all rows fold into one grey Other, last in every bar; a host's own Other folds into it too. A measure that does not add up has no sum to fold: its parts past six are not drawn, and the line under the rows names them ("Not shown: Merged, Closed"), as do the summary and `scene.left`; its tooltip and the reader's table give each row's value for them, said to be not shown.
-- A missing value has no segment, and in a stack neither has a value below zero: the line under the rows names each by why ("No value: Growth · Paused. Below zero: Scale · Left"), and a row's total is written only when it has every value. A row's shares are of its values above zero: its tooltip and the summary say so, and as shares the line under the rows says a missing value is not in them.
+- A missing value has no segment, and in a stack neither has a value below zero, nor anywhere a value of zero: the line under the rows names each by why ("No value: Growth · Paused. Below zero: Scale · Left. Zero: Starter · Paused"), and so does the summary; a row's total is written only when it has every value, a zero among them. A row's shares are of its values above zero: its tooltip and the summary say so, and as shares the line under the rows says a missing value is not in them.
 - Given no rows, no value, or no value above zero to stack, it draws nothing and says why where the rows would be.
 - It says how tall it would like to be (`scene.natural`), the same at every height.
 
@@ -137,7 +138,7 @@ const svg = renderSvg(treemapChart(plans, { measure: measure("MRR", { currency: 
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `measure` | `Measure` | required | What the values are and how they are written. One that does not add up has no whole: no cell is drawn, and the chart says why. |
-| `slot` | `number` | `0` | The palette place of the cells' one hue. |
+| `slot` | `number` | `0` | The palette place of the cells' one hue: a whole number from 0 to 5. |
 | `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
 
 When things do not fit:
@@ -152,7 +153,7 @@ When things do not fit:
 
 `flowChart(data, options, size)` draws where a quantity goes, stage by stage: each node an upright bar as tall as what passes through it, each path a ribbon as thick as what took it, on one scale, in a tint of the colour of the node it leaves. A node's stage is its longest path from a start. Beside each node are its name, its value and its share of the first stage, as many of those as fit.
 
-The data is `{ links, nodes }`. A link is `{ from, to, value }`, by node key, as rows of a query of from, to and value arrive, one a pair; its value a number, decimal text or null. `nodes` names nodes (`{ key, label, tone }`): a node it does not name is drawn under its key, so a host lists only the nodes it renames or gives an outcome. A `tone` of `"good"`, `"bad"` or `"neutral"` draws the node green, red or grey, and that colour runs on to where it ends.
+The data is `{ links, nodes }`. A link is `{ from, to, value }`, by node key, as rows of a query of from, to and value arrive, one a pair; its value a number, decimal text or null. `nodes` names nodes (`{ key, label, tone }`, `label` and `tone` each optional): a node it does not name is drawn under its key, so a host lists only the nodes it renames or gives an outcome, and one listed only for its outcome keeps its key as its name. A `tone` of `"good"`, `"bad"` or `"neutral"` draws the node green, red or grey, and that colour runs on to where it ends.
 
 ```ts
 import { type FlowData, flowChart, measure, renderSvg, tableMeasure } from "derive-dashboards/charts";
@@ -177,7 +178,7 @@ const svg = renderSvg(flowChart(flow, { measure: measure("Sessions") }, { width:
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `measure` | `Measure` | required | What the values are and how they are written. One that does not add up (`additive: false`, an average or a rate) has no path to draw: what goes one way and what goes another make no whole, so nothing is summed, no share is written, and the chart says why where it would be. |
-| `slot` | `number` | `0` | The palette place of the chart's own colour: every node's, but for one a `tone` colours. |
+| `slot` | `number` | `0` | The palette place of the chart's own colour: every node's, but for one a `tone` colours. A whole number from 0 to 5. |
 | `branches` | `boolean` | `false` | Each node of the second stage in a palette colour of its own, top to bottom, and every node after them in the colour of the node most of it came from: a flow told apart by branch. When a node is good or bad, the branches skip the palette's green, which beside those would read as better. |
 | `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
 
@@ -185,6 +186,7 @@ A pointer on a node is told its value, its share of the first stage, and its sha
 
 When things do not fit:
 
+- A stage's labels give up their shares first, then cut their names to the room their values leave (the whole name in each label's title), as the value is what a flow is read for; only where even a cut name and its value do not fit does the stage write names alone.
 - A stage with more nodes than its height has room for folds its smallest into Other, which says how many it holds; their paths become Other's, so every path is still drawn, in a ribbon it shares.
 - With no room for the ribbons between two stages, it writes "Too small to draw" where it would be.
 - A link with no value, below zero, or of zero is not drawn, nor is a `nodes` entry whose key no link has (a stage a fixed list names that has no rows this period, or a misspelt key, which is then seen beside the node drawn under its own key). The line under the plot names each, links by their two nodes, grouped by why ("No value: Kept to Paused. Below zero: Kept to Refund. Zero: Kept to Pause. No paths: Escalated"), and so do the summary and the reader's table (`scene.hover.unseen`).
@@ -193,7 +195,7 @@ When things do not fit:
 
 ### swarmChart
 
-`swarmChart(points, options, size)` draws every point as its own dot along one value axis, piled up where values are close: the shape of a spread, with every point still there to point at. With a `group`, each group is a row of its own on the same axis, the highest median first. A dot's place across is exactly its value; only its height moves, by rule, never by a simulation. A dashed line marks the median of each row of three or more points, named over it.
+`swarmChart(points, options, size)` draws every point as its own dot along one value axis, piled up where values are close: the shape of a spread, with every point still there to point at. With a `group`, each group is a row of its own on the same axis, the highest median first. A dot's place across is exactly its value; only its height moves, by rule, never by a simulation. The axis runs from the lowest value to the highest (from zero when the values sit near it), never further, its round numbers marked inside it, so the dots fill the plot at every width. A dashed line marks the median of each row of three or more points, named over it. The summary writes the median, the lowest and the highest with every digit when the points came as decimal text.
 
 A point is its `label` and `value` (a number, decimal text, or null), and, when it has them, a `key` (its label when it has none), a `group` (the row it lies in) and a `size`.
 
@@ -212,20 +214,20 @@ const svg = renderSvg(swarmChart(accounts, { measure: measure("Health score"), f
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `measure` | `Measure` | required | What the values are and how they are written. |
-| `size` | `Measure` | none | What each point's `size` is in. A dot's area is then in proportion to its size from zero up to the largest, which is drawn widest; no dot is smaller than a pointer can find, so the smallest sizes may share that least dot; no size is capped. A scatter sizes its dots by the same rule. |
+| `size` | `Measure` | none | What each point's `size` is in. A dot's area is then in proportion to its size from zero up to the largest, which is drawn widest; no dot is smaller than a pointer can find, so the smallest sizes may share that least dot; no size is capped. A scatter sizes its dots by the same rule. Points given a `size` with no `size` measure are refused with a `ChartInputError` that names this option. |
 | `focus` | `string[]` | none | The points kept in colour on a dot of their own, by key; the rest are grey. Each is named beside its dot where its name fits, else in its tooltip and the summary, which names every one. A key no point has is refused. |
 | `label` | `"focus"` or `"ends"` | `"focus"` | Which dots are named: those in focus, or also the few furthest out at each row's ends. |
 | `colors` | `"one"` or `"group"` | `"one"` | One colour for every dot, or a palette colour for each group's row, top to bottom (the row of points with no group, and rows past the palette's six, grey). |
-| `slot` | `number` | `0` | The palette place of the chart's own colour. |
+| `slot` | `number` | `0` | The palette place of the chart's own colour: a whole number from 0 to 5. |
 | `unit` | `string` | `"points"` (`words.swarm.unit`) | What the points are, counted many, in the host's language: "accounts" in "Each dot is 5 accounts". |
 | `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
 
 When things do not fit:
 
-- When the piles do not fit, the rows first give up the medians' names: the lines stay, and the line under the plot says what they are ("Dashed lines: median").
-- Past that, each dot stands for 2, 5, 10 or more points, the same in every row, drawn at their middle value, and the line under the plot says so ("Each dot is 10 accounts"); a dot that holds fewer is a ring. The points in focus keep their own dots while that fits; when even that does not, they fold into grey handfuls like the rest, and the summary still names them.
+- When the piles do not fit, the rows first give up the medians' names: the lines stay, and the line under the plot says what they are ("Dashed lines: median"). Where that line has no room to say it, no dashed line is drawn, and the summary names each row's median.
+- Past that, each dot stands for up to 2, 5, 10 or more points, the same count in every row, and the line under the plot says so ("Each dot is 10 accounts"). A row's points are taken in value order, never further apart than a dot is wide, and each dot is drawn at the middle of their values, so it holds every one of them, the lowest and the highest too: a point out on its own is never folded in with points far from it. A dot that holds fewer is a ring. The points in focus keep their own dots while that fits; when even that does not, they fold into grey handfuls like the rest, and the summary still names them.
 - Sizes are drawn while every point has a dot of its own and the sizes have room to be told apart; else every dot is one size, and there is no key.
-- The line under the axis keys the sizes: two dots drawn at round values, each value after its dot, then the size's name ("● $4K ● $14K MRR"), where they fit; else in words ("Dot area: MRR"). A point with no size, or a size below zero (which no area can show), is a hollow dot, and the key then draws a ring and says "no MRR" or "MRR below zero" (in words, "Ring: no MRR"); with room for the key's dots or its ring but not both, the ring keeps its words. The summary says what is drawn hollow apart from what has no value ("Drawn hollow, no MRR: 2 points"; a size below zero by name with its value, which a pointer is told too).
+- The line under the axis keys the sizes: two dots at the true areas of a small round value and the round value at or just under the largest size, each value after its dot, then the size's name ("● $200 ● $6K MRR"), the line as tall as its larger dot needs where the rows keep their room with it; else, and where the dots do not fit across, in words ("Dot area: MRR"). A point with no size, or a size below zero (which no area can show), is a hollow dot, and the key then draws a ring and says "no MRR" or "MRR below zero" (in words, "Ring: no MRR"); with room for the key's dots or its ring but not both, the ring keeps its words. The summary says what is drawn hollow apart from what has no value ("Drawn hollow, no MRR: 2 points"; a size below zero by name with its value, which a pointer is told too).
 - A point with no value has no dot, and is counted under the plot and in the summary; the line under the plot keeps that count longer than it keeps what the dashed lines are.
 - Rows that do not fit are left out and named under the axis. With no room for a row, it writes "Too small to draw".
 - Two points with one key are refused with a `ChartInputError` naming both.
@@ -233,7 +235,7 @@ When things do not fit:
 ### What the five share
 
 - **Values.** A number, decimal text as a driver sends a numeric (`"1240.50"`), or null. A missing value is never zero: it has no mark, and the chart names it.
-- **Shares.** Every share (a part's, a cell's, a row's, a node's) is worked out from the digits a reader reads: a value's decimal text when it came as one, else the shortest digits that read back as its number. They are added and divided exactly and rounded once, so $4.02 of $10.72 is 38%, as 9 of 24 is. A share above zero and under a hundredth of a percent is written "<0.01%", never 0% and never with a power of ten; one under the whole is never written as the whole: "99.6%" (9,960 of 10,000), and ">99.99%" within a hundredth of a percent of it. A funnel writes its shares by the same rule.
+- **Shares.** Every share (a part's, a cell's, a row's, a node's) is worked out from the digits a reader reads: a value's decimal text when it came as one, else the shortest digits that read back as its number. They are added and divided exactly and rounded once, so $4.02 of $10.72 is 38%, as 9 of 24 is. A share above zero and under a hundredth of a percent is written "<0.01%", never 0% and never with a power of ten; one under the whole is never written as the whole, however small the rest: "99.6%" (9,960 of 10,000), and ">99.99%" within a hundredth of a percent of it (1 beside 1e-21 too); a part is written "100%" only when no other part is above zero. A funnel writes its shares by the same rule.
 - **Totals.** A total with any value given as decimal text (the parts chart's, a stack row's, a flow node's) is added exactly, each value given as a number by the shortest digits that read back as it, so no digit a float would lose is lost, a host's number beside a driver's text too; it is written in the measure's places, as any value is: in dollars, "4.02", "6.70" and "0.000001" add up to "$10.72", and "12345678901234567.89" and the number 0.12 to "$12,345,678,901,234,568.01". A total of numbers alone is a number.
 - **Shares of what.** Shares are of the parts drawn. Where a part has no value or is below zero the chart says what they are of, wherever it writes one ("Share of those with a value", "Share of those above zero", "75% of those above zero"), and its summary names that part as not in the shares.
 - **What is not drawn.** The line under the plot names it, a group a reason, in the same words in every kind ("No value", "No value, not in the shares", "Below zero", "Zero", "Too small to draw", "No paths", and a stack's "Not shown"), and the summary names it in the same groups. A part the parts chart or the treemap draws no mark for, and a link a flow does not draw, is a row of the reader's table after those drawn (`scene.hover.unseen`), with why.

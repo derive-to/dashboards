@@ -61,6 +61,10 @@ const alone = (data: FlowData, width: number, height: number) => {
 /** A label as drawn: its name set apart from its numbers, so a name in any script cannot move them. */
 const named = (name: string, numbers = "") => `\u2068${name}\u2069${numbers}`;
 
+/** Whether a text is cut and keeps nothing of its whole to read. */
+const cutUnkept = (label: { text: string; full?: string | undefined }) =>
+	label.text.includes("…") && label.full === undefined;
+
 /** Vitest types its asymmetric matcher as any; toThrow reads the error's name and field. */
 const invalid = (field: string): Pick<ChartInputError, "field" | "name"> =>
 	expect.objectContaining({ name: "ChartInputError", field }) as Pick<
@@ -487,6 +491,71 @@ describe("a flow", () => {
 		);
 	});
 
+	it.each([
+		[
+			"a phone",
+			{
+				links: [
+					{ from: "started", to: "kept", value: 1300 },
+					{ from: "started", to: "left", value: 2700 },
+					{ from: "kept", to: "discount", value: 700 },
+					{ from: "kept", to: "pause", value: 400 },
+				],
+				nodes: [
+					{ key: "started", label: "Started cancel" },
+					{ key: "kept", label: "Kept" },
+					{ key: "left", label: "Left" },
+					{ key: "discount", label: "Took a discount" },
+					{ key: "pause", label: "Paused" },
+				],
+			},
+			343,
+		],
+		[
+			"a card, under names far too long for it",
+			{
+				links: [
+					{ from: "a", to: "b", value: 1300 },
+					{ from: "a", to: "c", value: 2700 },
+					{ from: "b", to: "d", value: 700 },
+				],
+				nodes: [
+					{ key: "a", label: "A very long reason name that goes on and on past sixty chars" },
+					{ key: "b", label: "إلغاء بسبب السعر المرتفع" },
+					{ key: "c", label: "価格が高すぎる理由" },
+					{ key: "d", label: "מחיר גבוה מדי" },
+				],
+			},
+			640,
+		],
+	])(
+		"on %s, keeps each label's value and cuts its name first, the whole name kept to read",
+		(_case, data, width) => {
+			const drawn = flowChart(data, { measure: sessions, title: "Cancel flow" }, sized(width, 240));
+			const labels = of(drawn, "name", "text");
+			expect(labels).toHaveLength(data.nodes.length);
+			expect(labels.filter((label) => !/\d/u.test(label.text))).toEqual([]);
+			expect(labels.filter((label) => cutUnkept(label))).toEqual([]);
+		},
+	);
+
+	it("names a node listed only for its outcome by its key, in its outcome's colour, and one no link has by its key under the plot", () => {
+		const drawn = flowChart(
+			{
+				links: [{ from: "start", to: "kept", value: 5 }],
+				nodes: [
+					{ key: "kept", tone: "good" },
+					{ key: "lost", tone: "bad" },
+				],
+			},
+			{ measure: sessions },
+			env,
+		);
+		expect(texts(drawn, "name")).toEqual([named("start", " 5"), named("kept", " 5 · 100%")]);
+		expect(of(drawn, "bar", "rect").map((bar) => bar.fill)).toEqual(["--dd-series-1", "--dd-good"]);
+		expect(texts(drawn, "more")).toEqual([`No paths: ${apart("lost")}`]);
+	});
+
 	it("shows a misspelt node key: the node drawn under its own key, and the name given named under the plot as having no paths", () => {
 		const drawn = flowChart(
 			{
@@ -569,6 +638,10 @@ describe("a flow", () => {
 		],
 		["branches that is not true or false", { links: [] }, { branches: "yes" }, "branches"],
 		["an option it does not take", { links: [] }, { colour: "red" }, "options.colour"],
+		["a palette place between two", { links: [] }, { slot: 1.5 }, "slot"],
+		["a palette place below the first", { links: [] }, { slot: -1 }, "slot"],
+		["a palette place past the last", { links: [] }, { slot: 6 }, "slot"],
+		["a palette place given as text", { links: [] }, { slot: "1" }, "slot"],
 	])("refuses %s", (_name, data, options, field) => {
 		// A host calling from JavaScript can send any shape: the cast stands for that.
 		const asked = { measure: sessions, ...options } as never;

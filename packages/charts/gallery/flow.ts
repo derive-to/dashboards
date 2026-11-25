@@ -129,7 +129,7 @@ export const flow: Section = {
 		},
 		{
 			title: "Narrow",
-			note: "The same flow in a third of the width. Labels give up their share first, then their value, then are cut.",
+			note: "The same flow in a third of the width. Labels give up their share first, then cut their names to keep their values; a pointer reads a cut name whole.",
 			span: 5,
 			height: 280,
 			draw: (env) => flowChart(cancelFlow, { title: "Cancel sessions", measure: sessions }, env),

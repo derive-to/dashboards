@@ -51,7 +51,7 @@ const READ: KeptGiven<readonly PartRow[], ReturnType<typeof cleaned>> = new Weak
 
 /** A whole and its parts as one bar of segments. */
 export function partsChart(rows: readonly PartRow[], options: PartsOptions, env: Env): Scene {
-	checkInput({ what: "rows", data: rows }, options, env, {
+	checkInput({ what: "parts", data: rows }, options, env, {
 		known: KEYS,
 		needs: ["measure"],
 		choices: { sort: SORTS },

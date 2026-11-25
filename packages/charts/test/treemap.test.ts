@@ -345,6 +345,10 @@ describe("a treemap's reader table", () => {
 
 describe("a treemap's input", () => {
 	it.each([
+		...[1.5, -1, 6, "1"].map((slot) => ({
+			field: "slot",
+			call: () => treemapChart([], { measure: answers, slot } as never, env),
+		})),
 		{
 			field: "options.slots",
 			call: () => treemapChart([], { measure: answers, slots: 1 } as never, env),

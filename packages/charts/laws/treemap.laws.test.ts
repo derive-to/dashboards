@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { keyOf, measure as measureOf, pairKey, tableMeasure, treemapChart } from "../src/index";
 import {
-	anySlots,
 	envs,
 	headers,
 	measures,
 	names,
+	placeSlots,
 	roomyEnvs,
 	rowsOf,
 	settled,
@@ -73,7 +73,7 @@ const treemaps = fc.record({
 	env: envs,
 	header: headers,
 	measure: measures,
-	slot: anySlots,
+	slot: placeSlots,
 });
 
 type Case = typeof treemaps extends fc.Arbitrary<infer T> ? T : never;
@@ -95,7 +95,7 @@ const roomy = fc.record({
 	env: roomyEnvs,
 	header: headers,
 	measure: measures.filter((one) => one.additive !== false),
-	slot: anySlots,
+	slot: placeSlots,
 });
 
 /** The key Other's cell goes by, stated here: written in two parts, as no row's label reads. */

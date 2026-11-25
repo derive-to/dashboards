@@ -20,13 +20,16 @@ import {
 } from "./swarm-dots";
 import { focusFolded, offTheirMiddles } from "./swarm-held";
 import { hollowAstray, keyAstray } from "./swarm-key";
-import { dashedAstray, lanesAstray } from "./swarm-lanes";
+import { dashedAstray, lanesAstray, layoutFor } from "./swarm-lanes";
+import { axisAstray, heldAstray } from "./swarm-reach";
 
 /**
  * A swarm keeps every law of a chart for any points (`swarm-cases.ts`): none, one, many, a crowd
  * or a throng far more than its rows hold one a dot, values missing or NaN, sizes or none,
  * groups or none or some in none, any focus, its ends named or not, one colour or one per row.
- * Besides, every dot sits across at the middle value of what it holds on the axis it writes, no
+ * Besides, every dot sits across at the middle of the values it holds on the axis it writes, and
+ * holds each of them under it, the lowest and the highest too, on an axis that runs no further
+ * than its values (or zero); no
  * two dots ever touch, every dot lies inside the plot and inside its own row and no two rows
  * overlap, a sized dot's area is in proportion to its size up to the largest, never under a
  * least radius, what it draws hollow is said apart from what has no value,
@@ -95,8 +98,68 @@ const LANE_UNUSED: Given = {
 	slot: 0,
 };
 
+/** A number from a seed, the next seed after it, as a plain congruence: no clock and no chance. */
+const stepSeed = (seed: number) => (seed * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+
+/** Values from 0 to 100 bunched round 50, from a seed: the mean of six even draws. */
+function bunched(count: number, seed: number): number[] {
+	let at = seed;
+	return Array.from({ length: count }, () => {
+		let sum = 0;
+		for (let i = 0; i < 6; i++) {
+			at = stepSeed(at);
+			sum += at / 4_294_967_296;
+		}
+		return Math.round((sum / 6) * 1000) / 10;
+	});
+}
+
+/** Three rows of 103, 57 and 31 scores in a card 240 wide: the lines once stayed with no words. */
+const MEDIANS_UNSAID: Given = {
+	points: bunched(191, 11).map((value, i) => ({
+		key: `k${String(i)}`,
+		label: `A${String(i)}`,
+		value,
+		group: i < 103 ? "Starter" : i < 160 ? "Growth" : "Pro",
+	})),
+	env: { width: 240, height: 140, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Score"),
+	sized: false,
+	focus: [],
+	label: "focus",
+	colors: "one",
+	slot: 0,
+};
+
 /** The least radius of a sized dot, as the laws state it. */
 const LEAST = 2.5;
+
+/** A number from a seed, the next seed after it: a fixed spread of values with no clock or chance. */
+const nextSeed = (seed: number) => (seed * 16_807) % 2_147_483_647;
+
+/** Three thousand scores spread round 50, from −11 to 106, in two rows: on a phone, handfuls. */
+const PHONE_THRONG: Given = {
+	points: Array.from({ length: 3000 }, (_v, i) => {
+		const a = nextSeed(11 + 2 * i) / 2_147_483_647;
+		const b = nextSeed(nextSeed(11 + 2 * i)) / 2_147_483_647;
+		const spread = Math.sqrt(-2 * Math.log(a + 1e-12)) * Math.cos(2 * Math.PI * b);
+		return {
+			key: `p${String(i)}`,
+			label: `Point ${String(i)}`,
+			value: Math.round(50 + spread * 15),
+			group: i % 2 === 0 ? "B" : "A",
+		};
+	}),
+	env: { width: 343, height: 320, measure: tableMeasure, locale: "en-US" },
+	header: {},
+	measure: measure("Sessions"),
+	sized: false,
+	focus: [5],
+	label: "focus",
+	colors: "one",
+	slot: 0,
+};
 
 describe("a swarm", () => {
 	sceneLaws(
@@ -138,14 +201,30 @@ describe("a swarm", () => {
 		);
 	});
 
-	it("draws each dot across at the middle value of the points it holds, on the one scale its axis numbers", () => {
+	it("draws each dot across at the middle of the values of the points it holds, on the one scale its axis numbers", () => {
 		fc.assert(
 			fc.property(swarms, (some) => {
 				const given = uniquely(some);
 				const scene = draw(given);
 				const owed = dotsOwed(scene, given.points);
-				expect(offTheirMiddles(scene, given.points, { owed, measure: given.measure })).toEqual([]);
+				const across = { x: layoutFor(given).x, width: 2 * LEAST };
+				expect(
+					offTheirMiddles(scene, given.points, { owed, measure: given.measure, across }),
+				).toEqual([]);
 			}),
+		);
+	});
+
+	it("holds every point under the dot that stands for it, the lowest and the highest too, on an axis that runs no further than its values or zero", () => {
+		fc.assert(
+			fc.property(swarms, (given) => {
+				const scene = draw(given);
+				expect(heldAstray(scene, given)).toEqual([]);
+				expect(axisAstray(scene, given)).toEqual([]);
+			}),
+			// On a phone, the handfuls at the ends of three thousand points were drawn far in from
+			// the lowest and the highest, and the axis ran to 200 for values up to 106.
+			{ examples: [[PHONE_THRONG]] },
 		);
 	});
 
@@ -220,7 +299,7 @@ describe("a swarm", () => {
 		);
 	});
 
-	it("names every row's median over its line or none, keeps a lane over its rows only for those names, and says what the lines are under the plot only when it names none", () => {
+	it("names every row's median over its line or none, keeps a lane over its rows only for those names, says what the lines are under the plot only when it names none, and draws no line it does not say", () => {
 		fc.assert(
 			fc.property(swarms, (given) => {
 				const scene = draw(given);
@@ -228,8 +307,9 @@ describe("a swarm", () => {
 				expect(dashedAstray(scene)).toEqual([]);
 			}),
 			// Found by a fresh seed: a lane kept over the row for its median's words, which then
-			// found no place clear of the dots piled under it.
-			{ examples: [[LANE_UNUSED]] },
+			// found no place clear of the dots piled under it. And dashed lines in a narrow card
+			// whose line under the plot had no room to say what they are.
+			{ examples: [[LANE_UNUSED], [MEDIANS_UNSAID]] },
 		);
 	});
 

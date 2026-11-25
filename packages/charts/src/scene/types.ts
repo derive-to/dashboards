@@ -207,12 +207,21 @@ export type HoverStop = {
 	band?: Box;
 	/**
 	 * More boxes that are this stop's own, beside its band: a pointer in one finds this stop as
-	 * in its band, and each lights with it (a flow's node, found on its bar and on its label).
+	 * in its band (a flow's node, found on its bar and on its label), and each lights with it
+	 * when the stop has no `mark`.
 	 */
 	boxes?: readonly Box[];
 	/**
+	 * The box of the one mark of area a stop stands for (a treemap's cell, a parts chart's
+	 * segment, a flow's node's bar), which may be narrower than its band, where a thin one is
+	 * found: lit by a ring of ink just inside its edge, the surface inside that, so it is told
+	 * from its unlit self on any fill. A stop with none lights its band.
+	 */
+	mark?: Box;
+	/**
 	 * For a mark that is no box (a flow's ribbon), the outline it fills, as points in order: a
-	 * pointer inside it finds this stop when no band or box holds the pointer, and it is what lights.
+	 * pointer inside it finds this stop when no band or box holds the pointer, and a ring of ink
+	 * along it, on a wider one of the surface, is what lights.
 	 */
 	outline?: readonly (readonly [number, number])[];
 	/**

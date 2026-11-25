@@ -163,22 +163,38 @@ function firstFour(names: readonly string[]): string {
  * above zero in a part drawn (Other's being its parts added up, which may come to nothing). Nothing when none is missing.
  */
 export function missingOwed(given: Given): string | undefined {
+	const missing = cellsOwed(given, (value) => value === null);
+	if (missing.length === 0) return undefined;
+	const shared = sharesWritten(chartOf(given), given);
+	return ended(`${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}`);
+}
+
+/** A sentence as a summary ends it: one that already ends in a full stop (a part named ".") takes no second one. */
+const ended = (said: string) => (said.endsWith(".") ? said : `${said}.`);
+
+/** The values given that pass a test, each by row and part, the rows in the order owed and each row's parts in the order given. */
+function cellsOwed(given: Given, test: (value: number | null) => boolean): string[] {
 	const order = rowsOwed(chartOf(given), given);
 	const rows = given.data.rows.map((row, i) => ({ row, i }));
-	const missing = order.flatMap((key) =>
+	return order.flatMap((key) =>
 		rows
 			.filter(({ row }) => keyOf(row) === key)
 			.flatMap(({ row, i }) =>
 				given.data.parts.flatMap((part, j) =>
-					valueAt(given, i, j) === null ? [`${row.label} · ${part.label}`] : [],
+					test(valueAt(given, i, j)) ? [`${row.label} · ${part.label}`] : [],
 				),
 			),
 	);
-	if (missing.length === 0) return undefined;
-	const shared = sharesWritten(chartOf(given), given);
-	const said = `${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}`;
-	// A sentence that already ends in a full stop (a part named ".") takes no second one.
-	return said.endsWith(".") ? said : `${said}.`;
+}
+
+/**
+ * The sentence a summary owes of the values of zero, which have no length: each by row and part,
+ * in the order the missing are owed, the first four by name and the rest counted. A zero is in
+ * the shares, at none of them, so it is never said to be left out of them. Nothing when none is zero.
+ */
+export function zeroOwed(given: Given): string | undefined {
+	const zero = cellsOwed(given, (value) => value === 0);
+	return zero.length === 0 ? undefined : ended(`Zero: ${firstFour(zero)}`);
 }
 
 /** The names a line sets apart in isolates, after the words that open its group. */

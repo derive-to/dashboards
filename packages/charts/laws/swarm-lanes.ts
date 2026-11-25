@@ -1,4 +1,5 @@
-import { ENGLISH, type Scene } from "../src/index";
+import { wordsOf } from "../src/data/words";
+import type { Scene } from "../src/index";
 import { cleaned } from "../src/kinds/swarm-data";
 import { layoutOf } from "../src/kinds/swarm-layout";
 import { of } from "./scene";
@@ -10,19 +11,14 @@ import { dots } from "./swarm-dots";
 // laid out again from the same points and options.
 
 /** The layout a generated swarm is drawn from. */
-function layoutFor(given: Given) {
+export function layoutFor(given: Given) {
 	const focus = focusOf(given);
 	const rule = {
 		...optionsOf(given),
 		focus: focus.length === 0 ? undefined : new Set(focus),
 		ends: given.label === "ends",
 	};
-	const words = {
-		ungrouped: ENGLISH.swarm.ungrouped,
-		median: ENGLISH.swarm.median,
-		env: given.env,
-	};
-	return layoutOf(cleaned(given.points), rule, words);
+	return layoutOf(cleaned(given.points), rule, { words: wordsOf(given.env), env: given.env });
 }
 
 /**
@@ -50,12 +46,15 @@ export function lanesAstray(scene: Scene, given: Given): string[] {
 
 /**
  * Every way the line under the plot misspeaks of the medians' lines: it says what the dashed
- * lines are while their names are written over them, or when there are none.
+ * lines are while their names are written over them, or when there are none; or dashed lines
+ * are drawn with nothing on the picture to say what they are, neither their names nor its words.
  */
 export function dashedAstray(scene: Scene): string[] {
 	const names = of(scene, "reference", "text").length;
 	const lines = of(scene, "reference", "line").length;
-	const said = of(scene, "more", "text").some((t) => (t.full ?? t.text).includes("Dashed lines"));
+	const said = of(scene, "more", "text").some((t) => t.text.includes("Dashed lines: median"));
+	if (lines > 0 && names === 0 && !said)
+		return [`draws ${String(lines)} dashed lines and says nowhere what they are`];
 	return said && (names > 0 || lines === 0)
 		? [`says what the dashed lines are, with ${String(lines)} lines and ${String(names)} named`]
 		: [];

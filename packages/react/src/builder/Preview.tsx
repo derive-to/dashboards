@@ -103,7 +103,11 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 				</header>
 				<div className="dd-tile-body">
 					{/* A renderer that throws says why here, as on a tile, and the builder goes on. */}
-					<TileBoundary of={[answer, b.state.kind, renderers]} told={onError}>
+					<TileBoundary
+						of={[answer, b.state.kind, renderers]}
+						said={messages.tileFailed}
+						told={onError}
+					>
 						<Body b={b} tile={tile} widget={widget} />
 					</TileBoundary>
 				</div>

@@ -19,8 +19,11 @@ export type FlowTone = "good" | "bad" | "neutral";
 /** How much went from one node to another, each named by its key. */
 export type FlowLink<V extends ValueIn = ValueIn> = { from: string; to: string; value: V };
 
-/** A node's name, by its key, and the outcome it stands for. A node not listed is named by its key. */
-export type FlowNode = { key: string; label: string; tone?: FlowTone };
+/**
+ * A node's name, by its key, and the outcome it stands for. A node not listed, or listed with no
+ * name (only for its outcome), is named by its key.
+ */
+export type FlowNode = { key: string; label?: string; tone?: FlowTone };
 
 /** A flow as a host gives it: its links, and the names of its nodes. */
 export type FlowData<V extends ValueIn = ValueIn> = {

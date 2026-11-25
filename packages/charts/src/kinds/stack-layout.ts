@@ -99,7 +99,9 @@ function rowRule(
 	split: Split,
 	at: { rule: StackRule; legend: Legend | undefined; axis: boolean },
 ): RowRule {
-	const named = split.dropped.length > 0 || split.bars.some((bar) => bar.unseen.length > 0);
+	const named =
+		split.dropped.length > 0 ||
+		split.bars.some((bar) => bar.unseen.length > 0 || bar.zero.length > 0);
 	const note = named ? MORE_ROOM : 0;
 	const most =
 		at.rule.arrange === "grouped"

@@ -293,6 +293,11 @@ describe("a parts chart", () => {
 	it.each([
 		{ field: "sort", options: { measure: cancels, sort: "change" }, rows: REASONS },
 		{ field: "options.colour", options: { measure: cancels, colour: "red" }, rows: REASONS },
+		...[1.5, -1, 6, "1"].map((slot) => ({
+			field: "rows[0].slot: Expected a whole number from 0 to 5",
+			options: { measure: cancels },
+			rows: [{ label: "A", value: 1, slot }],
+		})),
 		{
 			field: "rows[1].value",
 			options: { measure: cancels },
@@ -311,7 +316,7 @@ describe("a parts chart", () => {
 		},
 	])("refuses $field", ({ field, options, rows }) => {
 		// A JavaScript caller can send what the types do not allow: the chart names the field.
-		const call = () => partsChart(rows, options as never, env);
+		const call = () => partsChart(rows as never, options as never, env);
 		expect(call).toThrow(ChartInputError);
 		expect(call).toThrow(field);
 	});

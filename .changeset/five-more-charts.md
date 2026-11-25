@@ -2,7 +2,7 @@
 "derive-dashboards": minor
 ---
 
-The charts entry draws five more kinds. Each has an options table and a list of what it does when things do not fit, in `packages/charts/README.md` and in `docs/react.md` (Parts, stacks, treemaps, flows and swarms).
+The charts entry draws five more kinds. Each has an options table and a list of what it does when things do not fit, in the docs' section [Parts, stacks, treemaps, flows and swarms](https://github.com/derive-to/dashboards/blob/main/docs/react.md#parts-stacks-treemaps-flows-and-swarms); the package's `llms.txt` names each kind and its options too.
 
 - `partsChart` draws the parts of one whole as one bar cut into labelled segments, where another library would draw a pie.
 - `stackChart` draws bars by category split into the same parts: stacked, as shares, or side by side. `stackOf(rows)` makes its data from long rows of row, part and value.
@@ -18,6 +18,7 @@ What the five share:
 - A measure that does not add up (`measure(label, { additive: false })`, an average or a rate) is drawn side by side in a stack, and draws no part or path in a parts chart, a treemap or a flow.
 - Shares are worked out exactly from the digits a reader reads. A total with any value given as decimal text is added exactly, a host's number beside it by its shortest digits.
 - Twins are refused with a `ChartInputError` that names both.
+- A palette place (`slot`, and a part's own) is a whole number from 0 to 5: text, a fraction or a place past the palette is refused, naming the range, where the older kinds go round the palette.
 - A list changed in place and drawn again is read again, never drawn as it was; a resize reads it only to see that.
 
 A renderer of your own draws them from a tile's answer, with readers from `derive-dashboards/charts-react`:
@@ -29,6 +30,6 @@ A renderer of your own draws them from a tile's answer, with readers from `deriv
 - Each refuses alike, with a `ChartInputError` that names what is missing and what there is: a missing answer, a missing column, an answer of another shape (`answerRows` too, which gives rows for an answer of no rows), two rows for one pair of a stack or one path of a flow, and a locale that is none ("en_US"), as `measure` refuses it. `checkLocale` from `derive-dashboards/charts` is that check.
 - `derive-dashboards/react` exports `splitKey` and `valueColumns`, so a chart kit of your own can ask the book for a value's place and read the values `toSeries` draws.
 
-`HoverStop` may now carry a `band`, `boxes`, an `outline`, a radius `r`, and `applies` (the table's columns that apply to it). A pointer inside a stop's band finds that stop first. The new words are in `Words`, each optional in a table written before them.
+`HoverStop` may now carry a `band`, `boxes`, an `outline`, a radius `r`, a `mark` (the box of the one mark of area it stands for), and `applies` (the table's columns that apply to it). A pointer inside a stop's band finds that stop first. A lit mark of area (a cell, a segment, a node, a ribbon) is ringed in ink with the surface beside it, at least 4.5:1 from its unlit self in either theme. The new words are in `Words`, each optional in a table written before them.
 
 Changes to charts you already draw have their own entry.

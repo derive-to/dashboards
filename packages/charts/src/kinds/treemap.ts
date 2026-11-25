@@ -37,7 +37,7 @@ export type TreemapRow<V extends ValueIn = ValueIn> = Given<V>;
 
 export type TreemapOptions = Header & {
 	measure: Measure;
-	/** The palette place of the cells' one hue. */
+	/** The palette place of the cells' one hue: a whole number from 0 to 5. */
 	slot?: number;
 };
 
@@ -56,7 +56,11 @@ export function treemapChart(
 	options: TreemapOptions,
 	env: Env,
 ): Scene {
-	checkInput({ what: "rows", data: given }, options, env, { known: KEYS, needs: ["measure"] });
+	checkInput({ what: "rows", data: given }, options, env, {
+		known: KEYS,
+		needs: ["measure"],
+		slot: true,
+	});
 	const { measure } = options;
 	const words = wordsOf(env);
 	const data = onceGiven(READ, given, [measure, words.other], () =>

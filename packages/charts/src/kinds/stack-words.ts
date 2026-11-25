@@ -196,11 +196,11 @@ function highestOf(split: Split, at: Wording): string | undefined {
 }
 
 /**
- * The values below zero, by row and part with their values, and the values missing, by row and
- * part: in the groups the line under the rows names them in. Where shares are written (a measure
- * that adds up, with a value above zero), each is said to be left out of them, a value below zero
- * drawn side by side too; with none written, a value below zero is named only where it is not
- * drawn.
+ * The values below zero, by row and part with their values, the values missing, and the values
+ * of zero, by row and part: in the groups the line under the rows names them in. Where shares
+ * are written (a measure that adds up, with a value above zero), a value missing or below zero
+ * is said to be left out of them, a value below zero drawn side by side too, while a zero is in
+ * them, at none; with none written, a value below zero is named only where it is not drawn.
  */
 function unseenSaid(split: Split): (string | undefined)[] {
 	const shared = split.adds && split.bars.some((bar) => bar.length > 0);
@@ -208,12 +208,17 @@ function unseenSaid(split: Split): (string | undefined)[] {
 		? split.bars.flatMap((bar) => bar.below)
 		: split.bars.flatMap((bar) => bar.unseen.filter((u) => u.why === "below"));
 	const none = split.bars.flatMap((bar) => bar.unseen.filter((u) => u.why === "none"));
-	const said = (why: "none" | "below", list: readonly { label: string; text: string }[]) => {
+	const zero = split.bars.flatMap((bar) => bar.zero);
+	const said = (
+		why: "none" | "below" | "zero",
+		list: readonly { label: string; text: string }[],
+	) => {
 		const name = (u: { label: string; text: string }) =>
 			why === "below" ? `${u.label}, ${u.text}` : u.label;
-		return list.length === 0 ? undefined : `${whySaid(why, shared)}: ${firstFew(list, name)}`;
+		const left = why !== "zero" && shared;
+		return list.length === 0 ? undefined : `${whySaid(why, left)}: ${firstFew(list, name)}`;
 	};
-	return [said("below", below), said("none", none)];
+	return [said("below", below), said("none", none), said("zero", zero)];
 }
 
 /** What was folded or left out past the palette, and what is not drawn or not in the shares. */

@@ -176,7 +176,12 @@ const BELOW = RINGED.map((p, i) => (i === 9 ? { ...p, size: -40 } : p));
 
 describe("a sized swarm's key under its axis", () => {
 	it.each([
-		["two dots, each with its round value, then the size's name", 640, ["$200", "$1K"], "MRR"],
+		[
+			"two dots, a small round value and the round value under the largest, then the size's name",
+			640,
+			["$200", "$6K"],
+			"MRR",
+		],
 		["the size's name in words when the dots find no room", 180, [], "Dot area: MRR"],
 	])("%s", (_case, width, values, words) => {
 		const scene = swarmChart(SIZED, { measure: score, size: mrr }, sized(width, 240));
@@ -209,11 +214,17 @@ describe("a sized swarm's key under its axis", () => {
 		[
 			"a ring and what it stands for after the size's name",
 			640,
-			["$200", "$1K"],
+			["$200", "$6K"],
 			1,
 			["MRR", "no MRR"],
 		],
-		["the ring in words when its marks find no room", 260, [], 0, ["Dot area: MRR · Ring: no MRR"]],
+		[
+			"the ring and its words after the size's name in words, when the dots find no room",
+			260,
+			[],
+			1,
+			["Dot area: MRR", "no MRR"],
+		],
 		[
 			"the ring and its words, before the size's name, when both find no room",
 			200,
@@ -248,7 +259,8 @@ describe("a sized swarm's key under its axis", () => {
 	);
 
 	it("is not drawn when the dots are not sized", () => {
-		const scene = swarmChart(SIZED, { measure: score }, sized(640, 240));
+		const points = SIZED.map((p) => ({ key: p.key, label: p.label, value: p.value }));
+		const scene = swarmChart(points, { measure: score }, sized(640, 240));
 		expect([...of(scene, "legend", "circle"), ...texts(scene, "legend")]).toEqual([]);
 	});
 });
@@ -279,6 +291,35 @@ describe("a pointer at a swarm's dot", () => {
 		]);
 		expect(exact.summary).toContain("Highest: Big, 9,007,199,254,740,993.25.");
 	});
+
+	it.each([
+		[
+			"the middle point's, of an odd count",
+			["9007199254740993.25", "9007199254740995.5", "1"],
+			"9,007,199,254,740,993.25",
+		],
+		[
+			"halfway between the two middle points, of an even count",
+			["9007199254740993", "9007199254740996", "1", "9007199254740999"],
+			"9,007,199,254,740,994.5",
+		],
+		[
+			"a value given as a number beside text, as a reader reads it",
+			["9007199254740993.5", 1, 3],
+			"3",
+		],
+	])(
+		"writes its median with every digit when the points carry text: %s",
+		(_case, values, median) => {
+			const points = values.map((value, i) => ({
+				key: `p${String(i)}`,
+				label: `P${String(i)}`,
+				value,
+			}));
+			const scene = swarmChart(points, { measure: measure("Revenue") }, env);
+			expect(scene.summary).toContain(`Median: ${median}.`);
+		},
+	);
 
 	it("names the points in focus that have no value in one order, whatever order they came in", () => {
 		const points = [
@@ -323,6 +364,10 @@ describe("a swarm refuses", () => {
 		["colours chosen in a way it does not know", { colors: "rainbow" }, "colors"],
 		["a word for its points that is not text", { unit: 5 }, "unit"],
 		["a focus on a key no point has, at its place", { focus: ["a", "zz"] }, "focus[1]"],
+		["a palette place given as text", { slot: "1" }, "slot"],
+		["a palette place below the first", { slot: -1 }, "slot"],
+		["a palette place between two", { slot: 1.5 }, "slot"],
+		["a palette place past the last", { slot: 9 }, "slot"],
 	])("%s", (_case, options, field) => {
 		// Refused input is what a JavaScript caller may send past the types.
 		const asked = { measure: score, ...options } as unknown as SwarmOptions;
@@ -340,6 +385,20 @@ describe("a swarm refuses", () => {
 			expect.objectContaining({
 				field: "points[2].key",
 				message: 'points[2].key: Expected a key no other point has; points[0] has "Amber Labs".',
+			}),
+		);
+	});
+
+	it("points that carry sizes, with no measure to draw them by, naming the option to pass", () => {
+		const points = [
+			{ label: "A", value: 1 },
+			{ label: "B", value: 2, size: 40 },
+		];
+		expect(() => swarmChart(points, { measure: score }, env)).toThrow(
+			expect.objectContaining({
+				field: "size",
+				message:
+					"size: Expected a measure for the points' sizes: points[1] has a size. Pass size: measure(\"…\") to draw them, or leave the points' size out.",
 			}),
 		);
 	});

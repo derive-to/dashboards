@@ -107,7 +107,7 @@ const appliesOf = (items: readonly HoverItem[]) => items.map((item) => item.key)
 
 /**
  * What a pointer finds on a node: its value, its share of the first stage, and of where it came
- * from. It is found on its painted bar and on its label's own box, and both light; the room
+ * from. It is found on its painted bar and on its label's own box, and its bar lights; the room
  * around a label is the ribbons'.
  */
 function nodeStop(node: Placed, at: NodeAt): HoverStop {
@@ -129,6 +129,7 @@ function nodeStop(node: Placed, at: NodeAt): HoverStop {
 		...middle,
 		title: node.label,
 		band: barOf(node),
+		mark: barOf(node),
 		...boxesOf(at.labels.get(node.key)),
 		items,
 		applies: appliesOf(items),

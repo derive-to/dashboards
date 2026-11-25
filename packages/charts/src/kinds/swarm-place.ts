@@ -12,7 +12,8 @@ import { type Across, largestFitting, type Piled, pile, pileHeight } from "./swa
 // found is the largest dot's, and each dot's area is in proportion to its size, never smaller
 // than the least radius (`sizedRadii`, the scatter's rule).
 // When even the least does not fit, the rows first give up their lanes for the median's words,
-// and only when that is not enough does each dot stand for a handful of points (`swarm-hand.ts`).
+// and only when that is not enough does each dot stand for a handful of points (`swarm-hand.ts`),
+// each no wider than the least dot, so every dot holds the points it stands for.
 
 /** The least and the most a dot's radius is, unsized: it falls as the dots grow many. */
 const RADIUS = { least: 2.5, most: 5.5 } as const;
@@ -114,9 +115,14 @@ const topFor = (rows: Rows, held: readonly Held[][], largest?: number) =>
 		fitsAt(rows, held, { top, largest }),
 	);
 
-/** The rows' dots when each stands for `count` points, the chosen ones alone. */
+/**
+ * The rows' dots when each stands for `count` points, the chosen ones alone, each handful no
+ * wider across than the least dot, which every dot is at least: so each dot holds its points.
+ */
 const heldAt = (rows: Rows, count: number, alone: Alone) =>
-	rows.kept.map((row) => heldOf(row, count, alone(row)));
+	rows.kept.map((row) =>
+		heldOf(row, { count, alone: alone(row), across: { x: rows.x, width: 2 * RADIUS.least } }),
+	);
 
 /** The handfuls tried, smallest first, keeping the most points alone first: the last always fits. */
 function* handfulsTried(rows: Rows): Generator<{ count: number; held: Held[][] }> {

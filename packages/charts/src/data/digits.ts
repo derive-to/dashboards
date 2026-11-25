@@ -79,6 +79,22 @@ export function digitsSum(list: readonly Reading[]): string | undefined {
 }
 
 /**
+ * The value halfway between two, as a reader reads them (a median of an even count): their
+ * digits added exactly and halved, when either came as decimal text. None when neither did, or
+ * one is not a plain decimal: their number is then written as its measure writes one.
+ */
+export function halfwayDigits(a: Reading, b: Reading): string | undefined {
+	if (a.digits === undefined && b.digits === undefined) return undefined;
+	const both = [readDigits(a), readDigits(b)].filter((one) => one !== undefined);
+	const sum = both.length === 2 ? exactSum(both) : undefined;
+	if (sum === undefined) return undefined;
+	// Half of a whole number of units: half as many when it is even, else five of the next place.
+	return sum.units % 2n === 0n
+		? formatExact(sum.units / 2n, sum.scale)
+		: formatExact(sum.units * 5n, sum.scale + 1);
+}
+
+/**
  * Some values added up, as a reader adds them: their number; their digits added exactly when any
  * came as decimal text, to write it by (`digitsSum`); and the digits each is read by added
  * exactly, to work out its share by (none for counts whose sum a float holds, which their number
