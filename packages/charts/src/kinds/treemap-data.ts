@@ -38,7 +38,10 @@ export type Parted = {
 	 * keep cells adds up none of them again.
 	 */
 	rest: readonly number[];
-	/** The rows at zero, below zero, and with no value, each in the order given. */
+	/**
+	 * The rows at zero, below zero, and with no value, each as the parts are laid: by value,
+	 * ties by key, so their order draws alike.
+	 */
 	zero: readonly Row[];
 	below: readonly Row[];
 	none: readonly Row[];
@@ -64,29 +67,39 @@ export function partedOf(rows: readonly Row[], other: string): Parted {
 	const own = above.filter((row) => !isOther(row, other));
 	const parts = shared(ranked(own, { value: (row) => row.value, given: false, tie: keyOrder }));
 	const hosted = shared(above.filter((row) => isOther(row, other)));
+	const undrawn = undrawableOf(rows);
 	return {
 		rows,
 		share,
 		parts,
 		hosted,
 		rest: tailSums(parts, (part) => part.share, hosted),
-		zero: rows.filter((row) => row.value === 0),
-		below: rows.filter((row) => row.value !== null && row.value < 0),
-		none: rows.filter((row) => row.value === null),
+		zero: undrawn.filter((row) => row.value === 0),
+		below: undrawn.filter((row) => row.value !== null && row.value < 0),
+		none: undrawn.filter((row) => row.value === null),
 	};
 }
 
-/** The rows that have no area to draw: at zero, below zero, or with no value, in the order given. */
-export const undrawable = (data: Parted): PartRow[] =>
-	data.rows.filter((row) => row.value === null || row.value <= 0);
+/**
+ * The rows that have no area to draw (at zero, below zero, or with no value) as the parts are
+ * laid: by value, so zero, then below zero, then none, ties by key.
+ */
+const undrawableOf = (rows: readonly Row[]): Row[] =>
+	ranked(
+		rows.filter((row) => row.value === null || row.value <= 0),
+		{ value: (row) => row.value, given: false, tie: keyOrder },
+	);
+
+/** The rows that have no area to draw: at zero, below zero, or with no value, by value and key. */
+export const undrawable = (data: Parted): PartRow[] => [...data.zero, ...data.below, ...data.none];
 
 /**
- * The rows with no cell, each with why: those with no area to draw (no value, below zero, at
- * zero) in the order given, then the parts left out as too small to find, in the order they are
- * laid (largest first, ties by key), so the same parts in any order name alike.
+ * The rows with no cell, each with why: those with no area to draw (at zero, below zero, no
+ * value), then the parts left out as too small to find, each in the order they are laid
+ * (largest first, ties by key), so the same parts in any order name alike.
  */
 export function unseenParts(data: Parted, small: readonly Part[]): UnseenPart[] {
-	const none = data.rows.flatMap((part) => {
+	const none = undrawable(data).flatMap((part) => {
 		const why = whyNoMark(part.value);
 		return why === undefined ? [] : [{ part, why }];
 	});

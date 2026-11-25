@@ -9,12 +9,12 @@ const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 /** How many binary digits a whole number above zero has. */
 const bitsOf = (whole: bigint) => whole.toString(2).length;
 
-/** A float divided by a power of two, in steps a float holds. */
+/** A float divided by a power of two (multiplied, for a power below zero), in steps a float holds. */
 function halved(value: number, times: number): number {
 	let left = times;
 	let result = value;
-	while (left > 0) {
-		const step = Math.min(left, 1000);
+	while (left !== 0) {
+		const step = Math.max(-1000, Math.min(left, 1000));
 		result *= 2 ** -step;
 		left -= step;
 	}
@@ -25,12 +25,16 @@ function halved(value: number, times: number): number {
 function nearestOf(numerator: bigint, denominator: bigint): number {
 	// Two whole numbers a float holds exactly are divided once, so rounded once.
 	if (numerator <= SAFE && denominator <= SAFE) return Number(numerator) / Number(denominator);
-	// Enough binary digits past the denominator's that the float is rounded from the quotient's
-	// own: the remainder, when there is one, is kept as a last digit set, so a tie is never made.
-	const shift = 64 + Math.max(0, bitsOf(denominator) - bitsOf(numerator));
-	const scaled = numerator << BigInt(shift);
-	const quotient = scaled / denominator;
-	const sticky = scaled % denominator === 0n ? quotient : quotient | 1n;
+	// The quotient to some 64 binary digits, enough past a float's that it is rounded from its
+	// own, and few enough that a float holds them however large it is: the remainder, when there
+	// is one, is kept as a last digit set, so a tie is never made.
+	const shift = 64 + bitsOf(denominator) - bitsOf(numerator);
+	const [top, bottom] =
+		shift >= 0
+			? [numerator << BigInt(shift), denominator]
+			: [numerator, denominator << BigInt(-shift)];
+	const quotient = top / bottom;
+	const sticky = top % bottom === 0n ? quotient : quotient | 1n;
 	return halved(Number(sticky), shift);
 }
 

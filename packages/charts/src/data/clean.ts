@@ -39,14 +39,24 @@ const ANY: Check = () => {
 	// Anything: a value is checked where it is read (`drawable`).
 };
 const FUNCTION = is((v) => typeof v === "function", "a function");
-/** Text: a number or a bigint (a driver's id, a year) is refused with the fix, as a bigint value is. */
+/** A field of a row of a list (`rows[3].label`, `points[0].group`): where a query's NULL group lands. */
+const IN_ROW = /\]\.[^.[\]]+$/u;
+
+/**
+ * Why a value is not text, and the fix: a number or a bigint (a driver's id, a year) converted,
+ * as a bigint value is; a row's name that is none (a query's NULL group) given one.
+ */
+function notText(value: unknown, field: string): string {
+	if (typeof value === "number" || typeof value === "bigint")
+		return "Expected text. Convert a number with String() before drawing.";
+	if ((value === null || value === undefined) && IN_ROW.test(field))
+		return `Expected text, not ${String(value)}. Give the group a name, for example with ?? "None".`;
+	return "Expected text.";
+}
+
+/** Text, else refused with why and the fix (`notText`). */
 const TEXT: Check = (value, field) => {
-	if (typeof value === "string") return;
-	const number = typeof value === "number" || typeof value === "bigint";
-	throw new ChartInputError(
-		field,
-		number ? "Expected text. Convert a number with String() before drawing." : "Expected text.",
-	);
+	if (typeof value !== "string") throw new ChartInputError(field, notText(value, field));
 };
 const NUMBER = is((v) => typeof v === "number", "a number");
 const FLAG = is((v) => typeof v === "boolean", "true or false");

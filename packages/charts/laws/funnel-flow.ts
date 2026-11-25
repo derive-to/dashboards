@@ -29,6 +29,13 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(Math.a
 /** The least a value, rate or share may be and keep the digits to be compared with a product. */
 const SHARP = 1e-290;
 
+/**
+ * The least float that holds every digit of its shortest text: below it a value is read by
+ * digits its float is far from ("5e-324" for 4.94e-324), and a rate a reader works out from
+ * them is not the floats' quotient.
+ */
+const NORMAL = 2 ** -1022;
+
 /** How a measure writes a value: the host's own writer, data the law is given. */
 type Writes = (value: number) => string;
 
@@ -71,8 +78,9 @@ export function chained(steps: readonly FunnelStep<Value>[], flow: Flow): boolea
 
 /**
  * Every rate and share that is not the step's value read against its whole: for a step and a
- * whole both above zero, the rate times the step before, and the share times the first step,
- * give the step's value back. Named "rate 3" or "share 3", by the step's place.
+ * whole both above zero (and each a float that holds its digits), the rate times the step
+ * before, and the share times the first step, give the step's value back. Named "rate 3" or
+ * "share 3", by the step's place.
  */
 export function untied(steps: readonly FunnelStep<Value>[], flow: Flow): string[] {
 	const head = countOf(steps[0]);
@@ -83,8 +91,8 @@ export function untied(steps: readonly FunnelStep<Value>[], flow: Flow): string[
 			value !== null &&
 			whole !== null &&
 			ratio !== null &&
-			value > 0 &&
-			whole > 0 &&
+			value >= NORMAL &&
+			whole >= NORMAL &&
 			ratio >= SHARP &&
 			!near(ratio * whole, value)
 				? [`${what} ${String(i)}`]

@@ -103,8 +103,9 @@ export const WHOLES: Readonly<Record<string, Kind>> = {
 				make: (value, i) => ({ label: name(i), value }),
 			},
 		),
-		// With no part above zero, a treemap names each in a row and why, as a parts chart does.
-		missingNamed: ["Pro", "Team", "Starter"],
+		// With no part above zero, a treemap names each in a row and why, as a parts chart does,
+		// in the order it lays parts: by value, ties by key.
+		missingNamed: ["Pro", "Starter", "Team"],
 		why: { empty: "No rows" },
 	},
 	parts: {

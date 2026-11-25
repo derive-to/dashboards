@@ -111,8 +111,9 @@ function cellsOf(
 }
 
 /**
- * A stop's cells: a column that does not apply to it (one `applies` leaves out) blank, never
- * written as a value missing, as a flow's path has no share of all.
+ * A stop's cells: a column that does not apply to it (one `applies` leaves out) never written as
+ * a value missing, but with why it has none where the stop says (`reasons`: a flow's start has
+ * no source), else blank, as a flow's path has no share of all.
  */
 function stopCells(
 	stop: HoverStop,
@@ -120,9 +121,11 @@ function stopCells(
 	slots: ReadonlyMap<string, number>,
 ) {
 	const cells = cellsOf(stop.items, slots);
-	const { applies } = stop;
+	const { applies, reasons } = stop;
 	if (applies === undefined) return cells;
-	return columns.map((column, i) => (applies.includes(column.key) ? cells[i] : ""));
+	return columns.map((column, i) =>
+		applies.includes(column.key) ? cells[i] : (reasons?.[column.key] ?? ""),
+	);
 }
 
 /** The table of a scene: a grid's by its matrix, any other chart's a row per stop, then a row per thing it drew no mark for. */

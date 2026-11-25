@@ -102,20 +102,36 @@ function totalOf(valued: readonly Valued[]): Reading | null {
 }
 
 /**
+ * Some of the parts, each by `part`, in the order they are drawn and named: as given, or by
+ * value, largest first (zero, then below zero, then none), ties by key, so the same parts in
+ * any order draw alike.
+ */
+const inOrder = <T>(list: readonly T[], part: (one: T) => Part, sort: PartSort | undefined) =>
+	ranked(list, {
+		value: (one) => part(one).value,
+		given: sort !== "value",
+		tie: (a, b) => keyOrder(part(a), part(b)),
+	});
+
+/**
  * The whole as drawn from parts given in order: each part with a length is a segment, in the
  * order given or by value, the smallest folded into Other as `Fold` says, Other last; each
- * part with none is kept aside by why. Shares are of the parts drawn, as a reader works them
- * out from the digits they read (`shareOf`), so a total past what a number holds still parts
- * them truly.
+ * part with none is kept aside by why. What Other holds, and the parts with none, are in that
+ * order too. Shares are of the parts drawn, as a reader works them out from the digits they
+ * read (`shareOf`), so a total past what a number holds still parts them truly.
  */
 export function wholeOf(
 	parts: readonly Part[],
 	at: Fold & { measure: Measure; percent: Percent },
 ): Whole {
-	const unseen = parts.flatMap((part) => {
-		const why = whyNoMark(part.value);
-		return why === undefined ? [] : [{ part, why }];
-	});
+	const unseen = inOrder(
+		parts.flatMap((part) => {
+			const why = whyNoMark(part.value);
+			return why === undefined ? [] : [{ part, why }];
+		}),
+		(one) => one.part,
+		at.sort,
+	);
 	const valued = parts.flatMap((part) =>
 		part.value !== null && part.value > 0 ? [{ part, value: part.value, digits: part.digits }] : [],
 	);
@@ -128,7 +144,11 @@ export function wholeOf(
 		{ value: (v) => v.value, given: at.sort !== "value", tie: (a, b) => keyOrder(a.part, b.part) },
 	);
 	// A host's Others past the first fold into it, as the smallest parts do.
-	const folded = valued.filter((v) => fold.has(v.part) || given.indexOf(v) > 0);
+	const folded = inOrder(
+		valued.filter((v) => fold.has(v.part) || given.indexOf(v) > 0),
+		(v) => v.part,
+		at.sort,
+	);
 	const raw = [
 		...kept.map((v) => sliceOf(v, at.measure)),
 		...(given.length + folded.length === 0 ? [] : [otherOf(given[0], folded, at)]),

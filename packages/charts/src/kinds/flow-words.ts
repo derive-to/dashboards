@@ -106,6 +106,20 @@ const boxesOf = (label: Box | undefined) => (label === undefined ? {} : { boxes:
 const appliesOf = (items: readonly HoverItem[]) => items.map((item) => item.key);
 
 /**
+ * Why a node's stop says no share in a column, as its row of the table says it: a node with no
+ * path into it has no source; any other share it does not say is not known.
+ */
+function nodeReasons(items: readonly HoverItem[], fed: boolean, words: AllWords) {
+	const says = new Set(items.map((item) => item.key));
+	return {
+		reasons: {
+			...(says.has("share") ? {} : { share: words.notKnown }),
+			...(says.has("source") ? {} : { source: fed ? words.notKnown : words.noSource }),
+		},
+	};
+}
+
+/**
  * The outcome a node wears the colour of, said beside its name: its own ("worse outcome"), or,
  * for a node that wears it as all its sources do, theirs ("after a worse outcome"). Green and red
  * differ by hue alone to many readers; this says which. None for a node of no outcome's colour.
@@ -145,6 +159,7 @@ function nodeStop(node: Placed, at: NodeAt): HoverStop {
 		...boxesOf(at.labels.get(node.key)),
 		items,
 		applies: appliesOf(items),
+		...nodeReasons(items, at.into.length > 0, at.rule.words),
 	};
 }
 
@@ -183,6 +198,9 @@ function ribbonStop(ribbon: Ribbon, at: FlowAt): HoverStop {
 		outline: ribbonOutline(ribbon),
 		items,
 		applies: appliesOf(items),
+		// A path has no share of all, which its row leaves blank; its share of its source is not
+		// known when the node it leaves is known only to be at least its value.
+		...(share === undefined ? { reasons: { source: at.rule.words.notKnown } } : {}),
 	};
 }
 

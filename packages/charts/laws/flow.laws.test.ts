@@ -17,8 +17,10 @@ import { crowded, offOneScale, owedOf, unaccounted, unstacked } from "./flow-lin
 import {
 	notAtLeast,
 	openUnsaid,
+	othersCut,
 	outcomesUnsaid,
 	overWhole,
+	startsEntered,
 	unisolated,
 	unnamed,
 	unnamedPaints,
@@ -93,6 +95,45 @@ const BRANCHED_SMALL: Given = {
 	},
 	env: sized(160, 100),
 	look: { ...LOOK, measure: measure("Accounts"), branches: true },
+};
+
+/**
+ * A flow whose only way into a node is a link of zero: that node is no start, and the one start
+ * is all of the first stage. It was made a start, and the true one written as 71% of all.
+ */
+const ENTERED_BY_ZERO: Given = {
+	flow: {
+		links: [
+			{ from: "n0.0", to: "n1.0", value: 10 },
+			{ from: "n0.0", to: "n1.1", value: 0 },
+			{ from: "n1.1", to: "n2.0", value: 4 },
+		],
+	},
+	env: sized(560, 240),
+	look: { ...LOOK, measure: measure("Signups") },
+};
+
+/** A flow under a title in a picture 160 by 100, whose last stage folds two nodes into Other. */
+const OTHER_SMALL: Given = {
+	flow: {
+		links: [
+			{ from: "started", to: "kept", value: 1300 },
+			{ from: "started", to: "left", value: 2700 },
+			{ from: "kept", to: "discount", value: 700 },
+			{ from: "kept", to: "paused", value: 400 },
+			{ from: "kept", to: "plan", value: 200 },
+		],
+		nodes: [
+			{ key: "started", label: "Started cancel" },
+			{ key: "kept", label: "Kept", tone: "good" },
+			{ key: "left", label: "Left", tone: "bad" },
+			{ key: "discount", label: "Took a discount" },
+			{ key: "paused", label: "Paused" },
+			{ key: "plan", label: "Changed plan" },
+		],
+	},
+	env: sized(160, 100),
+	look: { ...LOOK, header: { title: "Cancel sessions" }, measure: measure("Sessions") },
 };
 
 /** A flow with a path of every kind it does not draw, and a node no path has: four reasons to name. */
@@ -390,6 +431,25 @@ describe("a flow", () => {
 			{
 				examples: [[HOSTILE], [{ ...HOSTILE, env: sized(375, 300) }]],
 			},
+		);
+	});
+
+	it("never makes a start of a node a link given enters, though that link is not drawn", () => {
+		fc.assert(
+			fc.property(flows, (given) => {
+				const links = { links: given.flow.links };
+				expect(startsEntered(links, chart({ ...given, flow: links }))).toEqual([]);
+			}),
+			{ examples: [[ENTERED_BY_ZERO]] },
+		);
+	});
+
+	it("writes an Other's name, which says how many it holds, whole or not at all: never cut", () => {
+		fc.assert(
+			fc.property(flows, (given) => {
+				expect(othersCut(chart(given))).toEqual([]);
+			}),
+			{ examples: [[OTHER_SMALL], [{ ...OTHER_SMALL, env: sized(170, 100) }]] },
 		);
 	});
 

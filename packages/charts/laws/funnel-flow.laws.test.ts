@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { percentText } from "../src/data/format";
-import type { FunnelStep, Measure, Value } from "../src/index";
+import { type FunnelStep, type Measure, measure, type Value } from "../src/index";
 import { cleaned, flowOf } from "../src/kinds/funnel-data";
 import { measures } from "./arbitraries";
 import { stepLists } from "./funnel-cases";
@@ -13,21 +13,29 @@ import { acrossGaps, chained, lowestDrop, negatives, unknown, untied } from "./f
  * across a gap and none is left out where both steps have a count, and the step marked is the
  * drop, as its numbers read, that kept the least.
  */
+/** A step of no name. */
+const step = (value: Value): FunnelStep<Value> => ({ label: "", value });
+
+const USD = measure("Value", { currency: "USD" });
+
 describe("the flow through a funnel", () => {
 	const lists = stepLists;
 
 	/** The flow the chart works out from some steps, as it is given them, read by a measure. */
 	const flowFrom = (list: readonly FunnelStep<Value>[], reads: Measure) =>
-		flowOf(
-			cleaned(list, reads).map((s) => s.value),
-			{ measure: reads, percent: percentText("en-US") },
-		);
+		flowOf(cleaned(list, reads), { measure: reads, percent: percentText("en-US") });
 
 	it("gives each step's value back from its rate and the step before, and its share and the first", () => {
 		fc.assert(
 			fc.property(lists, measures, (list, reads) => {
 				expect(untied(list, flowFrom(list, reads))).toEqual([]);
 			}),
+			{
+				examples: [
+					// Read by their digits, as a reader reads them, 2.1e-322 is 42 of 5e-324; as floats, 43.
+					[[step(5e-324), step(0), step(2.1e-322)], USD],
+				],
+			},
 		);
 	});
 
@@ -44,6 +52,10 @@ describe("the flow through a funnel", () => {
 			fc.property(lists, measures, (list, reads) => {
 				expect(unknown(list, flowFrom(list, reads))).toEqual([]);
 			}),
+			{
+				// A rate past 2^1000, worked out exactly from the digits, is still a number.
+				examples: [[[step(1.0267047051616856e-304), step(1)], USD]],
+			},
 		);
 	});
 

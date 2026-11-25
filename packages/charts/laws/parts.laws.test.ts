@@ -7,6 +7,7 @@ import {
 	nearestStop,
 	type PartRow,
 	partsChart,
+	renderSvg,
 	type Scene,
 } from "../src/index";
 
@@ -177,6 +178,49 @@ const TIED: Given = {
 	],
 	env: sized(560, 200),
 	sort: "value",
+};
+
+/**
+ * Parts keyed apart, their values few so that many tie, some missing, below zero or zero, and
+ * more of them than the palette, so the smallest fold into Other; and the same parts in another
+ * order. Sorted by value, the segments, what Other holds and the parts with no segment each go
+ * by value and ties by key, never by the order the parts came in.
+ */
+const shuffled = fc
+	.record({
+		values: fc.array(fc.constantFrom<number | null>(null, -2, -1, 0, 0.5, 1, 3, 5, 8, 40), {
+			minLength: 1,
+			maxLength: 16,
+		}),
+		env: envs,
+		measure: measures.filter((one) => one.additive !== false),
+	})
+	.chain((given) => {
+		// Keys run the other way from the names, so neither order is the other's.
+		const parts = given.values.map((value, i) => ({
+			key: `k${String(given.values.length - i)}`,
+			label: `Part ${String(i)}`,
+			value,
+		}));
+		return fc
+			.shuffledSubarray(parts, { minLength: parts.length, maxLength: parts.length })
+			.map((again) => ({ ...given, header: {}, sort: "value" as const, parts, again }));
+	});
+
+/**
+ * The parts the order law once failed on: ties among the parts drawn, those folded into Other
+ * and those with no segment, given in two orders.
+ */
+const ORDERED = [5, 5, 5, 3, 3, 8, 8, 1, 1, 1, 0.5, 0.5, null, -2, 0, -2, null, 0].map(
+	(value, i) => ({ key: `k${String(i)}`, label: `Name ${String(i)}`, value }),
+);
+const TIES_EVERYWHERE: typeof shuffled extends fc.Arbitrary<infer T> ? T : never = {
+	...BASE,
+	values: [],
+	env: sized(560, 200),
+	sort: "value",
+	parts: ORDERED,
+	again: ORDERED.toReversed(),
 };
 
 /** The least width a pointer can find a segment in: a band at least this wide is a segment's own. */
@@ -360,6 +404,20 @@ describe("a parts chart", () => {
 				expect(unnamedColours(chart(given), "name")).toEqual([]);
 			}),
 			{ examples: [[FIVE_TITLED]] },
+		);
+	});
+
+	it("sorted by value, draws the same picture and says the same whatever order its parts come in: ties, what Other holds and the parts with no segment too", () => {
+		fc.assert(
+			fc.property(shuffled, (given) => {
+				const first = chart(given);
+				const again = chart({ ...given, parts: given.again });
+				expect(renderSvg(again)).toBe(renderSvg(first));
+				expect(again.summary).toBe(first.summary);
+				expect(stopsOf(again)).toEqual(stopsOf(first));
+				expect(again.hover?.unseen).toEqual(first.hover?.unseen);
+			}),
+			{ examples: [[TIES_EVERYWHERE]] },
 		);
 	});
 

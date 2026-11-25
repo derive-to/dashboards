@@ -38,8 +38,9 @@ export type AnswerSwarm = {
 	rowAt: RowAt;
 	/**
 	 * The key of the point an answer's row is, by the row's place in `answer.rows`, to keep it in
-	 * colour: `focus: [swarm.keyAt(row)]`, the row found by its cells as the host knows them. None
-	 * for a row that is no point (a total).
+	 * colour, the row found by its cells as the host knows them: `focus: key === undefined ? [] :
+	 * [key]`. None for a row that is no point (a total), or a place no row has (-1, for a row not
+	 * found).
 	 */
 	keyAt: (row: number) => string | undefined;
 };

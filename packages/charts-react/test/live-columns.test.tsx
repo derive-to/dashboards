@@ -165,16 +165,41 @@ describe("what a key reads out", () => {
 	});
 });
 
+/** A flow whose start a link with no value leaves: every share of all of it is not known. */
+const open = (words: Words) =>
+	flowChart(
+		{
+			links: [
+				{ from: "started", to: "kept", value: 1300 },
+				{ from: "started", to: "left", value: null },
+				{ from: "kept", to: "paused", value: 400 },
+			],
+		},
+		{ measure: measure("Cancellations") },
+		{ ...env, words },
+	);
+
 describe("the reader's table of a flow and of a stack", () => {
-	it("leaves blank, never missing, a column that does not apply to a row", () => {
+	it("says why a cell has no value where a row has none to give, never missing, and leaves blank a column that does not apply", () => {
 		const table = readTable(flow);
 		expect(table.columns.map((column) => column.label)).toEqual([
 			"Cancellations",
 			"Share of all",
 			"Share of source",
 		]);
-		expect(table.row(0)?.cells).toEqual(["4,000", "100%", ""]);
+		expect(table.row(0)?.cells).toEqual(["4,000", "100%", "no source"]);
 		expect(table.row(table.size - 1)?.cells).toEqual(["2,700", "", "68% (Started cancel)"]);
+	});
+
+	it("says a share not known as not known, in the host's own words", () => {
+		const table = readTable(open({ ...ENGLISH, notKnown: "unbekannt", noSource: "keine Quelle" }));
+		expect(table.columns.map((column) => column.label)).toEqual([
+			"Cancellations",
+			"Share of all",
+			"Share of source",
+		]);
+		expect(table.row(0)?.cells).toEqual(["at least 1,300", "unbekannt", "keine Quelle"]);
+		expect(table.row(1)?.cells).toEqual(["1,300", "unbekannt", "unbekannt"]);
 	});
 
 	it("heads a stack's columns with its parts in the legend's order, one a row lacks in its place", () => {

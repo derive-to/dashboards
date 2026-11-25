@@ -158,16 +158,21 @@ const labelShares = (scene: Scene) =>
 	);
 
 /**
- * The sentence a parts chart's summary ends on for its parts with no value, in the order given,
- * the first four named and the rest counted: "No value: A, B", or, when it writes shares (some
- * part has a length), "No value, not in the shares: A, B, C, D, and 2 more". None for none, or
- * for a measure that does not add up, which has no parts.
+ * The sentence a parts chart's summary ends on for its parts with no value, in the order given
+ * (by key when sorted by value, as all of them tie), the first four named and the rest counted:
+ * "No value: A, B", or, when it writes shares (some part has a length), "No value, not in the
+ * shares: A, B, C, D, and 2 more". None for none, or for a measure that does not add up, which
+ * has no parts.
  */
 export function missingSaid(given: {
 	parts: readonly PartRow[];
 	measure: { additive?: boolean };
+	sort?: "given" | "value" | undefined;
 }): string | undefined {
-	const none = given.parts.filter((p) => !Number.isFinite(p.value)).map((p) => p.label);
+	const missing = given.parts.filter((p) => !Number.isFinite(p.value));
+	const none = (
+		given.sort === "value" ? missing.toSorted((a, b) => keyOrder(keyOf(a), keyOf(b))) : missing
+	).map((p) => p.label);
 	if (given.measure.additive === false || none.length === 0) return;
 	const shared = given.parts.some((p) => valued(p));
 	return `${shared ? "No value, not in the shares" : "No value"}: ${firstFour(none)}`;

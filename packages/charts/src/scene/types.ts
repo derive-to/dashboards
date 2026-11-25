@@ -204,6 +204,12 @@ export type HoverStop = {
 	 * the stop has no item for is said to have no value (a stack's part a row lacks).
 	 */
 	applies?: readonly string[];
+	/**
+	 * Why the stop has no value in a column that does not apply to it, by the column's key, as the
+	 * table writes it there: a flow's start has "no source", and a share of a node known only to
+	 * be at least its value is "not known". A column that does not apply with none is blank.
+	 */
+	reasons?: Readonly<Record<string, string>>;
 	/** Stop indices in the same merged time column, end exclusive. */
 	span?: readonly [number, number];
 	/**

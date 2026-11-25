@@ -159,12 +159,16 @@ const slivers = fc
 	.map((sizes) => sizes.map((value, i) => ({ label: `Tiny${String(i)}`, value })));
 
 /**
- * Rows above zero, keyed apart, their values few so that many tie, and the same rows in another
- * order: a treemap lays them by value and ties by key, never by the order they came in.
+ * Rows keyed apart, their values few so that many tie, some missing, below zero or zero, and the
+ * same rows in another order: a treemap lays them by value and ties by key, and names those it
+ * does not draw so too, never by the order they came in.
  */
 const shuffled = fc
 	.record({
-		values: fc.array(fc.constantFrom<number>(1, 2, 3, 5, 40), { minLength: 1, maxLength: 24 }),
+		values: fc.array(fc.constantFrom<number | null>(null, -2, -1, 0, 1, 2, 3, 5, 40), {
+			minLength: 1,
+			maxLength: 24,
+		}),
 		env: envs,
 		measure: measures.filter((one) => one.additive !== false),
 		slot: placeSlots,

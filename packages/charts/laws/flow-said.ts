@@ -274,3 +274,32 @@ export function outcomesUnsaid(scene: Scene): string[] {
 		return owed === undefined || note.endsWith(owed) ? [] : [`${String(bar.key)}: "${note}"`];
 	});
 }
+
+/** The sentence of a flow's summary that names its starts: "Starts: n0.0, 10; n0.1, 4, 29%". */
+const STARTS = /Starts: (?<list>.*?)\.(?: [A-Z]|$)/u;
+
+/** A node's key in the flows the laws draw: its layer and its place in it. */
+const KEY = /n\d+\.\d+/gu;
+
+/**
+ * The keys a flow's summary names as starts that some link given enters, drawn or not: a node
+ * anything flows into, a link of zero, below zero or with no value too, is no start. Read from a
+ * flow given by its links alone, so each node is named by its key.
+ */
+export function startsEntered(flow: FlowData<Value>, scene: Scene): string[] {
+	const entered = new Set(flow.links.map((link) => link.to));
+	const said = STARTS.exec(scene.summary)?.groups?.list ?? "";
+	return (said.match(KEY) ?? []).filter((key) => entered.has(key));
+}
+
+/** The start of the key of an Other a flow makes of a stage's smallest nodes. */
+const OTHER = pairKey("other", "");
+
+/**
+ * The labels of a flow's Others written cut: Other's name says how many nodes it holds, so it is
+ * written whole, or the label is not written at all; never cut to "Othe…", its count lost.
+ */
+export const othersCut = (scene: Scene): string[] =>
+	of(scene, "name", "text")
+		.filter((label) => label.key?.startsWith(OTHER) === true && label.full !== undefined)
+		.map((label) => `${label.text}, of ${String(label.full)}`);

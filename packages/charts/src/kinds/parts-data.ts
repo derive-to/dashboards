@@ -40,7 +40,7 @@ export type Slice = Reading & {
 	percent: string;
 	/** Whether it is Other: a part the host called so, or the parts folded together. */
 	other: boolean;
-	/** The parts folded into it, in their order (none for a plain part). */
+	/** The parts folded into it, in the parts' order (none for a plain part). */
 	holds: readonly PartRow[];
 	/** The colour it asks for: a host's own slot or colour, or Other's grey. */
 	tint: Toned;
@@ -51,9 +51,9 @@ export type Whole = {
 	/** The parts given, cleaned, in the order given. */
 	given: readonly PartRow[];
 	slices: readonly Slice[];
-	/** The parts given with no segment, in the order given. */
+	/** The parts given with no segment, in the order given, or by value and key when sorted by value. */
 	unseen: readonly UnseenPart[];
-	/** The parts folded into Other, in the order given. */
+	/** The parts folded into Other, in the order given, or by value and key when sorted by value. */
 	folded: readonly PartRow[];
 	/**
 	 * The sum of the parts drawn, with its digits added exactly when each came as decimal text;

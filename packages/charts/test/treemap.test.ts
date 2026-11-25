@@ -294,23 +294,23 @@ describe("a treemap's Other", () => {
 });
 
 describe("a treemap's reader table", () => {
-	it("carries every row with no cell of its own after the cells, with its value and why", () => {
+	it("carries every row with no cell of its own after the cells, by value as the cells are, with its value and why", () => {
 		const scene = treemapChart(MIXED, { measure: answers }, env);
 		expect(scene.hover?.unseen).toEqual([
-			{
-				key: "Refunded",
-				title: "Refunded",
-				items: [
-					{ key: "value", value: "−40" },
-					{ key: "share", value: "below zero, not drawn" },
-				],
-			},
 			{
 				key: "Unsure",
 				title: "Unsure",
 				items: [
 					{ key: "value", value: "0" },
 					{ key: "share", value: "0%" },
+				],
+			},
+			{
+				key: "Refunded",
+				title: "Refunded",
+				items: [
+					{ key: "value", value: "−40" },
+					{ key: "share", value: "below zero, not drawn" },
 				],
 			},
 			{
@@ -323,7 +323,7 @@ describe("a treemap's reader table", () => {
 
 	it("carries the parts too small to draw after those with no area, largest first and ties by key, with their values and why", () => {
 		const scene = treemapChart(SLIVERS, { measure: answers }, env);
-		// Refunded, Unsure and Not asked come first, in the order given.
+		// Unsure, Refunded and Not asked come first, by value.
 		expect(scene.hover?.unseen?.slice(3, 5)).toEqual([
 			{
 				key: "Tail 1",

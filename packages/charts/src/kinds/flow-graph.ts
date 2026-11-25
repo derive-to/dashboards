@@ -1,4 +1,4 @@
-import { type Reading, readingOf } from "../data/digits";
+import { type Reading, readingOf, readOrder } from "../data/digits";
 import { most } from "../data/range";
 import { textOrder } from "../data/rows";
 import { type Share, shareOf } from "../data/shares";
@@ -6,13 +6,14 @@ import { addUp } from "../data/sum";
 import type { Cleaned, FlowNode, FlowTone, Path, Unseen } from "./flow-data";
 
 // A flow as a graph of stages: each node's stage is its longest path from a node nothing flows
-// into, so every path runs left to right; each node's throughput is the larger of what flows
-// in and what flows out. Worked out once from the paths drawn, before any room is known, so the
-// summary and the picture read the same numbers. Sizes are values over the largest path's, so a
-// flow of tiny numbers lays out as well as one of huge ones; a share is of the values, as a
-// reader works it out from the digits they read (`shareOf`). A node a link with no value enters
-// or leaves is `open`: at least its throughput, so no share is said of it, nor of a whole it is
-// part of; nor of a node that is more than its whole.
+// into, by every link given, drawn or not, so every path runs left to right and a node a link
+// not drawn enters is no start; each node's throughput is the larger of what flows in and what
+// flows out. Worked out once, before any room is known, so the summary and the picture read the
+// same numbers. Sizes are values over the largest path's, so a flow of tiny numbers lays out as
+// well as one of huge ones; a share is of the values, as a reader works it out from the digits
+// they read (`shareOf`). A node a link with no value enters or leaves is `open`: at least its
+// throughput, so no share is said of it, nor of a whole it is part of; nor of a node something
+// flows into with more out than in, which holds more than came to it.
 
 /** A path with its size: its value over the largest path's. */
 export type SizedPath = Path & { size: number };
@@ -33,6 +34,11 @@ export type GraphNode = Reading & {
 	out: number;
 	flowed: { into: number; out: number };
 	stage: number;
+	/**
+	 * Whether more flows out of it than into it, as a reader adds them up, for a node a link
+	 * enters: it holds more than came to it, so it has no share of a whole.
+	 */
+	more: boolean;
 	/** Its place in the host's list of nodes, for a tie; after every listed node when it is not listed. */
 	listed: number;
 	/** For the node that holds the smallest of a stage: how many it holds. */
@@ -78,16 +84,27 @@ export const amountOf = (of: readonly Made[]): Amount => ({
 /**
  * A part's share of a whole, as a flow says it: none when either is known only to be at least
  * its value (a missing value is not zero), when there is no whole, or when the part is more than
- * it (a node with more out than in), which no share of a whole can be.
+ * it, or holds more than came to it (a node with more out than in), which no share of a whole
+ * can be.
  */
-export function shareIn(part: Reading & { open?: boolean }, whole: Amount): number | undefined {
-	if (part.open === true || whole.open) return undefined;
+export function shareIn(
+	part: Reading & { open?: boolean; more?: boolean },
+	whole: Amount,
+): number | undefined {
+	if (part.open === true || part.more === true || whole.open) return undefined;
 	const share = whole.share(part);
 	return share === null || share > 1 ? undefined : share;
 }
 
-/** Each node's stage: its longest path from a node nothing flows into. */
-function stagesOf(keys: readonly string[], paths: readonly Path[]): Map<string, number> {
+/** Whether more flows out of a node than into it, as a reader adds up each side. */
+export const moreOut = (into: readonly Reading[], out: readonly Reading[]) =>
+	readOrder(readingOf(out), readingOf(into)) > 0;
+
+/** Each node's stage: its longest path from a node nothing flows into, by the links given. */
+function stagesOf(
+	keys: readonly string[],
+	paths: readonly { from: string; to: string }[],
+): Map<string, number> {
 	const waiting = new Map(keys.map((key) => [key, 0]));
 	for (const { to } of paths) waiting.set(to, (waiting.get(to) ?? 0) + 1);
 	const next = Map.groupBy(paths, (path) => path.from);
@@ -146,28 +163,34 @@ export function graphOf(data: Cleaned, named: readonly FlowNode[] = []): Graph {
 	);
 	const paths = data.paths.map((path) => ({ ...path, size: path.value / largest }));
 	const keys = [...new Set(paths.flatMap((path) => [path.from, path.to]))].toSorted(textOrder);
-	const stage = stagesOf(keys, paths);
+	// A link not drawn still places its nodes: a node only it enters is no start.
+	const links = [...data.paths, ...data.unseen];
+	const every = [...new Set(links.flatMap((link) => [link.from, link.to]))].toSorted(textOrder);
+	const stage = stagesOf(every, links);
 	const flows = flowsOf(paths);
 	const listed = new Map(named.map((node, i) => [node.key, { node, i }]));
 	const nodes = keys.map((key): GraphNode => {
 		const given = listed.get(key);
+		const at = stage.get(key) ?? 0;
 		return {
 			key,
 			label: given?.node.label ?? key,
 			tone: given?.node.tone,
 			...throughOf(key, flows),
-			stage: stage.get(key) ?? 0,
+			stage: at,
+			more: at > 0 && moreOut(flows.into.get(key) ?? [], flows.out.get(key) ?? []),
 			listed: given?.i ?? named.length,
 			open: data.open.has(key),
 		};
 	});
-	const first = nodes.filter((node) => node.stage === 0);
 	const stages = nodes.length === 0 ? 0 : most(nodes.map((node) => node.stage)) + 1;
-	const starts = new Set(first.map((node) => node.key));
-	// A start that a link with no value enters or leaves leaves the whole first stage unknown.
+	const starts = every.filter((key) => stage.get(key) === 0);
+	const first = new Set(starts);
+	// A start that a link with no value enters or leaves leaves the whole first stage unknown,
+	// drawn or not.
 	const whole = {
-		...amountOf(paths.filter((path) => starts.has(path.from))),
-		open: first.some((node) => node.open),
+		...amountOf(paths.filter((path) => first.has(path.from))),
+		open: starts.some((key) => data.open.has(key)),
 	};
 	const nameOf = (key: string) => listed.get(key)?.node.label ?? key;
 	// A node the host names that no link has, drawn or not: each named once, as it was listed.

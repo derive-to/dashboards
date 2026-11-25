@@ -41,9 +41,10 @@ export type FlowRule = { header: Header; measure: Measure; percent: Percent; wor
 /**
  * A node's label in its pieces, each set after the one before in one line of text: its name,
  * its value (with the space before it, and "≥" before that when it is known only to be at
- * least that), and its share of the whole first stage (" · 33%"), when it has one.
+ * least that), and its share of the whole first stage (" · 33%"), when it has one. Other's name
+ * says how many it holds, so it is written whole or not at all (`uncut`).
  */
-export type Pieces = { name: string; value: string; share: string | undefined };
+export type Pieces = { name: string; value: string; share: string | undefined; uncut?: boolean };
 
 /** A node's label in its pieces. */
 export function piecesOf(node: GraphNode, at: { rule: FlowRule; whole: Amount }): Pieces {
@@ -55,6 +56,7 @@ export function piecesOf(node: GraphNode, at: { rule: FlowRule; whole: Amount })
 		name: node.label,
 		value: node.open ? ` ≥ ${value}` : ` ${value}`,
 		share: share === undefined ? undefined : ` · ${at.rule.percent(share)}`,
+		...(node.holds === undefined ? {} : { uncut: true }),
 	};
 }
 

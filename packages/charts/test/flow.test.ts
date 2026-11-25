@@ -163,6 +163,29 @@ describe("a flow", () => {
 		);
 	});
 
+	it("places a node by every link given: one only a link of zero enters is no start, and holds no share of all with more out than in", () => {
+		const drawn = flowChart(
+			{
+				links: [
+					{ from: "Visited", to: "Bounced", value: 10 },
+					{ from: "Visited", to: "Trial", value: 0 },
+					{ from: "Trial", to: "Paid", value: 4 },
+				],
+			},
+			{ measure: sessions },
+			sized(560, 240),
+		);
+		expect(texts(drawn, "name")).toEqual([
+			named("Visited", " 10"),
+			named("Bounced", " 10 · 100%"),
+			named("Trial", " 4"),
+			named("Paid", " 4 · 40%"),
+		]);
+		expect(drawn.summary).toBe(
+			"Flow of Sessions, 3 stages, 4 nodes, 3 paths. Starts: Visited, 10. Ends: Bounced, 10, 100%; Paid, 4, 40%. Largest path: Visited to Bounced, 10, 100% of all. Zero: Visited to Trial.",
+		);
+	});
+
 	it("tells a pointer a node's value, its share of all and of the node it came from", () => {
 		expect(stopsOf(scene).find((stop) => stop.key === "discount")).toMatchObject({
 			title: "Discount",

@@ -114,7 +114,8 @@ export type ChartProps = {
 	 * and the live region say at a stop with no value. Left out, the table and the tooltip leave
 	 * it blank, and the live region, which has no blank to read, says the words' `unvalued` ("no
 	 * value": "Paused no value"). A column that does not apply to a stop (`HoverStop.applies`: a
-	 * flow's path has no share of all) is not said, and its cell is blank.
+	 * flow's path has no share of all) is not said, and its cell is blank, or says why where the
+	 * stop does (`HoverStop.reasons`: a flow's start has "no source").
 	 */
 	noValue?: string;
 	/** The stop lit, or undefined when none is: for a caller that links charts. */

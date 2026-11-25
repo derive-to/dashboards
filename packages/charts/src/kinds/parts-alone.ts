@@ -11,8 +11,8 @@ import { wholeOf } from "./parts-whole";
 import { columnsOf, labelOfShare, unseenRows } from "./parts-words";
 
 // Parts none of which has a length (each missing, zero or below zero), named in rows with why,
-// as a parts chart names them when it has no bar. Any chart of a whole draws them so: a treemap
-// of no part above zero says what a parts chart of the same rows says.
+// as a parts chart sorted by value names them when it has no bar. Any chart of a whole draws them
+// so: a treemap of no part above zero says what such a parts chart of the same rows says.
 
 /** The rows that name such parts, the box they are in, and the table a screen reader reads of them. */
 export type Unnamed = {
@@ -29,7 +29,8 @@ export function partsUnseen(
 ): Unnamed | undefined {
 	const { env } = at;
 	const says = { measure: at.measure, percent: percentText(env.locale), words: wordsOf(env) };
-	const whole = wholeOf(rows, { ...says, least: leastShare(env), sort: undefined });
+	// Named as a treemap lays its parts: by value, ties by key, whatever order they came in.
+	const whole = wholeOf(rows, { ...says, least: leastShare(env), sort: "value" });
 	const words = rowsSaid(says, whole.slices.length > 0);
 	const layout = rowsAlone({ whole, box: contentBox(env, at.header), env, says, words }, at.header);
 	if (!layout.roomy) return undefined;

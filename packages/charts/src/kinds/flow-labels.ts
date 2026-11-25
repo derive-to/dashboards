@@ -12,7 +12,8 @@ import type { Placed } from "./flow-place";
 // stage or for none of it: where one node's label has no room, the shares of the stage go
 // first; then each name is cut to the room its value leaves, as the value is what the chart is
 // read for; only where even a cut name and its value do not fit do the values go, each name cut
-// to its room, or left out. Two nodes of a stage
+// to its room, or left out. Other's name is never cut, as it says how many it holds: it is
+// written whole, or its label is not written. Two nodes of a stage
 // are a label's height apart at least, so two labels never meet. A name is set apart from the
 // numbers after it (`isolated`), so a name read right to left cannot reorder them. A share is
 // quieter than its value, in grey. Every label is set on a thin ring of the surface (`halo`):
@@ -27,12 +28,13 @@ type LabelAt = Pick<FlowAt, "layout" | "rule" | "whole" | "env">;
 
 /**
  * A node's name in a room: whole where it fits (a name the host left empty fits any room), else
- * cut, if a cut one fits; none where not even that.
+ * cut, if a cut one fits; none where not even that. Other's is whole or none: cut, it would lose
+ * the count it says.
  */
-function nameIn(name: string, room: number, at: LabelAt): string | undefined {
+function nameIn(pieces: Pieces, room: number, at: LabelAt): string | undefined {
 	const { env } = at;
-	const least = env.measure("Abc…", TEXT.name);
-	return fitOrNone(name, { width: room, least, font: TEXT.name, measure: env.measure });
+	const least = pieces.uncut === true ? Number.POSITIVE_INFINITY : env.measure("Abc…", TEXT.name);
+	return fitOrNone(pieces.name, { width: room, least, font: TEXT.name, measure: env.measure });
 }
 
 /** The room a label's name has beside the numbers it writes. */
@@ -50,7 +52,7 @@ function roomOf(node: Placed, at: LabelAt): { x: number; room: number } {
 function levelOf(pieces: Pieces, room: number, at: LabelAt): Level {
 	if (labelWidth(pieces, at.env) <= room) return 2;
 	const valued = { ...pieces, share: undefined };
-	return nameIn(pieces.name, nameRoom(valued, room, at), at) === undefined ? 0 : 1;
+	return nameIn(pieces, nameRoom(valued, room, at), at) === undefined ? 0 : 1;
 }
 
 /** A node's label as drawn, and how wide it is. */
@@ -72,7 +74,7 @@ function labelOf(node: Placed, at: LabelAt & { level: Level }): Label | undefine
 		...TEXT.name,
 	};
 	if (at.level === 0) {
-		const name = nameIn(pieces.name, room, at);
+		const name = nameIn(pieces, room, at);
 		// An empty name alone writes nothing, and a label that writes nothing is none.
 		if (name === undefined || name === "") return undefined;
 		const full = name === pieces.name ? {} : { full: pieces.name };
@@ -84,7 +86,7 @@ function labelOf(node: Placed, at: LabelAt & { level: Level }): Label | undefine
 	}
 	const share = at.level === 2 ? pieces.share : undefined;
 	const kept = { ...pieces, share };
-	const name = nameIn(pieces.name, nameRoom(kept, room, at), at) ?? pieces.name;
+	const name = nameIn(pieces, nameRoom(kept, room, at), at) ?? pieces.name;
 	const runs = [
 		{ text: isolated(name) },
 		{ text: pieces.value, weight: TEXT.value.weight },

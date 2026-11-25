@@ -20,9 +20,10 @@ import { columnsOf, describeFlow, stopsOf } from "./flow-words";
 // passes through it, on one scale for every stage; each path is a ribbon as thick as what took
 // it, on the same scale, from one node's right edge to the next one's left, in a tint of the
 // colour of the node it leaves. Stages are columns, a node's stage its longest path from a
-// start. Beside each node, its name, its value and its share of the whole first stage, as many
-// of those as fit. When a stage has more nodes than its height has room for, its smallest fold
-// into Other, which says how many it holds; with no room for that, or for the ribbons between
+// start by every link given, drawn or not. Beside each node, its name, its value and its share
+// of the whole first stage, as many of those as fit. When a stage has more nodes than its
+// height has room for, its smallest fold into Other, which says how many it holds (its name
+// whole, or none); with no room for that, or for the ribbons between
 // two stages, the chart is its header and its words, and says it is too small to draw. A colour
 // is drawn only where a node that wears it writes its name: where a branch's has no name, the
 // flow is drawn by no branch, and where an outcome's or Other's has none, the nodes that would
@@ -33,7 +34,7 @@ import { columnsOf, describeFlow, stopsOf } from "./flow-words";
 // names it by its two nodes, grouped by why, as do the summary and the reader's table. A missing
 // value is not zero: a node a link with no value enters or leaves is written as at least its
 // value ("≥ 1,300"), and no share is written of it, nor of a whole it is part of; nor of a node
-// with more out than in, which would be more than its whole. A name is set apart from the
+// a link enters with more out than in, which holds more than came to it. A name is set apart from the
 // numbers beside it, so a name read right to left cannot reorder them. A node the host names
 // that no link has (a stage with no rows this period, or a misspelt key) is not drawn, and is
 // named as having no paths where the links not drawn are. A link from a node to itself, links

@@ -125,19 +125,26 @@ describe("the hidden table of a chart of a whole", () => {
 	];
 	const env = { width: 480, height: 240, measure: tableMeasure };
 
+	const phone = ["Phone", undefined, "no value, not in the shares"];
+	const adjustments = ["Adjustments", "−24", "below zero, not drawn"];
+
+	// A parts chart in the order given keeps its parts with no mark so; a treemap lays its parts
+	// by value, and names them so too.
 	it.each([
-		["parts", partsChart(channels, { measure: hours }, env)],
-		["treemap", treemapChart(channels, { measure: hours }, env)],
-	])("of %s carries the parts with no mark after those drawn, each with why", (_kind, scene) => {
-		expect(readTable(scene).columns.map((column) => column.label)).toEqual([
-			"Support hours",
-			"Share of those above zero",
-		]);
-		expect(tableRows(scene)).toEqual([
-			["Email", "412", "51%"],
-			["Chat", "389", "49%"],
-			["Phone", undefined, "no value, not in the shares"],
-			["Adjustments", "−24", "below zero, not drawn"],
-		]);
-	});
+		["parts", partsChart(channels, { measure: hours }, env), [phone, adjustments]],
+		["treemap", treemapChart(channels, { measure: hours }, env), [adjustments, phone]],
+	])(
+		"of %s carries the parts with no mark after those drawn, each with why",
+		(_kind, scene, unseen) => {
+			expect(readTable(scene).columns.map((column) => column.label)).toEqual([
+				"Support hours",
+				"Share of those above zero",
+			]);
+			expect(tableRows(scene)).toEqual([
+				["Email", "412", "51%"],
+				["Chat", "389", "49%"],
+				...unseen,
+			]);
+		},
+	);
 });

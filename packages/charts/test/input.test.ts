@@ -269,6 +269,18 @@ describe("a wrong shape, refused with the fix", () => {
 			"Expected text. Convert a number with String() before drawing.",
 		],
 		[
+			"no label, as a query's NULL group gives",
+			() => partsChart(loosely([{ label: null, value: 1 }]), { measure: amount }, env),
+			"rows[0].label",
+			'Expected text, not null. Give the group a name, for example with ?? "None".',
+		],
+		[
+			"no group for a point, as a query's NULL group gives",
+			() => swarmChart(loosely([{ label: "a", value: 1, group: null }]), { measure: amount }, env),
+			"points[0].group",
+			'Expected text, not null. Give the group a name, for example with ?? "None".',
+		],
+		[
 			"a number for a node's end",
 			() => flowChart(loosely({ links: [{ from: 1, to: 2, value: 3 }] }), { measure: amount }, env),
 			"links[0].from",

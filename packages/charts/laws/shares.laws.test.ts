@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type Env,
 	flowChart,
+	funnelChart,
 	measure,
 	partsChart,
 	type Scene,
@@ -17,7 +18,8 @@ import { stopsOf } from "./scene";
 
 /**
  * A part's share of a whole is one number whichever kind writes it: the parts chart, the
- * treemap, a stack of one row and a flow from one start all write, for the same values, the
+ * treemap, a stack of one row, a flow from one start, and a funnel from the whole to the part
+ * (its rate, its share of the first step, and its overall) all write, for the same values, the
  * share a reader works out by hand from the digits they read (the part over what the parts above
  * zero add up to, in exact decimals, rounded once), or none at all when those add up to nothing.
  * Values come in whole cents, as money does: as numbers, as a driver's decimal text, and now and
@@ -136,6 +138,37 @@ function chartsOf(given: readonly ValueIn[], env: Env) {
 function charts(cents: readonly (number | null)[], form: Form, env: Env) {
 	const given = cents.map((c) => (c === null ? null : FORMS[form](c)));
 	return chartsOf(given, env);
+}
+
+/** A funnel's overall rate, from its summary: "Overall: All to P0, 38% continue". */
+const OVERALL = /Overall: [^,]*, (?<share>\S+) continue/u;
+
+/** A funnel's last step's share of the first step, and of the step before, from its tooltip. */
+const ASIDE = /^(?<first>\S+) of the first step, (?<before>\S+) of the step before$/u;
+
+/**
+ * The shares a funnel writes of one part: a funnel from the whole (what the parts above zero add
+ * up to, in the same form), the whole again, then the part, so the part's rate, its share of the
+ * first step and the overall rate are each its share. None when the whole is past what a number
+ * holds, which no step can be.
+ */
+function funnelShares(cents: readonly (number | null)[], form: Form, env: Env) {
+	const whole = FORMS[form](cents.reduce<number>((sum, c) => sum + Math.max(0, c ?? 0), 0));
+	if (!Number.isFinite(Number(whole))) return [];
+	return cents.flatMap((c, i) => {
+		const key = `k${String(i)}`;
+		const steps = [
+			{ key: "all", label: "All", value: whole },
+			{ key: "again", label: "Again", value: whole },
+			{ key, label: `P${String(i)}`, value: c === null ? null : FORMS[form](c) },
+		];
+		const scene = funnelChart(steps, { measure: visits }, env);
+		const aside = stopsOf(scene).find((stop) => stop.key === key)?.items[0]?.aside ?? "";
+		const shares = ASIDE.exec(aside)?.groups;
+		return [OVERALL.exec(scene.summary)?.groups?.share, shares?.first, shares?.before].map(
+			(share) => ({ key, share }),
+		);
+	});
 }
 
 /** The share a stop of its own writes for each part (a parts chart's, a treemap's, a flow's nodes'). */
@@ -300,6 +333,7 @@ describe("a share of a whole", () => {
 					...unlike("flow", ownStops(drawn.flow), flowByHand(cents, hand)),
 					...unlike("stack", stackItems(drawn.stack, "below zero, not drawn"), hand),
 					...unlike("stack summary", stackSaid(drawn.stack), hand),
+					...unlike("funnel", funnelShares(cents, form, env), hand),
 				]).toEqual([]);
 			}),
 			{

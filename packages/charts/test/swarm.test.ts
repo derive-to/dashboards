@@ -63,6 +63,30 @@ describe("a swarm says", () => {
 			drawn({ focus: ["d", "g"] }),
 			"Swarm of Health score, 7 points in 2 groups. Median: 62. Lowest: Delta Studio, 18. Highest: Amber Labs, 92. In focus: Delta Studio, Granite Cloud (no value). No value: Granite Cloud.",
 		],
+		[
+			"each end's value and, when points tie there, each of them by name, in the order of their keys",
+			swarmChart(
+				[
+					{ key: "b", label: "Birch", value: 94 },
+					{ key: "a", label: "Amber", value: 94 },
+					{ key: "c", label: "Cedar", value: 70 },
+					{ key: "e", label: "Ember", value: 12 },
+					{ key: "d", label: "Delta", value: 12 },
+				],
+				{ measure: score },
+				env,
+			),
+			"Swarm of Health score, 5 points. Median: 70. Lowest: 12 (Delta, Ember). Highest: 94 (Amber, Birch).",
+		],
+		[
+			"the first few points tied at an end, and how many more",
+			swarmChart(
+				[0, 0, 0, 0, 0, 0, 5].map((value, i) => ({ label: `P${String(i)}`, value })),
+				{ measure: score },
+				env,
+			),
+			"Swarm of Health score, 7 points. Median: 0. Lowest: 0 (P0, P1, P2, P3, and 2 more). Highest: P6, 5.",
+		],
 	])("%s", (_case, scene, words) => {
 		expect(scene.summary).toBe(words);
 	});

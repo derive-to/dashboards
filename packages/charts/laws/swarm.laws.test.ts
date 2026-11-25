@@ -26,6 +26,7 @@ import { focusFolded, offTheirMiddles } from "./swarm-held";
 import { footCut, hollowAstray, keyAstray } from "./swarm-key";
 import { dashedAstray, lanesAstray, layoutFor } from "./swarm-lanes";
 import { axisAstray, heldAstray } from "./swarm-reach";
+import { firstFour } from "./whole-reads";
 
 /**
  * A swarm keeps every law of a chart for any points (`swarm-cases.ts`): none, one, many, a crowd
@@ -101,6 +102,9 @@ const THRONG: Given = {
 	label: "ends",
 };
 
+/** Whole scores, as a health score is. */
+const SCORE = measure("Health score", { whole: true });
+
 /** The measure the law of values past a float's digits writes them in. */
 const DOLLARS = measure("Revenue", { currency: "USD" });
 
@@ -122,6 +126,36 @@ function endsOwed(points: readonly { label: string; cent: number; value: string 
 		`Highest: ${high.label}, ${inDollars(high.value)}`,
 	];
 }
+
+/** Whole scores, few enough that points often tie at an end, each point named and keyed by its place. */
+const scores = fc
+	.array(fc.integer({ min: 0, max: 4 }), { minLength: 2, maxLength: 12 })
+	.map((values) =>
+		values.map((value, i) => ({ key: `p${String(i)}`, label: `P${String(i)}`, value })),
+	);
+
+/**
+ * What a summary owes of whole scores at its ends: each end's point by name, or, where points
+ * tie there, the end's value and those points in the order of their keys, the first four named;
+ * neither when every point reads alike, which the median says.
+ */
+function tiedEndsOwed(points: readonly { key: string; label: string; value: number }[]): string[] {
+	const values = points.map((p) => p.value);
+	const said = (what: string, value: number) => {
+		const at = points
+			.filter((p) => p.value === value)
+			.toSorted((a, b) => (a.key < b.key ? -1 : 1))
+			.map((p) => p.label);
+		return at.length === 1
+			? `${what}: ${at.join("")}, ${String(value)}`
+			: `${what}: ${String(value)} (${firstFour(at)})`;
+	};
+	const [low, high] = [Math.min(...values), Math.max(...values)];
+	return low === high ? [] : [said("Lowest", low), said("Highest", high)];
+}
+
+/** The sentences of a summary that say its ends. */
+const endsIn = (summary: string) => summary.match(/(?:Lowest|Highest): [^.]*/gu) ?? [];
 
 /** The points of a swarm with every value that is not finite taken as missing. */
 const settledOf = (given: Given): Given => ({
@@ -386,6 +420,15 @@ describe("a swarm", () => {
 				for (const said of endsOwed(points)) expect(summary).toContain(said);
 			}),
 			{ examples: [[BY_NAME]] },
+		);
+	});
+
+	it("says the lowest and the highest whenever they read apart: by name, or by value and every point tied there", () => {
+		fc.assert(
+			fc.property(scores, (points) => {
+				const { summary } = swarmChart(points, { measure: SCORE }, sized(640, 240));
+				expect(endsIn(summary)).toEqual(tiedEndsOwed(points));
+			}),
 		);
 	});
 

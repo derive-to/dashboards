@@ -174,6 +174,17 @@ export type Words = {
 	/** Said of a flow's node no link has in the table a screen reader reads ("no paths"). English when left out. */
 	pathless?: string;
 	/**
+	 * Said where a flow's node with no path into it would have its share of its source, in the
+	 * table a screen reader reads ("no source"). English when left out.
+	 */
+	noSource?: string;
+	/**
+	 * Said where a share would be that is not known, in the table a screen reader reads: of a
+	 * flow's node known only to be at least its value, of a whole that is, or of a node that holds
+	 * more than came to it ("not known"). English when left out.
+	 */
+	notKnown?: string;
+	/**
 	 * Beside a flow's node in its tooltip and the table a screen reader reads, when the node wears
 	 * an outcome's colour: the outcome, so its colour is not the only way to tell good from bad.
 	 * A node that stands for one says it ("worse outcome", for Left); a node whose every source
@@ -320,6 +331,8 @@ export const ENGLISH: AllWords = {
 	noPaths: (named, more) =>
 		`No paths: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	pathless: "no paths",
+	noSource: "no source",
+	notKnown: "not known",
 	outcome: (tone, after) =>
 		`${after ? "after a " : ""}${{ good: "better", bad: "worse", neutral: "neutral" }[tone]} outcome`,
 	dotArea: (name) => `Dot area: ${name}`,

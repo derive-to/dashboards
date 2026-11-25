@@ -1,6 +1,7 @@
-import { drawable, finiteOrNone, writtenOf } from "../data/clean";
+import { digitsOf, drawable, writtenOf } from "../data/clean";
 import { orderAsWritten, type Percent, said, topAsWritten } from "../data/format";
 import type { Named } from "../data/rows";
+import { shareOf } from "../data/shares";
 import type { Measure, Value, ValueIn } from "../data/types";
 
 // How a funnel's people flow from step to step, as numbers before any of it is drawn: what each
@@ -16,6 +17,9 @@ export type FunnelStep<V extends ValueIn = Value> = Named & {
 	 */
 	text?: string;
 };
+
+/** A step as the chart reads it: cleaned, with the decimal text its value came as, when it did. */
+export type Step = FunnelStep & { digits?: string | undefined };
 
 /** A step's value as it is written: the host's own text for it, else the measure's. */
 export const stepText = (step: FunnelStep, measure: Measure) =>
@@ -42,25 +46,35 @@ export type Says = { measure: Measure; percent: Percent };
 /**
  * The steps as they can be drawn. A value that is not finite is missing. So is a negative one:
  * a count of people cannot be below zero, so it is a fault upstream, not a number to draw or say.
- * A value given as decimal text is written with every digit.
+ * A value given as decimal text is written with every digit, and read by its digits.
  */
-export const cleaned = (steps: readonly FunnelStep<ValueIn>[], measure: Measure): FunnelStep[] =>
+export const cleaned = (steps: readonly FunnelStep<ValueIn>[], measure: Measure): Step[] =>
 	steps.map((step, i) => {
 		const value = drawable(step.value, "steps[#].value", i);
 		const drawn = value !== null && value >= 0 ? value : null;
 		const text = drawn === null ? undefined : (step.text ?? writtenOf(step.value, measure));
-		return { ...step, value: drawn, ...(text === undefined ? {} : { text }) };
+		const digits = drawn === null ? undefined : digitsOf(step.value);
+		return {
+			...step,
+			value: drawn,
+			...(text === undefined ? {} : { text }),
+			...(digits === undefined ? {} : { digits }),
+		};
 	});
 
+/** A step's value as a reader reads it: its number, and its digits when it came as decimal text. */
+type Read = { value: Value; digits?: string | undefined };
+
 /**
- * A share of a whole, null when either is missing or the whole is not above zero, and when a
- * whole too small for a float makes the share too large for one.
+ * A share of a whole, as every chart works one out (`shareOf`): from the digits a reader reads,
+ * divided exactly and rounded once, so $4.02 of $10.72 is 37.5% as 9 of 24 is. None when either
+ * is missing, the whole is not above zero, or a whole too small for a float makes the share too
+ * large for one.
  */
-function ratio(part: Value, whole: Value | undefined): Value {
-	if (part === null || whole === undefined || whole === null || whole <= 0) return null;
-	const quotient = part / whole;
-	// Preserve positivity for the percent writer even below the smallest positive float.
-	return quotient === 0 && part > 0 ? Number.MIN_VALUE : finiteOrNone(quotient);
+function ratio(part: Read, whole: Read | undefined): Value {
+	if (part.value === null || whole === undefined || whole.value === null) return null;
+	const of = shareOf([{ value: whole.value, digits: whole.digits }]);
+	return of({ value: part.value, digits: part.digits });
 }
 
 /**
@@ -89,14 +103,14 @@ function leakOf(values: readonly Value[], rate: readonly Value[], at: Says): num
 }
 
 /**
- * The flow through steps given as values in order, its drops judged as the numbers read by the
- * funnel's words (its measure and its percent writer).
+ * The flow through steps given in order, each read by its value and digits, its drops judged as
+ * the numbers read by the funnel's words (its measure and its percent writer).
  */
-export function flowOf(values: readonly Value[], at: Says): FunnelFlow {
-	const first = values[0] ?? null;
+export function flowOf(steps: readonly Read[], at: Says): FunnelFlow {
+	const values = steps.map((step) => step.value);
 	const before = values.map((_v, i) => (i === 0 ? null : (values[i - 1] ?? null)));
-	const rate = values.map((v, i) => ratio(v, before[i]));
-	const share = values.map((v) => ratio(v, first));
+	const rate = steps.map((step, i) => (i === 0 ? null : ratio(step, steps[i - 1])));
+	const share = steps.map((step) => ratio(step, steps[0]));
 	return { before, share, rate, leak: leakOf(values, rate, at) };
 }
 

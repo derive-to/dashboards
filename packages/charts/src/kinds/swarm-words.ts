@@ -1,7 +1,8 @@
 import { exactText, halfwayDigits } from "../data/digits";
+import { textOrder } from "../data/rows";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
-import { counted, focusSaid, hollowSaid, shownOf, summary, whyListed } from "../describe";
+import { counted, firstFew, focusSaid, hollowSaid, shownOf, summary, whyListed } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverItem, HoverStop, UnseenRow } from "../scene/types";
 import { medianAll, type Placed, type SwarmRow, type Unplaced } from "./swarm-data";
@@ -9,7 +10,7 @@ import { colorOf, type SwarmAt } from "./swarm-marks";
 import type { SwarmDot } from "./swarm-place";
 
 // A swarm in words: what it is of, how many points in how many groups, their median, the
-// lowest and the highest (by name, as written, and only when one reads apart from the next),
+// lowest and the highest (by name, as written; or the value, and the points that read as it),
 // each row's median when its line is drawn and not named, how many points each dot stands for
 // when the dots are handfuls, what is in focus, what had no value, and, sized, what was drawn
 // hollow for a size it lacks or has below zero. And what a pointer finds at a dot: its name,
@@ -39,18 +40,65 @@ export type Swarmed = {
 	count: number;
 };
 
+/** A point's value as written, with every digit given. */
+type Written = (p: Placed) => string;
+
 /**
- * "Lowest: name, value" or "Highest: name, value", as written with every digit given; nothing
- * of one point, or when the end two read alike. The points are in placing order (`placeOrder`),
- * by the digits given where a float cannot tell them apart, so the ends are the points first
- * and last.
+ * The points at one end that read as the end's value (`end`), from that end in. A point of the
+ * same value and digits as the one before it reads alike, and is not written again.
  */
-function endSaid(all: readonly Placed[], way: 1 | -1, measure: Measure): string | undefined {
-	const [top, next] = way > 0 ? [all.at(-1), all.at(-2)] : [all[0], all[1]];
-	if (top === undefined || next === undefined) return undefined;
-	const written = (p: Placed) => exactText(p.value, p.digits.value, measure);
+function tiedAt(all: readonly Placed[], way: 1 | -1, at: { end: string; written: Written }) {
+	const nth = (i: number) => (way > 0 ? all[all.length - 1 - i] : all[i]);
+	const tied: Placed[] = [];
+	for (let i = 0; i < all.length; i++) {
+		const one = nth(i);
+		const last = tied.at(-1);
+		if (one === undefined) break;
+		const same = one.value === last?.value && one.digits.value === last.digits.value;
+		if (!same && at.written(one) !== at.end) break;
+		tied.push(one);
+	}
+	return tied;
+}
+
+/**
+ * "Lowest: name, value" or "Highest: name, value", as written with every digit given; where
+ * points tie there as written, the value and the points that read as it, in the order of their
+ * keys, the first few named and the rest counted: "Highest: 94 (Amber, Birch)". The points are in
+ * placing order (`placeOrder`), by the digits given where a float cannot tell them apart, so the
+ * ends are the points first and last.
+ */
+function endSaid(
+	all: readonly Placed[],
+	way: 1 | -1,
+	at: { end: string; written: Written },
+): string | undefined {
+	const tied = tiedAt(all, way, at);
+	const [top] = tied;
 	const what = way > 0 ? "Highest" : "Lowest";
-	return written(top) === written(next) ? undefined : `${what}: ${top.label}, ${written(top)}`;
+	if (top === undefined) return;
+	if (tied.length === 1) return `${what}: ${top.label}, ${at.end}`;
+	const named = firstFew(
+		tied.toSorted((a, b) => textOrder(a.key, b.key)),
+		(p) => p.label,
+	);
+	return `${what}: ${at.end} (${named})`;
+}
+
+/**
+ * The lowest and the highest (`endSaid`), when the two read apart: nothing of one point, or of
+ * points that all read alike, which the median says.
+ */
+function endsSaid(all: readonly Placed[], measure: Measure) {
+	const written: Written = (p) => exactText(p.value, p.digits.value, measure);
+	const [first, last] = [all[0], all.at(-1)];
+	if (first === undefined || last === undefined) return { lowest: undefined, highest: undefined };
+	const ends = { low: written(first), high: written(last) };
+	if (ends.low === ends.high) return { lowest: undefined, highest: undefined };
+	return {
+		lowest: endSaid(all, -1, { end: ends.low, written }),
+		highest: endSaid(all, 1, { end: ends.high, written }),
+	};
 }
 
 /**
@@ -114,8 +162,7 @@ export type SwarmSaid = {
 export function swarmSaid(all: readonly Placed[], measure: Measure): SwarmSaid {
 	return {
 		median: all.length === 0 ? undefined : `Median: ${medianWritten(all, measure)}`,
-		lowest: endSaid(all, -1, measure),
-		highest: endSaid(all, 1, measure),
+		...endsSaid(all, measure),
 		places: new Map(all.map((p, i) => [p.key, i])),
 	};
 }

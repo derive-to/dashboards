@@ -1,7 +1,7 @@
 import { readingOf } from "../data/digits";
 import { pairKey, textOrder } from "../data/rows";
 import { addUp } from "../data/sum";
-import type { Graph, GraphNode, SizedPath } from "./flow-graph";
+import { type Graph, type GraphNode, moreOut, type SizedPath } from "./flow-graph";
 
 // When a stage has more nodes than its height has room for, the smallest of it fold into one
 // node, Other, which says how many it holds. Their paths become Other's: what flowed into each
@@ -64,7 +64,8 @@ function otherOf(key: string, held: Held, paths: readonly SizedPath[]) {
 	const inward = sum("to", "value");
 	const outward = sum("from", "value");
 	const side = inward >= outward ? "to" : "from";
-	const { digits, seen } = readingOf(paths.filter((path) => path[side] === key));
+	const ends = (one: "from" | "to") => paths.filter((path) => path[one] === key);
+	const { digits, seen } = readingOf(ends(side));
 	return {
 		key,
 		label: "",
@@ -76,6 +77,7 @@ function otherOf(key: string, held: Held, paths: readonly SizedPath[]) {
 		out,
 		flowed: { into: inward, out: outward },
 		stage: held.stage,
+		more: held.stage > 0 && moreOut(ends("to"), ends("from")),
 		listed: Number.POSITIVE_INFINITY,
 		holds: held.nodes.length,
 		open: held.nodes.some((node) => node.open),

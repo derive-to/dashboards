@@ -71,7 +71,7 @@ describe("a crowded swarm gives up", () => {
 		expect(of(scene, "reference", "line")).toHaveLength(3);
 		expect(texts(scene, "more")).toEqual(["Dashed lines: median"]);
 		expect(scene.summary).toBe(
-			"Swarm of Health score, 72 points in 3 groups. Median: 52.5. Medians: Support 62.5, Platform 52.5, Billing 42.5.",
+			"Swarm of Health score, 72 points in 3 groups. Median: 52.5. Medians: Support 62.5, Platform 52.5, Billing 42.5. Lowest: 40 (Billing 0, Billing 12, Billing 18, Billing 6). Highest: 65 (Support 11, Support 17, Support 23, Support 5).",
 		);
 	});
 
@@ -87,7 +87,9 @@ describe("a crowded swarm gives up", () => {
 		expect(of(scene, "dot", "circle")).toHaveLength(72);
 		expect(texts(scene, "reference")).toEqual(["median 62.5", "median 52.5", "median 42.5"]);
 		expect(texts(scene, "more")).toEqual([]);
-		expect(scene.summary).toBe("Swarm of Health score, 72 points in 3 groups. Median: 52.5.");
+		expect(scene.summary).toBe(
+			"Swarm of Health score, 72 points in 3 groups. Median: 52.5. Lowest: 40 (Billing 0, Billing 12, Billing 18, Billing 6). Highest: 65 (Support 11, Support 17, Support 23, Support 5).",
+		);
 	});
 
 	it("one point a dot only when it does not fit even without the names, which come back over the handfuls", () => {
