@@ -1,6 +1,6 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
-import { type Kept, once } from "../data/remember";
+import { type KeptGiven, onceGiven } from "../data/remember";
 import { byKey, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
@@ -70,7 +70,7 @@ function whyBare(data: Cleaned, at: { adds: boolean; words: AllWords }): string 
 }
 
 /** Each flow as read and made a graph (`once`): a resize reads it no more. */
-const READ: Kept<FlowData, { data: Cleaned; graph: Graph }> = new WeakMap();
+const READ: KeptGiven<FlowData, { data: Cleaned; graph: Graph }> = new WeakMap();
 
 /** A flow as read: its nodes' keys checked, its links cleaned, and its graph. */
 function readOf(given: FlowData): { data: Cleaned; graph: Graph } {
@@ -83,7 +83,7 @@ function readOf(given: FlowData): { data: Cleaned; graph: Graph } {
 export function flowChart(given: FlowData, options: FlowOptions, env: Env): Scene {
 	checkInput({ what: "flow", data: given }, options, env, { known: KEYS, needs: ["measure"] });
 	const { measure } = options;
-	const { data, graph } = once(READ, given, [], () => readOf(given));
+	const { data, graph } = onceGiven(READ, given, [], () => readOf(given));
 	const percent = percentText(env.locale);
 	const rule = { header: options, measure, percent, words: wordsOf(env) };
 	// A measure that does not add up (an average, a rate) has no path to draw: what goes one way

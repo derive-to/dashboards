@@ -59,6 +59,8 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 		// A duration's axis steps in whole days, hours, minutes or seconds.
 		...(units === undefined ? {} : { units }),
 		text: (value) => formatCell(value, column, format),
+		// A decimal given as text is written with every digit, as the tile writes its cell.
+		exact: (digits) => formatCell({ t: "decimal", v: digits }, column, format),
 		...(column.type === "int" ? { whole: true } : {}),
 		additive: addsUp(column),
 		...(column.format === "percent" ? { share: true } : {}),

@@ -1,6 +1,7 @@
-import { type HoverStop, pairKey } from "@derive-to/dashboards-charts";
-import type { Drawn, Point, Series } from "@derive-to/dashboards-react";
-import type { RowAt } from "./answer-check";
+import { type HoverStop, pairKey, type ValueIn } from "@derive-to/dashboards-charts";
+import { cellDigits, type ResultCell } from "@derive-to/dashboards-core";
+import { type Drawn, type Point, plotValue, type Series } from "@derive-to/dashboards-react";
+import type { Answer, RowAt } from "./answer-check";
 import { keyedPoints } from "./point-keys";
 
 // The values a reader of a tile's answer draws, one a row of the answer, in the answer's order:
@@ -12,11 +13,25 @@ import { keyedPoints } from "./point-keys";
 /** A value of the answer: its point, that point's key and place, its series, and its row. */
 export type AnswerCell = { point: Point; i: number; key: string; series: Series; row: number };
 
-/** The value at a cell as a chart takes it: a number, or none (one that is not, as a quotient by zero). */
-export function numberAt(cell: AnswerCell): number | null {
-	const value = cell.point[cell.series.key];
-	return typeof value === "number" && Number.isFinite(value) ? value : null;
+/**
+ * A cell of the answer as a chart takes it: a decimal the answer gives as text by its own digits
+ * (a chart draws its number and writes, adds and divides its digits, so a total past what a float
+ * holds still says what its parts say), any other number as it is, and none for a cell that is
+ * no finite number (a quotient by zero, a mark).
+ */
+export function chartValue(cell: ResultCell | undefined): ValueIn {
+	const number = cell === undefined ? null : plotValue(cell);
+	if (number === null || !Number.isFinite(number)) return null;
+	return typeof cell === "number" ? number : (cellDigits(cell) ?? number);
 }
+
+/** The value of an answer's row in a column, as a chart takes it (`chartValue`). */
+export const valueIn = (answer: Answer, at: { row: number; column: number }): ValueIn =>
+	chartValue(answer.rows[at.row]?.[at.column]);
+
+/** The value at a cell as a chart takes it (`chartValue`): its row's, in its series' column. */
+export const valueAt = (answer: Answer, cell: AnswerCell): ValueIn =>
+	valueIn(answer, { row: cell.row, column: answer.columns.indexOf(cell.series.column) });
 
 /** The answer's values of these series, one a row of the answer, in the answer's order. */
 export function cellsOf(drawn: Drawn, series: readonly Series[]): AnswerCell[] {

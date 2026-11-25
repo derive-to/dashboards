@@ -125,7 +125,9 @@ function unseenOf(data: Grid, at: { row: number; parts: readonly number[]; rule:
  */
 function totalOf(data: Grid, row: number, drawn: readonly number[]): Reading | null {
 	const value = addUp(drawn, (p) => data.values[row]?.[p] ?? 0);
-	const digits = digitsSum(drawn.map((p) => data.digits[row]?.[p]));
+	const digits = digitsSum(
+		drawn.map((p) => ({ value: data.values[row]?.[p] ?? 0, digits: data.digits[row]?.[p] })),
+	);
 	return Number.isFinite(value) || digits !== undefined ? { value, digits } : null;
 }
 

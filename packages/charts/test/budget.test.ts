@@ -27,8 +27,34 @@ import {
 // fails here. The work is counted, not timed, so no load on the machine can blur it: every read
 // of a value the chart is given is a unit of work, counted by a proxy over the data. A swarm's
 // work is its piles' more than its data's: each dot is compared with the dots piled near it, so
-// every read of a dot a pile is given is counted too. The work a chart must not do at all
+// every read of a dot a pile is given is counted too, and so is every read of a dot as the
+// points are put in their groups' rows. The work a chart must not do at all
 // (writing every stop's value to draw it) is held by a count too, in `laws/lazy.laws.test.ts`.
+
+vi.mock("../src/kinds/swarm-data", async (original) => {
+	const real = await original<typeof import("../src/kinds/swarm-data")>();
+	type All = Parameters<typeof real.rowsOf>[0];
+	return {
+		...real,
+		cleaned: (points: Parameters<typeof real.cleaned>[0]) => counted(real.cleaned(points), "kept"),
+		rowsOf: (all: All, ungrouped: string) => real.rowsOf(counted(all, "rows"), ungrouped),
+	};
+});
+
+vi.mock("../src/kinds/stack-split", async (original) => {
+	const real = await original<typeof import("../src/kinds/stack-split")>();
+	type Args = Parameters<typeof real.splitOf>;
+	return {
+		...real,
+		splitOf: (data: Args[0], rule: Args[1]) => {
+			const split = real.splitOf(data, rule);
+			return {
+				...split,
+				bars: split.bars.map((bar) => ({ ...bar, cells: counted(bar.cells, "kept") })),
+			};
+		},
+	};
+});
 
 vi.mock("../src/kinds/swarm-pile", async (original) => {
 	const real = await original<typeof import("../src/kinds/swarm-pile")>();
@@ -48,10 +74,11 @@ const env = { width: 640, height: 320, measure: tableMeasure };
 const GROWTH = 20;
 
 /**
- * Reads so far of the data's values, and of the dots a swarm piles: what a chart's work is
- * counted in. A pile is laid out for a width, so only the data's reads must stop at a resize.
+ * Reads so far of the data's values, of the dots a swarm piles, and of the dots it puts in rows:
+ * what a chart's work is counted in. A pile is laid out for a width, so only the data's reads
+ * must stop at a resize.
  */
-const reads = { data: 0, piles: 0 };
+const reads = { data: 0, piles: 0, rows: 0, kept: 0 };
 
 /** An array whose every element read is counted, as a read of the data or of a pile. */
 const counted = <A extends readonly unknown[]>(values: A, of: keyof typeof reads = "data"): A =>
@@ -90,12 +117,20 @@ function scores(count: number) {
 	}));
 }
 
-/** How many of its data's values, and of its piles' dots, a task reads. */
+/** How many of its data's values, and of its piles' and its rows' dots, a task reads. */
 function work(task: () => unknown): number {
 	reads.data = 0;
 	reads.piles = 0;
+	reads.rows = 0;
 	task();
-	return reads.data + reads.piles;
+	return reads.data + reads.piles + reads.rows;
+}
+
+/** How many of the things a chart keeps across a resize (a stack's rows, a swarm's points) a task reads. */
+function keptRead(task: () => unknown): number {
+	reads.kept = 0;
+	task();
+	return reads.kept;
 }
 
 /** How many of its data's values a task reads. */
@@ -235,6 +270,22 @@ const CASES: [name: string, at: (n: number) => () => Scene, n: number][] = [
 		2000,
 	],
 	[
+		"swarm, points in a group for every ten",
+		(n) =>
+			ready(
+				counted(
+					numbers(n, 14).map((v, i) => ({
+						key: `p${i}`,
+						label: `P${i}`,
+						value: Math.round(v * 1000),
+						group: `g${i % (n / 10)}`,
+					})),
+				),
+				(p) => swarmChart(p, { measure: visits }, env),
+			),
+		2000,
+	],
+	[
 		"swarm, whole-number scores",
 		(n) => ready(counted(scores(n)), (p) => swarmChart(p, { measure: visits }, env)),
 		2000,
@@ -269,7 +320,9 @@ describe("benchmark guards: ten times the data takes at most about ten times the
 
 // A resize draws a chart again at a new width: what does not change with the width (the data
 // checked and cleaned, its values sorted, its buckets' names, a whole's parts folded, a swarm's
-// rows) is worked out once a table or a list.
+// rows) is worked out once a table or a list. The data is read again only to see that it holds
+// what it held when that was worked out (a list changed in place is read again): each value once
+// for the check of its shape and once for what was read of it, no more than reading it twice.
 const atWidth = (width: number) => ({ ...env, width });
 
 /** A chart of some data, the data made when the case runs, drawn at any width. */
@@ -277,40 +330,36 @@ const atWidths =
 	<T>(data: () => T, draw: (data: T, at: typeof env) => Scene) =>
 	() => {
 		const made = data();
-		return (width: number) => draw(made, atWidth(width));
+		return { data: made, draw: (width: number) => draw(made, atWidth(width)) };
 	};
-const RESIZED: [name: string, draw: () => (width: number) => Scene][] = [
+const RESIZED: [name: string, make: () => { data: unknown; draw: (width: number) => Scene }][] = [
 	[
 		"line",
-		() =>
-			(
-				(t) => (w: number) =>
-					lineChart(t, {}, atWidth(w))
-			)(days(6, 365)),
+		atWidths(
+			() => days(6, 365),
+			(t, at) => lineChart(t, {}, at),
+		),
 	],
 	[
 		"area",
-		() =>
-			(
-				(t) => (w: number) =>
-					areaChart(t, {}, atWidth(w))
-			)(days(6, 365)),
+		atWidths(
+			() => days(6, 365),
+			(t, at) => areaChart(t, {}, at),
+		),
 	],
 	[
 		"columns",
-		() =>
-			(
-				(t) => (w: number) =>
-					columnChart(t, {}, atWidth(w))
-			)(days(6, 365)),
+		atWidths(
+			() => days(6, 365),
+			(t, at) => columnChart(t, {}, at),
+		),
 	],
 	[
 		"histogram",
-		() =>
-			(
-				(v) => (w: number) =>
-					histogramChart(v, { measure: visits }, atWidth(w))
-			)(counted(numbers(10_000, 9).map((x) => x * 1000))),
+		atWidths(
+			() => counted(numbers(10_000, 9).map((x) => x * 1000)),
+			(v, at) => histogramChart(v, { measure: visits }, at),
+		),
 	],
 	[
 		"parts",
@@ -356,10 +405,42 @@ const RESIZED: [name: string, draw: () => (width: number) => Scene][] = [
 	],
 ];
 
-describe("benchmark guards: a chart drawn again at a new width reads its data no more", () => {
+describe("benchmark guards: a chart drawn again at a new width reads its data only to see it is unchanged", () => {
 	it.each(RESIZED)("%s", (_name, make) => {
-		const draw = make();
-		expect(dataRead(() => draw(600))).toBeGreaterThan(0);
-		expect(dataRead(() => draw(640))).toBe(0);
+		const { data, draw } = make();
+		const twice = 2 * dataRead(() => JSON.stringify(data));
+		expect(dataRead(() => draw(600))).toBeGreaterThan(twice);
+		expect(dataRead(() => draw(640))).toBeLessThanOrEqual(twice);
+	});
+});
+
+// What a chart says that hangs on no size (a stack's parts summed over every row, a swarm's
+// median and its lowest and highest points) is worked out once a list too: drawn again at a new
+// width, a chart reads fewer of the values it keeps (a stack's rows' cells, a swarm's points)
+// than it has rows or points, only those of what it draws.
+const KEPT: [name: string, make: () => { draw: (width: number) => Scene }, count: number][] = [
+	[
+		"stack",
+		atWidths(
+			() => stackRows(2000),
+			(d, at) => stackChart(d, { measure: visits }, at),
+		),
+		2000,
+	],
+	[
+		"swarm",
+		atWidths(
+			() => scores(2400),
+			(p, at) => swarmChart(p, { measure: visits }, at),
+		),
+		2400,
+	],
+];
+
+describe("benchmark guards: a chart drawn again at a new width works out none of its words again", () => {
+	it.each(KEPT)("%s", (_name, make, count) => {
+		const { draw } = make();
+		expect(keptRead(() => draw(600))).toBeGreaterThan(0);
+		expect(keptRead(() => draw(640))).toBeLessThan(count);
 	});
 });

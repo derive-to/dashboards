@@ -1243,14 +1243,14 @@ When things do not fit:
 
 - **Values.** A number, decimal text as a driver sends a numeric (`"1240.50"`), or null. A missing value is never zero: it has no mark, and the chart names it.
 - **Shares.** Every share (a part's, a cell's, a row's, a node's) is worked out from the digits a reader reads: a value's decimal text when it came as one, else the shortest digits that read back as its number. They are added and divided exactly and rounded once, so $4.02 of $10.72 is 38%, as 9 of 24 is. A share above zero and under a hundredth of a percent is written "<0.01%", never 0% and never with a power of ten; one under the whole is never written as the whole: "99.6%" (9,960 of 10,000), and ">99.99%" within a hundredth of a percent of it. A funnel writes its shares by the same rule.
-- **Totals.** A total of values given as decimal text (the parts chart's, a stack row's, a flow node's) is added exactly, so no digit a float would lose is lost, and written in the measure's places, as any value is: in dollars, "4.02", "6.70" and "0.000001" add up to "$10.72".
+- **Totals.** A total with any value given as decimal text (the parts chart's, a stack row's, a flow node's) is added exactly, each value given as a number by the shortest digits that read back as it, so no digit a float would lose is lost, a host's number beside a driver's text too; it is written in the measure's places, as any value is: in dollars, "4.02", "6.70" and "0.000001" add up to "$10.72", and "12345678901234567.89" and the number 0.12 to "$12,345,678,901,234,568.01". A total of numbers alone is a number.
 - **Shares of what.** Shares are of the parts drawn. Where a part has no value or is below zero the chart says what they are of, wherever it writes one ("Share of those with a value", "Share of those above zero", "75% of those above zero"), and its summary names that part as not in the shares.
 - **What is not drawn.** The line under the plot names it, a group a reason, in the same words in every kind ("No value", "No value, not in the shares", "Below zero", "Zero", "Too small to draw", "No paths", and a stack's "Not shown"), and the summary names it in the same groups. A part the parts chart or the treemap draws no mark for, and a link a flow does not draw, is a row of the reader's table after those drawn (`scene.hover.unseen`), with why.
 - **Nothing to draw.** Given no rows or no value, each says why where it would be, in one muted line ("No rows", "Every value is missing"), or, in the parts chart and the treemap, a row for each part with why. Given data and no room, it writes "Too small to draw" (`words.noRoom`); it is its header alone only in a picture too low or too narrow for that line, where `<Chart noPlot>` shows the host's words. The parts chart and the stack draw no colour they cannot name on screen.
 - **Other.** The Other a chart makes of what it folds has one key, however many parts it holds, so a picture of thousands of parts stays small; a host's own Other keeps its own. Its tooltip names the first few it holds, and `scene.left` lists every one.
 - **Summaries.** A summary names the first four of a long list and counts the rest ("Other holds 16 parts: Billing, Setup, Docs, Speed, and 12 more"), in one form in every kind; the swarm names every point in focus, since the host chose each. A treemap with no one largest part (one part, or two largest that read alike) names its parts that way.
 - **Twins.** Two things one would be refused with a `ChartInputError` that names both: two parts of one whole with one key (a parts chart, a treemap, a stack), two rows of a stack with one key, two links of a flow for one pair of nodes, and two points of a swarm with one key (a part, a row or a point given no key is known by its label). The older kinds (bars, a funnel, a waterfall, a grid) draw twin rows as they always have.
-- **Resizing.** Each reads its data once a list: drawn again at a new size, it redoes only its layout, so give new data as a new list, not the same one changed.
+- **Resizing.** Each reads its data once a list: drawn again at a new size, it redoes only its layout and what it says of the size (how many rows are shown). It reads the list again only to see it holds what it held, each value once and nothing made; a list changed in place (a value set, a row pushed, as a store that updates its rows does) is read again, never drawn as it was. The time kinds and the histogram keep their tables and values so too.
 
 #### Their data, one example each
 
@@ -1348,9 +1348,11 @@ There is no dashboard tile for these five yet: draw one in a renderer of your ow
 kind you name (`widgetKinds`, as [the quick start](quick-start.md) says). `derive-dashboards/charts-react`
 reads a tile's answer for each, by the rules the built-in tiles read theirs by: a value of a
 field is named as the tile names it and keyed by its raw cell, Other is Other where a limit
-folded it, a value keeps the answer's own text for it, and the measure is made from the value's
-column by `measureOf(column, format)`, which says whether the values add up (`additive`, from
-`addsUp(column)`), so a rate is never stacked, summed or cut into shares. Each takes the
+folded it, a value keeps the answer's own text for it, a decimal the answer gives as text is
+given to the chart by its own digits (so a total past what a float holds says what its parts
+say), and the measure is made from the value's column by `measureOf(column, format)`, which
+says whether the values add up (`additive`, from `addsUp(column)`), so a rate is never stacked,
+summed or cut into shares, and writes a decimal's digits as the tile writes its cell. Each takes the
 renderer's `{ answer, locale, messages, timeZone, slots }` and gives the kind's data, its
 `measure`, and `rowAt(stop, item)`, the answer's row behind a mark a host selects, with the
 arguments `<Chart onSelect>` gives, for `drill.open` and `drill.props`; a host never reads a
@@ -1358,20 +1360,26 @@ stop's key.
 
 | Reader | The answer it reads | What it gives | `rowAt` finds a row for |
 | --- | --- | --- | --- |
-| `answerRows` | a field and a value: a row a category; a split's parts summed where they add up, else its first part | `rows` for `partsChart` or `treemapChart`, `measure`; none when the answer has no value | a part or cell of one category (not a split summed, not an Other the chart made) |
-| `answerStack` | two fields, the rows' then the parts', and one value | `data` for `stackChart` (made by `stackOf`), `measure` | a segment: the row's stop and the part's item |
-| `answerFlow` | two fields, where a path comes from then where it goes, and one value | `data` (`links`, and `nodes` named as the tile names them, keyed by their raw cells), `measure` | a path (not a node, not a path through an Other the chart made) |
-| `answerSwarm` | a field of points and a value, then a field of groups and a value of sizes when it has them | `points` (keyed by their raw cell as JSON, so `focus: [JSON.stringify(cell)]`), `measure`, and `size` when there is a second value | a dot of one point (not a handful) |
+| `answerRows` | a field and a value: a row a category; a split's parts summed (exactly) where they add up, else its first part | `rows` for `partsChart` or `treemapChart`, `measure` | a part or cell of one category (not a split summed, not an Other the chart made) |
+| `answerStack` | two fields, the rows' then the parts', and one value; one row for each pair | `data` for `stackChart` (made by `stackOf`), `measure` | a segment: the row's stop and the part's item |
+| `answerFlow` | two fields, where a path comes from then where it goes, and one value; one row for each pair | `data` (`links`, and `nodes` named as the tile names them, keyed by their raw cells), `measure` | a path (not a node, not a path through an Other the chart made) |
+| `answerSwarm` | a field of points and a value, then a field of groups and a value of sizes when it has them | `points` (keyed by their raw cell), `measure`, `size` when there is a second value, and `keyAt(row)`, the key of the point a row of the answer is, for `focus` | a dot of one point (not a handful) |
 
 One colour for one value: a category of a parts chart and a part of a stack take their palette
 place (`slot`) from the dashboard's book of places (the renderer's `slots`), as a built-in tile
 split by that field does, so "Bugs" wears one colour in a parts tile, in a stack tile beside it
-and in a line tile split by reason. A treemap's cells wear one hue. What is no answer, a column
-that is none, or an answer of another shape than the reader reads is refused with a
-`ChartInputError` that names what is missing and what there is ("answer.columns: Expected two
-fields to group by (the rows, then the parts) and one value; the answer has Status (dimension),
-Tasks (measure)."): a widget of the kind should ask the query for that shape. Thrown in a
-renderer, it is shown in that tile's error state, and the other tiles go on.
+and in a line tile split by reason. A treemap's cells wear one hue. Every reader refuses alike,
+with a `ChartInputError` that names what is missing and what there is: what is no answer, a
+column that is none, an answer of another shape than the reader reads ("answer.columns:
+Expected two fields to group by (the rows, then the parts) and one value; the answer has Status
+(dimension), Tasks (measure)."; a widget of the kind should ask the query for that shape), two
+rows for one row and part of a stack or one path of a flow, both named ("answer.rows[2]:
+Expected one row of the answer for each row and part; answer.rows[0] already gives "Starter"
+and "Price"."), and a locale that is none, as `measure` refuses it ("locale: Expected a locale
+such as en-US, not "en_US"."). An answer of the right shape and no rows is read as nothing to
+draw. Thrown in a renderer, a refusal is shown in that tile's error state, and the other tiles
+go on. To keep a swarm's point in colour, find its row by the cells you know it by and give
+its key: `focus: [swarm.keyAt(answer.rows.findIndex((row) => row[0] === accountId))]`.
 
 Give `<Chart>` a stable `draw` (`useCallback`), so it lays out again only when its rows or its
 size change:
@@ -1390,7 +1398,6 @@ export function PartsTile(props: TileRendererProps) {
 		() => answerRows({ answer, locale, messages, timeZone, slots }),
 		[answer, locale, messages, timeZone, slots],
 	);
-	if (parts === undefined) return <div className="dd-tile-state">{messages.noData}</div>;
 	return <PartsOf parts={parts} {...props} />;
 }
 

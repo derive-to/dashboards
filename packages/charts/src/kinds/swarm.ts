@@ -1,6 +1,6 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { ChartInputError } from "../data/input-error";
-import { type Kept, once } from "../data/remember";
+import { type Kept, type KeptGiven, once, onceGiven } from "../data/remember";
 import { byKey, keyOf, refuseTwins } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
@@ -24,7 +24,7 @@ import {
 	type SwarmAt,
 } from "./swarm-marks";
 import { dotNames, medianNotes, withMedian } from "./swarm-names";
-import { describeSwarm, stopOf } from "./swarm-words";
+import { describeSwarm, type SwarmSaid, stopOf, swarmSaid } from "./swarm-words";
 
 // A swarm: every thing as its own dot along one value axis, piled up where values are close, so
 // the picture shows the shape of the spread and still lets a reader point at one thing. A dot's
@@ -125,7 +125,9 @@ function footOf(given: number, layout: SwarmLayout, medians: Marked & { drawn: n
 type Read = { all: Placed[]; unplaced: ReturnType<typeof withoutValue>; keys: ReadonlySet<string> };
 
 /** Each list of points as read (`once`): a resize reads it no more. */
-const READ: Kept<readonly SwarmPoint[], Read> = new WeakMap();
+const READ: KeptGiven<readonly SwarmPoint[], Read> = new WeakMap();
+/** What each list of points says that hangs on no size (`swarmSaid`), by its measure. */
+const SAID: Kept<readonly Placed[], SwarmSaid> = new WeakMap();
 
 /** The points read: two of one key refused, as a point is found by its key (a focus, a host's `onSelect`). */
 function readOf(points: readonly SwarmPoint[]): Read {
@@ -165,7 +167,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 		needs: ["measure"],
 		choices: CHOICES,
 	});
-	const { all, unplaced, keys } = once(READ, points, [], () => readOf(points));
+	const { all, unplaced, keys } = onceGiven(READ, points, [], () => readOf(points));
 	const words = wordsOf(env);
 	refuseUnknownFocus(keys, options.focus);
 	const focus =
@@ -195,6 +197,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 		env,
 	};
 	const medians = medianNotes(at);
+	const said = once(SAID, all, [options.measure], () => swarmSaid(all, options.measure));
 	const summary = describeSwarm(
 		{
 			all,
@@ -211,6 +214,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 			focus,
 			shown: roomy ? layout.kept.length : 0,
 			medians: unnamedOf(layout, medians),
+			said,
 		},
 	);
 	if (!roomy) return bare(env, options, summary, whyBare(points.length, all.length, words));

@@ -11,6 +11,7 @@ import {
 	type Scene,
 	treemapChart,
 } from "../src/index";
+import { coveredReading, heldStop } from "../src/scene/nearest";
 import { roomyEnvs } from "./arbitraries";
 import { of } from "./scene";
 
@@ -23,7 +24,9 @@ import { of } from "./scene";
  *
  * A stop that stands for a place is found anywhere in it, whatever centre is nearer: a pointer
  * inside a treemap's cell finds that cell, inside a parts bar's segment that segment (a flow's
- * ribbons, bars and labels have laws of their own).
+ * ribbons, bars and labels have laws of their own). Where no stop has a place to hold a pointer,
+ * or stops have only bands and none holds it or the nearest's own does, the nearest is found
+ * without asking the others: always the stop the whole search finds.
  */
 
 /** A place on a picture, in whole pixels, and past its edges; often a few pixels apart, so two things are as near. */
@@ -49,6 +52,43 @@ const hovers: fc.Arbitrary<Hover> = fc.record({
 });
 
 const pointers = fc.record({ x: place, y: place });
+
+/** A box on a picture, in whole pixels. */
+const box = fc.record({
+	x: place,
+	y: place,
+	width: fc.integer({ min: 0, max: 600 }),
+	height: fc.integer({ min: 0, max: 600 }),
+});
+
+/** Stops each of which may have a band, boxes, an outline or a dot's radius to hold a pointer. */
+const holding: fc.Arbitrary<HoverStop[]> = fc.array(
+	fc
+		.record(
+			{
+				key: fc.string({ maxLength: 4 }),
+				x: place,
+				y: place,
+				band: box,
+				boxes: fc.array(box, { maxLength: 2 }),
+				outline: fc.array(fc.tuple(place, place), { minLength: 3, maxLength: 5 }),
+				r: fc.integer({ min: 0, max: 40 }),
+			},
+			{ requiredKeys: ["key", "x", "y"] },
+		)
+		.map((stop): HoverStop => ({ ...stop, title: stop.key, items: [] })),
+	{ maxLength: 12 },
+);
+
+/** Hovers whose stops hold a pointer: none of them, only by bands and boxes, or by outlines and dots too. */
+const holdingHovers: fc.Arbitrary<Hover> = fc.record({
+	snap: fc.constantFrom("x" as const, "y" as const, "nearest" as const),
+	stops: fc.oneof(
+		stops,
+		holding.map((list) => list.map(({ outline: _o, r: _r, ...stop }) => stop)),
+		holding,
+	),
+});
 
 type At = { x: number; y: number };
 
@@ -91,6 +131,16 @@ describe("the pointer", () => {
 				expect(missed(hover, at, found)).toEqual([]);
 				expect(found === undefined).toBe(hover.stops.length === 0);
 			}),
+		);
+	});
+
+	it("finds the stop the whole search finds, however its stops hold a pointer", () => {
+		fc.assert(
+			fc.property(holdingHovers, pointers, (hover, at) => {
+				const whole = coveredReading(hover.stops, heldStop(hover, at.x, at.y), at.x, at.y);
+				expect(nearestStop(hover, at.x, at.y)).toBe(whole);
+			}),
+			{ numRuns: 1000 },
 		);
 	});
 

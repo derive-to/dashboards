@@ -47,8 +47,11 @@ type Context = {
 	paint: (paint: Paint) => string;
 	fill: (fill: Fill | undefined) => string | undefined;
 	clip: (box: Box | undefined) => string | undefined;
-	/** The paint the group a mark is in writes for it (`groupPaint`): none outside such a group. */
-	inherited: Attrs;
+	/**
+	 * The paint the group a mark is in writes for it (`groupPaint`): none outside such a group, or
+	 * in one whose marks share none.
+	 */
+	inherited?: Attrs;
 };
 
 const isFade = (fill: Fill | undefined): fill is Fade => typeof fill === "object";
@@ -81,7 +84,6 @@ export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {
 		},
 		clip: (box) =>
 			box === undefined ? undefined : `url(#${clips.get(JSON.stringify(box)) ?? ""})`,
-		inherited: {},
 	};
 	return `${defs(fades, clips, paint)}${nodes.map((node) => nodeSvg(node, context)).join("")}`;
 }
@@ -125,7 +127,8 @@ function groupPaint(children: readonly SceneNode[], context: Context): Attrs {
 
 function groupSvg(node: Extract<SceneNode, { kind: "group" }>, context: Context): string {
 	const paint = groupPaint(node.children, context);
-	const inner = { ...context, inherited: paint };
+	const { inherited: _outer, ...outside } = context;
+	const inner = Object.keys(paint).length === 0 ? outside : { ...outside, inherited: paint };
 	const children = node.children.map((child) => nodeSvg(child, inner)).join("");
 	const own = { ...shared(node, context), "clip-path": context.clip(node.clip), ...paint };
 	return `<g${attrs(own)}>${children}</g>`;
@@ -134,7 +137,7 @@ function groupSvg(node: Extract<SceneNode, { kind: "group" }>, context: Context)
 function nodeSvg(node: SceneNode, context: Context): string {
 	switch (node.kind) {
 		case "group":
-			return groupSvg(node, { ...context, inherited: {} });
+			return groupSvg(node, context);
 		case "rect":
 			return rectSvg(node, context);
 		case "path":
@@ -167,15 +170,18 @@ const circlePaint = (node: CircleNode, context: Context): Attrs => ({
 
 /** A circle, with the paint its group writes for it left out. */
 function circleSvg(node: CircleNode, context: Context): string {
-	const paint = Object.entries(circlePaint(node, context)).filter(
-		([name]) => context.inherited[name] === undefined,
-	);
+	const own = circlePaint(node, context);
+	const { inherited } = context;
+	const paint =
+		inherited === undefined
+			? own
+			: Object.fromEntries(Object.entries(own).filter(([name]) => inherited[name] === undefined));
 	return `<circle${attrs({
 		...shared(node, context),
 		cx: node.cx,
 		cy: node.cy,
 		r: node.r,
-		...Object.fromEntries(paint),
+		...paint,
 	})}/>`;
 }
 

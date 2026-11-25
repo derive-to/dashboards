@@ -137,6 +137,10 @@ const swarmOptions = (swarm: ReturnType<typeof answerSwarm>, focus: readonly str
 	focus,
 });
 
+/** The keys of the points some rows of the answer are, for `focus`. */
+const keysAt = (swarm: ReturnType<typeof answerSwarm>, rows: readonly number[]) =>
+	rows.flatMap((row) => swarm.keyAt(row) ?? []);
+
 /** Each stop of a scene, by title, with the answer's rows behind its items (or behind it alone). */
 function opened(scene: Scene, rowAt: RowAt) {
 	const stops = scene.hover?.stops ?? [];
@@ -254,21 +258,18 @@ describe("a swarm read from an answer", () => {
 	it("is a point a row, in its group, sized by the second value, keyed by its cell", () => {
 		const { points, measure, size } = answerSwarm({ answer: health, ...format });
 		expect(points).toEqual([
-			{ key: '"Amber Labs"', label: "Amber Labs", value: 92, group: "Pro", size: 4800 },
-			{ key: '"Birch Works"', label: "Birch Works", value: 71, group: "Pro", size: 2100 },
-			{ key: '"Delta Studio"', label: "Delta Studio", value: 18, group: "Starter", size: 180 },
+			{ key: '"Amber Labs"', label: "Amber Labs", value: 92, group: "Pro", size: "4800" },
+			{ key: '"Birch Works"', label: "Birch Works", value: 71, group: "Pro", size: "2100" },
+			{ key: '"Delta Studio"', label: "Delta Studio", value: 18, group: "Starter", size: "180" },
 			{ key: '"Ember Health"', label: "Ember Health", value: 55, group: "Starter", size: null },
 		]);
 		expect([measure.label, size?.label]).toEqual(["Health score", "MRR"]);
 	});
 
-	it("leads from each dot back to its row, a point in focus by its cell", () => {
+	it("leads from each dot back to its row, a point in focus by its row", () => {
 		const swarm = answerSwarm({ answer: health, ...format });
-		const scene = swarmChart(
-			swarm.points,
-			swarmOptions(swarm, [JSON.stringify("Delta Studio")]),
-			env,
-		);
+		const delta = health.rows.findIndex((row) => row[0] === "Delta Studio");
+		const scene = swarmChart(swarm.points, swarmOptions(swarm, keysAt(swarm, [delta])), env);
 		const dots = stopsOf(scene).map((stop) => [stop.title, swarm.rowAt(stop)]);
 		expect(dots.toSorted((a, b) => Number(a[1]) - Number(b[1]))).toEqual([
 			["Amber Labs", 0],
@@ -354,6 +355,75 @@ describe("what is no answer, no column, or an answer of another shape", () => {
 			"answer.columns: Expected two fields to group by (where a path comes from, then where it goes) and one value; the answer has From (dimension), To (dimension).",
 		],
 		[
+			"rows of no value",
+			() => answerRows({ answer: answer([REASON], [["Price"]]), ...format }),
+			"answer.columns",
+			"answer.columns: Expected a field to group by (the categories), then any that split them, and a value; the answer has Reason (dimension).",
+		],
+		[
+			"rows of no field to group by",
+			() => answerRows({ answer: answer([CANCELS], [[3]]), ...format }),
+			"answer.columns",
+			"answer.columns: Expected a field to group by (the categories), then any that split them, and a value; the answer has Cancellations (measure).",
+		],
+		[
+			"a stack with two rows for one row and part",
+			() =>
+				answerStack({
+					answer: answer(
+						[PLAN, REASON, CANCELS],
+						[
+							["Starter", "Price", 3],
+							["Growth", "Price", 5],
+							["Starter", "Price", 4],
+						],
+					),
+					...format,
+				}),
+			"answer.rows[2]",
+			'answer.rows[2]: Expected one row of the answer for each row and part; answer.rows[0] already gives "Starter" and "Price".',
+		],
+		[
+			"a flow with two rows for one path",
+			() =>
+				answerFlow({
+					answer: answer(
+						[FROM, TO, CANCELS],
+						[
+							["trial", "paid", 10],
+							["trial", "paid", 6],
+						],
+					),
+					...format,
+				}),
+			"answer.rows[1]",
+			'answer.rows[1]: Expected one row of the answer for each pair of nodes; answer.rows[0] already goes from "trial" to "paid".',
+		],
+		[
+			"rows in a locale that is none",
+			() => answerRows({ answer: reasons, ...format, locale: "en_US" }),
+			"locale",
+			'locale: Expected a locale such as en-US, not "en_US".',
+		],
+		[
+			"a stack in a locale that is none",
+			() => answerStack({ answer: reasonsByPlan, ...format, locale: "en_US" }),
+			"locale",
+			'locale: Expected a locale such as en-US, not "en_US".',
+		],
+		[
+			"a flow in a locale that is none",
+			() => answerFlow({ answer: moves, ...format, locale: "en_US" }),
+			"locale",
+			'locale: Expected a locale such as en-US, not "en_US".',
+		],
+		[
+			"a swarm in a locale that is none",
+			() => answerSwarm({ answer: health, ...format, locale: "en_US" }),
+			"locale",
+			'locale: Expected a locale such as en-US, not "en_US".',
+		],
+		[
 			"a swarm of three fields",
 			() => answerSwarm({ answer: answer([ACCOUNT, PLAN, REASON, SCORE], []), ...format }),
 			"answer.columns",
@@ -367,11 +437,105 @@ describe("what is no answer, no column, or an answer of another shape", () => {
 	);
 
 	it("reads an answer of the right shape and no rows as a kind with nothing to draw", () => {
+		expect(answerRows({ answer: answer([REASON, CANCELS], []), ...format }).rows).toEqual([]);
+		const split = answerRows({ answer: answer([PLAN, REASON, CANCELS], []), ...format });
+		expect([split.rows, split.measure.label]).toEqual([[], "Cancellations"]);
 		const none = answerStack({ answer: answer([PLAN, REASON, CANCELS], []), ...format });
 		expect([none.data.rows, none.data.parts]).toEqual([[], []]);
 		expect(answerFlow({ answer: answer([FROM, TO, CANCELS], []), ...format }).data.links).toEqual(
 			[],
 		);
 		expect(answerSwarm({ answer: answer([ACCOUNT, TASKS], []), ...format }).points).toEqual([]);
+	});
+});
+
+describe("a decimal the answer gives as text, read by every reader", () => {
+	const VOLUME: ResultColumn = {
+		id: "m4",
+		role: "measure",
+		label: "Volume",
+		type: "decimal",
+		unit: "USD",
+		additive: true,
+	};
+	// Past what a float holds: as floats the two add up to $12,345,678,901,234,568.
+	const big = "12345678901234567.89";
+	const small = { t: "decimal" as const, v: "0.12" };
+	const total = "$12,345,678,901,234,568.01";
+
+	it("keeps every digit of a parts chart's total, read as rows", () => {
+		const read = answerRows({
+			answer: answer(
+				[ACCOUNT, VOLUME],
+				[
+					["Treasury", big],
+					["Ops", small],
+				],
+			),
+			...format,
+		});
+		expect(read.rows.map((row) => row.value)).toEqual([big, "0.12"]);
+		expect(partsChart(read.rows, { measure: read.measure }, env).summary).toContain(
+			`Total: ${total}`,
+		);
+	});
+
+	it("keeps every digit of a split's parts summed, read as rows", () => {
+		const split = answer(
+			[ACCOUNT, PLAN, VOLUME],
+			[
+				["Treasury", "Pro", big],
+				["Treasury", "Team", small],
+			],
+		);
+		expect(answerRows({ answer: split, ...format }).rows.map((row) => row.value)).toEqual([
+			"12345678901234568.01",
+		]);
+	});
+
+	it("keeps every digit of a stack's row total", () => {
+		const read = answerStack({
+			answer: answer(
+				[PLAN, ACCOUNT, VOLUME],
+				[
+					["Q4", "Treasury", big],
+					["Q4", "Ops", small],
+				],
+			),
+			...format,
+		});
+		const scene = stackChart(read.data, { measure: read.measure }, env);
+		expect(stopsOf(scene)[0]?.note).toBe(`Total ${total}`);
+	});
+
+	it("keeps every digit of a flow's node", () => {
+		const read = answerFlow({
+			answer: answer(
+				[FROM, TO, VOLUME],
+				[
+					["Treasury", "Pool", big],
+					["Ops", "Pool", small],
+				],
+			),
+			...format,
+		});
+		const scene = flowChart(read.data, { measure: read.measure }, env);
+		const pool = stopsOf(scene).find((stop) => stop.title === "Pool");
+		expect(pool?.items[0]?.value).toBe(total);
+	});
+
+	it("keeps every digit of a swarm's point", () => {
+		const read = answerSwarm({
+			answer: answer(
+				[ACCOUNT, VOLUME],
+				[
+					["Treasury", big],
+					["Ops", small],
+				],
+			),
+			...format,
+		});
+		const scene = swarmChart(read.points, { measure: read.measure }, env);
+		expect(scene.summary).toContain("Highest: Treasury, $12,345,678,901,234,567.89");
 	});
 });

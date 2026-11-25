@@ -1,11 +1,13 @@
 // What a chart works out from its data that does not hang on its size (the data checked and
 // cleaned, a stack's parts folded into Other, a flow's graph, a swarm's rows) is worked out once
-// a list: a chart drawn again at a new width (a resize) reads its data no more. It is kept by the
-// data as given, a list or a table, with what else it hangs on, each the very same thing as
-// before or not: a list is read as it was given, so new data is a new list, and a new measure
-// or new words work it out again. The time kinds keep their tables cleaned so (`cleanTable`).
-// What hangs on the data and one of a few choices besides (a swarm's handfuls of a row, by how
-// many points a dot stands for) is kept for each choice (`onceEach`).
+// a list: a chart drawn again at a new width (a resize) does not work it out again. It is kept by
+// the data with what else it hangs on, each the very same thing as before or not, so a new
+// measure or new words work it out again. What is kept by data a host gave (`onceGiven`) is kept
+// with what the data held too: a list changed in place (a value set, a row pushed) is read
+// again, never drawn as it was. Seeing that it is unchanged reads each thing it holds once, and
+// makes nothing. What is kept by what a chart made of it (its cleaned rows) is kept by that
+// alone (`once`). What hangs on the data and one of a few choices besides (a swarm's handfuls of
+// a row, by how many points a dot stands for) is kept for each choice (`onceEach`).
 
 /** Where what a kind works out once is kept: by the data, with what else it hung on. */
 export type Kept<K extends object, T> = WeakMap<K, { also: readonly unknown[]; made: T }>;
@@ -29,6 +31,78 @@ export function once<K extends object, T>(
 	if (last !== undefined && same(last.also, also)) return last.made;
 	const made = make();
 	known.set(data, { also, made });
+	return made;
+}
+
+/**
+ * How deep a host's data is read to see it is unchanged: deep enough for every value a kind takes
+ * (a stack's `values[row][part]`, a table's `series[s].values[i]`, a bucket's `x.buckets[i].to`).
+ */
+const DEPTH = 4;
+
+/**
+ * Walks what some data holds, in one fixed order: the data, and then, down to `DEPTH`, each
+ * list's length and each of its entries, each object's every key and value; `next` is asked of
+ * each and stops the walk when it says no. Whether it walked to the end.
+ */
+function walk(thing: unknown, depth: number, next: (one: unknown) => boolean): boolean {
+	if (!next(thing)) return false;
+	if (depth >= DEPTH || typeof thing !== "object" || thing === null) return true;
+	return Array.isArray(thing) ? walkList(thing, depth, next) : walkFields(thing, depth, next);
+}
+
+/** Walks a list's length and each of its entries (`walk`). */
+function walkList(list: readonly unknown[], depth: number, next: (one: unknown) => boolean) {
+	if (!next(list.length)) return false;
+	for (let i = 0; i < list.length; i += 1) if (!walk(list[i], depth + 1, next)) return false;
+	return true;
+}
+
+/** Walks an object's every key and value (`walk`). */
+function walkFields(thing: object, depth: number, next: (one: unknown) => boolean) {
+	for (const key in thing)
+		if (!next(key) || !walk(Reflect.get(thing, key), depth + 1, next)) return false;
+	return true;
+}
+
+/** What some data holds, in the order `walk` reads it. */
+function heldBy(data: object): unknown[] {
+	const held: unknown[] = [];
+	walk(data, 0, (one) => {
+		held.push(one);
+		return true;
+	});
+	return held;
+}
+
+/** Whether some data holds what it held: each thing it holds the very same, and no more. */
+function holds(data: object, held: readonly unknown[]): boolean {
+	let at = 0;
+	const whole = walk(data, 0, (one) => Object.is(one, held[at++]));
+	return whole && at === held.length;
+}
+
+/** Where what a kind works out once from data a host gave is kept: by the data, with what else it hung on and what the data held. */
+export type KeptGiven<K extends object, T> = WeakMap<
+	K,
+	{ also: readonly unknown[]; held: readonly unknown[]; made: T }
+>;
+
+/**
+ * What `make` works out from data a host gave and what else it hangs on (`also`): worked out
+ * once for the same data holding the same things and the same of the rest, kept in `known`, and
+ * given again after. Data changed in place since is worked out again, as new data is.
+ */
+export function onceGiven<K extends object, T>(
+	known: KeptGiven<K, T>,
+	data: K,
+	also: readonly unknown[],
+	make: () => T,
+): T {
+	const last = known.get(data);
+	if (last !== undefined && same(last.also, also) && holds(data, last.held)) return last.made;
+	const made = make();
+	known.set(data, { also, held: heldBy(data), made });
 	return made;
 }
 

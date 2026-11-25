@@ -1,6 +1,16 @@
-import { ChartInputError, type HoverItem, type HoverStop } from "@derive-to/dashboards-charts";
-import { type ResultColumn, roleOf, type TileAnswer } from "@derive-to/dashboards-core";
-import { valueColumns } from "@derive-to/dashboards-react";
+import {
+	ChartInputError,
+	checkLocale,
+	type HoverItem,
+	type HoverStop,
+} from "@derive-to/dashboards-charts";
+import {
+	type ResultCell,
+	type ResultColumn,
+	roleOf,
+	type TileAnswer,
+} from "@derive-to/dashboards-core";
+import { type CellFormat, formatCell, splitKey, valueColumns } from "@derive-to/dashboards-react";
 
 // What a reader of a tile's answer checks before it reads: that it was given an answer, with
 // columns and rows; that a column is one; and, for a kind of a fixed shape, that the answer has
@@ -35,10 +45,20 @@ function fieldOf(value: unknown, key: string): unknown {
 }
 
 /**
+ * Refuses what a reader cannot read: what is not a tile's answer (`checkAnswer`), and a locale
+ * that is none, as a chart's `measure` refuses it (`checkLocale`): "en_US" is refused at `locale`
+ * with the form to write it in, never the platform's RangeError from the first value written.
+ */
+export function checkRead(answer: unknown, format: CellFormat): asserts answer is Answer {
+	checkAnswer(answer);
+	checkLocale(format.locale);
+}
+
+/**
  * Refuses what is not a tile's answer: a value that is no object, or one whose columns or rows
  * are not lists, or whose rows are not lists of cells.
  */
-export function checkAnswer(answer: unknown): asserts answer is Answer {
+function checkAnswer(answer: unknown): asserts answer is Answer {
 	if (typeof answer !== "object" || answer === null || Array.isArray(answer))
 		throw new ChartInputError(
 			"answer",
@@ -113,4 +133,37 @@ export function shapeOf(
 		"answer.columns",
 		`Expected ${shape.expected}; the answer has ${named(answer)}.`,
 	);
+}
+
+/** How a refusal of two rows for one pair says the pair: what it expects, and what the first row gives. */
+export type Pairs = { expected: string; first: (one: string, other: string) => string };
+
+/**
+ * Refuses an answer with two rows for one pair of values of its two fields (a join that fans
+ * out), at the second row, naming the first and the pair as the tile names it: read as one, one
+ * row's value would be drawn and the other's dropped in silence, and a pair is what a stack's
+ * segment or a flow's path is, so it names one row.
+ */
+export function refuseRepeats(
+	answer: Answer,
+	at: { fields: readonly ResultColumn[]; pairs: Pairs; format: CellFormat },
+): void {
+	const [one, other] = at.fields.map((column) => answer.columns.indexOf(column));
+	const first = new Map<string, number>();
+	for (const [i, row] of answer.rows.entries()) {
+		const pair: [ResultCell, ResultCell] = [row[one ?? -1] ?? null, row[other ?? -1] ?? null];
+		const key = splitKey(pair);
+		const before = first.get(key);
+		if (before !== undefined) {
+			const said = at.pairs.first(
+				formatCell(pair[0], at.fields[0], at.format),
+				formatCell(pair[1], at.fields[1], at.format),
+			);
+			throw new ChartInputError(
+				`answer.rows[${String(i)}]`,
+				`Expected ${at.pairs.expected}; answer.rows[${String(before)}] ${said}.`,
+			);
+		}
+		first.set(key, i);
+	}
 }

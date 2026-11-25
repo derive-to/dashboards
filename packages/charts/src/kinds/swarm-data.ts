@@ -121,18 +121,26 @@ export function rowsOf(all: readonly Placed[], ungrouped: string): SwarmRow[] {
 		median: medianOf(points.map((p) => p.value)),
 	});
 	if (all.every((p) => p.group === undefined)) return all.length === 0 ? [] : [row("", "", all)];
-	const names = [...new Set(all.flatMap((p) => p.group ?? []))];
-	const groups = names
-		.map((name) =>
-			row(
-				name,
-				name,
-				all.filter((p) => p.group === name),
-			),
-		)
+	const { named, loose } = byGroup(all);
+	const groups = [...named]
+		.map(([name, points]) => row(name, name, points))
 		.toSorted((a, b) => b.median - a.median || textOrder(a.key, b.key));
-	const loose = all.filter((p) => p.group === undefined);
 	return loose.length === 0 ? groups : [...groups, row("", ungrouped, loose)];
+}
+
+/**
+ * The points by group, in one pass: each group's in placing order, the groups in the order they
+ * first come, and the points in no group.
+ */
+function byGroup(all: readonly Placed[]): { named: Map<string, Placed[]>; loose: Placed[] } {
+	const named = new Map<string, Placed[]>();
+	const loose: Placed[] = [];
+	for (const p of all) {
+		const into = p.group === undefined ? loose : (named.get(p.group) ?? []);
+		into.push(p);
+		if (p.group !== undefined) named.set(p.group, into);
+	}
+	return { named, loose };
 }
 
 /** Whether the points fall into rows by group: any point has one. */

@@ -1,4 +1,5 @@
 import { said } from "../data/format";
+import { type KeptGiven, onceGiven } from "../data/remember";
 import type { Bucket, Grain, TimeX } from "../data/types";
 
 // What a bucket's name says of the calendar. A day or longer bucket is named by the local date
@@ -152,17 +153,19 @@ function bucketTitle(
 	return bucket.to > bucket.from ? write.range(parts, end, options) : write.text(parts, options);
 }
 
-/** Each axis's buckets' names, by locale: written once, however often the chart is drawn again (a resize). */
-const TITLED = new WeakMap<TimeX, Map<string, readonly string[]>>();
+/**
+ * Each axis's buckets' names, by locale: written once, however often the chart is drawn again (a
+ * resize), and again when the axis was changed in place (`onceGiven`).
+ */
+const TITLED: KeptGiven<TimeX, Map<string, readonly string[]>> = new WeakMap();
 
 /**
  * Every bucket's whole name, for a tooltip and a summary: the host's own for it when it gave
  * one, else the calendar's, read from the bucket's label when that is a date and from its first
- * instant when it is not. Written once an axis and a locale: an axis is read as it was given.
+ * instant when it is not. Written once an axis and a locale.
  */
 export function bucketTitles(x: TimeX, locale?: string): readonly string[] {
-	const known = TITLED.get(x) ?? new Map<string, readonly string[]>();
-	TITLED.set(x, known);
+	const known = onceGiven(TITLED, x, [], () => new Map<string, readonly string[]>());
 	const kept = known.get(locale ?? "");
 	if (kept !== undefined) return kept;
 	const titles = titlesOf(x, locale);

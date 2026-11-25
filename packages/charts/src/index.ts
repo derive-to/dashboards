@@ -5,7 +5,7 @@
 // Recharts kit draws its axis by.
 
 export { timeBuckets } from "./data/buckets";
-export { type MeasureStyle, measure, type Points } from "./data/format";
+export { checkLocale, type MeasureStyle, measure, type Points } from "./data/format";
 export { ChartInputError } from "./data/input-error";
 export { keyOf, type Named, pairKey } from "./data/rows";
 export type {

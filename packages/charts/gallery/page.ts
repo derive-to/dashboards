@@ -11,11 +11,16 @@ import {
 } from "../src/index";
 import {
 	bandHolds,
+	boxAround,
+	boxesAround,
 	boxHolds,
 	coveredReading,
 	farOf,
+	heldStop,
 	itemCovering,
+	nearestBy,
 	outlineHolds,
+	searchOf,
 	shapeHolds,
 } from "../src/scene/nearest";
 
@@ -97,6 +102,12 @@ ${bandHolds.toString()}
 ${shapeHolds.toString()}
 ${coveredReading.toString()}
 ${farOf.toString()}
+const SEARCHES = new WeakMap();
+${boxAround.toString()}
+${boxesAround.toString()}
+${searchOf.toString()}
+${nearestBy.toString()}
+${heldStop.toString()}
 ${nearestStop.toString()}
 const paint = ${paintCss.toString()};
 const safe = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

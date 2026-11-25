@@ -231,15 +231,13 @@ function asideOf(split: Split): (string | undefined)[] {
 }
 
 /**
- * The chart in words: what it is of, how many rows by how many parts, the largest row and the
- * largest part with every part's share of all, what Other holds, and what is not drawn and why.
- * A measure that does not add up is said by its highest value, and says why its parts stand
- * side by side when they were asked to stack.
+ * What a stack says that hangs on no size: the largest row and the largest part with every
+ * part's share of all, what Other holds, and what is not drawn and why. A measure that does not
+ * add up is said by its highest value, and says why its parts stand side by side when they were
+ * asked to stack. Each part's values are added up over every row, so it is worked out once a
+ * stack (`once`), not again at each new size.
  */
-export function describeStack(
-	split: Split,
-	at: Wording & { parts: number; shown: number },
-): string {
+export function stackSaid(split: Split, at: Wording): (string | undefined)[] {
 	const apart =
 		!split.adds && at.asked !== undefined && at.asked !== "grouped"
 			? "Its values do not add up, so the parts stand side by side"
@@ -247,5 +245,16 @@ export function describeStack(
 	const said = split.adds
 		? [largestRow(split, at), ...splitSaid(split, at)]
 		: [apart, highestOf(split, at)];
-	return summary(openingOf(split, at), [...said, ...asideOf(split)]);
+	return [...said, ...asideOf(split)];
+}
+
+/**
+ * The chart in words: what it is of, how many rows by how many parts and how many are shown,
+ * then what it says that hangs on no size (`stackSaid`).
+ */
+export function describeStack(
+	split: Split,
+	at: Wording & { parts: number; shown: number; said: readonly (string | undefined)[] },
+): string {
+	return summary(openingOf(split, at), at.said);
 }

@@ -1,6 +1,6 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
-import { type Kept, once } from "../data/remember";
+import { type KeptGiven, onceGiven } from "../data/remember";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
@@ -47,7 +47,7 @@ const KEYS = keysOf<PartsOptions>({ ...HEADER, measure: true, sort: true });
 const SORTS: readonly PartSort[] = ["given", "value"];
 
 /** Each list of parts as read, with the measure it was read by (`once`): a resize reads it no more. */
-const READ: Kept<readonly PartRow[], ReturnType<typeof cleaned>> = new WeakMap();
+const READ: KeptGiven<readonly PartRow[], ReturnType<typeof cleaned>> = new WeakMap();
 
 /** A whole and its parts as one bar of segments. */
 export function partsChart(rows: readonly PartRow[], options: PartsOptions, env: Env): Scene {
@@ -57,7 +57,7 @@ export function partsChart(rows: readonly PartRow[], options: PartsOptions, env:
 		choices: { sort: SORTS },
 	});
 	const { measure } = options;
-	const parts = once(READ, rows, [measure], () => cleaned(rows, measure));
+	const parts = onceGiven(READ, rows, [measure], () => cleaned(rows, measure));
 	const words = wordsOf(env);
 	const says = { measure, percent: percentText(env.locale), words };
 	const adds = measure.additive !== false;

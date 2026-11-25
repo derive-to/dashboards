@@ -1,8 +1,8 @@
-import type { Measure, SwarmPoint, Value } from "@derive-to/dashboards-charts";
+import type { Measure, SwarmPoint } from "@derive-to/dashboards-charts";
 import type { ResultColumn } from "@derive-to/dashboards-core";
-import { plotValue, toSeries } from "@derive-to/dashboards-react";
-import { type AnswerCell, cellsOf, rowsBy } from "./answer-cells";
-import { type Answer, checkAnswer, type RowAt, type Shape, shapeOf } from "./answer-check";
+import { toSeries } from "@derive-to/dashboards-react";
+import { type AnswerCell, cellsOf, rowsBy, valueIn } from "./answer-cells";
+import { type Answer, checkRead, type RowAt, type Shape, shapeOf } from "./answer-check";
 import type { AnswerOf } from "./answer-rows";
 import { measureOf } from "./from-answer";
 
@@ -10,7 +10,8 @@ import { measureOf } from "./from-answer";
 // first value says; a second field is the group each point is in, and a second value its size.
 // It is read as the dashboards read a split (`toSeries`): a point named as the tile names it and
 // keyed by its raw cell, as a bar by category is (a cell met again, in a second group, by how
-// many times it has come: "#2"); a group by its name.
+// many times it has come: "#2"); a group by its name. A decimal the answer gives as text is taken
+// by its digits, so a median or an end is written with every one.
 
 /** What a swarm reads of an answer. */
 const SWARM: Shape = {
@@ -23,22 +24,29 @@ const SWARM: Shape = {
 /** An answer read as a swarm, with its measures and the way back from a dot to the answer. */
 export type AnswerSwarm = {
 	/**
-	 * A point a row of the answer, in its order: keyed by its raw cell as JSON (so `focus:
-	 * [JSON.stringify(cell)]` keeps one in colour), named as the tile names it, with its value,
-	 * its group's name when the answer has a second field, and its size when it has a second value.
+	 * A point a row of the answer, in its order: keyed by its raw cell (`keyAt` says a row's key,
+	 * for `focus`), named as the tile names it, with its value (a number, or a decimal's own
+	 * digits as the answer gives them), its group's name when the answer has a second field, and
+	 * its size when it has a second value.
 	 */
-	points: SwarmPoint<Value>[];
+	points: SwarmPoint[];
 	/** How the values read, from the first value's column (`measureOf`). */
 	measure: Measure;
 	/** How the sizes read, from the second value's column, when there is one: the swarm's `size`. */
 	size?: Measure;
 	/** The answer's row behind a dot; none for a dot that holds several points. */
 	rowAt: RowAt;
+	/**
+	 * The key of the point an answer's row is, by the row's place in `answer.rows`, to keep it in
+	 * colour: `focus: [swarm.keyAt(row)]`, the row found by its cells as the host knows them. None
+	 * for a row that is no point (a total).
+	 */
+	keyAt: (row: number) => string | undefined;
 };
 
-/** A cell of the answer's row as a number, or none. */
-const cellNumber = (answer: Answer, row: number, column: ResultColumn) =>
-	plotValue(answer.rows[row]?.[answer.columns.indexOf(column)] ?? null);
+/** A cell of the answer's row as a chart takes it (`chartValue`). */
+const cellValue = (answer: Answer, row: number, column: ResultColumn) =>
+	valueIn(answer, { row, column: answer.columns.indexOf(column) });
 
 /** Each cell with its key: its point's, told apart by how many times it has come when it comes again. */
 function keyed(cells: readonly AnswerCell[]): { cell: AnswerCell; key: string }[] {
@@ -52,11 +60,11 @@ function keyed(cells: readonly AnswerCell[]): { cell: AnswerCell; key: string }[
 
 /**
  * A tile's answer read as a swarm (`swarmChart`): a field of points and one value, and a field
- * of groups and a value of sizes when it has them. What is no answer, or an answer of another
- * shape, is refused with a `ChartInputError` that says what it has.
+ * of groups and a value of sizes when it has them. What is no answer, an answer of another
+ * shape, or a locale that is none, is refused with a `ChartInputError` that says what it has.
  */
 export function answerSwarm({ answer, slots, ...format }: AnswerOf): AnswerSwarm {
-	checkAnswer(answer);
+	checkRead(answer, format);
 	const {
 		fields,
 		values: [value, size],
@@ -73,14 +81,16 @@ export function answerSwarm({ answer, slots, ...format }: AnswerOf): AnswerSwarm
 	const points = cells.map(({ cell, key }) => ({
 		key,
 		label: cell.point.x,
-		value: cellNumber(answer, cell.row, value),
+		value: cellValue(answer, cell.row, value),
 		...(grouped ? { group: cell.series.label } : {}),
-		...(size === undefined ? {} : { size: cellNumber(answer, cell.row, size) }),
+		...(size === undefined ? {} : { size: cellValue(answer, cell.row, size) }),
 	}));
+	const keys = new Map(cells.map(({ cell, key }) => [cell.row, key]));
 	return {
 		points,
 		measure: measureOf(value, format),
 		...(size === undefined ? {} : { size: measureOf(size, format) }),
 		rowAt: rowsBy(new Map(cells.map(({ cell, key }) => [key, cell.row])), "stop"),
+		keyAt: (row) => keys.get(row),
 	};
 }

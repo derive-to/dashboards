@@ -3,11 +3,12 @@ import { addUp } from "./sum";
 import type { Measure } from "./types";
 
 // A value given as decimal text keeps its digits from the read to the words: a chart draws the
-// number, and writes the digits. A sum of such values is added exactly, digit for digit, so a
-// total says what its parts say; a sum with any part that has no digits is a number, written
-// as its measure writes one. A share is worked out from the digits a reader reads (`Reading`):
-// a host's decimal text, else the shortest digits that read back as the number, which is what
-// a reader is shown; added and divided exactly, by core's exact decimals.
+// number, and writes the digits. A sum with any value given so is added exactly, digit for
+// digit, each value given as a number by the shortest digits that read back as it, so a total
+// says what its parts say, a host's number beside a driver's text too; a sum of numbers alone is
+// a number, written as its measure writes one. A share is worked out from the digits a reader
+// reads (`Reading`): a host's decimal text, else the shortest digits that read back as the
+// number, which is what a reader is shown; added and divided exactly, by core's exact decimals.
 
 /** Decimal text added up exactly: whole units of its finest place, and how many places that is. */
 type ExactSum = { units: bigint; scale: number };
@@ -25,8 +26,8 @@ function exactSum(list: readonly string[]): ExactSum | undefined {
 	return { units, scale };
 }
 
-/** The exact sum of some values' digits; none when any has none, or there are none. */
-export function digitsSum(list: readonly (string | undefined)[]): string | undefined {
+/** Some digits added up exactly; none when any is missing, or there are none. */
+function digitsAdded(list: readonly (string | undefined)[]): string | undefined {
 	const digits = list.filter((one) => one !== undefined);
 	if (digits.length === 0 || digits.length < list.length) return undefined;
 	const sum = exactSum(digits);
@@ -66,16 +67,28 @@ export function isCount(one: Reading): boolean {
 }
 
 /**
- * Some values added up, as a reader adds them: their number; the host's digits added exactly
- * when it gave each one's, to write it by; and the digits each is read by added exactly, to work
- * out its share by (none for counts whose sum a float holds, which their number reads exactly).
- * One value alone is itself.
+ * The digits a total is written by, when any of its values came as decimal text: every value's
+ * digits added exactly, a host's own, else the shortest that read back as its number (a number
+ * beside a driver's text adds up as both are written). None when none came as text: a sum of
+ * numbers is written as its measure writes one.
+ */
+export function digitsSum(list: readonly Reading[]): string | undefined {
+	return list.some((one) => one.digits !== undefined)
+		? digitsAdded(list.map((one) => readDigits(one)))
+		: undefined;
+}
+
+/**
+ * Some values added up, as a reader adds them: their number; their digits added exactly when any
+ * came as decimal text, to write it by (`digitsSum`); and the digits each is read by added
+ * exactly, to work out its share by (none for counts whose sum a float holds, which their number
+ * reads exactly). One value alone is itself.
  */
 export function readingOf(list: readonly Reading[]): Reading {
 	const [only] = list;
 	if (list.length === 1 && only !== undefined) return only;
 	const value = addUp(list, (one) => one.value);
-	const digits = digitsSum(list.map((one) => one.digits));
+	const digits = digitsSum(list);
 	if (Number.isSafeInteger(value) && list.every((one) => isCount(one))) return { value, digits };
-	return { value, digits, seen: digitsSum(list.map((one) => readDigits(one))) };
+	return { value, digits, seen: digitsAdded(list.map((one) => readDigits(one))) };
 }

@@ -10,6 +10,7 @@ Changes to charts and tiles you already draw, for a host upgrading: what changes
 - Value axes with room for few steps keep to that room where an axis ending on a tick fits: 15,001 and 60,001 with room for two steps read 40,000 and 80,000. Four ticks were drawn.
 - Tiny shares: a share above zero and under a hundredth of a percent reads "<0.01%" in a funnel and a histogram. It was written by its first figures ("0.0003%") or with a power of ten.
 - Near-whole shares: a share under the whole is never written as the whole. It reads "99.6%", or ">99.99%" within a hundredth of a percent of it. A funnel's rate a hair under 100% reads so, with its arrow, where it read "100% continue". A stat's change does too: "Down 99.96%", where it said "Down 100%".
+- A line, area, column, small-multiples or stat chart's table, or a histogram's values, changed in place and drawn again is read again. It was drawn as it was when first drawn (a histogram said "7 values" over the bins of the first 4).
 - Time-chart summaries end their series' courses "…; and 3 more". They said "…; 3 more series".
 - The "Not shown" line sets each name apart in Unicode isolates (U+2068 to U+2069), so a name read right to left keeps the count after it. A snapshot of the scene's text or the SVG changes; the picture does not.
 - Heat grids with a `slot` past the first shade their deepest cells as deep as their colour still carries the numbers, and as their negative colour does too where a cell is below zero. Every place but the first stopped at the lightest of the six.

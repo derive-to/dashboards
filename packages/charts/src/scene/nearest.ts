@@ -108,13 +108,75 @@ export function farOf(snap: Hover["snap"], stop: HoverStop, x: number, y: number
 }
 
 /**
- * The stop a point finds: of the stops it is inside (a band or a box first, then an outline or
- * a dot), or of all when it is inside none, the nearest by the scene's snap, the first of two as
- * near; nothing for a scene with no stops. One pass keeps the nearest of each, asking whether a
- * stop holds the point only when it is nearer than the nearest that does, and asking of outlines
- * and dots only while no band holds it.
+ * How a hover's stops are searched: by nearness alone, where no stop has a band, a box, an
+ * outline or a dot's radius to hold a pointer (a line's, a scatter's); nearest first, where stops
+ * have only bands and boxes (bars, columns, a heat grid's cells), which all lie `within` one box;
+ * or in full, where a stop has an outline or a dot (a flow's ribbons, a swarm's dots).
  */
-export function nearestStop(hover: Hover, x: number, y: number): HoverStop | undefined {
+type Search = { by: "near" } | { by: "full" } | { by: "banded"; within: Box };
+
+/** Each hover a pointer has asked of, by how its stops are searched (`searchOf`). */
+const SEARCHES = new WeakMap<Hover, Search>();
+
+/** The smallest box that holds two. */
+export function boxAround(a: Box, b: Box): Box {
+	const x = Math.min(a.x, b.x);
+	const y = Math.min(a.y, b.y);
+	const right = Math.max(a.x + a.width, b.x + b.width);
+	const bottom = Math.max(a.y + a.height, b.y + b.height);
+	return { x, y, width: right - x, height: bottom - y };
+}
+
+/** The smallest box that holds a box (none at first) and a stop's band and boxes. */
+export function boxesAround(box: Box | undefined, stop: HoverStop): Box | undefined {
+	let around = box;
+	for (const one of [stop.band, ...(stop.boxes ?? [])])
+		if (one !== undefined) around = around === undefined ? one : boxAround(around, one);
+	return around;
+}
+
+/** How a hover's stops are searched, worked out once a hover: a pointer's every move asks it. */
+export function searchOf(hover: Hover): Search {
+	const known = SEARCHES.get(hover);
+	if (known !== undefined) return known;
+	let full = false;
+	let within: Box | undefined;
+	for (const stop of hover.stops) {
+		if (stop.outline !== undefined || stop.r !== undefined) full = true;
+		within = boxesAround(within, stop);
+	}
+	const search: Search = full
+		? { by: "full" }
+		: within === undefined
+			? { by: "near" }
+			: { by: "banded", within };
+	SEARCHES.set(hover, search);
+	return search;
+}
+
+/** The stop nearest a point by the scene's snap, the first of two as near; nothing for no stops. */
+export function nearestBy(hover: Hover, x: number, y: number): HoverStop | undefined {
+	let best: HoverStop | undefined;
+	let least = Number.POSITIVE_INFINITY;
+	for (const stop of hover.stops) {
+		const across = Math.abs(stop.x - x);
+		const down = Math.abs(stop.y - y);
+		const far = hover.snap === "x" ? across : hover.snap === "y" ? down : Math.hypot(across, down);
+		if (far < least) {
+			least = far;
+			best = stop;
+		}
+	}
+	return best;
+}
+
+/**
+ * The stop a point is inside (a band or a box first, then an outline or a dot), the nearest of
+ * several by the scene's snap, the first of two as near; else the nearest of all. One pass keeps
+ * the nearest of each, asking whether a stop holds the point only when it is nearer than the
+ * nearest that does, and asking of outlines and dots only while no band holds it.
+ */
+export function heldStop(hover: Hover, x: number, y: number): HoverStop | undefined {
 	let banded: HoverStop | undefined;
 	let shaped: HoverStop | undefined;
 	let nearest: HoverStop | undefined;
@@ -135,7 +197,26 @@ export function nearestStop(hover: Hover, x: number, y: number): HoverStop | und
 			shaped = stop;
 		}
 	}
-	return coveredReading(hover.stops, banded ?? shaped ?? nearest, x, y);
+	return banded ?? shaped ?? nearest;
+}
+
+/**
+ * The stop a point finds: of the stops it is inside, or of all when it is inside none, the
+ * nearest (`heldStop`); nothing for a scene with no stops. Where no stop has anything to hold a
+ * point, or stops have only bands and boxes and none can hold it (it is outside them all) or the
+ * nearest stop's own band does, that nearest stop is the one found, with no other stop asked
+ * whether it holds the point: no stop is nearer, and of two as near it is the first.
+ */
+export function nearestStop(hover: Hover, x: number, y: number): HoverStop | undefined {
+	const search = searchOf(hover);
+	if (search.by === "full") return coveredReading(hover.stops, heldStop(hover, x, y), x, y);
+	const near = nearestBy(hover, x, y);
+	const alone =
+		search.by === "near" ||
+		near === undefined ||
+		!boxHolds(search.within, x, y) ||
+		bandHolds(near, x, y);
+	return coveredReading(hover.stops, alone ? near : heldStop(hover, x, y), x, y);
 }
 
 /**

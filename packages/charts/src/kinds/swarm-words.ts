@@ -76,8 +76,45 @@ function hollowOf(all: readonly Placed[], size: Measure | undefined) {
 	return hollowSaid({ none, below }, size.label);
 }
 
+/**
+ * What a swarm says of its points that hangs on no size: their median, the lowest and the
+ * highest, and each point's place in placing order by its key, to name the points in focus in
+ * that order. Worked out once a list of points (`once`): a resize walks none of them for it.
+ */
+export type SwarmSaid = {
+	median: string | undefined;
+	lowest: string | undefined;
+	highest: string | undefined;
+	places: ReadonlyMap<string, number>;
+};
+
+/** What a swarm says of its points that hangs on no size (`SwarmSaid`). */
+export function swarmSaid(all: readonly Placed[], measure: Measure): SwarmSaid {
+	return {
+		median: all.length === 0 ? undefined : `Median: ${measure.text(medianAll(all))}`,
+		lowest: endSaid(all, -1, measure),
+		highest: endSaid(all, 1, measure),
+		places: new Map(all.map((p, i) => [p.key, i])),
+	};
+}
+
+/** The names of the points in focus that have a dot, in placing order. */
+function focusedOf(all: readonly Placed[], keys: ReadonlySet<string>, said: SwarmSaid): string[] {
+	return [...keys]
+		.flatMap((key) => {
+			const i = said.places.get(key);
+			const point = i === undefined ? undefined : all[i];
+			return i === undefined || point === undefined ? [] : [{ i, label: point.label }];
+		})
+		.toSorted((a, b) => a.i - b.i)
+		.map((one) => one.label);
+}
+
 /** The swarm in words, from the same points and rows as the picture. */
-export function describeSwarm(data: Swarmed, at: Wording & { shown: number }): string {
+export function describeSwarm(
+	data: Swarmed,
+	at: Wording & { shown: number; said: SwarmSaid },
+): string {
 	const { all, measure } = { ...data, measure: at.measure };
 	const drawn = at.shown > 0;
 	const sized = drawn ? at.size : undefined;
@@ -85,7 +122,7 @@ export function describeSwarm(data: Swarmed, at: Wording & { shown: number }): s
 	// Every point in focus is named, one with no value too, which has no dot to show it, those
 	// in the order of their keys, so the points in any order say the same.
 	const focused = [
-		...all.filter((p) => keys.has(p.key)).map((p) => p.label),
+		...focusedOf(all, keys, at.said),
 		...data.unplaced
 			.filter((p) => keys.has(p.key))
 			.toSorted((a, b) => textOrder(a.key, b.key) || textOrder(a.label, b.label))
@@ -99,10 +136,10 @@ export function describeSwarm(data: Swarmed, at: Wording & { shown: number }): s
 			drawn && data.count > 1 ? `each dot stands for ${String(data.count)}` : undefined,
 		],
 		[
-			all.length === 0 ? undefined : `Median: ${measure.text(medianAll(all))}`,
+			at.said.median,
 			mediansSaid(at.medians, measure),
-			endSaid(all, -1, measure),
-			endSaid(all, 1, measure),
+			at.said.lowest,
+			at.said.highest,
 			focusSaid([...new Set(focused)]),
 			noValue(data.given - all.length, "point"),
 			...hollowOf(data.drawn, sized),

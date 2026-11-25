@@ -1,5 +1,6 @@
 import { cellDigits, didYouMean } from "@derive-to/dashboards-core";
 import { ChartInputError } from "./input-error";
+import { type KeptGiven, onceGiven } from "./remember";
 import { byKey, otherLast, refuseTwins } from "./rows";
 import type { Measure, Series, TimeTable, Value, ValueIn } from "./types";
 
@@ -206,18 +207,20 @@ export function knownKeys(given: unknown, known: readonly string[]): void {
 }
 
 /**
- * The data each kind was given, by the shape it was checked as: a chart drawn again for a new
- * size does not read it again. Data is read as it was given: new data is a new list or table.
+ * The data each kind was given, by the shape it was checked as (`onceGiven`): a chart drawn again
+ * for a new size does not check it again, unless it was changed in place since.
  */
-const CHECKED = new WeakMap<object, keyof typeof SHAPES>();
+const CHECKED: KeptGiven<object, true> = new WeakMap();
 
-/** Checks the data's shape, once a list or table for each shape. */
+/** Checks the data's shape, once a list or table for each shape while it holds what it held. */
 function checkData(given: { what: keyof typeof SHAPES; data: unknown }, root: string): void {
 	const { what, data } = given;
-	const kept = typeof data === "object" && data !== null;
-	if (kept && CHECKED.get(data) === what) return;
-	SHAPES[what](data, root);
-	if (kept) CHECKED.set(data, what);
+	const check = (): true => {
+		SHAPES[what](data, root);
+		return true;
+	};
+	if (typeof data === "object" && data !== null) onceGiven(CHECKED, data, [what], check);
+	else check();
 }
 
 /** The rows a stack is made from (`stackOf`) checked, at `rows`: a list, each naming its row and its part in text. */
@@ -350,19 +353,25 @@ function cleanSeries(series: Series<ValueIn>, index: number, buckets: number): S
 	};
 }
 
-/** Each table cleaned once: a chart drawn again for a new size (a resize) reads it again as it was. */
-const CLEANED = new WeakMap<TimeTable<ValueIn>, TimeTable>();
+/**
+ * Each table cleaned once while it holds what it held (`onceGiven`): a chart drawn again for a
+ * new size (a resize) does not clean it again, and one changed in place is cleaned again.
+ */
+const CLEANED: KeptGiven<TimeTable<ValueIn>, TimeTable> = new WeakMap();
+/** The tables cleaning made: clean already, and never changed. */
+const MADE = new WeakSet<object>();
+
+/** Whether a table is one cleaning made. */
+const isMade = (table: TimeTable<ValueIn>): table is TimeTable => MADE.has(table);
 
 /**
  * Each bucket must cover a finite interval and follow the previous one. Calendar gaps are valid.
- * A table is read as it was given, once: new data is a new table.
+ * A table is cleaned once, and again when it was changed in place since.
  */
 export function cleanTable(table: TimeTable<ValueIn>): TimeTable {
-	const known = CLEANED.get(table);
-	if (known !== undefined) return known;
-	const cleaned = cleanedOf(table);
-	CLEANED.set(table, cleaned);
-	CLEANED.set(cleaned, cleaned);
+	if (isMade(table)) return table;
+	const cleaned = onceGiven(CLEANED, table, [], () => cleanedOf(table));
+	MADE.add(cleaned);
 	return cleaned;
 }
 

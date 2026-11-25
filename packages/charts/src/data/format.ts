@@ -52,8 +52,12 @@ function currencyOf(code: string): string {
 	return upper;
 }
 
-/** A locale as given, refused with its field when it is not one, never the platform's RangeError. */
-function localeOf(locale: string | undefined): string | undefined {
+/**
+ * A locale as given, refused with a `ChartInputError` at `locale` when it is not one ("en_US"),
+ * naming the form to write it in, never the platform's RangeError from the first number written.
+ * A measure's locale is checked so, and so is a reader's of a tile's answer.
+ */
+export function checkLocale(locale: string | undefined): string | undefined {
 	if (locale === undefined) return undefined;
 	try {
 		Intl.getCanonicalLocales(locale);
@@ -82,7 +86,7 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 	knownKeys(style, STYLE);
 	const percent = style.percent === true;
 	const shape = shapeOf(style);
-	const writer = writerIn(localeOf(style.locale));
+	const writer = writerIn(checkLocale(style.locale));
 	return {
 		label,
 		...(percent ? { share: true } : {}),
@@ -133,6 +137,21 @@ function nearWhole(locale: string | undefined): (share: number) => string {
  * as over what is left (">99.99%"): never as all of it beside a part that is not nothing.
  */
 export function percentText(locale?: string): Percent {
+	const known = PERCENTS.get(locale);
+	if (known !== undefined) return known;
+	const made = percentWriter(locale);
+	PERCENTS.set(locale, made);
+	return made;
+}
+
+/**
+ * Each locale's percent writer (`percentText`), made once: a chart drawn again at a new size
+ * writes its shares by the very same one, so what it worked out with it is kept.
+ */
+const PERCENTS = new Map<string | undefined, Percent>();
+
+/** A locale's percent writer, made. */
+function percentWriter(locale: string | undefined): Percent {
 	const write = measure("", { percent: true, ...(locale === undefined ? {} : { locale }) }).text;
 	const under = `<${write(LEAST_SHARE)}`;
 	const whole = write(1);

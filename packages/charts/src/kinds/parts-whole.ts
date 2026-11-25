@@ -113,7 +113,7 @@ function otherOf(
 function totalOf(valued: readonly Valued[]): Reading | null {
 	const total = {
 		value: addUp(valued, (v) => v.value),
-		digits: digitsSum(valued.map((v) => v.digits)),
+		digits: digitsSum(valued),
 	};
 	return Number.isFinite(total.value) || total.digits !== undefined ? total : null;
 }
