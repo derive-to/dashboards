@@ -7,8 +7,9 @@ export default defineConfig({
 	test: {
 		environment: "happy-dom",
 		include: ["test/**/*.test.{ts,tsx}"],
-		// A poll waits for the screen to settle, and the packages' suites run side by side.
-		expect: { poll: { timeout: 5000 } },
+		// A poll waits for the screen to settle, and the packages' suites run side by side: on a
+		// busy runner the React dashboard has taken over five seconds to load in its island.
+		expect: { poll: { timeout: 20_000 } },
 		testTimeout: 30_000,
 	},
 });
