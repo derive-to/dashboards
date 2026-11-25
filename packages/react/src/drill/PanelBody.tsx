@@ -20,6 +20,7 @@ function Body({ d, props }: { d: DrillController; props: PanelOptions }) {
 	return (
 		<Bars
 			view={shown}
+			summary={d.summary}
 			{...(d.state?.entry === undefined ? {} : { entry: d.state.entry })}
 			onOpen={d.open}
 		/>

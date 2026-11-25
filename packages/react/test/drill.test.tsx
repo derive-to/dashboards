@@ -1,5 +1,5 @@
 import type { DrillBody, DrillState } from "@derive-to/dashboards-core";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -41,10 +41,15 @@ describe("<Dashboard> drills as is", () => {
 		const drills = show();
 		const panel = await openRow();
 		expect(within(panel).queryByRole("complementary")).toBeNull();
-		expect((await within(panel).findByRole("navigation")).textContent).toContain("open");
+		// The step's value is the panel's heading, under its field.
+		expect((await within(panel).findByRole("heading", { name: "open" })).textContent).toBe("open");
 		expect(drills[0]?.state.path).toEqual(["status#0"]);
 		expect(await within(panel).findByText("Core")).toBeTruthy();
-		expect(drills).toHaveLength(1);
+		// One read for the step. Beside it the dashboard's modal reads the step over time, for the
+		// glance in its header, without asking for the summary it already has.
+		const glances = drills.filter((d) => d.state.view.by === "trend");
+		expect(drills.length - glances.length).toBe(1);
+		expect(glances.map((d) => d.summary)).toEqual([false]);
 	});
 
 	it("opens Records directly when a phone user chooses Rows", async () => {
@@ -67,12 +72,15 @@ describe("<Dashboard> drills as is", () => {
 		show();
 		const panel = await openRow();
 		const drawer = screen.getByRole("dialog", { name: "By status" });
-		fireEvent.pointerDown(await within(panel).findByRole("navigation"));
+		fireEvent.pointerDown(await within(panel).findByRole("heading", { name: "open" }));
 		fireEvent.pointerUp(drawer);
 		expect(drawer.isConnected).toBe(true);
 		fireEvent.pointerDown(drawer);
 		fireEvent.pointerUp(drawer);
-		expect(screen.queryByRole("dialog")).toBeNull();
+		// It goes back into its tile first, then it is gone.
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
 	});
 
 	it("loads under Strict Mode, whose quick unmount and mount does not abort the read", async () => {
@@ -122,14 +130,17 @@ describe("<Dashboard> drills as is", () => {
 		expect(await within(panel).findByText("Fix login")).toBeTruthy();
 		fireEvent.click(within(panel).getByRole("button", { name: "Back" }));
 		fireEvent.click(within(panel).getByRole("button", { name: "Close" }));
-		expect(changes).toEqual([
-			"push:1",
-			"replace:1",
-			"push:2",
-			"replace:2",
-			"push:1",
-			"push:undefined",
-		]);
+		// The host hears the drill is closed once the modal has gone back into its tile.
+		await waitFor(() => {
+			expect(changes).toEqual([
+				"push:1",
+				"replace:1",
+				"push:2",
+				"replace:2",
+				"push:1",
+				"push:undefined",
+			]);
+		});
 	});
 
 	it("opens a number's period before in that period, and says when some marks do not open", async () => {
@@ -150,7 +161,7 @@ describe("<Dashboard> drills as is", () => {
 		const onItem = vi.fn<(item: unknown, context: unknown) => void>();
 		show({ itemHref: (item) => `/tasks/${item.id}`, onItem });
 		const panel = await openRow();
-		fireEvent.click(within(panel).getByRole("tab", { name: "Records" }));
+		fireEvent.click(within(panel).getByRole("tab", { name: "Tasks 3" }));
 		const link = await within(panel).findByRole("link", { name: /Fix login/u });
 		expect(link.getAttribute("href")).toBe("/tasks/t1");
 		fireEvent.click(link, { button: 0 });

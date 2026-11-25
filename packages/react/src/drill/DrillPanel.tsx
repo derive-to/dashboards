@@ -1,9 +1,13 @@
 import type { DrillCrumb, DrillState } from "@derive-to/dashboards-core";
-import { type ComponentType, type KeyboardEvent, type ReactNode, useRef } from "react";
+import { type ComponentType, type KeyboardEvent, type ReactNode, useContext, useRef } from "react";
 import { useDashboards } from "../context";
+import { formatHeadline } from "../headline";
 import { Tabs } from "./DrillTabs";
-import { Crumbs, crumbText, DrillHead, pathPeriod, Value } from "./Header";
+import { Glance } from "./Glance";
+import { crumbText, DrillHead, pathPeriod, Steps, Title, Value } from "./Header";
 import type { ItemOptions } from "./Items";
+import { InDrillModal, TileBeside } from "./modal-context";
+import { valueColumn } from "./Notes";
 import { Main, SeeRows } from "./PanelBody";
 import { useFocusReturn, usePanelLandmark, usePeek } from "./panel-focus";
 import { type DrillChange, showsFields } from "./state";
@@ -34,7 +38,9 @@ export type DrillPanelProps = PanelOptions &
 function OwnController(
 	props: PanelOptions & { state: DrillState | undefined; onStateChange: DrillChange },
 ) {
-	const d = useDrill({ state: props.state, onStateChange: props.onStateChange });
+	// In the dashboard's modal there is room beside the value for the step over time.
+	const trendGlance = useContext(InDrillModal);
+	const d = useDrill({ state: props.state, onStateChange: props.onStateChange, trendGlance });
 	return <Panel {...props} d={d} />;
 }
 
@@ -70,30 +76,95 @@ function rootLink(d: DrillController) {
 const isComparison = (d: DrillController) => d.view?.by === "comparison";
 const hasParent = (d: DrillController) => showsFields(d.state) || (d.state?.path.length ?? 0) > 1;
 
-function PanelHead({ d, title, close }: { d: DrillController; title: string; close: () => void }) {
+/** What a step held, as a step back to it says it: its value as the header wrote it. */
+function useCountAt(d: DrillController) {
 	const format = useDashboards();
-	const comparison = isComparison(d);
+	return (steps: number) => {
+		const summary = d.summaryAt(steps);
+		return summary === undefined
+			? undefined
+			: formatHeadline(summary.value, valueColumn(summary), format);
+	};
+}
+
+/** Opens Over time, from a view that is not it: there the glance is only a picture. */
+function overTimeOf(d: DrillController) {
+	if (d.view?.by === "trend") return;
+	return () => {
+		d.setView({ by: "trend" });
+	};
+}
+
+/**
+ * What the drill is of. The steps before it, then its name and its value: while the answer is
+ * on its way the name's place is held, so nothing under it jumps when it comes.
+ */
+function Subject({ d, title }: { d: DrillController; title: string }) {
+	const format = useDashboards();
+	const countAt = useCountAt(d);
 	const zone = d.summary?.receipt.calendar.timezone;
 	const parent = d.path.at(-2);
+	const waiting = d.status === "loading" && d.path.length === 0;
+	return (
+		<div className="dd-drill-subject" aria-busy={waiting || undefined}>
+			<Steps path={d.path} timeZone={zone} countAt={countAt} onGoTo={d.goTo} />
+			<div className="dd-drill-about">
+				<div className="dd-drill-what">
+					{waiting ? (
+						<div className="dd-drill-pending" />
+					) : (
+						<Title
+							crumb={d.path.at(-1)}
+							title={title}
+							timeZone={zone}
+							step={JSON.stringify(d.state?.path)}
+						/>
+					)}
+					{d.summary === undefined ? null : (
+						<Value
+							summary={d.summary}
+							period={pathPeriod(d.path)}
+							parent={parentText(parent, title, (c) => crumbText(c, format, zone))}
+							onRefresh={d.retry}
+						/>
+					)}
+				</div>
+				<Glance
+					view={d.glance}
+					loading={d.glanceLoading}
+					entry={d.state?.entry}
+					onOpen={overTimeOf(d)}
+				/>
+			</div>
+		</div>
+	);
+}
+
+function PanelHead({
+	d,
+	title,
+	close,
+	wide,
+}: {
+	d: DrillController;
+	title: string;
+	close: () => void;
+	wide: boolean;
+}) {
+	// Where the tile is drawn beside the panel, title and all, the head leaves the title to it;
+	// where the panel takes the modal's whole width, or no tile is beside it (a phone, a tile on
+	// another tab, a panel a host placed), its head says which tile it is of.
+	const beside = useContext(TileBeside) && !wide;
+	const comparison = isComparison(d);
 	return (
 		<>
 			<DrillHead
-				title={title}
-				step={JSON.stringify(d.state?.path)}
+				title={beside ? undefined : title}
 				onRoot={comparison ? undefined : rootLink(d)}
 				onBack={hasParent(d) ? d.back : undefined}
 				onClose={close}
-			>
-				{comparison ? null : <Crumbs path={d.path} timeZone={zone} onGoTo={d.goTo} />}
-			</DrillHead>
-			{d.summary === undefined || comparison ? null : (
-				<Value
-					summary={d.summary}
-					period={pathPeriod(d.path)}
-					parent={parentText(parent, title, (c) => crumbText(c, format, zone))}
-					onRefresh={d.retry}
-				/>
-			)}
+			/>
+			{comparison ? null : <Subject d={d} title={title} />}
 		</>
 	);
 }
@@ -123,7 +194,7 @@ function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 				closeOnEscape(event, close);
 			}}
 		>
-			<PanelHead d={d} title={title} close={close} />
+			<PanelHead d={d} title={title} close={close} wide={wide} />
 			{peek ? (
 				<SeeRows d={d} onExpand={expand} />
 			) : (

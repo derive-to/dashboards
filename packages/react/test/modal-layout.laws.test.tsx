@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { inSight, type ModalLayout, modalLayout } from "../src/drill/modal-layout";
+
+// Laws of where the drill's modal rests, over a small world: every window from a phone to a
+// wide desk, crossed with no tile and with tiles from a narrow number to one wider than any
+// window. The modal's own rules (`modal-layout.ts`) say how its two sides share it; these say
+// what must hold whatever they decide.
+
+const WIDTHS = [320, 390, 640, 641, 700, 807, 808, 900, 1024, 1280, 1440, 1920, 2560];
+// Whether a window is a phone's is the stylesheet's question, asked of the window with its
+// scrollbar; the width the modal is laid out in leaves the scrollbar out. So a window a little
+// over a phone's width, with a scrollbar, is laid out as a desk in under a phone's width.
+const SCROLLBAR = { width: 628, phone: false };
+const SCREENS = [...WIDTHS.map((width) => ({ width, phone: width <= 640 })), SCROLLBAR];
+const HEIGHTS = [480, 700, 900, 1400];
+const TILES = [undefined, 200, 320, 500, 701, 900, 1203, 4000];
+const EDGE = 24;
+
+type Case = {
+	width: number;
+	height: number;
+	phone: boolean;
+	tile: number | undefined;
+	at: ModalLayout;
+};
+
+const WORLD: Case[] = SCREENS.flatMap(({ width, phone }) =>
+	HEIGHTS.flatMap((height) =>
+		TILES.map((tile) => ({
+			width,
+			height,
+			phone,
+			tile,
+			at: modalLayout({ width, height, phone }, tile === undefined ? undefined : { width: tile }),
+		})),
+	),
+);
+const desk = WORLD.filter((c) => !c.phone);
+const phones = WORLD.filter((c) => c.phone);
+const untiled = WORLD.filter((c) => c.tile === undefined);
+
+/** The cases a law does not hold for, as the window and tile they are. */
+const broken = (cases: Case[], holds: (c: Case) => boolean) =>
+	cases.filter((c) => !holds(c)).map((c) => `${c.width}x${c.height} tile ${String(c.tile)}`);
+
+// The laws, each a question asked of one case.
+
+/** How much room the modal leaves on its four sides. */
+const margins = ({ width, height, at }: Case) => [
+	at.sheet.left,
+	at.sheet.top,
+	width - at.sheet.left - at.sheet.width,
+	height - at.sheet.top - at.sheet.height,
+];
+const inside = (c: Case) => margins(c).every((room) => room >= 0);
+const edged = (c: Case) => margins(c).every((room) => room >= EDGE);
+const isScreen = ({ width, height, at }: Case) =>
+	JSON.stringify(at) ===
+	JSON.stringify({ sheet: { left: 0, top: 0, width, height }, detail: width, carried: false });
+const addsUp = ({ at }: Case) => (at.pane ?? 0) + at.detail + 2 === at.sheet.width;
+const carriedAtOwnWidth = ({ tile, at }: Case) => !at.carried || at.pane === tile;
+const leastRoom = ({ at }: Case) =>
+	at.pane === undefined || (at.detail >= 440 && (at.carried || at.pane >= 320));
+const neverWider = ({ tile, at }: Case) => at.pane === undefined || at.pane <= (tile ?? 0);
+const holdsNone = ({ at }: Case) => at.pane === undefined && !at.carried;
+const centred = ({ width, height, at }: Case) =>
+	Math.abs(at.sheet.left * 2 + at.sheet.width - width) <= 1 &&
+	Math.abs(at.sheet.top * 2 + at.sheet.height - height) <= 1;
+const carriedWhereItFits = ({ width, tile, at }: Case) =>
+	at.carried === (tile ?? Number.POSITIVE_INFINITY) + 440 <= width - EDGE * 2 - 2;
+
+describe("where the drill's modal rests", () => {
+	it("is inside the window", () => {
+		expect(broken(WORLD, inside)).toEqual([]);
+	});
+
+	it("keeps room between itself and the window's edge, off a phone", () => {
+		expect(broken(desk, edged)).toEqual([]);
+	});
+
+	it("is the whole screen on a phone, with no tile beside the details", () => {
+		expect(broken(phones, isScreen)).toEqual([]);
+	});
+
+	it("is exactly its two sides and its frame wide", () => {
+		expect(broken(desk, addsUp)).toEqual([]);
+	});
+
+	it("carries a tile only at the tile's own width", () => {
+		expect(broken(WORLD, carriedAtOwnWidth)).toEqual([]);
+	});
+
+	it("gives the details their least room beside a tile, and a tile drawn narrower than it is its least", () => {
+		expect(broken(desk, leastRoom)).toEqual([]);
+	});
+
+	it("never draws a tile wider than it is", () => {
+		expect(broken(desk, neverWider)).toEqual([]);
+	});
+
+	it("holds no tile where there is none", () => {
+		expect(broken(untiled, holdsNone)).toEqual([]);
+	});
+
+	it("is centred in the window", () => {
+		expect(broken(desk, centred)).toEqual([]);
+	});
+
+	it("carries the tile wherever the details would still have their least room beside it", () => {
+		expect(broken(desk, carriedWhereItFits)).toEqual([]);
+	});
+});
+
+// A tile is somewhere to come from only while some of it is in the window.
+
+const VIEW = { width: 1000, height: 800 };
+const PLACES = [-600, -300, -1, 0, 400, 799, 800, 1300];
+const BOXES = PLACES.flatMap((left) =>
+	PLACES.map((top) => ({ left, top, width: 300, height: 300 })),
+);
+/** How much of a box is inside the window, in whole pixels, counted the slow way: side by side. */
+const overlap = (from: number, size: number, room: number) =>
+	Math.max(0, Math.min(from + size, room) - Math.max(from, 0));
+
+describe("whether a tile is in the window", () => {
+	it("is so exactly when some of it is: a box that only touches an edge from outside is not", () => {
+		expect(BOXES.map((box) => inSight(box, VIEW))).toEqual(
+			BOXES.map(
+				(box) =>
+					overlap(box.left, box.width, VIEW.width) * overlap(box.top, box.height, VIEW.height) > 0,
+			),
+		);
+	});
+});

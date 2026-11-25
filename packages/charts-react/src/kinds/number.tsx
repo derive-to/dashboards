@@ -55,8 +55,9 @@ export function coursePlan(props: TileRendererProps): Plan | undefined {
 
 /** The course beside the number: a chart in the dashboards' course box, filling it. */
 function Course({ props, plan }: { props: TileRendererProps; plan: Plan }) {
-	const { messages, locale, widget } = props;
+	const { messages, locale, widget, drill } = props;
 	const words = useMemo(() => chartWords(messages), [messages]);
+	const select = useMemo(() => selectOf({ drill, messages }, plan), [drill, messages, plan]);
 	return (
 		<Chart
 			draw={plan.draw}
@@ -65,7 +66,7 @@ function Course({ props, plan }: { props: TileRendererProps; plan: Plan }) {
 			caption={messages.chartTable({ title: widget.title, kind: plan.drew, points: plan.points })}
 			noValue={messages.noValue}
 			{...(locale === undefined ? {} : { locale })}
-			{...selectOf(props, plan)}
+			{...select}
 		/>
 	);
 }

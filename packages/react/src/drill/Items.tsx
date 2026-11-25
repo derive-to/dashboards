@@ -3,6 +3,7 @@ import { type ComponentType, type MouseEvent, type ReactNode, useEffect, useRef 
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
+import { headOf } from "./counts";
 import { hrefOf, Opener } from "./ItemLink";
 import {
 	columnShape,
@@ -31,10 +32,6 @@ export type ItemOptions = {
 	renderItem?: (item: Item, helpers: ItemHelpers) => ReactNode;
 };
 
-/** A noun as a column heading: "task" reads "Task". */
-const headOf = (noun: string | undefined) =>
-	noun === undefined ? undefined : `${noun.charAt(0).toLocaleUpperCase()}${noun.slice(1)}`;
-
 /**
  * Every column of the items as a plain table. Its first column names each row as the list does
  * (its title, or "Task 12" when no field names it) and opens the item; the title's own column is
@@ -61,7 +58,9 @@ function Table(props: PageProps) {
 			<table className="dd-table">
 				<thead>
 					<tr>
-						<th scope="col">{named?.label ?? headOf(props.noun) ?? format.messages.drillItem}</th>
+						<th scope="col">
+							{named?.label ?? headOf(props.noun, format.locale) ?? format.messages.drillItem}
+						</th>
 						{rest.map((c) => (
 							<th key={c.member} scope="col" data-numeric={isNumberType(c.type)}>
 								{c.label}

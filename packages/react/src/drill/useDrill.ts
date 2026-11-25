@@ -79,21 +79,25 @@ function useAnswer({
 	state,
 	ask,
 	onChange,
+	glanced,
 }: {
 	state: DrillState | undefined;
 	scope: string;
 	ask: ReturnType<typeof useAsk>;
 	onChange: DrillChange;
+	/** The keys a glance has read: a view opened on one shows that answer and asks for no other. */
+	glanced: ReadonlySet<string>;
 }) {
 	const { mutate } = useSWRConfig();
 	const read = readState(state);
 	const key = read === undefined ? null : (["dd-drill", scope, drillKey(read)] as const);
 	const seeded = useRef<{ scope: string; key: string } | undefined>(undefined);
 	const justAnswered = seeded.current?.scope === scope && seeded.current.key === key?.[2];
+	const held = justAnswered || (key !== null && glanced.has(`${scope}|${key[2]}`));
 	const asked = useSWR(
 		key,
 		() => (read === undefined ? Promise.reject(new Error("No drill.")) : ask(read)),
-		justAnswered ? { revalidateIfStale: false } : {},
+		held ? { revalidateIfStale: false } : {},
 	);
 	const latest = useRef(onChange);
 	latest.current = onChange;
@@ -110,7 +114,91 @@ function useAnswer({
 	return { asked, read, key };
 }
 
-export type DrillOptions = { state: DrillState | undefined; onStateChange: DrillChange };
+export type DrillOptions = {
+	state: DrillState | undefined;
+	onStateChange: DrillChange;
+	/**
+	 * Read the step over time beside whatever view is shown (`glance`): a small chart for the
+	 * header, and Over time then opens at once, from the same answer. One more read a step, so
+	 * it is for a surface with room to show it.
+	 */
+	trendGlance?: boolean | undefined;
+};
+
+const OVER_TIME: DrillView = { by: "trend" };
+
+/**
+ * What the glance reads: the step over time, once its summary says it has one, whichever of
+ * the step's views is shown (a comparison is of two periods, not of a step).
+ */
+function glanceOf(state: DrillState | undefined, summary: DrillSummary | undefined, on: boolean) {
+	if (!on || state === undefined || summary?.can.trend.ok !== true) return;
+	return state.view.by === "comparison" ? undefined : { ...state, view: OVER_TIME };
+}
+
+/** One read at a time: a new one stops the one before, and so does the end of what reads. */
+function useOneAtATime() {
+	const running = useRef<AbortController | undefined>(undefined);
+	useEffect(
+		() => () => {
+			running.current?.abort();
+		},
+		[],
+	);
+	return () => {
+		running.current?.abort();
+		const stop = new AbortController();
+		running.current = stop;
+		return stop.signal;
+	};
+}
+
+/** The glance an answer holds, and whether one is still on its way. */
+function glanceIn(asked: { data?: DrillAnswer | undefined; error?: unknown }, reads: boolean) {
+	const view = reads ? asked.data?.view : undefined;
+	return {
+		view: view?.by === "trend" ? view : undefined,
+		loading: reads && asked.data === undefined && asked.error === undefined,
+	};
+}
+
+/**
+ * The step over time, read once its summary says it has one: of the step as its answer writes
+ * it (sealed), so a click the server seals is read once, not as clicked and again as sealed.
+ * It is kept under the key Over time itself is read by, with the step's summary, and that key
+ * is noted (`glanced`), so opening that view shows this answer and asks for nothing; while
+ * that view is shown at its first grain the two are one read. A step the reader moved on from
+ * stops being read.
+ */
+function useGlance(a: {
+	client: DashboardsClient;
+	scope: string;
+	state: DrillState | undefined;
+	summary: DrillSummary | undefined;
+	on: boolean;
+	glanced: Set<string>;
+}) {
+	const { client, summary, glanced } = a;
+	const read = glanceOf(a.state, summary, a.on);
+	const next = useOneAtATime();
+	const asked = useSWR(
+		read === undefined ? null : (["dd-drill", a.scope, drillKey(read)] as const),
+		async (): Promise<DrillAnswer> => {
+			if (read === undefined) throw new Error("No drill.");
+			const answer = await client.drill({ state: read, summary: false }, next());
+			glanced.add(`${a.scope}|${drillKey(read)}`);
+			return summary === undefined ? answer : { ...answer, summary };
+		},
+		{ revalidateOnFocus: false, revalidateIfStale: false, shouldRetryOnError: false },
+	);
+	return {
+		...glanceIn(asked, read !== undefined),
+		/** Read it again, as Refresh reads the step again. */
+		refresh: () => {
+			if (read !== undefined) void asked.mutate();
+		},
+	};
+}
 
 /** The moves a person makes in a drill, each told to the host as the next state. */
 function movesOf(state: DrillState | undefined, move: DrillChange) {
@@ -163,35 +251,78 @@ function statusOf(asked: { data?: unknown; error?: unknown }): "loading" | "read
  * history itself. Its answers are cached per viewer and client (`viewerKey` on the provider),
  * and a read the person moved on from is aborted.
  */
-export function useDrill({ state, onStateChange }: DrillOptions) {
+/** How the read stands: ready while a new view of the same step loads over the last, and what failed, if it did. */
+const outcomeOf = (asked: { data?: unknown; error?: unknown }, updating: boolean) => ({
+	status: updating ? ("ready" as const) : statusOf(asked),
+	error: asked.error instanceof Error ? asked.error : undefined,
+});
+
+/** The summaries read so far, by step: what a step held, asked for by how deep it is, and forgotten for a refresh. */
+function summariesOf(
+	known: Map<string, DrillSummary>,
+	scope: string,
+	state: DrillState | undefined,
+) {
+	const keyOf = (at: DrillState) => `${scope}|${pathKey(at)}`;
+	return {
+		at: (steps: number) => (state === undefined ? undefined : known.get(keyOf(upTo(state, steps)))),
+		forget: () => {
+			if (state !== undefined) known.delete(keyOf(state));
+		},
+	};
+}
+
+export function useDrill({ state, onStateChange, trendGlance }: DrillOptions) {
 	const { client, cacheScope } = useDashboards();
 	const known = useRef(new Map<string, DrillSummary>());
+	const summaries = summariesOf(known.current, cacheScope, state);
 	const ask = useAsk(client, cacheScope, known.current);
+	const glanced = useRef(new Set<string>());
 	const { asked, read, key } = useAnswer({
 		scope: cacheScope,
 		state,
 		ask,
 		onChange: onStateChange,
+		glanced: glanced.current,
 	});
 	const { answer, updating } = useSteady(state, asked.data);
 	const shown = answer?.view;
 	const itemsView = shown?.by === "items" ? shown : undefined;
 	const pages = useMorePages(`${cacheScope}|${key?.[2] ?? ""}`, read, itemsView, ask);
+	const glance = useGlance({
+		client,
+		scope: cacheScope,
+		// The step as its answer writes it: the click's own writing is about to be replaced.
+		state: answer?.state,
+		summary: answer?.summary,
+		on: trendGlance === true,
+		glanced: glanced.current,
+	});
 	return {
 		state,
 		answer,
+		/** The step over time, where `trendGlance` asked for it and the step has one. */
+		glance: glance.view,
+		/** That glance is on its way: a surface can hold its place, so nothing moves when it comes. */
+		glanceLoading: glance.loading,
 		...answered(answer),
 		view: state?.view,
 		items: { ...pages, view: itemsView },
-		status: updating ? ("ready" as const) : statusOf(asked),
+		/**
+		 * The summary of the step `steps` deep, where it is known: the reader came through it, or
+		 * it is this one. A link opened deeper knows only its own.
+		 */
+		summaryAt: summaries.at,
+		...outcomeOf(asked, updating),
 		/** A new view of the same step is loading: the last one stays, its controls with it. */
 		updating,
-		error: asked.error instanceof Error ? asked.error : undefined,
 		// Refresh reads everything again: the known summary of this step is dropped first, so new
 		// rows never sit beside the count they were read before.
 		retry: () => {
-			if (state !== undefined) known.current.delete(`${cacheScope}|${pathKey(state)}`);
+			summaries.forget();
+			glanced.current.clear();
 			void asked.mutate();
+			glance.refresh();
 		},
 		...movesOf(state, onStateChange),
 	};
