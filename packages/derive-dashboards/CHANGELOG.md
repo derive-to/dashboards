@@ -1,5 +1,81 @@
 # derive-dashboards
 
+## 0.20.0
+
+### Minor Changes
+
+- 2e66f4d: Changes to charts and tiles you already draw, for a host upgrading: what changes on screen, in the words, or in what is refused.
+  
+  - Scatter dot sizes: a sized dot's area is now in proportion to its size from zero up to the largest size. Before, the least radius was added to every dot, and sizes past the 95th percentile were drawn as large as it. One very large size now draws the rest smaller, and a price ladder ($49, $199, $999) keeps its steps.
+  - Scatter sizes below zero: such a point is now drawn hollow, as a point with no size is. It was drawn at the least radius. Its tooltip says "below zero" beside the size.
+  - Scatter summary: points drawn hollow are said apart from points with no value ("Drawn hollow, no Tickets: 2 points"; "Drawn hollow, Tickets below zero: Acme, −5"). It said "No value: 2 points with no size".
+  - Value axes with room for few steps keep to that room where an axis ending on a tick fits: 15,001 and 60,001 with room for two steps read 40,000 and 80,000. Four ticks were drawn.
+  - Tiny shares: a share above zero and under a hundredth of a percent reads "<0.01%" in a funnel and a histogram. It was written by its first figures ("0.0003%") or with a power of ten.
+  - Near-whole shares: a share under the whole is never written as the whole. It reads "99.6%", or ">99.99%" within a hundredth of a percent of it. A funnel's rate a hair under 100% reads so, with its arrow, where it read "100% continue". A stat's change does too: "Down 99.96%", where it said "Down 100%".
+  - A funnel's rates and shares of the first step are worked out from the digits a reader reads, as every share is: $4.02 after $10.72 reads "38% continue", as 9 after 24 does. It read 37%, from a quotient of floats a hair under 37.5%.
+  - A line, area, column, small-multiples or stat chart's table, or a histogram's values, changed in place and drawn again is read again. It was drawn as it was when first drawn (a histogram said "7 values" over the bins of the first 4).
+  - Time-chart summaries end their series' courses "…; and 3 more". They said "…; 3 more series".
+  - The "Not shown" line sets each name apart in Unicode isolates (U+2068 to U+2069), so a name read right to left keeps the count after it. A snapshot of the scene's text or the SVG changes; the picture does not.
+  - With no room for even one name, the "Not shown" line says how many it left out ("14 not drawn", the new optional word `notDrawn`). It cut the first name short ("Not sh…"); it still does in a width too narrow for the count.
+  - The muted line a chart that draws nothing writes where it would be ("Too small to draw", "No rows") is whole or not drawn. It was cut ("Too sm…").
+  - A hollow dot (a period still running at a line's end, a dumbbell's earlier value, a scatter point with no size, a ring in a legend) is drawn inside the edge of a full dot of its radius, with a thinner stroke on a small dot so it keeps its hole. Its stroke lay outside that edge, so a ring looked larger than a full dot.
+  - Heat grids with a `slot` past the first shade their deepest cells as deep as their colour still carries the numbers, and as their negative colour does too where a cell is below zero. Every place but the first stopped at the lightest of the six.
+  - Now refused with a `ChartInputError` at their path: a row's or a step's `text` that is not text (a bar, dumbbell, funnel, waterfall or grid chart), a scatter point's `group` that is not text, and a measure's `exact` that is not a function.
+  - `<Chart noPlot>` shows over a picture that draws nothing past its header, under the chart's title too. It showed only over a picture with no marks at all.
+  - With no `noValue` given, `<Chart>`'s live region says a value a stop lacks as "no value" (`words.unvalued`: "Paused no value"). It said the column's name alone.
+  - When a key chooses another value within a stop (Up and Down over time, Left and Right on a dumbbell's row), `<Chart>`'s live region says the stop's name with it ("Feb, Tasks 4"). It said the value alone ("Tasks 4"), with no mark named.
+  - A currency's places are read from Intl once a locale's writer, not once a value written: a table or a chart of thousands of amounts writes them a third to a half faster. Every value is written as it was.
+  - A reader's table with no `caption` is named by the summary's first sentence ("Bar chart of Revenue, 2 rows"). It had no name.
+  - On a page themed by the charts' `THEMES` alone, with no `--dd-accent`, a chart's focus ring is the palette's first colour. It drew none.
+  - `renderSvg(scene, { theme })` paints the theme's surface behind the picture, so a picture that stands alone reads on any page: `THEMES.dark`'s near-white words on a white email were all but unreadable. It painted nothing behind it. Without a theme, nothing changes: the page's own surface shows through.
+  - A tile whose renderer throws says "This tile could not be drawn." (a new message, `messages.tileFailed`) in the tile's own error state, the one a refused query shows, and every other tile and the dashboard go on; the error itself goes to the new `onError` and to the console, never to the viewer; it tries again when its answer, its widget or the renderers change. It took the whole dashboard down (in Vue, the whole `<Dashboard>` said it could not be loaded). The widget builder's preview does the same. `DashboardsProvider` takes an `onError`, told in one object (`TileError`) what threw, the widget's `widgetId` and `kind` (`"preview"` in the builder), and React's `componentStack`; Vue's `@error` hears it as `(error, tile)`, the tile's `widgetId`, `kind` and `componentStack` second.
+  - A chart's refusal of where it is drawn is named at `env`: `env.width`, `env.height`, `env.measure` ("Expected a function that measures text, such as tableMeasure."). It was named `width`, `height` and `measure`, the last the same name as a missing `options.measure`, which now says "Expected a measure, such as measure("Sessions")." where it said "Expected an object.".
+  - A number where text belongs (a label, a key, a link's end, a long row's row) is refused with the fix: "Expected text. Convert a number with String() before drawing.". It said "Expected text.".
+  - A row's name that is null where text belongs, as a query's NULL group is, is refused with the fix: "Expected text, not null. Give the group a name, for example with ?? "None".". It said "Expected text.".
+- 2e66f4d: The charts entry draws five more kinds. Each has a picture, an options table and a list of what it does when things do not fit, in the docs' section [Parts, stacks, treemaps, flows and swarms](https://github.com/derive-to/dashboards/blob/main/docs/react.md#parts-stacks-treemaps-flows-and-swarms); the package's `llms.txt` names each kind and its options too.
+  
+  - `partsChart` draws the parts of one whole as one bar cut into labelled segments, where another library would draw a pie.
+  - `stackChart` draws bars by category split into the same parts: stacked, as shares, or side by side. `stackOf(rows)` makes its data from long rows of row, part and value.
+  - `treemapChart` draws the parts of one whole as cells whose areas are their shares, for a whole of many parts.
+  - `flowChart` draws where a quantity goes, stage by stage, as bars joined by ribbons.
+  - `swarmChart` draws every point of a spread as its own dot along one axis, a row per group, sized when given a `size` measure.
+  
+  What the five share:
+  
+  - They take driver rows as they come: decimal text and null.
+  - A missing value is never drawn as zero. What is not drawn is named by why, under the plot and in the summary.
+  - A chart with data and no room writes "Too small to draw", whole or not at all.
+  - The line under the plot is never cut, and counts the rest of a reason only after a name. With no room for one name a reason, a treemap or a flow gives it a second line where the plot has room (a treemap only where that costs no part its cell), else it says one count ("5 not drawn").
+  - The parts chart, the stack and the flow draw no colour they cannot name on screen. A parts chart or a stack that cannot is too small to draw; a flow gives the colour up instead (its branches first, then an outcome's or Other's grey, for its own colour) and is drawn.
+  - What sorts by value breaks ties by key, so the same rows in any order draw the same picture.
+  - A measure that does not add up (`measure(label, { additive: false })`, an average or a rate) is drawn side by side in a stack, and draws no part or path in a parts chart, a treemap or a flow.
+  - Shares are worked out exactly from the digits a reader reads. A total with any value given as decimal text is added exactly, a host's number beside it by its shortest digits.
+  - Twins are refused with a `ChartInputError` that names both.
+  - A key their data does not take (in the data object, a row, a part, a link, a node or a point) is refused at its path, with the key it most likely meant, as an unknown option key is: `nodes[0].name: Unknown key "name". The keys here are key, label, tone.`, `node: … Did you mean "nodes"?`. The older kinds pass over such a key, as before.
+  - Long rows handed to `stackChart` are refused naming the shape it takes and `stackOf(rows)`; a list handed to `flowChart` names `{ links, nodes? }`.
+  - A palette place (`slot`, and a part's own) is a whole number from 0 to 5: text, a fraction or a place past the palette is refused, naming the range, where the older kinds go round the palette.
+  - A list changed in place and drawn again is read again, never drawn as it was; a resize reads it only to see that, once a draw.
+  - What hangs on the width (a swarm's handfuls) is kept for the last width only, so a list resized across many widths keeps one width's worth. A crowded swarm's resize starts its search for how many points a dot holds from the last width's count.
+  - A row of the reader's table for what has no mark (`scene.hover.unseen`) writes its value when it is first read, so a treemap of thousands too small to draw writes none of them to draw its cells.
+  - A swarm names its points with no value in its summary ("No value: Cedar, Birch, and 3 more") and lists each in the reader's table. The line under its axis (its key to the sizes, how many points a dot stands for) is written whole, or in shorter words ("10 per dot", the word `swarm.perDotShort`), or not at all; never cut.
+  
+  A renderer of your own draws them from a tile's answer, with readers from `derive-dashboards/charts-react`:
+  
+  - `answerRows` reads an answer for a parts chart or a treemap; `answerStack`, `answerFlow` and `answerSwarm` read one for the other three kinds.
+  - `answerRows` draws one value a category: of several, the first, or the one `value` names by its column's id (`value: "m2"`). It names the values it did not draw in `unused` (each column's `id` and `label`), so a host can say them under the chart.
+  - `answerFlow`'s nodes are always named (`AnswerNode`, its `label` a string), so a tone looked up by name type-checks under `strict`.
+  - Each gives the kind's data, its measure (`measureOf(column, format)`), and `rowAt(stop, item)`: the answer's row behind a mark, for drill. `answerSwarm` also gives `keyAt(row)`, the key of the point a row of the answer is, for `focus`.
+  - A decimal the answer gives as text reaches the chart as its own digits, so a total past what a float holds says what its parts say.
+  - A category of a parts chart and a part of a stack take their palette place from the dashboard's book, so a value wears one colour on every tile.
+  - Each refuses alike, with a `ChartInputError` that names what is missing and what there is: a missing answer, a missing column, an answer of another shape (`answerRows` too, which gives rows for an answer of no rows), two rows for one pair of a stack or one path of a flow, and a locale that is none ("en_US"), as `measure` refuses it. `checkLocale` from `derive-dashboards/charts` is that check.
+  - `derive-dashboards/react` exports `splitKey`, `splitSlot`, `valueColumns` and `isValue`, so a chart kit of your own can ask the book for a value's place and read the values `toSeries` draws.
+  - Two rows of an answer for one pair are refused in the chart's own words ("Expected one value for each row and part; answer.rows[0] already gives …"), by the one rule `derive-dashboards/charts` checks long rows and links with (`refuseTwins`, `byPair`, and the words `STACK_PAIRS` and `FLOW_LINKS`).
+  - `derive-dashboards/core` adds `alignedUnits` and `addDecimalTexts`: decimal texts lined up at one scale, and added exactly, with no decimal library. The charts, the readers and the tables add and compare decimal text through them.
+  
+  `HoverStop` may now carry a `band`, `boxes`, an `outline`, a radius `r`, a `mark` (the box of the one mark of area it stands for), `applies` (the table's columns that apply to it), and `reasons` (why it has no value in a column that does not apply, as its table cell says it: a flow's start has "no source"). A `HoverItem` may say it `describes` its stop (a swarm point's group): it is read with the stop and is a column of the table, but no key or click chooses it. A pointer inside a stop's band finds that stop first. A lit mark of area (a cell, a segment, a node, a ribbon) is ringed in ink with the surface beside it, at least 4.5:1 from its unlit self in either theme. The new words are in `Words`, each optional in a table written before them.
+  
+  Changes to charts you already draw have their own entry.
+
 ## 0.19.0
 
 ### Minor Changes
