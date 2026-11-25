@@ -1,6 +1,7 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
 import { type Kept, once } from "../data/remember";
+import { keyOf } from "../data/rows";
 import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes } from "../layout/frame";
@@ -22,8 +23,10 @@ import { describeStack, stopOf } from "./stack-words";
 // every bar is the whole width, cut by each part's share of its row; side by side (the default,
 // and the only way, for a measure that does not add up), each part is a thin bar of its own,
 // read on an axis along the foot. Past the palette's six colours the smallest parts fold into a
-// grey Other. A missing value has no segment and is not zero; in a stack a value below zero has
-// no length and no segment either; both are named under the rows, and a row's total is written
+// grey Other; a measure that does not add up has no sum to fold, so those parts are left out and
+// named under the rows ("Not shown"), their values in the tooltip and the table. A missing value
+// has no segment and is not zero; in a stack a value below zero has no length and no segment
+// either; both are named under the rows, and a row's total is written
 // only when it has every value. A row's shares are of its values above zero: in a row with one
 // missing or below zero, a pointer is told so, and as shares the line under the rows says the
 // missing value is not in them; that line names each value with no mark by why. Two rows of one
@@ -128,13 +131,17 @@ export function stackChart(data: StackData, options: StackOptions, env: Env): Sc
 			...scaleNodes(at),
 			...placed.flatMap(({ nodes }) => nodes),
 			...rowsMore(rows, { frame, env, y: layout.moreY }),
-			...noteNodes(at),
+			...noteNodes(at, split.dropped),
 		],
 		hover: {
 			snap: "y",
 			// The table's columns are the parts in the legend's order, a part no row drawn has a
-			// value for too: a value missing is said as missing, in its part's place.
-			columns: split.columns.map(({ key, label }) => ({ key, label })),
+			// value for too: a value missing is said as missing, in its part's place. After them,
+			// the parts left out past the palette, each value said to be not shown.
+			columns: [
+				...split.columns.map(({ key, label }) => ({ key, label })),
+				...split.dropped.map((part) => ({ key: keyOf(part), label: part.label })),
+			],
 			stops: placed.map(({ row, slot, nodes }) => stopOf(row, slot, { ...at, percent, nodes })),
 		},
 	};

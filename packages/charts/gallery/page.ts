@@ -23,7 +23,8 @@ import {
 // picture wears the light and the dark theme. What lights at each hover stop is drawn into the
 // picture too, hidden; a few lines of script show the stop nearest the pointer (by the
 // library's own rule, carried in the page as source) and its tooltip.
-// Without script the pictures are all still there.
+// Without script the pictures are all still there. On a phone a card keeps its picture at the
+// width it was drawn for and scrolls across, so its words stay their size.
 
 /** One chart on the page: what the card says of it, its room, and the chart for that room. */
 type Card = {
@@ -75,7 +76,8 @@ h2 { font-size: 20px; letter-spacing: -0.01em; margin: 0; font-weight: 650; }
 section > p { font-size: 14px; line-height: 1.55; color: var(--dd-muted); max-width: 72ch; margin: 6px 0 20px; }
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .card { grid-column: span var(--span, 6); background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 20px 20px 14px; min-width: 0; }
-.card figure { margin: 0; position: relative; }
+.card figure { margin: 0; }
+.card .pic { position: relative; }
 .card svg { display: block; width: 100%; height: auto; overflow: visible; }
 .card figcaption { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--edge); font-size: 12.5px; line-height: 1.5; color: var(--dd-muted); }
 .card figcaption b { color: var(--dd-ink); font-weight: 600; }
@@ -84,6 +86,7 @@ section > p { font-size: 14px; line-height: 1.55; color: var(--dd-muted); max-wi
 .tip .r { display: flex; align-items: center; gap: 6px; } .tip .r span.v { margin-left: auto; padding-left: 14px; font-weight: 600; }
 .tip .r span.a { color: var(--dd-muted); padding-left: 8px; } .tip .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 @media (max-width: 860px) { .card { grid-column: span 12; } main { padding: 32px 16px 64px; } h1 { font-size: 26px; } }
+@media (max-width: 860px) { .card .pic { overflow-x: auto; overscroll-behavior-x: contain; } .card svg { min-width: var(--drawn); } }
 `;
 
 const SCRIPT = `
@@ -100,7 +103,7 @@ const safe = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&l
 for (const figure of document.querySelectorAll("figure[data-hover]")) {
   const hover = JSON.parse(figure.dataset.hover);
   const svg = figure.querySelector("svg"), layer = svg.querySelector("g.lit");
-  const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; figure.append(tip);
+  const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; figure.querySelector(".pic").append(tip);
   const clear = () => { for (const lit of layer.children) lit.setAttribute("display", "none"); tip.hidden = true; };
   svg.addEventListener("pointerleave", clear);
   svg.addEventListener("pointermove", (event) => {
@@ -137,7 +140,7 @@ function cardHtml(card: Card, id: string): string {
 	const quoted = (value: unknown) => safe(JSON.stringify(value)).replaceAll('"', "&quot;");
 	const hover = scene.hover === undefined ? "" : ` data-hover="${quoted(scene.hover)}"`;
 	const svg = renderSvg(scene, { id }).replace(/<\/svg>$/u, `${litLayer(scene)}</svg>`);
-	return `<div class="card" style="--span: ${String(card.span)}"><figure${hover}>${svg}<figcaption><b>${safe(card.title)}.</b> ${safe(card.note)}</figcaption></figure></div>`;
+	return `<div class="card" style="--span: ${String(card.span)}"><figure${hover}><div class="pic" style="--drawn: ${String(scene.width)}px">${svg}</div><figcaption><b>${safe(card.title)}.</b> ${safe(card.note)}</figcaption></figure></div>`;
 }
 
 /** The whole page as HTML text. */

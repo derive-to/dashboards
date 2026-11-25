@@ -1,17 +1,21 @@
-import type { BarRow, HoverStop, Measure, Value } from "@derive-to/dashboards-charts";
-import type { TileAnswer } from "@derive-to/dashboards-core";
+import type { BarRow, Measure, Value } from "@derive-to/dashboards-charts";
+import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import {
 	type CellFormat,
 	type Series,
 	type SeriesSlots,
+	seriesSlots,
 	toSeries,
 } from "@derive-to/dashboards-react";
+import { type Answer, checkAnswer, fieldsOf, type RowAt } from "./answer-check";
+import { slotOf } from "./answer-slots";
 import { barRowsOf, measureOf } from "./from-answer";
 
 // What a chart of one value a category draws of an answer: a parts chart, a treemap, ranked
 // bars. The built-in bar tile reads its bars by this rule, and a host's own renderer of a kind
 // no tile draws reads its rows by it too (`answerRows`), so the two never read one answer two
-// ways.
+// ways. A category a host's renderer draws also wears its palette place from the dashboard's
+// book, so it has the colour it has on every other tile.
 
 /** How bars by category draw a split: its parts summed, its first part alone, or not split. */
 export type Split = "summed" | "first" | undefined;
@@ -38,9 +42,12 @@ export function categoryOf(
 	};
 }
 
-/** What `answerRows` reads: a renderer's answer, how its cells read, and the dashboard's palette book. */
+/**
+ * What a reader of a tile's answer reads: a renderer's answer, how its cells read, and the
+ * dashboard's palette book (a renderer's `slots`), so a value has one colour on every tile.
+ */
 export type AnswerOf = CellFormat & {
-	answer: Pick<TileAnswer, "columns" | "rows" | "time">;
+	answer: Answer;
 	slots?: SeriesSlots | undefined;
 };
 
@@ -48,8 +55,9 @@ export type AnswerOf = CellFormat & {
 export type AnswerRows = {
 	/**
 	 * A row per category, in the answer's order: named as the tile names it, keyed by its raw
-	 * cell, its value with the answer's own text for it, Other where a limit folded it. A parts
-	 * chart, a treemap and ranked bars take these as they are.
+	 * cell, its value with the answer's own text for it, Other where a limit folded it, and its
+	 * palette place (`slot`) from the dashboard's book. A parts chart and a treemap take these
+	 * as they are; a category wears in a parts chart the colour it wears as a stack's part.
 	 */
 	rows: BarRow<Value>[];
 	/** How the values read, from their column (`measureOf`): whether they add up among it. */
@@ -58,22 +66,38 @@ export type AnswerRows = {
 	 * The row of the answer behind a stop, for `drill.open` and `drill.props`; none for a stop
 	 * no one row stands behind (a split's parts summed, an Other the chart made).
 	 */
-	rowAt: (stop: HoverStop) => number | undefined;
+	rowAt: RowAt;
 };
+
+/** Each row's palette place, by the field its categories are values of. */
+function slotted(
+	rows: readonly BarRow<Value>[],
+	at: { xAt: (point: number) => ResultCell; column: ResultColumn | undefined; slots: SeriesSlots },
+): BarRow<Value>[] {
+	const { column } = at;
+	if (column === undefined) return [...rows];
+	return rows.map((row, i) =>
+		row.other === true ? row : { ...row, ...slotOf(at.slots, { column, cell: at.xAt(i) }) },
+	);
+}
 
 /**
  * A renderer's answer read as rows of one value a category, by the rule the built-in bar tile
  * reads its bars by (`categoryOf`), for a kind no tile draws: `partsChart`, `treemapChart`.
- * None when the answer has no value to draw.
+ * None when the answer has no value to draw. What is no answer (none, or one whose columns or
+ * rows are not lists) is refused with a `ChartInputError` at `answer`.
  */
 export function answerRows({ answer, slots, ...format }: AnswerOf): AnswerRows | undefined {
-	const drawn = toSeries(answer, format, slots);
+	checkAnswer(answer);
+	const book = slots ?? seriesSlots();
+	const drawn = toSeries(answer, format, book);
 	const drew = categoryOf(drawn.series, { split: drawn.split, format });
 	if (drew === undefined) return undefined;
 	const bars = barRowsOf(drawn, { answer, format, series: drew.series });
 	const one = drew.split === "summed" ? undefined : drew.series[0];
+	const [column] = fieldsOf(answer);
 	return {
-		rows: bars.data,
+		rows: slotted(bars.data, { xAt: (i) => drawn.xAt(i), column, slots: book }),
 		measure: drew.measure,
 		rowAt: (stop) => {
 			const point = bars.pointOf.get(stop.key);

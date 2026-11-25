@@ -91,6 +91,7 @@ export const chartWords = (messages: Messages): Words => ({
 	zeros: ENGLISH.zeros,
 	tooSmalls: ENGLISH.tooSmalls,
 	tooSmall: ENGLISH.tooSmall,
+	unshown: ENGLISH.unshown,
 	atLeast: ENGLISH.atLeast,
 	noValues: ENGLISH.noValues,
 	unvalued: ENGLISH.unvalued,

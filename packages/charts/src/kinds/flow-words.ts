@@ -252,7 +252,9 @@ export function describeFlow(
 	const { cleaned, graph } = data;
 	const told = { ...at, whole: graph.whole };
 	const starts = rankedOf(graph.nodes.filter((node) => node.stage === 0));
-	const ends = rankedOf(graph.nodes.filter((node) => node.out === 0));
+	// An end is a node no path leaves, by value: a path too small for any size beside the
+	// largest still leaves its node.
+	const ends = rankedOf(graph.nodes.filter((node) => node.flowed.out === 0));
 	const named = new Set([...starts.slice(0, FEW), ...ends.slice(0, FEW)]);
 	const opening = [
 		`Flow of ${at.measure.label}`,

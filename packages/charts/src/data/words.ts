@@ -104,6 +104,12 @@ export type Words = {
 	/** Said of a treemap's part too small to draw even beside the others, in the table a screen reader reads. English when left out. */
 	tooSmall?: string;
 	/**
+	 * Said beside the value of a part a stack of a measure that does not add up does not draw,
+	 * past the palette's colours, in its tooltip and the table a screen reader reads: "not
+	 * shown". English when left out.
+	 */
+	unshown?: string;
+	/**
 	 * In place of `share`, in a parts bar's or a treemap's tooltip and table, when a part of the
 	 * whole is below zero: the share is of the parts above zero. English when left out.
 	 */
@@ -287,6 +293,7 @@ export const ENGLISH: AllWords = {
 	notInShares: (named, more) =>
 		`No value, not in the shares: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	tooSmall: "too small to draw",
+	unshown: "not shown",
 	shareOfAbove: "Share of those above zero",
 	ofAbove: (percent) => `${percent} of those above zero`,
 	belowZeros: (named, more) => `Below zero: ${listed(named, more)}`,

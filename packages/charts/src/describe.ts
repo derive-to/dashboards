@@ -56,14 +56,14 @@ export const noValue = (count: number, one: string, many?: string) =>
 /**
  * How a summary opens what it names as not drawn for one reason: the words of the line under the
  * plot (`unseenLine`), in English ("No value", "Below zero", "Zero", "Too small to draw", "No
- * paths"). Where the chart writes shares that leave them out, a missing value and one below zero
+ * paths", "Not shown"). Where the chart writes shares that leave them out, a missing value and one below zero
  * say so ("Below zero, not in the shares").
  */
 export function whySaid(why: Unseen, shared = false): string {
 	const left = shared ? ", not in the shares" : "";
 	if (why === "none") return `No value${left}`;
 	if (why === "below") return `Below zero${left}`;
-	return { zero: "Zero", small: "Too small to draw", paths: "No paths" }[why];
+	return { zero: "Zero", small: "Too small to draw", paths: "No paths", past: "Not shown" }[why];
 }
 
 /**

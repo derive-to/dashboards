@@ -96,7 +96,9 @@ export {
 	OTHER_KEY,
 	type Point,
 	type Series,
+	splitKey,
 	toSeries,
+	valueColumns,
 } from "./series";
 export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";

@@ -1,11 +1,14 @@
 import type { Widget, WireQuery } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardsProvider, type TileRendererProps, WidgetBuilder } from "../src/index";
 import { client } from "./builder-client";
 import { rule } from "./stylesheet";
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.restoreAllMocks();
+});
 
 const noop = (_widget?: Widget): void => {};
 
@@ -54,5 +57,25 @@ describe("the builder's preview", () => {
 		fireEvent.keyDown(search, { key: "Enter" });
 		await screen.findByText("drawn");
 		expect(zones.at(-1)).toBe("America/New_York");
+	});
+
+	it("says why in its error state when its renderer throws, and the builder goes on", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const Throws = () => {
+			throw new Error("Expected two fields to group by.");
+		};
+		render(
+			<DashboardsProvider client={client([])} locale="en-US" renderers={{ number: Throws }}>
+				<WidgetBuilder backLabel="Team overview" onSave={noop} onCancel={noop} />
+			</DashboardsProvider>,
+		);
+		const search = await screen.findByRole("combobox");
+		await screen.findByText("Hours logged");
+		fireEvent.change(search, { target: { value: "hou" } });
+		fireEvent.keyDown(search, { key: "Enter" });
+		const said = await screen.findByText("Expected two fields to group by.");
+		expect(said.className).toBe("dd-tile-state dd-tile-error");
+		expect(said.closest(".dd-builder-preview")).not.toBeNull();
+		expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
 	});
 });

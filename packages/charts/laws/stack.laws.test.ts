@@ -3,12 +3,21 @@ import { describe, expect, it } from "vitest";
 import { measure, tableMeasure } from "../src/index";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { paintsOff, unnamedColours } from "./scene-reads";
-import { apart, chartOf, type Given, settledOf, someOf, stackCases } from "./stack-cases";
+import {
+	apart,
+	chartOf,
+	type Given,
+	pastCases,
+	settledOf,
+	someOf,
+	stackCases,
+} from "./stack-cases";
 import {
 	foldedWrong,
 	groupedWrong,
 	itemsWrong,
 	missingOwed,
+	pastUnnamed,
 	rowsWrong,
 	sharesWrong,
 	stackedWrong,
@@ -106,6 +115,14 @@ describe("a stack", () => {
 		fc.assert(
 			fc.property(apart, (given) => {
 				expect(unaccounted(chartOf(given), given)).toEqual([]);
+			}),
+		);
+	});
+
+	it("names every part a measure that does not add up leaves out past the palette: under its rows, and in its reader's table", () => {
+		fc.assert(
+			fc.property(pastCases, (given) => {
+				expect([...pastUnnamed(given), ...itemsWrong(given)]).toEqual([]);
 			}),
 		);
 	});

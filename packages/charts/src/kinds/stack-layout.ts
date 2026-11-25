@@ -99,7 +99,8 @@ function rowRule(
 	split: Split,
 	at: { rule: StackRule; legend: Legend | undefined; axis: boolean },
 ): RowRule {
-	const note = split.bars.some((bar) => bar.unseen.length > 0) ? MORE_ROOM : 0;
+	const named = split.dropped.length > 0 || split.bars.some((bar) => bar.unseen.length > 0);
+	const note = named ? MORE_ROOM : 0;
 	const most =
 		at.rule.arrange === "grouped"
 			? Math.max(ROW.most, groupMost(split.columns.length) + ROW.between)

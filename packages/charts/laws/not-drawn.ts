@@ -21,7 +21,7 @@ import { of } from "./scene";
 // of its own ("P3", "R2 · P1", "s to t4"), so it reads back to one thing.
 
 /** Why a thing is not drawn, as the data says it. */
-type Reason = "none" | "below" | "zero" | "small" | "paths" | "room";
+type Reason = "none" | "below" | "zero" | "small" | "paths" | "past" | "room";
 
 /** The words a group of each reason may open with: the same in every kind. */
 const HEADS: Record<Reason, readonly string[]> = {
@@ -30,6 +30,7 @@ const HEADS: Record<Reason, readonly string[]> = {
 	zero: ["Zero"],
 	small: ["Too small to draw"],
 	paths: ["No paths"],
+	past: ["Not shown"],
 	room: ["Not shown"],
 };
 
@@ -103,16 +104,23 @@ const wholes = fc.record({ values: wholeValues, env: sizes }).chain(({ values, e
 	]);
 });
 
-/** A stack of rows "R0" on by parts "P0" on, in any arrangement. */
+/** A rate, which a stack draws side by side and cannot fold past the palette into Other. */
+const rate = measure("Churn", { percent: true });
+
+/**
+ * A stack of rows "R0" on by parts "P0" on, in any arrangement, of a count or of a rate (with
+ * more parts than the palette has colours, some left out).
+ */
 const stacks = fc
 	.record({
 		rows: fc.integer({ min: 1, max: 30 }),
-		parts: fc.integer({ min: 1, max: 4 }),
+		parts: fc.integer({ min: 1, max: 9 }),
 		values: fc.array(wholeValues, { minLength: 30, maxLength: 30 }),
 		arrange: fc.constantFrom<StackArrange>("stacked", "share", "grouped"),
+		adds: fc.boolean(),
 		env: sizes,
 	})
-	.map(({ rows, parts, values, arrange, env }): Case[] => {
+	.map(({ rows, parts, values, arrange, adds, env }): Case[] => {
 		const grid = Array.from({ length: rows }, (_r, r) =>
 			Array.from({ length: parts }, (_p, p) => values[r]?.[p] ?? 1),
 		);
@@ -128,8 +136,11 @@ const stacks = fc
 			}),
 		);
 		const left = data.rows.map((row) => [row.label, "room"] as const);
-		const scene = stackChart(data, { measure: visits, arrange }, env);
-		return [{ kind: `stack ${arrange}`, scene, reasons: new Map([...pairs, ...left]) }];
+		// A part is named alone only when it is left out past the palette.
+		const past = data.parts.map((part) => [part.label, "past"] as const);
+		const scene = stackChart(data, { measure: adds ? visits : rate, arrange }, env);
+		const kind = `stack ${adds ? arrange : "of a rate"}`;
+		return [{ kind, scene, reasons: new Map([...pairs, ...left, ...past]) }];
 	});
 
 /** A flow from "s" to an end "t0" on for each value, and a node listed that no link has. */

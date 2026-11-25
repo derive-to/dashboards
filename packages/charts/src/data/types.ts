@@ -153,10 +153,11 @@ export type Env = {
 
 /**
  * Why a thing given is not drawn, in every kind that names it: it has no value, it is below zero
- * or zero (no size in a whole), it is too small to draw even beside the others, or it is a flow's
- * node no link has.
+ * or zero (no size in a whole), it is too small to draw even beside the others, it is a flow's
+ * node no link has, or it is a part a stack of a measure that does not add up has no colour for
+ * past the palette's six (a sum of rates is no Other to fold it into), "Not shown".
  */
-export type Unseen = "none" | "below" | "zero" | "small" | "paths";
+export type Unseen = "none" | "below" | "zero" | "small" | "paths" | "past";
 
 /** What a chart says of itself, drawn inside it so a saved picture stands alone. */
 export type Header = { title?: string; subtitle?: string; source?: string };

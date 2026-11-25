@@ -165,8 +165,10 @@ this as it does for a lazy route of your own, so one line covers both:
 addEventListener("vite:preloadError", () => location.reload());
 ```
 
-`@error` also hears of what throws while React draws. A part that throws says so in its own
-place, and the parts beside it stay. A provider that cannot be drawn at all (a `client` that
+`@error` also hears of what throws while React draws. A tile whose renderer throws says so in
+the tile, in the error state a refused query shows, and the rest of the dashboard stays; it
+tries again when its answer, its widget or the renderers change. Any other part that throws
+says so in its own place, and the parts beside it stay. A provider that cannot be drawn at all (a `client` that
 is not there yet) leaves every part under it saying so, and they are drawn when it can be.
 Both slots are yours to draw:
 

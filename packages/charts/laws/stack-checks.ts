@@ -1,4 +1,4 @@
-import { keyOf, type Scene } from "../src/index";
+import { ENGLISH, keyOf, type Scene } from "../src/index";
 import { countsTheRest } from "./row-bars";
 import { of, stopsOf } from "./scene";
 import { chartOf, type Given, standing, valueAt } from "./stack-cases";
@@ -122,10 +122,16 @@ export function totalsWrong(given: Given): string[] {
 		: [`${String(numbers.length)} totals for ${String(ys.length)} rows with one`];
 }
 
-/** A pointer's item that is no part drawn, or bounded by a box no segment of it fills. */
+/**
+ * A pointer's item that is no part drawn, or bounded by a box no segment of it fills; or, of a
+ * part left out past the palette, one bounded by any box, or not said to be not shown.
+ */
 export function itemsWrong(given: Given): string[] {
 	const scene = chartOf(given);
 	const columns = new Set(owedColumns(scene, given).map((c) => c.key));
+	const past = new Set(
+		given.data.parts.map((part) => keyOf(part)).filter((key) => !columns.has(key)),
+	);
 	const bars = of(scene, "bar", "rect");
 	return stopsOf(scene).flatMap((stop) =>
 		stop.items.flatMap((item) => {
@@ -133,7 +139,8 @@ export function itemsWrong(given: Given): string[] {
 			const filled =
 				box === undefined ||
 				bars.some((b) => b.x === box.x && b.y === box.y && b.width === box.width);
-			return columns.has(item.key) && filled ? [] : [`${stop.key} ${item.key}`];
+			const told = past.has(item.key) && box === undefined && item.aside === ENGLISH.unshown;
+			return (columns.has(item.key) && filled) || told ? [] : [`${stop.key} ${item.key}`];
 		}),
 	);
 }
@@ -171,4 +178,68 @@ export function missingOwed(given: Given): string | undefined {
 		given.data.parts.some((_p, j) => (valueAt(given, i, j) ?? 0) > 0),
 	);
 	return `${shared ? "No value, not in the shares" : "No value"}: ${firstFour(missing)}.`;
+}
+
+/** The names a line sets apart in isolates, after the words that open its group. */
+function namedUnder(line: string, head: string): { named: string[]; more: number } {
+	const group = line.split(/\. (?=[A-Z])/u).find((sentence) => sentence.startsWith(`${head}: `));
+	if (group === undefined) return { named: [], more: 0 };
+	const named = [...group.matchAll(/⁨(?<name>[^⁨⁩]*)⁩/gu)].map((m) => m.groups?.name ?? "");
+	const more = Number(/(?<count>\d+) more$/u.exec(group)?.groups?.count ?? 0);
+	return { named, more };
+}
+
+/** The parts a scene leaves out that are no row: in a stack of a rate, those past the palette. */
+function pastOf(scene: Scene, given: Given) {
+	const rows = new Set(given.data.rows.map((row) => keyOf(row)));
+	return (scene.left ?? []).filter((left) => !rows.has(left.key));
+}
+
+/**
+ * Whether the line under the rows names each part left out under "Not shown", or counts it
+ * there: the lowest line, as the rows' own "Not shown" line (which names rows) stands over the
+ * axis.
+ */
+function lineOwes(scene: Scene, past: readonly { label: string }[]): string[] {
+	const lowest = of(scene, "more", "text").toSorted((a, b) => b.y - a.y)[0];
+	const said = namedUnder(lowest?.full ?? lowest?.text ?? "", "Not shown");
+	const ofParts = said.named.every((name) => /^P\d+$/u.test(name));
+	const named = ofParts ? said.named : [];
+	const counted = ofParts ? said.more : 0;
+	const each = named.every((name) => past.some((part) => part.label === name));
+	return each && named.length + counted === past.length
+		? []
+		: [`line names ${named.join()} of ${past.map((part) => part.label).join()}`];
+}
+
+/** Whether each row's item for a part left out says its value is not shown, where it has one. */
+function itemsOwe(scene: Scene, given: Given, past: readonly { key: string; label: string }[]) {
+	return stopsOf(scene).flatMap((stop) =>
+		past.flatMap((part) => {
+			const r = given.data.rows.findIndex((row) => keyOf(row) === stop.key);
+			const p = given.data.parts.findIndex((one) => keyOf(one) === part.key);
+			const item = stop.items.find((one) => one.key === part.key);
+			const ok =
+				valueAt(given, r, p) === null ? item === undefined : item?.aside === ENGLISH.unshown;
+			return ok ? [] : [`${stop.key} ${part.label}: ${String(item?.aside)}`];
+		}),
+	);
+}
+
+/**
+ * What a stack of a measure that does not add up owes of the parts it leaves out past the
+ * palette, when it draws rows: the line under its rows names each under "Not shown" or counts
+ * it there, and its reader's table has a column for each, every row with a value for it saying
+ * that value and that it is not shown. The parts left out are those `scene.left` lists.
+ */
+export function pastUnnamed(given: Given): string[] {
+	const scene = chartOf(given);
+	if (stopsOf(scene).length === 0) return [];
+	const past = pastOf(scene, given);
+	const columns = new Set((scene.hover?.columns ?? []).map((column) => column.key));
+	return [
+		...lineOwes(scene, past),
+		...past.flatMap((part) => (columns.has(part.key) ? [] : [`no column ${part.label}`])),
+		...itemsOwe(scene, given, past),
+	];
 }

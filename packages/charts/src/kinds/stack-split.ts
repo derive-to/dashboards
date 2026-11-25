@@ -24,6 +24,12 @@ export type Cell = Omit<Reading, "value"> & { column: Column; value: Value; writ
 /** A value given that has no mark, or none in the shares, by why: missing, or below zero. Named "Row · Part". */
 type Unseen = { key: string; label: string; why: "none" | "below"; text: string };
 
+/**
+ * A row's value for a part left out past the palette (a measure that does not add up has no
+ * Other to fold it into), and how it is written: said in its tooltip and the reader's table.
+ */
+type PastCell = { key: string; label: string; value: Value; written: () => string };
+
 /** A row as drawn: its values a column, what its segments add up to, and its total. */
 export type Bar = StackRow & {
 	/** Its place among the rows given. */
@@ -45,6 +51,8 @@ export type Bar = StackRow & {
 	 * which are of its values above zero.
 	 */
 	below: readonly Unseen[];
+	/** Its values for the parts left out past the palette, in the parts' order. */
+	past: readonly PastCell[];
 };
 
 export type Split = {
@@ -121,11 +129,27 @@ function totalOf(data: Grid, row: number, drawn: readonly number[]): Reading | n
 	return Number.isFinite(value) || digits !== undefined ? { value, digits } : null;
 }
 
+/** A row's values for the parts left out past the palette. */
+const pastOf = (data: Grid, row: number, at: { dropped: readonly number[]; rule: SplitRule }) =>
+	at.dropped.flatMap((p): PastCell[] => {
+		const part = data.parts[p];
+		if (part === undefined) return [];
+		const value = data.values[row]?.[p] ?? null;
+		const written = () =>
+			value === null ? "" : valueText(data, { row, part: p, value }, at.rule.measure);
+		return [{ key: keyOf(part), label: part.label, value, written }];
+	});
+
 /** A row as drawn. */
 function barOf(
 	data: Grid,
 	row: number,
-	at: { columns: readonly Column[]; drawn: readonly number[]; rule: SplitRule & { adds: boolean } },
+	at: {
+		columns: readonly Column[];
+		drawn: readonly number[];
+		dropped: readonly number[];
+		rule: SplitRule & { adds: boolean };
+	},
 ): Bar {
 	const { rule } = at;
 	const cells = at.columns.map((column) => cellOf(data, { row, column, rule }));
@@ -153,6 +177,7 @@ function barOf(
 		rank,
 		unseen,
 		below,
+		past: pastOf(data, row, at),
 	};
 }
 
@@ -162,7 +187,7 @@ export function splitOf(data: Grid, rule: SplitRule): Split {
 	const { columns, folded, dropped } = columnsOf(data, { ...rule, adds });
 	const drawn = data.parts.map((_p, i) => i).filter((p) => !dropped.includes(p));
 	const bars = data.rows.map((_r, row) =>
-		barOf(data, row, { columns, drawn, rule: { ...rule, adds } }),
+		barOf(data, row, { columns, drawn, dropped, rule: { ...rule, adds } }),
 	);
 	return {
 		columns,

@@ -15,6 +15,7 @@ import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
+import { TileBoundary } from "./tile-boundary";
 import { NotUpdatedContext } from "./useTiles";
 
 type Props = {
@@ -108,11 +109,18 @@ const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyPro
 	);
 });
 
-/** A tile's body: its answer or its state. */
+/**
+ * A tile's body: its answer or its state. What draws the answer may throw (a host's renderer
+ * refusing an answer of another shape): the tile then says why in its error state, and the
+ * dashboard goes on; it tries again when its answer, its widget or the renderers change.
+ */
 function TileBody(props: BodyProps) {
+	const { renderers, onError } = useDashboards();
 	return (
 		<div className="dd-tile-body">
-			<Body {...props} />
+			<TileBoundary of={[props.result, props.widget, renderers]} told={onError}>
+				<Body {...props} />
+			</TileBoundary>
 		</div>
 	);
 }

@@ -10,8 +10,8 @@ import type { StackData, StackPart } from "./stack-data";
 // in every row. Past the palette's six, the parts smallest over all rows fold into one Other,
 // last in every bar, by the rule a parts chart folds its smallest by (`data/fold.ts`); a host's
 // Others fold into it too. A measure that does not add up cannot be folded (a sum of rates
-// means nothing): its parts past six are left out, and its Others are parts like any other,
-// drawn last.
+// means nothing): its parts past six are left out (named under the rows, "Not shown"), and its
+// Others are parts like any other, drawn last.
 
 /** A part as drawn: one given, or Other, holding the parts folded into it. */
 export type Column = {

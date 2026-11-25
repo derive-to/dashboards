@@ -209,11 +209,22 @@ describe("a stack", () => {
 		expect(totals(scene)).toEqual([]);
 	});
 
-	it("leaves out the parts past the palette of a measure that does not add up, and names them", () => {
+	it("leaves out the parts past the palette of a measure that does not add up, and names them on screen and in its table", () => {
 		const scene = chart(PRODUCTS, { measure: churn }, sized(800, 300));
 		expect(texts(scene, "legend")).toHaveLength(6);
 		expect(scene.left?.map((left) => left.label)).toEqual(["Events", "Books"]);
-		expect(scene.summary).toContain("Past the palette, not drawn: Events, Books.");
+		expect(scene.summary).toContain("Not shown: Events, Books.");
+		expect(texts(scene, "more")).toEqual(["Not shown: \u2068Events\u2069, \u2068Books\u2069"]);
+		expect(scene.hover?.columns?.slice(-2).map((column) => column.label)).toEqual([
+			"Events",
+			"Books",
+		]);
+		expect(
+			scene.hover?.stops[0]?.items.slice(-2).map((item) => [item.label, item.aside, item.bounds]),
+		).toEqual([
+			["Events", "not shown", undefined],
+			["Books", "not shown", undefined],
+		]);
 	});
 
 	it("draws the first rows that fit and names the rest on a line under them", () => {

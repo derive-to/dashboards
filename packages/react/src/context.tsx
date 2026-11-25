@@ -38,6 +38,8 @@ type Value = {
 	cacheScope: string;
 	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
 	served?: ServedTiles;
+	/** Told of what a tile's renderer threw, for the host's own error log. */
+	onError?: (error: unknown) => void;
 };
 
 /** Tile answers already read, by dashboard id, each list as the tiles endpoint answers. */
@@ -97,6 +99,11 @@ export type DashboardsProviderProps = {
 	 * on the server too, and the browser takes them over without asking for them again.
 	 */
 	tiles?: ServedTiles;
+	/**
+	 * Told of what a tile's renderer threw while it drew, for the host's own error log. The tile
+	 * says so in its error state, and every other tile and the dashboard go on.
+	 */
+	onError?: (error: unknown) => void;
 	children: ReactNode;
 };
 
@@ -127,6 +134,7 @@ const ownCache = { provider: () => new Map() };
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components, tiles } =
 		props;
+	const { onError } = props;
 	const csv = props.csv !== false;
 	const cache = useCacheConfig(props.dashboards);
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
@@ -142,8 +150,21 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
 			...(tiles === undefined ? {} : { served: tiles }),
+			...(onError === undefined ? {} : { onError }),
 		}),
-		[client, cacheScope, renderers, locale, messages, csv, authorName, link, components, tiles],
+		[
+			client,
+			cacheScope,
+			renderers,
+			locale,
+			messages,
+			csv,
+			authorName,
+			link,
+			components,
+			tiles,
+			onError,
+		],
 	);
 	return (
 		<SWRConfig key={cacheScope} value={cache}>

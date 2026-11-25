@@ -21,7 +21,8 @@ export type MeasureStyle = {
 	/**
 	 * Whether the values add up to a whole: true unless `percent`. Say false for an average, a
 	 * rate, a median or a distinct count: a chart then never stacks or sums them (a stack draws
-	 * them side by side), and a parts chart or a treemap, which has no whole to cut, draws no part.
+	 * them side by side), and a parts chart, a treemap or a flow, which has no whole to cut, draws
+	 * no part or path.
 	 */
 	additive?: boolean;
 	/** Which way is good, so a change is read as better or worse. */

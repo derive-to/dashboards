@@ -114,7 +114,8 @@ function Drawn({ part }: { part: Part }) {
 
 /**
  * The provider, with the chart tiles a dashboard draws, and every part in its own element. A
- * part that throws is caught on its own, so the parts beside it stay.
+ * part that throws is caught on its own, so the parts beside it stay; a tile whose renderer
+ * throws is caught by the tile, which says so, and `onError` is told of both.
  */
 function Island(props: {
 	settings: Settings;
@@ -126,7 +127,12 @@ function Island(props: {
 	const routed = useRouted(navigate);
 	const drawn = link ?? routed;
 	return (
-		<DashboardsProvider {...rest} renderers={all} {...(drawn === undefined ? {} : { link: drawn })}>
+		<DashboardsProvider
+			{...rest}
+			renderers={all}
+			onError={props.onError}
+			{...(drawn === undefined ? {} : { link: drawn })}
+		>
 			{props.parts.map((part) =>
 				createPortal(
 					<Guard

@@ -116,8 +116,8 @@ describe("React could not be loaded", () => {
 	});
 });
 
-describe("a part that throws while React draws it", () => {
-	it("says so in its own place, and leaves the part beside it drawn", async () => {
+describe("a tile whose renderer throws while React draws it", () => {
+	it("says so in the tile, leaves the dashboard and the part beside it drawn, and tells the host", async () => {
 		// React writes what a boundary caught to the console.
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const told: unknown[] = [];
@@ -148,7 +148,10 @@ describe("a part that throws while React draws it", () => {
 		await expect.poll(() => list.querySelectorAll(".dd-list-open").length).toBe(2);
 		await expect
 			.poll(() => el.querySelector(".board [role=alert]")?.textContent)
-			.toContain("This dashboard could not be loaded.");
+			.toBe("A renderer of the host's threw.");
+		expect(el.querySelector(".board [role=alert]")?.closest(".dd-tile")?.textContent).toContain(
+			"Open tasks",
+		);
 		expect(list.querySelectorAll(".dd-list-open")).toHaveLength(2);
 		expect(told.map(String)).toEqual(["Error: A renderer of the host's threw."]);
 	});

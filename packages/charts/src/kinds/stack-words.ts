@@ -5,6 +5,7 @@ import { type Share, shareAside, shareOf, sharesOfParts } from "../data/shares";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
 import { counted, firstFew, summary, whySaid } from "../describe";
+import { OTHER } from "../scene/paint";
 import type { HoverItem, HoverStop, SceneNode } from "../scene/types";
 import { rowStop } from "./row-chart";
 import { colorOf, type StackAt } from "./stack-marks";
@@ -54,6 +55,27 @@ function itemOf(
 	};
 }
 
+/**
+ * A row's values for the parts left out past the palette, each said "not shown": a pointer and a
+ * screen reader are told the value the picture has no colour to draw. Grey, the colour of no part.
+ */
+const pastItems = (bar: Bar, at: StackAt & { y: number }): HoverItem[] =>
+	bar.past.flatMap((cell) =>
+		cell.value === null
+			? []
+			: [
+					{
+						key: cell.key,
+						label: cell.label,
+						value: cell.written(),
+						color: OTHER,
+						x: at.layout.x(0),
+						y: at.y,
+						aside: at.words.unshown,
+					},
+				],
+	);
+
 /** A row's values above zero, as a reader reads them: what its shares are of. */
 const aboveZero = (bar: Bar): Reading[] =>
 	bar.cells.flatMap((cell) =>
@@ -76,12 +98,15 @@ export function stopOf(
 	const of = sharesOfParts([...bar.unseen, ...bar.below].map((one) => one.why));
 	const aside = shareAside(of, at.words);
 	const percent = (part: number) => aside(at.percent(part));
-	const items = bar.cells.flatMap((cell) => {
-		const place = placed.get(cell);
-		return cell.value === null
-			? []
-			: [itemOf(cell, { ...at, percent, y, share, ...(place === undefined ? {} : { place }) })];
-	});
+	const items = [
+		...bar.cells.flatMap((cell) => {
+			const place = placed.get(cell);
+			return cell.value === null
+				? []
+				: [itemOf(cell, { ...at, percent, y, share, ...(place === undefined ? {} : { place }) })];
+		}),
+		...pastItems(bar, { ...at, y }),
+	];
 	const stop = rowStop(bar.label, {
 		frame: layout.frame,
 		slot,
@@ -200,7 +225,7 @@ function asideOf(split: Split): (string | undefined)[] {
 			: `Other holds ${counted(split.folded.length, "part")}: ${firstFew(split.folded, label)}`,
 		split.dropped.length === 0
 			? undefined
-			: `Past the palette, not drawn: ${firstFew(split.dropped, label)}`,
+			: `${whySaid("past")}: ${firstFew(split.dropped, label)}`,
 		...unseenSaid(split),
 	];
 }

@@ -169,7 +169,7 @@ function groupsLine(
 }
 
 /** The reasons a thing is not drawn, in the order a line names them: those with no value first. */
-const WHYS: readonly Unseen[] = ["none", "below", "zero", "small", "paths"];
+const WHYS: readonly Unseen[] = ["none", "below", "zero", "small", "paths", "past"];
 
 /**
  * The words a line names things not drawn for one reason in, the same in every kind. Where the
@@ -185,6 +185,7 @@ function whyWords(why: Unseen, at: { shared: boolean; words: AllWords }): Says {
 		zero: words.zeros,
 		small: words.tooSmalls,
 		paths: words.noPaths,
+		past: words.notShown,
 	}[why];
 }
 

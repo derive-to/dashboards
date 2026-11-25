@@ -117,8 +117,11 @@ function bucketsOf(answer: Answer, keys: readonly number[], xs: readonly ResultC
 	return { buckets: xs.map((cell) => (typeof cell === "string" ? named.get(cell) : undefined)) };
 }
 
-/** The values to draw: calcs when there are any (what the widget was built to see), else measures. */
-function valuesOf(columns: readonly ResultColumn[]) {
+/**
+ * The values to draw, in the columns' order: calcs when there are any (what the widget was built
+ * to see), else measures. A split draws the first.
+ */
+export function valueColumns(columns: readonly ResultColumn[]): ResultColumn[] {
 	const all = columns.filter((c) => isValue(c));
 	const calcs = all.filter((c) => roleOf(c) === "calc");
 	return calcs.length > 0 ? calcs : all;
@@ -142,7 +145,7 @@ function shapeOf(
 }
 
 function drawSeries(answer: Answer, shape: Shape): Drew {
-	const values = valuesOf(answer.columns);
+	const values = valueColumns(answer.columns);
 	const rows = answer.rows
 		.map((row, index) => ({ row, index }))
 		.filter(({ row }) => !row.some((cell) => isMarked(cell, "all")));
@@ -219,8 +222,12 @@ function splitSeries(rows: Rows, values: readonly ResultColumn[], shape: Shape):
 	return { points: [...byX.values()], series, split: true, notDrawn: rest, xs };
 }
 
-/** A series' key from its split cells: Other stays "other", any value is its raw JSON. */
-function splitKey(cells: readonly ResultCell[]): string {
+/**
+ * A series' key from its split cells: Other stays "other", any value is its raw JSON. What the
+ * book of palette places knows a value by (`SplitSeries.key`), so a chart of a kit of its own
+ * that colours a field's values asks the book for the place a split of that field is given.
+ */
+export function splitKey(cells: readonly ResultCell[]): string {
 	const [only] = cells;
 	if (cells.length === 1 && only !== undefined && isMark(only)) return only.mark;
 	return `s${JSON.stringify(cells.length === 1 ? (only ?? null) : cells)}`;

@@ -10,9 +10,10 @@ import type {
 
 /**
  * What the Vue provider is given: the React provider's own props, and a way to follow the
- * links the library draws through the app's own router.
+ * links the library draws through the app's own router. Its `onError` is the provider's own
+ * (`@error`), which the island hands React's, so it hears of a tile's renderer that threw too.
  */
-export type Settings = Omit<DashboardsProviderProps, "children"> & {
+export type Settings = Omit<DashboardsProviderProps, "children" | "onError"> & {
 	/**
 	 * Opens a link to a page of this app (a drill item's page, a list tile's row), as a router
 	 * does: `(href) => router.push(href)`. A plain left click on such a link calls it in place

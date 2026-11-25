@@ -3,6 +3,7 @@ import {
 	type Env,
 	type Header,
 	type Measure,
+	measure,
 	type Scene,
 	type StackArrange,
 	type StackData,
@@ -138,3 +139,30 @@ export const someOf = (given: Given) =>
 			return value !== null && (value > 0 || standing(given) === "grouped");
 		}),
 	);
+
+/**
+ * A stack of a measure that does not add up with more parts than the palette has colours, so
+ * some are left out: rows "R0" on, parts "P0" on, so a name on a line reads back to one thing.
+ */
+export const pastCases: fc.Arbitrary<Given> = fc
+	.record({
+		rows: fc.integer({ min: 1, max: 8 }),
+		parts: fc.integer({ min: 7, max: 10 }),
+		values: fc.array(fc.array(values, { minLength: 10, maxLength: 10 }), {
+			minLength: 8,
+			maxLength: 8,
+		}),
+		env: envs,
+	})
+	.map(({ rows, parts, values: table, env }) => ({
+		data: {
+			rows: Array.from({ length: rows }, (_r, r) => ({ label: `R${String(r)}` })),
+			parts: Array.from({ length: parts }, (_p, p) => ({ label: `P${String(p)}` })),
+			values: table.slice(0, rows).map((list) => list.slice(0, parts)),
+		},
+		env,
+		header: {},
+		measure: measure("Churn", { percent: true }),
+		arrange: undefined,
+		sort: undefined,
+	}));

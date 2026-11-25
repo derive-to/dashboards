@@ -85,8 +85,10 @@ Five more kinds there have no tile yet: `partsChart` and `treemapChart` (the par
 `stackChart` (bars split into the same parts; `stackOf(rows)` makes its data from long rows of
 row, part and value), `flowChart` (a quantity stage by stage) and `swarmChart` (every point of a
 spread as a dot). Make a measure with `measure(label, { additive: false })` for an average or a
-rate, so it is never stacked or summed. In a renderer of your own, `answerRows` and `measureOf`
-from `derive-dashboards/charts-react` read a tile's answer as their rows and measure
+rate, so it is never stacked or summed. In a renderer of your own, `answerRows` (a parts chart,
+a treemap), `answerStack`, `answerFlow` and `answerSwarm` from `derive-dashboards/charts-react`
+read a tile's answer as the kind's data and measure, with `rowAt(stop, item)` back to the
+answer's row for drill; `measureOf` makes a measure from a column
 ([Parts, stacks, treemaps, flows and swarms](https://github.com/derive-to/dashboards/blob/main/docs/react.md#parts-stacks-treemaps-flows-and-swarms)).
 Server rendering: pass a dashboard and its first tab's tile answers read on the server
 (`dashboards.api.getDashboard`, `dashboards.api.tile`) to `<DashboardsProvider dashboards={{ id:

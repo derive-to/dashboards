@@ -152,6 +152,25 @@ describe("a flow", () => {
 							},
 						},
 					],
+					// A path so small its size is nothing beside the largest: its node is no end.
+					[
+						{
+							flow: {
+								links: [
+									{ from: "n0.1", to: "n1.0", value: Number.NaN },
+									{ from: "n0.0", to: "n1.0", value: 2 },
+									{ from: "n0.1", to: "n1.1", value: 5e-324 },
+								],
+							},
+							env: { width: 720, height: 480, measure: tableMeasure, locale: "en-US" },
+							look: {
+								header: {},
+								measure: measure("Value", { currency: "USD" }),
+								slot: 0,
+								branches: false,
+							},
+						},
+					],
 				],
 			},
 		);
