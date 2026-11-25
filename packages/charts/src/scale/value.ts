@@ -114,17 +114,40 @@ function roundAxis(low: number, high: number, count: number): ValueAxis {
 /** How many more ticks than the plot has room to write an axis on its values' own ends may ask for. */
 const SPARE = 3;
 
+/** The step between round ticks, where there are two to take it from. */
+function stepIn(ticks: readonly number[]): number | undefined {
+	const [a, b] = ticks;
+	return a === undefined || b === undefined ? undefined : b - a;
+}
+
 /**
  * Round ticks with one more step on top where the last falls short of the highest value: the
  * axis then ends on a number, so no value peaks above the last line a reader can read across to.
- * One step more is less than the span the ticks lie in, so the axis is not stretched past twice it.
+ * One step more is less than the span the ticks lie in, so the axis is not stretched past twice
+ * it. The step is the ticks' own, or the one given where they are too few to say it (one tick
+ * left of every other).
  */
-function toppedOff(ticks: readonly number[], high: number): readonly number[] {
-	const [a, b] = ticks;
+function toppedOff(
+	ticks: readonly number[],
+	high: number,
+	step = stepIn(ticks),
+): readonly number[] {
 	const last = ticks.at(-1);
-	if (a === undefined || b === undefined || last === undefined || last >= high) return ticks;
-	const step = b - a;
+	if (step === undefined || last === undefined || last >= high) return ticks;
 	return [...ticks, Number((last + step).toPrecision(12))];
+}
+
+/**
+ * The ways some round ticks may end on one at or above the highest value, the first that fits
+ * being the one to take: all of them topped off; every other one, topped off by the wider step
+ * (though that leave one alone); and, where all of them are too many, the highest of them: the
+ * axis's foot is its values' own end, which no tick has to stand on.
+ */
+function toppedWays(ticks: readonly number[], high: number, count: number) {
+	const step = stepIn(ticks);
+	const wide = step === undefined ? undefined : 2 * step;
+	const all = toppedOff(ticks, high, step);
+	return [all, toppedOff(everyOther(ticks), high, wide), all.slice(-(count + 1))];
 }
 
 /**
@@ -139,7 +162,7 @@ function ownEnds(low: number, high: number, count: number): ValueAxis {
 	for (let ask = 1; ask <= count + SPARE; ask++) {
 		const ticks = stepped(low, high, ask);
 		if (ticks.length < 2) continue;
-		const topped = [ticks, everyOther(ticks)].map((some) => toppedOff(some, high));
+		const topped = toppedWays(ticks, high, count);
 		const keeps = (some: readonly number[]) => {
 			const top = some.at(-1) ?? high;
 			// Topped off, an axis that left zero out does not reach back to it.
