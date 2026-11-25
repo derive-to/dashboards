@@ -3087,6 +3087,15 @@
 	.dd-drill-from {
 		pointer-events: none;
 	}
+	/* Never seen: as wide as a host asks the details to be (`--dd-drill-panel`, any length), so
+	   the layout reads that width in pixels. With nothing asked it is as wide as nothing. */
+	.dd-drill-asked {
+		position: absolute;
+		visibility: hidden;
+		pointer-events: none;
+		inline-size: var(--dd-drill-panel, 0);
+		block-size: 0;
+	}
 	.dd-drill-inside {
 		display: flex;
 	}
@@ -3678,6 +3687,50 @@
 		color: var(--dd-muted);
 		font: 500 13px / 1.45 var(--dd-font);
 	}
+	/*
+	 * The field's line, with the marks beside this one at its end: "2 of 8" between the two
+	 * ways. The line is as tall as those buttons whether or not they are there, so the name
+	 * under it stands at one height on every step.
+	 */
+	.dd-drill-over {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-block-size: 24px;
+	}
+	.dd-drill-over .dd-drill-field {
+		min-inline-size: 0;
+	}
+	.dd-drill-beside {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		gap: 2px;
+		/* The arrow's own edge, not its button's, ends where the lines under it end. */
+		margin-inline-end: -5px;
+		color: var(--dd-muted);
+		font: 500 12.5px / 1 var(--dd-font);
+		font-variant-numeric: tabular-nums;
+	}
+	.dd-drill-beside .dd-drill-icon {
+		inline-size: 24px;
+		block-size: 24px;
+	}
+	/* The line stands right under the panel's head, which would cover a ring drawn outside the button. */
+	.dd-drill-beside .dd-drill-icon:focus-visible {
+		outline-offset: -2px;
+	}
+	.dd-drill-beside .dd-drill-icon:disabled {
+		opacity: 0.35;
+		background: transparent;
+		color: var(--dd-muted);
+		cursor: default;
+	}
+	.dd-drill-beside-at {
+		min-inline-size: 5.2ch;
+		text-align: center;
+	}
 	.dd-drill .dd-drill-title {
 		margin: 1px 0 0;
 		color: var(--dd-ink);
@@ -3695,6 +3748,13 @@
 			linear-gradient(var(--dd-line), var(--dd-line)) 0 80px / min(40%, 150px) 28px no-repeat;
 		border-radius: 4px;
 		opacity: 0.7;
+	}
+	/* Under a field's line that stays while the next mark is on its way: the name and the value alone. */
+	.dd-drill-pending[data-named] {
+		block-size: 104px;
+		background:
+			linear-gradient(var(--dd-line), var(--dd-line)) 0 10px / min(62%, 260px) 22px no-repeat,
+			linear-gradient(var(--dd-line), var(--dd-line)) 0 60px / min(40%, 150px) 28px no-repeat;
 	}
 	/*
 	 * The value, large, with what it counts; its share at the line's end; under them the share

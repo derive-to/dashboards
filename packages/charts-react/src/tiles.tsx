@@ -1,4 +1,10 @@
-import { ENGLISH, type HoverItem, type HoverStop, type Words } from "@derive-to/dashboards-charts";
+import {
+	ENGLISH,
+	type HoverItem,
+	type HoverStop,
+	type Scene,
+	type Words,
+} from "@derive-to/dashboards-charts";
 import { sharedDisplay } from "@derive-to/dashboards-core";
 import type { Messages, TileRendererProps } from "@derive-to/dashboards-react";
 import { useMemo } from "react";
@@ -60,6 +66,14 @@ export function selectOf(
 		held: (stop: HoverStop, item: HoverItem) => {
 			const at = rowOf(plan, stop, item);
 			return at !== undefined && drill.isOpen?.(at.row, at.series.column.id) === true;
+		},
+		// The marks in the order the picture reads them (bars ranked by value, whatever order the
+		// answer came in), so a drill steps to the mark beside its own as the eye would.
+		onScene: (scene: Scene) => {
+			const stops = scene.hover?.stops ?? [];
+			drill.order?.(
+				stops.flatMap((stop) => stop.items.flatMap((item) => opened(stop, item) ?? [])),
+			);
 		},
 	};
 }

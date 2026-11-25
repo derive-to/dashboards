@@ -38,6 +38,8 @@ type Refs = {
 	origin: Held<HTMLDivElement>;
 	detail: Held<HTMLDivElement>;
 	from: Held<HTMLDivElement>;
+	/** Drawn at the width a host asks the details to be (`--dd-drill-panel`), to read it in pixels. */
+	asked: Held<HTMLElement>;
 };
 
 function useRefs(): Refs {
@@ -47,7 +49,8 @@ function useRefs(): Refs {
 	const origin = useRef<HTMLDivElement>(null);
 	const detail = useRef<HTMLDivElement>(null);
 	const from = useRef<HTMLDivElement>(null);
-	return useMemo(() => ({ dialog, sheet, inside, origin, detail, from }), []);
+	const asked = useRef<HTMLElement>(null);
+	return useMemo(() => ({ dialog, sheet, inside, origin, detail, from, asked }), []);
 }
 
 /** The parts a move animates, once they are all on the page. */
@@ -61,6 +64,16 @@ function partsOf(refs: Refs): MoveParts | undefined {
 }
 
 /**
+ * The window as the modal is laid out in it, with the width a host asks the details to be
+ * (`--dd-drill-panel`, any length): read off an element drawn that wide, so a length in any
+ * unit comes back in pixels. Nothing asked is a width of nothing.
+ */
+function roomOf(refs: Refs) {
+	const asked = refs.asked.current?.getBoundingClientRect().width ?? 0;
+	return asked > 0 ? { ...windowSize(), detail: asked } : windowSize();
+}
+
+/**
  * Open the dialog and place the modal: once, where its tile stood when it opened, and again
  * for a window resized. The page's tile is given back when the modal goes.
  */
@@ -71,12 +84,12 @@ function usePlace(refs: Refs, widgetId: string | undefined, tiled: boolean) {
 		if (node === null) return;
 		node.toggleAttribute("data-gutter", window.innerWidth > document.documentElement.clientWidth);
 		node.showModal();
-		const view = windowSize();
+		const view = roomOf(refs);
 		// On a phone the drill is the screen, with no tile beside it to come from.
 		const tile = tiled && !view.phone ? measureTile(widgetId, dashboardOf(node)) : undefined;
 		setPlace({ layout: modalLayout(view, tile), tile });
 		const again = () => {
-			setPlace((was) => was && { ...was, layout: modalLayout(windowSize(), was.tile) });
+			setPlace((was) => was && { ...was, layout: modalLayout(roomOf(refs), was.tile) });
 		};
 		window.addEventListener("resize", again);
 		return () => {
@@ -286,6 +299,7 @@ export function DrillModal(props: DrillModalProps) {
 				style={layout === undefined ? undefined : boxStyle(layout.sheet)}
 			>
 				<div className="dd-drill-from" ref={refs.from} aria-hidden="true" />
+				<i className="dd-drill-asked" ref={refs.asked} aria-hidden="true" />
 				<div
 					className="dd-drill-inside"
 					ref={refs.inside}

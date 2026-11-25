@@ -1,4 +1,4 @@
-import type { DrillOrigin, DrillState } from "@derive-to/dashboards-core";
+import type { DrillCrumb, DrillOrigin, DrillState } from "@derive-to/dashboards-core";
 import {
 	createContext,
 	type ReactNode,
@@ -18,9 +18,12 @@ import { DrillModal } from "./DrillModal";
 import { type DrillHost, DrillHostContext, OpenedMarkContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
-import { DrillLink } from "./modal-context";
-import { followed, markOf, type Opened, withOpened } from "./opened-mark";
+import { DrillLink, DrillNamed, DrillSiblings, type Siblings } from "./modal-context";
+import { rowNamed } from "./named-mark";
+import { followed, markOf, type Opened, type TileMark, withOpened } from "./opened-mark";
 import type { OpenedMark } from "./props";
+import { besideOf } from "./siblings";
+import { drillFrom } from "./state";
 
 /** A drill about to open: the host may take it (`preventDefault`) and open it its own way. */
 export type DrillEvent = { state: DrillState; preventDefault: () => void };
@@ -56,10 +59,13 @@ function useDrillHost(
 	dashboardId: string,
 	board: Board,
 	props: DashboardDrillProps,
-	onOpened: (state: DrillState, from: OpenedMark | undefined) => void,
+	told: {
+		onOpened: (state: DrillState, from: OpenedMark | undefined) => void;
+		onOrder: (widgetId: string, marks: readonly OpenedMark[]) => void;
+	},
 ): DrillHost | null {
-	const latest = useRef({ board, props, onOpened });
-	latest.current = { board, props, onOpened };
+	const latest = useRef({ board, props, ...told });
+	latest.current = { board, props, ...told };
 	const source = board.shown?.source;
 	const picks = board.view.picks;
 	return useMemo(() => {
@@ -85,6 +91,14 @@ function useDrillHost(
 				if (prevented) return;
 				latest.current.board.panels.close();
 				latest.current.board.view.setDrill(state, "push");
+			},
+			// The mark beside the drill's own takes its place: Back leaves the drill, as it did.
+			onStep: (state: DrillState, from: OpenedMark) => {
+				latest.current.onOpened(state, from);
+				latest.current.board.view.setDrill(state, "replace");
+			},
+			onOrder: (widgetId: string, marks: readonly OpenedMark[]) => {
+				latest.current.onOrder(widgetId, marks);
 			},
 		};
 	}, [dashboardId, picks, source, props.drill]);
@@ -177,10 +191,91 @@ export function DrillSide({
 	);
 }
 
+/** A drill's first step as its answer names it, kept by the step's own writing. */
+type Named = { first: string; crumb: DrillCrumb };
+
+const widgetOf = (drill: DrillState | undefined) =>
+	drill?.origin.kind === "dashboard" ? drill.origin.widgetId : undefined;
+
 /**
- * The dashboard's drill host, and the mark the drill shown was opened from. A click's mark is
- * kept with the drill it opened and followed as the panel moves that drill (`opened-mark.ts`):
- * a drill reached another way, Back to another row's or a link, is of no mark here.
+ * The mark of a drill no click here opened (a link, Back to another row's): the one row of its
+ * tile that its first step names, of the line the drill is of. None while the step is not yet
+ * named, or where it names no one row.
+ */
+function namedMark(board: Board, named: Named | undefined): TileMark | undefined {
+	const { drill } = board.view;
+	const widgetId = widgetOf(drill);
+	if (drill === undefined || widgetId === undefined || named === undefined) return;
+	if (named.first !== drill.path[0]) return;
+	const result = board.tiles.results.get(widgetId);
+	if (result === undefined || "error" in result) return;
+	const row = rowNamed(result, named.crumb);
+	return row === undefined ? undefined : { widgetId, mark: { row, entry: drill.entry } };
+}
+
+/** Whether two things read the same when written out: what a state holds is plain data. */
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** What the panel's answers say of the drill's first step, kept until another step is named. */
+function useNamed() {
+	const [named, setNamed] = useState<Named>();
+	const onNamed = useCallback((state: DrillState, crumb: DrillCrumb | undefined) => {
+		const [first] = state.path;
+		if (first === undefined || crumb === undefined) return;
+		setNamed((was) => (same(was, { first, crumb }) ? was : { first, crumb }));
+	}, []);
+	return { named, onNamed };
+}
+
+/** The order each tile's renderer says it reads its marks in. */
+function useOrders() {
+	const [orders, setOrders] = useState<ReadonlyMap<string, readonly OpenedMark[]>>(new Map());
+	const onOrder = useCallback((widgetId: string, marks: readonly OpenedMark[]) => {
+		setOrders((was) => (same(was.get(widgetId), marks) ? was : new Map(was).set(widgetId, marks)));
+	}, []);
+	return { orders, onOrder };
+}
+
+/**
+ * The marks beside the drill's own, and the way to the next: only for a drill that is of a
+ * mark and still at its first step, where the step shown is that mark. Deeper, the step shown
+ * is a part of it, and the tile's other marks are not beside that.
+ */
+function siblingsOf(
+	board: Board,
+	host: DrillHost | null,
+	at: { mark: TileMark | undefined; order: readonly OpenedMark[] | undefined },
+): Siblings | undefined {
+	const { drill } = board.view;
+	const result = at.mark === undefined ? undefined : board.tiles.results.get(at.mark.widgetId);
+	if (drill?.path.length !== 1 || at.mark === undefined || host === null) return;
+	if (result === undefined || "error" in result) return;
+	const { widgetId, mark } = at.mark;
+	const beside = besideOf({ answer: result, mark, order: at.order });
+	if (beside === undefined) return;
+	return {
+		at: beside.at,
+		count: beside.list.length,
+		step: (by) => {
+			const next = beside.list[beside.at + by];
+			if (next === undefined) return;
+			const entry = next.entry ?? mark.entry;
+			// The same view of the next mark: a reader comparing bars by one field stays on it.
+			const state = drillFrom(host.origin(widgetId), result.drill, {
+				row: next.row,
+				view: drill.view,
+				...(entry === undefined ? {} : { entry }),
+			});
+			if (state !== undefined) host.onStep?.(state, { row: next.row, entry });
+		},
+	};
+}
+
+/**
+ * The dashboard's drill host, and the mark the drill shown is of. A click's mark is kept with
+ * the drill it opened and followed as the panel moves that drill (`opened-mark.ts`). A drill
+ * reached another way, Back to another row's or a link, is of the row its first step names
+ * (`named-mark.ts`). With the mark, the marks beside it in its tile's own order.
  */
 function useOpened(id: string, board: Board, drill: DashboardDrillProps) {
 	const [kept, setKept] = useState<readonly Opened[]>([]);
@@ -190,8 +285,21 @@ function useOpened(id: string, board: Board, drill: DashboardDrillProps) {
 	const follow = useCallback((from: DrillState, to: DrillState) => {
 		setKept((was) => followed(was, from, to));
 	}, []);
-	const host = useDrillHost(id, board, drill, onOpened);
-	return { host, follow, mark: markOf(kept, board.view.drill) };
+	const { named, onNamed } = useNamed();
+	const { orders, onOrder } = useOrders();
+	const host = useDrillHost(id, board, drill, { onOpened, onOrder });
+	const clicked = markOf(kept, board.view.drill);
+	const found = useMemo(
+		() => (clicked === undefined ? namedMark(board, named) : undefined),
+		[clicked, board, named],
+	);
+	const mark = clicked ?? found;
+	const order = mark === undefined ? undefined : orders.get(mark.widgetId);
+	const siblings = useMemo(
+		() => siblingsOf(board, host, { mark, order }),
+		[board, host, mark, order],
+	);
+	return { host, follow, onNamed, mark, siblings };
 }
 
 /**
@@ -207,7 +315,7 @@ export function DrillScope(props: {
 	children: ReactNode;
 }) {
 	const { board } = props;
-	const { host, mark, follow } = useOpened(props.id, board, props.drill);
+	const { host, mark, follow, onNamed, siblings } = useOpened(props.id, board, props.drill);
 	const panel = board.panels.panel;
 	const drilling = board.view.drill !== undefined;
 	return (
@@ -215,15 +323,19 @@ export function DrillScope(props: {
 		<DrillHostContext.Provider value={board.edit.draft === undefined ? host : null}>
 			<OpenedMarkContext.Provider value={mark}>
 				<FollowContext.Provider value={follow}>
-					<div
-						className="dd-dashboard"
-						data-editing={board.edit.draft !== undefined}
-						data-tiles={props.tiles}
-						data-panel={panel !== undefined}
-						data-drill={panel === undefined && drilling}
-					>
-						{props.children}
-					</div>
+					<DrillNamed.Provider value={onNamed}>
+						<DrillSiblings.Provider value={siblings}>
+							<div
+								className="dd-dashboard"
+								data-editing={board.edit.draft !== undefined}
+								data-tiles={props.tiles}
+								data-panel={panel !== undefined}
+								data-drill={panel === undefined && drilling}
+							>
+								{props.children}
+							</div>
+						</DrillSiblings.Provider>
+					</DrillNamed.Provider>
 				</FollowContext.Provider>
 			</OpenedMarkContext.Provider>
 		</DrillHostContext.Provider>

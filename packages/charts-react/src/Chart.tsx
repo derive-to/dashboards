@@ -6,7 +6,7 @@ import type {
 	TextMeasurer,
 	Words,
 } from "@derive-to/dashboards-charts";
-import { type ReactNode, useId, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { boxOf, stageOf } from "./box";
 import { useChartEvents } from "./events";
 import { type Held, HeldMarks, LitLayer } from "./Overlay";
@@ -113,6 +113,11 @@ export type ChartProps = {
 	/** The stop lit, or undefined when none is: for a caller that links charts. */
 	onHover?: (stop: HoverStop | undefined) => void;
 	/**
+	 * The scene drawn, each time one is drawn anew (a new size, new data): for a caller that
+	 * reads what the picture holds, such as the order its stops run in. Pass a stable function.
+	 */
+	onScene?: (scene: Scene) => void;
+	/**
 	 * A value held: the marks of the other stops fade back, so its own are the ones at full
 	 * strength (where stops are bands: bars, columns, cells), and its stop stays lit as a pointer
 	 * over it lights it, with no tooltip, while no other stop is lit. Where one stop has several
@@ -172,9 +177,17 @@ function useHeld(scene: Scene | undefined, held: ChartProps["held"]) {
 	);
 }
 
+/** Tells a caller the scene drawn, once it is on the page. */
+function useSceneTold(scene: Scene | undefined, onScene: ChartProps["onScene"]) {
+	useEffect(() => {
+		if (scene !== undefined) onScene?.(scene);
+	}, [scene, onScene]);
+}
+
 export function Chart(props: ChartProps) {
 	const stage = useRef<HTMLDivElement>(null);
 	const { scene, said, asked } = useScenes(props, stage);
+	useSceneTold(scene, props.onScene);
 	const { lit, stop, handlers } = useChartEvents(scene, props, stage);
 	const held = useHeld(scene, props.held);
 	const open = offers(props, lit, stop);

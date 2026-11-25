@@ -60,6 +60,15 @@ export type TileDrill = {
 	 * while what is behind it is read. A link opened from elsewhere started from no mark here.
 	 */
 	isOpen?: (row: number | readonly ResultCell[], entry?: string) => boolean;
+	/**
+	 * Says the order the tile reads its marks in, where that is not the answer's own (bars
+	 * ranked by value): each mark by its row and its line, first to last. The dashboard's drill
+	 * steps from a mark to the one beside it in this order. A renderer that draws rows in the
+	 * answer's order need not call it.
+	 */
+	order?: (
+		marks: readonly { row: number | readonly ResultCell[]; entry?: string | undefined }[],
+	) => void;
 	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
 	openAll: (entry?: string, view?: DrillView) => void;
 };
@@ -176,6 +185,8 @@ export function tileDrill(a: {
 	onDrill: (state: DrillState, from?: OpenedMark) => void;
 	/** The mark the drill now open started from, when it was one of this tile's. */
 	opened?: OpenedMark | undefined;
+	/** The order the tile's renderer reads its marks in, when it says. */
+	onOrder?: ((marks: readonly OpenedMark[]) => void) | undefined;
 }): TileDrill | undefined {
 	const { answer } = a;
 	if (answer.drill === undefined) return undefined;
@@ -204,6 +215,9 @@ export function tileDrill(a: {
 			opened !== undefined &&
 			samePlace(opened.row, at(answer, row)) &&
 			(opened.entry === undefined || entry === undefined || opened.entry === entry),
+		order: (marks) => {
+			a.onOrder?.(marks.map((mark) => ({ row: at(answer, mark.row), entry: mark.entry })));
+		},
 		compareGroups: (row, view) => {
 			const state = drillFrom(a.origin, answer.drill, { row: comparisonRow(answer, row), view });
 			return state === undefined
@@ -244,7 +258,7 @@ type Row = number | readonly ResultCell[];
 const ITEMS: DrillView = { by: "items" };
 
 /** Whether two places are one: the same row of the same rows. */
-const samePlace = (a: RowPlace, b: RowPlace) => JSON.stringify(a) === JSON.stringify(b);
+export const samePlace = (a: RowPlace, b: RowPlace) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A mark's props: a button by role, named, that opens on a click, Enter or Space. */
 const markProps = (label: string, open: () => void): DrillMarkProps => ({
