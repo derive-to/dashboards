@@ -36,6 +36,12 @@ export type GridOptions = Header & {
 	range?: readonly [number, number];
 	/** The palette place of the grid's one colour. */
 	slot?: number;
+	/**
+	 * `false` leaves out the outline of the best cell and its key in the legend: for a picture
+	 * that marks another cell as its own (the one a reader opened), which should be the only
+	 * cell with a strong mark.
+	 */
+	best?: boolean;
 };
 
 /** The keys gridChart takes: any other is refused, with the one it most likely meant. */
@@ -50,6 +56,7 @@ const KEYS = keysOf<GridOptions>({
 	columnTitle: true,
 	range: true,
 	slot: true,
+	best: true,
 });
 
 /** A heatmap of one measure by two fields. */

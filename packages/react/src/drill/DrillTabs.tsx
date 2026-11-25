@@ -1,4 +1,4 @@
-import type { DrillView } from "@derive-to/dashboards-core";
+import type { DrillSummary, DrillView } from "@derive-to/dashboards-core";
 import type { KeyboardEvent } from "react";
 import { useDashboards } from "../context";
 import { countText, headOf } from "./counts";
@@ -7,13 +7,24 @@ import type { DrillController } from "./useDrill";
 const VIEWS = ["breakdown", "trend", "items", "explanation"] as const;
 
 /**
+ * What the rows behind a step are called. A count with a condition of its own ("Times picked")
+ * counts some of the source's rows, and the source's noun ("times it was offered") names all
+ * of them: beside the count it would say every offer was a pick. Those rows are named by the
+ * line's own label, as the header names them. Any other step's are the source's noun.
+ */
+function rowsName(summary: DrillSummary | undefined, locale: string | undefined) {
+	const own = summary?.conditional === true ? summary.column?.label : undefined;
+	return own ?? headOf(summary?.noun?.other, locale);
+}
+
+/**
  * The rows' tab, named for what the rows are where the source says ("Sessions"), with how many
  * there are behind this step: a reader knows what the tab lists before opening it.
  */
 function RowsTab({ d }: { d: DrillController }) {
 	const format = useDashboards();
 	const count = d.summary?.itemCount;
-	const name = headOf(d.summary?.noun?.other, format.locale) ?? format.messages.drillViews.items;
+	const name = rowsName(d.summary, format.locale) ?? format.messages.drillViews.items;
 	return (
 		<>
 			{name}

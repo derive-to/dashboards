@@ -1,0 +1,74 @@
+import { type Scene, tableMeasure } from "@derive-to/dashboards-charts";
+import type { ResultColumn } from "@derive-to/dashboards-core";
+import { describe, expect, it } from "vitest";
+import { answer, planOf, tileProps } from "./answer-parts";
+
+// A heatmap tile of two fields that are numbers: acceptance by an offer's length and its
+// discount. From a pass over a customer's dashboards, where discounts of 10 to 20 percent were
+// offered only at twelve months: the answer, ordered by both fields, first met them in its
+// last rows, and the columns read 25, 30, 10.
+
+const LENGTH: ResultColumn = { id: "d1", role: "dimension", label: "Length, months", type: "int" };
+const DISCOUNT: ResultColumn = { id: "d2", role: "dimension", label: "Discount, %", type: "int" };
+const PLAN: ResultColumn = { id: "d2", role: "dimension", label: "Plan", type: "string" };
+const RATE: ResultColumn = { id: "m1", role: "measure", label: "Accepted", type: "int" };
+
+/** Lengths 1 and 12 by discount, in the order a query sorted by both gives them. */
+const ROWS = [
+	[1, 25, 4],
+	[1, 30, 9],
+	[12, 10, 2],
+	[12, 25, 30],
+	[12, 30, 7],
+];
+const room = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
+
+/** The scene of a heatmap tile over an answer, with or without one of its values held. */
+function drawn(columns: ResultColumn[], rows: (string | number)[][], held = false): Scene {
+	const plan = planOf(tileProps(answer(columns, rows), "heatmap"), "heatmap");
+	expect(plan).toBeDefined();
+	return (plan ?? neverPlan()).draw(room, { held });
+}
+function neverPlan(): never {
+	throw new Error("No plan for a heatmap.");
+}
+
+/** The words a scene writes, in the order it draws them. */
+const wordsOf = (scene: Scene) =>
+	scene.nodes.flatMap((node) => (node.kind === "text" ? [node.text] : []));
+/** The words over the two fields, which are written among the columns' names. */
+const TITLES = new Set([LENGTH.label, DISCOUNT.label, PLAN.label]);
+/** The names over a grid's columns, left to right. */
+const columnsOf = (scene: Scene) =>
+	scene.nodes
+		.flatMap((node) => (node.kind === "text" && node.part === "column" ? [node] : []))
+		.filter((node) => !TITLES.has(node.text))
+		.toSorted((a, b) => a.x - b.x)
+		.map((node) => node.text);
+const outlines = (scene: Scene) =>
+	scene.nodes.filter((node) => node.kind === "path" && node.part === "best").length;
+
+describe("a heatmap tile's columns", () => {
+	it("are in their numbers' order, whatever order the answer first met them in", () => {
+		const scene = drawn([LENGTH, DISCOUNT, RATE], ROWS);
+		expect(columnsOf(scene)).toEqual(["10", "25", "30"]);
+	});
+
+	it("keep the answer's order where the field is names, which have no order of their own", () => {
+		const rows = [
+			[1, "Plus", 4],
+			[1, "Core", 9],
+			[12, "Annual", 2],
+		];
+		const scene = drawn([LENGTH, PLAN, RATE], rows);
+		expect(columnsOf(scene)).toEqual(["Plus", "Core", "Annual"]);
+	});
+});
+
+describe("a heatmap tile with one of its cells held", () => {
+	it("leaves out the outline of its best cell: the cell a reader opened is the one marked", () => {
+		expect(outlines(drawn([LENGTH, DISCOUNT, RATE], ROWS))).toBe(1);
+		expect(outlines(drawn([LENGTH, DISCOUNT, RATE], ROWS, true))).toBe(0);
+		expect(wordsOf(drawn([LENGTH, DISCOUNT, RATE], ROWS, true))).not.toContain("Highest");
+	});
+});

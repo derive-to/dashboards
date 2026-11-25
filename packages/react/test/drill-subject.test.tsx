@@ -166,6 +166,21 @@ describe("what a drill is of", () => {
 		expect(await screen.findByRole("tab", { name: "Tasks 10" })).toBeTruthy();
 	});
 
+	it("names the tab by the line's own label where it counts only some of the source's rows", async () => {
+		// 1,431 offers of a reason that were picked: the source's rows are every offer, so its
+		// noun beside this count would say the reason was offered 1,431 times.
+		const picked = summary({
+			value: int(1431),
+			itemCount: int(1431),
+			conditional: true,
+			column: { id: "m2", role: "measure", label: "Times picked", type: "int" },
+			noun: { one: "time it was offered", other: "times it was offered" },
+		});
+		show({ summary: picked, path: [OPEN], view: byTeam() });
+		expect(await screen.findByRole("tab", { name: "Times picked 1,431" })).toBeTruthy();
+		expect(screen.queryByRole("tab", { name: /offered/u })).toBeNull();
+	});
+
 	it("keeps the plain name for rows the source gives no name", async () => {
 		const { noun: _noun, ...unnamed } = summary();
 		show({ summary: unnamed, path: [OPEN], view: byTeam() });

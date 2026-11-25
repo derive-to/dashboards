@@ -28,6 +28,13 @@ function bucketFields(hours: object): string[] {
 	return Object.keys(made).filter((n) => n.startsWith("dd_bucket_"));
 }
 
+/** The model with one more measure on its tasks: the test's own copy, so the model every test reads stays as it is. */
+function withTaskMeasure(to: typeof model, measures: Record<string, unknown>): typeof model {
+	const copy = structuredClone(to);
+	Object.assign(copy.sources.task.measures, measures);
+	return copy;
+}
+
 describe("which fields a drill offers", () => {
 	it("puts the preferred first, then fields with a small set of values; never free text, time, hidden, sensitive or drill: false", () => {
 		const readable = () => true;
@@ -113,6 +120,21 @@ describe("a drill's line and its items", () => {
 			semantics: "expression",
 			items: { ok: false, code: "FORMULA_ITEMS" },
 		});
+	});
+
+	it("says a count with a condition of its own counts some of its source's rows", () => {
+		// "Done" counts the tasks that are done: the source's noun, "tasks", names all of them.
+		const done = {
+			kind: "count",
+			merge: "sum",
+			where: { member: "task.status", op: "in", values: ["done"] },
+		};
+		const withDone = withTaskMeasure(model, { done });
+		const query = { ...set, measures: [{ id: "m1" as const, measure: "task.done" }], calc: [] };
+		const line = lineSemantics(drillModel(withDone), query, { steps: [], measure: "m1" });
+		expect(line).toMatchObject({ semantics: "rows", counted: true, conditional: true });
+		// A count of every row has no such condition, and says nothing of one.
+		expect(of("m1")).not.toHaveProperty("conditional");
 	});
 
 	it("shows up to twelve safe fields by default: text first, then the time field, then numbers", () => {

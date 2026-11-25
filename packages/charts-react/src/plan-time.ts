@@ -1,7 +1,7 @@
 import { type Env, pairKey, type Scene, type TimeTable } from "@derive-to/dashboards-charts";
 import type { Drawn, TileRendererProps } from "@derive-to/dashboards-react";
 import { type From, timeTableOf } from "./from-answer";
-import { byKey, type Kind, leftOut, noValue, type Plan } from "./plan-parts";
+import { byKey, type Kind, leftOut, nothingOverTime, type Plan } from "./plan-parts";
 
 // A chart over time: lines, columns, a stacked area or a small chart per series, each of the
 // series read on the first unit's axis: a second unit would be read on the wrong scale. What
@@ -53,6 +53,6 @@ export function overTime(
 		seriesOf: (item) => series.find((s) => s.key === item.key),
 		notDrawn: leftOut(right, { drawn, props, more: timed.unplaced }),
 		points: timed.data.x.buckets.length,
-		empty: timed.data.series.every((s) => s.values.every((value) => noValue(value))),
+		empty: timed.data.series.every((s) => nothingOverTime(s)),
 	};
 }

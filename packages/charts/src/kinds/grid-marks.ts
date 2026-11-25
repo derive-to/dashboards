@@ -3,7 +3,7 @@ import type { Env, Measure } from "../data/types";
 import { pathRound } from "../scene/markup";
 import type { Box, Paint, SceneNode } from "../scene/types";
 import { fitOrNone, fitted, wholeOf } from "../text/measure";
-import { INK, LINE, MARK, MUTED, SPACE, SURFACE, TEXT } from "../theme";
+import { INK, LINE, MARK, RULE, SPACE, SURFACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
 import type { GridData } from "./grid-data";
 import { type Cell, type GridLayout, SIZE_ROOM } from "./grid-layout";
@@ -176,7 +176,9 @@ export function sides(options: GridOptions, at: GridAt): SceneNode[] {
 /**
  * The cells with no value: each an outline in the hairline's colour on the bare surface. The
  * palest shade is close to the surface, so an empty cell is drawn as empty, and never left to
- * be told from a low value by its shade alone.
+ * be told from a low value by its shade alone. The hairline's colour, not the words': a grid
+ * with a column of empty cells drew thirty dark boxes, each as strong as the outline of the
+ * best cell, and the one mark that says "look here" was lost among them.
  */
 export const emptyNodes = (layout: GridLayout): SceneNode[] =>
 	layout.empty.map(({ key, box }) => ({
@@ -189,7 +191,7 @@ export const emptyNodes = (layout: GridLayout): SceneNode[] =>
 		height: Math.max(0, box.height - MARK.hair),
 		radius: layout.radius,
 		fill: SURFACE,
-		stroke: MUTED,
+		stroke: RULE,
 		strokeWidth: MARK.hair,
 	}));
 
@@ -280,11 +282,12 @@ export function roundedPath(box: Box, radius: number): string {
  * cell's own edge so it never runs past the picture: the cell a reader looks for is found
  * without reading every number. It is no mark of the cell's own, so it has no key: a pointer
  * finds the cell, not its outline. Nothing when no one cell is best, or it is not among the
- * rows drawn.
+ * rows drawn, or the legend has no room to say what the outline means: an outline nothing
+ * explains reads as a selection, or as one more empty cell.
  */
 export function bestNodes(at: GridAt): SceneNode[] {
-	const { best, radius } = at.layout;
-	if (best === undefined) return [];
+	const { best, radius, legend } = at.layout;
+	if (best === undefined || legend?.best === undefined) return [];
 	const { box } = best;
 	const inset = OUTLINE / 2;
 	const within = {

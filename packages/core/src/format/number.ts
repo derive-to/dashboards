@@ -115,6 +115,28 @@ function durationText(
 }
 
 /**
+ * Whether a number is a change too small for its places: not nothing, yet less than they hold.
+ */
+const slight = (size: number, places: number, shape: NumberShape) =>
+	shape.signed === true && size !== 0 && !holds(size, places);
+
+/**
+ * A change too small for its column's places, written as those places hold it: nothing, with
+ * the way it went ("−0.00", "+$0.00"). Any other number that small is written by its first
+ * figures, so nothing that is not zero reads as zero. A change is read down its column,
+ * against the changes beside it: among +0.47, +0.40 and −0.55, one of −0.0036 written by its
+ * first figures is the longest number there, and reads as the largest. What it says is that
+ * the value barely moved, and which way; its sign keeps it from reading as no change at all.
+ */
+const slightDigits = (places: number): Intl.NumberFormatOptions => ({
+	minimumFractionDigits: places,
+	maximumFractionDigits: places,
+	// The places are what is said: an amount's are kept though it comes to a whole one.
+	trailingZeroDisplay: "auto",
+	signDisplay: "always",
+});
+
+/**
  * Digits too many for Intl to write, as they are, with the sign any number has: a true minus
  * below nothing, and a plus on a change that rose (`signOf`'s rule, kept where Intl cannot apply
  * it).
@@ -143,7 +165,9 @@ function exactText(text: string, formats: Formats, shape: NumberShape): string {
 			: fine(size);
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl formats exactly
 	const digits = text as `${number}`;
-	const style = { ...fraction, ...moneyOf(currency), ...signOf(shape) };
+	const style = slight(size, most, shape)
+		? { ...moneyOf(currency), ...slightDigits(most) }
+		: { ...fraction, ...moneyOf(currency), ...signOf(shape) };
 	const written = writeStyled(formats, style, digits);
 	// An amount past what Intl holds is written as infinite: its own digits are the truth.
 	return written.includes("∞") ? ownDigits(text, shape) : written;
@@ -158,7 +182,10 @@ export function textOf(value: NumberValue, shape: NumberShape, formats: Formats)
 	if (shape.format === "duration") return durationText(formats, count, { shape, tick: false });
 	if (typeof value !== "number") return exactText(value.v, formats, shape);
 	const currency = currencyOf(shape.unit);
-	const digits = digitsFor(value, placesIn(formats, currency));
+	const places = placesIn(formats, currency);
+	if (slight(Math.abs(value), places, shape))
+		return writeStyled(formats, { ...moneyOf(currency), ...slightDigits(places) }, value);
+	const digits = digitsFor(value, places);
 	return writeStyled(formats, { ...digits, ...moneyOf(currency), ...signOf(shape) }, value);
 }
 

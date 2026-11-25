@@ -3617,10 +3617,24 @@
 		white-space: nowrap;
 	}
 	.dd-drill-glance-said strong {
+		flex: none;
 		margin-inline-start: 2px;
 		color: var(--dd-ink);
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
+	}
+	/* The period named and its value: a long name (an hour of a day, in full) gives way, and
+	   the value is always whole. It ran out of the panel's edge. */
+	.dd-drill-glance-said > :first-child {
+		flex: none;
+	}
+	.dd-drill-glance-at {
+		display: flex;
+		min-inline-size: 0;
+	}
+	.dd-drill-glance-at > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	/*
 	 * A column a period, each drawn in its own place in the lane: how tall and from where are

@@ -34,6 +34,22 @@ describe("a number as text", () => {
 		expect(en.text(2.32)).toBe("2.32");
 	});
 
+	it("writes a change too small for its places as those places hold it, with the way it went", () => {
+		// A column of changes in points read +0.47, +0.40, −0.55, then −0.0036: by its first
+		// figures the smallest change was the longest number in its column.
+		const change = { signed: true as const };
+		expect(en.text(-0.0036, change)).toBe("−0.00");
+		expect(en.text(0.004, change)).toBe("+0.00");
+		expect(en.text({ v: "-0.0036" }, change)).toBe("−0.00");
+		expect(en.text({ v: "0.001" }, { ...change, unit: "USD" })).toBe("+$0.00");
+		expect(en.text(0.004, { ...change, unit: "USD" })).toBe("+$0.00");
+		// A change its places hold is written as it was, and no change at all has no sign.
+		expect(en.text(-0.05, change)).toBe("−0.05");
+		expect(en.text(0, change)).toBe("0");
+		// What is no change keeps its first figures: nothing that is not zero reads as zero.
+		expect(en.text(-0.0036)).toBe("−0.0036");
+	});
+
 	it("keeps the sign of a change too large for the number writer, whose own digits are written", () => {
 		// A numeric of 401 digits is a valid amount. Past what Intl holds its digits are the truth,
 		// and they were written bare: a rise with no plus, a fall with a hyphen for its minus.

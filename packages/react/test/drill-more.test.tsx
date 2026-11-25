@@ -35,6 +35,21 @@ function answer(body: DrillBody): DrillAnswer {
 						can: ON,
 						state: { ...body.state, entry: "m2", view: { by: "breakdown" } },
 					},
+					{
+						entry: "m3",
+						scope: "total",
+						label: "Win rate",
+						value: 0.327,
+						column: {
+							id: "m3",
+							role: "measure",
+							label: "Win rate",
+							type: "float",
+							format: "percent",
+							fraction: true,
+						},
+						can: { ok: false, code: "RATIO_NOT_ROWS", reason: "Not rows." },
+					},
 				],
 			},
 		};
@@ -159,6 +174,16 @@ describe("the panel's controls", () => {
 		await expect.poll(() => asked.at(-1)?.state.view).toEqual({ by: "items", numerator: true });
 		// The list is now the numerator's rows, so its count is theirs.
 		expect(await screen.findByText(/Showing 1 of 1 ·/u)).toBeTruthy();
+	});
+
+	it("writes each part of a formula as its own column writes it: a rate as a percent", async () => {
+		show({ by: "explanation" }, "c1");
+		await screen.findByRole("button", { name: /Won/u });
+		const values = [...document.querySelectorAll(".dd-drill-operands strong")].map(
+			(value) => value.textContent,
+		);
+		// A count as it is, and a rate as the header writes one in full: not the fraction it is stored as.
+		expect(values).toEqual(["3", "32.7%"]);
 	});
 
 	it("opens each part of a formula as its own drill", async () => {
