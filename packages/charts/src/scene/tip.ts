@@ -4,11 +4,12 @@ import type { Box, Hover, HoverStop } from "./types";
 // Where a lit stop's tooltip goes. A tooltip is about what its stop lights (a bar, a cell, a dot,
 // a ribbon), so it is placed beside that, a margin clear of it, on whichever side the chart's box
 // has room and is nearest: to its right or left, over it or under it; where none of the four is
-// clear (a cell that is most of the box), the one of them that covers least of it. A ranked bar's tooltip
-// follows the pointer along its row, past the reach of every row it lies over, else over or under
-// its row. Plain functions over the scene's data and the tooltip's measured size: the overlay
-// that draws a tooltip places it by them, and the gallery page carries `tipPlace` and what it
-// calls as source, every one a function declaration that names no import.
+// clear, the nearest clear place anywhere in the box, else the place that covers least of it (a
+// cell that is most of the box). A ranked bar's tooltip follows the pointer along its row, past
+// the reach of every row it lies over, else over or under its row. Plain functions over the
+// scene's data and the tooltip's measured size: the overlay that draws a tooltip places it by
+// them, and the gallery page carries `tipPlace` and what it calls as source, every one a
+// function declaration that names no import.
 
 /** A shape a tooltip keeps clear of: the points round its edge, in order. */
 export type Ink = readonly (readonly [number, number])[];
@@ -192,14 +193,12 @@ function farFrom(place: Place, tip: Extent, x: number, y: number) {
 }
 
 /**
- * A tooltip on one side of the anchor's ink, kept inside the box: where it is, how much of the
- * ink it covers with `CLEAR` round it (none for a sliver of no width, a shape's edge met
- * exactly, which rounding leaves), and how far it is from the anchor.
+ * A tooltip at a place: how much of the anchor's ink it covers with `CLEAR` round it (none for
+ * a sliver of no width, a shape's edge met exactly, which rounding leaves), and how far it is
+ * from the anchor.
  */
-function tryOf(side: number, anchor: Anchor, tip: Extent, box: Extent) {
-	const wanted = sideOf(side, anchor, tip, box);
-	const left = within(wanted.left, 0, box.width - tip.width);
-	const top = within(wanted.top, 0, box.height - tip.height);
+function judged(place: Place, anchor: Anchor, tip: Extent) {
+	const { left, top } = place;
 	const edges = {
 		left: left - CLEAR,
 		right: left + tip.width + CLEAR,
@@ -211,13 +210,61 @@ function tryOf(side: number, anchor: Anchor, tip: Extent, box: Extent) {
 		left,
 		top,
 		cover: covered < 1e-6 ? 0 : covered,
-		far: farFrom({ left, top }, tip, anchor.x, anchor.y),
+		far: farFrom(place, tip, anchor.x, anchor.y),
 	};
 }
 
-/** A stop that lights nothing of its own is a point, a pixel across, to keep clear of. */
+/** Of two judged places, the one covering less of the ink, else the nearer; the first on a tie. */
+function better<T extends { cover: number; far: number }>(one: T, other: T): T {
+	return other.cover < one.cover || (other.cover === one.cover && other.far < one.far)
+		? other
+		: one;
+}
+
+/** A tooltip on one side of the anchor's ink (`sideOf`), kept inside the box, judged. */
+function tryOf(side: number, anchor: Anchor, tip: Extent, box: Extent) {
+	const wanted = sideOf(side, anchor, tip, box);
+	const left = within(wanted.left, 0, box.width - tip.width);
+	const top = within(wanted.top, 0, box.height - tip.height);
+	return judged({ left, top }, anchor, tip);
+}
+
+/** The places along one way of the box a tooltip may start at: every 8 pixels, and its far end. */
+function stepsTo(end: number) {
+	const steps: number[] = [];
+	for (let at = 0; at < end; at += 8) steps.push(at);
+	steps.push(Math.max(0, end));
+	return steps;
+}
+
+/**
+ * The better of a place found and another: a place no nearer than a clear one found is not
+ * judged at all, so a search that has found a clear place near the anchor stays cheap.
+ */
+function tryAt(found: ReturnType<typeof judged>, place: Place, anchor: Anchor, tip: Extent) {
+	if (found.cover === 0 && farFrom(place, tip, anchor.x, anchor.y) >= found.far) return found;
+	return better(found, judged(place, anchor, tip));
+}
+
+/**
+ * Every place in the box, 8 pixels apart: the nearest the anchor that is clear of its ink, else
+ * the one that covers least of it. Searched only when no side of the ink is clear (a node with
+ * its name beside it, low in a short chart), so a clear place off the four sides is found.
+ */
+function searched(anchor: Anchor, tip: Extent, box: Extent, best: ReturnType<typeof judged>) {
+	let found = best;
+	for (const left of stepsTo(box.width - tip.width))
+		for (const top of stepsTo(box.height - tip.height))
+			found = tryAt(found, { left, top }, anchor, tip);
+	return found;
+}
+
+/**
+ * What a tooltip keeps clear of: what its stop lights, and the anchor itself, a pixel across,
+ * which a stop that lights nothing of its own, or a mark of no height (a column of zero), has
+ * all the same.
+ */
 function inkedOf(anchor: Anchor): Anchor {
-	if (anchor.ink !== undefined && anchor.ink.length > 0) return anchor;
 	const { x, y } = anchor;
 	const dot: Ink = [
 		[x - 0.5, y - 0.5],
@@ -225,23 +272,21 @@ function inkedOf(anchor: Anchor): Anchor {
 		[x + 0.5, y + 0.5],
 		[x - 0.5, y + 0.5],
 	];
-	return { ...anchor, ink: [dot] };
+	return { ...anchor, ink: [...(anchor.ink ?? []), dot] };
 }
 
 /**
  * Beside what the stop lights, inside the box: of the places right of it, left of it, over it
  * and under it, the nearest the anchor that leaves `CLEAR` round the ink (a column's to its side,
- * a wide cell's over it, a ribbon's over or under it where it is); where none does, the one that
- * covers least of the ink. Ties go in that order.
+ * a wide cell's over it, a ribbon's over or under it where it is), ties in that order. Where
+ * none does, the nearest place anywhere in the box that does, else the one that covers least.
  */
 function besideInk(anchor: Anchor, tip: Extent, box: Extent) {
 	const inked = inkedOf(anchor);
 	let best = tryOf(0, inked, tip, box);
-	for (let side = 1; side < 4; side += 1) {
-		const next = tryOf(side, inked, tip, box);
-		if (next.cover < best.cover || (next.cover === best.cover && next.far < best.far)) best = next;
-	}
-	return { left: best.left, top: best.top };
+	for (let side = 1; side < 4; side += 1) best = better(best, tryOf(side, inked, tip, box));
+	const found = best.cover === 0 ? best : searched(inked, tip, box, best);
+	return { left: found.left, top: found.top };
 }
 
 /** The tops a tooltip on a row's line may take: centred on it, hanging from it, standing on it. */
@@ -313,7 +358,12 @@ export const TIP_SOURCE = [
 	reachOf,
 	sideOf,
 	farFrom,
+	judged,
+	better,
 	tryOf,
+	stepsTo,
+	tryAt,
+	searched,
 	inkedOf,
 	besideInk,
 	linesOf,

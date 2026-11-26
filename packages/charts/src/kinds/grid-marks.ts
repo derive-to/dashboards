@@ -165,8 +165,6 @@ export type GridAt = {
 	negative: Paint;
 	mixed: boolean;
 	env: Env;
-	/** The word over the columns' names, which a cell's tooltip says beside its column's name. */
-	columnTitle?: string;
 };
 
 /** Each row's name on its side of the names' column, and its size beside it. */

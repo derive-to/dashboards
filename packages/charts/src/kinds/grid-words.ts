@@ -13,9 +13,7 @@ import { colorOf, type GridAt } from "./grid-marks";
 /**
  * What a pointer finds on a place in the grid: its row and column, as the data names them, and
  * its value; with no value there, its name and nothing else, as a row with no value has a stop
- * in every chart of rows, so a keyboard and a table reach it too. The word over the columns is
- * said beside the title, so a column named only by a number ("3") reads as what it counts
- * ("3 · Months since joining"), with any note of its own after it.
+ * in every chart of rows, so a keyboard and a table reach it too.
  */
 function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 	const row = data.rows[place.row]?.label ?? "";
@@ -27,7 +25,7 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 		cell: [place.row, place.column] as const,
 		...middle,
 		title: `${row} · ${column?.label ?? ""}`,
-		...noteOf([at.columnTitle, column?.note]),
+		...(column?.note === undefined ? {} : { note: column.note }),
 		band: place.box,
 	};
 	// The cell's value is written when the stop is first read: a grid of 100,000 cells writes none to be drawn.
@@ -44,12 +42,6 @@ function stopOf(place: Spot | Cell, data: GridData, at: GridAt): HoverStop {
 					},
 				],
 	);
-}
-
-/** What is said beside a cell's title: the words given, those there are, one after another. */
-function noteOf(said: readonly (string | undefined)[]): { note?: string } {
-	const notes = said.filter((one) => one !== undefined);
-	return notes.length === 0 ? {} : { note: notes.join(", ") };
 }
 
 /** Every place of the rows drawn, a cell or an empty one, in the grid's order: row by row. */

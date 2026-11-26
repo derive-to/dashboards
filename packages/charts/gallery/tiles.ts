@@ -81,7 +81,7 @@ function cohorts() {
 	);
 	return {
 		rows: COHORTS.map((label) => ({ label })),
-		columns: Array.from({ length: AGES }, (_m, i) => ({ label: i === 0 ? "Month 0" : String(i) })),
+		columns: Array.from({ length: AGES }, (_m, i) => ({ label: `Month ${String(i)}` })),
 		values,
 		sizes: COHORTS.map(() => String(Math.round(300 + next() * 260))),
 	};

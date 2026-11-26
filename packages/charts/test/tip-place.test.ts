@@ -5,6 +5,7 @@ import {
 	dumbbellChart,
 	flowChart,
 	gridChart,
+	type HoverStop,
 	histogramChart,
 	measure,
 	partsChart,
@@ -13,7 +14,7 @@ import {
 	treemapChart,
 } from "../src/index";
 import { anchorOf, type Ink, inkOf, tipPlace } from "../src/scene/tip";
-import { env, stopsOf, table, usd } from "./helpers";
+import { env, sized, stopsOf, table, usd } from "./helpers";
 
 // Examples for what the tooltip laws (`tip-place.laws.test.ts`) do not say: where a ranked bar's
 // tooltip is anchored for the keyboard, and that on each kind of chart, drawn at a dashboard
@@ -57,17 +58,24 @@ function holds(shape: Ink, x: number, y: number) {
 	return inside;
 }
 
+/** The size of a tile's tooltip for a stop: a line for its title and one for each value. */
+const tipFor = (stop: HoverStop) => ({ width: 180, height: 30 + 20 * stop.items.length });
+
 /**
- * The stops whose tooltip, a tile's size for what it holds, covers any of what its stop lights:
- * found by trying every other pixel under the tooltip. A ranked bar's is its row, as far as its
- * marks and words reach.
+ * The stops whose tooltip covers any of what its stop lights, or the point it is anchored at (a
+ * column of zero has no area to cover): found by trying every other pixel under the tooltip. A
+ * ranked bar's is its row, as far as its marks and words reach.
  */
-function covering(scene: Scene): string[] {
+function covering(scene: Scene, sizeOf = tipFor): string[] {
 	const { hover } = scene;
 	if (hover === undefined) return ["no stops"];
 	return stopsOf(scene).flatMap((stop) => {
-		const tip = { width: 180, height: 30 + 20 * stop.items.length };
-		const place = tipPlace(anchorOf(hover, stop), tip, scene);
+		const tip = sizeOf(stop);
+		const anchor = anchorOf(hover, stop);
+		const place = tipPlace(anchor, tip, scene);
+		const [right, bottom] = [place.left + tip.width, place.top + tip.height];
+		const { x, y } = anchor;
+		if (x > place.left && x < right && y > place.top && y < bottom) return [stop.title];
 		const { band, end } = stop;
 		const ink: Ink[] =
 			hover.snap === "y" && band !== undefined && end !== undefined
@@ -183,5 +191,20 @@ describe("a tooltip on a chart a tile's size", () => {
 		],
 	])("covers none of what its stop lights, on %s", (_kind, draw) => {
 		expect(covering(draw())).toEqual([]);
+	});
+
+	it("covers no column of zero, nor an empty bin, though they have no area", () => {
+		expect(covering(columnChart(table([[0, 0, 30, 0, 40, 0]]), {}, env))).toEqual([]);
+		expect(covering(histogramChart([1, 1, 2, 9, 9, 9], { measure: seats }, env))).toEqual([]);
+	});
+
+	it("finds a clear place off the four sides of a node with its name beside it, in a short chart", () => {
+		const links = [
+			{ from: "Started", to: "Kept", value: 30 },
+			{ from: "Started", to: "Left", value: 70 },
+			{ from: "Left", to: "Came back", value: 10 },
+		];
+		const scene = flowChart({ links }, { measure: seats }, sized(375, 220));
+		expect(covering(scene, () => ({ width: 223, height: 92 }))).toEqual([]);
 	});
 });
