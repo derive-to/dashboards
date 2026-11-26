@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DrillPicture } from "../src/drill/modal-context";
 import { Dashboard, type DashboardsClient, DashboardsProvider, DrillPanel } from "../src/index";
 import { fakeClient, receipt } from "./fake";
+import { rule } from "./stylesheet";
 
 // The test page lays nothing out and its window has no width: the modal is given a desk's
 // window, which has room for the picture's side beside the details.
@@ -316,5 +317,17 @@ describe("a drill opened on Over time where the picture's side draws it", () => 
 			expect(change).toHaveBeenCalledWith({ ...placed, view: { by: "breakdown" } }, "replace");
 		});
 		side.remove();
+	});
+});
+
+describe("the theme, of the step over time on the picture's side", () => {
+	// Under a tall tile in a short window it was held to its least height, which a title on two
+	// lines or a note under the grains is taller than: the columns' dates were written over the
+	// grains. It grows into the room there is and gives up none of what it draws; the side scrolls.
+	it("is never shorter than what it draws", () => {
+		const over = rule(".dd-drill-over-time");
+		expect(over).toContain("flex: 1 0 auto;");
+		expect(over).toContain("min-block-size: 248px;");
+		expect(rule(".dd-drill-origin")).toContain("overflow: auto;");
 	});
 });

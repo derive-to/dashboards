@@ -245,6 +245,19 @@ export type DrillModalProps = {
 };
 
 /**
+ * How tall the tile's cell is in the modal. Carried, it is the page's box, at the page's
+ * height. Drawn at another width, a tile whose height is its own (a table, a chart of rows:
+ * the stylesheet says `--dd-cell-height: auto` of such a cell) is as tall as what it draws
+ * there, and any other keeps the page's height. A cell is sized without looking at what it
+ * holds, so a chart that fills its box (columns over time, a line) given no height was drawn
+ * at none: its title alone, over the step over time's.
+ */
+function cellHeight(layout: ModalLayout, tile: PageTile) {
+	const page = `${String(tile.height)}px`;
+	return layout.carried ? page : `var(--dd-cell-height, ${page})`;
+}
+
+/**
  * The picture's side, at the modal's left: the tile the drill opened from, in a cell of its
  * own kind and at the size the page's has when it is carried, and under it a place the panel
  * draws the step over time into (`DrillPicture`). A tile that is one number is not drawn
@@ -270,7 +283,7 @@ function Origin(props: {
 				<div
 					className="dd-cell dd-drill-origin-cell"
 					data-kind={origin.kind}
-					style={layout.carried ? { blockSize: `${String(tile.height)}px` } : undefined}
+					style={{ blockSize: cellHeight(layout, tile) }}
 				>
 					{origin.tile}
 				</div>

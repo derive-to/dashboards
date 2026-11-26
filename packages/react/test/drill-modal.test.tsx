@@ -118,7 +118,12 @@ describe("the dashboard's drill, opened from a tile in view", () => {
 		const origin = modal.querySelector<HTMLElement>(".dd-drill-origin");
 		// The details at the most they read well at; the tile has the rest, not its own 400.
 		expect(px(origin?.style.inlineSize)).toBe(SHEET - 2 - 720);
-		expect(origin?.querySelector<HTMLElement>(".dd-drill-origin-cell")?.style.blockSize).toBe("");
+		// Not the page's box, so not held to the page's height outright: a tile whose height is its
+		// own is as tall as what it draws at this width (the stylesheet says so of its cell), and
+		// any other keeps the page's. Given no height at all, a chart that fills its box drew none.
+		expect(origin?.querySelector<HTMLElement>(".dd-drill-origin-cell")?.style.blockSize).toBe(
+			`var(--dd-cell-height, ${String(TILE.height)}px)`,
+		);
 	});
 
 	it("takes the page's tile while it is open and gives it back when it closes", async () => {

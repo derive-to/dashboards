@@ -7,7 +7,7 @@ import { TableTile } from "../src/renderers/index";
 import { ListTile } from "../src/renderers/list";
 import { ROWS_FITTED } from "../src/renderers/table-measure";
 import { doc, fakeClient } from "./fake";
-import { rule } from "./stylesheet";
+import { rule, theme } from "./stylesheet";
 
 afterEach(cleanup);
 
@@ -167,10 +167,43 @@ describe("a dashboard", () => {
 	});
 });
 
+/** Every rule of the theme on a dashboard's cell: its selector on one line, and what it declares. */
+const cellRules = [
+	...theme.matchAll(/\n\t+(\.dd-dashboard[^{}]*\.dd-cell[^{}]*) \{([^{}]*)\}/gu),
+].map(([, selector = "", declares = ""]) => ({
+	selector: selector.replaceAll(/\s+/gu, " "),
+	declares,
+}));
+
 describe("the theme", () => {
 	it("lets a cell whose tile sizes itself be as tall as that", () => {
 		const fitted = rule('.dd-dashboard .dd-cell:has([data-fit="content"])');
 		expect(fitted).toContain("contain: none;");
 		expect(fitted).toContain("min-height: 0;");
+	});
+
+	// A cell is sized without looking at what it holds, so off the grid it has no height but one
+	// it is given. The drill's modal gives a tile it draws at another width the page's height,
+	// unless the cell says its height is its own. A chart over time, which fills its box, was
+	// given none there and drawn at none, its title over the step over time's.
+	it("says a cell's height is its own wherever it sizes the cell by what it holds", () => {
+		const sizedByWhatItHolds = cellRules.filter((r) => r.declares.includes("contain: none;"));
+		expect(sizedByWhatItHolds.map((r) => r.selector)).toEqual(
+			expect.arrayContaining([
+				'.dd-dashboard .dd-cell[data-kind="number"]',
+				'.dd-dashboard .dd-cell:has([data-fit="content"])',
+			]),
+		);
+		expect(sizedByWhatItHolds.length).toBeGreaterThanOrEqual(3);
+		const silent = sizedByWhatItHolds.filter(
+			(r) => !r.declares.includes("--dd-cell-height: auto;"),
+		);
+		expect(silent.map((r) => r.selector)).toEqual([]);
+	});
+
+	it("says it of no cell it sizes without looking inside", () => {
+		const said = cellRules.filter((r) => r.declares.includes("--dd-cell-height"));
+		const wrongly = said.filter((r) => !r.declares.includes("contain: none;"));
+		expect(wrongly.map((r) => r.selector)).toEqual([]);
 	});
 });
