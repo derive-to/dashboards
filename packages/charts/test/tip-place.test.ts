@@ -61,10 +61,34 @@ function holds(shape: Ink, x: number, y: number) {
 /** The size of a tile's tooltip for a stop: a line for its title and one for each value. */
 const tipFor = (stop: HoverStop) => ({ width: 180, height: 30 + 20 * stop.items.length });
 
+/** What a stop's tooltip keeps clear of: a ranked bar's row as far as it reaches, else what lights. */
+function inkAt(hover: NonNullable<Scene["hover"]>, stop: HoverStop): Ink[] {
+	const { band, end } = stop;
+	if (hover.snap !== "y" || band === undefined || end === undefined) return inkOf(stop);
+	const [top, bottom] = [band.y, band.y + band.height];
+	return [
+		[
+			[band.x, top],
+			[end, top],
+			[end, bottom],
+			[band.x, bottom],
+		],
+	];
+}
+
+/** Whether a tooltip's box, from its corner, holds a point or, every other pixel, any of some ink. */
+function covers(place: { left: number; top: number }, tip: Extent, at: Point, ink: readonly Ink[]) {
+	const [right, bottom] = [place.left + tip.width, place.top + tip.height];
+	if (at.x > place.left && at.x < right && at.y > place.top && at.y < bottom) return true;
+	for (let x = place.left + 1; x < right; x += 2)
+		for (let y = place.top + 1; y < bottom; y += 2)
+			if (ink.some((shape) => holds(shape, x, y))) return true;
+	return false;
+}
+
 /**
  * The stops whose tooltip covers any of what its stop lights, or the point it is anchored at (a
- * column of zero has no area to cover): found by trying every other pixel under the tooltip. A
- * ranked bar's is its row, as far as its marks and words reach.
+ * column of zero has no area to cover).
  */
 function covering(scene: Scene, sizeOf = tipFor): string[] {
 	const { hover } = scene;
@@ -73,27 +97,12 @@ function covering(scene: Scene, sizeOf = tipFor): string[] {
 		const tip = sizeOf(stop);
 		const anchor = anchorOf(hover, stop);
 		const place = tipPlace(anchor, tip, scene);
-		const [right, bottom] = [place.left + tip.width, place.top + tip.height];
-		const { x, y } = anchor;
-		if (x > place.left && x < right && y > place.top && y < bottom) return [stop.title];
-		const { band, end } = stop;
-		const ink: Ink[] =
-			hover.snap === "y" && band !== undefined && end !== undefined
-				? [
-						[
-							[band.x, band.y],
-							[end, band.y],
-							[end, band.y + band.height],
-							[band.x, band.y + band.height],
-						],
-					]
-				: inkOf(stop);
-		for (let x = place.left + 1; x < place.left + tip.width; x += 2)
-			for (let y = place.top + 1; y < place.top + tip.height; y += 2)
-				if (ink.some((shape) => holds(shape, x, y))) return [stop.title];
-		return [];
+		return covers(place, tip, anchor, inkAt(hover, stop)) ? [stop.title] : [];
 	});
 }
+
+type Extent = { width: number; height: number };
+type Point = { x: number; y: number };
 
 const seats = measure("Seats", { whole: true });
 const parts = ["Too expensive", "Missing a feature", "Switched", "No longer needed", "Other"].map(
