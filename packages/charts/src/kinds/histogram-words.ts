@@ -13,7 +13,7 @@ import { binKey, colorOf, type HistogramAt } from "./histogram-marks";
 // sentence says what the picture shows. Its opening counts every value it was given; those
 // that could not be drawn are then said to have had no value.
 
-/** A stop for each bin: its range, its count, and its share of all values, keyed as its bar. */
+/** A stop for each bin: its range, its count, and its share of all values, keyed as its bar and bounded by it. */
 export function stopsOf(at: HistogramAt): HoverStop[] {
 	const { layout, env } = at;
 	const { plot, bins } = layout;
@@ -26,6 +26,7 @@ export function stopsOf(at: HistogramAt): HoverStop[] {
 		const { left, right } = runOf(b, layout);
 		const x = (left + right) / 2;
 		const y = layout.y(b.count);
+		const bottom = plot.y + plot.height;
 		const item = {
 			key: "count",
 			label,
@@ -34,6 +35,8 @@ export function stopsOf(at: HistogramAt): HoverStop[] {
 			x,
 			y,
 			aside: at.percent(b.count / Math.max(1, total)),
+			// The bar, from its count down to zero, which a tooltip keeps clear of.
+			bounds: { x: left, y, width: right - left, height: Math.max(0, bottom - y) },
 		};
 		const band = { x: left, y: plot.y, width: right - left, height: plot.height };
 		const from = text(b.from);

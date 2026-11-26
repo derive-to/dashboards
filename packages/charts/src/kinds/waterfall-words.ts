@@ -12,7 +12,10 @@ import { colorOf, type WaterfallAt } from "./waterfall-marks";
 // a row. The summary speaks of every step, drawn or not, and says only what the numbers hold:
 // where the changes do not add up to the totals, it says what they add up to as well.
 
-/** What a pointer finds on a row: the step's value, and the running total after it. */
+/**
+ * What a pointer finds on a row: the step's value, and after a change the running total it
+ * leaves; a total's value is the running total, said once.
+ */
 export function stopOf(
 	row: WaterfallRow,
 	slot: number,
@@ -29,7 +32,9 @@ export function stopOf(
 					color: colorOf(row, at),
 					x: at.x(leg.to),
 					y: frame.middle(slot),
-					aside: wordsOf(at.env).waterfall.runningTotal(measure.text(leg.to)),
+					...(leg.total
+						? {}
+						: { aside: wordsOf(at.env).waterfall.runningTotal(measure.text(leg.to)) }),
 				},
 			]
 		: [];

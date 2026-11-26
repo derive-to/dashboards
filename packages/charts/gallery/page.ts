@@ -23,11 +23,12 @@ import {
 	searchOf,
 	shapeHolds,
 } from "../src/scene/nearest";
+import { anchorOf, CLEAR, GAP as TIP_GAP, TIP_SOURCE, UNDER } from "../src/scene/tip";
 
 // The gallery page: each chart drawn once as SVG text, coloured by CSS variables, so the one
 // picture wears the light and the dark theme. What lights at each hover stop is drawn into the
-// picture too, hidden; a few lines of script show the stop nearest the pointer (by the
-// library's own rule, carried in the page as source) and its tooltip.
+// picture too, hidden; a few lines of script show the stop nearest the pointer and its tooltip,
+// each by the library's own rule (`nearestStop`, `tipPlace`), carried in the page as source.
 // Without script the pictures are all still there. On a phone a card keeps its picture at the
 // width it was drawn for and scrolls across, so its words stay their size.
 
@@ -110,9 +111,11 @@ ${nearestBy.toString()}
 ${heldStop.toString()}
 ${nearestStop.toString()}
 const paint = ${paintCss.toString()};
+const CLEAR = ${String(CLEAR)}, GAP = ${String(TIP_GAP)}, UNDER = ${String(UNDER)};
+${TIP_SOURCE.map((source) => source.toString()).join("\n")}
 const safe = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 for (const figure of document.querySelectorAll("figure[data-hover]")) {
-  const hover = JSON.parse(figure.dataset.hover);
+  const hover = JSON.parse(figure.dataset.hover), anchors = JSON.parse(figure.dataset.anchors);
   const svg = figure.querySelector("svg"), layer = svg.querySelector("g.lit");
   const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; figure.querySelector(".pic").append(tip);
   const clear = () => { for (const lit of layer.children) lit.setAttribute("display", "none"); tip.hidden = true; };
@@ -126,9 +129,10 @@ for (const figure of document.querySelectorAll("figure[data-hover]")) {
     tip.innerHTML = '<div class="t">' + safe(stop.title) + (stop.note ? " <i>· " + safe(stop.note) + "</i>" : "") + "</div>" + stop.items.map((item) =>
       '<div class="r"><span class="sw" style="background:' + paint(item.color) + '"></span>' + safe(item.label) + '<span class="v">' + safe(item.value) + "</span>" + (item.aside ? '<span class="a">' + safe(item.aside) + "</span>" : "") + "</div>").join("");
     tip.hidden = false;
-    const left = (stop.end ?? stop.x) / scale, wide = tip.offsetWidth, room = box.width;
-    tip.style.left = (left + 14 + wide > room ? left - 14 - wide : left + 14) + "px";
-    tip.style.top = Math.max(0, Math.min(y / scale - 20, box.height - tip.offsetHeight)) + "px";
+    const view = svg.viewBox.baseVal;
+    const place = tipPlace(pointed(anchors[hover.stops.indexOf(stop)], { x }), { width: tip.offsetWidth * scale, height: tip.offsetHeight * scale }, { width: view.width, height: view.height });
+    tip.style.left = place.left / scale + "px";
+    tip.style.top = place.top / scale + "px";
   });
 }
 document.querySelector("button.theme").addEventListener("click", () => {
@@ -148,8 +152,21 @@ function litLayer(scene: Scene): string {
 
 function cardHtml(card: Card, id: string): string {
 	const scene = card.draw(roomOf(card));
-	const quoted = (value: unknown) => safe(JSON.stringify(value)).replaceAll('"', "&quot;");
-	const hover = scene.hover === undefined ? "" : ` data-hover="${quoted(scene.hover)}"`;
+	// A number written to `places` decimals, when given: the page has no use for more.
+	const quoted = (value: unknown, places?: number) =>
+		safe(
+			JSON.stringify(value, (_key, said: unknown) =>
+				places !== undefined && typeof said === "number" ? Number(said.toFixed(places)) : said,
+			),
+		).replaceAll('"', "&quot;");
+	// Where each stop's tooltip is anchored, worked out here once: the page only moves a ranked
+	// bar's along its row to the pointer.
+	const { hover: found } = scene;
+	const anchors = found === undefined ? [] : found.stops.map((stop) => anchorOf(found, stop));
+	const hover =
+		found === undefined
+			? ""
+			: ` data-hover="${quoted(found)}" data-anchors="${quoted(anchors, 2)}"`;
 	const svg = renderSvg(scene, { id }).replace(/<\/svg>$/u, `${litLayer(scene)}</svg>`);
 	return `<div class="card" style="--span: ${String(card.span)}"><figure${hover}><div class="pic" style="--drawn: ${String(scene.width)}px">${svg}</div><figcaption><b>${safe(card.title)}.</b> ${safe(card.note)}</figcaption></figure></div>`;
 }

@@ -1,4 +1,5 @@
 import {
+	anchorOf,
 	ENGLISH,
 	type HoverItem,
 	type HoverStop,
@@ -8,9 +9,9 @@ import {
 	renderNodes,
 	type Scene,
 	type SceneNode,
+	tipPlace,
 } from "@derive-to/dashboards-charts";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
-import { anchorOf, tipPlace } from "./tip-place";
 import { heldOf, roomFor } from "./tip-room";
 import { useClientLayoutEffect } from "./useClientLayoutEffect";
 
@@ -134,9 +135,9 @@ function Values(at: Pick<TipAt, "stop" | "chosen" | "more"> & { rows: number }) 
 }
 
 /**
- * The tooltip. It is placed once it is drawn, when its own size is known: beside the stop,
- * flipped to the left near the right edge, or for a ranked bar beside the pointer past every
- * row's reach, else over its row; always inside the chart's box. A box too short for all of a
+ * The tooltip. It is placed once it is drawn, when its own size is known: a margin clear of what
+ * its stop lights, on whichever side has room, or for a ranked bar beside the pointer past every
+ * row's reach, else over its row; always inside the chart's box (`tipPlace`). A box too short for all of a
  * stop's values holds as many as it has room for, the chosen one among them, and counts the
  * rest (`tip-room.ts`). A stop with no value says `noValue` under its title. Hidden from
  * screen readers, which hear the stop from the chart's live region instead.

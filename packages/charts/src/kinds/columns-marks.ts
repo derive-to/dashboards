@@ -172,11 +172,25 @@ export function stackedBars(
 		nodes,
 		band: at.lit,
 		labelY: (s) => middle(s, places - 1),
-		// Each segment of a stack is found at its own middle: a pointer in it means its value.
+		// Each segment of a stack is found at its own middle: a pointer in it means its value, and
+		// a tooltip keeps clear of it.
 		markAt: (one, i) => {
 			const found = drawnAt(at, one, i);
-			const y = found === undefined ? undefined : middle(found.place, found.slot);
-			return y === undefined ? undefined : { x: at.frame.time.center(i), y };
+			const span = found === undefined ? undefined : spanIn(stack, found.place, found.slot);
+			if (found === undefined || span === undefined) return;
+			const top = at.frame.place(Math.max(span.from, span.to));
+			const bottom = at.frame.place(Math.min(span.from, span.to));
+			const { stand } = found;
+			return {
+				x: at.frame.time.center(i),
+				y: at.frame.place((span.from + span.to) / 2),
+				bounds: {
+					x: stand.center - stand.width / 2,
+					y: top,
+					width: stand.width,
+					height: bottom - top,
+				},
+			};
 		},
 	};
 }
@@ -229,9 +243,10 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 			const drawn = drawnAt(at, one, i);
 			const value = drawn === undefined ? null : (series[drawn.place]?.values[drawn.slot] ?? null);
 			const bar = drawn === undefined ? undefined : barIn(drawn.stand, drawn.place);
-			return bar === undefined || value === null
-				? undefined
-				: { x: bar.x + bar.width / 2, y: (zero + frame.place(value)) / 2 };
+			if (bar === undefined || value === null) return;
+			const end = frame.place(value);
+			const bounds = { ...bar, y: Math.min(zero, end), height: Math.abs(zero - end) };
+			return { x: bar.x + bar.width / 2, y: (zero + end) / 2, bounds };
 		},
 	};
 }
