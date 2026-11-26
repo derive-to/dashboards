@@ -652,6 +652,11 @@
 	 * need, so its row does not jump when its answer arrives. What stands in a tile's place
 	 * while editing (a removed tile, a gap) asks for no rows: it is as tall as the row it is
 	 * in, or as its few words where it has a row to itself.
+	 *
+	 * A cell is sized without looking at what it holds (`contain: size`), so off the grid it has
+	 * no height but one it is given. A cell that is sized by what it holds says its height is its
+	 * own (`--dd-cell-height: auto`): the drill's modal, drawing a tile again at another width
+	 * than the page's, gives it the page's height unless its cell says so.
 	 */
 	@media (min-width: 721px) {
 		.dd-dashboard .dd-cell {
@@ -665,6 +670,7 @@
 		.dd-dashboard .dd-cell[data-kind="number"] {
 			contain: none;
 			min-height: 116px;
+			--dd-cell-height: auto;
 		}
 		/*
 		 * While a tile is dragged the grid holds its rows at the heights they were drawn at
@@ -692,6 +698,7 @@
 			contain: none;
 			min-height: 0;
 			--dd-chart-grow: 1;
+			--dd-cell-height: auto;
 		}
 	}
 	/*
@@ -704,6 +711,7 @@
 	.dd-dashboard .dd-cell:has([data-fit="content"]) {
 		contain: none;
 		min-height: 0;
+		--dd-cell-height: auto;
 	}
 	/* What is already drawn dims while its next answer loads; the word "Loading" itself does not. */
 	.dd-tile[aria-busy="true"] .dd-tile-body:not(:has(.dd-tile-state)) {
@@ -3312,10 +3320,13 @@
 	}
 	/*
 	 * The step over time: its title where a tile's is, the period under the pointer at the
-	 * line's end, then the columns, as tall as the side has room for.
+	 * line's end, then the columns, as tall as the side has room for. It is never shorter than
+	 * what it draws: under a tall tile in a short window the side scrolls. Held to its least
+	 * height there, a title on two lines or a note under the grains left the columns no room,
+	 * and their dates were written over the grains.
 	 */
 	.dd-drill-over-time {
-		flex: 1 1 auto;
+		flex: 1 0 auto;
 		display: flex;
 		flex-direction: column;
 		box-sizing: border-box;
