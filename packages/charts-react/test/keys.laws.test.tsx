@@ -11,7 +11,7 @@ import { byStatus, weeklyByStatus } from "./answers";
 // down (a dumbbell's rows of two values, ranked bars of one) and across (lines of two series):
 // every value a click can select, the keyboard can reach and select, found by trying every
 // arrow key, Home and End from each place the keyboard reaches. Where the tooltip goes is
-// `tip-place.laws.test.tsx`.
+// the charts package's `tip-place.laws.test.ts`.
 
 const range = (from: number, to: number, step: number) =>
 	Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);

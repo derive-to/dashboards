@@ -308,6 +308,12 @@ describe("the word over the columns", () => {
 		expect(askedOf(discounts("Discount")) - askedOf(discounts())).toBe(LINE.tick);
 	});
 
+	it("is said beside a cell's title, so a column named by a number says what it counts", () => {
+		const [cell] = stopsOf(discounts("Discount"));
+		expect(cell).toMatchObject({ title: "1 · 10", note: "Discount" });
+		expect(stopsOf(discounts()).filter((stop) => stop.note !== undefined)).toEqual([]);
+	});
+
 	it("is cut with an ellipsis when wider than the cells' stretch, and keeps its whole words", () => {
 		const long = "Discount offered at the moment of cancellation, as a share of the price";
 		const scene = discounts(long, sized(260, 300));

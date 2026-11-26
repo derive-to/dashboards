@@ -167,7 +167,11 @@ export type HoverItem = {
 	color: Paint;
 	x: number;
 	y: number;
-	/** The painted rectangle of a shared column or segment that this reading contributes to. */
+	/**
+	 * The painted rectangle of the bar this value is drawn as (a column, a segment of a stack, a
+	 * histogram's bin, a part, a cell), or of a merged column it is part of: a pointer inside it
+	 * means this value, and a tooltip keeps clear of it.
+	 */
 	bounds?: Box;
 	/** The radius of the mark the value is drawn as, when it is a dot larger than a lit one. */
 	r?: number;

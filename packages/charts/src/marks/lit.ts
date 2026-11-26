@@ -103,6 +103,13 @@ const outlineRing = (points: readonly (readonly [number, number])[]): SceneNode[
 		strokeWidth: width,
 	}));
 
+/**
+ * How far round a value's place what lights it reaches: the dot drawn on a value along a line,
+ * or the ring round a value drawn as a dot of its own (`r`).
+ */
+export const litReach = (r: number | undefined) =>
+	r === undefined ? dotReach(DOT) : dotReach(r) + HALO + MARK.hollow / 2;
+
 /** The marks to draw over a picture while one of its stops is lit. */
 export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop): SceneNode[] {
 	if (stop.mark !== undefined) return markRing(stop.mark);

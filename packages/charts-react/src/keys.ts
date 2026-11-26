@@ -4,7 +4,7 @@ import type { Hover, HoverStop } from "@derive-to/dashboards-charts";
 // stops run, and the next value within a stop, with the keys across it.
 // Plain functions over the scene's data, so the component only keeps which stop is lit. Which
 // stop a pointer finds, and which value in it, are the charts package's rules (`nearestStop`,
-// `nearestItem`), held by its own laws; where the tooltip goes is `tip-place.ts`.
+// `nearestItem`), held by its own laws; where the tooltip goes is the charts package's `tipPlace`.
 
 /** The keys that step forward and back: across for stops along x, up and down for stops along y. */
 const STEPS: Record<Hover["snap"], { back: string; on: string }> = {

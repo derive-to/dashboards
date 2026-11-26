@@ -93,6 +93,7 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		// deep as the shallowest of them can carry its words.
 		deepest: deepestOn(colors.mixed ? [own, negative] : [own]),
 		env,
+		...(options.columnTitle === undefined ? {} : { columnTitle: options.columnTitle }),
 	};
 	const left = leftOut(data.rows, layout.kept);
 	// The legend stands under the last row drawn, or under the line that counts the rest.

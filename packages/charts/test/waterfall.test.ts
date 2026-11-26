@@ -45,6 +45,11 @@ describe("a waterfall", () => {
 		});
 	});
 
+	it("says a total's value once: it is the running total, with no aside repeating it", () => {
+		const [start] = stopsOf(scene);
+		expect(start?.items.map((item) => [item.value, item.aside])).toEqual([["$100,000", undefined]]);
+	});
+
 	it("writes a change of zero with no sign, in grey among green and red", () => {
 		const cents = waterfallChart([...CENTS, { label: "New", value: 5 }], { measure: better }, env);
 		expect(texts(cents, "value")).toEqual(["$100", "$0", "$0", "+$5"]);
