@@ -1,5 +1,26 @@
 # derive-dashboards
 
+## 0.21.1
+
+### Patch Changes
+
+- 6aa89e1: Two places in the drill's modal where words were written over other words, on the picture's side.
+  
+  **A chart over time keeps its height when it is drawn at another width than it has on the page.** Since 0.21.0 a tile that would leave the details more than their widest (720 pixels) is drawn at the width they leave it, not at its own. A tile's cell is sized without looking at what it holds, and the modal gave such a tile no height: a table or a chart of rows was as tall as what it drew, but a chart that fills its box (columns over time, a line, an area) was drawn at no height at all. Its title was left alone at the top of the side, with the step over time's title written over it. A half-width chart did this in a window about 1,500 pixels wide, and a narrower chart in most windows.
+  
+  Such a tile now keeps the height it has on the page. A tile whose height is its own (a table, a list, a chart of rows, a short state) is still as tall as what it draws at the new width: the stylesheet says so of its cell with `--dd-cell-height: auto`, which a stylesheet of your own that sizes a cell by what it holds (`contain: none`) should say too.
+  
+  **The step over time is never shorter than what it draws.** Under a tall tile in a short window (a tile 500 pixels tall in a window of 800) it was held to its least height, 248 pixels. A title on two lines, or the note under its grains ("Chart covers …"), needs more than that, so the columns' dates were written over the grains. It is as tall as what it draws there, and the side scrolls.
+- 747d3c7: A chart's tooltip no longer covers the mark it is about.
+  
+  **The tooltip sits beside what the pointer lit, a margin clear of it.** It was placed 20 pixels to the right of the middle of the hovered mark, so any mark wider than 40 pixels was under it: a heatmap's cell, a column, a histogram's bin, a treemap's cell, a segment of a parts bar, a large bubble and a flow's ribbon. It now goes beside what lights (the cell, the column's own bars, the bubble's ring, the ribbon), 12 pixels clear, on whichever side the chart has room and is nearest: beside a column, over or under a wide cell or a short segment, over or under a ribbon where the pointer is. Where no side has room, it takes the nearest clear place anywhere in the chart (a node with its name beside it, low in a short chart), and where there is none (a cell that is most of the chart), the place that covers least of it. It never covers the point it is anchored at, so a column of zero or an empty bin, which have no area, keep it off their place too. A ranked bar's tooltip still follows the pointer along its row, past every row's bar and number. When it has room neither there nor over or under its row, it now covers less of its own row: it was pushed back over it from below.
+  
+  **A column, a part of a stacked column and a histogram's bin each say where their bar is** (`bounds` on the stop's items), so the tooltip may stand over a short column rather than beside the whole slot. A click inside a column's bar now selects that bar's value, as a click inside a segment of a merged column already did.
+  
+  **A waterfall's total says its value once.** Its tooltip said "$482,000, running total $482,000". A total's value is the running total; only a change says the running total it leaves.
+  
+  The placement is one plain function (`tipPlace`, with `anchorOf`) that the React charts and the sample gallery both use.
+
 ## 0.21.0
 
 ### Minor Changes
