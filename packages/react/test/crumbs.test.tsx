@@ -82,6 +82,28 @@ describe("a breadcrumb step over several fields", () => {
 		expect(crumbText(day, format, answer.timeZone)).toBe("Created");
 	});
 
+	// A row of a list holds when it was opened: a moment, sent as the text of an instant.
+	it("writes a moment as a date and time in the dashboard's zone, never as the text it was sent in", () => {
+		const opened = { label: "Opened", value: "2026-11-28T21:08:26.000Z", instant: true } as const;
+		const row = {
+			label: "Subject · Opened",
+			value: null,
+			kind: "group" as const,
+			parts: [part("Subject", "Cannot reset my password"), { ...opened, kind: "group" as const }],
+		};
+		expect(crumbText(row, format, "America/New_York")).toBe(
+			"Cannot reset my password · Nov 28, 2026, 4:08 PM",
+		);
+		expect(crumbText({ ...opened, kind: "group" }, format, "UTC")).toBe("Nov 28, 2026, 9:08 PM");
+		// As Postgres writes one, in its session's zone.
+		expect(
+			crumbText({ ...opened, value: "2026-11-28 16:08:26-05", kind: "group" }, format, "UTC"),
+		).toBe("Nov 28, 2026, 9:08 PM");
+		// The answer has not come: its zone is not known yet.
+		const answer: { timeZone?: string } = {};
+		expect(crumbText({ ...opened, kind: "group" }, format, answer.timeZone)).toBe("Opened");
+	});
+
 	it("names an empty text by its field too, as the row it was opened from does", () => {
 		const coupon = { label: "Offer type · Coupon", value: null, kind: "group" as const };
 		expect(

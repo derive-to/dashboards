@@ -190,10 +190,15 @@ export function tileDrill(a: {
 }): TileDrill | undefined {
 	const { answer } = a;
 	if (answer.drill === undefined) return undefined;
-	const single = answer.columns.filter(isLine).length <= 1;
+	const lines = new Set(answer.columns.filter(isLine).map((c) => c.id));
+	const single = lines.size <= 1;
 	// A mark of an answer with more than one line must name its line: never guess the first.
+	// And what it names must be a line. A drill is of a value: a group's id sent as its line is
+	// refused by the server, so a renderer that names one gets no mark, not a mark that fails.
+	const unsaid = (entry: string | undefined, view: DrillView | undefined) =>
+		entry === undefined ? !single && view?.by !== "comparison" : !lines.has(entry);
 	const stateOf = (row: Row | undefined, entry?: string, view?: DrillView) =>
-		entry === undefined && !single && view?.by !== "comparison"
+		unsaid(entry, view)
 			? undefined
 			: drillFrom(a.origin, answer.drill, {
 					...(row === undefined ? {} : { row: at(answer, row) }),

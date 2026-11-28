@@ -44,6 +44,16 @@ const initials = (text: string) =>
 		.map((word) => word[0]?.toUpperCase())
 		.join("");
 
+/**
+ * The line a row opens: the value it ends in, or, when it ends in something that is no value (the
+ * time it happened, a name), the answer's last value, as a row with no end named ends in. A drill
+ * is of a value: a group's id sent as its line is refused by the server.
+ */
+function lineOf(columns: readonly ResultColumn[], meta: string | undefined): string | undefined {
+	const named = columns.find((c) => c.id === meta);
+	return named !== undefined && isValue(named) ? named.id : columns.findLast((c) => isValue(c))?.id;
+}
+
 function readDisplay(widget: Widget, columns: readonly ResultColumn[]) {
 	const display = displayOf("list", widget.display);
 	const answerId = answerIds(widget);
@@ -62,6 +72,7 @@ function readDisplay(widget: Widget, columns: readonly ResultColumn[]) {
 	);
 	return {
 		...parts,
+		line: lineOf(columns, parts.meta),
 		href: display.href?.replaceAll(
 			/\{([^}]+)\}/gu,
 			(_, entry: string) => `{${id(entry) ?? entry}}`,
@@ -214,7 +225,7 @@ const ListRow = memo(function ListRow({ line, shown }: RowProps) {
 	return (
 		<li>
 			{href === undefined ? (
-				<div className="dd-lines-row" {...props.drill?.props(cells, shown.meta)}>
+				<div className="dd-lines-row" {...props.drill?.props(cells, shown.line)}>
 					{body}
 				</div>
 			) : (

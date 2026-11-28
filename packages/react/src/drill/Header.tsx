@@ -2,7 +2,7 @@ import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboa
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
-import { formatCell, formatInstantAt } from "../format";
+import { formatCell, formatInstant, formatInstantAt } from "../format";
 import { formatFull, formatHeadline } from "../headline";
 import { ShareButton } from "../Share";
 import { Beside } from "./Beside";
@@ -156,14 +156,26 @@ export function crumbText(c: DrillCrumb, format: Format, timeZone: string | unde
 	if (marked !== undefined) return marked;
 	// No value, or an empty text: named by its field, as the row it was opened from names it.
 	if (c.value === null || c.value === "") return messages.drillNone(c.label);
-	if (c.kind === "time" && typeof c.value === "string") {
-		// Its day is cut in the answer's zone, which is not known until the answer comes: until
-		// then the step is named by its field, never by a day read in the reader's own zone.
-		if (timeZone === undefined) return c.label;
-		const date = formatInstantAt(c.value, c.grain ?? "day", format.locale, timeZone);
-		return bucketName(c.grain === "week" ? messages.drillWeekOf(date) : date, c.bucket, messages);
-	}
+	if (typeof c.value === "string" && (c.kind === "time" || c.instant === true))
+		return whenText({ ...c, value: c.value }, format, timeZone);
 	return formatCell(c.value, {}, format);
+}
+
+/**
+ * A step that is a time: a period at its grain ("Week of Nov 9"), or one moment as a date and
+ * time. Its day is cut in the answer's zone, which is not known until the answer comes: until
+ * then the step is named by its field, never by a day read in the reader's own zone.
+ */
+function whenText(
+	c: DrillCrumb & { value: string },
+	format: Format,
+	timeZone: string | undefined,
+): string {
+	const { locale, messages } = format;
+	if (timeZone === undefined) return c.label;
+	if (c.kind !== "time") return formatInstant(c.value, locale, timeZone);
+	const date = formatInstantAt(c.value, c.grain ?? "day", locale, timeZone);
+	return bucketName(c.grain === "week" ? messages.drillWeekOf(date) : date, c.bucket, messages);
 }
 
 /** A step's field, where it has one of its own to say: a total, an Other and a search say theirs in their name. */

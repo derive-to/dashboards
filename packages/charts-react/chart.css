@@ -78,6 +78,17 @@
 		overflow-wrap: anywhere;
 		z-index: 2;
 	}
+	/*
+	 * A tooltip outside its box (one too short to hold it: the small chart beside a headline
+	 * number) is in the page's top layer, placed in the window. No box holds it to a size: it is
+	 * as wide as it needs up to its most, and as tall as what it holds.
+	 */
+	.dd-c-tip[data-outside] {
+		min-width: 146px;
+		max-width: min(304px, calc(100vw - 16px));
+		max-height: none;
+		overflow: visible;
+	}
 	/* A long name breaks over lines inside the tooltip: it is never drawn past the tooltip's edge. */
 	.dd-c-tip-title {
 		grid-column: 1 / -1;

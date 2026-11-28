@@ -147,6 +147,7 @@ const crumbPart = z.looseObject({
 	grain: grain.exactOptional(),
 	bucket: bucketRange.exactOptional(),
 	previous: z.literal(true).exactOptional(),
+	instant: z.literal(true).exactOptional(),
 });
 const crumb = crumbPart.extend({ parts: z.array(crumbPart).exactOptional() });
 

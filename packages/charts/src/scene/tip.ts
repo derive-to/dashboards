@@ -39,6 +39,8 @@ export const CLEAR = 12;
 export const GAP = 20;
 /** The room between a row and the tooltip over or under it. */
 export const UNDER = 10;
+/** The least a tooltip that stands outside its box keeps from the edge of the window. */
+export const EDGE = 8;
 
 /** A box as the shape of its four corners. */
 const cornersOf = (box: Box): Ink => [
@@ -344,6 +346,28 @@ export function tipPlace(anchor: Anchor, tip: Extent, box: Extent): Place {
 	return {
 		left: within(wanted.left, 0, box.width - tip.width),
 		top: within(wanted.top, 0, box.height - tip.height),
+	};
+}
+
+/**
+ * Where a tooltip stands when its box is too short to hold it, as the small chart beside a
+ * headline number is: outside the box, so it covers none of the picture. Over the box, or
+ * under it when the window has no room over it and has room under; centred on its anchor, and
+ * kept inside the window sideways. `room` is how far each edge of the box is from the same
+ * edge of the window. The corner is said from the box's own, as `tipPlace` says it.
+ */
+export function tipOutside(anchor: Anchor, tip: Extent, box: Extent, room: Edges): Place {
+	const over = -(tip.height + UNDER);
+	const under = box.height + UNDER;
+	const fitsOver = room.top + over >= EDGE;
+	const fitsUnder = room.bottom - UNDER - tip.height >= EDGE;
+	return {
+		left: within(
+			anchor.x - tip.width / 2,
+			EDGE - room.left,
+			box.width + room.right - EDGE - tip.width,
+		),
+		top: fitsOver || !fitsUnder ? over : under,
 	};
 }
 

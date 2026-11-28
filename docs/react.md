@@ -599,7 +599,8 @@ if (state) setDrill(state);
 ```tsx
 const d = useDrill({ state, onStateChange: (next, history) => setDrill(next) });
 // d.summary (value, clicked value, item count, share, what it can show), d.path (breadcrumbs;
-// a step over several fields has `value: null` and one crumb per field in `parts`),
+// a step over several fields has `value: null` and one crumb per field in `parts`; a crumb
+// marked `instant` holds a moment, text to write as a date and time in the dashboard's zone),
 // d.view, d.setView(view), d.open(selection), d.back(), d.goTo(step), d.close(),
 // d.shown (the view's answer), d.items { items, more(), hasMore, loadingMore }, d.status, d.retry(),
 // d.openEntry(entry) (a formula's measure, as its own drill)
@@ -752,7 +753,8 @@ With no `display`, the first group is the title, the other groups the subtitle, 
 value the number. A `display` that names no `subtitle` gets every group the row does not show
 elsewhere (as its title, its `meta` or its `avatar`), so a time said at the row's end is not
 written again under its name; `subtitle: []` is a row with nothing under its title. `href` replaces each `{entry}` with that row's value; a row without one drills
-like a table row. Links go through `<DashboardsProvider link>`. A row that ends in a time
+like a table row, into the value at its end: the one `meta` names, or, where `meta` names a
+group (a time, say), the row's last value. Links go through `<DashboardsProvider link>`. A row that ends in a time
 (`meta` naming a time dimension with no grain, such as when a session was saved) says how long
 ago it was, in the reader's language ("41 min. ago", "3 days ago"), kept up each minute, with
 the time itself as its `title`; from a week away it is the date and time as written anywhere.
@@ -1006,6 +1008,9 @@ import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
 the provider can draw, so a dashboard's editor picks an area chart or a funnel as they pick a
 line. Every chart has a tooltip under the pointer and the keyboard, a hidden table for a
 screen reader, and opens the row behind a value where drill is on, as the Recharts tiles do.
+A tooltip stands inside its chart's box. Where the box is too short to hold it (the small chart
+beside a headline number), it stands over the box instead, above it where the window has room
+and below it where not, drawn over the page so no tile cuts it.
 On a touch screen the first tap on a value lights it and shows its tooltip, and a second tap
 on the same value opens it. Past the palette, a series whose colour an earlier one wears is told
 apart by a second cue, in the picture and in its legend: its line and its band's edge are

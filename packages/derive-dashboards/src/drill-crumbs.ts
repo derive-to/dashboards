@@ -4,6 +4,7 @@ import {
 	type DrillCrumb,
 	type DrillStep,
 	type ResolvedRange,
+	type ResultColumn,
 	resultColumns,
 	type Selection,
 } from "@derive-to/dashboards-core";
@@ -11,13 +12,37 @@ import type { Opened } from "./drill-open";
 import { execute } from "./execute";
 import { namesOf } from "./labels";
 
-/** A field's label as a column of the tile would read it. */
-function fieldLabel(o: Opened, member: string): string {
+/** A field as a column of the tile would hold it. */
+function fieldColumn(o: Opened, member: string): ResultColumn | undefined {
 	const columns = resultColumns(o.x.rt.options.model, {
 		...o.x.query,
 		dimensions: [{ id: "d1", member }],
 	});
-	return columns.find((c) => c.id === "d1")?.label ?? member;
+	return columns.find((c) => c.id === "d1");
+}
+
+/** A field's label as a column of the tile would read it. */
+const fieldLabel = (o: Opened, member: string): string => fieldColumn(o, member)?.label ?? member;
+
+/** One field of a step and its value as people read it. */
+type Field = Pick<DrillCrumb, "label" | "value" | "instant">;
+
+/** One field of a group step as it was sealed: the member and its value. */
+type Grouped = Extract<DrillStep, { group: unknown }>["group"][number];
+
+/**
+ * One field of a group step: its label, and its value, where one shown as another (a sheet's id)
+ * reads as its name. A time field's value is a moment, and says so: the page writes it in the
+ * dashboard's zone, where the text of it sent here is not for reading.
+ */
+function groupField(o: Opened, g: Grouped, names: Names): Field {
+	const column = fieldColumn(o, g.member);
+	const named = typeof g.value === "string" ? names.get(g.member)?.[g.value] : undefined;
+	return {
+		label: column?.label ?? g.member,
+		value: named ?? g.value,
+		...(column?.type === "time" && { instant: true as const }),
+	};
 }
 
 /**
@@ -26,7 +51,7 @@ function fieldLabel(o: Opened, member: string): string {
  * names each as its field reads: an empty one by its field ("No coupon"), a number or a flag in
  * the reader's words. Joined into one text here, an empty value read "null".
  */
-export function groupCrumb(fields: readonly Pick<DrillCrumb, "label" | "value">[]): DrillCrumb {
+export function groupCrumb(fields: readonly Field[]): DrillCrumb {
 	const [only] = fields;
 	if (fields.length === 1 && only !== undefined) return { ...only, kind: "group" };
 	return {
@@ -65,13 +90,7 @@ function crumbOf(
 		};
 	if ("search" in step)
 		return { label: fieldLabel(o, step.search.member), value: step.search.text, kind: "search" };
-	// A value shown as another (a sheet's id) reads as its name.
-	return groupCrumb(
-		step.group.map((g) => ({
-			label: fieldLabel(o, g.member),
-			value: typeof g.value === "string" ? (names.get(g.member)?.[g.value] ?? g.value) : g.value,
-		})),
-	);
+	return groupCrumb(step.group.map((g) => groupField(o, g, names)));
 }
 
 /**
