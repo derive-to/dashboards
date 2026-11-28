@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Anchor, CLEAR, type Ink, inkOf, tipPlace } from "../src/scene/tip";
+import { type Anchor, CLEAR, EDGE, type Ink, inkOf, tipOutside, tipPlace } from "../src/scene/tip";
 
 // Laws over small worlds of every combination, and over worlds drawn at random. Placement is
 // judged by what must hold, not by the rule that places it: the tooltip stays inside the chart's
@@ -381,5 +381,72 @@ describe("a ranked bar's tooltip", () => {
 
 	it("on its row's line, covers no other row's ink either", () => {
 		expect(BAR_PLACES.filter((p) => coversBeside(p))).toEqual([]);
+	});
+});
+
+// A box too short for its tooltip: the small chart beside a headline number is 44 pixels tall,
+// and a tooltip of one value is about twice that. Such a tooltip stands outside the box.
+describe("a tooltip its box is too short to hold", () => {
+	const world = fc.record({
+		box: fc.record({
+			width: fc.integer({ min: 40, max: 400 }),
+			height: fc.integer({ min: 20, max: 60 }),
+		}),
+		tip: fc.record({
+			width: fc.integer({ min: 60, max: 304 }),
+			height: fc.integer({ min: 61, max: 200 }),
+		}),
+		room: fc.record({
+			left: fc.integer({ min: 0, max: 900 }),
+			right: fc.integer({ min: 0, max: 900 }),
+			top: fc.integer({ min: 0, max: 700 }),
+			bottom: fc.integer({ min: 0, max: 700 }),
+		}),
+		at: fc.double({ min: 0, max: 1, noNaN: true }),
+	});
+	const placed = ({ box, tip, room, at }: typeof world extends fc.Arbitrary<infer W> ? W : never) =>
+		tipOutside({ x: at * box.width, y: box.height / 2 }, tip, box, room);
+
+	it("covers none of the box, wherever its stop is", () => {
+		fc.assert(
+			fc.property(world, (w) => {
+				const { top } = placed(w);
+				expect(top + w.tip.height <= 0 || top >= w.box.height).toBe(true);
+			}),
+		);
+	});
+
+	it("stands over the box wherever the window has room over it, and under it only where it has none over and has room under", () => {
+		fc.assert(
+			fc.property(world, (w) => {
+				const over = w.room.top - w.tip.height >= EDGE + 10;
+				const under = w.room.bottom - w.tip.height >= EDGE + 10;
+				expect(placed(w).top < 0).toBe(over || !under);
+			}),
+		);
+	});
+
+	it("stays inside the window sideways, an edge's room from it, wherever the window is wide enough", () => {
+		fc.assert(
+			fc.property(world, (w) => {
+				const { left } = placed(w);
+				const wide = w.room.left + w.box.width + w.room.right;
+				fc.pre(wide >= w.tip.width + 2 * EDGE);
+				expect(left + w.room.left).toBeGreaterThanOrEqual(EDGE);
+				expect(left + w.room.left + w.tip.width).toBeLessThanOrEqual(wide - EDGE);
+			}),
+		);
+	});
+
+	it("is centred on its stop where the window leaves it the room", () => {
+		const box = { width: 250, height: 44 };
+		const tip = { width: 146, height: 82 };
+		const room = { left: 600, right: 600, top: 400, bottom: 400 };
+		expect(tipOutside({ x: 100, y: 20 }, tip, box, room)).toEqual({ left: 27, top: -92 });
+		// At the window's right edge it is pushed back inside; with no room over it, it stands under.
+		expect(tipOutside({ x: 240, y: 20 }, tip, box, { ...room, right: 10, top: 40 })).toEqual({
+			left: 106,
+			top: 54,
+		});
 	});
 });

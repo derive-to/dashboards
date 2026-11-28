@@ -124,6 +124,11 @@ export type DrillCrumb = {
 	parts?: DrillCrumb[];
 	/** A mark of the period before. */
 	previous?: true;
+	/**
+	 * A group's value is a moment: a time field read whole, with no grain. The page writes it as a
+	 * date and time in the dashboard's zone, as the tile it was opened from does.
+	 */
+	instant?: true;
 };
 
 /** One row behind a drill: its source, an opaque stable id, its key (unless the model hides it) and its values by member. */

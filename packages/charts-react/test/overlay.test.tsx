@@ -133,3 +133,83 @@ describe("the tooltip", () => {
 		expect(tipOf(container)).toEqual({ lines: 3, bottom: 100 });
 	});
 });
+
+// The small chart beside a headline number is 44 pixels tall, and a tooltip of one value with
+// its hint is about twice that. Held to such a box the tooltip was cut off and had to be
+// scrolled. It stands outside the box, in the page's top layer, which no box of the host clips.
+describe("a tooltip its box is too short to hold", () => {
+	/** A box 30 pixels tall: a tooltip of a title and one value here is 40. */
+	const short: Scene = { ...scene, height: 30 };
+	/** Where the box is in a window 1000 by 800: 300 across, 400 down. */
+	const box = { left: 300, top: 400, right: 300 + short.width, bottom: 430 };
+	const moved = (container: HTMLElement) =>
+		container.querySelector<HTMLElement>(".dd-c-tip")?.style.transform;
+	const tip = (container: HTMLElement) => container.querySelector<HTMLElement>(".dd-c-tip");
+
+	/** What this page was given, to take back: the measures every test here reads are left as they are. */
+	const given: { mockRestore: () => void }[] = [];
+
+	/** A page that draws in its top layer, as every current browser does; the test page has no such layer. */
+	function topLayer() {
+		const shown = vi.fn<() => void>();
+		Object.assign(HTMLElement.prototype, { showPopover: shown, hidePopover: vi.fn<() => void>() });
+		given.push(
+			vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(box as DOMRect),
+			vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1000),
+			vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(800),
+		);
+		return shown;
+	}
+
+	afterEach(() => {
+		Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+		Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
+		for (const spy of given.splice(0)) spy.mockRestore();
+	});
+
+	it("stands over the box in the page's top layer, centred on its stop", () => {
+		const shown = topLayer();
+		const { container } = render(<Tip scene={short} stop={low} />);
+		expect(shown).toHaveBeenCalledTimes(1);
+		expect(tip(container)?.getAttribute("popover")).toBe("manual");
+		expect(tip(container)?.style.position).toBe("fixed");
+		// 60 wide and 40 tall: its middle over the stop at 20, its foot 10 over the box's top.
+		expect(moved(container)).toBe("translate(290px, 350px)");
+	});
+
+	it("holds every value of its stop, since no box holds it to fewer", () => {
+		topLayer();
+		const { container } = render(<Tip scene={short} stop={eight} chosen={0} more={counted} />);
+		expect(held(container).values).toHaveLength(8);
+		expect(held(container).more).toBeUndefined();
+	});
+
+	it("follows its box as the page scrolls", () => {
+		topLayer();
+		const { container } = render(<Tip scene={short} stop={low} />);
+		given.push(
+			vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+				...box,
+				top: 200,
+				bottom: 230,
+			} as DOMRect),
+		);
+		window.dispatchEvent(new Event("scroll"));
+		expect(moved(container)).toBe("translate(290px, 150px)");
+	});
+
+	it("stays inside its box, to be scrolled, on a page with no top layer to draw in", () => {
+		const { container } = render(<Tip scene={short} stop={low} />);
+		expect(tip(container)?.hasAttribute("popover")).toBe(false);
+		expect(tip(container)?.style.position).toBe("absolute");
+	});
+
+	it("leaves a box with room for it as it was: inside, and out of the top layer", () => {
+		const shown = topLayer();
+		const { container } = render(<Tip scene={scene} stop={low} />);
+		expect(shown).not.toHaveBeenCalled();
+		expect(tip(container)?.style.position).toBe("absolute");
+		// Its stop is low in a box 100 tall: the tooltip is held inside, its foot on the box's.
+		expect(tipOf(container)).toEqual({ lines: 2, bottom: 100 });
+	});
+});
