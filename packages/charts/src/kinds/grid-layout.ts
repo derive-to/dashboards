@@ -27,16 +27,19 @@ const tallestFor = (rows: number) =>
 	Math.min(TALLEST.few, Math.max(TALLEST.many, TALLEST.shared / Math.max(1, rows)));
 
 /**
- * A cell as large as a tile is set apart from its neighbours by more than a hair, and rounded
- * as a tile is: both sides of it are at least `least`.
+ * A cell as large as a tile is set apart from its neighbours by more than a hair: both sides of
+ * it are at least `least`.
  */
-const TILE = { least: 36, gap: 3, radius: 5 };
+const TILE = { least: 36, gap: 3 };
 
-/** How cells are parted and rounded: as tiles where both their sides have the room, else by a hair. */
-const partingOf = (rowHeight: number, step: number) =>
-	Math.min(rowHeight, step) >= TILE.least
-		? { gap: TILE.gap, radius: TILE.radius }
-		: { gap: MARK.hair, radius: MARK.round };
+/**
+ * How cells are parted and rounded: apart as tiles where both their sides have the room, else by
+ * a hair, and at any size with the corner every mark has.
+ */
+const partingOf = (rowHeight: number, step: number) => ({
+	gap: Math.min(rowHeight, step) >= TILE.least ? TILE.gap : MARK.hair,
+	radius: MARK.round,
+});
 
 /** The outlined square that keys the best cell in the legend, and the room before it. */
 export const BEST_KEY = { size: 9, lead: 14 };

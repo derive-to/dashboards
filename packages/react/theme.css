@@ -15,13 +15,19 @@
 		--dd-warn: #a35705;
 		--dd-warn-soft: #fdf0cf;
 		--dd-panel: 320px;
-		--dd-radius: 12px;
-		/* The corners of what is smaller than a tile follow the tile's: a button or a chip, a small
-		   box, and a pill, which is square where the tile is. Set `--dd-radius` and all three follow. */
+		--dd-radius: 4px;
+		/* The corners of what is smaller than a tile follow the tile's: a control (a button, a chip,
+		   a field, a menu), what sits inside a control, and the smallest things (a bar's end, a cell,
+		   a tick box), which are rounded as the chart kit rounds a bar. Set `--dd-radius` and all
+		   three follow, so `0px` squares everything. Nothing is a pill. */
 		--dd-radius-control: min(8px, var(--dd-radius));
 		--dd-radius-small: min(6px, var(--dd-radius));
-		--dd-radius-pill: calc(var(--dd-radius) * 99);
-		--dd-tooltip-radius: min(8px, var(--dd-radius));
+		--dd-radius-mark: min(3px, var(--dd-radius));
+		--dd-tooltip-radius: var(--dd-radius-control);
+		/* How tall a control is: a button, a field or a filter in a row of them, and a small one in
+		   a row of choices or inside something else. */
+		--dd-control: 32px;
+		--dd-control-small: 28px;
 		--dd-card-shadow: none;
 		/* The shadow under what floats over the page: a popover, the Share note and its panel,
 		   the line that says the dashboard cannot be read again. `none` for a flat skin. */
@@ -36,7 +42,10 @@
 		   title and a number tile's large value. Without it they are set in `--dd-font`. */
 		/* A rule at half strength, between a table's rows; the wash under a pointer; a table cell's padding. */
 		--dd-line-soft: color-mix(in srgb, var(--dd-line) 50%, transparent);
-		--dd-hover: rgb(127 127 127 / 6%);
+		--dd-hover: color-mix(in srgb, var(--dd-ink) 6%, transparent);
+		/* The wash behind what is chosen, a step stronger than the one under a pointer: a tint of
+		   the main action's colour, which is ink until a host sets `--dd-primary`. */
+		--dd-chosen: color-mix(in srgb, var(--dd-primary, var(--dd-ink)) 10%, transparent);
 		--dd-table-pad-x: 12px;
 		--dd-table-pad-y: 11px;
 	}
@@ -185,7 +194,7 @@
 		z-index: 5;
 	}
 	.dd-draft-who {
-		font-weight: 550;
+		font-weight: 500;
 		min-width: 0;
 	}
 	.dd-draft-bar button {
@@ -193,13 +202,11 @@
 		flex-shrink: 0;
 	}
 	.dd-count {
-		font: inherit;
-		white-space: nowrap;
-		padding: 2px 10px;
-		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius-pill);
-		background: var(--dd-surface);
+		border: 0;
+		background: var(--dd-hover);
 		color: var(--dd-ink);
+		font-family: inherit;
+		white-space: nowrap;
 		cursor: pointer;
 	}
 	.dd-count:disabled {
@@ -289,7 +296,7 @@
 		font-size: 25px;
 		line-height: 1.2;
 		letter-spacing: -0.028em;
-		font-weight: 620;
+		font-weight: 600;
 		margin: 0;
 		flex: 1 0 auto;
 		max-width: 100%;
@@ -321,12 +328,6 @@
 		cursor: pointer;
 		border-bottom: 2px solid transparent;
 	}
-	/* The tab that is open is said in ink, at the weight of the others so the row never shifts:
-	   the accent is kept for the data. */
-	.dd-tabs button[aria-selected="true"] {
-		color: var(--dd-ink);
-		border-bottom-color: var(--dd-ink);
-	}
 	/*
 	 * While editing, a tab is its name and, beside it, a small button for its menu; Add tab
 	 * follows the last one. The underline is the whole tab's, so it runs under both.
@@ -336,9 +337,6 @@
 		align-items: center;
 		flex: none;
 		border-bottom: 2px solid transparent;
-	}
-	.dd-tab:has(> [aria-selected="true"]) {
-		border-bottom-color: var(--dd-ink);
 	}
 	.dd-tabs .dd-tab > [role="tab"] {
 		border-bottom: 0;
@@ -466,22 +464,24 @@
 		font-size: 13px;
 		margin-inline-end: 2px;
 	}
+	/* A chip is one of a row of choices, and the same chip wherever the row is. */
 	.dd-chip,
-	.dd-reset {
-		font: inherit;
-		font-size: 13px;
-		padding: 4px 10px;
-		border-radius: var(--dd-radius-pill);
+	.dd-reset,
+	.dd-drill-chip,
+	.dd-drill-only {
+		box-sizing: border-box;
+		min-block-size: var(--dd-control-small);
+		padding: 0 10px;
 		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
+		font: 500 13px / 1.4 var(--dd-font);
+		white-space: nowrap;
 		cursor: pointer;
 	}
-	/* The chosen chip is filled, so a filter that is on reads at a glance. */
-	.dd-chip[aria-pressed="true"] {
-		background: var(--dd-accent);
-		border-color: var(--dd-accent);
-		color: var(--dd-surface);
+	:is(.dd-chip, .dd-drill-chip, .dd-drill-only):hover {
+		background: var(--dd-hover);
 	}
 	.dd-reset {
 		border-style: dashed;
@@ -527,7 +527,7 @@
 		color: var(--dd-muted);
 		background: none;
 		border: 1px solid transparent;
-		border-radius: 4px;
+		border-radius: var(--dd-radius-small);
 		cursor: grab;
 		touch-action: none;
 	}
@@ -588,7 +588,7 @@
 	.dd-cell[data-moving="true"] .dd-tile {
 		border-color: var(--dd-accent);
 		border-style: solid;
-		box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+		box-shadow: var(--dd-pop-shadow);
 	}
 	.dd-move:active {
 		cursor: grabbing;
@@ -900,7 +900,7 @@
 	.dd-tile-state[aria-busy="true"] {
 		--dd-shape: color-mix(in srgb, var(--dd-line) 70%, transparent);
 		min-block-size: 62px;
-		border-radius: 4px;
+		border-radius: var(--dd-radius-mark);
 		background:
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 6px / 58% 10px no-repeat,
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 36px / 100% 10px no-repeat,
@@ -943,7 +943,7 @@
 		font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 38px);
 		line-height: 1.1;
 		letter-spacing: -0.04em;
-		font-weight: 620;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-number-whole,
@@ -1067,7 +1067,7 @@
 	}
 	/* The browser shares the row between its actual headings and values. Long names may wrap. */
 	.dd-table tbody :is(td, th[scope="row"]):first-child:not([data-numeric="true"]) {
-		font-weight: 560;
+		font-weight: 500;
 	}
 	/* A row's name keeps room for a few words before the numbers squeeze it into a column of letters. */
 	.dd-table:not([data-layout="cards"]) tbody :is(td, th[scope="row"]):first-child .dd-table-text {
@@ -1144,7 +1144,7 @@
 	.dd-table-sort:focus-visible {
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 2px;
-		border-radius: 2px;
+		border-radius: var(--dd-radius-small);
 	}
 	/* The arrow is for the eye, in an element a screen reader passes over: `aria-sort` says the way a column is sorted. */
 	.dd-table-sort-mark::after {
@@ -1183,7 +1183,7 @@
 	.dd-table-bar-track {
 		inline-size: 56px;
 		block-size: 6px;
-		border-radius: var(--dd-radius-pill);
+		border-radius: var(--dd-radius-mark);
 		color: var(--dd-series-1, var(--dd-accent));
 		background: color-mix(in srgb, currentColor 16%, transparent);
 		overflow: hidden;
@@ -1193,7 +1193,7 @@
 		display: block;
 		block-size: 100%;
 		inline-size: var(--dd-fill);
-		border-radius: var(--dd-radius-pill);
+		border-radius: var(--dd-radius-mark);
 		background: currentColor;
 	}
 	/* The muted ink, not the lighter grey a chart draws Other in: on its track a bar must stand at 3 to 1. */
@@ -1229,11 +1229,11 @@
 	 */
 	.dd-table-bar[data-form="parts"] .dd-table-bar-track {
 		block-size: 10px;
-		border-radius: 2px;
+		border-radius: var(--dd-radius-mark);
 		background: none;
 	}
 	.dd-table-bar[data-form="parts"] .dd-table-bar-track::before {
-		border-radius: 2px;
+		border-radius: var(--dd-radius-mark);
 		background: color-mix(in srgb, currentColor 30%, var(--dd-surface));
 	}
 	.dd-table-bar[data-form="parts"] .dd-table-bar-track::after {
@@ -1242,7 +1242,7 @@
 		inset-block: 0;
 		inset-inline-start: 0;
 		inline-size: calc(var(--dd-fill) * var(--dd-part, 0));
-		border-radius: 2px;
+		border-radius: var(--dd-radius-mark);
 		background: currentColor;
 	}
 	/*
@@ -1364,11 +1364,6 @@
 	.dd-badge {
 		display: inline-flex;
 		align-items: center;
-		padding: 1px 8px;
-		border-radius: var(--dd-radius-small);
-		font-size: 12px;
-		font-weight: 500;
-		line-height: 18px;
 	}
 	/* Each word's colour is taken a quarter of the way to the ink, so it reads at 4.5 to 1 on its tint, under a pointer too. */
 	.dd-badge[data-tone="accent"] {
@@ -1408,7 +1403,7 @@
 		margin: 6px 0;
 		padding: 4px 0;
 		border: 0;
-		border-radius: 2px;
+		border-radius: var(--dd-radius-small);
 		color: var(--dd-muted);
 		font-weight: 500;
 	}
@@ -1655,7 +1650,7 @@
 	}
 	.dd-table[data-layout="cards"] td[data-heat="true"] :is(.dd-table-value, .dd-table-bar-value) {
 		padding: 1px 6px;
-		border-radius: 4px;
+		border-radius: var(--dd-radius-mark);
 		background: color-mix(
 			in srgb,
 			var(--dd-series-1, var(--dd-accent)) calc(6% + var(--dd-heat) * 52%),
@@ -1942,8 +1937,14 @@
 	.dd-back {
 		color: var(--dd-muted);
 	}
+	/* An action set as a word (Add, beside a section's name): ink, and underlined under a pointer. */
 	.dd-link {
-		color: var(--dd-accent);
+		color: var(--dd-ink);
+		font-weight: 500;
+	}
+	.dd-link:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 	.dd-builder-header,
 	.dd-row {
@@ -1971,6 +1972,7 @@
 	.dd-button {
 		font: inherit;
 		font-size: 13px;
+		font-weight: 500;
 		line-height: 18px;
 		padding: 6px 12px;
 		border-radius: var(--dd-radius-control);
@@ -2060,15 +2062,10 @@
 		text-overflow: ellipsis;
 	}
 	.dd-builder-section[data-open="false"]:hover {
-		background: var(--dd-accent-soft);
+		background: var(--dd-hover);
 	}
 	.dd-builder-section h4 {
 		margin: 0;
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: var(--dd-muted);
 	}
 	.dd-builder-section p {
 		margin: 0;
@@ -2094,8 +2091,8 @@
 		padding: 5px 8px;
 	}
 	.dd-entry[data-open="true"] {
-		border-color: var(--dd-accent);
-		box-shadow: 0 0 0 3px var(--dd-accent-soft);
+		outline: 2px solid var(--dd-accent);
+		outline-offset: -1px;
 	}
 	.dd-entry-label {
 		flex: 1;
@@ -2135,7 +2132,7 @@
 	.dd-inline {
 		margin: 0 0 4px 8px;
 		padding: 8px 10px;
-		border-inline-start: 2px solid var(--dd-accent-soft);
+		border-inline-start: 2px solid var(--dd-line);
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
@@ -2161,12 +2158,12 @@
 		gap: 4px;
 		margin: 4px 0;
 		padding: 4px 0 4px 10px;
-		border-inline-start: 3px solid var(--dd-accent-soft);
+		border-inline-start: 3px solid var(--dd-line);
 	}
 	.dd-seg {
 		display: inline-flex;
 		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius-small);
+		border-radius: var(--dd-radius-control);
 		overflow: hidden;
 	}
 	.dd-seg > button {
@@ -2181,16 +2178,12 @@
 	.dd-seg > button + button {
 		border-inline-start: 1px solid var(--dd-line);
 	}
-	.dd-seg > button[aria-pressed="true"] {
-		background: var(--dd-accent);
-		color: var(--dd-surface);
-	}
 	.dd-select {
 		font: inherit;
 		font-size: 13px;
 		padding: 3px 6px;
 		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius-small);
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -2213,12 +2206,12 @@
 	}
 	.dd-control {
 		box-sizing: border-box;
-		height: 30px;
+		height: var(--dd-control);
 		padding: 0 8px;
 		font: inherit;
 		font-size: 13px;
 		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius-small);
+		border-radius: var(--dd-radius-control);
 		background-color: var(--dd-surface);
 		color: var(--dd-ink);
 	}
@@ -2273,7 +2266,7 @@
 		cursor: pointer;
 	}
 	.dd-seg > button {
-		height: 26px;
+		height: calc(var(--dd-control-small) - 2px);
 	}
 	.dd-seg-fill {
 		display: flex;
@@ -2283,7 +2276,7 @@
 	}
 	.dd-seg-fill > button {
 		flex: 1;
-		height: 30px;
+		height: calc(var(--dd-control) - 2px);
 		font-size: 13px;
 	}
 	.dd-grow {
@@ -2310,9 +2303,8 @@
 		color: var(--dd-ink);
 	}
 	.dd-search:focus {
-		outline: none;
-		border-color: var(--dd-accent);
-		box-shadow: 0 0 0 3px var(--dd-accent-soft);
+		outline: 2px solid var(--dd-accent);
+		outline-offset: -1px;
 	}
 	.dd-picker-list {
 		border: 1px solid var(--dd-line);
@@ -2322,9 +2314,6 @@
 		overflow: auto;
 	}
 	.dd-picker-group {
-		font-size: 11px;
-		font-weight: 600;
-		color: var(--dd-muted);
 		padding: 6px 10px 2px;
 	}
 	.dd-picker-option {
@@ -2333,9 +2322,6 @@
 		gap: 8px;
 		padding: 6px 10px;
 		cursor: pointer;
-	}
-	.dd-picker-option[aria-selected="true"] {
-		background: var(--dd-accent-soft);
 	}
 	.dd-picker-option i {
 		font-style: normal;
@@ -2395,7 +2381,7 @@
 		gap: 8px 14px;
 		padding: 10px 14px;
 		border-radius: var(--dd-radius);
-		background: var(--dd-accent-soft);
+		background: var(--dd-hover);
 		font-size: 13px;
 	}
 	.dd-builder-needs > p {
@@ -2475,11 +2461,6 @@
 	}
 	details.dd-builder-section > summary {
 		cursor: pointer;
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: var(--dd-muted);
 	}
 	details.dd-builder-section > button {
 		align-self: flex-start;
@@ -2569,11 +2550,6 @@
 	}
 	.dd-list-group {
 		margin: 14px 0 4px;
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--dd-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
 	}
 	.dd-list-name {
 		display: flex;
@@ -2590,11 +2566,7 @@
 		white-space: nowrap;
 	}
 	.dd-list-open:hover {
-		background: var(--dd-accent-soft);
-	}
-	.dd-list-open[aria-current="page"] {
-		background: var(--dd-accent-soft);
-		font-weight: 600;
+		background: var(--dd-hover);
 	}
 	.dd-list em {
 		flex-shrink: 0;
@@ -2610,7 +2582,7 @@
 		font-size: 25px;
 		line-height: 1.2;
 		letter-spacing: -0.028em;
-		font-weight: 620;
+		font-weight: 600;
 		color: var(--dd-ink);
 		background: transparent;
 		border: 1px dashed var(--dd-line);
@@ -2662,11 +2634,6 @@
 	}
 	.dd-panel h4 {
 		margin: 0 0 6px;
-		font-size: 11px;
-		font-weight: 600;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-		color: var(--dd-muted);
 	}
 	.dd-panel section {
 		display: flex;
@@ -2727,10 +2694,12 @@
 	.dd-changes li[data-kind="widget.moved"] > button::before {
 		background: var(--dd-muted);
 	}
-	.dd-changes li > button:hover,
+	.dd-changes li > button:hover {
+		background: var(--dd-hover);
+	}
 	.dd-changes li > button:focus-visible {
-		background: var(--dd-accent-soft);
-		outline: none;
+		outline: 2px solid var(--dd-accent);
+		outline-offset: -2px;
 	}
 	.dd-merge {
 		padding: 10px 12px;
@@ -2755,10 +2724,6 @@
 	/* A tile's change, beside its title in the header; the title gives way, never the badge. */
 	.dd-mark {
 		flex-shrink: 0;
-		padding: 1px 8px;
-		border-radius: var(--dd-radius-pill);
-		font-size: 11px;
-		font-weight: 600;
 		background: var(--dd-accent-soft);
 		color: var(--dd-accent);
 		white-space: nowrap;
@@ -2858,7 +2823,7 @@
 	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell[data-moving="true"] .dd-tile {
 		box-shadow:
 			0 0 0 2px var(--dd-accent),
-			0 8px 24px rgb(0 0 0 / 0.12);
+			var(--dd-pop-shadow);
 	}
 	.dd-dashboard[data-tiles="sheet"] .dd-grid :is(.dd-ghost, .dd-gap, .dd-drop) {
 		border-radius: 0;
@@ -2940,19 +2905,16 @@
 		box-shadow: 0 0 0 2px var(--dd-surface);
 	}
 	.dd-timeline li[data-current="true"] > button::before {
-		background: var(--dd-accent);
-	}
-	.dd-timeline li > button[aria-pressed="true"] {
-		background: var(--dd-accent-soft);
+		background: var(--dd-ink);
 	}
 	.dd-timeline li > button:hover {
-		background: color-mix(in srgb, var(--dd-accent-soft) 60%, transparent);
+		background: var(--dd-hover);
 	}
 	.dd-timeline em {
 		font-style: normal;
-		font-size: 11px;
-		font-weight: 600;
-		color: var(--dd-accent);
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--dd-muted);
 	}
 	.dd-timeline span {
 		flex-basis: 100%;
@@ -3073,7 +3035,6 @@
 			border-width: 1px 0 0;
 			border-radius: 0;
 			background: var(--dd-surface);
-			box-shadow: 0 -4px 16px rgb(0 0 0 / 0.08);
 		}
 		.dd-draft-who,
 		/* Saving and Undid are still read out, but take no room in the one row. */
@@ -3229,11 +3190,9 @@
 		box-sizing: border-box;
 		overflow: hidden;
 		border: 1px solid var(--dd-line);
-		border-radius: calc(var(--dd-radius) + 4px);
+		border-radius: var(--dd-radius);
 		background: var(--dd-surface);
-		box-shadow:
-			0 40px 96px -32px rgb(15 20 30 / 46%),
-			0 2px 10px rgb(15 20 30 / 8%);
+		box-shadow: var(--dd-pop-shadow);
 		opacity: 0;
 	}
 	.dd-drill-modal[data-shown] .dd-drill-sheet {
@@ -3334,7 +3293,7 @@
 		max-block-size: 340px;
 		padding: 18px 22px 20px;
 		color: var(--dd-ink);
-		font: 475 13px / 1.45 var(--dd-font);
+		font: 400 13px / 1.45 var(--dd-font);
 	}
 	.dd-drill-origin-cell + .dd-drill-picture > .dd-drill-over-time {
 		margin-inline: 22px;
@@ -3376,7 +3335,6 @@
 		color: var(--dd-ink);
 		font: 600 15px / 1.35 var(--dd-font-display, var(--dd-font));
 		letter-spacing: -0.012em;
-		text-transform: none;
 		overflow-wrap: anywhere;
 	}
 	.dd-drill-over-head .dd-drill-period {
@@ -3407,7 +3365,7 @@
 		padding: 24px;
 		max-inline-size: 32ch;
 		color: var(--dd-muted);
-		font: 475 13px / 1.45 var(--dd-font);
+		font: 400 13px / 1.45 var(--dd-font);
 		text-align: center;
 	}
 	.dd-drill-detail {
@@ -3439,7 +3397,7 @@
 	}
 	tr[data-drill]:hover,
 	tr[data-drill]:has(.dd-cell-mark:focus-visible) {
-		background: var(--dd-accent-soft);
+		background: color-mix(in srgb, var(--dd-series-1, var(--dd-accent)) 7%, transparent);
 	}
 	/* The row the open drill started from: lit for as long as what is behind it is read. */
 	tr[data-open] {
@@ -3612,20 +3570,6 @@
 	.dd-drill-only {
 		align-self: flex-start;
 		margin-block-end: 10px;
-		padding-block: 3px;
-		padding-inline: 10px;
-		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius-pill);
-		background: var(--dd-surface);
-		color: var(--dd-ink);
-		font: inherit;
-		font-size: 12px;
-		cursor: pointer;
-	}
-	.dd-drill-only[aria-pressed="true"] {
-		background: var(--dd-good-soft);
-		border-color: var(--dd-good);
-		color: var(--dd-good);
 	}
 	.dd-number-before {
 		color: var(--dd-muted);
@@ -3695,7 +3639,7 @@
 	.dd-tile-title:focus-visible {
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 2px;
-		border-radius: 4px;
+		border-radius: var(--dd-radius-small);
 	}
 	.dd-tile[data-drilling] {
 		box-shadow: 0 0 0 2px var(--dd-accent);
@@ -3788,7 +3732,7 @@
 	.dd-drill-column {
 		box-sizing: border-box;
 		inline-size: 100%;
-		border-radius: 2px 2px 0 0;
+		border-radius: var(--dd-radius-mark) var(--dd-radius-mark) 0 0;
 		background: var(--dd-series-1);
 		opacity: 0.5;
 		transition: opacity 120ms;
@@ -3862,11 +3806,11 @@
 		margin-inline-end: 4px;
 		color: var(--dd-muted);
 		font-size: inherit;
-		font-weight: 475;
+		font-weight: 400;
 	}
 	.dd-drill-step-count {
 		color: var(--dd-muted);
-		font-weight: 475;
+		font-weight: 400;
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-drill-steps button::before,
@@ -3908,7 +3852,7 @@
 		margin: 0;
 		overflow: hidden;
 		color: var(--dd-muted);
-		font: 475 13px / 1.45 var(--dd-font);
+		font: 400 13px / 1.45 var(--dd-font);
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
@@ -3944,7 +3888,7 @@
 		align-items: center;
 		gap: 2px;
 		color: var(--dd-muted);
-		font: 475 13px / 1 var(--dd-font);
+		font: 400 13px / 1 var(--dd-font);
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-drill-beside .dd-drill-icon {
@@ -3979,7 +3923,7 @@
 		background:
 			linear-gradient(var(--dd-line), var(--dd-line)) 0 4px / min(62%, 260px) 22px no-repeat,
 			linear-gradient(var(--dd-line), var(--dd-line)) 0 50px / min(40%, 150px) 28px no-repeat;
-		border-radius: 4px;
+		border-radius: var(--dd-radius-mark);
 		opacity: 0.7;
 	}
 	/*
@@ -4004,7 +3948,7 @@
 		align-items: baseline;
 		gap: 0 8px;
 		color: var(--dd-drill-ink-2);
-		font: 475 14px / 1.3 var(--dd-font);
+		font: 400 14px / 1.3 var(--dd-font);
 	}
 	.dd-drill-stat strong {
 		color: var(--dd-ink);
@@ -4014,7 +3958,7 @@
 	}
 	.dd-drill-share {
 		color: var(--dd-muted);
-		font: 475 14px / 1.3 var(--dd-font);
+		font: 400 14px / 1.3 var(--dd-font);
 		font-variant-numeric: tabular-nums;
 		text-align: end;
 	}
@@ -4034,7 +3978,7 @@
 		block-size: 8px;
 		margin-block: 10px 0;
 		overflow: hidden;
-		border-radius: 3px;
+		border-radius: var(--dd-radius-mark);
 		background: var(--dd-drill-whole);
 	}
 	.dd-drill-whole::before {
@@ -4088,11 +4032,6 @@
 	.dd-drill-tabs button:hover {
 		color: var(--dd-ink);
 	}
-	/* The view that is open, as a dashboard's open tab is: in ink, under a line of ink. */
-	.dd-drill-tabs [aria-selected="true"] {
-		color: var(--dd-ink);
-		border-block-end-color: var(--dd-ink);
-	}
 	.dd-drill-tabs button:disabled {
 		cursor: not-allowed;
 		opacity: 0.5;
@@ -4100,7 +4039,7 @@
 	.dd-drill-tab-count {
 		margin-inline-start: 6px;
 		color: var(--dd-muted);
-		font-weight: 475;
+		font-weight: 400;
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-record-pager {
@@ -4156,27 +4095,6 @@
 		flex-wrap: wrap;
 		gap: 6px;
 		min-inline-size: 0;
-	}
-	.dd-drill-chip {
-		box-sizing: border-box;
-		min-block-size: 30px;
-		padding: 0 10px;
-		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius-small);
-		background: none;
-		color: var(--dd-drill-ink-2);
-		font: 500 13px / 1.4 var(--dd-font);
-		white-space: nowrap;
-		cursor: pointer;
-	}
-	.dd-drill-chip:hover {
-		background: var(--dd-hover);
-		color: var(--dd-ink);
-	}
-	.dd-drill-chip[aria-pressed="true"] {
-		border-color: var(--dd-ink);
-		background: var(--dd-ink);
-		color: var(--dd-surface);
 	}
 	/* The fields the line had no room for: a button like the others that opens a menu of them. */
 	.dd-drill-more {
@@ -4276,7 +4194,7 @@
 		padding-block-end: 8px;
 		color: var(--dd-muted);
 		font-size: 13px;
-		font-weight: 475;
+		font-weight: 400;
 	}
 	.dd-drill-bars > .dd-drill-bars-head + li {
 		border-block-start-color: var(--dd-line);
@@ -4320,7 +4238,7 @@
 	}
 	.dd-drill-bar-share {
 		color: var(--dd-muted);
-		font-weight: 475;
+		font-weight: 400;
 	}
 	.dd-drill-bar-go {
 		display: inline-grid;
@@ -4341,7 +4259,7 @@
 	.dd-drill-bar-track {
 		block-size: 6px;
 		overflow: hidden;
-		border-radius: 3px;
+		border-radius: var(--dd-radius-mark);
 	}
 	.dd-drill-bars[data-whole] .dd-drill-bar-track {
 		background: var(--dd-drill-whole);
@@ -4350,7 +4268,7 @@
 		display: block;
 		block-size: 100%;
 		min-inline-size: 3px;
-		border-radius: 3px;
+		border-radius: var(--dd-radius-mark);
 		background: var(--dd-drill-part);
 	}
 	.dd-drill-bar[data-negative="true"] {
@@ -4413,7 +4331,7 @@
 	}
 	.dd-drill-change thead {
 		color: var(--dd-muted);
-		font: 475 13px / 1.4 var(--dd-font);
+		font: 400 13px / 1.4 var(--dd-font);
 	}
 	.dd-drill-change thead th {
 		padding-block: 0 8px;
@@ -4459,7 +4377,7 @@
 	}
 	.dd-drill-cell.dd-quiet-cell {
 		color: var(--dd-muted);
-		font-weight: 475;
+		font-weight: 400;
 	}
 	.dd-drill-change tfoot :is(th, td) {
 		border-block-start: 1px solid var(--dd-line);
@@ -4482,11 +4400,6 @@
 	a.dd-item,
 	button.dd-item {
 		cursor: pointer;
-	}
-	a.dd-item:hover,
-	button.dd-item:hover,
-	.dd-item:focus-visible {
-		background: var(--dd-accent-soft);
 	}
 	.dd-item,
 	.dd-record-heading {
@@ -4523,7 +4436,7 @@
 		display: block;
 		color: var(--dd-muted);
 		font-size: 13px;
-		font-weight: 475;
+		font-weight: 400;
 		line-height: 1.5;
 		font-variant-numeric: tabular-nums;
 	}
@@ -4539,12 +4452,9 @@
 		padding: 8px 0;
 		border-block-end: 1px solid var(--dd-line);
 		color: var(--dd-muted);
-		font: 475 13px / 1.4 var(--dd-font);
+		font: 400 13px / 1.4 var(--dd-font);
 	}
 	.dd-item-badge {
-		padding: 1px 8px;
-		border-radius: var(--dd-radius-pill);
-		font-size: 12px;
 		background: var(--dd-line);
 	}
 	.dd-item-badge[data-tone="positive"] {
@@ -4620,7 +4530,7 @@
 		inset-block-start: 0;
 		background: var(--dd-surface);
 		color: var(--dd-muted);
-		font: 475 13px / 1.4 var(--dd-font);
+		font: 400 13px / 1.4 var(--dd-font);
 	}
 	/* A row's name at the weight a Breakdown's row has, not a heading's. */
 	.dd-drill .dd-records-scroll tbody th {
@@ -4706,7 +4616,6 @@
 	}
 	.dd-comparison h4 {
 		color: var(--dd-ink);
-		text-transform: none;
 		margin: 0;
 		font-size: clamp(22px, 3vw, 30px);
 		line-height: 1.2;
@@ -4716,7 +4625,7 @@
 		display: block;
 		margin-block-end: 4px;
 		font-size: 12px;
-		font-weight: 550;
+		font-weight: 500;
 		letter-spacing: normal;
 		color: var(--dd-muted);
 	}
@@ -4773,11 +4682,11 @@
 		vertical-align: bottom;
 	}
 	.dd-comparison th[scope="row"] {
-		font-weight: 550;
+		font-weight: 500;
 		overflow-wrap: anywhere;
 	}
 	.dd-comparison tr[data-mark="all"] {
-		font-weight: 650;
+		font-weight: 600;
 		border-top: 1px solid var(--dd-line);
 	}
 	.dd-comparison :is([data-child], .dd-comparison-subhead) {
@@ -4827,7 +4736,7 @@
 		.dd-drill-sheet:has(.dd-drill[data-peek="true"]) {
 			inset: auto 0 0 !important;
 			max-block-size: 65%;
-			border-radius: 16px 16px 0 0;
+			border-radius: var(--dd-radius) var(--dd-radius) 0 0;
 		}
 		.dd-drill-sheet:has(.dd-drill[data-peek="true"]) > .dd-drill-inside {
 			position: static;
@@ -4977,11 +4886,11 @@
 	   Every part is a dd-fb-* class and every size or color a variable, so a host restyles it
 	   with plain CSS: this layer always loses to the host's own rules. */
 	.dd-fb {
-		--dd-fb-height: 32px;
+		--dd-fb-height: var(--dd-control);
 		--dd-fb-radius: var(--dd-radius-control);
 		--dd-fb-font: 13px;
 		--dd-fb-gap: 6px;
-		--dd-fb-hover: color-mix(in srgb, var(--dd-ink) 6%, transparent);
+		--dd-fb-hover: var(--dd-hover);
 		--dd-fb-pop-width: 280px;
 		--dd-fb-shadow: var(--dd-pop-shadow);
 		font-family: var(--dd-font);
@@ -5070,7 +4979,7 @@
 		font-weight: 500;
 	}
 	.dd-fb-value {
-		font-weight: 560;
+		font-weight: 500;
 		max-width: 260px;
 	}
 	/* The dates open a calendar: a small arrow after them says so, since dates alone read as a
@@ -5152,7 +5061,7 @@
 		height: 16px;
 		padding: 0 4px;
 		border: 1px solid var(--dd-line);
-		border-radius: 4px;
+		border-radius: var(--dd-radius-small);
 		font: 500 10px / 1 var(--dd-font);
 		color: var(--dd-muted);
 	}
@@ -5196,7 +5105,7 @@
 	.dd-fb-dot {
 		width: 8px;
 		height: 8px;
-		border-radius: var(--dd-radius-pill);
+		border-radius: 50%;
 		flex: none;
 		background: var(--dd-muted);
 		box-shadow: 0 0 0 1.5px var(--dd-surface);
@@ -5271,22 +5180,16 @@
 	}
 	.dd-fb-group {
 		padding: 8px 8px 4px;
-		font-size: 11px;
-		font-weight: 600;
-		color: var(--dd-muted);
 	}
 	.dd-fb-option {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 32px;
+		min-height: var(--dd-control);
 		padding: 0 8px;
 		border-radius: calc(var(--dd-fb-radius) - 1px);
 		cursor: default;
 		user-select: none;
-	}
-	.dd-fb-option[data-active] {
-		background: var(--dd-fb-hover);
 	}
 	.dd-fb-end {
 		margin-inline-start: auto;
@@ -5303,13 +5206,9 @@
 		height: 15px;
 		flex: none;
 		border: 1.5px solid color-mix(in srgb, var(--dd-muted) 76%, var(--dd-surface));
-		border-radius: 4px;
+		border-radius: var(--dd-radius-mark);
 		display: inline-grid;
 		place-items: center;
-	}
-	.dd-fb-check[data-on] {
-		background: var(--dd-primary, var(--dd-ink));
-		border-color: var(--dd-primary, var(--dd-ink));
 	}
 	/* A list that takes one value: a radio dot, not a checkbox. */
 	.dd-fb-check[data-single] {
@@ -5357,7 +5256,7 @@
 		gap: 12px;
 		padding: 8px 12px;
 		border-top: 1px solid var(--dd-line);
-		font-size: 11px;
+		font-size: 12px;
 		color: var(--dd-muted);
 	}
 	.dd-fb-back {
@@ -5380,18 +5279,13 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		min-height: 32px;
+		min-height: var(--dd-control);
 		padding: 0 10px;
 		border-radius: calc(var(--dd-fb-radius) - 1px);
 		text-align: left;
 	}
 	.dd-fb-preset:hover {
 		background: var(--dd-fb-hover);
-	}
-	.dd-fb-preset[aria-pressed="true"],
-	.dd-fb-preset[aria-checked="true"] {
-		background: var(--dd-fb-hover);
-		font-weight: 600;
 	}
 	.dd-fb-preset[aria-pressed="true"]::after,
 	.dd-fb-preset[aria-checked="true"]::after {
@@ -5421,7 +5315,7 @@
 	}
 	.dd-fb-input {
 		width: 100%;
-		height: 32px;
+		height: var(--dd-control);
 		padding: 0 8px;
 		border: 1px solid var(--dd-line);
 		border-radius: calc(var(--dd-fb-radius) - 1px);
@@ -5438,7 +5332,7 @@
 		color: var(--dd-danger);
 	}
 	.dd-fb-primary {
-		height: 30px;
+		height: var(--dd-control);
 		padding: 0 12px;
 		border-radius: calc(var(--dd-fb-radius) - 1px);
 		background: var(--dd-primary, var(--dd-ink));
@@ -5479,7 +5373,7 @@
 	.dd-fb-icon-button {
 		pointer-events: auto;
 		width: 28px;
-		height: 28px;
+		height: var(--dd-control-small);
 		border-radius: calc(var(--dd-fb-radius) - 1px);
 		font-size: 18px;
 		color: var(--dd-muted);
@@ -5508,7 +5402,7 @@
 	}
 	.dd-fb-month th {
 		width: 32px;
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 500;
 		color: var(--dd-muted);
 		padding-bottom: 4px;
@@ -5529,7 +5423,7 @@
 	}
 	.dd-fb-day[data-today] {
 		color: var(--dd-accent);
-		font-weight: 700;
+		font-weight: 600;
 	}
 	.dd-fb-day[data-edge] {
 		background: var(--dd-primary, var(--dd-ink));
@@ -5558,7 +5452,7 @@
 		box-shadow: var(--dd-fb-shadow);
 	}
 	.dd-fb-toast-action {
-		font-weight: 700;
+		font-weight: 600;
 		color: inherit;
 	}
 
@@ -5583,7 +5477,7 @@
 		height: var(--dd-fb-height);
 		padding: 0 10px;
 		border: 1px solid var(--dd-line);
-		border-radius: var(--dd-radius-pill);
+		border-radius: var(--dd-fb-radius);
 		white-space: nowrap;
 		background: var(--dd-surface);
 	}
@@ -5610,7 +5504,7 @@
 		display: flex;
 		flex-direction: column;
 		background: var(--dd-surface);
-		border-radius: 14px 14px 0 0;
+		border-radius: var(--dd-radius) var(--dd-radius) 0 0;
 		box-shadow: var(--dd-fb-shadow);
 		animation: dd-fb-up 180ms ease-out;
 	}
@@ -5628,7 +5522,7 @@
 		border-bottom: 1px solid var(--dd-line);
 	}
 	.dd-fb-sheet-title {
-		font-weight: 700;
+		font-weight: 600;
 		font-size: 15px;
 		margin-inline-end: auto;
 	}
@@ -5690,5 +5584,68 @@
 		flex: 1;
 		justify-content: center;
 		border: 1px solid var(--dd-line);
+	}
+	/*
+	 * ── One way to draw each kind of thing ──────────────────────────────────
+	 * The rules below are the only place these are said, so a part cannot be drawn its own way.
+	 *
+	 * What is chosen. A toggle that is pressed (a chip, a segment) has the edge of the view's main
+	 * action and its wash, so it stands out from the others and is never taken for the one filled
+	 * button beside it. A ticked box is filled. The chosen row of a list has the wash, with its
+	 * words heavier; the row under the arrow keys has the wash alone. A tab that is open is said
+	 * in ink over a line of ink, at the weight of the others so the row never shifts. The accent
+	 * is for focus and links; it is kept off what is chosen, as it is kept for the data.
+	 */
+	:is(.dd-chip, .dd-seg > button, .dd-drill-chip, .dd-drill-only)[aria-pressed="true"] {
+		background: var(--dd-chosen);
+		border-color: var(--dd-primary, var(--dd-ink));
+		color: var(--dd-ink);
+	}
+	/* A segment has no edge of its own inside its group, so the edge is drawn inside it. */
+	.dd-seg > button[aria-pressed="true"] {
+		box-shadow: inset 0 0 0 1px var(--dd-primary, var(--dd-ink));
+	}
+	.dd-fb-check[data-on] {
+		background: var(--dd-primary, var(--dd-ink));
+		border-color: var(--dd-primary, var(--dd-ink));
+	}
+	:is(.dd-timeline li > button, .dd-fb-preset):is([aria-pressed="true"], [aria-checked="true"]),
+	.dd-list-open[aria-current="page"] {
+		background: var(--dd-chosen);
+		font-weight: 600;
+	}
+	.dd-picker-option[aria-selected="true"],
+	.dd-fb-option[data-active] {
+		background: var(--dd-chosen);
+	}
+	:is(.dd-tabs, .dd-drill-tabs) button[aria-selected="true"] {
+		color: var(--dd-ink);
+		border-block-end-color: var(--dd-ink);
+	}
+	.dd-tab:has(> [aria-selected="true"]) {
+		border-block-end-color: var(--dd-ink);
+	}
+	/* A label over a group of things: small and muted, in the case it was written in. */
+	.dd-builder-section h4,
+	details.dd-builder-section > summary,
+	.dd-panel h4,
+	.dd-list-group,
+	.dd-picker-group,
+	.dd-fb-group {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--dd-muted);
+	}
+	/* A word in a tint: a yes or a no in a table, a status in a list, what changed on a tile, how
+	   many changes a draft holds. */
+	.dd-badge,
+	.dd-item-badge,
+	.dd-mark,
+	.dd-count {
+		padding: 1px 8px;
+		border-radius: var(--dd-radius-small);
+		font-size: 12px;
+		font-weight: 500;
+		line-height: 18px;
 	}
 }
