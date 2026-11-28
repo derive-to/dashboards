@@ -1745,16 +1745,37 @@ a `dd-*` class.
 | --- | --- |
 | `--dd-bg`, `--dd-surface`, `--dd-line` | The page behind the tiles, a tile's own ground, and every rule and border. A chart's gridlines are drawn in the line's colour at part strength, so a heavy border leaves a plot quiet. |
 | `--dd-ink`, `--dd-muted` | Text, and quieter text: labels, axes, a table's header. |
-| `--dd-accent`, `--dd-accent-soft` | Focus rings, links and what is chosen; its tint behind them. |
-| `--dd-primary`, `--dd-on-primary` | A view's one main action (Review and publish, Add widget, Apply) and what is picked in a filter, and the text on it. Ink and the tile surface when unset; set them to the colour of the host's own primary buttons. |
+| `--dd-accent`, `--dd-accent-soft` | Focus rings and links, and the tint of what is being edited (the edit bar, a changed tile's mark). Never what is chosen. |
+| `--dd-primary`, `--dd-on-primary` | A view's one main action (Review and publish, Add widget, Apply) and the text on it; and the colour of what is chosen: a pressed chip's edge and its wash (`--dd-chosen`), a ticked box's fill. Ink and the tile surface when unset; set them to the colour of the host's own primary buttons. |
 | `--dd-good`, `--dd-warn`, `--dd-danger` and their `-soft` tints | Better, caution and worse, wherever they are said. |
 | `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
-| `--dd-radius` | A tile's corners. Buttons, chips, small boxes and pills follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-pill`), so `0px` squares everything. |
+| `--dd-radius` | A tile's corners: 4px unless you say otherwise. A control's (a button, a chip, a field, a menu), what sits inside a control, and the smallest things' (a bar's end, a cell, a tick box) follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-mark`), so `0px` squares everything and a large one rounds a tile without turning its buttons into pills. Nothing is a pill. |
+| `--dd-control`, `--dd-control-small` | How tall a control is: a button, a field or a filter in a row of them (32px), and one in a row of choices or inside something else (28px). |
 | `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
-| `--dd-pop-shadow` | The shadow under what floats over the page: a filter's popover (`--dd-fb-shadow` follows it), the Share note and its panel, and the line that says the dashboard cannot be read again. `none` for a flat skin. |
+| `--dd-pop-shadow` | The shadow under what floats over the page: the drill's window, a filter's popover (`--dd-fb-shadow` follows it), a chart's tooltip, a tile while it is dragged, the Share note and its panel, and the line that says the dashboard cannot be read again. `none` for a flat skin. |
 | `--dd-fit-most` | The most a chart of rows grows to draw every row on a dashboard ([How tall a tile is](#how-tall-a-tile-is)). |
 | `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
+
+Each kind of thing is drawn one way, whatever part of the library it is in, so a skin changes
+all of them together and none is left behind:
+
+- **Chosen.** A pressed chip or segment has the edge of `--dd-primary` and its wash
+  (`--dd-chosen`, a tenth of it), so it stands out from the chips beside it and is never taken
+  for the view's one filled button. A ticked box is filled. The chosen row of a list (a date
+  preset, a version in History, the dashboard that is open) has the same wash, with its words
+  heavier; the row under the arrow keys has the wash alone. An open tab is in ink over a line of
+  ink. The accent is never used for what is chosen: it is the default palette's first colour
+  too, and is kept for focus, links and the data. A row that opens what is behind a value (a
+  table's row, a row of the drill) is tinted with the data's own colour, `--dd-series-1`.
+- **Corners.** A tile's, a control's, what sits inside a control, and a bar's or a cell's: the
+  four in the table above, and no others.
+- **Shadows.** Only what floats casts one, and it is `--dd-pop-shadow`.
+- **Words.** Three weights (400, 500, 600), nothing under 12px, and a label in the case it was
+  written in: no label is set in capitals.
+
+`packages/react/test/language.laws.test.tsx` reads every rule of the stylesheet and holds it to
+these, so a part added later cannot be drawn its own way.
 
 An editorial skin, for example: serif type, square corners, cream stock.
 

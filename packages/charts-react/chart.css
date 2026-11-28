@@ -64,9 +64,12 @@
 		color: var(--dd-ink);
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-tooltip-radius, 5px);
-		box-shadow:
+		/* The theme's shadow for what floats; without the theme, one of the tooltip's own. */
+		box-shadow: var(
+			--dd-pop-shadow,
 			0 1px 2px rgb(0 0 0 / 0.06),
-			0 5px 14px -4px rgb(0 0 0 / 0.16);
+			0 5px 14px -4px rgb(0 0 0 / 0.16)
+		);
 		font-family: var(--dd-font, system-ui, sans-serif);
 		font-size: 12px;
 		line-height: 16px;

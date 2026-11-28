@@ -125,7 +125,8 @@ describe("the header's controls", () => {
 		// 18 of line, 6 of padding above and below, a pixel of edge above and below: 32.
 		expect(rule(".dd-button")).toMatch(/line-height: 18px;\s+padding: 6px 12px;/u);
 		expect(rule(".dd-button")).toContain("border: 1px solid var(--dd-line);");
-		expect(rule(".dd-fb")).toContain("--dd-fb-height: 32px;");
+		expect(rule(".dd-fb")).toContain("--dd-fb-height: var(--dd-control);");
+		expect(theme).toContain("--dd-control: 32px;");
 	});
 
 	it("draw a quiet button as its word alone, on whatever it stands on", () => {
