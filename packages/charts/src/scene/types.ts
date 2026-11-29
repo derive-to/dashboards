@@ -219,6 +219,13 @@ export type HoverStop = {
 	 */
 	applies?: readonly string[];
 	/**
+	 * In a chart that isolates (`Hover.isolate`): the keys of the marks that stand at full
+	 * strength with this stop, when they are more than its own. A ring's piece names its ribbons,
+	 * so pointing at a plan shows all that leaves and reaches it; a ribbon names its two pieces.
+	 * Left out, the marks whose key is the stop's own.
+	 */
+	alone?: readonly string[];
+	/**
 	 * Why the stop has no value in a column that does not apply to it, by the column's key, as the
 	 * table writes it there: a flow's start has "no source", and a share of a node known only to
 	 * be at least its value is "not known". A column that does not apply with none is blank.
