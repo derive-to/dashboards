@@ -8,6 +8,7 @@ import {
 	intervalChart,
 	MUTED,
 	measure,
+	type Paint,
 	seriesPaint,
 	type Value,
 } from "../src/index";
@@ -40,7 +41,9 @@ const drawn = (given: Partial<IntervalOptions>, rows = ROWS, at = env) =>
 
 /** The colour each row's dot wears, by the row's key. */
 const dots = (of_: ReturnType<typeof intervalChart>) =>
-	Object.fromEntries(of(of_, "dot", "circle").map((dot) => [dot.key, dot.fill]));
+	Object.fromEntries(
+		of(of_, "dot", "circle").map((dot): [string, Paint | undefined] => [String(dot.key), dot.fill]),
+	);
 
 /** The field a call refuses at; "drew" when it draws. */
 function refusedAt(call: () => unknown): string {

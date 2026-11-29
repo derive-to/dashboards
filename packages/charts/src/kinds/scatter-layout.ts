@@ -321,7 +321,7 @@ const fitSets = (placed: readonly Placed[], groups: readonly Group[]): PointSet[
 	groups.length === 0 ? [everyPoint(placed)] : setsOf(placed);
 
 /** The least room kept at the plot's right: the picture's edge never touches the last hairline. */
-export const EDGE_AIR = 4;
+const EDGE_AIR = 4;
 
 /** The plot's box with room above it for a legend this tall, before the axes' numbers. */
 const plotRoom = (env: Env, at: { header: Header; top: number; left?: number; right?: number }) =>

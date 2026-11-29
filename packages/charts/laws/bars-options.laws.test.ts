@@ -556,7 +556,7 @@ function sideWrong(
 	const bar = of(scene, "bar", "rect").find((one) => one.key === keyOf(row));
 	if (line === undefined || bar === undefined) return "no bar";
 	const fill = way === 0 ? MUTED : paintFor(way, read.measure.better, read.own);
-	if (bar.fill !== fill) return `${String(bar.fill)}, not ${fill}`;
+	if (bar.fill !== fill) return `${JSON.stringify(bar.fill)}, not ${fill}`;
 	if (!onItsSide(bar, line.x1, way)) return "on the wrong side";
 	return signedRight(scene, bar, way, read) ? undefined : `signed for other than ${String(way)}`;
 }

@@ -14,7 +14,7 @@ import { envs, looks, ringsGiven, settledRing, spacious } from "./ring-cases";
 import { type Ends, misfound, outsidePlot, unalone, unfound, untabled } from "./ring-checks";
 import { endTurn, foldOf, type Owed, owedLinks, pieceTurn, ringOf } from "./ring-reads";
 import { of, stopsOf } from "./scene";
-import { type Drawn, sceneLaws } from "./scene-laws";
+import { sceneLaws } from "./scene-laws";
 
 /**
  * A loom keeps every law of a chart, for any links: a few things or far more than fit, links
@@ -193,7 +193,7 @@ describe("law: a loom", () => {
 			draw: () => chart(given),
 			settled: () => chart({ ...given, data: settledRing(given.data) }),
 			some: some(given),
-		})) as fc.Arbitrary<Drawn>,
+		})),
 	);
 
 	it("turns each piece of the left by what its thing sent and of the right by what it received, on one scale", () => {

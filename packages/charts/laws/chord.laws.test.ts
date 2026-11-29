@@ -4,6 +4,7 @@ import {
 	type ChordData,
 	chordChart,
 	type Env,
+	type Fill,
 	OTHER,
 	pairKey,
 	type Scene,
@@ -14,7 +15,7 @@ import { envs, looks, plainRings, ringsGiven, settledRing, spacious } from "./ri
 import { type Ends, misfound, outsidePlot, unalone, unfound, untabled } from "./ring-checks";
 import { endTurn, foldOf, owedLinks, pieceTurn, ringOf } from "./ring-reads";
 import { of, stopsOf } from "./scene";
-import { type Drawn, sceneLaws } from "./scene-laws";
+import { sceneLaws } from "./scene-laws";
 
 /**
  * A chord keeps every law of a chart, for any links: a few things or far more than fit, links
@@ -169,7 +170,7 @@ describe("law: a chord", () => {
 			draw: () => chart(given),
 			settled: () => chart({ ...given, data: settledRing(given.data) }),
 			some: some(given),
-		})) as fc.Arbitrary<Drawn>,
+		})),
 	);
 
 	it("turns each piece by its share of all its thing sent and received, to and from the others", () => {
@@ -268,8 +269,11 @@ describe("law: a chord", () => {
 				const scene = chart(given);
 				const owed = owedPaints(given.data, given.look.slot);
 				// Other, which holds the things too thin for a piece of their own, is grey.
-				const worn = of(scene, "bar", "path").map((path) => [path.key ?? "", path.fill]);
-				expect(worn).toEqual(worn.map(([key]) => [key, owed.get(String(key)) ?? OTHER]));
+				const worn = of(scene, "bar", "path").map((path): [string, Fill | undefined] => [
+					path.key ?? "",
+					path.fill,
+				]);
+				expect(worn).toEqual(worn.map(([key]) => [key, owed.get(key) ?? OTHER]));
 			}),
 		);
 	});

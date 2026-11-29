@@ -13,7 +13,7 @@ import {
 import { driverValues, envsWithin, measures, placeSlots, settled, values } from "./arbitraries";
 import { angleOf, pieceEdges } from "./ring-reads";
 import { flat, of, stopsOf } from "./scene";
-import { type Drawn, sceneLaws } from "./scene-laws";
+import { sceneLaws } from "./scene-laws";
 
 /**
  * A progress ring is drawn beside a headline number: one value and its goal, alone in whatever
@@ -36,10 +36,7 @@ const chart = ({ progress, measure, slot, env }: Given) =>
 	progressChart(progress, { measure, slot }, env);
 
 /** A value as a host sends it: a number, nothing, not a number, or decimal text. */
-const given = fc.oneof(
-	{ weight: 4, arbitrary: values as fc.Arbitrary<ValueIn> },
-	{ weight: 1, arbitrary: driverValues },
-);
+const given = fc.oneof({ weight: 4, arbitrary: values }, { weight: 1, arbitrary: driverValues });
 
 const charts = fc.record({
 	progress: fc.record({ value: given, goal: given }),
@@ -107,7 +104,7 @@ describe("law: a progress ring", () => {
 					},
 				}),
 			some: owedShare(one) !== undefined,
-		})) as fc.Arbitrary<Drawn>,
+		})),
 	);
 
 	it("turns its arc by the value's share of the goal, held to a whole turn", () => {

@@ -49,7 +49,7 @@ const openThrough = (open: Open, moved: ReadonlyMap<string, string>): Open => ({
  * Other (the host's first, else one the chart makes), named for how many it holds. The graph
  * itself when nothing folds.
  */
-export function foldOf(
+function foldOf(
 	graph: Graph,
 	keep: ReadonlySet<string>,
 	words: Pick<AllWords, "holds" | "otherPlus">,

@@ -17,7 +17,7 @@ import { KNEE, type Named, REACH } from "./ring-names";
 const STEP = 2;
 
 /** How far past the ring a name alone reaches, up or down: its leader's knee and half its line. */
-export const NAMED = KNEE + LINE.pair / 2;
+const NAMED = KNEE + LINE.pair / 2;
 
 /** How far past the ring a name reaches, up or down, with its amounts under it or alone. */
 export const pastOf = (amounts: boolean) => (amounts ? REACH : NAMED);

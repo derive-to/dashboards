@@ -115,7 +115,7 @@ export type Counted = Group & {
 };
 
 /** The band most of the values fall in, and their share of all the values. */
-export type Crowd = { band: Band; share: number };
+type Crowd = { band: Band; share: number };
 
 /** The points cut into bands for a width: the bands, each group counted in them, and what the whole says. */
 export type Spread = {

@@ -54,7 +54,7 @@ const regions = {
 	toLabel: "This quarter",
 };
 
-export const slopeCards: Section["cards"] = [
+const slopeCards: Section["cards"] = [
 	{
 		title: "The order then, the order now",
 		note: "Two lists, each in its own order, and one straight line a region between its two places. A line that changed place is in the chart's colour and one that kept its place is grey. Nothing is green or red, though the measure says up is better: the North coast fell seven places, and Old harbour lost one with its revenue unchanged. After each value now come the places moved and, in grey, the value's own change. Far north has no value this quarter and New quay had none last: each has a hollow dot on its one side, and the words say which column it is not in, never that it is new or gone.",

@@ -109,7 +109,7 @@ function opensOf(props: TileRendererProps) {
 		const rows = stop.items.map((item) =>
 			plan === undefined ? "no plan" : JSON.stringify(openOf(plan, stop, item)),
 		);
-		return [...new Set(rows)].map((row) => (row === undefined ? row : JSON.parse(row)));
+		return [...new Set(rows)].map((row): unknown => (row === undefined ? row : JSON.parse(row)));
 	};
 	return stops.map((stop) => [stop.title, ...opened(stop)]);
 }

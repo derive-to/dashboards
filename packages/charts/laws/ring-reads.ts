@@ -40,7 +40,7 @@ export function foldOf(scene: Scene): (key: string) => string {
 }
 
 /** A circle through some points, found by least squares: its middle and its radius. */
-export function circleOf(points: readonly Vertex[]): { cx: number; cy: number; r: number } {
+function circleOf(points: readonly Vertex[]): { cx: number; cy: number; r: number } {
 	const n = Math.max(1, points.length);
 	const mx = points.reduce((sum, p) => sum + p.x, 0) / n;
 	const my = points.reduce((sum, p) => sum + p.y, 0) / n;

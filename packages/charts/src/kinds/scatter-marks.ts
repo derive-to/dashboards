@@ -154,13 +154,13 @@ export const cornerNodes = (words: readonly CornerWord[]): SceneNode[] =>
  * A fit's colour: ink through every point; among groups told apart, its group's, and the quiet
  * grey for the points in no group, as their dots are.
  */
-export function fitColor(fit: Fitted, at: Pick<ScatterAt, "groups">): Paint {
+function fitColor(fit: Fitted, at: Pick<ScatterAt, "groups">): Paint {
 	if (at.groups.length === 0) return INK;
 	return at.groups.find((g) => g.name === fit.set.group)?.color ?? OTHER;
 }
 
 /** The key of a set's fit: written in two parts, so it reads as no point's key. */
-export const fitKey = (fit: Fitted) => pairKey("fit", fit.set.key);
+const fitKey = (fit: Fitted) => pairKey("fit", fit.set.key);
 
 /**
  * The fits, each a line through its places from its first point's x to its last's, over the

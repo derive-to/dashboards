@@ -24,14 +24,13 @@ export type LoomAt = {
 };
 
 /** A thing's colour: the one worked out for it, else the quiet grey. */
-export const colorOf = (thing: { key: string }, at: Pick<LoomAt, "paints">): Paint =>
-	ringColor(thing, at);
+const colorOf = (thing: { key: string }, at: Pick<LoomAt, "paints">): Paint => ringColor(thing, at);
 
 /** The middle of a ribbon's end, where its blend starts or stops. */
 const middleOf = (end: RingEnd) => pointOn(end, end.radius, (end.from + end.to) / 2);
 
 /** A ribbon's fill: from its sender's colour to its receiver's where both wear their own and they differ, else its sender's. */
-export function fillOf(ribbon: Ribbon, at: Pick<LoomAt, "paints">): Fill {
+function fillOf(ribbon: Ribbon, at: Pick<LoomAt, "paints">): Fill {
 	const from = colorOf(ribbon.from.thing, at);
 	const to = colorOf(ribbon.to.thing, at);
 	if (from === OTHER || to === OTHER || from === to) return from;

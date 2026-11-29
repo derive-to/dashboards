@@ -221,7 +221,7 @@ const footLine = (layout: DensityLayout): SceneNode[] =>
  * The groups with too few values for a curve, each by name with its count ("Trial (8)"); points
  * in no group, with no name to go by, as their count ("12 points").
  */
-export function fewNamed(at: Pick<DensityAt, "layout" | "grouped" | "words" | "env">): string[] {
+function fewNamed(at: Pick<DensityAt, "layout" | "grouped" | "words" | "env">): string[] {
 	const count = countReads(at.env);
 	return at.layout.spread.groups
 		.filter((group) => group.values.length < FEWEST)

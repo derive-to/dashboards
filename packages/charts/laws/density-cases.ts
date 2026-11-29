@@ -115,7 +115,7 @@ export const densities: fc.Arbitrary<Given> = fc.record({
 });
 
 /** The options a generated density chart is drawn with. */
-export const optionsOf = (given: Given): DensityOptions => ({
+const optionsOf = (given: Given): DensityOptions => ({
 	...given.header,
 	measure: given.measure,
 	...(given.references.length === 0 ? {} : { references: given.references }),

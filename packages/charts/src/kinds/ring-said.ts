@@ -10,7 +10,7 @@ import type { Graph } from "./ring-graph";
 // host lists that no link has.
 
 /** A link by its two things' names: "Starter to Team". */
-export const named = (graph: Graph) => (one: { from: string; to: string }) =>
+const named = (graph: Graph) => (one: { from: string; to: string }) =>
 	`${graph.nameOf(one.from)} to ${graph.nameOf(one.to)}`;
 
 /** The largest of some links, as written, after a word: none of one link alone, or when the two largest read alike. */

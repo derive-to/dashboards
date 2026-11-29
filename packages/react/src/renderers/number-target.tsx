@@ -15,7 +15,7 @@ import type { TileRendererProps } from "./props";
 export type Figure = { column: ResultColumn; cell: ResultCell };
 
 /** Where a number stands against its target, as written. */
-export type Stands = "over" | "under" | "at";
+type Stands = "over" | "under" | "at";
 
 /**
  * A number and its target as a number tile reads them. `fills` is whether a ring has something

@@ -81,7 +81,7 @@ const toldOf = (at: ChordAt) => ({
 });
 
 /** The table a chord is read as: from by to, each thing a row and a column, what stayed in it. */
-export const tableFor = (at: ChordAt, given: Graph): Table =>
+const tableFor = (at: ChordAt, given: Graph): Table =>
 	tableOf({
 		...toldOf(at),
 		from: at.layout.pieces,
@@ -95,7 +95,7 @@ export const tableFor = (at: ChordAt, given: Graph): Table =>
  * Every stop: each piece, clockwise, then each ribbon in the order it is drawn, largest first:
  * where ribbons cross, a pointer finds the last drawn, the one on top.
  */
-export function stopsOf(at: ChordAt, table: Table): HoverStop[] {
+function stopsOf(at: ChordAt, table: Table): HoverStop[] {
 	const told = toldOf(at);
 	const { pieces, ribbons, names } = at.layout;
 	const nameOf = new Map(names.map((name) => [name.key, name]));

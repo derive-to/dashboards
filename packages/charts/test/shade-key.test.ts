@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { calendarChart, gridChart, measure, type Scene, type SceneNode } from "../src/index";
+import {
+	calendarChart,
+	fillPaint,
+	gridChart,
+	measure,
+	type Scene,
+	type SceneNode,
+} from "../src/index";
 import { shadeKey } from "../src/marks/shade";
 import { env, table } from "./helpers";
 
@@ -14,8 +21,8 @@ function keyed(scene: Scene) {
 	const [least] = legend;
 	const most = legend.find((node, i) => i > steps.length && node.kind === "text");
 	if (least?.kind !== "text" || most?.kind !== "text") return { drawn: legend, owed: [] };
-	// A step's fill is a paint: a ramp is never a fade.
-	const fills = steps.map((step) => ({ fill: String(step.fill), opacity: step.opacity ?? 1 }));
+	// A step's fill is a paint, as a ramp is never a fade: a fade drawn differs from the paint owed.
+	const fills = steps.map((step) => ({ fill: fillPaint(step.fill), opacity: step.opacity ?? 1 }));
 	const owed: SceneNode[] = shadeKey(
 		{
 			words: [least.text, most.text],

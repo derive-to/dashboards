@@ -20,17 +20,14 @@ import { flat, stopsOf } from "./scene";
 // off these, never off the scene.
 
 /** Groups with short names no other words hold, so a law can find each in a sentence. */
-export const GROUPS = ["Basic", "Plus", "Team"] as const;
+const GROUPS = ["Basic", "Plus", "Team"] as const;
 
 /** Corner names no other words hold, and none holds another. */
 export const CORNER_NAMES = ["Stars", "Sleepers", "Laggards", "Hopefuls"] as const;
 
 /** Addresses a picture may be drawn from, and some it never is. */
-export const GOOD_PICTURES = [
-	"https://example.com/a.png",
-	"data:image/png;base64,iVBORw0KGgo=",
-] as const;
-export const BAD_PICTURES = [
+const GOOD_PICTURES = ["https://example.com/a.png", "data:image/png;base64,iVBORw0KGgo="] as const;
+const BAD_PICTURES = [
 	"http://example.com/a.png",
 	"javascript:alert(1)",
 	"/logos/a.png",
@@ -69,7 +66,7 @@ const counts = fc.oneof(
 );
 
 /** Points as a host sends them, each keyed by its place. */
-export const pointsOf = (grouped: boolean): fc.Arbitrary<ScatterPoint[]> =>
+const pointsOf = (grouped: boolean): fc.Arbitrary<ScatterPoint[]> =>
 	fc
 		.tuple(counts, lie, fc.array(raw, { minLength: 220, maxLength: 220 }))
 		.map(([count, { slope, spread }, all]) =>

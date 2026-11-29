@@ -18,7 +18,7 @@ export type ChordAt = {
 };
 
 /** A thing's colour: the one worked out for it, else the quiet grey. */
-export const colorOf = (thing: { key: string }, at: Pick<ChordAt, "paints">): Paint =>
+const colorOf = (thing: { key: string }, at: Pick<ChordAt, "paints">): Paint =>
 	ringColor(thing, at);
 
 /** The chord drawn: its ribbons, each in its sender's colour, its pieces over them, and its names. */

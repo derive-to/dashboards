@@ -100,9 +100,7 @@ function Course({ props, plan }: { props: TileRendererProps; plan: Plan }) {
  * better comes with the column's measure, so past a limit its arc is the bad colour. None where
  * nothing fills.
  */
-export function ringOf(
-	props: TileRendererProps,
-): { target: NumberTarget; measure: Measure } | undefined {
+function ringOf(props: TileRendererProps): { target: NumberTarget; measure: Measure } | undefined {
 	const target = numberTarget(props);
 	if (target === undefined || !target.fills) return undefined;
 	const { column } = target.value;

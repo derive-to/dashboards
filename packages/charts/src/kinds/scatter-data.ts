@@ -227,7 +227,7 @@ export const picturesWanted = (points: readonly Placed[], sizes: boolean) =>
 	!sizes && points.length <= PICTURES && points.some((p) => pictureOf(p) !== undefined);
 
 /** The four corners of a plot, in the order they are read and said. */
-export const CORNERS = ["topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
+const CORNERS = ["topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
 export type Corner = (typeof CORNERS)[number];
 
 /** The one level drawn on an axis (a reference whose value is a number); none when it has none, or several. */
@@ -247,7 +247,7 @@ export const namedCorners = (corners: ScatterCorners | undefined) =>
  * The corner a point is in, by the level on each axis: none for a point on either line, which
  * is on neither side of it.
  */
-export function cornerOf(
+function cornerOf(
 	point: { x: number; y: number },
 	at: { x: number; y: number },
 ): Corner | undefined {
@@ -298,7 +298,7 @@ export function cornerCounts(
 export type PointSet = { key: string; group: string | undefined; at: readonly number[] };
 
 /** The key of the set of points in no group: written in two parts, as no group's name reads. */
-export const NO_GROUP = pairKey("", "none");
+const NO_GROUP = pairKey("", "none");
 
 /**
  * The sets the points fall into by group, in the order each group is first met, those in no

@@ -66,7 +66,7 @@ const gapOf = (labels: readonly Pick<Label, "under">[]) =>
 	labels.some((label) => label.under !== undefined) ? BETWEEN : 0;
 
 /** How wide a name is with what is after it and under it. */
-export function widthOf(label: Pick<Label, "name" | "beside" | "under">, env: Env): number {
+function widthOf(label: Pick<Label, "name" | "beside" | "under">, env: Env): number {
 	const line =
 		env.measure(label.name.text, TEXT.name) +
 		(label.beside === undefined ? 0 : env.measure(label.beside, TEXT.name));
@@ -82,12 +82,6 @@ export function columnHeights(labels: readonly Pick<Label, "side" | "under">[]):
 		return tall + gap * Math.max(0, own.length - 1);
 	});
 }
-
-/** Whether every name of each side has a place down it, none over another. */
-export const namesFit = (
-	labels: readonly Pick<Label, "side" | "under">[],
-	at: Pick<Sides, "top" | "bottom">,
-): boolean => columnHeights(labels).every((tall) => tall <= at.bottom - at.top);
 
 /**
  * How far out from its edge's middle, across, a name between two heights may start: as far as

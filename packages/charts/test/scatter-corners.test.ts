@@ -180,7 +180,7 @@ describe("a scatter's corners", () => {
 		["corners", { topLeft: 4 }, "corners.topLeft", "Expected text."],
 		["corners", { topleft: "A" }, "corners.topleft", 'Unknown key "topleft".'],
 	])("refuses %s given as %j, at %s", (key, value, path, why) => {
-		const draw = () => scatterChart(SIX, { ...plain, [key]: value } as never, env);
+		const draw = () => scatterChart(SIX, { ...plain, [key]: value }, env);
 		expect(draw).toThrow(ChartInputError);
 		expect(draw).toThrow(why);
 		expect(draw).toThrow(expect.objectContaining({ field: path }));
@@ -240,7 +240,9 @@ describe("a scatter's pictures", () => {
 			const points = pictured(faces(3), 1, image);
 			const scene = scatterChart(points, plain, env);
 			expect(images(scene).map((i) => i.key)).toEqual(["P0", "P2"]);
-			const radii = Object.fromEntries(dots(scene).map((d) => [d.key, d.r]));
+			const radii = Object.fromEntries(
+				dots(scene).map((d): [string, number] => [String(d.key), d.r]),
+			);
 			expect(radii.P1).toBeLessThan(Number(radii.P0));
 		},
 	);

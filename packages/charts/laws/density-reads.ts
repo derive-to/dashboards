@@ -11,7 +11,7 @@ import type { Painted } from "./scene-reads";
 // the counts a stop says, the curves' paths.
 
 /** Fewer values than this have no curve, and three curves at most are filled: the kind's rules, stated here apart from `src`. */
-export const FEWEST = 30;
+const FEWEST = 30;
 const FILLED = 3;
 
 /** The share of all the values in one band at which the chart says it shows no shape. */

@@ -117,7 +117,7 @@ type Halves = { left: Piece[]; right: Piece[]; scale: Scale };
 type Loom = { frame: Frame; pieces: Halves; set: Placed; size: number };
 
 /** The key of a thing's piece on the right: apart from its piece on the left, and from any link. */
-export const receivedKey = (key: string) => pairKey("", key);
+const receivedKey = (key: string) => pairKey("", key);
 
 /** How tall halves of a radius are. */
 const tallOf = (outer: number) => 2 * outer * Math.sin(SPAN);

@@ -81,7 +81,7 @@ function answered(query: WireQuery): TileAnswer {
 		now: NOW,
 		calendar,
 	});
-	return answer(resultColumns(model, query), result.rows as TileAnswer["rows"]);
+	return answer(resultColumns(model, query), result.rows);
 }
 
 type Calc = NonNullable<WireQuery["calc"]>[number];

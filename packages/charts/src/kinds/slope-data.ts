@@ -34,7 +34,7 @@ type Ranks = Pick<Measure, "text" | "better">;
  * two equal numbers is ahead. Rows of one place keep the order given. Other is what was left
  * over, so it holds no place and is last.
  */
-export function ranked(rows: readonly DumbbellRow[], end: End, reads: Ranks): Placed[] {
+function ranked(rows: readonly DumbbellRow[], end: End, reads: Ranks): Placed[] {
 	const valued = rows.flatMap((row, at) => {
 		const value = row[end];
 		return value === null ? [] : [{ row, value, at }];

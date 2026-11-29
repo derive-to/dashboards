@@ -48,7 +48,7 @@ import {
 type Aside = "all" | "count" | "none";
 
 /** How the panels' heads are written: on one line or two, and what stands beside each name. */
-export type Heads = { lines: 1 | 2; aside: Aside };
+type Heads = { lines: 1 | 2; aside: Aside };
 
 /** One panel: its set of points and their fit, its place, its scales, and what it writes. */
 export type ScatterPanel = {

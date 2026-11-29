@@ -28,7 +28,7 @@ import { rowPaint, type SwarmAt } from "./swarm-marks";
 // every curve stays inside the plot, and no band holds a value it did not hold before.
 
 /** A row's curve: its row, its slot among the rows drawn, its share in each band, and the places it passes through. */
-export type RowCurve = {
+type RowCurve = {
 	row: SwarmRow;
 	slot: number;
 	shares: readonly number[];
@@ -101,7 +101,7 @@ function placesOf(
  * many as the rows with a curve ask for (`curveCount`), each such row's shares in them, and the
  * rows with too few values. None when the values all read alike, which no curve can be drawn of.
  */
-export function curvesOf(layout: SwarmLayout, measure: Measure): Curves {
+function curvesOf(layout: SwarmLayout, measure: Measure): Curves {
 	const enough = layout.kept.filter((row) => row.points.length >= FEWEST);
 	const few = layout.kept.filter((row) => row.points.length < FEWEST);
 	const all = sortedOf(layout.kept.flatMap((row) => row.points.map((point) => point.value)));

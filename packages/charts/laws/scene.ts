@@ -200,6 +200,15 @@ export const texts = (scene: Scene, part: Part) => of(scene, part, "text").map((
  */
 export const apart = (name: string) => `\u2068${name}\u2069`;
 
+/**
+ * The order `sort` keeps when it is given no rule: by the words `String` writes for each thing,
+ * code unit by code unit. Two lists put in it are equal when they hold the same things.
+ */
+export function inSortOrder(a: unknown, b: unknown): number {
+	const [x, y] = [String(a), String(b)];
+	return x < y ? -1 : Number(x > y);
+}
+
 /** What a pointer finds on a scene, stop by stop; none for a scene with no hover. */
 export const stopsOf = (scene: Scene) => scene.hover?.stops ?? [];
 

@@ -24,7 +24,17 @@ import {
 	values,
 } from "./arbitraries";
 import { sameKeys } from "./row-bars";
-import { allBounds, flat, leftKeys, noValueSaid, of, outsideOf, stopsOf, tokensIn } from "./scene";
+import {
+	allBounds,
+	flat,
+	inSortOrder,
+	leftKeys,
+	noValueSaid,
+	of,
+	outsideOf,
+	stopsOf,
+	tokensIn,
+} from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import {
 	between,
@@ -270,8 +280,10 @@ describe("a slope chart", () => {
 				const [from] = of(scene, "from", "circle");
 				const [to] = of(scene, "to", "circle");
 				const lines = of(scene, "link", "line").map((l) => [l.key, l.x1, l.y1, l.x2, l.y2]);
-				expect(lines.toSorted()).toEqual(
-					right.map((one) => [one.key, from?.cx, left.get(one.key), to?.cx, one.y]).toSorted(),
+				expect(lines.toSorted(inSortOrder)).toEqual(
+					right
+						.map((one) => [one.key, from?.cx, left.get(one.key), to?.cx, one.y])
+						.toSorted(inSortOrder),
 				);
 			}),
 		);
@@ -400,7 +412,7 @@ describe("a slope chart", () => {
 				const items = stopsOf(scene).flatMap((stop) =>
 					stop.items.map((item) => [stop.key, item.key, item.x, item.y]),
 				);
-				expect(items.toSorted()).toEqual(dots.toSorted());
+				expect(items.toSorted(inSortOrder)).toEqual(dots.toSorted(inSortOrder));
 			}),
 		);
 	});

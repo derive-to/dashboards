@@ -91,7 +91,7 @@ const TRIALS: ChordData<Value> = {
 	),
 };
 
-export const ringsCards: Section["cards"] = [
+const ringsCards: Section["cards"] = [
 	{
 		title: "Who moved, and who gained",
 		note: "Each plan is a piece of the ring as long as all it sent and received. Each move is its own ribbon in its sender's colour, as wide at both ends, touching the ring where it leaves and stopping just short of it where it arrives. Those who stayed on their plan are not drawn: the words say how many.",

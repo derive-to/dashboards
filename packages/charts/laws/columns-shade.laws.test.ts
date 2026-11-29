@@ -285,10 +285,10 @@ describe("the key of shaded columns", () => {
 				expect([0, RAMP.steps]).toContain(steps.length);
 				expect(steps.map((step) => [step.fill])).toEqual(steps.map(() => hues));
 				expect(steps.map((step) => step.opacity ?? 1)).toEqual(
-					steps.map((_step, i) => expect.closeTo(strengthAt(i / (RAMP.steps - 1)), 9)),
+					steps.map((_step, i): unknown => expect.closeTo(strengthAt(i / (RAMP.steps - 1)), 9)),
 				);
 				expect(steps.map((step) => step.width)).toEqual(
-					steps.map(() => expect.closeTo(RAMP.width / RAMP.steps, 9)),
+					steps.map((): unknown => expect.closeTo(RAMP.width / RAMP.steps, 9)),
 				);
 			}),
 		);

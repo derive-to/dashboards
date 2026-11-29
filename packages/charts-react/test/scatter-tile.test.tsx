@@ -182,9 +182,15 @@ function offered(props: TileRendererProps) {
 const dotColours = (scene: Scene | undefined) =>
 	new Map((scene?.hover?.stops ?? []).map((stop) => [stop.title, stop.items[0]?.color]));
 
+/** The row an opening written as JSON names; none for no opening or one that names no row. */
+function rowOf(written: string | undefined): unknown {
+	const opened: unknown = JSON.parse(written ?? "null");
+	return typeof opened === "object" && opened !== null && "row" in opened ? opened.row : undefined;
+}
+
 /** The row each dot opens, by its name, of what a tile draws. */
 const rowsOpened = (opens: readonly (readonly string[])[]) =>
-	opens.map(([title, row]) => [title, JSON.parse(row ?? "null")?.row]);
+	opens.map(([title, row]) => [title, rowOf(row)]);
 
 /** The address of each picture a scene draws, in order. */
 const picturesOf = (scene: Scene | undefined) =>

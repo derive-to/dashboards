@@ -101,7 +101,7 @@ function sideStops(pieces: readonly Piece[], at: LoomAt, side: Says): HoverStop[
 }
 
 /** The table a loom is read as: from by to, the senders down its side and the receivers across. */
-export const tableFor = (at: LoomAt, given: Graph): Table =>
+const tableFor = (at: LoomAt, given: Graph): Table =>
 	tableOf({
 		...toldOf(at),
 		from: at.layout.left,
@@ -118,7 +118,7 @@ export const tableFor = (at: LoomAt, given: Graph): Table =>
  * order it is drawn, largest first: where ribbons cross, a pointer finds the last drawn, the one
  * on top.
  */
-export function stopsOf(at: LoomAt, table: Table): HoverStop[] {
+function stopsOf(at: LoomAt, table: Table): HoverStop[] {
 	const told = toldOf(at);
 	return [
 		...sideStops(at.layout.left, at, "sent"),

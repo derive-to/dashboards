@@ -59,7 +59,7 @@ const KEPT = 0.2;
  * lines between need about this. It is the width at which every kind with something to draw
  * draws it.
  */
-export const LEAST_WIDTH = 240;
+const LEAST_WIDTH = 240;
 
 /** A pixel kept between the last word and the picture's right edge. */
 const EDGE = 1;
@@ -81,7 +81,7 @@ export const SET = {
  * What is written beside the names and places, most first: the values and the value's change;
  * the values; the places moved alone; nothing.
  */
-export type Written = "all" | "values" | "moved" | "names";
+type Written = "all" | "values" | "moved" | "names";
 const LADDER: readonly Written[] = ["all", "values", "moved", "names"];
 
 /** What a choice of words writes. */
@@ -100,7 +100,7 @@ export type Side = {
 };
 
 /** Where one side's words and dots stand across. */
-export type Column = {
+type Column = {
 	/** Where the side's words start and end: its name over the rows and its counting line lie between. */
 	start: number;
 	end: number;

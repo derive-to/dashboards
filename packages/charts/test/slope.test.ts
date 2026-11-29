@@ -13,7 +13,7 @@ import {
 	slopeChart,
 	type Value,
 } from "../src/index";
-import { env, first, of, sized, stopsOf, texts } from "./helpers";
+import { env, first, inSortOrder, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a slope chart that a law over all data cannot say: what a row
 // writes on each side, how equal values share a place, what a row with one value draws and
@@ -122,7 +122,7 @@ describe("a slope chart", () => {
 
 	it("joins a row's two places with one straight line, in the chart's colour where it moved and grey where it did not", () => {
 		const links = of(scene, "link", "line");
-		expect(links.map((link) => link.key).toSorted()).toEqual([
+		expect(links.map((link) => link.key).toSorted(inSortOrder)).toEqual([
 			"Alerts",
 			"Billing",
 			"Exports",
@@ -145,7 +145,7 @@ describe("a slope chart", () => {
 		expect(
 			between(scene)
 				.map((word) => [word.key, word.text])
-				.toSorted(),
+				.toSorted(inSortOrder),
 		).toEqual([
 			["Imports", "not in After"],
 			["Sharing", "not in Before"],
