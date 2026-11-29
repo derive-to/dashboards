@@ -474,7 +474,7 @@ describe("law: a points option that is no function is refused at points", () => 
 const markup = (draw: () => unknown) => renderSvg(loosely(draw()));
 
 describe("law: decimal text a driver sends draws as its number", () => {
-	it.each(CASES)("%s", (_kind, make) => {
+	it.each(CASES)("%s", (kind, make) => {
 		fc.assert(
 			fc.property(
 				place(ROWS),
@@ -487,7 +487,8 @@ describe("law: decimal text a driver sends draws as its number", () => {
 					expect(markup(asText)).toBe(markup(asNumber));
 				},
 			),
-			{ numRuns: 30 },
+			// A swarm with 2.53 and 4 in the middle has a median of 3.265.
+			{ numRuns: 30, examples: kind === "swarm" ? [[2, 253, 2]] : [] },
 		);
 	});
 });

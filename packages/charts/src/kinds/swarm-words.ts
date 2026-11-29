@@ -1,11 +1,11 @@
-import { exactText, halfwayDigits } from "../data/digits";
+import { exactText } from "../data/digits";
 import { textOrder } from "../data/rows";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
 import { counted, firstFew, focusSaid, hollowSaid, shownOf, summary, whyListed } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverItem, HoverStop, UnseenRow } from "../scene/types";
-import { medianAll, type Placed, type SwarmRow, type Unplaced } from "./swarm-data";
+import { medianReading, type Placed, type SwarmRow, type Unplaced } from "./swarm-data";
 import { colorOf, type SwarmAt } from "./swarm-marks";
 import type { SwarmDot } from "./swarm-place";
 
@@ -107,18 +107,8 @@ function endsSaid(all: readonly Placed[], measure: Measure) {
  * halfway between two, added and halved exactly.
  */
 function medianWritten(all: readonly Placed[], measure: Measure): string {
-	const low = all[Math.floor((all.length - 1) / 2)];
-	const high = all[Math.floor(all.length / 2)];
-	const median = medianAll(all);
-	if (low === undefined || high === undefined) return measure.text(median);
-	const digits =
-		low === high
-			? low.digits.value
-			: halfwayDigits(
-					{ value: low.value, digits: low.digits.value },
-					{ value: high.value, digits: high.digits.value },
-				);
-	return exactText(median, digits, measure);
+	const { value, digits } = medianReading(all);
+	return exactText(value, digits, measure);
 }
 
 /** Each row's median, when the picture draws its line and does not name it: "Medians: Billing 3.2h, Platform 14.0h". */
