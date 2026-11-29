@@ -1,4 +1,12 @@
-import { type Fill, OTHER, pairKey, type Scene, type SceneNode, SURFACE } from "../src/index";
+import {
+	type Fill,
+	fillPaint,
+	OTHER,
+	pairKey,
+	type Scene,
+	type SceneNode,
+	SURFACE,
+} from "../src/index";
 import { flat, of, stopsOf } from "./scene";
 
 // The palette rule as the laws state it, apart from `src`: the colour a slot is drawn in, the
@@ -96,7 +104,7 @@ export function owedPaints(things: readonly Painted[], own?: string): string[] {
 }
 
 /** The colour of a fill: its own, or the one a wash fades down from. */
-const colourOf = (fill: Fill) => (typeof fill === "string" ? fill : fill.fade);
+const colourOf = (fill: Fill) => fillPaint(fill);
 
 /**
  * The parts of a picture that stand for no one thing, though they may sit in a thing's group or

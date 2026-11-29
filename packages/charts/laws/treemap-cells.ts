@@ -1,4 +1,5 @@
 import {
+	fillPaint,
 	keyOf,
 	type Named,
 	OTHER,
@@ -42,7 +43,7 @@ export const cellsOf = (scene: Scene): Drawn[] =>
 	of(scene, "cell", "rect").map((rect) => ({
 		key: rect.key ?? "",
 		box: asBounds(rect),
-		fill: typeof rect.fill === "string" ? rect.fill : rect.fill.fade,
+		fill: fillPaint(rect.fill),
 		opacity: rect.opacity ?? 1,
 	}));
 

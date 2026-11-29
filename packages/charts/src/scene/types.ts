@@ -12,7 +12,17 @@ export type Paint = string;
 /** A fill that fades down from its colour: the wash under a single line. */
 export type Fade = { fade: Paint; from: number; to: number };
 
-export type Fill = Paint | Fade;
+/**
+ * A fill that runs from one colour to another along a line, in the picture's own coordinates:
+ * a loom's ribbon, from its sender's colour to its receiver's.
+ */
+export type Blend = {
+	blend: readonly [Paint, Paint];
+	from: readonly [x: number, y: number];
+	to: readonly [x: number, y: number];
+};
+
+export type Fill = Paint | Fade | Blend;
 
 /** A box: its top-left corner and its size. */
 export type Box = { x: number; y: number; width: number; height: number };
@@ -275,6 +285,13 @@ export type UnseenRow = {
 export type Hover = {
 	snap: "x" | "y" | "nearest";
 	stops: readonly HoverStop[];
+	/**
+	 * A stop is read alone: with one under the pointer, or held, every other mark fades back and
+	 * the stop's own marks (those whose key is the stop's or one it `applies` to) stand at full
+	 * strength. For charts whose marks cross (a chord, a loom, a slope chart), where lighting one
+	 * mark among the rest does not pick it out.
+	 */
+	isolate?: true;
 	columns?: readonly HoverColumn[];
 	/**
 	 * What the chart was given and draws no mark for, a row of its table each after the stops',

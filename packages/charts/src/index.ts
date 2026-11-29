@@ -86,10 +86,11 @@ export type { Curve } from "./marks/lines";
 export { heldNodes, litNodes } from "./marks/lit";
 export { valueAxis } from "./scale/value";
 export { nearestItem, nearestStop } from "./scene/nearest";
-export { BAD, GOOD, INK, MUTED, OTHER, paintCss, RULE, SURFACE } from "./scene/paint";
+export { BAD, fillPaint, GOOD, INK, MUTED, OTHER, paintCss, RULE, SURFACE } from "./scene/paint";
 export { renderNodes, renderSvg, type SvgOptions } from "./scene/svg";
 export { type Anchor, anchorOf, tipOutside, tipPlace } from "./scene/tip";
 export type {
+	Blend,
 	Box,
 	CircleNode,
 	Corners,

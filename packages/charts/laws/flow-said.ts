@@ -1,4 +1,11 @@
-import { type FlowData, pairKey, type Scene, type TextNode, type Value } from "../src/index";
+import {
+	type FlowData,
+	fillPaint,
+	pairKey,
+	type Scene,
+	type TextNode,
+	type Value,
+} from "../src/index";
 import { settled } from "./arbitraries";
 import { of, stopsOf } from "./scene";
 
@@ -244,7 +251,7 @@ export function unnamedPaints(scene: Scene, own: string): string[] {
 	const named = new Set(of(scene, "name", "text").map((text) => text.key));
 	const bars = of(scene, "bar", "rect").map((bar) => ({
 		key: bar.key ?? "",
-		fill: typeof bar.fill === "string" ? bar.fill : bar.fill.fade,
+		fill: fillPaint(bar.fill),
 	}));
 	const worn = Map.groupBy(bars, (bar) => bar.fill);
 	return [...worn.entries()]
@@ -268,7 +275,7 @@ const OUTCOMES: Readonly<Record<string, string>> = {
 export function outcomesUnsaid(scene: Scene): string[] {
 	const notes = new Map(stopsOf(scene).map((stop) => [stop.key, stop.note ?? ""]));
 	return of(scene, "bar", "rect").flatMap((bar) => {
-		const fill = typeof bar.fill === "string" ? bar.fill : bar.fill.fade;
+		const fill = fillPaint(bar.fill);
 		const owed = OUTCOMES[fill];
 		const note = notes.get(bar.key ?? "") ?? "";
 		return owed === undefined || note.endsWith(owed) ? [] : [`${String(bar.key)}: "${note}"`];
