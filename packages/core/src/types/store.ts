@@ -205,7 +205,11 @@ export interface DashboardStore extends DashboardReader {
 	/** The author's open draft of the target, or a new one from its current document. */
 	startDraft(a: { tenant: Tenant; author: Author; target: DraftTarget }): Promise<Draft>;
 	applyDraft(
-		a: ByAuthor & { expectedRevision: number; commands: readonly Command[] },
+		a: ByAuthor & {
+			expectedGeneration?: number;
+			expectedRevision: number;
+			commands: readonly Command[];
+		},
 	): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }>;
 	/** Closes the draft; `removed` when the dashboard, never published, went with it. */
 	discardDraft(a: ByAuthor & { expectedRevision: number }): Promise<{ removed: boolean }>;

@@ -88,6 +88,9 @@ function applyEndpoint(rt: Runtime) {
 				...editorOf(user),
 				id: await rowId(rt, request, user, body.dashboardId),
 				expectedRevision: body.expectedRevision,
+				...(body.expectedGeneration === undefined
+					? {}
+					: { expectedGeneration: body.expectedGeneration }),
 				commands: body.commands,
 			});
 			return { ...applied, draft: servedAs(applied.draft, body.dashboardId) };

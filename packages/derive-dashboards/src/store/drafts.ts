@@ -11,6 +11,7 @@ import { HttpError } from "../http";
 import {
 	dashboardRow,
 	docDigest,
+	draftConflict,
 	draftAuthorId,
 	draftOf,
 	draftRow,
@@ -123,11 +124,17 @@ export function startDraft(
 			return draftOf(data);
 		}
 		const generation = Number(existing.generation) + 1;
-		await tx.updateMany({
+		const reopened = await tx.updateMany({
 			table: "dd_dashboard_draft",
-			where: [{ field: "id", value: existing.id }],
+			where: [
+				{ field: "id", value: existing.id },
+				{ field: "generation", value: existing.generation },
+				{ field: "revision", value: existing.revision },
+				{ field: "state", value: "closed" },
+			],
 			set: { ...fresh, generation },
 		});
+		if (reopened !== 1) throw draftConflict();
 		return draftOf({ ...existing, ...fresh, generation });
 	});
 }

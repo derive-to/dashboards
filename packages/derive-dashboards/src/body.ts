@@ -106,6 +106,7 @@ export const bodies = {
 	}),
 	applyDraft: strict({
 		dashboardId: id,
+		expectedGeneration: z.int().min(1).exactOptional(),
 		expectedRevision: z.int().min(0),
 		commands: z.array(commands).min(1).max(100).readonly(),
 	}),

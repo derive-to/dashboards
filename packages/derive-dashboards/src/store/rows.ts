@@ -173,7 +173,7 @@ export function draftOf(row: Row): Draft {
 }
 
 /** The refusal for an edit made against another revision of the draft: the one wording of it. */
-const draftConflict = () =>
+export const draftConflict = () =>
 	new HttpError(
 		409,
 		"DRAFT_CONFLICT",
@@ -239,7 +239,9 @@ export async function advanceDraft(tx: DashAdapter, row: Row, set: Row): Promise
 		table: "dd_dashboard_draft",
 		where: [
 			{ field: "id", value: row.id },
+			{ field: "generation", value: row.generation },
 			{ field: "revision", value: row.revision },
+			{ field: "state", value: "open" },
 		],
 		set,
 	});

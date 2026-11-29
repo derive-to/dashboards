@@ -200,7 +200,12 @@ export type CoreContract = {
 		answer: DraftResponse;
 	};
 	"/dashboards/draft/apply": {
-		body: { dashboardId: string; expectedRevision: number; commands: readonly Command[] };
+		body: {
+			dashboardId: string;
+			expectedGeneration?: number;
+			expectedRevision: number;
+			commands: readonly Command[];
+		};
 		answer: { draft: DraftResponse; acknowledged: readonly string[] };
 	};
 	"/dashboards/draft/undo": {

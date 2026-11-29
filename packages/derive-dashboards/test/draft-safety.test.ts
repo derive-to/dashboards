@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createTables, deriveDashboards } from "../src/index";
-import { add, ask, count, idOf, options, ready } from "./draft-fixture";
+import { add, ask, count, idOf, options, published, ready } from "./draft-fixture";
 import { call } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
 
@@ -84,6 +84,34 @@ describe("editing safely when others edit too", () => {
 			commands: [add("n1", "n")],
 		});
 		expect(still.status).toBe(200);
+	});
+
+	it("only acknowledges command retries in the draft generation they name", async () => {
+		const id = await published("An older draft generation", 1);
+		const first = (await ask("/dashboards/draft/start", "admin", { dashboardId: id })).body;
+		const apply = {
+			dashboardId: id,
+			expectedRevision: first.revision,
+			expectedGeneration: first.generation,
+			commands: [add("same-command", "generation-check")],
+		};
+		expect((await ask("/dashboards/draft/apply", "admin", apply)).status).toBe(200);
+		expect((await ask("/dashboards/draft/apply", "admin", apply)).body.acknowledged).toEqual([
+			"same-command",
+		]);
+		await ask("/dashboards/draft/discard", "admin", { dashboardId: id, expectedRevision: 1 });
+		const next = (await ask("/dashboards/draft/start", "admin", { dashboardId: id })).body;
+		expect(next.revision).toBe(first.revision);
+		expect(next.generation).not.toBe(first.generation);
+		const stale = await ask("/dashboards/draft/apply", "admin", apply);
+		expect([stale.status, stale.body.error?.code]).toEqual([409, "DRAFT_CONFLICT"]);
+		const current = await ask("/dashboards/draft/apply", "admin", {
+			...apply,
+			expectedGeneration: next.generation,
+		});
+		expect(current.status).toBe(200);
+		const staleRetry = await ask("/dashboards/draft/apply", "admin", apply);
+		expect([staleRetry.status, staleRetry.body.error?.code]).toEqual([409, "DRAFT_CONFLICT"]);
 	});
 
 	it("checks access on every named query of a new widget, not only the main one", async () => {

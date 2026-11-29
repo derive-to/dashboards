@@ -12,6 +12,7 @@ export function discardDraft(
 	return inTransaction(db, async (tx) => {
 		const { row, dashboard } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
+		await advanceDraft(tx, row, { state: "closed", updated_at: now() });
 		await tx.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [{ field: "draft_id", value: row.id }],
@@ -36,7 +37,6 @@ export function discardDraft(
 			// A built-in still serves its code document: only a new dashboard is gone.
 			return { removed: dashboard.default_of === null };
 		}
-		await advanceDraft(tx, row, { state: "closed", updated_at: now() });
 		return { removed: false };
 	});
 }

@@ -17,6 +17,7 @@ import { HttpError } from "../http";
 import { writeCommands } from "./commands";
 import {
 	advanceDraft,
+	draftConflict,
 	draftOf,
 	expectRevision,
 	inTransaction,
@@ -92,12 +93,15 @@ export function applyDraft(
 		id: string;
 		author: Author;
 		expectedRevision: number;
+		expectedGeneration?: number;
 		commands: readonly Command[];
 	},
 	model?: Model,
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
 	return inTransaction(db, async (tx) => {
 		const { row } = await openDraft(tx, a);
+		if (a.expectedGeneration !== undefined && Number(row.generation) !== a.expectedGeneration)
+			throw draftConflict();
 		const { fresh, acknowledged } = await newCommands(tx, row.id, a.commands);
 		const current = draftOf(row);
 		// A retry of a batch already applied is acknowledged whatever revision it names: the
