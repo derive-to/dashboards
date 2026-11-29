@@ -81,7 +81,6 @@ describe("what the builder offers for each kind", () => {
 			[
 				["fit", "text", []],
 				["panels", "boolean", []],
-				["image", "text", []],
 				["across", "entry", VALUES],
 				["up", "entry", VALUES],
 			],
@@ -92,7 +91,6 @@ describe("what the builder offers for each kind", () => {
 			[
 				["low", "entry", VALUES],
 				["high", "entry", VALUES],
-				["reference", "entry", VALUES],
 				["intervalLabel", "text", []],
 			],
 		],
@@ -181,6 +179,55 @@ describe("what the builder offers for each kind", () => {
 		expect([ticked.display?.["trend"], ticked.query?.time?.whole]).toEqual([["count"], true]);
 		const unticked = ops.toggleDisplay(META, ticked, { name: "trend", entry: "count", on: false });
 		expect(unticked.query?.time?.whole).toBeUndefined();
+	});
+
+	it("offers a scatter's pictures only with a second field, as a choice of the query's fields", () => {
+		const twoFields: StoredQuery = {
+			...QUERY,
+			dimensions: [
+				{ id: "status", member: "task.status" },
+				{ id: "owner", member: "task.assignee.name" },
+			],
+		};
+		expect(offers("scatter", QUERY).map((o) => o.name)).not.toContain("image");
+		expect(offers("scatter", twoFields).find((o) => o.name === "image")).toEqual({
+			name: "image",
+			shape: "entry",
+			entries: ["status", "owner"],
+		});
+	});
+
+	it("offers a level or an end only with the values it is read beside", () => {
+		const withValues = (count: number): StoredQuery => ({
+			...QUERY,
+			measures: [
+				{ id: "count", measure: "task.count" },
+				{ id: "hours", measure: "task.hours" },
+			].slice(0, Math.min(count, 2)),
+			calc: Array.from({ length: Math.max(0, count - 2) }, (_v, i) => ({
+				id: `level${String(i)}`,
+				formula: { lit: i },
+			})),
+		});
+		const names = (kind: string, count: number) =>
+			offers(kind, withValues(count)).map((o) => o.name);
+		// A scatter's level parts the plot beside its two values, across and up.
+		expect(names("scatter", 2)).not.toContain("across");
+		expect(names("scatter", 2)).not.toContain("up");
+		expect(names("scatter", 3)).toEqual(expect.arrayContaining(["across", "up"]));
+		// A number's target is read beside its figure; a bar's or a line's level beside its value.
+		expect(names("number", 1)).not.toContain("target");
+		expect(names("number", 2)).toContain("target");
+		expect(names("bar", 1)).not.toContain("around");
+		expect(names("bar", 2)).toContain("around");
+		expect(names("line", 1)).not.toContain("around");
+		expect(names("line", 2)).toContain("around");
+		// An interval's low and high are beside its estimate, and its line beside all three.
+		expect(names("interval", 2)).not.toContain("low");
+		expect(names("interval", 2)).not.toContain("high");
+		expect(names("interval", 3)).toEqual(expect.arrayContaining(["low", "high"]));
+		expect(names("interval", 3)).not.toContain("reference");
+		expect(names("interval", 4)).toContain("reference");
 	});
 
 	it("leaves out an option with no entry it may name", () => {

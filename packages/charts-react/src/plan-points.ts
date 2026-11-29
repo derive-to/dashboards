@@ -17,7 +17,7 @@ import {
 import { cellsOf, rowsBy, valueAt } from "./answer-cells";
 import { fieldsOf } from "./answer-check";
 import { COLUMNS } from "./columns-picture";
-import { type From, levelIn, measureOf, oneScale, withoutColumn } from "./from-answer";
+import { type From, levelIn, measureOf, onScaleOf, withoutColumn } from "./from-answer";
 import { type Around, byCategory } from "./plan-bars";
 import { type Planner, planner } from "./plan-of";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
@@ -158,7 +158,7 @@ function levelOn(
 		notes: [`${level.label} is not drawn as a level of ${axis.label}: ${why}.`],
 	});
 	if ("why" in level) return not(level.why);
-	if (!oneScale(level.column, axis)) return not(`it is in another unit than ${axis.label}`);
+	if (!onScaleOf(level.column, axis)) return not(`it is in another unit than ${axis.label}`);
 	return { references: [{ value: level.value, label: level.label }], notes: [] };
 }
 

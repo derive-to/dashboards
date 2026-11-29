@@ -27,8 +27,8 @@ export type Display = Readonly<Record<string, unknown>>;
 /** How an option is set: one entry, several entries, on or off, or a line of text. */
 type Shape = "entry" | "entries" | "boolean" | "text";
 
-/** The entries an option may name: the query's values (measures and calcs), or any entry. */
-type Names = "values" | "any";
+/** The entries an option may name: the query's values (measures and calcs), its fields, or any entry. */
+type Names = "values" | "fields" | "any";
 
 /** How the builder edits an option: its shape and, for one that names entries, which. */
 type Rule = { shape: "boolean" | "text" } | { shape: "entry" | "entries"; names: Names };
@@ -41,10 +41,20 @@ type Rule = { shape: "boolean" | "text" } | { shape: "entry" | "entries"; names:
 const NAMES_ANY: ReadonlySet<string> = new Set(["title", "subtitle", "avatar", "meta"]);
 
 /**
- * How many values a query needs before an option is a choice to make, one unless said. This is
- * the editor's choice, not a rule the server checks: a number's main and second figure and a
- * bar's mark to read against need two values, since with one the tile already shows it and a
- * second figure or a mark of the same value is never drawn.
+ * The options that name a field of the query: a scatter's pictures, whose cells are each
+ * point's picture. The tile reads only a field there, not a value.
+ */
+const NAMES_FIELDS: ReadonlySet<string> = new Set(["image"]);
+
+/**
+ * How many of the entries an option may name a query needs before the option is a choice to
+ * make, one unless said. This is the editor's choice, not a rule the server checks: a number's
+ * main and second figure, its target, and a bar's mark or a bar's or a line's level to read
+ * against need two values, since with one the tile already shows it and a second figure or a
+ * mark of the same value is never drawn. A scatter's level parts the plot beside its two values
+ * across and up, so it needs three; an interval's low and high are beside its estimate, three,
+ * and its line beside all three, four. A scatter's pictures are a field besides the one each
+ * point is, so they need two fields.
  */
 const LEAST: Readonly<Record<string, number>> = {
 	value: 2,
@@ -53,11 +63,18 @@ const LEAST: Readonly<Record<string, number>> = {
 	against: 2,
 	parts: 2,
 	around: 2,
+	across: 3,
+	up: 3,
+	low: 3,
+	high: 3,
+	reference: 4,
+	image: 2,
 };
 
-/** Which entries an option of a kind names: values by core's rule, any by the list's; else none. */
+/** Which entries an option of a kind names: values by core's rule, fields or any by the tiles'; else none. */
 function namesOf(kind: string, name: string): Names | undefined {
 	if (namesValues(kind, name)) return "values";
+	if (NAMES_FIELDS.has(name)) return "fields";
 	return NAMES_ANY.has(name) ? "any" : undefined;
 }
 
@@ -98,9 +115,11 @@ export type Offer = { name: string; shape: Shape; entries: readonly EntryId[] };
 function entriesFor(names: Names, query: StoredQuery | undefined): EntryId[] {
 	if (query === undefined) return [];
 	const measures = query.measures.map((m) => m.id);
+	const groups = (query.dimensions ?? []).map((d) => d.id);
 	const calcs = (query.calc ?? []).map((c) => c.id);
 	if (names === "values") return [...measures, ...calcs];
-	return [...measures, ...(query.dimensions ?? []).map((d) => d.id), ...calcs];
+	if (names === "fields") return groups;
+	return [...measures, ...groups, ...calcs];
 }
 
 /** How many values a query has: its measures and calcs. */

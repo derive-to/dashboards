@@ -22,6 +22,7 @@ import {
 	formatCell,
 	formatTick,
 	isValue,
+	levelReading,
 	type Messages,
 	OTHER_KEY,
 	type Point,
@@ -29,6 +30,7 @@ import {
 	pointCell,
 	pointText,
 	type Series,
+	sameReading,
 } from "@derive-to/dashboards-react";
 import { checkColumn } from "./answer-check";
 import { titlesOf } from "./bucket-names";
@@ -380,7 +382,14 @@ export function levelIn(
 
 /**
  * Whether two columns are read on one scale: in the same unit and format, as the dashboards
- * put two values on one axis. A level is a place on the scale of what it is read around.
+ * put two values on one axis (`sameReading`).
  */
-export const oneScale = (a: ResultColumn, b: ResultColumn) =>
-	a.unit === b.unit && a.format === b.format && a.fraction === b.fraction;
+export const oneScale = (a: ResultColumn, b: ResultColumn) => sameReading(a, b);
+
+/**
+ * Whether a level is read on the scale of what it is read around: a level with no reading of
+ * its own (a calc of a constant) takes theirs, and one that states another is none
+ * (`levelReading`).
+ */
+export const onScaleOf = (level: ResultColumn, axis: ResultColumn) =>
+	levelReading(level, axis) !== undefined;

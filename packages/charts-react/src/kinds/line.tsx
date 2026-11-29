@@ -6,7 +6,7 @@ import {
 	type Series,
 	type TileRendererProps,
 } from "@derive-to/dashboards-react";
-import { oneScale, pointsIn } from "../from-answer";
+import { onScaleOf, pointsIn } from "../from-answer";
 import { type Around, byCategory, leveled } from "../plan-bars";
 import { firstAxis, type OverTime, overTime, withNotes } from "../plan-time";
 import { Tile } from "../tiles";
@@ -77,7 +77,7 @@ function levelOf(
 	if (at.drawn.split) return not("the lines are split");
 	if (lines.length > 1)
 		return not(`one line is read around a level, and the tile draws ${String(lines.length)}`);
-	if (line === undefined || !oneScale(around.column, line.column))
+	if (line === undefined || !onScaleOf(around.column, line.column))
 		return not("it is in another unit than the line");
 	return { reference: { value: around.value, label: around.label } };
 }

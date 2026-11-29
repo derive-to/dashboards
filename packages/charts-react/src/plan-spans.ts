@@ -20,7 +20,7 @@ import {
 } from "@derive-to/dashboards-react";
 import { fieldsOf } from "./answer-check";
 import { COLUMNS } from "./columns-picture";
-import { type From, levelIn, measureOf, oneScale } from "./from-answer";
+import { type From, levelIn, measureOf, oneScale, onScaleOf } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
 import { overTime, withNotes } from "./plan-time";
@@ -84,7 +84,7 @@ function lineOf(
 	const label = props.answer.columns.find((column) => column.id === id)?.label ?? name;
 	const not = (why: string) => ({ notes: [`No line is drawn at ${label}: ${why}.`] });
 	if ("why" in read) return not(read.why);
-	if (!oneScale(read.column, value)) return not("it is in another unit than the estimates");
+	if (!onScaleOf(read.column, value)) return not("it is in another unit than the estimates");
 	return { reference: { value: read.value, label }, notes: [] };
 }
 

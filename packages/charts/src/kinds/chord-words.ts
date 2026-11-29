@@ -7,7 +7,7 @@ import type { Hover, HoverStop } from "../scene/types";
 import type { ChordAt } from "./chord-marks";
 import type { Graph } from "./ring-graph";
 import { largestSaid, unseenSaid } from "./ring-said";
-import { pieceStop, ribbonStop, type Table, tableOf } from "./ring-stops";
+import { pieceStop, ribbonStops, type Table, tableOf } from "./ring-stops";
 
 // What a chord says: the summary for a reader who cannot see it, what a pointer finds on a piece
 // or a ribbon, and the table a screen reader reads. The summary speaks of everything given, from
@@ -111,7 +111,7 @@ export function stopsOf(at: ChordAt, table: Table): HoverStop[] {
 				says: ["sent", "received"],
 			}),
 		),
-		...ribbons.map((ribbon) => ribbonStop(ribbon, { ...told, cell: table.cellOf(ribbon) })),
+		...ribbonStops(ribbons, { ...told, cellOf: table.cellOf }),
 	];
 }
 

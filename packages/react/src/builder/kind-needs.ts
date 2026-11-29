@@ -17,9 +17,6 @@ export type Need = "time" | "whole" | "split" | "cross" | "steps";
 /** The kinds that draw a value over time. */
 const OVER_TIME: ReadonlySet<string> = new Set(["line", "area", "multiples"]);
 
-/** The kinds that compare the values of a field, or periods: one value alone is one bar or one row. */
-const COMPARES: ReadonlySet<string> = new Set(["bar", "list"]);
-
 /** What of a query a kind draws from. */
 function shapeOf(query: StoredQuery) {
 	return {
@@ -33,16 +30,37 @@ function shapeOf(query: StoredQuery) {
 
 type Shape = ReturnType<typeof shapeOf>;
 
+/** How a kind's need is read from a query's shape. */
+type Rule = (shape: Shape) => Need | undefined;
+
 /** A value with nothing to set it beside: no field, no periods. */
 const lone = (shape: Shape) => shape.groups === 0 && !shape.timed;
 
-/** What a kind that runs over time asks for: its dates, a field where it has none, or a series for each small chart. */
-function overTimeNeed(kind: string, shape: Shape): Need | undefined {
-	if (!shape.timed) {
-		if (shape.dated) return "time";
-		return shape.groups === 0 ? "split" : undefined;
-	}
-	return kind === "multiples" && shape.groups === 0 && shape.values < 2 ? "split" : undefined;
+/** What a kind that runs over time asks for: its dates, or a field where it has none. */
+function overTimeNeed(shape: Shape): Need | undefined {
+	if (shape.timed) return undefined;
+	if (shape.dated) return "time";
+	return shape.groups === 0 ? "split" : undefined;
+}
+
+/** What small multiples ask for: as any kind over time, then a series for each small chart. */
+const multiplesNeed: Rule = (shape) =>
+	overTimeNeed(shape) ??
+	(shape.timed && shape.groups === 0 && shape.values < 2 ? "split" : undefined);
+
+/** What a kind that compares a field's values, or periods, asks for: one value alone is one bar or one row. */
+const comparesNeed: Rule = (shape) => (lone(shape) ? "split" : undefined);
+
+/** What a heatmap asks for: two things to cross, a field with another or with periods. */
+const crossNeed: Rule = (shape) => (shape.groups + Number(shape.timed) < 2 ? "cross" : undefined);
+
+/**
+ * What a kind of a field's values over the whole period asks for (a parts bar, records, a row
+ * for each value): the whole period, since it has no time axis, then the field.
+ */
+function wholeFieldNeed(shape: Shape): Need | undefined {
+	if (shape.timed) return "whole";
+	return shape.groups === 0 ? "split" : undefined;
 }
 
 /** What a funnel asks for: the whole period, since it has no time axis, then steps. */
@@ -51,34 +69,10 @@ function funnelNeed(shape: Shape): Need | undefined {
 	return shape.groups === 0 && shape.values < 2 ? "steps" : undefined;
 }
 
-/** The kinds that draw records, a field's values each one, over the whole period. */
-const RECORDS: ReadonlySet<string> = new Set(["density", "scatter"]);
-
-/** What a kind of records asks for: the whole period, since it has no time axis, then the field of records. */
-function recordsNeed(shape: Shape): Need | undefined {
-	if (shape.timed) return "whole";
-	return shape.groups === 0 ? "split" : undefined;
-}
-
-/** The kinds with a row for each value of a field over the whole period, which ask as records do. */
-const FIELD_ROWS: ReadonlySet<string> = new Set(["slope", "interval"]);
-
-/** The kinds that draw what moved from the values of one field to those of another, over the whole period. */
-const LINKS: ReadonlySet<string> = new Set(["chord", "loom"]);
-
 /** What a kind of links asks for: the whole period, since it has no time axis, then two fields, from and to. */
 function linksNeed(shape: Shape): Need | undefined {
 	if (shape.timed) return "whole";
 	return shape.groups < 2 ? "cross" : undefined;
-}
-
-/** What the other kinds ask for; none for a number, a table, or a kind of the host's own. */
-function otherNeed(kind: string, shape: Shape): Need | undefined {
-	if (COMPARES.has(kind)) return lone(shape) ? "split" : undefined;
-	if (kind === "heatmap") return shape.groups + Number(shape.timed) < 2 ? "cross" : undefined;
-	if (kind === "parts") return shape.timed ? "whole" : shape.groups === 0 ? "split" : undefined;
-	if (RECORDS.has(kind)) return recordsNeed(shape);
-	return kind === "funnel" ? funnelNeed(shape) : undefined;
 }
 
 /**
@@ -86,17 +80,33 @@ function otherNeed(kind: string, shape: Shape): Need | undefined {
  * several values it draws lines: no offer of the builder's takes a field or a value away, so it
  * asks for neither, and its words say what it draws.
  */
-const calendarNeed = (shape: Shape): Need | undefined =>
-	shape.dated && !shape.daily ? "time" : undefined;
+const calendarNeed: Rule = (shape) => (shape.dated && !shape.daily ? "time" : undefined);
+
+/**
+ * What each kind asks of a query, by kind. A kind not here asks for nothing: a number, a
+ * table, a kind of the host's own.
+ */
+const NEEDS: ReadonlyMap<string, Rule> = new Map([
+	["line", overTimeNeed],
+	["area", overTimeNeed],
+	["multiples", multiplesNeed],
+	["bar", comparesNeed],
+	["list", comparesNeed],
+	["heatmap", crossNeed],
+	["parts", wholeFieldNeed],
+	["density", wholeFieldNeed],
+	["scatter", wholeFieldNeed],
+	["slope", wholeFieldNeed],
+	["interval", wholeFieldNeed],
+	["funnel", funnelNeed],
+	["chord", linksNeed],
+	["loom", linksNeed],
+	["calendar", calendarNeed],
+]);
 
 /** What the kind still asks of the query; none when it has what it draws from, or there is no query yet. */
 export function needOf(kind: string, query: StoredQuery | undefined): Need | undefined {
-	if (query === undefined) return undefined;
-	const shape = shapeOf(query);
-	if (kind === "calendar") return calendarNeed(shape);
-	if (FIELD_ROWS.has(kind)) return recordsNeed(shape);
-	if (LINKS.has(kind)) return linksNeed(shape);
-	return OVER_TIME.has(kind) ? overTimeNeed(kind, shape) : otherNeed(kind, shape);
+	return query === undefined ? undefined : NEEDS.get(kind)?.(shapeOf(query));
 }
 
 /**

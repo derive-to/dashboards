@@ -191,6 +191,19 @@ describe("a loom", () => {
 		expect(tiny.summary).toBe(scene.summary);
 	});
 
+	it("draws its halves in the least room it has, cutting a name a little where it must", () => {
+		// Found by the law that a chart with room draws: the room kept for the names took the
+		// halves' least height for their width, so a name just too wide to stand whole beside the
+		// least halves left them undrawn though cut a little it fit.
+		const one = loomChart(
+			{ links: [{ from: "k0", to: "k0", value: 1 }], nodes: [{ key: "k0", label: "@@00" }] },
+			{ measure: measure("Value", { currency: "USD" }), fromLabel: "Then", toLabel: "Now" },
+			sized(240, 240),
+		);
+		expect(texts(one, "more")).toEqual([]);
+		expect(of(one, "link", "path")).toHaveLength(1);
+	});
+
 	it("names in its words each link it does not draw, and why", () => {
 		const hostile = drawn({
 			links: [

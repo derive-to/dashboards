@@ -9,6 +9,7 @@ import { type CSSProperties, type ReactNode, useId } from "react";
 import { isValue } from "../columns";
 import { formatCell, formatTick, isTotal, plotValue } from "../format";
 import { formatFull, headlineWriterOf } from "../headline";
+import { levelReading } from "../level-reading";
 import { answerIds } from "./entries";
 import { ListTile } from "./list";
 import { Before } from "./number-before";
@@ -188,7 +189,9 @@ function targetIn(
 	at: { index: number; target: number },
 ): Target | undefined {
 	const value = answer.columns[at.index];
-	const goal = answer.columns[at.target];
+	const named = answer.columns[at.target];
+	// A target with no reading of its own takes the number's; one in another reading is none.
+	const goal = named === undefined || value === undefined ? undefined : levelReading(named, value);
 	if (value === undefined || goal === undefined) return undefined;
 	return readTarget(
 		{ column: value, cell: row?.[at.index] ?? null },

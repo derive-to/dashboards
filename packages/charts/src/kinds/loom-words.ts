@@ -6,7 +6,7 @@ import type { Hover, HoverStop } from "../scene/types";
 import type { LoomAt } from "./loom-marks";
 import type { Graph, Piece, Ribbon } from "./ring-graph";
 import { largestSaid, unseenSaid } from "./ring-said";
-import { pieceStop, ribbonStop, type Says, type Table, tableOf } from "./ring-stops";
+import { pieceStop, ribbonStops, type Says, type Table, tableOf } from "./ring-stops";
 
 // What a loom says: the summary for a reader who cannot see it, what a pointer finds on a piece
 // of either side or on a ribbon, and the table a screen reader reads, from by to. The summary
@@ -123,9 +123,7 @@ export function stopsOf(at: LoomAt, table: Table): HoverStop[] {
 	return [
 		...sideStops(at.layout.left, at, "sent"),
 		...sideStops(at.layout.right, at, "received"),
-		...at.layout.ribbons.map((ribbon) =>
-			ribbonStop(ribbon, { ...told, cell: table.cellOf(ribbon) }),
-		),
+		...ribbonStops(at.layout.ribbons, { ...told, cellOf: table.cellOf }),
 	];
 }
 

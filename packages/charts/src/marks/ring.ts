@@ -162,24 +162,28 @@ export const ribbonCommands = (source: RingEnd, target: RingEnd): number =>
 	curvesIn(source.radius, source.from, source.to) +
 	curvesIn(target.radius, target.from, target.to);
 
-/** The points along a curve from a point, after its start: where a share `t` along it stands. */
-function curvePoints(from: Point, [a, b, to]: Curve): Point[] {
-	return Array.from({ length: PIECES }, (_v, i) => {
-		const t = (i + 1) / PIECES;
-		const s = 1 - t;
-		const weights = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t] as const;
-		return [
-			weights[0] * from[0] + weights[1] * a[0] + weights[2] * b[0] + weights[3] * to[0],
-			weights[0] * from[1] + weights[1] * a[1] + weights[2] * b[1] + weights[3] * to[1],
-		];
-	});
+/** The point a share `t` of the way along a curve from a point. */
+function curveAt(from: Point, [a, b, to]: Curve, t: number): Point {
+	const s = 1 - t;
+	const weights = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t] as const;
+	return [
+		weights[0] * from[0] + weights[1] * a[0] + weights[2] * b[0] + weights[3] * to[0],
+		weights[0] * from[1] + weights[1] * a[1] + weights[2] * b[1] + weights[3] * to[1],
+	];
 }
 
-/** The middle of a ribbon's run: halfway between the middles of its two edges, where its value is said to be. */
-export function ribbonMiddle(source: RingEnd, target: RingEnd): Point {
+/** The points along a curve from a point, after its start: where a share `t` along it stands. */
+const curvePoints = (from: Point, curve: Curve): Point[] =>
+	Array.from({ length: PIECES }, (_v, i) => curveAt(from, curve, (i + 1) / PIECES));
+
+/**
+ * A point on a ribbon's middle line, a share of the way along its run from its sending end:
+ * halfway between its two edges, each that share of the way from the sending end.
+ */
+export function ribbonAlong(source: RingEnd, target: RingEnd, share: number): Point {
 	const ribbon = ribbonOf(source, target);
-	const [ax, ay] = curvePoints(ribbon.leaves, ribbon.out)[PIECES / 2 - 1] ?? ribbon.leaves;
-	const [bx, by] = curvePoints(ribbon.turns, ribbon.back)[PIECES / 2 - 1] ?? ribbon.turns;
+	const [ax, ay] = curveAt(ribbon.leaves, ribbon.out, share);
+	const [bx, by] = curveAt(ribbon.turns, ribbon.back, 1 - share);
 	return [(ax + bx) / 2, (ay + by) / 2];
 }
 

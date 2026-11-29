@@ -1,5 +1,5 @@
 import { type ChordData, type Env, pairKey, type Scene, type Value } from "../src/index";
-import { outlineHolds } from "../src/scene/nearest";
+import { nearestStop, outlineHolds } from "../src/scene/nearest";
 import { endTurn, flatten, foldOf, fromLine, type Owed } from "./ring-reads";
 import { flat, of, stopsOf } from "./scene";
 
@@ -112,4 +112,20 @@ export function untabled(scene: Scene, data: ChordData<Value>): string[] {
 			cells.has(`${String(row)} ${String(column)}`) || matrix.cell?.(row, column) !== undefined;
 		return said ? [] : [`${link.from} to ${link.to}: says nothing`];
 	});
+}
+
+/**
+ * Each stop that a pointer at one of its own values' spots does not find: a ribbon drawn after a
+ * ribbon lies on top there, or a ribbon's end meets a piece there, or the spot is outside it, so
+ * a click aimed at that value opens another mark's row.
+ */
+export function misfound(scene: Scene): string[] {
+	const hover = scene.hover;
+	if (hover === undefined) return [];
+	return stopsOf(scene).flatMap((stop) =>
+		stop.items.flatMap((item) => {
+			const found = nearestStop(hover, item.x, item.y)?.key;
+			return found === stop.key ? [] : [`${stop.key}, ${item.key}: finds ${String(found)}`];
+		}),
+	);
 }

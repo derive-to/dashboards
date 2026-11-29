@@ -3,7 +3,15 @@ import { pairKey, textOrder } from "../data/rows";
 import type { Measure } from "../data/types";
 import type { AllWords } from "../data/words";
 import { firstFew } from "../describe";
-import { arcOutline, type Point, pointOn, ribbonMiddle, ribbonOutline } from "../marks/ring";
+import {
+	arcOutline,
+	type Point,
+	pointOn,
+	type RingPiece,
+	ribbonAlong,
+	ribbonOutline,
+} from "../marks/ring";
+import { outlineHolds } from "../scene/nearest";
 import type { Hover, HoverColumn, HoverItem, HoverStop } from "../scene/types";
 import type { Graph, Piece, Ribbon, Thing } from "./ring-graph";
 import { amountOf } from "./ring-labels";
@@ -16,7 +24,9 @@ import type { Named } from "./ring-names";
 // rest fade back (`alone`): a piece with its ribbons, a ribbon with its two pieces. Every
 // ribbon's stop stands at one place, the middle of the picture, and is found by its outline: of
 // the ribbons a pointer is over, a chart that isolates finds the last listed, and they are
-// listed in the order they are drawn, so it finds the one on top, the one it sees. The table is
+// listed in the order they are drawn, so it finds the one on top, the one it sees. So a ribbon's
+// value is said at a spot of its own that no ribbon drawn after it covers, where a pointer finds
+// it and a click there opens its link, not one lying over it. The table is
 // from by to, a cell a link: a ribbon's stop where the link is drawn, and where it is not, what
 // it is and why.
 
@@ -45,10 +55,23 @@ type PieceAt = Told & {
 	note?: string | undefined;
 };
 
+/** How far inside its piece a link's value on the piece is said at least: half a pixel along its middle. */
+const WITHIN = 0.5;
+
+/**
+ * Where on a piece a link at it is said: within the piece, never on its edge (where the ribbon's
+ * end lies and a pointer would find the ribbon), level with the middle of the ribbon's end, kept
+ * half a pixel inside the piece's ends, or at its middle where it is narrower than a pixel.
+ */
+function levelOf(end: { from: number; to: number }, arc: RingPiece): number {
+	const keep = Math.min(WITHIN / ((arc.inner + arc.outer) / 2), (arc.to - arc.from) / 2);
+	return Math.min(arc.to - keep, Math.max(arc.from + keep, (end.from + end.to) / 2));
+}
+
 /**
  * What a pointer finds on a piece, and on its name: all its thing sent or received, in its own
- * colour, and each link at it by name, in the colour of the ribbon that draws it, where that
- * ribbon meets the piece.
+ * colour, and each link at it by name, in the colour of the ribbon that draws it, said within
+ * the piece level with where that ribbon meets it.
  */
 export function pieceStop(piece: Piece, at: PieceAt): HoverStop {
 	const { thing, arc } = piece;
@@ -64,7 +87,7 @@ export function pieceStop(piece: Piece, at: PieceAt): HoverStop {
 	}));
 	const links = at.ribbons.map((ribbon): HoverItem => {
 		const end = ribbon.from === piece ? ribbon.source : ribbon.target;
-		const [ex, ey] = pointOn(end, end.radius, (end.from + end.to) / 2);
+		const [ex, ey] = pointOn(arc, (arc.inner + arc.outer) / 2, levelOf(end, arc));
 		return {
 			key: ribbon.link.key,
 			label: linkTitle(ribbon, at.words),
@@ -90,17 +113,71 @@ export function pieceStop(piece: Piece, at: PieceAt): HoverStop {
 	};
 }
 
+/** How many spots along a ribbon's middle line its value is tried at, from its sending end. */
+const SPOTS = 48;
+
+/** A ribbon's outline and the box round it, so a spot outside the box is passed over at once. */
+type Shape = {
+	outline: readonly Point[];
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+};
+
+const shapeOf = (ribbon: Ribbon): Shape => {
+	const outline = ribbonOutline(ribbon.source, ribbon.target);
+	const xs = outline.map(([x]) => x);
+	const ys = outline.map(([, y]) => y);
+	return {
+		outline,
+		left: Math.min(...xs),
+		top: Math.min(...ys),
+		right: Math.max(...xs),
+		bottom: Math.max(...ys),
+	};
+};
+
+/** Whether a ribbon's shape holds a spot. */
+const holds = (shape: Shape, [x, y]: Point) =>
+	x >= shape.left &&
+	x <= shape.right &&
+	y >= shape.top &&
+	y <= shape.bottom &&
+	outlineHolds(shape.outline, x, y);
+
+/**
+ * Where each ribbon's value is said, in the order they are drawn: the first spot along its
+ * middle line from its sending end that it holds and no ribbon drawn after it covers, so a
+ * pointer there finds it; where every one is covered, the spot nearest its sending end, on its
+ * own piece's edge.
+ */
+function spotsOf(ribbons: readonly Ribbon[]): Point[] {
+	const shapes = ribbons.map((ribbon) => shapeOf(ribbon));
+	return ribbons.map((ribbon, i) => {
+		const own = shapes[i];
+		const later = shapes.slice(i + 1);
+		const tried = Array.from({ length: SPOTS - 1 }, (_v, k) =>
+			ribbonAlong(ribbon.source, ribbon.target, (k + 1) / SPOTS),
+		);
+		const clear = tried.find(
+			(spot) => own !== undefined && holds(own, spot) && !later.some((shape) => holds(shape, spot)),
+		);
+		return clear ?? ribbonAlong(ribbon.source, ribbon.target, 0);
+	});
+}
+
 /**
  * What a pointer finds on a ribbon: its link by name, and how much went that way, in the
  * ribbon's colour. It stands at the middle of the picture, as every ribbon's does, and says its
- * value at the middle of its own run.
+ * value at its own spot (`spotsOf`).
  */
-export function ribbonStop(
+function ribbonStop(
 	ribbon: Ribbon,
-	at: Told & { cell: readonly [number, number] | undefined },
+	at: Told & { cell: readonly [number, number] | undefined; spot: Point },
 ): HoverStop {
 	const { link, source, target } = ribbon;
-	const [x, y] = ribbonMiddle(source, target);
+	const [x, y] = at.spot;
 	return {
 		key: link.key,
 		...(at.cell === undefined ? {} : { cell: at.cell }),
@@ -120,6 +197,17 @@ export function ribbonStop(
 			},
 		],
 	};
+}
+
+/** Every ribbon's stop, in the order the ribbons are drawn, each saying its value at its own spot. */
+export function ribbonStops(
+	ribbons: readonly Ribbon[],
+	at: Told & Pick<Table, "cellOf">,
+): HoverStop[] {
+	const spots = spotsOf(ribbons);
+	return ribbons.map((ribbon, i) =>
+		ribbonStop(ribbon, { ...at, cell: at.cellOf(ribbon), spot: spots[i] ?? at.centre }),
+	);
 }
 
 /** A ring's table: its rows and columns, the cell each ribbon's stop is, and what a cell with no stop says. */

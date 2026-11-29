@@ -125,6 +125,9 @@ const tallOf = (outer: number) => 2 * outer * Math.sin(SPAN);
 /** The halves' height that fills a width. */
 const heightFor = (wide: number) => (wide / (2 + APART)) * 2 * Math.sin(SPAN);
 
+/** How wide halves of a height are, side to side: the width that height fills. */
+const widthFor = (tall: number) => (tall / (2 * Math.sin(SPAN))) * (2 + APART);
+
 /** What a thing sent, on the left, or received, on the right, as the line under its name says it. */
 const amountsOf = (thing: Thing, side: "left" | "right", rule: LoomRule) =>
 	side === "left"
@@ -153,11 +156,14 @@ function sizesOf(graph: Graph, at: Naming): { sizes: number[]; room: number } | 
 	const least = Math.max(0, ...graph.things.map((thing) => leastName(thing, at)));
 	const widest = Math.max(0, ...graph.things.map((thing) => nameWidth(thing, at)));
 	const wanted = Math.min(widest, NAMES * content.width);
-	const room = Math.max(least, Math.min(wanted, (content.width - LEAST) / 2 - BESIDE));
+	// The least halves are wider than they are tall: the room beside them is what their width leaves.
+	const room = Math.max(least, Math.min(wanted, (content.width - widthFor(LEAST)) / 2 - BESIDE));
 	const tall = content.height - 2 * pastOf(at.amounts) - headOf(at.rule);
 	const most = Math.min(MOST, tall, heightFor(content.width - 2 * (least + BESIDE)));
-	const sure = Math.min(most, heightFor(content.width - 2 * (room + BESIDE)));
-	return sure < LEAST ? undefined : { sizes: sizesDown(most, sure), room };
+	if (most < LEAST) return undefined;
+	// A room cut to the least halves gives them back, to a rounding: never a hair under the least.
+	const sure = Math.max(LEAST, Math.min(most, heightFor(content.width - 2 * (room + BESIDE))));
+	return { sizes: sizesDown(most, sure), room };
 }
 
 /** Halves of a height in the middle of the room, under the words over them. */

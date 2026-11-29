@@ -12,7 +12,7 @@ import {
 	type TileRendererProps,
 } from "@derive-to/dashboards-react";
 import { categoryOf, type Split } from "./answer-rows";
-import { barRowsOf, type From, levelIn, oneScale, pointsIn, withoutColumn } from "./from-answer";
+import { barRowsOf, type From, levelIn, onScaleOf, pointsIn, withoutColumn } from "./from-answer";
 import { type Planner, planner } from "./plan-of";
 import { byKey, type Kind, leftOut, noValue, oneOf, type Plan } from "./plan-parts";
 import { withNotes } from "./plan-time";
@@ -142,7 +142,7 @@ function levelOf(
 	if ("why" in around) return not(around.why);
 	if (at.mark !== undefined) return not(`they are read against ${at.mark.label}`);
 	if (at.drawn.split) return not("they are split");
-	if (!oneScale(around.column, at.first.column)) return not("it is in another unit than the bars");
+	if (!onScaleOf(around.column, at.first.column)) return not("it is in another unit than the bars");
 	return { reference: { value: around.value, label: around.label } };
 }
 

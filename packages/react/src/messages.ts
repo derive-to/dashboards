@@ -5,7 +5,21 @@ import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
 
 /** The kinds of chart a tile draws, as a chart's table names its picture to a screen reader. */
-export type ChartKind = "line" | "bar" | "area" | "multiples" | "heatmap" | "funnel" | "parts" | "density" | "scatter" | "slope" | "interval" | "calendar" | "chord" | "loom";
+export type ChartKind =
+	| "line"
+	| "bar"
+	| "area"
+	| "multiples"
+	| "heatmap"
+	| "funnel"
+	| "parts"
+	| "density"
+	| "scatter"
+	| "slope"
+	| "interval"
+	| "calendar"
+	| "chord"
+	| "loom";
 
 /**
  * Every word the built-in components show. English by default; pass `messages` to the

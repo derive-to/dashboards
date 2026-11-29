@@ -11,7 +11,7 @@ import {
 	type Value,
 } from "../src/index";
 import { envs, looks, plainRings, ringsGiven, settledRing, spacious } from "./ring-cases";
-import { type Ends, outsidePlot, unalone, unfound, untabled } from "./ring-checks";
+import { type Ends, misfound, outsidePlot, unalone, unfound, untabled } from "./ring-checks";
 import { endTurn, foldOf, owedLinks, pieceTurn, ringOf } from "./ring-reads";
 import { of, stopsOf } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
@@ -215,6 +215,14 @@ describe("law: a chord", () => {
 				expect(stopsOf(scene).map((stop) => stop.key)).toEqual([...pieces, ...ribbons]);
 			}),
 			{ numRuns: 40 },
+		);
+	});
+
+	it("finds each stop at each of its own values' spots: a ribbon's inside it and under no ribbon drawn after it, a piece's inside the piece", () => {
+		fc.assert(
+			fc.property(roomy, (given) => {
+				expect(misfound(chart(given))).toEqual([]);
+			}),
 		);
 	});
 

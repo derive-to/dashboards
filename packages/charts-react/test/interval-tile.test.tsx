@@ -171,7 +171,14 @@ describe("an interval tile", () => {
 	});
 
 	it("draws no line in another unit than the estimates, and says so", () => {
-		const target: ResultColumn = { id: "c3", role: "calc", label: "No change", type: "int" };
+		// A line that says no reading of its own takes the estimates'; this one states dollars.
+		const target: ResultColumn = {
+			id: "c3",
+			role: "calc",
+			label: "No change",
+			type: "int",
+			unit: "USD",
+		};
 		const counted = { ...variants, columns: [VARIANT, LIFT, LOW, HIGH, target] };
 		const { footnote } = drawnBy(intervalProps(counted, { ...ENDS, reference: "c3" }));
 		expect(footnote).toMatch(/it is in another unit than the estimates/u);
