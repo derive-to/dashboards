@@ -1,8 +1,8 @@
 import type { Env } from "../data/types";
 import type { Box } from "../scene/types";
 import { SPACE } from "../theme";
-import type { Slice, Whole } from "./parts-data";
-import { type Spot, spotsOf, type Want } from "./parts-labels";
+import type { PartNames, Slice, Whole } from "./parts-data";
+import { OVERLAP, type Spot, spotsOf, type Want } from "./parts-labels";
 import { over } from "./parts-leaders";
 import { columnsOf, ROW_LINE, type RowsSaid, type Says, type TableRow } from "./parts-table";
 import { type Form, LABEL_HEIGHT, labelOf } from "./parts-text";
@@ -10,11 +10,13 @@ import { type Form, LABEL_HEIGHT, labelOf } from "./parts-text";
 // The ways a parts chart may be laid out, best first, and how tall each is. Every label whole
 // on one line, then on two; then short (a name and a share) on one line, then two; then a table
 // naming every part under the bar alone; only then labels with the smallest parts' left out,
-// named in rows under the bar. A part with no segment is always a row under the bar.
+// named in rows under the bar. A part with no segment is always a row under the bar. The plans
+// are the same with the names over the bar and under it: only which of a label's two lines is
+// next to the bar differs, and so where its leader may leave it.
 
 /** The bar's thickness: the house bar's and a little more, as the chart's one mark. */
 export const THICK = 24;
-/** The height a line of labels takes, and the band under a line where leaders turn. */
+/** The height a line of labels takes, and the band between a line and the bar where leaders turn. */
 export const LABEL_LINE = LABEL_HEIGHT;
 export const LEAD = 12;
 /** Room between a label with no leader and the bar: what a number keeps from its bar. */
@@ -25,7 +27,10 @@ export const UNDER = SPACE.under + 3;
 /** A segment of the bar: its slice, and where it runs. */
 export type Segment = { slice: Slice; x: number; width: number };
 
-/** What a layout is worked out from, and each row's words, written once a draw (`rowsSaid`). */
+/**
+ * What a layout is worked out from: the whole, its segments, the box, where the names go, and
+ * each row's words, written once a draw (`rowsSaid`).
+ */
 export type From = {
 	whole: Whole;
 	segments: readonly Segment[];
@@ -33,22 +38,30 @@ export type From = {
 	env: Env;
 	says: Says;
 	words: RowsSaid;
+	names: PartNames;
 };
 
 /** One way to lay the chart out: its labels' form and spots (none in a table alone), and the rows under the bar. */
 export type Plan = { form: Form; spots: readonly (Spot | undefined)[]; rows: readonly TableRow[] };
 
-/** The labels wanted over the segments in a form. */
+/**
+ * The labels wanted beside the segments in a form. A label's foot is its line next to the bar:
+ * its numbers' over the bar, its name's under it. A name is taken to be at least as wide as a
+ * straight tick needs to stand over (`OVERLAP`), so a part with a very short name can still be
+ * tied by one.
+ */
 export const wantsIn = (from: From, form: Form): Want[] =>
 	from.segments.map((s) => {
-		const { width, foot } = labelOf(s.slice, form, from.env);
+		const { width, lines } = labelOf(s.slice, form, from.env);
+		const foot = from.names === "under" ? Math.max(lines.name, OVERLAP) : lines.numbers;
 		return { left: s.x, right: s.x + s.width, width, foot, size: s.slice.value };
 	});
 
 /**
- * How many lines of labels a plan sets, and the room between the line next to the bar and the
- * bar: a leader's band when a label there is tied to its segment, or two lines are set (the
- * leaders from the upper one drop through it); else a number's gap from its bar.
+ * How many lines of labels a plan sets; the gap between the line next to the bar and the bar: a
+ * leader's band when a label there is tied to its segment, or two lines are set (the leaders
+ * from the further one run through it), else a number's gap from its bar; and the room the
+ * labels take in all, that gap with them.
  */
 export function linesOf(plan: Plan, wants: readonly Want[]) {
 	const used = plan.spots.flatMap((s) => (s === undefined ? [] : [s.line]));
@@ -57,15 +70,14 @@ export function linesOf(plan: Plan, wants: readonly Want[]) {
 		const want = wants[i];
 		return s?.line === 0 && want !== undefined && !over(want, s.centre);
 	});
-	return { lines, gap: lines === 0 ? 0 : tied || lines === 2 ? LEAD : NEAR };
+	const gap = lines === 0 ? 0 : tied || lines === 2 ? LEAD : NEAR;
+	return { lines, gap, room: lines * LABEL_LINE + (lines === 2 ? LEAD : 0) + gap };
 }
 
-/** How tall a plan is: its lines of labels and the room under them, the bar, and its table. */
+/** How tall a plan is: its lines of labels and the gap between them and the bar, the bar, and its table. */
 export function heightOf(plan: Plan, wants: readonly Want[]) {
-	const { lines, gap } = linesOf(plan, wants);
-	const labels = lines * LABEL_LINE + (lines === 2 ? LEAD : 0) + gap;
 	const table = plan.rows.length === 0 ? 0 : UNDER + plan.rows.length * ROW_LINE;
-	return labels + THICK + table;
+	return linesOf(plan, wants).room + THICK + table;
 }
 
 /**
@@ -98,7 +110,7 @@ function labelled(from: From, tried: (typeof TRIES)[number], unseen: readonly Ta
 }
 
 /** Whether a plan's rows, if any, have room across for the table's names. */
-export const columnsFor = (rows: readonly TableRow[], from: Omit<From, "segments">) =>
+export const columnsFor = (rows: readonly TableRow[], from: Pick<From, "words" | "box" | "env">) =>
 	columnsOf(
 		rows.map((r) => from.words(r)),
 		{ x: from.box.x, width: from.box.width, env: from.env },

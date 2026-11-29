@@ -1,21 +1,22 @@
 import { dodge } from "../layout/dodge";
 import { SPACE } from "../theme";
 
-// Where the labels over a parts bar go, by rule. A label wants to sit centred over its segment.
-// On one line, labels keep the segments' order and slide apart along the line as little as it
-// takes for none to overlap, all inside the bar's span (the least-squares answer of `dodge`,
-// never a simulation). When they cannot all fit on one line, the labels that fit inside their
-// own segment stay on the line next to the bar, and the others go up to a second line, where
-// they slide apart the same way. When even that does not fit, the smallest parts lose their
-// label. How a label is tied to its segment is `parts-leaders.ts`.
+// Where the labels beside a parts bar go, by rule: over the bar, or under it, where the same
+// lines are set mirrored. A label wants to sit centred on its segment. On one line, labels keep
+// the segments' order and slide apart along the line as little as it takes for none to overlap,
+// all inside the bar's span (the least-squares answer of `dodge`, never a simulation). When
+// they cannot all fit on one line, the labels that fit inside their own segment stay on the
+// line next to the bar, and the others go out to a second line, past it, where they slide apart
+// the same way. When even that does not fit, the smallest parts lose their label. How a label
+// is tied to its segment is `parts-leaders.ts`.
 
 /**
- * A label wanted over a segment: the segment's two ends, the label's width and its foot's (the
+ * A label wanted beside a segment: the segment's two ends, the label's width and its foot's (its
  * line next to the bar, where a leader leaves it), and the part's size, which says who gives way.
  */
 export type Want = { left: number; right: number; width: number; foot: number; size: number };
 
-/** Where a label sits: its line (0 next to the bar, 1 above it) and the middle of its text. */
+/** Where a label sits: its line (0 next to the bar, 1 the one past it) and the middle of its text. */
 export type Spot = { line: 0 | 1; centre: number };
 
 /** The span the labels stay inside. */
@@ -67,7 +68,7 @@ const spotted = (count: number, spots: readonly [number, Spot][]) => {
 };
 
 /** The least a label on the line next to the bar must still stand over its segment to be tied to it by a straight tick. */
-const OVERLAP = 2 * INSET;
+export const OVERLAP = 2 * INSET;
 
 /** Whether a label set at `centre` stands over enough of its own segment for a straight tick, or over all of it. */
 export const firmly = (want: Want, centre: number) =>
@@ -80,7 +81,7 @@ const shared = (want: Want, centre: number, width = want.width) =>
 /** Whether a label set at `centre` still stands over some of its own segment. */
 const touches = (want: Want, centre: number) => shared(want, centre) > 0;
 
-/** Whether a label set at `centre` keeps clear of every other segment's middle, where a leader from the line above drops. */
+/** Whether a label set at `centre` keeps clear of every other segment's middle, where a leader from the line past it runs to the bar. */
 const clearOf = (wants: readonly Want[], i: number, centre: number) =>
 	wants.every((other, j) => {
 		const half = wantAt(wants, i).width / 2 + INSET;
@@ -90,14 +91,14 @@ const clearOf = (wants: readonly Want[], i: number, centre: number) =>
 /**
  * The labels that stay on the line next to the bar when two lines are used: the largest parts'
  * first, each kept while the line still fits, every label on it stands over its own segment,
- * and none stands where a leader from the line above drops.
+ * and none stands where a leader from the line past it runs to the bar.
  */
 function nearOf(wants: readonly Want[], at: { low: Fits; span: Span }): number[] {
 	const bySize = wants
 		.map((_w, i) => i)
 		.toSorted((a, b) => wantAt(wants, b).size - wantAt(wants, a).size || a - b);
-	// Under two lines, a label next to the bar is tied by a straight tick or not at all: a
-	// leader turning across there would cross the leaders dropping from the line above.
+	// With two lines, a label next to the bar is tied by a straight tick or not at all: a
+	// leader turning across there would cross the leaders running through from the line past it.
 	const holds = (ids: readonly number[]) =>
 		at.low(ids) &&
 		onLine(wants, ids, { span: at.span, line: 0 }).every(
@@ -116,7 +117,7 @@ function nearOf(wants: readonly Want[], at: { low: Fits; span: Span }): number[]
  * they fit; else, with `drop`, the labels of the smallest parts left out (no spot). Nothing
  * when they do not all fit and none may be left out. On the line next to the bar a label may
  * slide only while it still stands over its segment: one that would slide off it entirely goes
- * up a line, where its leader has room to reach back.
+ * out a line, where its leader has room to reach back.
  */
 export function spotsOf(
 	wants: readonly Want[],

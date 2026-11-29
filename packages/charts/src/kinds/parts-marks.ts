@@ -9,15 +9,16 @@ import { fitted } from "../text/measure";
 import { MARK, MUTED, OTHER, roundedEnd, TEXT } from "../theme";
 import type { Slice, Whole } from "./parts-data";
 import type { PartsLayout, Placed, Segment } from "./parts-layout";
-import type { Leader } from "./parts-leaders";
+import { type Leader, turns } from "./parts-leaders";
 import type { RowWords, Says, Style, Table } from "./parts-table";
 import { PAIR } from "./parts-text";
 
 // A parts chart's marks: the bar's segments, parted by a gap of the surface and rounded at the
-// bar's two outer ends; the labels over it, each in ink with its share as the weighty number;
-// the thin muted leaders that tie a moved label to its segment; the total, muted, over the
-// right end; and the table under the bar. A part's colour is on its segment and its swatch
-// only: text is never in a series colour.
+// bar's two outer ends; the labels beside it, each in ink with its share as the weighty number;
+// the leaders that tie a label to its segment, a thin muted tick where one runs straight and
+// the part's own colour where a label had to move away; the total, muted, under the right end;
+// and the table under the bar. A part's colour is on its segment, its swatch and the leader of
+// its moved label only: text is never in a series colour.
 
 /** What a parts chart's marks are drawn with. */
 export type PartsAt = Says & {
@@ -53,17 +54,23 @@ export const segmentNodes = (at: PartsAt): SceneNode[] =>
 		radius: cornersOf(i, all.length),
 	}));
 
-/** A leader as a thin muted path through its points. */
-const leaderNode = (leader: Leader): SceneNode => ({
+/**
+ * A leader as a path through its points. One that runs straight is a thin muted tick: its label
+ * stands by its segment. One that turns across ties a label that had to move away, past other
+ * labels and segments: it is drawn in its part's own colour, at a context line's weight and
+ * under its part's key, so the eye follows it back to the right segment.
+ */
+const leaderNode = (leader: Leader, slice: Slice, at: Pick<PartsAt, "paints">): SceneNode => ({
 	kind: "path",
 	part: "leader",
 	d: leader.map(([x, y], i) => `${i === 0 ? "M" : "L"}${pathRound(x)},${pathRound(y)}`).join(""),
-	stroke: MUTED,
-	strokeWidth: MARK.hair,
+	...(turns(leader)
+		? { key: slice.key, stroke: colorOf(slice, at), strokeWidth: MARK.context }
+		: { stroke: MUTED, strokeWidth: MARK.hair }),
 });
 
-/** A label over the bar: its name, and under it its share and value; and its leader when it has one. */
-function labelNodes(placed: Placed): SceneNode[] {
+/** A label beside the bar: its name, and under it its share and value; and its leader when it has one. */
+function labelNodes(placed: Placed, at: Pick<PartsAt, "paints">): SceneNode[] {
 	const { label, slice } = placed;
 	const line = {
 		kind: "text" as const,
@@ -73,7 +80,7 @@ function labelNodes(placed: Placed): SceneNode[] {
 		baseline: "middle" as const,
 	};
 	return [
-		...(placed.leader === undefined ? [] : [leaderNode(placed.leader)]),
+		...(placed.leader === undefined ? [] : [leaderNode(placed.leader, slice, at)]),
 		{ ...line, part: "name", y: placed.y - PAIR / 2, ...label.name, ...TEXT.name },
 		{
 			...line,
@@ -86,10 +93,11 @@ function labelNodes(placed: Placed): SceneNode[] {
 	];
 }
 
-/** The labels over the bar, with their leaders. */
-export const labelsOf = (at: PartsAt): SceneNode[] => at.layout.labels.flatMap(labelNodes);
+/** The labels beside the bar, with their leaders. */
+export const labelsOf = (at: PartsAt): SceneNode[] =>
+	at.layout.labels.flatMap((placed) => labelNodes(placed, at));
 
-/** The total over the bar's right end, muted, when the layout found room for it. */
+/** The total under the bar's right end, muted, when the layout found room for it. */
 export function totalNodes(at: PartsAt): SceneNode[] {
 	const { total: place } = at.layout;
 	const { total } = at.whole;
