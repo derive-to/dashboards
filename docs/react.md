@@ -577,8 +577,10 @@ readers, so its tick labels and shapes are not read as noise. The table is not i
 a keyboard never walks every value.
 
 With drill on, the marks that open are one list and one tab stop, however many there are: Tab
-reaches the list, the arrow keys (and Home, End) move between marks, Enter opens one. The chart
-outlines the mark that has focus. With drill off there is nothing to open, and nothing in the tab
+reaches the list, the arrow keys (and Home, End) move between marks, Enter opens one. On a
+calendar the arrow keys move to the square drawn that way: a day, or a week. The chart
+outlines the mark that has focus. Pointing at a mark of a chord, a loom or a slope chart, whose
+marks cross, fades every other mark back, so the one pointed at is seen whole. With drill off there is nothing to open, and nothing in the tab
 order. A renderer of your own can do the same with `drill.props` and its own table.
 
 To make a drill's state from an answer yourself (a chart outside `<Dashboard>`, a link of your
@@ -705,13 +707,17 @@ once, at the grain their range reads best at (a day for a month, a week for a qu
 for a year); a person who then asks for the whole period keeps it. A bar or a list of one
 value, a heatmap short of two fields and a funnel short of steps are offered the first fields
 to group by, and the widget's dates where those would do. A funnel drawn over time is offered
-the whole period, since it has no time axis. Group by, opened with no field yet, is the search
-for one.
+the whole period, since it has no time axis, and so are a parts bar, a density, a scatter, a
+slope, an interval, a chord and a loom; each of those with no field is offered one, and a chord
+or a loom with one field a second. A calendar with dates at another grain is offered them by
+day. Group by, opened with no field yet, is the search for one.
 
-`WidgetBuilder` also sets how a tile looks, under Options: a number's main and second figure,
-a table's bars, shading and closer rows, a list row's parts and link, a bar's mark to read
-against, an area's shares, small multiples' own scales, amounts in full, the tile's own dates
-and what it says with no data. It offers only the entries the server lets each option name,
+`WidgetBuilder` also sets how a tile looks, under Options: a number's main and second figure
+and its target, a table's bars, shading and closer rows, a list row's parts and link, a bar's
+mark to read against, its goal, its level, its names inside and its shading, a line's level and
+fill, an area's shares, small multiples' own scales and columns, a parts bar's names under it,
+an interval's low, high, line and words, a scatter's fit, panels, levels and pictures, a loom's
+words for its sides, amounts in full, the tile's own dates and what it says with no data. It offers only the entries the server lets each option name,
 and drops an option whose entry is removed from the query or that a new kind does not take:
 colours go with a change to a kind that draws none, and a table's comparisons with a change to
 any other kind, or where the server would refuse them. So the widget it saves, copied as JSON
@@ -764,9 +770,14 @@ replaces "No data" when its answer has no rows, and a line or bar chart's `displ
 (`{ Failed: "var(--red)" }`) colors a series by its label.
 
 The options of the built-in kinds are typed (`DISPLAY_OPTIONS` in `derive-dashboards/core`):
-every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area` and `multiples` take
-`colors`; `bar` takes `against`, `area` takes `share` and `multiples` takes `ownScales` (see
-[Charts](#charts)); `number` takes `value`, `secondary` and `full`; `table` takes `bars`, `heat`,
+every kind takes `keepDateRange` and `empty`; `line`, `bar`, `area`, `multiples` and `number`
+take `colors`; `bar` takes `against`, `goal`, `around`, `namesInside` and `shade`, `line` takes
+`around` and `between`, `area` takes `share`, `multiples` takes `ownScales` and `columns`,
+`parts` takes `namesUnder`, `scatter` takes `fit`, `corners`, `panels`, `image`, `across` and
+`up`, `interval` takes `low`, `high`, `reference` and `intervalLabel`, and `loom` takes
+`fromLabel` and `toLabel`; `heatmap`, `funnel`, `calendar`, `slope`, `density` and `chord` take
+only the two every kind takes (see [Charts](#charts)); `number` takes `value`, `secondary`,
+`target` and `full`; `table` takes `bars`, `heat`,
 `dots`, `parts`, `trend`, `change`, `compact`, `comparisons` and `full`; `list` takes `title`, `subtitle`, `avatar`, `meta` and `href`. An edit that sets or changes one to the wrong
 type is refused (`EDIT_REFUSED`, with a `DISPLAY_INVALID` issue naming the option), and a
 dashboard defined in code with one stops the server. At startup, the error carries
@@ -867,6 +878,35 @@ measure, as a chart of it does: `display: { colors: { "Offers shown": "var(--dd-
 by the measure's label. A tile's CSV writes the whole's rows after the rows by bucket, under
 the word for a total.
 
+`display.target` names the entry the number fills toward: a goal, or a limit where the measure
+is better lower. It is a calc of a constant most often, read from the same row as the number
+(the whole range's with `time.whole`), and is never itself the number shown large
+([Levels and goals](concepts.md#levels-and-goals)). A line under the number says how much is
+reached, "72% of Goal 500", and the chart kit draws a ring in the small trend's place: the trend
+gives way, so the tile says one thing. Past a limit the line reads "112% of Budget 40,000, over"
+in the danger colour (`data-over="true"`), and the ring's arc is the bad colour. Only an amount
+that adds up or a share fills: for an average or a percentile, a target of zero or less, or a
+value below zero, the line says only where the number stands ("Over Target 4 hr") and the trend
+stays. A target read in another unit than the number is dropped: no line, no ring.
+
+```ts
+{
+	kind: "number",
+	title: "Tasks closed, last 30 days",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "n", measure: "task.done" }],
+		calc: [{ id: "goal", formula: { lit: 500 }, label: "Goal" }],
+		time: { dimension: "task.closedAt", range: { last: 30, unit: "day" } } } },
+	display: { target: "goal" },
+}
+```
+
+The line's words are `messages.targetShare({ share, label, target, over })` and
+`targetStands({ way, label, target })`, `way` being `"over"`, `"under"` or `"at"`. A number tile
+of your own reads the two figures as the tile does with `numberTarget(props)`, and hands
+`NumberTile` its own ring as `course` with `ring` set, which lays it in a square of the trend's
+height.
+
 ## Tables
 
 A table tile draws the rows and columns of its answer: the groups, then Other and the total
@@ -900,8 +940,8 @@ A table widget accepts the following `display` options.
 
 | Option | Does |
 | --- | --- |
-| `bars: ["revenue"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent no row takes past the whole is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. A column with an amount too large for any float (past about 1.8 × 10^308) draws none. |
-| `heat: ["rate"]` | Shades each cell of those entries by where its value stands between the column's least and most, darker for more. |
+| `bars: ["revenue"]` | Draws a bar in each cell of those query entries, as long as the value is beside the column's largest. A percent no row takes past the whole is measured against the whole. Other's bar is grey, a value below zero is in the warning colour, and the total has none. A column with an amount too large for any float (past about 1.8 × 10^308) draws none. A column whose values fall on both sides of zero draws from a centre line, below. |
+| `heat: ["rate"]` | Shades each cell of those entries by where its value stands between the column's least and most, darker for more; in two hues when the values fall on both sides of zero, below. |
 | `compact: true` | Draws the rows closer together. |
 | `comparisons: { Discount: ["shown.coupon", "shown.plan"] }` | Opens the selected row grouped by coupon. The optional second field expands each coupon by plan. |
 
@@ -919,6 +959,15 @@ A table widget accepts the following `display` options.
 
 The example groups Pro orders by region when the viewer clicks **Pro**. For a free-text region,
 include `"region"` in the order source’s `drill.prefer`.
+
+A column whose values fall on both sides of zero (Other and the total left out) is read around
+zero, with no option to set. Its `bars` start from a line down the middle of the column: right
+for a value above zero, left for one below in the warning colour (Other's in its grey), each as long as the value
+beside the column's largest size either way. Its `heat` shades in two hues, `--dd-series-1`
+above zero and `--dd-series-2` below, each paler toward zero. It turns on the values, not on
+the column being a change, so a margin or a balance that dips below zero draws so too, and a
+percent that crosses zero is measured against its largest size, not against the whole. A column
+of one sign draws as before.
 
 A table draws more than numbers in a value column when its widget asks:
 
@@ -991,7 +1040,7 @@ plain record of kind to component).
 | Import | Kinds | Needs |
 | --- | --- | --- |
 | `derive-dashboards/recharts` (`RECHARTS_RENDERERS`) | `line`, `bar` | `recharts` installed |
-| `derive-dashboards/charts-react` (`CHARTS_RENDERERS`) | `line`, `bar`, `area`, `multiples`, `heatmap`, `funnel`, `number` | nothing more: its scales come with the package |
+| `derive-dashboards/charts-react` (`CHARTS_RENDERERS`) | `line`, `bar`, `area`, `multiples`, `heatmap`, `funnel`, `number`, `parts`, `calendar`, `slope`, `interval`, `density`, `scatter`, `chord`, `loom` | nothing more: its scales come with the package |
 
 ```tsx
 import "derive-dashboards/react/theme.css";
@@ -1020,12 +1069,20 @@ What each kind draws, by the shape of its widget's answer:
 
 | Kind | Over time (the query has a time grain) | By category |
 | --- | --- | --- |
-| `line` | a line per value or per part of a split | bars, in the answer's order |
-| `bar` | columns: the parts of a split stacked where the value adds up, side by side where it does not, and separate measures side by side | bars ranked by value, Other last; `display.against` puts a tick on each |
+| `line` | a line per value or per part of a split; `display.around` reads one line around a level, `display.between` fills between two lines or a line and its period before | bars, in the answer's order |
+| `bar` | columns: the parts of a split stacked where the value adds up, side by side where it does not, and separate measures side by side; `display.shade` shades one series by its value | bars ranked by value, Other last; `display.against` puts a tick on each, `display.goal` reads it as a goal, `display.around` starts every bar at a level, `display.namesInside` writes each name in its bar |
 | `area` | a stacked area of the parts of a split where the value adds up, lines where it does not, and lines of separate measures (Tasks and Hours are never stacked); `display.share: true` fills the plot, each band its share of the whole, when all parts are nonnegative and at least one period has a positive total | bars, in the answer's order |
-| `multiples` | a small chart per series, on one shared scale so their heights compare; `display.ownScales: true` gives each its own | bars, in the answer's order |
+| `multiples` | a small chart per series, on one shared scale so their heights compare; `display.ownScales: true` gives each its own, `display.columns: true` draws columns | bars, in the answer's order |
 | `heatmap` | a grid: time buckets across, the values of the second field down, each cell shaded by its value; with more buckets than the picture has room for, neighbouring buckets share a column, each cell their average | the first field's values down, the second's across |
 | `funnel` | columns over time: a funnel has no time axis | steps in order, each with its share of the first and of the one before |
+| `parts` | columns: a parts bar has no time axis | one field and one value: one bar cut into parts, largest first, Other last |
+| `calendar` | one value by day, not split: a square a day; any other grain, a split or several values: lines | bars, in the answer's order |
+| `slope` | columns, saying it has no time axis | one field and one value against the period before, or two values: the order then and the order now |
+| `interval` | columns, saying it has no time axis | one field, an estimate and the two values `low` and `high` name: each estimate on its interval |
+| `density` | columns | a field a record and an optional field of groups: how each group's values are spread |
+| `scatter` | columns | a field a record, an optional field of groups, and two or three values: a dot a record |
+| `chord` | columns, saying it has no time axis | two fields, from and to, and a value that adds up: a ring of pieces joined by ribbons |
+| `loom` | columns, saying it has no time axis | the same: senders on the left, receivers on the right |
 
 A `number` tile from the chart kit is the dashboards' own number with its course beside it: when
 its query has a time grain and the answer carries the whole range, the value it shows large is
@@ -1039,7 +1096,9 @@ values a step, in the query's order: three counts of one source read "Started", 
 offer", "Saved". The steps are the values read in the first one's unit: an amount beside counts
 is named under the chart, not drawn as a step. A query grouped by one field makes each group a
 step, in the answer's order (so order the query), by its first value. A negative or rising step switches the tile to bars in step order. This preserves values such as refunds and avoids describing an increase in separate counts as a continuation rate. A share that is not nothing is never written as nothing: three of a
-million read "<0.01%", as every share under a hundredth of a percent is.
+million read "<0.01%", as every share under a hundredth of a percent is. Where the measure says
+which way is better, each step's drop is set in the colour of worse (of better, for a measure
+that is better lower).
 
 A chart over time takes a query with a time grain; the bucket is the x axis and a second field
 splits the series:
@@ -1088,7 +1147,298 @@ The small-multiples table has a row per period and a column per visible panel. H
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
-end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`; a chart function called on its own takes its words from `env.words` ([Parts, stacks, treemaps, flows and swarms](#parts-stacks-treemaps-flows-and-swarms) lists the newest).
+end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`; a chart function called on its own takes its words from `env.words` ([Parts, stacks, treemaps, flows and swarms](#parts-stacks-treemaps-flows-and-swarms) and [Chords, looms, slopes, intervals, densities, calendars and rings](#chords-looms-slopes-intervals-densities-calendars-and-rings) list the newest).
+
+### Goals, levels and fills on bar, line and small multiples tiles
+
+These options read a bar, line or small multiples tile another way. An option that names a goal
+or a level names an entry of the query: [Levels and goals](concepts.md#levels-and-goals) says
+how to write one. An option the answer cannot honour is left out, and the tile says why under
+the chart ("No goal is drawn: there is no value to read the bars against.").
+
+| Kind | Option | What it does |
+| --- | --- | --- |
+| `bar` | `goal: true` | Reads the entry `against` names as each bar's goal: a pale band runs from the bar to its goal behind a thinner bar, and the gap is written, in the good or bad colour where the measure says which way is better. Where lower is better the goal is a limit to stay under: its tick stands alone, with no band. Needs `against`. |
+| `bar` | `around: "<entry>"` | Starts every bar at a level, and the axis counts from it. Each bar carries its difference from the level, in points for a share ("+5 pts"), and is good or bad by its side where the measure says which way is better. For bars by category that are not split, and not with `against`. |
+| `bar` | `namesInside: true` | Packs the rows close: each bar pale with a solid rule along its foot, its name in ink on it, the numbers in a column at the right. Not with `goal`. A bar that runs left (below zero, or below its level) keeps its name beside it. |
+| `bar` | `shade: true` | Shades one series of columns over time: each column as strong as its value is far from zero, with a key under the header as a heatmap's. Not for two series, nor for bars by category. |
+| `line` | `around: "<entry>"` | Reads one line around a level: the space between them is filled, on a good and a bad side where the measure says which way is better, and a pointer reads each period's gap. For one line, not split, and not with `between`. By category, the bars start at the level, as a bar tile's do. |
+| `line` | `between: ["a", "b"]` or `["a"]` | Fills between the two lines the entries are drawn as, or between one line and its own period before, which needs `time.compare` and then draws that period as a dashed line. A line tile with `time.compare` and no `between` looks as it did. |
+| `multiples` | `columns: true` | Draws each small chart as columns standing on zero. A value that does not add up stays a line, since a rate's columns would read as amounts. |
+
+Each team's tasks closed, against the same goal for each:
+
+```ts
+{
+	kind: "bar",
+	title: "Tasks closed by team, against the goal",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "n", measure: "task.done" }],
+		// A query with calcs draws its calcs, so the bars are a calc too.
+		calc: [
+			{ id: "closed", formula: { ref: "n" }, label: "Closed", better: "higher" },
+			{ id: "goal", formula: { lit: 150 }, label: "Goal" },
+		],
+		dimensions: [{ id: "team", member: "task.project.team" }],
+		time: { dimension: "task.closedAt", range: { last: 30, unit: "day" } } } },
+	display: { against: "goal", goal: true },
+}
+```
+
+Each week against the same week of the twelve before, the gap filled:
+
+```ts
+{
+	kind: "line",
+	title: "Tasks opened each week, against the 12 weeks before",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "n", measure: "task.count", label: "Opened" }],
+		time: { dimension: "task.createdAt", grain: "week", range: { last: 12, unit: "week" },
+			compare: "previous_period" },
+		fill: "zero" } },
+	display: { between: ["n"] },
+}
+```
+
+### Parts, calendar, slope, interval, density, scatter, chord and loom tiles
+
+Eight tile kinds draw what bars and lines do not. They are in `CHARTS_RENDERERS`, and the server
+takes them with no `widgetKinds`. Each reads its answer in one shape and draws anything else as
+a bar tile would (bars by category, columns over time); the slope, the interval, the chord and
+the loom then say under the chart what they need ("A slope chart needs a period to compare
+with, or two values: then and now."). On a dashboard that sizes tiles by what they hold, a parts
+bar, a slope, an interval, a chord, a loom and a scatter in panels are as tall as they ask; a
+calendar, a density and a scatter in one plot fill the height they are given ([How tall a tile
+is](#how-tall-a-tile-is)).
+
+| Kind | The question | Its query | Options | A click opens |
+| --- | --- | --- | --- | --- |
+| `parts` | What is this whole made of? | one field, one value that adds up | `namesUnder` | a part's row |
+| `calendar` | Which days were busy? | `time.grain: "day"`, one value, no split | none | that day's row |
+| `slope` | Who moved up the order, and who down? | one field, and one value with `time.compare`, or two values in one unit | none | the row |
+| `interval` | How sure is each estimate, and is it clear of the line? | one field, an estimate, a low and a high | `low`, `high`, `reference`, `intervalLabel` | the row |
+| `density` | How are the values spread, group against group? | a field a record, an optional field of groups, one value | none | nothing: a band is many records |
+| `scatter` | How do two values move together? | a field a record, an optional field of groups, two values and an optional third for size | `fit`, `panels`, `across`, `up`, `corners`, `image` | the dot's row |
+| `chord` | Inside one set, what moved where, and who gained? | two fields, from and to, one value that adds up | none | a ribbon's row; a piece of the ring opens nothing |
+| `loom` | From each of these, how much went to each of those? | the same | `fromLabel`, `toLabel` | a ribbon's row; a side's piece opens nothing |
+
+#### A parts tile
+
+One bar cut into parts, each named with its share and value: a field's values are the parts and
+the first value their sizes, largest first (in time order for a field that is a time), Other
+last. `namesUnder: true` names them under the bar instead of over it, for a bar right under a
+headline. A part that adds up a second field's values stands for many rows and opens nothing,
+and so does an Other the chart folded. Values after the first are named under the bar. A value
+that does not add up (an average, a rate) has no whole: the tile says so where the bar would be.
+
+```ts
+{
+	kind: "parts",
+	title: "Where open tasks stand",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "n", measure: "task.open" }],
+		dimensions: [{ id: "status", member: "task.status" }],
+		filters: { id: "open", member: "task.status", op: "notEquals", values: ["done"] } } },
+	display: { namesUnder: true },
+}
+```
+
+#### A calendar tile
+
+A square for each day, stronger for more ([the chart](#chords-looms-slopes-intervals-densities-calendars-and-rings)). The span chooses a block for each month or a
+column for each week, never the tile, so a tile keeps its arrangement as it is resized. A count
+needs `fill: "zero"`, or a day with nothing in it reads as a day with no value, a dashed square
+([Empty periods](concepts.md#empty-periods)). The week starts on the dashboard calendar's first
+day. A day the answer has no row for opens nothing. The arrow keys move to the square drawn
+that way. Another grain, a split, or several values draw lines, as a line tile does.
+
+```ts
+{
+	kind: "calendar",
+	title: "Tasks closed each day",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "n", measure: "task.done" }],
+		time: { dimension: "task.closedAt", grain: "day", range: { last: 90, unit: "day" } },
+		fill: "zero" } },
+}
+```
+
+#### A slope tile
+
+The order then on the left, the order now on the right, a line a row ([the chart](#chords-looms-slopes-intervals-densities-calendars-and-rings)). Then and now come
+one of two ways. One value with `time.compare`: then is the period
+before, and each side is named by its dates. Two values in one unit: the first is then and the
+second now, each side named by its value's label, and the tile's title names the measure.
+Nothing is drawn as good or bad, since a row can gain value and still lose a place. The period
+before keeps only this period's groups, so a group that was there only before is not drawn. Where a limit cut the rows (an
+Other, the query's `limit`, the row cap), places are among the rows shown, and the tile says
+so. A third value is named under the chart.
+
+```ts
+{
+	kind: "slope",
+	title: "Who closed the most, against the 30 days before",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "n", measure: "task.done" }],
+		dimensions: [{ id: "who", member: "task.assignee.name" }],
+		time: { dimension: "task.closedAt", range: { last: 30, unit: "day" },
+			compare: "previous_period" } } },
+}
+```
+
+#### An interval tile
+
+Each estimate a dot on a pale bar from its low to its high ([the chart](#chords-looms-slopes-intervals-densities-calendars-and-rings)). `low` and `high` name the
+two ends; the estimate is the first other value, in the query's
+order. `reference` names a line every interval is judged by, one value in every row ([Levels
+and goals](concepts.md#levels-and-goals)): a row is coloured only when its whole interval is
+clear of it, and one that crosses it is not settled. `intervalLabel` says under the chart what the span is ("95%
+interval"); without it the span is named by its two ends. A row whose low is above its high,
+or whose estimate is outside its interval, is left out and named under the chart.
+
+```ts
+{
+	kind: "interval",
+	title: "Hours of open work, by project",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [
+			{ id: "likely", measure: "task.estimate" },
+			{ id: "low", measure: "task.estimateLow" },
+			{ id: "high", measure: "task.estimateHigh" },
+		],
+		calc: [{ id: "capacity", formula: { lit: 200 }, label: "A month's capacity" }],
+		dimensions: [{ id: "project", member: "task.project.name" }],
+		filters: { id: "open", member: "task.status", op: "notEquals", values: ["done"] } } },
+	display: { low: "low", high: "high", reference: "capacity", intervalLabel: "Best to worst case" },
+}
+```
+
+#### A density tile
+
+How one value is spread over many records, a curve for each group ([the chart](#chords-looms-slopes-intervals-densities-calendars-and-rings)). Group the query by
+the field each record is (a task, an account), so a row of the answer is one record; a second
+field is the group. Two or three groups read best. Values after the first are named under the
+chart.
+
+```ts
+{
+	kind: "density",
+	title: "How long tasks take to close, by team",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "days", measure: "task.cycleP50", label: "Time to close" }],
+		dimensions: [{ id: "task", member: "task.id" }, { id: "team", member: "task.project.team" }],
+		time: { dimension: "task.closedAt", range: { last: 90, unit: "day" } } } },
+}
+```
+
+#### A scatter tile
+
+A dot for each record: the query is grouped by the field each record is, a second field is the
+group, the first value is across, the second up and a third the dot's size. Values past the
+third are named under the chart. Its options:
+
+- `fit: "line"` draws a straight line by least squares, `"smooth"` a curve that follows the
+  points: one through every point, in ink, or one for each group, in its colour. A line needs
+  10 points and a smooth fit 50; what was fitted is said under the chart.
+- `panels: true` draws each group in a small plot of its own, all on the same two axes, each
+  with its own fit. It needs a field of groups.
+- `across` and `up` name levels on the first and the second value ([Levels and
+  goals](concepts.md#levels-and-goals)); one on each parts the plot in four.
+- `corners` names the four corners in reading order: top left, top right, bottom left, bottom
+  right. With `across` and `up`, the summary counts the points in each quarter.
+- `image` names a field (not the first) whose cells are each point's picture, drawn as its mark
+  over its dot. Only an address that starts `https:` or `data:image/` is drawn. That field is
+  then not the group. Pictures are drawn for 80 points or fewer, and not beside a size.
+
+What it says of a link between its two values is under [the chart](#chords-looms-slopes-intervals-densities-calendars-and-rings).
+
+```ts
+{
+	kind: "scatter",
+	title: "Tasks closed against hours per task, by person",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "n", measure: "task.done" }, { id: "hours", measure: "task.avgHours" }],
+		calc: [
+			{ id: "goal", formula: { lit: 40 }, label: "Goal" },
+			{ id: "everyone", formula: { ref: "hours", of: "total" }, label: "Everyone" },
+		],
+		dimensions: [
+			{ id: "who", member: "task.assignee.name" },
+			{ id: "face", member: "task.assignee.avatar" },
+		],
+		time: { dimension: "task.closedAt", range: { last: 30, unit: "day" } } } },
+	display: {
+		image: "face", across: "goal", up: "everyone",
+		corners: ["Few tasks, long ones", "Many tasks, long ones", "Few tasks, short ones", "Many tasks, short ones"],
+	},
+}
+```
+
+A density and a scatter draw one value or one dot for each row of the answer, and an answer
+stops at 5,000 rows (`query.maxRows`): past that the tile says it shows the first rows.
+
+#### A chord tile
+
+Inside one set of things, how much moved from each to each other ([the chart](#chords-looms-slopes-intervals-densities-calendars-and-rings)). The first field is
+where each amount came from and the second where it went; a row is one link. A thing is one
+piece of the ring whichever field it is a value of, and a cell with no value is one thing too.
+A link from a thing to itself is not drawn, and the words say how much stayed. A value that
+does not add up has no whole to cut: the tile says so.
+
+```ts
+{
+	kind: "chord",
+	title: "Hours spent on another team's projects",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "h", measure: "task.hours" }],
+		dimensions: [
+			{ id: "from", member: "task.assignee.team" },
+			{ id: "to", member: "task.project.team" },
+		],
+		filters: { id: "assigned", member: "task.assignee.team", op: "set", values: [] } } },
+}
+```
+
+#### A loom tile
+
+One step between two sets: senders down the left, receivers down the right, a ribbon for every
+row ([the chart](#chords-looms-slopes-intervals-densities-calendars-and-rings)). `fromLabel` and `toLabel` are the
+words over the sides ("Last year", "This year"); without them, the names of the two fields, and
+an empty one writes none.
+
+```ts
+{
+	kind: "loom",
+	title: "Where last week's open tasks went",
+	queries: { main: { kind: "aggregate", source: "task",
+		measures: [{ id: "n", measure: "task.count" }],
+		dimensions: [
+			{ id: "before", member: "task.statusWeekAgo" },
+			{ id: "now", member: "task.status" },
+		],
+		filters: { id: "wasOpen", member: "task.statusWeekAgo", op: "in", values: ["todo", "doing", "review"] } } },
+	display: { fromLabel: "A week ago", toLabel: "Now" },
+}
+```
+
+A chord and a loom need one row for each pair of from and to; an answer that repeats a pair is
+drawn as bars, and the tile says why. Every example here is a tile of the sample app's Charts
+dashboard (`examples/acme/src/dashboards/charts.ts`), which shows each kind and option on one
+set of tasks.
+
+Known gaps in these tiles: the notes a tile writes under its chart when it leaves an option out
+or draws another picture are in English only, not in `messages`. The builder cannot set a
+scatter's `corners` (a list of words), which work in a dashboard written by hand or by an agent,
+and it does not yet say what every kind needs ("a scatter needs a second value", "a slope needs
+a comparison or a second value", "an interval needs a low and a high"): the tile says it under
+the chart. There is no log scale: a density says when most of its values sit in one band,
+and a scatter whose points crowd one corner says nothing of it. `display.colors` does not reach a number's ring.
+There is no tile yet for a stat, a treemap, a stack, a flow, a swarm, a dumbbell, a histogram
+or a waterfall: draw one in a renderer of your own ([A tile of one of
+them](#a-tile-of-one-of-them)). A level on a measure of elapsed time is written in microseconds
+([Levels and goals](concepts.md#levels-and-goals)).
+
+### Charts from your own data
 
 The charts themselves are plain functions with no React in them, for a server-rendered
 picture or a kit of your own. Data in, a scene out, `renderSvg` to draw it; `Chart` from
@@ -1149,7 +1499,7 @@ value that is no text is refused with `ChartInputError`, naming the option.
 
 ### Parts, stacks, treemaps, flows and swarms
 
-Five kinds draw what no tile draws yet: the parts of one whole (`partsChart`, one bar cut into segments, where another library would draw a pie, and `treemapChart`, cells whose areas are their shares, for a whole of many parts), several wholes split into the same parts (`stackChart`), where a quantity goes stage by stage (`flowChart`), and every point of a spread as its own dot (`swarmChart`). Each is a plain function of `derive-dashboards/charts`; [A tile of one of them](#a-tile-of-one-of-them) draws one from a tile's answer. Below, each kind's picture, use, data, options and what it does when things do not fit; then what they share. The pictures are gallery cards drawn by `packages/charts/gallery/images.ts` (`pnpm --filter @derive-to/dashboards-charts images` writes them to `docs/images/`), so they are made again from the library as it draws.
+Five kinds draw a whole and its parts, where a quantity goes, and every point of a spread. The parts chart has a tile of its own ([A parts tile](#a-parts-tile)); the other four draw what no tile draws yet. They are: the parts of one whole (`partsChart`, one bar cut into segments, where another library would draw a pie, and `treemapChart`, cells whose areas are their shares, for a whole of many parts), several wholes split into the same parts (`stackChart`), where a quantity goes stage by stage (`flowChart`), and every point of a spread as its own dot (`swarmChart`). Each is a plain function of `derive-dashboards/charts`; [A tile of one of them](#a-tile-of-one-of-them) draws one from a tile's answer. Below, each kind's picture, use, data, options and what it does when things do not fit; then what they share. The pictures are gallery cards drawn by `packages/charts/gallery/images.ts` (`pnpm --filter @derive-to/dashboards-charts images` writes them to `docs/images/`), so they are made again from the library as it draws.
 
 #### partsChart
 
@@ -1163,11 +1513,12 @@ A row is a part: its `label` and `value` (a number, decimal text, or null), and,
 | --- | --- | --- | --- |
 | `measure` | `Measure` | required | What the values are and how they are written. One that does not add up (`additive: false`, an average or a rate; a percent never adds up) has no whole: no bar is drawn, and the chart says why. |
 | `sort` | `"given"` or `"value"` | `"given"` | The parts in the order given, or largest first, ties by key; what Other holds and the parts with no segment follow the same order. Other is last either way. |
+| `names` | `"over"` or `"under"` | `"over"` | Where the parts are named: over the bar, or mirrored under it, for a bar right below a headline that names over it would crowd. |
 | `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
 
 When things do not fit:
 
-- Labels that would collide slide apart, tied to their segments by thin leaders, then take a second line; then each gives up its value and keeps its name and share; then the bar stands alone with a row per part under it; only then do the smallest parts lose their labels and get a row under the bar.
+- Labels that would collide slide apart, tied to their segments by leaders (a thin grey tick where one runs straight, the part's own colour where a label had to move away), then take a second line; then each gives up its value and keeps its name and share; then the bar stands alone with a row per part under it; only then do the smallest parts lose their labels and get a row under the bar.
 - Past the palette's six colours the smallest parts fold into one grey Other ("Other (4)"), and so do parts too thin to point at when two or more are. A lone part that thin keeps its segment, and a pointer finds it in a band 4 pixels wide centred on it (cut at the bar's ends).
 - A part with no value, or one below zero, has no segment. Its row under the bar names it with why (with no room for its row, the line under the rows names it, by why), and so does the summary. The shares are of the parts drawn, and say so: a pointer is told "Share of those with a value" or "Share of those above zero", and the summary names such a part as not in the shares. No total is written, since the parts drawn are not the whole.
 - With no part above zero there is no bar: a row for each part says why.
@@ -1265,6 +1616,7 @@ A point is its `label` and `value` (a number, decimal text, or null), and, when 
 | `colors` | `"one"` or `"group"` | `"one"` | One colour for every dot, or a palette colour for each group's row, top to bottom (the row of points with no group, and rows past the palette's six, grey). |
 | `slot` | `number` | `0` | The palette place of the chart's own colour: a whole number from 0 to 5. |
 | `unit` | `string` | `"points"` (`words.swarm.unit`) | What the points are, counted many, in the host's language: "accounts" in "Each dot is 5 accounts". |
+| `curve` | `boolean` | `false` | Each row's spread as a curve over its dots, on the bands every row shares (the density chart's), each scaled to its own tallest band. A row of fewer than 30 values gets none, and the summary names it. |
 | `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
 
 When things do not fit:
@@ -1384,8 +1736,12 @@ renderSvg(
 
 #### A tile of one of them
 
-There is no dashboard tile for these five yet: draw one in a renderer of your own, a widget
-kind you name (`widgetKinds`, as [the quick start](quick-start.md) says). `derive-dashboards/charts-react`
+The parts chart has a tile (`parts`); for a treemap, a stack, a flow or a swarm, draw one in a
+renderer of your own, a widget kind you name (`widgetKinds`, as [the quick start](quick-start.md)
+says). Give it a name the library does not draw (`LIBRARY_WIDGET_KINDS` in
+`derive-dashboards/core` lists them): a kind of yours named as one of the library's is read as
+the library's, its options checked against the library's, and `CHARTS_RENDERERS` holds a
+renderer of that name too. `derive-dashboards/charts-react`
 reads a tile's answer for each, by the rules the built-in tiles read theirs by: a value of a
 field is named as the tile names it and keyed by its raw cell, Other is Other where a limit
 folded it, a value keeps the answer's own text for it, a decimal the answer gives as text is
@@ -1437,28 +1793,28 @@ size change:
 
 ```tsx
 import { useCallback, useMemo } from "react";
-import { type Env, type HoverStop, partsChart } from "derive-dashboards/charts";
+import { type Env, type HoverStop, treemapChart } from "derive-dashboards/charts";
 import { type AnswerRows, answerRows, CHARTS_RENDERERS, Chart } from "derive-dashboards/charts-react";
 import type { TileRendererProps } from "derive-dashboards/react";
 
-// A tile of a kind of your own ("parts"), drawn from its answer: a category and a value a row.
-export function PartsTile(props: TileRendererProps) {
+// A treemap tile, a kind of your own ("share-map"), drawn from its answer: a category and a value a row.
+export function ShareMapTile(props: TileRendererProps) {
 	const { answer, locale, messages, timeZone, slots } = props;
 	// Read once an answer: the rows, their measure from the column (whether it adds up), the way back.
 	const parts = useMemo(
 		() => answerRows({ answer, locale, messages, timeZone, slots }),
 		[answer, locale, messages, timeZone, slots],
 	);
-	return <PartsOf parts={parts} {...props} />;
+	return <ShareMapOf parts={parts} {...props} />;
 }
 
-function PartsOf({ parts, drill, fit, messages }: TileRendererProps & { parts: AnswerRows }) {
+function ShareMapOf({ parts, drill, fit, messages }: TileRendererProps & { parts: AnswerRows }) {
 	// A stable `draw`: the chart is laid out again only when its rows or its size change.
 	const draw = useCallback(
-		(env: Env) => partsChart(parts.rows, { measure: parts.measure, sort: "value" }, env),
+		(env: Env) => treemapChart(parts.rows, { measure: parts.measure }, env),
 		[parts],
 	);
-	// A part opens the row behind it where the drill says that row opens.
+	// A cell opens the row behind it where the drill says that row opens.
 	const opens = useCallback(
 		(stop: HoverStop) => {
 			const row = parts.rowAt(stop);
@@ -1478,8 +1834,8 @@ function PartsOf({ parts, drill, fit, messages }: TileRendererProps & { parts: A
 	);
 }
 
-// The server is told of the kind too: `deriveDashboards({ widgetKinds: ["parts"] })`.
-export const renderers = { ...CHARTS_RENDERERS, parts: PartsTile };
+// The server is told of the kind too: `deriveDashboards({ widgetKinds: ["share-map"] })`.
+export const renderers = { ...CHARTS_RENDERERS, "share-map": ShareMapTile };
 ```
 
 A stack, a flow and a swarm are drawn the same way; one chart that opens the row behind a mark
@@ -1657,6 +2013,206 @@ one (`locale`). `renderSvg` refuses a scene of no size the same way. Pass number
 as a driver sends a numeric (`"31900.50"`, drawn as its number and written with every digit by a
 `measure`), or null (NaN is drawn as no value), and buckets in time order.
 
+### Chords, looms, slopes, intervals, densities, calendars and rings
+
+Seven more kinds, each a plain function of `derive-dashboards/charts`, `(data, options, env)`
+to a scene, drawn by `renderSvg` or `<Chart>` as the others are. Six are the pictures of the
+tiles above ([Parts, calendar, slope, interval, density, scatter, chord and loom
+tiles](#parts-calendar-slope-interval-density-scatter-chord-and-loom-tiles)); the ring is the
+one a number tile draws beside its number. Every option is checked as the other kinds' are: an
+option key a function does not take is refused with a `ChartInputError`, naming the one it most
+likely meant. The pictures are the gallery's own cards (`packages/charts/gallery/`), framed as the five's above are.
+
+![A chord: five plans round a ring, a ribbon each way between two plans in its sender's colour, each plan's name with what it sent and received under it.](images/chord.svg)
+
+![A loom: plans last year down the left, plans this year down the right, a ribbon for each pair running from one plan's colour to the other's.](images/loom.svg)
+
+![A slope chart: regions ranked by revenue last quarter on the left and this quarter on the right, a line between each region's two places, the ones that moved in colour.](images/slope.svg)
+
+![An interval chart: test variants, each a dot on a pale bar from its low to its high, judged against a line at no change.](images/interval.svg)
+
+![A density chart: deal size of won and lost deals, a curve for each over a pale fill, a dashed median on each.](images/density.svg)
+
+![A calendar: three months of signups, a block for each month, a square for each day, deeper for more.](images/calendar.svg)
+
+| Function | Its data | Options, besides `title`, `subtitle` and `source` |
+| --- | --- | --- |
+| `chordChart(data, options, env)` | `{ links, nodes? }` (`ChordData`): each link `{ from, to, value }` by key, a value a number, decimal text or null; `nodes` gives things a `label`, a `slot` or `color`, and their order round the ring (left out, largest first) | `measure` (required); `slot`, the largest thing's palette place |
+| `loomChart(data, options, env)` | a chord's data | `measure` (required); `fromLabel` and `toLabel`, a word over each side; `slot` |
+| `slopeChart(rows, options, env)` | a dumbbell's rows: `{ label, key?, from, to, other? }` | `measure`, `fromLabel` and `toLabel` (all required); `points`, how a share's change is written ("4 pts"); `focus`, rows to name; `slot` |
+| `intervalChart(rows, options, env)` | `{ label, key?, value, low, high, other? }` | `measure` and `intervalLabel` (both required); `reference`, the line, `{ value, label }`; `sort`, `"given"` (the default) or `"value"`; `slot` |
+| `densityChart(points, options, env)` | a swarm's points: `{ label, key?, value, group? }` | `measure` (required); `references`, upright cut-offs, `[{ value, label }]`; `slot`, the first group's palette place |
+| `calendarChart(table, options, env)` | a `TimeTable` of days with one series, as a line chart takes | `weekStart`: `0` Sunday, `1` Monday (the default) or `6` Saturday; `slot` |
+| `progressChart(given, options, env)` | `{ value, goal }` | `measure` (required); `slot`. It has no header. |
+
+- **chordChart**: among a few things, how much moves from each to each other, and who gains. A
+  piece of the ring a thing, as long as what it sends and receives together; a ribbon for each
+  direction of a pair, the same width at both ends, in its sender's colour, touching the ring
+  where it leaves and stopping short where it arrives. A link from a thing to itself is not
+  drawn, and the words say how much stayed. Names stand level round the ring with "12 out · 9
+  in" under them. The six largest things take palette places and the rest are grey; only for
+  want of room do the smallest fold into Other. Pointing at a piece or a ribbon fades the rest.
+  Two links of one from and to are refused, naming both; a link back the way another came is a
+  link of its own.
+- **loomChart**: one step between two sets, senders down the left and receivers down the right,
+  each ribbon blending from its sender's colour to its receiver's. Where any thing is on both
+  sides, both sides take one order, so what stayed runs straight across, and a link from a thing
+  to itself is an ordinary ribbon.
+- **slopeChart**: the order then on the left, the order now on the right, a straight line a
+  row. Places are counted over every row given; equal values share a place, and the lowest is
+  first where the measure is better lower. Lines that changed place wear the chart's colour and
+  the rest are grey, with no good or bad colour. A row with no value on one side says "not in"
+  that side. Fewer than two rows with both values have no order to compare, and it says so.
+- **intervalChart**: a dot a row on a thin pale bar from its low to its high, lying down like
+  ranked bars. With a `reference`, a row is coloured only when its whole interval is clear of
+  the line, and one that crosses it is grey and called not settled; where the measure says
+  which way is better, a clear row is good or bad, and the axis's ends say worse and better. A
+  row with an estimate and no interval draws its dot alone. It does not take `points`.
+- **densityChart**: how the values of two or three groups are spread, one over the other. All
+  groups share one set of even bands, and each curve is a smooth line through its group's share
+  of its values in each band, over a pale fill, with its median dashed: there is no kernel and
+  no bandwidth, so the curve is the numbers a pointer is told. A group of fewer than 30 values
+  gets its median and no curve; past three groups the smallest are lines with no fill.
+- **calendarChart**: a square a day, stronger for more, the busiest outlined, and a key under
+  the header. The span chooses the arrangement: up to about three months a block for each
+  month, longer a column for each week. A day of zero is the palest square, a day with no value
+  an empty square with a dashed edge, and a day still running (a bucket marked `partial`) its
+  true shade under a dashed edge, which the key calls "Partial day". The arrow keys move to the
+  square drawn that way.
+- **progressChart**: how much of a goal is reached, as a ring alone in a small box, with no
+  words: the number beside it says them. Past a goal the measure says is a limit (better down)
+  the arc is the bad colour. With no value or no goal, a goal of zero or less, a value below
+  zero, or a measure that does not add up, it draws no ring.
+
+```ts
+import {
+	calendarChart,
+	chordChart,
+	densityChart,
+	intervalChart,
+	loomChart,
+	measure,
+	progressChart,
+	renderSvg,
+	slopeChart,
+	tableMeasure,
+	timeBuckets,
+} from "derive-dashboards/charts";
+
+const env = { width: 560, height: 320, measure: tableMeasure };
+const customers = measure("Customers");
+
+// A chord and a loom: links by key; `nodes` only renames, colours or orders things.
+const moves = {
+	links: [
+		{ from: "starter", to: "team", value: 310 },
+		{ from: "team", to: "starter", value: 54 },
+		{ from: "team", to: "business", value: 120 },
+		{ from: "starter", to: "starter", value: 4200 }, // stayed: not drawn in a chord
+	],
+	nodes: [{ key: "starter", label: "Starter" }, { key: "team", label: "Team" }, { key: "business", label: "Business" }],
+};
+renderSvg(chordChart(moves, { measure: customers }, env));
+renderSvg(loomChart(moves, { measure: customers, fromLabel: "Last year", toLabel: "This year" }, env));
+
+// A slope chart: a value then and a value now a row.
+renderSvg(
+	slopeChart(
+		[
+			{ label: "North", from: 62_400, to: 51_000 },
+			{ label: "South", from: 40_100, to: 63_700 },
+			{ label: "East", from: 38_000, to: 39_500 },
+		],
+		{ measure: measure("Revenue", { currency: "USD" }), fromLabel: "Last quarter", toLabel: "This quarter" },
+		env,
+	),
+);
+
+// An interval chart: an estimate and its two ends a row, judged by a line.
+renderSvg(
+	intervalChart(
+		[
+			{ label: "Shorter form", value: 0.042, low: 0.011, high: 0.073 },
+			{ label: "New button", value: 0.008, low: -0.02, high: 0.036 },
+		],
+		{
+			measure: measure("Lift in conversion", { percent: true, better: "up" }),
+			intervalLabel: "95% interval",
+			reference: { value: 0, label: "No change" },
+		},
+		env,
+	),
+);
+
+// A density chart: a swarm's points, each with its group.
+renderSvg(
+	densityChart(
+		[
+			{ key: "d1", label: "Deal 1", value: 8200, group: "Won" },
+			{ key: "d2", label: "Deal 2", value: 5100, group: "Lost" },
+			// ...thirty or more a group for a curve
+		],
+		{ measure: measure("Deal size", { currency: "USD" }) },
+		env,
+	),
+);
+
+// A calendar: a TimeTable of days, one series.
+const days = timeBuckets("2026-09-01", {
+	grain: "day", count: 3, rows: [{ day: "2026-09-01", n: 12 }, { day: "2026-09-02", n: 0 }, { day: "2026-09-03", n: 7 }],
+	at: "day", series: { n: measure("Signups") },
+});
+renderSvg(calendarChart(days, { weekStart: 1 }, env));
+
+// A ring: a value and its goal, in a small box.
+renderSvg(progressChart({ value: 360, goal: 500 }, { measure: measure("Tasks closed") }, { width: 48, height: 48, measure: tableMeasure }));
+```
+
+The older kinds take new options too:
+
+| Function | Option | What it does |
+| --- | --- | --- |
+| `barChart` | `goal: true` | Each row's `against` is its goal: a pale band behind a thinner bar, the gap written and judged. Where the measure says down is better the goal is a limit, its tick alone with no band. Refused with `around` and with names inside. |
+| `barChart` | `names: "beside"` or `"inside"` | Where each row's name is written: beside the bars (the default), or inside each bar with the rows packed close. A bar that runs left (below zero, or around a level) keeps its name beside it. |
+| `barChart` | `around: { value, label }` | The level every bar starts at; each bar carries its signed difference. A row's own `against` is refused with it. |
+| `barChart`, `lineChart` | `points: (size) => string` | How a share's difference from a goal, a level or another line is written: "4 pts". |
+| `lineChart` | `between: [key]` or `[key, key]` | Fills between a series and its own period before (the series' `previous` values, a value for each bucket), or between two series. |
+| `lineChart` | `around: { value, label }` | Reads one series around a level, filled between line and level, good and bad sides only where the measure says which way is better. A chart that fills draws its lines straight. |
+| `columnChart` | `shade: true` | One series: each column as strong as its value is far from zero, with the heatmap's key. Two series or more are refused. |
+| `multiplesChart` | `shape: "line"` or `"columns"` | Each panel a line (the default) or columns standing on zero; a measure that does not add up keeps its lines. |
+| `partsChart` | `names: "over"` or `"under"` | Above, under [partsChart](#partschart). |
+| `swarmChart` | `curve: true` | Above, under [swarmChart](#swarmchart). |
+| `scatterChart` | `fit: "line"` or `"smooth"` | A line by least squares or a smooth fit, in ink through every point, or one a group in its colour; a line needs 10 points and a smooth fit 50. |
+| `scatterChart` | `corners: { topLeft?, topRight?, bottomLeft?, bottomRight? }` | Names written small and grey in the plot's corners. With exactly one `references` level on each axis, the two lines part the plot in four and the summary counts the points in each named quarter. |
+| `scatterChart` | `panels: true` | Each group in a small plot of its own, on the same two axes, each with its own fit. |
+| `scatterChart` | a point's `image` | A picture drawn as the point's mark over its dot: only from an address that starts `https:` or `data:image/` (`pictureAllowed`), for 80 points or fewer, and not beside a `size`. |
+
+A scatter says its two values move together ("Revenue tends to rise with Seats") only when that
+many points carry it: from eight points, with Fisher's z past 1.96. Otherwise it says "No clear
+link between Seats and Revenue in these 12 points", and where some group's own link runs against
+all the points' together, "The link between Seats and Revenue differs by group."
+
+The words of the new kinds are in `env.words` with the rest: `chord`, `slope`, `interval`,
+`density`, `calendar`, `progress`, `scatter` (its fits, panels and `linkByGroup`), `bars` (a
+goal's band) and `line` (`periodBefore`). Each is optional in a table written before them.
+
+A renderer that draws scenes itself (not through `renderSvg` or `<Chart>`) meets these in a
+scene:
+
+- **`Blend`**, a new member of `Fill`: `{ blend: [paint, paint], from: [x, y], to: [x, y] }`, a
+  fill that runs from one colour to the other along a line, in the picture's own coordinates (a
+  loom's ribbon). A switch over `Fill` needs a branch for it; `fillPaint(fill)` gives the one
+  colour of any fill, a blend's first.
+- **`ImageNode`**, a new member of `SceneNode` (`kind: "image"`): a picture, `href`, `x`, `y`,
+  `width`, `height`, and `round` to cut it to a circle. It is drawn over a mark that stands
+  without it, so a picture that does not load leaves that mark. Check `pictureAllowed(href)`
+  before you load one. A switch over node kinds needs a branch for it.
+- **`Hover.isolate`**: the chart's stops are read alone. With one pointed at or held, every other
+  mark fades back and the stop's own marks stand at full strength: those whose key is the stop's,
+  or one it names in its `alone` (`HoverStop.alone`: a chord's piece names its ribbons).
+- **`Hover.stride`** and **`Hover.across`**: how many stops the Up and Down keys, and the Left
+  and Right keys, move (a calendar's week); left out, one.
+
 ## Export
 
 Every tile with rows has a CSV button beside Rows. It saves the rows and columns of the tile's
@@ -1832,7 +2388,7 @@ can see it is, and a tile on its own rows is no taller than what is in it:
   draws, where they were (under the rows, or between its groups), and the grand total. **A list** draws its first 12 the same way; it has no Other or
   total row to keep. No row scrolls inside the tile; a table too wide for its tile still
   scrolls sideways.
-- **A chart of rows lying down** (ranked bars, a funnel, a heatmap) is as tall as its rows ask,
+- **A chart of rows lying down** (ranked bars, a funnel, a heatmap, a slope, an interval) is as tall as its rows ask,
   each at its fullest height, up to `--dd-fit-most` (560 pixels). Past that the charts kit
   (`CHARTS_RENDERERS`) closes its rows up, and then the last line counts the ones left out. The
   Recharts kit (`RECHARTS_RENDERERS`) sizes its bars by category the same way, 34 pixels a
@@ -1843,8 +2399,11 @@ can see it is, and a tile on its own rows is no taller than what is in it:
   a phone, so its series are all drawn there too. Past the most, the panels grow lower, and
   only then is a series left out and named under them. Where a panel's name does not fit beside
   its value, every panel writes its name on a line of its own and the value under it.
-- **A chart over time** (a line, columns, an area) has no height of its own: it keeps the rows
-  its tile was given on the grid (`h`).
+- **A parts bar, a chord, a loom and a scatter in panels** are as tall as their bar and names,
+  their ring, their two halves or their panels ask, up to `--dd-fit-most`.
+- **A chart over time** (a line, columns, an area, a calendar), **a density** and **a scatter in
+  one plot** have no height of their own: they keep the rows their tile was given on the grid
+  (`h`).
 
 Tiles side by side are as tall as the tallest of them, since they share the grid's rows: a
 short chart beside a long table, or beside two tiles stacked, has bare room under what it
@@ -1881,7 +2440,8 @@ function MyRows({ answer, fit }: TileRendererProps) {
 ```
 
 A renderer that draws with `<Chart>` passes `fit` on, for a chart of rows lying down (ranked
-bars, a funnel, a dumbbell, a waterfall, a heatmap): the chart is then as tall as its rows ask
+bars, a funnel, a dumbbell, a waterfall, a heatmap, a slope, an interval) or one that says how
+tall it is in its own way (a parts bar, a chord, a loom, a scatter in panels): the chart is then as tall as it asks
 (`Scene.natural`, the height the kind says it wants with every row at its fullest; a heatmap
 draws no more rows than its cells allow at its width, and asks for those), up to
 `--dd-fit-most`, and marks its own box. A chart that fills any height (a line, columns) asks

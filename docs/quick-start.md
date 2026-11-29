@@ -131,7 +131,9 @@ compile. (`CodeDashboard<typeof model>["document"]`
 is the same type, for a document you annotate instead.) A widget kind of your own renderer goes
 in `widgetKinds`, on `deriveDashboards` and as `defineDashboard`'s third argument
 (`defineDashboard(model, document, { widgetKinds: ["gauge"] })`); any other kind stops the
-server at start, naming the kinds there are, rather than drawing as a table.
+server at start, naming the kinds there are, rather than drawing as a table. Name your own kind
+something the library does not draw (`LIBRARY_WIDGET_KINDS` lists its kinds): one of the same
+name is read as the library's.
 
 A query in a dashboard names its measures and dimensions with any ids (`"r"` here); a free
 query from the builder or `/query/run` names them by position: `m1`, `m2`… `d1`, `d2`… `c1`… (the second dimension is `d2`). `dashboards_query` also takes any ids an agent gives, or none, and renumbers them by position. A document that does
@@ -353,7 +355,8 @@ const client = createDashboardsClient<typeof dashboards>(); // the handler at /a
 ```
 
 `RECHARTS_RENDERERS` draws line and bar charts with Recharts. The package's own charts need
-nothing installed and draw four more kinds (area, small multiples, heatmap, funnel): pass
+nothing installed and draw twelve more kinds (area, small multiples, heatmap, funnel, parts,
+calendar, slope, interval, density, scatter, chord and loom): pass
 `CHARTS_RENDERERS` from `derive-dashboards/charts-react` and import its `chart.css`
 ([React, Charts](react.md#charts)).
 

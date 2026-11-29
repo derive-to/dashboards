@@ -1,17 +1,27 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { faker } from "@faker-js/faker";
+import { faker, SimpleFaker } from "@faker-js/faker";
 
 /** The host's own schema: plain tables, nothing dashboards-specific. */
 export const SCHEMA = `
-CREATE TABLE person (id text PRIMARY KEY, org_id text NOT NULL, name text NOT NULL, team text NOT NULL);
+CREATE TABLE person (
+	id text PRIMARY KEY,
+	org_id text NOT NULL,
+	name text NOT NULL,
+	team text NOT NULL,
+	avatar text
+);
 CREATE TABLE project (id text PRIMARY KEY, org_id text NOT NULL, name text NOT NULL, team text NOT NULL);
 CREATE TABLE task (
 	id text PRIMARY KEY,
 	project_id text NOT NULL REFERENCES project (id),
 	assignee_id text REFERENCES person (id),
 	status text NOT NULL,
+	status_week_ago text,
 	priority text NOT NULL,
 	hours numeric(8, 2),
+	estimate_low numeric(8, 2),
+	estimate_hours numeric(8, 2),
+	estimate_high numeric(8, 2),
 	created_at timestamptz NOT NULL,
 	closed_at timestamptz
 );
@@ -77,13 +87,30 @@ async function insert(db: PGlite, table: string, columns: readonly string[], row
 	);
 }
 
+/** Each team's colour, for the circle behind a person's initials. */
+const TEAM_COLOURS: Record<string, string> = {
+	design: "#8a5a9e",
+	platform: "#2f6f8f",
+	growth: "#4c7a3d",
+};
+
+/** A person's picture: their initials on their team's colour, as a data: address. */
+function avatarOf(name: string, team: string): string {
+	const initials = name
+		.split(" ")
+		.map((part) => part.charAt(0))
+		.join("")
+		.slice(0, 2);
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="${TEAM_COLOURS[team] ?? "#666"}"/><text x="32" y="41" font-family="sans-serif" font-size="26" fill="#fff" text-anchor="middle">${initials}</text></svg>`;
+	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 function people(org: string): Row[] {
-	return Array.from({ length: 12 }, (_v, i) => [
-		`${org}-u${i}`,
-		org,
-		`${faker.person.firstName()} ${faker.person.lastName()}`,
-		TEAMS[i % 3] ?? "design",
-	]);
+	return Array.from({ length: 12 }, (_v, i) => {
+		const name = `${faker.person.firstName()} ${faker.person.lastName()}`;
+		const team = TEAMS[i % 3] ?? "design";
+		return [`${org}-u${i}`, org, name, team, avatarOf(name, team)];
+	});
 }
 
 function projects(org: string): Row[] {
@@ -130,6 +157,17 @@ const hoursOf = (priority: Priority) =>
 		? Number(between(EFFORT[priority]).toFixed(2))
 		: null;
 
+/**
+ * Where a task stood at an earlier moment: not yet opened (null), done if it had closed by then,
+ * else how far into its expected time it was. Worked out from what the task already holds, so it
+ * draws nothing more from the generator and the rest of the data stays as it was.
+ */
+function statusAt(at: number, was: { opened: number; cycle: number; done: boolean }) {
+	if (was.opened > at) return null;
+	if (was.done && was.opened + was.cycle <= at) return "done";
+	return stage((at - was.opened) / was.cycle);
+}
+
 function task(org: string, i: number, now: number): Row {
 	const project = faker.helpers.weightedArrayElement(PROJECTS);
 	const team = Math.floor(project / 2);
@@ -145,11 +183,33 @@ function task(org: string, i: number, now: number): Row {
 		`${org}-p${project}`,
 		unassigned ? null : assignee(org, team),
 		status,
+		statusAt(now - 7 * DAY, { opened, cycle, done }),
 		priority,
 		hoursOf(priority),
 		new Date(opened).toISOString(),
 		done ? new Date(opened + cycle).toISOString() : null,
 	];
+}
+
+/** Hours rounded to the half hour people estimate in, never under half an hour. */
+const halfHours = (hours: number) => Math.max(0.5, Math.round(hours * 2) / 2);
+
+/**
+ * What a task was estimated at when it was opened: a likely figure near the hours it then took
+ * (or near the usual for its priority, when none were logged), and a best and a worst case
+ * around it. Drawn from a generator of its own, so adding these left every other value as it was.
+ */
+function estimates(rows: readonly Row[], guess: SimpleFaker): Row[] {
+	return rows.map((row) => {
+		const priority = PRIORITIES.find((one) => one.value === row[5])?.value ?? "medium";
+		const logged = row[6];
+		const [low, high] = EFFORT[priority];
+		const actual = typeof logged === "number" ? logged : (low + high) / 2;
+		const likely = halfHours(actual * guess.number.float({ min: 0.6, max: 1.4 }));
+		const best = Math.min(likely, halfHours(likely * guess.number.float({ min: 0.5, max: 0.8 })));
+		const worst = Math.max(likely, halfHours(likely * guess.number.float({ min: 1.3, max: 2.2 })));
+		return [...row, best, likely, worst];
+	});
 }
 
 const PLANS = [
@@ -199,7 +259,7 @@ export async function seed(db: PGlite, now: number): Promise<void> {
 	await insert(
 		db,
 		"person",
-		["id", "org_id", "name", "team"],
+		["id", "org_id", "name", "team", "avatar"],
 		rows.flatMap((r) => r.people),
 	);
 	await insert(
@@ -213,12 +273,18 @@ export async function seed(db: PGlite, now: number): Promise<void> {
 		"project_id",
 		"assignee_id",
 		"status",
+		"status_week_ago",
 		"priority",
 		"hours",
 		"created_at",
 		"closed_at",
+		"estimate_low",
+		"estimate_hours",
+		"estimate_high",
 	];
-	for (const r of rows) await insert(db, "task", taskColumns, r.tasks);
+	const guess = new SimpleFaker();
+	guess.seed(7);
+	for (const r of rows) await insert(db, "task", taskColumns, estimates(r.tasks, guess));
 	await insert(
 		db,
 		"invoice",

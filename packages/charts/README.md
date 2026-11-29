@@ -34,6 +34,32 @@ The scene includes the chart summary and the stops used for interaction. Pass nu
 
 `courseChart(table, {}, size)` draws one series alone in a small box, with no header, axis or words: columns for a measure that adds up, a line for one that does not, the period still running lighter or dotted. It is the small trend a number tile draws beside its number.
 
+## The kinds
+
+Each kind is `(data, options, env)` to a scene. Its data is one of a few shapes:
+
+| Data | Kinds |
+| --- | --- |
+| A `TimeTable`: buckets and a list of values a series (`timeBuckets` makes one) | `lineChart`, `areaChart`, `columnChart`, `multiplesChart`, `courseChart`, `statChart`, `calendarChart` (days, one series) |
+| Rows of a label and a value | `barChart`, `partsChart`, `treemapChart`, `funnelChart` (steps), `waterfallChart` (steps) |
+| Rows of a value then and now (`from`, `to`) | `dumbbellChart`, `slopeChart` |
+| Rows of an estimate and its `low` and `high` | `intervalChart` |
+| `{ rows, parts, values }` (`stackOf` makes one from long rows) | `stackChart` |
+| `{ rows, columns, values }` | `gridChart` |
+| `{ links, nodes? }` | `flowChart`, `chordChart` (a set to itself), `loomChart` (one set to another) |
+| Points of a label and a value, with a `group` | `swarmChart`, `densityChart` |
+| Points of `x` and `y`, with a `group`, a `size` or an `image` | `scatterChart` |
+| A list of values | `histogramChart` |
+| `{ value, goal }` | `progressChart` |
+
+What the chord, the loom, the slope, the interval, the density, the calendar and the ring
+draw, their options, and the newer options of the bar (`goal`, `names`, `around`), the line
+(`between`, `around`), the columns (`shade`), the small multiples (`shape`), the parts chart
+(`names`), the swarm (`curve`) and the scatter (`fit`, `corners`, `panels`, a point's `image`)
+are in [Chords, looms, slopes, intervals, densities, calendars and rings](../../docs/react.md#chords-looms-slopes-intervals-densities-calendars-and-rings),
+with what a renderer of its own meets in a scene: a `Blend` fill, an `ImageNode`, and a hover
+that reads one stop alone (`Hover.isolate`). The five below are documented here in full.
+
 ## Parts, stacks, treemaps, flows and swarms
 
 Five kinds draw a whole and what it is made of (`partsChart`, `stackChart`, `treemapChart`), where a quantity goes (`flowChart`) and every point of a spread (`swarmChart`). Each section says what the kind is for, what it takes, its options and what it does when things do not fit; what they share is after them.
@@ -59,11 +85,12 @@ const svg = renderSvg(partsChart(reasons, { measure: measure("Cancellations") },
 | --- | --- | --- | --- |
 | `measure` | `Measure` | required | What the values are and how they are written. One that does not add up (`additive: false`, an average or a rate; a percent never adds up) has no whole: no bar is drawn, and the chart says why. |
 | `sort` | `"given"` or `"value"` | `"given"` | The parts in the order given, or largest first, ties by key; what Other holds and the parts with no segment follow the same order. Other is last either way. |
+| `names` | `"over"` or `"under"` | `"over"` | Where the parts are named: over the bar, or mirrored under it, for a bar right below a headline that names over it would crowd. |
 | `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
 
 When things do not fit:
 
-- Labels that would collide slide apart, tied to their segments by thin leaders, then take a second line; then each gives up its value and keeps its name and share; then the bar stands alone with a row per part under it; only then do the smallest parts lose their labels and get a row under the bar.
+- Labels that would collide slide apart, tied to their segments by leaders (a thin grey tick where one runs straight, the part's own colour where a label had to move away), then take a second line; then each gives up its value and keeps its name and share; then the bar stands alone with a row per part under it; only then do the smallest parts lose their labels and get a row under the bar.
 - Past the palette's six colours the smallest parts fold into one grey Other ("Other (4)"), and so do parts too thin to point at when two or more are. A lone part that thin keeps its segment, and a pointer finds it in a band 4 pixels wide centred on it (cut at the bar's ends).
 - A part with no value, or one below zero, has no segment. Its row under the bar names it with why (with no room for its row, the line under the rows names it, by why), and so does the summary. The shares are of the parts drawn, and say so: a pointer is told "Share of those with a value" or "Share of those above zero", and the summary names such a part as not in the shares. No total is written, since the parts drawn are not the whole.
 - With no part above zero there is no bar: a row for each part says why.
@@ -222,6 +249,7 @@ const svg = renderSvg(swarmChart(accounts, { measure: measure("Health score"), f
 | `colors` | `"one"` or `"group"` | `"one"` | One colour for every dot, or a palette colour for each group's row, top to bottom (the row of points with no group, and rows past the palette's six, grey). |
 | `slot` | `number` | `0` | The palette place of the chart's own colour: a whole number from 0 to 5. |
 | `unit` | `string` | `"points"` (`words.swarm.unit`) | What the points are, counted many, in the host's language: "accounts" in "Each dot is 5 accounts". |
+| `curve` | `boolean` | `false` | Each row's spread as a curve over its dots, on the bands every row shares (the density chart's), each scaled to its own tallest band. A row of fewer than 30 values gets none, and the summary names it. |
 | `title`, `subtitle`, `source` | `string` | none | The header's three lines: a title and a subtitle over the chart, a source at its foot. |
 
 When things do not fit:
@@ -254,3 +282,14 @@ When things do not fit:
 A chart with no room for everything names what it left out where it would have gone, as many by name as the line has room for and the rest counted ("Not shown: e, f, 3 more", the `notShown` word; with no room for one name, one count, "14 not drawn", the `notDrawn` word, and only in a width too narrow even for that the first name cut; each name set apart in Unicode isolates so a name read right to left keeps the count after it; a host's Other with more folded into it, "Other +3", is set apart the same way; a host's own should part two names by something wider than a digit and write the count in one form whatever its number, so the line grows as it names more; words that do not still get a line that fits, which may name fewer than there was room for), and lists it in the scene as `left`, by key and name. Its table (the hover's `matrix`, for small multiples) still holds every series, those left out too. Small multiples give their panels to the series that reach highest, so the largest series is never the one left out. A ranked bar always carries its number, in full where there is room, else short (the measure's `tick`), else with the row names left to the tooltip and the table; a bar chart with room for no number draws no bar, so a bar below zero never reads as one above it. A text cut to fit ("A very long category n…") keeps its whole as `full`, written as its SVG `<title>`.
 
 A chart's words are `env.words`, `ENGLISH` unless a host gives its own table. Parts, stacks, treemaps, flows and swarms add `other` (Other's name; a part whose name is the host's word for Other is taken as Other unless it says `other: false`), `holds` ("Other (4)"), `otherPlus` ("Other +3"), `share`, `total`, `belowZero`, the groups of the line that names what is not drawn (`noValues`, `notInShares`, `belowZeros`, `zeros`, `tooSmalls`, `noPaths`) and its one count when no name a group fits (`notDrawn`), the line a chart that draws nothing writes where it would be (`noRows`, `everyMissing`, `noneAbove`, `notWhole`, `noRoom`), the words for shares of the parts drawn (`shareOfValued`, `ofValued`, `shareOfAbove`, `ofAbove`, `unshared`), `tooSmall`, `unshown` ("not shown", beside the value of a part a stack of a rate leaves out past the palette), a flow's `atLeast` ("at least 1,300", a node that a link with no value enters or leaves), `outcome` ("worse outcome", "after a worse outcome", beside a node in an outcome's colour), `unvalued` (a link, or a swarm's point, with no value in its table, and a part with no value in a parts bar's rows when no share is written; also what the React chart's screen reader hears for a value a stop's row lacks, "Paused no value"), `pathless` (its listed nodes no link has), `noSource` ("no source") and `notKnown` ("not known"), what a flow's table says where a node has no path into it to have a share of its source, and where a share is not known, a swarm's `dotArea` ("Dot area: MRR"), `noSize` ("no MRR"), `ringNoSize` ("Ring: no MRR"), `sizeBelow` ("MRR below zero") and `ringSizeBelow` ("Ring: MRR below zero"), and the groups `flow` (`link`, `ofAll`, `ofSource`) and `swarm` (`median`, `dashed`, `ungrouped`, `group`, `noValue`, `unit`, `perDot`, `perDotShort`, `fewer`, `handful`); each is optional in a table written before them. The summary stays English.
+
+## Known gaps
+
+- **No log scale.** A density chart says when most of its values sit in one band
+  (`words.density.crowded`) and does not change the scale; a scatter whose points crowd one
+  corner says nothing of it.
+- **The swarm's `curve` has no tile.** No dashboard tile draws a swarm, so its curve is for a
+  host that draws the swarm itself. No tile draws a stat, a treemap, a stack, a flow, a dumbbell,
+  a histogram or a waterfall yet either.
+- **Summaries are English.** A chart's words come from `env.words`, but the summary a screen
+  reader is given is written in English.

@@ -97,7 +97,11 @@ measures: {
 - A measure can say which way is better, `better: "higher"` or `better: "lower"`, on any kind.
   A change of it against the period before is then drawn for the better or the worse: green
   and red, and said in words. More churn is worse, so a count of cancellations takes
-  `churned: { kind: "count", where: ..., merge: "sum", better: "lower" }`. Without it nothing
+  `churned: { kind: "count", where: ..., merge: "sum", better: "lower" }`. A chart tile reads it
+  too: a funnel's drop is set in the colour of worse, a heatmap outlines its lowest cell where
+  lower is better, and a bar's gap from its goal, the sides of a level, a line against its
+  period before and an interval clear of its line are drawn as better or worse
+  ([Levels and goals](#levels-and-goals)). Without it nothing
   is coloured: the library never guesses, since more revenue is good and more churn is not. A
   ratio's `better` is its own, never its numerator's. A query's calc takes the same `better`,
   read from the calc alone, since a formula can turn the sign around; a query's measure entry
@@ -822,6 +826,59 @@ dashboard's filter for the tile's source is ANDed in (one the source cannot read
 (`PICK_INVALID`) and applies to the tiles that can read its member, and is reported as
 dropped on the others; the date range is the first of the widget keeping its own, the
 viewer's pick, the dashboard's, and the query's; the lock travels apart from the query.
+
+### Empty periods
+
+A query with a time grain answers only the buckets that have rows: a day on which nothing
+happened has no row at all. `fill: "zero"` answers every bucket of the range for every group
+the query keeps. A bucket with no rows then holds 0 for a count or a sum, and no value for
+anything else (an average, a ratio, a percentile, a calc that reads one of them). Without it
+(`fill: "none"`, the default) a line runs straight across an empty week, and a calendar draws an
+empty day as a day with no value, a dashed square, where a day of nothing closed should be a
+pale one. Set it on a count or a sum over time:
+
+```ts
+{ kind: "aggregate", source: "task", measures: [{ id: "n", measure: "task.done" }],
+	time: { dimension: "task.closedAt", grain: "day", range: { last: 90, unit: "day" } },
+	fill: "zero" }
+```
+
+`fill` does nothing without a grain.
+
+### Levels and goals
+
+Some tiles read their values against a level or a goal: a number's `target`, a bar's `against`
+and `around`, a line's `around`, a scatter's `across` and `up`, and an interval's `reference`.
+Each names an entry of the tile's own query, as every display option names one. The entry is
+most often a calc of a constant, or of the total:
+
+```ts
+calc: [
+	{ id: "goal", formula: { lit: 500 }, label: "Goal" },
+	{ id: "everyone", formula: { ref: "hours", of: "total" }, label: "Everyone" },
+],
+```
+
+- **Its label names it** in the picture and the words: "72% of Goal 500", a line marked
+  "Everyone".
+- **It is one value in every row**, Other and the total included; a row with no value says
+  nothing against it. A constant is, and so is any `of: "total"`. An entry whose value differs
+  from row to row is no level: the tile draws without it and says why under the chart.
+- **It is not drawn** as a bar, a line or a dot of its own. `around`, `target`, `across`, `up`
+  and `reference` take it out of the answer before anything is drawn. `against` leaves it in,
+  and the bars are what the query draws besides it: a query with calcs draws its calcs, so
+  where the goal is a calc, make the bars a calc too (`{ id: "closed", formula: { ref: "n" } }`).
+- **It is read in the unit of what it is read around.** A calc that says no unit of its own (a
+  constant with no `format`) takes theirs: 40000 beside dollars is $40,000, and 0.5 beside a
+  ratio measure, whose values are fractions of one, is 50%. A calc that says another reading is
+  refused, and the tile says so: `format: "percent"` is in percent points, so beside a ratio
+  measure it would mean 0.5%. Beside a percent calc (in points) write 50, with or without
+  `format: "percent"`. A measure of time between two dates (an `elapsed` in the model) is
+  counted in microseconds, so a constant beside it is too: 5 days is `{ lit: 432000000000 }`.
+  `{ ref: "m1", of: "total" }` with no `format` is always read as `m1` is.
+- **Which way is better** is the measure's own `better` (or the calc's, for a calc that is
+  drawn), never the level's: it decides whether a bar past its goal, a side of a level or an
+  interval clear of its line is drawn as better or worse.
 
 
 ## The oracle
