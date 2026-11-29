@@ -4,6 +4,7 @@ import {
 	bandsOf,
 	countsIn,
 	curveCount,
+	FEWEST,
 	medianOf,
 	onePoint,
 	sortedOf,
@@ -20,11 +21,8 @@ import type { SwarmPoint } from "./swarm-data";
 // pointer is told them, so the picture and the words cannot disagree. There is no kernel and no
 // bandwidth: nothing is drawn that a count does not carry.
 
-/**
- * Fewer values than this make no curve: a share of a few values in a band is one or two of
- * them, and a line through such shares draws bumps the data does not have.
- */
-export const FEWEST = 30;
+/** Fewer values than this make no curve: the rule every chart of a spread shares. */
+export { FEWEST } from "../data/bands";
 
 /** Curves are filled for three groups at most: under more, the fills run to one grey wash. */
 const FILLED = 3;
@@ -81,10 +79,7 @@ function byGroup(points: readonly SwarmPoint<ValueIn>[]) {
  * missing; an empty group's name is no group. `ungrouped` names the points in no group when
  * others are in one.
  */
-export function readOf(
-	checked: Checked<readonly SwarmPoint<ValueIn>[]>,
-	ungrouped: string,
-): Read {
+export function readOf(checked: Checked<readonly SwarmPoint<ValueIn>[]>, ungrouped: string): Read {
 	return once(READ, checked, [ungrouped], () => {
 		const { named, loose } = byGroup(checked.data);
 		const grouped = named.size > 0;
@@ -140,9 +135,7 @@ export const shareOf = (group: Counted, band: number): number =>
 
 /** The groups whose curves are filled: the largest, to the most that fills are told apart at; ties to the first given. */
 function filledOf(curved: readonly Group[]): ReadonlySet<Group> {
-	const largest = curved.toSorted(
-		(a, b) => b.values.length - a.values.length || a.place - b.place,
-	);
+	const largest = curved.toSorted((a, b) => b.values.length - a.values.length || a.place - b.place);
 	return new Set(largest.slice(0, FILLED));
 }
 

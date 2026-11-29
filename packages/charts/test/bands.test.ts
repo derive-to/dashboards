@@ -88,10 +88,9 @@ describe("a group counted in shared bands", () => {
 	});
 
 	it.each([
-		{ name: "no values", values: [], shares: [0, 0, 0, 0, 0] },
-		{ name: "no bands", values: [1, 2], shares: [] },
-	])("has no share to give of $name", ({ values, shares }) => {
-		const cut = shares.length === 0 ? [] : bands;
+		{ name: "no values", values: [], cut: bands, shares: [0, 0, 0, 0, 0] },
+		{ name: "no bands", values: [1, 2], cut: [], shares: [] },
+	])("has no share to give of $name", ({ values, cut, shares }) => {
 		expect(sharesIn(sortedOf(values), cut)).toEqual(shares);
 		expect(countsIn(sortedOf(values), cut)).toEqual(shares);
 	});

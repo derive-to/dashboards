@@ -55,16 +55,25 @@ const wholes = { ...raw, whole: true };
 
 /** One group's values for the laws that read bands back: enough for a curve, or too few. */
 const run = fc.oneof(
-	{ weight: 3, arbitrary: fc.array(fc.integer({ min: 0, max: 40 }), { minLength: 30, maxLength: 120 }) },
+	{
+		weight: 3,
+		arbitrary: fc.array(fc.integer({ min: 0, max: 40 }), { minLength: 30, maxLength: 120 }),
+	},
 	{
 		weight: 2,
 		arbitrary: fc.array(fc.integer({ min: -2000, max: 9000 }), { minLength: 30, maxLength: 90 }),
 	},
 	{
 		weight: 1,
-		arbitrary: fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 30, maxLength: 60 }),
+		arbitrary: fc.array(fc.double({ min: 0, max: 1, noNaN: true }), {
+			minLength: 30,
+			maxLength: 60,
+		}),
 	},
-	{ weight: 2, arbitrary: fc.array(fc.integer({ min: 0, max: 40 }), { minLength: 1, maxLength: 29 }) },
+	{
+		weight: 2,
+		arbitrary: fc.array(fc.integer({ min: 0, max: 40 }), { minLength: 1, maxLength: 29 }),
+	},
 	// Right at the least count for a curve, one under and one over.
 	{
 		weight: 2,
@@ -148,9 +157,11 @@ function miscounted(scene: ReturnType<typeof draw>, group: Owed): string[] {
 		);
 	return saidOf(scene, group.key).flatMap((said, i) => {
 		const count = owed[i] ?? Number.NaN;
-		const exact = Number((said.share ?? "").replace(/[<>%]/gu, "")) / 100;
+		const exact = Number((said.share ?? "").replaceAll(/[<>%]/gu, "")) / 100;
 		return [
-			said.count === count ? "" : `band ${String(i)} holds ${String(count)}, says ${String(said.count)}`,
+			said.count === count
+				? ""
+				: `band ${String(i)} holds ${String(count)}, says ${String(said.count)}`,
 			said.total === total ? "" : `band ${String(i)} says a total of ${String(said.total)}`,
 			// The share is written to a few figures: within a tenth of itself of the count over the total.
 			Math.abs(exact - count / total) <= 0.1 * (count / total) + 1e-12
@@ -344,9 +355,9 @@ describe("a density chart", () => {
 			fc.property(shaped, roomyEnvs, (points, env) => {
 				const scene = densityChart(points, { measure: raw }, env);
 				expect(pastWords(scene).length).toBeGreaterThan(0);
-				expect(of(scene, "reference", "line").length + of(scene, "line", "path").length).toBeGreaterThan(
-					0,
-				);
+				expect(
+					of(scene, "reference", "line").length + of(scene, "line", "path").length,
+				).toBeGreaterThan(0);
 			}),
 		);
 	});

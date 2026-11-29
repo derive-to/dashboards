@@ -34,7 +34,9 @@ const drawable = (value: Value): number[] =>
  */
 export function groupsIn(points: readonly SwarmPoint<Value>[]): Owed[] {
 	const valued = points.flatMap((p) => drawable(p.value).map((value) => ({ ...p, value })));
-	const names = [...new Set(valued.flatMap((p) => (p.group ?? "") === "" ? [] : [p.group ?? ""]))];
+	const names = [
+		...new Set(valued.flatMap((p) => ((p.group ?? "") === "" ? [] : [p.group ?? ""]))),
+	];
 	const named = names.map((name, place) => ({
 		key: name,
 		label: name,
@@ -72,10 +74,12 @@ export const curvedIn = (groups: readonly Owed[], text: (value: number) => strin
 
 /** The curved groups owed a fill, in the order given: the three with the most values, ties to the first given. */
 export function filledIn(curved: readonly Owed[]): Owed[] {
-	const largest = curved
-		.toSorted((a, b) => b.values.length - a.values.length || a.place - b.place)
-		.slice(0, FILLED);
-	return curved.filter((group) => largest.includes(group));
+	const largest = new Set(
+		curved
+			.toSorted((a, b) => b.values.length - a.values.length || a.place - b.place)
+			.slice(0, FILLED),
+	);
+	return curved.filter((group) => largest.has(group));
 }
 
 /**

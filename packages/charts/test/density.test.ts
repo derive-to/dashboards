@@ -53,6 +53,37 @@ const drawn = (options: Partial<DensityOptions> = {}, points = DEALS, room = env
 /** The curves' lines, in drawing order. */
 const lines = (scene: Scene) => of(scene, "line", "path");
 
+/** Points with their values times a number: a missing value is none to scale, and these have none. */
+const scaled = (points: readonly SwarmPoint<Value>[], by: number) =>
+	points.map((point) => ({ ...point, value: Number(point.value) * by }));
+
+/** Whether a place across lies within the plot. */
+const across = (scene: Scene, x: number) =>
+	x >= scene.plot.x && x <= scene.plot.x + scene.plot.width;
+
+/**
+ * Where a group's curve stands astray of its shares: the foot at the plot's two ends, and each
+ * band's share at the band's middle, the four bands a quarter of the plot each, the tallest share
+ * drawn (40%) at the plot's top. A path's numbers are written to a tenth of a pixel.
+ */
+function astray(scene: Scene, key: string, shares: readonly number[]) {
+	const { plot } = scene;
+	const foot = plot.y + plot.height;
+	const owed = [
+		{ x: plot.x, y: foot },
+		...shares.map((share, band) => ({
+			x: plot.x + ((band + 0.5) / 4) * plot.width,
+			y: foot - (share / 0.4) * plot.height,
+		})),
+		{ x: plot.x + plot.width, y: foot },
+	];
+	const passed = through(scene, key);
+	return owed.filter((point, i) => {
+		const [at] = [...passed.slice(i, i + 1), { x: Number.NaN, y: Number.NaN }];
+		return !(Math.hypot(point.x - at.x, point.y - at.y) <= 0.1);
+	});
+}
+
 /** The points a group's line passes through. */
 const through = (scene: Scene, key: string) =>
 	runsOf(first(lines(scene).filter((line) => line.key === key)).d).flatMap((run) => run.vertices);
@@ -76,7 +107,11 @@ describe("a density chart says", () => {
 		],
 		[
 			"how many points had no value",
-			drawn({}, [...DEALS, { label: "Open", value: null, group: "Won" }, { label: "?", value: null }]),
+			drawn({}, [
+				...DEALS,
+				{ label: "Open", value: null, group: "Won" },
+				{ label: "?", value: null },
+			]),
 			"Density chart of Health score for Won (40) and Lost (30), 4 bands. Median: Won 3, Lost 2. No value: 2 points.",
 		],
 		[
@@ -114,29 +149,9 @@ describe("a density chart draws", () => {
 
 	it("each group's curve through its share in each band at the band's middle, falling to the foot at the outer edges", () => {
 		const scene = drawn();
-		const { plot } = scene;
-		const foot = plot.y + plot.height;
-		// The tallest share drawn is 40%, at the plot's top: Won's third band, Lost's first.
-		const at = (band: number, share: number) => ({
-			x: plot.x + ((band + 0.5) / 4) * plot.width,
-			y: foot - (share / 0.4) * plot.height,
-		});
-		const owed = (shares: readonly number[]) => [
-			{ x: plot.x, y: foot },
-			...shares.map((share, band) => at(band, share)),
-			{ x: plot.x + plot.width, y: foot },
-		];
-		// A path's numbers are written to a tenth of a pixel.
-		const astray = (key: string, shares: readonly number[]) => {
-			const passed = through(scene, key);
-			return owed(shares).filter((point, i) => {
-				const at = passed[i] ?? { x: Number.NaN, y: Number.NaN };
-				return !(Math.hypot(point.x - at.x, point.y - at.y) <= 0.1);
-			});
-		};
 		expect(through(scene, "Won")).toHaveLength(6);
-		expect(astray("Won", [0.1, 0.2, 0.4, 0.3])).toEqual([]);
-		expect(astray("Lost", [0.4, 0.3, 0.2, 0.1])).toEqual([]);
+		expect(astray(scene, "Won", [0.1, 0.2, 0.4, 0.3])).toEqual([]);
+		expect(astray(scene, "Lost", [0.4, 0.3, 0.2, 0.1])).toEqual([]);
 	});
 
 	it("each curve a line in its group's palette place, in the order given, over a pale fill of it", () => {
@@ -169,8 +184,8 @@ describe("a density chart draws", () => {
 	it("each median in the axis's short form when that is shorter, every one in one form", () => {
 		const usd = measure("Deal size", { currency: "USD" });
 		const deals = [
-			...group("Won", [0, 0, 10, 10, 10]).map((p) => ({ ...p, value: p.value * 2461.25 })),
-			...group("Lost", [10, 10, 10]).map((p) => ({ ...p, value: p.value * 1500 })),
+			...scaled(group("Won", [0, 0, 10, 10, 10]), 2461.25),
+			...scaled(group("Lost", [10, 10, 10]), 1500),
 		];
 		const scene = densityChart(deals, { measure: usd }, env);
 		expect(texts(scene, "reference")).toEqual(["Lost median $3K", "Won median $9.85K"]);
@@ -183,11 +198,13 @@ describe("a density chart draws", () => {
 			{ value: 9, label: "Goal" },
 		];
 		const scene = drawn({ references });
-		expect(texts(scene, "reference")).toEqual(["Solid 4", "Goal 9", "Lost median 2", "Won median 3"]);
-		const { plot } = scene;
-		const outside = of(scene, "reference", "line").filter(
-			(line) => line.x1 < plot.x || line.x1 > plot.x + plot.width,
-		);
+		expect(texts(scene, "reference")).toEqual([
+			"Solid 4",
+			"Goal 9",
+			"Lost median 2",
+			"Won median 3",
+		]);
+		const outside = of(scene, "reference", "line").filter((line) => !across(scene, line.x1));
 		expect(of(scene, "reference", "line")).toHaveLength(4);
 		expect(outside).toEqual([]);
 	});
@@ -205,7 +222,11 @@ describe("a density chart draws", () => {
 		["thirty values draw one", [15, 15], ["Edge"]],
 	])("the least count for a curve is thirty: %s", (_case, counts, curved) => {
 		const scene = drawn({}, [...DEALS, ...group("Edge", counts)]);
-		expect(lines(scene).flatMap((line) => (line.key === "Edge" ? [line.key] : []))).toEqual(curved);
+		expect(
+			lines(scene)
+				.filter((line) => line.key === "Edge")
+				.map((line) => line.key),
+		).toEqual(curved);
 	});
 
 	it("a group that comes first and has no curve still holds its palette place", () => {
@@ -270,7 +291,9 @@ describe("a pointer on a density chart", () => {
 	});
 
 	it("is told nothing of a group with no curve, whose shares are not drawn", () => {
-		const keys = stopsOf(drawn({}, [...DEALS, ...TRIAL])).map((stop) => stop.items.map((i) => i.key));
+		const keys = stopsOf(drawn({}, [...DEALS, ...TRIAL])).map((stop) =>
+			stop.items.map((i) => i.key),
+		);
 		expect(keys).toEqual(Array.from({ length: 4 }, () => ["Won", "Lost"]));
 	});
 
@@ -337,6 +360,7 @@ describe("a density chart refuses", () => {
 		["a palette place given as text", { slot: "1" }, "slot"],
 		["a palette place past the last", { slot: 9 }, "slot"],
 		["a cut-off with no name", { references: [{ value: 3 }] }, "references[0].label"],
+		["cut-offs for two axes, as a scatter takes them", { references: { x: [] } }, "references"],
 	])("%s", (_case, options, field) => {
 		// Refused input is what a JavaScript caller may send past the types.
 		const asked = { measure: score, ...options } as unknown as DensityOptions;

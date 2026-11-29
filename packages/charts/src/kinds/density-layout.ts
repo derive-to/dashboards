@@ -201,8 +201,7 @@ export function layoutOf(read: Read, rule: DensityRule, at: LayoutAt): DensityLa
 	const legend = named
 		? firstLegend(
 				(rows) => legendOf(curved, rule, { ...at, rows }),
-				(made) =>
-					made !== undefined && plotFits(plotFor(rule, env, { top: made.height + lane })),
+				(made) => made !== undefined && plotFits(plotFor(rule, env, { top: made.height + lane })),
 			)
 		: undefined;
 	const top = (legend?.height ?? 0) + lane;

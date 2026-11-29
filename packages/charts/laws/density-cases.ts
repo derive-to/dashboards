@@ -31,7 +31,10 @@ const GROUPS = [
 /** One group's values, by how they are spread. */
 const spreads: fc.Arbitrary<Value[]> = fc.oneof(
 	// Enough for a curve, on a narrow run of whole numbers: ties, and whole bands.
-	{ weight: 4, arbitrary: fc.array(fc.integer({ min: 0, max: 40 }), { minLength: 30, maxLength: 120 }) },
+	{
+		weight: 4,
+		arbitrary: fc.array(fc.integer({ min: 0, max: 40 }), { minLength: 30, maxLength: 120 }),
+	},
 	// Enough for a curve, spread wide.
 	{
 		weight: 3,

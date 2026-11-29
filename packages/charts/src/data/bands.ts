@@ -15,6 +15,12 @@ import type { Env, Measure, Reference } from "./types";
 // has none, fractions for a whole one). Several groups share bands by making them from all
 // their values together, and each is then counted in them on its own.
 
+/**
+ * Fewer values than this make no curve: a share of a few values in a band is one or two of
+ * them, and a line through such shares draws bumps the data does not have.
+ */
+export const FEWEST = 30;
+
 /** One band: its two edges. A value is in the band from its lower edge up to its upper, which only the last band holds. */
 export type Band = { from: number; to: number };
 
