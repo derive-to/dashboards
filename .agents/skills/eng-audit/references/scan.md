@@ -30,7 +30,7 @@ BASE=$(git merge-base origin/main HEAD)
 git diff "$BASE"...HEAD --stat
 git diff "$BASE"...HEAD -U0 -- 'packages/core/src/**' | grep -E '^(\+\+\+ |\+.*(catch \{|\?\? (\[\]|""|0|"UTC")|as unknown as|as any|parseFloat|Number\(|new Date|Math\.round|oxlint-disable|biome-ignore))'
 git diff "$BASE"...HEAD -U0 -- 'packages/core/src/**' | grep -E '^(\+\+\+ |\+export )'
-git diff "$BASE"...HEAD --name-only -- 'packages/core/src/**' 'lean/**' 'packages/core/laws/**' 'packages/core/proofs/**' 'packages/core/conformance/**'
+git diff "$BASE"...HEAD --name-only -- 'packages/core/src/**' 'specs/**' 'packages/core/laws/**' 'packages/core/proofs/**' 'packages/core/conformance/**'
 git diff "$BASE"...HEAD -U0 -- 'packages/core/**/*.test.ts' | grep -E '^(\+\+\+ |\+.*(\.skip\(|\.only\(|toMatchSnapshot|vi\.mock))'
 pnpm audit:facts
 ```

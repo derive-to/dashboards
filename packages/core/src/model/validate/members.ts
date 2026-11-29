@@ -5,8 +5,10 @@ import { exprIssues, linearTerms } from "./expr";
 import { modelFilterIssues } from "./filter";
 import { issue, type Path, when } from "./issues";
 
-const MAX_EXACT_TERMS = 16;
-const MAX_COEFFICIENT = 2 ** 31;
+/** The most terms an exact measure may sum; the exact-sum bound depends on it. */
+export const MAX_EXACT_TERMS = 16;
+/** Every coefficient is below this; the exact-sum bound depends on it. */
+export const MAX_COEFFICIENT = 2 ** 31;
 
 function ascending(values: readonly number[]): boolean {
 	return values.every((value, i) => i === 0 || value > (values[i - 1] ?? Number.NaN));

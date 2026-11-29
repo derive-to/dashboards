@@ -31,7 +31,7 @@ and leave the Derive hub to the orchestrator.
 ## Scope
 
 - `diff` (default): what changed since `origin/main`, or since the base given.
-- `codebase`: all of `packages/core`, `lean/` and `scripts/`. Use it before a release and
+- `codebase`: all of `packages/core`, `specs/` and `scripts/`. Use it before a release and
   at the end of each milestone. Save the report in `docs/audits/`.
 
 ## Grade (one pass)
@@ -46,8 +46,8 @@ and leave the Derive hub to the orchestrator.
    pnpm lint:package && pnpm lint:types-package
    pnpm audit:facts --check
    ```
-   Local typecheck is allowed in this repository only. If `lean/` changed, also run
-   `lake build` in `lean/`, regenerate `table.txt` and confirm `git diff --exit-code lean/table.txt`.
+   Local typecheck is allowed in this repository only. The specs in `specs/` are checked by
+   `pnpm test` (`packages/core/proofs`); no other tool is needed.
 2. **Read the facts**: `pnpm audit:facts` prints counts of laws, conformance cases and
    bonus proofs, the key rules and what checks them, and the size of the error-code
    registry. Each is a lead, not yet a deduction.

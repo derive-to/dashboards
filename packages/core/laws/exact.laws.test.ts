@@ -1,10 +1,12 @@
 import { Big } from "big.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { divideExact } from "../src/exact/decimal";
+import { divideExact, EXACT_LIMIT } from "../src/exact/decimal";
+import { OPERAND_LIMIT } from "../src/exact/stored";
 import { plainDecimal } from "../src/exact/text";
 import { formatsIn, MINUS, writeStyled } from "../src/format/write";
 import { formatExact, parseExact, rowValue, sumLinear } from "../src/index";
+import { MAX_COEFFICIENT, MAX_EXACT_TERMS } from "../src/model/validate/members";
 
 /** Exact numbers well past 64 bits, in both signs, and small ones where edge cases live. */
 const exact = fc.oneof(
@@ -75,6 +77,29 @@ describe("exact division", () => {
 				return written === formatExact(divideExact(n, 10n, 0) ?? 0n, places);
 			}),
 			{ numRuns: 2000 },
+		);
+	});
+});
+
+describe("the exact-sum bound", () => {
+	// A measure sums c1*x1 + ... + cn*xn per row: at most MAX_EXACT_TERMS terms, coefficients
+	// below MAX_COEFFICIENT, operands below OPERAND_LIMIT; a table holds at most 2^63 rows.
+	const worstTerm = BigInt(MAX_COEFFICIENT) * OPERAND_LIMIT;
+	const worstRow = BigInt(MAX_EXACT_TERMS) * worstTerm;
+	const MAX_ROWS = 2n ** 63n;
+
+	it("keeps every sum below 10^70, inside the limit a cell may hold", () => {
+		expect(MAX_ROWS * worstRow < 10n ** 70n).toBe(true);
+		expect(10n ** 70n < EXACT_LIMIT).toBe(true);
+	});
+
+	it("a sum is at most its count times its largest value", () => {
+		const value = fc.bigInt({ min: -worstRow, max: worstRow });
+		fc.assert(
+			fc.property(fc.array(value, { maxLength: 40 }), (values) => {
+				const sum = values.reduce((a, b) => a + b, 0n);
+				expect(abs(sum) <= BigInt(values.length) * worstRow).toBe(true);
+			}),
 		);
 	});
 });

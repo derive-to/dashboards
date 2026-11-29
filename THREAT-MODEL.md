@@ -21,13 +21,13 @@ part of it. This file lists what it defends against, how, and what it leaves to 
 
 | Threat | Defence | Checked by |
 | --- | --- | --- |
-| A row from another tenant | Every source must declare its tenant binding; the tenant filter is ANDed onto every reference | Lean: `visible_in_tenant`; conformance: another workspace |
-| A row the policy forbids | No matching rule means no rows; "all" only from a rule that applies and says so | Lean: `no_match_no_rows`, `all_needs_a_rule` |
-| A query or plugin widening the result | The filter that runs is tenant AND policy AND locks AND required AND query AND plugin additions | Lean: `any_query_stays_inside`, `plugins_only_narrow` |
+| A row from another tenant | Every source must declare its tenant binding; the tenant filter is ANDed onto every reference | Spec: `NoRowEscapes` (specs/Access.tla); conformance: another workspace |
+| A row the policy forbids | No matching rule means no rows; "all" only from a rule that applies and says so | Spec: `NoMatchNoRows`, `AllNeedsARule` (specs/Policy.tla) |
+| A query or plugin widening the result | The filter that runs is tenant AND policy AND locks AND required AND query AND plugin additions | Spec: `NoRowEscapes`, `PluginsOnlyNarrow` (specs/Access.tla) |
 | A lock escaped through a join | A lock on another source restricts facts through one named join; a hidden or missing target fails | Conformance: a lock on a joined source |
-| An editor removing a lock | Only lock commands change the lock; a lock change needs `manage` | Lean: `lock_kept` |
-| A viewer value on a public link | A rule that needs a viewer value never matches a principal without one | Lean: `viewer_filter_no_rows_on_link` |
-| A wrong number | Exact numbers never pass through floats; every engine must equal the oracle | Lean: `aggregate_bound`; laws; conformance |
+| An editor removing a lock | Only lock commands change the lock; a lock change needs `manage` | Spec: `LockKept` (specs/Document.tla) |
+| A viewer value on a public link | A rule that needs a viewer value never matches a principal without one | Spec: `ViewerFilterNoRowsWithoutViewer` (specs/Policy.tla) |
+| A wrong number | Exact numbers never pass through floats; every engine must equal the oracle | Laws: the exact-sum bound; conformance |
 
 ## Left to the host
 
