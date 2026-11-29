@@ -11,7 +11,8 @@ import type { Widget } from "./types";
 const NAMES_VALUES: Readonly<Record<string, readonly string[]>> = {
 	number: ["value", "secondary"],
 	table: ["bars", "heat", "dots", "parts", "trend", "change"],
-	bar: ["against"],
+	bar: ["against", "around"],
+	line: ["around", "between"],
 };
 
 /** The options of a kind that name values; none for a host's own kind. */

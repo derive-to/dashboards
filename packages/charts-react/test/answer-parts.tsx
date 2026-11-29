@@ -7,6 +7,7 @@ import { funnelPlan } from "../src/kinds/funnel";
 import { heatmapPlan } from "../src/kinds/heatmap";
 import { linePlan } from "../src/kinds/line";
 import { multiplesPlan } from "../src/kinds/multiples";
+import { partsPlan } from "../src/kinds/parts";
 import type { Planner } from "../src/plan-of";
 import type { Kind, Plan } from "../src/plan-parts";
 import { chartWords } from "../src/tiles";
@@ -18,7 +19,7 @@ import { fakeDrill, sealedDrill } from "./stubs";
 // all).
 
 export type { Kind, Plan } from "../src/plan-parts";
-export { rowOf } from "../src/plan-parts";
+export { openOf, rowOf } from "../src/plan-parts";
 
 const PLANNERS: Record<Kind, Planner> = {
 	line: linePlan,
@@ -27,6 +28,7 @@ const PLANNERS: Record<Kind, Planner> = {
 	multiples: multiplesPlan,
 	heatmap: heatmapPlan,
 	funnel: funnelPlan,
+	parts: partsPlan,
 };
 
 /** How a tile of a kind is drawn. */

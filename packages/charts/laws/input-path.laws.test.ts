@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
 	barChart,
 	ChartInputError,
+	calendarChart,
 	courseChart,
+	densityChart,
 	dumbbellChart,
 	flowChart,
 	funnelChart,
@@ -14,6 +16,7 @@ import {
 	partsChart,
 	renderSvg,
 	scatterChart,
+	slopeChart,
 	stackChart,
 	swarmChart,
 	type TimeTable,
@@ -84,6 +87,20 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 					env,
 				),
 			`rows[${at}].from`,
+		],
+	],
+	[
+		"slope, to",
+		(at, sent) => [
+			() =>
+				slopeChart(
+					withText(ROWS, at, sent).map((to, i) =>
+						loosely({ key: `r${i}`, label: `R${i}`, from: 1, to }),
+					),
+					{ measure: visits, fromLabel: "A", toLabel: "B" },
+					env,
+				),
+			`rows[${at}].to`,
 		],
 	],
 	[
@@ -189,6 +206,20 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 		],
 	],
 	[
+		"density",
+		(at, sent) => [
+			() =>
+				densityChart(
+					withText(ROWS, at, sent).map((value, i) =>
+						loosely({ label: `P${i}`, value, group: `g${i % 2}` }),
+					),
+					{ measure: visits },
+					env,
+				),
+			`points[${at}].value`,
+		],
+	],
+	[
 		"histogram",
 		(at, sent) => [
 			() => histogramChart(loosely(withText(ROWS, at, sent)), { measure: visits }, env),
@@ -250,6 +281,18 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 				],
 			};
 			return [() => courseChart(table, {}, env), `series[0].values[${at}]`];
+		},
+	],
+	[
+		"calendar",
+		(at, sent) => {
+			const table: TimeTable = {
+				x: timeBuckets("2026-01-01", { grain: "day", count: ROWS }),
+				series: [
+					{ key: "s0", label: "S0", measure: visits, values: loosely(withText(ROWS, at, sent)) },
+				],
+			};
+			return [() => calendarChart(table, {}, env), `series[0].values[${at}]`];
 		},
 	],
 ];

@@ -7,6 +7,7 @@ import { HeatmapTile } from "./kinds/heatmap";
 import { LineTile } from "./kinds/line";
 import { MultiplesTile } from "./kinds/multiples";
 import { NumberTile } from "./kinds/number";
+import { PartsTile } from "./kinds/parts";
 
 /**
  * The tiles drawn by the charts package: `<DashboardsProvider renderers={CHARTS_RENDERERS}>`.
@@ -20,4 +21,5 @@ export const CHARTS_RENDERERS = {
 	heatmap: HeatmapTile,
 	funnel: FunnelTile,
 	number: NumberTile,
+	parts: PartsTile,
 } satisfies Partial<Record<LibraryWidgetKind, TileRenderer>>;

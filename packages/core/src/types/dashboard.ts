@@ -35,6 +35,7 @@ export const LIBRARY_WIDGET_KINDS = [
 	"multiples",
 	"heatmap",
 	"funnel",
+	"parts",
 ] as const;
 
 export type LibraryWidgetKind = (typeof LIBRARY_WIDGET_KINDS)[number];

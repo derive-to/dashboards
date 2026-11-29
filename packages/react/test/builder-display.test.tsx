@@ -59,12 +59,21 @@ describe("what the builder offers for each kind", () => {
 				["href", "text", []],
 			],
 		],
-		["line", []],
-		["bar", [["against", "entry", VALUES]]],
+		["line", [["around", "entry", VALUES]]],
+		[
+			"bar",
+			[
+				["against", "entry", VALUES],
+				["goal", "boolean", []],
+				["around", "entry", VALUES],
+				["namesInside", "boolean", []],
+			],
+		],
 		["area", [["share", "boolean", []]]],
 		["multiples", [["ownScales", "boolean", []]]],
 		["heatmap", []],
 		["funnel", []],
+		["parts", [["namesUnder", "boolean", []]]],
 		["pie", []],
 	])("a %s takes its own options, then the two every kind has", (kind, own) => {
 		const shared = [
@@ -85,6 +94,43 @@ describe("what the builder offers for each kind", () => {
 		expect(names({ ...dated, grain: "week" })).toContain("trend");
 		expect(names(dated)).not.toContain("change");
 		expect(names({ ...dated, compare: "previous_period" })).toContain("change");
+	});
+
+	it("offers columns shaded by value, small charts of columns and a fill between lines only over time buckets", () => {
+		const range = { last: 30, unit: "day" as const, includeCurrent: true };
+		const weekly = {
+			...QUERY,
+			time: { dimension: "task.createdAt", range, grain: "week" as const },
+		};
+		const names = (kind: string, query: StoredQuery) => offers(kind, query).map((o) => o.name);
+		expect(names("bar", QUERY)).not.toContain("shade");
+		expect(names("bar", weekly)).toContain("shade");
+		expect(names("multiples", QUERY)).not.toContain("columns");
+		expect(names("multiples", weekly)).toContain("columns");
+		expect(names("line", QUERY)).not.toContain("between");
+		expect(offers("line", weekly).find((o) => o.name === "between")).toEqual({
+			name: "between",
+			shape: "entries",
+			entries: VALUES,
+		});
+	});
+
+	it("offers a fill between lines for one value only against a period, and a level or a goal only with a second value", () => {
+		const range = { last: 30, unit: "day" as const, includeCurrent: true };
+		const time = { dimension: "task.createdAt", range, grain: "week" as const };
+		const one: StoredQuery = {
+			...QUERY,
+			measures: [{ id: "count", measure: "task.count" }],
+			calc: [],
+		};
+		const names = (kind: string, query: StoredQuery) => offers(kind, query).map((o) => o.name);
+		expect(names("line", { ...one, time })).not.toContain("between");
+		expect(names("line", { ...one, time: { ...time, compare: "previous_period" } })).toContain(
+			"between",
+		);
+		expect(names("bar", one)).not.toContain("around");
+		expect(names("bar", one)).not.toContain("goal");
+		expect(names("line", one)).not.toContain("around");
 	});
 
 	it("asks for the whole when a table over time ticks its first small chart, and drops it with the last", () => {
@@ -127,7 +173,11 @@ describe("what the builder offers for each kind", () => {
 			"keepDateRange",
 			"empty",
 		]);
-		expect(offers("bar", oneValue).map((o) => o.name)).toEqual(["keepDateRange", "empty"]);
+		expect(offers("bar", oneValue).map((o) => o.name)).toEqual([
+			"namesInside",
+			"keepDateRange",
+			"empty",
+		]);
 		expect(offers("table", oneValue).map((o) => o.name)).toContain("bars");
 	});
 });

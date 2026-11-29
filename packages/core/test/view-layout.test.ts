@@ -98,6 +98,8 @@ describe("the layout a viewer sees", () => {
 		const charts = ["line", "bar", "area", "multiples", "heatmap", "funnel"];
 		expect(charts.map((kind) => smallestFor(kind))).toEqual(charts.map(() => ({ w: 4, h: 3 })));
 		expect(smallestFor("gauge")).toEqual({ w: 2, h: 2 });
+		// A parts tile is one bar with its names: two rows hold it, as they hold a number.
+		expect(smallestFor("parts")).toEqual({ w: 4, h: 2 });
 		// A chart saved one column wide is drawn four wide, and the tile beside it moves over.
 		const shown = view([
 			{ widget: "grid", x: 0, y: 0, w: 1, h: 1, kind: "heatmap" },

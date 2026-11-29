@@ -22,8 +22,9 @@ const TILES: Record<string, Own> = {
 		charts: ["area", "line", "columns", "time", "value", "bars", "row"],
 		plans: ["area"],
 	},
+	// Each panel a line, or columns when the widget asks (`display.columns`).
 	MultiplesTile: {
-		charts: ["multiples", "time", "value", "bars", "row"],
+		charts: ["multiples", "columns", "time", "value", "bars", "row"],
 		plans: ["multiples"],
 	},
 	HeatmapTile: { charts: ["grid", "columns", "row"], plans: ["heatmap", "grid"] },
@@ -32,6 +33,11 @@ const TILES: Record<string, Own> = {
 		plans: ["funnel"],
 	},
 	NumberTile: { charts: ["course", "columns", "time"], plans: ["number"] },
+	// A parts bar; over time, columns; with no field to group by, bars.
+	PartsTile: {
+		charts: ["parts", "columns", "time", "value", "bars", "row"],
+		plans: ["parts", "whole"],
+	},
 };
 
 /** The modules that put bytes in a bundle of one export, as paths. */
@@ -59,7 +65,7 @@ const chartOf = (path: string) => /charts\/src\/kinds\/([a-z]+)[-.]/u.exec(path)
 
 /** A tile planner's kind: `src/kinds/line.tsx` is `line`, `src/plan-grid.ts` is `grid`. */
 const planOf = (path: string) =>
-	/charts-react\/src\/(?:kinds\/([a-z]+)\.tsx|plan-(grid|funnel)\.ts)/u
+	/charts-react\/src\/(?:kinds\/([a-z]+)\.tsx|plan-(grid|funnel|whole)\.ts)/u
 		.exec(path)
 		?.slice(1)
 		.find(Boolean);

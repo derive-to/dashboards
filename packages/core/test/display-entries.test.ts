@@ -41,6 +41,8 @@ describe("an option that names a value of the widget's query", () => {
 		expect(issuesOf("table", { bars: ["n", "m2"], heat: ["rate", "c1"] })).toEqual([]);
 		expect(issuesOf("number", { value: "revenue", secondary: "m1", full: true })).toEqual([]);
 		expect(issuesOf("bar", { against: "revenue" })).toEqual([]);
+		expect(issuesOf("bar", { around: "rate", goal: true, namesInside: true })).toEqual([]);
+		expect(issuesOf("line", { around: "c1", between: ["n", "m2"] })).toEqual([]);
 	});
 
 	it("is refused for a name that is no value of the query, with the names it could be", () => {
@@ -66,6 +68,9 @@ describe("an option that names a value of the widget's query", () => {
 
 	it.each([
 		["bar", { against: "plan" }, "against"],
+		["bar", { around: "plan" }, "around"],
+		["line", { around: "d1" }, "around"],
+		["line", { between: ["n", "plan"] }, "between"],
 		["table", { heat: ["plan"] }, "heat"],
 		["table", { bars: ["n", "d1"] }, "bars"],
 		["number", { value: "m3" }, "value"],

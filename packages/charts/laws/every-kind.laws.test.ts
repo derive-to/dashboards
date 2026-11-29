@@ -188,7 +188,16 @@ describe.each(
 });
 
 /** The kinds that say why they draw nothing when they have data and no room: a whole, a stack, a flow, a swarm. */
-const ROOMED = ["parts", "treemap", "stack", "flow", "swarm"] as const;
+const ROOMED = [
+	"parts",
+	"treemap",
+	"stack",
+	"flow",
+	"swarm",
+	"slope",
+	"calendar",
+	"density",
+] as const;
 
 /** Any size, from far too small for anything past a header to a wide page. */
 const anySize = envsWithin([20, 1400], [20, 900]);

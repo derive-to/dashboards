@@ -54,6 +54,7 @@ function funnelNeed(shape: Shape): Need | undefined {
 function otherNeed(kind: string, shape: Shape): Need | undefined {
 	if (COMPARES.has(kind)) return lone(shape) ? "split" : undefined;
 	if (kind === "heatmap") return shape.groups + Number(shape.timed) < 2 ? "cross" : undefined;
+	if (kind === "parts") return shape.timed ? "whole" : shape.groups === 0 ? "split" : undefined;
 	return kind === "funnel" ? funnelNeed(shape) : undefined;
 }
 

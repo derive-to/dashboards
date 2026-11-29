@@ -54,12 +54,20 @@ export const DISPLAY_OPTIONS = {
 		full: "boolean",
 	},
 	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "link" },
-	line: CHART,
-	bar: { ...CHART, against: "text" },
+	line: { ...CHART, around: "text", between: "texts" },
+	bar: {
+		...CHART,
+		against: "text",
+		goal: "boolean",
+		around: "text",
+		namesInside: "boolean",
+		shade: "boolean",
+	},
 	area: { ...CHART, share: "boolean" },
-	multiples: { ...CHART, ownScales: "boolean" },
+	multiples: { ...CHART, ownScales: "boolean", columns: "boolean" },
 	heatmap: SHARED,
 	funnel: SHARED,
+	parts: { ...SHARED, namesUnder: "boolean" },
 } as const satisfies Record<string, Record<string, OptionType>>;
 
 /** What each option does, for the builder and for an agent reading a tool definition. */
@@ -89,6 +97,19 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	share: "Draw each band of an area chart as its share of the whole, the stack filling the plot.",
 	ownScales:
 		"Give each small chart its own value axis; without it they share one, so their heights compare.",
+	namesUnder:
+		"Name a parts tile's parts under its bar instead of over it: for a bar right below a headline, which names over it would crowd.",
+	goal: "On a bar tile, read the entry named by against as each bar's goal: a band runs from the bar to it and the gap is written; it needs against.",
+	around:
+		"The query entry a bar or line tile is read around, whose value is the same in every row (a calc of a constant, or of the total): bars start at it, a lone line is shaded above and below it, and its label names the level.",
+	namesInside:
+		"Write each bar's name inside its bar, the rows packed closer; not with goal, and a bar that runs left keeps its name beside it.",
+	shade:
+		"Shade each column over time by how far its value is from zero; it needs one series over time.",
+	between:
+		"One or two query entries a line tile fills between: two fill the space between their lines, one the space between its line and its comparison period's, which needs time.compare.",
+	columns:
+		"Draw each small chart as columns standing on zero instead of a line; a value that does not add up stays a line.",
 	title: "The query entry shown as the row's title.",
 	subtitle: "Query entries shown under the title, joined with a dot.",
 	avatar: "The query entry whose initials make the row's avatar.",

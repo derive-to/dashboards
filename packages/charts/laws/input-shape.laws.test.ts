@@ -4,8 +4,10 @@ import {
 	areaChart,
 	barChart,
 	ChartInputError,
+	calendarChart,
 	columnChart,
 	courseChart,
+	densityChart,
 	dumbbellChart,
 	flowChart,
 	funnelChart,
@@ -17,6 +19,7 @@ import {
 	partsChart,
 	renderSvg,
 	scatterChart,
+	slopeChart,
 	stackChart,
 	statChart,
 	swarmChart,
@@ -63,6 +66,7 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 	course: [courseChart, table, { shape: "line", slot: 1 }],
 	bar: [barChart, rows, { measure: visits }],
 	dumbbell: [dumbbellChart, rows, { measure: visits, fromLabel: "Then", toLabel: "Now" }],
+	slope: [slopeChart, rows, { measure: visits, fromLabel: "Then", toLabel: "Now", focus: ["a"] }],
 	funnel: [funnelChart, rows, { measure: visits }],
 	waterfall: [waterfallChart, rows, { measure: visits }],
 	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
@@ -95,6 +99,14 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 		],
 		{ measure: visits, size: visits, focus: ["a"], label: "ends", colors: "group", unit: "teams" },
 	],
+	density: [
+		densityChart,
+		[
+			{ label: "A", value: 1, group: "g" },
+			{ label: "B", value: "2.5", group: "h" },
+		],
+		{ measure: visits, references: [{ value: 2, label: "Goal" }], slot: 1 },
+	],
 	parts: [partsChart, cells, { measure: visits, sort: "value" }],
 	flow: [
 		flowChart,
@@ -106,6 +118,11 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 			nodes: [{ key: "c", label: "C", tone: "good" }],
 		},
 		{ measure: visits, branches: true },
+	],
+	calendar: [
+		calendarChart,
+		{ x: timeBuckets("2026-01-01", { grain: "day", count: 3 }), series: [series("a")] },
+		{ weekStart: 0, slot: 1 },
 	],
 	grid: [
 		gridChart,

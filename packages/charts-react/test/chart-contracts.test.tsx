@@ -115,7 +115,7 @@ function drawWide(kind: Kind) {
 }
 
 describe("calendar and scale across a wide domain", () => {
-	it.each(["line", "bar", "area", "multiples", "funnel", "heatmap"] as const)(
+	it.each(["line", "bar", "area", "multiples", "funnel", "heatmap", "parts"] as const)(
 		"draws finite geometry and distinguishes the years in %s",
 		(kind) => {
 			const scene = drawWide(kind);

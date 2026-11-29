@@ -13,6 +13,7 @@ const CHART_NAMES: Record<ChartKind, string> = {
 	multiples: "a small-multiples chart",
 	heatmap: "a heatmap",
 	funnel: "a funnel",
+	parts: "a parts bar",
 };
 
 /** Every word the built-in components show, in English: the default `messages`. */
@@ -98,6 +99,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		multiples: "Small multiples",
 		heatmap: "Heatmap",
 		funnel: "Funnel",
+		parts: "Parts",
 	},
 	topValues: (n) => `top ${n}`,
 	keepTop: "Keep the top",

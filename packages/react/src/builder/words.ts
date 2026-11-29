@@ -96,6 +96,8 @@ const ENGLISH_NEEDS: Readonly<Record<string, string>> = {
 	"bar.split": "A bar chart compares the values of a field, or periods.",
 	"list.split": "A list has a row for each value of a field, or each period.",
 	"multiples.split": "Small multiples draw a chart for each value of a field.",
+	"parts.split": "A parts bar splits a whole by the values of a field.",
+	"parts.whole": "A parts bar has no time axis: it splits the whole period.",
 };
 
 /** What any kind asks for, said without its name. */
@@ -189,6 +191,13 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		against: "Read against",
 		share: "Show as shares",
 		ownScales: "A scale for each chart",
+		goal: "Read as a goal",
+		around: "Read around",
+		namesInside: "Names inside the bars",
+		shade: "Shade columns by value",
+		between: "Fill between",
+		columns: "Columns",
+		namesUnder: "Names under the bar",
 		keepDateRange: "Keep its own dates",
 		empty: "When there is no data",
 	},
@@ -217,6 +226,16 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		share: "Draw each band as its share of the whole.",
 		ownScales:
 			"Give each small chart its own scale. Without it they share one, so their heights compare.",
+		goal: "Read the value each bar is read against as its goal: a band runs to it and the gap is written.",
+		around:
+			"A level the bars or the line are read around, such as a plan or the overall average. Its name labels the line.",
+		namesInside: "Write each name inside its bar, the rows closer together.",
+		shade: "Shade each column by how far it is from zero. For one series over time.",
+		between:
+			"Fill between two lines, or between one line and the period before. The tile needs a period to compare with for one.",
+		columns: "Draw each small chart as columns instead of a line.",
+		namesUnder:
+			"Name the parts under the bar instead of over it, for a bar right below a headline.",
 		keepDateRange: "Keep this tile's own dates, whatever period the dashboard or a viewer picks.",
 		empty: "What the tile says when there is nothing to show.",
 	},
@@ -235,6 +254,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		multiples: "A small chart over time for each part.",
 		heatmap: "Two fields crossed, each cell shaded by its value.",
 		funnel: "Steps in order, each with what it keeps of the one before.",
+		parts: "What a whole is made of, as one bar of parts.",
 	},
 	kindNeeds: (kind, need) => ENGLISH_NEEDS[`${kind}.${need}`] ?? ENGLISH_NEED[need],
 	moreFields: "More fields",

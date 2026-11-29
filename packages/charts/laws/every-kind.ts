@@ -25,6 +25,7 @@ import {
 	waterfallChart,
 } from "../src/index";
 import { CALENDAR } from "./calendar-kind";
+import { DENSITY } from "./density-kind";
 import { HEADER, type Kind, months, revenue, rowKind, timeKind } from "./every-kind-cases";
 import { WHOLES } from "./every-kind-wholes";
 import { INTERVAL } from "./interval-kind";
@@ -209,6 +210,7 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 	interval: INTERVAL,
 	slope: SLOPE,
 	calendar: CALENDAR,
+	density: DENSITY,
 	...WHOLES,
 	scatter: rowKind<ScatterPoint<Value>>(
 		(points, e, of = revenue, h = HEADER) =>

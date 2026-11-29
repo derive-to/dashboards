@@ -147,7 +147,7 @@ describe("the builder's display options", () => {
 	});
 
 	it("says when a kind has nothing of its own to set", async () => {
-		await opened(widgetOf("line", TWO_MEASURES));
+		await opened(widgetOf("heatmap", TWO_MEASURES));
 		expect(screen.getByText("Nothing to set for this kind")).toBeTruthy();
 		expect(screen.getByRole("checkbox", { name: "Keep its own dates" })).toBeTruthy();
 	});

@@ -13,4 +13,5 @@ export { HeatmapTile } from "./kinds/heatmap";
 export { LineTile } from "./kinds/line";
 export { MultiplesTile } from "./kinds/multiples";
 export { NumberTile } from "./kinds/number";
+export { PartsTile } from "./kinds/parts";
 export { CHARTS_RENDERERS } from "./renderers";

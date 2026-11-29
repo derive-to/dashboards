@@ -46,7 +46,13 @@ const NAMES_ANY: ReadonlySet<string> = new Set(["title", "subtitle", "avatar", "
  * bar's mark to read against need two values, since with one the tile already shows it and a
  * second figure or a mark of the same value is never drawn.
  */
-const LEAST: Readonly<Record<string, number>> = { value: 2, secondary: 2, against: 2, parts: 2 };
+const LEAST: Readonly<Record<string, number>> = {
+	value: 2,
+	secondary: 2,
+	against: 2,
+	parts: 2,
+	around: 2,
+};
 
 /** Which entries an option of a kind names: values by core's rule, any by the list's; else none. */
 function namesOf(kind: string, name: string): Names | undefined {
@@ -96,13 +102,23 @@ function entriesFor(names: Names, query: StoredQuery | undefined): EntryId[] {
 	return [...measures, ...(query.dimensions ?? []).map((d) => d.id), ...calcs];
 }
 
+/** How many values a query has: its measures and calcs. */
+const valueCount = (query: StoredQuery) => query.measures.length + (query.calc ?? []).length;
+
 /**
  * What a query must have for an option to draw anything: a small chart is of time buckets, and
- * a change is from a period the query compares with.
+ * a change is from a period the query compares with. Columns shaded by value and small charts
+ * of columns are drawn over time; a goal is a value the bars are read against, so a second
+ * value; a fill between lines is over time, to the period before or to a second value.
  */
 const NEEDS: Readonly<Record<string, (query: StoredQuery) => boolean>> = {
 	trend: (query) => query.time?.grain !== undefined,
 	change: (query) => query.time?.compare !== undefined,
+	shade: (query) => query.time?.grain !== undefined,
+	columns: (query) => query.time?.grain !== undefined,
+	goal: (query) => valueCount(query) >= 2,
+	between: (query) =>
+		query.time?.grain !== undefined && (query.time.compare !== undefined || valueCount(query) >= 2),
 };
 
 /** Whether an option would draw anything for a query: one that needs what the query lacks would not. */

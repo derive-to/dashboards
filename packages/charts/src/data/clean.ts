@@ -444,6 +444,8 @@ export function checkInput<T>(
 		choices?: Readonly<Record<string, readonly string[]>>;
 		/** Whether the entry's own palette place (`slot`) is checked as the newer kinds check one (`SLOT`). */
 		slot?: boolean;
+		/** Options the entry takes as true or false where another kind takes words of the same name: a swarm's `curve`. */
+		flags?: readonly string[];
 	},
 ): Checked<T> {
 	const checked = checkData(given, rootOf(given.what));
@@ -459,6 +461,7 @@ export function checkInput<T>(
 		...OPTIONS,
 		...Object.fromEntries(own),
 		...(keys.slot === true ? { slot: SLOT } : {}),
+		...Object.fromEntries((keys.flags ?? []).map((field): [string, Check] => [field, FLAG])),
 	};
 	rooted(shape(Object.fromEntries(needed), known), { name: "options" })(options, "");
 	knownKeys(options, keys.known);

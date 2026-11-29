@@ -14,7 +14,8 @@ const KINDS: Record<string, readonly string[]> = {
 	lineChart: ["line", "time", "value"],
 	columnChart: ["columns", "time", "value"],
 	areaChart: ["area", "line", "columns", "time", "value"],
-	multiplesChart: ["multiples", "time", "value"],
+	// Panels of columns draw the column chart's own marks.
+	multiplesChart: ["multiples", "columns", "time", "value"],
 	statChart: ["stat", "time", "value"],
 	courseChart: ["course", "columns", "time", "value"],
 	barChart: ["bars", "row"],
@@ -31,6 +32,11 @@ const KINDS: Record<string, readonly string[]> = {
 	flowChart: ["flow"],
 	swarmChart: ["swarm", "row"],
 	stackChart: ["stack", "row"],
+	// A slope chart takes a dumbbell's rows, cleaned as a dumbbell cleans them.
+	slopeChart: ["slope", "dumbbell", "row"],
+	// A calendar shades and keys its days by the heatmap's own shading, ramp and outline.
+	calendarChart: ["calendar", "grid"],
+	densityChart: ["density"],
 };
 
 /** The modules that put bytes in a bundle of some exports, as paths. */

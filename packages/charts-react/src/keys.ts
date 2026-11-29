@@ -65,16 +65,54 @@ function nearestPanelPeriod(
 	return nearest;
 }
 
-export function stepStop(
-	key: string,
-	snap: Hover["snap"],
-	at: { index: number | undefined; count: number; across?: number | undefined },
-): number | undefined {
+/** Whether stops run in rows of a whole number of them (`Hover.stride`). */
+const strides = (stride: number | undefined): stride is number =>
+	stride !== undefined && Number.isInteger(stride) && stride > 0;
+
+/**
+ * The stop a key moves to where stops run in rows of `stride` (a calendar's weeks, `Hover.stride`):
+ * left and right move one stop, up and down `stride`, staying put where that would leave the
+ * stops. The first step forward lights the first stop, the first back the last.
+ */
+function strideStep(key: string, at: number | undefined, count: number, stride: number) {
+	if (at === undefined) {
+		if (key === "ArrowLeft" || key === "ArrowUp") return count - 1;
+		return key === "ArrowDown" || key === "ArrowRight" ? 0 : undefined;
+	}
+	const moves: Record<string, number> = {
+		ArrowLeft: Math.max(0, at - 1),
+		ArrowRight: Math.min(count - 1, at + 1),
+		ArrowUp: at - stride < 0 ? at : at - stride,
+		ArrowDown: at + stride >= count ? at : at + stride,
+	};
+	return moves[key];
+}
+
+/**
+ * Where the keyboard is among a chart's stops: the stop lit (none yet when undefined), how many
+ * there are, and how they run in rows, when they do: a grid's cells `across` in a row, or a
+ * calendar's days a `stride` apart up and down.
+ */
+type Among = {
+	index: number | undefined;
+	count: number;
+	across?: number | undefined;
+	stride?: number | undefined;
+};
+
+/** Where a key moves among stops in rows (`across`, `stride`); `false` where they are not in rows. */
+function rowStep(key: string, at: Among): number | undefined | false {
+	if (at.across !== undefined && at.across > 0) return cellStep(key, at.index, at.count, at.across);
+	return strides(at.stride) ? strideStep(key, at.index, at.count, at.stride) : false;
+}
+
+export function stepStop(key: string, snap: Hover["snap"], at: Among): number | undefined {
 	const last = at.count - 1;
 	if (at.count === 0) return undefined;
 	if (key === "Home") return 0;
 	if (key === "End") return last;
-	if (at.across !== undefined && at.across > 0) return cellStep(key, at.index, at.count, at.across);
+	const rows = rowStep(key, at);
+	if (rows !== false) return rows;
 	if (key === STEPS[snap].on) return at.index === undefined ? 0 : Math.min(at.index + 1, last);
 	if (key === STEPS[snap].back) return at.index === undefined ? last : Math.max(at.index - 1, 0);
 	return undefined;
@@ -91,6 +129,7 @@ export function stepHover(key: string, hover: Hover, index: number | undefined) 
 		index,
 		count: stops.length,
 		across: matrix?.rowMajor === true ? matrix.columns.length : undefined,
+		stride: hover.stride,
 	});
 }
 
@@ -108,14 +147,15 @@ const CHOOSE: Record<Hover["snap"], { back: string; on: string }> = {
 /**
  * The item a key moves to within a stop of `count` items, from `at`, by the stop's own values: a
  * stop of one value has nothing to choose, so no key does anything there. A dumbbell's row holds
- * two values, where it was and where it is; a ranked bar's row one. Undefined for any other key.
+ * two values, where it was and where it is; a ranked bar's row one. Undefined for any other key,
+ * and for every key where stops run in rows (`stride`): each arrow key there steps to a stop.
  */
 export function stepItem(
 	key: string,
 	snap: Hover["snap"],
-	at: { index: number; count: number },
+	at: { index: number; count: number; stride?: number | undefined },
 ): number | undefined {
-	if (at.count < 2) return undefined;
+	if (at.count < 2 || strides(at.stride)) return undefined;
 	if (key === CHOOSE[snap].on) return Math.min(at.index + 1, at.count - 1);
 	if (key === CHOOSE[snap].back) return Math.max(at.index - 1, 0);
 	return undefined;

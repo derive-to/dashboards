@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
 	areaChart,
 	barChart,
+	calendarChart,
 	columnChart,
 	courseChart,
+	densityChart,
 	dumbbellChart,
 	type Env,
 	flowChart,
@@ -17,6 +19,7 @@ import {
 	renderSvg,
 	type Scene,
 	scatterChart,
+	slopeChart,
 	stackChart,
 	statChart,
 	swarmChart,
@@ -178,6 +181,14 @@ const CASES: Record<string, Case> = {
 				e,
 			),
 	},
+	"slope, 2,000 rows": {
+		draw: (e) =>
+			slopeChart(
+				rows(2000).map((r, i) => ({ ...r, from: r.value, to: r.value + (i % 13) })),
+				{ measure: visits, fromLabel: "Then", toLabel: "Now" },
+				e,
+			),
+	},
 	"funnel, 2,000 steps": {
 		draw: (e) =>
 			funnelChart(
@@ -220,6 +231,24 @@ const CASES: Record<string, Case> = {
 				{ measure: visits },
 				e,
 			),
+	},
+	"density, 200,000 points in 3 groups": {
+		draw: (e) =>
+			densityChart(
+				numbers(200_000, 19).map((v, i) => ({
+					label: `Point ${String(i)}`,
+					value: Math.round(v * 1000),
+					group: `g${String(i % 3)}`,
+				})),
+				{ measure: visits },
+				e,
+			),
+	},
+	// A calendar of more days than its picture has room for draws none of them.
+	"calendar, 48,000 days": { draw: (e) => calendarChart(days(1, 48_000), {}, e) },
+	"calendar, two years of days": {
+		draw: (e) => calendarChart(days(1, 730), {}, e),
+		reach: 730,
 	},
 	"treemap, 2,000 parts": { draw: (e) => treemapChart(rows(2000), { measure: visits }, e) },
 	"parts, 2,000 parts": { draw: (e) => partsChart(rows(2000), { measure: visits }, e) },

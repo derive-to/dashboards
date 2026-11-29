@@ -63,6 +63,19 @@ const steps = [104, 78, 52, 30].map((wide, at) => (
 	<rect key={wide} x={8} y={8 + at * 15} width={wide} height={10} rx={2} opacity={1 - at * 0.18} />
 ));
 
+/** One bar cut into parts, largest first, each named over its own part. */
+const parts = [
+	[6, 46],
+	[54, 30],
+	[86, 18],
+	[106, 8],
+].map(([x = 0, wide = 0], at) => (
+	<g key={x} opacity={1 - at * 0.2}>
+		<rect x={x} y={20} width={Math.min(wide, 18)} height={5} rx={2} opacity={0.5} />
+		<rect x={x} y={32} width={wide} height={18} rx={2} />
+	</g>
+));
+
 /** Four small charts, side by side. */
 const panels = [0, 1, 2, 3].map((at) => {
 	const [x, y] = [6 + (at % 2) * 58, 4 + Math.floor(at / 2) * 34];
@@ -97,6 +110,7 @@ const SKETCHES: Readonly<Record<string, ReactNode>> = {
 	multiples: panels,
 	heatmap: grid,
 	funnel: steps,
+	parts,
 };
 
 /** The drawing of a kind; columns for a kind of the host's own, which may draw anything. */

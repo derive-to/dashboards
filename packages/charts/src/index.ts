@@ -37,6 +37,7 @@ export { ENGLISH, type Words } from "./data/words";
 export { type AreaOptions, areaChart, areaDraws } from "./kinds/area";
 export { type BarOptions, type BarRow, type BarSort, barChart } from "./kinds/bars";
 export { type CalendarOptions, calendarChart } from "./kinds/calendar";
+export { type ChordData, type ChordNode, type ChordOptions, chordChart } from "./kinds/chord";
 export { type ColumnOptions, columnChart } from "./kinds/columns";
 export { type CourseOptions, courseChart } from "./kinds/course";
 export { type DensityOptions, densityChart } from "./kinds/density";
@@ -65,12 +66,15 @@ export {
 	intervalChart,
 } from "./kinds/interval";
 export { type LineOptions, lineChart } from "./kinds/line";
+export { type LoomOptions, loomChart } from "./kinds/loom";
 export { type MultiplesOptions, multiplesChart } from "./kinds/multiples";
 export { type PartRow, type PartSort, type PartsOptions, partsChart } from "./kinds/parts";
 export { type Progress, type ProgressOptions, progressChart } from "./kinds/progress";
 // What a row of a chart of rows measures, for another kit that draws rows beside these.
 export { ROW as ROW_SIZES } from "./kinds/row-chart";
 export {
+	type ScatterCorners,
+	type ScatterFit,
 	type ScatterNamed,
 	type ScatterOptions,
 	type ScatterPoint,

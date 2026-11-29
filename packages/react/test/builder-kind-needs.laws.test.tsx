@@ -12,7 +12,18 @@ import { META } from "./fixtures";
 // picked; picking the kind and picking the measure come to the same widget in either order;
 // and what the builder offers for a need answers it.
 
-const KINDS = ["number", "line", "bar", "table", "list", "area", "multiples", "heatmap", "funnel"];
+const KINDS = [
+	"number",
+	"line",
+	"bar",
+	"table",
+	"list",
+	"area",
+	"multiples",
+	"heatmap",
+	"funnel",
+	"parts",
+];
 const OVER_TIME = ["line", "area", "multiples"];
 
 const empty = () => base.emptyBuilder();
@@ -181,6 +192,11 @@ describe("law: what a kind still asks for", () => {
 		// A funnel has no time axis: over time it would draw columns.
 		["funnel", "one value over time", ["whole", "steps"]],
 		["funnel", "by a field over time", ["whole"]],
+		// A parts bar splits the whole period by a field's values: it has no time axis.
+		["parts", "one value", ["split"]],
+		["parts", "by a field", []],
+		["parts", "one value over time", ["whole", "split"]],
+		["parts", "by a field over time", ["whole"]],
 	])("a %s of %s", (kind, name, needs) => {
 		expect(needsUntilMet(stateOf(kind, name))).toEqual(needs);
 	});

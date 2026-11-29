@@ -1,5 +1,6 @@
 import type { Env, HoverItem, HoverStop, Scene } from "@derive-to/dashboards-charts";
 import type { ChartKind, Drawn, Series, TileRendererProps } from "@derive-to/dashboards-react";
+import type { RowAt } from "./answer-check";
 import { namedFew } from "./words";
 
 // What every chart tile's plan is made of: the kinds, the plan itself, and the small parts the
@@ -30,7 +31,16 @@ export type Plan = {
 	 * down.
 	 */
 	panels?: true;
-	/** The point behind a hover stop, by the stop's key: a bucket's label, a bar's row key, a grid's cell. */
+	/**
+	 * Whether the chart says how tall it is (`Scene.natural`) in an arrangement of its own, neither
+	 * rows lying down nor panels: a parts bar with its names, a ring in its square, a calendar's
+	 * weeks. A tile sized by what it holds lets it fit as it lets rows lying down.
+	 */
+	natural?: true;
+	/**
+	 * The point behind a hover stop, by the stop's key: a bucket's label, a bar's row key, a grid's
+	 * cell. A plan whose marks open rows by `rowAt` has no point for them, and says none.
+	 */
 	pointOf: (stop: HoverStop) => number | undefined;
 	/**
 	 * The series behind an item of a stop, whose row a click opens: over time the series the
@@ -38,6 +48,18 @@ export type Plan = {
 	 * one the stop itself is of. Left out when no item stands for one row (bars that sum a split).
 	 */
 	seriesOf?: (item: HoverItem, stop: HoverStop) => Series | undefined;
+	/**
+	 * The answer's row a mark opens, for a chart whose marks are not points of a series (a part, a
+	 * ribbon, a dot of a scatter): a reader's own (`answerRows`, `answerFlow`, `answerSwarm`).
+	 * Undefined for a mark no one row stands behind, which opens nothing and is not offered.
+	 * When given, a click is found by it alone, never by `pointOf` and `seriesOf`.
+	 */
+	rowAt?: RowAt;
+	/**
+	 * The value a mark found by `rowAt` stands for, by its column's id (`m1`), which the drill is
+	 * told; the first series' column when left out.
+	 */
+	entry?: string;
 	/**
 	 * What the chart does not draw, named under it: the values left to the table, and the points
 	 * with no place on its axis (a row with no time bucket, by the dashboards' word for it).
@@ -101,7 +123,8 @@ export const nothingOverTime = (series: {
 
 /**
  * The row an item of a stop opens, with the series it is a value of: that series' row at the
- * stop's point; none for an item no one row stands behind.
+ * stop's point; none for an item no one row stands behind. A plan that finds rows by `rowAt`
+ * has no series for them: `openOf` reads both.
  */
 export function rowOf(plan: Plan, stop: HoverStop, item: HoverItem) {
 	const point = plan.pointOf(stop);
@@ -109,4 +132,23 @@ export function rowOf(plan: Plan, stop: HoverStop, item: HoverItem) {
 	const row =
 		point === undefined || series === undefined ? undefined : plan.drawn.rowAt(point, series.key);
 	return row === undefined || series === undefined ? undefined : { row, series };
+}
+
+/**
+ * The row an item of a stop opens and the value it is of (`entry`, a column's id), as the drill
+ * is told them: by the plan's `rowAt` where it has one, else by its point and series (`rowOf`).
+ * None for an item no one row stands behind.
+ */
+export function openOf(
+	plan: Plan,
+	stop: HoverStop,
+	item: HoverItem,
+): { row: number; entry: string | undefined } | undefined {
+	if (plan.rowAt !== undefined) {
+		const row = plan.rowAt(stop, item);
+		const entry = plan.entry ?? plan.drawn.series[0]?.column.id;
+		return row === undefined ? undefined : { row, entry };
+	}
+	const at = rowOf(plan, stop, item);
+	return at === undefined ? undefined : { row: at.row, entry: at.series.column.id };
 }

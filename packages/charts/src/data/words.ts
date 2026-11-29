@@ -371,6 +371,8 @@ export type Words = {
 	calendar?: {
 		/** In the key under the header, after a small dashed square: what a dashed edge with no fill is, "No value". */
 		noValue: string;
+		/** In the key, after a small shaded square with a dashed edge: a day the data covers only part of, "Partial day". */
+		part: string;
 	};
 	/** A scatter's words: what is written under it of its fits, and over its panels. English when left out. */
 	scatter?: {
@@ -549,7 +551,7 @@ export const ENGLISH: AllWords = {
 		crowded: (percent, band) => `${percent} of values fall in one band, ${band}`,
 	},
 	line: { periodBefore: "the period before" },
-	calendar: { noValue: "No value" },
+	calendar: { noValue: "No value", part: "Partial day" },
 	scatter: {
 		line: (count, r) =>
 			`Line fitted to ${grouped(count)} points${r === undefined ? "" : ` (r = ${r})`}`,
