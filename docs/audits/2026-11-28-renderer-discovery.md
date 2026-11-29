@@ -60,3 +60,23 @@ schema timing. The small sample supports no authoring speed claim.
 
 The [visual engineering plan and local captures](https://derive.to/artifacts/what-derive-dashboards-should-take-from-openui-cw1ict23)
 show the renderer contract and the dogfood evidence.
+
+## Follow-up local stress pass
+
+The follow-up uses the same Acme seed and a disposable database. It runs
+through the real HTTP endpoints and Aside.
+
+| Scenario | Observed |
+| --- | --- |
+| Retry create, apply, and publish | The dashboard ID, draft revision, and published version stay the same. |
+| Repeat a command ID in a two-command batch | The entire batch fails. The draft title and revision stay the same. |
+| Switch accounts during an edit | Grace sees the published chart. Hal cannot see the Acme dashboard. The research agent can resume its own draft. |
+| Race two publishes from the same preview | One succeeds. The other gets `HEAD_MOVED`. Previewing again and publishing retains both edits. |
+| Remove a chart kit with a private draft open | After restart, the new list omits heatmap. The saved tile, query, and private draft survive. Switching the draft to table preserves all 156 rows. |
+| Delete a tile while another editor changes it | The later publish is refused. Restoring the tile into the draft, reviewing, and publishing succeeds. |
+| Reopen history after the kit change | The old version reports the missing heatmap. The current version draws the table. |
+| Start with a truncated manifest, a blank ID, or the wrong value type | The old sample crashed on a truncated file. The fix omits discovery and logs a warning. Workload still opens and draws the heatmap. |
+| Start with no manifest, an explicit empty list, or repeated and custom IDs | No file omits the list. An empty list stays empty. A valid list is sorted and deduplicated. |
+
+Replacing Acme's web files while the server is running keeps the manifest from
+the old build in memory. Restart the server with the web build to refresh it.

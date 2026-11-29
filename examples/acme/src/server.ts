@@ -7,23 +7,28 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createTables } from "derive-dashboards";
+import { dashOptionsSchema } from "derive-dashboards/core/schema";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { acmeDashboards, acmeStore, PEOPLE } from "./app.ts";
 import { openDatabase, SEED_DAY } from "./db.ts";
 
+function readRendererKinds() {
+	const file = new URL("../dist/client/renderer-kinds.json", import.meta.url);
+	if (!existsSync(file)) return undefined;
+	try {
+		const kinds: unknown = JSON.parse(readFileSync(file, "utf8"));
+		return dashOptionsSchema.shape.rendererKinds.parse(kinds);
+	} catch {
+		console.warn("Acme could not read renderer-kinds.json. Chart support is unknown.");
+		return undefined;
+	}
+}
+
 const db = await openDatabase();
 await createTables(acmeStore(db));
 // The clock stands on the day the fake data was made, so every run shows the same numbers.
-const kindsFile = new URL("../dist/client/renderer-kinds.json", import.meta.url);
-const kinds: unknown = existsSync(kindsFile)
-	? JSON.parse(readFileSync(kindsFile, "utf8"))
-	: undefined;
-const rendererKinds =
-	Array.isArray(kinds) && kinds.every((kind): kind is string => typeof kind === "string")
-		? kinds
-		: undefined;
-const dashboards = acmeDashboards(db, () => new Date(SEED_DAY), rendererKinds);
+const dashboards = acmeDashboards(db, () => new Date(SEED_DAY), readRendererKinds());
 
 const app = new Hono();
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
