@@ -1006,10 +1006,34 @@
 		height: 44px;
 		min-width: 0;
 	}
+	/* A ring of how much of a target is reached, in the course's place: a square of the course's
+	   height at the end of its column, or at the start of its row under the number in a narrow
+	   tile. The course's place keeps its size, so the number is sized as it is beside a trend,
+	   and a row of number tiles, some with a ring and some with a trend, sets its numbers alike
+	   and is as tall. */
+	.dd-number[data-ring="true"] .dd-number-course {
+		width: 44px;
+		justify-self: end;
+	}
 	@container dd-number (max-width: 280px) {
 		.dd-number-head {
 			grid-template-columns: minmax(0, 1fr);
 		}
+		/* A ring under the number stands at the start of its row, under the number's first figure. */
+		.dd-number[data-ring="true"] .dd-number-course {
+			justify-self: start;
+		}
+	}
+	/* The line under a number with a target: how much of it is reached, quiet like the line of
+	   the period before. Past a limit it is in the danger colour, and says "over" in words. */
+	.dd-number-target {
+		color: var(--dd-muted);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
+	}
+	.dd-number-target[data-over="true"] {
+		color: var(--dd-danger);
 	}
 	/*
 	 * A table. Its header is compact and muted, so it reads as a label and the

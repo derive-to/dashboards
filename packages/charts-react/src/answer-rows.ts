@@ -2,12 +2,14 @@ import {
 	type BarRow,
 	ChartInputError,
 	type Measure,
+	PALETTE,
 	type Value,
 	type ValueIn,
 } from "@derive-to/dashboards-charts";
 import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import {
 	type CellFormat,
+	chartColors,
 	type Drawn,
 	pointCell,
 	type Series,
@@ -75,8 +77,9 @@ export type AnswerRows = {
 	 * A row per category, in the answer's order: named as the tile names it, keyed by its raw
 	 * cell, its value (a number, or a decimal's own digits as the answer gives them, a split's
 	 * parts added up exactly) with the answer's own text for it, Other where a limit folded it,
-	 * and its palette place (`slot`) from the dashboard's book. A parts chart and a treemap take
-	 * these as they are; a category wears in a parts chart the colour it wears as a stack's part.
+	 * and its palette place (`slot`) from the dashboard's book, within the palette: past its sixth
+	 * colour a category shares one, as on every other tile. A parts chart and a treemap take these
+	 * as they are; a category wears in a parts chart the colour it wears as a stack's part.
 	 */
 	rows: BarRow[];
 	/** How the values read, from their column (`measureOf`): whether they add up among it. */
@@ -145,14 +148,31 @@ function exactValue(
 	return sum === undefined ? row.value : chartValue(sum);
 }
 
-/** Each row's palette place, by the field its categories are values of. */
+/**
+ * Rows with their places in the palette: the dashboard's book places a field's values past the
+ * palette's last (a seventh status), which a parts chart and a treemap refuse, so each takes the
+ * colour the other tiles paint its place with (`chartColors`), apart from the others while the
+ * palette lasts. A row with no place (Other) keeps none, and is grey.
+ */
+function inPalette(rows: readonly BarRow[]): BarRow[] {
+	const colors = chartColors(rows, PALETTE);
+	return rows.map((row, at) => {
+		const { slot: _book, ...rest } = row;
+		const slot = colors[at];
+		return slot === undefined ? rest : { ...rest, slot };
+	});
+}
+
+/** Each row's palette place, by the field its categories are values of, within the palette. */
 function slotted(
 	rows: readonly BarRow[],
 	at: { xAt: (point: number) => ResultCell; column: ResultColumn | undefined; slots: SeriesSlots },
 ): BarRow[] {
 	const { column } = at;
 	if (column === undefined) return [...rows];
-	return rows.map((row, i) => ({ ...row, ...splitSlot(at.slots, [column], [at.xAt(i)]) }));
+	return inPalette(
+		rows.map((row, i) => ({ ...row, ...splitSlot(at.slots, [column], [at.xAt(i)]) })),
+	);
 }
 
 /**

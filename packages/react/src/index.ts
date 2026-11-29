@@ -82,11 +82,13 @@ export {
 	fitted,
 	headlineColumn,
 	NumberTile,
+	numberTarget,
 	TableTile,
 	type TileRenderer,
 	type TileRendererProps,
 } from "./renderers/index";
 export { type ListDisplay, ListTile } from "./renderers/list";
+export type { Target as NumberTarget } from "./renderers/number-target";
 export { beforeOf } from "./renderers/table-over";
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";

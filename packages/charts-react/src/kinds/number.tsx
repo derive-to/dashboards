@@ -1,14 +1,18 @@
-import { courseChart } from "@derive-to/dashboards-charts";
+import { courseChart, type Env, type Measure, progressChart } from "@derive-to/dashboards-charts";
 import { displayOf } from "@derive-to/dashboards-core";
 import {
+	answerIds,
 	NumberTile as DashboardsNumber,
 	headlineColumn,
+	type NumberTarget,
+	numberTarget,
 	type TileRendererProps,
 	toSeries,
 } from "@derive-to/dashboards-react";
 import { useMemo } from "react";
+import { chartValue } from "../answer-cells";
 import { Chart } from "../Chart";
-import { timeTableOf } from "../from-answer";
+import { measureOf, timeTableOf, withoutColumn } from "../from-answer";
 import { byKey, noValue, oneOf, type Plan } from "../plan-parts";
 import { chartWords, selectOf } from "../tiles";
 
@@ -17,6 +21,24 @@ import { chartWords, selectOf } from "../tiles";
 // drill stay the dashboards' (text a screen reader reads, a headline that sets itself smaller to
 // fit); the course is a chart like any other, its marks found by pointer and keyboard, a column
 // or a point opening its bucket's rows as a line tile's do.
+//
+// With a target (`display.target`) that the number fills toward, a ring stands in the course's
+// place: a stat says one thing well, so the trend gives way. The dashboards write the line
+// under the number ("72% of Goal 500"); the ring is drawn here, from the same reading of the
+// two figures (`numberTarget`). Where nothing fills (an average, a target of zero or less, no
+// value) there is no ring and the course stays.
+
+/**
+ * The answer without the column of the widget's target (`display.target`), unless that is the
+ * column shown large: the target is what the number is read against, no value to draw, so it
+ * is taken out before the series are read, as a level is (`toSeries` draws the calcs alone
+ * when there are any, and a target is most often a calc).
+ */
+function withoutTarget(props: TileRendererProps, shown: string): TileRendererProps["answer"] {
+	const { target } = displayOf("number", props.widget.display);
+	const goal = target === undefined ? undefined : answerIds(props.widget)(target);
+	return goal === undefined || goal === shown ? props.answer : withoutColumn(props.answer, goal);
+}
 
 /**
  * What the course draws: the column the number shows large, by bucket, as a table over time
@@ -26,10 +48,11 @@ import { chartWords, selectOf } from "../tiles";
 export function coursePlan(props: TileRendererProps): Plan | undefined {
 	const headline = headlineColumn(props);
 	if (headline === undefined) return undefined;
-	const drawn = toSeries(props.answer, props, props.slots);
+	const answer = withoutTarget(props, headline.column.id);
+	const drawn = toSeries(answer, props, props.slots);
 	const series = drawn.series.filter((s) => s.column.id === headline.column.id);
 	const timed = timeTableOf(drawn, {
-		answer: props.answer,
+		answer,
 		format: props,
 		series,
 		zone: props.answer.receipt.calendar.timezone,
@@ -71,9 +94,75 @@ function Course({ props, plan }: { props: TileRendererProps; plan: Plan }) {
 	);
 }
 
-/** A number, and beside it the course of the value it shows large, when it has one. */
+/**
+ * What a ring beside the number is drawn of: the number and its target, as the measure of the
+ * number's column reads them. It fills (the dashboards have read that it does), and which way
+ * is better reaches it, so past a limit its arc is the bad colour. None where nothing fills.
+ */
+export function ringOf(
+	props: TileRendererProps,
+): { target: NumberTarget; measure: Measure } | undefined {
+	const target = numberTarget(props);
+	if (target === undefined || !target.fills) return undefined;
+	const { column } = target.value;
+	const better = column.better === undefined ? {} : { better: BETTER[column.better] };
+	// A share fills as an amount does: the dashboards say it fills, so the ring is drawn.
+	return { target, measure: { ...measureOf(column, props), additive: true, ...better } };
+}
+
+/** Which way is better, as a chart's measure says it. */
+const BETTER = { higher: "up", lower: "down" } as const;
+
+/**
+ * The ring beside the number: a chart in the course's box, a square of its height. Its tooltip
+ * names the target by its own label.
+ */
+function Ring({
+	props,
+	ring,
+}: {
+	props: TileRendererProps;
+	ring: { target: NumberTarget; measure: Measure };
+}) {
+	const { messages, locale } = props;
+	const { target, measure } = ring;
+	const label = target.target.column.label;
+	const words = useMemo(() => {
+		const own = chartWords(messages);
+		return { ...own, progress: { over: own.progress?.over ?? "over", goal: label } };
+	}, [messages, label]);
+	// Drawn anew only when what it reads changes.
+	const draw = useMemo(() => {
+		const given = { value: chartValue(target.value.cell), goal: chartValue(target.target.cell) };
+		return (env: Env) => progressChart(given, { measure }, env);
+	}, [target, measure]);
+	return (
+		<Chart
+			draw={draw}
+			markKeys={false}
+			words={words}
+			noValue={messages.noValue}
+			{...(locale === undefined ? {} : { locale })}
+		/>
+	);
+}
+
+/**
+ * A number, and beside it the ring of its target when it fills toward one, else the course of
+ * the value it shows large, when it has one.
+ */
 export function NumberTile(props: TileRendererProps) {
 	const { answer, slots, locale, messages, widget } = props;
+	const ring = useMemo(
+		() =>
+			ringOf({
+				answer,
+				messages,
+				widget,
+				...(locale === undefined ? {} : { locale }),
+			}),
+		[answer, locale, messages, widget],
+	);
 	// The plan is made again only when the answer or how it reads changes, so its `draw` is stable.
 	const plan = useMemo(
 		() =>
@@ -86,6 +175,8 @@ export function NumberTile(props: TileRendererProps) {
 			}),
 		[answer, slots, locale, messages, widget],
 	);
+	if (ring !== undefined)
+		return <DashboardsNumber {...props} course={<Ring props={props} ring={ring} />} ring />;
 	if (plan === undefined || plan.empty) return <DashboardsNumber {...props} />;
 	return <DashboardsNumber {...props} course={<Course props={props} plan={plan} />} />;
 }

@@ -1,7 +1,8 @@
-import { partsChart, tableMeasure } from "@derive-to/dashboards-charts";
+import { PALETTE, partsChart, tableMeasure, treemapChart } from "@derive-to/dashboards-charts";
 import { ENGLISH } from "@derive-to/dashboards-react";
 import { describe, expect, it } from "vitest";
 import { type AnswerRows, answerRows } from "../src/index";
+import { answer as answerOf, STATUS, TASKS } from "./answer-parts";
 import {
 	byStatus,
 	byStatusAndPriority,
@@ -98,4 +99,34 @@ describe("an answer of several values read as rows of one", () => {
 			'value: Expected the id of a value of the answer: m1 (Tasks), m2 (Hours); not "m9".',
 		);
 	});
+});
+
+/** Tasks by `count` statuses, then an Other the answer's limit folded. */
+const statuses = (count: number) =>
+	answerOf(
+		[STATUS, TASKS],
+		[
+			...Array.from({ length: count }, (_v, i) => [`status ${String(i + 1)}`, count - i]),
+			[{ mark: "other" }, 3],
+		],
+	);
+
+describe("an answer of more categories than the palette has colours", () => {
+	it.each([7, 12])(
+		"gives %i categories palette places a parts chart and a treemap take",
+		(count) => {
+			const { rows, measure } = answerRows({ answer: statuses(count), ...format });
+			// The categories, then Other, last.
+			const places = rows.slice(0, count).map((row) => Number(row.slot));
+			expect(places.every((slot) => Number.isInteger(slot))).toBe(true);
+			expect(Math.min(...places)).toBeGreaterThanOrEqual(0);
+			expect(Math.max(...places)).toBeLessThan(PALETTE);
+			// Apart for as long as the palette lasts.
+			expect(new Set(places.slice(0, PALETTE)).size).toBe(PALETTE);
+			// Other wears no place: it is grey.
+			expect(rows.slice(count).map((row) => [row.other, row.slot])).toEqual([[true, undefined]]);
+			expect(() => partsChart(rows, { measure }, env)).not.toThrow();
+			expect(() => treemapChart(rows, { measure }, env)).not.toThrow();
+		},
+	);
 });
