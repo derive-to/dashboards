@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { flat } from "../laws/scene";
 import {
 	ChartInputError,
 	type GroupNode,
@@ -11,7 +12,6 @@ import {
 	scatterChart,
 	type Value,
 } from "../src/index";
-import { flat } from "../laws/scene";
 import { apart, env, of, sized, stopsOf, texts } from "./helpers";
 
 // One case for each rule of a scatter in small panels that a law over all data cannot say: which
@@ -33,7 +33,11 @@ const group = (name: string | undefined, length: number, slope: number): Scatter
 	}));
 
 const THREE = [...group("Starter", 12, 5), ...group("Team", 14, -3), ...group("Scale", 6, 2)];
-const WITH_LOOSE = [...group("Starter", 12, 5), ...group(undefined, 11, 1), ...group("Team", 14, -3)];
+const WITH_LOOSE = [
+	...group("Starter", 12, 5),
+	...group(undefined, 11, 1),
+	...group("Team", 14, -3),
+];
 const SIX = ["Starter", "Team", "Scale", "Growth", "Agency", "Public"].flatMap((name, i) =>
 	group(name, 10 + i, i - 2),
 );
@@ -59,6 +63,26 @@ const heads = (scene: Scene) =>
 	]);
 
 /** The numbers a panel writes beside its plot, and under it. */
+/** The group a point's dot belongs to, read off its key: its name less the number after it. */
+const groupOfDot = (d: { key?: string }) => (d.key ?? "").replace(/\d+$/u, "");
+
+/** A panel's plot, across by down, read off its first level and first upright hairline. */
+function plotSize(panel: GroupNode): string {
+	const lines = inside(panel, "grid", "line");
+	const level = lines.find((l) => l.y1 === l.y2);
+	const upright = lines.find((l) => l.x1 === l.x2);
+	return `${String((level?.x2 ?? 0) - (level?.x1 ?? 0))} by ${String((upright?.y2 ?? 0) - (upright?.y1 ?? 0))}`;
+}
+
+/** Whether a panel writes numbers beside its plot, and under it. */
+const writes = (panel: GroupNode) => {
+	const n = numbers(panel);
+	return [n.beside > 0, n.under > 0];
+};
+
+/** The height a scene asks for, to the pixel above. */
+const askedOf = (scene: Scene) => Math.ceil(scene.natural ?? 0);
+
 const numbers = (panel: GroupNode) => {
 	const ticks = inside(panel, "tick", "text");
 	return {
@@ -82,7 +106,7 @@ describe("a scatter in panels", () => {
 		const scene = scatterChart(THREE, plain, wide);
 		const held = panels(scene).map((panel) => [
 			panel.key,
-			new Set(inside(panel, "dot", "circle").map((d) => (d.key ?? "").replace(/\d+$/u, ""))),
+			new Set(inside(panel, "dot", "circle").map((d) => groupOfDot(d))),
 		]);
 		expect(held).toEqual([
 			["Starter", new Set(["Starter"])],
@@ -94,18 +118,14 @@ describe("a scatter in panels", () => {
 	it("writes y's numbers in the left column alone, and x's under the lowest panels alone", () => {
 		// Six panels in three columns: two rows.
 		const scene = scatterChart(SIX, { ...plain, title: "Six plans" }, sized(700, 420));
-		const written = panels(scene).map((panel) => numbers(panel));
-		expect(written.map((n) => n.beside > 0)).toEqual([true, false, false, true, false, false]);
-		expect(written.map((n) => n.under > 0)).toEqual([false, false, false, true, true, true]);
+		const written = panels(scene).map((panel) => writes(panel));
+		expect(written.map(([beside]) => beside)).toEqual([true, false, false, true, false, false]);
+		expect(written.map(([, under]) => under)).toEqual([false, false, false, true, true, true]);
 	});
 
 	it("draws every panel's plot one size", () => {
 		const scene = scatterChart(SIX, plain, sized(700, 420));
-		const sizes = panels(scene).map((panel) => {
-			const [level] = inside(panel, "grid", "line").filter((l) => l.y1 === l.y2);
-			const [upright] = inside(panel, "grid", "line").filter((l) => l.x1 === l.x2);
-			return `${String((level?.x2 ?? 0) - (level?.x1 ?? 0))} by ${String((upright?.y2 ?? 0) - (upright?.y1 ?? 0))}`;
-		});
+		const sizes = panels(scene).map((panel) => plotSize(panel));
 		expect(new Set(sizes).size).toBe(1);
 	});
 
@@ -160,15 +180,21 @@ describe("a scatter in panels", () => {
 	});
 
 	it("answers with its header and that height alone when asked only how tall it is", () => {
-		const scene = scatterChart(SIX, { ...plain, title: "Six plans" }, { ...sized(700, 420), sizing: true });
-		expect(scene.natural).toBe(scatterChart(SIX, { ...plain, title: "Six plans" }, sized(700, 420)).natural);
+		const scene = scatterChart(
+			SIX,
+			{ ...plain, title: "Six plans" },
+			{ ...sized(700, 420), sizing: true },
+		);
+		expect(scene.natural).toBe(
+			scatterChart(SIX, { ...plain, title: "Six plans" }, sized(700, 420)).natural,
+		);
 		expect(panels(scene)).toEqual([]);
 		expect(scene.summary).toBe("");
 	});
 
 	it("draws every panel at the height it asks for", () => {
 		const first = scatterChart(SIX, plain, sized(700, 200));
-		const scene = scatterChart(SIX, plain, sized(700, Math.ceil(first.natural ?? 0)));
+		const scene = scatterChart(SIX, plain, sized(700, askedOf(first)));
 		expect(panels(scene)).toHaveLength(6);
 		expect(scene.left).toBeUndefined();
 	});

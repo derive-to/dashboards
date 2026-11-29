@@ -66,8 +66,9 @@ describe("a picture as SVG", () => {
 
 	it("is cut to a circle about its middle when it is round, by a clip of its own", () => {
 		const svg = renderNodes([picture({ round: 11 })]);
-		const id = /<clipPath id="(?<id>[^"]+)"><circle cx="21" cy="31" r="11"\/><\/clipPath>/u.exec(svg)
-			?.groups?.id;
+		const id = /<clipPath id="(?<id>[^"]+)"><circle cx="21" cy="31" r="11"\/><\/clipPath>/u.exec(
+			svg,
+		)?.groups?.id;
 		expect(id).toBeDefined();
 		expect(svg).toContain(`clip-path="url(#${String(id)})"`);
 	});

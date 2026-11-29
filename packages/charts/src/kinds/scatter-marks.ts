@@ -14,8 +14,8 @@ import { INK, LINE, MARK, OTHER, SURFACE, TEXT } from "../theme";
 import { PICTURE } from "./scatter-data";
 import type { Fitted } from "./scatter-fit";
 import {
-	clearOf,
 	type CornerWord,
+	clearOf,
 	type Group,
 	NAME_ROOM,
 	type ScatterDot,
@@ -171,9 +171,9 @@ export function fitNodes(
 	fits: readonly Fitted[],
 	at: Pick<ScatterAt, "groups"> & { x: Place; y: Place },
 ): SceneNode[] {
-	return fits.flatMap((fit): SceneNode[] => {
-		if (fit.path === undefined) return [];
-		const d = fit.path
+	return fits.flatMap((one): SceneNode[] => {
+		if (one.path === undefined) return [];
+		const d = one.path
 			.map((p, i) => `${i === 0 ? "M" : "L"}${pathRound(at.x(p.x))},${pathRound(at.y(p.y))}`)
 			.join("");
 		return [
@@ -181,9 +181,9 @@ export function fitNodes(
 			{
 				kind: "path",
 				part: "line",
-				key: fitKey(fit),
+				key: fitKey(one),
 				d,
-				stroke: fitColor(fit, at),
+				stroke: fitColor(one, at),
 				strokeWidth: MARK.line,
 			},
 		];

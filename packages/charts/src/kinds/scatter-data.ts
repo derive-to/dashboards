@@ -277,7 +277,9 @@ export function cornerCounts(
 	const x = oneLevel(references?.x);
 	const y = oneLevel(references?.y);
 	const names = namedCorners(corners);
-	if (x === undefined || y === undefined || names.length === 0) return undefined;
+	// No point to count: "0 of 0 are in" a corner says nothing.
+	if (x === undefined || y === undefined || names.length === 0 || points.length === 0)
+		return undefined;
 	const where = points.map((p) => cornerOf(p, { x, y }));
 	return {
 		named: names.map(({ corner, name }) => ({
@@ -304,12 +306,14 @@ export const NO_GROUP = pairKey("", "none");
  */
 export function setsOf(points: readonly Placed[]): PointSet[] {
 	const places = points.map((_p, i) => i);
-	const byGroup = Map.groupBy(places, (i) => points[i]?.group);
-	const loose = byGroup.get(undefined) ?? [];
-	const named = [...byGroup].flatMap(([group, at]) =>
-		group === undefined ? [] : [{ key: group, group, at }],
-	);
-	return [...named, ...(loose.length === 0 ? [] : [{ key: NO_GROUP, group: undefined, at: loose }])];
+	const loose = places.filter((i) => points[i]?.group === undefined);
+	const grouped = places.filter((i) => points[i]?.group !== undefined);
+	const byGroup = Map.groupBy(grouped, (i) => points[i]?.group ?? "");
+	const named = [...byGroup].map(([group, at]) => ({ key: group, group, at }));
+	return [
+		...named,
+		...(loose.length === 0 ? [] : [{ key: NO_GROUP, group: undefined, at: loose }]),
+	];
 }
 
 /** The key of the set of every point, where none is told from another by its group. */

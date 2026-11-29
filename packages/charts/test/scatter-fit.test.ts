@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runsOf } from "../laws/scene-data";
 import {
 	ChartInputError,
 	ENGLISH,
@@ -10,7 +11,6 @@ import {
 	scatterChart,
 	type Value,
 } from "../src/index";
-import { runsOf } from "../laws/scene-data";
 import { env, first, of, sized } from "./helpers";
 
 // One case for each rule of a scatter's fit that a law over all data cannot say: when a line or
@@ -21,11 +21,14 @@ const seats = measure("Seats", { whole: true });
 const revenue = measure("Revenue", { currency: "USD" });
 const plain = { x: seats, y: revenue };
 
+/** How points on a line run: their slope, where x starts, their group and the prefix of their names. */
+type Run = { slope: number; from?: number; group?: string; name?: string };
+
+/** Points that rise two for each step across. */
+const RISING: Run = { slope: 2 };
+
 /** Points on a straight line, rising or falling, named with a prefix. */
-const onLine = (
-	length: number,
-	how: { slope: number; from?: number; group?: string; name?: string } = { slope: 2 },
-): ScatterPoint<Value>[] =>
+const onLine = (length: number, how: Run = RISING): ScatterPoint<Value>[] =>
 	Array.from({ length }, (_v, i) => ({
 		label: `${how.name ?? "P"}${String(i)}`,
 		x: (how.from ?? 0) + i,
@@ -63,6 +66,19 @@ const fits = (scene: Scene) => of(scene, "line", "path").filter((p) => p.stroke 
 /** The places a path runs through. */
 const through = (d: string) => runsOf(d).flatMap((run) => run.every);
 
+/** How far up the picture a path climbs from one of its places to another: up is a smaller y. */
+const riseOf = (places: readonly { y: number }[], [from, to]: readonly [number, number]) =>
+	(places[from]?.y ?? 0) - (places[to]?.y ?? 0);
+
+/** The words of a host that writes the line under the chart in its own language. */
+const GERMAN = {
+	...ENGLISH,
+	scatter: {
+		...ENGLISH.scatter,
+		line: (count: number, r?: string) => `Gerade durch ${String(count)} Punkte (r = ${r ?? ""})`,
+	},
+};
+
 const dotAt = (scene: Scene, key: string) =>
 	first(of(scene, "dot", "circle").filter((d) => d.key === key));
 
@@ -75,10 +91,10 @@ describe("a scatter's fit", () => {
 
 	it("draws one straight line in ink through points in no groups, from its first point to its last", () => {
 		const scene = scatterChart(onLine(12), { ...plain, fit: "line" }, env);
-		const [line, ...more] = fits(scene);
-		expect(more).toEqual([]);
-		expect(line?.stroke).toBe(INK);
-		const ends = through(line?.d ?? "");
+		expect(fits(scene)).toHaveLength(1);
+		const line = first(fits(scene));
+		expect(line.stroke).toBe(INK);
+		const ends = through(line.d);
 		const [from, to] = [dotAt(scene, "P0"), dotAt(scene, "P11")];
 		expect(ends).toHaveLength(2);
 		expect(ends[0]?.x).toBeCloseTo(from.cx, 0);
@@ -94,11 +110,7 @@ describe("a scatter's fit", () => {
 			WOBBLY.map((p) => ({ ...p, y: 11 - Number(p.y) })),
 			"Line fitted to 10 points (r = −0.94)",
 		],
-		[
-			"a level line, which has no r",
-			onLine(12, { slope: 0 }),
-			"Line fitted to 12 points",
-		],
+		["a level line, which has no r", onLine(12, { slope: 0 }), "Line fitted to 12 points"],
 	])("writes under the chart what it fitted: %s", (_name, points, said) => {
 		expect(scatterChart(points, { ...plain, fit: "line" }, env).footnote).toBe(said);
 	});
@@ -141,14 +153,14 @@ describe("a scatter's fit", () => {
 		const bent = Array.from({ length: 80 }, (_v, i) => ({
 			label: `B${String(i)}`,
 			x: i,
-			y: i < 40 ? i * 10 : 400,
+			y: Math.min(i * 10, 400),
 		}));
 		const scene = scatterChart(bent, { ...plain, fit: "smooth" }, env);
 		const places = through(first(fits(scene)).d);
-		const rise = (from: number, to: number) => (places[from]?.y ?? 0) - (places[to]?.y ?? 0);
 		const last = places.length - 1;
+		const tenth = Math.round(last / 10);
 		// Up the picture is a smaller y: the first tenth rises far more than the last.
-		expect(rise(0, Math.round(last / 10))).toBeGreaterThan(4 * rise(last - Math.round(last / 10), last));
+		expect(riseOf(places, [0, tenth])).toBeGreaterThan(4 * riseOf(places, [last - tenth, last]));
 	});
 
 	it("fits each group in its own colour across its own points, and draws no line through them all", () => {
@@ -197,7 +209,11 @@ describe("a scatter's fit", () => {
 	});
 
 	it("leaves a point with a missing value out of the fit", () => {
-		const points = [...onLine(10), { label: "Gone", x: 40, y: null }, { label: "Lost", x: null, y: 9 }];
+		const points = [
+			...onLine(10),
+			{ label: "Gone", x: 40, y: null },
+			{ label: "Lost", x: null, y: 9 },
+		];
 		const scene = scatterChart(points, { ...plain, fit: "line" }, env);
 		expect(scene.footnote).toBe("Line fitted to 10 points (r = 1.00)");
 		expect(scene.summary).toContain("No value: 2 points.");
@@ -219,15 +235,7 @@ describe("a scatter's fit", () => {
 	});
 
 	it("writes its words in the host's own", () => {
-		const words = {
-			...ENGLISH,
-			scatter: {
-				...ENGLISH.scatter,
-				line: (count: number, r?: string) =>
-					`Gerade durch ${String(count)} Punkte (r = ${r ?? ""})`,
-			},
-		};
-		const scene = scatterChart(WOBBLY, { ...plain, fit: "line" }, { ...env, words });
+		const scene = scatterChart(WOBBLY, { ...plain, fit: "line" }, { ...env, words: GERMAN });
 		expect(scene.footnote).toBe("Gerade durch 10 Punkte (r = 0.94)");
 	});
 
@@ -240,15 +248,40 @@ describe("a scatter's fit", () => {
 
 describe("a scatter's link sentence", () => {
 	it.each([
-		["eight points just under what eight carry", 8, 0.69, "No clear link between Seats and Revenue in these 8 points."],
+		[
+			"eight points just under what eight carry",
+			8,
+			0.69,
+			"No clear link between Seats and Revenue in these 8 points.",
+		],
 		["eight points just over it", 8, 0.72, "Revenue tends to rise with Seats."],
-		["twenty points just under what twenty carry", 20, 0.43, "No clear link between Seats and Revenue in these 20 points."],
+		[
+			"twenty points just under what twenty carry",
+			20,
+			0.43,
+			"No clear link between Seats and Revenue in these 20 points.",
+		],
 		["twenty points just over it", 20, 0.46, "Revenue tends to rise with Seats."],
-		["a hundred points just under what a hundred carry", 100, 0.19, "No clear link between Seats and Revenue in these 100 points."],
+		[
+			"a hundred points just under what a hundred carry",
+			100,
+			0.19,
+			"No clear link between Seats and Revenue in these 100 points.",
+		],
 		["a hundred points just over it", 100, 0.21, "Revenue tends to rise with Seats."],
 		["a fall", 20, -0.46, "Revenue tends to fall as Seats rises."],
-		["seven points, however strong", 7, 0.99, "No clear link between Seats and Revenue in these 7 points."],
-		["five points, which once sufficed", 5, 0.99, "No clear link between Seats and Revenue in these 5 points."],
+		[
+			"seven points, however strong",
+			7,
+			0.99,
+			"No clear link between Seats and Revenue in these 7 points.",
+		],
+		[
+			"five points, which once sufficed",
+			5,
+			0.99,
+			"No clear link between Seats and Revenue in these 5 points.",
+		],
 	])("says of %s: %s", (_name, count, r, said) => {
 		expect(scatterChart(correlated(count, r), plain, env).summary).toBe(
 			`Scatter of Revenue against Seats, ${String(count)} points. ${said}`,

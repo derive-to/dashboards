@@ -44,10 +44,24 @@ function sumsOf(points: readonly At[], weight: (i: number) => number) {
 
 const EVEN = () => 1;
 
-/** The correlation coefficient of the points' x and y; nothing when either does not vary. */
+/**
+ * Half of how far some values run, from least to most: what each is divided by before r is
+ * worked out. Half, so a run across the largest numbers is still a number.
+ */
+const runOf = (values: readonly number[]) => most(values) / 2 - least(values) / 2;
+
+/**
+ * The correlation coefficient of the points' x and y; nothing when either does not vary. Each
+ * axis is first divided by how far it runs, which leaves r as it is: values as small as 1e-160
+ * would otherwise square to nothing and read as a perfect line.
+ */
 export function correlation(points: readonly At[]): number | undefined {
 	if (points.length < 2) return undefined;
-	const { sxx, sxy, syy } = sumsOf(points, EVEN);
+	const across = runOf(points.map((p) => p.x));
+	const up = runOf(points.map((p) => p.y));
+	if (!(across > 0 && up > 0)) return undefined;
+	const scaled = points.map((p) => ({ x: p.x / across, y: p.y / up }));
+	const { sxx, sxy, syy } = sumsOf(scaled, EVEN);
 	const r = sxy / Math.sqrt(sxx * syy);
 	// Rounding can carry a perfect line a hair past one, which no correlation is.
 	return Number.isFinite(r) ? Math.max(-1, Math.min(1, r)) : undefined;
@@ -96,12 +110,16 @@ const PLACES = 60;
  */
 function nearestTo(sorted: readonly At[], from: number, count: number): [number, number] {
 	const x = sorted[from]?.x ?? 0;
+	// How far the point at a place is from x: endless past either end, so it is never taken.
+	const gap = (at: number) => {
+		const point = sorted[at];
+		return point === undefined ? Number.POSITIVE_INFINITY : Math.abs(point.x - x);
+	};
+	const wanted = Math.min(count, sorted.length);
 	let low = from;
 	let high = from + 1;
-	while (high - low < count) {
-		const left = low > 0 ? x - (sorted[low - 1]?.x ?? x) : Number.POSITIVE_INFINITY;
-		const right = high < sorted.length ? (sorted[high]?.x ?? x) - x : Number.POSITIVE_INFINITY;
-		if (left <= right) low -= 1;
+	while (high - low < wanted) {
+		if (gap(low - 1) <= gap(high)) low -= 1;
 		else high += 1;
 	}
 	return [low, high];

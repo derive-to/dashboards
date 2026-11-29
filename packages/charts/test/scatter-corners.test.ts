@@ -60,6 +60,27 @@ const faces = (length: number): ScatterPoint<Value>[] =>
 		image: `${FACE}${String(i)}.png`,
 	}));
 
+/** Which side of a point a text stands, across and down, and how it is anchored. */
+const sideOf = (t: { x: number; y: number; anchor?: string }, middle: { x: number; y: number }) => [
+	t.x < middle.x ? "left" : "right",
+	t.y < middle.y ? "top" : "bottom",
+	t.anchor,
+];
+
+/** Whether a node is one of the corners' words. */
+const isWord = (n: Scene["nodes"][number]) => n.kind === "text" && WORDS.includes(n.text);
+
+/** A test for a node of one kind and one key. */
+const kindKeyed = (kind: string, key: string) => (n: Scene["nodes"][number]) =>
+	n.kind === kind && n.key === key;
+
+/** Half of a mark's stroke: the share of it inside its edge. */
+const halfStroke = (mark: { strokeWidth?: number }) => (mark.strokeWidth ?? 0) / 2;
+
+/** Points with the one at a place given a picture from another address. */
+const pictured = (points: readonly ScatterPoint<Value>[], at: number, image: string) =>
+	points.map((p, i) => (i === at ? { ...p, image } : p));
+
 const images = (scene: Scene) => of(scene, "dot", "image");
 const dots = (scene: Scene) => of(scene, "dot", "circle");
 
@@ -68,12 +89,7 @@ describe("a scatter's corners", () => {
 		const scene = scatterChart(SIX, { ...plain, corners, references: both }, env);
 		const { plot } = scene;
 		const middle = { x: plot.x + plot.width / 2, y: plot.y + plot.height / 2 };
-		const at = Object.fromEntries(
-			cornerTexts(scene).map((t) => [
-				t.text,
-				[t.x < middle.x ? "left" : "right", t.y < middle.y ? "top" : "bottom", t.anchor],
-			]),
-		);
+		const at = Object.fromEntries(cornerTexts(scene).map((t) => [t.text, sideOf(t, middle)]));
 		expect(at).toEqual({
 			"Small and dear": ["left", "top", "start"],
 			"Large and dear": ["right", "top", "end"],
@@ -87,7 +103,7 @@ describe("a scatter's corners", () => {
 
 	it("draws the words behind the dots", () => {
 		const scene = scatterChart(SIX, { ...plain, corners, references: both }, env);
-		const word = placeOf(scene, (n) => n.kind === "text" && WORDS.includes(n.text));
+		const word = placeOf(scene, isWord);
 		const dot = placeOf(scene, (n) => n.part === "dot");
 		expect(word).toBeGreaterThan(-1);
 		expect(word).toBeLessThan(dot);
@@ -122,14 +138,16 @@ describe("a scatter's corners", () => {
 		const some = { topRight: "Large and dear", bottomLeft: "" };
 		const scene = scatterChart(SIX, { ...plain, corners: some, references: both }, env);
 		expect(cornerTexts(scene).map((t) => t.text)).toEqual(["Large and dear"]);
-		expect(scene.summary).toContain("Revenue in these 6 points. 2 of 6 are in Large and dear. On a");
+		expect(scene.summary).toContain(
+			"Revenue in these 6 points. 2 of 6 are in Large and dear. On a",
+		);
 	});
 
 	it("parts corners whose names hold a comma by semicolons", () => {
 		const some = { topLeft: "Small, dear", topRight: "Large, dear" };
-		expect(
-			scatterChart(SIX, { ...plain, corners: some, references: both }, env).summary,
-		).toContain("1 of 6 is in Small, dear; 2 in Large, dear.");
+		expect(scatterChart(SIX, { ...plain, corners: some, references: both }, env).summary).toContain(
+			"1 of 6 is in Small, dear; 2 in Large, dear.",
+		);
 	});
 
 	it("cuts a word to its own quarter, and leaves out one with no room there", () => {
@@ -187,12 +205,12 @@ describe("a scatter's pictures", () => {
 	it("draws the picture over a dot of the point's colour, a hairline of it left round the picture", () => {
 		const scene = scatterChart(faces(3), { ...plain, slot: 2 }, env);
 		const dot = first(dots(scene).filter((d) => d.key === "P1"));
-		const under = placeOf(scene, (n) => n.kind === "circle" && n.key === "P1");
-		const over = placeOf(scene, (n) => n.kind === "image" && n.key === "P1");
+		const under = placeOf(scene, kindKeyed("circle", "P1"));
+		const over = placeOf(scene, kindKeyed("image", "P1"));
 		expect(under).toBeLessThan(over);
 		expect(dot.fill).toBe("--dd-series-3");
 		// The dot's colour ends half its surface ring inside its radius: a pixel past the picture.
-		expect(dot.r - (dot.strokeWidth ?? 0) / 2 - 11).toBe(1);
+		expect(dot.r - halfStroke(dot) - 11).toBe(1);
 	});
 
 	it.each([
@@ -216,18 +234,16 @@ describe("a scatter's pictures", () => {
 		expect(scene.summary).toContain("sized by Tickets");
 	});
 
-	it.each([
-		["http://example.com/a.png"],
-		["javascript:alert(1)"],
-		["/logos/a.png"],
-		[""],
-	])("leaves the plain dot standing for a picture from %j", (image) => {
-		const points = faces(3).map((p, i) => (i === 1 ? { ...p, image } : p));
-		const scene = scatterChart(points, plain, env);
-		expect(images(scene).map((i) => i.key)).toEqual(["P0", "P2"]);
-		const radii = Object.fromEntries(dots(scene).map((d) => [d.key, d.r]));
-		expect(radii.P1).toBeLessThan(Number(radii.P0));
-	});
+	it.each([["http://example.com/a.png"], ["javascript:alert(1)"], ["/logos/a.png"], [""]])(
+		"leaves the plain dot standing for a picture from %j",
+		(image) => {
+			const points = pictured(faces(3), 1, image);
+			const scene = scatterChart(points, plain, env);
+			expect(images(scene).map((i) => i.key)).toEqual(["P0", "P2"]);
+			const radii = Object.fromEntries(dots(scene).map((d) => [d.key, d.r]));
+			expect(radii.P1).toBeLessThan(Number(radii.P0));
+		},
+	);
 
 	it("draws dots and no pictures in a plot too small for a picture", () => {
 		const scene = scatterChart(faces(3), plain, sized(140, 100));

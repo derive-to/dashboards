@@ -5,14 +5,7 @@ import { counted, FEW, firstFew, hollowSaid, noValue, shownOf, summary } from ".
 import { lazyStop } from "../scene/lazy";
 import type { HoverStop } from "../scene/types";
 import { type CornerCounts, isEvery, type Placed, type PointSet } from "./scatter-data";
-import {
-	carried,
-	correlation,
-	type Fitted,
-	LEAST,
-	rText,
-	type ScatterFit,
-} from "./scatter-fit";
+import { carried, correlation, type Fitted, LEAST, rText, type ScatterFit } from "./scatter-fit";
 import { clearOf, ringOf, type ScatterDot } from "./scatter-layout";
 import { colorOf, type ScatterAt } from "./scatter-marks";
 
@@ -85,7 +78,9 @@ function cornersSaid(counts: CornerCounts | undefined): (string | undefined)[] {
 	const clauses = counts.named.map(({ name, count }, i) => {
 		const are = count === 1 ? "is" : "are";
 		const said = COUNT.text(count);
-		return i === 0 ? `${said} of ${COUNT.text(counts.all)} ${are} in ${name}` : `${said} in ${name}`;
+		return i === 0
+			? `${said} of ${COUNT.text(counts.all)} ${are} in ${name}`
+			: `${said} in ${name}`;
 	});
 	return [
 		firstFew(clauses, (clause) => clause, { most: clauses.length }),

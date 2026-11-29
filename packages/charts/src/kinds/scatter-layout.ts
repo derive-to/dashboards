@@ -342,7 +342,11 @@ function axesOf(
 	const refs = rule.references ?? {};
 	const tall = plotRoom(env, { header: rule, top }).height;
 	// The y axis reaches where the fits run: a line's end may stand past every dot.
-	const yAxis = axisOf(reach([...placed.map((p) => p.y), ...at.fitted], refs.y), rule.y, tickCount(tall));
+	const yAxis = axisOf(
+		reach([...placed.map((p) => p.y), ...at.fitted], refs.y),
+		rule.y,
+		tickCount(tall),
+	);
 	const gutter = gutterOf(yAxis, rule.y, env.measure);
 	// The x axis's ticks are counted over the plot's width, its numbers' room at the ends aside.
 	const wide = plotRoom(env, { header: rule, top, left: gutter }).width;

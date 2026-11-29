@@ -24,8 +24,8 @@ import {
 	type CornerWord,
 	cornerWords,
 	dotsOf,
-	inside,
 	insetOf,
+	inside,
 	type Look,
 	lookOf,
 	NAME_ROOM,
@@ -101,9 +101,14 @@ const headRoom = (lines: 1 | 2) => lines * LINE.name + HEAD_GAP;
 const nameOf = (set: PointSet, words: AllWords) => set.group ?? words.scatter.ungrouped;
 
 /** What stands beside a panel's name, in one of its forms. */
-function asideOf(fit: Fitted | undefined, count: number, at: { aside: Aside; words: AllWords }) {
-	if (at.aside === "none") return undefined;
-	return at.words.scatter.panel(count, at.aside === "all" ? rText(fit?.r) : undefined);
+function asideOf(
+	fit: Fitted | undefined,
+	count: number,
+	at: { aside: Aside; words: AllWords },
+): string | undefined {
+	const { panel } = at.words.scatter;
+	if (at.aside === "all") return panel(count, rText(fit?.r));
+	return at.aside === "count" ? panel(count) : undefined;
 }
 
 /**
@@ -112,7 +117,11 @@ function asideOf(fit: Fitted | undefined, count: number, at: { aside: Aside; wor
  * alone, else nothing. A name and what is beside it share a line where every panel's do, else
  * every head takes two, so the plots stay in line.
  */
-function headsOf(sets: readonly PointSet[], fits: readonly Fitted[], at: { width: number; env: Env }): Heads {
+function headsOf(
+	sets: readonly PointSet[],
+	fits: readonly Fitted[],
+	at: { width: number; env: Env },
+): Heads {
 	const { env, width } = at;
 	const words = wordsOf(env);
 	const wide = (aside: Aside) =>
@@ -254,7 +263,12 @@ function placedIn(
 			name: nameOf(set, words),
 			aside: asideOf(fit, set.at.length, { aside: heads.aside, words }),
 			cell,
-			head: { x: left, y: cell.y, width: cell.x + cell.width - left, height: heads.lines * LINE.name },
+			head: {
+				x: left,
+				y: cell.y,
+				width: cell.x + cell.width - left,
+				height: heads.lines * LINE.name,
+			},
 			plot,
 			x,
 			y,
