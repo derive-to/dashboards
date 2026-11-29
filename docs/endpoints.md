@@ -64,7 +64,10 @@ An apply can also name the draft’s `generation` as `expectedGeneration`. A dra
 this value when it reopens, even if its revision starts again at zero. An apply with the wrong
 generation returns `DRAFT_CONFLICT` before acknowledging any commands. A retry within the same
 generation can acknowledge its original commands after the revision has advanced. Clients using
-this guard can discover the field in the apply body schema at `/meta/schemas`.
+this guard can discover the field in the apply body schema at `/meta/schemas` or use the
+optional `guardedApply: true` capability in draft responses. The visual editor sends the
+captured generation when the draft response advertises support. Older servers keep their
+revision-only behavior.
 
 Give a publish a `requestId` that names the draft at its revision (the React client uses
 `author:generation:revision`), so a retried publish returns the version it made.

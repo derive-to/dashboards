@@ -131,7 +131,12 @@ function useSteps(
 		const base = draft.current();
 		if (base === undefined) return;
 		const commands = bodies.map((body) => ({ ...body, commandId: crypto.randomUUID() }));
-		const request = { dashboardId, expectedRevision: base.revision, commands };
+		const request = {
+			dashboardId,
+			expectedRevision: base.revision,
+			...(base.guardedApply === true ? { expectedGeneration: base.generation } : {}),
+			commands,
+		};
 		await work.retain(async () => {
 			const applied = await client.applyDraft(request);
 			draft.set(applied.draft);

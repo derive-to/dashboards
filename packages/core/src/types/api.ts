@@ -68,7 +68,10 @@ export type DashboardResponse = {
 };
 
 /** The viewer's open draft of a dashboard. */
-export type DraftResponse = Draft;
+export type DraftResponse = Draft & {
+	/** This server accepts an expected generation with Apply. */
+	guardedApply?: true;
+};
 
 /** A publish: the new version, and the newer version it was replayed on, if any. */
 export type PublishResponse = Published;

@@ -1,7 +1,7 @@
 import { createDashEndpoint } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
 import { checkWidgets } from "../checks";
-import { servedAs } from "../dashboard-id";
+import { servedDraft } from "../dashboard-id";
 import { editorOf, rowId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { dashboardResource } from "../owner";
@@ -23,7 +23,7 @@ function stepEndpoints(rt: Runtime) {
 					id: await rowId(rt, request, user, body.dashboardId),
 					expectedRevision: body.expectedRevision,
 				});
-				return { ...back, draft: servedAs(back.draft, body.dashboardId) };
+				return { ...back, draft: servedDraft(back.draft, body.dashboardId) };
 			},
 		}),
 		previewDraft: createDashEndpoint("/dashboards/draft/preview", {
@@ -74,7 +74,7 @@ function rebaseEndpoint(rt: Runtime) {
 					drop: body.drop ?? [],
 					restore,
 				});
-				return servedAs(rebased, body.dashboardId);
+				return servedDraft(rebased, body.dashboardId);
 			},
 		}),
 	};

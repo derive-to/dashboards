@@ -1,7 +1,7 @@
 import { createDashEndpoint, type Doc, emptyDoc } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
 import { checkCommands, checkDocument, versionDoc } from "../checks";
-import { servedAs } from "../dashboard-id";
+import { servedAs, servedDraft } from "../dashboard-id";
 import { editorOf, rowId, storeFor, targetOf } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
@@ -44,7 +44,7 @@ function startEndpoints(rt: Runtime) {
 					...editorOf(user),
 					target: await targetOf(rt, request, user, body.dashboardId),
 				});
-				return servedAs(draft, body.dashboardId);
+				return servedDraft(draft, body.dashboardId);
 			},
 		}),
 		newDashboard: createDashEndpoint("/dashboards/new", {
@@ -54,13 +54,14 @@ function startEndpoints(rt: Runtime) {
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
 				const doc = await firstDoc(rt, request, user, body);
-				return storeFor(rt, request).startDraft({
+				const draft = await storeFor(rt, request).startDraft({
 					...editorOf(user),
 					target: {
 						create: doc,
 						...(body.requestId === undefined ? {} : { requestId: body.requestId }),
 					},
 				});
+				return servedDraft(draft);
 			},
 		}),
 	};
@@ -93,7 +94,7 @@ function applyEndpoint(rt: Runtime) {
 					: { expectedGeneration: body.expectedGeneration }),
 				commands: body.commands,
 			});
-			return { ...applied, draft: servedAs(applied.draft, body.dashboardId) };
+			return { ...applied, draft: servedDraft(applied.draft, body.dashboardId) };
 		},
 	});
 }
