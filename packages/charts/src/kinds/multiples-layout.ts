@@ -227,14 +227,16 @@ function frameOf(table: TimeTable, options: MultiplesOptions, at: FrameFor): Fra
 	}
 }
 
+/** Each series' columns as drawn with its buckets shared as `merge` says; nothing for lines. */
+const drawnAll = (table: TimeTable, merge: Merge | undefined): Frame["bars"] =>
+	merge === undefined
+		? undefined
+		: { merge, drawn: table.series.map((one) => drawnIn([one], merge, false)) };
+
 /** The frame for buckets drawn in some columns (`frameOf`), or for lines. */
 function framed(table: TimeTable, options: MultiplesOptions, at: FrameFor): Frame {
 	const shared = options.shared !== false;
-	const merge = at.bars?.merge;
-	const bars =
-		merge === undefined
-			? undefined
-			: { merge, drawn: table.series.map((one) => drawnIn([one], merge, false)) };
+	const bars = drawnAll(table, at.bars?.merge);
 	const axes = axesOf(table, { options, count: at.count, bars: bars?.drawn });
 	const { gutter, whole } = roomOf(table, axes, {
 		options,

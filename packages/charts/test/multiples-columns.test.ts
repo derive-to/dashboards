@@ -33,6 +33,9 @@ const barsOf = (scene: Scene, series: string) =>
 /** The plot a stop says it is in. */
 const plotIn = (stop: HoverStop) => first(stop.plot === undefined ? [] : [stop.plot]);
 
+/** What a pointer finds on a chart: it has one, or the test fails here. */
+const hoverOf = (scene: Scene) => first(scene.hover === undefined ? [] : [scene.hover]);
+
 /** The zero line of each panel, panel by panel. */
 const zeros = (scene: Scene) =>
 	of(scene, "series", "group").map((group) =>
@@ -147,7 +150,8 @@ describe("what small multiples of columns say", () => {
 	});
 
 	it("reach their scale to the columns as drawn, not to a day's own peak a column averages away", () => {
-		const spiky = Array.from({ length: 400 }, (_v, i) => (i % 2 === 0 ? 1000 : 0));
+		// A thousand on every other day: 1000 * (1 - i % 2) is 1000, 0, 1000, 0...
+		const spiky = Array.from({ length: 400 }, (_v, i) => 1000 * (1 - (i % 2)));
 		const merged = multiplesChart(
 			table([spiky, spiky], { grain: "day" }),
 			columns,
@@ -162,7 +166,7 @@ describe("what small multiples of columns say", () => {
 
 describe("a pointer on small multiples of columns", () => {
 	const scene = multiplesChart(table(TWO), columns, wide);
-	const hover = first(scene.hover === undefined ? [] : [scene.hover]);
+	const hover = hoverOf(scene);
 
 	it("finds, in a column, that panel's value at that bucket", () => {
 		const found = of(scene, "bar", "rect").map((bar) => {

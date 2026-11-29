@@ -9,6 +9,7 @@ import {
 	type Scene,
 	type TimeTable,
 } from "../src/index";
+import { RAMP as HEAT_RAMP } from "../src/kinds/grid-layout";
 import { ROOMY, settled, settledTable } from "./arbitraries";
 import { readsOf } from "./drawn";
 import { columnsOffData } from "./drawn-columns";
@@ -32,7 +33,11 @@ const LEAST_STRENGTH = 0.3;
 const DEEPEST = 0.9;
 const EASE = 0.6;
 const PARTIAL = 0.55;
-const RAMP = { width: 96, steps: 5 };
+/**
+ * The key's ramp is the heatmap's: read off the heatmap's own, so a change to one that the other
+ * does not follow fails here.
+ */
+const RAMP = { width: HEAT_RAMP.width, steps: HEAT_RAMP.steps };
 const TICK = { size: 11, weight: 500 };
 /** The room between the ramp and each of the two numbers beside it. */
 const BESIDE = 7;
