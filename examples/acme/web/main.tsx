@@ -2,7 +2,6 @@ import "./ui.css";
 import "derive-dashboards/react/theme.css";
 import "derive-dashboards/charts-react/chart.css";
 import "./app.css";
-import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
 import { encodeView, type ViewState } from "derive-dashboards/core";
 import { decodeView } from "derive-dashboards/core/schema";
 import {
@@ -11,10 +10,11 @@ import {
 	DashboardList,
 	DashboardsProvider,
 } from "derive-dashboards/react";
-import { StrictMode, useEffect, useState } from "react";
+import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { acmeDashboards } from "../src/app.ts";
 import { AcmeFilterBar } from "./acme-filter-bar";
+import { renderers } from "./renderers.ts";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
 
@@ -69,6 +69,9 @@ function Switcher({
 }
 
 const HOME = "default:overview";
+const Suggestions = lazy(async () => ({
+	default: (await import("./suggestions.tsx")).Suggestions,
+}));
 
 /**
  * The built-in filter bar by default; `?bar=shadcn` swaps in the copy `derive-dashboards add
@@ -90,10 +93,12 @@ function readAddress(): { open: string; view: ViewState; dropped: string[] } {
  * drill step is a new entry (`push`), so the browser's Back walks up the drill.
  */
 function writeAddress(open: string, view: ViewState, history: "push" | "replace" = "replace") {
-	const bar = new URLSearchParams(globalThis.location.search).get("bar");
+	const current = new URLSearchParams(globalThis.location.search);
+	const bar = current.get("bar");
 	const params = new URLSearchParams([
 		["d", open],
 		...(bar === null ? [] : [["bar", bar]]),
+		...(current.get("suggest") === "1" ? [["suggest", "1"]] : []),
 		...encodeView(view),
 	]);
 	if (history === "push") globalThis.history.pushState(null, "", `?${params.toString()}`);
@@ -107,7 +112,7 @@ function writeAddress(open: string, view: ViewState, history: "push" | "replace"
  * sees until published. The address keeps the dashboard, tab and filters, so a copied link
  * opens the same view for anyone who may see it.
  */
-function Workspace() {
+function Workspace({ viewer }: { viewer: string }) {
 	const [start] = useState(readAddress);
 	const [open, setOpen] = useState(start.open);
 	const [view, setView] = useState<ViewState>(start.view);
@@ -128,11 +133,26 @@ function Workspace() {
 	};
 	return (
 		<div className="acme-workspace">
-			<DashboardList
-				current={open}
-				onOpen={go}
-				linkFor={(id) => `${globalThis.location.origin}/?d=${encodeURIComponent(id)}`}
-			/>
+			<div className="acme-dashboards">
+				<DashboardList
+					current={open}
+					onOpen={go}
+					linkFor={(id) => `${globalThis.location.origin}/?d=${encodeURIComponent(id)}`}
+				/>
+				{new URLSearchParams(globalThis.location.search).get("suggest") === "1" ? (
+					<Suspense fallback={null}>
+						<Suggestions
+							key={open}
+							viewer={viewer}
+							dashboardId={open}
+							onSaved={(id) => {
+								writeAddress(id, { picks: {} });
+								globalThis.location.reload();
+							}}
+						/>
+					</Suspense>
+				) : null}
+			</div>
 			<Dashboard
 				key={open}
 				id={open}
@@ -183,13 +203,13 @@ function App() {
 				) : (
 					<DashboardsProvider
 						client={client}
-						renderers={CHARTS_RENDERERS}
+						renderers={renderers}
 						components={COMPONENTS}
 						locale="en-US"
 						viewerKey={person}
 						authorName={(author) => people.find((p) => p.viewerId === author.id)?.name}
 					>
-						<Workspace />
+						<Workspace viewer={people.find((p) => p.id === person)?.viewerId ?? person} />
 					</DashboardsProvider>
 				)}
 			</main>

@@ -61,6 +61,7 @@ const draft = z.looseObject({
 	dashboardId: z.string(),
 	authorId: z.string(),
 	generation: z.number(),
+	guardedDraftWrites: z.literal(true).exactOptional(),
 	revision: z.number(),
 	baseVersion: z.number(),
 	doc: documentSchema,
@@ -83,6 +84,7 @@ const versionEntry = z.looseObject({
 }) satisfies z.ZodType<VersionEntry>;
 
 const preview = z.looseObject({
+	generation: z.number().exactOptional(),
 	head: z.number(),
 	revision: z.number(),
 	base: z.number(),

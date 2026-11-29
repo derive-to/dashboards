@@ -80,6 +80,7 @@ export const dashOptionsSchema = strict({
 		.readonly()
 		.exactOptional(),
 	widgetKinds: z.array(z.string().min(1)).readonly().exactOptional(),
+	rendererKinds: z.array(z.string().min(1)).readonly().exactOptional(),
 	model: given<DashOptions["model"]>(isObject, "`model` is an object."),
 	connections: given<DashOptions["connections"]>(isObject, "`connections` is an object."),
 	viewer: fn<DashOptions["viewer"]>("`viewer`"),

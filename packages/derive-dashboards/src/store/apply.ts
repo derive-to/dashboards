@@ -92,6 +92,7 @@ export function applyDraft(
 		id: string;
 		author: Author;
 		expectedRevision: number;
+		expectedGeneration?: number;
 		commands: readonly Command[];
 	},
 	model?: Model,

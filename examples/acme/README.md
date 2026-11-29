@@ -8,6 +8,8 @@ people, projects, tasks and invoices (the same data every run), and serves the f
 pnpm build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
 ```
 
+Restart the server after a web rebuild so it reads the renderer kinds from that build.
+
 Open http://localhost:4317 (the page in React), or http://localhost:4317/vue/ for the same
 page written in Vue (`web/vue/App.vue`, on `derive-dashboards/vue`). The app's clock stands on the day the
 data was made (11 November 2026), so every run shows the same numbers. Four dashboards are built
@@ -28,3 +30,17 @@ prints one dashboard's tiles as three viewers, in the terminal, with no browser.
 The model is in `src/model.ts`, the dashboards in `src/dashboards/`, the host's
 own tables and fake rows in `src/seed.ts`. Nothing here is specific to dashboards except
 the model: the tables are what any app would have.
+
+### Optional dashboard suggestions
+
+Start the server with `ACME_SUGGESTIONS=1` and open the React example with `?suggest=1`.
+Sign in as Ada. For a new dashboard, **Suggest widgets** shows a proposal before it creates a
+draft. For an existing dashboard, **Open my draft** starts or resumes a private draft.
+Dismissing a proposal adds no widgets.
+The sample reads “priority” or “status” and returns a fixture suggestion. A host can pass
+its own suggestion function to `suggestionEndpoint`. It receives the viewer’s model metadata,
+registered chart kinds, and an abort signal.
+
+Accept the proposal to add the widgets to your own draft. The ordinary visual builder
+handles editing and publishing. The standard React and Vue examples support manual
+authoring without the optional suggestion panel or a model.

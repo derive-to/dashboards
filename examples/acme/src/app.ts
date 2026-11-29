@@ -38,7 +38,7 @@ export const PEOPLE: Record<string, { name: string; about: string; viewer: AcmeV
 };
 
 /** Who a request is: the pretend sign-in cookie, read with Hono's cookie parser. */
-function viewerOf(request: Request): AcmeViewer | null {
+export function viewerOf(request: Request): AcmeViewer | null {
 	const person = parse(request.headers.get("cookie") ?? "", "acme_person")["acme_person"];
 	return PEOPLE[person ?? ""]?.viewer ?? null;
 }
@@ -72,7 +72,7 @@ export function acmeStore(db: PGlite) {
 }
 
 /** The dashboards handler for Acme over one database. `now` is pinned in tests. */
-export function acmeDashboards(db: PGlite, now?: () => Date) {
+export function acmeDashboards(db: PGlite, now?: () => Date, rendererKinds?: readonly string[]) {
 	return deriveDashboards({
 		model: acmeModel,
 		viewer: viewerOf,
@@ -87,6 +87,7 @@ export function acmeDashboards(db: PGlite, now?: () => Date) {
 		database: acmeStore(db),
 		queryLog: true,
 		dashboards: DASHBOARDS,
+		...(rendererKinds === undefined ? {} : { rendererKinds }),
 		// Seals drill links and records cursors, so a link still opens after a restart and on
 		// another instance. A real app reads its own from the environment; this one is a sample's.
 		secret: process.env["ACME_SECRET"] ?? "acme-sample-secret-not-for-production",
