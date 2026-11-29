@@ -145,6 +145,10 @@ function waysOf(against: Against, says: Says): readonly [Way, ...Way[]] {
 		: [full, short];
 }
 
+/** A separate column can identify the side of the level only when its numbers carry a sign. */
+const signedDifferences = (against: Against, says: Says) =>
+	against.kind === "level" && (says.measure.share !== true || says.points !== undefined);
+
 /** What the rows' numbers are written in: the room, how a gap reads, and whether they take both sides. */
 type Room = {
 	env: Env;
@@ -272,8 +276,7 @@ export function layoutOf(
 		env,
 		says,
 		bothSides: against.kind === "level" || anyBelow(rows),
-		signedDifferences:
-			against.kind === "level" && (says.measure.share !== true || says.points !== undefined),
+		signedDifferences: signedDifferences(against, says),
 		ways: waysOf(against, says),
 	});
 	const slots = slotted(rows, keptRows(rows, frame.shown, matters));
