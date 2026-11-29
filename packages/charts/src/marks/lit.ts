@@ -13,11 +13,17 @@ import { dot, dotReach, ringAround } from "./dot";
 // point along a line), and a ring round the dot it is drawn as (a scatter's dot), so what is lit
 // is never the same picture as what was there. These are scene nodes like any other, so every
 // renderer lights a stop the same way and none types its own.
+//
+// A chart whose marks cross says so (`Hover.isolate`), and its stops are read one at a time:
+// none of the above picks one ribbon out of twenty that cross it, so the rest fades back under a
+// veil and the stop's own marks are drawn again over it (`aloneNodes`).
 
 /** How strong the soft box and the hairline are, and the radius of the dot on a value along a line. */
 const BAND = 0.06;
 const GUIDE = 0.6;
 const DOT = 4;
+/** How far the marks not held, or not read alone, fade back toward the surface: a value on them still reads. */
+const VEIL = 0.4;
 /** The surface left between a dot's own ring and the ring that lights it. */
 const HALO = 2;
 /** How wide the ring of ink that lights a mark of area is, and the surface beside it. */
@@ -110,8 +116,46 @@ const outlineRing = (points: readonly (readonly [number, number])[]): SceneNode[
 export const litReach = (r: number | undefined) =>
 	r === undefined ? dotReach(DOT) : dotReach(r) + HALO + MARK.hollow / 2;
 
-/** The marks to draw over a picture while one of its stops is lit. */
-export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop): SceneNode[] {
+/**
+ * A scene as what lights is worked out from: its plot, what a pointer finds, and its marks where
+ * the caller has them. A chart that isolates draws its marks again, so it is handed over whole.
+ */
+type Lit = Pick<Scene, "plot" | "hover"> & { nodes?: readonly SceneNode[] };
+
+/**
+ * Of some nodes, those keyed by one of some keys, each whole. A group not so keyed is kept as
+ * the ones of its own that are, so what it is cut to still cuts them and they are as strong.
+ */
+function keyed(nodes: readonly SceneNode[], keys: ReadonlySet<string>): SceneNode[] {
+	return nodes.flatMap((node) => {
+		if (node.key !== undefined && keys.has(node.key)) return [node];
+		if (node.kind !== "group") return [];
+		const children = keyed(node.children, keys);
+		return children.length === 0 ? [] : [{ ...node, children }];
+	});
+}
+
+/**
+ * What a stop of a chart that isolates (`Hover.isolate`) draws, under a pointer and held alike:
+ * a veil over its whole plot, and over the veil the scene's own marks keyed by the stop or by a
+ * key it names (`HoverStop.alone`), drawn again as they are. Marks cross in such a chart (a
+ * chord's ribbons, a slope chart's lines), so no box left clear holds one mark and not its
+ * neighbours: the veil has no hole. It is the plot and no more, so the names and ticks outside
+ * it keep their strength. A stop no mark is keyed by, and a scene handed over without its marks,
+ * get the veil alone.
+ */
+function aloneNodes(scene: Lit, stop: HoverStop): SceneNode[] {
+	const plot = stop.plot ?? scene.plot;
+	const veil: SceneNode = { kind: "rect", part: "guide", ...plot, fill: SURFACE, opacity: VEIL };
+	return [veil, ...keyed(scene.nodes ?? [], new Set([stop.key, ...(stop.alone ?? [])]))];
+}
+
+/**
+ * The marks to draw over a picture while one of its stops is lit. In a chart that isolates they
+ * are a veil and the stop's own marks again (`aloneNodes`), found among the scene's `nodes`.
+ */
+export function litNodes(scene: Lit, stop: HoverStop): SceneNode[] {
+	if (scene.hover?.isolate === true) return aloneNodes(scene, stop);
 	if (stop.mark !== undefined) return markRing(stop.mark);
 	if (stop.outline !== undefined) return outlineRing(stop.outline);
 	if (stop.band !== undefined)
@@ -143,9 +187,6 @@ export function litNodes(scene: Pick<Scene, "plot" | "hover">, stop: HoverStop):
 		}),
 	];
 }
-
-/** How far the marks not held fade back toward the surface: a value on them still reads. */
-const VEIL = 0.4;
 
 type Stretch = { from: number; to: number };
 
@@ -238,12 +279,14 @@ function hole(box: Box, within: { across: Stretch; down: Stretch }): string {
  *
  * A cell of a grid (a stop with its `cell`) is also drawn round: among a hundred cells that
  * differ by a shade, one a little stronger than its neighbours is not found.
+ *
+ * In a chart that isolates (`Hover.isolate`), a held stop is drawn as one under a pointer is,
+ * band or no band: the veil over the whole plot and the stop's own marks again over it
+ * (`aloneNodes`), whichever of its values are held. That is all of it, so a renderer draws this
+ * or `litNodes` for such a stop, never one over the other.
  */
-export function heldNodes(
-	scene: Pick<Scene, "plot"> & { nodes?: readonly SceneNode[] },
-	stop: HoverStop,
-	held?: readonly HoverItem[],
-): SceneNode[] {
+export function heldNodes(scene: Lit, stop: HoverStop, held?: readonly HoverItem[]): SceneNode[] {
+	if (scene.hover?.isolate === true) return aloneNodes(scene, stop);
 	const { band } = stop;
 	if (band === undefined) return [];
 	const plot = stop.plot ?? scene.plot;
