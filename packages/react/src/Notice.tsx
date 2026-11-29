@@ -26,7 +26,7 @@ export function PublishedNotice(props: {
 	const { messages } = useDashboards();
 	const { onDismiss } = props;
 	useEffect(() => {
-		if (props.busy || props.retrying) return;
+		if (props.busy === true || props.retrying === true) return;
 		const timer = setTimeout(onDismiss, SHOWN_MS);
 		return () => {
 			clearTimeout(timer);
@@ -51,7 +51,7 @@ export function PublishedNotice(props: {
 					disabled={props.busy}
 					onClick={props.onUndo}
 				>
-					{props.retrying ? messages.retrySave : messages.undo}
+					{props.retrying === true ? messages.retrySave : messages.undo}
 				</button>
 			) : null}
 			<button type="button" className="dd-button dd-quiet" onClick={props.onHistory}>

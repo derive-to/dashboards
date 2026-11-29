@@ -5,10 +5,10 @@ import useSWRInfinite from "swr/infinite";
 import { CancelRestore } from "./CancelRestore";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
-import { useWriteRetry } from "./write-retry";
 import { formatInstant } from "./format";
 import { Panel } from "./Panel";
 import { ReadFailed } from "./ReadFailed";
+import { useWriteRetry } from "./write-retry";
 
 /** One version in the timeline: when, by whom (for editors, when the host names people), what it restored. */
 function Entry(props: {
@@ -121,7 +121,7 @@ export function HistoryPanel(props: {
 
 /** Restoring and copying a version: one request at a time, its failure kept to show. */
 function useVersionActions(dashboardId: string) {
-	const { client, messages } = useDashboards();
+	const { client } = useDashboards();
 	const { mutate } = useSWRConfig();
 	const write = useWriteRetry();
 	return {
@@ -138,7 +138,9 @@ function useVersionActions(dashboardId: string) {
 			write.start(async () => {
 				const made = await client.newDashboard(body);
 				done(made.dashboardId);
-				void mutate(LIST_KEY).catch(() => undefined);
+				void mutate(LIST_KEY).catch(() => {
+					// Updating the list is best effort once the write has completed.
+				});
 			});
 		},
 	};
@@ -192,17 +194,16 @@ function VersionActions(
 			)}
 			{asking || onCopied === undefined
 				? null
-				: quiet(
-						messages.copyToNew,
-						() => void actions.copy(props.version, messages.copyOf(props.title), onCopied),
-					)}
+				: quiet(messages.copyToNew, () => {
+						actions.copy(props.version, messages.copyOf(props.title), onCopied);
+					})}
 			{props.canRestore ? (
 				<button
 					type="button"
 					className="dd-button dd-primary"
 					disabled={actions.busy}
 					onClick={() => {
-						if (asking) void actions.restore(props.version, props.onRestored);
+						if (asking) actions.restore(props.version, props.onRestored);
 						else props.setAsking(true);
 					}}
 				>

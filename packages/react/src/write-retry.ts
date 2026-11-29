@@ -28,7 +28,9 @@ export function useWriteRetry() {
 			setState({
 				busy: false,
 				error:
-					pending.current === undefined ? failureWords(failure, messages) : messages.unreachable,
+					pending.current !== undefined && !(failure instanceof DashboardsError)
+						? messages.unreachable
+						: failureWords(failure, messages),
 				...(pending.current === undefined ? {} : { retry: true }),
 			});
 		} finally {

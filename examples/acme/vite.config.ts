@@ -12,9 +12,11 @@ const input: Record<string, string> = {
 	main: page("./web/index.html"),
 	vue: page("./web/vue/index.html"),
 };
-const reactKinds = JSON.stringify(Object.keys(renderers).sort());
+const reactKinds = JSON.stringify(Object.keys(renderers).toSorted());
 // The Vue adapter adds the full kit. Both Acme pages share one schema endpoint.
-const vueKinds = JSON.stringify(Object.keys({ ...BUILTIN_RENDERERS, ...CHARTS_RENDERERS }).sort());
+const vueKinds = JSON.stringify(
+	Object.keys({ ...BUILTIN_RENDERERS, ...CHARTS_RENDERERS }).toSorted(),
+);
 
 // Two pages of one sample: the React app at / and the same app in Vue at /vue/.
 export default defineConfig({

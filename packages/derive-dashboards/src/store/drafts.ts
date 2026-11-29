@@ -11,8 +11,8 @@ import { HttpError } from "../http";
 import {
 	dashboardRow,
 	docDigest,
-	draftConflict,
 	draftAuthorId,
+	draftConflict,
 	draftOf,
 	draftRow,
 	headDoc,

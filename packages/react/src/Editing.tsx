@@ -197,7 +197,9 @@ export function BuildPage({
 			{...(edit.error === undefined ? {} : { error: edit.error })}
 			onCancel={cancel}
 			onSave={(widget) => {
-				void edit.apply(saveCommands(doc, tab, widget, id), () => onDone(id));
+				void edit.apply(saveCommands(doc, tab, widget, id), () => {
+					onDone(id);
+				});
 			}}
 		/>
 	);

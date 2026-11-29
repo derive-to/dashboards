@@ -3,17 +3,18 @@ import { commandSchema } from "derive-dashboards/core/schema";
 import { type acmeDashboards, viewerOf } from "./app.ts";
 
 import { type Addition, PROPOSAL_VIEWER } from "./suggestion-contract.ts";
+
 type Suggest = (input: {
 	prompt: string;
 	model: MetaResponse;
 	kinds: readonly string[];
 	signal: AbortSignal;
-}) => Promise<unknown>;
+}) => readonly unknown[] | Promise<unknown>;
 
 /** Deterministic sample suggestions for the Acme fixture. A host supplies its own provider. */
-export const sampleSuggestions: Suggest = async ({ prompt, model, kinds }) => {
+export const sampleSuggestions: Suggest = ({ prompt, model, kinds }) => {
 	const task = model.sources.find((source) => source.name === "task");
-	if (!task?.measures.some((measure) => measure.id === "task.count")) return [];
+	if (task?.measures.some((measure) => measure.id === "task.count") !== true) return [];
 	const field = /priority/u.test(prompt.toLowerCase()) ? "task.priority" : "task.status";
 	const group = task.dimensions.find((dimension) => dimension.id === field);
 	const kind = kinds.includes("bar") ? "bar" : "table";
@@ -60,6 +61,15 @@ function additions(output: unknown, kinds: readonly string[]): Addition[] {
 
 const error = (message: string, status: number) => Response.json({ message }, { status });
 
+function promptOf(body: unknown): string {
+	return typeof body === "object" &&
+		body !== null &&
+		"prompt" in body &&
+		typeof body.prompt === "string"
+		? body.prompt.trim()
+		: "";
+}
+
 /** Acme's opt-in example. Generation reads metadata for this session and writes no draft. */
 export function suggestionEndpoint(dash: ReturnType<typeof acmeDashboards>, suggest: Suggest) {
 	return async (request: Request) => {
@@ -68,14 +78,7 @@ export function suggestionEndpoint(dash: ReturnType<typeof acmeDashboards>, sugg
 		if (viewer.agent !== undefined) return error("Open suggestions from a person’s session.", 403);
 		if (viewer.id !== request.headers.get(PROPOSAL_VIEWER))
 			return error("The active account changed. Open a new suggestion.", 409);
-		const body: unknown = await request.json().catch(() => null);
-		const prompt =
-			typeof body === "object" &&
-			body !== null &&
-			"prompt" in body &&
-			typeof body.prompt === "string"
-				? body.prompt.trim()
-				: "";
+		const prompt = promptOf(await request.json().catch(() => null));
 		if (prompt.length === 0 || prompt.length > 500)
 			return error("Enter a dashboard request up to 500 characters.", 400);
 		try {

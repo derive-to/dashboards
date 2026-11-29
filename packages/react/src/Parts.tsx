@@ -1,11 +1,11 @@
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { DrillSide } from "./drill/board";
-import { useWriteRetry } from "./write-retry";
 import { lazyPart } from "./lazy";
 import { PublishedNotice } from "./Notice";
 import type { Board } from "./useBoard";
 import { linkTo } from "./view";
+import { useWriteRetry } from "./write-retry";
 
 // The parts an editor opens: a viewer who only reads never downloads them. The package exports
 // these, so a bundler keeps them out of the first load.

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { CONTRACT_VERSION } from "../src/index";
+import { CONTRACT_VERSION, emptyDoc } from "../src/index";
 import { answerSchemas, tileLineSchema } from "../src/schema/index";
 
 // Older readers accept extra keys at these loose object boundaries. Hash the shared shape
@@ -41,13 +41,19 @@ describe("the contract fingerprint", () => {
 		expect(schemas.safeParse(old).success).toBe(true);
 		expect(schemas.safeParse({ ...old, rendererKinds: ["bar"] }).success).toBe(true);
 		expect(schemas.safeParse({ ...old, rendererKinds: [5] }).success).toBe(false);
-		expect(
-			answerSchemas["/dashboards/draft/start"].shape.guardedDraftWrites.safeParse(undefined)
-				.success,
-		).toBe(true);
-		expect(
-			answerSchemas["/dashboards/draft/start"].shape.guardedDraftWrites.safeParse(true).success,
-		).toBe(true);
+		const start = answerSchemas["/dashboards/draft/start"];
+		const legacyDraft = {
+			dashboardId: "dashboard",
+			authorId: "editor",
+			generation: 1,
+			revision: 0,
+			baseVersion: 0,
+			doc: emptyDoc("Legacy draft"),
+			changes: [],
+			steps: 0,
+		};
+		expect(start.safeParse(legacyDraft).success).toBe(true);
+		expect(start.safeParse({ ...legacyDraft, guardedDraftWrites: true }).success).toBe(true);
 	});
 
 	it("is the hash of the compatible answer schemas", () => {

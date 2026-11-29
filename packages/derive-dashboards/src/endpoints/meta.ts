@@ -126,7 +126,7 @@ export function metaEndpoints(rt: Runtime) {
 	const renderers =
 		rendererKinds === undefined
 			? {}
-			: { rendererKinds: Object.freeze([...new Set(rendererKinds)].sort()) };
+			: { rendererKinds: Object.freeze([...new Set(rendererKinds)].toSorted()) };
 	return {
 		meta: createDashEndpoint("/meta", {
 			method: "GET",

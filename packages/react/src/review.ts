@@ -95,7 +95,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 			if (draft === undefined) return;
 			const rebased = await client.rebaseDraft({
 				dashboardId,
-				expectedRevision: shown.revision,
+				expectedRevision: shown.generation === undefined ? draft.revision : shown.revision,
 				...(shown.generation === undefined ? {} : { expectedGeneration: shown.generation }),
 				head: shown.head,
 				...decision,

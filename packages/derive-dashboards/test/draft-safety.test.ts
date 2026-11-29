@@ -42,7 +42,7 @@ describe("editing safely when others edit too", () => {
 			expectedRevision: 0,
 			commands: [add("nx", "nx")],
 		});
-		const published = await Promise.all([
+		const results = await Promise.all([
 			ask("/dashboards/draft/publish", "admin", {
 				dashboardId: id,
 				expectedRevision: 1,
@@ -57,7 +57,7 @@ describe("editing safely when others edit too", () => {
 			}),
 		]);
 		// One publishes version 2; the other reviewed version 1, so it is told to review again.
-		const outcomes = published.map((p) => [p.status, p.body.version, p.body.error?.code]);
+		const outcomes = results.map((p) => [p.status, p.body.version, p.body.error?.code]);
 		expect(outcomes.toSorted((a, b) => Number(a[0]) - Number(b[0]))).toEqual([
 			[200, 2, undefined],
 			[409, undefined, "HEAD_MOVED"],

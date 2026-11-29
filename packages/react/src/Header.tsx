@@ -34,7 +34,9 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 		const submitted = typed;
 		void edit.apply([{ type: "meta.set", title }], () => {
 			setTyped((now) => (now === submitted ? undefined : now));
-			void mutate(LIST_KEY).catch(() => undefined);
+			void mutate(LIST_KEY).catch(() => {
+				// Updating the list is best effort once the write has completed.
+			});
 		});
 	};
 	return (

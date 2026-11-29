@@ -17,14 +17,15 @@ import { sampleSuggestions, suggestionEndpoint } from "./suggestions.ts";
 
 function readRendererKinds() {
 	const file = new URL("../dist/client/renderer-kinds.json", import.meta.url);
-	if (!existsSync(file)) return undefined;
+	if (!existsSync(file)) return;
+	let kinds: readonly string[] | undefined;
 	try {
-		const kinds: unknown = JSON.parse(readFileSync(file, "utf8"));
-		return dashOptionsSchema.shape.rendererKinds.parse(kinds);
+		const input: unknown = JSON.parse(readFileSync(file, "utf8"));
+		kinds = dashOptionsSchema.shape.rendererKinds.parse(input);
 	} catch {
 		console.warn("Acme could not read renderer-kinds.json. Chart support is unknown.");
-		return undefined;
 	}
+	return kinds;
 }
 
 const db = await openDatabase();

@@ -1,6 +1,6 @@
 import "./suggestions.css";
 import type { DraftResponse, MetaResponse } from "derive-dashboards/core";
-import { parseCommands } from "derive-dashboards/core/schema";
+import { answerSchemas, parseCommands } from "derive-dashboards/core/schema";
 import { createDashboardsClient } from "derive-dashboards/react";
 import { useEffect, useRef, useState } from "react";
 import { type Addition, PROPOSAL_VIEWER } from "../src/suggestion-contract.ts";
@@ -18,6 +18,16 @@ function message(failure: unknown) {
 	return failure instanceof Error && !(failure instanceof TypeError)
 		? failure.message
 		: "The server didn’t confirm the request. Try again.";
+}
+
+function ProposalField({ label, value }: { label: string; value: string | undefined }) {
+	if (value === undefined || value === "") return null;
+	return (
+		<div>
+			<dt>{label}</dt>
+			<dd>{value}</dd>
+		</div>
+	);
 }
 
 function ProposalCards({ proposal }: { proposal: Proposal }) {
@@ -44,24 +54,12 @@ function ProposalCards({ proposal }: { proposal: Proposal }) {
 								{source?.label ?? query?.source} · {widget.kind}
 							</p>
 							<dl>
-								{measures ? (
-									<div>
-										<dt>Measure</dt>
-										<dd>{measures}</dd>
-									</div>
-								) : null}
-								{groups ? (
-									<div>
-										<dt>Group by</dt>
-										<dd>{groups}</dd>
-									</div>
-								) : null}
-								{query?.filters === undefined ? null : (
-									<div>
-										<dt>Filters</dt>
-										<dd>Included</dd>
-									</div>
-								)}
+								<ProposalField label="Measure" value={measures} />
+								<ProposalField label="Group by" value={groups} />
+								<ProposalField
+									label="Filters"
+									value={query?.filters === undefined ? undefined : "Included"}
+								/>
 							</dl>
 						</div>
 					</li>
@@ -78,22 +76,29 @@ async function generate(prompt: string, viewer: string, signal: AbortSignal): Pr
 		body: JSON.stringify({ prompt }),
 		signal,
 	});
-	// This is Acme's same-origin response. The server checks the proposal with the command schema.
-	const body = (await response.json()) as {
-		commands?: unknown;
-		model?: MetaResponse;
-		message?: string;
-	};
-	if (!response.ok) throw new Error(body.message ?? "The sample suggestions are unavailable.");
-	const checked = parseCommands(body.commands);
-	if (!checked.ok || body.model === undefined)
+	const body: unknown = await response.json();
+	if (!response.ok) {
+		const reason =
+			typeof body === "object" && body !== null && "message" in body ? body.message : null;
+		throw new Error(
+			typeof reason === "string" ? reason : "The sample suggestions are unavailable.",
+		);
+	}
+	return parseProposal(body);
+}
+
+function parseProposal(body: unknown): Proposal {
+	if (typeof body !== "object" || body === null || !("commands" in body) || !("model" in body))
 		throw new Error("The suggestion could not be opened.");
+	const checked = parseCommands(body.commands);
+	const model = answerSchemas["/meta"].safeParse(body.model);
+	if (!checked.ok || !model.success) throw new Error("The suggestion could not be opened.");
 	const additions = checked.commands.filter(
 		(command): command is Addition => command.type === "widget.add",
 	);
 	if (additions.length !== checked.commands.length)
 		throw new Error("The suggestion could not be opened.");
-	return { additions, model: body.model };
+	return { additions, model: model.data };
 }
 
 function supportsGeneration(
@@ -103,17 +108,7 @@ function supportsGeneration(
 	return typeof fields === "object" && fields !== null && "expectedGeneration" in fields;
 }
 
-function SuggestDialog({
-	viewer,
-	dashboardId,
-	onSaved,
-	onClose,
-}: {
-	viewer: string;
-	dashboardId: string;
-	onSaved: (id: string) => void;
-	onClose: () => void;
-}) {
+function useSuggestionFlow(viewer: string, dashboardId: string, onSaved: (id: string) => void) {
 	const [client] = useState(() =>
 		createDashboardsClient({ headers: () => ({ [PROPOSAL_VIEWER]: viewer }) }),
 	);
@@ -185,6 +180,215 @@ function SuggestDialog({
 		setError(undefined);
 		setCanRetry(false);
 	};
+	return {
+		dialog,
+		target,
+		setTarget,
+		prompt,
+		setPrompt,
+		title,
+		setTitle,
+		proposal,
+		pending,
+		busy,
+		error,
+		setError,
+		canRetry,
+		resultHeading,
+		promptField,
+		openDraft,
+		propose,
+		save,
+		reset,
+	};
+}
+
+type Flow = ReturnType<typeof useSuggestionFlow>;
+
+function Destination({ flow }: { flow: Flow }) {
+	if (flow.target !== undefined) {
+		return (
+			<p className="acme-suggest-destination">
+				For <strong>{flow.target.draft?.doc.meta.title ?? "a new dashboard"}</strong>
+			</p>
+		);
+	}
+	return (
+		<div className="acme-suggest-targets">
+			<button
+				type="button"
+				className="dd-button"
+				disabled={flow.busy !== undefined}
+				onClick={() => {
+					flow.setTarget({});
+					flow.setError(undefined);
+				}}
+			>
+				<b>Start a new dashboard</b>
+				<span>Review a suggestion before creating a draft.</span>
+			</button>
+			<button
+				type="button"
+				className="dd-button"
+				disabled={flow.busy !== undefined}
+				onClick={() => void flow.openDraft()}
+			>
+				<b>Open my draft</b>
+				<span>Start or resume a private draft for this dashboard.</span>
+			</button>
+		</div>
+	);
+}
+
+function SuggestionPrompt({ flow }: { flow: Flow }) {
+	if (flow.target === undefined) return null;
+	const busy = flow.busy !== undefined;
+	return (
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				void flow.propose();
+			}}
+		>
+			<label htmlFor="suggest-prompt">What would you like to see?</label>
+			<textarea
+				id="suggest-prompt"
+				ref={flow.promptField}
+				value={flow.prompt}
+				rows={3}
+				maxLength={500}
+				placeholder="Show tasks by priority"
+				disabled={busy}
+				onChange={(event) => {
+					flow.setPrompt(event.target.value);
+				}}
+			/>
+			<div className="acme-suggest-actions">
+				<button type="button" className="dd-button dd-quiet" disabled={busy} onClick={flow.reset}>
+					Change destination
+				</button>
+				<button
+					type="submit"
+					className="dd-button dd-primary"
+					disabled={busy || flow.prompt.trim() === ""}
+				>
+					Preview suggestion
+				</button>
+			</div>
+		</form>
+	);
+}
+
+function saveLabel(pending: SuggestionWrite | undefined, draft: DraftResponse | undefined) {
+	if (pending !== undefined) return "Retry save";
+	return draft === undefined ? "Create and add widgets" : "Add to my draft";
+}
+
+function ProposalActions({
+	flow,
+	proposal,
+	onSaved,
+}: {
+	flow: Flow;
+	proposal: Proposal;
+	onSaved: (id: string) => void;
+}) {
+	const { pending, busy, canRetry, title, reset, save } = flow;
+	const pendingId = pending?.draft?.dashboardId;
+	const draft = flow.target?.draft;
+	const terminal = pending !== undefined && !canRetry;
+	return (
+		<div className="acme-suggest-actions">
+			{pendingId !== undefined && busy === undefined ? (
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					onClick={() => {
+						onSaved(pendingId);
+					}}
+				>
+					Open my draft
+				</button>
+			) : null}
+			<button
+				type="button"
+				className="dd-button dd-quiet"
+				disabled={busy === "save"}
+				onClick={reset}
+			>
+				{terminal ? "Start a fresh suggestion" : "Dismiss suggestion"}
+			</button>
+			{terminal ? null : (
+				<button
+					type="button"
+					className="dd-button dd-primary"
+					disabled={busy !== undefined || title.trim() === ""}
+					onClick={() =>
+						void save(pending ?? suggestWrite(title.trim(), proposal.additions, draft))
+					}
+				>
+					{saveLabel(pending, draft)}
+				</button>
+			)}
+		</div>
+	);
+}
+
+function ProposalReview({
+	flow,
+	proposal,
+	onSaved,
+}: {
+	flow: Flow;
+	proposal: Proposal;
+	onSaved: (id: string) => void;
+}) {
+	return (
+		<>
+			<h3 tabIndex={-1} ref={flow.resultHeading}>
+				Suggested widgets <span>Unsaved</span>
+			</h3>
+			<ProposalCards proposal={proposal} />
+			{flow.target?.draft === undefined ? (
+				<label className="acme-suggest-title">
+					Dashboard name
+					<input
+						value={flow.title}
+						maxLength={120}
+						disabled={flow.pending !== undefined}
+						onChange={(event) => {
+							flow.setTitle(event.target.value);
+						}}
+					/>
+				</label>
+			) : null}
+			<p className="acme-suggest-note">
+				After you add these widgets, edit them in the visual builder and publish when you’re ready.
+			</p>
+			<ProposalActions flow={flow} proposal={proposal} onSaved={onSaved} />
+		</>
+	);
+}
+
+const progress = {
+	save: "Saving to your draft…",
+	open: "Opening your draft…",
+	generate: "Preparing a suggestion…",
+};
+
+function SuggestDialog({
+	viewer,
+	dashboardId,
+	onSaved,
+	onClose,
+}: {
+	viewer: string;
+	dashboardId: string;
+	onSaved: (id: string) => void;
+	onClose: () => void;
+}) {
+	const flow = useSuggestionFlow(viewer, dashboardId, onSaved);
+	const { busy, dialog, error, proposal } = flow;
 	return (
 		<dialog
 			ref={dialog}
@@ -211,144 +415,15 @@ function SuggestDialog({
 				</button>
 			</header>
 			<div className="acme-suggest-body">
-				{target === undefined ? (
-					<div className="acme-suggest-targets">
-						<button
-							type="button"
-							className="dd-button"
-							disabled={busy !== undefined}
-							onClick={() => {
-								setTarget({});
-								setError(undefined);
-							}}
-						>
-							<b>Start a new dashboard</b>
-							<span>Review a suggestion before creating a draft.</span>
-						</button>
-						<button
-							type="button"
-							className="dd-button"
-							disabled={busy !== undefined}
-							onClick={() => void openDraft()}
-						>
-							<b>Open my draft</b>
-							<span>Start or resume a private draft for this dashboard.</span>
-						</button>
-					</div>
+				<Destination flow={flow} />
+				{proposal === undefined ? (
+					<SuggestionPrompt flow={flow} />
 				) : (
-					<p className="acme-suggest-destination">
-						For <strong>{target.draft?.doc.meta.title ?? "a new dashboard"}</strong>
-					</p>
+					<ProposalReview flow={flow} proposal={proposal} onSaved={onSaved} />
 				)}
-				{target !== undefined && proposal === undefined ? (
-					<form
-						onSubmit={(event) => {
-							event.preventDefault();
-							void propose();
-						}}
-					>
-						<label htmlFor="suggest-prompt">What would you like to see?</label>
-						<textarea
-							id="suggest-prompt"
-							ref={promptField}
-							value={prompt}
-							rows={3}
-							maxLength={500}
-							placeholder="Show tasks by priority"
-							disabled={busy !== undefined}
-							onChange={(event) => setPrompt(event.target.value)}
-						/>
-						<div className="acme-suggest-actions">
-							<button
-								type="button"
-								className="dd-button dd-quiet"
-								disabled={busy !== undefined}
-								onClick={reset}
-							>
-								Change destination
-							</button>
-							<button
-								type="submit"
-								className="dd-button dd-primary"
-								disabled={busy !== undefined || prompt.trim() === ""}
-							>
-								Preview suggestion
-							</button>
-						</div>
-					</form>
-				) : null}
-				{proposal !== undefined ? (
-					<>
-						<h3 tabIndex={-1} ref={resultHeading}>
-							Suggested widgets <span>Unsaved</span>
-						</h3>
-						<ProposalCards proposal={proposal} />
-						{target?.draft === undefined ? (
-							<label className="acme-suggest-title">
-								Dashboard name
-								<input
-									value={title}
-									maxLength={120}
-									disabled={pending !== undefined}
-									onChange={(event) => setTitle(event.target.value)}
-								/>
-							</label>
-						) : null}
-						<p className="acme-suggest-note">
-							After you add these widgets, edit them in the visual builder and publish when you’re
-							ready.
-						</p>
-						<div className="acme-suggest-actions">
-							{pending?.draft !== undefined && busy === undefined ? (
-								<button
-									type="button"
-									className="dd-button dd-quiet"
-									onClick={() => {
-										const draft = pending.draft;
-										if (draft !== undefined) onSaved(draft.dashboardId);
-									}}
-								>
-									Open my draft
-								</button>
-							) : null}
-							<button
-								type="button"
-								className="dd-button dd-quiet"
-								disabled={busy === "save"}
-								onClick={reset}
-							>
-								{pending !== undefined && !canRetry
-									? "Start a fresh suggestion"
-									: "Dismiss suggestion"}
-							</button>
-							{pending === undefined || canRetry ? (
-								<button
-									type="button"
-									className="dd-button dd-primary"
-									disabled={busy !== undefined || title.trim() === ""}
-									onClick={() =>
-										void save(
-											pending ?? suggestWrite(title.trim(), proposal.additions, target?.draft),
-										)
-									}
-								>
-									{pending !== undefined
-										? "Retry save"
-										: target?.draft === undefined
-											? "Create and add widgets"
-											: "Add to my draft"}
-								</button>
-							) : null}
-						</div>
-					</>
-				) : null}
 				{busy === undefined ? null : (
 					<p className="acme-suggest-note" role="status">
-						{busy === "save"
-							? "Saving to your draft…"
-							: busy === "open"
-								? "Opening your draft…"
-								: "Preparing a suggestion…"}
+						{progress[busy]}
 					</p>
 				)}
 				{error === undefined ? null : (
@@ -376,17 +451,23 @@ export function Suggestions({
 	useEffect(() => {
 		let current = true;
 		const client = createDashboardsClient({ headers: () => ({ [PROPOSAL_VIEWER]: viewer }) });
-		void Promise.all([client.listDashboards(), client.schemas(), fetch("/api/acme/suggest")])
-			.then(([list, schemas, feature]) => {
-				if (current)
-					setAllowed(
-						feature.status === 204 &&
-							list.can.create &&
-							supportsGeneration(schemas) &&
-							schemas.rendererKinds !== undefined,
-					);
-			})
-			.catch(() => undefined);
+		const load = async () => {
+			const [list, schemas, feature] = await Promise.all([
+				client.listDashboards(),
+				client.schemas(),
+				fetch("/api/acme/suggest"),
+			]);
+			if (current)
+				setAllowed(
+					feature.status === 204 &&
+						list.can.create &&
+						supportsGeneration(schemas) &&
+						schemas.rendererKinds !== undefined,
+				);
+		};
+		void load().catch(() => {
+			// The optional panel stays hidden if this server cannot serve suggestions.
+		});
 		return () => {
 			current = false;
 		};
@@ -398,7 +479,9 @@ export function Suggestions({
 				ref={trigger}
 				type="button"
 				className="dd-button dd-quiet"
-				onClick={() => setOpen(true)}
+				onClick={() => {
+					setOpen(true);
+				}}
 			>
 				Suggest widgets
 			</button>

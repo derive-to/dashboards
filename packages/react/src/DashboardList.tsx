@@ -18,7 +18,9 @@ function useCreate(onOpen: (id: string) => void, refresh: () => Promise<void>) {
 		write.start(async () => {
 			const draft = await client.newDashboard(body);
 			onOpen(draft.dashboardId);
-			void refresh().catch(() => undefined);
+			void refresh().catch(() => {
+				// Updating the list is best effort once the write has completed.
+			});
 		});
 	};
 	return { ...write, create };
@@ -173,16 +175,13 @@ export function DashboardList({ current, onOpen, linkFor }: DashboardListProps) 
 	const { busy, error, retry, retryWrite, create } = useCreate(onOpen, async () => {
 		await list.mutate();
 	});
+	const [action, label] =
+		retry === true ? [retryWrite, messages.retryCreate] : [create, messages.newDashboard];
 	return (
 		<nav className="dd-list" aria-label={messages.dashboards}>
 			{list.data?.can.create === true ? (
-				<button
-					type="button"
-					className="dd-button dd-list-new"
-					disabled={busy}
-					onClick={retry === true ? retryWrite : create}
-				>
-					{retry === true ? messages.retryCreate : messages.newDashboard}
+				<button type="button" className="dd-button dd-list-new" disabled={busy} onClick={action}>
+					{label}
 				</button>
 			) : null}
 			{error === undefined ? null : (

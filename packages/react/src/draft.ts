@@ -53,7 +53,7 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 	const { client, messages } = useDashboards();
 	const [status, setStatus] = useState<DraftStatus>({ busy: false, saved: false });
 	const queue = useRef<Promise<unknown>>(Promise.resolve());
-	const pending = useLatest<(() => Promise<void>) | undefined>(undefined);
+	const pending = useLatest<(() => Promise<void>) | null>(null);
 	const perform = async (work: () => Promise<void>): Promise<Attempt> => {
 		setStatus({ busy: true, saved: false });
 		try {
@@ -80,28 +80,29 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 	};
 	const attempt = (work: () => Promise<void>): Promise<Attempt> =>
 		enqueue(() =>
-			pending.current() === undefined
+			pending.current() === null
 				? perform(work)
 				: Promise.resolve({ ok: false, failure: undefined }),
 		);
 	const retain = async (work: () => Promise<void>) => {
 		try {
 			await work();
-			pending.set(undefined);
+			pending.set(null);
 		} catch (failure) {
-			pending.set(uncertainWrite(failure) ? work : undefined);
+			pending.set(uncertainWrite(failure) ? work : null);
 			throw failure;
 		}
 	};
 	const retry = () =>
-		enqueue(async () => {
+		enqueue(() => {
 			const work = pending.current();
-			if (work === undefined) return { ok: false, failure: undefined };
-			return perform(() => retain(work));
+			return work === null
+				? Promise.resolve({ ok: false, failure: undefined })
+				: perform(() => retain(work));
 		});
 	/** Resolves to whether the request worked. */
 	const run = async (work: () => Promise<void>) => (await attempt(work)).ok;
-	return { status, attempt, run, retain, retry, retrying: pending.value !== undefined };
+	return { status, attempt, run, retain, retry, retrying: pending.value !== null };
 }
 
 /** How a draft closed: published (with the new version), or discarded (and whether the dashboard went with it). */
