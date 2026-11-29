@@ -54,7 +54,7 @@ import { ordinal, riseOwed } from "./slope-said";
 
 /**
  * A slope chart keeps every law of a chart for any rows: none, one, more than fit, either value
- * missing or not finite, two rows with one label and no key, rows that are Other, any measure
+ * missing or not finite, two rows with one label and distinct keys, rows that are Other, any measure
  * (one that says down is better too), any names for its two columns, rows in focus or none, and
  * changes in points or not. Besides, it lists each side in the order of its values as written
  * with Other last; writes each row's place among every row given, equal values sharing one;
@@ -228,7 +228,18 @@ const valuedKeys = (given: Given) =>
 	given.rows.filter((r) => settled(r.from) !== null || settled(r.to) !== null).map((r) => keyOf(r));
 
 describe("a slope chart", () => {
-	sceneLaws(twinned.map((given) => drawnOf(given)));
+	sceneLaws(slopes.map((given) => drawnOf(given)));
+
+	it("refuses ambiguous row keys before making pointer targets", () => {
+		fc.assert(
+			fc.property(
+				twinned.filter((g) => new Set(g.rows.map((r) => keyOf(r))).size < g.rows.length),
+				(given) => {
+					expect(() => drawnOf(given).draw()).toThrow(/key no other row has/u);
+				},
+			),
+		);
+	});
 
 	it("draws every row of a few on each side it has a value for, when it has the room", () => {
 		fc.assert(

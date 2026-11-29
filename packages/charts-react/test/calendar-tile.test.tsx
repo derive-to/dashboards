@@ -261,9 +261,42 @@ describe("a calendar tile", () => {
 			],
 			{ time: daysAxis(2) },
 		);
-		expect([drawnBy(none).empty, drawnBy(zeros).empty]).toEqual([true, true]);
-		const { container } = render(<CalendarTile {...calendarProps(none)} />);
-		expect(container.querySelector(".dd-tile-state")?.textContent).toBe(ENGLISH.noData);
+		expect([drawnBy(none).empty, drawnBy(zeros).empty]).toEqual([false, false]);
+		expect(stopOn(sceneOf(none), dayOf(0))?.items).toEqual([]);
+		expect(stopOn(sceneOf(zeros), dayOf(0))?.items[0]?.value).toBe("0");
+	});
+
+	it("keeps the local days of an empty query across a clock change", () => {
+		const empty = answer([DAY, TASKS], [], {
+			time: { grain: "day", buckets: [] },
+			receipt: {
+				...receipt,
+				calendar: { ...receipt.calendar, timezone: "America/New_York" },
+				range: { from: "2026-03-07T05:00:00Z", to: "2026-03-10T04:00:00Z" },
+			},
+		});
+		const scene = sceneOf(empty);
+		expect(scene?.hover?.stops.map((s) => s.key)).toEqual([
+			"2026-03-07",
+			"2026-03-08",
+			"2026-03-09",
+		]);
+		expect(scene?.summary).toContain("No value: 3 days");
+	});
+
+	it("shows the receipt's full date range when only interior days have rows", () => {
+		const given = daily(7, { skip: [0, 1, 3, 5, 6] });
+		const sparse = daysAxis(7).buckets.filter((b) => given.rows.some((r) => r[0] === b.label));
+		const scene = sceneOf({
+			...given,
+			time: { grain: "day", buckets: sparse },
+			receipt: {
+				...given.receipt,
+				range: { from: `${dayOf(0)}T00:00:00Z`, to: `${dayOf(7)}T00:00:00Z` },
+			},
+		});
+		expect(scene?.hover?.stops.map((s) => s.key)).toEqual(daysAxis(7).buckets.map((b) => b.label));
+		expect(scene?.summary).toContain("No value: 5 days");
 	});
 
 	it("fills whatever height it is given, on a dashboard that sizes tiles by what they hold too", () => {

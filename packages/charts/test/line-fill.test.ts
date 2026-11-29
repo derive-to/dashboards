@@ -21,6 +21,13 @@ import { env, first, of, stopsOf, table, texts } from "./helpers";
 // the two options are refused.
 
 /** Revenue where more is better: a gap in it is good or bad. */
+it("refuses a fill to a previous series whose values are all missing", () => {
+	const data = table([[1, 2, 3]]);
+	expect(() => lineChart(judged(data, [null, null, null]), { between: ["s0"] }, env)).toThrow(
+		/no period before/u,
+	);
+});
+
 const better = measure("Revenue", { currency: "USD", better: "up" });
 
 /** The table in a measure, its first series against a period before. */

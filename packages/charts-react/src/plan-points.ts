@@ -1,7 +1,6 @@
 import {
 	type Reference,
 	type ScatterCorners,
-	type ScatterFit,
 	type ScatterOptions,
 	type ScatterPoint,
 	scatterChart,
@@ -42,9 +41,6 @@ type Asked = { across?: Around; up?: Around; image?: Pictures };
 
 /** What a scatter tile is planned from: the answer's data, and what the widget asks of its plot. */
 type PointsFrom = From & { asked: Asked };
-
-/** The fits the chart draws. */
-const FITS: readonly ScatterFit[] = ["line", "smooth"];
 
 /** The four corners in reading order, as `display.corners` names them. */
 const CORNERS = ["topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
@@ -163,24 +159,27 @@ function cornersOf(names: readonly string[] | undefined) {
 	return { ...(Object.keys(corners).length > 0 ? { corners } : {}), notes };
 }
 
-/** The fit a widget asks for, when the chart draws it; else what the tile says of it. */
-function fitOf(asked: string | undefined): { fit?: ScatterFit; notes: string[] } {
-	if (asked === undefined) return { notes: [] };
-	const fit = FITS.find((one) => one === asked);
-	return fit === undefined
-		? { notes: [`No fit is drawn: "${asked}" is no fit; a fit is "line" or "smooth".`] }
-		: { fit, notes: [] };
-}
-
 /** Whether the points are drawn in panels, and what the tile says when it was asked and cannot. */
-function panelsOf(asked: boolean | undefined, grouped: boolean) {
+function panelsOf(
+	asked: boolean | undefined,
+	grouped: boolean,
+	note = "The points are in one plot: panels need a second field to group them by.",
+) {
 	if (asked !== true) return { panels: false, notes: [] };
 	return grouped
 		? { panels: true, notes: [] }
 		: {
 				panels: false,
-				notes: ["The points are in one plot: panels need a second field to group them by."],
+				notes: [note],
 			};
+}
+
+/** Explain an invalid fit on an older document that predates option validation. */
+function invalidFitNotes(widget: TileRendererProps["widget"], fit: ScatterOptions["fit"]) {
+	const rawFit = widget.display?.fit;
+	return fit === undefined && typeof rawFit === "string"
+		? [`No fit is drawn: "${rawFit}" is no fit; a fit is "line" or "smooth".`]
+		: [];
 }
 
 /** The chart's options the widget asks for, with what the tile says of those it leaves out. */
@@ -192,8 +191,11 @@ function optionsOf(
 	const across = levelOn(at.asked.across, at.x);
 	const up = levelOn(at.asked.up, at.y);
 	const { notes: cornerNotes, ...corners } = cornersOf(display.corners);
-	const { notes: fitNotes, ...fit } = fitOf(display.fit);
-	const { notes: panelNotes, panels } = panelsOf(display.panels, at.grouped);
+	const { notes: panelNotes, panels } = panelsOf(
+		display.panels,
+		at.grouped,
+		props.messages.chartPanelsNeedGroup,
+	);
 	const image = at.asked.image;
 	const references = {
 		...(across.references.length > 0 ? { x: across.references } : {}),
@@ -203,13 +205,13 @@ function optionsOf(
 		options: {
 			...(Object.keys(references).length > 0 ? { references } : {}),
 			...corners,
-			...fit,
+			...(display.fit === undefined ? {} : { fit: display.fit }),
 			...(panels ? { panels } : {}),
 		} satisfies Partial<ScatterOptions>,
 		notes: [
 			...across.notes,
 			...up.notes,
-			...fitNotes,
+			...invalidFitNotes(props.widget, display.fit),
 			...cornerNotes,
 			...panelNotes,
 			...(image !== undefined && "why" in image ? [image.why] : []),

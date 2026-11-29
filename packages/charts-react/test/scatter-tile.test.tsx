@@ -409,6 +409,13 @@ describe("a scatter tile's display options", () => {
 		);
 	});
 
+	it("uses the host's words when panels need a grouping field", () => {
+		const props = scatterProps(accounts, { panels: true });
+		const note = "Ajoutez un champ de regroupement pour afficher plusieurs graphiques.";
+		const messages = { ...props.messages, chartPanelsNeedGroup: note };
+		expect(footnoteOf(planOf({ ...props, messages }, "scatter")?.draw(ENV))).toBe(note);
+	});
+
 	it("draws each point's picture from the field the widget names (display.image), never as a group", () => {
 		const { drew, scene } = drawnBy(withLevels, { image: "d3" });
 		expect(drew).toBe("scatter");

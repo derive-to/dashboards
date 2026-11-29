@@ -85,7 +85,7 @@ saves the same file from a button of your own.
 
 Your own rows, not the model: `timeBuckets(start, { grain, count, rows, at, series })` from
 `derive-dashboards/charts` makes the `TimeTable` a `lineChart` or `columnChart` draws (`docs/react.md`, Charts).
-Five more kinds there have no tile yet: `partsChart` and `treemapChart` (the parts of one whole),
+`PartsTile` draws `partsChart` for the parts of one whole. Four standalone charts have no tile: `treemapChart` (parts sized by area),
 `stackChart` (bars split into the same parts; `stackOf(rows)` makes its data from long rows of
 row, part and value), `flowChart` (a quantity stage by stage) and `swarmChart` (every point of a
 spread as a dot). Make a measure with `measure(label, { additive: false })` for an average or a

@@ -90,7 +90,7 @@ const ORDERS = [...ordersOf("Before", 7), ...ordersOf("After", 9)];
 export const densityCards: Section["cards"] = [
 	{
 		title: "Two spreads, one over the other",
-		note: "Each group's curve runs through its share of its own deals in each band, so a group of 188 compares with one of 412 by shape. Pointing at a band says each group's share and how many deals that is: the curve is drawn from those very numbers. The dashed lines are the medians. Nothing is numbered up the side.",
+		note: "Each group's curve runs through its share of its own deals in each band, so 185 lost deals with known amounts compare with 412 won deals by shape. Pointing at a band says each group's share and how many deals that is: the curve is drawn from those very numbers. The dashed lines are the medians. Nothing is numbered up the side.",
 		span: 8,
 		height: 320,
 		draw: (env) =>
@@ -129,7 +129,7 @@ export const densityCards: Section["cards"] = [
 			swarmChart(
 				TICKETS,
 				{
-					title: "Integrations tickets take longest",
+					title: "Platform tickets have the longest median resolution time",
 					subtitle: "Hours to resolve, every ticket this quarter",
 					measure: resolve,
 					colors: "group",

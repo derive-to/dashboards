@@ -82,6 +82,7 @@ export function stopOf(segment: Segment, at: PartsAt): HoverStop {
 	const item = { color: colorOf(slice, at), x, y, bounds };
 	return {
 		key: slice.key,
+		...(slice.holds.length > 0 ? { combined: true as const } : {}),
 		x,
 		y,
 		title: slice.label,

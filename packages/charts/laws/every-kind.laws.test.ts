@@ -107,7 +107,7 @@ describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
 	});
 
 	it.each([
-		...(kind.missingNamed === undefined
+		...(kind.missingNamed === undefined && kind.missingDates === undefined
 			? [["every value missing", kind.missing, said(kind.why?.missing)] as const]
 			: []),
 		["no rows at all", kind.empty, said(kind.why?.empty)] as const,
@@ -125,6 +125,16 @@ describe.each(Object.entries(KINDS))("a %s chart", (_name, kind) => {
 		"with no rows at all says why in the host's own words",
 		(draw, why) => {
 			expect(texts(draw({ ...env, words: GERMAN }), "more")).toEqual(why);
+		},
+	);
+
+	it.each(kind.missingDates === undefined ? [] : [kind.missingDates])(
+		"preserves known dates when every value is missing",
+		(...dates) => {
+			const scene = kind.missing(env);
+			const edges = of(scene, "grid", "path").filter((edge) => edge.dash !== undefined);
+			expect(edges.map((edge) => edge.key)).toEqual(dates);
+			expect(stopsOf(scene).map((s) => [s.key, s.items])).toEqual(dates.map((d) => [d, []]));
 		},
 	);
 

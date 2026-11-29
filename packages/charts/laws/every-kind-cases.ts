@@ -149,6 +149,8 @@ export type Kind = {
 	 * given and why it has no mark. A kind with none is its header alone.
 	 */
 	missingNamed?: readonly string[];
+	/** Known dates that keep their own missing-value mark and stop. */
+	missingDates?: readonly string[];
 	/**
 	 * The one line a kind writes under its header, in English, when it has no rows (`empty`) or
 	 * every value is missing (`missing`), saying why it draws nothing. A kind with none for a

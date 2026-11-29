@@ -3,6 +3,7 @@ import { keyOf } from "../data/rows";
 import { counted, firstFew, noValue, shownOf, summary, worthSaid } from "../describe";
 import type { HoverItem, HoverStop, SceneNode } from "../scene/types";
 import {
+	fieldText,
 	type IntervalRow,
 	missingOf,
 	type Says,
@@ -50,10 +51,10 @@ export function stopOf(
 	const { frame, env, wording, words } = at;
 	const color = colorOf(row, at);
 	const y = frame.middle(slot);
-	const item = (key: string, label: string, value: number): HoverItem => ({
+	const item = (key: "value" | "low" | "high", label: string, value: number): HoverItem => ({
 		key,
 		label,
-		value: wording.measure.text(value),
+		value: fieldText(row, key, value, wording.measure.text),
 		color,
 		x: at.x(value),
 		y,
@@ -87,7 +88,7 @@ export const footnoteOf = (
 
 /** A row as a summary names it: its name, and its estimate as written. */
 const named = (row: IntervalRow, wording: Wording) =>
-	`${row.label} (${wording.measure.text(row.value ?? 0)})`;
+	`${row.label} (${fieldText(row, "value", row.value ?? 0, wording.measure.text)})`;
 
 /**
  * "Clear above it, which is better: B (4.2%)": the rows whose whole interval is on one side of

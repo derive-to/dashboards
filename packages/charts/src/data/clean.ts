@@ -38,6 +38,7 @@ const is =
 const ANY: Check = () => {
 	// Anything: a value is checked where it is read (`drawable`).
 };
+const PRESENT = is((v) => v !== undefined, "a number, decimal text, or null");
 const FUNCTION = is((v) => typeof v === "function", "a function");
 /** A field of a row of a list (`rows[3].label`, `points[0].group`): where a query's NULL group lands. */
 const IN_ROW = /\]\.[^.[\]]+$/u;
@@ -187,6 +188,7 @@ const MEASURE_SHAPE = shape(
 		whole: FLAG,
 		additive: FLAG,
 		share: FLAG,
+		points: FUNCTION,
 		better: oneOf("up", "down"),
 		unit: TEXT,
 		// How decimal text is written with every digit: called wherever a value came as text.
@@ -240,6 +242,12 @@ const TABLE = shape({
 /** What every public entry takes, by what it is given: rows, steps, points, values, a table, a grid, a stack or a flow. */
 const SHAPES = {
 	rows: listOf(NAMED),
+	intervals: listOf(
+		closed(
+			{ label: TEXT, value: PRESENT, low: PRESENT, high: PRESENT },
+			{ key: TEXT, other: FLAG },
+		),
+	),
 	steps: listOf(NAMED),
 	// A point of a scatter or a swarm may name its group, which is text, as the address of a
 	// scatter point's picture is.
@@ -442,7 +450,7 @@ export const checkPairs = (rows: unknown) => {
 
 /** Where the paths of what an entry is given start: none for a whole object, the rows for the parts of a whole. */
 function rootOf(what: Shape): string {
-	if (what === "parts" || what === "cells") return "rows";
+	if (what === "parts" || what === "cells" || what === "intervals") return "rows";
 	if (what === "swarm") return "points";
 	// A chord's or a loom's links and a progress ring's value are given whole, as a flow is.
 	if (what === "chord" || what === "progress") return "";
@@ -545,6 +553,13 @@ export function writtenOf(value: unknown, reads: Pick<Measure, "exact">): string
 	return digits === undefined ? undefined : reads.exact?.(digits);
 }
 
+const SOURCE_DIGITS = Symbol("source digits");
+type WithDigits = { [SOURCE_DIGITS]?: readonly (string | undefined)[] };
+
+/** A decimal's original digits, retained when a time series is cleaned or made from host rows. */
+export const seriesDigits = (series: Series & WithDigits, index: number) =>
+	series[SOURCE_DIGITS]?.[index];
+
 /**
  * Values as given, each drawn by `read` (which knows its path); when some were given as decimal
  * text, their texts too, each written with every digit, a host's own text for a place first.
@@ -553,11 +568,12 @@ export function readValues(
 	given: readonly unknown[],
 	read: (value: unknown, i: number) => Value,
 	how: { measure: Pick<Measure, "exact">; texts?: readonly (string | undefined)[] | undefined },
-): Pick<Series, "values" | "texts"> {
+): Pick<Series, "values" | "texts"> & WithDigits {
 	const values = given.map((value, i) => read(value, i));
 	if (!given.some((value) => typeof value === "string")) return { values };
 	return {
 		values,
+		[SOURCE_DIGITS]: given.map((value) => digitsOf(value)),
 		texts: given.map((value, i) => how.texts?.[i] ?? writtenOf(value, how.measure)),
 	};
 }

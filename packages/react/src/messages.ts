@@ -205,6 +205,8 @@ export type Messages = ReviewMessages &
 		};
 		/** Wording for native chart marks, tooltips and visible aggregation notes. */
 		chartPartial?: string;
+		/** A scatter shown in one plot because the answer has no grouping field. */
+		chartPanelsNeedGroup?: string;
 		chartAveraged?: (count: number) => string;
 		chartMerged?: (count: number, grain: Grain, approximate: boolean) => string;
 		/**

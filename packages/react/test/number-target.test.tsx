@@ -93,6 +93,14 @@ function drawn(given: TileAnswer, display: Record<string, unknown>) {
 	};
 }
 
+it("rounds the budget fraction once, from the same decimal cells shown in the tile", () => {
+	const given = of(SPEND, BUDGET, [
+		{ t: "decimal", v: "4.02" },
+		{ t: "decimal", v: "10.72" },
+	]);
+	expect(drawn(given, TARGETED).line).toContain("38%");
+});
+
 /** The line about the target a tile writes, for a widget with a target unless said. */
 const line = (given: TileAnswer, display: Record<string, unknown> = TARGETED) =>
 	drawn(given, display).line;

@@ -121,6 +121,10 @@ function unplanned(): never {
 	throw new Error("A tile with no plan draws no picture.");
 }
 
+function emptyMessage(plan: Plan | undefined, { widget, messages }: TileRendererProps) {
+	return plan?.emptyReason ?? sharedDisplay(widget.display).empty ?? messages.noData;
+}
+
 /**
  * A tile's chart, filling its box, with what it does not draw named under the picture, inside
  * the chart's box. The chart lays the picture over the note inline, so it holds without any
@@ -159,9 +163,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 	if (plan === undefined || plan.empty)
 		return (
 			<>
-				<div className="dd-tile-state">
-					{sharedDisplay(widget.display).empty ?? messages.noData}
-				</div>
+				<div className="dd-tile-state">{emptyMessage(plan, props)}</div>
 				{note}
 			</>
 		);

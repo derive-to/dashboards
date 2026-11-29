@@ -355,10 +355,7 @@ describe("a calendar with no room", () => {
 		expect(tops(sized(420, 300))).toBe(14);
 	});
 
-	it.each([
-		["no days", days(0), "No rows"],
-		["every day without a value", valued([null, null, null, null, null]), "Every value is missing"],
-	])("with %s says why", (_case, given, why) => {
+	it.each([["no days", days(0), "No rows"]])("with %s says why", (_case, given, why) => {
 		expect(texts(draw(given), "more")).toEqual([why]);
 	});
 });
@@ -474,6 +471,24 @@ describe("what a calendar says", () => {
 	it("says a total is so far where its last day is still running", () => {
 		expect(draw(valued([4, 6, 2, 9], { running: true })).summary).toBe(
 			"Calendar of Signups by day, Thu, Jan 1, 2026 to Sun, Jan 4, 2026. 21 in all so far. Busiest: Fri, Jan 2, 2026, 6.",
+		);
+	});
+
+	it("keeps every day of an all-missing range reachable", () => {
+		const scene = draw(valued([null, null, null]));
+		expect(stopsOf(scene).map((stop) => stop.items.length)).toEqual([0, 0, 0]);
+		expect(scene.summary).toContain("No value: 3 days");
+	});
+
+	it("adds exact currency readings before formatting the calendar total", () => {
+		const data = days(2);
+		const series = data.series.map((s) => ({
+			...s,
+			measure: measure("Revenue", { currency: "USD" }),
+			values: ["9007199254740993.25", "10.50"],
+		}));
+		expect(calendarChart({ ...data, series }, {}, WIDE).summary).toContain(
+			"$9,007,199,254,741,003.75 in all",
 		);
 	});
 

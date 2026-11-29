@@ -123,7 +123,7 @@ function againstOf(series: Series, other: Series | undefined): Against {
 	if (other === series)
 		throw new ChartInputError("between[1]", "Expected a second series, not the first again.");
 	if (other !== undefined) return { kind: "series", series: other };
-	if (series.previous === undefined)
+	if (series.previous?.some((value) => value !== null) !== true)
 		throw new ChartInputError(
 			"between[0]",
 			`Series "${series.key}" has no period before to fill to. Give it previous values, or name a second series.`,

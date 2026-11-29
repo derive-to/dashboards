@@ -8,7 +8,7 @@ import { seriesPaint } from "../theme";
 import {
 	anyValue,
 	cleaned,
-	type IntervalRow as Given,
+	type GivenInterval as Given,
 	type IntervalSort,
 	ordered,
 } from "./interval-data";
@@ -65,14 +65,14 @@ export function intervalChart(
 	options: IntervalOptions,
 	env: Env,
 ): Scene {
-	checkInput({ what: "rows", data: rows }, options, env, {
+	checkInput({ what: "intervals", data: rows }, options, env, {
 		known: KEYS,
 		needs: ["measure", "intervalLabel"],
 		choices: CHOICES,
 		slot: true,
 	});
 	refuseUnplaced(options.reference);
-	const all = ordered(cleaned(rows), options.sort ?? "given");
+	const all = ordered(cleaned(rows, options.measure), options.sort ?? "given");
 	if (env.sizing === true)
 		return sizingOf(env, rowRule(options), { count: all.length, drawn: anyValue(all) });
 	const words = wordsOf(env);

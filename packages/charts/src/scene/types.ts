@@ -220,6 +220,8 @@ export type HoverItem = {
 
 /** A place a pointer snaps to: its title, its series values, and the band it lights. */
 export type HoverStop = {
+	/** This mark combines source rows and cannot open a single row. */
+	combined?: true;
 	/** For a two-dimensional table, the row and column this stop describes. */
 	cell?: readonly [row: number, column: number];
 	/** What the stop is about, as the data names it: a row's key, a bucket's name. */

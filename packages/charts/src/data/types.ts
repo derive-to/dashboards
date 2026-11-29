@@ -45,6 +45,8 @@ export type Measure = {
 	 * or as its two values, never as a percent of a percent (4% to 3% is not "down 25%").
 	 */
 	share?: boolean;
+	/** Writes an unsigned difference in percentage points in this measure's units. */
+	points?: (size: number) => string;
 	/** Which way is good, so a change can be read as better or worse. */
 	better?: "up" | "down";
 	/**

@@ -123,10 +123,24 @@ function readingOf(props: TileRendererProps, drawn: Drawn, around: Around | unde
 /** Lines over time, each series on the first unit's axis, read as the widget asks. */
 const linesOf = (reading: Reading): OverTime => ({
 	previous: reading.previous,
-	picture: () => ({
-		drew: "line",
-		draw: (table, env) => withNotes(lineChart(table, reading.options, env), reading.notes),
-	}),
+	picture: (_props, _drawn, data) => {
+		const { between, ...plain } = reading.options;
+		const previous =
+			between?.length === 1 ? data.series.find((s) => s.key === between[0]) : undefined;
+		const missing =
+			previous !== undefined && previous.previous?.some((value) => value !== null) !== true;
+		const notes = missing
+			? [
+					...reading.notes,
+					"Nothing is filled between: the comparison has no values for these periods.",
+				]
+			: reading.notes;
+		return {
+			drew: "line",
+			draw: (table, env) =>
+				withNotes(lineChart(table, missing ? plain : reading.options, env), notes),
+		};
+	},
 });
 
 /** What a line tile draws of its answer, the level it names read out of the answer first. */

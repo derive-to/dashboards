@@ -52,6 +52,11 @@ const pointed = (points: Points | undefined) => (points === undefined ? {} : { p
 /** Any chart whose first series has a period before, the space between the two filled. */
 const againstBefore: fc.Arbitrary<Case> = fc
 	.record({ chart: charts, before: fc.array(values, ROW), points: maybePoints })
+	.filter(({ chart, before }) =>
+		before
+			.slice(0, chart.table.x.buckets.length)
+			.some((v) => typeof v === "number" && Number.isFinite(v)),
+	)
 	.map(({ chart: { table, env, header, look }, before, points }) => ({
 		table: {
 			...table,

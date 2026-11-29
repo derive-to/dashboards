@@ -143,6 +143,21 @@ describe("the keys over stops in rows (a calendar's weeks)", () => {
 		expect(weeks(20)).toEqual({ ArrowLeft: 13, ArrowRight: 20, ArrowUp: 19, ArrowDown: 20 });
 	});
 
+	it("holds at a calendar row edge instead of moving against the arrow", () => {
+		const stops = Array.from({ length: 14 }, (_, i) => ({
+			key: String(i),
+			title: String(i),
+			x: i % 7,
+			y: Math.floor(i / 7),
+			items: [],
+			band: { x: i % 7, y: Math.floor(i / 7), width: 1, height: 1 },
+		}));
+		const hover = { snap: "nearest", stride: 7, stops } as const;
+		expect(stepHover("ArrowRight", hover, 6)).toBe(6);
+		expect(stepHover("ArrowLeft", hover, 7)).toBe(7);
+		expect(stepHover("ArrowDown", hover, 6)).toBe(13);
+	});
+
 	it("are read off the scene's hover", () => {
 		const stops = Array.from({ length: 21 }, (_v, i) => ({
 			key: String(i),

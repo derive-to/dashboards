@@ -141,7 +141,11 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 	}
 	// One percent writer for the chart, made when a share of a goal is first written.
 	const percent = (share: number) => percentText(env.locale)(share);
-	const says: Says = { measure, points: options.points, percent };
+	const says: Says = {
+		measure,
+		points: options.points ?? (options.goal === true ? measure.points : undefined),
+		percent,
+	};
 	const layout = layoutOf(all, options, { env, against, says });
 	const wording = { ...says, focus, against, againstLabel: options.againstLabel };
 	// With nothing to draw, or no room for a row, the chart is its header and its words, and

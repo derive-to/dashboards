@@ -1,3 +1,4 @@
+import { exactText } from "../data/digits";
 import type { Env, Measure } from "../data/types";
 import { periodNote, wordsOf } from "../data/words";
 import { noValue, periodOf, soFar, summary } from "../describe";
@@ -113,7 +114,7 @@ export function describeCalendar(data: CalendarData, at: Wording): string {
 		[
 			total === undefined
 				? undefined
-				: `${at.measure.text(total)} in all${soFar(data.x.buckets.at(-1))}`,
+				: `${exactText(total.value, total.digits, at.measure)} in all${soFar(data.x.buckets.at(-1))}`,
 			busiest === undefined
 				? undefined
 				: `Busiest: ${titles.at(-1) ?? busiest.key}, ${textOf(data, busiest) ?? ""}`,

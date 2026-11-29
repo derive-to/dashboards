@@ -24,6 +24,26 @@ const cost = measure("Cost change", { percent: true, better: "down" });
 const share = measure("Share", { percent: true });
 const revenue = measure("Revenue", { currency: "USD" });
 
+it("uses all the driver's digits when writing every interval value", () => {
+	const row = {
+		label: "A",
+		value: "2.344999999999999999",
+		low: "2.334999999999999999",
+		high: "2.354999999999999999",
+	};
+	const scene = intervalChart([row], { measure: revenue, intervalLabel: "Range" }, env);
+	expect(stopsOf(scene)[0]?.items.map((i) => i.value)).toEqual(["$2.34", "$2.33", "$2.35"]);
+});
+
+it("judges the interval by the same decimal endpoints it prints", () => {
+	const scene = intervalChart(
+		[{ label: "A", value: "2.34", low: "2.33", high: "2.344999999999999999" }],
+		{ measure: revenue, intervalLabel: "Range", reference: { value: 2.345, label: "Target" } },
+		env,
+	);
+	expect(scene.summary).toContain("Clear below it: A ($2.34)");
+});
+
 const ROWS: readonly IntervalRow<Value>[] = [
 	{ label: "A", value: 0.008, low: -0.024, high: 0.04 },
 	{ label: "B", value: 0.042, low: 0.011, high: 0.073 },

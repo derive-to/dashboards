@@ -17,9 +17,11 @@ type Reading = Pick<ResultColumn, "unit" | "format" | "fraction">;
 const shownAs = (column: Reading) =>
 	column.format === "number" || column.format === "currency" ? undefined : column.format;
 
+/** Identity of one chart axis, including how a percent stores its values. */
+export const readingKey = (c: Reading) => JSON.stringify([c.unit, shownAs(c), c.fraction === true]);
+
 /** Whether two columns are read on one scale: one unit, one kind of percent or duration, or neither. */
-export const sameReading = (a: Reading, b: Reading): boolean =>
-	a.unit === b.unit && shownAs(a) === shownAs(b) && a.fraction === b.fraction;
+export const sameReading = (a: Reading, b: Reading): boolean => readingKey(a) === readingKey(b);
 
 /** Whether a column says how its values read: a unit, a percent or a duration. */
 const states = (column: Reading) =>

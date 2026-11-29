@@ -223,6 +223,14 @@ describe("an interval tile", () => {
 		expect(() => render(<IntervalTile {...props} />)).not.toThrow();
 	});
 
+	it("explains a rejected interval even when every returned row is invalid", () => {
+		const given = { ...variants, rows: [["Annual plan", 20000000, 20000000, 19999999.99, 0]] };
+		const { container } = render(<IntervalTile {...intervalProps(given)} />);
+		expect(container.querySelector(".dd-tile-state")?.textContent).toContain(
+			"its low is above its high",
+		);
+	});
+
 	it("leaves out a row whose estimate is outside its interval, and says why", () => {
 		const outside = {
 			...variants,

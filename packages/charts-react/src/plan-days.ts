@@ -1,8 +1,9 @@
 import { calendarChart, lineChart, PALETTE } from "@derive-to/dashboards-charts";
 import { chartColors, type Drawn, type TileRendererProps } from "@derive-to/dashboards-react";
+import { calendarTable } from "./calendar-table";
 import { type From, timeTableOf } from "./from-answer";
 import { byCategory } from "./plan-bars";
-import { byKey, leftOut, nothingOverTime, oneOf, type Plan } from "./plan-parts";
+import { byKey, leftOut, oneOf, type Plan } from "./plan-parts";
 import { instead, type OverTime, overTime } from "./plan-time";
 
 // A calendar of one value by day: a square for each day, stronger for more. It takes the line
@@ -33,17 +34,18 @@ function daysOf(props: TileRendererProps, drawn: Drawn, from: From): Plan | unde
 	const { calendar } = props.answer.receipt;
 	const timed = timeTableOf(drawn, { ...from, zone: calendar.timezone, series: drawn.series });
 	if (timed === undefined) return undefined;
+	const data = calendarTable(props.answer, drawn, timed);
 	const options = { weekStart: calendar.weekStart, ...slotOf(drawn) };
 	return {
 		drawn,
 		drew: "calendar",
-		draw: (env) => calendarChart(timed.data, options, env),
+		draw: (env) => calendarChart(data, options, env),
 		// A day is a point of the one series, keyed by its bucket's label, as a line's point is.
 		pointOf: byKey(timed.pointOf),
 		...oneOf(drawn.series),
 		notDrawn: leftOut([], { drawn, props, more: timed.unplaced }),
-		points: timed.data.x.buckets.length,
-		empty: timed.data.series.every((s) => nothingOverTime(s)),
+		points: data.x.buckets.length,
+		empty: data.x.buckets.length === 0,
 	};
 }
 

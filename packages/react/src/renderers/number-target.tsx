@@ -1,4 +1,9 @@
-import { addsUp, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import {
+	addsUp,
+	numericPair,
+	type ResultCell,
+	type ResultColumn,
+} from "@derive-to/dashboards-core";
 import { formatCell, plotValue, writerIn } from "../format";
 import type { TileRendererProps } from "./props";
 
@@ -52,13 +57,13 @@ function numberOf(cell: ResultCell): number | undefined {
  * either column writes them (a time of 4.02 hours written "4 hr" beside a target of 4 hours is
  * never said to be over it).
  */
-function standsOf(value: Figure, target: Figure, at: { v: number; t: number }): Stands {
-	if (at.v === at.t) return "at";
+function standsOf(value: Figure, target: Figure, order: number): Stands {
+	if (order === 0) return "at";
 	const alike = [value.column, target.column].some(
 		(column) => formatCell(value.cell, column) === formatCell(target.cell, column),
 	);
 	if (alike) return "at";
-	return at.v > at.t ? "over" : "under";
+	return order > 0 ? "over" : "under";
 }
 
 /**
@@ -69,9 +74,11 @@ export function readTarget(value: Figure, target: Figure): Target | undefined {
 	const v = numberOf(value.cell);
 	const t = numberOf(target.cell);
 	if (v === undefined || t === undefined) return undefined;
-	const stands = standsOf(value, target, { v, t });
+	const pair = numericPair(value.cell, target.cell);
+	if (pair === undefined) return undefined;
+	const stands = standsOf(value, target, pair.order);
 	const fills = fillsUp(value.column) && t > 0 && v >= 0;
-	const share = fills ? v / t : undefined;
+	const share = fills && Number.isFinite(pair.quotient) ? pair.quotient : undefined;
 	const over = value.column.better === "lower" && stands === "over";
 	return { value, target, stands, fills, share, over };
 }

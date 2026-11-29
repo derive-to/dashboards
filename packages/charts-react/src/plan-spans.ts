@@ -1,8 +1,8 @@
 import {
 	type IntervalRow,
 	intervalChart,
+	intervalIssue,
 	type Reference,
-	type Value,
 } from "@derive-to/dashboards-charts";
 import {
 	type DisplayOf,
@@ -14,14 +14,14 @@ import {
 	answerIds,
 	type Drawn,
 	isValue,
-	plotValue,
 	type TileRendererProps,
 } from "@derive-to/dashboards-react";
+import { chartValue } from "./answer-cells";
 import { fieldsOf } from "./answer-check";
 import { COLUMNS } from "./columns-picture";
 import { type From, levelIn, measureOf, oneScale, onScaleOf } from "./from-answer";
 import { byCategory } from "./plan-bars";
-import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
+import { byKey, leftOut, type Plan } from "./plan-parts";
 import { hasTimeAxis, instead, overTime, withNotes } from "./plan-time";
 import { keyedPoints } from "./point-keys";
 import { namedFew } from "./words";
@@ -127,30 +127,6 @@ function spansOf(props: TileRendererProps): Spans | { why: string } {
 	};
 }
 
-/**
- * How far past its interval's end an estimate may lie, as a share of its own size, and still be
- * on it: the interval chart's own allowance for a float's rounding, which refuses past it.
- */
-const ROUNDING = 1e-9;
-
-/** Whether one number is above another by more than a float's rounding, as the chart reads it. */
-const above = (a: number, b: number) =>
-	a > b && a - b > ROUNDING * Math.max(Math.abs(a), Math.abs(b));
-
-/**
- * Why a row's numbers make no interval, as the interval chart refuses them: its low above its
- * high, or its estimate outside the two. None for a row with no low or no high, which the chart
- * draws as its estimate alone.
- */
-function brokenOf(row: IntervalRow<Value>): string | undefined {
-	const { value, low, high } = row;
-	if (low === null || high === null) return undefined;
-	if (above(low, high)) return "its low is above its high";
-	return value !== null && (above(low, value) || above(value, high))
-		? "its estimate is outside its interval"
-		: undefined;
-}
-
 /** What the tile says of the rows it leaves out because their numbers make no interval. */
 function brokenNote(broken: readonly string[], props: TileRendererProps): string[] {
 	if (broken.length === 0) return [];
@@ -164,14 +140,14 @@ function rowsOf(props: TileRendererProps, drawn: Drawn, spans: Spans) {
 	const { columns, rows: answerRows } = props.answer;
 	const place = (column: ResultColumn) => columns.indexOf(column);
 	const read = (cells: readonly ResultCell[], column: ResultColumn) =>
-		plotValue(cells[place(column)] ?? null);
+		chartValue(cells[place(column)]);
 	const rowsAt = new Map<string, number>();
 	const broken: string[] = [];
-	const rows = keyedPoints(drawn).flatMap(({ point, i, key }): IntervalRow<Value>[] => {
+	const rows = keyedPoints(drawn).flatMap(({ point, i, key }): IntervalRow[] => {
 		const at = drawn.rowAt(i, "*");
 		const cells = at === undefined ? undefined : answerRows[at];
 		if (at === undefined || cells === undefined) return [];
-		const row: IntervalRow<Value> = {
+		const row: IntervalRow = {
 			key,
 			label: point.x,
 			value: read(cells, spans.value),
@@ -179,7 +155,7 @@ function rowsOf(props: TileRendererProps, drawn: Drawn, spans: Spans) {
 			high: read(cells, spans.high),
 			...(drawn.isOther(i) ? { other: true } : {}),
 		};
-		const why = brokenOf(row);
+		const why = intervalIssue(row);
 		if (why !== undefined) {
 			broken.push(`${point.x} (${why})`);
 			return [];
@@ -210,7 +186,8 @@ function intervalOf(props: TileRendererProps, drawn: Drawn, spans: Spans): Plan 
 		entry: spans.value.id,
 		notDrawn: leftOut(spans.unused, { drawn, props }),
 		points: rows.length,
-		empty: rows.every((row) => noValue(row.value)),
+		...(broken.length === 0 ? {} : { emptyReason: brokenNote(broken, props).join(" ") }),
+		empty: rows.every((row) => row.value === null),
 	};
 }
 

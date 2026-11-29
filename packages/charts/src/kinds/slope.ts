@@ -1,5 +1,5 @@
 import { checkInput, HEADER, keysOf, refuseUnknownKeys } from "../data/clean";
-import { keyOf } from "../data/rows";
+import { byKey, keyOf, refuseTwins } from "../data/rows";
 import type { Env, Header, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes, whyBare } from "../layout/frame";
@@ -61,6 +61,7 @@ export function slopeChart(
 		slot: true,
 	});
 	const all = cleaned(rows);
+	refuseTwins(all, byKey("rows", "row"));
 	const keys = new Set(all.map((row) => keyOf(row)));
 	refuseUnknownKeys(options.focus, { keys, what: "a row's key", most: 10 });
 	const orders = ordersOf(all, options.measure);

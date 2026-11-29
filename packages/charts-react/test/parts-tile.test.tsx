@@ -2,7 +2,7 @@ import { type HoverStop, partsChart, type Scene } from "@derive-to/dashboards-ch
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH, type TileRendererProps } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, assert, beforeAll, describe, expect, it } from "vitest";
 import { answerRows, BarTile, CHARTS_RENDERERS, PartsTile } from "../src/index";
 import { selectOf } from "../src/tiles";
 import {
@@ -156,6 +156,19 @@ describe("a parts tile", () => {
 		const fills = fillsOf(scene);
 		expect(fills.length).toBe(titles.length);
 		expect(new Set(fills).size).toBe(fills.length);
+	});
+
+	it("offers no single-row drill when named categories are folded into the query remainder", () => {
+		const rows = [
+			...Array.from({ length: 8 }, (_, i) => [`Region ${String(i)}`, 100 - i * 10]),
+			[{ mark: "other" as const }, 20],
+		];
+		const given = answer([STATUS, TASKS], rows);
+		const plan = planOf(partsProps(given), "parts");
+		const stop = plan?.draw(ENV).hover?.stops.at(-1);
+		expect(stop?.combined).toBe(true);
+		assert.isDefined(stop);
+		expect(plan?.rowAt?.(stop)).toBeUndefined();
 	});
 
 	it("draws the first of several values and names the others under the bar", () => {

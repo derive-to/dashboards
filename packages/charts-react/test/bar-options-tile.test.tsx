@@ -120,6 +120,19 @@ function openedBy(of: TileAnswer, display: Record<string, unknown>) {
 }
 
 describe("a bar tile read against a goal", () => {
+	it("reads a bare goal in the rate's units and writes the gap in points", () => {
+		const a = answer(
+			[STATUS, { ...DONE, id: "c2", role: "calc" }, AVERAGE],
+			[
+				["open", 0.55, 0.5],
+				["done", 0.35, 0.5],
+			],
+		);
+		const { bars } = drawnBy(a, { against: "c1", goal: true });
+		expect(bars?.goal).toBe(true);
+		expect(bars?.points?.(0.05)).toBe("5 pts");
+	});
+
 	it("asks its chart to read what the bars are read against as a goal", () => {
 		const { bars, scene } = drawnBy(tasksAndPlan, { against: "m2", goal: true });
 		expect(bars).toMatchObject({ goal: true, againstLabel: "Plan" });

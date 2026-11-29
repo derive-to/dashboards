@@ -134,7 +134,7 @@ describe("a goal for each row", () => {
 	it.each([
 		["a goal at zero: the plain difference", { measure: plain }, 5, 0, "$5 ↑ $5"],
 		["a share, told how: in points", { measure: churn, points }, 0.46, 0.4, "46% ↑ 6 pts"],
-		["a share, not told how: its arrow alone", { measure: churn }, 0.46, 0.4, "46% ↑"],
+		["a share with its default points writer", { measure: churn }, 0.46, 0.4, "46% ↑ 6 pts"],
 	])("writes the gap of %s", (_name, options, value, against, written) => {
 		const rows = [{ label: "A", value, against }];
 		expect(texts(barChart(rows, { ...options, goal: true }, env), "value")).toEqual([written]);

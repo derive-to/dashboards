@@ -84,12 +84,12 @@ export const carried = (r: number | undefined, count: number): r is number =>
 /**
  * Whether some group's own points carry a link that runs against the one all the points carry
  * together (`pooled`, a link `carried` says): groups placed apart can each fall while the whole
- * cloud rises. Said of two named groups or more, each tested on its own points alone.
+ * cloud rises. The unnamed group is a group wherever the chart places its points together.
  */
 export function groupAgainst(points: readonly Placed[], pooled: number): boolean {
-	const named = setsOf(points).filter((set) => set.group !== undefined);
-	if (named.length < 2) return false;
-	return named.some((set) => {
+	const groups = setsOf(points);
+	if (groups.length < 2) return false;
+	return groups.some((set) => {
 		const own = set.at.flatMap((i) => points[i] ?? []);
 		const r = correlation(own);
 		return carried(r, own.length) && Math.sign(r) !== Math.sign(pooled);

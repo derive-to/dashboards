@@ -1,5 +1,5 @@
-import { drawable } from "../data/clean";
-import { orderAsWritten } from "../data/format";
+import { digitsOf, drawable, writtenOf } from "../data/clean";
+import { readOrder } from "../data/digits";
 import { ChartInputError } from "../data/input-error";
 import { type Named, ranked } from "../data/rows";
 import type { Measure, Reference, Value, ValueIn } from "../data/types";
@@ -10,7 +10,7 @@ import type { Measure, Reference, Value, ValueIn } from "../data/types";
 // how a row's numbers are written. The span is how unsure the estimate is, so a row is judged
 // by its whole interval, never by its estimate alone, and by its ends as they are written.
 
-export type IntervalRow<V extends ValueIn = Value> = Named & {
+export type GivenInterval<V extends ValueIn = Value> = Named & {
 	/** The estimate, and the two ends of the interval it lies in. */
 	value: V;
 	low: V;
@@ -18,6 +18,16 @@ export type IntervalRow<V extends ValueIn = Value> = Named & {
 	/** The rest of the rows, as one: it is put last. */
 	other?: boolean;
 };
+
+type Field = "value" | "low" | "high";
+export type IntervalRow = GivenInterval & {
+	source?: GivenInterval<ValueIn>;
+	texts?: Partial<Record<Field, string | undefined>>;
+};
+
+/** The exact field text when supplied, or the measure's text for its coordinate. */
+export const fieldText = (row: IntervalRow, field: Field, value: number, text: Measure["text"]) =>
+	row.texts?.[field] ?? text(value);
 
 /** How the rows are put in order: as given, or by estimate, largest first. */
 export type IntervalSort = "given" | "value";
@@ -29,51 +39,52 @@ export type Says = {
 	reference?: Reference | undefined;
 };
 
-/**
- * How far past its interval's end an estimate may lie, as a share of its own size, and still be
- * on it: a float's rounding (0.1 + 0.2 over a high of 0.3) is not an estimate outside its interval.
- */
-const ROUNDING = 1e-9;
-
-/** Whether one number is above another by more than a float's rounding. */
-const above = (a: number, b: number) =>
-	a > b && a - b > ROUNDING * Math.max(Math.abs(a), Math.abs(b));
-
-/**
- * A row as it can be drawn, or refused at its path: an interval whose low is above its high is
- * none, and an estimate outside its interval is not that interval's. Only a row with both its
- * ends is checked: one without draws no interval.
- */
-function checked(row: IntervalRow, at: number): IntervalRow {
-	const { value, low, high } = row;
-	if (low === null || high === null) return row;
-	const path = `rows[${String(at)}]`;
-	if (above(low, high))
-		throw new ChartInputError(
-			path,
-			`Expected low at or below high: low is ${String(low)} and high is ${String(high)}.`,
-		);
-	if (value !== null && (above(low, value) || above(value, high)))
-		throw new ChartInputError(
-			path,
-			`Expected value inside its interval: ${String(value)} is outside ${String(low)} to ${String(high)}.`,
-		);
-	return row;
+/** Decimal endpoints compare as supplied. Computed floats allow one rounding step. */
+function above(a: Exclude<ValueIn, null>, b: Exclude<ValueIn, null>) {
+	if (typeof a === "number" && typeof b === "number")
+		return a > b && a - b > Number.EPSILON * Math.max(Math.abs(a), Math.abs(b));
+	return (
+		readOrder(
+			{ value: Number(a), digits: digitsOf(a) },
+			{ value: Number(b), digits: digitsOf(b) },
+		) > 0
+	);
 }
 
-/** The rows as they can be drawn: a number that is not finite is missing, and a row that cannot be is refused. */
-export const cleaned = (rows: readonly IntervalRow<ValueIn>[]): IntervalRow[] =>
-	rows.map((row, i) =>
-		checked(
-			{
-				...row,
-				value: drawable(row.value, "rows[#].value", i),
-				low: drawable(row.low, "rows[#].low", i),
-				high: drawable(row.high, "rows[#].high", i),
-			},
-			i,
-		),
-	);
+/** Why a complete interval is invalid. A missing end leaves the estimate unjudged. */
+export function intervalIssue(row: GivenInterval<ValueIn>): string | undefined {
+	const { value, low, high } = row;
+	if (low === null || high === null) return undefined;
+	if (above(low, high)) return "its low is above its high";
+	if (value !== null && (above(low, value) || above(value, high)))
+		return "its estimate is outside its interval";
+	return undefined;
+}
+
+/** Read finite coordinates without throwing away the source decimals used for validation and text. */
+export const cleaned = (rows: readonly GivenInterval<ValueIn>[], measure: Measure): IntervalRow[] =>
+	rows.map((row, i) => {
+		const value = drawable(row.value, "rows[#].value", i);
+		const low = drawable(row.low, "rows[#].low", i);
+		const high = drawable(row.high, "rows[#].high", i);
+		const why = intervalIssue({
+			...row,
+			value: value === null ? null : row.value,
+			low: low === null ? null : row.low,
+			high: high === null ? null : row.high,
+		});
+		if (why !== undefined)
+			throw new ChartInputError(
+				`rows[${String(i)}]`,
+				`Expected low ≤ value ≤ high: ${why} (${String(row.low)}, ${String(row.value)}, ${String(row.high)}).`,
+			);
+		const texts = {
+			value: writtenOf(row.value, measure),
+			low: writtenOf(row.low, measure),
+			high: writtenOf(row.high, measure),
+		};
+		return { ...row, value, low, high, source: row, texts };
+	});
 
 /**
  * The rows in drawing order: as given, or by estimate, largest first, rows with none after
@@ -125,8 +136,15 @@ export function sideOf(row: IntervalRow, says: Says): Side | undefined {
 	if (says.reference === undefined || whole === undefined) return undefined;
 	const { value } = says.reference;
 	const { text } = says.measure;
-	if (orderAsWritten(whole.low, value, text) > 0) return 1;
-	return orderAsWritten(whole.high, value, text) < 0 ? -1 : 0;
+	const compare = (field: "low" | "high") => {
+		if (fieldText(row, field, whole[field], text) === text(value)) return 0;
+		return readOrder(
+			{ value: whole[field], digits: digitsOf(row.source?.[field] ?? null) },
+			{ value },
+		);
+	};
+	if (compare("low") > 0) return 1;
+	return compare("high") < 0 ? -1 : 0;
 }
 
 /** Which numbers the rows write after their marks: the estimate and its interval, the estimate alone, or none. */
@@ -152,7 +170,10 @@ export function numbersOf(
 	const whole = writes.written === "both" ? wholeOf(row) : undefined;
 	const { text } = writes;
 	return {
-		value: text(row.value),
-		span: whole === undefined ? "" : ` (${writes.range(text(whole.low), text(whole.high))})`,
+		value: fieldText(row, "value", row.value, text),
+		span:
+			whole === undefined
+				? ""
+				: ` (${writes.range(fieldText(row, "low", whole.low, text), fieldText(row, "high", whole.high, text))})`,
 	};
 }

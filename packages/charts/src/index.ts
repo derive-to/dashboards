@@ -65,6 +65,7 @@ export {
 	type IntervalSort,
 	intervalChart,
 } from "./kinds/interval";
+export { intervalIssue } from "./kinds/interval-data";
 export { type LineOptions, lineChart } from "./kinds/line";
 export { type LoomOptions, loomChart } from "./kinds/loom";
 export { type MultiplesOptions, multiplesChart } from "./kinds/multiples";

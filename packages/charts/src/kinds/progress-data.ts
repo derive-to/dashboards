@@ -1,6 +1,6 @@
+import { numericPair } from "@derive-to/dashboards-core";
 import { digitsOf, drawable } from "../data/clean";
-import type { Reading } from "../data/digits";
-import { orderAsWritten } from "../data/format";
+import { exactText, type Reading } from "../data/digits";
 import type { Measure, ValueIn } from "../data/types";
 
 // A progress ring's data before any of it is drawn: one value and the goal it fills toward, each
@@ -27,7 +27,7 @@ export const cleaned = (given: Progress): Read => ({
 });
 
 /** A value and a goal a ring can show: both there, the goal above zero and the value not below it. */
-export type Filled = { value: Reading; goal: Reading; share: number };
+export type Filled = { value: Reading; goal: Reading; share: number; order: number };
 
 /**
  * What a ring shows: the value's share of its goal, which may be past the whole. None where
@@ -38,8 +38,10 @@ export function filledOf(read: Read, measure: Pick<Measure, "additive">): Filled
 	const { value, goal } = read;
 	if (value === undefined || goal === undefined || measure.additive === false) return undefined;
 	if (!(goal.value > 0) || value.value < 0) return undefined;
-	const share = value.value / goal.value;
-	return Number.isFinite(share) ? { value, goal, share } : undefined;
+	const pair = numericPair(value.digits ?? value.value, goal.digits ?? goal.value);
+	return pair !== undefined && Number.isFinite(pair.quotient)
+		? { value, goal, share: pair.quotient, order: pair.order }
+		: undefined;
 }
 
 /**
@@ -47,6 +49,8 @@ export function filledOf(read: Read, measure: Pick<Measure, "additive">): Filled
  * the value reads above the goal as the two are written, so a value that reads as the goal is
  * never called over it.
  */
-export const overLimit = (filled: Filled, measure: Pick<Measure, "better" | "text">) =>
+export const overLimit = (filled: Filled, measure: Pick<Measure, "better" | "text" | "exact">) =>
 	measure.better === "down" &&
-	orderAsWritten(filled.value.value, filled.goal.value, measure.text) > 0;
+	filled.order > 0 &&
+	exactText(filled.value.value, filled.value.digits, measure) !==
+		exactText(filled.goal.value, filled.goal.digits, measure);

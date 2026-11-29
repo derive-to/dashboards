@@ -26,6 +26,15 @@ const invalid = (field: string): Pick<ChartInputError, "field" | "name"> =>
 describe("a progress ring", () => {
 	const scene = progressChart({ value: 360, goal: 500 }, { measure: signups }, BOX);
 
+	it("recognizes an exact value past its limit even when both coordinates coincide", () => {
+		const ring = progressChart(
+			{ value: "9007199254740993", goal: "9007199254740992" },
+			{ measure: spend },
+			BOX,
+		);
+		expect(ring.summary).toContain(", over");
+	});
+
 	it("says the value, its share of the goal, and the goal", () => {
 		expect(scene.summary).toBe("Progress of Signups. 360, 72% of Goal 500.");
 	});

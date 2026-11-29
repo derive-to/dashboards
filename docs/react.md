@@ -1147,7 +1147,7 @@ The small-multiples table has a row per period and a column per visible panel. H
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
-end label. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`; a chart function called on its own takes its words from `env.words` ([Parts, stacks, treemaps, flows and swarms](#parts-stacks-treemaps-flows-and-swarms) and [Chords, looms, slopes, intervals, densities, calendars and rings](#chords-looms-slopes-intervals-densities-calendars-and-rings) list the newest).
+end label. A scatter tile uses `messages.chartPanelsNeedGroup` to explain why an ungrouped answer appears in one plot. Chart summaries are English. A host can translate funnel labels, partial-period notes, per-value averaging notes, the visible column note and the note under bars that add up a split through `messages.chartFunnel`, `chartPartial`, `chartAveraged`, `chartMerged` and `chartSummed`; a chart function called on its own takes its words from `env.words` ([Parts, stacks, treemaps, flows and swarms](#parts-stacks-treemaps-flows-and-swarms) and [Chords, looms, slopes, intervals, densities, calendars and rings](#chords-looms-slopes-intervals-densities-calendars-and-rings) list the newest).
 
 ### Goals, levels and fills on bar, line and small multiples tiles
 
@@ -2054,8 +2054,8 @@ likely meant. The pictures are the gallery's own cards (`packages/charts/gallery
   link of its own.
 - **loomChart**: one step between two sets, senders down the left and receivers down the right,
   each ribbon blending from its sender's colour to its receiver's. Where any thing is on both
-  sides, both sides take one order, so what stayed runs straight across, and a link from a thing
-  to itself is an ordinary ribbon.
+  sides, both sides take one order. Follow the names at each end to read a move. A ribbon joining
+  the same name on both sides counts what stayed. Its height can shift as the totals change.
 - **slopeChart**: the order then on the left, the order now on the right, a straight line a
   row. Places are counted over every row given; equal values share a place, and the lowest is
   first where the measure is better lower. Lines that changed place wear the chart's colour and

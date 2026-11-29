@@ -1,8 +1,8 @@
-import { type Checked, cleanTable } from "../data/clean";
+import { type Checked, cleanTable, seriesDigits } from "../data/clean";
+import { type Reading, readingOf } from "../data/digits";
 import { textAt, topAsWritten } from "../data/format";
 import { ChartInputError } from "../data/input-error";
 import { type Kept, once } from "../data/remember";
-import { addUp } from "../data/sum";
 import type { Series, TimeTable, TimeX, Value, ValueIn } from "../data/types";
 import { type Parts, partsOf } from "../scale/calendar";
 import { shadeOf } from "./grid-data";
@@ -202,8 +202,15 @@ export function busiestOf(data: CalendarData): Valued | undefined {
 }
 
 /** What the days add up to, for a measure that adds up and a calendar with a value; none otherwise. */
-export function totalOf(data: CalendarData): number | undefined {
+export function totalOf(data: CalendarData): Reading | undefined {
 	if (data.series.measure.additive === false) return undefined;
 	const valued = valuedOf(data);
-	return valued.length === 0 ? undefined : addUp(valued, (day) => day.value);
+	return valued.length === 0
+		? undefined
+		: readingOf(
+				valued.map((day) => ({
+					value: day.value,
+					digits: day.bucket === undefined ? undefined : seriesDigits(data.series, day.bucket),
+				})),
+			);
 }

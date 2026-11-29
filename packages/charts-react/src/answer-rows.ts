@@ -208,12 +208,14 @@ export function answerRows({ answer: given, slots, value: id, ...format }: RowsO
 	// A row is its point's, in the points' order, as its palette place is.
 	const exact = bars.data.map((row, point) => ({
 		...row,
+		other: drawn.isOther(point),
 		value: exactValue(row, { answer, drawn, series: drew.series, point }),
 	}));
 	return {
 		rows: slotted(exact, { xAt: (i) => drawn.xAt(i), column, slots: book }),
 		measure: drew.measure,
 		rowAt: (stop) => {
+			if (stop.combined) return;
 			const point = bars.pointOf.get(stop.key);
 			return point === undefined || one === undefined ? undefined : drawn.rowAt(point, one.key);
 		},

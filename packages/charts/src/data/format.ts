@@ -89,7 +89,9 @@ export function measure(label: string, style: MeasureStyle = {}): Measure {
 	const writer = writerIn(checkLocale(style.locale));
 	return {
 		label,
-		...(percent ? { share: true } : {}),
+		...(percent
+			? { share: true, points: (size: number) => `${writer.text(size * 100, {})} pts` }
+			: {}),
 		tick: (value) => writer.tick(value, shape),
 		text: (value) => writer.text(value, shape),
 		exact: (digits) => writer.text({ v: digits }, shape),

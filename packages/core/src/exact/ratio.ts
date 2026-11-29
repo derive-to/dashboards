@@ -1,3 +1,7 @@
+import type { ResultCell } from "../result/types";
+import { alignedUnits } from "./aligned";
+import { cellDigits } from "./text";
+
 // A quotient of two whole numbers as the float nearest it, rounded once, as a reader's would be.
 // A share worked out in exact decimals is such a quotient: dividing two floats that each hold
 // it rounds three times, and can land a step under a tie (0.375 read as 0.37499999999999994,
@@ -39,9 +43,19 @@ function nearestOf(numerator: bigint, denominator: bigint): number {
 }
 
 /** A quotient of whole numbers as the float nearest it, rounded once; none for a denominator of zero. */
-export function nearest(numerator: bigint, denominator: bigint): number {
+export function nearestQuotient(numerator: bigint, denominator: bigint): number {
 	if (denominator === 0n) return Number.NaN;
 	const sign = numerator < 0n === denominator < 0n ? 1 : -1;
 	const size = (whole: bigint) => (whole < 0n ? -whole : whole);
 	return sign * nearestOf(size(numerator), size(denominator));
+}
+
+/** Compare two numeric cells and divide their exact decimal readings with one rounding. */
+export function numericPair(value: ResultCell, target: ResultCell) {
+	const left = cellDigits(value);
+	const right = cellDigits(target);
+	if (left === undefined || right === undefined) return;
+	const [a, b] = alignedUnits([left, right])?.units ?? [];
+	if (a === undefined || b === undefined) return;
+	return { order: a < b ? -1 : a > b ? 1 : 0, quotient: nearestQuotient(a, b) };
 }

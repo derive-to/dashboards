@@ -10,7 +10,7 @@ import type { Issue } from "../types/primitives";
 // here without the schema library, so the reducer and a browser read it too.
 
 /** The types an option may have. */
-export type OptionType = "boolean" | "text" | "link" | "texts" | "colors" | "comparisons";
+export type OptionType = "boolean" | "text" | "link" | "texts" | "fit" | "colors" | "comparisons";
 
 /** The first field groups the selected row; the second optionally groups its children. */
 type DistinctPair<First extends string, All extends string = First> = First extends unknown
@@ -23,13 +23,15 @@ export type ComparisonFields<Field extends string = string> =
 
 type ValueOf<T, Field extends string = string> = T extends "comparisons"
 	? Readonly<Record<string, ComparisonFields<Field>>>
-	: T extends "boolean"
-		? boolean
-		: T extends "text" | "link"
-			? string
-			: T extends "texts"
-				? readonly string[]
-				: Readonly<Record<string, string>>;
+	: T extends "fit"
+		? "line" | "smooth"
+		: T extends "boolean"
+			? boolean
+			: T extends "text" | "link"
+				? string
+				: T extends "texts"
+					? readonly string[]
+					: Readonly<Record<string, string>>;
 
 /** Options every widget takes. */
 const SHARED = { keepDateRange: "boolean", empty: "text" } as const;
@@ -78,7 +80,7 @@ export const DISPLAY_OPTIONS = {
 	density: SHARED,
 	scatter: {
 		...SHARED,
-		fit: "text",
+		fit: "fit",
 		corners: "texts",
 		panels: "boolean",
 		image: "text",
@@ -200,6 +202,7 @@ type OptionRule = {
 const TYPES: Record<OptionType, OptionRule> = {
 	boolean: { fits: (v) => typeof v === "boolean", takes: "true or false" },
 	text: { fits: isText, takes: "text" },
+	fit: { fits: (v) => v === "line" || v === "smooth", takes: '"line" or "smooth"' },
 	// A link a viewer follows: an unsafe stored one (javascript:, another site by "//") is never read.
 	link: {
 		fits: (v) => isText(v) && linkWhereIssues(v, false).length === 0,

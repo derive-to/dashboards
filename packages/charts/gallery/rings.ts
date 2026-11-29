@@ -122,7 +122,7 @@ const ringsCards: Section["cards"] = [
 	},
 	{
 		title: "A loom from last year to this",
-		note: "Last year's plans on the left, this year's on the right, in one order, so those who stayed run across to their own height and a ribbon that climbs moved up. A ribbon between two plans runs from its sender's colour to its receiver's.",
+		note: "Last year's plans on the left, this year's on the right, in the same order. Follow a ribbon to its plan on the right. A ribbon returning to the same plan counts the customers who stayed. A ribbon between two plans runs from its sender's colour to its receiver's.",
 		span: 7,
 		height: 420,
 		draw: (env) =>

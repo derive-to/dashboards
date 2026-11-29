@@ -116,7 +116,7 @@ describe("a calendar chart", () => {
 				env: given.env,
 				draw: () => draw(given),
 				settled: () => calendarChart(given.data(true), given.options, given.env),
-				some: given.owed.some((day) => day.value !== null),
+				some: given.owed.length > 0,
 			}),
 		),
 	);
@@ -125,10 +125,9 @@ describe("a calendar chart", () => {
 		fc.assert(
 			fc.property(calendars, roomyEnvs, (given, env) => {
 				const scene = draw(given, env);
-				const some = given.owed.some((day) => day.value !== null);
-				expect(drawn(scene)).toBe(some);
-				const keys = some ? given.owed.map((day) => day.key) : [];
-				const valued = some ? given.owed.filter((day) => day.value !== null) : [];
+				expect(drawn(scene)).toBe(given.owed.length > 0);
+				const keys = given.owed.map((day) => day.key);
+				const valued = given.owed.filter((day) => day.value !== null);
 				expect(of(scene, "grid", "path").map((edge) => edge.key)).toEqual(keys);
 				expect(stopsOf(scene).map((stop) => stop.key)).toEqual(keys);
 				expect(of(scene, "cell", "rect").map((cell) => cell.key)).toEqual(
@@ -425,7 +424,7 @@ describe("a calendar chart", () => {
 	it("with data, at every size draws its squares, or says in one muted line it is too small to draw, or has room for nothing past its header", () => {
 		fc.assert(
 			fc.property(calendars, envsWithin([20, 1400], [20, 900]), (given, env) => {
-				fc.pre(given.owed.some((day) => day.value !== null));
+				fc.pre(given.owed.length > 0);
 				expect(roomless(draw(given, env), env)).toEqual([]);
 			}),
 		);

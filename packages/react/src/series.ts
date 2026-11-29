@@ -11,6 +11,7 @@ import {
 import { bucketOf } from "./bucket-name";
 import { isValue } from "./columns";
 import { ENGLISH_CELL, formatCell, plotValue } from "./format";
+import { readingKey } from "./level-reading";
 import type { CellFormat } from "./messages";
 import { type SeriesSlots, seriesSlots } from "./series-slots";
 
@@ -34,10 +35,6 @@ export type Series = {
 export const OTHER_KEY = "other";
 /** Whether a cell is the given mark: Other, or the total row's All. */
 const isMarked = (cell: ResultCell, mark: string) => isMark(cell) && cell.mark === mark;
-
-/** What a value is read against: two columns share an axis only when this is equal. */
-const scaleOf = (c: ResultColumn) =>
-	JSON.stringify([c.unit ?? null, c.format ?? null, c.fraction ?? null]);
 
 /**
  * Chart data from an answer. Key columns (in any order) are the x axis (the first, a time bucket
@@ -162,8 +159,8 @@ const xOf = (shape: Shape, row: ResultRows[number]) => {
 
 /** One series per value: the first unit on the left axis, a second on the right, a third not drawn. */
 function plainSeries(rows: Rows, values: readonly ResultColumn[], shape: Shape): Drew {
-	const scales = [...new Set(values.map((c) => scaleOf(c)))];
-	const side = (c: ResultColumn) => scales.indexOf(scaleOf(c));
+	const scales = [...new Set(values.map((c) => readingKey(c)))];
+	const side = (c: ResultColumn) => scales.indexOf(readingKey(c));
 	const drawn = values.filter((c) => side(c) < 2);
 	// A value's place is its place among the values drawn: the first measure is the first colour.
 	const series = drawn.map((column, slot) => ({

@@ -211,8 +211,9 @@ function gapOwed(row: BarRow<Value>, read: Read) {
 	const value = settled(row.value);
 	const goal = goalOf(row);
 	if (value === null || goal === null) return;
-	const way = wayAsWritten(goal, value, read.measure, read.points);
-	const size = sizeOwed(value, goal, read);
+	const points = read.points ?? read.measure.points;
+	const way = wayAsWritten(goal, value, read.measure, points);
+	const size = sizeOwed(value, goal, { ...read, points });
 	const words = [way === 0 ? "" : arrowFor(way), size ?? ""].filter((word) => word !== "");
 	return { way, text: words.join(" ") };
 }
@@ -311,7 +312,7 @@ describe("ranked bars with a goal for each row", () => {
 				somePoints,
 				envsWithin([480, 1600], [ROOMY, 900]),
 				(rows, reads, points, env) => {
-					const read = { measure: reads, points };
+					const read = { measure: reads, points: points ?? reads.points };
 					const options = {
 						measure: reads,
 						goal: true,

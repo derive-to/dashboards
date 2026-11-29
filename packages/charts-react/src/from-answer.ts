@@ -95,7 +95,7 @@ function millisOf(text: string): number | undefined {
  * It keeps the answer's own name for it: a day's name is its local date, which the charts read
  * as it is, where its first instant would read a day early east of UTC.
  */
-function bucketOf(bucket: TimeBucket | undefined): Bucket | undefined {
+export function bucketOf(bucket: TimeBucket | undefined): Bucket | undefined {
 	if (bucket === undefined) return undefined;
 	const from = millisOf(bucket.from);
 	const to = millisOf(bucket.to);

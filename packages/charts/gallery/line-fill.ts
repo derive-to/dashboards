@@ -35,7 +35,7 @@ function againstLastYear(): TimeTable {
 	};
 }
 
-/** Weekly accounts won and lost over half a year: losses overtake wins in the autumn. */
+/** Weekly accounts won and lost over half a year: losses first overtake wins the week of August 31. */
 const wonAndLost = (): TimeTable => ({
 	x: timeBuckets("2026-06-01", { grain: "week", count: 26 }),
 	series: seriesOf(
@@ -108,7 +108,7 @@ export const lineFillCards: Section["cards"] = [
 			lineChart(
 				wonAndLost(),
 				{
-					title: "Losses overtook wins in the autumn",
+					title: "Losses overtook wins the week of August 31",
 					subtitle: "Accounts won and lost, weekly",
 					between: ["Won", "Lost"],
 				},

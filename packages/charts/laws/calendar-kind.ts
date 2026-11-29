@@ -18,5 +18,6 @@ export const CALENDAR: Kind = {
 	missing: (e) => calendarChart(days([null, Number.NaN]), HEADER, e),
 	empty: (e) => calendarChart(days([]), HEADER, e),
 	from: (values, of, e) => calendarChart(days(values, of), HEADER, e),
-	why: { empty: "No rows", missing: "Every value is missing" },
+	why: { empty: "No rows" },
+	missingDates: ["2026-01-01", "2026-01-02"],
 };

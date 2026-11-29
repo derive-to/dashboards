@@ -74,6 +74,8 @@ export type Plan = {
 	points: number;
 	/** Whether no value of what the chart draws is there: a tile then says so, and draws no chart. */
 	empty: boolean;
+	/** Explains returned observations that were all rejected by this renderer. */
+	emptyReason?: string;
 };
 
 /**

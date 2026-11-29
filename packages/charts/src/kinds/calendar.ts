@@ -47,19 +47,18 @@ export function calendarChart(
 	const { measure } = data.series;
 	const summary = describeCalendar(data, { measure, env });
 	const ends = endsOf(data);
-	// With no day, no value, or no room for a square a pointer could find, the calendar is its
+	// With no day or no room for a square a pointer could find, the calendar is its
 	// header and one line that says which.
-	const layout =
-		ends === undefined ? undefined : layoutOf(data, { header: options, weekStart }, env);
-	if (ends === undefined || layout === undefined) {
-		const has = { rows: data.given.length > 0, values: ends !== undefined };
+	const layout = layoutOf(data, { header: options, weekStart }, env);
+	if (layout === undefined) {
+		const has = { rows: data.given.length > 0 };
 		return bare(env, options, summary, whyBare(has, wordsOf(env)));
 	}
 	const own = seriesPaint(options.slot ?? 0);
 	const at: CalendarAt = {
 		layout,
 		measure,
-		shade: shadeFor(ends),
+		shade: shadeFor(ends ?? [0, 0]),
 		own,
 		// With the days' numbers on them, the squares stop at the depth ink still reads on.
 		deepest: layout.number === undefined ? MARK.deepestBare : deepestOn([own]),

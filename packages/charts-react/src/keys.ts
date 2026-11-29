@@ -134,6 +134,51 @@ export function stepStop(key: string, snap: Hover["snap"], at: Among): number | 
 	return undefined;
 }
 
+/** The coordinates and direction of travel for a calendar arrow. */
+const DIRECTIONS: Record<string, { axis: "x" | "y"; other: "x" | "y"; sign: number }> = {
+	ArrowLeft: { axis: "x", other: "y", sign: -1 },
+	ArrowRight: { axis: "x", other: "y", sign: 1 },
+	ArrowUp: { axis: "y", other: "x", sign: -1 },
+	ArrowDown: { axis: "y", other: "x", sign: 1 },
+};
+
+/** A stride that crosses a week or panel can wrap against the arrow. In that case
+ * find the next square on the same visual row or column, or stay at its edge. */
+function calendarStep(key: string, hover: Hover, from: number | undefined, to: number | undefined) {
+	const direction = DIRECTIONS[key];
+	if (
+		hover.stride === undefined ||
+		from === undefined ||
+		to === undefined ||
+		direction === undefined
+	)
+		return to;
+	const origin = hover.stops[from];
+	const target = hover.stops[to];
+	if (origin?.band === undefined || target === undefined) return to;
+	const { axis, other, sign } = direction;
+	const distance = (stop: HoverStop) =>
+		stop[other] === origin[other] ? sign * (stop[axis] - origin[axis]) : 0;
+	return distance(target) > 0 ? to : nearestAhead(hover.stops, distance, from);
+}
+
+function nearestAhead(
+	stops: readonly HoverStop[],
+	distance: (stop: HoverStop) => number,
+	from: number,
+) {
+	let nearest = from;
+	let least = Infinity;
+	for (const [i, stop] of stops.entries()) {
+		const gap = distance(stop);
+		if (gap > 0 && gap < least) {
+			nearest = i;
+			least = gap;
+		}
+	}
+	return nearest;
+}
+
 /** The next reading in a grid, across panels or along a chart's primary axis. */
 export function stepHover(key: string, hover: Hover, index: number | undefined) {
 	const { matrix, stops } = hover;
@@ -141,13 +186,14 @@ export function stepHover(key: string, hover: Hover, index: number | undefined) 
 		const panel = stepPanel(key, stops, index);
 		if (panel !== undefined) return panel;
 	}
-	return stepStop(key, hover.snap, {
+	const next = stepStop(key, hover.snap, {
 		index,
 		count: stops.length,
 		across: matrix?.rowMajor === true ? matrix.columns.length : undefined,
 		stride: hover.stride,
 		sideways: hover.across,
 	});
+	return calendarStep(key, hover, index, next);
 }
 
 /**

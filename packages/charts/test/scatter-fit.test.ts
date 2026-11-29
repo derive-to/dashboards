@@ -325,6 +325,14 @@ describe("a scatter's link sentence", () => {
 		);
 	});
 
+	it("checks a group with a missing name before describing the pooled trend", () => {
+		const points = [
+			...against.slice(0, 10),
+			...against.slice(10).map(({ group: _group, ...p }) => p),
+		];
+		expect(scatterChart(points, plain, env).summary).toContain("differs by group");
+	});
+
 	it("says the same of groups drawn in panels", () => {
 		expect(scatterChart(against, { ...plain, panels: true }, env).summary).toContain(
 			"The link between Seats and Revenue differs by group.",

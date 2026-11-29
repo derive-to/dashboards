@@ -64,7 +64,12 @@ function againstOf(props: TileRendererProps, drawn: Drawn): Series | undefined {
 	const id = answerIds(props.widget)(named);
 	const mark = drawn.series.find((s) => s.column.id === id);
 	const bar = drawn.series.find((s) => s !== mark);
-	return mark !== undefined && bar?.axis === mark.axis ? mark : undefined;
+	if (mark === undefined || bar === undefined) return undefined;
+	if (bar.axis === mark.axis) return mark;
+	const goal = displayOf("bar", props.widget.display).goal === true;
+	return goal && mark.column.role === "calc" && onScaleOf(mark.column, bar.column)
+		? mark
+		: undefined;
 }
 
 /** What a tile asks of its bars beyond `against` and a level: a goal, names inside, shading. */
@@ -178,7 +183,7 @@ function readOptions(
 ): Pick<BarOptions, "goal" | "names" | "around" | "points"> {
 	const { level } = reading;
 	const around = level !== undefined && "reference" in level ? level.reference : undefined;
-	const points = around === undefined ? undefined : pointsIn(at.column, at.props);
+	const points = around === undefined && !reading.goal ? undefined : pointsIn(at.column, at.props);
 	return {
 		...(reading.goal ? { goal: true } : {}),
 		...(reading.inside ? { names: "inside" as const } : {}),
