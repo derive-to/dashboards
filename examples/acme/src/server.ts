@@ -73,7 +73,16 @@ app.post("/api/session", async (c) => {
 	setCookie(c, "acme_person", person, { path: "/", httpOnly: true, sameSite: "Lax" });
 	return c.json({ person });
 });
-app.use("/*", serveStatic({ root: join(import.meta.dirname, "..", "dist", "client") }));
+app.use(
+	"/*",
+	serveStatic({
+		root: join(import.meta.dirname, "..", "dist", "client"),
+		onFound: (path, context) => {
+			// A new build replaces its hashed chunks. Reloads need the HTML from that build.
+			if (path.endsWith(".html")) context.header("Cache-Control", "no-store");
+		},
+	}),
+);
 
 const port = Number(process.env["PORT"] ?? 4317);
 serve({ fetch: app.fetch, port }, (info) => {

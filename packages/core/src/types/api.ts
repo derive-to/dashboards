@@ -260,9 +260,9 @@ export type CoreContract = {
 };
 
 /**
- * The fingerprint of `CoreContract`'s answers. The server sends it with every answer
- * (`dd-contract`), and a client from another release refuses to read one that differs, rather
- * than reading a shape it does not know. A test recomputes it from the answer schemas, so a
- * change to an answer fails until this is updated.
+ * The fingerprint of the answer shapes that releases share. The server sends it as
+ * `dd-contract`. A client refuses a different fingerprint. The contract test names
+ * the additive optional fields that older readers already accept and excludes them
+ * from its hash.
  */
 export const CONTRACT_VERSION = "d01180bb518ef171";

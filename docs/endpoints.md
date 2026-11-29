@@ -61,15 +61,15 @@ string; a retry with the same id and body is acknowledged, not applied twice):
 | `lock.set`, `lock.remove` | `entry` or `id` | Changes the lock; needs `manage`. |
 
 A draft write can name the draft’s `generation` as `expectedGeneration`. A draft increments
-this value when it reopens, even if its revision starts again at zero. Apply, Undo, Rebase,
-Publish and Discard refuse a write made for an older draft. Apply checks the generation
-before acknowledging commands. A retry within the same generation can acknowledge its
+this value when it reopens, even if its revision starts again at zero. If Apply, Undo,
+Rebase, Publish or Discard names an older generation, the server refuses the write.
+Apply checks the generation before acknowledging commands. A retry within the same generation can acknowledge its
 original commands after the revision has advanced.
 
 Clients can discover the field in the body schemas at `/meta/schemas` or use the optional
 `guardedDraftWrites: true` capability in draft responses. Preview also returns the generation
 that it reviewed. The visual editor sends the captured generation when its server supports
-it. Older servers keep their revision-only behavior.
+it. Callers that omit the generation and older servers use revision-only checks.
 
 Give a publish a `requestId` that names the draft at its revision (the React client uses
 `author:generation:revision`), so a retried publish returns the version it made.
