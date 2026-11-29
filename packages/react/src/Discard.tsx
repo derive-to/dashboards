@@ -31,9 +31,9 @@ export function DiscardButton({ edit, isNew = false }: { edit: DraftEditor; isNe
 				ref={discard}
 				type="button"
 				className="dd-button dd-quiet"
-				aria-disabled={edit.busy}
+				aria-disabled={edit.busy || edit.retrying}
 				onClick={() => {
-					if (edit.busy) return;
+					if (edit.busy || edit.retrying) return;
 					if (untouched) void edit.discard();
 					else ask(true);
 				}}
@@ -110,7 +110,7 @@ function DiscardAsk(props: {
 			<button
 				type="button"
 				className="dd-button dd-danger"
-				disabled={edit.busy}
+				disabled={edit.busy || edit.retrying}
 				onClick={() => {
 					const discard = async () => {
 						await edit.discard();

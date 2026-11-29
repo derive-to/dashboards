@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { DrillSide } from "./drill/board";
-import { failureWords } from "./failure-words";
+import { useWriteRetry } from "./write-retry";
 import { lazyPart } from "./lazy";
 import { PublishedNotice } from "./Notice";
 import type { Board } from "./useBoard";
@@ -17,31 +16,27 @@ export const VersionBar = lazyPart(async () => (await import("./History")).Versi
 
 /** The notice after a publish; its Undo restores the version before as the next one. */
 function Published({ board, props }: { board: Board; props: DashboardProps }) {
-	const { client, messages } = useDashboards();
-	const [failed, setFailed] = useState<string>();
+	const { client } = useDashboards();
+	const write = useWriteRetry();
 	const { notice } = board;
 	if (notice === undefined) return null;
-	const undo = async () => {
+	const undo = () => {
 		const restored = notice.version - 1;
-		try {
-			const made = await client.restore({
-				dashboardId: props.id,
-				version: restored,
-				requestId: crypto.randomUUID(),
-			});
-			setFailed(undefined);
+		const body = { dashboardId: props.id, version: restored, requestId: crypto.randomUUID() };
+		write.start(async () => {
+			const made = await client.restore(body);
 			board.setNotice({ version: made.version, restored });
 			board.refresh();
-		} catch (failure) {
-			setFailed(failureWords(failure, messages));
-		}
+		});
 	};
 	return (
 		<PublishedNotice
 			published={notice}
-			error={failed}
+			error={write.error}
+			busy={write.busy}
+			retrying={write.retry === true}
 			canUndo={board.canEdit && notice.version > 1 && !("restored" in notice)}
-			onUndo={() => void undo()}
+			onUndo={write.retry === true ? write.retryWrite : undo}
 			onHistory={board.panels.openHistory}
 			onDismiss={() => {
 				board.setNotice(undefined);
@@ -67,6 +62,7 @@ export function Bars({ board, props }: { board: Board; props: DashboardProps }) 
 			)}
 			{panels.previewing === undefined ? null : (
 				<VersionBar
+					key={panels.previewing}
 					dashboardId={props.id}
 					version={panels.previewing}
 					current={board.version}

@@ -4,6 +4,7 @@ import useSWR from "swr";
 import { useDashboards } from "./context";
 import { Row } from "./DashboardListRow";
 import { failureWords } from "./failure-words";
+import { useWriteRetry } from "./write-retry";
 
 /** The SWR key of the dashboard list, refreshed whenever a dashboard is made, published or discarded. */
 export const LIST_KEY = "dd-list";
@@ -11,25 +12,16 @@ export const LIST_KEY = "dd-list";
 /** Makes a new dashboard, once per click even if the request is retried, and opens it. */
 function useCreate(onOpen: (id: string) => void, refresh: () => Promise<void>) {
 	const { client, messages } = useDashboards();
-	const [error, setError] = useState<string>();
-	const [making, setMaking] = useState(false);
-	const create = async () => {
-		setMaking(true);
-		setError(undefined);
-		try {
-			const draft = await client.newDashboard({
-				title: messages.untitledDashboard,
-				requestId: crypto.randomUUID(),
-			});
-			await refresh();
+	const write = useWriteRetry();
+	const create = () => {
+		const body = { title: messages.untitledDashboard, requestId: crypto.randomUUID() };
+		write.start(async () => {
+			const draft = await client.newDashboard(body);
 			onOpen(draft.dashboardId);
-		} catch (failure) {
-			setError(failureWords(failure, messages));
-		} finally {
-			setMaking(false);
-		}
+			void refresh().catch(() => undefined);
+		});
 	};
-	return { making, error, create };
+	return { ...write, create };
 }
 
 /**
@@ -178,7 +170,7 @@ export function DashboardList({ current, onOpen, linkFor }: DashboardListProps) 
 		words === ""
 			? all
 			: all.filter((d) => `${d.title} ${d.description ?? ""}`.toLocaleLowerCase().includes(words));
-	const { making, error, create } = useCreate(onOpen, async () => {
+	const { busy, error, retry, retryWrite, create } = useCreate(onOpen, async () => {
 		await list.mutate();
 	});
 	return (
@@ -187,10 +179,10 @@ export function DashboardList({ current, onOpen, linkFor }: DashboardListProps) 
 				<button
 					type="button"
 					className="dd-button dd-list-new"
-					disabled={making}
-					onClick={() => void create()}
+					disabled={busy}
+					onClick={retry === true ? retryWrite : create}
 				>
-					{messages.newDashboard}
+					{retry === true ? messages.retryCreate : messages.newDashboard}
 				</button>
 			) : null}
 			{error === undefined ? null : (

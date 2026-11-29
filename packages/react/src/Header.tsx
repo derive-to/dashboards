@@ -27,9 +27,15 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 		);
 	const save = () => {
 		const title = typed?.trim();
-		setTyped(undefined);
-		if (title !== undefined && title !== "" && title !== doc.meta.title)
-			void edit.apply([{ type: "meta.set", title }]).then(() => mutate(LIST_KEY));
+		if (title === undefined || title === "" || title === doc.meta.title) {
+			setTyped(undefined);
+			return;
+		}
+		const submitted = typed;
+		void edit.apply([{ type: "meta.set", title }], () => {
+			setTyped((now) => (now === submitted ? undefined : now));
+			void mutate(LIST_KEY).catch(() => undefined);
+		});
 	};
 	return (
 		<input
@@ -37,6 +43,7 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 			className="dd-title dd-title-input"
 			aria-label={messages.dashboardTitle}
 			maxLength={TITLE_MOST}
+			readOnly={edit.retrying}
 			value={typed ?? doc.meta.title}
 			onChange={(event) => {
 				setTyped(event.target.value);

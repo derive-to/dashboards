@@ -5,7 +5,7 @@ import useSWRInfinite from "swr/infinite";
 import { CancelRestore } from "./CancelRestore";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
-import { failureWords } from "./failure-words";
+import { useWriteRetry } from "./write-retry";
 import { formatInstant } from "./format";
 import { Panel } from "./Panel";
 import { ReadFailed } from "./ReadFailed";
@@ -123,33 +123,24 @@ export function HistoryPanel(props: {
 function useVersionActions(dashboardId: string) {
 	const { client, messages } = useDashboards();
 	const { mutate } = useSWRConfig();
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string>();
-	const run = async (work: () => Promise<void>) => {
-		setBusy(true);
-		setError(undefined);
-		try {
-			await work();
-		} catch (failure) {
-			setError(failureWords(failure, messages));
-		} finally {
-			setBusy(false);
-		}
-	};
+	const write = useWriteRetry();
 	return {
-		busy,
-		error,
-		restore: (version: number, done: (made: number) => void) =>
-			run(async () => {
-				const made = await client.restore({ dashboardId, version, requestId: crypto.randomUUID() });
+		...write,
+		restore: (version: number, done: (made: number) => void) => {
+			const body = { dashboardId, version, requestId: crypto.randomUUID() };
+			write.start(async () => {
+				const made = await client.restore(body);
 				done(made.version);
-			}),
-		copy: (version: number, title: string, done: (id: string) => void) =>
-			run(async () => {
-				const made = await client.newDashboard({ title, from: { dashboardId, version } });
-				await mutate(LIST_KEY);
+			});
+		},
+		copy: (version: number, title: string, done: (id: string) => void) => {
+			const body = { title, from: { dashboardId, version }, requestId: crypto.randomUUID() };
+			write.start(async () => {
+				const made = await client.newDashboard(body);
 				done(made.dashboardId);
-			}),
+				void mutate(LIST_KEY).catch(() => undefined);
+			});
+		},
 	};
 }
 
@@ -175,6 +166,12 @@ function VersionActions(
 ) {
 	const { messages } = useDashboards();
 	const { asking, actions, onCopied } = props;
+	if (actions.retry === true)
+		return (
+			<button type="button" className="dd-button dd-primary" onClick={actions.retryWrite}>
+				{messages.retrySave}
+			</button>
+		);
 	const next = props.current + 1;
 	const quiet = (label: string, onClick: () => void) => (
 		<button type="button" className="dd-button dd-quiet" disabled={actions.busy} onClick={onClick}>

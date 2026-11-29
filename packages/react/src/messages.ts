@@ -255,6 +255,8 @@ export type Messages = ReviewMessages &
 		keepEditing: string;
 		/** An edit that never reached the server: offline, or the server is down. */
 		unreachable: string;
+		retrySave: string;
+		retryCreate: string;
 		/** Said when a tile is removed while editing. */
 		removedTile: (title: string) => string;
 		/** A tile whose request never reached the server, and one the server failed (5xx). */

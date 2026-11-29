@@ -5,11 +5,11 @@ import { useDashboards } from "./context";
 import { failureWords } from "./failure-words";
 import { isShifted } from "./marks";
 import type { Messages } from "./messages";
+import { uncertainWrite } from "./write-retry";
 
 /** What to tell the editor when a draft request is refused: the common cases in their words. */
 function failureText(failure: unknown, messages: Messages): string {
-	// fetch itself failed (offline, server down): the request never arrived, and the draft is as
-	// the server last saved it.
+	// A connection failure can happen after a write commits.
 	if (failure instanceof TypeError) return messages.unreachable;
 	if (!(failure instanceof DashboardsError)) return failureWords(failure, messages);
 	if (failure.code === "DRAFT_CONFLICT") return messages.draftChanged;
@@ -33,7 +33,7 @@ function useLatest<T>(initial: T) {
 	const ref = useRef(value);
 	const set = (next: T) => {
 		ref.current = next;
-		setValue(next);
+		setValue(() => next);
 	};
 	return { value, set, current: () => ref.current };
 }
@@ -53,6 +53,7 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 	const { client, messages } = useDashboards();
 	const [status, setStatus] = useState<DraftStatus>({ busy: false, saved: false });
 	const queue = useRef<Promise<unknown>>(Promise.resolve());
+	const pending = useLatest<(() => Promise<void>) | undefined>(undefined);
 	const perform = async (work: () => Promise<void>): Promise<Attempt> => {
 		setStatus({ busy: true, saved: false });
 		try {
@@ -71,15 +72,36 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 			return { ok: false, failure };
 		}
 	};
-	const attempt = (work: () => Promise<void>): Promise<Attempt> => {
-		const next = queue.current.then(() => perform(work));
+	const enqueue = (work: () => Promise<Attempt>): Promise<Attempt> => {
+		const next = queue.current.then(work);
 		// The queue goes on whatever one request does, so a later edit is never stranded.
 		queue.current = next.catch(ignore);
 		return next;
 	};
+	const attempt = (work: () => Promise<void>): Promise<Attempt> =>
+		enqueue(() =>
+			pending.current() === undefined
+				? perform(work)
+				: Promise.resolve({ ok: false, failure: undefined }),
+		);
+	const retain = async (work: () => Promise<void>) => {
+		try {
+			await work();
+			pending.set(undefined);
+		} catch (failure) {
+			pending.set(uncertainWrite(failure) ? work : undefined);
+			throw failure;
+		}
+	};
+	const retry = () =>
+		enqueue(async () => {
+			const work = pending.current();
+			if (work === undefined) return { ok: false, failure: undefined };
+			return perform(() => retain(work));
+		});
 	/** Resolves to whether the request worked. */
 	const run = async (work: () => Promise<void>) => (await attempt(work)).ok;
-	return { status, attempt, run };
+	return { status, attempt, run, retain, retry, retrying: pending.value !== undefined };
 }
 
 /** How a draft closed: published (with the new version), or discarded (and whether the dashboard went with it). */
@@ -96,22 +118,25 @@ type Latest<T> = { value: T; set: (next: T) => void; current: () => T };
 function useSteps(
 	dashboardId: string,
 	draft: Latest<DraftResponse | undefined>,
-	run: (work: () => Promise<void>) => Promise<boolean>,
+	work: {
+		run: (work: () => Promise<void>) => Promise<boolean>;
+		retain: (work: () => Promise<void>) => Promise<void>;
+	},
 ) {
 	const { client } = useDashboards();
 	const redo = useLatest<(readonly CommandBody[])[]>([]);
 	// The last step taken, so the bar can say what it was: "Undid: …" or "Redid: …".
 	const [last, setLast] = useState<{ undone: readonly CommandBody[]; redone?: true }>();
-	const send = async (bodies: readonly CommandBody[]) => {
+	const send = async (bodies: readonly CommandBody[], confirmed: () => void) => {
 		const base = draft.current();
 		if (base === undefined) return;
 		const commands = bodies.map((body) => ({ ...body, commandId: crypto.randomUUID() }));
-		const applied = await client.applyDraft({
-			dashboardId,
-			expectedRevision: base.revision,
-			commands,
+		const request = { dashboardId, expectedRevision: base.revision, commands };
+		await work.retain(async () => {
+			const applied = await client.applyDraft(request);
+			draft.set(applied.draft);
+			confirmed();
 		});
-		draft.set(applied.draft);
 	};
 	return {
 		send,
@@ -125,7 +150,7 @@ function useSteps(
 			setLast(undefined);
 		},
 		undo: () =>
-			run(async () => {
+			work.run(async () => {
 				const now = draft.current();
 				if (now === undefined || now.steps === 0) return;
 				const back = await client.undoDraft({ dashboardId, expectedRevision: now.revision });
@@ -134,12 +159,13 @@ function useSteps(
 				setLast({ undone: back.undone });
 			}),
 		redo: () =>
-			run(async () => {
+			work.run(async () => {
 				const next = redo.current().at(-1);
 				if (next === undefined) return;
-				await send(next);
-				redo.set(redo.current().slice(0, -1));
-				setLast({ undone: next, redone: true });
+				await send(next, () => {
+					redo.set(redo.current().slice(0, -1));
+					setLast({ undone: next, redone: true });
+				});
 			}),
 	};
 }
@@ -201,8 +227,9 @@ const NO_DRAFT: DraftResponse | undefined = undefined;
 export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) => void) {
 	const { client } = useDashboards();
 	const draft = useLatest<DraftResponse | undefined>(NO_DRAFT);
-	const { status, attempt, run } = useRun(dashboardId, draft.set);
-	const steps = useSteps(dashboardId, draft, run);
+	const requests = useRun(dashboardId, draft.set);
+	const { status, attempt, run } = requests;
+	const steps = useSteps(dashboardId, draft, requests);
 	const close = (closed: DraftClosed) => {
 		draft.set(undefined);
 		steps.forget();
@@ -223,12 +250,16 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		run,
 		status,
 		busy: status.busy,
+		retrying: requests.retrying,
+		retryApply: requests.retry,
 		error: status.error,
-		apply: (bodies: readonly CommandBody[]) =>
-			run(async () => {
-				await steps.send(bodies);
-				steps.forget();
-			}),
+		apply: (bodies: readonly CommandBody[], confirmed?: () => void) =>
+			run(() =>
+				steps.send(bodies, () => {
+					steps.forget();
+					confirmed?.();
+				}),
+			),
 		undo: steps.undo,
 		redo: steps.redo,
 		canUndo: draft.value !== undefined && draft.value.steps > 0,

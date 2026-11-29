@@ -154,7 +154,7 @@ function GapsLine({
 				disabled={busy}
 				onClick={() => {
 					const close = async () => {
-						if (await edit.apply(gaps)) onDone();
+						await edit.apply(gaps, onDone);
 					};
 					void close();
 				}}
@@ -227,7 +227,7 @@ export function ReviewPanel(
 	const { messages } = useDashboards();
 	const { review, edit, onPoint } = props;
 	const { preview } = review;
-	const busy = edit.busy || review.loading || review.deciding;
+	const busy = edit.busy || edit.retrying || review.loading || review.deciding;
 	return (
 		<Panel title={messages.reviewTitle} onClose={props.onClose}>
 			<Merged review={review} onPoint={onPoint} />

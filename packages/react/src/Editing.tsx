@@ -41,9 +41,9 @@ export function EditButton({
 			// Where focus goes when a panel closes with the button that opened it gone.
 			data-focus-after=""
 			// Busy, it says so but keeps focus: Edit turns into Add widget under the keyboard.
-			aria-disabled={edit.busy}
+			aria-disabled={edit.busy || edit.retrying}
 			onClick={() => {
-				if (edit.busy) return;
+				if (edit.busy || edit.retrying) return;
 				if (adding) onAdd();
 				else void edit.start();
 			}}
@@ -193,13 +193,11 @@ export function BuildPage({
 			controls={doc.controls}
 			saveLabel={widgetId === undefined ? messages.addToDashboard : messages.save}
 			saving={edit.busy}
+			{...(edit.retrying ? { retrySave: () => void edit.retryApply() } : {})}
 			{...(edit.error === undefined ? {} : { error: edit.error })}
 			onCancel={cancel}
 			onSave={(widget) => {
-				const save = async () => {
-					if (await edit.apply(saveCommands(doc, tab, widget, id))) onDone(id);
-				};
-				void save();
+				void edit.apply(saveCommands(doc, tab, widget, id), () => onDone(id));
 			}}
 		/>
 	);

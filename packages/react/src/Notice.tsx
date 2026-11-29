@@ -15,6 +15,8 @@ const SHOWN_MS = 10_000;
 export function PublishedNotice(props: {
 	published: JustPublished;
 	canUndo: boolean;
+	busy?: boolean;
+	retrying?: boolean;
 	onUndo: () => void;
 	onHistory: () => void;
 	onDismiss: () => void;
@@ -24,11 +26,12 @@ export function PublishedNotice(props: {
 	const { messages } = useDashboards();
 	const { onDismiss } = props;
 	useEffect(() => {
+		if (props.busy || props.retrying) return;
 		const timer = setTimeout(onDismiss, SHOWN_MS);
 		return () => {
 			clearTimeout(timer);
 		};
-	}, [onDismiss]);
+	}, [onDismiss, props.busy, props.retrying]);
 	return (
 		<div className="dd-notice" role="status">
 			<span>
@@ -42,8 +45,13 @@ export function PublishedNotice(props: {
 				</span>
 			)}
 			{props.canUndo ? (
-				<button type="button" className="dd-button dd-quiet" onClick={props.onUndo}>
-					{messages.undo}
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					disabled={props.busy}
+					onClick={props.onUndo}
+				>
+					{props.retrying ? messages.retrySave : messages.undo}
 				</button>
 			) : null}
 			<button type="button" className="dd-button dd-quiet" onClick={props.onHistory}>
