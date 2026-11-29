@@ -238,7 +238,13 @@ const NO_DRAFT: DraftResponse | undefined = undefined;
 export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) => void) {
 	const { client } = useDashboards();
 	const draft = useLatest<DraftResponse | undefined>(NO_DRAFT);
-	const requests = useRun(dashboardId, draft.set);
+	const requests = useRun(dashboardId, replace);
+	// A review decision or a conflict reload replaces the draft under the editor.
+	// Redo belongs to the old draft state and must not carry over.
+	function replace(next: DraftResponse): void {
+		draft.set(next);
+		steps.forget();
+	}
 	const { status, attempt, run } = requests;
 	const steps = useSteps(dashboardId, draft, requests);
 	const close = (closed: DraftClosed) => {
@@ -253,10 +259,7 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		/** The draft as the latest answer left it, for a request that runs after others. */
 		current: draft.current,
 		/** Replaces the draft with one the server returned (after a review decision). */
-		replace: (next: DraftResponse) => {
-			draft.set(next);
-			steps.forget();
-		},
+		replace,
 		/** Runs a draft request of the caller's own, in turn, its failure shown like any other. */
 		run,
 		status,

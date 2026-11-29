@@ -65,6 +65,13 @@ body {
 @media (max-width: 760px) {
 	.acme-workspace {
 		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+	.acme-workspace .dd-list {
+		max-block-size: 220px;
+		overflow: auto;
+		overscroll-behavior: contain;
+		padding: 4px;
 	}
 	.acme-workspace > :is(.dd-list, .acme-dashboards) {
 		position: static;

@@ -113,7 +113,10 @@ function DiscardAsk(props: {
 				disabled={edit.busy || edit.retrying}
 				onClick={() => {
 					const discard = async () => {
-						await edit.discard();
+						if (!(await edit.discard())) {
+							onKeep();
+							return;
+						}
 						if (!isNew) saidAndBack(messages.changesDiscarded);
 					};
 					void discard();
