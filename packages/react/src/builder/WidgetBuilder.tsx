@@ -39,6 +39,10 @@ export type WidgetBuilderProps = {
 /** The usual kinds first; any other renderer the host registered follows, by its kind. */
 const USUAL = ["number", "line", "bar", "table"];
 
+// HTML boolean attributes can take their own name as a string. React 18 forwards
+// this spelling to the DOM and server HTML, and React 19 treats it as true.
+const INERT: Readonly<Record<string, string>> = { inert: "inert" };
+
 function kindsOf(renderers: Record<string, unknown>): string[] {
 	const known = Object.keys(renderers);
 	return [...USUAL.filter((k) => known.includes(k)), ...known.filter((k) => !USUAL.includes(k))];
@@ -226,7 +230,7 @@ export function WidgetBuilder({
 			)}
 			<div
 				className="dd-builder-body"
-				inert={actions.saving === true || actions.retrySave !== undefined}
+				{...(actions.saving === true || actions.retrySave !== undefined ? INERT : {})}
 			>
 				{/* One section open at a time, for the panel and for what opens one from beside the preview. */}
 				<OpenSection.Provider value={{ ...fold, setOpen }}>

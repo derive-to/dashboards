@@ -14,6 +14,8 @@ Eight new tile kinds, seven new chart kinds, and goals, levels and fills on the 
 
 **Behaviour changes.** An existing dashboard or host sees these with no change of its own:
 
+- On React 18, the widget builder now locks its editing controls while a save is pending or waiting for a retry.
+
 - **A scatter says two values move together only when its points carry it.** "Revenue tends to rise with Seats" is said from eight points or more, and only where the link stands clear of chance (Fisher's z past 1.96). Otherwise it says "No clear link between Seats and Revenue in these 12 points", and where some group's own points carry a link against all the points' together, "The link between Seats and Revenue differs by group."
 - **A tile's chart is told which way is better for its measure** (`better: "higher"` or `"lower"` on a measure or a calc). Before, no chart tile was told. A funnel tile now sets each step's drop in the colour of worse (of better, where lower is better), and a heatmap tile outlines its lowest cell, not its highest, where lower is better.
 - **Every parts chart draws a moved name's leader in its part's colour**, where it was a grey tick: a parts chart with crowded names looks different.
