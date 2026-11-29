@@ -146,7 +146,13 @@ function waysOf(against: Against, says: Says): readonly [Way, ...Way[]] {
 }
 
 /** What the rows' numbers are written in: the room, how a gap reads, and whether they take both sides. */
-type Room = { env: Env; says: Says; bothSides: boolean; ways: readonly [Way, ...Way[]] };
+type Room = {
+	env: Env;
+	says: Says;
+	bothSides: boolean;
+	signedDifferences: boolean;
+	ways: readonly [Way, ...Way[]];
+};
 
 /**
  * How the rows' numbers are written, the frame they are written in, and where the bars run
@@ -177,7 +183,7 @@ function writing(rows: readonly BarRow[], frame: RowFrame, at: Room) {
 	const unlabelled = { ...frame, names: 0, left: 0 };
 	const ends = tried(short, unlabelled, LEAST_BARE_MARKS);
 	const bare =
-		bothSides && !ends.reach.fits
+		at.signedDifferences && !ends.reach.fits
 			? tried({ ...short, column: true }, unlabelled, LEAST_BARE_MARKS)
 			: ends;
 	if (!bare.reach.fits)
@@ -266,6 +272,8 @@ export function layoutOf(
 		env,
 		says,
 		bothSides: against.kind === "level" || anyBelow(rows),
+		signedDifferences:
+			against.kind === "level" && (says.measure.share !== true || says.points !== undefined),
 		ways: waysOf(against, says),
 	});
 	const slots = slotted(rows, keptRows(rows, frame.shown, matters));
