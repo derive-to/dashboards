@@ -24,7 +24,7 @@ import {
 	values,
 } from "./arbitraries";
 import { sameKeys } from "./row-bars";
-import { leftKeys, noValueSaid, of, stopsOf, tokensIn } from "./scene";
+import { allBounds, flat, leftKeys, noValueSaid, of, outsideOf, stopsOf, tokensIn } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import {
 	between,
@@ -375,6 +375,17 @@ describe("a slope chart", () => {
 					...(["name", "tick", "value", "change"] as const).flatMap((p) => of(scene, p, "text")),
 				];
 				expect(marks.filter((mark) => !keys.has(mark.key ?? "")).map((m) => m.kind)).toEqual([]);
+			}),
+		);
+	});
+
+	it("keeps every mark of a row inside the plot, which is what the veil of a row read alone covers", () => {
+		fc.assert(
+			fc.property(slopes, (given) => {
+				const scene = draw(given);
+				const marks = flat(scene.nodes).filter((node) => node.key !== undefined);
+				const boxes = allBounds({ ...scene, nodes: marks }, given.env.measure);
+				expect(boxes.filter((box) => outsideOf(box, scene.plot, 0.5))).toEqual([]);
 			}),
 		);
 	});
