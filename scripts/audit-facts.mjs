@@ -5,7 +5,7 @@
 //
 // Invariants:
 //   key rules   each key rule keeps the laws or cases that check it
-//   lean        no `sorry` in the Lean kernel (proofs are a bonus, but must be sound)
+//   specs       every TLA+ spec in specs/ is checked by a proof (proofs are a bonus, but must run)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
@@ -22,6 +22,8 @@ const CORE = "packages/core";
 /** The rules a wrong answer or a leaked row would come from, and what checks each. */
 const KEY_RULES = {
 	"access: tenant, policy and locks only narrow": [
+		"proofs/kernel.proof.ts",
+		"proofs/policy.proof.ts",
 		"laws/oracle.laws.test.ts",
 		"conformance/cases-core.ts",
 		"test/assert-plan.test.ts",
@@ -105,7 +107,10 @@ const KEY_RULES = {
 		"../derive-dashboards/test/history.test.ts",
 		"../derive-dashboards/test/restore.test.ts",
 		"test/document-edit.test.ts",
+		"proofs/document.proof.ts",
 	],
+	"publish: a retry, a lost reply or another author never loses an edit or makes a second version":
+		["proofs/models.proof.ts"],
 };
 
 /**
@@ -160,7 +165,7 @@ function facts() {
 	const sizes = files(join(CORE, "src"), isSource)
 		.map((path) => ({ file: relative(".", path), lines: read(path).split("\n").length }))
 		.toSorted((a, b) => b.lines - a.lines);
-	const lean = readAll(files("lean/Kernel", (p) => p.endsWith(".lean")));
+	const specs = files("specs", (p) => p.endsWith(".tla"));
 	const laws = files(join(CORE, "laws"), (p) => p.endsWith(".test.ts"));
 	const cases = readAll(files(join(CORE, "conformance"), (p) => /cases.*\.ts$/u.test(p)));
 	const proofs = readAll(files(join(CORE, "proofs"), (p) => p.endsWith(".ts")));
@@ -177,9 +182,17 @@ function facts() {
 			exampleTestFiles: files(join(CORE, "test"), (p) => /\.test(?:-d)?\.ts$/u.test(p)).length,
 		},
 		bonusProofs: {
-			leanTheorems: count(lean, /^theorem /gmu),
-			leanSorry: count(lean, /\bsorry\b/gu),
-			z3Proofs: count(proofs, /\bprove\(/gu),
+			specs: specs.length,
+			// Promises checked: theorems a proof asserts on its world, ASSUMEs, and each config's
+			// invariants and properties.
+			specTheorems:
+				count(proofs, /^\t\t[A-Z]\w+: "/gmu) +
+				count(readAll(specs), /^ASSUME /gmu) +
+				count(readAll(files("specs", (p) => p.endsWith(".cfg"))), /^(?:INVARIANT|PROPERTY) /gmu),
+			mutants: count(proofs, /\bbreaks\(/gu),
+			uncheckedSpecs: specs
+				.map((path) => relative("specs", path).slice(0, -".tla".length))
+				.filter((name) => !proofs.includes(`"${name}"`)),
 		},
 		keyRules: Object.keys(KEY_RULES),
 		missingChecks: missingChecks(),
@@ -194,7 +207,7 @@ if (!process.argv.includes("--check")) {
 }
 const problems = [
 	...result.missingChecks.map((missing) => `key rule lost its check: ${missing}`),
-	...(result.bonusProofs.leanSorry > 0 ? [`lean/ has ${result.bonusProofs.leanSorry} sorry`] : []),
+	...result.bonusProofs.uncheckedSpecs.map((name) => `specs/${name}.tla is checked by no proof`),
 ];
 if (problems.length > 0) {
 	console.error(`Audit invariants failed:\n${problems.map((p) => `  ${p}`).join("\n")}`);

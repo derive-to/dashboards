@@ -97,6 +97,20 @@ jobs:
             for pkg in $ALSO; do pnpm --filter "$pkg" run test; done
           fi
 
+  # The TLA+ specs at larger bounds (packages/core/proofs/models.proof.ts). The light bounds
+  # run with the core tests above; these take longer and more memory, so they report here
+  # without blocking a merge.
+  specs-heavy:
+    name: Specs at heavy bounds
+    runs-on: ubicloud-standard-4
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Model-check the specs at heavy bounds
+        run: pnpm --filter @derive-to/dashboards-core run test:specs:heavy
+
   package:
     name: Build, package, runtimes and sample
     runs-on: ubicloud-standard-4
@@ -215,7 +229,7 @@ jobs:
   check:
     name: Lint, types, laws, proofs, build
     if: always()
-    needs: [lint, types, test, package, node-22, react-18, lean]
+    needs: [lint, types, test, package, node-22, react-18]
     runs-on: ubicloud-standard-2
     timeout-minutes: 2
     steps:
@@ -226,19 +240,3 @@ jobs:
           echo "$RESULTS"
           for r in $RESULTS; do [ "$r" = success ] || [ "$r" = skipped ] || exit 1; done
 
-  lean:
-    name: Lean proofs of the access kernel
-    runs-on: ubicloud-standard-4
-    steps:
-      - uses: actions/checkout@v4
-      - uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: lean
-          use-mathlib-cache: false
-      - name: No proof is skipped
-        run: "! grep -rnw sorry lean/Kernel lean/Table.lean"
-      - name: The committed table is what the model prints
-        run: |
-          cd lean
-          ./.lake/build/bin/table > table.fresh.txt
-          diff table.txt table.fresh.txt

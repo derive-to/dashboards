@@ -6,10 +6,10 @@ issues and pull requests.
 ## Changes
 
 - Every change goes through a pull request and passes CI: formatting, lint (including
-  type-aware rules), purity, types, tests, laws, proofs (Z3 and Lean), dead-code checks and
+  type-aware rules), purity, types, tests, laws, proofs (TLA+ specs checked by everystate), dead-code checks and
   package checks.
 - A change to the access kernel (tenancy, row policy, locks, plugin composition) needs the
-  matching Lean theorem updated in the same pull request.
+  matching spec in `specs/` updated in the same pull request.
 - A change to how numbers are computed needs the conformance set updated, with each new
   expected answer computed by hand.
 

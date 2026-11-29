@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
 	type CommandBody,
@@ -8,18 +7,14 @@ import {
 	reduce,
 	type Widget,
 } from "../src/index";
+import { runBridge, tla } from "./spec";
 
 /**
- * Differential test of the command reducer against the Lean model
- * (`lean/Kernel/Document.lean`, where "only lock commands touch the lock", "no dangling
- * layout" and "no duplicate widgets" are theorems). Line 5 of `lean/table.txt` is the
- * model's document after every sequence of up to three of the commands below.
+ * The command reducer against its TLA+ model (specs/Document.tla, where "only lock commands
+ * touch the lock", "no dangling layout" and "no duplicate widgets" are checked on every
+ * reachable document; see models.proof.ts). Here the TypeScript must leave the model's
+ * document after every sequence of up to three of the commands below.
  */
-const table = readFileSync(new URL("../../../lean/table.txt", import.meta.url), "utf8")
-	.trim()
-	.split("\n")[4]
-	?.split(";");
-
 const widget: Widget = { kind: "number", title: "Jobs", queries: {} };
 const at = { x: 0, y: 0, w: 4, h: 3 };
 const lockEntry = {
@@ -59,23 +54,39 @@ function run(commands: readonly CommandBody[]): { doc: Doc; refused: number } {
 	);
 }
 
-function render({ doc, refused }: { doc: Doc; refused: number }): string {
+/** The document as the model prints it: widgets, layout, lock, title, refused count. */
+function render({ doc, refused }: { doc: Doc; refused: number }): unknown[] {
 	const layout = doc.tabs[0]?.layout.map((item) => item.widget) ?? [];
 	const lock = (doc.scope.lock ?? []).map((entry) => entry.id);
-	return [Object.keys(doc.widgets), layout, lock]
-		.map((ids) => ids.join(","))
-		.concat(doc.meta.title, String(refused))
-		.join("|");
+	return [Object.keys(doc.widgets), layout, lock, doc.meta.title, refused];
 }
 
-describe("the command reducer and the Lean model", () => {
+/** A command as Document.tla writes it. */
+function commandExpr(c: CommandBody): string {
+	if (c.type === "widget.add" || c.type === "widget.remove")
+		return `Cmd(${tla(c.type)}, ${tla(c.id)}, "")`;
+	if (c.type === "lock.set") return `Cmd("lock.set", ${tla(c.entry.id)}, "")`;
+	if (c.type === "lock.remove") return `Cmd("lock.remove", ${tla(c.id)}, "")`;
+	if (c.type === "meta.set") return `Cmd("meta.set", "", ${tla(c.title ?? "")})`;
+	throw new Error(`not in the model: ${c.type}`);
+}
+
+const { printed } = runBridge({
+	extends: ["Document"],
+	defs: {
+		Seqs: `<<${SEQUENCES.map((cs) => `<<${cs.map((c) => commandExpr(c)).join(", ")}>>`).join(",\n")}>>`,
+		"Shown(r)": "<<r[1].widgets, r[1].layout, r[1].lock, r[1].title, r[2]>>",
+	},
+	theorems: {},
+	print: ["[i \\in 1..Len(Seqs) |-> Shown(Run(Seqs[i]))]"],
+	config: 'CONSTANTS WidgetIds = {"a", "b"} LockIds = {"x"} Titles = {"", "T"}\nSPECIFICATION Spec',
+});
+const model = (printed[0] ?? "").replaceAll(/\s+/gu, " ");
+
+describe("the command reducer and its model", () => {
 	it("agree after every sequence of up to three commands", () => {
-		const ours = SEQUENCES.map((sequence) => render(run(sequence)));
-		const differs = ours.findIndex((line, i) => line !== table?.[i]);
-		expect({ count: ours.length, firstDifference: differs }).toEqual({
-			count: table?.length,
-			firstDifference: -1,
-		});
+		const ours = tla(SEQUENCES.map((sequence) => render(run(sequence)))).replaceAll(/\s+/gu, " ");
+		expect(ours).toBe(model);
 	});
 
 	it("flag a lock change only for lock commands", () => {

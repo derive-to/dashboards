@@ -2,8 +2,8 @@ import { NEGATION_OF, type Op, type PositiveOp } from "../query/filter";
 
 /**
  * The few primitives every filter operator is built from. `B` is a truth value and `V` is a
- * cell value. The same operator definitions below run on plain JavaScript values (the
- * oracle) and on symbolic values (the SMT proofs), so what is proven is what runs.
+ * cell value. The operator definitions below are written once over it; `specs/Values.tla`
+ * models them, and a proof compares the two on every case of a small world.
  *
  * An instance must make `eq` and `lt` false whenever either side is null or the two sides
  * have different types.

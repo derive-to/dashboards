@@ -1,9 +1,0 @@
-name = "kernel"
-defaultTargets = ["Kernel", "table"]
-
-[[lean_lib]]
-name = "Kernel"
-
-[[lean_exe]]
-name = "table"
-root = "Table"
