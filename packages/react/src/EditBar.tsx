@@ -62,7 +62,7 @@ function keepFocus(pressed: "undo" | "redo") {
 function Steps({ edit }: { edit: DraftEditor }) {
 	const { messages } = useDashboards();
 	const step = (which: "undo" | "redo") => {
-		if (edit.busy) return;
+		if (edit.busy || edit.retrying) return;
 		const run = async () => {
 			await (which === "undo" ? edit.undo() : edit.redo());
 			keepFocus(which);
@@ -77,7 +77,7 @@ function Steps({ edit }: { edit: DraftEditor }) {
 				data-step-draft="undo"
 				aria-keyshortcuts="Meta+Z Control+Z"
 				disabled={!edit.canUndo}
-				aria-disabled={edit.busy}
+				aria-disabled={edit.busy || edit.retrying}
 				onClick={() => {
 					step("undo");
 				}}
@@ -90,7 +90,7 @@ function Steps({ edit }: { edit: DraftEditor }) {
 				data-step-draft="redo"
 				aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
 				disabled={!edit.canRedo}
-				aria-disabled={edit.busy}
+				aria-disabled={edit.busy || edit.retrying}
 				onClick={() => {
 					step("redo");
 				}}
@@ -121,7 +121,12 @@ export function EditBar(props: {
 	return (
 		<div className="dd-draft-bar" role="toolbar" aria-label={messages.editing}>
 			<span className="dd-draft-who">{messages.editing}</span>
-			<button type="button" className="dd-count" disabled={count === 0} onClick={onReview}>
+			<button
+				type="button"
+				className="dd-count"
+				disabled={count === 0 || edit.retrying}
+				onClick={onReview}
+			>
 				{count === 0 ? messages.noChangesYet : messages.changeCount(count)}
 			</button>
 			<SaveState edit={edit} doc={props.doc} />
@@ -131,11 +136,21 @@ export function EditBar(props: {
 					{edit.error}
 				</span>
 			)}
+			{edit.retrying ? (
+				<button
+					type="button"
+					className="dd-button dd-primary"
+					disabled={edit.busy}
+					onClick={() => void edit.retryApply()}
+				>
+					{messages.retrySave}
+				</button>
+			) : null}
 			<DiscardButton edit={edit} isNew={props.unpublished === true} />
 			<ReviewButton
 				// A first publish needs something to show: an empty new dashboard waits for a widget.
 				ready={count > 0 || (props.firstPublish && Object.keys(props.doc.widgets).length > 0)}
-				busy={edit.busy}
+				busy={edit.busy || edit.retrying}
 				onReview={onReview}
 			/>
 		</div>

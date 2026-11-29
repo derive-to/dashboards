@@ -217,9 +217,9 @@ describe("the SQL engine on the same texts", () => {
 });
 
 describe("a stored exact value past the proven bound", () => {
-	// lean/Kernel/Exact.lean proves every sum stays inside the limit only for operands below
-	// 10^38 minor units. A larger one is no operand: every engine leaves it out and counts it,
-	// so no sum can leave the proof and come back a silent null.
+	// The exact-sum bound (laws/exact.laws.test.ts) keeps every sum inside the limit only for
+	// operands below 10^38 minor units. A larger one is no operand: every engine leaves it out
+	// and counts it, so no sum can leave the bound and come back a silent null.
 	const exact = defineModel({
 		version: 1,
 		sources: {

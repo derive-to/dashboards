@@ -25,8 +25,8 @@ export type AccessParts<F = BoundFilter> = {
  *     tenant AND policy AND every lock AND every required filter AND the query AND plugin additions
  *
  * so nothing a query or a plugin supplies can widen what the tenant, the policy and the locks
- * allow. `lean/Kernel/Access.lean` proves that for this exact shape, and the laws compare
- * this function with the Lean model case by case. The oracle decides every fact row through
+ * allow. `specs/Access.tla` checks that for this exact shape, and a proof compares this
+ * function with the spec case by case. The oracle decides every fact row through
  * it, and the engine must equal the oracle, so the engine's SQL is held to the same shape.
  */
 export function effectiveFilter<F = BoundFilter>(parts: AccessParts<F>): { all: F[] } {

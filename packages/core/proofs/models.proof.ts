@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { mutate, runModel, specSource } from "./spec";
+
+/**
+ * The state machines in /specs, explored state by state with their own `.cfg`: every
+ * reachable state keeps every invariant, and every step every action property. Each spec
+ * also has mutants: the guard the code relies on, taken out. A mutant must fail with the
+ * promise it breaks, so a pass is not a pass of a model too loose to fail.
+ *
+ * Light bounds run with every test run, in about a second. SPECS=heavy also runs the larger
+ * bounds (`pnpm --filter @derive-to/dashboards-core test:specs:heavy`, about 10 s and 3 GB):
+ * CI runs them in a job of their own that reports but does not block.
+ */
+const HEAVY = process.env.SPECS === "heavy";
+const passes = (spec: string, config = spec) => {
+	const result = runModel(spec, config);
+	return { status: result.status, explored: result.distinct > 0 };
+};
+const breaks = (
+	spec: string,
+	config: string,
+	replacements: readonly (readonly [string, string])[],
+) => {
+	const result = runModel(spec, config, mutate(specSource(spec), replacements));
+	return { status: result.status, name: result.name };
+};
+
+describe("totals and Other (specs/Levels.tla)", () => {
+	it("partition the rows, and add up to the total", () => {
+		expect(runModel("Levels", "Levels").status).toBe("ok");
+	});
+
+	it("fails when Other drops a row", () => {
+		const result = runModel(
+			"Levels",
+			"Levels",
+			mutate(specSource("Levels"), [
+				["LAMBDA r : r.id \\notin keep", "LAMBDA r : r.id \\notin keep /\\ r.value /= 0"],
+			]),
+		);
+		expect(result.status).toBe("assumption");
+	});
+});
+
+describe("the dashboard document under any edits (specs/Document.tla)", () => {
+	it("keeps the layout inside the widgets, widgets distinct, and the lock to lock commands", () => {
+		expect(passes("Document")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("fails when an add does not refuse a widget id already there", () => {
+		expect(
+			breaks("Document", "Document", [
+				['c.type = "widget.add" -> Contains(d.widgets, c.id)', 'c.type = "widget.add" -> FALSE'],
+			]),
+		).toEqual({ status: "invariant", name: "WidgetsDistinct" });
+	});
+
+	it("fails when a remove leaves the widget in the layout", () => {
+		expect(
+			breaks("Document", "Document", [["!.layout = Remove(@, c.id)]", "!.layout = @]"]]),
+		).toEqual({ status: "invariant", name: "LayoutWithinWidgets" });
+	});
+});
+
+describe("publishing under retries, lost replies and other authors (specs/Publish.tla)", () => {
+	it("keeps every promise with two authors, two drafts each and edits from another tab", () => {
+		expect(passes("Publish")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("keeps every promise when one request is in flight twice", () => {
+		expect(passes("Publish", "PublishOverlap")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("fails without the head check and the unique version number", () => {
+		expect(
+			breaks("Publish", "Publish", [
+				["ELSE IF head /= s.h", "ELSE IF FALSE"],
+				["takenN == \\E v \\in versions : v.n = s.h + 1", "takenN == FALSE"],
+			]),
+		).toEqual({ status: "invariant", name: "HeadIsNewest" });
+	});
+
+	it("fails without the lookup of the version a retry already made", () => {
+		expect(
+			breaks("Publish", "PublishOverlap", [
+				["!.mine = {v \\in versions : v.a = s.a /\\ v.r = s.r}", "!.mine = {}"],
+			]),
+		).toEqual({ status: "invariant", name: "AnswerIsTrue" });
+	});
+
+	it("fails without the draft revision check", () => {
+		expect(breaks("Publish", "Publish", [["ELSE IF draft[s.a] /= d", "ELSE IF FALSE"]])).toEqual({
+			status: "invariant",
+			name: "PublishedWhatWasEdited",
+		});
+	});
+});
+
+describe.runIf(HEAVY)("publishing at heavy bounds (specs/Publish.tla)", () => {
+	it("keeps every promise with two edits per draft, two drafts and two tries a transaction", () => {
+		expect(passes("Publish", "PublishHeavy")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("keeps every promise when two authors race and one request is in flight twice", () => {
+		expect(passes("Publish", "PublishOverlapHeavy")).toEqual({ status: "ok", explored: true });
+	});
+});

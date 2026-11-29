@@ -122,6 +122,11 @@ async function metaFor(rt: Runtime, viewer: Viewer) {
 }
 
 export function metaEndpoints(rt: Runtime) {
+	const rendererKinds = rt.options.rendererKinds;
+	const renderers =
+		rendererKinds === undefined
+			? {}
+			: { rendererKinds: Object.freeze([...new Set(rendererKinds)].toSorted()) };
 	return {
 		meta: createDashEndpoint("/meta", {
 			method: "GET",
@@ -134,7 +139,8 @@ export function metaEndpoints(rt: Runtime) {
 			method: "GET",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.list, input),
-			handler: () => ({ ...toolSchemas(), bodies: bodySchemas() }),
+			// Put the short list first so it stays visible in the MCP text response.
+			handler: () => ({ ...renderers, ...toolSchemas(), bodies: bodySchemas() }),
 		}),
 		memberValues: createDashEndpoint("/meta/values", {
 			method: "POST",

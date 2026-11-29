@@ -58,14 +58,17 @@ function useReviewFollowsDraft(
 	review: Review,
 	close: () => void,
 ) {
-	const revision = edit.draft?.revision;
+	const draftVersion =
+		edit.draft === undefined
+			? undefined
+			: `${String(edit.draft.generation)}:${String(edit.draft.revision)}`;
 	const latest = useRef({ review, close });
 	latest.current = { review, close };
 	useEffect(() => {
 		if (!open) return;
-		if (revision === undefined) latest.current.close();
+		if (draftVersion === undefined) latest.current.close();
 		else void latest.current.review.follow();
-	}, [open, revision]);
+	}, [open, draftVersion]);
 }
 
 /** What the canvas shows, what its tiles run against, and how changed tiles are marked. */

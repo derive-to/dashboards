@@ -30,6 +30,8 @@ export type WidgetBuilderProps = {
 	controls?: readonly Control[];
 	/** While the host saves: Save waits. */
 	saving?: boolean;
+	/** Retry the previous save with its original inputs. */
+	retrySave?: () => void;
 	/** Why the last save was refused, shown under the title; what was built is kept. */
 	error?: string;
 };
@@ -49,6 +51,7 @@ function Header({
 	onCancel,
 	saveLabel,
 	saving,
+	retrySave,
 }: { b: Builder } & Omit<WidgetBuilderProps, "initial" | "controls">) {
 	const { messages } = useDashboards();
 	const widget = b.widget;
@@ -69,6 +72,7 @@ function Header({
 				// No more than a title may hold: a longer one is refused only on Save.
 				maxLength={TITLE_MOST}
 				value={b.state.title}
+				readOnly={saving === true || retrySave !== undefined}
 				onChange={(event) => {
 					b.setTitle(event.target.value);
 				}}
@@ -84,12 +88,16 @@ function Header({
 			<button
 				type="button"
 				className="dd-button dd-primary"
-				disabled={widget === undefined || b.preview.error !== undefined || saving === true}
+				disabled={
+					saving === true ||
+					(retrySave === undefined && (widget === undefined || b.preview.error !== undefined))
+				}
 				onClick={() => {
-					if (widget !== undefined) onSave(widget);
+					if (retrySave !== undefined) retrySave();
+					else if (widget !== undefined) onSave(widget);
 				}}
 			>
-				{saveLabel ?? messages.save}
+				{retrySave === undefined ? (saveLabel ?? messages.save) : messages.retrySave}
 			</button>
 		</header>
 	);
@@ -216,7 +224,10 @@ export function WidgetBuilder({
 					{error}
 				</p>
 			)}
-			<div className="dd-builder-body">
+			<div
+				className="dd-builder-body"
+				inert={actions.saving === true || actions.retrySave !== undefined}
+			>
 				{/* One section open at a time, for the panel and for what opens one from beside the preview. */}
 				<OpenSection.Provider value={{ ...fold, setOpen }}>
 					<div className="dd-builder-panel">

@@ -15,6 +15,7 @@
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json && vitest run --typecheck.only",
 		"test": "vitest run",
+		"test:specs:heavy": "SPECS=heavy vitest run proofs/models.proof.ts",
 		"lint:types-package": "attw --profile esm-only --pack ."
 	},
 	"files": [
@@ -68,7 +69,7 @@
 		"@electric-sql/pglite": "catalog:",
 		"@types/big.js": "catalog:",
 		"fast-check": "catalog:",
-		"z3-solver": "catalog:"
+		"everystate": "catalog:"
 	},
 	"private": true
 }

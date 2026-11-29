@@ -44,6 +44,21 @@ a person uses shares that one agent draft; to tell clients apart, return a viewe
 as an agent (`{ ...person, agent: { for: person.id } }` with an id of the client's), and
 remember your row rules then see that id.
 
+## Choose a chart for the host
+
+Before adding a widget or changing its kind, call `dashboards_api` with `{ "path": "/meta/schemas" }`.
+If present, `rendererKinds` lists the kinds the paired dashboard UI draws. If the requested kind
+is absent from the list, offer a supported kind before editing. If the entire field is absent,
+ask which UI will draw the dashboard or use a kind documented for it.
+
+To expose the list, derive the keys from the same renderer map the browser uses, including the
+provider's defaults. Pass the list as `rendererKinds` to `deriveDashboards`. Ship the list with
+the corresponding web build. If your server has no single known renderer set, omit the option.
+See [the Acme example](../examples/acme/vite.config.ts) for a build that emits the list.
+
+The keys describe which renderers the browser has. The viewer's access checks still apply to
+queries and edits. Consult the existing display schemas for chart options.
+
 ## Calls, one per `op`
 
 ```json

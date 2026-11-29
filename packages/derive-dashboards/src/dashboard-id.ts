@@ -1,4 +1,4 @@
-import type { Row } from "@derive-to/dashboards-core";
+import type { Draft, DraftResponse, Row } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
 
 /**
@@ -33,4 +33,9 @@ export function expectServedAs(row: Row | null, ref: DashboardRef, id: string): 
 /** An answer that names a dashboard, naming it by the id the client used. */
 export function servedAs<T extends { dashboardId: string }>(answer: T, id: string): T {
 	return { ...answer, dashboardId: id };
+}
+
+/** A draft names the public dashboard ID and advertises support for guarded draft writes. */
+export function servedDraft(draft: Draft, id = draft.dashboardId): DraftResponse {
+	return { ...servedAs(draft, id), guardedDraftWrites: true };
 }

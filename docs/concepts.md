@@ -609,7 +609,7 @@ A drill reads the tile's own rows, so the indexes a tile uses serve it. A few re
 A plugin is a plain object. It can add endpoints, hooks, a slice of the dashboard document
 under `ext.<key>`, error codes, and, through `compose`, extra AND filters and variable values.
 It can **never** remove a filter: it does not hold the lock, the required filters or the row
-policy. This is proven in `lean/Kernel/Access.lean`.
+policy. The spec `specs/Access.tla` checks this, and the code is compared with it case by case.
 
 ```ts
 import { createDashEndpoint, type DashPlugin } from "derive-dashboards/core";

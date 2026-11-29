@@ -75,9 +75,15 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 	const preview = overThen(loaded, over);
 	// The draft revision the review last read, so following the draft reads it once: a decision
 	// reads the draft it left itself, and the panel's follow then has nothing more to read.
-	const readFor = useRef<number | undefined>(undefined);
+	const readFor = useRef<string | undefined>(undefined);
+	const draftVersion = () => {
+		const draft = edit.current();
+		return draft === undefined
+			? undefined
+			: `${String(draft.generation)}:${String(draft.revision)}`;
+	};
 	const read = () => {
-		readFor.current = edit.current()?.revision;
+		readFor.current = draftVersion();
 		return load();
 	};
 	const decided = async (
@@ -89,7 +95,8 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 			if (draft === undefined) return;
 			const rebased = await client.rebaseDraft({
 				dashboardId,
-				expectedRevision: draft.revision,
+				expectedRevision: shown.generation === undefined ? draft.revision : shown.revision,
+				...(shown.generation === undefined ? {} : { expectedGeneration: shown.generation }),
 				head: shown.head,
 				...decision,
 			});
@@ -137,7 +144,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 		 * already read that revision: once a decision has read the draft it left, not again.
 		 */
 		follow: async () => {
-			if (readFor.current !== edit.current()?.revision) await read();
+			if (readFor.current !== draftVersion()) await read();
 		},
 		close: () => {
 			setPreview(undefined);
