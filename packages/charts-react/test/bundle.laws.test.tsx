@@ -38,6 +38,31 @@ const TILES: Record<string, Own> = {
 		charts: ["parts", "columns", "time", "value", "bars", "row"],
 		plans: ["parts", "whole"],
 	},
+	// A density chart; over time, columns; any other shape, bars.
+	DensityTile: {
+		charts: ["density", "columns", "time", "value", "bars", "row"],
+		plans: ["density", "spread"],
+	},
+	// A scatter (its panels stand in the small multiples' grid); over time, columns; else bars.
+	ScatterTile: {
+		charts: ["scatter", "multiples", "columns", "time", "value", "bars", "row"],
+		plans: ["scatter", "points"],
+	},
+	// A slope chart; over time, columns; any other shape, bars.
+	SlopeTile: {
+		charts: ["slope", "dumbbell", "columns", "time", "value", "bars", "row"],
+		plans: ["slope", "pairs"],
+	},
+	// An interval chart; over time, columns; any other shape, bars.
+	IntervalTile: {
+		charts: ["interval", "columns", "time", "value", "bars", "row"],
+		plans: ["interval", "spans"],
+	},
+	// A calendar of days (its key and shading are the heatmap's); over time, lines; with no time axis, bars.
+	CalendarTile: {
+		charts: ["calendar", "grid", "line", "time", "value", "bars", "row"],
+		plans: ["calendar", "days"],
+	},
 };
 
 /** The modules that put bytes in a bundle of one export, as paths. */
@@ -65,7 +90,7 @@ const chartOf = (path: string) => /charts\/src\/kinds\/([a-z]+)[-.]/u.exec(path)
 
 /** A tile planner's kind: `src/kinds/line.tsx` is `line`, `src/plan-grid.ts` is `grid`. */
 const planOf = (path: string) =>
-	/charts-react\/src\/(?:kinds\/([a-z]+)\.tsx|plan-(grid|funnel|whole)\.ts)/u
+	/charts-react\/src\/(?:kinds\/([a-z]+)\.tsx|plan-(grid|funnel|whole|days|pairs|spans|spread|points)\.ts)/u
 		.exec(path)
 		?.slice(1)
 		.find(Boolean);

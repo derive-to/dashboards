@@ -90,6 +90,83 @@ const panels = [0, 1, 2, 3].map((at) => {
 	return line(points, `panel${String(at)}`);
 });
 
+/** Two curves over one foot, each a group's spread, the one behind paler. */
+const density = (
+	<>
+		<path d="M6,64 C30,64 34,18 52,18 C70,18 76,64 100,64 Z" opacity={0.3} />
+		<path d="M26,64 C50,64 58,34 74,34 C90,34 96,64 114,64 Z" opacity={0.6} />
+		<rect x={6} y={64} width={108} height={2} rx={1} />
+	</>
+);
+
+/** Dots scattered up and to the right, a few larger. */
+const scatter = [
+	[14, 56, 3],
+	[24, 48, 4],
+	[34, 52, 3],
+	[44, 38, 5],
+	[56, 42, 3],
+	[64, 30, 4],
+	[76, 34, 3],
+	[86, 20, 6],
+	[98, 24, 3],
+	[108, 12, 4],
+].map(([cx = 0, cy = 0, r = 0]) => (
+	<circle key={`${String(cx)}-${String(cy)}`} cx={cx} cy={cy} r={r} />
+));
+
+/** Two lists side by side, a straight line each row from its place then to its place now. */
+const slope = [
+	[12, 36],
+	[26, 12],
+	[40, 54],
+	[54, 26],
+].map(([from = 0, to = 0]) => (
+	<g key={from}>
+		<rect x={8} y={from - 2} width={20} height={4} rx={2} opacity={0.5} />
+		<line x1={36} y1={from} x2={84} y2={to} stroke="currentColor" strokeWidth={2} />
+		<circle cx={36} cy={from} r={3} />
+		<circle cx={84} cy={to} r={3} />
+		<rect x={92} y={to - 2} width={20} height={4} rx={2} opacity={0.5} />
+	</g>
+));
+
+/** Rows lying down, each a dot on a pale band, and an upright line to judge them by. */
+const interval = (
+	<>
+		<rect x={58} y={6} width={2} height={60} rx={1} opacity={0.5} />
+		{[
+			[14, 66, 102, 86],
+			[30, 30, 78, 52],
+			[46, 16, 52, 34],
+			[62, 70, 94, 82],
+		].map(([y = 0, low = 0, high = 0, value = 0]) => (
+			<g key={y}>
+				<rect x={low} y={y - 3} width={high - low} height={6} rx={3} opacity={0.35} />
+				<circle cx={value} cy={y} r={4} />
+			</g>
+		))}
+	</>
+);
+
+/** Weeks of days, a column a week, each day a small square shaded by its value. */
+const calendar = Array.from({ length: 12 * 7 }, (_v, at) => at)
+	.filter((at) => at >= 3 && at < 80)
+	.map((at) => {
+		const [column, row] = [Math.floor(at / 7), at % 7];
+		return (
+			<rect
+				key={String(at)}
+				x={9 + column * 8.5}
+				y={6 + row * 8.5}
+				width={7}
+				height={7}
+				rx={1.5}
+				opacity={0.2 + ((column * 5 + row * 3) % 7) * 0.13}
+			/>
+		);
+	});
+
 const SKETCHES: Readonly<Record<string, ReactNode>> = {
 	number: (
 		<>
@@ -111,6 +188,11 @@ const SKETCHES: Readonly<Record<string, ReactNode>> = {
 	heatmap: grid,
 	funnel: steps,
 	parts,
+	density,
+	scatter,
+	slope,
+	interval,
+	calendar,
 };
 
 /** The drawing of a kind; columns for a kind of the host's own, which may draw anything. */

@@ -212,7 +212,7 @@ const NOT_NUMBERS = [
 ];
 
 describe("an answer whose only values are not numbers a chart draws", () => {
-	it.each(["line", "bar", "area", "multiples", "heatmap", "funnel", "parts"] as const)(
+	it.each(["line", "bar", "area", "multiples", "heatmap", "funnel", "parts", "density", "scatter", "calendar", "slope", "interval"] as const)(
 		"has nothing for a %s tile to draw, by category or over time",
 		(kind) => {
 			expect(NOT_NUMBERS.map((of) => planOf(tileProps(of, kind), kind)?.empty)).toEqual([

@@ -13,6 +13,8 @@ const NAMES_VALUES: Readonly<Record<string, readonly string[]>> = {
 	table: ["bars", "heat", "dots", "parts", "trend", "change"],
 	bar: ["against", "around"],
 	line: ["around", "between"],
+	scatter: ["across", "up"],
+	interval: ["low", "high", "reference"],
 };
 
 /** The options of a kind that name values; none for a host's own kind. */

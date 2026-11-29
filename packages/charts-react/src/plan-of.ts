@@ -19,7 +19,14 @@ export const planner =
 	(props: TileRendererProps): Plan | undefined => {
 		const drawn = toSeries(props.answer, props, props.slots);
 		const colors =
-			kind === "heatmap" || kind === "funnel" || kind === "parts"
+			kind === "heatmap" ||
+			kind === "funnel" ||
+			kind === "parts" ||
+			kind === "density" ||
+			kind === "scatter" ||
+			kind === "slope" ||
+			kind === "interval" ||
+			kind === "calendar"
 				? undefined
 				: displayOf(kind, props.widget.display).colors;
 		return plan(props, drawn, { answer: props.answer, format: props, colors });

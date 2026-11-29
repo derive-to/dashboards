@@ -189,6 +189,11 @@ describe("the display options an agent is told", () => {
 			"heatmap",
 			"funnel",
 			"parts",
+			"density",
+			"scatter",
+			"slope",
+			"interval",
+			"calendar",
 		]);
 		expect(display["bar"]).toMatchObject({
 			properties: {

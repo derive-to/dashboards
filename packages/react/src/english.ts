@@ -14,6 +14,11 @@ const CHART_NAMES: Record<ChartKind, string> = {
 	heatmap: "a heatmap",
 	funnel: "a funnel",
 	parts: "a parts bar",
+	density: "a density chart",
+	scatter: "a scatter plot",
+	slope: "a slope chart",
+	interval: "an interval chart",
+	calendar: "a calendar",
 };
 
 /** Every word the built-in components show, in English: the default `messages`. */
@@ -100,6 +105,11 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		heatmap: "Heatmap",
 		funnel: "Funnel",
 		parts: "Parts",
+		density: "Density",
+		scatter: "Scatter",
+		slope: "Slope",
+		interval: "Interval",
+		calendar: "Calendar",
 	},
 	topValues: (n) => `top ${n}`,
 	keepTop: "Keep the top",

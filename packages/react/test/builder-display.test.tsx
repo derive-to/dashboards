@@ -74,6 +74,28 @@ describe("what the builder offers for each kind", () => {
 		["heatmap", []],
 		["funnel", []],
 		["parts", [["namesUnder", "boolean", []]]],
+		["density", []],
+		[
+			"scatter",
+			[
+				["fit", "text", []],
+				["panels", "boolean", []],
+				["image", "text", []],
+				["across", "entry", VALUES],
+				["up", "entry", VALUES],
+			],
+		],
+		["slope", []],
+		[
+			"interval",
+			[
+				["low", "entry", VALUES],
+				["high", "entry", VALUES],
+				["reference", "entry", VALUES],
+				["intervalLabel", "text", []],
+			],
+		],
+		["calendar", []],
 		["pie", []],
 	])("a %s takes its own options, then the two every kind has", (kind, own) => {
 		const shared = [

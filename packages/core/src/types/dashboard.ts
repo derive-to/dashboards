@@ -36,6 +36,11 @@ export const LIBRARY_WIDGET_KINDS = [
 	"heatmap",
 	"funnel",
 	"parts",
+	"density",
+	"scatter",
+	"slope",
+	"interval",
+	"calendar",
 ] as const;
 
 export type LibraryWidgetKind = (typeof LIBRARY_WIDGET_KINDS)[number];

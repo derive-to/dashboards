@@ -43,6 +43,14 @@ describe("an option that names a value of the widget's query", () => {
 		expect(issuesOf("bar", { against: "revenue" })).toEqual([]);
 		expect(issuesOf("bar", { around: "rate", goal: true, namesInside: true })).toEqual([]);
 		expect(issuesOf("line", { around: "c1", between: ["n", "m2"] })).toEqual([]);
+		expect(
+			issuesOf("interval", {
+				low: "n",
+				high: "m2",
+				reference: "c1",
+				intervalLabel: "95% interval",
+			}),
+		).toEqual([]);
 	});
 
 	it("is refused for a name that is no value of the query, with the names it could be", () => {
@@ -75,6 +83,9 @@ describe("an option that names a value of the widget's query", () => {
 		["table", { bars: ["n", "d1"] }, "bars"],
 		["number", { value: "m3" }, "value"],
 		["number", { secondary: "plan" }, "secondary"],
+		["interval", { low: "plan" }, "low"],
+		["interval", { high: "m3" }, "high"],
+		["interval", { reference: "d1" }, "reference"],
 	])(
 		"is refused for a group, or a place the query has no value at: a %s's %o",
 		(kind, display, option) => {

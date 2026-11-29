@@ -22,7 +22,7 @@ const SIZE = { width: 480, height: 240 };
 stubResizeObserver(SIZE.width, SIZE.height);
 
 const CLOSED = 1;
-const KINDS: readonly Kind[] = ["line", "bar", "parts"];
+const KINDS: readonly Kind[] = ["line", "bar", "parts", "density", "scatter", "calendar", "slope", "interval"];
 const TILES = CHARTS_RENDERERS;
 
 /** A row a value opens, as the drill is asked to open it; undefined when it opens none. */

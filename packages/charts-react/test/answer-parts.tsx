@@ -3,11 +3,16 @@ import type { ResultColumn, TileAnswer } from "@derive-to/dashboards-core";
 import { ENGLISH, type TileDrill, type TileRendererProps } from "@derive-to/dashboards-react";
 import { areaPlan } from "../src/kinds/area";
 import { barPlan } from "../src/kinds/bar";
+import { calendarPlan } from "../src/kinds/calendar";
+import { densityPlan } from "../src/kinds/density";
 import { funnelPlan } from "../src/kinds/funnel";
 import { heatmapPlan } from "../src/kinds/heatmap";
+import { intervalPlan } from "../src/kinds/interval";
 import { linePlan } from "../src/kinds/line";
 import { multiplesPlan } from "../src/kinds/multiples";
 import { partsPlan } from "../src/kinds/parts";
+import { scatterPlan } from "../src/kinds/scatter";
+import { slopePlan } from "../src/kinds/slope";
 import type { Planner } from "../src/plan-of";
 import type { Kind, Plan } from "../src/plan-parts";
 import { chartWords } from "../src/tiles";
@@ -29,6 +34,11 @@ const PLANNERS: Record<Kind, Planner> = {
 	heatmap: heatmapPlan,
 	funnel: funnelPlan,
 	parts: partsPlan,
+	density: densityPlan,
+	scatter: scatterPlan,
+	slope: slopePlan,
+	interval: intervalPlan,
+	calendar: calendarPlan,
 };
 
 /** How a tile of a kind is drawn. */

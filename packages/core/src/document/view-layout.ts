@@ -11,6 +11,11 @@ const SMALLEST: Readonly<Record<string, { w: number; h: number }>> = {
 	heatmap: { w: 4, h: 3 },
 	funnel: { w: 4, h: 3 },
 	parts: { w: 4, h: 2 },
+	density: { w: 4, h: 3 },
+	scatter: { w: 4, h: 3 },
+	slope: { w: 4, h: 3 },
+	interval: { w: 4, h: 3 },
+	calendar: { w: 4, h: 3 },
 	table: { w: 4, h: 3 },
 	list: { w: 3, h: 3 },
 };

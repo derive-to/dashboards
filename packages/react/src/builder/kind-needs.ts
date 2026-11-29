@@ -27,6 +27,7 @@ function shapeOf(query: StoredQuery) {
 		values: query.measures.length + (query.calc ?? []).length,
 		timed: query.time?.grain !== undefined,
 		dated: query.time !== undefined,
+		daily: query.time?.grain === "day",
 	};
 }
 
@@ -50,18 +51,41 @@ function funnelNeed(shape: Shape): Need | undefined {
 	return shape.groups === 0 && shape.values < 2 ? "steps" : undefined;
 }
 
+/** The kinds that draw records, a field's values each one, over the whole period. */
+const RECORDS: ReadonlySet<string> = new Set(["density", "scatter"]);
+
+/** What a kind of records asks for: the whole period, since it has no time axis, then the field of records. */
+function recordsNeed(shape: Shape): Need | undefined {
+	if (shape.timed) return "whole";
+	return shape.groups === 0 ? "split" : undefined;
+}
+
+/** The kinds with a row for each value of a field over the whole period, which ask as records do. */
+const FIELD_ROWS: ReadonlySet<string> = new Set(["slope", "interval"]);
+
 /** What the other kinds ask for; none for a number, a table, or a kind of the host's own. */
 function otherNeed(kind: string, shape: Shape): Need | undefined {
 	if (COMPARES.has(kind)) return lone(shape) ? "split" : undefined;
 	if (kind === "heatmap") return shape.groups + Number(shape.timed) < 2 ? "cross" : undefined;
 	if (kind === "parts") return shape.timed ? "whole" : shape.groups === 0 ? "split" : undefined;
+	if (RECORDS.has(kind)) return recordsNeed(shape);
 	return kind === "funnel" ? funnelNeed(shape) : undefined;
 }
+
+/**
+ * What a calendar asks for: its dates by day. With no dates it draws bars, and split or of
+ * several values it draws lines: no offer of the builder's takes a field or a value away, so it
+ * asks for neither, and its words say what it draws.
+ */
+const calendarNeed = (shape: Shape): Need | undefined =>
+	shape.dated && !shape.daily ? "time" : undefined;
 
 /** What the kind still asks of the query; none when it has what it draws from, or there is no query yet. */
 export function needOf(kind: string, query: StoredQuery | undefined): Need | undefined {
 	if (query === undefined) return undefined;
 	const shape = shapeOf(query);
+	if (kind === "calendar") return calendarNeed(shape);
+	if (FIELD_ROWS.has(kind)) return recordsNeed(shape);
 	return OVER_TIME.has(kind) ? overTimeNeed(kind, shape) : otherNeed(kind, shape);
 }
 

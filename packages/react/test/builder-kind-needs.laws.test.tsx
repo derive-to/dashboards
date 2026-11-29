@@ -23,6 +23,11 @@ const KINDS = [
 	"heatmap",
 	"funnel",
 	"parts",
+	"density",
+	"scatter",
+	"slope",
+	"interval",
+	"calendar",
 ];
 const OVER_TIME = ["line", "area", "multiples"];
 
@@ -197,6 +202,31 @@ describe("law: what a kind still asks for", () => {
 		["parts", "by a field", []],
 		["parts", "one value over time", ["whole", "split"]],
 		["parts", "by a field over time", ["whole"]],
+		// A calendar is one value by day: its dates are given a day, and with none it draws bars.
+		["calendar", "one value", ["time"]],
+		["calendar", "one value with no dates", []],
+		["calendar", "one value over time", ["time"]],
+		["calendar", "by a field over time", ["time"]],
+		// A density spreads records and a scatter places them: a field's values are the records,
+		// over the whole period.
+		["density", "one value", ["split"]],
+		["density", "by a field", []],
+		["density", "one value over time", ["whole", "split"]],
+		["density", "by a field over time", ["whole"]],
+		["scatter", "one value", ["split"]],
+		["scatter", "by a field", []],
+		["scatter", "one value over time", ["whole", "split"]],
+		["scatter", "by a field over time", ["whole"]],
+		// A slope ranks a field's values then and now, and an interval has a row for each: neither
+		// has a time axis.
+		["slope", "one value", ["split"]],
+		["slope", "by a field", []],
+		["slope", "one value over time", ["whole", "split"]],
+		["slope", "by a field over time", ["whole"]],
+		["interval", "one value", ["split"]],
+		["interval", "by a field", []],
+		["interval", "one value over time", ["whole", "split"]],
+		["interval", "by a field over time", ["whole"]],
 	])("a %s of %s", (kind, name, needs) => {
 		expect(needsUntilMet(stateOf(kind, name))).toEqual(needs);
 	});

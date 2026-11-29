@@ -68,6 +68,19 @@ export const DISPLAY_OPTIONS = {
 	heatmap: SHARED,
 	funnel: SHARED,
 	parts: { ...SHARED, namesUnder: "boolean" },
+	density: SHARED,
+	scatter: {
+		...SHARED,
+		fit: "text",
+		corners: "texts",
+		panels: "boolean",
+		image: "text",
+		across: "text",
+		up: "text",
+	},
+	slope: SHARED,
+	interval: { ...SHARED, low: "text", high: "text", reference: "text", intervalLabel: "text" },
+	calendar: SHARED,
 } as const satisfies Record<string, Record<string, OptionType>>;
 
 /** What each option does, for the builder and for an agent reading a tool definition. */
@@ -110,6 +123,22 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"One or two query entries a line tile fills between: two fill the space between their lines, one the space between its line and its comparison period's, which needs time.compare.",
 	columns:
 		"Draw each small chart as columns standing on zero instead of a line; a value that does not add up stays a line.",
+	fit: 'A line through a scatter tile\'s points: "line" for a straight line by least squares, "smooth" for a curve that follows them; with groups, one for each group.',
+	corners:
+		"Names for a scatter tile's four corners, in reading order (top left, top right, bottom left, bottom right); with across and up, the points in each named quarter are counted.",
+	panels:
+		"Draw a scatter tile's groups each in a small plot of its own, all on the same two axes; it needs a second field to group the points by.",
+	image:
+		"A field of a scatter tile's query whose cells are the address of a picture (https: or data:image/) drawn as each point's mark; that field is then not the group.",
+	across:
+		"The query entry whose value, the same in every row (a calc of a constant, or of the total), is a level on a scatter tile's first value: a line up the plot, which with up parts it in four.",
+	up: "The query entry whose value, the same in every row (a calc of a constant, or of the total), is a level on a scatter tile's second value: a line across the plot, which with across parts it in four.",
+	low: "The query entry that is the low end of each row's interval on an interval tile; it needs high, and the estimate is the first other value.",
+	high: "The query entry that is the high end of each row's interval on an interval tile; it needs low, and the estimate is the first other value.",
+	reference:
+		"The query entry whose value, the same in every row (a calc of a constant), is the line an interval tile judges each interval by: a row is coloured only when its whole interval is clear of it. Its label names the line.",
+	intervalLabel:
+		'What an interval tile\'s span is, said under the chart: "95% interval". Without it the span is named by its two ends.',
 	title: "The query entry shown as the row's title.",
 	subtitle: "Query entries shown under the title, joined with a dot.",
 	avatar: "The query entry whose initials make the row's avatar.",
