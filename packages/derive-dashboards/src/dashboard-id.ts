@@ -35,7 +35,7 @@ export function servedAs<T extends { dashboardId: string }>(answer: T, id: strin
 	return { ...answer, dashboardId: id };
 }
 
-/** A draft names the public dashboard ID and advertises the guarded Apply on this server. */
+/** A draft names the public dashboard ID and advertises support for guarded draft writes. */
 export function servedDraft(draft: Draft, id = draft.dashboardId): DraftResponse {
-	return { ...servedAs(draft, id), guardedApply: true };
+	return { ...servedAs(draft, id), guardedDraftWrites: true };
 }

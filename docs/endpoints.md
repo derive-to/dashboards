@@ -24,11 +24,11 @@ types are in `derive-dashboards/core` (`types/api.ts`).
 | `/dashboards/draft/start` | POST | `edit` on the dashboard | `DraftResponse`: the caller's open draft, or a new one from the current version (a built-in's code document when none is published). Body: `{ dashboardId }`. |
 | `/dashboards/new` | POST | `edit` on the tenant | `DraftResponse` of a new, unpublished dashboard. Body: `{ title, requestId?, from? }`; a retried `requestId` returns the same dashboard. `from: { dashboardId, version }` starts it as a copy of that published version, read by the rule for earlier versions (`edit`, and `manage` when its lock differs) and with every query in it one the caller may read. Only its maker sees it until its first publish. |
 | `/dashboards/draft/apply` | POST | `edit`, plus `view` on what each new query reads, plus `manage` for a lock change | `{ draft, acknowledged }`. Body: `{ dashboardId, expectedRevision, expectedGeneration?, commands }`, 1 to 100 commands, all or nothing. A retried `commandId` with the same body is acknowledged, not applied twice, even when it names the revision it was first sent against; a `commandId` used twice in one batch is `DUPLICATE_COMMAND_ID`. Ids a command adds (widgets, tabs, filters) are 1 to 128 letters, digits, `_ . : -`; a new widget needs a query named `main`; a filter must name a field the model has and the caller may read. |
-| `/dashboards/draft/undo` | POST | `edit` on the dashboard | `{ draft, undone }`. Body: `{ dashboardId, expectedRevision }`. Steps back the draft's last edit (one apply); `undone` holds its commands, so Redo applies them again. `NOTHING_TO_UNDO` when none is left. |
+| `/dashboards/draft/undo` | POST | `edit` on the dashboard | `{ draft, undone }`. Body: `{ dashboardId, expectedRevision, expectedGeneration? }`. Steps back the draft's last edit (one apply); `undone` holds its commands, so Redo applies them again. `NOTHING_TO_UNDO` when none is left. |
 | `/dashboards/draft/preview` | POST | `edit` on the dashboard | `Preview`: what publishing would do now, writing nothing. `head` (the current version; a publish sends it back), `revision` (the draft revision shown; a publish sends it as `expectedRevision`), `base` (where the draft started), `doc` (the result), `changes` (from the current version), `since` (what others published since the draft started), `refused` (each change that no longer applies, with its reason and widget), `overlaps` (each change of the caller's to a part of a widget, its title, kind, display, query or place, that the newer version also changed; it still applies on top) and `publishedBy`. Body: `{ dashboardId }`. |
-| `/dashboards/draft/rebase` | POST | `edit`, plus `view` on every query of each widget put back | `DraftResponse`. Body: `{ dashboardId, expectedRevision, head, drop?, restore? }`. Moves the draft onto version `head`: the `drop` command ids are left out (an id the draft does not have is `EDIT_REFUSED`, so a typo is not silently ignored), the `restore` widgets are put back as the caller's draft has them (a widget it no longer has cannot be put back; drop the change instead), the rest replay. All must apply, or nothing changes. Refused before anything is published. |
-| `/dashboards/draft/publish` | POST | `edit` on the dashboard | `PublishResponse`: `{ dashboardId, version, replayedOn? }`. Body: `{ dashboardId, expectedRevision, requestId, head }`. `head` is the version the preview was on: if another was published since, nothing is published and the answer is 409 `HEAD_MOVED`, so the caller reviews again. If the draft started before `head`, its commands replay on it as the preview showed; a change that no longer applies is 409 `REPLAY_REFUSED` until it is dropped or put back. A retried `requestId` returns the version it made; the same id sent with new edits is `REQUEST_REUSED`. A draft with no edits closes without making a version. |
-| `/dashboards/draft/discard` | POST | `edit` on the dashboard | `{ discarded: true, removed }`. Body: `{ dashboardId, expectedRevision }`. A dashboard never published goes with its draft (`removed: true`), unless another editor has it open. |
+| `/dashboards/draft/rebase` | POST | `edit`, plus `view` on every query of each widget put back | `DraftResponse`. Body: `{ dashboardId, expectedRevision, expectedGeneration?, head, drop?, restore? }`. Moves the draft onto version `head`: the `drop` command ids are left out (an id the draft does not have is `EDIT_REFUSED`, so a typo is not silently ignored), the `restore` widgets are put back as the caller's draft has them (a widget it no longer has cannot be put back; drop the change instead), the rest replay. All must apply, or nothing changes. Refused before anything is published. |
+| `/dashboards/draft/publish` | POST | `edit` on the dashboard | `PublishResponse`: `{ dashboardId, version, replayedOn? }`. Body: `{ dashboardId, expectedRevision, expectedGeneration?, requestId, head }`. `head` is the version the preview was on: if another was published since, nothing is published and the answer is 409 `HEAD_MOVED`, so the caller reviews again. If the draft started before `head`, its commands replay on it as the preview showed; a change that no longer applies is 409 `REPLAY_REFUSED` until it is dropped or put back. A retried `requestId` returns the version it made; the same id sent with new edits is `REQUEST_REUSED`. A draft with no edits closes without making a version. |
+| `/dashboards/draft/discard` | POST | `edit` on the dashboard | `{ discarded: true, removed }`. Body: `{ dashboardId, expectedRevision, expectedGeneration? }`. A custom dashboard never published goes with its draft (`removed: true`), unless another editor has it open. |
 | `/dashboards/versions` | POST | `view` on the dashboard | `{ versions, next? }`: a page of 50 published versions, newest first (send `next` as `before` for the page after), each with its time, `basedOn` and `restoredFrom`, and its author (a person or an agent) for those who may edit (who published is the host's people, not every viewer's business). Body: `{ dashboardId, before? }`. |
 | `/dashboards/version` | POST | `edit` on the dashboard; `manage` when its lock differs from the current one (the one rule for an earlier version, which tiles `at` and a copy share) | `{ version, document }`: an earlier version's document, for a preview of it in place. Body: `{ dashboardId, version }`. |
 | `/dashboards/restore` | POST | `edit` on the dashboard | `PublishResponse`. Body: `{ dashboardId, version, requestId }`. Publishes an old version as the next one; the versions between stay in the history, and open drafts replay onto it when they publish. |
@@ -60,14 +60,16 @@ string; a retry with the same id and body is acknowledged, not applied twice):
 | `control.add`, `control.remove` | `control` or `id` | Adds or removes a filter control. |
 | `lock.set`, `lock.remove` | `entry` or `id` | Changes the lock; needs `manage`. |
 
-An apply can also name the draft’s `generation` as `expectedGeneration`. A draft increments
-this value when it reopens, even if its revision starts again at zero. An apply with the wrong
-generation returns `DRAFT_CONFLICT` before acknowledging any commands. A retry within the same
-generation can acknowledge its original commands after the revision has advanced. Clients using
-this guard can discover the field in the apply body schema at `/meta/schemas` or use the
-optional `guardedApply: true` capability in draft responses. The visual editor sends the
-captured generation when the draft response advertises support. Older servers keep their
-revision-only behavior.
+A draft write can name the draft’s `generation` as `expectedGeneration`. A draft increments
+this value when it reopens, even if its revision starts again at zero. Apply, Undo, Rebase,
+Publish and Discard refuse a write made for an older draft. Apply checks the generation
+before acknowledging commands. A retry within the same generation can acknowledge its
+original commands after the revision has advanced.
+
+Clients can discover the field in the body schemas at `/meta/schemas` or use the optional
+`guardedDraftWrites: true` capability in draft responses. Preview also returns the generation
+that it reviewed. The visual editor sends the captured generation when its server supports
+it. Older servers keep their revision-only behavior.
 
 Give a publish a `requestId` that names the draft at its revision (the React client uses
 `author:generation:revision`), so a retried publish returns the version it made.
@@ -162,8 +164,9 @@ from it.
 
 ## Answers a client can trust
 
-Every answer carries `dd-contract`, the fingerprint of the contract's answers
-(`CONTRACT_VERSION`). A client from another release refuses an answer that carries a different
+Every answer carries `dd-contract`, the fingerprint of the compatible answer shapes
+(`CONTRACT_VERSION`). Optional capabilities that older readers already accept as extra keys
+can use the existing fingerprint. The contract test names those fields explicitly. A client from another release refuses an answer that carries a different
 one (`CONTRACT_MISMATCH`, "reload the page") instead of reading a shape it does not know. An
 answer with no fingerprint is refused the same way unless the client checks answers with
 schemas (below), so a proxy that strips the header, or a cross-origin server that does not

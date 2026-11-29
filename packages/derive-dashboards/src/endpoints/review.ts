@@ -6,7 +6,7 @@ import { editorOf, rowId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
-import { expectDraftRevision } from "../store/rows";
+import { expectDraftGeneration, expectDraftRevision } from "../store/rows";
 import { editDashboard } from "./access";
 
 /** Stepping back an edit, and seeing what publishing would do now. */
@@ -22,6 +22,9 @@ function stepEndpoints(rt: Runtime) {
 					...editorOf(user),
 					id: await rowId(rt, request, user, body.dashboardId),
 					expectedRevision: body.expectedRevision,
+					...(body.expectedGeneration === undefined
+						? {}
+						: { expectedGeneration: body.expectedGeneration }),
 				});
 				return { ...back, draft: servedDraft(back.draft, body.dashboardId) };
 			},
@@ -59,6 +62,7 @@ function rebaseEndpoint(rt: Runtime) {
 					// so this checks exactly what comes back.
 					const draft = await store.getDraft({ ...editorOf(user), id });
 					expectDraftRevision(draft?.revision, body.expectedRevision);
+					expectDraftGeneration(draft?.generation, body.expectedGeneration);
 					const resource = await dashboardResource(rt.options, request, user, body.dashboardId);
 					const widgets = restore.flatMap((w) => {
 						const widget = draft?.doc.widgets[w];
@@ -70,6 +74,9 @@ function rebaseEndpoint(rt: Runtime) {
 					...editorOf(user),
 					id,
 					expectedRevision: body.expectedRevision,
+					...(body.expectedGeneration === undefined
+						? {}
+						: { expectedGeneration: body.expectedGeneration }),
 					head: body.head,
 					drop: body.drop ?? [],
 					restore,

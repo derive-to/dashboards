@@ -45,6 +45,11 @@ const tileRef = {
 	at: z.int().min(1).exactOptional(),
 };
 
+const draftVersion = {
+	expectedGeneration: z.int().min(1).exactOptional(),
+	expectedRevision: z.int().min(0),
+};
+
 export const bodies = {
 	dashboard: strict({ dashboardId: id }),
 	tile: strict(tileRef),
@@ -106,21 +111,20 @@ export const bodies = {
 	}),
 	applyDraft: strict({
 		dashboardId: id,
-		expectedGeneration: z.int().min(1).exactOptional(),
-		expectedRevision: z.int().min(0),
+		...draftVersion,
 		commands: z.array(commands).min(1).max(100).readonly(),
 	}),
 	publishDraft: strict({
 		dashboardId: id,
-		expectedRevision: z.int().min(0),
+		...draftVersion,
 		requestId: id,
 		/** The version the review was on top of: another one published since refuses it. */
 		head: z.int().min(0),
 	}),
-	undo: strict({ dashboardId: id, expectedRevision: z.int().min(0) }),
+	undo: strict({ dashboardId: id, ...draftVersion }),
 	rebase: strict({
 		dashboardId: id,
-		expectedRevision: z.int().min(0),
+		...draftVersion,
 		head: z.int().min(0),
 		drop: z.array(id).max(100).readonly().exactOptional(),
 		restore: z.array(id).max(100).readonly().exactOptional(),
@@ -132,7 +136,7 @@ export const bodies = {
 		version: z.number().int().min(1),
 		requestId: z.string().min(1).max(200),
 	}),
-	discardDraft: strict({ dashboardId: id, expectedRevision: z.int().min(0) }),
+	discardDraft: strict({ dashboardId: id, ...draftVersion }),
 };
 
 /** Every endpoint that takes a body, by path, and the body it takes; a test holds it complete. */

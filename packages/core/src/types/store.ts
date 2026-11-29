@@ -128,6 +128,8 @@ export type VersionEntry = {
 export type OverlapPart = WidgetPart | "place" | "removed";
 
 export type Preview = {
+	/** The generation whose edits this preview shows. Older hosts can omit it. */
+	generation?: number;
 	/** The current version the preview is on top of; a publish sends it back as `head`. */
 	head: number;
 	/** The draft's revision it shows; a publish sends it as `expectedRevision`, so an edit made after the review is never published unseen. */
@@ -212,12 +214,14 @@ export interface DashboardStore extends DashboardReader {
 		},
 	): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }>;
 	/** Closes the draft; `removed` when the dashboard, never published, went with it. */
-	discardDraft(a: ByAuthor & { expectedRevision: number }): Promise<{ removed: boolean }>;
+	discardDraft(
+		a: ByAuthor & { expectedGeneration?: number; expectedRevision: number },
+	): Promise<{ removed: boolean }>;
 	/** The author's open drafts of dashboards nobody has published yet. */
 	unpublished(a: { tenant: Tenant; author: Author }): Promise<UnpublishedDraft[]>;
 	/** Steps back the draft's last edit; the edit's commands come back so Redo can apply them again. */
 	undo(
-		a: ByAuthor & { expectedRevision: number },
+		a: ByAuthor & { expectedGeneration?: number; expectedRevision: number },
 	): Promise<{ draft: Draft; undone: readonly CommandBody[] }>;
 	/** What publishing would do now, without writing anything. */
 	preview(a: ByAuthor): Promise<Preview>;
@@ -228,6 +232,7 @@ export interface DashboardStore extends DashboardReader {
 	 */
 	rebase(
 		a: ByAuthor & {
+			expectedGeneration?: number;
 			expectedRevision: number;
 			head: number;
 			drop: readonly CommandId[];
@@ -239,7 +244,12 @@ export interface DashboardStore extends DashboardReader {
 	 * If another version was published since, nothing is published (`HEAD_MOVED`).
 	 */
 	publish(
-		a: ByAuthor & { expectedRevision: number; requestId: string; head: number },
+		a: ByAuthor & {
+			expectedGeneration?: number;
+			expectedRevision: number;
+			requestId: string;
+			head: number;
+		},
 	): Promise<Published>;
 	/** The dashboard's published versions, newest first. */
 	/** A page of the dashboard's published versions, newest first, before a version when given (at most 50). */

@@ -34,7 +34,9 @@ the model: the tables are what any app would have.
 ### Optional dashboard suggestions
 
 Start the server with `ACME_SUGGESTIONS=1` and open the React example with `?suggest=1`.
-Sign in as Ada. **Suggest widgets** shows a proposal before a draft is created or changed.
+Sign in as Ada. For a new dashboard, **Suggest widgets** shows a proposal before it creates a
+draft. For an existing dashboard, **Open my draft** starts or resumes a private draft.
+Dismissing a proposal adds no widgets.
 The sample reads “priority” or “status” and returns a fixture suggestion. A host can pass
 its own suggestion function to `suggestionEndpoint`. It receives the viewer’s model metadata,
 registered chart kinds, and an abort signal.

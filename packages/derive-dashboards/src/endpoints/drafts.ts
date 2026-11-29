@@ -113,6 +113,9 @@ function closeEndpoints(rt: Runtime) {
 					...editor,
 					id: await rowId(rt, request, user, body.dashboardId),
 					expectedRevision: body.expectedRevision,
+					...(body.expectedGeneration === undefined
+						? {}
+						: { expectedGeneration: body.expectedGeneration }),
 					requestId: body.requestId,
 					head: body.head,
 				});
@@ -129,6 +132,9 @@ function closeEndpoints(rt: Runtime) {
 					...editorOf(user),
 					id: await rowId(rt, request, user, body.dashboardId),
 					expectedRevision: body.expectedRevision,
+					...(body.expectedGeneration === undefined
+						? {}
+						: { expectedGeneration: body.expectedGeneration }),
 				});
 				return { discarded: true as const, removed };
 			},

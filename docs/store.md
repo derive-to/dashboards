@@ -31,7 +31,9 @@ const database = postgresStore({
 A batch of a draft's commands is one multi-row INSERT; an edit, an undo, a preview and a
 publish each take a fixed handful of statements however long the draft is. Draft updates compare the
 open state, generation, and revision in the same statement that writes the draft. Reopening
-compares the closed state and previous generation before resetting the revision.
+compares the closed state and previous generation before resetting the revision. Discarding a
+built-in draft keeps its closed row so a future draft under the same dashboard ID gets a new
+generation. The built-in still reads from its code document before its first publish.
 
 ## Tables
 

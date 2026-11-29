@@ -191,12 +191,21 @@ export const draftClosed = () =>
 /** The author's open draft, or a refusal that says the edit is over. */
 export async function openDraft(
 	db: DashAdapter,
-	a: { tenant: Tenant; id: string; author: Author },
+	a: { tenant: Tenant; id: string; author: Author; expectedGeneration?: number },
 ): Promise<{ row: Row; dashboard: Row }> {
 	const dashboard = await dashboardRow(db, a.tenant, { id: a.id });
 	const row = dashboard === null ? null : await draftRow(db, a.id, a.author);
 	if (dashboard === null || row === null || row.state !== "open") throw draftClosed();
+	expectDraftGeneration(Number(row.generation), a.expectedGeneration);
 	return { row, dashboard };
+}
+
+/** An older client can omit the generation. A guarded write must name this draft lifetime. */
+export function expectDraftGeneration(
+	current: number | undefined,
+	expected: number | undefined,
+): void {
+	if (expected !== undefined && current !== expected) throw draftConflict();
 }
 
 /** Refuses an edit made against another revision of the draft than the current one. */

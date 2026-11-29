@@ -105,6 +105,7 @@ export const tileLineSchema = z.union([
 export const answerSchemas = {
 	"/meta": meta,
 	"/meta/schemas": z.looseObject({
+		rendererKinds: z.array(z.string()).readonly().exactOptional(),
 		command: z.record(z.string(), z.unknown()),
 		query: z.record(z.string(), z.unknown()),
 		picks: z.record(z.string(), z.unknown()),

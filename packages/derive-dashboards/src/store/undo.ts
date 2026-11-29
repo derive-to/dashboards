@@ -18,7 +18,13 @@ import {
  */
 export function undo(
 	db: DashAdapter,
-	a: { tenant: Tenant; id: string; author: Author; expectedRevision: number },
+	a: {
+		tenant: Tenant;
+		id: string;
+		author: Author;
+		expectedGeneration?: number;
+		expectedRevision: number;
+	},
 ) {
 	return inTransaction(db, async (tx) => {
 		const { row } = await openDraft(tx, a);

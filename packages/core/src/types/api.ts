@@ -69,8 +69,8 @@ export type DashboardResponse = {
 
 /** The viewer's open draft of a dashboard. */
 export type DraftResponse = Draft & {
-	/** This server accepts an expected generation with Apply. */
-	guardedApply?: true;
+	/** This server accepts an expected generation with draft writes. */
+	guardedDraftWrites?: true;
 };
 
 /** A publish: the new version, and the newer version it was replayed on, if any. */
@@ -154,9 +154,12 @@ export type CoreContract = {
 	"/meta/schemas": {
 		body: undefined;
 		answer: {
+			/** Chart IDs the target host draws. Omitted when its installed chart support is unknown. */
+			rendererKinds?: readonly string[];
 			command: Record<string, unknown>;
 			query: Record<string, unknown>;
 			picks: Record<string, unknown>;
+			display: Record<string, Record<string, unknown>>;
 			/** Each endpoint's body, by path, so an agent makes one tool per endpoint. */
 			bodies: Record<string, Record<string, unknown>>;
 		};
@@ -212,13 +215,14 @@ export type CoreContract = {
 		answer: { draft: DraftResponse; acknowledged: readonly string[] };
 	};
 	"/dashboards/draft/undo": {
-		body: { dashboardId: string; expectedRevision: number };
+		body: { dashboardId: string; expectedGeneration?: number; expectedRevision: number };
 		answer: { draft: DraftResponse; undone: readonly CommandBody[] };
 	};
 	"/dashboards/draft/preview": { body: { dashboardId: string }; answer: Preview };
 	"/dashboards/draft/rebase": {
 		body: {
 			dashboardId: string;
+			expectedGeneration?: number;
 			expectedRevision: number;
 			head: number;
 			drop?: readonly string[];
@@ -227,11 +231,17 @@ export type CoreContract = {
 		answer: DraftResponse;
 	};
 	"/dashboards/draft/publish": {
-		body: { dashboardId: string; expectedRevision: number; requestId: string; head: number };
+		body: {
+			dashboardId: string;
+			expectedGeneration?: number;
+			expectedRevision: number;
+			requestId: string;
+			head: number;
+		};
 		answer: PublishResponse;
 	};
 	"/dashboards/draft/discard": {
-		body: { dashboardId: string; expectedRevision: number };
+		body: { dashboardId: string; expectedGeneration?: number; expectedRevision: number };
 		answer: { discarded: true; removed: boolean };
 	};
 	"/dashboards/versions": {

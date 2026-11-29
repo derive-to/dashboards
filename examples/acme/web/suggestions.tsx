@@ -232,7 +232,7 @@ function SuggestDialog({
 							onClick={() => void openDraft()}
 						>
 							<b>Open my draft</b>
-							<span>Suggest widgets for the dashboard you have open.</span>
+							<span>Start or resume a private draft for this dashboard.</span>
 						</button>
 					</div>
 				) : (

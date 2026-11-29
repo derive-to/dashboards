@@ -69,6 +69,7 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 	const doc = draftDoc(row);
 	const base = baseDoc(row);
 	const baseVersion = Number(row.base_version);
+	const generation = Number(row.generation);
 	const revision = Number(row.revision);
 	const head = await headDoc(tx, dashboard);
 	// The widgets the draft names are on its row: with nothing published since, no command is read.
@@ -79,6 +80,7 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 		const by = both.length === 0 ? null : await publisher(tx, dashboard.id, head.version);
 		return {
 			head: head.version,
+			generation,
 			revision,
 			base: baseVersion,
 			doc,
@@ -95,6 +97,7 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 	const by = await publisher(tx, dashboard.id, head.version);
 	return {
 		head: head.version,
+		generation,
 		revision,
 		base: baseVersion,
 		doc: merged.doc,
@@ -187,6 +190,7 @@ async function putBack(row: Row, head: Doc, widgetId: string, revision: number):
 export function rebase(
 	db: DashAdapter,
 	a: ByAuthor & {
+		expectedGeneration?: number;
 		expectedRevision: number;
 		head: number;
 		drop: readonly string[];

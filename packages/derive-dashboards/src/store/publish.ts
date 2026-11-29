@@ -16,6 +16,7 @@ import {
 	draftClosed,
 	draftDoc,
 	draftRow,
+	expectDraftGeneration,
 	expectRevision,
 	headDoc,
 	inTransaction,
@@ -155,6 +156,7 @@ export function publish(
 		tenant: Tenant;
 		id: string;
 		author: Author;
+		expectedGeneration?: number;
 		expectedRevision: number;
 		requestId: string;
 		head: number;
@@ -170,6 +172,7 @@ export function publish(
 		if (before !== null) return { dashboardId: a.id, version: before };
 		if (draft?.state !== "open") throw draftClosed();
 		const row = draft;
+		expectDraftGeneration(Number(row.generation), a.expectedGeneration);
 		expectRevision(row, a.expectedRevision);
 		const current = dashboard.current_version;
 		// A draft with no edits changes nothing: it closes, and no empty version is made.

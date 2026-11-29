@@ -114,6 +114,64 @@ describe("editing safely when others edit too", () => {
 		expect([staleRetry.status, staleRetry.body.error?.code]).toEqual([409, "DRAFT_CONFLICT"]);
 	});
 
+	it("keeps a built-in draft generation when the last editor discards", async () => {
+		const dashboardId = "default:tasks";
+		const start = () => ask("/dashboards/draft/start", "admin", { dashboardId });
+		const original = (await start()).body;
+		const discarded = await ask("/dashboards/draft/discard", "admin", {
+			dashboardId,
+			expectedRevision: original.revision,
+		});
+		expect([discarded.status, discarded.body.removed]).toEqual([200, false]);
+		const read = (await ask("/dashboards/get", "admin", { dashboardId })).body;
+		expect(read.version).toBe(0);
+		expect(read.hasDraft).toBeUndefined();
+		const next = (await start()).body;
+		expect(next.revision).toBe(original.revision);
+		expect(next.generation).not.toBe(original.generation);
+		const stale = await ask("/dashboards/draft/apply", "admin", {
+			dashboardId,
+			expectedRevision: original.revision,
+			expectedGeneration: original.generation,
+			commands: [add("before-discard", "stale")],
+		});
+		expect([stale.status, stale.body.error?.code]).toEqual([409, "DRAFT_CONFLICT"]);
+		await ask("/dashboards/draft/discard", "admin", {
+			dashboardId,
+			expectedRevision: next.revision,
+		});
+	});
+
+	it("refuses old-generation writes against a replacement draft at the same revision", async () => {
+		const dashboardId = await published("Guard every draft write", 1);
+		const start = () => ask("/dashboards/draft/start", "admin", { dashboardId });
+		const apply = (command: string) =>
+			ask("/dashboards/draft/apply", "admin", {
+				dashboardId,
+				expectedRevision: 0,
+				commands: [add(command, command)],
+			});
+		const old = (await start()).body;
+		await apply("old-draft");
+		const stale = { dashboardId, expectedGeneration: old.generation, expectedRevision: 1 };
+		await ask("/dashboards/draft/discard", "admin", stale);
+		const current = (await start()).body;
+		await apply("fresh-draft");
+		for (const [path, extra] of [
+			["undo", {}],
+			["discard", {}],
+			["rebase", { head: 1 }],
+			["publish", { head: 1, requestId: "old-generation" }],
+		] as const) {
+			// oxlint-disable-next-line no-await-in-loop -- exercises writes on the same draft
+			const result = await ask(`/dashboards/draft/${path}`, "admin", { ...stale, ...extra });
+			expect([result.status, result.body.error?.code]).toEqual([409, "DRAFT_CONFLICT"]);
+		}
+		const preview = (await ask("/dashboards/draft/preview", "admin", { dashboardId })).body;
+		expect(preview.generation).toBe(current.generation);
+		expect((await start()).body.doc?.widgets["fresh-draft"]).toBeDefined();
+	});
+
 	it("checks access on every named query of a new widget, not only the main one", async () => {
 		const id = "default:tasks";
 		await ask("/dashboards/draft/start", "narrow", { dashboardId: id });

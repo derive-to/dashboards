@@ -134,7 +134,7 @@ function useSteps(
 		const request = {
 			dashboardId,
 			expectedRevision: base.revision,
-			...(base.guardedApply === true ? { expectedGeneration: base.generation } : {}),
+			...(base.guardedDraftWrites === true ? { expectedGeneration: base.generation } : {}),
 			commands,
 		};
 		await work.retain(async () => {
@@ -158,7 +158,11 @@ function useSteps(
 			work.run(async () => {
 				const now = draft.current();
 				if (now === undefined || now.steps === 0) return;
-				const back = await client.undoDraft({ dashboardId, expectedRevision: now.revision });
+				const back = await client.undoDraft({
+					dashboardId,
+					expectedRevision: now.revision,
+					...(now.guardedDraftWrites === true ? { expectedGeneration: now.generation } : {}),
+				});
 				draft.set(back.draft);
 				redo.set([...redo.current(), back.undone]);
 				setLast({ undone: back.undone });
@@ -190,7 +194,7 @@ function useClose(
 		 * Publishes exactly what a review showed: the draft at its revision, on top of its head.
 		 * The request id names this draft at that revision, so a retried publish makes one version.
 		 */
-		publish: (reviewed: { head: number; revision: number }) =>
+		publish: (reviewed: { head: number; revision: number; generation?: number }) =>
 			work.attempt(async () => {
 				const now = draft.current();
 				if (now === undefined) return;
@@ -198,7 +202,8 @@ function useClose(
 				const published = await client.publishDraft({
 					dashboardId,
 					expectedRevision: reviewed.revision,
-					requestId: `${now.authorId}:${String(now.generation)}:${String(reviewed.revision)}`,
+					...(reviewed.generation === undefined ? {} : { expectedGeneration: reviewed.generation }),
+					requestId: `${now.authorId}:${String(reviewed.generation ?? now.generation)}:${String(reviewed.revision)}`,
 					head: reviewed.head,
 				});
 				// Room made for a change is part of that change, as the bar counts it.
@@ -213,6 +218,7 @@ function useClose(
 					const { removed } = await client.discardDraft({
 						dashboardId,
 						expectedRevision: now.revision,
+						...(now.guardedDraftWrites === true ? { expectedGeneration: now.generation } : {}),
 					});
 					work.close({ removed });
 				})
