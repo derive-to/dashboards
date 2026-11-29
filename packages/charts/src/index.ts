@@ -36,8 +36,10 @@ export type {
 export { ENGLISH, type Words } from "./data/words";
 export { type AreaOptions, areaChart, areaDraws } from "./kinds/area";
 export { type BarOptions, type BarRow, type BarSort, barChart } from "./kinds/bars";
+export { type CalendarOptions, calendarChart } from "./kinds/calendar";
 export { type ColumnOptions, columnChart } from "./kinds/columns";
 export { type CourseOptions, courseChart } from "./kinds/course";
+export { type DensityOptions, densityChart } from "./kinds/density";
 export {
 	type DumbbellOptions,
 	type DumbbellRow,
@@ -56,9 +58,16 @@ export { FLOW_LINKS } from "./kinds/flow-data";
 export { type FunnelOptions, type FunnelStep, funnelChart } from "./kinds/funnel";
 export { type GridData, type GridOptions, gridChart } from "./kinds/grid";
 export { type HistogramOptions, histogramChart } from "./kinds/histogram";
+export {
+	type IntervalOptions,
+	type IntervalRow,
+	type IntervalSort,
+	intervalChart,
+} from "./kinds/interval";
 export { type LineOptions, lineChart } from "./kinds/line";
 export { type MultiplesOptions, multiplesChart } from "./kinds/multiples";
 export { type PartRow, type PartSort, type PartsOptions, partsChart } from "./kinds/parts";
+export { type Progress, type ProgressOptions, progressChart } from "./kinds/progress";
 // What a row of a chart of rows measures, for another kit that draws rows beside these.
 export { ROW as ROW_SIZES } from "./kinds/row-chart";
 export {
@@ -67,6 +76,7 @@ export {
 	type ScatterPoint,
 	scatterChart,
 } from "./kinds/scatter";
+export { type SlopeOptions, slopeChart } from "./kinds/slope";
 export {
 	type StackArrange,
 	type StackData,
@@ -87,6 +97,8 @@ export { heldNodes, litNodes } from "./marks/lit";
 export { valueAxis } from "./scale/value";
 export { nearestItem, nearestStop } from "./scene/nearest";
 export { BAD, fillPaint, GOOD, INK, MUTED, OTHER, paintCss, RULE, SURFACE } from "./scene/paint";
+// The rule for which addresses a picture is drawn from, for a renderer of its own.
+export { pictureAllowed } from "./scene/picture";
 export { renderNodes, renderSvg, type SvgOptions } from "./scene/svg";
 export { type Anchor, anchorOf, tipOutside, tipPlace } from "./scene/tip";
 export type {
@@ -101,6 +113,7 @@ export type {
 	HoverColumn,
 	HoverItem,
 	HoverStop,
+	ImageNode,
 	LineNode,
 	Paint,
 	Part,

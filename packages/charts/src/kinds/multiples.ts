@@ -9,7 +9,7 @@ import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { layoutOf, naturalOf, type PanelPlace } from "./multiples-layout";
 import { type MultiplesAt, panelNodes } from "./multiples-marks";
-import { describeMultiples, hoverOf, wordingOf } from "./multiples-words";
+import { describeMultiples, hoverOf, mergedOf, wordingOf } from "./multiples-words";
 import type { Curve } from "./time-chart";
 
 // Small multiples: one small panel per series, all the same size and, by default, all on one
@@ -25,6 +25,9 @@ import type { Curve } from "./time-chart";
 // marked moments (`events`): a panel has no room for their names. The chart asks for a height
 // (`Scene.natural`): the one at which every series has a panel at its best shape. Asked only
 // for that (`Env.sizing`), it answers with its header and the height, and places no panel.
+// Asked for columns (`shape`), each panel draws the columns a column chart draws, standing on
+// zero, which is then always on the scale: columns say amount where lines say level. A measure
+// that does not add up keeps its lines, since a rate's columns would read as amounts.
 
 /**
  * What small multiples are drawn with. They take the notes a line chart takes, all but its
@@ -46,6 +49,8 @@ export type MultiplesOptions = Header & {
 	 * series that brings its own `color` keeps it, and Other with none is grey.
 	 */
 	slot?: number;
+	/** What each panel draws: a line (as today) or columns standing on zero. */
+	shape?: "line" | "columns";
 };
 
 /** How wide panels' washed lines are thinned in: those one above another share a pixel column. */
@@ -70,7 +75,11 @@ const KEYS = keysOf<MultiplesOptions>({
 	across: true,
 	zero: true,
 	slot: true,
+	shape: true,
 });
+
+/** The shapes a panel may be asked to draw: any other is refused. */
+const SHAPES = { shape: ["line", "columns"] } as const;
 
 /** Small multiples of series over time: one panel each, on one axis unless told otherwise. */
 export function multiplesChart(
@@ -79,12 +88,15 @@ export function multiplesChart(
 	env: Env,
 ): Scene {
 	const table = panelTable(
-		checkInput({ what: "table", data: given }, options, env, { known: KEYS }),
+		checkInput({ what: "table", data: given }, options, env, { known: KEYS, choices: SHAPES }),
 	);
 	if (env.sizing === true) return asking(bare(env, options, ""), naturalOf(table, options, env));
 	const { panels, plot, moreY, natural } = layoutOf(table, options, env);
+	// Columns that hold several buckets say so: in the summary, and in a line under the chart.
+	const merged = mergedOf(panels, table.x, env);
 	const summary = describeMultiples(table, {
 		...wordingOf(table, options, env),
+		...(merged.also === undefined ? {} : { also: merged.also }),
 		shown: panels.length,
 	});
 	if (panels.length === 0) return asking(bare(env, options, summary), natural);
@@ -106,6 +118,7 @@ export function multiplesChart(
 		plot,
 		...(natural === undefined ? {} : { natural }),
 		summary,
+		...(merged.footnote === undefined ? {} : { footnote: merged.footnote }),
 		...leftOf(left),
 		nodes: [
 			...headerNodes(env, options),

@@ -1,4 +1,6 @@
-import type { TimeX } from "../data/types";
+import type { Env, TimeX } from "../data/types";
+import { shadeKeyWidth } from "../marks/shade";
+import { LINE, SPACE } from "../theme";
 import { type Merge, mergeOf, sizeFor } from "./columns-data";
 
 // How many buckets a column holds follows the room: the plot's width says how wide a bucket's
@@ -7,6 +9,16 @@ import { type Merge, mergeOf, sizeFor } from "./columns-data";
 // column holds. So the two are settled together: the chart is framed, the columns are made as
 // wide as that frame needs, and it is framed again with the left margin never narrower than
 // before, until the columns fit the frame they are drawn in.
+
+/**
+ * The room the key of shaded columns takes over the plot, under the header and any legend: one
+ * line of the small grey words, and the gap a plot keeps from the words beside it.
+ */
+export const KEY_ROOM = LINE.tick + SPACE.under;
+
+/** Whether a key's two numbers and its ramp fit across the picture: one cut short names no scale. */
+export const keyFits = (words: readonly [string, string], env: Pick<Env, "width" | "measure">) =>
+	shadeKeyWidth(words, env.measure) <= env.width;
 
 /** A frame as this reads it: how wide a bucket's band is in it, and where its plot starts. */
 type Room = { frame: { time: { band: number }; plot: { x: number } } };

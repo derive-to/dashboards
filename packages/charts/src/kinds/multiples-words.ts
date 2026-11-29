@@ -6,15 +6,78 @@ import { coursesSaid, missingOf, openingOf, shownOf, soFar, summary } from "../d
 import { pointsOf } from "../marks/series-line";
 import { bucketTitles } from "../scale/calendar";
 import { lazyHover } from "../scene/lazy";
-import type { Hover } from "../scene/types";
+import type { Hover, HoverStop } from "../scene/types";
+import { mergedWords } from "./columns-words";
 import type { PanelPlace } from "./multiples-layout";
-import { colorOf, type MultiplesAt } from "./multiples-marks";
+import { barsOf, colorOf, type MultiplesAt } from "./multiples-marks";
+import type { Painted } from "./time-chart";
 import { timeStops } from "./time-stops";
 
 // What small multiples say: what a pointer finds at each point, and the summary. The summary
 // opens, and says what had no value, as every chart over time's does (`openingOf`,
 // `missingOf`); its own sentences are how many series were shown when some were left out,
-// whether the panels share a scale, and which series is highest and lowest at the end.
+// whether the panels share a scale, and which series is highest and lowest at the end. Panels
+// of columns say the same, and, where buckets share a column, that a column is an average, as a
+// column chart says it.
+
+/** What a panel's stops are read with: the table, its buckets' titles, the panel's place among the panels, and the chart's colour and room. */
+type Read = {
+	table: TimeTable;
+	titles: readonly string[];
+	column: number;
+	at: Pick<MultiplesAt, "own" | "env">;
+};
+
+/** The stops of a panel that draws a line: one on each point its line is drawn through. */
+function lineStops({ series, place, time, plot }: PanelPlace, read: Read): HoverStop[] {
+	const { table, titles, column, at } = read;
+	const points = pointsOf(series.values, { buckets: table.x.buckets, center: time.center, place });
+	const stopsAt = {
+		plot,
+		center: time.center,
+		y: (_s: unknown, i: number) => points[i]?.y,
+		titles,
+		paints: [colorOf(series, at)],
+	};
+	return timeStops({ x: table.x, series: [series] }, at.env, stopsAt, (fields, row) => {
+		// A stop stands where the panel has a point (where the series has a value): on it.
+		const point = points[row];
+		const key = pairKey(series.key, fields.key);
+		return point === undefined
+			? undefined
+			: { ...fields, key, y: point.y, plot, cell: [row, column] };
+	});
+}
+
+/**
+ * The stops of a panel that draws columns: one for each bucket the series has a value at, across
+ * at the bucket's own middle and down at the middle of the column it is drawn in, with the
+ * bucket's band down the panel's plot, so a pointer anywhere over a short column finds it. A
+ * bucket drawn in a column of several says so beside its name, as a column chart's does.
+ */
+function barStops(panel: PanelPlace, bars: Painted, read: Read): HoverStop[] {
+	const { series, time, plot } = panel;
+	const { table, titles, column, at } = read;
+	const { markAt, band } = bars;
+	const merged = panel.bars === undefined ? {} : mergedWords(panel.bars.merge, table.x, at.env);
+	const stopsAt = {
+		plot,
+		center: time.center,
+		titles,
+		paints: [colorOf(series, at)],
+		noteAt: merged.noteAt,
+		...(markAt === undefined ? {} : { markAt }),
+		...(band === undefined ? {} : { band }),
+	};
+	return timeStops({ x: table.x, series: [series] }, at.env, stopsAt, (fields, row) => {
+		// A column of several buckets stands over one with no value too: that one has no stop.
+		const mark = (series.values[row] ?? null) === null ? undefined : markAt?.(series, row);
+		const key = pairKey(series.key, fields.key);
+		return mark === undefined
+			? undefined
+			: { ...fields, key, y: mark.y, plot, cell: [row, column] };
+	});
+}
 
 /**
  * Each panel's stops: the shared stops of a chart over time, over a table of the panel's one
@@ -26,7 +89,7 @@ import { timeStops } from "./time-stops";
 export function hoverOf(
 	table: TimeTable,
 	panels: readonly PanelPlace[],
-	at: Pick<MultiplesAt, "own" | "env">,
+	at: Pick<MultiplesAt, "x" | "own" | "env">,
 ): Hover {
 	const titles = bucketTitles(table.x, at.env.locale);
 	const words = wordsOf(at.env);
@@ -36,28 +99,10 @@ export function hoverOf(
 		return { key: bucket.label, label: note === undefined ? label : `${label} (${note})` };
 	});
 	const stops = () =>
-		panels.flatMap(({ series, place, time, plot }, column) => {
-			// Each stop sits on the point the panel's line is drawn through.
-			const points = pointsOf(series.values, {
-				buckets: table.x.buckets,
-				center: time.center,
-				place,
-			});
-			const stopsAt = {
-				plot,
-				center: time.center,
-				y: (_s: unknown, i: number) => points[i]?.y,
-				titles,
-				paints: [colorOf(series, at)],
-			};
-			return timeStops({ x: table.x, series: [series] }, at.env, stopsAt, (fields, row) => {
-				// A stop stands where the panel has a point (where the series has a value): on it.
-				const point = points[row];
-				const key = pairKey(series.key, fields.key);
-				return point === undefined
-					? undefined
-					: { ...fields, key, y: point.y, plot, cell: [row, column] };
-			});
+		panels.flatMap((panel, column) => {
+			const bars = barsOf(panel, at);
+			const read = { table, titles, column, at };
+			return bars === undefined ? lineStops(panel, read) : barStops(panel, bars, read);
 		});
 	// The table holds every series: those drawn, then those the chart had no room for.
 	const drawn = new Set(panels.map((panel) => panel.series));
@@ -97,14 +142,31 @@ function ends(table: TimeTable): string[] {
 	].filter((line) => line !== undefined);
 }
 
-/** What small multiples' words are written with: whether the panels share a scale, and the buckets' titles. */
-export type Wording = { shared: boolean; titles: readonly string[] };
+/**
+ * What small multiples' words are written with: whether the panels share a scale, the buckets'
+ * titles, and what the chart says of its columns where several buckets share one (`mergedOf`).
+ */
+export type Wording = { shared: boolean; titles: readonly string[]; also?: readonly string[] };
 
 /** The wording of a chart asked for one scale or each its own (`shared`), in a place. */
 export const wordingOf = (table: TimeTable, options: { shared?: boolean }, env: Env): Wording => ({
 	shared: options.shared !== false,
 	titles: bucketTitles(table.x, env.locale),
 });
+
+/**
+ * What panels of columns say of buckets drawn several to a column, as a column chart says it:
+ * a sentence for the summary and a line under the chart. Nothing for panels of lines, for a
+ * column a bucket, and for a chart that drew no panel: nothing drawn is said to be merged.
+ */
+export function mergedOf(panels: readonly PanelPlace[], x: TimeTable["x"], env: Env) {
+	const merge = panels[0]?.bars?.merge;
+	const { also, footnote } = merge === undefined ? {} : mergedWords(merge, x, env);
+	return {
+		...(also === undefined ? {} : { also }),
+		...(footnote === undefined ? {} : { footnote }),
+	};
+}
 
 /**
  * What the chart shows, in words: opened as every chart over time's summary is, with how many
@@ -123,6 +185,7 @@ export function describeMultiples(table: TimeTable, at: Wording & { shown: numbe
 			? undefined
 			: "Each panel has its own scale, so heights cannot be compared across panels",
 		...ends(table),
+		...(at.also ?? []),
 		...missingOf(table),
 	]);
 }

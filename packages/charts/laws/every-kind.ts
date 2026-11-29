@@ -24,8 +24,11 @@ import {
 	type WaterfallStep,
 	waterfallChart,
 } from "../src/index";
+import { CALENDAR } from "./calendar-kind";
 import { HEADER, type Kind, months, revenue, rowKind, timeKind } from "./every-kind-cases";
 import { WHOLES } from "./every-kind-wholes";
+import { INTERVAL } from "./interval-kind";
+import { SLOPE } from "./slope-kind";
 
 // The eighteen kinds, each on one small input, for the laws every kind keeps: drawn as given,
 // under any header, with every value missing, with no rows at all, with two things of one
@@ -203,6 +206,9 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 		empty: (e) => histogramChart([], { ...HEADER, measure: revenue }, e),
 		from: (values, of, e) => histogramChart(values, { ...HEADER, measure: of }, e),
 	},
+	interval: INTERVAL,
+	slope: SLOPE,
+	calendar: CALENDAR,
 	...WHOLES,
 	scatter: rowKind<ScatterPoint<Value>>(
 		(points, e, of = revenue, h = HEADER) =>

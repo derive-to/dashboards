@@ -183,7 +183,7 @@ describe("a scatter", () => {
 		const scene = scatterChart(points, bySize, { ...env, height: 400 });
 		expect(radii(scene).Zero).toBeLessThan(Number(radii(scene).None));
 		expect(scene.summary).toBe(
-			"Scatter of Revenue against Seats, 4 points, sized by Tickets. Drawn hollow, no Tickets: 2 points.",
+			"Scatter of Revenue against Seats, 4 points, sized by Tickets. No clear link between Seats and Revenue in these 4 points. Drawn hollow, no Tickets: 2 points.",
 		);
 		const stop = first(stopsOf(scene).filter((s) => s.key === "None"));
 		expect(stop.items.map((i) => i.key)).toEqual(["x", "y"]);
@@ -200,7 +200,7 @@ describe("a scatter", () => {
 		expect(fills).toMatchObject({ Refunded: "--dd-surface", None: "--dd-surface" });
 		expect(radii(scene).Refunded).toBe(radii(scene).None);
 		expect(scene.summary).toBe(
-			"Scatter of Revenue against Seats, 3 points, sized by Tickets. Drawn hollow, no Tickets: 1 point. Drawn hollow, Tickets below zero: Refunded, −5.",
+			"Scatter of Revenue against Seats, 3 points, sized by Tickets. No clear link between Seats and Revenue in these 3 points. Drawn hollow, no Tickets: 1 point. Drawn hollow, Tickets below zero: Refunded, −5.",
 		);
 		expect(first(stopsOf(scene).filter((s) => s.key === "Refunded")).items.at(-1)).toMatchObject({
 			key: "size",
@@ -214,14 +214,16 @@ describe("a scatter", () => {
 		expect(drawn).toEqual(drawn.toSorted((a, b) => b - a));
 	});
 
-	it("says which way the measures move when the correlation is strong", () => {
+	it("says which way the measures move when the points carry it", () => {
 		expect(scatterChart(rising(12), plain, env).summary).toContain(
 			"Revenue tends to rise with Seats.",
 		);
 	});
 
-	it("says nothing of a direction when there is none", () => {
-		expect(scatterChart(FLAT, plain, env).summary).not.toContain("tends to");
+	it("says no direction when there is none, and that the points show no clear link", () => {
+		const { summary } = scatterChart(FLAT, plain, env);
+		expect(summary).not.toContain("tends to");
+		expect(summary).toContain("No clear link between Seats and Revenue in these 8 points.");
 	});
 
 	it("counts the points it was given, and says plainly how many had a value missing", () => {
@@ -231,7 +233,7 @@ describe("a scatter", () => {
 			{ label: "C", x: 5, y: 4 },
 		];
 		expect(scatterChart(points, plain, env).summary).toBe(
-			"Scatter of Revenue against Seats, 3 points. No value: 1 point.",
+			"Scatter of Revenue against Seats, 3 points. No clear link between Seats and Revenue in these 2 points. No value: 1 point.",
 		);
 	});
 

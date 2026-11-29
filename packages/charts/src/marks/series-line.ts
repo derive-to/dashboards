@@ -61,7 +61,7 @@ type Parted = {
 };
 
 /** The line in its parts: what is final, and the dotted steps at an end that is not whole. */
-function parted(points: readonly Point[], at: LinePlace): Parted {
+export function parted(points: readonly Point[], at: LinePlace): Parted {
 	const { buckets } = at;
 	const first = points.findIndex((p) => p !== undefined);
 	const last = points.findLastIndex((p) => p !== undefined);
@@ -120,7 +120,7 @@ function wash(points: readonly Point[], look: LineLook): SceneNode[] {
 }
 
 /** The comparison period, place for place, behind the line. */
-function ghost(series: Series, at: LinePlace, look: LineLook): SceneNode[] {
+export function ghost(series: Series, at: LinePlace, look: LineLook): SceneNode[] {
 	if (series.previous === undefined) return [];
 	const before = thinned(broken(pointsOf(series.previous, at), at.buckets), at.step);
 	const d = linePath(before, look.curve);
@@ -140,11 +140,11 @@ function ghost(series: Series, at: LinePlace, look: LineLook): SceneNode[] {
 }
 
 /** A point with no neighbour to join to: a small dot, so one value between two gaps still shows. */
-const dots = (points: readonly { x: number; y: number }[], color: Paint): SceneNode[] =>
+export const dots = (points: readonly { x: number; y: number }[], color: Paint): SceneNode[] =>
 	points.map((p) => dot({ ...p, r: LONE, color, part: "dot" }));
 
 /** The dot at the line's end: filled when its value is final, hollow while its period runs. */
-function endDot(
+export function endDot(
 	at: { x: number; y: number } | undefined,
 	look: { color: Paint; open: boolean },
 ): SceneNode[] {

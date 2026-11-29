@@ -45,6 +45,8 @@ export type TimePlan = {
 	stacked?: boolean;
 	/** The least room left of the plot, when a kind frames its chart more than once and must not see the plot grow. */
 	gutter?: number;
+	/** Room a kind keeps over the plot, under the header and any legend, for a key of its own (the ramp of a shade). */
+	above?: number;
 	/** Sentences the kind adds to the summary, on how its marks stand for the data: buckets drawn several to a column. */
 	also?: readonly string[];
 	/** The series given and not drawn, in another unit than the first (`inFirstUnit`): named under the chart. */
@@ -52,6 +54,12 @@ export type TimePlan = {
 	footnote?: string;
 	/** What is said beside a bucket's name where a pointer finds it, by the bucket's place: that its column is an average. */
 	noteAt?: (bucket: number) => string | undefined;
+	/**
+	 * What a kind says of one series' value at a bucket in place of the frame's own, by the
+	 * bucket's place: the words beside it (its gap to what it is read against), the colour its
+	 * mark wears there. Nothing to leave the value as the frame writes it.
+	 */
+	itemAt?: (series: Series, bucket: number) => { aside?: string; color?: Paint } | undefined;
 };
 
 /** What a kind drew in the frame it was given. */

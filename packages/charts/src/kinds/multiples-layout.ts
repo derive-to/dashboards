@@ -1,12 +1,23 @@
+import { addsUp } from "../data/shares";
 import type { Env, Series, TimeTable } from "../data/types";
 import { aroundHeight, contentBox, LEAST_PLOT } from "../layout/frame";
 import { gutterOf, X_ROOM } from "../marks/axes";
+import { columnWidth } from "../marks/budget";
 import { MORE_ROOM } from "../marks/more";
 import { type TimeScale, timeScale } from "../scale/time";
 import { type Place, placeOn, tickCount, type ValueAxis, valueAxis } from "../scale/value";
 import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
 import { LINE, TEXT } from "../theme";
+import {
+	type DrawnColumns,
+	drawnIn,
+	FILL,
+	heightsOf,
+	type Merge,
+	mergeOf,
+	sizeFor,
+} from "./columns-data";
 import type { MultiplesOptions } from "./multiples";
 import {
 	type Across,
@@ -30,7 +41,21 @@ import { anyValueIn, END_ROOM, valuesOf } from "./time-chart";
 // the rest are left out and named: the largest series is never the one hidden. Each series has its value axis (one over them all, or each its own), and the
 // lowest panels name the time under them by its two ends. Each panel keeps the room the dot at
 // its line's end takes (`END_ROOM`, as every plot over time does) inside its own side, so no dot
-// reaches into the gap beside it or past the picture's edge.
+// reaches into the gap beside it or past the picture's edge. Panels of columns (`shapeOf`) are
+// placed the same way: their scale always holds zero, which their columns stand on, and where a
+// bucket's own column would be under a pixel wide the buckets share columns, as a column chart's
+// do (`columns-data.ts`), the same in every panel, and the scale reaches the columns as drawn.
+
+/**
+ * What each panel draws: columns standing on zero when asked for, for a measure that adds up,
+ * else a line. A rate's columns would read as amounts, so a measure that does not add up keeps
+ * its lines whatever was asked.
+ */
+const shapeOf = (table: TimeTable, options: Pick<MultiplesOptions, "shape">) =>
+	options.shape === "columns" && addsUp(table.series) ? "columns" : "line";
+
+/** A panel's columns: how its buckets share them (the same in every panel), and each column's value. */
+type PanelBars = { merge: Merge; drawn: DrawnColumns };
 
 /** One panel: its series, its cell and plot, its scales, and what it names. */
 export type PanelPlace = {
@@ -50,22 +75,38 @@ export type PanelPlace = {
 	/** Whether this panel names its value ticks; the time it names under it (none but the lowest). */
 	ticks: boolean;
 	times: ReturnType<typeof endsUnder>;
+	/** Its columns, when the panels draw columns; left out, it draws a line. */
+	bars?: PanelBars;
 };
 
 /**
  * Each series' axis: one over them all, or each its own, reaching the references too (and zero,
- * when asked to keep it), with about `count` ticks.
+ * when asked to keep it, and always under columns, which stand on it), with about `count` ticks.
+ * A line's axis reaches its values and its comparison period's. Columns' reaches their heights
+ * as drawn (`bars`, a series each): where buckets share a column that is their average, and
+ * columns draw no comparison period.
  */
-function axesOf(table: TimeTable, at: { options: MultiplesOptions; count: number }): ValueAxis[] {
+function axesOf(
+	table: TimeTable,
+	at: { options: MultiplesOptions; count: number; bars: readonly DrawnColumns[] | undefined },
+): ValueAxis[] {
 	const marks = (at.options.references ?? []).map((r) => r.value);
-	const axisOf = (series: readonly Series[]) =>
-		valueAxis([...valuesOf({ x: table.x, series }), ...marks], {
-			zero: at.options.zero === true ? "always" : "near",
+	const { bars } = at;
+	const reach = table.series.map((one, i) =>
+		bars === undefined
+			? valuesOf({ x: table.x, series: [one] })
+			: heightsOf(bars[i] ?? { series: [], stack: undefined }),
+	);
+	const axisOf = (values: readonly number[], reads: Series["measure"] | undefined) =>
+		valueAxis([...values, ...marks], {
+			zero: at.options.zero === true || bars !== undefined ? "always" : "near",
 			count: at.count,
-			reads: series[0]?.measure,
+			reads,
 		});
-	const all = axisOf(table.series);
-	return table.series.map((s) => (at.options.shared === false ? axisOf([s]) : all));
+	const all = axisOf(reach.flat(), table.series[0]?.measure);
+	return table.series.map((s, i) =>
+		at.options.shared === false ? axisOf(reach[i] ?? [], s.measure) : all,
+	);
 }
 
 /** The panels drawn, the box around their plots, and where the line that names the series left out goes. */
@@ -79,16 +120,20 @@ export type MultiplesLayout = {
 	natural: number | undefined;
 };
 
-/** The room for the grid: under the header, right of a shared axis's numbers, over the time. */
+/**
+ * The room for the grid: under the header, right of a shared axis's numbers, over the time. The
+ * numbers' gutter is never narrower than `least`, for a frame made again that must not see its
+ * plots grow.
+ */
 function roomOf(
 	table: TimeTable,
 	axes: readonly ValueAxis[],
-	{ options, env }: { options: MultiplesOptions; env: Env },
+	{ options, env, least }: { options: MultiplesOptions; env: Env; least: number },
 ) {
 	const gutter = table.series.reduce(
 		(most, s, i) =>
 			Math.max(most, gutterOf(axes[i] ?? { min: 0, max: 1, ticks: [] }, s.measure, env.measure)),
-		0,
+		least,
 	);
 	const content = contentBox(env, options);
 	const x = options.shared === false ? 0 : gutter;
@@ -132,22 +177,70 @@ type Frame = {
 	lines: 1 | 2;
 	plot: number;
 	roomy: boolean;
+	/** The panels' columns, when they draw columns: how the buckets share them, and each series' as drawn, in the series' order. */
+	bars: { merge: Merge; drawn: readonly DrawnColumns[] } | undefined;
 };
+
+/** What a frame is made for: about how many ticks, how many panels across when that is settled, and its columns when it draws columns. */
+type FrameFor = {
+	env: Env;
+	count: number;
+	columns?: number | undefined;
+	/** How the buckets share columns, and the least room the numbers' gutter keeps. */
+	bars?: { merge: Merge; gutter: number };
+};
+
+/**
+ * How many buckets a column must hold to be a pixel wide in a plot of a width: one where a
+ * bucket's own column is.
+ */
+function sizeIn(table: TimeTable, plot: number): number {
+	const { band } = timeScale(table.x, { from: 0, to: Math.max(1, plot) }, true);
+	return sizeFor(band, columnWidth(1, FILL));
+}
 
 /**
  * The frame for an axis of about `count` ticks, with as many columns as the width gives or as
  * `columns` says: panels that hold the widest name whole where the width has room for them.
  * A panel's head is narrowest in any column but the first, which reaches over a shared
  * scale's numbers: one column wide, it is the first.
+ *
+ * For panels of columns, how many buckets a column holds follows the plot's width, the width
+ * follows the room the axis's numbers take, and those follow the columns' heights. So, as a
+ * column chart does (`columns-layout.ts`), the frame is made, the columns are made as wide as
+ * it needs, and it is made again, in the same number of panels across and with the numbers'
+ * room never narrower than before, until the columns fit the frame they are drawn in.
  */
-function frameOf(
-	table: TimeTable,
-	options: MultiplesOptions,
-	at: { env: Env; count: number; columns?: number },
-): Frame {
+function frameOf(table: TimeTable, options: MultiplesOptions, at: FrameFor): Frame {
+	if (shapeOf(table, options) !== "columns") return framed(table, options, at);
+	let merge = mergeOf(table.x, 1);
+	let gutter = 0;
+	let { columns } = at;
+	for (;;) {
+		const frame = framed(table, options, { ...at, columns, bars: { merge, gutter } });
+		const size = sizeIn(table, frame.plot);
+		// Columns already as wide as this frame needs, or every bucket already in one column.
+		if (size <= merge.size || merge.slots.length <= 1) return frame;
+		merge = mergeOf(table.x, size);
+		gutter = Math.max(gutter, frame.gutter);
+		({ columns } = frame.across);
+	}
+}
+
+/** The frame for buckets drawn in some columns (`frameOf`), or for lines. */
+function framed(table: TimeTable, options: MultiplesOptions, at: FrameFor): Frame {
 	const shared = options.shared !== false;
-	const axes = axesOf(table, { options, count: at.count });
-	const { gutter, whole } = roomOf(table, axes, { options, env: at.env });
+	const merge = at.bars?.merge;
+	const bars =
+		merge === undefined
+			? undefined
+			: { merge, drawn: table.series.map((one) => drawnIn([one], merge, false)) };
+	const axes = axesOf(table, { options, count: at.count, bars: bars?.drawn });
+	const { gutter, whole } = roomOf(table, axes, {
+		options,
+		env: at.env,
+		least: at.bars?.gutter ?? 0,
+	});
 	const inset = shared ? 0 : gutter;
 	const ask = {
 		across: options.across,
@@ -178,6 +271,7 @@ function frameOf(
 		lines,
 		plot,
 		roomy,
+		bars,
 	};
 }
 
@@ -205,7 +299,17 @@ function placed(table: TimeTable, frame: Frame, env: Env): Placed {
 			height: Math.max(1, cell.height - across.head),
 		};
 		const axis = axes[own] ?? { min: 0, max: 1, ticks: [] };
-		const time = timeScale(table.x, { from: plot.x, to: plot.x + plot.width }, false);
+		// A line runs from the plot's one edge to the other; columns take a band each.
+		const drawn = frame.bars?.drawn[own];
+		const bars =
+			frame.bars === undefined || drawn === undefined
+				? {}
+				: { bars: { merge: frame.bars.merge, drawn } };
+		const time = timeScale(
+			table.x,
+			{ from: plot.x, to: plot.x + plot.width },
+			frame.bars !== undefined,
+		);
 		const lowest = i + grid.columns >= grid.shown;
 		const head = {
 			x: left,
@@ -223,6 +327,7 @@ function placed(table: TimeTable, frame: Frame, env: Env): Placed {
 			time,
 			ticks: !shared || i % grid.columns === 0,
 			times: lowest ? endsUnder(table.x, { plot, center: time.center, env }) : [],
+			...bars,
 		};
 	});
 	return { panels, room };

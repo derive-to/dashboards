@@ -219,8 +219,9 @@ const TABLE = shape({
 const SHAPES = {
 	rows: listOf(NAMED),
 	steps: listOf(NAMED),
-	// A point of a scatter or a swarm may name its group, which is text.
-	points: listOf(shape({ label: TEXT }, { key: TEXT, group: TEXT, ...TINT })),
+	// A point of a scatter or a swarm may name its group, which is text, as the address of a
+	// scatter point's picture is.
+	points: listOf(shape({ label: TEXT }, { key: TEXT, group: TEXT, image: TEXT, ...TINT })),
 	values: listOf(ANY),
 	table: rooted(TABLE, { name: "table" }),
 	// A stat's course, which it may be given none of.
@@ -265,6 +266,24 @@ const SHAPES = {
 		},
 	),
 	swarm: listOf(SWARM_POINT),
+	// A chord's and a loom's links name their two ends by key, as a flow's do; its nodes name a
+	// key each, and the colour each asks for, its palette place as the newer kinds take one.
+	chord: rooted(
+		closed(
+			{ links: listOf(closed({ from: TEXT, to: TEXT }, VALUE)) },
+			{ nodes: listOf(closed({ key: TEXT }, { label: TEXT, ...TINT, slot: SLOT })) },
+		),
+		{
+			name: "data",
+			wanted: "an object { links, nodes? }",
+			hint: "For a list of links, pass { links }.",
+		},
+	),
+	// A progress ring's one value and its goal, each checked where it is read.
+	progress: rooted(closed({}, { ...VALUE, goal: ANY }), {
+		name: "data",
+		wanted: "an object { value, goal }",
+	}),
 } satisfies Record<string, Check>;
 
 /**
@@ -301,6 +320,21 @@ const OPTIONS: Record<string, Check> = {
 		(Array.isArray(v) ? LEVELS : shape({}, { x: LEVELS, y: LEVELS }))(v, f);
 	},
 	events: listOf(shape({ at: NUMBER, label: TEXT })),
+	// What a scatter's four corners are called (no key but the four), and whether each of its
+	// groups has a small panel of its own.
+	corners: closed({}, { topLeft: TEXT, topRight: TEXT, bottomLeft: TEXT, bottomRight: TEXT }),
+	panels: FLAG,
+	// An interval chart's name for its span, and the one line its intervals are judged by.
+	intervalLabel: TEXT,
+	reference: shape({ value: NUMBER, label: TEXT }),
+	// The level marks are read around: one value and its name, as a reference is given.
+	around: shape({ value: NUMBER, label: TEXT }),
+	// Whether each ranked bar's own mark is a goal: a band runs to it and the gap is judged.
+	goal: FLAG,
+	// The series a line chart fills between, by key.
+	between: listOf(TEXT),
+	// Whether a column chart's one series is shaded by its value.
+	shade: FLAG,
 };
 
 /** Every key of an options type, each once: a key the type gains that this lacks does not compile. */
@@ -323,11 +357,12 @@ export function knownKeys(given: unknown, known: readonly string[]): void {
 
 /**
  * Refuses a focus key that names nothing given, with the keys there are (the first `most`, then
- * how many more): a misspelt key would grey every mark and say nothing of it.
+ * how many more): a misspelt key would grey every mark and say nothing of it. Another option
+ * that names things by key (`field`: a line chart's `between`) is refused the same way, at its own path.
  */
 export function refuseUnknownKeys(
 	focus: readonly string[] | undefined,
-	known: { keys: ReadonlySet<string>; what: string; most?: number },
+	known: { keys: ReadonlySet<string>; what: string; most?: number; field?: string },
 ): void {
 	const unknown = (focus ?? []).findIndex((key) => !known.keys.has(key));
 	if (unknown < 0) return;
@@ -335,7 +370,8 @@ export function refuseUnknownKeys(
 	const most = known.most ?? keys.size;
 	const some = [...keys].slice(0, most).join(", ");
 	const more = keys.size > most ? `, and ${String(keys.size - most)} more` : "";
-	throw new ChartInputError(`focus[${String(unknown)}]`, `Expected ${known.what}: ${some}${more}.`);
+	const path = `${known.field ?? "focus"}[${String(unknown)}]`;
+	throw new ChartInputError(path, `Expected ${known.what}: ${some}${more}.`);
 }
 
 /** Whether data checked was given at all: a stat may be given no course. */
@@ -385,6 +421,8 @@ export const checkPairs = (rows: unknown) => {
 function rootOf(what: Shape): string {
 	if (what === "parts" || what === "cells") return "rows";
 	if (what === "swarm") return "points";
+	// A chord's or a loom's links and a progress ring's value are given whole, as a flow is.
+	if (what === "chord" || what === "progress") return "";
 	return ["table", "course", "grid", "stack", "flow"].includes(what) ? "" : what;
 }
 

@@ -163,7 +163,30 @@ export type GroupNode = Shared & {
 	clip?: Box;
 };
 
-export type SceneNode = RectNode | PathNode | CircleNode | LineNode | TextNode | GroupNode;
+/**
+ * A picture as a mark: a logo or a face, scaled to fill its box. Only an address that starts
+ * `https:` or `data:image/` is ever drawn (`pictureAllowed`); a kind draws a picture over a mark
+ * that stands without it, so one that does not load leaves that mark.
+ */
+export type ImageNode = Shared & {
+	kind: "image";
+	href: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** Cut to a circle of this radius about its middle. */
+	round?: number;
+};
+
+export type SceneNode =
+	| RectNode
+	| PathNode
+	| CircleNode
+	| LineNode
+	| TextNode
+	| GroupNode
+	| ImageNode;
 
 /** One value at a hover stop: what a tooltip row says, and where its dot sits. */
 export type HoverItem = {
@@ -294,11 +317,13 @@ export type Hover = {
 	stops: readonly HoverStop[];
 	/**
 	 * A stop is read alone: with one under the pointer, or held, every other mark fades back and
-	 * the stop's own marks (those whose key is the stop's or one it `applies` to) stand at full
+	 * the stop's own marks (those whose key is the stop's or one it names in `alone`) stand at full
 	 * strength. For charts whose marks cross (a chord, a loom, a slope chart), where lighting one
 	 * mark among the rest does not pick it out.
 	 */
 	isolate?: true;
+	/** Up and down move this many stops (a calendar's week). */
+	stride?: number;
 	columns?: readonly HoverColumn[];
 	/**
 	 * What the chart was given and draws no mark for, a row of its table each after the stops',

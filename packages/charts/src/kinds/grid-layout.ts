@@ -159,7 +159,7 @@ function endsSaid(data: GridData, measure: Measure, ends: readonly [number, numb
  * short they read alike (1,001 and 1,004 are both "1K"). None when they are one value, or read
  * alike even in full: a ramp between two of the same number says nothing.
  */
-function endsWritten(
+export function endsWritten(
 	ends: readonly [number, number],
 	measure: Measure,
 ): readonly [string, string] | undefined {

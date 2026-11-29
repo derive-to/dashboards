@@ -7,8 +7,15 @@ import {
 	type TimeTable,
 	timeBuckets,
 } from "../src/index";
+import { calendarCards } from "./calendar";
+import { intervalCards } from "./interval";
+import { lineFillCards } from "./line-fill";
+import { multcolsCards } from "./multcols";
 import type { Section } from "./page";
 import { rateOf, seriesOf, stream } from "./sample";
+import { shadeCards } from "./shade";
+import { slopeCards } from "./slope";
+import { underCards } from "./under";
 
 // Stats and a cohort grid: the top of a dashboard, and retention by cohort.
 
@@ -162,5 +169,12 @@ export const tiles: Section = {
 					env,
 				),
 		},
+		...intervalCards,
+		...lineFillCards,
+		...slopeCards,
+		...underCards,
+		...calendarCards,
+		...shadeCards,
+		...multcolsCards,
 	],
 };

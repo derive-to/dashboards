@@ -72,6 +72,7 @@ export const textBounds = (node: TextNode, measure: TextMeasurer): Bounds =>
 function boundsOf(node: Exclude<SceneNode, { kind: "group" }>, measure: TextMeasurer): Bounds[] {
 	switch (node.kind) {
 		case "rect":
+		case "image":
 			return [
 				{ left: node.x, top: node.y, right: node.x + node.width, bottom: node.y + node.height },
 			];

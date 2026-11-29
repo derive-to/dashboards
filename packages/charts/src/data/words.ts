@@ -273,11 +273,161 @@ export type Words = {
 		/** A handful's tooltip title: how many points it holds, "5 accounts". */
 		handful: (count: number, unit: string) => string;
 	};
+	/** A chord's words, and a loom's, which names its pieces and ribbons the same way. English when left out. */
+	chord?: {
+		/** A ribbon's title in a tooltip: "Starter to Team". */
+		link: (from: string, to: string) => string;
+		/** In a piece's tooltip: all it sent to the others, and all it received from them. */
+		sent: string;
+		received: string;
+		/** In a piece's tooltip: what it sent to another piece, and what it received from it, by that piece's name. */
+		to: (name: string) => string;
+		from: (name: string) => string;
+		/** Under a piece's name, with room: what it sent and what it received, each written as a value ("360 out · 60 in"). */
+		amounts: (sent: string, received: string) => string;
+		/** Where the plot would be, when every link runs from a thing to itself: nothing moved between them. */
+		unmoved: string;
+	};
+	/** A progress ring's words. English when left out. */
+	progress?: {
+		/** In its tooltip: what the value is read against. */
+		goal: string;
+		/** Beside its share, past a goal the measure says is a limit. */
+		over: string;
+	};
+	/** A slope chart's words. English when left out. */
+	slope?: {
+		/**
+		 * Beside a hollow dot, of a row with no value in the other column, by that column's name:
+		 * "not in Q2". It says no more than that: a missing value does not say a row is new or gone.
+		 */
+		notIn: (column: string) => string;
+		/** A row's place in the order, beside its value in a tooltip and the table a screen reader reads: "2nd". */
+		place: (place: number) => string;
+		/** Where the plot would be, when fewer than two rows have a value in both columns: there is no order to compare. */
+		tooFew: string;
+	};
+	/**
+	 * An interval chart's words. English when left out. An interval's two ends, after its
+	 * estimate, are written as a bin's two edges are (`histogram.range`).
+	 */
+	interval?: {
+		/** Under the chart: what its bars are, by the host's name for the span ("Bars: 95% interval"). */
+		bars: (span: string) => string;
+		/** In a row's tooltip: the names of the span's two ends ("95% interval, low"). */
+		low: (span: string) => string;
+		high: (span: string) => string;
+		/**
+		 * Beside a row's name in its tooltip, when its whole interval is clear of the line it is
+		 * judged by: the line's name, and the side it is on when the measure says which is better
+		 * ("clear of No change, better").
+		 */
+		clear: (line: string, side?: "better" | "worse") => string;
+		/**
+		 * Beside a row's name, when its interval crosses the line: it is not known which side the
+		 * row is on. Never "no change": a wide interval is not a small one.
+		 */
+		notSettled: string;
+		/** Beside a row's name, when it has an estimate and no interval, so is not judged ("no 95% interval"). */
+		noInterval: (span: string) => string;
+		/** At the two ends of the axis, when the chart has a line and the measure says which way is better. */
+		worse: string;
+		better: string;
+	};
+	/**
+	 * A density chart's words. English when left out. A band is named to a pointer by its two
+	 * edges as a bin is (`histogram.range`), a median with no group to name as a swarm's is
+	 * (`swarm.median`), and what has no value is counted as a swarm counts it (`swarm.noValue`).
+	 */
+	density?: {
+		/** In the legend over the plot: a group's name with how many values it has, "Won · 412". */
+		counted: (name: string, count: string) => string;
+		/** Over a group's dashed median line, before its value: "Won median". */
+		median: (name: string) => string;
+		/** In a band's tooltip, beside a group's share: how many of its values the band holds, "74 of 412". */
+		of: (count: string, total: string) => string;
+		/**
+		 * Under the plot, names the groups with too few values for a curve, each with its count:
+		 * the first few by name and the rest counted, written as `notShown` is ("Too few for a
+		 * curve: Trial (8)").
+		 */
+		tooFew: (named: readonly string[], more: number) => string;
+		/**
+		 * Beside the picture, when nine tenths of the values or more fall in one band, so the
+		 * curves show no shape: their share, written as a percent, and the band by its two edges
+		 * ("94% of values fall in one band, $0 to $2,500").
+		 */
+		crowded: (percent: string, band: string) => string;
+	};
+	/** A line chart's words. English when left out. */
+	line?: {
+		/**
+		 * Names the comparison period where a series' gap to it is written beside its value, after
+		 * `versus`: "+1,300 vs the period before".
+		 */
+		periodBefore: string;
+	};
+	/** A calendar's words. English when left out. Its outlined day is keyed as a heatmap's best cell is (`best`). */
+	calendar?: {
+		/** In the key under the header, after a small dashed square: what a dashed edge with no fill is, "No value". */
+		noValue: string;
+	};
+	/** A scatter's words: what is written under it of its fits, and over its panels. English when left out. */
+	scatter?: {
+		/** Under the chart, of a straight line through every point: how many, and its r as written when it has one. */
+		line: (count: number, r?: string) => string;
+		/** Under the chart, of a smooth fit through every point: how many. No r: that belongs to a straight line. */
+		smooth: (count: number) => string;
+		/** Under the chart, where each group has a fit of its own: the groups fitted, each as `fitted` names it. */
+		fits: (kind: "line" | "smooth", named: readonly string[]) => string;
+		/** One group in that list: its name, and its line's r as written when it has one ("Team (r = 0.81)"). */
+		fitted: (name: string, r?: string) => string;
+		/** Under the chart, where each panel's own fit is said over the panel: that each has its own. */
+		panelFits: (kind: "line" | "smooth") => string;
+		/**
+		 * Under the chart: why no fit is drawn, through every point (no names) or through the groups
+		 * named, the first few by name and the rest counted. Either they are fewer than a fit needs
+		 * (`few`, with the `least` it needs), or they share one value of the x measure (`flat`, with
+		 * its name), through which no line can be told.
+		 */
+		noFit: (at: {
+			kind: "line" | "smooth";
+			why: "few" | "flat";
+			least: number;
+			x: string;
+			named: readonly string[];
+			more: number;
+		}) => string;
+		/** Over a panel, beside its name: how many points it holds, and its line's r as written when it has one. */
+		panel: (count: number, r?: string) => string;
+		/** The name of the points in no group, among groups: over their panel, and of their fit. */
+		ungrouped: string;
+	};
+	/** Ranked bars' words, for bars read against a goal each. English when left out. */
+	bars?: {
+		/**
+		 * Under bars read against goals, names what the band behind each bar runs to (`againstLabel`):
+		 * "The band behind each bar: Quota".
+		 */
+		band: (what: string) => string;
+		/**
+		 * In a row's tooltip, beside its value: how much of its goal the value is, written as a
+		 * percent, then the goal by its name and its value ("92% of Quota 120").
+		 */
+		ofGoal: (percent: string, what: string) => string;
+	};
 };
+
+/** A count as an English line writes it, its thousands parted: "2,140". */
+const grouped = (count: number) => count.toLocaleString("en-US");
 
 /** Some names and a count of the rest, as an English line lists them: "A, B, 3 more". */
 const listed = (named: readonly string[], more: number) =>
 	[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ");
+
+/** How English ends a place in an order, by the platform's own rule for ordinals: 1st, 2nd, 3rd, 4th, 11th, 21st. */
+const ORDINALS = new Intl.PluralRules("en", { type: "ordinal" });
+const ORDINAL_ENDS: Readonly<Record<string, string>> = { one: "st", two: "nd", few: "rd" };
 
 /** Every word a chart draws: a host's table with English for each word added since it was written. */
 export type AllWords = Required<Words>;
@@ -365,6 +515,65 @@ export const ENGLISH: AllWords = {
 		perDotShort: (count) => `${String(count)} per dot`,
 		fewer: "a ring holds fewer",
 		handful: (count, unit) => `${String(count)} ${unit}`,
+	},
+	chord: {
+		link: (from, to) => `${from} to ${to}`,
+		sent: "Sent",
+		received: "Received",
+		to: (name) => `To ${name}`,
+		from: (name) => `From ${name}`,
+		amounts: (sent, received) => `${sent} out · ${received} in`,
+		unmoved: "Nothing moved",
+	},
+	progress: { goal: "Goal", over: "over" },
+	slope: {
+		notIn: (column) => `not in ${column}`,
+		place: (place) => `${String(place)}${ORDINAL_ENDS[ORDINALS.select(place)] ?? "th"}`,
+		tooFew: "Fewer than two rows have both values",
+	},
+	interval: {
+		bars: (span) => `Bars: ${span}`,
+		low: (span) => `${span}, low`,
+		high: (span) => `${span}, high`,
+		clear: (line, side) => `clear of ${line}${side === undefined ? "" : `, ${side}`}`,
+		notSettled: "not settled",
+		noInterval: (span) => `no ${span}`,
+		worse: "worse",
+		better: "better",
+	},
+	density: {
+		counted: (name, count) => `${name} · ${count}`,
+		median: (name) => `${name} median`,
+		of: (count, total) => `${count} of ${total}`,
+		tooFew: (named, more) => `Too few for a curve: ${listed(named, more)}`,
+		crowded: (percent, band) => `${percent} of values fall in one band, ${band}`,
+	},
+	line: { periodBefore: "the period before" },
+	calendar: { noValue: "No value" },
+	scatter: {
+		line: (count, r) =>
+			`Line fitted to ${grouped(count)} points${r === undefined ? "" : ` (r = ${r})`}`,
+		smooth: (count) => `Smooth fit through ${grouped(count)} points`,
+		fits: (kind, named) =>
+			`${kind === "line" ? "Lines fitted" : "Smooth fits"}: ${named.join(", ")}`,
+		fitted: (name, r) => (r === undefined ? name : `${name} (r = ${r})`),
+		panelFits: (kind) =>
+			kind === "line"
+				? "A line is fitted to each panel's points"
+				: "A smooth fit runs through each panel's points",
+		noFit: ({ kind, why, least, x, named, more }) => {
+			const fit = kind === "line" ? "line" : "smooth fit";
+			const none = kind === "line" ? "No line fitted" : "No smooth fit";
+			const whose = named.length === 0 ? none : `No ${fit} for ${listed(named, more)}`;
+			return `${whose}: ${why === "few" ? `fewer than ${String(least)} points` : `every point has the same ${x}`}`;
+		},
+		panel: (count, r) =>
+			`${grouped(count)} ${count === 1 ? "point" : "points"}${r === undefined ? "" : `, r = ${r}`}`,
+		ungrouped: "No group",
+	},
+	bars: {
+		band: (what) => `The band behind each bar: ${what}`,
+		ofGoal: (percent, what) => `${percent} of ${what}`,
 	},
 };
 

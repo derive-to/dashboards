@@ -168,6 +168,38 @@ export function heightsOf(drawn: DrawnColumns): number[] {
 	return drawn.series.flatMap((s) => s.values).filter((v) => v !== null);
 }
 
+/**
+ * How columns shaded by their value are read: the value furthest from zero among the columns of
+ * whole periods, and how far along the way from zero to it a value is, from 0 to 1. A column's
+ * height and its strength share one scale: both are counted from zero.
+ */
+export type Shade = { furthest: number; along: (value: number) => number };
+
+/** Of two values, the one further from zero; of two as far, the one above it. */
+const further = (a: number, b: number) =>
+	Math.abs(b) > Math.abs(a) || (Math.abs(b) === Math.abs(a) && b > a) ? b : a;
+
+/**
+ * The shade of one series' columns as drawn; nothing when no column of a whole period has a
+ * value. A column of a period the data covers part of is drawn faint, not by its value, so it
+ * has no say in which value is the furthest: a period still running never sets the scale the
+ * whole ones are read on. Where every value is zero, each is no way along.
+ */
+export function shadeIn(drawn: DrawnColumns, merge: Merge): Shade | undefined {
+	const values = drawn.series[0]?.values ?? [];
+	const [first, ...rest] = merge.slots.flatMap((slot, i) => {
+		const value = values[i] ?? null;
+		return slot.partial || value === null ? [] : [value];
+	});
+	if (first === undefined) return undefined;
+	const furthest = rest.reduce((far, value) => further(far, value), first);
+	const reach = Math.abs(furthest);
+	return {
+		furthest,
+		along: (value) => (reach === 0 ? 0 : Math.min(1, Math.abs(value) / reach)),
+	};
+}
+
 /** How many buckets a column holds, when every column holds as many; nothing when they differ. */
 export function evenSize(merge: Merge): number | undefined {
 	const sizes = new Set(merge.slots.map((slot) => slot.to - slot.from));

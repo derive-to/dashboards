@@ -1,13 +1,18 @@
 import { quantile } from "d3-array";
 import { drawable } from "../data/clean";
 import { tintOf } from "../data/fold";
-import { keyOf, type Named } from "../data/rows";
-import type { Tint, Value, ValueIn } from "../data/types";
+import { said } from "../data/format";
+import { keyOf, type Named, pairKey } from "../data/rows";
+import type { Reference, Tint, Value, ValueIn } from "../data/types";
 import { largestSize, sizedRadii } from "../scale/sized";
+import { pictureAllowed } from "../scene/picture";
+import { MARK } from "../theme";
 
 // What a scatter's dots are before they are placed: the points that can be drawn, the groups
 // they fall into, each one's radius (its area in proportion to its size, when it has one) and which of them
-// are named. All of it comes from the points alone, so the same points always draw the same dots.
+// are named; which points are drawn as their pictures; which corner of the plot each is in, when
+// two levels part it in four; and the panels the points fall into, when each group has its own.
+// All of it comes from the points alone, so the same points always draw the same dots.
 
 /**
  * A point to place. The colour it asks for (`Tint`: its own `color`, else its palette `slot`,
@@ -23,7 +28,24 @@ export type ScatterPoint<V extends ValueIn = Value> = Named &
 		size?: V;
 		/** The dots of a group share a colour, and the groups are named in a legend. */
 		group?: string;
+		/**
+		 * A small picture drawn as this point's mark: a logo, a face. Its address starts `https:`
+		 * or `data:image/`; a picture from any other is not drawn, and the point's dot stands.
+		 * Pictures are drawn for eighty points or fewer, and never beside a size measure.
+		 */
+		image?: string;
 	};
+
+/**
+ * What the four corners of a scatter's plot are called, each in a few words: with one level on
+ * each axis (`references`), the names of the four quarters the two lines make.
+ */
+export type ScatterCorners = {
+	topLeft?: string;
+	topRight?: string;
+	bottomLeft?: string;
+	bottomRight?: string;
+};
 
 /**
  * A point that can be drawn: both its values are numbers, and its size one when it has any. It
@@ -177,3 +199,128 @@ export function chosenOf(points: readonly Placed[], named: ScatterNamed): number
 	const order = byImportance(points);
 	return named === "all" ? order.all : order.notable;
 }
+
+/** A picture is a circle this wide: about the least at which one logo or face is told from the next. */
+export const PICTURE = 22;
+/**
+ * The most points a scatter draws as pictures: past it they lie over each other more than they
+ * show, and every point is a dot.
+ */
+const PICTURES = 80;
+/**
+ * The radius of the dot a picture is drawn over: the picture's own, a hairline of the dot's
+ * colour left round it as the picture's ring, and the half of the dot's surface ring that lies
+ * inside its edge.
+ */
+export const PICTURED = PICTURE / 2 + MARK.hair + MARK.ring / 2;
+
+/** The picture a point may be drawn as: its own, when its address is one a chart draws. */
+export const pictureOf = (point: Placed): string | undefined =>
+	point.image !== undefined && pictureAllowed(point.image) ? point.image : undefined;
+
+/**
+ * Whether a scatter's points are to be drawn as their pictures: it is given no size measure (a
+ * dot's area would be lost under one), there are few enough of them, and one at least has a
+ * picture to draw.
+ */
+export const picturesWanted = (points: readonly Placed[], sizes: boolean) =>
+	!sizes && points.length <= PICTURES && points.some((p) => pictureOf(p) !== undefined);
+
+/** The four corners of a plot, in the order they are read and said. */
+export const CORNERS = ["topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
+export type Corner = (typeof CORNERS)[number];
+
+/** The one level drawn on an axis (a reference whose value is a number); none when it has none, or several. */
+export function oneLevel(references: readonly Reference[] | undefined): number | undefined {
+	const levels = (references ?? []).map((r) => r.value).filter((v) => Number.isFinite(v));
+	return levels.length === 1 ? levels[0] : undefined;
+}
+
+/** The corners that are given a name, each with it, in reading order: an empty name is no name. */
+export const namedCorners = (corners: ScatterCorners | undefined) =>
+	CORNERS.flatMap((corner) => {
+		const name = said(corners?.[corner]);
+		return name === undefined ? [] : [{ corner, name }];
+	});
+
+/**
+ * The corner a point is in, by the level on each axis: none for a point on either line, which
+ * is on neither side of it.
+ */
+export function cornerOf(
+	point: { x: number; y: number },
+	at: { x: number; y: number },
+): Corner | undefined {
+	if (point.x === at.x || point.y === at.y) return undefined;
+	const high = point.y > at.y;
+	if (point.x < at.x) return high ? "topLeft" : "bottomLeft";
+	return high ? "topRight" : "bottomRight";
+}
+
+/** How many points each named corner holds, how many lie on a line, and how many there are. */
+export type CornerCounts = {
+	named: readonly { name: string; count: number }[];
+	onLine: number;
+	all: number;
+};
+
+/**
+ * The points counted by corner: only with exactly one level on each axis, which are the two
+ * lines that part the plot in four, and a corner named. With fewer or more lines the corners'
+ * names are of the plot itself, and nothing is counted.
+ */
+export function cornerCounts(
+	points: readonly Placed[],
+	corners: ScatterCorners | undefined,
+	references: { x?: readonly Reference[]; y?: readonly Reference[] } | undefined,
+): CornerCounts | undefined {
+	const x = oneLevel(references?.x);
+	const y = oneLevel(references?.y);
+	const names = namedCorners(corners);
+	if (x === undefined || y === undefined || names.length === 0) return undefined;
+	const where = points.map((p) => cornerOf(p, { x, y }));
+	return {
+		named: names.map(({ corner, name }) => ({
+			name,
+			count: where.filter((one) => one === corner).length,
+		})),
+		onLine: where.filter((one) => one === undefined).length,
+		all: points.length,
+	};
+}
+
+/**
+ * Some of a scatter's points taken together: a group's, or those in no group (`group` left
+ * out), by their places among the points. A fit runs through one, and a panel holds one.
+ */
+export type PointSet = { key: string; group: string | undefined; at: readonly number[] };
+
+/** The key of the set of points in no group: written in two parts, as no group's name reads. */
+export const NO_GROUP = pairKey("", "none");
+
+/**
+ * The sets the points fall into by group, in the order each group is first met, those in no
+ * group last.
+ */
+export function setsOf(points: readonly Placed[]): PointSet[] {
+	const places = points.map((_p, i) => i);
+	const byGroup = Map.groupBy(places, (i) => points[i]?.group);
+	const loose = byGroup.get(undefined) ?? [];
+	const named = [...byGroup].flatMap(([group, at]) =>
+		group === undefined ? [] : [{ key: group, group, at }],
+	);
+	return [...named, ...(loose.length === 0 ? [] : [{ key: NO_GROUP, group: undefined, at: loose }])];
+}
+
+/** The key of the set of every point, where none is told from another by its group. */
+const EVERY = pairKey("", "all");
+
+/** Every point as one set: what one fit runs through where no groups are told apart. */
+export const everyPoint = (points: readonly Placed[]): PointSet => ({
+	key: EVERY,
+	group: undefined,
+	at: points.map((_p, i) => i),
+});
+
+/** Whether a set is every point (`everyPoint`), and not the points of no group among groups. */
+export const isEvery = (set: PointSet) => set.key === EVERY;

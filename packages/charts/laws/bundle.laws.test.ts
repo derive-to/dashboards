@@ -23,7 +23,8 @@ const KINDS: Record<string, readonly string[]> = {
 	waterfallChart: ["waterfall", "row"],
 	gridChart: ["grid", "columns", "row"],
 	histogramChart: ["histogram", "value"],
-	scatterChart: ["scatter"],
+	// A scatter in panels stands them in the grid small multiples stand in.
+	scatterChart: ["scatter", "multiples"],
 	// With no part above zero, a treemap names its rows as a parts chart does.
 	treemapChart: ["treemap", "parts"],
 	partsChart: ["parts"],
