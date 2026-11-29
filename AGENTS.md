@@ -44,14 +44,23 @@ Use the strongest tool that fits. Reach for an example test last.
 
 1. **Types.** Make the wrong state impossible to write. A `BoundFilter` cannot hold a viewer
    reference, so code that takes one has no error path for it.
-2. **Proofs** (`proofs/*.proof.ts`). A semantic rule is defined once, generic over a small
-   `Logic` interface. The same definition runs on real values and on symbolic values in an
-   SMT solver, which proves the rule for every input. Add a theorem when you add a rule.
-   The access kernel also has a **Lean model** (`lean/`): tenancy, row policy, locks and
-   "plugins can only narrow" are theorems checked by Lean. `laws/lean-model.laws.test.ts`
-   ties the model to the TypeScript by comparing every case of a small world. After changing
-   a rule in either place, run `lake build` in `lean/` and regenerate `lean/table.txt` with
-   `./.lake/build/bin/table > table.txt`.
+2. **Proofs** (`specs/*.tla`, checked by `proofs/*.proof.ts`). The rules a leaked row or a
+   lost edit would come from are TLA+ specs, checked by everystate (a TLA+ model checker with
+   TLC's semantics; no Java). Two kinds:
+   - **Kernels** (`Values`, `Access`, `Policy`, `Document`): the operators, the access kernel
+     (tenancy, row policy, locks, "plugins can only narrow"), policy binding and the command
+     reducer. A proof builds a small world from the TypeScript, checks the spec's theorems on
+     every case of it, and compares the TypeScript's answer with the spec's on every case.
+   - **State machines** (`Document`, `Publish`, `Levels`): every reachable state of the spec,
+     at the bounds in its `.cfg`, keeps every invariant. `Publish` covers retries, lost
+     replies, edits from another tab and two authors at once.
+   Light bounds run in `pnpm test` (about a second); `test:specs:heavy` in `packages/core`
+   runs larger ones (about 10 s, 3 GB), in a CI job that reports without blocking.
+   Each state machine has mutants in `proofs/models.proof.ts`: a guard the code relies on,
+   taken out. A mutant must fail with the promise it breaks. When you change a rule, change
+   its spec in the same pull request; when you add a guard to a race, add its mutant.
+   A pass covers the spec at its bounds, not the code: the bridges and the mutants are what
+   tie the two together.
 3. **Laws** (`laws/*.laws.test.ts`). A law is an equation that must hold for all inputs. Check
    it on every combination of a small world of values, or on generated inputs. A law names the
    rule it protects.

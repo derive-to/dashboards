@@ -10,7 +10,7 @@ export { formatExact, parseExact } from "./text";
  */
 export type Exact = bigint;
 
-/** The size no aggregate can reach (see lean/Kernel/Exact.lean) and no cell may pass. */
+/** The size no aggregate can reach (see the bound in laws/exact.laws.test.ts) and no cell may pass. */
 export const EXACT_LIMIT: Exact = 10n ** 100n;
 
 /**

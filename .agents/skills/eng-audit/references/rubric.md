@@ -63,8 +63,8 @@ helper with no law of its own.
 
 - **Access only narrows.** The filter that runs is tenant AND policy AND locks AND required
   AND query AND plugin additions. Nothing a plugin, a viewer or a query sends can remove a
-  term. The Lean theorems in `Kernel/Access.lean` and `Kernel/Policy.lean` still hold for
-  the code as written.
+  term. The theorems in `specs/Access.tla` and `specs/Policy.tla` still hold, and the
+  TypeScript still agrees with them case by case (`proofs/kernel.proof.ts`, `proofs/policy.proof.ts`).
 - **Opt-in access, closed once declared.** A model with no tenant keys is one tenant; a source
   with no policy is `"all"` (every row for a signed-in viewer, none for a public link). Once a
   model has tenant keys, a source tied to none is refused by `defineModel`, the engine, the
@@ -105,19 +105,19 @@ helper with no law of its own.
 
 ## Bonus: proofs (up to +10)
 
-Formal proofs are a bonus, never a requirement. Award points for key rules proven for every
-input, not just tested:
+Formal checks are a bonus, never a requirement. Award points for key rules checked by a TLA+
+spec in `specs/`, not just tested:
 
-- +4 for the access kernel in Lean (`Kernel/Access.lean`, `Kernel/Policy.lean`): tenant,
-  policy and locks only narrow; plugins cannot remove a term.
-- +2 for the filter truth table (Z3 in `proofs/`, or Lean `Kernel/Filter.lean`).
-- +2 for the exact-number bound (`Kernel/Exact.lean`).
-- +2 for any other key rule newly proven, with its differential law tying the proof to the
-  TypeScript (`laws/lean-*.laws.test.ts`).
+- +4 for the access kernel (`specs/Access.tla`, `specs/Policy.tla`): tenant, policy and locks
+  only narrow; plugins cannot remove a term; the TypeScript agrees with the spec case by case.
+- +2 for the filter truth table (`specs/Values.tla`), compared with the TypeScript.
+- +2 for publishing under races and retries (`specs/Publish.tla`), with a mutant per guard.
+- +2 for any other key rule newly specified, with its bridge or its mutants tying the spec to
+  the code.
 
-A proof counts only while `lake build` passes, `lean/table.txt` matches the code, and there
-is no `sorry`. A stale proof scores 0 bonus and is a blocker, because it claims more than
-it checks.
+A spec counts only while its proof runs in `pnpm test`, every mutant fails with the promise
+it names, and `audit:facts --check` finds no spec without a proof. A spec that no longer
+matches the code scores 0 bonus and is a blocker, because it claims more than it checks.
 
 ## Blockers
 
@@ -128,7 +128,8 @@ A blocker fails the grade at any score:
   plugin or query can remove an access term.
 - An exact value passes through a float, or a sum can leave the proven bound.
 - A second implementation of a rule that has an owner.
-- A Lean `sorry`, or `lean/table.txt` out of date with the code (only while proofs exist).
+- A spec whose bridge no longer compares with the code, or a mutant that passes (only while
+  specs exist).
 - A conformance answer produced by running the oracle instead of by hand.
 - A guessed API: an option, field or function that does not exist.
 

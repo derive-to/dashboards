@@ -46,7 +46,7 @@ catalog:
   typescript: ^6.0.3
   vitest: ^5.0.0
   '@modelcontextprotocol/sdk': 1.32.2
-  z3-solver: ^5.4.1
+  everystate: ^0.4.2
   # d3-array 3.2.5 and d3-shape 3.2.1 are each one flat file a bundler cannot drop the unused
   # parts of (charts-react's bundle law); the versions before are a module per function.
   d3-array: 3.2.4

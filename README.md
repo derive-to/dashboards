@@ -68,10 +68,11 @@ must cover.
 Strongest first. [AGENTS.md](AGENTS.md) has the rules.
 
 1. **Types** make wrong states impossible to write.
-2. **Proofs** (`packages/core/proofs`): the filter operators are defined once and handed to an
-   SMT solver, which proves each rule for every possible value.
-   The access rules (tenancy, row policy, locks, plugins can only narrow) are also proven in
-   **Lean** (`lean/`), and the TypeScript is compared with the Lean model case by case.
+2. **Proofs** (`specs`, checked by `packages/core/proofs`): TLA+ specs of the filter
+   operators, the access rules (tenancy, row policy, locks, plugins can only narrow), the
+   document and publishing, checked by a model checker. The TypeScript is compared with the
+   specs case by case, and publishing is checked under every interleaving of retries, lost
+   replies and concurrent authors.
 3. **Laws** (`packages/core/laws`): equations checked on every combination of a small world
    of values, or on generated inputs. Postgres must give the oracle's answer on generated
    queries and on every clock change in the test zones.

@@ -6,8 +6,9 @@ import { parseExact, plainDecimal } from "./text";
 // decimal library, and a source that only reads values brings none.
 
 /**
- * The size every operand is below: lean/Kernel/Exact.lean proves sums of such operands stay
- * below 10^70, inside `EXACT_LIMIT`. A larger stored value is unread, in every engine.
+ * The size every operand is below: sums of such operands stay below 10^70, inside
+ * `EXACT_LIMIT` (the bound in laws/exact.laws.test.ts). A larger stored value is unread, in
+ * every engine.
  */
 export const OPERAND_LIMIT: Exact = 10n ** 38n;
 

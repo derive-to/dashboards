@@ -111,8 +111,8 @@ function removeLock(doc: Doc, id: string): Outcome {
 
 /**
  * Applies one command to a document and returns the new document, or the reason it was
- * refused. Pure: the input document is never changed. `lean/Kernel/Document.lean` proves the
- * invariants this keeps, and the laws compare the two case by case.
+ * refused. Pure: the input document is never changed. `specs/Document.tla` checks the
+ * invariants this keeps on every reachable document, and a proof compares the two case by case.
  */
 export function reduce(doc: Doc, command: CommandBody): Outcome {
 	if (isWidgetCommand(command)) return reduceWidget(doc, command);
