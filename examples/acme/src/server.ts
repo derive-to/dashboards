@@ -35,7 +35,10 @@ const dashboards = acmeDashboards(db, () => new Date(SEED_DAY), readRendererKind
 const app = new Hono();
 if (process.env["ACME_SUGGESTIONS"] === "1") {
 	const suggest = suggestionEndpoint(dashboards, sampleSuggestions);
-	app.get("/api/acme/suggest", (c) => c.body(null, 204));
+	app.get("/api/acme/suggest", (c) => {
+		const viewer = viewerOf(c.req.raw);
+		return viewer !== null && viewer.agent === undefined ? c.body(null, 204) : c.body(null, 403);
+	});
 	app.post("/api/acme/suggest", (c) => suggest(c.req.raw));
 }
 app.all("/api/dashboards/*", (c) => {

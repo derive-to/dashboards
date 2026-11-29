@@ -29,14 +29,8 @@ function ProposalCards({ proposal }: { proposal: Proposal }) {
 				const label = (id: string) =>
 					[...(source?.measures ?? []), ...(source?.dimensions ?? [])].find((m) => m.id === id)
 						?.label ?? id;
-				const measures =
-					query?.kind === "aggregate"
-						? query.measures.map((m) => label(m.measure)).join(", ")
-						: source?.label;
-				const groups =
-					query?.kind === "aggregate"
-						? query.dimensions?.map((m) => label(m.member)).join(", ")
-						: undefined;
+				const measures = query?.measures.map((m) => label(m.measure)).join(", ");
+				const groups = query?.dimensions?.map((m) => label(m.member)).join(", ");
 				return (
 					<li key={i}>
 						<div className="acme-chart-icon" aria-hidden="true">

@@ -44,7 +44,8 @@ export const sampleSuggestions: Suggest = async ({ prompt, model, kinds }) => {
 function additions(output: unknown, kinds: readonly string[]): Addition[] {
 	if (!Array.isArray(output) || output.length === 0 || output.length > 100) return [];
 	const commands: Addition[] = [];
-	for (const input of output as unknown[]) {
+	const inputs: unknown[] = output;
+	for (const input of inputs) {
 		const result = commandSchema.safeParse(input);
 		if (
 			!result.success ||
@@ -64,6 +65,7 @@ export function suggestionEndpoint(dash: ReturnType<typeof acmeDashboards>, sugg
 	return async (request: Request) => {
 		const viewer = viewerOf(request);
 		if (viewer === null) return error("Sign in to make a suggestion.", 401);
+		if (viewer.agent !== undefined) return error("Open suggestions from a person’s session.", 403);
 		if (viewer.id !== request.headers.get(PROPOSAL_VIEWER))
 			return error("The active account changed. Open a new suggestion.", 409);
 		const body: unknown = await request.json().catch(() => null);

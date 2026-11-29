@@ -9,12 +9,27 @@ Review of Acme on the authoring stack through the suggestion prototype. The libr
 | Case | Observed result |
 | --- | --- |
 | React Create, rename and add a task count | The new title took focus. Create and Apply used the same IDs after a proxy dropped their successful responses and sent a 503. Widget retry returned to the canvas with one widget. |
-| Save and resume without the assistant | Vue opened the draft saved in React, published two versions, copied version 1, and restored version 1 as version 3. Retrying Restore kept its first request ID. |
+| Save and resume without the assistant | Vue opened the draft saved in React, published two versions, copied version 1, and restored version 1 as version 3. Copy and Restore both recovered with their first request IDs. |
 | Read-only viewer | Grace opened the published dashboard. Ada’s private copy and create controls were absent. |
 | Draft closes and reopens before a manual retry | The browser sent generation 3 on both attempts. The second request got a conflict after a synthetic editor reopened generation 4 at revision zero. |
 | Parallel PostgreSQL writers | A late Start could not reset the first editor’s saved title. A paused Apply wrote zero commands after a separate connection closed and reopened the draft. A stale generation could not acknowledge an identical command ID. |
 | Optional suggestions | Dismiss kept the new dashboard out of the list. A 503 after Create and Apply recovered one widget using the same command and widget IDs. The user published through Review. A separate run accepted a suggestion into a draft of an existing published dashboard. |
 | Account boundary | Acme returned 409 when a proposal write named Ada and the authenticated cookie belonged to Hal. Grace had no suggestion entry. |
+
+## Scoped UX score
+
+**88/100** for the authoring surfaces. The dashboard workflow uses the repository’s Metabase and
+Lightdash bar for clear editing and recovery. The score uses observed Acme evidence.
+
+| Area | Points | Evidence |
+| --- | --- | --- |
+| Data and labels | 21/25 | The proposal identifies its fields. Fixture counts render with accessible chart labels. |
+| Color and contrast | 14/15 | Checked pairs pass in light and dark. States have text labels. |
+| Interaction | 13/15 | Keyboard flow, focus return, and an emulated touch pointer pass. |
+| Accessibility tree | 8/10 | The accessible dialog, controls, and state announcements appear in the browser tree. |
+| Responsive | 9/10 | Portrait phone and desktop fit, including a long multilingual title. |
+| States | 9/10 | The run covered empty input, read-only access, partial save, retries, and stale drafts. |
+| Spec claims | 14/15 | Manual and optional flows pass in the Acme fixture. Host deployment remains unverified. |
 
 ### Interaction and appearance
 
