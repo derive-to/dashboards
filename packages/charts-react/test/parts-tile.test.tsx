@@ -54,22 +54,21 @@ function partsProps(of: TileAnswer, display: Record<string, unknown> = {}) {
  */
 function drawnBy(of: TileAnswer, display: Record<string, unknown> = {}) {
 	const plan = planOf(partsProps(of, display), "parts");
-	const scene = plan?.draw(ENV);
-	const stops = scene?.hover?.stops ?? [];
+	if (!plan) throw new Error("Missing parts tile plan");
+	const scene = plan.draw(ENV);
+	const stops = scene.hover?.stops ?? [];
 	const opened = (stop: HoverStop) => {
-		const rows = stop.items.map((item) =>
-			plan === undefined ? "no plan" : openOf(plan, stop, item),
-		);
+		const rows = stop.items.map((item) => openOf(plan, stop, item));
 		const [first] = rows;
 		return rows.every((row) => JSON.stringify(row) === JSON.stringify(first)) ? [first] : rows;
 	};
 	return {
-		drew: plan?.drew,
-		summary: scene?.summary,
-		footnote: scene?.footnote,
+		drew: plan.drew,
+		summary: scene.summary,
+		footnote: scene.footnote,
 		opens: stops.map((stop) => [stop.title, ...opened(stop)]),
-		notDrawn: plan?.notDrawn,
-		empty: plan?.empty,
+		notDrawn: plan.notDrawn,
+		empty: plan.empty,
 	};
 }
 

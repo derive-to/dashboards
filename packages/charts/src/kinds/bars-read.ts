@@ -140,7 +140,7 @@ export function farOf(
 }
 
 /** Two numbers, one read from the other, and how the distance between them is written when the measure is no share. */
-type Apart = { from: number; to: number; own: () => string | undefined };
+type Apart = { from: number; to: number; own?: () => string | undefined };
 
 /**
  * How far one number is from another as written, with no sign, and which way it reads as lying:
@@ -151,7 +151,7 @@ const apartWritten = (ends: Apart, says: Says): Written =>
 	changeWritten(ends, says.measure, {
 		points: says.points,
 		own: () => ({
-			text: ends.own(),
+			text: ends.own?.(),
 			sign: movedAsWritten(ends.from, ends.to, says.measure.text),
 		}),
 	});
@@ -180,10 +180,9 @@ export function differenceOf(
 	says: Says,
 ): Written {
 	const write = says.measure.share === true ? says.points : says.measure[at.form ?? "text"];
-	const own = () => undefined;
 	return (
 		differenceWritten(at.value - at.level, write) ??
-		apartWritten({ from: at.level, to: at.value, own }, says)
+		apartWritten({ from: at.level, to: at.value }, says)
 	);
 }
 

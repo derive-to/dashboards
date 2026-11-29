@@ -22,7 +22,7 @@ import { COLUMNS } from "./columns-picture";
 import { type From, levelIn, measureOf, oneScale, onScaleOf } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { instead, overTime, timed, withNotes } from "./plan-time";
+import { hasTimeAxis, instead, overTime, withNotes } from "./plan-time";
 import { keyedPoints } from "./point-keys";
 import { namedFew } from "./words";
 
@@ -220,7 +220,7 @@ function intervalOf(props: TileRendererProps, drawn: Drawn, spans: Spans): Plan 
  * instead says what an interval chart needs.
  */
 export function spansPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
-	if (timed(props))
+	if (hasTimeAxis(props))
 		return instead(
 			overTime(props, drawn, COLUMNS, from) ?? byCategory(props, drawn, "interval", from),
 			NEEDS.time,

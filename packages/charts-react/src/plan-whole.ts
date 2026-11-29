@@ -12,7 +12,7 @@ import { COLUMNS } from "./columns-picture";
 import type { From } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { instead, overTime, timed } from "./plan-time";
+import { hasTimeAxis, instead, overTime } from "./plan-time";
 
 // A whole and its parts as one bar: a field's values are the parts, the answer's first value
 // their sizes, read as a host's own renderer reads them (`answerRows`), so a part is named, keyed
@@ -71,7 +71,7 @@ function partsOf(props: TileRendererProps, drawn: Drawn): Plan | undefined {
  * over time, columns; with no field to group by, bars.
  */
 export function wholePlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
-	if (timed(props)) {
+	if (hasTimeAxis(props)) {
 		const fallback =
 			overTime(props, drawn, COLUMNS, from) ?? byCategory(props, drawn, "parts", from);
 		return instead(fallback, "A parts bar has no time axis: it splits the whole period");

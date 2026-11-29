@@ -6,7 +6,7 @@ import { COLUMNS } from "./columns-picture";
 import { type From, withoutColumn } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { instead, overTime, timed } from "./plan-time";
+import { hasTimeAxis, instead, overTime } from "./plan-time";
 
 // How a value is spread over many records, one group over another: a row of the answer is a
 // record (the query groups by a key field, an account or a deal), its first value where it lies,
@@ -56,7 +56,7 @@ function spreadOf(props: TileRendererProps, drawn: Drawn): Plan | undefined {
  */
 export function spreadPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
 	const bars = () => byCategory(props, drawn, "density", from);
-	if (timed(props)) {
+	if (hasTimeAxis(props)) {
 		return instead(
 			overTime(props, drawn, COLUMNS, from) ?? bars(),
 			"A density has no time axis: it spreads the records' values over the whole period",

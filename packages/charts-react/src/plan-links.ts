@@ -24,7 +24,7 @@ import { COLUMNS } from "./columns-picture";
 import { type From, measureOf } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { instead, overTime, timed } from "./plan-time";
+import { hasTimeAxis, instead, overTime } from "./plan-time";
 
 // A chord and a loom of a tile's answer: two fields, where each amount came from and where it
 // went, and one value that adds up. Each row is one link, from its first field's cell to its
@@ -295,7 +295,7 @@ export const linksPlanner =
 	(kind: LinkKind, picture: Picture) =>
 	(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined => {
 		const needs = NEEDS[kind];
-		if (timed(props))
+		if (hasTimeAxis(props))
 			return instead(
 				overTime(props, drawn, COLUMNS, from) ?? byCategory(props, drawn, kind, from),
 				needs.time,

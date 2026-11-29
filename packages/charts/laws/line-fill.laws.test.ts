@@ -114,8 +114,8 @@ const nearLevel: fc.Arbitrary<Case> = fc
 	.tuple(aroundLevel, fc.array(nudges, { minLength: 1, maxLength: 12 }))
 	.map(([one, near]) => {
 		const level = one.options.around?.value ?? 0;
-		const nudged = (values: readonly (number | null)[]) =>
-			values.map((value, i) => (value === null ? null : level + (near[i % near.length] ?? 0)));
+		const nudged = (samples: readonly (number | null)[]) =>
+			samples.map((value, i) => (value === null ? null : level + (near[i % near.length] ?? 0)));
 		const series = one.table.series.map((s) => ({ ...s, values: nudged(s.values) }));
 		return { ...one, table: { ...one.table, series } };
 	});

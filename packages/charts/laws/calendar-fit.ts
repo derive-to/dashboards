@@ -20,7 +20,7 @@ const BANDS = 12;
 const HEADS = { blocks: 2 * LINE.tick + HEAD_GAP, weeks: LINE.tick + HEAD_GAP } as const;
 
 /** A square's side at a pitch: the pitch less the room between two squares, 3 from 20, 2 from 12, else 1. */
-export const sideAt = (pitch: number) => pitch - (pitch >= 20 ? 3 : pitch >= 12 ? 2 : 1);
+const sideAt = (pitch: number) => pitch - (pitch >= 20 ? 3 : pitch >= 12 ? 2 : 1);
 
 /** One way to set the days out: the columns across, and the rows of each band down. */
 type Arrangement = { columns: number; bands: readonly number[] };

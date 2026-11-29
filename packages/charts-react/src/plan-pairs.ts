@@ -18,7 +18,7 @@ import { COLUMNS } from "./columns-picture";
 import { type From, measureOf, oneScale, pointsIn } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { instead, overTime, timed, withNotes } from "./plan-time";
+import { hasTimeAxis, instead, overTime, withNotes } from "./plan-time";
 import { keyedPoints } from "./point-keys";
 
 // A slope chart of an answer: each value of one field with a value then and a value now, the
@@ -183,7 +183,7 @@ function slopeOf(props: TileRendererProps, drawn: Drawn, pairs: Pairs): Plan {
  * Each picture drawn instead says what a slope chart needs.
  */
 export function pairsPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
-	if (timed(props))
+	if (hasTimeAxis(props))
 		return instead(
 			overTime(props, drawn, COLUMNS, from) ?? byCategory(props, drawn, "slope", from),
 			"A slope chart has no time axis: it compares two periods as wholes",

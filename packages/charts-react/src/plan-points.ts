@@ -21,7 +21,7 @@ import { type From, levelIn, measureOf, onScaleOf, withoutColumn } from "./from-
 import { type Around, byCategory } from "./plan-bars";
 import { type Planner, planner } from "./plan-of";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { instead, overTime, timed, withNotes } from "./plan-time";
+import { hasTimeAxis, instead, overTime, withNotes } from "./plan-time";
 import { toldApart } from "./point-keys";
 
 // A scatter of records: a row of the answer is a record (the query groups by a key field, an
@@ -293,7 +293,7 @@ function scatterOf(props: TileRendererProps, drawn: Drawn, asked: Asked): Plan |
  */
 function pointsPlan(props: TileRendererProps, drawn: Drawn, from: PointsFrom): Plan | undefined {
 	const bars = () => byCategory(props, drawn, "scatter", from);
-	if (timed(props)) {
+	if (hasTimeAxis(props)) {
 		return instead(
 			overTime(props, drawn, COLUMNS, from) ?? bars(),
 			"A scatter plot has no time axis: it reads each record over the whole period",

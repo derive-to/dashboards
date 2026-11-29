@@ -46,7 +46,7 @@ export const instead = (plan: Plan | undefined, why: string): Plan | undefined =
 		: { ...plan, draw: (env, how) => withNotes(plan.draw(env, how), [`${why}.`]) };
 
 /** Whether the answer has a time bucket: what a kind with no time axis cannot draw. */
-export const timed = (props: TileRendererProps) =>
+export const hasTimeAxis = (props: TileRendererProps) =>
 	props.answer.columns.some((column) => roleOf(column) === "time");
 
 /**
