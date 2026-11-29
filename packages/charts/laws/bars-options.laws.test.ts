@@ -611,7 +611,23 @@ const plainRow = ({ slot: _slot, color: _color, other: _other, ...row }: BarRow<
 const LEAST_SIDE = 0.1;
 
 describe("ranked bars around a level", () => {
-	sceneLaws(arounds.map((given) => drawnOf(given, true)));
+	// Long signed differences can fit once across a tile, but not at both edges.
+	const wideDifferences: Given = {
+		env: { ...ROOM, width: 240, height: 240 },
+		rows: [
+			{ label: "Increase", value: 100010686 },
+			{ label: "Decrease", value: -100010686 },
+		],
+		options: {
+			measure: measure("Rate", { percent: true }),
+			around: { value: 0, label: "Baseline" },
+			points: (n) => `${String(Math.round(n * 100))} pts`,
+		},
+	};
+	sceneLaws(
+		arounds.map((given) => drawnOf(given, true)),
+		[drawnOf(wideDifferences, true)],
+	);
 
 	it("draws each bar from the level's line as long as its row's difference, on one scale, the one its axis numbers", () => {
 		fc.assert(

@@ -64,6 +64,8 @@ export type BarLayout = {
 	drawn: boolean;
 	/** How the rows' numbers are written: in full, or short; none when even short ones have no room. */
 	write: Write | undefined;
+	/** When two label gutters cannot fit, all the numbers share one column at the right. */
+	valueColumn: boolean;
 	/** Whether each row's gap from its goal follows its number: for every row with a goal, or for none. */
 	gaps: boolean;
 	/** Whether each row's name is written inside its bar: the frame's names are then the room a name has there. */
@@ -105,7 +107,7 @@ export function rowRule(rows: readonly BarRow[], options: BarOptions, against: A
 }
 
 /** A way of writing the rows' numbers: each row's number, and whether its gap from its goal follows it. */
-type Way = { write: Write; gaps: boolean };
+type Way = { write: Write; gaps: boolean; column?: boolean };
 
 /** The ways bars read from zero write their numbers, best first: in full, then short. */
 const zeroWays = (measure: Measure): [Way, Way] => [
@@ -161,14 +163,23 @@ function writing(rows: readonly BarRow[], frame: RowFrame, at: Room) {
 			const number = way.write(row, row.value);
 			return [way.gaps ? withGap(number, gapAfter(row, row.value, at.says)) : number];
 		});
-		const room = { env, bothSides, ...(fewest === undefined ? {} : { least: fewest }) };
+		const room = {
+			env,
+			bothSides: bothSides && way.column !== true,
+			...(fewest === undefined ? {} : { least: fewest }),
+		};
 		return { way, frame: framed, reach: reachOf(framed, texts, room) };
 	};
 	const short = at.ways.at(-1) ?? at.ways[0];
 	const tries = [...at.ways.map((way) => tried(way, frame)), tried(short, frame, LEAST_BARE_MARKS)];
 	const fits = tries.find(({ reach }) => reach.fits);
 	if (fits !== undefined) return fits;
-	const bare = tried(short, { ...frame, names: 0, left: 0 }, LEAST_BARE_MARKS);
+	const unlabelled = { ...frame, names: 0, left: 0 };
+	const ends = tried(short, unlabelled, LEAST_BARE_MARKS);
+	const bare =
+		bothSides && !ends.reach.fits
+			? tried({ ...short, column: true }, unlabelled, LEAST_BARE_MARKS)
+			: ends;
 	if (!bare.reach.fits)
 		return { way: undefined, frame, reach: reachOf(frame, [], { env, bothSides }) };
 	// The names take what the numbers and the shortest bars leave, cut to it.
@@ -178,7 +189,7 @@ function writing(rows: readonly BarRow[], frame: RowFrame, at: Room) {
 		Math.floor(bare.reach.to - bare.reach.from - LEAST_BARE_MARKS - gap),
 	);
 	if (names < LEAST_NAME) return bare;
-	return tried(short, { ...frame, names, left: names + gap }, LEAST_BARE_MARKS);
+	return tried(bare.way, { ...frame, names, left: names + gap }, LEAST_BARE_MARKS);
 }
 
 /**
@@ -270,6 +281,7 @@ export function layoutOf(
 		...slots,
 		drawn: rows.some((row) => row.value !== null),
 		write: way?.write,
+		valueColumn: way?.column === true,
 		gaps: way?.gaps === true,
 		inside,
 		plot: rowPlot(frame, reach, down),

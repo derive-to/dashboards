@@ -38,6 +38,7 @@ export type BarAt = Says & {
 	paints: ReadonlyMap<BarRow, Paint>;
 	/** How the bars' numbers are written: in full, or short where full ones have no room. */
 	write: Write | undefined;
+	valueColumn: boolean;
 	/** Whether each row's gap from its goal follows its number. */
 	gaps: boolean;
 	/** Whether each row's name is written inside its bar. */
@@ -125,6 +126,19 @@ function numberNodes(row: BarRow, value: number, placed: Placed, at: BarAt): Sce
 	const { end, mark, mid } = placed;
 	const up = value >= originOf(at.against);
 	const number = at.write(row, value);
+	if (at.valueColumn)
+		return [
+			{
+				kind: "text",
+				part: "value",
+				text: number,
+				x: at.env.width - 1,
+				y: mid,
+				anchor: "end",
+				baseline: "middle",
+				...TEXT.value,
+			},
+		];
 	const gap = at.gaps ? gapAfter(row, value, at) : undefined;
 	const text = withGap(number, gap);
 	const outer = up ? Math.max(end, mark) : Math.min(end, mark);
