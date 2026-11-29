@@ -59,6 +59,7 @@ export function nameIn(
 	const whole = cutIn(thing.label, room, at.env);
 	if (thing.holds.length === 0 || (whole !== undefined && whole.full === undefined)) return whole;
 	const short = cutIn(thing.own ?? at.rule.words.other, room, at.env);
-	if (short === undefined || (thing.own === undefined && short.full !== undefined)) return undefined;
+	if (short === undefined || (thing.own === undefined && short.full !== undefined))
+		return undefined;
 	return { text: short.text, full: thing.label };
 }

@@ -5,10 +5,10 @@ import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes, whyBare } from "../layout/frame";
 import { leftOf } from "../marks/more";
 import type { Scene } from "../scene/types";
-import { type ChordData as Given, cleaned } from "./chord-data";
 import { layoutOf, naturalOf } from "./chord-layout";
 import { type ChordAt, chordNodes } from "./chord-marks";
 import { describeChord, hoverOf } from "./chord-words";
+import { cleaned, type ChordData as Given } from "./ring-data";
 import { type Graph, graphOf, sizeOf } from "./ring-graph";
 import { ringPaints } from "./ring-marks";
 
@@ -31,7 +31,7 @@ import { ringPaints } from "./ring-marks";
 // the reader's table, which is from by to, says what it is. Two links of one from and to are
 // refused; a link back the way another came is its own link.
 
-export type { ChordNode } from "./chord-data";
+export type { ChordNode } from "./ring-data";
 
 /** A chord or a loom as a host gives it: links of (from, to, value), each value a number, decimal text, or null. */
 export type ChordData<V extends ValueIn = ValueIn> = Given<V>;
@@ -71,23 +71,27 @@ export function chordChart(given: ChordData, options: ChordOptions, env: Env): S
 	const graph = once(READ, checked, [words.other], () =>
 		graphOf(cleaned(given), { apart: true, other: words.other }),
 	);
-	// Asked only how tall it would be, it answers with its header and that height.
-	if (env.sizing === true) return { ...bare(env, options, ""), ...naturalOf(env, options) };
 	const adds = measure.additive !== false;
 	const rule = { header: options, measure, words };
+	// The height it asks for turns on its width alone, so a box can grow to it.
+	const natural = adds ? naturalOf(graph, rule, env) : undefined;
+	const asks = natural === undefined ? {} : { natural };
+	// Asked only how tall it would be, it answers with its header and that height.
+	if (env.sizing === true) return { ...bare(env, options, ""), ...asks };
 	const layout = adds ? layoutOf(graph, rule, env) : undefined;
 	const folded = layout?.graph.things.flatMap((thing) => thing.holds) ?? [];
 	const shown = layout === undefined ? 0 : graph.things.length - folded.length;
 	const summary = describeChord(graph, { measure, shown, adds });
 	// With nothing to draw, or no room for a ring, the chart is its header and its words.
-	if (layout === undefined) return bare(env, options, summary, whyOf(graph, adds, words));
+	if (layout === undefined)
+		return { ...bare(env, options, summary, whyOf(graph, adds, words)), ...asks };
 	const paints = ringPaints(graph.things, { start: options.slot ?? 0, size: sizeOf });
 	const at: ChordAt = { layout, rule, paints, env };
 	return {
 		width: env.width,
 		height: env.height,
 		plot: layout.plot,
-		natural: layout.natural,
+		...asks,
 		summary,
 		...leftOf(folded.map(({ key, label }) => ({ key, label }))),
 		nodes: [...headerNodes(env, options), ...chordNodes(at)],

@@ -1,13 +1,13 @@
 import { exactText, readingOf } from "../data/digits";
 import { signAsWritten, topAsWritten } from "../data/format";
 import { rankable } from "../data/rows";
-import type { Measure, NoMark } from "../data/types";
-import { counted, notWholeSaid, shownOf, summary, whyListed } from "../describe";
+import type { Measure } from "../data/types";
+import { counted, notWholeSaid, shownOf, summary } from "../describe";
 import type { Hover, HoverStop } from "../scene/types";
 import type { ChordAt } from "./chord-marks";
-import type { Unseen } from "./flow-data";
 import type { Graph } from "./ring-graph";
-import { fromTop, pieceStop, ribbonStop, type Table, tableOf } from "./ring-stops";
+import { largestSaid, unseenSaid } from "./ring-said";
+import { pieceStop, ribbonStop, type Table, tableOf } from "./ring-stops";
 
 // What a chord says: the summary for a reader who cannot see it, what a pointer finds on a piece
 // or a ribbon, and the table a screen reader reads. The summary speaks of everything given, from
@@ -18,23 +18,12 @@ import { fromTop, pieceStop, ribbonStop, type Table, tableOf } from "./ring-stop
 /** What a chord's words are written with: its measure. */
 export type Wording = { measure: Measure };
 
-/** A link not drawn by its two things' names. */
-const named = (graph: Graph) => (one: { from: string; to: string }) =>
-	`${graph.nameOf(one.from)} to ${graph.nameOf(one.to)}`;
-
 /** How much moved between things, as a reader adds it up: at least that, when a link has no value. */
 function movedSaid(graph: Graph, measure: Measure): string | undefined {
 	if (graph.links.length === 0) return undefined;
 	const all = readingOf(graph.links);
 	const text = exactText(all.value, all.digits, measure);
 	return graph.missing > 0 ? `At least ${text} moved` : `${text} moved`;
-}
-
-/** The largest link, as written: none of one link alone, or when the two largest read alike. */
-function mostSaid(graph: Graph, measure: Measure): string | undefined {
-	const top = topAsWritten(graph.links, (link) => link.value, measure.text);
-	if (top === undefined) return undefined;
-	return `Most: ${named(graph)(top)}, ${exactText(top.value, top.digits, measure)}`;
 }
 
 /**
@@ -57,29 +46,16 @@ function stayedSaid(graph: Graph, measure: Measure): string | undefined {
 	return `${exactText(all.value, all.digits, measure)} stayed where they were, not drawn`;
 }
 
-/** The summary's sentences of what is not drawn, by why: each link by its two things, then the things no link has. */
-function unseenSaid(graph: Graph, measure: Measure): (string | undefined)[] {
-	const why = (reason: NoMark) => graph.unseen.filter((one) => one.why === reason);
-	const name = named(graph);
-	const valued = (one: Unseen) =>
-		one.value === undefined
-			? name(one)
-			: `${name(one)}, ${exactText(one.value.value, one.value.digits, measure)}`;
-	return [
-		whyListed("none", why("none"), name),
-		whyListed("below", why("below"), valued),
-		whyListed("zero", why("zero"), name),
-		whyListed("paths", graph.unlinked, (node) => node.label),
-	];
-}
-
 /**
  * The chord in words: what it is of, how many things (and how many had a piece of their own) and
  * links it was given; how much moved between things; the largest link; who gained most; how much
  * stayed, which is not drawn; and the links with no value, below zero, or of zero, each by the
  * names of its two things. A measure whose values do not add up has no whole to cut, and says so.
  */
-export function describeChord(graph: Graph, at: Wording & { shown: number; adds: boolean }): string {
+export function describeChord(
+	graph: Graph,
+	at: Wording & { shown: number; adds: boolean },
+): string {
 	const { measure } = at;
 	const opening = [
 		`Chord chart of ${measure.label}`,
@@ -89,7 +65,7 @@ export function describeChord(graph: Graph, at: Wording & { shown: number; adds:
 	if (!at.adds) return summary(opening, [notWholeSaid("path")]);
 	return summary(opening, [
 		movedSaid(graph, measure),
-		mostSaid(graph, measure),
+		largestSaid(graph, { links: graph.links, measure, word: "Most" }),
 		gainedSaid(graph, measure),
 		stayedSaid(graph, measure),
 		...unseenSaid(graph, measure),
@@ -115,7 +91,10 @@ export const tableFor = (at: ChordAt, given: Graph): Table =>
 		square: true,
 	});
 
-/** Every stop: each piece, clockwise, then each ribbon, from the top one down. */
+/**
+ * Every stop: each piece, clockwise, then each ribbon in the order it is drawn, largest first:
+ * where ribbons cross, a pointer finds the last drawn, the one on top.
+ */
 export function stopsOf(at: ChordAt, table: Table): HoverStop[] {
 	const told = toldOf(at);
 	const { pieces, ribbons, names } = at.layout;
@@ -132,9 +111,7 @@ export function stopsOf(at: ChordAt, table: Table): HoverStop[] {
 				says: ["sent", "received"],
 			}),
 		),
-		...fromTop(ribbons).map((ribbon) =>
-			ribbonStop(ribbon, { ...told, cell: table.cellOf(ribbon) }),
-		),
+		...ribbons.map((ribbon) => ribbonStop(ribbon, { ...told, cell: table.cellOf(ribbon) })),
 	];
 }
 

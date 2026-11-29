@@ -280,9 +280,6 @@ export type Words = {
 		/** In a piece's tooltip: all it sent to the others, and all it received from them. */
 		sent: string;
 		received: string;
-		/** In a piece's tooltip: what it sent to another piece, and what it received from it, by that piece's name. */
-		to: (name: string) => string;
-		from: (name: string) => string;
 		/** Under a piece's name, with room: what it sent and what it received, each written as a value ("360 out · 60 in"). */
 		amounts: (sent: string, received: string) => string;
 		/** Where the plot would be, when every link runs from a thing to itself: nothing moved between them. */
@@ -522,8 +519,6 @@ export const ENGLISH: AllWords = {
 		link: (from, to) => `${from} to ${to}`,
 		sent: "Sent",
 		received: "Received",
-		to: (name) => `To ${name}`,
-		from: (name) => `From ${name}`,
 		amounts: (sent, received) => `${sent} out · ${received} in`,
 		unmoved: "Nothing moved",
 	},

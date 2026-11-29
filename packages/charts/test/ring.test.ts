@@ -4,14 +4,21 @@ import { arcOutline, arcPath, pointOn, ribbonOutline, ribbonPath } from "../src/
 import { outlineHolds } from "../src/scene/nearest";
 
 // One case for each rule of a ring's two shapes: where a piece's path starts, turns and closes,
-// that its curves keep to their circle, how a ribbon's edges run each way, and that the outline
-// a pointer is found in holds the shape.
+// that its curves keep to their circle, how a ribbon's edges bend toward its rings' middles, and
+// that the outline a pointer is found in holds the shape.
 
 const CENTRE = { cx: 200, cy: 150 };
 const QUARTER = { ...CENTRE, inner: 90, outer: 100, from: 0, to: Math.PI / 2 };
 
 /** How far a point is from the centre. */
 const far = (p: { x: number; y: number }) => Math.hypot(p.x - CENTRE.cx, p.y - CENTRE.cy);
+
+/** Whether a point names a place off both of a quarter's edges, by more than a third of a pixel. */
+const astray = (p: { x: number; y: number }) => far(p) > 100.34 || far(p) < 89.9;
+
+/** Whether two points are one place. */
+const same = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+	a.x === b.x && a.y === b.y;
 
 /** A path's only run. */
 function run(d: string) {
@@ -45,12 +52,14 @@ describe("a piece of a ring", () => {
 	});
 
 	it("keeps every point it passes through on one of its two edges", () => {
-		const off = vertices.filter((v) => Math.min(Math.abs(far(v) - 100), Math.abs(far(v) - 90)) > 0.1);
+		const off = vertices.filter(
+			(v) => Math.min(Math.abs(far(v) - 100), Math.abs(far(v) - 90)) > 0.1,
+		);
 		expect(off).toEqual([]);
 	});
 
 	it("keeps every control point within a third of a pixel of its ring, so its box is the ring's", () => {
-		expect(every.filter((p) => far(p) > 100.34 || far(p) < 89.9)).toEqual([]);
+		expect(every.filter((p) => astray(p))).toEqual([]);
 	});
 
 	it("draws a whole turn as a whole ring", () => {
@@ -84,9 +93,7 @@ describe("a ribbon between two ends of one ring", () => {
 			pointOn(target, 86, 3),
 			pointOn(target, 86, 3.3),
 		].map((corner) => written(corner));
-		const at = corners.map((corner) =>
-			vertices.findIndex((v) => v.x === corner.x && v.y === corner.y),
-		);
+		const at = corners.map((corner) => vertices.findIndex((v) => same(v, corner)));
 		expect(at.every((i) => i >= 0)).toBe(true);
 		expect(at).toEqual(at.toSorted((a, b) => a - b));
 		expect(vertices.at(-1)).toEqual(corners[0]);
@@ -108,31 +115,35 @@ describe("a ribbon between two ends of one ring", () => {
 	});
 });
 
-describe("a ribbon across the gap between two rings", () => {
-	// Two rings side by side: an end on the left ring's inside, and one level with it on the right's.
-	const left = { cx: 100, cy: 150, radius: 80, from: (3 * Math.PI) / 2 - 0.2, to: (3 * Math.PI) / 2 };
-	const right = { cx: 300, cy: 150, radius: 80, from: Math.PI / 2, to: Math.PI / 2 + 0.2 };
-	const { vertices, every } = run(ribbonPath(left, right, "across"));
+describe("a ribbon between the two halves of a loom", () => {
+	// A ring cut down its middle and its halves pulled apart: an end high on the left half, and one
+	// as high on the right.
+	const left = { cx: 180, cy: 150, radius: 90, from: 5.2, to: 5.4 };
+	const right = { cx: 220, cy: 150, radius: 90, from: 2 * Math.PI - 5.4, to: 2 * Math.PI - 5.2 };
+	const { vertices, every } = run(ribbonPath(left, right));
 
-	it("runs level from an end to one level with it: its upper edge is a straight line", () => {
-		const [top0] = [written(pointOn(left, 80, left.to))];
-		const top1 = written(pointOn(right, 80, right.from));
-		expect(top0.y).toBe(top1.y);
-		const between = every.filter((p) => p.x > top0.x && p.x < top1.x && p.y <= top0.y + 0.05);
-		expect(between.length).toBeGreaterThan(0);
-		expect(between.filter((p) => Math.abs(p.y - top0.y) > 0.05)).toEqual([]);
+	it("passes through its four corners, each on its own half's edge", () => {
+		const corners = [
+			pointOn(left, 90, left.from),
+			pointOn(left, 90, left.to),
+			pointOn(right, 90, right.from),
+			pointOn(right, 90, right.to),
+		].map((corner) => written(corner));
+		expect(corners.map((corner) => vertices.some((v) => same(v, corner)))).toEqual([
+			true,
+			true,
+			true,
+			true,
+		]);
 	});
 
-	it("passes through its four corners, and holds its own middle", () => {
-		const corners = [
-			pointOn(left, 80, left.from),
-			pointOn(left, 80, left.to),
-			pointOn(right, 80, right.from),
-			pointOn(right, 80, right.to),
-		].map((corner) => written(corner));
-		expect(
-			corners.map((corner) => vertices.some((v) => v.x === corner.x && v.y === corner.y)),
-		).toEqual([true, true, true, true]);
-		expect(outlineHolds(ribbonOutline(left, right, "across"), 200, 158)).toBe(true);
+	it("bends toward the halves' middles: between two ends at one height it dips and comes back", () => {
+		const [ax, ay] = pointOn(left, 90, left.to);
+		const lowest = Math.max(...every.map((p) => p.y));
+		expect(lowest).toBeGreaterThan(ay + 10);
+		const middle = ribbonOutline(left, right).filter((p) => Math.abs(p[0] - 200) < 2);
+		expect(middle.length).toBeGreaterThan(0);
+		expect(Math.min(...middle.map((p) => p[1]))).toBeGreaterThan(ay);
+		expect(ax).toBeLessThan(200);
 	});
 });

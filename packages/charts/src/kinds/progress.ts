@@ -5,7 +5,7 @@ import { wordsOf } from "../data/words";
 import { bare } from "../layout/frame";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
-import { cleaned, filledOf, overLimit, type Progress as Given } from "./progress-data";
+import { cleaned, filledOf, type Progress as Given, overLimit } from "./progress-data";
 import { layoutOf } from "./progress-layout";
 import { type ProgressAt, ringNodes } from "./progress-marks";
 import { describeProgress, stopOf } from "./progress-words";

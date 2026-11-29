@@ -29,6 +29,7 @@ import { DENSITY } from "./density-kind";
 import { HEADER, type Kind, months, revenue, rowKind, timeKind } from "./every-kind-cases";
 import { WHOLES } from "./every-kind-wholes";
 import { INTERVAL } from "./interval-kind";
+import { CHORD, LOOM, PROGRESS } from "./ring-kinds";
 import { SLOPE } from "./slope-kind";
 
 // The eighteen kinds, each on one small input, for the laws every kind keeps: drawn as given,
@@ -211,6 +212,9 @@ export const KINDS: Readonly<Record<string, Kind>> = {
 	slope: SLOPE,
 	calendar: CALENDAR,
 	density: DENSITY,
+	chord: CHORD,
+	loom: LOOM,
+	progress: PROGRESS,
 	...WHOLES,
 	scatter: rowKind<ScatterPoint<Value>>(
 		(points, e, of = revenue, h = HEADER) =>

@@ -5,6 +5,7 @@ import {
 	barChart,
 	ChartInputError,
 	calendarChart,
+	chordChart,
 	columnChart,
 	courseChart,
 	densityChart,
@@ -14,9 +15,11 @@ import {
 	gridChart,
 	histogramChart,
 	lineChart,
+	loomChart,
 	measure,
 	multiplesChart,
 	partsChart,
+	progressChart,
 	renderSvg,
 	scatterChart,
 	slopeChart,
@@ -119,6 +122,33 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 		},
 		{ measure: visits, branches: true },
 	],
+	chord: [
+		chordChart,
+		{
+			links: [
+				{ from: "a", to: "b", value: 2 },
+				{ from: "b", to: "a", value: "1.5" },
+				{ from: "a", to: "a", value: null },
+			],
+			nodes: [
+				{ key: "a", label: "A", slot: 1 },
+				{ key: "b", color: "#123456" },
+			],
+		},
+		{ measure: visits, slot: 2 },
+	],
+	loom: [
+		loomChart,
+		{
+			links: [
+				{ from: "a", to: "b", value: 2 },
+				{ from: "b", to: "b", value: "1.5" },
+			],
+			nodes: [{ key: "a", label: "A", slot: 1 }],
+		},
+		{ measure: visits, fromLabel: "Then", toLabel: "Now", slot: 2 },
+	],
+	progress: [progressChart, { value: 360, goal: "500" }, { measure: visits, slot: 1 }],
 	calendar: [
 		calendarChart,
 		{ x: timeBuckets("2026-01-01", { grain: "day", count: 3 }), series: [series("a")] },

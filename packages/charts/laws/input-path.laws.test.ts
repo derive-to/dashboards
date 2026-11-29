@@ -4,6 +4,7 @@ import {
 	barChart,
 	ChartInputError,
 	calendarChart,
+	chordChart,
 	courseChart,
 	densityChart,
 	dumbbellChart,
@@ -12,8 +13,10 @@ import {
 	gridChart,
 	histogramChart,
 	lineChart,
+	loomChart,
 	measure,
 	partsChart,
+	progressChart,
 	renderSvg,
 	scatterChart,
 	slopeChart,
@@ -269,6 +272,48 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 				})),
 			};
 			return [() => lineChart(table, {}, env), `series[1].values[${at}]`];
+		},
+	],
+	[
+		"chord",
+		(at, sent) => [
+			() =>
+				chordChart(
+					{
+						links: withText(ROWS, at, sent).map((value, i) =>
+							loosely({ from: `n${i}`, to: `n${(i + 1) % ROWS}`, value }),
+						),
+					},
+					{ measure: visits },
+					env,
+				),
+			`links[${at}].value`,
+		],
+	],
+	[
+		"loom",
+		(at, sent) => [
+			() =>
+				loomChart(
+					{
+						links: withText(ROWS, at, sent).map((value, i) =>
+							loosely({ from: `n${i}`, to: `n${(i + 1) % ROWS}`, value }),
+						),
+					},
+					{ measure: visits },
+					env,
+				),
+			`links[${at}].value`,
+		],
+	],
+	[
+		"progress",
+		(at, sent) => {
+			const [value, goal] = withText(2, at % 2, sent);
+			return [
+				() => progressChart(loosely({ value, goal }), { measure: visits }, env),
+				at % 2 === 0 ? "value" : "goal",
+			];
 		},
 	],
 	[

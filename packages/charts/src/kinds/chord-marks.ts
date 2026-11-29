@@ -1,7 +1,7 @@
 import type { Env } from "../data/types";
 import type { Paint, SceneNode } from "../scene/types";
 import type { ChordLayout, ChordRule } from "./chord-layout";
-import { colorOf as ringColor, nameNodes, pieceNodes, ribbonNodes } from "./ring-marks";
+import { nameNodes, pieceNodes, ribbonNodes, colorOf as ringColor } from "./ring-marks";
 
 // A chord's marks: a ribbon for each link, largest first so a small one lies on top, each solid
 // in the colour of the thing that sent it; then the ring's pieces over the ribbons' ends; then the

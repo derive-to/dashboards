@@ -19,12 +19,6 @@ export type RingPiece = Centre & { inner: number; outer: number; from: number; t
 export type RingEnd = Centre & { radius: number; from: number; to: number };
 
 /**
- * How a ribbon's two edges run between its ends: bent through the middle of the one ring both
- * ends are on, or level across the gap between two rings set side by side.
- */
-export type RibbonWay = "through" | "across";
-
-/**
  * How far a curve's control points may stand outside the circle it draws: a quarter of a pixel,
  * so the box of the points a path names is the box of what it draws, to within the half pixel a
  * picture's edge allows.
@@ -34,7 +28,7 @@ const STRAY = 0.25;
 /** How many straight pieces an edge of a ribbon's outline takes: it strays from its curve by less than a quarter of a pixel at any size a ring is drawn. */
 const PIECES = 24;
 
-/** How far along the way to its ring's centre an edge's control point stands: a curve drawn through the centre once. */
+/** How far along the way to its ring's middle an edge's control point stands: a curve that bends through the middle once. */
 const PULL = 2 / 3;
 
 /** The point at an angle on a circle. */
@@ -52,9 +46,13 @@ function turnAt(radius: number): number {
 /** A curve from where the one before it ended: its two control points and its end. */
 type Curve = readonly [Point, Point, Point];
 
+/** How many curves an arc of a circle is written with, from one angle to another. */
+const curvesIn = (radius: number, from: number, to: number) =>
+	Math.max(1, Math.ceil(Math.abs(to - from) / turnAt(radius)));
+
 /** An arc of a circle from one angle to another, either way round, as curves that keep to it. */
 function arcCurves(at: Centre, radius: number, from: number, to: number): Curve[] {
-	const count = Math.max(1, Math.ceil(Math.abs(to - from) / turnAt(radius)));
+	const count = curvesIn(radius, from, to);
 	const step = (to - from) / count;
 	const reach = (4 / 3) * Math.tan(step / 4) * radius;
 	return Array.from({ length: count }, (_v, i): Curve => {
@@ -115,24 +113,19 @@ const toward = (from: Point, to: Point, share: number): Point => [
 ];
 
 /**
- * One edge of a ribbon, from a corner of one end to a corner of the other. Through one ring it
- * leaves each end straight for the ring's centre, so every ribbon bends through the middle and
- * meets its piece square. Across the gap between two rings it leaves each end level and turns
- * halfway, so a ribbon between two ends at one height runs straight.
+ * One edge of a ribbon, from a corner of one end to a corner of the other. It leaves each end
+ * straight for that end's own ring's middle, so it meets its piece square and bends through the
+ * middle: through one ring's middle on a chord, and between the two halves' middles on a loom,
+ * where an edge between two ends at one height dips toward the middle and back.
  */
-function edgeOf(from: Point, to: Point, at: { from: Centre; to: Centre; way: RibbonWay }): Curve {
-	if (at.way === "through")
-		return [
-			toward(from, [at.from.cx, at.from.cy], PULL),
-			toward(to, [at.to.cx, at.to.cy], PULL),
-			to,
-		];
-	const middle = (from[0] + to[0]) / 2;
-	return [[middle, from[1]], [middle, to[1]], to];
-}
+const edgeOf = (from: Point, to: Point, at: { from: Centre; to: Centre }): Curve => [
+	toward(from, [at.from.cx, at.from.cy], PULL),
+	toward(to, [at.to.cx, at.to.cy], PULL),
+	to,
+];
 
 /** A ribbon's four corners and its two edges: from its source's last corner to its target's first, and back. */
-function ribbonOf(source: RingEnd, target: RingEnd, way: RibbonWay) {
+function ribbonOf(source: RingEnd, target: RingEnd) {
 	const corner = (end: RingEnd, angle: number) => pointOn(end, end.radius, angle);
 	const start = corner(source, source.from);
 	const leaves = corner(source, source.to);
@@ -142,8 +135,8 @@ function ribbonOf(source: RingEnd, target: RingEnd, way: RibbonWay) {
 		start,
 		leaves,
 		turns,
-		out: edgeOf(leaves, reaches, { from: source, to: target, way }),
-		back: edgeOf(turns, start, { from: target, to: source, way }),
+		out: edgeOf(leaves, reaches, { from: source, to: target }),
+		back: edgeOf(turns, start, { from: target, to: source }),
 	};
 }
 
@@ -152,12 +145,22 @@ function ribbonOf(source: RingEnd, target: RingEnd, way: RibbonWay) {
  * target, along the target's arc, and a smooth edge back. Each end is an arc of its own circle
  * and radius, so an end may touch its ring or stop short of it.
  */
-export function ribbonPath(source: RingEnd, target: RingEnd, way: RibbonWay = "through"): string {
-	const ribbon = ribbonOf(source, target, way);
+export function ribbonPath(source: RingEnd, target: RingEnd): string {
+	const ribbon = ribbonOf(source, target);
 	const sourceArc = arcCurves(source, source.radius, source.from, source.to);
 	const targetArc = arcCurves(target, target.radius, target.from, target.to);
 	return `M${written(ribbon.start)}${curved([...sourceArc, ribbon.out, ...targetArc, ribbon.back])}Z`;
 }
+
+/** How many moves, lines and curves a piece's path is written with (`arcPath`): what the mark budget counts. */
+export const arcCommands = (piece: RingPiece): number =>
+	2 + curvesIn(piece.outer, piece.from, piece.to) + curvesIn(piece.inner, piece.from, piece.to);
+
+/** How many moves and curves a ribbon's path is written with (`ribbonPath`): what the mark budget counts. */
+export const ribbonCommands = (source: RingEnd, target: RingEnd): number =>
+	3 +
+	curvesIn(source.radius, source.from, source.to) +
+	curvesIn(target.radius, target.from, target.to);
 
 /** The points along a curve from a point, after its start: where a share `t` along it stands. */
 function curvePoints(from: Point, [a, b, to]: Curve): Point[] {
@@ -173,24 +176,16 @@ function curvePoints(from: Point, [a, b, to]: Curve): Point[] {
 }
 
 /** The middle of a ribbon's run: halfway between the middles of its two edges, where its value is said to be. */
-export function ribbonMiddle(
-	source: RingEnd,
-	target: RingEnd,
-	way: RibbonWay = "through",
-): Point {
-	const ribbon = ribbonOf(source, target, way);
+export function ribbonMiddle(source: RingEnd, target: RingEnd): Point {
+	const ribbon = ribbonOf(source, target);
 	const [ax, ay] = curvePoints(ribbon.leaves, ribbon.out)[PIECES / 2 - 1] ?? ribbon.leaves;
 	const [bx, by] = curvePoints(ribbon.turns, ribbon.back)[PIECES / 2 - 1] ?? ribbon.turns;
 	return [(ax + bx) / 2, (ay + by) / 2];
 }
 
 /** A ribbon as the points round its edge, on the curves its path draws: what a pointer finds it inside, and what lights. */
-export function ribbonOutline(
-	source: RingEnd,
-	target: RingEnd,
-	way: RibbonWay = "through",
-): Point[] {
-	const ribbon = ribbonOf(source, target, way);
+export function ribbonOutline(source: RingEnd, target: RingEnd): Point[] {
+	const ribbon = ribbonOf(source, target);
 	return [
 		...arcPoints(source, source.radius, source.from, source.to),
 		...curvePoints(ribbon.leaves, ribbon.out),

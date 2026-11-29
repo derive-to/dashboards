@@ -14,6 +14,7 @@ import { intervalCards } from "./interval";
 import { lineFillCards } from "./line-fill";
 import { multcolsCards } from "./multcols";
 import type { Section } from "./page";
+import { ringsCards } from "./rings";
 import { rateOf, seriesOf, stream } from "./sample";
 import { scatterMoreCards } from "./scatter-more";
 import { shadeCards } from "./shade";
@@ -182,5 +183,6 @@ export const tiles: Section = {
 		...barOptionsCards,
 		...densityCards,
 		...scatterMoreCards,
+		...ringsCards,
 	],
 };

@@ -197,6 +197,8 @@ const ROOMED = [
 	"slope",
 	"calendar",
 	"density",
+	"chord",
+	"loom",
 ] as const;
 
 /** Any size, from far too small for anything past a header to a wide page. */

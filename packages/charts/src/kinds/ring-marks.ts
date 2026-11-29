@@ -65,19 +65,25 @@ export const pieceNodes = (pieces: readonly Piece[], at: Painted): SceneNode[] =
 		fill: colorOf(piece.thing, at),
 	}));
 
+/** How wide a ribbon is where it is narrowest of its two ends, along them. */
+const narrowest = ({ source, target }: Ribbon) =>
+	Math.min((source.to - source.from) * source.radius, (target.to - target.from) * target.radius);
+
 /**
  * Every ribbon, in the order given: a hairline of the surface round it, then its fill. The line
- * is drawn under the fill, so a ribbon thinner than the line still shows its colour.
+ * is drawn under the fill, half of it outside the ribbon's edge, and is never wider than the
+ * ribbon: a thread of a ribbon keeps its colour instead of reading as a line of the surface.
  */
 export const ribbonNodes = (
 	ribbons: readonly Ribbon[],
 	fill: (ribbon: Ribbon) => Fill,
 ): SceneNode[] =>
 	ribbons.flatMap((ribbon): SceneNode[] => {
-		const d = ribbonPath(ribbon.source, ribbon.target, ribbon.way);
+		const d = ribbonPath(ribbon.source, ribbon.target);
 		const key = ribbon.link.key;
+		const hair = Math.min(2 * MARK.hair, narrowest(ribbon));
 		return [
-			{ kind: "path", part: "edge", key, d, stroke: SURFACE, strokeWidth: 2 * MARK.hair },
+			{ kind: "path", part: "edge", key, d, stroke: SURFACE, strokeWidth: hair },
 			{ kind: "path", part: "link", key, d, fill: fill(ribbon), opacity: RIBBON },
 		];
 	});

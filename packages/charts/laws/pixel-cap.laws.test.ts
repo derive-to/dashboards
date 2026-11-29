@@ -3,6 +3,7 @@ import {
 	areaChart,
 	barChart,
 	calendarChart,
+	chordChart,
 	columnChart,
 	courseChart,
 	densityChart,
@@ -13,6 +14,7 @@ import {
 	gridChart,
 	histogramChart,
 	lineChart,
+	loomChart,
 	measure,
 	multiplesChart,
 	partsChart,
@@ -79,6 +81,14 @@ const rows = (count: number) =>
 		key: `r${String(i)}`,
 		label: `Thing ${String(i)}`,
 		value: Math.round(v * 1000),
+	}));
+
+/** Links among some things, each from one to another (or itself) once, a seeded count each. */
+const among = (count: number, things: number) =>
+	rows(count).map((r, i) => ({
+		from: `Thing ${String(i % things)}`,
+		to: `Thing ${String(Math.floor(i / things) % things)}`,
+		value: r.value,
 	}));
 
 type Case = { draw: (env: Env) => Scene; reach?: number };
@@ -265,6 +275,12 @@ const CASES: Record<string, Case> = {
 				{ measure: visits },
 				e,
 			),
+	},
+	"chord, 2,000 links among 45 things": {
+		draw: (e) => chordChart({ links: among(2000, 45) }, { measure: visits }, e),
+	},
+	"loom, 2,000 links among 45 things": {
+		draw: (e) => loomChart({ links: among(2000, 45) }, { measure: visits }, e),
 	},
 };
 

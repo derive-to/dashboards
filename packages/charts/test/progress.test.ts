@@ -13,6 +13,9 @@ const BOX = sized(56, 56);
 /** What a ring draws past nothing: each mark's part and key. */
 const marks = (scene: Scene) => scene.nodes.map((node) => [node.part, node.key]);
 
+/** Where a ring's arc starts: the first point its path passes through. */
+const startOf = (scene: Scene) => runsOf(of(scene, "bar", "path")[0]?.d ?? "")[0]?.vertices[0];
+
 /** Vitest types its asymmetric matcher as any; toThrow reads the error's name and field. */
 const invalid = (field: string): Pick<ChartInputError, "field" | "name"> =>
 	expect.objectContaining({ name: "ChartInputError", field }) as Pick<
@@ -37,8 +40,7 @@ describe("a progress ring", () => {
 	});
 
 	it("starts its arc at twelve o'clock, as wide as its box is across", () => {
-		const [arc] = of(scene, "bar", "path");
-		expect(runsOf(arc?.d ?? "")[0]?.vertices[0]).toEqual({ x: 28, y: 0 });
+		expect(startOf(scene)).toEqual({ x: 28, y: 0 });
 		expect(scene.plot).toEqual({ x: 0, y: 0, width: 56, height: 56 });
 	});
 

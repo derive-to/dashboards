@@ -1,9 +1,9 @@
 import { type Reading, readingOf } from "../data/digits";
 import { isOther, rankable, textOrder } from "../data/rows";
 import type { Toned } from "../data/types";
-import type { RingEnd, RingPiece, RibbonWay } from "../marks/ring";
-import type { Cleaned, Listed } from "./chord-data";
+import type { RingEnd, RingPiece } from "../marks/ring";
 import type { Path, Unseen } from "./flow-data";
+import type { Cleaned, Listed } from "./ring-data";
 
 // What a chord and a loom are both drawn from: the things a ring's pieces stand for, each with
 // what it sends and what it receives, and the links between them. Worked out once, before any
@@ -71,7 +71,6 @@ export type Ribbon = {
 	to: Piece;
 	source: RingEnd;
 	target: RingEnd;
-	way: RibbonWay;
 };
 
 /** How much a thing sends and receives together: what a chord's piece is as long as. */
@@ -117,6 +116,28 @@ const openOf = (unseen: readonly Unseen[]): Open => {
 };
 
 /**
+ * A thing by its key, as the host lists it (its name, colour and place in the list) or, not
+ * listed, named by its key after every listed one; Other where its name is the host's word for it.
+ */
+function namedOf(
+	key: string,
+	at: { given: { node: Listed; i: number } | undefined; after: number; other: string },
+): Named {
+	const { node, i } = at.given ?? { node: { key, label: key }, i: at.after };
+	const { label, slot, color } = node;
+	const other = isOther(node, at.other);
+	return {
+		key,
+		label,
+		tint: { ...(slot === undefined ? {} : { slot }), ...(color === undefined ? {} : { color }) },
+		listed: i,
+		other,
+		holds: [],
+		...(other ? { own: label } : {}),
+	};
+}
+
+/**
  * The things and links a ring is drawn from. `apart` keeps a link from a thing to itself out of
  * the links drawn (a chord); `other` is the host's own word for Other, which a thing so named is.
  */
@@ -125,21 +146,9 @@ export function graphOf(data: Cleaned, at: { apart: boolean; other: string }): G
 	const stays = at.apart ? data.links.filter((link) => link.from === link.to) : [];
 	const listed = new Map(data.nodes.map((node, i) => [node.key, { node, i }]));
 	const keys = [...new Set(links.flatMap((link) => [link.from, link.to]))].toSorted(textOrder);
-	const named = keys.map((key): Named => {
-		const given = listed.get(key);
-		const label = given?.node.label ?? key;
-		const other = isOther({ label, ...given?.node }, at.other);
-		const { slot, color } = given?.node ?? {};
-		return {
-			key,
-			label,
-			tint: { ...(slot === undefined ? {} : { slot }), ...(color === undefined ? {} : { color }) },
-			listed: given?.i ?? data.nodes.length,
-			other,
-			holds: [],
-			...(other ? { own: label } : {}),
-		};
-	});
+	const named = keys.map((key) =>
+		namedOf(key, { given: listed.get(key), after: data.nodes.length, other: at.other }),
+	);
 	const open = openOf(data.unseen);
 	// A thing a link with nothing to draw names is said with that link: it is not one no link has.
 	const linked = new Set([...data.links, ...data.unseen].flatMap((link) => [link.from, link.to]));

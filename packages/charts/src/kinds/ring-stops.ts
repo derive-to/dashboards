@@ -14,10 +14,11 @@ import type { Named } from "./ring-names";
 // its thing sent or received and each link that leaves or reaches it; a ribbon's says its link.
 // A ring is read one thing at a time, so each stop names the marks that stand with it when the
 // rest fade back (`alone`): a piece with its ribbons, a ribbon with its two pieces. Every
-// ribbon's stop stands at one place, the middle of the picture: a pointer finds, of the ribbons
-// it is over, the nearest, the first of two as near, and they are listed from the top one down,
-// so it finds the one it sees. The table is from by to, a cell a link: a ribbon's stop where the
-// link is drawn, and where it is not, what it is and why.
+// ribbon's stop stands at one place, the middle of the picture, and is found by its outline: of
+// the ribbons a pointer is over, a chart that isolates finds the last listed, and they are
+// listed in the order they are drawn, so it finds the one on top, the one it sees. The table is
+// from by to, a cell a link: a ribbon's stop where the link is drawn, and where it is not, what
+// it is and why.
 
 /** What a ring's stops are said with: its measure, its words, its colours, and the middle of the picture. */
 export type Told = Painted & { measure: Measure; words: AllWords; centre: Point };
@@ -73,7 +74,8 @@ export function pieceStop(piece: Piece, at: PieceAt): HoverStop {
 			y: ey,
 		};
 	});
-	const named = at.name !== undefined && at.name.box.width > 0;
+	const box = at.name?.box;
+	const named = box !== undefined && box.width > 0;
 	const said = at.note ?? heldNote(thing, at.words);
 	return {
 		key: piece.key,
@@ -82,7 +84,7 @@ export function pieceStop(piece: Piece, at: PieceAt): HoverStop {
 		title: thing.label,
 		...(said === undefined ? {} : { note: said }),
 		outline: arcOutline(arc),
-		...(named ? { boxes: [at.name.box] } : {}),
+		...(named ? { boxes: [box] } : {}),
 		alone: [piece.key, ...at.ribbons.map((ribbon) => ribbon.link.key)],
 		items: [...totals, ...links],
 	};
@@ -97,15 +99,15 @@ export function ribbonStop(
 	ribbon: Ribbon,
 	at: Told & { cell: readonly [number, number] | undefined },
 ): HoverStop {
-	const { link, source, target, way } = ribbon;
-	const [x, y] = ribbonMiddle(source, target, way);
+	const { link, source, target } = ribbon;
+	const [x, y] = ribbonMiddle(source, target);
 	return {
 		key: link.key,
 		...(at.cell === undefined ? {} : { cell: at.cell }),
 		x: at.centre[0],
 		y: at.centre[1],
 		title: linkTitle(ribbon, at.words),
-		outline: ribbonOutline(source, target, way),
+		outline: ribbonOutline(source, target),
 		alone: [link.key, ribbon.from.key, ribbon.to.key],
 		items: [
 			{
@@ -119,9 +121,6 @@ export function ribbonStop(
 		],
 	};
 }
-
-/** The ribbons from the top one down: the last drawn first. */
-export const fromTop = (ribbons: readonly Ribbon[]): Ribbon[] => ribbons.toReversed();
 
 /** A ring's table: its rows and columns, the cell each ribbon's stop is, and what a cell with no stop says. */
 export type Table = {
@@ -157,7 +156,10 @@ function sideOf(
  * or below, as its value; a link with no value, in the host's words for that. A link a ribbon
  * draws is its stop's to say.
  */
-function unseenCells(at: Sides & Pick<Told, "measure" | "words">, moved: ReadonlyMap<string, string>) {
+function unseenCells(
+	at: Sides & Pick<Told, "measure" | "words">,
+	moved: ReadonlyMap<string, string>,
+) {
 	const cells = new Map<string, string>();
 	const through = (key: string) => moved.get(key) ?? key;
 	const drawn = new Set(at.drawn.links.map((link) => link.key));
@@ -180,7 +182,8 @@ function unseenCells(at: Sides & Pick<Told, "measure" | "words">, moved: Readonl
  * names, and each the host lists that no link has, so every link given has a cell.
  */
 export function tableOf(
-	at: Sides & Pick<Told, "measure" | "words"> & { down?: string | undefined; across?: string | undefined },
+	at: Sides &
+		Pick<Told, "measure" | "words"> & { down?: string | undefined; across?: string | undefined },
 ): Table {
 	const other = at.drawn.things.find((thing) => thing.holds.length > 0);
 	const moved = new Map((other?.holds ?? []).map((thing) => [thing.key, other?.key ?? thing.key]));
@@ -204,8 +207,7 @@ export function tableOf(
 			heading: at.measure.label,
 			...(at.down === undefined ? {} : { down: at.down }),
 			...(at.across === undefined ? {} : { across: at.across }),
-			cell: (row, column) =>
-				cells.get(pairKey(rows[row]?.key ?? "", columns[column]?.key ?? "")),
+			cell: (row, column) => cells.get(pairKey(rows[row]?.key ?? "", columns[column]?.key ?? "")),
 		},
 		cellOf: (ribbon) => {
 			const row = rowAt.get(ribbon.from.thing.key);

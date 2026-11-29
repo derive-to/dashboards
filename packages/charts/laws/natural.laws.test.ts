@@ -28,8 +28,8 @@ import { texts } from "./scene";
  *   whose numbers leave its marks none, is asked for its rows' height and then asks for none.
  */
 const ROWS = ["ranked bars", "dumbbell", "funnel", "waterfall", "grid", "stack", "slope"] as const;
-/** Every chart that asks for a height: the rows lying down, and a parts bar. */
-const ASKS = [...ROWS, "parts"] as const;
+/** Every chart that asks for a height: the rows lying down, a parts bar, and a ring with its names. */
+const ASKS = [...ROWS, "parts", "chord", "loom"] as const;
 // Small multiples ask for the height of a panel for every series: `multiples-natural.laws` holds that.
 const FILLS = [
 	"line",
@@ -44,6 +44,7 @@ const FILLS = [
 	"swarm",
 	"calendar",
 	"density",
+	"progress",
 ] as const;
 
 /** How much taller than it asks a chart is drawn to see what it says with room to spare. */

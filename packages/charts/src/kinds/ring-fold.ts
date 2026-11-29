@@ -3,15 +3,15 @@ import { otherNamed } from "../data/fold";
 import { pairKey, textOrder } from "../data/rows";
 import type { AllWords } from "../data/words";
 import type { Path } from "./flow-data";
-import { type Graph, type Named, type Open, thingsOf } from "./ring-graph";
+import { bySize, type Graph, type Named, type Open, sizeOf, thingsOf } from "./ring-graph";
 
-// When a ring has no room for every thing (a piece too thin for a pointer, a name with no place),
-// the smallest fold into one piece, Other, which says how many it holds. Their links become
-// Other's, added up: what each sent to a thing kept is what Other sends to it, and what each
-// received is what Other receives. What moved among the things it holds is then a link from
-// Other to itself: on a chord that is kept apart with what stayed, on a loom it is a ribbon like
-// any other. A host's own Other takes what folds, and keeps its key. A graph already folded
-// folds again: Other takes more.
+// When a ring has no room for every thing (a piece too thin for a pointer, a name with no place,
+// more ribbons than the picture's pixels can show), the smallest fold into one piece, Other,
+// which says how many it holds. Their links become Other's, added up: what each sent to a thing
+// kept is what Other sends to it, and what each received is what Other receives. What moved
+// among the things it holds is then a link from Other to itself: on a chord that is kept apart
+// with what stayed, on a loom it is a ribbon like any other. A host's own Other takes what folds,
+// and keeps its key. A graph already folded folds again: Other takes more.
 
 /** Some links with each end moved by a map, those then of one from and to added up as a reader adds them. */
 function summed(links: readonly Path[], moved: ReadonlyMap<string, string>): Path[] {
@@ -83,4 +83,40 @@ export function foldOf(
 		stays: graph.apart ? all.filter((link) => link.from === link.to) : [],
 		open,
 	};
+}
+
+/**
+ * How many things to try keeping as their own, most first: every one, then one fewer each time.
+ * No more than `most` to begin with; and never all but one where there is no Other yet, since a
+ * fold of one thing alone into an Other of its own would only rename it.
+ */
+function keepsOf(count: number, most: number, other: boolean): number[] {
+	const first = Math.min(count, Math.max(1, most));
+	if (count === 0) return [0];
+	return Array.from({ length: first }, (_v, i) => first - i).filter(
+		(keep) => other || first < count || keep !== count - 1,
+	);
+}
+
+/**
+ * A ring laid out with every thing its own piece where they fit, else with the smallest folded
+ * into Other, one more at a time, until they do: what `draw` makes of the first graph it can lay
+ * out. Nothing when none fits. The things are ranked by all they send and receive together, on
+ * a chord and on a loom alike, so the same things fold on both.
+ */
+export function foldToFit<L>(
+	graph: Graph,
+	at: { words: Pick<AllWords, "holds" | "otherPlus">; most: number },
+	draw: (folded: Graph) => L | undefined,
+): L | undefined {
+	const ranked = bySize(graph.things, sizeOf).map((thing) => thing.key);
+	const other = graph.things.some((thing) => thing.other);
+	let folded = graph;
+	for (const keep of keepsOf(ranked.length, at.most, other)) {
+		// Each try folds what the one before left: Other only ever takes more.
+		folded = foldOf(folded, new Set(ranked.slice(0, keep)), at.words);
+		const drawn = draw(folded);
+		if (drawn !== undefined) return drawn;
+	}
+	return undefined;
 }

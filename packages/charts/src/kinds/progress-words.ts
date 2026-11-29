@@ -43,7 +43,8 @@ export function describeProgress(read: Read, at: Wording): string {
 	const opening = [`Progress of ${at.measure.label}`];
 	const filled = filledOf(read, at.measure);
 	if (filled !== undefined) return summary(opening, [reached(filled, at)]);
-	const whole = at.measure.additive !== false || read.value === undefined || read.goal === undefined;
+	const whole =
+		at.measure.additive !== false || read.value === undefined || read.goal === undefined;
 	return summary(opening, [
 		...against(read, at.measure),
 		whole ? undefined : "Its values do not fill toward a goal, so no ring is drawn",

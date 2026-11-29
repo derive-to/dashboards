@@ -37,6 +37,10 @@ const KINDS: Record<string, readonly string[]> = {
 	// A calendar shades and keys its days by the heatmap's own shading, ramp and outline.
 	calendarChart: ["calendar", "grid"],
 	densityChart: ["density"],
+	// A chord and a loom share their rings' data, folds, names and stops.
+	chordChart: ["chord", "ring"],
+	loomChart: ["loom", "ring"],
+	progressChart: ["progress"],
 };
 
 /** The modules that put bytes in a bundle of some exports, as paths. */
