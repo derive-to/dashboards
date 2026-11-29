@@ -38,7 +38,7 @@ export const PEOPLE: Record<string, { name: string; about: string; viewer: AcmeV
 };
 
 /** Who a request is: the pretend sign-in cookie, read with Hono's cookie parser. */
-function viewerOf(request: Request): AcmeViewer | null {
+export function viewerOf(request: Request): AcmeViewer | null {
 	const person = parse(request.headers.get("cookie") ?? "", "acme_person")["acme_person"];
 	return PEOPLE[person ?? ""]?.viewer ?? null;
 }

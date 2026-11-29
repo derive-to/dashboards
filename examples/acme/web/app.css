@@ -58,7 +58,7 @@ body {
 	gap: 32px;
 	align-items: start;
 }
-.acme-workspace > .dd-list {
+.acme-workspace > :is(.dd-list, .acme-dashboards) {
 	position: sticky;
 	top: 24px;
 }
@@ -66,7 +66,7 @@ body {
 	.acme-workspace {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.acme-workspace > .dd-list {
+	.acme-workspace > :is(.dd-list, .acme-dashboards) {
 		position: static;
 	}
 }

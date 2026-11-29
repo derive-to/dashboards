@@ -10,8 +10,10 @@ import { createTables } from "derive-dashboards";
 import { dashOptionsSchema } from "derive-dashboards/core/schema";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
-import { acmeDashboards, acmeStore, PEOPLE } from "./app.ts";
+import { acmeDashboards, acmeStore, PEOPLE, viewerOf } from "./app.ts";
 import { openDatabase, SEED_DAY } from "./db.ts";
+import { PROPOSAL_VIEWER } from "./suggestion-contract.ts";
+import { sampleSuggestions, suggestionEndpoint } from "./suggestions.ts";
 
 function readRendererKinds() {
 	const file = new URL("../dist/client/renderer-kinds.json", import.meta.url);
@@ -31,7 +33,25 @@ await createTables(acmeStore(db));
 const dashboards = acmeDashboards(db, () => new Date(SEED_DAY), readRendererKinds());
 
 const app = new Hono();
-app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
+if (process.env["ACME_SUGGESTIONS"] === "1") {
+	const suggest = suggestionEndpoint(dashboards, sampleSuggestions);
+	app.get("/api/acme/suggest", (c) => c.body(null, 204));
+	app.post("/api/acme/suggest", (c) => suggest(c.req.raw));
+}
+app.all("/api/dashboards/*", (c) => {
+	const viewer = c.req.header(PROPOSAL_VIEWER);
+	if (viewer !== undefined && viewer !== viewerOf(c.req.raw)?.id)
+		return c.json(
+			{
+				error: {
+					code: "DRAFT_CONFLICT",
+					message: "The active account changed. Open a new suggestion.",
+				},
+			},
+			409,
+		);
+	return dashboards.handler(c.req.raw);
+});
 app.get("/api/session", (c) => {
 	const who = getCookie(c, "acme_person");
 	return c.json({

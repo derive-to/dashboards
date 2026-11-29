@@ -30,3 +30,15 @@ prints one dashboard's tiles as three viewers, in the terminal, with no browser.
 The model is in `src/model.ts`, the dashboards in `src/dashboards/`, the host's
 own tables and fake rows in `src/seed.ts`. Nothing here is specific to dashboards except
 the model: the tables are what any app would have.
+
+### Optional dashboard suggestions
+
+Start the server with `ACME_SUGGESTIONS=1` and open the React example with `?suggest=1`.
+Sign in as Ada. **Suggest widgets** shows a proposal before a draft is created or changed.
+The sample reads “priority” or “status” and returns a fixture suggestion. A host can pass
+its own suggestion function to `suggestionEndpoint`. It receives the viewer’s model metadata,
+registered chart kinds, and an abort signal.
+
+Accept the proposal to add the widgets to your own draft. The ordinary visual builder
+handles editing and publishing. The standard React and Vue examples support manual
+authoring without the optional suggestion panel or a model.
