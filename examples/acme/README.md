@@ -8,6 +8,8 @@ people, projects, tasks and invoices (the same data every run), and serves the f
 pnpm build && pnpm --filter example-acme build:web && pnpm --filter example-acme serve
 ```
 
+Restart the server after a web rebuild so it reads the renderer kinds from that build.
+
 Open http://localhost:4317 (the page in React), or http://localhost:4317/vue/ for the same
 page written in Vue (`web/vue/App.vue`, on `derive-dashboards/vue`). The app's clock stands on the day the
 data was made (11 November 2026), so every run shows the same numbers. Four dashboards are built
