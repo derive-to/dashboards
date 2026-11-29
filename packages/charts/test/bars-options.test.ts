@@ -178,7 +178,7 @@ describe("names inside the bars", () => {
 		expect(texts(scene, "name")).toEqual(PAGES.map((page) => page.label));
 	});
 
-	it("draws each bar pale, with a solid edge at its end in the bar's own colour", () => {
+	it("draws each bar pale, with a solid rule along its foot in the bar's own colour, as long as the bar", () => {
 		const bars = of(scene, "bar", "rect");
 		const edges = of(scene, "edge", "rect");
 		expect(edges.map((edge) => edge.key)).toEqual(bars.map((bar) => bar.key));
@@ -187,7 +187,9 @@ describe("names inside the bars", () => {
 		expect(bar.opacity).toBeLessThan(0.5);
 		expect(edge.opacity).toBeUndefined();
 		expect(edge.fill).toBe(bar.fill);
-		expect(edge.x + edge.width).toBe(bar.x + bar.width);
+		expect([edge.x, edge.width]).toEqual([bar.x, bar.width]);
+		expect(edge.y + edge.height).toBe(bar.y + bar.height);
+		expect(edge.height).toBeLessThan(bar.height / 4);
 	});
 
 	it("sets the numbers in a column at the right edge, each ending there", () => {
@@ -222,6 +224,17 @@ describe("names inside the bars", () => {
 		const name = first(of(drawn, "name", "text").filter((text) => text.key === short));
 		expect(name.text).toBe(short);
 		expect(name.x + env.measure(name.text, name)).toBeGreaterThan(bar.x + bar.width);
+	});
+
+	it("strikes through no name: the rule of a bar shorter than its name runs under the letters", () => {
+		const short = "/a-page-few-visit";
+		const drawn = barChart([...PAGES.slice(0, 3), { label: short, value: 300 }], inside, env);
+		const name = first(of(drawn, "name", "text").filter((text) => text.key === short));
+		const edge = first(of(drawn, "edge", "rect").filter((rect) => rect.key === short));
+		expect(name.x + env.measure(name.text, name)).toBeGreaterThan(edge.x + edge.width);
+		// The name is set on its middle line: the rule starts no higher than half the letters' size under it.
+		expect(edge.y).toBeGreaterThanOrEqual(name.y + name.size / 2);
+		expect(of(drawn, "name", "text").some((text) => text.halo === true)).toBe(false);
 	});
 
 	it("still draws the tick a bar is read against, over the bar", () => {

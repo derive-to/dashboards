@@ -20,7 +20,7 @@ import { barThick, ROW, type RowFrame, rowBar, rowName, rowValue } from "./row-c
 // One ranked bar's marks: its name, its bar from zero, the tick at what it is read against,
 // and its number past the bar's end. With a goal for each row, a pale band runs to the goal
 // behind a thinner bar and the gap is written after the number. With the names inside, the bar
-// is pale under its name, with a solid edge at its end. Around a level the bar starts at the
+// is pale under its name, with a solid rule along its foot. Around a level the bar starts at the
 // level and carries its signed difference.
 
 export type BarAt = Says & {
@@ -204,9 +204,11 @@ function nameInside(row: BarRow, mid: number, at: BarAt): SceneNode[] {
 
 /**
  * A row with its name inside: the bar pale, at the strength of a line's wash, so the name reads
- * on it; a solid edge at its end in the bar's own colour, so a short bar's end is not taken for
- * the end of its name; the tick it is read against, over the bar; the name; and its number in a
- * column at the right edge.
+ * on it; a solid rule along its foot in the bar's own colour, as long as the bar, so a short
+ * bar's end is not taken for the end of its name (a pale bar alone is too faint to say where it
+ * stops); the tick it is read against, over the bar; the name; and its number in a column at the
+ * right edge. The rule lies along the foot and not across the end, where it would strike through
+ * the letters of every name longer than its bar.
  */
 function insideNodes(row: BarRow, slot: number, at: BarAt): SceneNode[] {
 	const mid = at.frame.middle(slot);
@@ -216,7 +218,7 @@ function insideNodes(row: BarRow, slot: number, at: BarAt): SceneNode[] {
 	const box = { y: mid - thick / 2, height: thick };
 	// A whole pixel at least, as every bar lying down.
 	const width = Math.max(1, at.x(row.value) - at.base);
-	const edge = Math.min(MARK.line, width);
+	const foot = { y: mid + thick / 2 - MARK.line, height: MARK.line };
 	const shared = { kind: "rect" as const, key: keyOf(row), fill: colorOf(row, at), ...box };
 	const number: SceneNode[] =
 		at.write === undefined
@@ -235,7 +237,7 @@ function insideNodes(row: BarRow, slot: number, at: BarAt): SceneNode[] {
 				];
 	return [
 		{ ...shared, part: "bar", x: at.base, width, opacity: MARK.wash },
-		{ ...shared, part: "edge", x: at.base + width - edge, width: edge },
+		{ ...shared, ...foot, part: "edge", x: at.base, width },
 		...(row.against === undefined ? [] : tick(at.x(row.against), mid, thick)),
 		...name,
 		...number,

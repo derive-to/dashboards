@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type BarOptions,
 	type BarRow,
+	type Box,
 	barChart,
 	keyOf,
 	type Measure,
@@ -52,7 +53,7 @@ import { ticksAlong } from "./scene-ticks";
  * and each its own. A goal: band and bar on one scale from zero, the gap written as the row's
  * two numbers read, judged only where the measure says which way is better, and no band for a
  * limit. Names inside: a name readable on its pale bar in both themes, never over the numbers,
- * and an edge at every bar's end. A level: each bar as long as its difference, the axis in
+ * and a rule along every bar's foot. A level: each bar as long as its difference, the axis in
  * differences, room on both sides, and side, sign and colour agreeing.
  */
 
@@ -381,10 +382,17 @@ function unreadable(scene: Scene, theme: Readonly<Record<string, string>>): stri
 }
 
 /**
- * Every edge of a scene that is not its bar's end: a bar with no edge of its key, or one whose
- * edge does not end where the bar does, stand as tall, and wear the bar's colour at full strength
- * on a paler bar.
+ * Every edge of a scene that is not its bar's foot: a bar with no edge of its key, or one whose
+ * edge does not run the bar's whole length along its lower side, thinner than the bar, in the
+ * bar's colour at full strength on a paler bar.
  */
+/** Whether an edge lies along its bar's lower side for the bar's whole length, thinner than the bar. */
+const alongFoot = (edge: Box, bar: Box) =>
+	edge.x === bar.x &&
+	edge.width === bar.width &&
+	Math.abs(edge.y + edge.height - (bar.y + bar.height)) < 1e-6 &&
+	edge.height < bar.height;
+
 function edgesAstray(scene: Scene): string[] {
 	const edges = of(scene, "edge", "rect");
 	return of(scene, "bar", "rect").flatMap((bar) => {
@@ -393,9 +401,7 @@ function edgesAstray(scene: Scene): string[] {
 		const sound =
 			edge !== undefined &&
 			mine.length === 1 &&
-			Math.abs(edge.x + edge.width - (bar.x + bar.width)) < 1e-6 &&
-			edge.y === bar.y &&
-			edge.height === bar.height &&
+			alongFoot(edge, bar) &&
 			edge.fill === bar.fill &&
 			edge.opacity === undefined &&
 			(bar.opacity ?? 1) < 1;
@@ -446,7 +452,7 @@ describe("ranked bars with their names inside", () => {
 		);
 	});
 
-	it("draws an edge at the end of every bar, at its row's value on one scale from the left edge", () => {
+	it("draws a rule along the foot of every bar, ending at its row's value on one scale from the left edge", () => {
 		fc.assert(
 			fc.property(insides, (given) => {
 				const own = apart(given);
