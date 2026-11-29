@@ -200,6 +200,28 @@ const MEASURE: Check = (value, field) => {
 	MEASURE_SHAPE(value, field);
 };
 const LEVELS = listOf(shape({ value: NUMBER, label: TEXT }));
+/**
+ * Levels on a chart's one value axis, as every kind but the scatter takes its `references`: a
+ * list. A scatter's two axes given instead are refused by what they are, or they would be read
+ * as a list and fail deep inside.
+ */
+const ONE_AXIS: Check = (value, field) => {
+	if (isObject(value))
+		throw new ChartInputError(
+			field,
+			"Expected a list of levels, each { value, label }: this chart has one value axis. Levels on two axes, { x, y }, are a scatter's.",
+		);
+	LEVELS(value, field);
+};
+/** A scatter's levels, on either of its two axes: a list alone is refused, as no axis is named. */
+const TWO_AXES: Check = (value, field) => {
+	if (Array.isArray(value))
+		throw new ChartInputError(
+			field,
+			"Expected { x, y }, each a list of levels { value, label }: a scatter has two axes.",
+		);
+	shape({}, { x: LEVELS, y: LEVELS })(value, field);
+};
 const TIME = shape({
 	grain: oneOf("hour", "day", "week", "month", "quarter", "year"),
 	buckets: listOf(shape({ label: TEXT, from: NUMBER, to: NUMBER })),
@@ -315,10 +337,8 @@ const OPTIONS: Record<string, Check> = {
 	arrange: oneOf("stacked", "grouped", "share"),
 	curve: oneOf("straight", "smooth", "step"),
 	naming: oneOf("end", "legend", "none"),
-	// A scatter's levels are on either axis.
-	references: (v, f) => {
-		(Array.isArray(v) ? LEVELS : shape({}, { x: LEVELS, y: LEVELS }))(v, f);
-	},
+	// Levels on one axis; a scatter's are on either of two (`axes`).
+	references: ONE_AXIS,
 	events: listOf(shape({ at: NUMBER, label: TEXT })),
 	// What a scatter's four corners are called (no key but the four), and whether each of its
 	// groups has a small panel of its own.
@@ -335,6 +355,9 @@ const OPTIONS: Record<string, Check> = {
 	between: listOf(TEXT),
 	// Whether a column chart's one series is shaded by its value.
 	shade: FLAG,
+	// How a number of points is written, as a function: anything else would be called when a
+	// row's points are written, and fail there with no path.
+	points: FUNCTION,
 };
 
 /** Every key of an options type, each once: a key the type gains that this lacks does not compile. */
@@ -446,6 +469,8 @@ export function checkInput<T>(
 		slot?: boolean;
 		/** Options the entry takes as true or false where another kind takes words of the same name: a swarm's `curve`. */
 		flags?: readonly string[];
+		/** Whether the entry's `references` are on two axes, `{ x, y }`, as a scatter's are, not a list. */
+		axes?: boolean;
 	},
 ): Checked<T> {
 	const checked = checkData(given, rootOf(given.what));
@@ -462,6 +487,7 @@ export function checkInput<T>(
 		...Object.fromEntries(own),
 		...(keys.slot === true ? { slot: SLOT } : {}),
 		...Object.fromEntries((keys.flags ?? []).map((field): [string, Check] => [field, FLAG])),
+		...(keys.axes === true ? { references: TWO_AXES } : {}),
 	};
 	rooted(shape(Object.fromEntries(needed), known), { name: "options" })(options, "");
 	knownKeys(options, keys.known);

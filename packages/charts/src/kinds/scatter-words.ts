@@ -1,11 +1,19 @@
 import { writerIn } from "../data/format";
 import type { Env, Measure } from "../data/types";
-import { type AllWords, wordsOf } from "../data/words";
+import { type AllWords, linkByGroup, wordsOf } from "../data/words";
 import { counted, FEW, firstFew, hollowSaid, noValue, shownOf, summary } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverStop } from "../scene/types";
 import { type CornerCounts, isEvery, type Placed, type PointSet } from "./scatter-data";
-import { carried, correlation, type Fitted, LEAST, rText, type ScatterFit } from "./scatter-fit";
+import {
+	carried,
+	correlation,
+	type Fitted,
+	groupAgainst,
+	LEAST,
+	rText,
+	type ScatterFit,
+} from "./scatter-fit";
 import { clearOf, ringOf, type ScatterDot } from "./scatter-layout";
 import { colorOf, type ScatterAt } from "./scatter-marks";
 
@@ -22,14 +30,20 @@ const COUNT = writerIn("en-US");
  * How the two measures move together, said of two points or more: "Revenue tends to rise with
  * Seats" when that many points carry a link of that strength (`carried`), else that these
  * points show no clear link. Never by a fixed strength: eight points with no link at all pass
- * one two times in three.
+ * one two times in three. Where a group's own points carry a link against it, that the link
+ * differs by group: the pooled one would be said against the lines drawn for each group.
  */
-function linkSaid(points: readonly Placed[], at: { x: Measure; y: Measure }): string | undefined {
+function linkSaid(
+	points: readonly Placed[],
+	at: { x: Measure; y: Measure; env: Env },
+): string | undefined {
 	const count = points.length;
 	if (count < 2) return undefined;
 	const r = correlation(points);
 	if (!carried(r, count))
 		return `No clear link between ${at.x.label} and ${at.y.label} in these ${counted(count, "point")}`;
+	if (groupAgainst(points, r))
+		return (wordsOf(at.env).scatter.linkByGroup ?? linkByGroup)(at.x.label, at.y.label);
 	return r > 0
 		? `${at.y.label} tends to rise with ${at.x.label}`
 		: `${at.y.label} tends to fall as ${at.x.label} rises`;
@@ -96,7 +110,7 @@ function cornersSaid(counts: CornerCounts | undefined): (string | undefined)[] {
  * value was missing, and in a sized chart the points drawn hollow. Of panels it names no
  * strongest or weakest: the highest r is most often the smallest panel's, by chance.
  */
-export function describeScatter(data: Plotted, at: Wording & { shown: number }): string {
+export function describeScatter(data: Plotted, at: Wording & { shown: number; env: Env }): string {
 	const { points, given, groups, panels } = data;
 	const drawn = at.shown > 0;
 	const sized = drawn ? at.size : undefined;

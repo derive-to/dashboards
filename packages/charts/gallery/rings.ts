@@ -180,3 +180,10 @@ export const ringsCards: Section["cards"] = [
 			),
 	},
 ];
+
+/** The chord, the loom and the progress ring: first on the page, as the showpiece. */
+export const rings: Section = {
+	title: "Chords, looms and rings",
+	lead: "Who moved where, drawn as ribbons between arcs: a chord when the two ends are one set of things, a loom when they are two, as last year's plan and this year's. Point at a ribbon or an arc and the rest fades back, so one of twenty crossing ribbons can be read alone. A progress ring sits beside a headline number and shows how far it is toward its goal.",
+	cards: ringsCards,
+};

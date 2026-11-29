@@ -7,7 +7,7 @@ import { MARK, RULE, SPACE, seriesPaint, TEXT } from "../theme";
 // treemap's. The ramp runs from the palest to the deepest the cell's words still read on, eased
 // so low values lie further apart than high ones. Every kind that shades cells in one hue takes
 // both rules here, so a cell of one value reads the same in both. A key to a shade (its two ends
-// and a ramp between them) is drawn here too, for a kind that is no grid (`shadeKey`).
+// and a ramp between them) is drawn here too, for every kind that shades by value (`shadeKey`).
 
 /**
  * How strong a cell's hue is, from the palest to `deepest`, for its shade from 0 to 1: eased
@@ -46,10 +46,10 @@ export const deepestOn = (paints: readonly Paint[]) =>
 
 /**
  * The ramp of a key to a shade: how wide and how tall it is, and how many steps of shade it is
- * made of. A heat grid's legend draws its ramp at this size (`RAMP` in `kinds/grid-layout.ts`),
- * so a key reads the same under a grid and over columns.
+ * made of. Every key is drawn here, under a heat grid, under a calendar and over columns, so
+ * one reads the same as another.
  */
-const KEY_RAMP = { width: 96, height: 6, steps: 5 };
+export const RAMP = { width: 96, height: 6, steps: 5 };
 
 /** A key to a shade: the two ends of the shade as it writes them, and how a step of its ramp is filled by how far along it is, from 0 to 1. */
 type ShadeKey = {
@@ -59,10 +59,10 @@ type ShadeKey = {
 
 /** How wide a key to a shade is: its two numbers, the ramp between them, and the room each number keeps from it. */
 export const shadeKeyWidth = (words: ShadeKey["words"], measure: TextMeasurer) =>
-	measure(words[0], TEXT.tick) + KEY_RAMP.width + measure(words[1], TEXT.tick) + 2 * SPACE.value;
+	measure(words[0], TEXT.tick) + RAMP.width + measure(words[1], TEXT.tick) + 2 * SPACE.value;
 
 /**
- * A key to a shade on one line, as a heat grid's legend draws its own: the value at the shade's
+ * A key to a shade on one line, under a heat grid, under a calendar or over columns: the value at the shade's
  * least, a ramp of even steps from it to the most, each filled as a mark that far along is, and
  * the value at its most ("$0 ▬▬▬▬▬ $40K"). Its left edge is at `x` and its line's middle at
  * `middle`. A hairline runs round the ramp: its palest steps are next to the surface's own
@@ -83,26 +83,26 @@ export function shadeKey(
 		baseline: "middle",
 	});
 	const from = at.x + at.measure(least, TEXT.tick) + SPACE.value;
-	const width = KEY_RAMP.width / KEY_RAMP.steps;
-	const top = at.middle - KEY_RAMP.height / 2;
+	const width = RAMP.width / RAMP.steps;
+	const top = at.middle - RAMP.height / 2;
 	const steps = Array.from(
-		{ length: KEY_RAMP.steps },
+		{ length: RAMP.steps },
 		(_v, i): SceneNode => ({
 			kind: "rect",
 			part: "legend",
 			x: from + i * width,
 			y: top,
 			width,
-			height: KEY_RAMP.height,
-			...key.fill(i / (KEY_RAMP.steps - 1)),
+			height: RAMP.height,
+			...key.fill(i / (RAMP.steps - 1)),
 		}),
 	);
 	const frame: SceneNode = {
 		kind: "path",
 		part: "legend",
-		d: `M${pathRound(from)},${pathRound(top)}H${pathRound(from + KEY_RAMP.width)}V${pathRound(top + KEY_RAMP.height)}H${pathRound(from)}Z`,
+		d: `M${pathRound(from)},${pathRound(top)}H${pathRound(from + RAMP.width)}V${pathRound(top + RAMP.height)}H${pathRound(from)}Z`,
 		stroke: RULE,
 		strokeWidth: MARK.hair,
 	};
-	return [text(least, at.x), ...steps, frame, text(most, from + KEY_RAMP.width + SPACE.value)];
+	return [text(least, at.x), ...steps, frame, text(most, from + RAMP.width + SPACE.value)];
 }

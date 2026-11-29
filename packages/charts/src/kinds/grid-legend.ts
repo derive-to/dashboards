@@ -1,7 +1,7 @@
-import { pathRound } from "../scene/markup";
+import { RAMP, shadeKey } from "../marks/shade";
 import type { SceneNode } from "../scene/types";
-import { INK, LINE, MARK, RULE, SPACE, TEXT } from "../theme";
-import { BEST_KEY, RAMP } from "./grid-layout";
+import { INK, LINE, MARK, SPACE, TEXT } from "../theme";
+import { BEST_KEY } from "./grid-layout";
 import { fillOf, type GridAt, OUTLINE, roundedPath } from "./grid-marks";
 
 // A grid's legend: what its light and dark mean, under the rows. The least value of the range
@@ -30,41 +30,21 @@ export function legendNodes(at: GridAt, y: number): SceneNode[] {
 		baseline: "middle",
 	});
 	const after = (words: string, x: number) => x + env.measure(words, TEXT.tick) + SPACE.value;
-	const [least, most] = legend.words;
 	// Under the cells' left edge, or from the picture's own where the row names leave no room.
 	const start = legend.edge ? 0 : layout.across.from;
-	const from = after(least, start);
-	const width = RAMP.width / RAMP.steps;
 	// Even steps of value from the least to the most, each end exactly as its own cell is filled.
-	const steps = Array.from({ length: RAMP.steps }, (_v, i): SceneNode => {
-		const along = i / (RAMP.steps - 1);
-		return {
-			kind: "rect",
-			part: "legend",
-			x: from + i * width,
-			y: middle - RAMP.height / 2,
-			width,
-			height: RAMP.height,
-			...fillOf({ value: low * (1 - along) + high * along }, at),
-		};
-	});
-	const end = from + RAMP.width + SPACE.value;
-	// A hairline round the ramp: its palest steps are next to the surface's own colour, in a
-	// dark theme most of all, and unframed the scale would seem to start partway along.
-	const top = middle - RAMP.height / 2;
-	const frame: SceneNode = {
-		kind: "path",
-		part: "legend",
-		d: `M${pathRound(from)},${pathRound(top)}H${pathRound(from + RAMP.width)}V${pathRound(top + RAMP.height)}H${pathRound(from)}Z`,
-		stroke: RULE,
-		strokeWidth: MARK.hair,
-	};
-	const named = after(most, end);
+	const key = shadeKey(
+		{
+			words: legend.words,
+			fill: (along) => fillOf({ value: low * (1 - along) + high * along }, at),
+		},
+		{ x: start, middle, measure: env.measure },
+	);
+	// The name a gap after the most, as each word of the legend is after the one before.
+	const [least, most] = legend.words;
+	const named = after(most, after(least, start) + RAMP.width + SPACE.value);
 	return [
-		text(least, start),
-		...steps,
-		frame,
-		text(most, end),
+		...key,
 		...(legend.named ? [text(measure.label, named)] : []),
 		// The key stands only where its cell is drawn: the best may be in a row there was no room for.
 		...(legend.best === undefined || layout.best === undefined

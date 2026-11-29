@@ -401,6 +401,12 @@ export type Words = {
 		panel: (count: number, r?: string) => string;
 		/** The name of the points in no group, among groups: over their panel, and of their fit. */
 		ungrouped: string;
+		/**
+		 * In the summary, in place of how the measures move together, where a group's own points run
+		 * against all of them taken together: the x measure's name, then the y measure's. English
+		 * when left out.
+		 */
+		linkByGroup?: (x: string, y: string) => string;
 	};
 	/** Ranked bars' words, for bars read against a goal each. English when left out. */
 	bars?: {
@@ -416,6 +422,10 @@ export type Words = {
 		ofGoal: (percent: string, what: string) => string;
 	};
 };
+
+/** In a scatter's summary, where a group's link runs against all its points': English, and what a host's words without it fall back to. */
+export const linkByGroup = (x: string, y: string) =>
+	`The link between ${x} and ${y} differs by group`;
 
 /** A count as an English line writes it, its thousands parted: "2,140". */
 const grouped = (count: number) => count.toLocaleString("en-US");
@@ -567,6 +577,7 @@ export const ENGLISH: AllWords = {
 		panel: (count, r) =>
 			`${grouped(count)} ${count === 1 ? "point" : "points"}${r === undefined ? "" : `, r = ${r}`}`,
 		ungrouped: "No group",
+		linkByGroup,
 	},
 	bars: {
 		band: (what) => `The band behind each bar: ${what}`,

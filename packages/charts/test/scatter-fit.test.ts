@@ -308,4 +308,56 @@ describe("a scatter's link sentence", () => {
 			"No clear link between Seats and Revenue in these 12 points.",
 		);
 	});
+
+	// Two groups that each fall, one placed up and to the right of the other: all twenty points
+	// together rise, against both groups' own.
+	const against = [
+		...onLine(10, { slope: -1, group: "North", name: "N" }),
+		...onLine(10, { slope: -1, from: 30, group: "South", name: "S" }).map((p) => ({
+			...p,
+			y: Number(p.y) + 100,
+		})),
+	];
+
+	it("says the link differs by group when a group's own runs against all points'", () => {
+		expect(scatterChart(against, plain, env).summary).toBe(
+			"Scatter of Revenue against Seats, 20 points, 2 groups. The link between Seats and Revenue differs by group.",
+		);
+	});
+
+	it("says the same of groups drawn in panels", () => {
+		expect(scatterChart(against, { ...plain, panels: true }, env).summary).toContain(
+			"The link between Seats and Revenue differs by group.",
+		);
+	});
+
+	it("writes that the link differs in the host's own words", () => {
+		const words = {
+			...GERMAN,
+			scatter: { ...GERMAN.scatter, linkByGroup: (x: string, y: string) => `${x}/${y} je Gruppe` },
+		};
+		expect(scatterChart(against, plain, { ...env, words }).summary).toContain(
+			"Seats/Revenue je Gruppe.",
+		);
+	});
+
+	it.each([
+		[
+			"every group rising with all points",
+			[
+				...onLine(10, { slope: 2, group: "North", name: "N" }),
+				...onLine(10, { slope: 3, group: "South", name: "S" }),
+			],
+		],
+		[
+			"a group against it on too few points to carry a link",
+			[
+				...onLine(5, { slope: -1, group: "North", name: "N" }),
+				...onLine(20, { slope: 2, from: 10, group: "South", name: "S" }),
+			],
+		],
+		["one group only", onLine(12, { slope: 2, group: "North" })],
+	])("keeps the link of all points with %s", (_name, points) => {
+		expect(scatterChart(points, plain, env).summary).toContain("Revenue tends to rise with Seats.");
+	});
 });

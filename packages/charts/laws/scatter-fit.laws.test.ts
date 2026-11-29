@@ -21,7 +21,8 @@ import { type Drawn, sceneLaws } from "./scene-laws";
  * its least point's x to its most and no further; a fit is drawn only through at least its
  * least count of points (ten for a line, fifty for a smooth fit); a fit wears its points'
  * colour, or ink through every point; and the sentence that says the two measures move
- * together is written only when that many points carry a link that strong.
+ * together is written only when that many points carry a link that strong, and says the link
+ * differs by group exactly where a named group's own points carry one the other way.
  */
 
 /** The fewest points each kind of fit is drawn through: the laws' own. */
@@ -170,13 +171,45 @@ function wrongR(more: More): string[] {
 /** How far from none a link stands for so many points, by Fisher's z; none under eight points. */
 const zFor = (r: number | undefined, n: number) => (r === undefined || n < 8 ? 0 : zOf(r, n));
 
+/** Each named group's own points, where the points are in two named groups or more; else none. */
+function groupsOf(plain: readonly Plain[]): Plain[][] {
+	const names = [...new Set(plain.flatMap((p) => (p.group === undefined ? [] : [p.group])))];
+	return names.length < 2 ? [] : names.map((name) => plain.filter((p) => p.group === name));
+}
+
+/**
+ * Whether a group's own points carry a link against the one all the points carry (of sign
+ * `sign`): past the bar on their own, the other way. Undecided (none) where a group stands
+ * within a hair of the bar, where rounding decides.
+ */
+function againstOf(plain: readonly Plain[], sign: number): boolean | undefined {
+	const zs = groupsOf(plain).map((own) => {
+		const r = pearson(own);
+		return { z: zFor(r, own.length), against: Math.sign(r ?? 0) === -sign };
+	});
+	if (zs.some(({ z }) => Math.abs(z - BAR) < 1e-6)) return undefined;
+	return zs.some(({ z, against }) => against && z > BAR);
+}
+
+/**
+ * What the summary says wrong of a link it says: that it differs by group where no group's own
+ * runs against it, or the other way round; and of one it says whole, the wrong way.
+ */
+function linkSaidAstray(summary: string, plain: readonly Plain[], r: number): string[] {
+	const owed = againstOf(plain, Math.sign(r));
+	const differs = summary.includes("differs by group");
+	if (owed !== undefined && differs !== owed)
+		return [`said it differs by group: ${String(differs)}`];
+	return !differs && summary.includes("tends to rise") !== r > 0 ? ["the wrong way"] : [];
+}
+
 /** What the summary says wrong of the link: said or not past the bar for the count, or the wrong way. */
 function linkAstray(more: More): string[] {
 	const { summary } = drawMore(more);
 	const plain = plainOf(more.points);
 	const n = plain.length;
 	const r = pearson(plain);
-	const said = summary.includes("tends to");
+	const said = summary.includes("tends to") || summary.includes("differs by group");
 	const none = summary.includes("No clear link");
 	if (n < 2) return said || none ? ["a link said of fewer than two points"] : [];
 	if (said === none) return ["both or neither said"];
@@ -184,7 +217,7 @@ function linkAstray(more: More): string[] {
 	// Within a hair of the bar, rounding decides: the law holds either way there.
 	if (Math.abs(z - BAR) < 1e-6) return [];
 	if (said !== z > BAR) return [`said ${String(said)} at z ${String(z)}, ${String(n)} points`];
-	return said && summary.includes("tends to rise") !== (r ?? 0) > 0 ? ["the wrong way"] : [];
+	return said ? linkSaidAstray(summary, plain, r ?? 0) : [];
 }
 
 describe("a scatter with a fit", () => {

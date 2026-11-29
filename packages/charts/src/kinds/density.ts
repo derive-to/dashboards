@@ -1,6 +1,5 @@
 import { checkInput, HEADER, keysOf } from "../data/clean";
 import { percentText } from "../data/format";
-import { ChartInputError } from "../data/input-error";
 import type { Env, Header, Measure, Reference, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
 import { bare, headerNodes, whyBare } from "../layout/frame";
@@ -36,18 +35,6 @@ export type DensityOptions = Header & {
 /** The keys densityChart takes: any other is refused, with the one it most likely meant. */
 const KEYS = keysOf<DensityOptions>({ ...HEADER, measure: true, references: true, slot: true });
 
-/**
- * Refuses cut-offs given for two axes, as a scatter takes them: the checks every kind shares let
- * that form by, and a density chart has one axis, so its cut-offs are a list.
- */
-function refuseAxes(references: unknown) {
-	if (references === undefined || Array.isArray(references)) return;
-	throw new ChartInputError(
-		"references",
-		"Expected a list of cut-offs, each { value, label }: a density chart has one axis.",
-	);
-}
-
 /** A density chart of a swarm's points: how each group's values are spread along one measure. */
 export function densityChart(
 	points: readonly SwarmPoint<ValueIn>[],
@@ -59,7 +46,6 @@ export function densityChart(
 		needs: ["measure"],
 		slot: true,
 	});
-	refuseAxes(options.references);
 	const words = wordsOf(env);
 	const read = readOf(checked, words.swarm.ungrouped);
 	const paints = groupPaints(read, options.slot ?? 0);

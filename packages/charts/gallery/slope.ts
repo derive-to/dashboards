@@ -1,4 +1,5 @@
 import { type DumbbellRow, measure, slopeChart, type Value } from "../src/index";
+import { intervalCards } from "./interval";
 import type { Section } from "./page";
 
 // Slope charts: the order then and the order now, a line a row between its two places. The
@@ -105,3 +106,10 @@ export const slopeCards: Section["cards"] = [
 			),
 	},
 ];
+
+/** Slope charts and interval charts: rows of two values each, read as a change and as a range. */
+export const slopes: Section = {
+	title: "Slopes and intervals",
+	lead: "Rows of two values. A slope chart joins each thing's place then to its place now, so who rose and who fell is read from the lines' tilt. An interval chart draws each thing's low to high against one line, and says which clear it and which are not settled.",
+	cards: [...slopeCards, ...intervalCards],
+};

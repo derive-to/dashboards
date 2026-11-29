@@ -59,12 +59,15 @@ const cells = [
 	{ key: "b", label: "B", value: "2.5", color: "#123456", other: false },
 ];
 
+/** One level, as the kinds of one axis take their `references`. */
+const LEVEL = [{ value: 2, label: "Goal" }];
+
 /** Each public entry, its three arguments given as plain data. */
 const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]> = {
-	line: [lineChart, table, { focus: ["a"] }],
-	area: [areaChart, table, {}],
-	column: [columnChart, table, {}],
-	multiples: [multiplesChart, table, {}],
+	line: [lineChart, table, { focus: ["a"], references: LEVEL }],
+	area: [areaChart, table, { references: LEVEL }],
+	column: [columnChart, table, { references: LEVEL }],
+	multiples: [multiplesChart, table, { references: LEVEL }],
 	stat: [statChart, table, { title: "T", measure: visits, value: 1 }],
 	course: [courseChart, table, { shape: "line", slot: 1 }],
 	bar: [barChart, rows, { measure: visits }],
@@ -72,8 +75,8 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 	slope: [slopeChart, rows, { measure: visits, fromLabel: "Then", toLabel: "Now", focus: ["a"] }],
 	funnel: [funnelChart, rows, { measure: visits }],
 	waterfall: [waterfallChart, rows, { measure: visits }],
-	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
-	scatter: [scatterChart, rows, { x: visits, y: visits }],
+	histogram: [histogramChart, [1, 2, 3], { measure: visits, references: LEVEL }],
+	scatter: [scatterChart, rows, { x: visits, y: visits, references: { x: LEVEL } }],
 	treemap: [treemapChart, cells, { measure: visits, slot: 1 }],
 	stack: [
 		stackChart,
@@ -262,6 +265,37 @@ describe("law: every public chart function draws or refuses with the path", () =
 				),
 			),
 		).toBe("values");
+	});
+
+	it("refuses references in the form another kind takes them, at references", () => {
+		const field = (call: () => unknown) => {
+			try {
+				call();
+			} catch (error) {
+				return error instanceof ChartInputError ? error.field : String(error);
+			}
+			return "drew";
+		};
+		const axes = { references: { x: LEVEL, y: LEVEL } };
+		const listed = (name: string) => {
+			const [draw, data, options] = ENTRIES[name] ?? [];
+			return draw === undefined
+				? `no entry ${name}`
+				: field(() =>
+						draw(
+							loosely(data),
+							loosely({ ...(typeof options === "object" ? options : {}), ...axes }),
+							loosely(env),
+						),
+					);
+		};
+		for (const name of ["line", "area", "column", "multiples", "histogram", "density"])
+			expect([name, listed(name)]).toEqual([name, "references"]);
+		expect(
+			field(() =>
+				scatterChart(loosely(rows), loosely({ x: visits, y: visits, references: LEVEL }), env),
+			),
+		).toBe("references");
 	});
 
 	it("refuses an option key the entry does not take, by name, with the key it likely meant", () => {

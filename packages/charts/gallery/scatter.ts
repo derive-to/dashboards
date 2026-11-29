@@ -9,6 +9,7 @@ import {
 } from "../src/index";
 import type { Section } from "./page";
 import { quantile, stream } from "./sample";
+import { scatterMoreCards } from "./scatter-more";
 
 // Scatters and dumbbells: things placed by two measures, so a reader sees how the measures move
 // together and which things stand apart; and each thing's value then and now, so a reader sees
@@ -169,5 +170,6 @@ export const scatter: Section = {
 					env,
 				),
 		},
+		...scatterMoreCards,
 	],
 };

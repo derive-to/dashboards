@@ -1,4 +1,5 @@
 import { lineChart, measure, type TimeTable, timeBuckets } from "../src/index";
+import { lineFillCards } from "./line-fill";
 import type { Section } from "./page";
 import { rateOf, seriesOf, walk } from "./sample";
 
@@ -179,5 +180,6 @@ export const lines: Section = {
 					env,
 				),
 		},
+		...lineFillCards,
 	],
 };

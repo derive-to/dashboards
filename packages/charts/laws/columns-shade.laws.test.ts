@@ -9,7 +9,7 @@ import {
 	type Scene,
 	type TimeTable,
 } from "../src/index";
-import { RAMP as HEAT_RAMP } from "../src/kinds/grid-layout";
+import { RAMP as HEAT_RAMP } from "../src/marks/shade";
 import { ROOMY, settled, settledTable } from "./arbitraries";
 import { readsOf } from "./drawn";
 import { columnsOffData } from "./drawn-columns";

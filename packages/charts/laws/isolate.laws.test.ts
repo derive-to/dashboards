@@ -181,6 +181,54 @@ describe("a stop of a chart that isolates", () => {
 	});
 });
 
+/** Where a text lies, as given: inside the plot, or outside it on one side, written toward that side. */
+const PLACES = {
+	inside: { x: 100, y: 60, anchor: "middle", baseline: "middle" },
+	left: { x: 14, y: 60, anchor: "end", baseline: "middle" },
+	right: { x: 186, y: 60, anchor: "start", baseline: "middle" },
+	above: { x: 100, y: 8, anchor: "middle", baseline: "alphabetic" },
+	below: { x: 100, y: 112, anchor: "middle", baseline: "hanging" },
+} as const;
+const sides = fc.constantFrom<keyof typeof PLACES>("inside", "left", "right", "above", "below");
+
+describe("a name of a chart that isolates", () => {
+	it("is drawn again over the veil where it lies inside the veil's box, and left out where it lies wholly outside, at full strength already", () => {
+		fc.assert(
+			fc.property(
+				fc.array(fc.record({ key: keys, place: sides, text: fc.string({ maxLength: 3 }) }), {
+					maxLength: 6,
+				}),
+				keys,
+				(given, key) => {
+					const stop: HoverStop = { key, x: 100, y: 60, title: key, items: [] };
+					const texts = given.map(
+						(one): SceneNode => ({
+							kind: "text",
+							key: one.key,
+							text: one.text,
+							size: 2,
+							fill: "--dd-ink",
+							...PLACES[one.place],
+						}),
+					);
+					const scene: Scene = {
+						width: 200,
+						height: 120,
+						plot: PLOT,
+						summary: "",
+						nodes: texts,
+						hover: { snap: "nearest", stops: [stop], isolate: true },
+					};
+					const owed = texts.filter(
+						(_t, i) => given[i]?.key === key && given[i]?.place === "inside",
+					);
+					expect(litNodes(scene, stop).slice(1)).toEqual(owed);
+				},
+			),
+		);
+	});
+});
+
 describe("a stop of a chart that does not isolate", () => {
 	it("lights and fades as if the scene had no marks to draw again: no veil under a pointer, and none held without a band", () => {
 		fc.assert(

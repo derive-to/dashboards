@@ -3,6 +3,7 @@ import type { Env, Header } from "../data/types";
 import { wordsOf } from "../data/words";
 import { contentBox } from "../layout/frame";
 import { shapesFor } from "../marks/budget";
+import { RAMP } from "../marks/shade";
 import { type DateWriter, dateWriter, type Parts, tickText } from "../scale/calendar";
 import type { Box, Hover } from "../scene/types";
 import { widest } from "../text/measure";
@@ -16,7 +17,7 @@ import {
 	spanOf,
 	type WeekStart,
 } from "./calendar-data";
-import { BEST_KEY, endsWritten, RAMP } from "./grid-layout";
+import { BEST_KEY, endsWritten } from "./grid-layout";
 
 // Where a calendar's squares go. There are two arrangements, and the span of days picks one,
 // never the box, so a tile keeps its arrangement as it is resized. Up to about three months, a

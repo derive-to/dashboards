@@ -1,5 +1,5 @@
 import { least, most } from "../data/range";
-import type { Placed, PointSet } from "./scatter-data";
+import { type Placed, type PointSet, setsOf } from "./scatter-data";
 
 // A scatter's fits, worked out from the points alone before anything is placed: how strongly two
 // measures move together (r), whether that many points carry a link at all, and the line or the
@@ -80,6 +80,21 @@ const CLEAR = 1.96;
  */
 export const carried = (r: number | undefined, count: number): r is number =>
 	r !== undefined && count >= FEWEST && Math.abs(Math.atanh(r)) * Math.sqrt(count - 3) > CLEAR;
+
+/**
+ * Whether some group's own points carry a link that runs against the one all the points carry
+ * together (`pooled`, a link `carried` says): groups placed apart can each fall while the whole
+ * cloud rises. Said of two named groups or more, each tested on its own points alone.
+ */
+export function groupAgainst(points: readonly Placed[], pooled: number): boolean {
+	const named = setsOf(points).filter((set) => set.group !== undefined);
+	if (named.length < 2) return false;
+	return named.some((set) => {
+		const own = set.at.flatMap((i) => points[i] ?? []);
+		const r = correlation(own);
+		return carried(r, own.length) && Math.sign(r) !== Math.sign(pooled);
+	});
+}
 
 /**
  * The value at `x` of the least-squares line through some weighted points: through the point of

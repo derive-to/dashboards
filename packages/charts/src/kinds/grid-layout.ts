@@ -2,6 +2,7 @@ import { keyOf, type Named, pairKey } from "../data/rows";
 import type { Env, Measure } from "../data/types";
 import { wordsOf } from "../data/words";
 import { shapesFor } from "../marks/budget";
+import { RAMP } from "../marks/shade";
 import type { Box } from "../scene/types";
 import { widest } from "../text/measure";
 import { LINE, MARK, SPACE, TEXT } from "../theme";
@@ -43,8 +44,6 @@ const partingOf = (rowHeight: number, step: number) => ({
 
 /** The outlined square that keys the best cell in the legend, and the room before it. */
 export const BEST_KEY = { size: 9, lead: 14 };
-/** The legend's ramp: how wide and how tall it is, and how many steps of shade it is made of. */
-export const RAMP = { width: 96, height: 6, steps: 5 };
 /** The room the legend takes under the rows: the gap over it, and its line. */
 const LEGEND = SPACE.under + LINE.tick;
 

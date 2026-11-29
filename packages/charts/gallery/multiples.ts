@@ -6,6 +6,7 @@ import {
 	type TimeTable,
 	timeBuckets,
 } from "../src/index";
+import { multcolsCards } from "./multcols";
 import type { Section } from "./page";
 import { quantile, seriesOf, skewed } from "./sample";
 
@@ -193,5 +194,6 @@ export const multiples: Section = {
 					env,
 				),
 		},
+		...multcolsCards,
 	],
 };

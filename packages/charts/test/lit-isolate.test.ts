@@ -12,6 +12,7 @@ import {
 	type Scene,
 	type SceneNode,
 	SURFACE,
+	type TextNode,
 } from "../src/index";
 import { first } from "./helpers";
 
@@ -50,7 +51,7 @@ const ribbon = (key: string, outline: Outline, fill: Fill): SceneNode => ({
 	opacity: 0.6,
 });
 
-const name = (key: string, text: string, y: number): SceneNode => ({
+const name = (key: string, text: string, y: number): TextNode => ({
 	kind: "text",
 	part: "name",
 	key,
@@ -172,8 +173,8 @@ describe("a lit stop of a chart that isolates", () => {
 	});
 
 	it("draws again, over the veil, the marks keyed by the stop and by the keys it names, in the scene's order", () => {
+		// The names lie outside the plot, where the veil does not reach: they are not drawn again.
 		expect(litNodes(ALONE, stopOf("b>c")).slice(1)).toEqual([
-			...keyed(NAMES, "b"),
 			...keyed(PIECES, "b", "c"),
 			ribbonsOf("b>c"),
 		]);
@@ -182,6 +183,22 @@ describe("a lit stop of a chart that isolates", () => {
 			...keyed(PIECES, "c"),
 			ribbonsOf("a>c", "b>c"),
 		]);
+	});
+
+	it("leaves out a name wholly outside the veil, which is at full strength there already, and draws one inside it again", () => {
+		const inside: TextNode = { ...name("b", "Team", 60), x: 100, anchor: "middle" };
+		const left = name("b", "Team", 95);
+		const right: TextNode = { ...left, x: 184, anchor: "start" };
+		const above: TextNode = { ...inside, y: 4, baseline: "alphabetic" };
+		const below: TextNode = { ...inside, y: 112, baseline: "hanging" };
+		// Across the veil's edge: part of it is under the veil, so it is drawn again whole.
+		const across: TextNode = { ...left, x: 30 };
+		const named = { ...ALONE, nodes: [left, right, above, below, across, inside, ...PIECES] };
+		expect(litNodes(named, stopOf("b")).slice(1)).toEqual([across, inside, ...keyed(PIECES, "b")]);
+		// Inside a group drawn again, too: the group keeps the rest.
+		const group: SceneNode = { kind: "group", key: "b", children: [left, inside] };
+		const grouped = { ...ALONE, nodes: [group] };
+		expect(litNodes(grouped, stopOf("b")).slice(1)).toEqual([{ ...group, children: [inside] }]);
 	});
 
 	it("draws the marks keyed by the stop alone, where it names no others", () => {

@@ -1,11 +1,10 @@
 import type { Env, Measure } from "../data/types";
-import { strengthOf } from "../marks/shade";
-import { pathRound } from "../scene/markup";
+import { RAMP, shadeKey, strengthOf } from "../marks/shade";
 import type { Box, Paint, SceneNode } from "../scene/types";
 import { INK, LINE, MARK, MUTED, RULE, SPACE, TEXT } from "../theme";
 import type { Day } from "./calendar-data";
 import type { CalendarLayout, KeyFit, Square, Word } from "./calendar-layout";
-import { BEST_KEY, RAMP } from "./grid-layout";
+import { BEST_KEY } from "./grid-layout";
 import { OUTLINE, roundedPath } from "./grid-marks";
 
 // A calendar's marks. Every day has an edge, so three days that could be mistaken are told
@@ -157,39 +156,13 @@ function rampOn(
 ): Line {
 	const { pen } = at;
 	const [low, high] = ramp.ends;
-	const from = line.x + pen.wide(ramp.words[0]) + SPACE.value;
-	const top = pen.middle - RAMP.height / 2;
-	const width = RAMP.width / RAMP.steps;
-	const steps = Array.from({ length: RAMP.steps }, (_v, i): SceneNode => {
-		const along = i / (RAMP.steps - 1);
-		return {
-			kind: "rect",
-			part: "legend",
-			x: from + i * width,
-			y: top,
-			width,
-			height: RAMP.height,
-			...fillOf(low * (1 - along) + high * along, at),
-		};
-	});
-	const frame: SceneNode = {
-		kind: "path",
-		part: "legend",
-		d: `M${pathRound(from)},${pathRound(top)}H${pathRound(from + RAMP.width)}V${pathRound(top + RAMP.height)}H${pathRound(from)}Z`,
-		stroke: RULE,
-		strokeWidth: MARK.hair,
-	};
-	const end = from + RAMP.width + SPACE.value;
-	return {
-		nodes: [
-			...line.nodes,
-			keyText(ramp.words[0], line.x, pen),
-			...steps,
-			frame,
-			keyText(ramp.words[1], end, pen),
-		],
-		x: end + pen.wide(ramp.words[1]),
-	};
+	const key = shadeKey(
+		{ words: ramp.words, fill: (along) => fillOf(low * (1 - along) + high * along, at) },
+		{ x: line.x, middle: pen.middle, measure: at.env.measure },
+	);
+	// Where the next word starts: past the most, as the key writes it.
+	const end = line.x + pen.wide(ramp.words[0]) + SPACE.value + RAMP.width + SPACE.value;
+	return { nodes: [...line.nodes, ...key], x: end + pen.wide(ramp.words[1]) };
 }
 
 /** A word after what is written, a small gap on. */

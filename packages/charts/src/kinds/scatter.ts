@@ -115,7 +115,7 @@ function drawn(all: readonly Placed[], given: number, options: ScatterOptions, e
 	const corners = cornerCounts(all, options.corners, options.references);
 	const summary = describeScatter(
 		{ points: all, given, groups: layout.groups.length, corners },
-		{ x: options.x, y: options.y, size, shown: roomy ? all.length : 0 },
+		{ x: options.x, y: options.y, size, shown: roomy ? all.length : 0, env },
 	);
 	if (!roomy) return bare(env, options, summary);
 	const own = seriesPaint(options.slot ?? 0);
@@ -169,7 +169,7 @@ function panelled(all: readonly Placed[], given: number, options: ScatterOptions
 			corners: cornerCounts(all, options.corners, options.references),
 			panels: { all: layout.sets.length, shown: panels.length },
 		},
-		{ x: options.x, y: options.y, size, shown: panels.length },
+		{ x: options.x, y: options.y, size, shown: panels.length, env },
 	);
 	if (panels.length === 0) return asking(bare(env, options, summary), layout.natural);
 	const at: PanelsAt = {
@@ -222,6 +222,7 @@ export function scatterChart(
 		known: KEYS,
 		needs: ["x", "y"],
 		choices: { fit: FITS },
+		axes: true,
 	});
 	const all = cleaned(points);
 	// Points in no groups have nothing to part into panels: they are one plot.

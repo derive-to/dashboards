@@ -1,5 +1,6 @@
 import { measure, partsChart } from "../src/index";
 import type { Section } from "./page";
+import { underCards } from "./under";
 
 // Parts of a whole: how a total splits, drawn as one bar of segments with the labels on the
 // parts. The data is a made-up subscription business.
@@ -110,5 +111,6 @@ export const parts: Section = {
 					env,
 				),
 		},
+		...underCards,
 	],
 };

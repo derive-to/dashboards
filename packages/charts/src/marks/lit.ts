@@ -1,6 +1,6 @@
 import { pairKey } from "../data/rows";
 import { pathRound } from "../scene/markup";
-import type { Box, HoverItem, HoverStop, Scene, SceneNode } from "../scene/types";
+import type { Box, HoverItem, HoverStop, Scene, SceneNode, TextNode } from "../scene/types";
 import { INK, MARK, MUTED, SURFACE } from "../theme";
 import { dot, dotReach, ringAround } from "./dot";
 
@@ -135,19 +135,65 @@ function keyed(nodes: readonly SceneNode[], keys: ReadonlySet<string>): SceneNod
 	});
 }
 
+/** Where a text's run starts and ends across, from its anchor, for the most it may run (`wide`). */
+function acrossOf(text: TextNode, wide: number): Stretch {
+	if (text.anchor === "end") return { from: text.x - wide, to: text.x };
+	if (text.anchor === "middle") return { from: text.x - wide / 2, to: text.x + wide / 2 };
+	return { from: text.x, to: text.x + wide };
+}
+
+/**
+ * Where a text's letters may reach down, from its baseline: a hanging text's hang below it, a
+ * middle one's stand half each side, and an alphabetic one's stand above it with their tails
+ * below. Each is the most a letter of that size takes, never less.
+ */
+function downOf(text: TextNode): Stretch {
+	if (text.baseline === "hanging") return { from: text.y, to: text.y + text.size };
+	if (text.baseline === "middle")
+		return { from: text.y - text.size / 2, to: text.y + text.size / 2 };
+	return { from: text.y - text.size, to: text.y + text.size / 2 };
+}
+
+/**
+ * Whether a text surely lies wholly outside a box. No letter is wider than its size, so a text
+ * runs at most its size a letter; with no measure of it here, that most is what is taken.
+ */
+function whollyOutside(text: TextNode, box: Box): boolean {
+	const across = acrossOf(text, text.text.length * text.size);
+	const down = downOf(text);
+	const beside = across.to <= box.x || across.from >= box.x + box.width;
+	return beside || down.to <= box.y || down.from >= box.y + box.height;
+}
+
+/**
+ * Some nodes without the texts that lie wholly outside a box, in groups too; a group left with
+ * nothing is left out. A text drawn again where no veil lies under it is drawn twice at full
+ * strength, and reads heavier than it is (a slope chart's names, beside its plot).
+ */
+function withinVeil(nodes: readonly SceneNode[], box: Box): SceneNode[] {
+	return nodes.flatMap((node): SceneNode[] => {
+		if (node.kind === "text") return whollyOutside(node, box) ? [] : [node];
+		if (node.kind !== "group") return [node];
+		const children = withinVeil(node.children, box);
+		return children.length === 0 ? [] : [{ ...node, children }];
+	});
+}
+
 /**
  * What a stop of a chart that isolates (`Hover.isolate`) draws, under a pointer and held alike:
  * a veil over its whole plot, and over the veil the scene's own marks keyed by the stop or by a
  * key it names (`HoverStop.alone`), drawn again as they are. Marks cross in such a chart (a
  * chord's ribbons, a slope chart's lines), so no box left clear holds one mark and not its
  * neighbours: the veil has no hole. It is the plot and no more, so the names and ticks outside
- * it keep their strength. A stop no mark is keyed by, and a scene handed over without its marks,
+ * it keep their strength, and a text of the stop's that lies wholly outside it is not drawn
+ * again (`withinVeil`). A stop no mark is keyed by, and a scene handed over without its marks,
  * get the veil alone.
  */
 function aloneNodes(scene: Lit, stop: HoverStop): SceneNode[] {
 	const plot = stop.plot ?? scene.plot;
 	const veil: SceneNode = { kind: "rect", part: "guide", ...plot, fill: SURFACE, opacity: VEIL };
-	return [veil, ...keyed(scene.nodes ?? [], new Set([stop.key, ...(stop.alone ?? [])]))];
+	const own = keyed(scene.nodes ?? [], new Set([stop.key, ...(stop.alone ?? [])]));
+	return [veil, ...withinVeil(own, plot)];
 }
 
 /**
