@@ -508,18 +508,21 @@ describe("what a calendar says", () => {
 });
 
 describe("what a pointer and a keyboard find on a calendar", () => {
-	it.each([[60], [200]])(
-		"is a stop for each of %i days in date order, a week apart seven stops on, in either arrangement",
-		(count) => {
-			const given = days(count);
-			const scene = draw(given, {}, WIDE);
-			expect(stopsOf(scene).map((stop) => stop.key)).toEqual(
-				given.x.buckets.map((bucket) => bucket.label),
-			);
-			expect(scene.hover?.stride).toBe(7);
-			expect(scene.hover?.snap).toBe("nearest");
-		},
-	);
+	it.each([
+		[60, "a week down, a day across", { stride: 7 }],
+		[200, "a day down, a week across", { stride: 1, across: 7 }],
+	])("is a stop for each of %i days in date order, the keys moving %s", (count, _moves, owed) => {
+		const given = days(count);
+		const scene = draw(given, {}, WIDE);
+		expect(stopsOf(scene).map((stop) => stop.key)).toEqual(
+			given.x.buckets.map((bucket) => bucket.label),
+		);
+		expect({ stride: scene.hover?.stride, across: scene.hover?.across }).toEqual({
+			across: undefined,
+			...owed,
+		});
+		expect(scene.hover?.snap).toBe("nearest");
+	});
 
 	it("says each day's whole name and its value, in the chart's colour", () => {
 		const stop = first(stopsOf(draw(days(10), { slot: 2 })));

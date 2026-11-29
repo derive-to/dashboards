@@ -32,9 +32,6 @@ export type CalendarOptions = Header & {
 /** The keys calendarChart takes: any other is refused, with the one it most likely meant. */
 const KEYS = keysOf<CalendarOptions>({ ...HEADER, weekStart: true, slot: true });
 
-/** How many stops a week is: up and down move a pointer's keyboard this many days. */
-const WEEK = 7;
-
 /** A calendar heatmap of one measure by day. */
 export function calendarChart(
 	given: TimeTable<ValueIn>,
@@ -81,6 +78,6 @@ export function calendarChart(
 			...bestNodes(at),
 			...numberNodes(at),
 		],
-		hover: { snap: "nearest", stride: WEEK, stops: stopsOf(data, at) },
+		hover: { snap: "nearest", ...layout.moves, stops: stopsOf(data, at) },
 	};
 }

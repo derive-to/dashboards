@@ -1,4 +1,5 @@
 import {
+	type Box,
 	calendarChart,
 	dumbbellChart,
 	type Env,
@@ -27,17 +28,22 @@ const KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", 
 const SNAPS = ["x", "y", "nearest"] as const;
 /** No stride, rows of one, two and a week's seven, and one no whole number of stops (ignored). */
 const STRIDES = [undefined, 1, 2, 7, 2.5] as const;
+/** Left and right by none given, one, a week's seven, and no whole number of stops (ignored). */
+const SIDEWAYS = [undefined, 1, 7, 2.5] as const;
 const STEPS = SNAPS.flatMap((snap) =>
 	KEYS.flatMap((key) =>
 		STRIDES.flatMap((stride) =>
-			range(0, 9, 1).flatMap((count) =>
-				[undefined, ...range(0, count - 1, 1)].map((index) => ({
-					snap,
-					key,
-					count,
-					index,
-					stride,
-				})),
+			SIDEWAYS.flatMap((sideways) =>
+				range(0, 9, 1).flatMap((count) =>
+					[undefined, ...range(0, count - 1, 1)].map((index) => ({
+						snap,
+						key,
+						count,
+						index,
+						stride,
+						sideways,
+					})),
+				),
 			),
 		),
 	),
@@ -51,7 +57,12 @@ const landsIn = (next: number | undefined, count: number) =>
 
 /** The item a step chooses, from the first item when none is chosen yet. */
 const itemStep = (s: Step) =>
-	stepItem(s.key, s.snap, { index: s.index ?? 0, count: s.count, stride: s.stride });
+	stepItem(s.key, s.snap, {
+		index: s.index ?? 0,
+		count: s.count,
+		stride: s.stride,
+		sideways: s.sideways,
+	});
 
 /** A key's step off the stops. */
 const offStops = (s: Step) => !landsIn(stepStop(s.key, s.snap, s), s.count);
@@ -61,8 +72,10 @@ const offItems = (s: Step) => !landsIn(itemStep(s), s.count);
 const both = (s: Step) =>
 	s.count > 0 && stepStop(s.key, s.snap, s) !== undefined && itemStep(s) !== undefined;
 
-/** A step with no stride, or one of no whole number of stops, which no chart steps by. */
-const unstrided = (s: Step) => s.stride === undefined || !Number.isInteger(s.stride);
+/** A count of stops no chart steps by: none, or no whole number. */
+const noStride = (n: number | undefined) => n === undefined || !Number.isInteger(n);
+/** A step with no stride and no sideways step, or only ones of no whole number of stops. */
+const unstrided = (s: Step) => noStride(s.stride) && noStride(s.sideways);
 /** A key whose step differs from the one it takes where no stride is given at all. */
 const movedByStride = (s: Step) =>
 	stepStop(s.key, s.snap, s) !== stepStop(s.key, s.snap, { index: s.index, count: s.count });
@@ -82,7 +95,7 @@ describe("the keys", () => {
 		expect(STEPS.filter((s) => both(s))).toEqual([]);
 	});
 
-	it("step as they always did where a stride is none, or no whole number of stops", () => {
+	it("step as they always did where a stride and a sideways step are none, or no whole number of stops", () => {
 		expect(STEPS.filter((s) => unstrided(s)).length).toBeGreaterThan(1000);
 		expect(STEPS.filter((s) => movedUnstrided(s))).toEqual([]);
 	});
@@ -115,6 +128,21 @@ describe("the keys over stops in rows (a calendar's weeks)", () => {
 		});
 	});
 
+	it("move left and right by a sideways step where one is given, up and down by the stride", () => {
+		const weeks = (index: number) =>
+			Object.fromEntries(
+				["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].map((key) => [
+					key,
+					stepStop(key, "nearest", { index, count: 21, stride: 1, sideways: 7 }),
+				]),
+			);
+		expect(weeks(10)).toEqual({ ArrowLeft: 3, ArrowRight: 17, ArrowUp: 9, ArrowDown: 11 });
+		expect(weeks(3)).toEqual({ ArrowLeft: 3, ArrowRight: 10, ArrowUp: 2, ArrowDown: 4 });
+		expect(weeks(16)).toEqual({ ArrowLeft: 9, ArrowRight: 16, ArrowUp: 15, ArrowDown: 17 });
+		expect(weeks(0)).toEqual({ ArrowLeft: 0, ArrowRight: 7, ArrowUp: 0, ArrowDown: 1 });
+		expect(weeks(20)).toEqual({ ArrowLeft: 13, ArrowRight: 20, ArrowUp: 19, ArrowDown: 20 });
+	});
+
 	it("are read off the scene's hover", () => {
 		const stops = Array.from({ length: 21 }, (_v, i) => ({
 			key: String(i),
@@ -125,6 +153,82 @@ describe("the keys over stops in rows (a calendar's weeks)", () => {
 		}));
 		expect(stepHover("ArrowDown", { snap: "nearest", stride: 7, stops }, 3)).toBe(10);
 		expect(stepHover("ArrowDown", { snap: "nearest", stops }, 3)).toBeUndefined();
+		const weeks = { snap: "nearest", stride: 1, across: 7, stops } as const;
+		expect(stepHover("ArrowRight", weeks, 3)).toBe(10);
+		expect(stepHover("ArrowDown", weeks, 3)).toBe(4);
+	});
+});
+
+/** A calendar of signups over `count` days from a Monday, drawn at `env`. */
+const calendarOf = (count: number, env: Env) =>
+	calendarChart(
+		{
+			x: timeBuckets("2026-01-05", { grain: "day", count }),
+			series: [
+				{
+					key: "signups",
+					label: "Signups",
+					values: Array.from({ length: count }, (_v, day) => (day * 7) % 11),
+					measure: measure("Signups", { whole: true }),
+				},
+			],
+		},
+		{},
+		env,
+	);
+
+/** Which way each arrow key points, as a step of a square's left and top in pitches. */
+const POINTS = {
+	ArrowLeft: [-1, 0],
+	ArrowRight: [1, 0],
+	ArrowUp: [0, -1],
+	ArrowDown: [0, 1],
+} as const;
+
+/** Whether `b` is the next square from `a` the way `by` points: the next pitch along, on the same line. */
+function pointsTo(a: Box, b: Box, by: readonly [number, number]): boolean {
+	const along = (from: number, to: number, side: number, way: number) =>
+		way === 0
+			? Math.abs(to - from) < 0.5
+			: (to - from) * way > 0 && (to - from) * way <= side * 1.5;
+	return along(a.x, b.x, a.width, by[0]) && along(a.y, b.y, a.height, by[1]);
+}
+
+/**
+ * Each day of a drawn calendar whose arrow key, pressed where a square is drawn right beside,
+ * over or under it that way, lands anywhere but that square's day; and how many such presses.
+ */
+function pressesOff(scene: Scene): { off: string[]; pressed: number } {
+	const hover = scene.hover;
+	const stops = hover?.stops ?? [];
+	const off: string[] = [];
+	let pressed = 0;
+	stops.forEach((stop, i) => {
+		for (const [key, by] of Object.entries(POINTS)) {
+			const there = stops.findIndex(
+				(other) =>
+					stop.band !== undefined &&
+					other.band !== undefined &&
+					pointsTo(stop.band, other.band, by),
+			);
+			if (there < 0 || hover === undefined) continue;
+			pressed += 1;
+			const landed = stepHover(key, hover, i);
+			if (landed !== there)
+				off.push(`${key} from ${stop.key}: ${String(landed)}, not ${String(there)}`);
+		}
+	});
+	return { off, pressed };
+}
+
+describe("the arrow keys on a calendar", () => {
+	it.each([
+		["blocks of seven days across", 60],
+		["columns of a week", 200],
+	])("land on the day drawn the way they point, in %s", (_arrangement, count) => {
+		const { off, pressed } = pressesOff(calendarOf(count, tileEnv({ width: 900, height: 400 })));
+		expect(pressed).toBeGreaterThan(count);
+		expect(off).toEqual([]);
 	});
 });
 

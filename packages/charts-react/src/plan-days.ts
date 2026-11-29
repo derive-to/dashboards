@@ -1,0 +1,62 @@
+import { calendarChart, lineChart, PALETTE } from "@derive-to/dashboards-charts";
+import { chartColors, type Drawn, type TileRendererProps } from "@derive-to/dashboards-react";
+import { type From, timeTableOf } from "./from-answer";
+import { byCategory } from "./plan-bars";
+import { byKey, leftOut, nothingOverTime, oneOf, type Plan } from "./plan-parts";
+import { type OverTime, overTime } from "./plan-time";
+
+// A calendar of one value by day: a square for each day, stronger for more. It takes the line
+// tile's query with a day's grain, one value and no split, read as the line tile reads it
+// (`timeTableOf`), so a day's value is written, keyed and opened as a point of a line is. The
+// week starts on the day the answer's calendar says (`receipt.calendar.weekStart`). A day opens
+// its bucket's row; a day the answer has no row for opens nothing. Empty days of a count are
+// zero only where the query asks the engine to fill them (`fill: "zero"`); otherwise they are
+// days with no value, which the calendar draws as such. Any other answer is drawn as the line
+// tile draws it, and named so: over time as lines, with no time axis as bars.
+
+/** Whether an answer is the one a calendar draws: a day's grain, one value, no split. */
+const asDays = (props: TileRendererProps, drawn: Drawn) =>
+	props.answer.time?.grain === "day" && !drawn.split && drawn.series.length === 1;
+
+/** The palette place of the calendar's one hue: its series' own, folded into the palette. */
+function slotOf(drawn: Drawn) {
+	const [slot] = chartColors(drawn.series, PALETTE);
+	return slot === undefined ? {} : { slot };
+}
+
+/** The calendar of the answer's one value by day. None for an answer of any other shape. */
+function daysOf(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
+	if (!asDays(props, drawn)) return undefined;
+	const { calendar } = props.answer.receipt;
+	const timed = timeTableOf(drawn, { ...from, zone: calendar.timezone, series: drawn.series });
+	if (timed === undefined) return undefined;
+	const options = { weekStart: calendar.weekStart, ...slotOf(drawn) };
+	return {
+		drawn,
+		drew: "calendar",
+		draw: (env) => calendarChart(timed.data, options, env),
+		// A day is a point of the one series, keyed by its bucket's label, as a line's point is.
+		pointOf: byKey(timed.pointOf),
+		...oneOf(drawn.series),
+		notDrawn: leftOut([], { drawn, props, more: timed.unplaced }),
+		points: timed.data.x.buckets.length,
+		empty: timed.data.series.every((s) => nothingOverTime(s)),
+	};
+}
+
+/** Lines over time, as the line tile draws an answer it reads no level or fill in. */
+const LINES: OverTime = {
+	picture: () => ({ drew: "line", draw: (table, env) => lineChart(table, {}, env) }),
+};
+
+/**
+ * A calendar tile's plan: a calendar of one value by day; any other answer over time, lines;
+ * with no time axis, bars.
+ */
+export function daysPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
+	return (
+		daysOf(props, drawn, from) ??
+		overTime(props, drawn, LINES, from) ??
+		byCategory(props, drawn, "calendar", from)
+	);
+}

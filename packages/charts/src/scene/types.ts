@@ -324,6 +324,8 @@ export type Hover = {
 	isolate?: true;
 	/** Up and down move this many stops (a calendar's week). */
 	stride?: number;
+	/** Left and right move this many stops (a calendar's week, where a column is a week); left out, one. */
+	across?: number;
 	columns?: readonly HoverColumn[];
 	/**
 	 * What the chart was given and draws no mark for, a row of its table each after the stops',

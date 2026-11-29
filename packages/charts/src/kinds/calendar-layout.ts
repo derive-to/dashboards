@@ -4,7 +4,7 @@ import { wordsOf } from "../data/words";
 import { contentBox } from "../layout/frame";
 import { shapesFor } from "../marks/budget";
 import { type DateWriter, dateWriter, type Parts, tickText } from "../scale/calendar";
-import type { Box } from "../scene/types";
+import type { Box, Hover } from "../scene/types";
 import { widest } from "../text/measure";
 import { LINE, MARK, SPACE, TEXT } from "../theme";
 import {
@@ -108,7 +108,20 @@ export type CalendarLayout = {
 	key: KeyFit | undefined;
 	/** The square of the busiest day, when the key has room to say what its outline means. */
 	best: Square | undefined;
+	/**
+	 * How far the arrow keys move among the days, which are stops in date order: in blocks of
+	 * seven days across, up and down a week; in columns of a week, up and down a day and left
+	 * and right a week.
+	 */
+	moves: Pick<Hover, "stride" | "across">;
 };
+
+/** How many stops a week is. */
+const WEEK = 7;
+
+/** How far the arrow keys move in blocks of seven days across, or else in columns of a week. */
+const movesOf = (blocks: boolean): CalendarLayout["moves"] =>
+	blocks ? { stride: WEEK } : { stride: 1, across: WEEK };
 
 /** A day's column in a week that starts on a given day. */
 const columnOf = (day: Day, weekStart: WeekStart) => (day.parts.weekday - weekStart + 7) % 7;
@@ -554,5 +567,6 @@ export function layoutOf(data: CalendarData, rule: Rule, env: Env): CalendarLayo
 		key,
 		best:
 			busiest === undefined ? undefined : squares.find((square) => square.day.at === busiest.at),
+		moves: movesOf(blocks),
 	};
 }

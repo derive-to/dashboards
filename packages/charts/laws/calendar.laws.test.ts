@@ -21,7 +21,9 @@ import { paintsOff, palette } from "./scene-reads";
  * The laws of a calendar, for any days in any room:
  *
  * - every day of the range has a square and a stop, in date order, valued or not, and a fill
- *   exactly where it has a value; a week on is seven stops on;
+ *   exactly where it has a value; the stop `across` on (one where left out) is the day drawn
+ *   beside it, and the stop `stride` on the day drawn under it: in blocks of seven days across
+ *   a week down, in columns of a week a day down and a week across;
  * - a day's column and row agree with its date and the week's first day, read in the table's
  *   own zone;
  * - a higher day is never paler, in one hue at the chart's slot;
@@ -45,6 +47,48 @@ const drawn = (scene: Scene) => stopsOf(scene).length > 0;
 /** The least a square may be, and the least a numbered one may be: the spec's own two numbers. */
 const LEAST = 6;
 const NUMBERED = 22;
+
+/** The stops a scene's arrow keys move by: left and right `across`, up and down `stride`, one where left out. */
+const movesOf = (scene: Scene) => ({
+	beside: scene.hover?.across ?? 1,
+	under: scene.hover?.stride ?? 1,
+});
+
+/** Whether square `b` is drawn right after square `a` along one axis: the next pitch along, on the same line. */
+const nextTo = (a: number, b: number, side: number) => b - a > 0 && b - a <= side * 1.5;
+
+/**
+ * Each day whose square has another drawn right beside it or right under it where that other is
+ * not the stop the keys' moves (`across`, `stride`) reach from it, with the two days' keys and
+ * which way; and how many such neighbours there are at all.
+ */
+function neighboursOff(scene: Scene): { off: string[]; checked: number } {
+	const stops = stopsOf(scene);
+	const moves = movesOf(scene);
+	const off: string[] = [];
+	let checked = 0;
+	stops.forEach((stop, i) => {
+		const a = stop.band;
+		if (a === undefined) return;
+		stops.forEach((other, j) => {
+			const b = other.band;
+			if (b === undefined) return;
+			const beside = Math.abs(a.y - b.y) < 0.5 && nextTo(a.x, b.x, a.width);
+			const under = Math.abs(a.x - b.x) < 0.5 && nextTo(a.y, b.y, a.height);
+			if (!beside && !under) return;
+			checked += 1;
+			const owed = i + (beside ? moves.beside : moves.under);
+			if (j !== owed) off.push(`${stop.key} ${beside ? "beside" : "over"} ${other.key}`);
+		});
+	});
+	return { off, checked };
+}
+
+/** The moves each arrangement owes: in blocks a week down, in columns of a week a day down and a week across. */
+const MOVES_OWED = {
+	blocks: { beside: 1, under: 7 },
+	weeks: { beside: 7, under: 1 },
+} as const;
 
 /** What a chart with no room for its squares writes where they would be. */
 const TOO_SMALL = "Too small to draw";
@@ -99,7 +143,7 @@ describe("a calendar chart", () => {
 		);
 	});
 
-	it("finds each day where its square is, and a week on seven stops on", () => {
+	it("finds each day where its square is", () => {
 		fc.assert(
 			fc.property(calendars, ({ data, options, env }) => {
 				const scene = calendarChart(data(false), options, env);
@@ -117,9 +161,31 @@ describe("a calendar chart", () => {
 					);
 				});
 				expect(off).toEqual([]);
-				expect(drawn(scene) ? scene.hover?.stride : 7).toBe(7);
 			}),
 		);
+	});
+
+	it("moves its keys to the day drawn beside or under a day: a week down in blocks, a week across in columns", () => {
+		fc.assert(
+			fc.property(calendars, roomyEnvs, (given, env) => {
+				const scene = draw(given, env);
+				fc.pre(drawn(scene));
+				expect(movesOf(scene)).toEqual(MOVES_OWED[arrangementOwed(given.owed)]);
+				expect(neighboursOff(scene).off).toEqual([]);
+			}),
+		);
+	});
+
+	it("checks the keys' moves against real neighbours in both arrangements", () => {
+		const counts = { blocks: 0, weeks: 0 };
+		fc.assert(
+			fc.property(calendars, roomyEnvs, (given, env) => {
+				const scene = draw(given, env);
+				counts[arrangementOwed(given.owed)] += neighboursOff(scene).checked;
+			}),
+		);
+		expect(counts.blocks).toBeGreaterThan(0);
+		expect(counts.weeks).toBeGreaterThan(0);
 	});
 
 	it("puts each day in the column and the row of its date, by the week's first day", () => {
