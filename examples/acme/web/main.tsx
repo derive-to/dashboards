@@ -2,7 +2,6 @@ import "./ui.css";
 import "derive-dashboards/react/theme.css";
 import "derive-dashboards/charts-react/chart.css";
 import "./app.css";
-import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
 import { encodeView, type ViewState } from "derive-dashboards/core";
 import { decodeView } from "derive-dashboards/core/schema";
 import {
@@ -15,6 +14,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { acmeDashboards } from "../src/app.ts";
 import { AcmeFilterBar } from "./acme-filter-bar";
+import { renderers } from "./renderers.ts";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
 
@@ -183,7 +183,7 @@ function App() {
 				) : (
 					<DashboardsProvider
 						client={client}
-						renderers={CHARTS_RENDERERS}
+						renderers={renderers}
 						components={COMPONENTS}
 						locale="en-US"
 						viewerKey={person}

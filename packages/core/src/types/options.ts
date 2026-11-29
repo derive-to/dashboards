@@ -40,6 +40,8 @@ export type DashOptions = {
 	 * dashboard's widget of any other kind is refused at start, naming the kinds there are.
 	 */
 	widgetKinds?: readonly string[];
+	/** The effective renderer kinds of the paired dashboard UI, for agent discovery. */
+	rendererKinds?: readonly string[];
 	model: Model;
 	/**
 	 * The connections the model's sources read, by the name each source gives (`in`): a

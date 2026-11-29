@@ -2,6 +2,7 @@
 // lets you be one of three people, and the built React page.
 //
 //   pnpm --filter example-acme build:web && pnpm --filter example-acme serve
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -14,7 +15,15 @@ import { openDatabase, SEED_DAY } from "./db.ts";
 const db = await openDatabase();
 await createTables(acmeStore(db));
 // The clock stands on the day the fake data was made, so every run shows the same numbers.
-const dashboards = acmeDashboards(db, () => new Date(SEED_DAY));
+const kindsFile = new URL("../dist/client/renderer-kinds.json", import.meta.url);
+const kinds: unknown = existsSync(kindsFile)
+	? JSON.parse(readFileSync(kindsFile, "utf8"))
+	: undefined;
+const rendererKinds =
+	Array.isArray(kinds) && kinds.every((kind): kind is string => typeof kind === "string")
+		? kinds
+		: undefined;
+const dashboards = acmeDashboards(db, () => new Date(SEED_DAY), rendererKinds);
 
 const app = new Hono();
 app.all("/api/dashboards/*", (c) => dashboards.handler(c.req.raw));
