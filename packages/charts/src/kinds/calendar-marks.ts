@@ -198,19 +198,27 @@ const wordOn = (line: Line, word: string, pen: Pen): Line => ({
 	x: line.x + SPACE.value + pen.wide(word),
 });
 
-/** A small square drawn as a day's edge is, and the word for it, after what is written. */
-function swatchOn(
-	line: Line,
-	swatch: { word: string; edge: Edge & { strokeWidth: number } },
-	pen: Pen,
-): Line {
+/** What a key's small square is drawn with: its word, its edge, and a fill under the edge where a day has one. */
+type Swatch = {
+	word: string;
+	edge: Edge & { strokeWidth: number };
+	fill?: { fill: Paint; opacity: number };
+};
+
+/** A small square drawn as a day is, and the word for it, after what is written. */
+function swatchOn(line: Line, swatch: Swatch, pen: Pen): Line {
 	const x = line.x + (line.nodes.length === 0 ? 0 : BEST_KEY.lead);
 	const box = { x, y: pen.middle - BEST_KEY.size / 2, width: BEST_KEY.size, height: BEST_KEY.size };
-	const { edge } = swatch;
+	const { edge, fill } = swatch;
 	const after = x + BEST_KEY.size + SPACE.value;
+	const under: SceneNode[] =
+		fill === undefined
+			? []
+			: [{ kind: "rect", part: "legend", ...box, radius: MARK.round, ...fill }];
 	return {
 		nodes: [
 			...line.nodes,
+			...under,
 			{
 				kind: "path",
 				part: "legend",
@@ -223,10 +231,14 @@ function swatchOn(
 	};
 }
 
+/** How strong a partial day's key square is: halfway along the shade, so its fill shows under the dashes. */
+const PART_SHADE = 0.5;
+
 /**
  * The key under the header: the least value of the range the shade runs between, a ramp to the
- * most, the measure's name; then the outlined square that keys the busiest day, and the dashed
- * one that keys a day with no value. Each part is there when the layout found it room.
+ * most, the measure's name; then the outlined square that keys the busiest day, the dashed one
+ * that keys a day with no value, and the shaded one under dashes in ink that keys a day the data
+ * covers only part of. Each part is there when the layout found it room.
  */
 export function keyNodes(at: CalendarAt): SceneNode[] {
 	const { key } = at.layout;
@@ -246,5 +258,10 @@ export function keyNodes(at: CalendarAt): SceneNode[] {
 		key.none === undefined
 			? best
 			: swatchOn(best, { word: key.none, edge: { ...NONE, strokeWidth: MARK.hair } }, pen);
-	return none.nodes;
+	const fill = { fill: at.own, opacity: strengthOf(PART_SHADE, at.deepest) };
+	const part =
+		key.part === undefined
+			? none
+			: swatchOn(none, { word: key.part, edge: { ...RUNNING, strokeWidth: MARK.hair }, fill }, pen);
+	return part.nodes;
 }

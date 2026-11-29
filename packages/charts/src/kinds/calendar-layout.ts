@@ -82,13 +82,15 @@ export type Square = { day: Day; box: Box };
 /**
  * What of its key a calendar has room for: the two ends of the range its shade runs between
  * (none where they are one value or read alike), the measure's name after them, the word for
- * the day it outlines, and the word for a dashed edge.
+ * the day it outlines, the word for a dashed edge with no fill, and the word for a shaded day
+ * under a dashed edge.
  */
 export type KeyFit = {
 	ramp: { ends: readonly [number, number]; words: readonly [string, string] } | undefined;
 	named: boolean;
 	best: string | undefined;
 	none: string | undefined;
+	part: string | undefined;
 	/** The top of its line. */
 	y: number;
 };
@@ -436,12 +438,13 @@ const swatchWidth = (word: string, env: Env) =>
 	BEST_KEY.lead + BEST_KEY.size + SPACE.value + env.measure(word, TEXT.tick);
 
 /** A part of the key, and the width it takes. */
-type Ask = readonly ["ramp" | "none" | "best" | "named", number];
+type Ask = readonly ["ramp" | "none" | "best" | "part" | "named", number];
 
 /**
  * What a calendar's key would say, in the order a reader needs it: the range its shades run
  * between, the word for a dashed edge when a day has no value, the word for the outlined day
- * when there is one, then the measure's name, which the title says already.
+ * when there is one, the word for a day the data covers only part of (whose dashed edge would
+ * otherwise read as a day with no value), then the measure's name, which the title says already.
  */
 function keyAsks(data: CalendarData, env: Env, ends: readonly [string, string] | undefined): Ask[] {
 	const words = wordsOf(env);
@@ -452,8 +455,11 @@ function keyAsks(data: CalendarData, env: Env, ends: readonly [string, string] |
 	const none: Ask[] = unvalued ? [["none", swatchWidth(words.calendar.noValue, env)]] : [];
 	const best: Ask[] =
 		busiestOf(data) === undefined ? [] : [["best", swatchWidth(words.best("highest"), env)]];
+	const part: Ask[] = data.given.some((day) => day.part && day.value !== null)
+		? [["part", swatchWidth(words.calendar.part, env)]]
+		: [];
 	const named: Ask[] = ends === undefined ? [] : [["named", wide(data.series.measure.label)]];
-	return [...ramp, ...none, ...best, ...named];
+	return [...ramp, ...none, ...best, ...part, ...named];
 }
 
 /** The parts that fit a width, each taken in its turn while there is room for it. */
@@ -484,6 +490,7 @@ function keyFit(data: CalendarData, env: Env, y: number): KeyFit | undefined {
 		named: ranged && fits.has("named"),
 		best: fits.has("best") ? said.best("highest") : undefined,
 		none: fits.has("none") ? said.calendar.noValue : undefined,
+		part: fits.has("part") ? said.calendar.part : undefined,
 		y,
 	};
 }

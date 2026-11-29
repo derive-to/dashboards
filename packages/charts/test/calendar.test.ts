@@ -223,6 +223,15 @@ describe("a day of zero, a day with no value and a day still running", () => {
 		expect(open.dash).toBeDefined();
 		expect(none.stroke).not.toBe(open.stroke);
 	});
+
+	it("keys a day still running, shaded under dashes in ink, so its dashes are not read as no value", () => {
+		const running = draw(valued([4, null, 2, 9], { running: true }), {}, WIDE);
+		expect(texts(running, "legend")).toContain("Partial day");
+		const inked = of(running, "legend", "path").filter((path) => path.stroke === INK);
+		expect(inked.map((path) => path.dash)).toContain(MARK.moment);
+		expect(of(running, "legend", "rect").length).toBeGreaterThan(0);
+		expect(texts(draw(valued([4, null, 2, 9]), {}, WIDE), "legend")).not.toContain("Partial day");
+	});
 });
 
 describe("how a calendar is shaded", () => {

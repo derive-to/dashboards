@@ -310,6 +310,9 @@ describe("a calendar chart", () => {
 				expect(texts(scene, "legend").includes("No value")).toBe(
 					given.owed.some((day) => day.value === null),
 				);
+				expect(texts(scene, "legend").includes("Partial day")).toBe(
+					given.owed.some((day) => day.part && day.value !== null),
+				);
 			}),
 		);
 	});
@@ -318,7 +321,8 @@ describe("a calendar chart", () => {
 		fc.assert(
 			fc.property(calendars, wide, (given, env) => {
 				const scene = draw(given, env);
-				const steps = of(scene, "legend", "rect");
+				// The ramp's steps are square-cornered; a partial day's key square is round, as a day is.
+				const steps = of(scene, "legend", "rect").filter((rect) => rect.radius === undefined);
 				fc.pre(steps.length > 0);
 				const values = given.owed.flatMap((day) => (day.value === null ? [] : [day.value]));
 				const adds = given.measure.additive !== false;
