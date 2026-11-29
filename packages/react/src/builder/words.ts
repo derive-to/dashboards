@@ -110,6 +110,12 @@ const ENGLISH_NEEDS: Readonly<Record<string, string>> = {
 	"interval.split": "An interval chart has a row for each value of a field.",
 	"interval.whole":
 		"An interval chart has no time axis: it reads each estimate over the whole period.",
+	"chord.whole": "A chord diagram has no time axis: it shows what moved over the whole period.",
+	"chord.cross":
+		"A chord diagram links two fields: group by where each amount came from, then by where it went.",
+	"loom.whole": "A loom has no time axis: it shows what moved over the whole period.",
+	"loom.cross":
+		"A loom links two fields: group by where each amount came from, then by where it went.",
 	"calendar.time":
 		"A calendar draws one value by day: draw it over time by day. Fill a count's empty days with zero, so a quiet day reads as zero, not as a day with no value.",
 };
@@ -189,6 +195,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	optionNames: {
 		value: "Main figure",
 		secondary: "Second figure",
+		target: "Target",
 		full: "Write amounts in full",
 		bars: "Bars",
 		heat: "Shade by value",
@@ -222,6 +229,8 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		high: "High end",
 		reference: "Line to judge by",
 		intervalLabel: "What the span is",
+		fromLabel: "Word over the left",
+		toLabel: "Word over the right",
 		keepDateRange: "Keep its own dates",
 		empty: "When there is no data",
 	},
@@ -231,6 +240,8 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		value:
 			"The figure shown large. Automatic picks a calculation when there is one, else the first value.",
 		secondary: "A second, smaller figure under the number, beside its name.",
+		target:
+			"A goal the number fills toward, such as a calculation of 500: a ring beside the number shows how much is reached, and a line under it says the share. Its name labels it. A value that is better lower reads it as a limit.",
 		full: "Write every amount in full. Without it, amounts of a thousand or more are rounded to whole units.",
 		bars: "Draw a bar beside each value, its length measured against the column's largest value.",
 		heat: "Shade each cell by its value, darker for more.",
@@ -272,6 +283,10 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		reference:
 			"A value that is the same on every row, such as no change at zero, drawn as a line. A row is coloured only when its whole interval is clear of it.",
 		intervalLabel: 'What the span is, such as "95% interval", said under the chart.',
+		fromLabel:
+			'The word over the side things came from, such as "Last year". Left empty, the first field\'s name.',
+		toLabel:
+			'The word over the side things went to, such as "This year". Left empty, the second field\'s name.',
 		keepDateRange: "Keep this tile's own dates, whatever period the dashboard or a viewer picks.",
 		empty: "What the tile says when there is nothing to show.",
 	},
@@ -296,6 +311,8 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		slope: "Who moved up the order and who moved down, between then and now.",
 		interval: "Each estimate on the span from its low to its high.",
 		calendar: "A value by day, a square for each day, stronger for more.",
+		chord: "How much moved among a few things, each to each other, as a ring.",
+		loom: "How much went from each of these to each of those, in one step.",
 	},
 	kindNeeds: (kind, need) => ENGLISH_NEEDS[`${kind}.${need}`] ?? ENGLISH_NEED[need],
 	moreFields: "More fields",

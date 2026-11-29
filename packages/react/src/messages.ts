@@ -5,7 +5,7 @@ import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
 
 /** The kinds of chart a tile draws, as a chart's table names its picture to a screen reader. */
-export type ChartKind = "line" | "bar" | "area" | "multiples" | "heatmap" | "funnel" | "parts" | "density" | "scatter" | "slope" | "interval" | "calendar";
+export type ChartKind = "line" | "bar" | "area" | "multiples" | "heatmap" | "funnel" | "parts" | "density" | "scatter" | "slope" | "interval" | "calendar" | "chord" | "loom";
 
 /**
  * Every word the built-in components show. English by default; pass `messages` to the
@@ -36,6 +36,26 @@ export type Messages = ReviewMessages &
 		noRows: string;
 		/** Beside the last time bucket while it is still running: its value is not final yet. */
 		soFar: string;
+		/**
+		 * Under a number with a target (`display.target`) it fills toward: its share of the
+		 * target, then the target's label and its value ("72% of Goal 500"). `over` when the
+		 * target is a limit (its measure is better lower) and the number is past it.
+		 */
+		targetShare: (reached: {
+			share: string;
+			label: string;
+			target: string;
+			over: boolean;
+		}) => string;
+		/**
+		 * Under a number with a target its value fills toward nothing (an average, a target of
+		 * zero): whether it is over, under or at the target ("Over Target 4 hr").
+		 */
+		targetStands: (stands: {
+			way: "over" | "under" | "at";
+			label: string;
+			target: string;
+		}) => string;
 		/**
 		 * In place of a tile's dates, once the viewer has picked dates, on a tile that reads every
 		 * date whatever is picked (a lifetime figure).

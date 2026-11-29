@@ -22,6 +22,8 @@ const SIZE = { width: 480, height: 240 };
 stubResizeObserver(SIZE.width, SIZE.height);
 
 const CLOSED = 1;
+// Not the chord and the loom yet: a ribbon's value is drawn at the middle of its run, which
+// another ribbon drawn over it may cover, so a click there finds that one.
 const KINDS: readonly Kind[] = ["line", "bar", "parts", "density", "scatter", "calendar", "slope", "interval"];
 const TILES = CHARTS_RENDERERS;
 

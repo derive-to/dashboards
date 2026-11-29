@@ -32,7 +32,8 @@ const TILES: Record<string, Own> = {
 		charts: ["funnel", "columns", "time", "value", "bars", "row"],
 		plans: ["funnel"],
 	},
-	NumberTile: { charts: ["course", "columns", "time"], plans: ["number"] },
+	// Its course, or the ring of its target in the course's place.
+	NumberTile: { charts: ["course", "columns", "time", "progress"], plans: ["number"] },
 	// A parts bar; over time, columns; with no field to group by, bars.
 	PartsTile: {
 		charts: ["parts", "columns", "time", "value", "bars", "row"],
@@ -63,6 +64,16 @@ const TILES: Record<string, Own> = {
 		charts: ["calendar", "grid", "line", "time", "value", "bars", "row"],
 		plans: ["calendar", "days"],
 	},
+	// A chord diagram (its pieces and ribbons are the rings'); over time, columns; any other shape, bars.
+	ChordTile: {
+		charts: ["chord", "ring", "columns", "time", "value", "bars", "row"],
+		plans: ["chord", "links"],
+	},
+	// A loom (its pieces and ribbons are the rings'); over time, columns; any other shape, bars.
+	LoomTile: {
+		charts: ["loom", "ring", "columns", "time", "value", "bars", "row"],
+		plans: ["loom", "links"],
+	},
 };
 
 /** The modules that put bytes in a bundle of one export, as paths. */
@@ -90,7 +101,7 @@ const chartOf = (path: string) => /charts\/src\/kinds\/([a-z]+)[-.]/u.exec(path)
 
 /** A tile planner's kind: `src/kinds/line.tsx` is `line`, `src/plan-grid.ts` is `grid`. */
 const planOf = (path: string) =>
-	/charts-react\/src\/(?:kinds\/([a-z]+)\.tsx|plan-(grid|funnel|whole|days|pairs|spans|spread|points)\.ts)/u
+	/charts-react\/src\/(?:kinds\/([a-z]+)\.tsx|plan-(grid|funnel|whole|days|pairs|spans|spread|points|links)\.ts)/u
 		.exec(path)
 		?.slice(1)
 		.find(Boolean);

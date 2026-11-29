@@ -19,6 +19,8 @@ const CHART_NAMES: Record<ChartKind, string> = {
 	slope: "a slope chart",
 	interval: "an interval chart",
 	calendar: "a calendar",
+	chord: "a chord diagram",
+	loom: "a loom",
 };
 
 /** Every word the built-in components show, in English: the default `messages`. */
@@ -37,6 +39,10 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	noData: "No data for this range",
 	noRows: "No rows",
 	soFar: "so far",
+	targetShare: ({ share, label, target, over }) =>
+		`${share} of ${label} ${target}${over ? ", over" : ""}`,
+	targetStands: ({ way, label, target }) =>
+		`${{ over: "Over", under: "Under", at: "At" }[way]} ${label} ${target}`,
 	chartPartial: "part of the period",
 	tileAllTime: "All time",
 	dashboardFailed: "This dashboard could not be loaded.",
@@ -110,6 +116,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		slope: "Slope",
 		interval: "Interval",
 		calendar: "Calendar",
+		chord: "Chord",
+		loom: "Loom",
 	},
 	topValues: (n) => `top ${n}`,
 	keepTop: "Keep the top",

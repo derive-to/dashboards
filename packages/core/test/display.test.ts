@@ -36,6 +36,7 @@ describe("an option of the wrong type", () => {
 			"A bar's colors is a colour for each series label, as text.",
 		],
 		["number", { empty: 0 }, "empty", "A number's empty is text."],
+		["number", { target: 500 }, "target", "A number's target is text."],
 		["bar", { goal: "yes" }, "goal", "A bar's goal is true or false."],
 		["bar", { around: 3 }, "around", "A bar's around is text."],
 		["bar", { namesInside: 1 }, "namesInside", "A bar's namesInside is true or false."],
@@ -194,6 +195,8 @@ describe("the display options an agent is told", () => {
 			"slope",
 			"interval",
 			"calendar",
+			"chord",
+			"loom",
 		]);
 		expect(display["bar"]).toMatchObject({
 			properties: {

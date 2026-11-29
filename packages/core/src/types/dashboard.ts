@@ -41,6 +41,8 @@ export const LIBRARY_WIDGET_KINDS = [
 	"slope",
 	"interval",
 	"calendar",
+	"chord",
+	"loom",
 ] as const;
 
 export type LibraryWidgetKind = (typeof LIBRARY_WIDGET_KINDS)[number];

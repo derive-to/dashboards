@@ -63,6 +63,15 @@ function recordsNeed(shape: Shape): Need | undefined {
 /** The kinds with a row for each value of a field over the whole period, which ask as records do. */
 const FIELD_ROWS: ReadonlySet<string> = new Set(["slope", "interval"]);
 
+/** The kinds that draw what moved from the values of one field to those of another, over the whole period. */
+const LINKS: ReadonlySet<string> = new Set(["chord", "loom"]);
+
+/** What a kind of links asks for: the whole period, since it has no time axis, then two fields, from and to. */
+function linksNeed(shape: Shape): Need | undefined {
+	if (shape.timed) return "whole";
+	return shape.groups < 2 ? "cross" : undefined;
+}
+
 /** What the other kinds ask for; none for a number, a table, or a kind of the host's own. */
 function otherNeed(kind: string, shape: Shape): Need | undefined {
 	if (COMPARES.has(kind)) return lone(shape) ? "split" : undefined;
@@ -86,6 +95,7 @@ export function needOf(kind: string, query: StoredQuery | undefined): Need | und
 	const shape = shapeOf(query);
 	if (kind === "calendar") return calendarNeed(shape);
 	if (FIELD_ROWS.has(kind)) return recordsNeed(shape);
+	if (LINKS.has(kind)) return linksNeed(shape);
 	return OVER_TIME.has(kind) ? overTimeNeed(kind, shape) : otherNeed(kind, shape);
 }
 

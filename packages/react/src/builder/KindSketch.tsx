@@ -167,6 +167,81 @@ const calendar = Array.from({ length: 12 * 7 }, (_v, at) => at)
 		);
 	});
 
+/** A point on a circle round (cx, cy) of radius r, at a turn in degrees from the top, clockwise. */
+function onCircle(centre: readonly [number, number], r: number, degrees: number) {
+	const turn = (degrees * Math.PI) / 180;
+	const [cx, cy] = centre;
+	return `${(cx + r * Math.sin(turn)).toFixed(1)},${(cy - r * Math.cos(turn)).toFixed(1)}`;
+}
+
+/** A piece of a ring: its arc from one turn to another, clockwise, drawn thick and not filled. */
+const piece = (centre: readonly [number, number], [from, to]: readonly [number, number]) => (
+	<path
+		key={`${String(centre[0])}-${String(from)}`}
+		d={`M${onCircle(centre, 30, from)} A30,30 0 0 1 ${onCircle(centre, 30, to)}`}
+		fill="none"
+		stroke="currentColor"
+		strokeWidth={6}
+	/>
+);
+
+/** A ribbon from a stretch of one ring's inside to a stretch of another's, bowed through the middle. */
+const ribbon = (
+	ends: readonly [readonly [number, number], readonly [number, number]],
+	[a, b]: readonly [number, number],
+	[c, d]: readonly [number, number],
+) => {
+	const [one, other] = ends;
+	const bend = "Q60,36";
+	return (
+		<path
+			key={`${String(a)}-${String(c)}`}
+			d={`M${onCircle(one, 26, a)} A26,26 0 0 1 ${onCircle(one, 26, b)} ${bend} ${onCircle(other, 26, c)} A26,26 0 0 1 ${onCircle(other, 26, d)} ${bend} ${onCircle(one, 26, a)}Z`}
+			opacity={0.4}
+		/>
+	);
+};
+
+/** A ring cut in four pieces, a ribbon across it from each stretch of its edge to another. */
+const RING = [60, 36] as const;
+const chord = [
+	...(
+		[
+			[5, 95],
+			[105, 165],
+			[175, 265],
+			[275, 355],
+		] as const
+	).map((at) => piece(RING, at)),
+	ribbon([RING, RING], [10, 40], [180, 210]),
+	ribbon([RING, RING], [50, 85], [110, 130]),
+	ribbon([RING, RING], [135, 160], [280, 310]),
+	ribbon([RING, RING], [220, 255], [320, 350]),
+];
+
+/** A ring cut down its middle and its halves pulled apart, ribbons from the left half to the right. */
+const [LEFT, RIGHT] = [[42, 36] as const, [78, 36] as const];
+const loom = [
+	...(
+		[
+			[198, 236],
+			[244, 296],
+			[304, 344],
+		] as const
+	).map((at) => piece(LEFT, at)),
+	...(
+		[
+			[16, 58],
+			[66, 112],
+			[120, 162],
+		] as const
+	).map((at) => piece(RIGHT, at)),
+	ribbon([LEFT, RIGHT], [200, 216], [70, 86]),
+	ribbon([LEFT, RIGHT], [220, 234], [124, 138]),
+	ribbon([LEFT, RIGHT], [248, 294], [18, 56]),
+	ribbon([LEFT, RIGHT], [306, 342], [140, 160]),
+];
+
 const SKETCHES: Readonly<Record<string, ReactNode>> = {
 	number: (
 		<>
@@ -193,6 +268,8 @@ const SKETCHES: Readonly<Record<string, ReactNode>> = {
 	slope,
 	interval,
 	calendar,
+	chord,
+	loom,
 };
 
 /** The drawing of a kind; columns for a kind of the host's own, which may draw anything. */

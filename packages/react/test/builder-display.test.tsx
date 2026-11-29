@@ -35,6 +35,7 @@ describe("what the builder offers for each kind", () => {
 			[
 				["value", "entry", VALUES],
 				["secondary", "entry", VALUES],
+				["target", "entry", VALUES],
 				["full", "boolean", []],
 			],
 		],
@@ -96,6 +97,14 @@ describe("what the builder offers for each kind", () => {
 			],
 		],
 		["calendar", []],
+		["chord", []],
+		[
+			"loom",
+			[
+				["fromLabel", "text", []],
+				["toLabel", "text", []],
+			],
+		],
 		["pie", []],
 	])("a %s takes its own options, then the two every kind has", (kind, own) => {
 		const shared = [
@@ -290,6 +299,13 @@ describe("an option a change cleared", () => {
 		expect(gone.display).toEqual({ full: true });
 		expect(gone.dropped).toEqual(["secondary"]);
 		expect(ops.setDisplay(META, gone, "full", false).dropped).toBeUndefined();
+	});
+
+	it("drops a number's target when its entry leaves the query, as a second figure is", () => {
+		const set = ops.setDisplay(META, opened("number", {}), "target", "share");
+		expect(set.display).toEqual({ target: "share" });
+		const gone = calc.removeCalc(META, set, "share");
+		expect([gone.display, gone.dropped]).toEqual([{}, ["target"]]);
 	});
 
 	it("is named when the kind stops taking it", () => {

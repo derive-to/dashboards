@@ -40,7 +40,14 @@ export const SHARED_OPTIONS: readonly string[] = Object.keys(SHARED);
 
 /** The options of each kind of widget the library draws, and each option's type. */
 export const DISPLAY_OPTIONS = {
-	number: { ...SHARED, value: "text", secondary: "text", full: "boolean", colors: "colors" },
+	number: {
+		...SHARED,
+		value: "text",
+		secondary: "text",
+		target: "text",
+		full: "boolean",
+		colors: "colors",
+	},
 	table: {
 		...SHARED,
 		bars: "texts",
@@ -81,6 +88,8 @@ export const DISPLAY_OPTIONS = {
 	slope: SHARED,
 	interval: { ...SHARED, low: "text", high: "text", reference: "text", intervalLabel: "text" },
 	calendar: SHARED,
+	chord: SHARED,
+	loom: { ...SHARED, fromLabel: "text", toLabel: "text" },
 } as const satisfies Record<string, Record<string, OptionType>>;
 
 /** What each option does, for the builder and for an agent reading a tool definition. */
@@ -91,6 +100,8 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"The query entry a number tile shows large. Without it: a calc when the query has one, else its first value.",
 	secondary:
 		"A query entry a number tile shows as a second, smaller figure under the number, beside its label.",
+	target:
+		"The query entry a number tile's value fills toward, read from the same row (a goal, or a limit when lower is better): a ring beside the number shows how much is reached and a line under it reads \"72% of Goal 500\" with the entry's label; a value that does not add up gets the line alone, over or under.",
 	full: "Write amounts in full: a number tile's large value, and a table's column of amounts that are all a thousand or more, are otherwise rounded to whole units.",
 	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
@@ -139,6 +150,10 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"The query entry whose value, the same in every row (a calc of a constant), is the line an interval tile judges each interval by: a row is coloured only when its whole interval is clear of it. Its label names the line.",
 	intervalLabel:
 		'What an interval tile\'s span is, said under the chart: "95% interval". Without it the span is named by its two ends.',
+	fromLabel:
+		"The word over a loom tile's left side, where each amount came from: \"Last year\". Without it, the name of the query's first field; empty, no word.",
+	toLabel:
+		"The word over a loom tile's right side, where each amount went: \"This year\". Without it, the name of the query's second field; empty, no word.",
 	title: "The query entry shown as the row's title.",
 	subtitle: "Query entries shown under the title, joined with a dot.",
 	avatar: "The query entry whose initials make the row's avatar.",

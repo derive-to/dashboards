@@ -9,7 +9,7 @@ import type { Widget } from "./types";
 
 /** The options of each kind that name values of the widget's query. */
 const NAMES_VALUES: Readonly<Record<string, readonly string[]>> = {
-	number: ["value", "secondary"],
+	number: ["value", "secondary", "target"],
 	table: ["bars", "heat", "dots", "parts", "trend", "change"],
 	bar: ["against", "around"],
 	line: ["around", "between"],
@@ -61,7 +61,7 @@ function valuesOf(widget: Widget): Values | undefined {
 
 /**
  * What a widget's display names that its query does not have: each option that names a value
- * (a number's `value` and `secondary`, a table's `bars`, `heat`, `dots`, `parts`, `trend` and `change`) with a name that is no
+ * (a number's `value`, `secondary` and `target`, a table's `bars`, `heat`, `dots`, `parts`, `trend` and `change`) with a name that is no
  * measure or calc of the widget's main query, at the option's path. None for a kind with no
  * such option, a widget with no main query, or a display that is not an object.
  */

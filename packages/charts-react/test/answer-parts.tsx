@@ -4,11 +4,13 @@ import { ENGLISH, type TileDrill, type TileRendererProps } from "@derive-to/dash
 import { areaPlan } from "../src/kinds/area";
 import { barPlan } from "../src/kinds/bar";
 import { calendarPlan } from "../src/kinds/calendar";
+import { chordPlan } from "../src/kinds/chord";
 import { densityPlan } from "../src/kinds/density";
 import { funnelPlan } from "../src/kinds/funnel";
 import { heatmapPlan } from "../src/kinds/heatmap";
 import { intervalPlan } from "../src/kinds/interval";
 import { linePlan } from "../src/kinds/line";
+import { loomPlan } from "../src/kinds/loom";
 import { multiplesPlan } from "../src/kinds/multiples";
 import { partsPlan } from "../src/kinds/parts";
 import { scatterPlan } from "../src/kinds/scatter";
@@ -39,6 +41,8 @@ const PLANNERS: Record<Kind, Planner> = {
 	slope: slopePlan,
 	interval: intervalPlan,
 	calendar: calendarPlan,
+	chord: chordPlan,
+	loom: loomPlan,
 };
 
 /** How a tile of a kind is drawn. */

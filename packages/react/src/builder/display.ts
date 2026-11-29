@@ -49,6 +49,7 @@ const NAMES_ANY: ReadonlySet<string> = new Set(["title", "subtitle", "avatar", "
 const LEAST: Readonly<Record<string, number>> = {
 	value: 2,
 	secondary: 2,
+	target: 2,
 	against: 2,
 	parts: 2,
 	around: 2,
