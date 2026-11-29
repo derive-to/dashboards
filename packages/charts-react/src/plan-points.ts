@@ -21,7 +21,7 @@ import { type From, levelIn, measureOf, onScaleOf, withoutColumn } from "./from-
 import { type Around, byCategory } from "./plan-bars";
 import { type Planner, planner } from "./plan-of";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { overTime, withNotes } from "./plan-time";
+import { instead, overTime, timed, withNotes } from "./plan-time";
 import { toldApart } from "./point-keys";
 
 // A scatter of records: a row of the answer is a record (the query groups by a key field, an
@@ -135,17 +135,6 @@ export const pointsPlanner: Planner = (props) => {
 		answer,
 	});
 };
-
-/** Whether an answer is records: a key field and at most one group field, two values or more, no time bucket. */
-function asRecords(props: TileRendererProps) {
-	const fields = fieldsOf(props.answer).length;
-	return (
-		fields >= 1 &&
-		fields <= 2 &&
-		!props.answer.columns.some((column) => roleOf(column) === "time") &&
-		valueColumns(props.answer.columns).length >= 2
-	);
-}
 
 /** The level on one axis, as the chart takes it; or what the tile says of it. */
 function levelOn(
@@ -269,7 +258,6 @@ const placeless = (point: ScatterPoint) =>
 
 /** The records of the answer as a scatter. None for an answer read otherwise. */
 function scatterOf(props: TileRendererProps, drawn: Drawn, asked: Asked): Plan | undefined {
-	if (!asRecords(props)) return undefined;
 	const values = valueColumns(props.answer.columns);
 	const [x, y, size, ...rest] = values;
 	if (x === undefined || y === undefined) return undefined;
@@ -304,9 +292,23 @@ function scatterOf(props: TileRendererProps, drawn: Drawn, asked: Asked): Plan |
  * group field and two or three values; over time, columns; else bars.
  */
 function pointsPlan(props: TileRendererProps, drawn: Drawn, from: PointsFrom): Plan | undefined {
+	const bars = () => byCategory(props, drawn, "scatter", from);
+	if (timed(props)) {
+		return instead(
+			overTime(props, drawn, COLUMNS, from) ?? bars(),
+			"A scatter plot has no time axis: it reads each record over the whole period",
+		);
+	}
+	const fields = fieldsOf(props.answer).length;
+	if (fields === 0)
+		return instead(bars(), "A scatter plot needs a field to group by: one dot for each record");
+	if (fields > 2)
+		return instead(
+			bars(),
+			"A scatter plot needs at most two fields to group by: each record, then its group",
+		);
 	return (
-		overTime(props, drawn, COLUMNS, from) ??
 		scatterOf(props, drawn, from.asked) ??
-		byCategory(props, drawn, "scatter", from)
+		instead(bars(), "A scatter plot needs two values: one across, one up")
 	);
 }

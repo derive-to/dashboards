@@ -3,7 +3,7 @@ import { chartColors, type Drawn, type TileRendererProps } from "@derive-to/dash
 import { type From, timeTableOf } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, nothingOverTime, oneOf, type Plan } from "./plan-parts";
-import { type OverTime, overTime } from "./plan-time";
+import { instead, type OverTime, overTime } from "./plan-time";
 
 // A calendar of one value by day: a square for each day, stronger for more. It takes the line
 // tile's query with a day's grain, one value and no split, read as the line tile reads it
@@ -14,9 +14,13 @@ import { type OverTime, overTime } from "./plan-time";
 // days with no value, which the calendar draws as such. Any other answer is drawn as the line
 // tile draws it, and named so: over time as lines, with no time axis as bars.
 
-/** Whether an answer is the one a calendar draws: a day's grain, one value, no split. */
-const asDays = (props: TileRendererProps, drawn: Drawn) =>
-	props.answer.time?.grain === "day" && !drawn.split && drawn.series.length === 1;
+/** Why this answer cannot be read as one square for each day. */
+function needsDays(props: TileRendererProps, drawn: Drawn): string | undefined {
+	if (props.answer.time?.grain !== "day") return "A calendar needs dates by day: a square for each";
+	if (drawn.split) return "A calendar has no split: it shades each day by one value";
+	if (drawn.series.length !== 1) return "A calendar needs one value: it shades each day by it";
+	return undefined;
+}
 
 /** The palette place of the calendar's one hue: its series' own, folded into the palette. */
 function slotOf(drawn: Drawn) {
@@ -26,7 +30,6 @@ function slotOf(drawn: Drawn) {
 
 /** The calendar of the answer's one value by day. None for an answer of any other shape. */
 function daysOf(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
-	if (!asDays(props, drawn)) return undefined;
 	const { calendar } = props.answer.receipt;
 	const timed = timeTableOf(drawn, { ...from, zone: calendar.timezone, series: drawn.series });
 	if (timed === undefined) return undefined;
@@ -54,9 +57,12 @@ const LINES: OverTime = {
  * with no time axis, bars.
  */
 export function daysPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
-	return (
-		daysOf(props, drawn, from) ??
-		overTime(props, drawn, LINES, from) ??
-		byCategory(props, drawn, "calendar", from)
-	);
+	const why = needsDays(props, drawn);
+	if (why === undefined) {
+		const days = daysOf(props, drawn, from);
+		if (days !== undefined) return days;
+	}
+	const fallback =
+		overTime(props, drawn, LINES, from) ?? byCategory(props, drawn, "calendar", from);
+	return instead(fallback, why ?? "A calendar needs dates by day: a square for each");
 }

@@ -194,7 +194,7 @@ export function squaresIn(scene: Scene): Map<string, Spot> {
 const columnOf = (day: Owed, weekStart: number) => (day.weekday - weekStart + 7) % 7;
 
 /** The week a day is in, counted from the week that holds 1 January 1970. */
-const weekOf = (day: Owed, weekStart: number) =>
+export const weekOf = (day: Owed, weekStart: number) =>
 	Math.floor((day.at - columnOf(day, weekStart)) / 7);
 
 /** The span of days up to which a calendar owes a block for each month: three months at their longest. */

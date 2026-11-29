@@ -389,6 +389,21 @@ describe("bars around a level", () => {
 		expect(first(first(stopsOf(drawn)).items).aside).toBe(aside);
 	});
 
+	it("signs, colours and counts a difference in points that is written, though the two values read alike", () => {
+		const rows = [
+			{ label: "Starter", value: 0.124 },
+			{ label: "Team", value: 0.12 },
+			{ label: "Scale", value: 0.117 },
+		];
+		const tenths = (size: number) => `${(size * 100).toFixed(1)} pts`;
+		const around = { value: 0.12, label: "All plans" };
+		const drawn = barChart(rows, { measure: churn, around, points: tenths }, env);
+		expect(rows.map((row) => churn.text(row.value))).toEqual(["12%", "12%", "12%"]);
+		expect(texts(drawn, "value")).toEqual(["+0.4 pts", "0.0 pts", "−0.3 pts"]);
+		expect(of(drawn, "bar", "rect").map((bar) => bar.fill)).toEqual([BAD, MUTED, GOOD]);
+		expect(drawn.summary).toContain("1 of 3 is above All plans 12%");
+	});
+
 	it("names no line under the chart: the level is named on the picture", () => {
 		expect(scene.footnote).toBeUndefined();
 	});

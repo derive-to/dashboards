@@ -45,6 +45,7 @@ import {
 	percentRead,
 	signIn,
 	wayAsWritten,
+	wayFromLevel,
 } from "./scene-reads";
 import { ticksAlong } from "./scene-ticks";
 
@@ -92,6 +93,32 @@ const arounds: fc.Arbitrary<Given & { around: Reference }> = fc
 		around,
 		options: { ...given.options, around, ...(points === undefined ? {} : { points }) },
 	}));
+
+/**
+ * A difference from a level of any size down to a millionth, either sign, or none: most are
+ * smaller than the two values print apart ("12%" and "12%") and some are still written (0.6 pts).
+ */
+const nudges = fc.oneof(
+	fc.constant(0),
+	fc
+		.tuple(fc.double({ min: -9, max: 9, noNaN: true }), fc.integer({ min: -6, max: 0 }))
+		.map(([size, power]) => size * 10 ** power),
+);
+
+/** Ranked bars read around a level whose rows' values lie near it: each its own nudge off the level. */
+const nearArounds = fc
+	.tuple(arounds, fc.array(nudges, { minLength: 1, maxLength: 12 }))
+	.map(([given, near]) => ({
+		...given,
+		rows: given.rows.map((row, i) =>
+			row.value === null
+				? row
+				: { ...row, value: given.around.value + (near[i % near.length] ?? 0) },
+		),
+	}));
+
+/** Bars around a level of either kind: any rows, or rows near the level. */
+const leveled = fc.oneof(arounds, nearArounds);
 
 const draw = ({ rows, options, env }: Given) => barChart(rows, options, env);
 
@@ -562,16 +589,16 @@ function sideWrong(
 }
 
 /**
- * Every row drawn around a level whose side, sign or colour says another way than its value
- * stands to the level as the two are written (`wayAsWritten`): above, a bar right of the line,
- * a "+" and the colour of a rise; below, left, a "−" and the colour of a fall; no way, no sign
- * and grey. Rows' keys must be their own, and no row may bring a colour.
+ * Every row drawn around a level whose side, sign or colour says another way than its
+ * difference from the level as written (`wayFromLevel`): above, a bar right of the line, a "+"
+ * and the colour of a rise; below, left, a "−" and the colour of a fall; written as none, no
+ * sign and grey. Rows' keys must be their own, and no row may bring a colour.
  */
 function sidesOff(scene: Scene, rows: Rows, read: Around): string[] {
 	return rowsDrawn(scene, rows).flatMap((row) => {
 		const value = settled(row.value);
 		if (value === null) return [];
-		const way = wayAsWritten(read.level, value, read.measure, read.points);
+		const way = wayFromLevel(read.level, value, read.measure, read.points);
 		const wrong = sideWrong(scene, row, way, read);
 		return wrong === undefined ? [] : [`${keyOf(row)}: ${wrong}`];
 	});
@@ -597,9 +624,9 @@ describe("ranked bars around a level", () => {
 		);
 	});
 
-	it("puts each bar on the side its difference is written on, signs its number and colours it the same way", () => {
+	it("puts each bar on the side its difference is written on, signs its number and colours it the same way, however small the difference", () => {
 		fc.assert(
-			fc.property(arounds, (given) => {
+			fc.property(leveled, (given) => {
 				const own = apart({ ...given, rows: given.rows.map((row) => plainRow(row)) });
 				const scene = barChart(own.rows, own.options, given.env);
 				const read = {
@@ -610,6 +637,22 @@ describe("ranked bars around a level", () => {
 				expect(sidesOff(scene, own.rows, read)).toEqual([]);
 			}),
 		);
+	});
+
+	it("meets rows whose values read alike but whose difference from the level is written", () => {
+		let met = 0;
+		fc.assert(
+			fc.property(nearArounds, ({ rows, around, options }) => {
+				const { measure: reads, points } = options;
+				met += rows.filter((row) => {
+					const value = settled(row.value);
+					if (value === null) return false;
+					const alike = wayAsWritten(around.value, value, reads, points) === 0;
+					return alike && wayFromLevel(around.value, value, reads, points) !== 0;
+				}).length;
+			}),
+		);
+		expect(met).toBeGreaterThan(0);
 	});
 
 	it("keeps room on both sides of the level's line, wherever the rows lie", () => {
@@ -642,15 +685,15 @@ describe("ranked bars around a level", () => {
 		);
 	});
 
-	it("says how many of the rows with a value are above the level as written", () => {
+	it("says how many of the rows with a value are above the level, by their differences as written", () => {
 		fc.assert(
-			fc.property(arounds, (given) => {
+			fc.property(leveled, (given) => {
 				const read = given.options;
 				const ways = given.rows.flatMap((row) => {
 					const value = settled(row.value);
 					return value === null
 						? []
-						: [wayAsWritten(given.around.value, value, read.measure, read.points)];
+						: [wayFromLevel(given.around.value, value, read.measure, read.points)];
 				});
 				const above = ways.filter((way) => way > 0).length;
 				const said = `. ${String(above)} of ${String(ways.length)} ${above === 1 ? "is" : "are"} above `;

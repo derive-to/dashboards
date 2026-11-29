@@ -232,6 +232,21 @@ export function signAsWritten(change: number, text: (value: number) => string): 
 	return change > 0 ? 1 : -1;
 }
 
+/**
+ * A difference from a level as written, with no sign, and which way it lies. Around a level the
+ * difference itself is what a chart writes, so its way is read from it and not from the two
+ * values: 12% and 12% may lie 0.4 pts apart, and a difference written as none lies on neither
+ * side. None where no difference can be written (a share with no way to write points, or no
+ * finite difference): the kind then reads its way by `changeWritten`.
+ */
+export function differenceWritten(
+	change: number,
+	write: ((size: number) => string) | undefined,
+): Written | undefined {
+	if (write === undefined || !Number.isFinite(change)) return undefined;
+	return { text: write(Math.abs(change)), sign: signAsWritten(change, write) };
+}
+
 /** Which way one written number stands to another: 0 when the two are written alike. */
 export function orderAsWritten(a: number, b: number, text: (value: number) => string): -1 | 0 | 1 {
 	if (text(a) === text(b) || a === b) return 0;

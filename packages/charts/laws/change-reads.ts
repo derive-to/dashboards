@@ -26,6 +26,27 @@ export function wayAsWritten(
 	return points !== undefined && points(size) === points(0) ? 0 : moved;
 }
 
+/**
+ * Which way a value lies from a level, read from the difference as written, by the library's
+ * rule stated here apart from `src`: 1 above, -1 below, 0 none. Around a level the difference
+ * itself is what a chart writes, so it lies the way it does unless its size reads as the size of
+ * none: in points for a share with a host's writer, else in the measure's own text. Two values
+ * that read alike may still be written apart ("12%" and "12%", 0.6 pts). A share with no points
+ * writer has no difference written, so it lies the way its two values read.
+ */
+export function wayFromLevel(
+	level: number,
+	value: number,
+	measure: Pick<Measure, "share" | "text">,
+	points?: Points,
+): -1 | 0 | 1 {
+	const moved = value > level ? 1 : value < level ? -1 : 0;
+	const size = Math.abs(value - level);
+	if (measure.share !== true) return measure.text(size) === measure.text(0) ? 0 : moved;
+	if (points === undefined) return wayAsWritten(level, value, measure);
+	return points(size) === points(0) ? 0 : moved;
+}
+
 /** The arrow a way is said with: "↓" down, "→" level, "↑" up. */
 export const arrowFor = (way: number) => ["↓", "→", "↑"][Math.sign(way) + 1] ?? "→";
 

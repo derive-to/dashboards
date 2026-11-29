@@ -107,7 +107,8 @@ const xOf = (scene: Scene | undefined, day: string) => stopOn(scene, day)?.x ?? 
 /** What a calendar tile draws of an answer: the kind drawn, and what it leaves out. */
 function drawnBy(of: TileAnswer) {
 	const plan = planOf(calendarProps(of), "calendar");
-	return { drew: plan?.drew, notDrawn: plan?.notDrawn, empty: plan?.empty };
+	const footnote = plan?.draw(ENV).footnote;
+	return { drew: plan?.drew, notDrawn: plan?.notDrawn, empty: plan?.empty, footnote };
 }
 
 /** The row each day's value opens, by the day: its first few. */
@@ -207,17 +208,25 @@ describe("a calendar tile", () => {
 		expect(twice("ArrowRight")).toEqual([[across, "m1"]]);
 	});
 
-	it("draws days of several values as the line tile does: lines over time", () => {
-		expect(drawnBy(dailyTasksAndHours).drew).toBe("line");
+	it("draws days of several values as the line tile does, lines over time, and says a calendar needs one", () => {
+		const { drew, footnote } = drawnBy(dailyTasksAndHours);
+		expect(drew).toBe("line");
+		expect(footnote).toBe("A calendar needs one value: it shades each day by it.");
 	});
 
-	it("draws days split by a field as the line tile does: lines over time", () => {
-		expect(drawnBy(dailyByStatus).drew).toBe("line");
+	it("draws days split by a field as the line tile does, lines over time, and says a calendar has no split", () => {
+		const { drew, footnote } = drawnBy(dailyByStatus);
+		expect(drew).toBe("line");
+		expect(footnote).toBe("A calendar has no split: it shades each day by one value.");
 	});
 
-	it("draws another grain than a day as the line tile does: lines over time", () => {
-		expect(drawnBy(weekly).drew).toBe("line");
-		expect(drawnBy(weeklyByStatus).drew).toBe("line");
+	it("draws another grain than a day as the line tile does, lines over time, and says a calendar needs days", () => {
+		const said = "A calendar needs dates by day: a square for each.";
+		expect([drawnBy(weekly).drew, drawnBy(weekly).footnote]).toEqual(["line", said]);
+		expect([drawnBy(weeklyByStatus).drew, drawnBy(weeklyByStatus).footnote]).toEqual([
+			"line",
+			said,
+		]);
 	});
 
 	it("names the picture it drew instead to a screen reader: a line chart", () => {
@@ -227,9 +236,12 @@ describe("a calendar tile", () => {
 		);
 	});
 
-	it("draws values with no time axis as bars, as the line tile does", () => {
-		expect(drawnBy(byStatus).drew).toBe("bar");
-		expect(drawnBy(answer([TASKS, HOURS], [[4, 10]])).drew).toBe("bar");
+	it("draws values with no time axis as bars, as the line tile does, and says a calendar needs days", () => {
+		const said = "A calendar needs dates by day: a square for each.";
+		expect([drawnBy(byStatus).drew, drawnBy(byStatus).footnote]).toEqual(["bar", said]);
+		const loose = drawnBy(answer([TASKS, HOURS], [[4, 10]]));
+		expect(loose.drew).toBe("bar");
+		expect(loose.footnote).toContain(said);
 	});
 
 	it("says it has no data when no day has a value, or every day of a count is zero", () => {

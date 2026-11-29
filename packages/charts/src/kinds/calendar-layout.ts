@@ -21,9 +21,10 @@ import { BEST_KEY, endsWritten } from "./grid-layout";
 
 // Where a calendar's squares go. There are two arrangements, and the span of days picks one,
 // never the box, so a tile keeps its arrangement as it is resized. Up to about three months, a
-// block for each month, seven days across. Longer, a column for each week and seven rows. Either
-// is cut into bands that stand one under another when one band would leave the squares small.
-// Squares stand on whole pixels, all one size, so their hairline edges stay crisp.
+// block for each month, seven days across. Longer, a column for each week and seven rows. The box
+// sets how many blocks stand in a row, or how many bands the weeks are cut into: the number that
+// gives the largest squares, so a tile's room is used across and down. Squares stand on whole
+// pixels, all one size, so their hairline edges stay crisp.
 
 /** Up to this many days a calendar is a block a month: three months at their longest. */
 const BLOCK_DAYS = 93;
@@ -33,11 +34,6 @@ const LEAST = 6;
 const NUMBERED = 22;
 /** A square with its gap is never larger than this: past it a day reads as a tile of its own. */
 const MOST = 40;
-/**
- * The pitch from which squares are easy to read: the first plan to reach it is taken, so a year
- * stays one strip where the strip is easy to read, and is cut into bands only where it is not.
- */
-const EASY = 11;
 /** The most bands a calendar of weeks is cut into: a month or so a band for a year. */
 const BANDS = 12;
 /** The room between two bands. */
@@ -222,16 +218,15 @@ function pitchOf(plan: Plan, room: { width: number; height: number }): number {
 type Fitted = { plan: Plan; step: number };
 
 /**
- * The plan a calendar is drawn by: the first whose squares are easy to read, else the one with
- * the largest squares; none when even those are under the least a square may be.
+ * The plan a calendar is drawn by: the one with the largest squares, and of plans whose squares
+ * are alike the first, so more blocks stand side by side and a year is cut into fewer bands;
+ * none when even the largest are under the least a square may be.
  */
 function chosen(
 	plans: readonly Plan[],
 	room: { width: number; height: number },
 ): Fitted | undefined {
 	const fitted = plans.map((plan): Fitted => ({ plan, step: pitchOf(plan, room) }));
-	const easy = fitted.find((one) => one.step >= EASY);
-	if (easy !== undefined) return easy;
 	const [first, ...rest] = fitted;
 	if (first === undefined) return undefined;
 	const best = rest.reduce((largest, one) => (one.step > largest.step ? one : largest), first);

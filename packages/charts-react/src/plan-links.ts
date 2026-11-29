@@ -7,13 +7,7 @@ import {
 	pairKey,
 	type Scene,
 } from "@derive-to/dashboards-charts";
-import {
-	displayOf,
-	isMark,
-	type ResultCell,
-	type ResultColumn,
-	roleOf,
-} from "@derive-to/dashboards-core";
+import { displayOf, isMark, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
 import {
 	chartColors,
 	type Drawn,
@@ -30,7 +24,7 @@ import { COLUMNS } from "./columns-picture";
 import { type From, measureOf } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { overTime, withNotes } from "./plan-time";
+import { instead, overTime, timed } from "./plan-time";
 
 // A chord and a loom of a tile's answer: two fields, where each amount came from and where it
 // went, and one value that adds up. Each row is one link, from its first field's cell to its
@@ -291,16 +285,6 @@ function linksPlan(
 		empty: read.data.links.every((link) => typeof link.value !== "string" && noValue(link.value)),
 	};
 }
-
-/** A plan drawn instead of a chord or a loom, with what the tile says of why under it. */
-const instead = (plan: Plan | undefined, why: string): Plan | undefined =>
-	plan === undefined
-		? undefined
-		: { ...plan, draw: (env, how) => withNotes(plan.draw(env, how), [`${why}.`]) };
-
-/** Whether the answer has a time bucket: a chord and a loom have no time axis. */
-const timed = (props: TileRendererProps) =>
-	props.answer.columns.some((column) => roleOf(column) === "time");
 
 /**
  * A chord or loom tile's planner: how much moved from each thing to each, where the answer is

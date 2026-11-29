@@ -26,7 +26,7 @@ import { flat, of, pastWords, stopsOf } from "./scene";
 import { offScale, PATH_SLACK, runsOf } from "./scene-data";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { owedPaints } from "./scene-paints";
-import { across, paintFor, signIn, wayAsWritten } from "./scene-reads";
+import { across, paintFor, signIn, wayAsWritten, wayFromLevel } from "./scene-reads";
 import { anyValue, charts } from "./time";
 import { paintedSeries } from "./time-reads";
 
@@ -97,6 +97,31 @@ const aroundLevel: fc.Arbitrary<Case> = fc
 			options: { ...header, ...look, around, ...pointed(points) },
 		};
 	});
+
+/**
+ * A difference from a level of any size down to a millionth, either sign, or none: most are
+ * smaller than the two values print apart ("12%" and "12%") and some are still written (0.6 pts).
+ */
+const nudges = fc.oneof(
+	fc.constant(0),
+	fc
+		.tuple(fc.double({ min: -9, max: 9, noNaN: true }), fc.integer({ min: -6, max: 0 }))
+		.map(([size, power]) => size * 10 ** power),
+);
+
+/** A line read around a level whose values lie near it: each its own nudge off the level. */
+const nearLevel: fc.Arbitrary<Case> = fc
+	.tuple(aroundLevel, fc.array(nudges, { minLength: 1, maxLength: 12 }))
+	.map(([one, near]) => {
+		const level = one.options.around?.value ?? 0;
+		const nudged = (values: readonly (number | null)[]) =>
+			values.map((value, i) => (value === null ? null : level + (near[i % near.length] ?? 0)));
+		const series = one.table.series.map((s) => ({ ...s, values: nudged(s.values) }));
+		return { ...one, table: { ...one.table, series } };
+	});
+
+/** Lines read around a level: any values, or values near the level. */
+const levels = fc.oneof(aroundLevel, nearLevel);
 
 /** The cases in a room with a plot for every bucket, read against no other level. */
 const roomy = (cases: fc.Arbitrary<Case>): fc.Arbitrary<Case> =>
@@ -171,15 +196,19 @@ function owedPaint(one: Case): (way: number) => string {
 	return (way) => paintFor(way, better, own);
 }
 
-/** Each bucket's gap, from the data alone. */
+/**
+ * Each bucket's gap, from the data alone. Around a level the difference is what is written, so
+ * its way is read from it; between two lines, from the two values as written.
+ */
 function gapsOf(one: Case, edges: Edges): Gap[] {
 	const measure: Measure | undefined = one.table.series[0]?.measure;
+	const wayOf = one.options.around === undefined ? wayAsWritten : wayFromLevel;
 	return one.table.x.buckets.map((bucket, i): Gap => {
 		const [a, b] = [settled(edges.a[i] ?? null), settled(edges.b[i] ?? null)];
 		const whole = bucket.partial === undefined && measure !== undefined;
 		return a === null || b === null || !whole
 			? undefined
-			: { a, b, way: wayAsWritten(b, a, measure, one.options.points) };
+			: { a, b, way: wayOf(b, a, measure, one.options.points) };
 	});
 }
 
@@ -563,7 +592,7 @@ describe("a line read around a level", () => {
 
 	it("draws each bucket's side as its value is written: its line, its dot and its swatch in the side's colour, a period not whole in the chart's own", () => {
 		fc.assert(
-			fc.property(roomy(aroundLevel), (one) => {
+			fc.property(roomy(levels), (one) => {
 				expect(sidesDrawnOff(draw(one), one)).toEqual([]);
 			}),
 		);
@@ -581,7 +610,7 @@ describe("a line read around a level", () => {
 
 	it("fills each bucket in its side's colour, and writes its difference from the level with that sign", () => {
 		fc.assert(
-			fc.property(roomy(aroundLevel), (one) => {
+			fc.property(roomy(levels), (one) => {
 				expect(sidesOff(draw(one), one, "wash")).toEqual([]);
 			}),
 		);
@@ -597,7 +626,7 @@ describe("a line read around a level", () => {
 
 	it("counts in its summary the whole periods with a value, and those that read above the level", () => {
 		fc.assert(
-			fc.property(aroundLevel, (one) => {
+			fc.property(levels, (one) => {
 				expect(countsSaid(draw(one).summary)).toEqual(countsOwed(one));
 			}),
 		);

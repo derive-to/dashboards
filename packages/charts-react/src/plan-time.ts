@@ -1,4 +1,5 @@
 import { type Env, pairKey, type Scene, type TimeTable } from "@derive-to/dashboards-charts";
+import { roleOf } from "@derive-to/dashboards-core";
 import type { Drawn, TileRendererProps } from "@derive-to/dashboards-react";
 import { type From, timeTableOf } from "./from-answer";
 import { byKey, type Kind, leftOut, nothingOverTime, type Plan } from "./plan-parts";
@@ -34,6 +35,19 @@ export function withNotes(scene: Scene, notes: readonly string[]): Scene {
 	const footnote = [...(scene.footnote === undefined ? [] : [scene.footnote]), ...notes].join(" ");
 	return { ...scene, footnote };
 }
+
+/**
+ * A plan drawn instead of a tile's own kind, with what the tile says of why under it: a tile
+ * that cannot draw its kind from an answer draws another picture, and says what its kind needs.
+ */
+export const instead = (plan: Plan | undefined, why: string): Plan | undefined =>
+	plan === undefined
+		? undefined
+		: { ...plan, draw: (env, how) => withNotes(plan.draw(env, how), [`${why}.`]) };
+
+/** Whether the answer has a time bucket: what a kind with no time axis cannot draw. */
+export const timed = (props: TileRendererProps) =>
+	props.answer.columns.some((column) => roleOf(column) === "time");
 
 /**
  * A chart over time, when the answer has a time axis with a bucket for some point. A point with

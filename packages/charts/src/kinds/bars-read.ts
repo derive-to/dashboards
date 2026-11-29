@@ -2,6 +2,7 @@ import {
 	arrowed,
 	arrowOf,
 	changeWritten,
+	differenceWritten,
 	movedAsWritten,
 	type Percent,
 	type Points,
@@ -170,15 +171,20 @@ export function gapOf(value: number, goal: number, says: Says): Written {
 
 /**
  * A value's difference from a level as written, in the measure's full form or its short one
- * (`form`); a share's in points.
+ * (`form`); a share's in points. Its way is read from the difference as written
+ * (`differenceWritten`), even where the two values read alike; a share with no way to write
+ * points has none written, so the shared rule reads its way from its two values.
  */
 export function differenceOf(
 	at: { value: number; level: number; form?: "text" | "tick" },
 	says: Says,
 ): Written {
-	const far = Math.abs(at.value - at.level);
-	const own = () => (Number.isFinite(far) ? says.measure[at.form ?? "text"](far) : undefined);
-	return apartWritten({ from: at.level, to: at.value, own }, says);
+	const write = says.measure.share === true ? says.points : says.measure[at.form ?? "text"];
+	const own = () => undefined;
+	return (
+		differenceWritten(at.value - at.level, write) ??
+		apartWritten({ from: at.level, to: at.value, own }, says)
+	);
 }
 
 /** A distance with the sign of the way it lies ("+18%", "−2.6"); nothing when it is not written. */

@@ -9,7 +9,6 @@ import {
 	displayOf,
 	type ResultCell,
 	type ResultColumn,
-	roleOf,
 } from "@derive-to/dashboards-core";
 import {
 	answerIds,
@@ -23,7 +22,7 @@ import { COLUMNS } from "./columns-picture";
 import { type From, levelIn, measureOf, oneScale, onScaleOf } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { overTime, withNotes } from "./plan-time";
+import { instead, overTime, timed, withNotes } from "./plan-time";
 import { keyedPoints } from "./point-keys";
 import { namedFew } from "./words";
 
@@ -214,16 +213,6 @@ function intervalOf(props: TileRendererProps, drawn: Drawn, spans: Spans): Plan 
 		empty: rows.every((row) => noValue(row.value)),
 	};
 }
-
-/** A plan drawn instead of an interval chart, with what the tile says of why under it. */
-const instead = (plan: Plan | undefined, why: string): Plan | undefined =>
-	plan === undefined
-		? undefined
-		: { ...plan, draw: (env, how) => withNotes(plan.draw(env, how), [`${why}.`]) };
-
-/** Whether the answer has a time bucket: an interval chart has no time axis. */
-const timed = (props: TileRendererProps) =>
-	props.answer.columns.some((column) => roleOf(column) === "time");
 
 /**
  * An interval tile's plan: each estimate on its interval, where the answer is one field and the

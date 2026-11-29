@@ -247,6 +247,20 @@ describe("a line read around a level", () => {
 		expect(asides(untold)).toEqual(["vs Target 5.0%", "vs Target 5.0%"]);
 		expect(untold.summary).toContain("Furthest above: February 2026, 6.0%.");
 	});
+
+	it("signs, colours and counts a difference in points that is written, though the value and the level read alike", () => {
+		const churn = table([[0.0502, 0.0497, 0.05]], { rate: true });
+		const target = { value: 0.05, label: "Target" };
+		const points = (size: number) => `${(size * 100).toFixed(2)} pts`;
+		const drawn = lineChart(churn, { around: target, points }, env);
+		expect(asides(drawn)).toEqual([
+			"+0.02 pts vs Target",
+			"−0.03 pts vs Target",
+			"0.00 pts vs Target",
+		]);
+		expect(swatches(drawn).slice(0, 2)).toEqual([BAD, GOOD]);
+		expect(drawn.summary).toContain("Above Target, which is worse, in 1 of 3 months.");
+	});
 });
 
 /** What a call refused: the path of what is wrong; "drew" when it drew. */

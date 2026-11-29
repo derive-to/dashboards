@@ -1185,15 +1185,15 @@ Each team's tasks closed, against the same goal for each:
 }
 ```
 
-Each week against the same week of the twelve before, the gap filled:
+Each week against the same week of the six before, the gap filled:
 
 ```ts
 {
 	kind: "line",
-	title: "Tasks opened each week, against the 12 weeks before",
+	title: "Tasks opened each week, against the 6 weeks before",
 	queries: { main: { kind: "aggregate", source: "task",
 		measures: [{ id: "n", measure: "task.count", label: "Opened" }],
-		time: { dimension: "task.createdAt", grain: "week", range: { last: 12, unit: "week" },
+		time: { dimension: "task.createdAt", grain: "week", range: { last: 6, unit: "week" },
 			compare: "previous_period" },
 		fill: "zero" } },
 	display: { between: ["n"] },
@@ -1203,10 +1203,8 @@ Each week against the same week of the twelve before, the gap filled:
 ### Parts, calendar, slope, interval, density, scatter, chord and loom tiles
 
 Eight tile kinds draw what bars and lines do not. They are in `CHARTS_RENDERERS`, and the server
-takes them with no `widgetKinds`. Each reads its answer in one shape and draws anything else as
-a bar tile would (bars by category, columns over time); the slope, the interval, the chord and
-the loom then say under the chart what they need ("A slope chart needs a period to compare
-with, or two values: then and now."). On a dashboard that sizes tiles by what they hold, a parts
+takes them with no `widgetKinds`. Each reads its answer in one shape and explains what it needs when the data has another shape.
+In that case it draws bars by category or columns over time. A calendar draws lines over time. On a dashboard that sizes tiles by what they hold, a parts
 bar, a slope, an interval, a chord, a loom and a scatter in panels are as tall as they ask; a
 calendar, a density and a scatter in one plot fill the height they are given ([How tall a tile
 is](#how-tall-a-tile-is)).

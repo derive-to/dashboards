@@ -370,16 +370,20 @@ export const CHARTS = {
 				},
 				display: { around: "goal" },
 			},
-			// Each week's new tasks against the same week of the twelve before, the gap filled.
+			// Each week's new tasks against the same week of the six before, the gap filled.
 			openedBefore: {
 				kind: "line",
-				title: "Tasks opened each week, against the 12 weeks before",
+				title: "Tasks opened each week, against the 6 weeks before",
 				queries: {
 					main: {
 						kind: "aggregate",
 						source: "task",
 						measures: [{ id: "n", measure: "task.count", label: "Opened" }],
-						time: { ...OPENED_WEEKLY, compare: "previous_period" },
+						time: {
+							...OPENED_WEEKLY,
+							range: { last: 6, unit: "week" },
+							compare: "previous_period",
+						},
 						fill: "zero",
 					},
 				},

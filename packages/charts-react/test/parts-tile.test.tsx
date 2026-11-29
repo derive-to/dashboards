@@ -66,6 +66,7 @@ function drawnBy(of: TileAnswer, display: Record<string, unknown> = {}) {
 	return {
 		drew: plan?.drew,
 		summary: scene?.summary,
+		footnote: scene?.footnote,
 		opens: stops.map((stop) => [stop.title, ...opened(stop)]),
 		notDrawn: plan?.notDrawn,
 		empty: plan?.empty,
@@ -173,15 +174,19 @@ describe("a parts tile", () => {
 		expect(summary).toMatch(/add up/u);
 	});
 
-	it("draws an answer over time as columns over time: a parts bar has no time axis", () => {
-		const { drew, opens } = drawnBy(weekly);
+	it("draws an answer over time as columns over time, and says a parts bar has no time axis", () => {
+		const { drew, opens, footnote } = drawnBy(weekly);
 		expect(drew).toBe("bar");
 		expect(opens.length).toBe(2);
+		expect(footnote).toBe("A parts bar has no time axis: it splits the whole period.");
 	});
 
-	it("draws values with no field to group by as bars, as a bar tile does", () => {
-		const { drew } = drawnBy(answer([TASKS, HOURS], [[4, 10]]));
+	it("draws values with no field to group by as bars, as a bar tile does, and says it needs one", () => {
+		const { drew, footnote } = drawnBy(answer([TASKS, HOURS], [[4, 10]]));
 		expect(drew).toBe("bar");
+		expect(footnote).toBe(
+			"A parts bar needs a field to group by: one part for each of its values.",
+		);
 	});
 
 	it("says it has no data when no part has a value, and draws no chart", () => {

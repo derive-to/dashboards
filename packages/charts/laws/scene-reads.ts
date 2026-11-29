@@ -11,6 +11,7 @@ export {
 	signFor,
 	signIn,
 	wayAsWritten,
+	wayFromLevel,
 	wayIn,
 	worthFor,
 	worthsIn,

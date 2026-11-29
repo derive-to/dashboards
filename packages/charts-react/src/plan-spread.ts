@@ -1,5 +1,4 @@
 import { densityChart } from "@derive-to/dashboards-charts";
-import { roleOf } from "@derive-to/dashboards-core";
 import { type Drawn, type TileRendererProps, valueColumns } from "@derive-to/dashboards-react";
 import { fieldsOf } from "./answer-check";
 import { answerSwarm } from "./answer-swarm";
@@ -7,7 +6,7 @@ import { COLUMNS } from "./columns-picture";
 import { type From, withoutColumn } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { overTime } from "./plan-time";
+import { instead, overTime, timed } from "./plan-time";
 
 // How a value is spread over many records, one group over another: a row of the answer is a
 // record (the query groups by a key field, an account or a deal), its first value where it lies,
@@ -16,17 +15,6 @@ import { overTime } from "./plan-time";
 // are named under the chart. An answer the kind cannot read as records is drawn as a bar tile
 // draws it, and named so: over time as columns (a density has no time axis), with no field to
 // group by as bars.
-
-/** Whether an answer is records: a key field and at most one group field, a value, no time bucket. */
-const asRecords = (props: TileRendererProps) => {
-	const fields = fieldsOf(props.answer).length;
-	return (
-		fields >= 1 &&
-		fields <= 2 &&
-		!props.answer.columns.some((column) => roleOf(column) === "time") &&
-		valueColumns(props.answer.columns).length > 0
-	);
-};
 
 /**
  * What the answer draws, with the values taken out of it left out of what it does not draw: a
@@ -39,7 +27,6 @@ const besides = (drawn: Drawn, taken: readonly { id: string }[]): Drawn => ({
 
 /** The spread of the answer's first value over its records, by group. None for an answer read otherwise. */
 function spreadOf(props: TileRendererProps, drawn: Drawn): Plan | undefined {
-	if (!asRecords(props)) return undefined;
 	const { answer, slots, locale, messages, timeZone } = props;
 	const [value, ...rest] = valueColumns(answer.columns);
 	if (value === undefined) return undefined;
@@ -68,9 +55,22 @@ function spreadOf(props: TileRendererProps, drawn: Drawn): Plan | undefined {
  * key field, an optional group field and a value; over time, columns; with no field, bars.
  */
 export function spreadPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
+	const bars = () => byCategory(props, drawn, "density", from);
+	if (timed(props)) {
+		return instead(
+			overTime(props, drawn, COLUMNS, from) ?? bars(),
+			"A density has no time axis: it spreads the records' values over the whole period",
+		);
+	}
+	const fields = fieldsOf(props.answer).length;
+	if (fields === 0)
+		return instead(bars(), "A density needs a field to group by: one row for each record");
+	if (fields > 2)
+		return instead(
+			bars(),
+			"A density needs at most two fields to group by: each record, then its group",
+		);
 	return (
-		overTime(props, drawn, COLUMNS, from) ??
-		spreadOf(props, drawn) ??
-		byCategory(props, drawn, "density", from)
+		spreadOf(props, drawn) ?? instead(bars(), "A density needs a value to spread over its records")
 	);
 }

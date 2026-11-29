@@ -299,8 +299,18 @@ describe("a scatter tile", () => {
 		expect([drew, notDrawn]).toEqual(["scatter", ["Tickets"]]);
 	});
 
-	it("draws one value by a field as bars: a scatter needs two", () => {
-		expect(drawnBy(answer([ACCOUNT, SEATS], [["Amber Labs", 40]])).drew).toBe("bar");
+	it("draws one value by a field as bars, and says a scatter needs two", () => {
+		const { drew, scene } = drawnBy(answer([ACCOUNT, SEATS], [["Amber Labs", 40]]));
+		expect(drew).toBe("bar");
+		expect(footnoteOf(scene)).toBe("A scatter plot needs two values: one across, one up.");
+	});
+
+	it("draws values with no field to group by as bars, and says it needs one", () => {
+		const { drew, scene } = drawnBy(answer([SEATS, USE], [[40, 0.82]]));
+		expect(drew).toBe("bar");
+		expect(footnoteOf(scene)).toContain(
+			"A scatter plot needs a field to group by: one dot for each record.",
+		);
 	});
 
 	it("draws an answer over time as columns over time: a scatter has no time axis", () => {
@@ -312,15 +322,23 @@ describe("a scatter tile", () => {
 			],
 			{ time },
 		);
-		expect(drawnBy(weekly).drew).toBe("bar");
+		const { drew, scene } = drawnBy(weekly);
+		expect(drew).toBe("bar");
+		expect(footnoteOf(scene)).toBe(
+			"A scatter plot has no time axis: it reads each record over the whole period.",
+		);
 	});
 
-	it("draws an answer of three fields as a bar tile does: it is no list of records", () => {
+	it("draws an answer of three fields as a bar tile does, and says it is no list of records", () => {
 		const three = answer(
 			[ACCOUNT, PLAN, REGION, SEATS, USE],
 			[["Amber Labs", "Pro", "North", 40, 0.82]],
 		);
-		expect(drawnBy(three).drew).not.toBe("scatter");
+		const { drew, scene } = drawnBy(three);
+		expect(drew).not.toBe("scatter");
+		expect(footnoteOf(scene)).toContain(
+			"A scatter plot needs at most two fields to group by: each record, then its group.",
+		);
 	});
 
 	it("says it has no data when no record has a place, and draws no chart", () => {

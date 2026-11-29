@@ -1,5 +1,5 @@
 import { type BarRow, PALETTE, partsChart } from "@derive-to/dashboards-charts";
-import { displayOf, roleOf } from "@derive-to/dashboards-core";
+import { displayOf } from "@derive-to/dashboards-core";
 import {
 	chartColors,
 	type Drawn,
@@ -12,7 +12,7 @@ import { COLUMNS } from "./columns-picture";
 import type { From } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { overTime } from "./plan-time";
+import { instead, overTime, timed } from "./plan-time";
 
 // A whole and its parts as one bar: a field's values are the parts, the answer's first value
 // their sizes, read as a host's own renderer reads them (`answerRows`), so a part is named, keyed
@@ -23,12 +23,6 @@ import { overTime } from "./plan-time";
 // field is a time. A measure that does not add up has no whole: the chart says so where the bar
 // would be. An answer the kind cannot read as parts is drawn as a bar tile draws it, and named
 // so: over time as columns (a parts bar has no time axis), with no field to group by as bars.
-
-/** Whether an answer's values are parts of a whole by a field: a field to group by, a value, no time bucket. */
-const asParts = (props: TileRendererProps) =>
-	fieldsOf(props.answer).length > 0 &&
-	!props.answer.columns.some((column) => roleOf(column) === "time") &&
-	valueColumns(props.answer.columns).length > 0;
 
 /**
  * The parts with their places in the palette: the dashboard's book places a field's values past
@@ -47,7 +41,6 @@ function inPalette(rows: readonly BarRow[]): BarRow[] {
 
 /** The parts of the answer's first value by its field, as one bar. None for an answer read otherwise. */
 function partsOf(props: TileRendererProps, drawn: Drawn): Plan | undefined {
-	if (!asParts(props)) return undefined;
 	const { answer, slots, locale, messages, timeZone } = props;
 	const read = answerRows({ answer, slots, locale, messages, timeZone });
 	const names = displayOf("parts", props.widget.display).namesUnder === true ? "under" : "over";
@@ -78,9 +71,16 @@ function partsOf(props: TileRendererProps, drawn: Drawn): Plan | undefined {
  * over time, columns; with no field to group by, bars.
  */
 export function wholePlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
-	return (
-		overTime(props, drawn, COLUMNS, from) ??
-		partsOf(props, drawn) ??
-		byCategory(props, drawn, "parts", from)
-	);
+	if (timed(props)) {
+		const fallback =
+			overTime(props, drawn, COLUMNS, from) ?? byCategory(props, drawn, "parts", from);
+		return instead(fallback, "A parts bar has no time axis: it splits the whole period");
+	}
+	if (fieldsOf(props.answer).length === 0) {
+		return instead(
+			byCategory(props, drawn, "parts", from),
+			"A parts bar needs a field to group by: one part for each of its values",
+		);
+	}
+	return valueColumns(props.answer.columns).length > 0 ? partsOf(props, drawn) : undefined;
 }

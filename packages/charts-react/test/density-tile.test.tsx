@@ -187,7 +187,7 @@ describe("a density tile", () => {
 		expect(scene?.hover?.stops.length).toBeGreaterThan(1);
 	});
 
-	it("draws an answer over time as columns over time: a density has no time axis", () => {
+	it("draws an answer over time as columns over time, and says a density has no time axis", () => {
 		const weekly = answer(
 			[WEEK, TASKS],
 			[
@@ -196,11 +196,18 @@ describe("a density tile", () => {
 			],
 			{ time },
 		);
-		expect(drawnBy(weekly).drew).toBe("bar");
+		const { drew, scene } = drawnBy(weekly);
+		expect(drew).toBe("bar");
+		expect(scene?.footnote).toBe(
+			"A density has no time axis: it spreads the records' values over the whole period.",
+		);
 	});
 
-	it("draws values with no field to group by as bars, as a bar tile does", () => {
-		expect(drawnBy(answer([DEAL_SIZE, DAYS], [[4, 10]])).drew).toBe("bar");
+	it("draws values with no field to group by as bars, as a bar tile does, and says it needs one", () => {
+		const { drew, scene, notDrawn } = drawnBy(answer([DEAL_SIZE, DAYS], [[4, 10]]));
+		expect(drew).toBe("bar");
+		expect(scene?.footnote).toBe("A density needs a field to group by: one row for each record.");
+		expect(notDrawn).toContain("Days to close");
 	});
 
 	it("draws an answer of three fields as a bar tile does: it is no list of records", () => {
@@ -211,7 +218,11 @@ describe("a density tile", () => {
 				["deal 2", "Lost", "South", 20],
 			],
 		);
-		expect(drawnBy(three).drew).not.toBe("density");
+		const { drew, scene } = drawnBy(three);
+		expect(drew).not.toBe("density");
+		expect(scene?.footnote).toContain(
+			"A density needs at most two fields to group by: each record, then its group.",
+		);
 	});
 
 	it("says it has no data when no record has a value, and draws no chart", () => {

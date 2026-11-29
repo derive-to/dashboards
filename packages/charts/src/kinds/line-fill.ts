@@ -1,6 +1,12 @@
 import { follows } from "../data/buckets";
 import { refuseUnknownKeys } from "../data/clean";
-import { changeWritten, movedAsWritten, type Points, type Written } from "../data/format";
+import {
+	changeWritten,
+	differenceWritten,
+	movedAsWritten,
+	type Points,
+	type Written,
+} from "../data/format";
 import { ChartInputError } from "../data/input-error";
 import { type Kept, once } from "../data/remember";
 import type { Bucket, Measure, Reference, Series, TimeTable, Value } from "../data/types";
@@ -10,7 +16,8 @@ import type { Bucket, Measure, Reference, Series, TimeTable, Value } from "../da
 // bucket has a gap only where both values are there and its period is whole: a part-month
 // against a whole one is not a shortfall. Which side a gap is on is read from the difference as
 // it is written, so the fill's colour, the sign beside the value and the counts in the summary
-// all go by one rule. The fill is cut where the two edges cross, on the straight line between
+// all go by one rule: between two lines, the shared rule of a change; around a level, the
+// difference itself, which is all a pointer reads there. The fill is cut where the two edges cross, on the straight line between
 // two buckets, which is why a chart that fills draws its lines straight.
 
 /** What a line chart is asked to fill, and how a share's gap is written. */
@@ -66,16 +73,31 @@ function gapWritten(a: number, b: number, says: Says): Written {
 	return { sign: 0, text: measure.share === true ? points?.(0) : measure.text(0) };
 }
 
+/**
+ * How far a value stands from a level, as written with no sign, and on which side: read from
+ * the difference as written (`differenceWritten`), since around a level that is what a pointer
+ * reads, even where the value and the level read alike; by the shared rule where a share's
+ * difference has no way to be written.
+ */
+function levelGapWritten(a: number, b: number, says: Says): Written {
+	const { measure, points } = says;
+	const write = measure.share === true ? points : measure.text;
+	return differenceWritten(a - b, write) ?? gapWritten(a, b, says);
+}
+
+/** How a bucket's gap is written: from a level, or between two lines. */
+type GapWriter = (a: number, b: number, says: Says) => Written;
+
 /** Each bucket's gap between two runs of values, place for place. */
 function gapsOf(
 	buckets: readonly Bucket[],
 	edges: { a: readonly Value[]; b: readonly Value[] },
-	says: Says,
+	says: Says & { written: GapWriter },
 ): (Gap | undefined)[] {
 	return buckets.map((bucket, i) => {
 		const [a, b] = [edges.a[i] ?? null, edges.b[i] ?? null];
 		const gapless = a === null || b === null || bucket.partial !== undefined;
-		return gapless ? undefined : { a, b, ...gapWritten(a, b, says) };
+		return gapless ? undefined : { a, b, ...says.written(a, b, says) };
 	});
 }
 
@@ -121,7 +143,7 @@ function betweenOf(
 	if (series === undefined) return;
 	const against = againstOf(series, other);
 	const edges = { a: series.values, b: other?.values ?? series.previous ?? [] };
-	const says = { measure: series.measure, points };
+	const says = { measure: series.measure, points, written: gapWritten };
 	return { series, against, gaps: gapsOf(table.x.buckets, edges, says), points };
 }
 
@@ -141,7 +163,7 @@ function aroundOf(
 	const [series] = table.series;
 	if (series === undefined) return;
 	const edges = { a: series.values, b: series.values.map(() => level.value) };
-	const says = { measure: series.measure, points };
+	const says = { measure: series.measure, points, written: levelGapWritten };
 	const against: Against = { kind: "level", level };
 	return { series, against, gaps: gapsOf(table.x.buckets, edges, says), points };
 }

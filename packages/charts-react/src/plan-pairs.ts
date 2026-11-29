@@ -4,7 +4,7 @@ import {
 	slopeChart,
 	type Value,
 } from "@derive-to/dashboards-charts";
-import { type ResultCell, type ResultColumn, roleOf } from "@derive-to/dashboards-core";
+import type { ResultCell, ResultColumn } from "@derive-to/dashboards-core";
 import {
 	beforeOf,
 	type Drawn,
@@ -18,7 +18,7 @@ import { COLUMNS } from "./columns-picture";
 import { type From, measureOf, oneScale, pointsIn } from "./from-answer";
 import { byCategory } from "./plan-bars";
 import { byKey, leftOut, noValue, type Plan } from "./plan-parts";
-import { overTime, withNotes } from "./plan-time";
+import { instead, overTime, timed, withNotes } from "./plan-time";
 import { keyedPoints } from "./point-keys";
 
 // A slope chart of an answer: each value of one field with a value then and a value now, the
@@ -176,16 +176,6 @@ function slopeOf(props: TileRendererProps, drawn: Drawn, pairs: Pairs): Plan {
 		empty: rows.every((row) => noValue(row.from) && noValue(row.to)),
 	};
 }
-
-/** A plan drawn instead of a slope chart, with what the tile says of why under it. */
-const instead = (plan: Plan | undefined, why: string): Plan | undefined =>
-	plan === undefined
-		? undefined
-		: { ...plan, draw: (env, how) => withNotes(plan.draw(env, how), [`${why}.`]) };
-
-/** Whether the answer has a time bucket: a slope chart has no time axis. */
-const timed = (props: TileRendererProps) =>
-	props.answer.columns.some((column) => roleOf(column) === "time");
 
 /**
  * A slope tile's plan: the order then and the order now, where the answer is one field and one
