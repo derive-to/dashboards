@@ -96,8 +96,9 @@ function Course({ props, plan }: { props: TileRendererProps; plan: Plan }) {
 
 /**
  * What a ring beside the number is drawn of: the number and its target, as the measure of the
- * number's column reads them. It fills (the dashboards have read that it does), and which way
- * is better reaches it, so past a limit its arc is the bad colour. None where nothing fills.
+ * number's column reads them. It fills (the dashboards have read that it does); which way is
+ * better comes with the column's measure, so past a limit its arc is the bad colour. None where
+ * nothing fills.
  */
 export function ringOf(
 	props: TileRendererProps,
@@ -105,13 +106,9 @@ export function ringOf(
 	const target = numberTarget(props);
 	if (target === undefined || !target.fills) return undefined;
 	const { column } = target.value;
-	const better = column.better === undefined ? {} : { better: BETTER[column.better] };
 	// A share fills as an amount does: the dashboards say it fills, so the ring is drawn.
-	return { target, measure: { ...measureOf(column, props), additive: true, ...better } };
+	return { target, measure: { ...measureOf(column, props), additive: true } };
 }
-
-/** Which way is better, as a chart's measure says it. */
-const BETTER = { higher: "up", lower: "down" } as const;
 
 /**
  * The ring beside the number: a chart in the course's box, a square of its height. Its tooltip

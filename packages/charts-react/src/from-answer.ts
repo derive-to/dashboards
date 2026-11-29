@@ -69,8 +69,14 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 		...(column.type === "int" ? { whole: true } : {}),
 		additive: addsUp(column),
 		...(column.format === "percent" ? { share: true } : {}),
+		// Which way is better is the model's to say, and a chart colours a change, a gap or a
+		// side as better or worse only where it does: no chart guesses that up is good.
+		...(column.better === undefined ? {} : { better: BETTER[column.better] }),
 	};
 }
+
+/** Which way is better, as a chart's measure says it. */
+const BETTER = { higher: "up", lower: "down" } as const;
 
 /**
  * Text time as milliseconds, by core's one reader of it (which brings no calendar library to
