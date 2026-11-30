@@ -3244,9 +3244,22 @@
 		color: var(--dd-ink);
 		font-family: var(--dd-font);
 	}
+	/* The page behind is frosted: blurred past reading, so the eye goes to the drill, with its
+	   shapes and colours still seen through a light grey. It fades in with the grey as the drill
+	   opens (`modal-move.ts`). A reader whose system asks for less transparency gets the grey
+	   alone, a step darker. A host that wants it flat sets `backdrop-filter: none` on this. */
 	.dd-drill-modal::backdrop {
-		background: rgb(18 21 28 / 38%);
+		background: rgb(18 21 28 / 24%);
+		-webkit-backdrop-filter: blur(10px);
+		backdrop-filter: blur(10px);
 		opacity: 0;
+	}
+	@media (prefers-reduced-transparency: reduce) {
+		.dd-drill-modal::backdrop {
+			background: rgb(18 21 28 / 38%);
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+		}
 	}
 	.dd-drill-modal[data-shown]::backdrop {
 		opacity: 1;
