@@ -1,8 +1,7 @@
-import { alignedUnits, formatExact } from "@derive-to/dashboards-core";
+import { alignedUnits, formatExact, nearestQuotient } from "@derive-to/dashboards-core";
 import { finiteOrNone } from "./clean";
 import { isCount, type Reading, readDigits } from "./digits";
 import { measure } from "./format";
-import { nearest } from "./ratio";
 import { otherLast } from "./rows";
 import { addUp } from "./sum";
 import type { Reference, Series, Unseen, Value } from "./types";
@@ -24,7 +23,7 @@ const UNDER_WHOLE = 1 - Number.EPSILON / 2;
  * beside a part that is not nothing (1 beside 1e-21).
  */
 function shareIn(part: bigint, whole: bigint): number {
-	const share = nearest(part, whole);
+	const share = nearestQuotient(part, whole);
 	return share === 1 && part < whole ? UNDER_WHOLE : share;
 }
 

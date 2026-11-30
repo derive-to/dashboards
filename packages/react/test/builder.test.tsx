@@ -42,6 +42,27 @@ describe("<DashboardsProvider>", () => {
 });
 
 describe("<WidgetBuilder>", () => {
+	it("locks the controls during a save or retry and unlocks them when editing resumes", async () => {
+		const api = client([]);
+		const editor = (state: { saving?: boolean; retrySave?: () => void }) => (
+			<DashboardsProvider client={api} locale="en-US">
+				<WidgetBuilder {...state} onSave={noop} onCancel={noop} />
+			</DashboardsProvider>
+		);
+		const { container, rerender } = render(editor({}));
+		await screen.findByRole("combobox");
+		const body = container.querySelector(".dd-builder-body");
+		expect(body).not.toBeNull();
+		expect(body?.hasAttribute("inert")).toBe(false);
+		rerender(editor({ saving: true }));
+		expect(body?.hasAttribute("inert")).toBe(true);
+		rerender(editor({ retrySave: noop }));
+		expect(body?.hasAttribute("inert")).toBe(true);
+		expect(screen.getByRole("button", { name: "Retry save" }).closest("[inert]")).toBeNull();
+		rerender(editor({}));
+		expect(body?.hasAttribute("inert")).toBe(false);
+	});
+
 	it("never throws away unsaved work on Escape: a picker takes it, then focus goes to Cancel", async () => {
 		const onCancel = vi.fn<() => void>();
 		render(

@@ -31,18 +31,20 @@ const numberOf = (cell: ResultCell) => {
  * The size a column's values are measured against: the largest size among the rows that are
  * not a total. A percent no row takes past the whole is measured against the whole, so a rate
  * reads as how far it is to all of it, and two tables of rates compare. Past the whole (a
- * change of 200%), a percent is measured as any other value is. Infinite when a value is past
- * what a float holds: such a column is not measured (`measurable`).
+ * change of 200%), a percent is measured as any other value is, and so is one in a column on
+ * both sides of zero (`centred`): a change of -8% is no part of a whole. Infinite when a value is
+ * past what a float holds: such a column is not measured (`measurable`).
  */
 export function scaleOf(
 	rows: readonly (readonly ResultCell[])[],
 	at: number,
 	column: ResultColumn,
+	centred = false,
 ): number {
 	const sizes = rows.filter((cells) => !isTotal(cells)).map((cells) => sizeOf(cells[at] ?? null));
 	const largest = sizes.reduce((most, size) => Math.max(most, size), 0);
 	const whole = wholeOf(column);
-	return column.format === "percent" && largest <= whole ? whole : largest;
+	return !centred && column.format === "percent" && largest <= whole ? whole : largest;
 }
 
 /** Whether a column can be measured for bars: a float holds its largest size. */
@@ -90,6 +92,40 @@ export function depthOf(
 	if (Number.isFinite(span)) return at(span, value - range.least);
 	// Two finite ends too far apart to subtract (-1e308 and 1e308) are weighed by halves.
 	return at(range.most / 2 - range.least / 2, value / 2 - range.least / 2);
+}
+
+/**
+ * Whether a column's values fall on both sides of zero, among the rows that are neither a total
+ * nor Other: its bars then run either way from a centre line, and its shade is two hues. Read
+ * from the values, not the column's `signed`: a difference from an average crosses zero too.
+ */
+export function crossesZero(rows: readonly (readonly ResultCell[])[], at: number): boolean {
+	const values = rows
+		.filter((cells) => !isSummary(cells))
+		.flatMap((cells) => numberOf(cells[at] ?? null) ?? []);
+	return values.some((value) => value < 0) && values.some((value) => value > 0);
+}
+
+/**
+ * How deep a cell of a column on both sides of zero is shaded, from 0 to 1, and on which side:
+ * its size beside the largest size on either side, as the heatmap tile shades a range that
+ * crosses zero, so each hue is paler toward zero. Nothing for a cell with no value.
+ */
+export function sideDepthOf(
+	cell: ResultCell,
+	range: { least: number; most: number } | undefined,
+): { depth: number; below: boolean } | undefined {
+	const value = numberOf(cell);
+	if (value === null || range === undefined) return undefined;
+	const largest = Math.max(Math.abs(range.least), Math.abs(range.most));
+	return { depth: shareOfLargest(Math.abs(value), largest), below: value < 0 };
+}
+
+/** A size beside the largest, from 0 to 1. Beside an infinite largest, only an infinite size is all of it. */
+function shareOfLargest(size: number, largest: number) {
+	if (!(largest > 0)) return 1;
+	if (!Number.isFinite(largest)) return Number.isFinite(size) ? 0 : 1;
+	return Math.min(1, size / largest);
 }
 
 /** The round numbers a scale may end on, as multiples of a power of ten. */

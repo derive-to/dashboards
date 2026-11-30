@@ -15,6 +15,7 @@ import type { TileRendererProps } from "./props";
 import type { Measured, MovedSaid } from "./table-cells";
 import { beforeOf, type Course, coursesOf } from "./table-over";
 import {
+	crossesZero,
 	dotScale,
 	isSummary,
 	isTotal,
@@ -152,14 +153,26 @@ function beyond(
 	};
 }
 
+/**
+ * What of a column runs either way from zero, when its values fall on both sides of it
+ * (`crossesZero`). Only a plain bar and a shade do: a dot stands on its own scale, and a whole
+ * and its part are never below zero.
+ */
+function centredOf(rows: Asked["answer"]["rows"], at: number, draws: Draws): Measured["centred"] {
+	const bar = draws.bar && !draws.dot && draws.part === undefined;
+	if (!(bar || draws.shaded) || !crossesZero(rows, at)) return undefined;
+	return { bar, heat: draws.shaded };
+}
+
 /** One column's measure: its scale over every row, and the values of the rows drawn as written, with the room the longest takes. */
 function measure(asked: Asked, at: number, column: ResultColumn, draws: Draws): Measured {
 	const { rows } = asked.answer;
 	const places = asked.drawn ?? rows.map((_, place) => place);
 	const write = writerOf(asked, column, draws.before !== undefined);
 	const texts = new Map(places.map((place) => [place, write(rows[place]?.[at] ?? null)]));
-	const scale = draws.dot ? dotScale(rows, at) : scaleOf(rows, at, column);
 	const barred = draws.bar || draws.dot || draws.part !== undefined;
+	const centred = centredOf(rows, at, draws);
+	const scale = draws.dot ? dotScale(rows, at) : scaleOf(rows, at, column, centred?.bar === true);
 	return {
 		scale,
 		chars: Math.max(0, ...[...texts.values()].map((text) => text.length)),
@@ -167,6 +180,7 @@ function measure(asked: Asked, at: number, column: ResultColumn, draws: Draws): 
 		// A bar says how a value stands beside the others: with nothing to measure against, none is drawn.
 		bar: barred && measurable(scale),
 		heat: draws.shaded ? rangeOf(rows, at) : undefined,
+		...(centred === undefined ? {} : { centred }),
 		...beyond(asked, places, { at, is: column, scale }, draws),
 	};
 }

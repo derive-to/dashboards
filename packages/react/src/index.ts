@@ -70,7 +70,9 @@ export {
 	formatTick,
 	plotValue,
 } from "./format";
+export { formatPeriod } from "./format-time";
 export { formatHeadline } from "./headline";
+export { levelReading, sameReading } from "./level-reading";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
 export { ChangeList, Panel } from "./Panel";
 export { EditBar, HistoryPanel, ReviewPanel, VersionBar } from "./Parts";
@@ -81,11 +83,14 @@ export {
 	fitted,
 	headlineColumn,
 	NumberTile,
+	numberTarget,
 	TableTile,
 	type TileRenderer,
 	type TileRendererProps,
 } from "./renderers/index";
 export { type ListDisplay, ListTile } from "./renderers/list";
+export type { Target as NumberTarget } from "./renderers/number-target";
+export { beforeOf } from "./renderers/table-over";
 export { type Moved, type Review, useReview } from "./review";
 export { ENGLISH_REVIEW, type ReviewMessages } from "./review-words";
 export { Roving } from "./roving";

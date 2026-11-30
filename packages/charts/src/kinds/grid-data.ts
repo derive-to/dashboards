@@ -69,7 +69,7 @@ export function cleaned(data: GridData<ValueIn>, measure: Measure): GridData {
  * of one value (every cell alike, or one cell) is opened from zero to it, as a value axis opens
  * a flat span: values all alike and above zero are drawn deep, not as the lowest there could be.
  */
-function shadeOf(from: number, to: number): (value: number) => number {
+export function shadeOf(from: number, to: number): (value: number) => number {
 	const [low, high] = from === to ? [Math.min(0, from), Math.max(0, to)] : [from, to];
 	const fraction = fractionAlong(low, high);
 	return (value) => Math.max(0, Math.min(1, fraction(value)));

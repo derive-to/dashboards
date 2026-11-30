@@ -40,8 +40,9 @@ Check, and say what you found:
 5. UI: import `derive-dashboards/react/theme.css`; `createDashboardsClient<typeof dashboards>()`
    (import the server's type only; `{ onSignedOut }` sends a viewer whose session ended to sign in); `<DashboardsProvider client renderers={RECHARTS_RENDERERS}
    viewerKey={user.id}><Dashboard id="default:overview" /></DashboardsProvider>`. For more kinds
-   of chart (area, small multiples, heatmap, funnel) and no `recharts` to install, pass
-   `CHARTS_RENDERERS` from `derive-dashboards/charts-react` instead and import its `chart.css`
+   of chart (area, small multiples, heatmap, funnel, parts bar, density, scatter, slope,
+   interval, calendar, chord, loom) and no `recharts` to install, pass `CHARTS_RENDERERS`
+   from `derive-dashboards/charts-react` instead and import its `chart.css`
    (`docs/react.md`, Charts). Use `display.against` on category bars, `display.share` on stacked areas, and `display.ownScales` for independent panel scales.
 6. `npx derive-dashboards doctor` prints each piece of the setup as `ok` or `fix` with its one
    step: config, model, connection, store tables, `DASHBOARDS_SECRET`, React peers, shadcn base.
@@ -62,8 +63,9 @@ app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
 ## Tiles
 
 A widget's `kind` picks its tile (`number`, `table`, `list`, `line`, `bar`, and with
-`CHARTS_RENDERERS` also `area`, `multiples`, `heatmap`, `funnel`) and its `display`
-sets that tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
+`CHARTS_RENDERERS` also `area`, `multiples`, `heatmap`, `funnel`, `parts`, `density`,
+`scatter`, `slope`, `interval`, `calendar`, `chord`, `loom`) and its `display` sets that
+tile's options, each typed (`docs/react.md`, Lists, Numbers and Tables). A number
 takes `value`, `secondary` and `full` (which entry is large, a second figure under it, and
 the large value in full where a thousand or more is otherwise rounded to whole units); a table
 takes `bars`, `heat`, `compact`, `full` (every amount with its cents) and `comparisons`. For example, `comparisons: { Discount:
@@ -83,7 +85,7 @@ saves the same file from a button of your own.
 
 Your own rows, not the model: `timeBuckets(start, { grain, count, rows, at, series })` from
 `derive-dashboards/charts` makes the `TimeTable` a `lineChart` or `columnChart` draws (`docs/react.md`, Charts).
-Five more kinds there have no tile yet: `partsChart` and `treemapChart` (the parts of one whole),
+`PartsTile` draws `partsChart` for the parts of one whole. Four standalone charts have no tile: `treemapChart` (parts sized by area),
 `stackChart` (bars split into the same parts; `stackOf(rows)` makes its data from long rows of
 row, part and value), `flowChart` (a quantity stage by stage) and `swarmChart` (every point of a
 spread as a dot). Make a measure with `measure(label, { additive: false })` for an average or a

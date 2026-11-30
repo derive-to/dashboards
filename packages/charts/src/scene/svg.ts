@@ -2,12 +2,15 @@ import { checkSize, keysOf, knownKeys } from "../data/clean";
 import { defs, ids } from "./defs";
 import { type Attrs, attrs, escapeText, pathRound, round, stamp } from "./markup";
 import { paintCss, SURFACE } from "./paint";
+import { pictureAllowed } from "./picture";
 import type {
+	Blend,
 	Box,
 	CircleNode,
 	Corners,
 	Fade,
 	Fill,
+	ImageNode,
 	LineNode,
 	Paint,
 	PathNode,
@@ -46,6 +49,8 @@ const OWN_FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Context = {
 	markKeys: boolean;
+	/** The prefix of the ids the picture defines: a round picture's clip is named with it. */
+	id: string;
 	paint: (paint: Paint) => string;
 	fill: (fill: Fill | undefined) => string | undefined;
 	clip: (box: Box | undefined) => string | undefined;
@@ -56,7 +61,8 @@ type Context = {
 	inherited?: Attrs;
 };
 
-const isFade = (fill: Fill | undefined): fill is Fade => typeof fill === "object";
+/** A fill written as a gradient the mark refers to by id: a fade or a blend. */
+const isGradient = (fill: Fill | undefined): fill is Fade | Blend => typeof fill === "object";
 
 /** Every node of a scene, groups and their children alike. */
 const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
@@ -69,7 +75,7 @@ const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
 export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {}): string {
 	knownKeys(options, SVG);
 	const all = flat(nodes);
-	const fillDefs = all.flatMap((n) => ("fill" in n && isFade(n.fill) ? [n.fill] : []));
+	const fillDefs = all.flatMap((n) => ("fill" in n && isGradient(n.fill) ? [n.fill] : []));
 	const clipDefs = all.flatMap((n) => (n.kind === "group" && n.clip !== undefined ? [n.clip] : []));
 	const id =
 		options.id ??
@@ -79,9 +85,10 @@ export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {
 	const paint = (p: Paint) => paintCss(p, options.theme);
 	const context: Context = {
 		markKeys: options.markKeys !== false,
+		id,
 		paint,
 		fill: (fill) => {
-			if (isFade(fill)) return `url(#${fades.get(JSON.stringify(fill)) ?? ""})`;
+			if (isGradient(fill)) return `url(#${fades.get(JSON.stringify(fill)) ?? ""})`;
 			return fill === undefined ? undefined : paint(fill);
 		},
 		clip: (box) =>
@@ -156,7 +163,34 @@ function nodeSvg(node: SceneNode, context: Context): string {
 			return lineSvg(node, context);
 		case "text":
 			return textSvg(node, context);
+		case "image":
+			return imageSvg(node, context);
 	}
+}
+
+/**
+ * A picture, scaled to fill its box with its middle kept and what spills over cut off. A round
+ * one is cut to a circle about its box's middle by a clip of its own, written beside it and
+ * named for where it is, so two pictures at one place share one clip. A picture whose address
+ * is not one a chart draws (`pictureAllowed`) is not written at all, whoever made the scene:
+ * what is under it stands.
+ */
+function imageSvg(node: ImageNode, context: Context): string {
+	if (!pictureAllowed(node.href)) return "";
+	const picture = {
+		...shared(node, context),
+		href: node.href,
+		x: node.x,
+		y: node.y,
+		width: node.width,
+		height: node.height,
+		preserveAspectRatio: "xMidYMid slice",
+	};
+	if (node.round === undefined) return `<image${attrs(picture)}/>`;
+	const circle = { cx: node.x + node.width / 2, cy: node.y + node.height / 2, r: node.round };
+	const id = `${context.id}-i${stamp(JSON.stringify(circle))}`;
+	const clip = `<clipPath${attrs({ id })}><circle${attrs(circle)}/></clipPath>`;
+	return `${clip}<image${attrs({ ...picture, "clip-path": `url(#${id})` })}/>`;
 }
 
 function pathSvg(node: PathNode, context: Context): string {

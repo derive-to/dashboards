@@ -39,9 +39,11 @@
 		"d3-shape": "catalog:"
 	},
 	"devDependencies": {
+		"@types/big.js": "catalog:",
 		"@types/d3-array": "catalog:",
 		"@types/d3-scale": "catalog:",
 		"@types/d3-shape": "catalog:",
+		"big.js": "catalog:",
 		"d3-scale": "catalog:",
 		"fast-check": "catalog:",
 		"jiti": "catalog:"

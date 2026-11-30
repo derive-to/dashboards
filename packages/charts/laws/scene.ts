@@ -72,6 +72,7 @@ export const textBounds = (node: TextNode, measure: TextMeasurer): Bounds =>
 function boundsOf(node: Exclude<SceneNode, { kind: "group" }>, measure: TextMeasurer): Bounds[] {
 	switch (node.kind) {
 		case "rect":
+		case "image":
 			return [
 				{ left: node.x, top: node.y, right: node.x + node.width, bottom: node.y + node.height },
 			];
@@ -198,6 +199,15 @@ export const texts = (scene: Scene, part: Part) => of(scene, part, "text").map((
  * names hold no marks of their own that open or close one.
  */
 export const apart = (name: string) => `\u2068${name}\u2069`;
+
+/**
+ * The order `sort` keeps when it is given no rule: by the words `String` writes for each thing,
+ * code unit by code unit. Two lists put in it are equal when they hold the same things.
+ */
+export function inSortOrder(a: unknown, b: unknown): number {
+	const [x, y] = [String(a), String(b)];
+	return x < y ? -1 : Number(x > y);
+}
 
 /** What a pointer finds on a scene, stop by stop; none for a scene with no hover. */
 export const stopsOf = (scene: Scene) => scene.hover?.stops ?? [];

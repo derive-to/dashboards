@@ -139,9 +139,10 @@ describe("a table's bars", () => {
 
 describe("a table's cells", () => {
 	it("are shaded by where their value stands between the column's least and most, in a column a widget asks to shade; the total and a missing value are left plain", () => {
-		const view = table({ heat: ["m1"] });
-		const shades = shadesOf(view, "Sessions");
-		expect(shades).toEqual(["0.56", "0.33", "0", "plain", "1", "plain"]);
+		// Save rate is on one side of zero; a column on both is shaded in two hues (table-centred.test.tsx).
+		const view = table({ heat: ["c1"] });
+		const shades = shadesOf(view, "Save rate");
+		expect(shades).toEqual(["1", "0.5", "plain", "0", "0.2", "plain"]);
 		expect(view.querySelectorAll('tr[data-mark="all"] [data-heat]')).toHaveLength(0);
 	});
 

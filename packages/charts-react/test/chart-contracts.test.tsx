@@ -115,12 +115,24 @@ function drawWide(kind: Kind) {
 }
 
 describe("calendar and scale across a wide domain", () => {
-	it.each(["line", "bar", "area", "multiples", "funnel", "heatmap"] as const)(
-		"draws finite geometry and distinguishes the years in %s",
-		(kind) => {
-			const scene = drawWide(kind);
-			expect(renderSvg(scene)).not.toMatch(/NaN|Infinity/u);
-			expect(scene.hover?.stops.map((s) => s.title).join(" ")).toMatch(/2025.*2026/u);
-		},
-	);
+	it.each([
+		"line",
+		"bar",
+		"area",
+		"multiples",
+		"funnel",
+		"heatmap",
+		"parts",
+		"density",
+		"scatter",
+		"calendar",
+		"slope",
+		"interval",
+		"chord",
+		"loom",
+	] as const)("draws finite geometry and distinguishes the years in %s", (kind) => {
+		const scene = drawWide(kind);
+		expect(renderSvg(scene)).not.toMatch(/NaN|Infinity/u);
+		expect(scene.hover?.stops.map((s) => s.title).join(" ")).toMatch(/2025.*2026/u);
+	});
 });

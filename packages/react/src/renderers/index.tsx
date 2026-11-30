@@ -9,9 +9,11 @@ import { type CSSProperties, type ReactNode, useId } from "react";
 import { isValue } from "../columns";
 import { formatCell, formatTick, isTotal, plotValue } from "../format";
 import { formatFull, headlineWriterOf } from "../headline";
+import { levelReading } from "../level-reading";
 import { answerIds } from "./entries";
 import { ListTile } from "./list";
 import { Before } from "./number-before";
+import { readTarget, type Target, TargetLine } from "./number-target";
 import { figuresAnswer } from "./number-whole";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
@@ -22,14 +24,18 @@ export type { TileRenderer, TileRendererProps };
 
 /**
  * The column a number tile shows large: the entry its widget names, else a calc that is not a
- * change (what the query was built to show: a share, a rate), else its first value. The column
- * shown as the second figure is passed over, so a widget that names its query's one calc as
- * the second figure keeps its measure large.
+ * change (what the query was built to show: a share, a rate), else its first value. The columns
+ * shown as the second figure and as the target are passed over, so a widget that names its
+ * query's one calc as the second figure or the target keeps its measure large.
  */
-function shownIndex(columns: readonly ResultColumn[], named: string | undefined, second: number) {
+function shownIndex(
+	columns: readonly ResultColumn[],
+	named: string | undefined,
+	taken: readonly number[],
+) {
 	const asked = columns.findIndex((c) => c.id === named && isValue(c));
 	if (asked !== -1) return asked;
-	const free = (c: ResultColumn, at: number) => at !== second && c.signed !== true;
+	const free = (c: ResultColumn, at: number) => !taken.includes(at) && c.signed !== true;
 	const calc = columns.findIndex((c, at) => roleOf(c) === "calc" && free(c, at));
 	if (calc !== -1) return calc;
 	const value = columns.findIndex((c, at) => isValue(c) && free(c, at));
@@ -38,9 +44,11 @@ function shownIndex(columns: readonly ResultColumn[], named: string | undefined,
 
 /**
  * Which columns a number tile draws: the one shown large, the change under it (a signed calc),
- * and the second figure its widget names. `display` names entries as the widget's query does,
- * or as the answer does. A change is written once: it is never also the second figure, and it
- * is not repeated under itself when the widget shows it large.
+ * the second figure its widget names, and the target the number fills toward. `display` names
+ * entries as the widget's query does, or as the answer does. A change is written once: it is
+ * never also the second figure, and it is not repeated under itself when the widget shows it
+ * large. The target is the line under the number: never also the second figure or the change,
+ * and no target at all when it names the number itself.
  */
 function figuresOf({ answer, widget }: TileRendererProps) {
 	const display = displayOf("number", widget.display);
@@ -51,12 +59,14 @@ function figuresOf({ answer, widget }: TileRendererProps) {
 			? -1
 			: answer.columns.findIndex((c) => c.id === answerId(entry) && isValue(c));
 	const signed = answer.columns.findIndex((c) => c.signed === true);
+	const goal = at(display.target);
 	const asked = at(display.secondary);
 	// Any change, not only the first: a second figure is never one.
-	const second = answer.columns[asked]?.signed === true ? -1 : asked;
+	const second = answer.columns[asked]?.signed === true || asked === goal ? -1 : asked;
 	const named = display.value === undefined ? undefined : answerId(display.value);
-	const index = shownIndex(answer.columns, named, second);
-	return { index, second, change: signed === index ? -1 : signed };
+	const index = shownIndex(answer.columns, named, [second, goal]);
+	const target = goal === index ? -1 : goal;
+	return { index, second, target, change: signed === index || signed === target ? -1 : signed };
 }
 
 /**
@@ -86,6 +96,10 @@ const sizedTo = (shown: string): CSSProperties & Record<"--dd-chars", number> =>
 	"--dd-chars": shown.length,
 });
 
+/** The row a number tile reads its figures from: the total row when there is one, else the first. */
+const rowOf = (answer: TileRendererProps["answer"]) =>
+	answer.rows.find((cells) => cells.some((cell) => isTotal(cell))) ?? answer.rows[0];
+
 /**
  * The large number: its row (the total row when there is one, else the first), how it is
  * written in full and how it is written large, and what opens the rows behind it. It is
@@ -93,7 +107,7 @@ const sizedTo = (shown: string): CSSProperties & Record<"--dd-chars", number> =>
  */
 function headlineOf(props: TileRendererProps, index: number) {
 	const { answer } = props;
-	const row = answer.rows.find((cells) => cells.some((cell) => isTotal(cell))) ?? answer.rows[0];
+	const row = rowOf(answer);
 	const cell = row?.[index] ?? null;
 	const column = answer.columns[index];
 	const shown = headlineWriterOf(props.widget)(cell, column, props);
@@ -158,6 +172,34 @@ export function headlineColumn(
 }
 
 /**
+ * The large number and its target (`display.target`), read as a number tile reads them: from
+ * the whole range's figures with `time.whole`, from the total row, else the first. None when
+ * the widget names no target the answer has as a value, or either has no value.
+ */
+export function numberTarget(props: TileRendererProps): Target | undefined {
+	const answer = figuresAnswer(props.answer);
+	const { index, target } = figuresOf({ ...props, answer });
+	return targetIn(answer, rowOf(answer), { index, target });
+}
+
+/** The number at `index` and its target at `target`, read in a row of an answer's figures. */
+function targetIn(
+	answer: TileRendererProps["answer"],
+	row: readonly ResultCell[] | undefined,
+	at: { index: number; target: number },
+): Target | undefined {
+	const value = answer.columns[at.index];
+	const named = answer.columns[at.target];
+	// A target with no reading of its own takes the number's; one in another reading is none.
+	const goal = named === undefined || value === undefined ? undefined : levelReading(named, value);
+	if (value === undefined || goal === undefined) return undefined;
+	return readTarget(
+		{ column: value, cell: row?.[at.index] ?? null },
+		{ column: goal, cell: row?.[at.target] ?? null },
+	);
+}
+
+/**
  * The large number with the small trend beside it (`course`): the trend stands at the number's
  * own height, and the number is sized by its own box (`.dd-number-lead`), so the trend takes
  * none of the room the number reads. With no course the number is as it was.
@@ -180,8 +222,9 @@ function Lead({ course, children }: { course: ReactNode; children: ReactNode }) 
  */
 function Figures(props: TileRendererProps & { course: ReactNode }) {
 	const { answer, course } = props;
-	const { index, second, change } = figuresOf(props);
+	const { index, second, target, change } = figuresOf(props);
 	const { row, full, shown, marks } = headlineOf(props, index);
+	const reached = targetIn(answer, row, { index, target });
 	// Past its least size a headline is written compact (`.dd-number-compact`), never cut.
 	const at = plotValue(row?.[index] ?? null);
 	const compact = at === null ? shown : formatTick(at, answer.columns[index], props.locale);
@@ -209,6 +252,8 @@ function Figures(props: TileRendererProps & { course: ReactNode }) {
 				</span>
 				<Full id={id} full={full} shown={shown} />
 			</Lead>
+			{/* How much of its target the number has reached: what the number is read against. */}
+			<TargetLine {...props} target={reached} />
 			{change === -1 ? null : (
 				<span className="dd-number-change">
 					{formatCell(row?.[change] ?? null, answer.columns[change], props)}
@@ -224,12 +269,21 @@ function Figures(props: TileRendererProps & { course: ReactNode }) {
 /**
  * One value, large, with how it moved and a second figure (`Figures`). With a whole
  * (`time.whole`) every figure is the whole range's, never a bucket's. A chart kit may hand it a
- * small trend (`course`), which it lays beside the large value, or under it in a narrow tile.
+ * small trend (`course`), which it lays beside the large value, or under it in a narrow tile;
+ * or, with `ring`, a ring of how much of its target is reached, which it lays in the same
+ * place, a square of the trend's height.
  */
-export function NumberTile({ course, ...props }: TileRendererProps & { course?: ReactNode }) {
+export function NumberTile({
+	course,
+	ring,
+	...props
+}: TileRendererProps & { course?: ReactNode; ring?: boolean }) {
 	const given = course !== undefined && course !== null;
+	const marked = given
+		? { "data-course": "true", ...(ring === true ? { "data-ring": "true" } : {}) }
+		: {};
 	return (
-		<div className="dd-number" {...(given ? { "data-course": "true" } : {})}>
+		<div className="dd-number" {...marked}>
 			<Figures {...props} answer={figuresAnswer(props.answer)} course={course} />
 		</div>
 	);

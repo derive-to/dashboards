@@ -27,6 +27,10 @@ export type StopPlace = {
 	noteAt?: ((bucket: number) => string | undefined) | undefined;
 	/** The series are stacked: their items are listed from the top of the stack down, as it reads. */
 	topFirst?: boolean | undefined;
+	/** What the kind says of a series' value at a bucket in place of the words and colour here (`TimePlan.itemAt`). */
+	itemAt?:
+		| ((series: Series, bucket: number) => { aside?: string; color?: Paint } | undefined)
+		| undefined;
 };
 
 /**
@@ -70,6 +74,7 @@ function itemsAt(table: TimeTable, i: number, at: StopPlace & { words: AllWords 
 				color: paintAt(at.paints, s),
 				...foundAt(series, i, at),
 				...(before === null ? {} : { aside: at.words.before(series.measure.text(before)) }),
+				...at.itemAt?.(series, i),
 			},
 		];
 	});

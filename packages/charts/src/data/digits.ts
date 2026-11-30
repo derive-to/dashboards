@@ -80,13 +80,8 @@ export function digitsSum(list: readonly Reading[]): string | undefined {
 		: undefined;
 }
 
-/**
- * The value halfway between two, as a reader reads them (a median of an even count): their
- * digits added exactly and halved, when either came as decimal text. None when neither did, or
- * one is not a plain decimal: their number is then written as its measure writes one.
- */
+/** The exact midpoint of two finite readings, using the decimal digits a reader sees for each. */
 export function halfwayDigits(a: Reading, b: Reading): string | undefined {
-	if (a.digits === undefined && b.digits === undefined) return undefined;
 	const both = [readDigits(a), readDigits(b)].filter((one) => one !== undefined);
 	const aligned = both.length === 2 ? alignedUnits(both) : undefined;
 	if (aligned === undefined) return undefined;

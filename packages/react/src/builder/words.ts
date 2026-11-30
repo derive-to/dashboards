@@ -96,6 +96,28 @@ const ENGLISH_NEEDS: Readonly<Record<string, string>> = {
 	"bar.split": "A bar chart compares the values of a field, or periods.",
 	"list.split": "A list has a row for each value of a field, or each period.",
 	"multiples.split": "Small multiples draw a chart for each value of a field.",
+	"parts.split": "A parts bar splits a whole by the values of a field.",
+	"parts.whole": "A parts bar has no time axis: it splits the whole period.",
+	"density.split":
+		"A density chart spreads records: group by the field each record is, such as an account.",
+	"density.whole": "A density chart has no time axis: it spreads the whole period's records.",
+	"scatter.split":
+		"A scatter draws a dot for each record: group by the field each record is, such as an account.",
+	"scatter.whole": "A scatter has no time axis: it places the whole period's records.",
+	"slope.split": "A slope chart ranks the values of a field, then and now.",
+	"slope.whole":
+		"A slope chart has no time axis: compare the whole period with the one before, or pick two values.",
+	"interval.split": "An interval chart has a row for each value of a field.",
+	"interval.whole":
+		"An interval chart has no time axis: it reads each estimate over the whole period.",
+	"chord.whole": "A chord diagram has no time axis: it shows what moved over the whole period.",
+	"chord.cross":
+		"A chord diagram links two fields: group by where each amount came from, then by where it went.",
+	"loom.whole": "A loom has no time axis: it shows what moved over the whole period.",
+	"loom.cross":
+		"A loom links two fields: group by where each amount came from, then by where it went.",
+	"calendar.time":
+		"A calendar draws one value by day: draw it over time by day. Fill a count's empty days with zero, so a quiet day reads as zero, not as a day with no value.",
 };
 
 /** What any kind asks for, said without its name. */
@@ -173,6 +195,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	optionNames: {
 		value: "Main figure",
 		secondary: "Second figure",
+		target: "Target",
 		full: "Write amounts in full",
 		bars: "Bars",
 		heat: "Shade by value",
@@ -189,6 +212,25 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		against: "Read against",
 		share: "Show as shares",
 		ownScales: "A scale for each chart",
+		goal: "Read as a goal",
+		around: "Read around",
+		namesInside: "Names inside the bars",
+		shade: "Shade columns by value",
+		between: "Fill between",
+		columns: "Columns",
+		namesUnder: "Names under the bar",
+		fit: "Fit",
+		corners: "Corner names",
+		panels: "A plot for each group",
+		image: "Pictures",
+		across: "Level across",
+		up: "Level up",
+		low: "Low end",
+		high: "High end",
+		reference: "Line to judge by",
+		intervalLabel: "What the span is",
+		fromLabel: "Word over the left",
+		toLabel: "Word over the right",
 		keepDateRange: "Keep its own dates",
 		empty: "When there is no data",
 	},
@@ -198,6 +240,8 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		value:
 			"The figure shown large. Automatic picks a calculation when there is one, else the first value.",
 		secondary: "A second, smaller figure under the number, beside its name.",
+		target:
+			"A goal the number fills toward, such as a calculation of 500: a ring beside the number shows how much is reached, and a line under it says the share. Its name labels it. A value that is better lower reads it as a limit.",
 		full: "Write every amount in full. Without it, amounts of a thousand or more are rounded to whole units.",
 		bars: "Draw a bar beside each value, its length measured against the column's largest value.",
 		heat: "Shade each cell by its value, darker for more.",
@@ -217,6 +261,32 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		share: "Draw each band as its share of the whole.",
 		ownScales:
 			"Give each small chart its own scale. Without it they share one, so their heights compare.",
+		goal: "Read the value each bar is read against as its goal: a band runs to it and the gap is written.",
+		around:
+			"A level the bars or the line are read around, such as a plan or the overall average. Its name labels the line.",
+		namesInside: "Write each name inside its bar, the rows closer together.",
+		shade: "Shade each column by how far it is from zero. For one series over time.",
+		between:
+			"Fill between two lines, or between one line and the period before. The tile needs a period to compare with for one.",
+		columns: "Draw each small chart as columns instead of a line.",
+		namesUnder:
+			"Name the parts under the bar instead of over it, for a bar right below a headline.",
+		fit: 'Draw a line through the points: "line" for a straight line, "smooth" for a curve that follows them.',
+		corners: "Names for the four corners, top left first, in reading order.",
+		panels: "Draw each group in a small plot of its own, all on the same two axes.",
+		image: "A field whose values are the addresses of pictures, drawn as the points' marks.",
+		across:
+			"A level on the first value, such as a target or the overall average, drawn as a line up the plot.",
+		up: "A level on the second value, drawn as a line across the plot. With a level across, it parts the plot in four.",
+		low: "The value that is the low end of each row's interval.",
+		high: "The value that is the high end of each row's interval.",
+		reference:
+			"A value that is the same on every row, such as no change at zero, drawn as a line. A row is coloured only when its whole interval is clear of it.",
+		intervalLabel: 'What the span is, such as "95% interval", said under the chart.',
+		fromLabel:
+			'The word over the side things came from, such as "Last year". Left empty, the first field\'s name.',
+		toLabel:
+			'The word over the side things went to, such as "This year". Left empty, the second field\'s name.',
 		keepDateRange: "Keep this tile's own dates, whatever period the dashboard or a viewer picks.",
 		empty: "What the tile says when there is nothing to show.",
 	},
@@ -235,6 +305,14 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		multiples: "A small chart over time for each part.",
 		heatmap: "Two fields crossed, each cell shaded by its value.",
 		funnel: "Steps in order, each with what it keeps of the one before.",
+		parts: "What a whole is made of, as one bar of parts.",
+		density: "How a value is spread over many records, a curve for each group.",
+		scatter: "A dot for each record, placed by two values.",
+		slope: "Who moved up the order and who moved down, between then and now.",
+		interval: "Each estimate on the span from its low to its high.",
+		calendar: "A value by day, a square for each day, stronger for more.",
+		chord: "How much moved among a few things, each to each other, as a ring.",
+		loom: "How much went from each of these to each of those, in one step.",
 	},
 	kindNeeds: (kind, need) => ENGLISH_NEEDS[`${kind}.${need}`] ?? ENGLISH_NEED[need],
 	moreFields: "More fields",

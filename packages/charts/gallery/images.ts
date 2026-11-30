@@ -4,14 +4,18 @@ import { paintCss, renderSvg, SURFACE, THEMES } from "../src/index";
 import { flow } from "./flow";
 import { roomOf, type Section } from "./page";
 import { parts } from "./parts";
+import { rings } from "./rings";
+import { slopes } from "./slope";
 import { stack } from "./stack";
 import { swarm } from "./swarm";
+import { tiles } from "./tiles";
 import { treemap } from "./treemap";
 
-// Draws one gallery card of each of the five kinds the docs show beside their sections
-// (`docs/react.md`, "Parts, stacks, treemaps, flows and swarms") as a picture that stands alone:
-// every colour written out from the light theme, on its surface with a card's room round it, no
-// key on a mark. Run from packages/charts: `pnpm images [out dir]`, docs/images by default.
+// Draws one gallery card of each of the eleven kinds the docs show beside their sections
+// (`docs/react.md`, "Parts, stacks, treemaps, flows and swarms" and "Chords, looms, slopes,
+// intervals, densities, calendars and rings") as a picture that stands alone: every colour
+// written out from the light theme, on its surface with a card's room round it, no key on a
+// mark. Run from packages/charts: `pnpm images [out dir]`, docs/images by default.
 
 /** The room round a picture, as a gallery card has inside its edge. */
 const ROOM = 20;
@@ -40,6 +44,12 @@ const SHOWN: readonly [file: string, section: Section, title: string][] = [
 	["treemap", treemap, "Which few parts are most of it"],
 	["flow", flow, "Where the cancels went"],
 	["swarm", swarm, "Sized, and coloured by row"],
+	["chord", rings, "Who moved, and who gained"],
+	["loom", rings, "A loom from last year to this"],
+	["slope", slopes, "The order then, the order now"],
+	["interval", slopes, "Clear of the line, or not settled"],
+	["density", swarm, "Two spreads, one over the other"],
+	["calendar", tiles, "A quarter, a block for each month"],
 ];
 
 const out = resolve(process.argv[2] ?? "../../docs/images");

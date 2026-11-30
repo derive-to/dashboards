@@ -94,6 +94,7 @@ export function framedChart(
 				titles,
 				paints: plan.paints,
 				noteAt: plan.noteAt,
+				itemAt: plan.itemAt,
 				topFirst: plan.stacked,
 				...(painted.dotY === undefined ? {} : { y: painted.dotY }),
 				...(painted.markAt === undefined ? {} : { markAt: painted.markAt }),

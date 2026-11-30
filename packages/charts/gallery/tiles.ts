@@ -7,6 +7,7 @@ import {
 	type TimeTable,
 	timeBuckets,
 } from "../src/index";
+import { calendarCards } from "./calendar";
 import type { Section } from "./page";
 import { rateOf, seriesOf, stream } from "./sample";
 
@@ -162,5 +163,6 @@ export const tiles: Section = {
 					env,
 				),
 		},
+		...calendarCards,
 	],
 };

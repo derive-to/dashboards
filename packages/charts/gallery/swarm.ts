@@ -1,4 +1,5 @@
 import { type Measure, measure, type SwarmPoint, swarmChart, type Value } from "../src/index";
+import { densityCards } from "./density";
 import type { Section } from "./page";
 import { skewed, stream } from "./sample";
 
@@ -210,5 +211,6 @@ export const swarm: Section = {
 					env,
 				),
 		},
+		...densityCards,
 	],
 };

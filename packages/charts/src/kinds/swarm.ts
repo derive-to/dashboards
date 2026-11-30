@@ -17,6 +17,7 @@ import type { Marked } from "../marks/notes";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { leftOf } from "./row-chart";
+import { curvedSummary, curveMarks, curvesFor } from "./swarm-curve";
 import { cleaned, type SwarmPoint as Given, type Placed, withoutValue } from "./swarm-data";
 import { keyDrawn, type SizeKey, sizeKey } from "./swarm-key";
 import { layoutOf, type SwarmLayout } from "./swarm-layout";
@@ -53,6 +54,7 @@ import { describeSwarm, type SwarmSaid, stopOf, swarmSaid, unplacedRows } from "
 // under the axis keys it (`swarm-key.ts`). Rows that do not fit are left out and named under
 // the axis; a point with no value has no dot and is counted under the plot and in the summary.
 // Given no points, or none with a value, or no room for a row, it says why where it would be.
+// Asked for curves, each row's spread is drawn over its dots as well (`swarm-curve.ts`).
 
 /** A point of a swarm as a host gives it: its value and size each a number, decimal text, or null. */
 export type SwarmPoint<V extends ValueIn = ValueIn> = Given<V>;
@@ -94,6 +96,12 @@ export type SwarmOptions = Header & {
 	 * accounts". The words' own ("points") when left out.
 	 */
 	unit?: string;
+	/**
+	 * Each row's spread as a curve over its dots, on the bands all rows share (the density
+	 * chart's), each row's scaled to its own tallest band. A row of fewer than thirty values gets
+	 * none, and the summary names it. The dots, the medians and the names are as they are without.
+	 */
+	curve?: boolean;
 };
 
 /** The keys swarmChart takes: any other is refused, with the one it most likely meant. */
@@ -106,6 +114,7 @@ const KEYS = keysOf<SwarmOptions>({
 	colors: true,
 	slot: true,
 	unit: true,
+	curve: true,
 });
 
 /** The ways the swarm's names and colours may be chosen. */
@@ -213,6 +222,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 		needs: ["measure"],
 		choices: CHOICES,
 		slot: true,
+		flags: ["curve"],
 	});
 	const { all, unplaced, keys, sized } = once(READ, checked, [], () => readOf(points));
 	const words = wordsOf(env);
@@ -242,7 +252,8 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 	};
 	const wanted = medianNotes(at);
 	const said = once(SAID, all, [options.measure], () => swarmSaid(all, options.measure));
-	const summary = describeSwarm(
+	const curves = curvesFor(layout, { ...options, roomy });
+	const plain = describeSwarm(
 		{
 			all,
 			drawn: layout.kept.flatMap((row) => row.points),
@@ -261,6 +272,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 			said,
 		},
 	);
+	const summary = curvedSummary(plain, curves, layout.grouped);
 	const has = { rows: points.length > 0, values: all.length > 0 };
 	if (!roomy) return bare(env, options, summary, whyBare(has, words));
 	const left = leftOut(layout.rows, layout.kept);
@@ -280,6 +292,7 @@ export function swarmChart(points: readonly SwarmPoint[], options: SwarmOptions,
 			...headerNodes(env, options),
 			...gridNodes(at),
 			...medians.lines,
+			...curveMarks(curves, at),
 			...dotNodes(at),
 			...rowNames(at),
 			...medians.names,

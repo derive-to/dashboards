@@ -1,10 +1,12 @@
 import { pairKey } from "../data/rows";
-import type { Series } from "../data/types";
+import type { Env, Series, Value } from "../data/types";
 import { type Stack, stackedAt } from "../layout/stack";
 import { zeroIn } from "../marks/axes";
+import { shadeKey, strengthBetween } from "../marks/shade";
 import type { Box, Paint, SceneNode } from "../scene/types";
-import { MARK, paintAt, repeatsOf, roundedEnd, SURFACE } from "../theme";
-import { FILL, type Merge } from "./columns-data";
+import { LINE, MARK, paintAt, repeatsOf, roundedEnd, SURFACE } from "../theme";
+import { FILL, type Merge, type Shade } from "./columns-data";
+import { KEY_ROOM } from "./columns-layout";
 
 /** Where a value stands in its stack: from where the ones before it ended, to where it ends. */
 type Span = { from: number; to: number };
@@ -15,7 +17,9 @@ import type { Painted, TimePlot } from "./time-chart";
 // between two segments, or standing side by side from the zero line. A bucket the data covers
 // only part of is faint, and a value that is not nothing is never drawn as nothing. With more
 // buckets than pixels a column holds several buckets (`columns-data.ts`): the marks are drawn
-// column by column, and a pointer still finds each bucket in the column it is drawn in.
+// column by column, and a pointer still finds each bucket in the column it is drawn in. One
+// series' columns may be shaded by their value (`Shade`): each as strong as its value is far
+// from zero, on its one hue, with the key of that shade over the plot.
 
 /** A column as it stands: its middle, its width, the name its marks are keyed by, and whether it is drawn faint. */
 type Stand = { center: number; width: number; label: string; faint: boolean };
@@ -31,6 +35,8 @@ export type ColumnAt = {
 	slotOf: readonly number[];
 	/** The width a pointer lights at a bucket: its own band, or its column and a little past it, whichever is less. */
 	lit: number;
+	/** How one series' columns are shaded by their value; left out, every column wears its colour whole. */
+	shade?: Shade;
 };
 
 /** A column is never wider than this. */
@@ -39,13 +45,32 @@ const WIDEST = 56;
 const LIT = 10;
 
 /**
+ * The strengths a column shaded by its value runs between. The least is three tenths, well over
+ * a heat grid's palest: a cell is as large at its palest as at its deepest, but a column near
+ * zero is short as well as pale, and at a cell's eight hundredths it would not be seen at all.
+ * The deepest is a heat grid's for a cell with no number on it, since a column carries none.
+ */
+const SHADED = { least: 0.3, deepest: MARK.deepestBare };
+
+/** How strong the hue is on a shaded column whose value is some way along from zero to the furthest. */
+const strengthAt = (along: number) => strengthBetween(along, SHADED);
+
+/**
+ * A column's strength by its value, where the columns are shaded; nothing where they are not.
+ * It is set before a column is drawn faint, so a period that is not whole keeps the look it has
+ * unshaded: it is not judged by a value still running.
+ */
+const shadedBy = (at: Pick<ColumnAt, "shade">, value: Value) =>
+	at.shade === undefined || value === null ? {} : { opacity: strengthAt(at.shade.along(value)) };
+
+/**
  * What the columns of a frame are drawn with. A bucket's own column is all one width, the
  * shortest bucket's; a column of several buckets fills its share of the stretch it stands over.
  */
 export function columnAt(
 	frame: TimePlot,
 	paints: readonly Paint[],
-	rows: { given: readonly Series[]; merge: Merge },
+	rows: { given: readonly Series[]; merge: Merge; shade?: Shade | undefined },
 ): ColumnAt {
 	const { time } = frame;
 	const own = Math.max(1, Math.min(WIDEST, time.band * FILL));
@@ -59,7 +84,26 @@ export function columnAt(
 		};
 	});
 	const lit = rows.merge.size > 1 ? time.band : Math.min(time.band, own + LIT);
-	return { frame, paints, stands, given: rows.given, slotOf: rows.merge.slotOf, lit };
+	const shade = rows.shade === undefined ? {} : { shade: rows.shade };
+	return { frame, paints, stands, given: rows.given, slotOf: rows.merge.slotOf, lit, ...shade };
+}
+
+/**
+ * The key of columns shaded by their value, on the line kept for it over the plot (`KEY_ROOM`),
+ * from the picture's left edge as a legend is: the shade's two ends in words, and between them
+ * the ramp the columns are filled by, in their hue. Nothing for columns that are not shaded.
+ */
+export function keyNodes(
+	words: readonly [string, string],
+	at: ColumnAt,
+	env: Pick<Env, "measure">,
+): SceneNode[] {
+	if (at.shade === undefined) return [];
+	const fill = paintAt(at.paints, 0);
+	return shadeKey(
+		{ words, fill: (along) => ({ fill, opacity: strengthAt(along) }) },
+		{ x: 0, middle: at.frame.plot.y - KEY_ROOM + LINE.tick / 2, measure: env.measure },
+	);
 }
 
 /** A bar's identity: its series and its column's first bucket, as the data names them; none for a column that is not there. */
@@ -97,6 +141,8 @@ function segment(
 		stand: Stand;
 		outer: boolean;
 		repeats: boolean;
+		/** How strong its hue is, where the columns are shaded by their value. */
+		opacity?: number;
 	},
 ): SceneNode {
 	const { frame, stand } = at;
@@ -117,6 +163,7 @@ function segment(
 		height,
 		fill: at.fill,
 		...(at.outer ? { radius: roundedEnd(up ? "up" : "down") } : {}),
+		...(at.opacity === undefined ? {} : { opacity: at.opacity }),
 		...faint(stand, at.fill),
 		...cued(at.repeats, at.fill),
 	};
@@ -161,7 +208,8 @@ export function stackedBars(
 			const end = outer(s, i, span.to > span.from);
 			const fill = paintAt(at.paints, s);
 			const look = { fill, series: one, stand, outer: end, repeats: repeats[s] === true };
-			return [segment(span, { frame: at.frame, ...look })];
+			const shaded = shadedBy(at, one.values[i] ?? null);
+			return [segment(span, { frame: at.frame, ...look, ...shaded })];
 		}),
 	);
 	const middle = (s: number, i: number) => {
@@ -228,6 +276,7 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 					height,
 					fill: paintAt(at.paints, n),
 					radius: roundedEnd(value >= 0 ? "up" : "down"),
+					...shadedBy(at, value),
 					...faint(stand, paintAt(at.paints, n)),
 					...cued(repeats[n] === true, paintAt(at.paints, n)),
 				},

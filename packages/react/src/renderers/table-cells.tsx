@@ -15,7 +15,7 @@ import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import type { Moved } from "./moved";
 import type { Course } from "./table-over";
-import { depthOf, reachOf } from "./table-scale";
+import { depthOf, reachOf, sideDepthOf } from "./table-scale";
 import { Trend } from "./table-trend";
 import { valueText } from "./table-whole";
 
@@ -72,6 +72,11 @@ export type Measured = {
 	/** The least and the most of its values, when its cells are shaded by where they stand between them. */
 	heat: { least: number; most: number } | undefined;
 	/**
+	 * Set when the column's values fall on both sides of zero (`crossesZero`): its plain bars run
+	 * either way from a centre line, and its shade is two hues, each paler toward zero.
+	 */
+	centred?: { bar: boolean; heat: boolean } | undefined;
+	/**
 	 * Set when its bar is a dot on the scale (`display.dots`): where the total row stands on it,
 	 * from 0 to 1, drawn as a tick; no tick for a table with no total.
 	 */
@@ -116,10 +121,13 @@ export type CellAt = {
 
 type Vars = CSSProperties & Record<`--dd-${string}`, string>;
 
+/** Whether a value is below zero. */
+const below = (cell: ResultCell) => (plotValue(cell) ?? 0) < 0;
+
 /** The tone of a value's bar: the rest in grey, a value below zero in the warning colour, else the first series' colour. */
 function toneOf(cell: ResultCell, other: boolean) {
 	if (other) return "other";
-	return (plotValue(cell) ?? 0) < 0 ? "negative" : "series";
+	return below(cell) ? "negative" : "series";
 }
 
 /** A length or a share as a CSS percent, to a tenth. */
@@ -131,10 +139,17 @@ const formOf = (at: Measured, part: number | undefined) => {
 	return part === undefined ? undefined : "parts";
 };
 
+/** What a bar in a column on both sides of zero says: that it runs from a centre line, and left when its value is below zero. */
+function centredMarks(cell: ResultCell, at: Measured) {
+	if (at.centred?.bar !== true) return {};
+	return { "data-centred": "true", "data-below": below(cell) ? "true" : undefined };
+}
+
 /**
  * A value with its bar: the bar in a track every row shares the length of, then the number in
  * room every row shares. A column of dots draws a dot where the value stands and a tick where
- * the total does; the whole of two parts draws its part filled inside its own length.
+ * the total does; the whole of two parts draws its part filled inside its own length. In a
+ * column on both sides of zero, the bar runs from a centre line: right above zero, left below.
  */
 function Bar({ text, cell, at }: { text: string; cell: ResultCell; at: Measured & CellAt }) {
 	const part = at.parts?.get(at.place);
@@ -151,6 +166,7 @@ function Bar({ text, cell, at }: { text: string; cell: ResultCell; at: Measured 
 			data-form={formOf(at, part)}
 			data-against={against === undefined ? undefined : "true"}
 			data-total={at.total ? "true" : undefined}
+			{...centredMarks(cell, at)}
 			data-tone={toneOf(cell, at.other)}
 			style={vars}
 		>
@@ -160,10 +176,23 @@ function Bar({ text, cell, at }: { text: string; cell: ResultCell; at: Measured 
 	);
 }
 
-/** How deep a cell is shaded, as the style that says so; none for a column that is not shaded, or a cell with no value. */
-function shadeOf(cell: ResultCell, how: Measured | undefined): Vars | undefined {
-	const depth = how?.heat === undefined ? undefined : depthOf(cell, how.heat);
-	return depth === undefined ? undefined : { "--dd-heat": String(Math.round(depth * 100) / 100) };
+/**
+ * How deep a cell is shaded, as the style that says so, and whether it wears the hue of below
+ * zero (in a column on both sides of zero alone); none for a column that is not shaded, or a
+ * cell with no value.
+ */
+function shadeOf(
+	cell: ResultCell,
+	how: Measured | undefined,
+): { style: Vars; below: boolean } | undefined {
+	if (how?.heat === undefined) return undefined;
+	const shade =
+		how.centred?.heat === true
+			? sideDepthOf(cell, how.heat)
+			: { depth: depthOf(cell, how.heat), below: false };
+	if (shade?.depth === undefined) return undefined;
+	const style = { "--dd-heat": String(Math.round(shade.depth * 100) / 100) };
+	return { style, below: shade.below };
 }
 
 /**
@@ -313,7 +342,8 @@ function ValueCell(props: {
 			onPointerMove={fullOn(text, props)}
 			data-empty={cell === null ? "true" : undefined}
 			data-heat={shade === undefined ? undefined : "true"}
-			style={shade}
+			data-below={shade?.below === true ? "true" : undefined}
+			style={shade?.style}
 			{...semantics(at)}
 		>
 			<Marked mark={mark} label={<Label column={column} at={at} />}>

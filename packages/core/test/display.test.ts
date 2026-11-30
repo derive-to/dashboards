@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayIssues } from "../src/document/display";
+import { DISPLAY_HELP, displayIssues } from "../src/document/display";
 import {
 	type CommandBody,
 	type Doc,
@@ -36,6 +36,14 @@ describe("an option of the wrong type", () => {
 			"A bar's colors is a colour for each series label, as text.",
 		],
 		["number", { empty: 0 }, "empty", "A number's empty is text."],
+		["number", { target: 500 }, "target", "A number's target is text."],
+		["bar", { goal: "yes" }, "goal", "A bar's goal is true or false."],
+		["bar", { around: 3 }, "around", "A bar's around is text."],
+		["bar", { namesInside: 1 }, "namesInside", "A bar's namesInside is true or false."],
+		["bar", { shade: "on" }, "shade", "A bar's shade is true or false."],
+		["line", { around: ["c1"] }, "around", "A line's around is text."],
+		["line", { between: "m1" }, "between", "A line's between is a list of texts."],
+		["multiples", { columns: "yes" }, "columns", "A multiples's columns is true or false."],
 		[
 			"table",
 			{ keepDateRange: "yes" },
@@ -80,7 +88,7 @@ describe("an option a built-in kind does not take", () => {
 			{
 				code: "DISPLAY_INVALID",
 				message:
-					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, empty, colors, against.',
+					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, empty, colors, against, goal, around, namesInside, shade.',
 				path: ["widgets", "w", "display", "agaist"],
 			},
 		]);
@@ -181,6 +189,14 @@ describe("the display options an agent is told", () => {
 			"multiples",
 			"heatmap",
 			"funnel",
+			"parts",
+			"density",
+			"scatter",
+			"slope",
+			"interval",
+			"calendar",
+			"chord",
+			"loom",
 		]);
 		expect(display["bar"]).toMatchObject({
 			properties: {
@@ -212,8 +228,23 @@ describe("the display options an agent is told", () => {
 					additionalProperties: { type: "string" },
 					description: "A colour per series, by the series' label: any CSS colour.",
 				},
+				around: { type: "string", description: DISPLAY_HELP["around"] },
+				between: {
+					type: "array",
+					items: { type: "string" },
+					description: DISPLAY_HELP["between"],
+				},
 			},
 		});
+		expect(display["bar"]).toMatchObject({
+			properties: {
+				goal: { type: "boolean" },
+				around: { type: "string" },
+				namesInside: { type: "boolean" },
+				shade: { type: "boolean" },
+			},
+		});
+		expect(display["multiples"]).toMatchObject({ properties: { columns: { type: "boolean" } } });
 	});
 });
 

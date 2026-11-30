@@ -9,7 +9,9 @@ import {
 	traffic,
 	WEEKDAYS,
 } from "./bars-data";
+import { barOptionsCards } from "./bars-options";
 import type { Section } from "./page";
+import { shadeCards } from "./shade";
 
 // Columns, areas and ranked bars: how a whole is made up over time, as values and as shares,
 // gains against losses, a ranking read against a benchmark, and rows kept in their own order.
@@ -183,5 +185,7 @@ export const bars: Section = {
 					env,
 				),
 		},
+		...shadeCards,
+		...barOptionsCards,
 	],
 };

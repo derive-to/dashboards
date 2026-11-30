@@ -3,7 +3,7 @@ import type { TileAnswer } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CHARTS_RENDERERS } from "../src/index";
-import { type Kind, type Plan, planOf, rowOf, sealedProps, tileEnv } from "./answer-parts";
+import { type Kind, openOf, type Plan, planOf, sealedProps, tileEnv } from "./answer-parts";
 import * as answers from "./answers";
 import { stubResizeObserver } from "./stubs";
 
@@ -22,13 +22,24 @@ const SIZE = { width: 480, height: 240 };
 stubResizeObserver(SIZE.width, SIZE.height);
 
 const CLOSED = 1;
-const KINDS: readonly Kind[] = ["line", "bar"];
+const KINDS: readonly Kind[] = [
+	"line",
+	"bar",
+	"parts",
+	"density",
+	"scatter",
+	"calendar",
+	"slope",
+	"interval",
+	"chord",
+	"loom",
+];
 const TILES = CHARTS_RENDERERS;
 
 /** A row a value opens, as the drill is asked to open it; undefined when it opens none. */
 function openedBy(plan: Plan, stop: HoverStop, item: HoverItem) {
-	const at = rowOf(plan, stop, item);
-	return at === undefined || at.row === CLOSED ? undefined : [at.row, at.series.column.id];
+	const at = openOf(plan, stop, item);
+	return at === undefined || at.row === CLOSED ? undefined : [at.row, at.entry];
 }
 
 /** The values of a stop at a value's dot: that value, and any drawn on the same spot. */

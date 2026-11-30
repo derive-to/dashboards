@@ -40,7 +40,19 @@ describe("an option that names a value of the widget's query", () => {
 	it("may name a measure or a calc by its own id, or by the id its column has in an answer", () => {
 		expect(issuesOf("table", { bars: ["n", "m2"], heat: ["rate", "c1"] })).toEqual([]);
 		expect(issuesOf("number", { value: "revenue", secondary: "m1", full: true })).toEqual([]);
+		expect(issuesOf("number", { value: "n", target: "rate" })).toEqual([]);
+		expect(issuesOf("number", { target: "c1" })).toEqual([]);
 		expect(issuesOf("bar", { against: "revenue" })).toEqual([]);
+		expect(issuesOf("bar", { around: "rate", goal: true, namesInside: true })).toEqual([]);
+		expect(issuesOf("line", { around: "c1", between: ["n", "m2"] })).toEqual([]);
+		expect(
+			issuesOf("interval", {
+				low: "n",
+				high: "m2",
+				reference: "c1",
+				intervalLabel: "95% interval",
+			}),
+		).toEqual([]);
 	});
 
 	it("is refused for a name that is no value of the query, with the names it could be", () => {
@@ -66,10 +78,18 @@ describe("an option that names a value of the widget's query", () => {
 
 	it.each([
 		["bar", { against: "plan" }, "against"],
+		["bar", { around: "plan" }, "around"],
+		["line", { around: "d1" }, "around"],
+		["line", { between: ["n", "plan"] }, "between"],
 		["table", { heat: ["plan"] }, "heat"],
 		["table", { bars: ["n", "d1"] }, "bars"],
 		["number", { value: "m3" }, "value"],
 		["number", { secondary: "plan" }, "secondary"],
+		["number", { target: "plan" }, "target"],
+		["number", { target: "c2" }, "target"],
+		["interval", { low: "plan" }, "low"],
+		["interval", { high: "m3" }, "high"],
+		["interval", { reference: "d1" }, "reference"],
 	])(
 		"is refused for a group, or a place the query has no value at: a %s's %o",
 		(kind, display, option) => {

@@ -212,13 +212,22 @@ const NOT_NUMBERS = [
 ];
 
 describe("an answer whose only values are not numbers a chart draws", () => {
-	it.each(["line", "bar", "area", "multiples", "heatmap", "funnel"] as const)(
-		"has nothing for a %s tile to draw, by category or over time",
-		(kind) => {
-			expect(NOT_NUMBERS.map((of) => planOf(tileProps(of, kind), kind)?.empty)).toEqual([
-				true,
-				true,
-			]);
-		},
-	);
+	it.each([
+		"line",
+		"bar",
+		"area",
+		"multiples",
+		"heatmap",
+		"funnel",
+		"parts",
+		"density",
+		"scatter",
+		"calendar",
+		"slope",
+		"interval",
+		"chord",
+		"loom",
+	] as const)("has nothing for a %s tile to draw, by category or over time", (kind) => {
+		expect(NOT_NUMBERS.map((of) => planOf(tileProps(of, kind), kind)?.empty)).toEqual([true, true]);
+	});
 });

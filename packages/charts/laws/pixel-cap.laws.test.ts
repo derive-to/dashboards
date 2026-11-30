@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
 	areaChart,
 	barChart,
+	calendarChart,
+	chordChart,
 	columnChart,
 	courseChart,
+	densityChart,
 	dumbbellChart,
 	type Env,
 	flowChart,
@@ -11,12 +14,14 @@ import {
 	gridChart,
 	histogramChart,
 	lineChart,
+	loomChart,
 	measure,
 	multiplesChart,
 	partsChart,
 	renderSvg,
 	type Scene,
 	scatterChart,
+	slopeChart,
 	stackChart,
 	statChart,
 	swarmChart,
@@ -76,6 +81,14 @@ const rows = (count: number) =>
 		key: `r${String(i)}`,
 		label: `Thing ${String(i)}`,
 		value: Math.round(v * 1000),
+	}));
+
+/** Links among some things, each from one to another (or itself) once, a seeded count each. */
+const among = (count: number, things: number) =>
+	rows(count).map((r, i) => ({
+		from: `Thing ${String(i % things)}`,
+		to: `Thing ${String(Math.floor(i / things) % things)}`,
+		value: r.value,
 	}));
 
 type Case = { draw: (env: Env) => Scene; reach?: number };
@@ -178,6 +191,14 @@ const CASES: Record<string, Case> = {
 				e,
 			),
 	},
+	"slope, 2,000 rows": {
+		draw: (e) =>
+			slopeChart(
+				rows(2000).map((r, i) => ({ ...r, from: r.value, to: r.value + (i % 13) })),
+				{ measure: visits, fromLabel: "Then", toLabel: "Now" },
+				e,
+			),
+	},
 	"funnel, 2,000 steps": {
 		draw: (e) =>
 			funnelChart(
@@ -221,6 +242,24 @@ const CASES: Record<string, Case> = {
 				e,
 			),
 	},
+	"density, 200,000 points in 3 groups": {
+		draw: (e) =>
+			densityChart(
+				numbers(200_000, 19).map((v, i) => ({
+					label: `Point ${String(i)}`,
+					value: Math.round(v * 1000),
+					group: `g${String(i % 3)}`,
+				})),
+				{ measure: visits },
+				e,
+			),
+	},
+	// A calendar of more days than its picture has room for draws none of them.
+	"calendar, 48,000 days": { draw: (e) => calendarChart(days(1, 48_000), {}, e) },
+	"calendar, two years of days": {
+		draw: (e) => calendarChart(days(1, 730), {}, e),
+		reach: 730,
+	},
 	"treemap, 2,000 parts": { draw: (e) => treemapChart(rows(2000), { measure: visits }, e) },
 	"parts, 2,000 parts": { draw: (e) => partsChart(rows(2000), { measure: visits }, e) },
 	"flow, 2,000 links over three stages": {
@@ -236,6 +275,12 @@ const CASES: Record<string, Case> = {
 				{ measure: visits },
 				e,
 			),
+	},
+	"chord, 2,000 links among 45 things": {
+		draw: (e) => chordChart({ links: among(2000, 45) }, { measure: visits }, e),
+	},
+	"loom, 2,000 links among 45 things": {
+		draw: (e) => loomChart({ links: among(2000, 45) }, { measure: visits }, e),
 	},
 };
 

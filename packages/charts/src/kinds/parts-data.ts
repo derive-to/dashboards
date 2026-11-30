@@ -23,6 +23,9 @@ export type Part = PartRow & { digits?: string | undefined };
 /** How parts are ordered along the bar: as given (the default), or by value, largest first. */
 export type PartSort = "given" | "value";
 
+/** Where the parts are named: over the bar (the default), or under it. */
+export type PartNames = "over" | "under";
+
 /** A part with no mark, and why: in a treemap, also a part too small to draw beside the others. */
 export type UnseenPart = { part: PartRow; why: NoMark | "small" };
 

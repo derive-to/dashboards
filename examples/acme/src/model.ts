@@ -31,6 +31,14 @@ export const acmeModel = defineModel({
 			dimensions: {
 				name: { kind: "string", column: "name", collation: "ci" },
 				team: { kind: "string", column: "team", collation: "binary" },
+				// A small picture of the person (a data: address), which a scatter can draw as their dot.
+				avatar: {
+					kind: "string",
+					column: "avatar",
+					collation: "binary",
+					label: "Avatar",
+					drill: false,
+				},
 			},
 		},
 		project: {
@@ -96,6 +104,29 @@ export const acmeModel = defineModel({
 					merge: "sum",
 					label: "Hours logged",
 				},
+				// The hours a task was estimated at when it was opened: the likely figure, and the
+				// best and worst cases around it.
+				estimate: {
+					kind: "sum",
+					of: "estimate_hours",
+					numeric: { scale: 2, stored: "decimal" },
+					merge: "sum",
+					label: "Hours estimated",
+				},
+				estimateLow: {
+					kind: "sum",
+					of: "estimate_low",
+					numeric: { scale: 2, stored: "decimal" },
+					merge: "sum",
+					label: "Best case",
+				},
+				estimateHigh: {
+					kind: "sum",
+					of: "estimate_high",
+					numeric: { scale: 2, stored: "decimal" },
+					merge: "sum",
+					label: "Worst case",
+				},
 				avgHours: {
 					kind: "avg",
 					of: "hours",
@@ -109,6 +140,8 @@ export const acmeModel = defineModel({
 					p: 50,
 					merge: "none",
 					label: "Median cycle time",
+					// Work that closes sooner is better, so a change of it, or a side of a level, is judged.
+					better: "lower",
 				},
 				cycleP90: {
 					kind: "percentile",
@@ -116,15 +149,26 @@ export const acmeModel = defineModel({
 					p: 90,
 					merge: "none",
 					label: "Cycle time, 90th percentile",
+					better: "lower",
 				},
 			},
 			dimensions: {
+				// A task's own id: grouped by it, each row of an answer is one task.
+				id: { kind: "string", column: "id", collation: "binary", label: "Task" },
 				status: {
 					kind: "string",
 					column: "status",
 					collation: "binary",
 					values: ["todo", "doing", "review", "done"],
 					tones: { done: "positive", review: "warning" },
+				},
+				// Where the task stood a week before the data was made; empty for one not yet opened.
+				statusWeekAgo: {
+					kind: "string",
+					column: "status_week_ago",
+					collation: "binary",
+					label: "Status a week ago",
+					values: ["todo", "doing", "review", "done"],
 				},
 				priority: {
 					kind: "string",

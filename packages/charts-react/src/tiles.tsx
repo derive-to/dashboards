@@ -11,7 +11,7 @@ import type { Messages, TileRendererProps } from "@derive-to/dashboards-react";
 import { useMemo } from "react";
 import { Chart } from "./Chart";
 import type { Planner } from "./plan-of";
-import { type Plan, rowOf } from "./plan-parts";
+import { openOf, type Plan } from "./plan-parts";
 import { itemText } from "./Reader";
 import { noteOf } from "./words";
 
@@ -46,12 +46,11 @@ export function selectOf(
 	plan: Plan,
 ) {
 	const { drill, messages } = props;
-	if (drill === undefined || plan.seriesOf === undefined) return {};
+	if (drill === undefined || (plan.seriesOf === undefined && plan.rowAt === undefined)) return {};
 	const opened = (stop: HoverStop, item: HoverItem) => {
-		const at = rowOf(plan, stop, item);
-		const entry = at?.series.column.id;
-		const mark = at === undefined ? undefined : drill.props(at.row, entry);
-		return at === undefined || mark === undefined ? undefined : { row: at.row, entry };
+		const at = openOf(plan, stop, item);
+		const mark = at === undefined ? undefined : drill.props(at.row, at.entry);
+		return at === undefined || mark === undefined ? undefined : at;
 	};
 	return {
 		hint: messages.drillHint,
@@ -65,8 +64,8 @@ export function selectOf(
 		},
 		// The value the open drill started from stays lit while what is behind it is read.
 		held: (stop: HoverStop, item: HoverItem) => {
-			const at = rowOf(plan, stop, item);
-			return at !== undefined && drill.isOpen?.(at.row, at.series.column.id) === true;
+			const at = openOf(plan, stop, item);
+			return at !== undefined && drill.isOpen?.(at.row, at.entry) === true;
 		},
 		// The marks in the order the picture reads them (bars ranked by value, whatever order the
 		// answer came in), so a drill steps to the mark beside its own as the eye would.
@@ -99,10 +98,10 @@ export const chartWords = (messages: Messages): Words => ({
 
 /**
  * Whether a tile's chart is as tall as its picture asks: the tile is told to fit, and the chart
- * is rows lying down or small multiples, the kinds that say how tall they are.
+ * is rows lying down, small multiples, or another that says how tall it is (`Plan.natural`).
  */
 const fits = (props: TileRendererProps, plan: Plan) =>
-	props.fit === true && (plan.lying === true || plan.panels === true);
+	props.fit === true && (plan.lying === true || plan.panels === true || plan.natural === true);
 
 /**
  * How a tile's plan draws its picture, told whether a value of the tile is the one the open
@@ -120,6 +119,10 @@ function useDraw(plan: Plan | undefined, props: TileRendererProps) {
 /** A tile with no plan says it has nothing to draw, and never asks for a picture. */
 function unplanned(): never {
 	throw new Error("A tile with no plan draws no picture.");
+}
+
+function emptyMessage(plan: Plan | undefined, { widget, messages }: TileRendererProps) {
+	return plan?.emptyReason ?? sharedDisplay(widget.display).empty ?? messages.noData;
 }
 
 /**
@@ -160,9 +163,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 	if (plan === undefined || plan.empty)
 		return (
 			<>
-				<div className="dd-tile-state">
-					{sharedDisplay(widget.display).empty ?? messages.noData}
-				</div>
+				<div className="dd-tile-state">{emptyMessage(plan, props)}</div>
 				{note}
 			</>
 		);

@@ -7,7 +7,9 @@ import { lines } from "./lines";
 import { multiples } from "./multiples";
 import { page } from "./page";
 import { parts } from "./parts";
+import { rings } from "./rings";
 import { scatter } from "./scatter";
+import { slopes } from "./slope";
 import { stack } from "./stack";
 import { swarm } from "./swarm";
 import { tiles } from "./tiles";
@@ -28,10 +30,25 @@ writeFileSync(
 			...(theme === undefined ? {} : { theme }),
 			lead: "Charts that know what the numbers mean. Every picture here is laid out by pure functions on D3 scales and shapes, with no DOM, from data that says its unit, its grain and whether a period is still running.",
 		},
-		// Rows ranked, then a whole cut into its parts: one whole, a whole a row, then many parts;
-		// then shapes over time and in space, two values to a dot and then one; then a quantity
-		// that moves, step by step and then by branch.
-		[tiles, lines, bars, parts, stack, treemap, multiples, scatter, swarm, funnel, flow],
+		// The rings first, as the showpiece. Then numbers and grids, rows ranked, a whole cut into
+		// its parts: one whole, a whole a row, then many parts; then shapes over time and in
+		// space, two values to a dot, two to a row, and then one; then a quantity that moves, step
+		// by step and then by branch.
+		[
+			rings,
+			tiles,
+			lines,
+			bars,
+			parts,
+			stack,
+			treemap,
+			multiples,
+			scatter,
+			slopes,
+			swarm,
+			funnel,
+			flow,
+		],
 	),
 );
 process.stdout.write(`${out}\n`);

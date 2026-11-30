@@ -1,13 +1,22 @@
 import { checkInput, cleanTable, HEADER, keysOf, NOTES } from "../data/clean";
+import { ChartInputError } from "../data/input-error";
 import { addsUp, asShares, levelsOfShares, stackOrder } from "../data/shares";
 import type { Env, Header, Series, TimeTable, ValueIn } from "../data/types";
 import { columnWidth } from "../marks/budget";
 import type { Scene } from "../scene/types";
 import { paintsOf } from "../theme";
-import { type DrawnColumns, drawnIn, FILL, heightsOf, type Merge } from "./columns-data";
-import { columnsFor } from "./columns-layout";
-import { columnAt, groupedBars, mergedTargets, stackedBars } from "./columns-marks";
-import { mergedWords } from "./columns-words";
+import {
+	type DrawnColumns,
+	drawnIn,
+	FILL,
+	heightsOf,
+	type Merge,
+	type Shade,
+	shadeIn,
+} from "./columns-data";
+import { columnsFor, KEY_ROOM, keyFits } from "./columns-layout";
+import { columnAt, groupedBars, keyNodes, mergedTargets, stackedBars } from "./columns-marks";
+import { mergedWords, shadeWords } from "./columns-words";
 import {
 	framedChart,
 	framedOf,
@@ -27,6 +36,10 @@ import {
 // average (`columns-data.ts`), and the chart says so in its summary and beside each bucket.
 // A column chart has no `focus`: its series are the parts of one stack, or stand side by side
 // to be compared, and greying some of them would hide parts of the whole it shows.
+// One series may be shaded by its value (`shade`): each column of a whole period as strong as its
+// value is far from zero, on the series' one hue, so the eye lands on the strong stretches. The
+// key of that shade stands under the header: zero, a ramp, the value furthest from zero. It gives
+// way before the plot does, and good and bad colours have no part in it: strength is amount.
 
 export type ColumnOptions = Header &
 	TimeNotes & {
@@ -36,6 +49,8 @@ export type ColumnOptions = Header &
 		 */
 		arrange?: "stacked" | "grouped" | "share";
 		naming?: Naming;
+		/** One series only: each column as strong as its value is far from zero. */
+		shade?: boolean;
 	};
 
 type Arranged = { series: Series[]; stack: boolean; share?: boolean };
@@ -58,11 +73,44 @@ const neededOf = (shape: Arranged) =>
 	Math.max(shape.stack ? 1 : shape.series.length, columnWidth(shape.series.length, FILL));
 
 /** The keys columnChart takes: any other is refused, with the one it most likely meant. */
-const KEYS = keysOf<ColumnOptions>({ ...HEADER, ...NOTES, arrange: true, naming: true });
+const KEYS = keysOf<ColumnOptions>({
+	...HEADER,
+	...NOTES,
+	arrange: true,
+	naming: true,
+	shade: true,
+});
+
+/**
+ * Whether the columns are shaded by their value. Two series or more are refused: their colours
+ * say which series a column is, and one colour cannot also say how much.
+ */
+function shadedOf(given: TimeTable<ValueIn>, options: ColumnOptions): boolean {
+	const count = given.series.length;
+	if (options.shade === true && count > 1)
+		throw new ChartInputError(
+			"shade",
+			`Expected one series to shade by its value: the table has ${String(count)}, and their colours say which series a column is. Leave shade out, or draw one series.`,
+		);
+	return options.shade === true;
+}
+
+/** How the columns drawn are shaded, and the two ends its key names where it has a key: where they read apart, and fit across. */
+type Shading = { shade: Shade; words: readonly [string, string] | undefined };
+
+/** The shading of one series' columns as drawn; nothing when no column of a whole period has a value. */
+function shadingOf(drawn: DrawnColumns, merge: Merge, env: Env): Shading | undefined {
+	const shade = shadeIn(drawn, merge);
+	const reads = drawn.series[0]?.measure;
+	if (shade === undefined || reads === undefined) return undefined;
+	const words = shadeWords(shade, reads);
+	return { shade, words: words !== undefined && keyFits(words, env) ? words : undefined };
+}
 
 /** A column chart of series over time. */
 export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, env: Env): Scene {
 	const checked = checkInput({ what: "table", data: given }, options, env, { known: KEYS });
+	const shaded = shadedOf(given, options);
 	const { table, left: otherUnit } = inFirstUnit(cleanTable(checked));
 	const shape = arranged(table, options, env);
 	const paints = paintsOf(shape.series);
@@ -98,25 +146,41 @@ export function columnChart(given: TimeTable<ValueIn>, options: ColumnOptions, e
 		made.set(merge, known);
 		return known;
 	};
-	/** The plan with its buckets drawn in some columns: the axis reaches the columns' heights. */
-	const planOf = (merge: Merge, gutter: number): TimePlan => ({
+	const shadingIn = (merge: Merge) => (shaded ? shadingOf(drawnOf(merge), merge, env) : undefined);
+	/**
+	 * The plan with its buckets drawn in some columns: the axis reaches the columns' heights.
+	 * `keyed`, it keeps a line over the plot for the key of its shade, when it has one.
+	 */
+	const planOf = (merge: Merge, gutter: number, keyed: boolean): TimePlan => ({
 		...base,
 		...mergedWords(merge, table.x, env),
 		values: heightsOf(drawnOf(merge)),
 		gutter,
+		...(keyed && shadingIn(merge)?.words !== undefined ? { above: KEY_ROOM } : {}),
 	});
-	const { merge, gutter, room } = columnsFor(table.x, neededOf(shape), (tried, left) =>
-		framedOf(planOf(tried, left), env),
-	);
+	const settled = (keyed: boolean) => ({
+		keyed,
+		...columnsFor(table.x, neededOf(shape), (tried, left) =>
+			framedOf(planOf(tried, left, keyed), env),
+		),
+	});
+	// The key gives way before the plot does: with no room for a plot under it, the columns are
+	// drawn shaded with no key, as a chart with no room for its legend still draws its one series.
+	const first = settled(shaded);
+	const { merge, gutter, room, keyed } =
+		first.room === undefined && shaded ? settled(false) : first;
 	const paint = (frame: TimePlot) => {
-		const at = columnAt(frame, paints, { given: shape.series, merge });
+		const shading = shadingIn(merge);
+		const at = columnAt(frame, paints, { given: shape.series, merge, shade: shading?.shade });
 		const drawn = drawnOf(merge);
-		return mergedTargets(
+		const bars = mergedTargets(
 			drawn.stack === undefined
 				? groupedBars(drawn.series, at)
 				: stackedBars({ series: drawn.series, stack: drawn.stack }, at),
 			merge,
 		);
+		const key = keyed && shading?.words !== undefined ? keyNodes(shading.words, at, env) : [];
+		return { ...bars, nodes: [...key, ...bars.nodes] };
 	};
-	return framedChart(planOf(merge, gutter), env, { room, paint });
+	return framedChart(planOf(merge, gutter, keyed), env, { room, paint });
 }

@@ -7,7 +7,7 @@ import {
 	type Value,
 } from "../src/index";
 import { noZero } from "./drawn";
-import { countOf } from "./funnel-flow";
+import { countOf, decimalRate } from "./funnel-flow";
 import { countsTheRest, LEAST_BAR, lengthsOff, rowsAstray, shownRows } from "./row-bars";
 import { of, stopsOf } from "./scene";
 import type { Datum } from "./scene-data";
@@ -71,7 +71,7 @@ export const markedDrops = (scene: Scene): number[] =>
  * under a hundredth of a percent and above nothing, as under that.
  */
 function closeTo(written: Written, part: number, whole: number): boolean {
-	const rate = part / whole;
+	const rate = decimalRate(part, whole);
 	if (written.under) return part > 0 && rate < written.share;
 	const { share } = written;
 	const near =
@@ -108,7 +108,9 @@ export function ratesMiswritten(scene: Scene, steps: readonly FunnelStep<Value>[
 function rated(steps: readonly FunnelStep<Value>[], i: number): boolean {
 	const value = countOf(steps[i]);
 	const before = countOf(steps[i - 1]);
-	return value !== null && before !== null && before > 0 && Number.isFinite(value / before);
+	return (
+		value !== null && before !== null && before > 0 && Number.isFinite(decimalRate(value, before))
+	);
 }
 
 /**

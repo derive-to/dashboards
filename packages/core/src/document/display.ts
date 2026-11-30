@@ -10,7 +10,7 @@ import type { Issue } from "../types/primitives";
 // here without the schema library, so the reducer and a browser read it too.
 
 /** The types an option may have. */
-export type OptionType = "boolean" | "text" | "link" | "texts" | "colors" | "comparisons";
+export type OptionType = "boolean" | "text" | "link" | "texts" | "fit" | "colors" | "comparisons";
 
 /** The first field groups the selected row; the second optionally groups its children. */
 type DistinctPair<First extends string, All extends string = First> = First extends unknown
@@ -23,13 +23,15 @@ export type ComparisonFields<Field extends string = string> =
 
 type ValueOf<T, Field extends string = string> = T extends "comparisons"
 	? Readonly<Record<string, ComparisonFields<Field>>>
-	: T extends "boolean"
-		? boolean
-		: T extends "text" | "link"
-			? string
-			: T extends "texts"
-				? readonly string[]
-				: Readonly<Record<string, string>>;
+	: T extends "fit"
+		? "line" | "smooth"
+		: T extends "boolean"
+			? boolean
+			: T extends "text" | "link"
+				? string
+				: T extends "texts"
+					? readonly string[]
+					: Readonly<Record<string, string>>;
 
 /** Options every widget takes. */
 const SHARED = { keepDateRange: "boolean", empty: "text" } as const;
@@ -40,7 +42,14 @@ export const SHARED_OPTIONS: readonly string[] = Object.keys(SHARED);
 
 /** The options of each kind of widget the library draws, and each option's type. */
 export const DISPLAY_OPTIONS = {
-	number: { ...SHARED, value: "text", secondary: "text", full: "boolean", colors: "colors" },
+	number: {
+		...SHARED,
+		value: "text",
+		secondary: "text",
+		target: "text",
+		full: "boolean",
+		colors: "colors",
+	},
 	table: {
 		...SHARED,
 		bars: "texts",
@@ -54,12 +63,35 @@ export const DISPLAY_OPTIONS = {
 		full: "boolean",
 	},
 	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "link" },
-	line: CHART,
-	bar: { ...CHART, against: "text" },
+	line: { ...CHART, around: "text", between: "texts" },
+	bar: {
+		...CHART,
+		against: "text",
+		goal: "boolean",
+		around: "text",
+		namesInside: "boolean",
+		shade: "boolean",
+	},
 	area: { ...CHART, share: "boolean" },
-	multiples: { ...CHART, ownScales: "boolean" },
+	multiples: { ...CHART, ownScales: "boolean", columns: "boolean" },
 	heatmap: SHARED,
 	funnel: SHARED,
+	parts: { ...SHARED, namesUnder: "boolean" },
+	density: SHARED,
+	scatter: {
+		...SHARED,
+		fit: "fit",
+		corners: "texts",
+		panels: "boolean",
+		image: "text",
+		across: "text",
+		up: "text",
+	},
+	slope: SHARED,
+	interval: { ...SHARED, low: "text", high: "text", reference: "text", intervalLabel: "text" },
+	calendar: SHARED,
+	chord: SHARED,
+	loom: { ...SHARED, fromLabel: "text", toLabel: "text" },
 } as const satisfies Record<string, Record<string, OptionType>>;
 
 /** What each option does, for the builder and for an agent reading a tool definition. */
@@ -70,6 +102,8 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 		"The query entry a number tile shows large. Without it: a calc when the query has one, else its first value.",
 	secondary:
 		"A query entry a number tile shows as a second, smaller figure under the number, beside its label.",
+	target:
+		"The query entry a number tile's value fills toward, read from the same row (a goal, or a limit when lower is better): a ring beside the number shows how much is reached and a line under it reads \"72% of Goal 500\" with the entry's label; a value that does not add up gets the line alone, over or under.",
 	full: "Write amounts in full: a number tile's large value, and a table's column of amounts that are all a thousand or more, are otherwise rounded to whole units.",
 	bars: "Query entries drawn with a bar in each cell, as long as the value is beside the column's largest.",
 	heat: "Query entries whose cells are shaded by their value, darker for more.",
@@ -89,6 +123,39 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	share: "Draw each band of an area chart as its share of the whole, the stack filling the plot.",
 	ownScales:
 		"Give each small chart its own value axis; without it they share one, so their heights compare.",
+	namesUnder:
+		"Name a parts tile's parts under its bar instead of over it: for a bar right below a headline, which names over it would crowd.",
+	goal: "On a bar tile, read the entry named by against as each bar's goal: a band runs from the bar to it and the gap is written; it needs against.",
+	around:
+		"The query entry a bar or line tile is read around, whose value is the same in every row (a calc of a constant, or of the total): bars start at it, a lone line is shaded above and below it, and its label names the level.",
+	namesInside:
+		"Write each bar's name inside its bar, the rows packed closer; not with goal, and a bar that runs left keeps its name beside it.",
+	shade:
+		"Shade each column over time by how far its value is from zero; it needs one series over time.",
+	between:
+		"One or two query entries a line tile fills between: two fill the space between their lines, one the space between its line and its comparison period's, which needs time.compare.",
+	columns:
+		"Draw each small chart as columns standing on zero instead of a line; a value that does not add up stays a line.",
+	fit: 'A line through a scatter tile\'s points: "line" for a straight line by least squares, "smooth" for a curve that follows them; with groups, one for each group.',
+	corners:
+		"Names for a scatter tile's four corners, in reading order (top left, top right, bottom left, bottom right); with across and up, the points in each named quarter are counted.",
+	panels:
+		"Draw a scatter tile's groups each in a small plot of its own, all on the same two axes; it needs a second field to group the points by.",
+	image:
+		"A field of a scatter tile's query whose cells are the address of a picture (https: or data:image/) drawn as each point's mark; that field is then not the group.",
+	across:
+		"The query entry whose value, the same in every row (a calc of a constant, or of the total), is a level on a scatter tile's first value: a line up the plot, which with up parts it in four.",
+	up: "The query entry whose value, the same in every row (a calc of a constant, or of the total), is a level on a scatter tile's second value: a line across the plot, which with across parts it in four.",
+	low: "The query entry that is the low end of each row's interval on an interval tile; it needs high, and the estimate is the first other value.",
+	high: "The query entry that is the high end of each row's interval on an interval tile; it needs low, and the estimate is the first other value.",
+	reference:
+		"The query entry whose value, the same in every row (a calc of a constant), is the line an interval tile judges each interval by: a row is coloured only when its whole interval is clear of it. Its label names the line.",
+	intervalLabel:
+		'What an interval tile\'s span is, said under the chart: "95% interval". Without it the span is named by its two ends.',
+	fromLabel:
+		"The word over a loom tile's left side, where each amount came from: \"Last year\". Without it, the name of the query's first field; empty, no word.",
+	toLabel:
+		"The word over a loom tile's right side, where each amount went: \"This year\". Without it, the name of the query's second field; empty, no word.",
 	title: "The query entry shown as the row's title.",
 	subtitle: "Query entries shown under the title, joined with a dot.",
 	avatar: "The query entry whose initials make the row's avatar.",
@@ -135,6 +202,7 @@ type OptionRule = {
 const TYPES: Record<OptionType, OptionRule> = {
 	boolean: { fits: (v) => typeof v === "boolean", takes: "true or false" },
 	text: { fits: isText, takes: "text" },
+	fit: { fits: (v) => v === "line" || v === "smooth", takes: '"line" or "smooth"' },
 	// A link a viewer follows: an unsafe stored one (javascript:, another site by "//") is never read.
 	link: {
 		fits: (v) => isText(v) && linkWhereIssues(v, false).length === 0,

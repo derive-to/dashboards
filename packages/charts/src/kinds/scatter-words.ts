@@ -1,44 +1,49 @@
-import type { Measure } from "../data/types";
-import { wordsOf } from "../data/words";
-import { counted, hollowSaid, noValue, summary } from "../describe";
+import { writerIn } from "../data/format";
+import type { Env, Measure } from "../data/types";
+import { type AllWords, linkByGroup, wordsOf } from "../data/words";
+import { counted, FEW, firstFew, hollowSaid, noValue, shownOf, summary } from "../describe";
 import { lazyStop } from "../scene/lazy";
 import type { HoverStop } from "../scene/types";
-import type { Placed } from "./scatter-data";
-import type { ScatterDot } from "./scatter-layout";
+import { type CornerCounts, isEvery, type Placed, type PointSet } from "./scatter-data";
+import {
+	carried,
+	correlation,
+	type Fitted,
+	groupAgainst,
+	LEAST,
+	rText,
+	type ScatterFit,
+} from "./scatter-fit";
+import { clearOf, ringOf, type ScatterDot } from "./scatter-layout";
 import { colorOf, type ScatterAt } from "./scatter-marks";
 
 // A scatter in words: which two measures, how many points it was given, how many had no value
 // (no place) and, in a sized chart, which were drawn hollow for a size they lack or have below
-// zero, and how the measures move together, said only when the data says it plainly. The
-// correlation coefficient is computed from the points; a strength under a half, or too few
-// points to judge, says nothing about a direction. And what a pointer finds at a dot.
+// zero; how the measures move together, said only when the number of points carries it, and
+// that they show no clear link when it does not; how many points each named corner holds; what
+// is written under the chart of its fits; and what a pointer finds at a dot.
 
-/** Fewer points than this say nothing about how two measures move together. */
-const FEWEST = 5;
-const STRONG = 0.5;
+/** How a count is written in a summary's own sentence: the sentences are English, so its grouping is too. */
+const COUNT = writerIn("en-US");
 
-/** The correlation coefficient of the points' x and y; nothing when either does not vary. */
-function correlation(points: readonly Placed[]): number | undefined {
-	const n = points.length;
-	if (n < 2) return undefined;
-	const mx = points.reduce((sum, p) => sum + p.x, 0) / n;
-	const my = points.reduce((sum, p) => sum + p.y, 0) / n;
-	let sxy = 0;
-	let sxx = 0;
-	let syy = 0;
-	for (const p of points) {
-		sxy += (p.x - mx) * (p.y - my);
-		sxx += (p.x - mx) ** 2;
-		syy += (p.y - my) ** 2;
-	}
-	const r = sxy / Math.sqrt(sxx * syy);
-	return Number.isFinite(r) ? r : undefined;
-}
-
-/** "Revenue tends to rise with Seats", when the correlation is strong enough to say. */
-function direction(points: readonly Placed[], at: { x: Measure; y: Measure }): string | undefined {
-	const r = points.length < FEWEST ? undefined : correlation(points);
-	if (r === undefined || Math.abs(r) <= STRONG) return undefined;
+/**
+ * How the two measures move together, said of two points or more: "Revenue tends to rise with
+ * Seats" when that many points carry a link of that strength (`carried`), else that these
+ * points show no clear link. Never by a fixed strength: eight points with no link at all pass
+ * one two times in three. Where a group's own points carry a link against it, that the link
+ * differs by group: the pooled one would be said against the lines drawn for each group.
+ */
+function linkSaid(
+	points: readonly Placed[],
+	at: { x: Measure; y: Measure; env: Env },
+): string | undefined {
+	const count = points.length;
+	if (count < 2) return undefined;
+	const r = correlation(points);
+	if (!carried(r, count))
+		return `No clear link between ${at.x.label} and ${at.y.label} in these ${counted(count, "point")}`;
+	if (groupAgainst(points, r))
+		return (wordsOf(at.env).scatter.linkByGroup ?? linkByGroup)(at.x.label, at.y.label);
 	return r > 0
 		? `${at.y.label} tends to rise with ${at.x.label}`
 		: `${at.y.label} tends to fall as ${at.x.label} rises`;
@@ -52,9 +57,17 @@ export type Wording = { x: Measure; y: Measure; size?: Measure | undefined };
 
 /**
  * What a scatter's summary speaks of: the points the chart cleaned (not the points given
- * again), how many it was given, and how many groups its colours tell apart.
+ * again), how many it was given, how many groups its colours tell apart, how many points each
+ * named corner holds (where two levels part the plot in four), and its panels, all of them and
+ * those drawn, where each group has its own.
  */
-export type Plotted = { points: readonly Placed[]; given: number; groups: number };
+export type Plotted = {
+	points: readonly Placed[];
+	given: number;
+	groups: number;
+	corners?: CornerCounts | undefined;
+	panels?: { all: number; shown: number } | undefined;
+};
 
 /**
  * The points a sized scatter draws hollow: those with no size, counted, and those whose size is
@@ -70,13 +83,35 @@ function hollowOf(points: readonly Placed[], size: Measure | undefined) {
 }
 
 /**
- * What a scatter shows: how many points it was given; when dots are drawn (`shown` of them),
- * how many groups their colours tell apart (said of two or more, as a legend names them) and
- * the measure their sizes show; how the measures move together, the points that had no place
- * because a value was missing, and in a sized chart the points drawn hollow.
+ * How many points each named corner holds, in reading order ("9 of 32 are in Large and dear, 8
+ * in Small and dear"), and how many lie on one of the two lines, which are in no corner: said
+ * apart, so the corners' counts and it add up to the points drawn.
  */
-export function describeScatter(data: Plotted, at: Wording & { shown: number }): string {
-	const { points, given, groups } = data;
+function cornersSaid(counts: CornerCounts | undefined): (string | undefined)[] {
+	if (counts === undefined) return [];
+	const clauses = counts.named.map(({ name, count }, i) => {
+		const are = count === 1 ? "is" : "are";
+		const said = COUNT.text(count);
+		return i === 0
+			? `${said} of ${COUNT.text(counts.all)} ${are} in ${name}`
+			: `${said} in ${name}`;
+	});
+	return [
+		firstFew(clauses, (clause) => clause, { most: clauses.length }),
+		counts.onLine > 0 ? `On a line, in no corner: ${counted(counts.onLine, "point")}` : undefined,
+	];
+}
+
+/**
+ * What a scatter shows: how many points it was given; when dots are drawn (`shown` of them),
+ * how many groups their colours tell apart (said of two or more, as a legend names them), or
+ * how many panels they are drawn in, and the measure their sizes show; how the measures move
+ * together, how many points each named corner holds, the points that had no place because a
+ * value was missing, and in a sized chart the points drawn hollow. Of panels it names no
+ * strongest or weakest: the highest r is most often the smallest panel's, by chance.
+ */
+export function describeScatter(data: Plotted, at: Wording & { shown: number; env: Env }): string {
+	const { points, given, groups, panels } = data;
 	const drawn = at.shown > 0;
 	const sized = drawn ? at.size : undefined;
 	return summary(
@@ -84,10 +119,98 @@ export function describeScatter(data: Plotted, at: Wording & { shown: number }):
 			`Scatter of ${at.y.label} against ${at.x.label}`,
 			counted(given, "point"),
 			drawn && groups > 1 ? counted(groups, "group") : undefined,
+			panels === undefined ? undefined : `in ${shownOf(panels.all, panels.shown, "panel")}`,
 			sized === undefined ? undefined : `sized by ${sized.label}`,
 		],
-		[direction(points, at), noValue(given - points.length, "point"), ...hollowOf(points, sized)],
+		[
+			linkSaid(points, at),
+			...cornersSaid(data.corners),
+			noValue(given - points.length, "point"),
+			...hollowOf(points, sized),
+		],
 	);
+}
+
+/** What a set of points is called under the chart: its group's name, or the words for those in none. */
+const setName = (set: PointSet, words: AllWords) => set.group ?? words.scatter.ungrouped;
+
+/** What a chart's fits are said with: which kind was asked, the x measure, and whether each fit's r is already written over its panel. */
+type FitWording = { kind: ScatterFit; x: Measure; env: Env; overPanels?: boolean };
+
+/**
+ * What was fitted: a fit through every point with its count (and its r, for a line); else the
+ * groups fitted, each with its line's r, unless each panel says its own over it.
+ */
+function fittedSaid(fits: readonly Fitted[], at: FitWording): string | undefined {
+	const { kind } = at;
+	const words = wordsOf(at.env);
+	const drawn = fits.filter((fit) => fit.path !== undefined);
+	const [only] = drawn;
+	if (only === undefined) return undefined;
+	if (isEvery(only.set))
+		return kind === "line"
+			? words.scatter.line(only.count, rText(only.r))
+			: words.scatter.smooth(only.count);
+	if (at.overPanels === true) return words.scatter.panelFits(kind);
+	const named = drawn.map((fit) => words.scatter.fitted(setName(fit.set, words), rText(fit.r)));
+	return words.scatter.fits(kind, named);
+}
+
+/** Why some sets have no fit, for one reason: every point's, or the groups', the first few by name. */
+function noFitSaid(
+	fits: readonly Fitted[],
+	why: "few" | "flat",
+	at: FitWording,
+): string | undefined {
+	const words = wordsOf(at.env);
+	const none = fits.filter((fit) => fit.why === why);
+	if (none.length === 0) return undefined;
+	const names = none.flatMap((fit) => (isEvery(fit.set) ? [] : [setName(fit.set, words)]));
+	return words.scatter.noFit({
+		kind: at.kind,
+		why,
+		least: LEAST[at.kind],
+		x: at.x.label,
+		named: names.slice(0, FEW),
+		more: Math.max(0, names.length - FEW),
+	});
+}
+
+/**
+ * What is written under a chart of its fits: what was fitted ("Line fitted to 214 points (r =
+ * −0.62)", with no r for a smooth fit, which has none), and why any set of points has no fit.
+ * Nothing for a chart that asks for no fit.
+ */
+export function fitNote(
+	fits: readonly Fitted[],
+	at: Omit<FitWording, "kind"> & { kind: ScatterFit | undefined },
+): string | undefined {
+	const { kind } = at;
+	if (kind === undefined) return undefined;
+	const how = { ...at, kind };
+	const said = [fittedSaid(fits, how), noFitSaid(fits, "few", how), noFitSaid(fits, "flat", how)];
+	const parts = said.filter((part) => part !== undefined);
+	return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
+/** What a dot's stop is written with, besides its marks' colours: the measures, whether points are drawn as pictures, and what is said beside its name. */
+type StopAt = ScatterAt &
+	Wording & {
+		/** Whether the chart draws points as their pictures. */
+		pictured?: boolean;
+		/** Said beside the dot's name: the panel it is in. */
+		note?: string;
+	};
+
+/**
+ * What makes a pointer on a mark find it, in a chart that draws pictures: a picture's ring
+ * holds a pointer anywhere on the picture, and lights in place of a dot drawn over it; a plain
+ * dot is found on its own disc, so one lying over a picture can still be reached. A chart of
+ * dots alone needs neither: the nearest dot is the one found.
+ */
+function heldBy(dot: ScatterDot, pictured: boolean | undefined): Pick<HoverStop, "outline" | "r"> {
+	if (pictured !== true) return {};
+	return dot.image === undefined ? { r: clearOf(dot).r } : { outline: ringOf(dot) };
 }
 
 /**
@@ -95,10 +218,7 @@ export function describeScatter(data: Plotted, at: Wording & { shown: number }):
  * below zero said so. Each item carries the dot's radius, so the lit ring goes round the whole
  * of a large dot.
  */
-export function stopOf(
-	dot: ScatterDot,
-	at: ScatterAt & { x: Measure; y: Measure; size?: Measure | undefined },
-): HoverStop {
+export function stopOf(dot: ScatterDot, at: StopAt): HoverStop {
 	const color = colorOf(dot.point, at);
 	const item = (key: string, measure: Measure, value: number) => ({
 		key,
@@ -110,8 +230,16 @@ export function stopOf(
 		r: dot.r,
 	});
 	const { size } = dot.point;
+	const stop = {
+		key: dot.key,
+		x: dot.x,
+		y: dot.y,
+		title: dot.point.label,
+		...(at.note === undefined ? {} : { note: at.note }),
+		...heldBy(dot, at.pictured),
+	};
 	// A dot's values are written when its stop is first read: piling 20,000 dots writes none.
-	return lazyStop({ key: dot.key, x: dot.x, y: dot.y, title: dot.point.label }, () => [
+	return lazyStop(stop, () => [
 		item("x", at.x, dot.point.x),
 		item("y", at.y, dot.point.y),
 		...(at.size === undefined || size === undefined

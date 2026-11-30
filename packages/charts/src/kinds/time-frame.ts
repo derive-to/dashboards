@@ -112,7 +112,9 @@ function framed(plan: TimePlan, env: Env, rows: number): Framed {
 		plan.naming === "end"
 			? endRoom(labelsOf(plan, env), { measure: env.measure, most: env.width * ENDS })
 			: END_ROOM;
-	const frame = frameOf(plan, env, { top: legend === undefined ? 0 : legend.height, right });
+	// A kind's own key (`plan.above`) stands under the legend, right over the plot.
+	const top = (legend === undefined ? 0 : legend.height) + (plan.above ?? 0);
+	const frame = frameOf(plan, env, { top, right });
 	return { plan, frame, legend, right };
 }
 

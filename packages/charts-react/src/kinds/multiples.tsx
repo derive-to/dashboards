@@ -7,18 +7,22 @@ import { type OverTime, overTime } from "../plan-time";
 import { Tile } from "../tiles";
 
 // A multiples tile: a small chart for each series over time, on one scale unless the widget
-// asks for each its own; by category, bars. Its panels say how tall they are, so a tile sized
+// asks for each its own, drawn as columns when it asks; by category, bars. Its panels say how tall they are, so a tile sized
 // by what it holds is as tall as a panel of every series asks.
 
-/** A small chart per series; a stop is keyed by its series and its bucket. */
+/**
+ * A small chart per series, each a line or, when the widget asks, columns standing on zero (the
+ * chart draws lines of a value that does not add up); a stop is keyed by its series and bucket.
+ */
 const PANELS: OverTime = {
 	panels: true,
 	picture: (props) => {
-		const own = displayOf("multiples", props.widget.display).ownScales === true;
-		return {
-			drew: "multiples",
-			draw: (table, env) => multiplesChart(table, { shared: !own }, env),
+		const display = displayOf("multiples", props.widget.display);
+		const options = {
+			shared: display.ownScales !== true,
+			...(display.columns === true ? { shape: "columns" as const } : {}),
 		};
+		return { drew: "multiples", draw: (table, env) => multiplesChart(table, options, env) };
 	},
 };
 

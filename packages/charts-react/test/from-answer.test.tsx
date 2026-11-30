@@ -85,6 +85,12 @@ describe("a measure from its column", () => {
 		expect(measureOf(column, format).share).toBeUndefined();
 	});
 
+	it("says which way is better only where the model does, so a chart judges nothing it was not told", () => {
+		expect(measureOf({ ...column, better: "higher" }, format).better).toBe("up");
+		expect(measureOf({ ...column, better: "lower" }, format).better).toBe("down");
+		expect("better" in measureOf(column, format)).toBe(false);
+	});
+
 	it("says its values as the dashboards' cells and ticks do", () => {
 		const money = measureOf({ ...column, unit: "USD" }, format);
 		expect([money.text(1234.5), money.tick(1_200_000)]).toEqual(["$1,234.50", "$1.2M"]);

@@ -12,7 +12,25 @@ import { META } from "./fixtures";
 // picked; picking the kind and picking the measure come to the same widget in either order;
 // and what the builder offers for a need answers it.
 
-const KINDS = ["number", "line", "bar", "table", "list", "area", "multiples", "heatmap", "funnel"];
+const KINDS = [
+	"number",
+	"line",
+	"bar",
+	"table",
+	"list",
+	"area",
+	"multiples",
+	"heatmap",
+	"funnel",
+	"parts",
+	"density",
+	"scatter",
+	"slope",
+	"interval",
+	"calendar",
+	"chord",
+	"loom",
+];
 const OVER_TIME = ["line", "area", "multiples"];
 
 const empty = () => base.emptyBuilder();
@@ -147,9 +165,16 @@ describe("law: the kind and the measure, in either order", () => {
 	});
 });
 
+/**
+ * The most steps a kind's needs take: two, and three for a kind of two fields with no time axis
+ * (a chord, a loom), which one value over time asks for the whole period and two fields.
+ */
+const mostSteps = (kind: string) => (["chord", "loom"].includes(kind) ? 3 : 2);
+
 describe("law: what a kind still asks for", () => {
-	it("is answered by what the builder offers for it, in two steps at most", () => {
-		for (const { state } of CASES) expect(needsUntilMet(state).length).toBeLessThanOrEqual(2);
+	it("is answered by what the builder offers for it, in two steps at most (three for two fields and no time axis)", () => {
+		for (const { kind, state } of CASES)
+			expect(needsUntilMet(state).length).toBeLessThanOrEqual(mostSteps(kind));
 	});
 
 	it("is nothing for a number, a table, or a kind of the host's own", () => {
@@ -181,6 +206,48 @@ describe("law: what a kind still asks for", () => {
 		// A funnel has no time axis: over time it would draw columns.
 		["funnel", "one value over time", ["whole", "steps"]],
 		["funnel", "by a field over time", ["whole"]],
+		// A parts bar splits the whole period by a field's values: it has no time axis.
+		["parts", "one value", ["split"]],
+		["parts", "by a field", []],
+		["parts", "one value over time", ["whole", "split"]],
+		["parts", "by a field over time", ["whole"]],
+		// A calendar is one value by day: its dates are given a day, and with none it draws bars.
+		["calendar", "one value", ["time"]],
+		["calendar", "one value with no dates", []],
+		["calendar", "one value over time", ["time"]],
+		["calendar", "by a field over time", ["time"]],
+		// A density spreads records and a scatter places them: a field's values are the records,
+		// over the whole period.
+		["density", "one value", ["split"]],
+		["density", "by a field", []],
+		["density", "one value over time", ["whole", "split"]],
+		["density", "by a field over time", ["whole"]],
+		["scatter", "one value", ["split"]],
+		["scatter", "by a field", []],
+		["scatter", "one value over time", ["whole", "split"]],
+		["scatter", "by a field over time", ["whole"]],
+		// A slope ranks a field's values then and now, and an interval has a row for each: neither
+		// has a time axis.
+		["slope", "one value", ["split"]],
+		["slope", "by a field", []],
+		["slope", "one value over time", ["whole", "split"]],
+		["slope", "by a field over time", ["whole"]],
+		["interval", "one value", ["split"]],
+		["interval", "by a field", []],
+		["interval", "one value over time", ["whole", "split"]],
+		["interval", "by a field over time", ["whole"]],
+		// A chord and a loom draw what moved from one field's values to another's, over the
+		// whole period: two fields, no time axis.
+		["chord", "one value", ["cross", "cross"]],
+		["chord", "by a field", ["cross"]],
+		["chord", "by two fields", []],
+		["chord", "one value over time", ["whole", "cross", "cross"]],
+		["chord", "by a field over time", ["whole", "cross"]],
+		["loom", "one value", ["cross", "cross"]],
+		["loom", "by a field", ["cross"]],
+		["loom", "by two fields", []],
+		["loom", "one value over time", ["whole", "cross", "cross"]],
+		["loom", "by a field over time", ["whole", "cross"]],
 	])("a %s of %s", (kind, name, needs) => {
 		expect(needsUntilMet(stateOf(kind, name))).toEqual(needs);
 	});

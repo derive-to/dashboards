@@ -1,6 +1,5 @@
-import { quantileSorted } from "d3-array";
 import { digitsOf, drawable } from "../data/clean";
-import { readOrder } from "../data/digits";
+import { halfwayDigits, type Reading, readOrder } from "../data/digits";
 import { said } from "../data/format";
 import { keyOf, type Named, textOrder } from "../data/rows";
 import type { Value, ValueIn } from "../data/types";
@@ -117,8 +116,19 @@ export const withoutValue = (points: readonly SwarmPoint<ValueIn>[]): Unplaced[]
 		)
 		.toSorted((a, b) => textOrder(a.key, b.key) || textOrder(a.label, b.label));
 
-/** The middle value of some values in order. */
-const medianOf = (sorted: number[]) => quantileSorted(sorted, 0.5) ?? 0;
+/** A median shared by the geometry and its label. Only the two middle points need reading. */
+export function medianReading(sorted: readonly Placed[]): Reading {
+	const low = sorted[Math.floor((sorted.length - 1) / 2)];
+	const high = sorted[Math.floor(sorted.length / 2)];
+	if (low === undefined || high === undefined) return { value: 0 };
+	const a = { value: low.value, digits: low.digits.value };
+	if (low === high) return a;
+	const b = { value: high.value, digits: high.digits.value };
+	const digits = halfwayDigits(a, b);
+	// Numeric hosts retain their own formatter. Decimal input can also supply its exact digits.
+	const value = digits === undefined ? a.value / 2 + b.value / 2 : Number(digits);
+	return { value, digits: a.digits === undefined && b.digits === undefined ? undefined : digits };
+}
 
 /**
  * The rows the points lie in. Without groups, one row of all of them. With groups, one row per
@@ -130,7 +140,7 @@ export function rowsOf(all: readonly Placed[], ungrouped: string): SwarmRow[] {
 		key,
 		label,
 		points,
-		median: medianOf(points.map((p) => p.value)),
+		median: medianReading(points).value,
 	});
 	if (all.every((p) => p.group === undefined)) return all.length === 0 ? [] : [row("", "", all)];
 	const { named, loose } = byGroup(all);
@@ -157,9 +167,6 @@ function byGroup(all: readonly Placed[]): { named: Map<string, Placed[]>; loose:
 
 /** Whether the points fall into rows by group: any point has one. */
 export const grouped = (all: readonly Placed[]) => all.some((p) => p.group !== undefined);
-
-/** The median of all the values, in placing order (already sorted by value). */
-export const medianAll = (all: readonly Placed[]) => medianOf(all.map((p) => p.value));
 
 /**
  * The points named at a row's ends: the few furthest out on each side, most extreme first, low

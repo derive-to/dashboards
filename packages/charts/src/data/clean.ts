@@ -38,6 +38,7 @@ const is =
 const ANY: Check = () => {
 	// Anything: a value is checked where it is read (`drawable`).
 };
+const PRESENT = is((v) => v !== undefined, "a number, decimal text, or null");
 const FUNCTION = is((v) => typeof v === "function", "a function");
 /** A field of a row of a list (`rows[3].label`, `points[0].group`): where a query's NULL group lands. */
 const IN_ROW = /\]\.[^.[\]]+$/u;
@@ -187,6 +188,7 @@ const MEASURE_SHAPE = shape(
 		whole: FLAG,
 		additive: FLAG,
 		share: FLAG,
+		points: FUNCTION,
 		better: oneOf("up", "down"),
 		unit: TEXT,
 		// How decimal text is written with every digit: called wherever a value came as text.
@@ -200,6 +202,28 @@ const MEASURE: Check = (value, field) => {
 	MEASURE_SHAPE(value, field);
 };
 const LEVELS = listOf(shape({ value: NUMBER, label: TEXT }));
+/**
+ * Levels on a chart's one value axis, as every kind but the scatter takes its `references`: a
+ * list. A scatter's two axes given instead are refused by what they are, or they would be read
+ * as a list and fail deep inside.
+ */
+const ONE_AXIS: Check = (value, field) => {
+	if (isObject(value))
+		throw new ChartInputError(
+			field,
+			"Expected a list of levels, each { value, label }: this chart has one value axis. Levels on two axes, { x, y }, are a scatter's.",
+		);
+	LEVELS(value, field);
+};
+/** A scatter's levels, on either of its two axes: a list alone is refused, as no axis is named. */
+const TWO_AXES: Check = (value, field) => {
+	if (Array.isArray(value))
+		throw new ChartInputError(
+			field,
+			"Expected { x, y }, each a list of levels { value, label }: a scatter has two axes.",
+		);
+	shape({}, { x: LEVELS, y: LEVELS })(value, field);
+};
 const TIME = shape({
 	grain: oneOf("hour", "day", "week", "month", "quarter", "year"),
 	buckets: listOf(shape({ label: TEXT, from: NUMBER, to: NUMBER })),
@@ -218,9 +242,16 @@ const TABLE = shape({
 /** What every public entry takes, by what it is given: rows, steps, points, values, a table, a grid, a stack or a flow. */
 const SHAPES = {
 	rows: listOf(NAMED),
+	intervals: listOf(
+		closed(
+			{ label: TEXT, value: PRESENT, low: PRESENT, high: PRESENT },
+			{ key: TEXT, other: FLAG },
+		),
+	),
 	steps: listOf(NAMED),
-	// A point of a scatter or a swarm may name its group, which is text.
-	points: listOf(shape({ label: TEXT }, { key: TEXT, group: TEXT, ...TINT })),
+	// A point of a scatter or a swarm may name its group, which is text, as the address of a
+	// scatter point's picture is.
+	points: listOf(shape({ label: TEXT }, { key: TEXT, group: TEXT, image: TEXT, ...TINT })),
 	values: listOf(ANY),
 	table: rooted(TABLE, { name: "table" }),
 	// A stat's course, which it may be given none of.
@@ -265,6 +296,24 @@ const SHAPES = {
 		},
 	),
 	swarm: listOf(SWARM_POINT),
+	// A chord's and a loom's links name their two ends by key, as a flow's do; its nodes name a
+	// key each, and the colour each asks for, its palette place as the newer kinds take one.
+	chord: rooted(
+		closed(
+			{ links: listOf(closed({ from: TEXT, to: TEXT }, VALUE)) },
+			{ nodes: listOf(closed({ key: TEXT }, { label: TEXT, ...TINT, slot: SLOT })) },
+		),
+		{
+			name: "data",
+			wanted: "an object { links, nodes? }",
+			hint: "For a list of links, pass { links }.",
+		},
+	),
+	// A progress ring's one value and its goal, each checked where it is read.
+	progress: rooted(closed({}, { ...VALUE, goal: ANY }), {
+		name: "data",
+		wanted: "an object { value, goal }",
+	}),
 } satisfies Record<string, Check>;
 
 /**
@@ -296,11 +345,27 @@ const OPTIONS: Record<string, Check> = {
 	arrange: oneOf("stacked", "grouped", "share"),
 	curve: oneOf("straight", "smooth", "step"),
 	naming: oneOf("end", "legend", "none"),
-	// A scatter's levels are on either axis.
-	references: (v, f) => {
-		(Array.isArray(v) ? LEVELS : shape({}, { x: LEVELS, y: LEVELS }))(v, f);
-	},
+	// Levels on one axis; a scatter's are on either of two (`axes`).
+	references: ONE_AXIS,
 	events: listOf(shape({ at: NUMBER, label: TEXT })),
+	// What a scatter's four corners are called (no key but the four), and whether each of its
+	// groups has a small panel of its own.
+	corners: closed({}, { topLeft: TEXT, topRight: TEXT, bottomLeft: TEXT, bottomRight: TEXT }),
+	panels: FLAG,
+	// An interval chart's name for its span, and the one line its intervals are judged by.
+	intervalLabel: TEXT,
+	reference: shape({ value: NUMBER, label: TEXT }),
+	// The level marks are read around: one value and its name, as a reference is given.
+	around: shape({ value: NUMBER, label: TEXT }),
+	// Whether each ranked bar's own mark is a goal: a band runs to it and the gap is judged.
+	goal: FLAG,
+	// The series a line chart fills between, by key.
+	between: listOf(TEXT),
+	// Whether a column chart's one series is shaded by its value.
+	shade: FLAG,
+	// How a number of points is written, as a function: anything else would be called when a
+	// row's points are written, and fail there with no path.
+	points: FUNCTION,
 };
 
 /** Every key of an options type, each once: a key the type gains that this lacks does not compile. */
@@ -323,11 +388,12 @@ export function knownKeys(given: unknown, known: readonly string[]): void {
 
 /**
  * Refuses a focus key that names nothing given, with the keys there are (the first `most`, then
- * how many more): a misspelt key would grey every mark and say nothing of it.
+ * how many more): a misspelt key would grey every mark and say nothing of it. Another option
+ * that names things by key (`field`: a line chart's `between`) is refused the same way, at its own path.
  */
 export function refuseUnknownKeys(
 	focus: readonly string[] | undefined,
-	known: { keys: ReadonlySet<string>; what: string; most?: number },
+	known: { keys: ReadonlySet<string>; what: string; most?: number; field?: string },
 ): void {
 	const unknown = (focus ?? []).findIndex((key) => !known.keys.has(key));
 	if (unknown < 0) return;
@@ -335,7 +401,8 @@ export function refuseUnknownKeys(
 	const most = known.most ?? keys.size;
 	const some = [...keys].slice(0, most).join(", ");
 	const more = keys.size > most ? `, and ${String(keys.size - most)} more` : "";
-	throw new ChartInputError(`focus[${String(unknown)}]`, `Expected ${known.what}: ${some}${more}.`);
+	const path = `${known.field ?? "focus"}[${String(unknown)}]`;
+	throw new ChartInputError(path, `Expected ${known.what}: ${some}${more}.`);
 }
 
 /** Whether data checked was given at all: a stat may be given no course. */
@@ -383,8 +450,10 @@ export const checkPairs = (rows: unknown) => {
 
 /** Where the paths of what an entry is given start: none for a whole object, the rows for the parts of a whole. */
 function rootOf(what: Shape): string {
-	if (what === "parts" || what === "cells") return "rows";
+	if (what === "parts" || what === "cells" || what === "intervals") return "rows";
 	if (what === "swarm") return "points";
+	// A chord's or a loom's links and a progress ring's value are given whole, as a flow is.
+	if (what === "chord" || what === "progress") return "";
 	return ["table", "course", "grid", "stack", "flow"].includes(what) ? "" : what;
 }
 
@@ -406,6 +475,10 @@ export function checkInput<T>(
 		choices?: Readonly<Record<string, readonly string[]>>;
 		/** Whether the entry's own palette place (`slot`) is checked as the newer kinds check one (`SLOT`). */
 		slot?: boolean;
+		/** Options the entry takes as true or false where another kind takes words of the same name: a swarm's `curve`. */
+		flags?: readonly string[];
+		/** Whether the entry's `references` are on two axes, `{ x, y }`, as a scatter's are, not a list. */
+		axes?: boolean;
 	},
 ): Checked<T> {
 	const checked = checkData(given, rootOf(given.what));
@@ -421,6 +494,8 @@ export function checkInput<T>(
 		...OPTIONS,
 		...Object.fromEntries(own),
 		...(keys.slot === true ? { slot: SLOT } : {}),
+		...Object.fromEntries((keys.flags ?? []).map((field): [string, Check] => [field, FLAG])),
+		...(keys.axes === true ? { references: TWO_AXES } : {}),
 	};
 	rooted(shape(Object.fromEntries(needed), known), { name: "options" })(options, "");
 	knownKeys(options, keys.known);
@@ -478,6 +553,13 @@ export function writtenOf(value: unknown, reads: Pick<Measure, "exact">): string
 	return digits === undefined ? undefined : reads.exact?.(digits);
 }
 
+const SOURCE_DIGITS = Symbol("source digits");
+type WithDigits = { [SOURCE_DIGITS]?: readonly (string | undefined)[] };
+
+/** A decimal's original digits, retained when a time series is cleaned or made from host rows. */
+export const seriesDigits = (series: Series & WithDigits, index: number) =>
+	series[SOURCE_DIGITS]?.[index];
+
 /**
  * Values as given, each drawn by `read` (which knows its path); when some were given as decimal
  * text, their texts too, each written with every digit, a host's own text for a place first.
@@ -486,11 +568,12 @@ export function readValues(
 	given: readonly unknown[],
 	read: (value: unknown, i: number) => Value,
 	how: { measure: Pick<Measure, "exact">; texts?: readonly (string | undefined)[] | undefined },
-): Pick<Series, "values" | "texts"> {
+): Pick<Series, "values" | "texts"> & WithDigits {
 	const values = given.map((value, i) => read(value, i));
 	if (!given.some((value) => typeof value === "string")) return { values };
 	return {
 		values,
+		[SOURCE_DIGITS]: given.map((value) => digitsOf(value)),
 		texts: given.map((value, i) => how.texts?.[i] ?? writtenOf(value, how.measure)),
 	};
 }

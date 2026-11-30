@@ -19,7 +19,7 @@ function textWidth(node: TextNode, measure: TextMeasurer): number {
 
 /** How far right a mark reaches; nothing for one with no single place (a path, a group). */
 export function rightOf(node: SceneNode, measure: TextMeasurer): number | undefined {
-	if (node.kind === "rect") return node.x + node.width;
+	if (node.kind === "rect" || node.kind === "image") return node.x + node.width;
 	if (node.kind === "line") return Math.max(node.x1, node.x2);
 	if (node.kind === "circle") return node.cx + node.r;
 	if (node.kind !== "text") return undefined;

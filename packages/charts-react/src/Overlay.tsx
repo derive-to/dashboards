@@ -18,7 +18,8 @@ import { useClientLayoutEffect } from "./useClientLayoutEffect";
 
 // What a lit stop draws over the picture: the marks the scene says light at it (`litNodes`),
 // written by the same renderer as the picture, and a tooltip beside it. The picture itself
-// never changes as the pointer moves; only this layer does.
+// never changes as the pointer moves; only this layer does. A chart whose marks cross is lit
+// by fading the rest of its plot and drawing the stop's own marks again; that too is `litNodes`.
 
 /**
  * Layout the overlay cannot do without, set inline so it holds without any stylesheet. The
@@ -39,6 +40,12 @@ export type Held = { stop: HoverStop; items: readonly HoverItem[] };
  * What a caller's held stop (`ChartProps.held`) draws: the marks of the other stops faded back
  * (`heldNodes`), for as long as it is held, and the stop itself lit as a pointer over it lights
  * it, with no tooltip, while no stop is lit by a pointer or a key: one stop is lit at a time.
+ *
+ * In a chart that isolates (`Hover.isolate`), where marks cross, a stop is read alone: what
+ * fades the rest already holds the held stop's own marks, drawn again over it, and that is all
+ * of how such a stop is lit. So it is drawn once, and gives way whole to a stop lit by a pointer
+ * or a key, which fades the rest for itself; a second veil over the first would fade the
+ * picture twice.
  */
 export function HeldMarks(props: {
 	scene: Scene | undefined;
@@ -52,10 +59,12 @@ export function HeldMarks(props: {
 		[held],
 	);
 	if (scene === undefined || held === undefined || own === undefined) return null;
+	const free = props.lit === undefined;
+	if (scene.hover?.isolate === true) return free ? <Veil scene={scene} held={held} /> : null;
 	return (
 		<>
 			<Veil scene={scene} held={held} />
-			{props.lit === undefined ? <LitMarks scene={scene} stop={own} /> : null}
+			{free ? <LitMarks scene={scene} stop={own} /> : null}
 		</>
 	);
 }

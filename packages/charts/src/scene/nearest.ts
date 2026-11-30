@@ -10,6 +10,10 @@ import type { Box, Hover, HoverItem, HoverStop } from "./types";
 // renderer asks these, so a pointer lands the same way everywhere. `nearestStop` and what it
 // calls are written with nothing but plain statements, so a page with no bundler can carry
 // their source.
+//
+// One chart differs: where marks cross and the chart says so (`Hover.isolate`), of several
+// outlines or dots that hold the pointer the one drawn last is found, not the nearest: it lies
+// on top, and a ribbon's middle says little of where the ribbon runs (`heldStop`).
 
 /** The item with a painted column or segment under the pointer. */
 export function itemCovering(
@@ -175,10 +179,15 @@ export function nearestBy(hover: Hover, x: number, y: number): HoverStop | undef
  * several by the scene's snap, the first of two as near; else the nearest of all. One pass keeps
  * the nearest of each, asking whether a stop holds the point only when it is nearer than the
  * nearest that does, and asking of outlines and dots only while no band holds it.
+ *
+ * In a chart that isolates (`Hover.isolate`) marks cross, and the one drawn last lies on top:
+ * of the outlines and dots that hold the point, the last in the order of stops is found, however
+ * far its centre. Bands and boxes are found first there too, and the nearest of them.
  */
 export function heldStop(hover: Hover, x: number, y: number): HoverStop | undefined {
-	let banded: HoverStop | undefined;
-	let shaped: HoverStop | undefined;
+	const last = hover.isolate === true;
+	// The stop that holds the point: by its shape until a band holds it, by a band from then on.
+	let holder: HoverStop | undefined;
 	let nearest: HoverStop | undefined;
 	let inBand = Number.POSITIVE_INFINITY;
 	let inShape = Number.POSITIVE_INFINITY;
@@ -189,15 +198,16 @@ export function heldStop(hover: Hover, x: number, y: number): HoverStop | undefi
 			least = far;
 			nearest = stop;
 		}
+		const banded = inBand < Number.POSITIVE_INFINITY;
 		if (far < inBand && bandHolds(stop, x, y)) {
 			inBand = far;
-			banded = stop;
-		} else if (banded === undefined && far < inShape && shapeHolds(stop, x, y)) {
+			holder = stop;
+		} else if (!banded && (last || far < inShape) && shapeHolds(stop, x, y)) {
 			inShape = far;
-			shaped = stop;
+			holder = stop;
 		}
 	}
-	return banded ?? shaped ?? nearest;
+	return holder ?? nearest;
 }
 
 /**

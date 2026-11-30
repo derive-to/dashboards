@@ -1,12 +1,28 @@
-import type { Env, TimeX } from "../data/types";
+import type { Env, Reads, TimeX } from "../data/types";
 import { wordsOf } from "../data/words";
 import { counted } from "../describe";
-import { evenSize, type Merge } from "./columns-data";
+import { evenSize, type Merge, type Shade } from "./columns-data";
 import type { TimePlan } from "./time-chart";
 
 // What a column chart says of buckets drawn several to a column: a sentence in its summary, and
 // a note beside each bucket a pointer finds, so a reader of the tooltip or of a table of the
 // stops knows the column over a bucket is an average and the value beside it is the bucket's own.
+// And what the key of columns shaded by their value says: the two ends of the shade.
+
+/**
+ * The two ends of a shade as its key writes them: zero, where a column is palest, and the value
+ * furthest from zero, where it is deepest, as that value is (a loss is written as a loss). Short,
+ * as an axis writes its numbers, or in full where short they read alike. None where they read
+ * alike even in full: a ramp between two of one number says nothing.
+ */
+export function shadeWords(
+	shade: Shade,
+	reads: Pick<Reads, "tick" | "text">,
+): readonly [string, string] | undefined {
+	return [reads.tick, reads.text]
+		.map((write): readonly [string, string] => [write(0), write(shade.furthest)])
+		.find(([least, most]) => least !== most);
+}
 
 /**
  * What a chart whose columns hold several buckets says of it; nothing for a chart with a

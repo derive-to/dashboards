@@ -12,7 +12,17 @@ export type Paint = string;
 /** A fill that fades down from its colour: the wash under a single line. */
 export type Fade = { fade: Paint; from: number; to: number };
 
-export type Fill = Paint | Fade;
+/**
+ * A fill that runs from one colour to another along a line, in the picture's own coordinates:
+ * a loom's ribbon, from its sender's colour to its receiver's.
+ */
+export type Blend = {
+	blend: readonly [Paint, Paint];
+	from: readonly [x: number, y: number];
+	to: readonly [x: number, y: number];
+};
+
+export type Fill = Paint | Fade | Blend;
 
 /** A box: its top-left corner and its size. */
 export type Box = { x: number; y: number; width: number; height: number };
@@ -153,7 +163,30 @@ export type GroupNode = Shared & {
 	clip?: Box;
 };
 
-export type SceneNode = RectNode | PathNode | CircleNode | LineNode | TextNode | GroupNode;
+/**
+ * A picture as a mark: a logo or a face, scaled to fill its box. Only an address that starts
+ * `https:` or `data:image/` is ever drawn (`pictureAllowed`); a kind draws a picture over a mark
+ * that stands without it, so one that does not load leaves that mark.
+ */
+export type ImageNode = Shared & {
+	kind: "image";
+	href: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** Cut to a circle of this radius about its middle. */
+	round?: number;
+};
+
+export type SceneNode =
+	| RectNode
+	| PathNode
+	| CircleNode
+	| LineNode
+	| TextNode
+	| GroupNode
+	| ImageNode;
 
 /** One value at a hover stop: what a tooltip row says, and where its dot sits. */
 export type HoverItem = {
@@ -187,6 +220,8 @@ export type HoverItem = {
 
 /** A place a pointer snaps to: its title, its series values, and the band it lights. */
 export type HoverStop = {
+	/** This mark combines source rows and cannot open a single row. */
+	combined?: true;
 	/** For a two-dimensional table, the row and column this stop describes. */
 	cell?: readonly [row: number, column: number];
 	/** What the stop is about, as the data names it: a row's key, a bucket's name. */
@@ -208,6 +243,13 @@ export type HoverStop = {
 	 * the stop has no item for is said to have no value (a stack's part a row lacks).
 	 */
 	applies?: readonly string[];
+	/**
+	 * In a chart that isolates (`Hover.isolate`): the keys of the marks that stand at full
+	 * strength with this stop, when they are more than its own. A ring's piece names its ribbons,
+	 * so pointing at a plan shows all that leaves and reaches it; a ribbon names its two pieces.
+	 * Left out, the marks whose key is the stop's own.
+	 */
+	alone?: readonly string[];
 	/**
 	 * Why the stop has no value in a column that does not apply to it, by the column's key, as the
 	 * table writes it there: a flow's start has "no source", and a share of a node known only to
@@ -275,6 +317,17 @@ export type UnseenRow = {
 export type Hover = {
 	snap: "x" | "y" | "nearest";
 	stops: readonly HoverStop[];
+	/**
+	 * A stop is read alone: with one under the pointer, or held, every other mark fades back and
+	 * the stop's own marks (those whose key is the stop's or one it names in `alone`) stand at full
+	 * strength. For charts whose marks cross (a chord, a loom, a slope chart), where lighting one
+	 * mark among the rest does not pick it out.
+	 */
+	isolate?: true;
+	/** Up and down move this many stops (a calendar's week). */
+	stride?: number;
+	/** Left and right move this many stops (a calendar's week, where a column is a week); left out, one. */
+	across?: number;
 	columns?: readonly HoverColumn[];
 	/**
 	 * What the chart was given and draws no mark for, a row of its table each after the stops',

@@ -11,6 +11,8 @@ import {
 	durationUnits,
 	parseTextTime,
 	type ResultColumn,
+	type ResultRows,
+	roleOf,
 	type TileAnswer,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
@@ -19,11 +21,16 @@ import {
 	type Drawn,
 	formatCell,
 	formatTick,
+	isValue,
+	levelReading,
+	type Messages,
 	OTHER_KEY,
 	type Point,
+	plotValue,
 	pointCell,
 	pointText,
 	type Series,
+	sameReading,
 } from "@derive-to/dashboards-react";
 import { checkColumn } from "./answer-check";
 import { titlesOf } from "./bucket-names";
@@ -64,8 +71,14 @@ export function measureOf(column: ResultColumn, format: CellFormat): Measure {
 		...(column.type === "int" ? { whole: true } : {}),
 		additive: addsUp(column),
 		...(column.format === "percent" ? { share: true } : {}),
+		// Which way is better is the model's to say, and a chart colours a change, a gap or a
+		// side as better or worse only where it does: no chart guesses that up is good.
+		...(column.better === undefined ? {} : { better: BETTER[column.better] }),
 	};
 }
+
+/** Which way is better, as a chart's measure says it. */
+const BETTER = { higher: "up", lower: "down" } as const;
 
 /**
  * Text time as milliseconds, by core's one reader of it (which brings no calendar library to
@@ -82,7 +95,7 @@ function millisOf(text: string): number | undefined {
  * It keeps the answer's own name for it: a day's name is its local date, which the charts read
  * as it is, where its first instant would read a day early east of UTC.
  */
-function bucketOf(bucket: TimeBucket | undefined): Bucket | undefined {
+export function bucketOf(bucket: TimeBucket | undefined): Bucket | undefined {
 	if (bucket === undefined) return undefined;
 	const from = millisOf(bucket.from);
 	const to = millisOf(bucket.to);
@@ -95,24 +108,56 @@ function bucketOf(bucket: TimeBucket | undefined): Bucket | undefined {
 	};
 }
 
-/** What the charts' data is read from: the answer, how its cells read, a widget's own colours. */
+/**
+ * What the charts' data is read from: the answer (with the comparison period's rows when the
+ * query compares), how its cells read, a widget's own colours.
+ */
 export type From = {
-	answer: Pick<TileAnswer, "columns" | "rows" | "time">;
+	answer: Pick<TileAnswer, "columns" | "rows" | "time" | "compare">;
 	format: CellFormat;
 	/** A colour per series, by the series' label (a widget's `display.colors`). */
 	colors?: Readonly<Record<string, string>> | undefined;
 };
 
 /**
+ * A series' values in the comparison period, place for place against this period's buckets:
+ * the value at a point is the comparison's row of the bucket in the same place of its own
+ * buckets (`compare.time.buckets`) as the point's bucket has in this period's. A place the
+ * comparison has no row for, or no bucket, has no value. Read of an answer with no split, whose
+ * rows are one per bucket; a row with no bucket (a total) is of no place.
+ */
+function previousOf(answer: From["answer"], s: Series, places: readonly number[]): Value[] {
+	const time = answer.columns.findIndex((c) => roleOf(c) === "time");
+	const value = answer.columns.findIndex((c) => c.id === s.column.id);
+	const rows = answer.compare?.rows ?? [];
+	const byBucket = new Map(
+		rows.flatMap((row) => {
+			const label = row[time];
+			return typeof label === "string" ? [[label, plotValue(row[value] ?? null)] as const] : [];
+		}),
+	);
+	const buckets = answer.compare?.time?.buckets ?? [];
+	return places.map((place) => {
+		const label = buckets[place]?.label;
+		return label === undefined ? null : (byBucket.get(label) ?? null);
+	});
+}
+
+/** Where the drawn points are: each one's index among the answer's points and its bucket's place. */
+type At = { points: readonly number[]; places: readonly number[] };
+
+/**
  * A drawn series as the charts take it, at the given points: its values, their cells' text,
- * its slot and colour, and whether it is Other.
+ * its slot and colour, whether it is Other, and its values in the comparison period when asked
+ * (`previous`, by series key).
  */
 function chartSeries(
 	drawn: Drawn,
 	s: Series,
-	at: From & { points: readonly number[] },
+	at: From & At & { previous?: readonly string[] | undefined },
 ): ChartSeries {
 	const color = at.colors?.[s.label];
+	const previous = at.previous?.includes(s.key) === true;
 	return {
 		key: s.key,
 		label: s.label,
@@ -126,6 +171,7 @@ function chartSeries(
 		...(s.slot === undefined ? {} : { slot: s.slot }),
 		...(color === undefined ? {} : { color }),
 		...(s.key === OTHER_KEY ? { other: true } : {}),
+		...(previous ? { previous: previousOf(at.answer, s, at.places) } : {}),
 	};
 }
 
@@ -139,10 +185,18 @@ export type Keyed<T> = { data: T; pointOf: ReadonlyMap<string, number> };
  * its name `titlesOf`'s. A point with no bucket among `time.buckets` (a row with no time) has
  * no place on a time axis: it is not drawn, and is named in `unplaced` by its own name, the dashboards' word for it
  * ("No week"), for the note under the chart. With none left, the time axis is empty.
+ *
+ * The series named in `previous` (by key) carry their values in the comparison period
+ * (`Series.previous`), laid place for place against this period's buckets; no other series does,
+ * so a query that compares draws no period before unless a chart asks for one.
  */
 export function timeTableOf(
 	drawn: Drawn,
-	at: From & { series: readonly Series[]; zone?: string | undefined },
+	at: From & {
+		series: readonly Series[];
+		zone?: string | undefined;
+		previous?: readonly string[] | undefined;
+	},
 ): (Keyed<TimeTable> & { unplaced: readonly string[] }) | undefined {
 	const time = at.answer.time;
 	if (drawn.buckets === undefined || time === undefined) return undefined;
@@ -159,6 +213,7 @@ export function timeTableOf(
 		.flatMap((p) => (p.placed === undefined ? [] : [p.placed]))
 		.toSorted((a, b) => a.place - b.place);
 	const points = placed.map((p) => p.i);
+	const places = placed.map((p) => p.place);
 	const x = {
 		grain: time.grain,
 		buckets: placed.map((p) => p.bucket),
@@ -166,7 +221,7 @@ export function timeTableOf(
 		...(at.zone === undefined ? {} : { zone: at.zone }),
 	};
 	return {
-		data: { x, series: at.series.map((s) => chartSeries(drawn, s, { ...at, points })) },
+		data: { x, series: at.series.map((s) => chartSeries(drawn, s, { ...at, points, places })) },
 		pointOf: new Map(placed.map((p) => [p.bucket.label, p.i])),
 		unplaced: all.flatMap((p) => (p.placed === undefined ? [p.point.x] : [])),
 	};
@@ -237,3 +292,104 @@ export function barRowsOf(
 	});
 	return { data, pointOf: new Map(keyed.map(({ key, i }) => [key, i])) };
 }
+
+/** The least size in points written to a tenth, and the least written at all, as the dashboards write a rate's change. */
+const LEAST = { tenth: 0.05, hundredth: 0.005 };
+
+/**
+ * How a chart writes a share's difference in points, in the dashboards' words for it
+ * (`changePoints`, "4 pts"): to a tenth, a smaller one to a hundredth, and one smaller still as
+ * less than a hundredth, as the number tile writes a rate's change. A size is as the column holds
+ * its values: a fraction of one is a hundred points. None for a column that is no share.
+ */
+export function pointsIn(
+	column: ResultColumn,
+	at: { locale?: string | undefined; messages: Pick<Messages, "changePoints" | "changeUnder"> },
+): ((size: number) => string) | undefined {
+	if (column.format !== "percent") return undefined;
+	const write = (digits: number, points: number) =>
+		at.messages.changePoints(
+			new Intl.NumberFormat(at.locale, { maximumFractionDigits: digits }).format(points),
+		);
+	return (size) => {
+		const points = Math.abs(size) * (column.fraction === true ? 100 : 1);
+		if (points >= LEAST.tenth) return write(1, points);
+		if (points >= LEAST.hundredth) return write(2, points);
+		return points === 0 ? write(1, 0) : at.messages.changeUnder(write(2, 0.01));
+	};
+}
+
+/** Rows without the cell at a place; rows that do not reach it as they are. */
+const cut = (rows: ResultRows, place: number): ResultRows =>
+	place < 0 ? rows : rows.map((row) => row.filter((_cell, i) => i !== place));
+
+/**
+ * An answer without one of its value columns, by its id: the column, and its cell in every row,
+ * the whole's rows (laid out without the time column) and the comparison period's. The rows keep
+ * their places, so a row a chart's mark opens is the answer's own row. What a tile reads as a
+ * level is no value to draw: it is taken out before the series are read (`toSeries` draws the
+ * calcs alone when there are any, and a level is a calc).
+ */
+export function withoutColumn<A extends Pick<TileAnswer, "columns" | "rows" | "whole" | "compare">>(
+	answer: A,
+	id: string,
+): A {
+	const place = answer.columns.findIndex((c) => c.id === id);
+	if (place < 0) return answer;
+	const timed = answer.columns.findIndex((c) => roleOf(c) === "time");
+	const inWhole = timed >= 0 && timed < place ? place - 1 : place;
+	const whole = (rows: ResultRows | undefined) =>
+		rows === undefined ? {} : { whole: { rows: cut(rows, inWhole) } };
+	const { compare } = answer;
+	return {
+		...answer,
+		columns: answer.columns.filter((_c, i) => i !== place),
+		rows: cut(answer.rows, place),
+		...whole(answer.whole?.rows),
+		...(compare === undefined
+			? {}
+			: { compare: { ...compare, rows: cut(compare.rows, place), ...whole(compare.whole?.rows) } }),
+	};
+}
+
+/**
+ * The level a value column of an answer gives, by its id: its one value in every row, as a calc
+ * of a constant or of the total has it (the total row and Other among them; a row with no value
+ * says nothing against it). Or why it gives none: the answer has no such value, it is the only
+ * value there is (no bar or line is left to read around it), or its value is not the same in
+ * every row. Only a level is taken out of the answer, and so out of what is drawn.
+ */
+export function levelIn(
+	answer: Pick<TileAnswer, "columns" | "rows">,
+	id: string,
+): { column: ResultColumn; value: number } | { why: string } {
+	const place = answer.columns.findIndex((c) => c.id === id && isValue(c));
+	const column = answer.columns[place];
+	if (column === undefined) return { why: "the answer has no such value" };
+	if (!answer.columns.some((c) => c !== column && isValue(c)))
+		return { why: "it is the only value" };
+	const values = new Set(
+		answer.rows.flatMap((row) => {
+			const value = plotValue(row[place] ?? null);
+			return value === null ? [] : [value];
+		}),
+	);
+	const [value] = values;
+	return value === undefined || values.size !== 1
+		? { why: "it is not one value in every row" }
+		: { column, value };
+}
+
+/**
+ * Whether two columns are read on one scale: in the same unit and format, as the dashboards
+ * put two values on one axis (`sameReading`).
+ */
+export const oneScale = (a: ResultColumn, b: ResultColumn) => sameReading(a, b);
+
+/**
+ * Whether a level is read on the scale of what it is read around: a level with no reading of
+ * its own (a calc of a constant) takes theirs, and one that states another is none
+ * (`levelReading`).
+ */
+export const onScaleOf = (level: ResultColumn, axis: ResultColumn) =>
+	levelReading(level, axis) !== undefined;

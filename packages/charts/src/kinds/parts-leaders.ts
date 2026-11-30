@@ -1,39 +1,50 @@
 import { firmly, INSET, middle, type Spot, type Want } from "./parts-labels";
 
-// How a label over a parts bar is tied to its segment, when it does not sit over it: by a thin
-// leader that leaves the label's foot and ends on the segment. A label next to the bar that
-// still stands over enough of its segment is tied by a straight tick; any other turns across
-// to its segment's middle in the band under its line, and drops onto it. On the line next to
-// the bar, when any label is tied, every label there is, so ticks are all or none. Two leaders
-// that would cross turn at different heights, so each can be followed alone.
+// How a label beside a parts bar is tied to its segment, when it does not sit over it: by a
+// leader that leaves the label's foot (its edge next to the bar) and ends on the segment. A
+// label next to the bar that still stands over enough of its segment is tied by a straight
+// tick; any other turns across to its segment's middle in the band between its line and the
+// bar, and runs on to it. On the line next to the bar, when any label is tied, every label
+// there is, so ticks are all or none. Two leaders that would cross turn at different heights,
+// so each can be followed alone. The rule is the same with the labels over the bar and under
+// it: every height is given from the bar's edge the labels are next to (`Lines`).
 
-/** A leader as the points it runs through, from under its label down to the top of its segment. */
+/** A leader as the points it runs through, from its label's foot to the edge of its segment. */
 export type Leader = readonly (readonly [number, number])[];
 
-/** How the leaders are drawn: the top of the bar, and for each line its middle, the half of a label's height, and the bottom of the band its leaders turn in. */
+/**
+ * Whether a leader turns across: its label had to move away from its segment, so it is drawn
+ * to be followed back to it. One that does not runs straight from its label to its segment.
+ */
+export const turns = (leader: Leader) => leader.length > 2;
+
+/**
+ * How the leaders are drawn, on whichever side of the bar the labels are: the edge of the bar
+ * they end on, and for each line of labels the height a leader leaves a label at (clear of its
+ * text, on the bar's side) and the end, nearest the bar, of the band its leaders turn in.
+ */
 export type Lines = {
-	top: number;
-	centre: (line: 0 | 1) => number;
-	half: number;
+	edge: number;
+	foot: (line: 0 | 1) => number;
 	band: (line: 0 | 1) => number;
 };
 
 /** Room between a label's text and the start of its leader. */
-const CLEAR = 2;
+export const CLEAR = 2;
 
 /** Whether a label sits over its own segment: its text inside the segment's two ends, needing no leader. */
 export const over = (want: Want, centre: number) =>
 	centre - want.width / 2 >= want.left - 0.5 && centre + want.width / 2 <= want.right + 0.5;
 
-/** Where a leader leaves its label's foot: straight down over the segment's middle when the foot is over it, else the foot's nearest point to it. */
+/** Where a leader leaves its label's foot: in line with the segment's middle when the foot is over it, else the foot's nearest point to it. */
 const startOf = (want: Want, centre: number) =>
 	Math.min(Math.max(middle(want), centre - want.foot / 2 + INSET), centre + want.foot / 2 - INSET);
 
 /**
  * Where a leader runs across, from its label to its segment. A label on the line next to the
- * bar that still stands over enough of its segment is tied by a straight tick down the middle
- * of what they share; any other turns across to its segment's middle. A leader from the line
- * above always drops onto the middle, where no label on the line under it stands.
+ * bar that still stands over enough of its segment is tied by a straight tick through the
+ * middle of what they share; any other turns across to its segment's middle. A leader from the
+ * line past it always ends on the middle, where no label on the line next to the bar stands.
  */
 function runOf(want: Want, spot: Spot, i: number): Run {
 	const left = Math.max(want.left, spot.centre - want.foot / 2);
@@ -48,10 +59,11 @@ function runOf(want: Want, spot: Spot, i: number): Run {
 /**
  * The leaders of the labels not over their own segment, by index, and of every label on the
  * line next to the bar when any one there is not over its own. A leader leaves its label
- * where it is nearest its segment's middle, turns across in the band under its line, and
- * drops onto the middle. Two leaders turning the same way whose runs across would cross are
- * set at different heights in the band, so no two cross: leaders from labels moved right turn
- * lower the further right they are, those from labels moved left higher.
+ * where it is nearest its segment's middle, turns across in the band between its line and the
+ * bar, and runs on to the middle. Two leaders turning the same way whose runs across would
+ * cross are set at different heights in the band, so no two cross: leaders from labels moved
+ * right turn nearer the bar the further right they are, those from labels moved left nearer
+ * their labels.
  */
 export function leadersOf(
 	wants: readonly Want[],
@@ -76,31 +88,31 @@ export function leadersOf(
 	);
 }
 
-/** A run's leader: a straight drop, or down, across at its height in the band, and down. */
+/** A run's leader: straight to the bar, or towards it, across at its height in the band, and on to it. */
 function leaderOf(run: Run, at: { lines: Lines; level: Level | undefined }): Leader {
 	const { lines } = at;
-	const top = lines.centre(run.line) + lines.half + CLEAR;
+	const foot = lines.foot(run.line);
 	if (wayOf(run) === 0)
 		return [
-			[run.to, top],
-			[run.to, lines.top],
+			[run.to, foot],
+			[run.to, lines.edge],
 		];
 	const { level, of } = at.level ?? { level: 0, of: 1 };
-	const turn = top + ((lines.band(run.line) - top) * (level + 1)) / (of + 1);
+	const turn = foot + ((lines.band(run.line) - foot) * (level + 1)) / (of + 1);
 	return [
-		[run.from, top],
+		[run.from, foot],
 		[run.from, turn],
 		[run.to, turn],
-		[run.to, lines.top],
+		[run.to, lines.edge],
 	];
 }
 
 type Run = { i: number; line: 0 | 1; from: number; to: number };
 
-/** Which way a run goes across: 1 right, -1 left, 0 straight down. */
+/** Which way a run goes across: 1 right, -1 left, 0 straight to the bar. */
 const wayOf = (run: Run) => (Math.abs(run.to - run.from) < 0.5 ? 0 : Math.sign(run.to - run.from));
 
-/** A turning leader's height among those of its cluster, from the top, and how many it has. */
+/** A turning leader's height among those of its cluster, from its label's side, and how many it has. */
 type Level = { level: number; of: number };
 
 /**
@@ -124,7 +136,7 @@ function joins(cluster: readonly Run[], run: Run): boolean {
  * Each turning leader's height among those it could cross: runs on one line turning the same
  * way whose spans meet, or come within a pixel, are a cluster, and within one the order of
  * heights keeps them apart. Ends that meet a float apart (one leader starting where another
- * drops) are a cluster too, so the two are never set at one height.
+ * ends) are a cluster too, so the two are never set at one height.
  */
 function levelsOf(runs: readonly Run[]): Map<number, Level> {
 	const clusters: Run[][] = [];

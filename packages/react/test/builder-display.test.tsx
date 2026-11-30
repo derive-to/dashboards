@@ -35,6 +35,7 @@ describe("what the builder offers for each kind", () => {
 			[
 				["value", "entry", VALUES],
 				["secondary", "entry", VALUES],
+				["target", "entry", VALUES],
 				["full", "boolean", []],
 			],
 		],
@@ -59,12 +60,49 @@ describe("what the builder offers for each kind", () => {
 				["href", "text", []],
 			],
 		],
-		["line", []],
-		["bar", [["against", "entry", VALUES]]],
+		["line", [["around", "entry", VALUES]]],
+		[
+			"bar",
+			[
+				["against", "entry", VALUES],
+				["goal", "boolean", []],
+				["around", "entry", VALUES],
+				["namesInside", "boolean", []],
+			],
+		],
 		["area", [["share", "boolean", []]]],
 		["multiples", [["ownScales", "boolean", []]]],
 		["heatmap", []],
 		["funnel", []],
+		["parts", [["namesUnder", "boolean", []]]],
+		["density", []],
+		[
+			"scatter",
+			[
+				["fit", "text", []],
+				["panels", "boolean", []],
+				["across", "entry", VALUES],
+				["up", "entry", VALUES],
+			],
+		],
+		["slope", []],
+		[
+			"interval",
+			[
+				["low", "entry", VALUES],
+				["high", "entry", VALUES],
+				["intervalLabel", "text", []],
+			],
+		],
+		["calendar", []],
+		["chord", []],
+		[
+			"loom",
+			[
+				["fromLabel", "text", []],
+				["toLabel", "text", []],
+			],
+		],
 		["pie", []],
 	])("a %s takes its own options, then the two every kind has", (kind, own) => {
 		const shared = [
@@ -87,6 +125,43 @@ describe("what the builder offers for each kind", () => {
 		expect(names({ ...dated, compare: "previous_period" })).toContain("change");
 	});
 
+	it("offers columns shaded by value, small charts of columns and a fill between lines only over time buckets", () => {
+		const range = { last: 30, unit: "day" as const, includeCurrent: true };
+		const weekly = {
+			...QUERY,
+			time: { dimension: "task.createdAt", range, grain: "week" as const },
+		};
+		const names = (kind: string, query: StoredQuery) => offers(kind, query).map((o) => o.name);
+		expect(names("bar", QUERY)).not.toContain("shade");
+		expect(names("bar", weekly)).toContain("shade");
+		expect(names("multiples", QUERY)).not.toContain("columns");
+		expect(names("multiples", weekly)).toContain("columns");
+		expect(names("line", QUERY)).not.toContain("between");
+		expect(offers("line", weekly).find((o) => o.name === "between")).toEqual({
+			name: "between",
+			shape: "entries",
+			entries: VALUES,
+		});
+	});
+
+	it("offers a fill between lines for one value only against a period, and a level or a goal only with a second value", () => {
+		const range = { last: 30, unit: "day" as const, includeCurrent: true };
+		const time = { dimension: "task.createdAt", range, grain: "week" as const };
+		const one: StoredQuery = {
+			...QUERY,
+			measures: [{ id: "count", measure: "task.count" }],
+			calc: [],
+		};
+		const names = (kind: string, query: StoredQuery) => offers(kind, query).map((o) => o.name);
+		expect(names("line", { ...one, time })).not.toContain("between");
+		expect(names("line", { ...one, time: { ...time, compare: "previous_period" } })).toContain(
+			"between",
+		);
+		expect(names("bar", one)).not.toContain("around");
+		expect(names("bar", one)).not.toContain("goal");
+		expect(names("line", one)).not.toContain("around");
+	});
+
 	it("asks for the whole when a table over time ticks its first small chart, and drops it with the last", () => {
 		const time = {
 			dimension: "task.createdAt",
@@ -104,6 +179,55 @@ describe("what the builder offers for each kind", () => {
 		expect([ticked.display?.["trend"], ticked.query?.time?.whole]).toEqual([["count"], true]);
 		const unticked = ops.toggleDisplay(META, ticked, { name: "trend", entry: "count", on: false });
 		expect(unticked.query?.time?.whole).toBeUndefined();
+	});
+
+	it("offers a scatter's pictures only with a second field, as a choice of the query's fields", () => {
+		const twoFields: StoredQuery = {
+			...QUERY,
+			dimensions: [
+				{ id: "status", member: "task.status" },
+				{ id: "owner", member: "task.assignee.name" },
+			],
+		};
+		expect(offers("scatter", QUERY).map((o) => o.name)).not.toContain("image");
+		expect(offers("scatter", twoFields).find((o) => o.name === "image")).toEqual({
+			name: "image",
+			shape: "entry",
+			entries: ["status", "owner"],
+		});
+	});
+
+	it("offers a level or an end only with the values it is read beside", () => {
+		const withValues = (count: number): StoredQuery => ({
+			...QUERY,
+			measures: [
+				{ id: "count", measure: "task.count" },
+				{ id: "hours", measure: "task.hours" },
+			].slice(0, Math.min(count, 2)),
+			calc: Array.from({ length: Math.max(0, count - 2) }, (_v, i) => ({
+				id: `level${String(i)}`,
+				formula: { lit: i },
+			})),
+		});
+		const names = (kind: string, count: number) =>
+			offers(kind, withValues(count)).map((o) => o.name);
+		// A scatter's level parts the plot beside its two values, across and up.
+		expect(names("scatter", 2)).not.toContain("across");
+		expect(names("scatter", 2)).not.toContain("up");
+		expect(names("scatter", 3)).toEqual(expect.arrayContaining(["across", "up"]));
+		// A number's target is read beside its figure; a bar's or a line's level beside its value.
+		expect(names("number", 1)).not.toContain("target");
+		expect(names("number", 2)).toContain("target");
+		expect(names("bar", 1)).not.toContain("around");
+		expect(names("bar", 2)).toContain("around");
+		expect(names("line", 1)).not.toContain("around");
+		expect(names("line", 2)).toContain("around");
+		// An interval's low and high are beside its estimate, and its line beside all three.
+		expect(names("interval", 2)).not.toContain("low");
+		expect(names("interval", 2)).not.toContain("high");
+		expect(names("interval", 3)).toEqual(expect.arrayContaining(["low", "high"]));
+		expect(names("interval", 3)).not.toContain("reference");
+		expect(names("interval", 4)).toContain("reference");
 	});
 
 	it("leaves out an option with no entry it may name", () => {
@@ -127,7 +251,11 @@ describe("what the builder offers for each kind", () => {
 			"keepDateRange",
 			"empty",
 		]);
-		expect(offers("bar", oneValue).map((o) => o.name)).toEqual(["keepDateRange", "empty"]);
+		expect(offers("bar", oneValue).map((o) => o.name)).toEqual([
+			"namesInside",
+			"keepDateRange",
+			"empty",
+		]);
 		expect(offers("table", oneValue).map((o) => o.name)).toContain("bars");
 	});
 });
@@ -218,6 +346,13 @@ describe("an option a change cleared", () => {
 		expect(gone.display).toEqual({ full: true });
 		expect(gone.dropped).toEqual(["secondary"]);
 		expect(ops.setDisplay(META, gone, "full", false).dropped).toBeUndefined();
+	});
+
+	it("drops a number's target when its entry leaves the query, as a second figure is", () => {
+		const set = ops.setDisplay(META, opened("number", {}), "target", "share");
+		expect(set.display).toEqual({ target: "share" });
+		const gone = calc.removeCalc(META, set, "share");
+		expect([gone.display, gone.dropped]).toEqual([{}, ["target"]]);
 	});
 
 	it("is named when the kind stops taking it", () => {

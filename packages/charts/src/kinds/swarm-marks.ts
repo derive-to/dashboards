@@ -38,7 +38,7 @@ export type SwarmAt = {
  * A row's colour: its palette place by its order when rows wear their own (past the palette,
  * and for the row of points with no group, the quiet grey), else the chart's own.
  */
-function rowPaint(slot: number, at: SwarmAt): Paint {
+export function rowPaint(slot: number, at: SwarmAt): Paint {
 	if (!at.byGroup || !at.layout.grouped) return at.own;
 	const row = at.layout.kept[slot];
 	if (row === undefined || row.key === "" || slot >= PALETTE) return OTHER;

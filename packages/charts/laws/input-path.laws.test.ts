@@ -3,18 +3,25 @@ import { describe, expect, it } from "vitest";
 import {
 	barChart,
 	ChartInputError,
+	calendarChart,
+	chordChart,
 	courseChart,
+	densityChart,
 	dumbbellChart,
 	flowChart,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
+	loomChart,
 	measure,
 	partsChart,
+	progressChart,
 	renderSvg,
 	scatterChart,
+	slopeChart,
 	stackChart,
+	statChart,
 	swarmChart,
 	type TimeTable,
 	tableMeasure,
@@ -84,6 +91,20 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 					env,
 				),
 			`rows[${at}].from`,
+		],
+	],
+	[
+		"slope, to",
+		(at, sent) => [
+			() =>
+				slopeChart(
+					withText(ROWS, at, sent).map((to, i) =>
+						loosely({ key: `r${i}`, label: `R${i}`, from: 1, to }),
+					),
+					{ measure: visits, fromLabel: "A", toLabel: "B" },
+					env,
+				),
+			`rows[${at}].to`,
 		],
 	],
 	[
@@ -189,6 +210,20 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 		],
 	],
 	[
+		"density",
+		(at, sent) => [
+			() =>
+				densityChart(
+					withText(ROWS, at, sent).map((value, i) =>
+						loosely({ label: `P${i}`, value, group: `g${i % 2}` }),
+					),
+					{ measure: visits },
+					env,
+				),
+			`points[${at}].value`,
+		],
+	],
+	[
 		"histogram",
 		(at, sent) => [
 			() => histogramChart(loosely(withText(ROWS, at, sent)), { measure: visits }, env),
@@ -241,6 +276,48 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 		},
 	],
 	[
+		"chord",
+		(at, sent) => [
+			() =>
+				chordChart(
+					{
+						links: withText(ROWS, at, sent).map((value, i) =>
+							loosely({ from: `n${i}`, to: `n${(i + 1) % ROWS}`, value }),
+						),
+					},
+					{ measure: visits },
+					env,
+				),
+			`links[${at}].value`,
+		],
+	],
+	[
+		"loom",
+		(at, sent) => [
+			() =>
+				loomChart(
+					{
+						links: withText(ROWS, at, sent).map((value, i) =>
+							loosely({ from: `n${i}`, to: `n${(i + 1) % ROWS}`, value }),
+						),
+					},
+					{ measure: visits },
+					env,
+				),
+			`links[${at}].value`,
+		],
+	],
+	[
+		"progress",
+		(at, sent) => {
+			const [value, goal] = withText(2, at % 2, sent);
+			return [
+				() => progressChart(loosely({ value, goal }), { measure: visits }, env),
+				at % 2 === 0 ? "value" : "goal",
+			];
+		},
+	],
+	[
 		"course",
 		(at, sent) => {
 			const table: TimeTable = {
@@ -250,6 +327,18 @@ const CASES: [string, (at: number, sent: unknown) => [() => unknown, string]][] 
 				],
 			};
 			return [() => courseChart(table, {}, env), `series[0].values[${at}]`];
+		},
+	],
+	[
+		"calendar",
+		(at, sent) => {
+			const table: TimeTable = {
+				x: timeBuckets("2026-01-01", { grain: "day", count: ROWS }),
+				series: [
+					{ key: "s0", label: "S0", measure: visits, values: loosely(withText(ROWS, at, sent)) },
+				],
+			};
+			return [() => calendarChart(table, {}, env), `series[0].values[${at}]`];
 		},
 	],
 ];
@@ -273,11 +362,119 @@ describe("law: a refused value is named by its own path", () => {
 	});
 });
 
+/** Some levels, as a kind of one axis takes them: none, or a few with any numbers. */
+const levels = fc.array(
+	fc.record({ value: fc.integer({ min: -99, max: 99 }), label: fc.constantFrom("Goal", "Floor") }),
+	{ maxLength: 3 },
+);
+
+/** Each kind that takes `references`, drawn with them given: a list, or a scatter's two axes. */
+const REFERRING: [string, (references: unknown) => unknown][] = [
+	[
+		"line",
+		(references) => {
+			const table: TimeTable = {
+				x: timeBuckets("2026-01-01", { grain: "day", count: ROWS }),
+				series: [{ key: "s0", label: "S0", measure: visits, values: [1, 2, 3, 4, 5, 6] }],
+			};
+			return lineChart(loosely(table), loosely({ references }), env);
+		},
+	],
+	[
+		"histogram",
+		(references) => histogramChart([1, 2, 3], loosely({ measure: visits, references }), env),
+	],
+	[
+		"density",
+		(references) =>
+			densityChart([{ label: "A", value: 1 }], loosely({ measure: visits, references }), env),
+	],
+];
+
+describe("law: references in another kind's form are refused at references", () => {
+	it.each(REFERRING)("%s refuses a scatter's two axes", (_kind, draw) => {
+		fc.assert(
+			fc.property(levels, levels, (x, y) => {
+				expect(refused(() => draw({ x, y }))).toBe("references");
+			}),
+			{ numRuns: 20 },
+		);
+	});
+
+	it("a scatter refuses a list", () => {
+		fc.assert(
+			fc.property(levels, (list) => {
+				const points = withText(ROWS, -1, 0).map((y, i) => ({ label: `P${i}`, x: i, y }));
+				const draw = () =>
+					scatterChart(loosely(points), loosely({ x: visits, y: visits, references: list }), env);
+				expect(refused(draw)).toBe("references");
+			}),
+			{ numRuns: 20 },
+		);
+	});
+});
+
+/** Rows each kind of rows draws: a value, and where it came from and went to. */
+const pointed = [1, 2, 3, 4, 5, 6].map((value, i) => ({
+	key: `r${i}`,
+	label: `R${i}`,
+	value,
+	from: i,
+	to: ROWS - i,
+}));
+
+/** A table of one series over days, as a line and a stat draw it. */
+const daily: TimeTable = {
+	x: timeBuckets("2026-01-01", { grain: "day", count: ROWS }),
+	series: [{ key: "s0", label: "S0", measure: visits, values: [1, 2, 3, 4, 5, 6] }],
+};
+
+/** Each kind that takes `points` (how a number of points is written), drawn with it given. */
+const POINTED: [string, (points: unknown) => unknown][] = [
+	["bars", (points) => barChart(pointed, loosely({ measure: visits, points }), env)],
+	[
+		"dumbbell",
+		(points) =>
+			dumbbellChart(
+				pointed,
+				loosely({ measure: visits, fromLabel: "A", toLabel: "B", points }),
+				env,
+			),
+	],
+	[
+		"slope",
+		(points) =>
+			slopeChart(pointed, loosely({ measure: visits, fromLabel: "A", toLabel: "B", points }), env),
+	],
+	["waterfall", (points) => waterfallChart(pointed, loosely({ measure: visits, points }), env)],
+	[
+		"stat",
+		(points) => statChart(daily, loosely({ title: "T", measure: visits, value: 1, points }), env),
+	],
+	["line", (points) => lineChart(daily, loosely({ points }), env)],
+];
+
+/** Anything that is no function, and so cannot write a number of points. */
+const unwritable = fc
+	.anything()
+	.filter((value) => value !== undefined && typeof value !== "function");
+
+describe("law: a points option that is no function is refused at points", () => {
+	it.each(POINTED)("%s", (_kind, draw) => {
+		fc.assert(
+			fc.property(unwritable, (points) => {
+				expect(refused(() => draw(points))).toBe("points");
+			}),
+			{ numRuns: 30, examples: [["%"], [3], [{ one: "pt" }]] },
+		);
+	});
+});
+
 /** A scene as it is written: two pictures are one when their markup is. */
 const markup = (draw: () => unknown) => renderSvg(loosely(draw()));
 
 describe("law: decimal text a driver sends draws as its number", () => {
-	it.each(CASES)("%s", (_kind, make) => {
+	it.each(CASES)("%s", (kind, make) => {
 		fc.assert(
 			fc.property(
 				place(ROWS),
@@ -290,7 +487,8 @@ describe("law: decimal text a driver sends draws as its number", () => {
 					expect(markup(asText)).toBe(markup(asNumber));
 				},
 			),
-			{ numRuns: 30 },
+			// A swarm with 2.53 and 4 in the middle has a median of 3.265.
+			{ numRuns: 30, examples: kind === "swarm" ? [[2, 253, 2]] : [] },
 		);
 	});
 });

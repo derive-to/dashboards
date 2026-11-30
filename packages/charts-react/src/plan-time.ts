@@ -1,4 +1,5 @@
 import { type Env, pairKey, type Scene, type TimeTable } from "@derive-to/dashboards-charts";
+import { roleOf } from "@derive-to/dashboards-core";
 import type { Drawn, TileRendererProps } from "@derive-to/dashboards-react";
 import { type From, timeTableOf } from "./from-answer";
 import { byKey, type Kind, leftOut, nothingOverTime, type Plan } from "./plan-parts";
@@ -14,8 +15,39 @@ type Picture = { drew: Kind; draw: (data: TimeTable, env: Env) => Scene };
 /** How a kind pictures a table over time, from the tile and what it draws. */
 type PictureOf = (props: TileRendererProps, drawn: Drawn, data: TimeTable) => Picture;
 
-/** How a kind over time draws: its picture, and whether a stop is keyed by series and bucket (a small chart's). */
-export type OverTime = { picture: PictureOf; panels?: boolean };
+/**
+ * How a kind over time draws: its picture, whether a stop is keyed by series and bucket (a small
+ * chart's), and the series that carry their values in the comparison period (`previous`, by
+ * series key: what a line is filled to). No other series carries them.
+ */
+export type OverTime = { picture: PictureOf; panels?: boolean; previous?: readonly string[] };
+
+/** The series read on the first unit's axis: the ones a chart over time may draw. */
+export const firstAxis = (drawn: Drawn) => drawn.series.filter((s) => s.axis === "left");
+
+/**
+ * A scene with what the tile says of the options it left out added to what the chart says under
+ * itself (`Scene.footnote`), which the tile shows under the picture: a tile never drops an option
+ * a widget sets without saying so.
+ */
+export function withNotes(scene: Scene, notes: readonly string[]): Scene {
+	if (notes.length === 0) return scene;
+	const footnote = [...(scene.footnote === undefined ? [] : [scene.footnote]), ...notes].join(" ");
+	return { ...scene, footnote };
+}
+
+/**
+ * A plan drawn instead of a tile's own kind, with what the tile says of why under it: a tile
+ * that cannot draw its kind from an answer draws another picture, and says what its kind needs.
+ */
+export const instead = (plan: Plan | undefined, why: string): Plan | undefined =>
+	plan === undefined
+		? undefined
+		: { ...plan, draw: (env, how) => withNotes(plan.draw(env, how), [`${why}.`]) };
+
+/** Whether the answer has a time bucket: what a kind with no time axis cannot draw. */
+export const hasTimeAxis = (props: TileRendererProps) =>
+	props.answer.columns.some((column) => roleOf(column) === "time");
 
 /**
  * A chart over time, when the answer has a time axis with a bucket for some point. A point with
@@ -27,11 +59,12 @@ export function overTime(
 	how: OverTime,
 	from: From,
 ): Plan | undefined {
-	const series = drawn.series.filter((s) => s.axis === "left");
+	const series = firstAxis(drawn);
 	const timed = timeTableOf(drawn, {
 		...from,
 		zone: props.answer.receipt.calendar.timezone,
 		series,
+		previous: how.previous,
 	});
 	if (timed === undefined) return undefined;
 	const picture = how.picture(props, drawn, timed.data);

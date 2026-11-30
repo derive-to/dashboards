@@ -4,19 +4,25 @@ import {
 	areaChart,
 	barChart,
 	ChartInputError,
+	calendarChart,
+	chordChart,
 	columnChart,
 	courseChart,
+	densityChart,
 	dumbbellChart,
 	flowChart,
 	funnelChart,
 	gridChart,
 	histogramChart,
 	lineChart,
+	loomChart,
 	measure,
 	multiplesChart,
 	partsChart,
+	progressChart,
 	renderSvg,
 	scatterChart,
+	slopeChart,
 	stackChart,
 	statChart,
 	swarmChart,
@@ -53,20 +59,24 @@ const cells = [
 	{ key: "b", label: "B", value: "2.5", color: "#123456", other: false },
 ];
 
+/** One level, as the kinds of one axis take their `references`. */
+const LEVEL = [{ value: 2, label: "Goal" }];
+
 /** Each public entry, its three arguments given as plain data. */
 const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]> = {
-	line: [lineChart, table, { focus: ["a"] }],
-	area: [areaChart, table, {}],
-	column: [columnChart, table, {}],
-	multiples: [multiplesChart, table, {}],
+	line: [lineChart, table, { focus: ["a"], references: LEVEL }],
+	area: [areaChart, table, { references: LEVEL }],
+	column: [columnChart, table, { references: LEVEL }],
+	multiples: [multiplesChart, table, { references: LEVEL }],
 	stat: [statChart, table, { title: "T", measure: visits, value: 1 }],
 	course: [courseChart, table, { shape: "line", slot: 1 }],
 	bar: [barChart, rows, { measure: visits }],
 	dumbbell: [dumbbellChart, rows, { measure: visits, fromLabel: "Then", toLabel: "Now" }],
+	slope: [slopeChart, rows, { measure: visits, fromLabel: "Then", toLabel: "Now", focus: ["a"] }],
 	funnel: [funnelChart, rows, { measure: visits }],
 	waterfall: [waterfallChart, rows, { measure: visits }],
-	histogram: [histogramChart, [1, 2, 3], { measure: visits }],
-	scatter: [scatterChart, rows, { x: visits, y: visits }],
+	histogram: [histogramChart, [1, 2, 3], { measure: visits, references: LEVEL }],
+	scatter: [scatterChart, rows, { x: visits, y: visits, references: { x: LEVEL } }],
 	treemap: [treemapChart, cells, { measure: visits, slot: 1 }],
 	stack: [
 		stackChart,
@@ -95,6 +105,14 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 		],
 		{ measure: visits, size: visits, focus: ["a"], label: "ends", colors: "group", unit: "teams" },
 	],
+	density: [
+		densityChart,
+		[
+			{ label: "A", value: 1, group: "g" },
+			{ label: "B", value: "2.5", group: "h" },
+		],
+		{ measure: visits, references: [{ value: 2, label: "Goal" }], slot: 1 },
+	],
 	parts: [partsChart, cells, { measure: visits, sort: "value" }],
 	flow: [
 		flowChart,
@@ -106,6 +124,38 @@ const ENTRIES: Record<string, [(...args: never[]) => unknown, unknown, unknown]>
 			nodes: [{ key: "c", label: "C", tone: "good" }],
 		},
 		{ measure: visits, branches: true },
+	],
+	chord: [
+		chordChart,
+		{
+			links: [
+				{ from: "a", to: "b", value: 2 },
+				{ from: "b", to: "a", value: "1.5" },
+				{ from: "a", to: "a", value: null },
+			],
+			nodes: [
+				{ key: "a", label: "A", slot: 1 },
+				{ key: "b", color: "#123456" },
+			],
+		},
+		{ measure: visits, slot: 2 },
+	],
+	loom: [
+		loomChart,
+		{
+			links: [
+				{ from: "a", to: "b", value: 2 },
+				{ from: "b", to: "b", value: "1.5" },
+			],
+			nodes: [{ key: "a", label: "A", slot: 1 }],
+		},
+		{ measure: visits, fromLabel: "Then", toLabel: "Now", slot: 2 },
+	],
+	progress: [progressChart, { value: 360, goal: "500" }, { measure: visits, slot: 1 }],
+	calendar: [
+		calendarChart,
+		{ x: timeBuckets("2026-01-01", { grain: "day", count: 3 }), series: [series("a")] },
+		{ weekStart: 0, slot: 1 },
 	],
 	grid: [
 		gridChart,
@@ -215,6 +265,37 @@ describe("law: every public chart function draws or refuses with the path", () =
 				),
 			),
 		).toBe("values");
+	});
+
+	it("refuses references in the form another kind takes them, at references", () => {
+		const field = (call: () => unknown) => {
+			try {
+				call();
+			} catch (error) {
+				return error instanceof ChartInputError ? error.field : String(error);
+			}
+			return "drew";
+		};
+		const axes = { references: { x: LEVEL, y: LEVEL } };
+		const listed = (name: string) => {
+			const [draw, data, options] = ENTRIES[name] ?? [];
+			return draw === undefined
+				? `no entry ${name}`
+				: field(() =>
+						draw(
+							loosely(data),
+							loosely({ ...(typeof options === "object" ? options : {}), ...axes }),
+							loosely(env),
+						),
+					);
+		};
+		for (const name of ["line", "area", "column", "multiples", "histogram", "density"])
+			expect([name, listed(name)]).toEqual([name, "references"]);
+		expect(
+			field(() =>
+				scatterChart(loosely(rows), loosely({ x: visits, y: visits, references: LEVEL }), env),
+			),
+		).toBe("references");
 	});
 
 	it("refuses an option key the entry does not take, by name, with the key it likely meant", () => {
