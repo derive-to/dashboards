@@ -7,7 +7,7 @@ import { fitOrNone, fitted, keepsLetters, wholeOf } from "../text/measure";
 import { INK, LINE, MARK, RULE, SPACE, SURFACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
 import type { GridData } from "./grid-data";
-import { type Cell, type GridLayout, SIZE_ROOM } from "./grid-layout";
+import { CELL_TEXT, type Cell, type GridLayout, SIZE_ROOM } from "./grid-layout";
 import { rowName } from "./row-chart";
 
 // A grid's marks: the words over it, each row's name and size, and its cells, each shaded by
@@ -230,12 +230,6 @@ export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
 	const deepest = at.layout.write === undefined ? MARK.deepestBare : at.deepest;
 	return { fill: colorOf(cell, at), opacity: strengthOf(at.shade(cell.value), deepest) };
 }
-
-/**
- * A cell's number: a value's size and ink at a name's weight. The shade is what a grid is read
- * by; sixty numbers in a value's bold stood heavier than the rows' names beside them.
- */
-const CELL_TEXT = { ...TEXT.value, weight: TEXT.name.weight };
 
 /**
  * A cell: its shade, and its number when the cells' numbers are written. They are written in

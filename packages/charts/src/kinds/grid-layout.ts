@@ -92,13 +92,22 @@ export type GridLayout = {
 	legend: LegendFit | undefined;
 };
 
+/**
+ * A cell's number: the small size of a tick at a value's weight. The shade is what a grid is
+ * read by, and its numbers are read up close: at a name's size they filled the height of their
+ * cells and ran together down a column, and at a name's thin weight they went faint on the
+ * deeper shades. Smaller and heavier, each sits in air of its own and holds its shape on any
+ * shade.
+ */
+export const CELL_TEXT = { ...TEXT.value, size: TEXT.tick.size };
+
 /** The room a cell keeps around its number, across and down. */
 const INSET = { across: 6, down: 4 };
 
 /** Whether a cell's number, so written, fits inside it. */
 const fits = (text: string, cell: Cell, env: Env) =>
-	env.measure(text, TEXT.value) <= cell.box.width - INSET.across &&
-	cell.box.height >= TEXT.value.size + INSET.down;
+	env.measure(text, CELL_TEXT) <= cell.box.width - INSET.across &&
+	cell.box.height >= CELL_TEXT.size + INSET.down;
 
 /** How the cells' numbers are written: the first way every one of them fits. */
 function writing(filled: readonly Cell[], data: GridData, measure: Measure, env: Env) {
