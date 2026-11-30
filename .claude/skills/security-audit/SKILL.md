@@ -1,6 +1,6 @@
 ---
 name: security-audit
-description: A lightweight security review of Derive Dashboards (DeepSec-style, one reviewer, no external scanner): context, sink scan, a bounded pass over each boundary, and a findings report. Use for "security audit", "security check", "is this safe to ship", or before a release.
+description: "A lightweight security review of Derive Dashboards (DeepSec-style, independent model reviewers, no external scanner): context, sink scan, a bounded pass over each boundary, and a findings report. Use for \"security audit\", \"security check\", \"is this safe to ship\", or before a release."
 argument-hint: "[codebase|diff [base]|pr <n>]"
 ---
 

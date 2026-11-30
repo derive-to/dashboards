@@ -5,12 +5,15 @@ description: >
   (a Derive artifact, a PR body, a docs page, gallery captions), try to break each with hostile
   valid input through the public API, and record PASS or FAIL with a runnable repro for each.
   95 means every claim survives hostile valid input. Use for "spec audit", "build vs spec",
-  "does it do what the PR says", or as one reviewer of full-audit (run by a subagent and by Sol).
+  "does it do what the PR says", or as one reviewer of full-audit.
 metadata:
   argument-hint: "[diff [base] | pr <n> | branch <name> | codebase] --spec <derive id | pr | path>"
 ---
 
 # Build against spec
+
+For a standalone audit, use the [audit reviewer guide](../../audit-reviewers.md). If you are an assigned
+reviewer or this skill is a checklist in a larger audit, run the checklist within your brief.
 
 A spec says what the build does. This review takes it at its word and tries to make each
 sentence false on data a real host could send. Grade only.

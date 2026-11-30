@@ -2,8 +2,7 @@
 name: full-audit
 description: >
   Run the full Derive Dashboards audit: engineering, developer experience, UX, performance and
-  build against spec, as independent reviewers on four models (Opus, Sonnet, Sol, Terra), one of
-  each at a time, all held to one fixed bar of the best open-source projects. Takes a scope (diff
+  build against spec, with independent model reviewers and a fixed bar. Takes a scope (diff
   vs origin/main, a PR, a branch, or the codebase), grades only by default, and with --fix fixes
   everything found and regrades, up to three rounds. Writes docs/audits/<date>-<scope>.md and
   updates the Derive audits hub. Use for "full audit", "audit PR 13", "grade everything",
@@ -14,17 +13,16 @@ metadata:
 
 # Full audit
 
-Five reviews, each blind to the others, each held to [the bar](references/bar.md) so a score
-means the same in every round. You orchestrate: set up the target, start the reviewers, check
-their work, merge their reports, and own every write.
+Each reviewer grades the same five areas against [the bar](references/bar.md). The
+orchestrator prepares the target, checks findings, writes the report, and owns edits.
 
-| Reviewer | Skill | Model | Report |
-| --- | --- | --- | --- |
-| eng | `.agents/skills/eng-audit` | Opus subagent | `.audit/eng.md` |
-| dx | `.agents/skills/dx-audit` | Sonnet subagent | `.audit/dx.md` |
-| spec | `.agents/skills/spec-audit` | Sol (`gpt-6.2-sol`) through t3 | `.audit/spec.md` |
-| ux | `.agents/skills/ux-audit` | Terra (`gpt-6.1-terra`) through t3 | `.audit/ux.md` |
-| perf | `.agents/skills/perf-audit` | Terra (`gpt-6.1-terra`) through t3 | `.audit/perf.md` |
+| Area | Checklist |
+| --- | --- |
+| eng | `.agents/skills/eng-audit` |
+| dx | `.agents/skills/dx-audit` |
+| spec | `.agents/skills/spec-audit` |
+| ux | `.agents/skills/ux-audit` |
+| perf | `.agents/skills/perf-audit` |
 
 ## Arguments
 
@@ -51,34 +49,16 @@ their work, merge their reports, and own every write.
 4. **Read the last round** for this scope in `docs/audits/` and on the Derive hub, so the merge
    step can show the trend. Do not give it to the reviewers: they grade blind.
 
-## 2. Run the reviewers: one of each model at once
+## 2. Run independent reviewers
 
-Never more than one Opus, one Sonnet or one Sol running at a time; Terra is cheap and may run
-several. So the five reviews above run together in one turn: two subagents and three t3 threads.
-With `--only`, run just those. Every reviewer's prompt is only:
+Use the [audit reviewer guide](../../audit-reviewers.md). Give each reviewer the same brief and all selected areas.
+With `--only`, each reviewer covers that subset.
 
-> You are the independent `<name>` reviewer for Derive Dashboards. Work in `<checkout>`. Read
-> `.audit/BRIEF.md` and follow it exactly. Then read and follow
-> `.agents/skills/<skill>/SKILL.md`. Your name is `<name>`. Grade only. Write your report to
-> `.audit/<name>.md`.
+> Work in the pinned checkout. Read the brief. Grade every selected area with its checklist
+> and the pinned bar. Write an area section and structured score for each selected area in
+> your assigned report. Grade only.
 
-Subagents: `model: "opus"` for eng, `model: "sonnet"` for dx. t3 threads, from the checkout:
-
-```bash
-T=t3  # on PATH; never a versioned runtime path, which changes when t3 updates
-$T thread start --provider codex --model gpt-6.2-sol --title "spec audit <scope>" . - < .audit/spec-prompt.md
-$T thread start --provider codex --model gpt-6.1-terra --title "ux audit <scope>" . - < .audit/ux-prompt.md
-$T thread start --provider codex --model gpt-6.1-terra --title "perf audit <scope>" . - < .audit/perf-prompt.md
-```
-
-Write each `.audit/<name>-prompt.md` from the prompt above. Each prints a thread id; read the
-reply with `t3 thread show <id>` once, after the subagents report. If t3 or a model is
-unavailable, say so in the report and run that review as a Sonnet subagent once the Sonnet slot
-is free; never put one model's work under another's name.
-
-Do not pass your own view of the code, earlier scores or other reviewers' findings: an agent
-handed a hypothesis returns it confirmed. Fix agents in `--fix` follow the same rule: at most one
-Opus, one Sonnet and one Sol fixer at a time, any number of Terra.
+Use separate reports such as `.audit/review-neon.md` and `.audit/review-opus.md`.
 
 ## 3. Check, then merge
 

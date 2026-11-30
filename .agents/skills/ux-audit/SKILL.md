@@ -13,6 +13,9 @@ metadata:
 
 # UX audit
 
+For a standalone audit, use the [audit reviewer guide](../../audit-reviewers.md). If you are an assigned
+reviewer or this skill is a checklist in a larger audit, run the checklist within your brief.
+
 What a viewer actually sees, rendered in a real browser, on data chosen to break it. Grade only.
 
 Read first: [the bar](../full-audit/references/bar.md) (comparables and the ux rubric) and

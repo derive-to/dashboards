@@ -10,7 +10,7 @@ Anyone with access to this repository can run them from a coding agent (Claude C
 /full-audit pr 13
 ```
 
-That grades PR 13 with five independent reviewers (Opus, Sonnet, Sol and two Terra), and writes the result here. Other
+That grades PR 13 with independent model reviewers covering the same five areas, and writes the result here. Other
 scopes:
 
 | Command | Grades |
@@ -51,7 +51,7 @@ the code moves; changing the bar is a PR of its own.
 - `pnpm install` and `pnpm build` working in the repository.
 - T3 Code’s built-in browser or Aside for on-screen checks. Either can supply the screenshots,
   accessibility tree and measurements for a full review. See the [browser workflow](../../.agents/skills/ux-audit/SKILL.md#browser).
-- For the Sol and Terra reviews: T3 Code with the Codex provider (`t3` on your PATH).
+- See the [audit reviewer guide](../../.agents/audit-reviewers.md) for models and fallbacks.
   Without it, those reviews run as Sonnet subagents and the report says so.
 - Access to the Derive workspace to update the hub. Without it, the report is still written
   here and the handoff says the hub was not updated.

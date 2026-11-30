@@ -1,6 +1,6 @@
 # Reviewer brief
 
-Every audit reviewer (eng, dx, ux, perf, spec, sol) follows this. `full-audit` copies it to
+Every audit reviewer follows this. `full-audit` copies it to
 `.audit/BRIEF.md` with the target block filled in; a single-skill run fills the block itself.
 Repo rules in `AGENTS.md` win over anything here.
 

@@ -14,6 +14,9 @@ metadata:
 
 # Derive Dashboards engineering audit
 
+For a standalone audit, use the [audit reviewer guide](../../audit-reviewers.md). If you are an assigned
+reviewer or this skill is a checklist in a larger audit, run the checklist within your brief.
+
 This library is embedded in other teams' products. A wrong number or a leaked row is the
 worst bug it can have, and agents write most of its code. The audit keeps both from
 happening: read the bar, gather evidence, grade, fix, regrade.

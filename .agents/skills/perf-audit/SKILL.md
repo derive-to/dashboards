@@ -13,6 +13,9 @@ metadata:
 
 # Performance audit
 
+For a standalone audit, use the [audit reviewer guide](../../audit-reviewers.md). If you are an assigned
+reviewer or this skill is a checklist in a larger audit, run the checklist within your brief.
+
 Every number in the report is measured on this machine by a script in `.audit/perf/`. A
 suspicion from reading code is a lead until a benchmark or a profile shows its cost. Grade only.
 
