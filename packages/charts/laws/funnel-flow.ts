@@ -1,3 +1,4 @@
+import { Big } from "big.js";
 import type { FunnelStep, Value } from "../src/index";
 import { percentRead, worthFor, worthsIn } from "./scene-reads";
 
@@ -20,8 +21,19 @@ export const countOf = (step: FunnelStep<Value> | undefined): number | null => {
 	return value !== null && Number.isFinite(value) && value >= 0 ? value : null;
 };
 
+// The reference calculation uses the decimal numbers supplied to the chart. Keep
+// more places than a subnormal double so tiny rates survive conversion to Number.
+const Decimal = Big();
+Decimal.DP = 400;
+
+export function decimalRate(part: number, whole: number): number {
+	if (whole === 0 || (Number.isSafeInteger(part) && Number.isSafeInteger(whole)))
+		return part / whole;
+	return Decimal(part).div(whole).toNumber();
+}
+
 /** Whether a part over a whole, both above zero, fits in a float. */
-const fits = (part: number, whole: number) => Number.isFinite(part / whole);
+const fits = (part: number, whole: number) => Number.isFinite(decimalRate(part, whole));
 
 /** Whether two numbers are the same but for rounding. */
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
@@ -43,8 +55,8 @@ type Writes = (value: number) => string;
  * Whether fewer went on than came in, as the numbers read: a rate written as 100% is no drop,
  * and nor is a step whose value reads as the step's before it ($0.002 after $0.004, each "$0").
  */
-const drops = (kept: number, came: number, writes: Writes) =>
-	kept < came && percentRead(kept / came) !== percentRead(1) && writes(kept) !== writes(came);
+const drops = (kept: number, came: number, rate: number, writes: Writes) =>
+	kept < came && percentRead(rate) !== percentRead(1) && writes(kept) !== writes(came);
 
 /** How many steps from the first have values all above zero, each a share of the first that fits. */
 function reached(steps: readonly FunnelStep<Value>[]): number {
@@ -150,7 +162,8 @@ export function lowestDrop(steps: readonly FunnelStep<Value>[], writes: Writes):
 	if (steps.length < 3 || whole.length !== steps.length || !everyRate(whole)) return null;
 	const rates = whole.flatMap((c, i) => {
 		const came = whole[i - 1] ?? 0;
-		return i > 0 && drops(c, came, writes) ? [{ i, rate: c / came }] : [];
+		const rate = decimalRate(c, came);
+		return i > 0 && drops(c, came, rate, writes) ? [{ i, rate }] : [];
 	});
 	// With every denominator positive, only the last count can be zero. It loses more
 	// than any positive continuation, even one whose quotient underflows.

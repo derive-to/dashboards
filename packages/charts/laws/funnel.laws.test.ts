@@ -162,22 +162,22 @@ describe("a funnel", () => {
 
 	it.each([
 		{ counts: [2, Number.MIN_VALUE, 0], largest: [2] },
+		// Both first transitions retain exactly 62.5% of the decimal counts.
+		{ counts: [6.4e-323, 4e-323, 2.5e-323, 2e-323], largest: [] },
+		{ counts: [6.4e-323, 4e-323, 2e-323, 2e-323], largest: [2] },
 		// Two rates above nothing, each under a hundredth of a percent, both read "<0.01%": a
 		// reader cannot tell which lost more, so neither is the largest drop.
 		{ counts: [1e10, 1e-318, Number.MIN_VALUE], largest: [] },
-	])(
-		"distinguishes zero from a positive share below float range in $counts",
-		({ counts, largest }) => {
-			const steps = counts.map((value, i) => ({ label: `Step ${String(i)}`, value }));
-			const reads = measureOf("Value", { locale: "en-US" });
-			const env = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
-			const scene = funnelChart(steps, { measure: reads }, env);
-			expect(ratesMissing(scene, steps, true)).toEqual([]);
-			expect(ratesMiswritten(scene, steps)).toEqual([]);
-			expect(lowestDrop(steps, reads.text)).toBe(largest[0] ?? null);
-			expect(markedDrops(scene)).toEqual(largest);
-		},
-	);
+	])("marks only a uniquely largest displayed drop for $counts", ({ counts, largest }) => {
+		const steps = counts.map((value, i) => ({ label: `Step ${String(i)}`, value }));
+		const reads = measureOf("Value", { locale: "en-US" });
+		const env = { width: 640, height: 320, measure: tableMeasure, locale: "en-US" };
+		const scene = funnelChart(steps, { measure: reads }, env);
+		expect(ratesMissing(scene, steps, true)).toEqual([]);
+		expect(ratesMiswritten(scene, steps)).toEqual([]);
+		expect(lowestDrop(steps, reads.text)).toBe(largest[0] ?? null);
+		expect(markedDrops(scene)).toEqual(largest);
+	});
 
 	it("says in its summary that a share below float range continues, not none: <0.01%", () => {
 		const steps = [1e308, Number.MIN_VALUE].map((value, i) => ({

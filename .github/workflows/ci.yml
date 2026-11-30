@@ -16,8 +16,8 @@ jobs:
   # quarter of a GitHub-hosted minute for twice the cores. (release.yml stays on GitHub-hosted
   # runners: npm trusted publishing needs them.)
   # A pull request's checks run as parallel jobs, so the slowest one, not their sum, sets the
-  # wait. Every correctness check runs on pull requests; compatibility canaries (Node 22,
-  # React 18) and the timing benchmark run on pushes to main, which releases are cut from.
+  # wait. Add the full-ci label before pushing to include Node 22 and React 18 in the PR
+  # checks. Both also run on main and on manual dispatch.
   lint:
     name: Lint, repository rules and secrets
     runs-on: ubicloud-standard-4
@@ -146,11 +146,10 @@ jobs:
       - name: Deno loads the built package
         run: deno run --allow-read scripts/smoke-dist.mjs
 
-  # The package supports Node 22 too. Pull requests run on Node 24 only; every push to main
-  # (and so every release) also runs the whole check, unsplit, on Node 22.
+  # The package supports Node 22 too. This job runs the whole check, unsplit.
   node-22:
     name: Everything on Node 22
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubicloud-standard-4
     timeout-minutes: 20
     steps:
@@ -202,8 +201,7 @@ jobs:
 
   react-18:
     name: The React components on React 18
-    # A compatibility canary: it guards each push to main (and so each release), not every PR.
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
     runs-on: ubicloud-standard-4
     timeout-minutes: 10
     steps:
@@ -225,7 +223,7 @@ jobs:
           --filter @derive-to/dashboards-charts-react --filter @derive-to/dashboards-vue test
 
   # The one check branch protection and the release workflow know by name; it passes only when
-  # every job above passed (Node 22 and React 18 are skipped, not failed, on pull requests).
+  # every job above passed or was skipped by its conditions.
   check:
     name: Lint, types, laws, proofs, build
     if: always()
