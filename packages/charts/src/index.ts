@@ -105,6 +105,15 @@ export { BAD, fillPaint, GOOD, INK, MUTED, OTHER, paintCss, RULE, SURFACE } from
 // The rule for which addresses a picture is drawn from, for a renderer of its own.
 export { pictureAllowed } from "./scene/picture";
 export { renderNodes, renderSvg, type SvgOptions } from "./scene/svg";
+// How a shaded mark's tint and the words on it are painted, for a renderer of its own.
+export {
+	isTint,
+	TINT_WORDS_RULE,
+	tintCss,
+	tintPaint,
+	WORDS_TURN,
+	wordsOn,
+} from "./scene/tint";
 export { type Anchor, anchorOf, tipOutside, tipPlace } from "./scene/tip";
 export type {
 	Blend,
@@ -128,6 +137,7 @@ export type {
 	SceneNode,
 	TextNode,
 	TextRun,
+	TintFill,
 	UnseenRow,
 } from "./scene/types";
 export { type Font, type TextMeasurer, tableMeasure } from "./text/measure";

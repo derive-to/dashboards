@@ -192,7 +192,7 @@ export const of = <K extends SceneNode["kind"]>(scene: Scene, part: Part, kind: 
 
 /**
  * How strong a mark's colour is laid: its tint's strength for a mark shaded by its value
- * (`Tint`), else its opacity, full where none is set.
+ * (`TintFill`), else its opacity, full where none is set.
  */
 export const strengthIn = (node: { fill?: unknown; opacity?: number }) =>
 	typeof node.fill === "object" && node.fill !== null && "strength" in node.fill

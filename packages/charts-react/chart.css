@@ -36,12 +36,13 @@
 	 * white or dark, whichever reads better on the colour the mark has: white below a lightness of
 	 * 0.72, where white's contrast passes a near-black's for every colour of the palette. Each
 	 * such word says the colour it is on (`--dd-on`); where a browser cannot read a colour's
-	 * lightness, the words keep their ink. A law holds this rule to the charts' own
+	 * lightness, the words keep their ink, and where a security policy drops that inline style,
+	 * they are read against the surface, as the ink is. A law holds this rule to the charts' own
 	 * (`TINT_WORDS_RULE`).
 	 */
 	@supports (color: oklch(from red calc(l - 0.1) c h)) {
 		svg text[data-on="tint"] {
-			fill: oklch(from var(--dd-on) clamp(0.2, (0.72 - l) * 1000000, 1) 0 0);
+			fill: oklch(from var(--dd-on, var(--dd-surface)) clamp(0.2, (0.72 - l) * 1000000, 1) 0 0);
 		}
 	}
 	/*

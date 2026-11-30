@@ -1,11 +1,11 @@
 import type { Env, Measure } from "../data/types";
 import { RAMP, shadeKey, tintOf } from "../marks/shade";
-import type { Box, Paint, SceneNode, Tint } from "../scene/types";
+import type { Box, Paint, SceneNode, TintFill } from "../scene/types";
 import { INK, LINE, MARK, MUTED, RULE, SPACE, TEXT } from "../theme";
 import type { Day } from "./calendar-data";
 import type { CalendarLayout, KeyFit, Square, Word } from "./calendar-layout";
 import { BEST_KEY } from "./grid-layout";
-import { OUTLINE, roundedPath } from "./grid-marks";
+import { OUTLINE, outlineIn, roundedPath } from "./grid-marks";
 
 // A calendar's marks. Every day has an edge, so three days that could be mistaken are told
 // apart by more than a shade: a day of zero is the palest fill inside a whole hairline; a day
@@ -115,21 +115,13 @@ export const wordNodes = (words: readonly Word[]): SceneNode[] =>
 	}));
 
 /**
- * The outline of the busiest day, in ink, just inside its square. It has no key: a pointer
- * finds the day, not its outline. Nothing where the key has no room to say what it means.
+ * The outline of the busiest day, in ink with a hair of the surface inside it, just inside its
+ * square (`outlineIn`), so it reads on a day of any shade. It has no key: a pointer finds the
+ * day, not its outline. Nothing where the key has no room to say what it means.
  */
 export function bestNodes(at: CalendarAt): SceneNode[] {
 	const { best, radius } = at.layout;
-	if (best === undefined) return [];
-	return [
-		{
-			kind: "path",
-			part: "best",
-			d: roundedPath(within(best.box, OUTLINE), radius - OUTLINE / 2),
-			stroke: INK,
-			strokeWidth: OUTLINE,
-		},
-	];
+	return best === undefined ? [] : outlineIn(best.box, radius);
 }
 
 /** A key's line as it is written, left to right: the nodes so far, and where the next starts. */
@@ -175,7 +167,7 @@ const wordOn = (line: Line, word: string, pen: Pen): Line => ({
 type Swatch = {
 	word: string;
 	edge: Edge & { strokeWidth: number };
-	fill?: { fill: Tint };
+	fill?: { fill: TintFill };
 };
 
 /** A small square drawn as a day is, and the word for it, after what is written. */

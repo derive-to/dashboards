@@ -3,7 +3,7 @@ import type { Env, Series, Value } from "../data/types";
 import { type Stack, stackedAt } from "../layout/stack";
 import { zeroIn } from "../marks/axes";
 import { shadeKey, strengthBetween } from "../marks/shade";
-import type { Box, Paint, SceneNode, Tint } from "../scene/types";
+import type { Box, Paint, SceneNode, TintFill } from "../scene/types";
 import { LINE, MARK, paintAt, repeatsOf, roundedEnd, SURFACE } from "../theme";
 import { FILL, type Merge, type Shade } from "./columns-data";
 import { KEY_ROOM } from "./columns-layout";
@@ -53,7 +53,7 @@ const LIT = 10;
 const SHADED = { least: 0.3 };
 
 /** A shaded column's tint, for a value some way along from zero to the furthest. */
-const tintAt = (paint: Paint, along: number): Tint => ({
+const tintAt = (paint: Paint, along: number): TintFill => ({
 	tint: paint,
 	strength: strengthBetween(along, SHADED),
 });
@@ -147,7 +147,7 @@ function segment(
 		outer: boolean;
 		repeats: boolean;
 		/** Its tint, where the columns are shaded by their value. */
-		tint?: Tint | undefined;
+		tint?: TintFill | undefined;
 	},
 ): SceneNode {
 	const { frame, stand } = at;

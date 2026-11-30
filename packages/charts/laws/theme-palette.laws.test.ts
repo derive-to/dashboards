@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { strengthOf } from "../src/marks/shade";
-import { TINT_WORDS_RULE, tintCss, WORDS_TURN, wordsOn } from "../src/scene/tint";
+import { TINT_WORDS_RULE, tintPaint, WORDS_TURN, wordsOn } from "../src/scene/tint";
 import { MARK, THEMES } from "../src/theme";
 import { WORD_PAINTS } from "./flow-ground";
 
@@ -37,7 +37,7 @@ function drawn(theme: Readonly<Record<string, string>>) {
 
 /** A token's colour laid on a theme's surface at a strength, as a page mixes it (`tintCss`). */
 const tinted = (theme: Readonly<Record<string, string>>, paint: string, strength: number) =>
-	tintCss({ tint: paint, strength }, (token) => token, theme);
+	tintPaint({ tint: paint, strength }, (token) => token, theme).fill;
 
 /** A displayed sRGB colour's three channels, from 0 to 1. */
 const channels = (hex: string) =>
@@ -132,6 +132,9 @@ it("turns words white where white reads better, at one lightness for every colou
 
 it("carries the words' rule in the charts' stylesheet, and the same turn in a table's heat cells", () => {
 	expect(squeezed(chartCss)).toContain(squeezed(TINT_WORDS_RULE));
+	// Where a security policy drops the inline style that names the tint, the words are read
+	// against the surface, as the ink is, and never fall to black.
+	expect(TINT_WORDS_RULE).toContain("var(--dd-on, var(--dd-surface))");
 	const turns = [...css.matchAll(/clamp\(0\.2, \(([\d.]+) - l\) \* 1000000, 1\)/gu)].map((m) =>
 		Number(m[1]),
 	);
@@ -175,6 +178,11 @@ it("shades a table's heat cells as a grid shades its cells: from the palest to t
 	expect(ends.filter((end) => end.least < MARK.palest || end.most !== 1)).toEqual([]);
 	expect(css).toMatch(
 		/--dd-heat-fill: color-mix\(\s*in oklab,[^;]+var\(--dd-heat-strength\),\s*var\(--dd-surface\)\s*\)/u,
+	);
+	// Under the pointer the cell keeps its own shade, which its words are worked out from, and
+	// never takes the row's wash: white words on the wash did not read.
+	expect(css).toMatch(
+		/tr:hover > td\[data-heat="true"\] \{[^}]*background: var\(--dd-heat-fill\);/u,
 	);
 });
 

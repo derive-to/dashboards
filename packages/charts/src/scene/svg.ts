@@ -3,7 +3,7 @@ import { defs, ids } from "./defs";
 import { type Attrs, attrs, escapeText, pathRound, round, stamp } from "./markup";
 import { paintCss, SURFACE } from "./paint";
 import { pictureAllowed } from "./picture";
-import { isTint, tintCss, wordsOn } from "./tint";
+import { isTint, tintCss, tintPaint, wordsOn } from "./tint";
 import type {
 	Blend,
 	Box,
@@ -56,6 +56,8 @@ type Context = {
 	id: string;
 	paint: (paint: Paint) => string;
 	fill: (fill: Fill | undefined) => string | undefined;
+	/** How strong a fill is laid where its colour is not worked out (a tint in a theme not written in hex). */
+	fillOpacity: (fill: Fill | undefined) => number | undefined;
 	clip: (box: Box | undefined) => string | undefined;
 	/**
 	 * The paint the group a mark is in writes for it (`groupPaint`): none outside such a group, or
@@ -94,9 +96,11 @@ export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {
 		paint,
 		fill: (fill) => {
 			if (isGradient(fill)) return `url(#${fades.get(JSON.stringify(fill)) ?? ""})`;
-			if (isTint(fill)) return tintCss(fill, paint, options.theme);
+			if (isTint(fill)) return tintPaint(fill, paint, options.theme).fill;
 			return fill === undefined ? undefined : paint(fill);
 		},
+		fillOpacity: (fill) =>
+			isTint(fill) ? tintPaint(fill, paint, options.theme)["fill-opacity"] : undefined,
 		clip: (box) =>
 			box === undefined ? undefined : `url(#${clips.get(JSON.stringify(box)) ?? ""})`,
 	};
@@ -204,6 +208,7 @@ function pathSvg(node: PathNode, context: Context): string {
 		...shared(node, context),
 		d: node.d,
 		fill: context.fill(node.fill) ?? "none",
+		"fill-opacity": context.fillOpacity(node.fill),
 		...stroke(node, context),
 		"stroke-linejoin": "round",
 		"stroke-linecap": "round",
@@ -256,7 +261,11 @@ const stroke = (node: Stroked, context: Context): Attrs => ({
 });
 
 function rectSvg(node: RectNode, context: Context): string {
-	const paint = { fill: context.fill(node.fill), ...stroke(node, context) };
+	const paint = {
+		fill: context.fill(node.fill),
+		"fill-opacity": context.fillOpacity(node.fill),
+		...stroke(node, context),
+	};
 	if (typeof node.radius === "object")
 		return `<path${attrs({ ...shared(node, context), d: cornered(node, node.radius), ...paint })}/>`;
 	return `<rect${attrs({

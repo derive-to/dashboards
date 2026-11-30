@@ -1052,7 +1052,7 @@ import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
 </DashboardsProvider>;
 ```
 
-`chart.css` holds the tooltip and the focus ring; it sits in the theme's layer
+`chart.css` holds the tooltip, the focus ring and the rule that writes the words on a shaded cell white or dark (without it they keep the ink); it sits in the theme's layer
 (`chart-unlayered.css` goes with `theme-unlayered.css`). The widget builder offers every kind
 the provider can draw, so a dashboard's editor picks an area chart or a funnel as they pick a
 line. Every chart has a tooltip under the pointer and the keyboard, a hidden table for a
@@ -2201,6 +2201,14 @@ scene:
   fill that runs from one colour to the other along a line, in the picture's own coordinates (a
   loom's ribbon). A switch over `Fill` needs a branch for it; `fillPaint(fill)` gives the one
   colour of any fill, a blend's first.
+- **`TintFill`**, a new member of `Fill`: `{ tint: paint, strength }`, a colour mixed evenly into
+  the surface (in OKLab) from 0 (the surface) to 1 (the colour): every shaded mark (a heat
+  grid's cell, a treemap's, a calendar's day, a shaded column) is one, where it was a paint and
+  an `opacity`. `tintCss(fill)` writes it as CSS for a page, `tintPaint(fill, paint, theme)` as a
+  standalone picture paints it, and `isTint(fill)` tells it from a fade or a blend; `fillPaint`
+  gives its colour. A text on such a mark carries `on`, its tint: draw it white below the
+  OKLCH lightness `WORDS_TURN` (0.72) of that tint's colour and near-black above
+  (`wordsOn(on, theme)` for a theme of hex colours, `TINT_WORDS_RULE` for a stylesheet).
 - **`ImageNode`**, a new member of `SceneNode` (`kind: "image"`): a picture, `href`, `x`, `y`,
   `width`, `height`, and `round` to cut it to a circle. It is drawn over a mark that stands
   without it, so a picture that does not load leaves that mark. Check `pictureAllowed(href)`

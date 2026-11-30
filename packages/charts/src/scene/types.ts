@@ -27,9 +27,9 @@ export type Blend = {
  * mixed evenly, so equal steps of strength look like equal steps of shade on a light surface and
  * a dark one (`scene/tint.ts`): a mark shaded by its value.
  */
-export type Tint = { tint: Paint; strength: number };
+export type TintFill = { tint: Paint; strength: number };
 
-export type Fill = Paint | Fade | Blend | Tint;
+export type Fill = Paint | Fade | Blend | TintFill;
 
 /** A box: its top-left corner and its size. */
 export type Box = { x: number; y: number; width: number; height: number };
@@ -75,6 +75,8 @@ export type Part =
 	| "open"
 	| "cell"
 	| "best"
+	/** The hair of the surface inside the best cell's outline, which lets it read on a deep cell. */
+	| "best-hair"
 	// Words beside marks.
 	| "name"
 	| "value"
@@ -152,7 +154,7 @@ export type TextNode = Shared & {
 	 * The tint the text is written on (a shaded cell's): it is then white or dark, whichever
 	 * reads better on that tint's colour, and `fill` only where that cannot be told.
 	 */
-	on?: Tint;
+	on?: TintFill;
 	/**
 	 * The text in parts, each with its own colour or weight, set one after another: a name and
 	 * its value. `text` is the whole of it.

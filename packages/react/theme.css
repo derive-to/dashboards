@@ -1421,7 +1421,11 @@
 		.dd-table td[data-heat="true"] {
 			color: oklch(from var(--dd-heat-fill) clamp(0.2, (0.72 - l) * 1000000, 1) 0 0);
 		}
-		.dd-table td[data-heat="true"] .dd-table-moved {
+		/* A bar in a shaded cell is drawn in the cell's words: its own colour would vanish on a
+		   cell as deep as it. A change there is written in them too. */
+		.dd-table:not([data-layout="cards"])
+			td[data-heat="true"]
+			:is(.dd-table-moved, .dd-table-bar-track) {
 			color: inherit;
 		}
 	}
@@ -1432,8 +1436,19 @@
 	.dd-table td[data-heat="true"][data-below="true"] {
 		--dd-heat-hue: var(--dd-series-2, var(--dd-warn));
 	}
+	/* Under the pointer the shade is a little deeper, and stays the cell's own, not the row's
+	   wash: the words are worked out from it. */
 	.dd-table tbody tr:hover > td[data-heat="true"] {
 		--dd-heat-strength: calc(14% + var(--dd-heat) * 86%);
+		background: var(--dd-heat-fill);
+	}
+	/* On paper, where a browser leaves backgrounds out, a shaded cell's words are the ink: white
+	   words would print on white. */
+	@media print {
+		.dd-table td[data-heat="true"],
+		.dd-table td[data-heat="true"] :is(.dd-table-value, .dd-table-bar-value) {
+			color: var(--dd-ink);
+		}
 	}
 	/* A short word in a soft tint: yes and no in a table. */
 	.dd-badge {
@@ -3690,7 +3705,7 @@
 	   under a number, its arrow and its size; in a table, a cell of a column of changes. It is
 	   said in words too, so the colour is never alone. Both hold 4.5:1 on the surface in both
 	   themes. A tile not updated keeps them, as it keeps the rest of its change line. A shaded
-	   cell keeps its ink, which the shade is made to hold. */
+	   cell writes its change in its own words, white or dark by its shade, outside a card. */
 	.dd-number-way[data-better="true"],
 	.dd-number-moved[data-better="true"],
 	.dd-table-moved[data-better="true"],

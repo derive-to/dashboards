@@ -1,5 +1,5 @@
 import { pathRound } from "../scene/markup";
-import type { Paint, SceneNode, Tint } from "../scene/types";
+import type { Paint, SceneNode, TintFill } from "../scene/types";
 import type { TextMeasurer } from "../text/measure";
 import { MARK, RULE, SPACE, TEXT } from "../theme";
 
@@ -28,7 +28,7 @@ export function strengthBetween(shade: number, ends: { least: number; deepest?: 
 export const strengthOf = (shade: number) => strengthBetween(shade, { least: MARK.palest });
 
 /** A cell's fill: its colour laid on the surface as strong as its shade. */
-export const tintOf = (paint: Paint, shade: number): Tint => ({
+export const tintOf = (paint: Paint, shade: number): TintFill => ({
 	tint: paint,
 	strength: strengthOf(shade),
 });
@@ -43,7 +43,7 @@ export const RAMP = { width: 96, height: 6, steps: 5 };
 /** A key to a shade: the two ends of the shade as it writes them, and how a step of its ramp is filled by how far along it is, from 0 to 1. */
 type ShadeKey = {
 	words: readonly [least: string, most: string];
-	fill: (along: number) => { fill: Tint };
+	fill: (along: number) => { fill: TintFill };
 };
 
 /** How wide a key to a shade is: its two numbers, the ramp between them, and the room each number keeps from it. */

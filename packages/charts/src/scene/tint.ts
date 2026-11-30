@@ -1,5 +1,5 @@
-import { SURFACE } from "./paint";
-import type { Paint, Tint } from "./types";
+import { paintCss, SURFACE } from "./paint";
+import type { Paint, TintFill } from "./types";
 
 // A colour laid on the surface at a strength, and the words written on it.
 //
@@ -31,12 +31,14 @@ const LIGHT_WORDS = "#ffffff";
 /**
  * The rule that writes words on a tint white or dark, by the lightness of the colour the page
  * gives the tint (`--dd-on`, set on each such word). Where a browser cannot read a colour's
- * lightness, the words keep the ink they are written in. The charts' stylesheet carries it, and
- * a law holds it to this text.
+ * lightness, the words keep the ink they are written in. Where a page's security policy drops
+ * the inline style that says the tint (a `style-src` with no `'unsafe-inline'`), the words are
+ * read against the surface: dark on a light one, white on a dark one, as the ink is. The
+ * charts' stylesheet carries it, and a law holds it to this text.
  */
 export const TINT_WORDS_RULE = `@supports (color: oklch(from red calc(l - 0.1) c h)) {
 	svg text[data-on="tint"] {
-		fill: oklch(from var(--dd-on) clamp(0.2, (${String(WORDS_TURN)} - l) * 1000000, 1) 0 0);
+		fill: oklch(from var(--dd-on, var(--dd-surface)) clamp(0.2, (${String(WORDS_TURN)} - l) * 1000000, 1) 0 0);
 	}
 }`;
 
@@ -86,7 +88,7 @@ function hexOf([l, a, b]: Oklab): string {
 }
 
 /** A tint's colour in OKLab, from its colour and the surface's as a theme gives them; nothing when either is not written in hex. */
-function mixed(tint: Tint, theme: Readonly<Record<string, string>>): Oklab | undefined {
+function mixed(tint: TintFill, theme: Readonly<Record<string, string>>): Oklab | undefined {
 	const color = oklabOf(theme[tint.tint] ?? tint.tint);
 	const surface = oklabOf(theme[SURFACE] ?? "");
 	if (color === undefined || surface === undefined) return undefined;
@@ -96,31 +98,41 @@ function mixed(tint: Tint, theme: Readonly<Record<string, string>>): Oklab | und
 }
 
 /**
- * A tint as a CSS colour: on a page, its colour mixed into the page's surface in OKLab; in a
+ * A tint as SVG paints it. On a page, its colour mixed into the page's surface in OKLab. In a
  * theme that is given, that mix worked out, as `#rrggbb` where both colours are hex, so a
- * picture with no stylesheet needs no colour function a renderer may lack.
+ * picture with no stylesheet needs no colour function a renderer may lack; where they are not,
+ * the colour laid over the theme's surface (which such a picture paints behind it) at the tint's
+ * strength, as every renderer draws.
  */
-export function tintCss(
-	tint: Tint,
+export function tintPaint(
+	tint: TintFill,
 	paint: (paint: Paint) => string,
 	theme?: Readonly<Record<string, string>>,
-): string {
-	const worked = theme === undefined ? undefined : mixed(tint, theme);
-	if (worked !== undefined) return hexOf(worked);
-	return `color-mix(in oklab, ${paint(tint.tint)} ${percent(tint.strength)}, ${paint(SURFACE)})`;
+): { fill: string; "fill-opacity"?: number } {
+	if (theme === undefined) return { fill: tintCss(tint, paint) };
+	const worked = mixed(tint, theme);
+	if (worked !== undefined) return { fill: hexOf(worked) };
+	return { fill: paint(tint.tint), "fill-opacity": Math.max(0, Math.min(1, tint.strength)) };
 }
+
+/** A tint as a CSS colour on a page: its colour mixed into the page's surface in OKLab. */
+export const tintCss = (tint: TintFill, paint: (paint: Paint) => string = paintCss) =>
+	`color-mix(in oklab, ${paint(tint.tint)} ${percent(tint.strength)}, ${paint(SURFACE)})`;
 
 /**
  * The words on a tint in a theme that is given: white below the lightness where white reads
  * better (`WORDS_TURN`), else a near-black. Nothing where the theme's colours are not hex: the
  * words then keep their own ink.
  */
-export function wordsOn(tint: Tint, theme: Readonly<Record<string, string>>): string | undefined {
+export function wordsOn(
+	tint: TintFill,
+	theme: Readonly<Record<string, string>>,
+): string | undefined {
 	const worked = mixed(tint, theme);
 	if (worked === undefined) return undefined;
 	return worked[0] < WORDS_TURN ? LIGHT_WORDS : DARK_WORDS_HEX;
 }
 
 /** Whether a fill is a tint. */
-export const isTint = (fill: unknown): fill is Tint =>
+export const isTint = (fill: unknown): fill is TintFill =>
 	typeof fill === "object" && fill !== null && "tint" in fill;
