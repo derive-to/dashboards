@@ -123,11 +123,11 @@ function moved(at: ViewState | undefined, path: string[]): ViewState {
 }
 
 describe("the marks beside a drill's own", () => {
-	it("are counted in the header, with the way to the one before and after", async () => {
+	it("are counted in the top row, with the way to the one before and after", async () => {
 		const page: Page = {};
 		show(page);
 		const dialog = await openRow("done");
-		expect(await within(dialog).findByText("2 of 3")).toBeDefined();
+		expect((await within(dialog).findByText("2 of 3")).closest(".dd-drill-head")).not.toBeNull();
 		fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
 		await within(dialog).findByText("3 of 3");
 		expect(page.view?.drill?.path).toEqual(["status#2"]);
@@ -154,6 +154,20 @@ describe("the marks beside a drill's own", () => {
 		// Before the first there is none: the key does nothing.
 		fireEvent.keyDown(within(dialog).getByRole("heading", { level: 3 }), { key: "ArrowLeft" });
 		expect(page.view?.drill?.path).toEqual(["status#0"]);
+	});
+
+	it("leave a chart its own arrow keys", async () => {
+		const page: Page = {};
+		show(page);
+		const dialog = await openRow("open");
+		await within(dialog).findByText("1 of 3");
+		const chart = document.createElement("div");
+		chart.className = "dd-tile";
+		chart.tabIndex = 0;
+		dialog.querySelector(".dd-drill-subject")?.before(chart);
+		fireEvent.keyDown(chart, { key: "ArrowRight" });
+		expect(page.view?.drill?.path).toEqual(["status#0"]);
+		chart.remove();
 	});
 
 	it("leave a row of tabs its own arrow keys", async () => {

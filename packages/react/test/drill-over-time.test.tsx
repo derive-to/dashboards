@@ -6,13 +6,11 @@ import type {
 } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DrillPicture } from "../src/drill/modal-context";
 import { Dashboard, type DashboardsClient, DashboardsProvider, DrillPanel } from "../src/index";
 import { fakeClient, receipt } from "./fake";
-import { rule } from "./stylesheet";
 
 // The test page lays nothing out and its window has no width: the modal is given a desk's
-// window, which has room for the picture's side beside the details.
+// window. In it the step over time is one of the views, read only when its tab is opened.
 beforeEach(() => {
 	vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1440);
 	vi.stubGlobal("innerWidth", 1440);
@@ -85,33 +83,11 @@ function monthsOf(values: readonly number[]): DrillGroupedView {
 	};
 }
 
-/** The picture's columns as drawn: which are below nothing. */
-const columnsIn = (picture: Element) =>
-	[...picture.querySelectorAll<HTMLElement>(".dd-drill-column")].map(
+/** The columns as drawn: which are below nothing. */
+const columnsIn = (view: Element) =>
+	[...view.querySelectorAll<HTMLElement>(".dd-drill-column")].map(
 		(column) => column.dataset.negative === "true",
 	);
-
-/** That client, its Over time held back until it is let go. */
-function heldOverTime(asked: DrillBody[]) {
-	const base = client(asked);
-	let letGo = () => {};
-	const held = new Promise<void>((resolve) => {
-		letGo = resolve;
-	});
-	const slow: DashboardsClient = {
-		...base,
-		drill: async (body, signal) => {
-			if (body.state.view.by === "trend") await held;
-			return base.drill(body, signal);
-		},
-	};
-	return {
-		slow,
-		letGo: () => {
-			letGo();
-		},
-	};
-}
 
 /** A step as a server writes it back: sealed, however the click wrote it. */
 const seal = (step: string) => (step.startsWith("sealed:") ? step : `sealed:${step}`);
@@ -158,7 +134,7 @@ const openRow = async () => {
 	return screen.findByRole("dialog", { name: "By status" });
 };
 
-/** The dashboard with a row opened, and the picture of that row over time once it is drawn. */
+/** The dashboard with a row opened, its first view drawn. */
 async function opened(with_: DashboardsClient) {
 	render(
 		<DashboardsProvider client={with_} locale="en-US">
@@ -166,112 +142,79 @@ async function opened(with_: DashboardsClient) {
 		</DashboardsProvider>,
 	);
 	const dialog = await openRow();
-	const picture = await within(dialog).findByRole("region", { name: "open over time" });
-	return { dialog, picture };
+	await within(dialog).findByRole("tab", { name: "Breakdown", selected: true });
+	return dialog;
 }
 
-describe("the step over time, on the picture's side of the dashboard's modal", () => {
-	it("is read beside the step's view, without its summary, and names the last whole period", async () => {
+/** The dashboard with a row opened on its Over time tab, and the view once its columns are drawn. */
+async function overTimeOf(with_: DashboardsClient) {
+	const dialog = await opened(with_);
+	fireEvent.click(within(dialog).getByRole("tab", { name: "Over time" }));
+	await within(dialog).findByRole("tab", { name: "Over time", selected: true });
+	await waitFor(() => {
+		expect(dialog.querySelector(".dd-drill-body .dd-drill-trend")).not.toBeNull();
+	});
+	return dialog;
+}
+
+describe("the step over time, in the dashboard's modal", () => {
+	it("is not read until its tab is opened", async () => {
 		const asked: DrillBody[] = [];
-		const { dialog, picture } = await opened(client(asked));
-		expect(picture.closest(".dd-drill-origin")).not.toBeNull();
-		expect(within(picture).getByRole("heading", { name: "open over time" })).toBeTruthy();
-		expect(picture.querySelector(".dd-drill-trend-at")?.textContent).toMatch(/Oct.*2/u);
-		expect(columnsIn(picture)).toEqual([false, false]);
-		expect(asked.map((body) => [body.state.view.by, body.summary])).toEqual([
-			["breakdown", undefined],
-			["trend", false],
-		]);
-		// The details keep the view they opened on.
-		expect(within(dialog).getByRole("tab", { name: "Breakdown", selected: true })).toBeTruthy();
+		const dialog = await opened(client(asked));
+		expect(asked.map((body) => body.state.view.by)).toEqual(["breakdown"]);
+		expect(dialog.querySelector(".dd-drill-columns")).toBeNull();
 	});
 
-	it("is not also one of the details' views: the same columns twice say nothing more", async () => {
-		const { dialog } = await opened(client([]));
+	it("is a tab among the step's views", async () => {
+		const dialog = await opened(client([]));
 		expect(
 			within(dialog)
 				.getAllByRole("tab")
 				.map((tab) => tab.textContent),
-		).toEqual(["Breakdown", "Tasks 3"]);
-		expect(dialog.querySelectorAll(".dd-drill-columns")).toHaveLength(1);
+		).toEqual(["Breakdown", "Over time", "Tasks 3"]);
 	});
 
-	it("is read once for a click the server seals: of the step as sealed, not as clicked too", async () => {
+	it("is read once its tab is opened, of the step as the server sealed it", async () => {
 		const asked: DrillBody[] = [];
-		await opened(sealing(asked));
+		await overTimeOf(sealing(asked));
 		expect(trends(asked)).toEqual([["sealed:status#0"]]);
 	});
 
-	it("opens a period as the step's next step, from the answer it drew", async () => {
-		const { dialog, picture } = await opened(client([]));
-		fireEvent.click(within(picture).getByRole("button", { name: "Oct 2026, 2" }));
-		// The dialog is now of the row and, under it, the month: the row is a step gone through.
-		await waitFor(() => {
-			expect(dialog.querySelectorAll(".dd-drill-steps li")).toHaveLength(1);
-		});
-	});
-
-	it("is read at another grain where the reader picks one, and the details' view stays", async () => {
+	it("offers its grains as its By choices, and reads the one picked", async () => {
 		const asked: DrillBody[] = [];
-		const { dialog, picture } = await opened(client(asked));
-		fireEvent.click(within(picture).getByRole("button", { name: "Week" }));
+		const dialog = await overTimeOf(client(asked));
+		fireEvent.click(within(dialog).getByRole("button", { name: "Week" }));
 		await waitFor(() => {
 			expect(grains(asked)).toEqual([undefined, "week"]);
 		});
-		// The picture is not taken away while the next one is read.
-		expect(dialog.querySelector(".dd-drill-over-time[data-loading]")).toBeNull();
-		expect(within(dialog).getByRole("tab", { name: "Breakdown", selected: true })).toBeTruthy();
-		expect(asked.filter((body) => body.state.view.by === "breakdown")).toHaveLength(1);
 	});
 
-	it("holds its place while it is read, and the value beside it is there already", async () => {
-		const { slow, letGo } = heldOverTime([]);
-		render(
-			<DashboardsProvider client={slow} locale="en-US">
-				<Dashboard id="default:acme" />
-			</DashboardsProvider>,
+	it("leaves the step's dates to the subject, under the value", async () => {
+		const dialog = await opened(dated([]));
+		expect(dialog.querySelector(".dd-drill-subject .dd-drill-period")?.textContent).toBe(
+			"Oct 1 to Nov 30",
 		);
-		const dialog = await openRow();
-		await waitFor(() => {
-			expect(dialog.querySelector(".dd-drill-over-time[data-loading]")).not.toBeNull();
-		});
-		expect(dialog.querySelector(".dd-drill-stat strong")?.textContent).toBe("3");
-		letGo();
-		expect(await within(dialog).findByRole("region", { name: "open over time" })).toBeTruthy();
-		expect(dialog.querySelector(".dd-drill-over-time[data-loading]")).toBeNull();
-	});
-
-	it("says the step's dates, which the details then leave to it", async () => {
-		const { dialog, picture } = await opened(dated([]));
-		expect(picture.querySelector(".dd-drill-period")?.textContent).toBe("Oct 1 to Nov 30");
-		expect(dialog.querySelector(".dd-drill-detail .dd-drill-period")).toBeNull();
 	});
 });
 
-describe("whatever a step's Over time holds, the picture is drawn in its place", () => {
+describe("whatever a step's Over time holds, its tab draws it", () => {
 	it("draws one period as one column", async () => {
-		const { picture } = await opened(client([], monthsOf([7])));
-		expect(columnsIn(picture)).toEqual([false]);
+		const dialog = await overTimeOf(client([], monthsOf([7])));
+		expect(columnsIn(dialog)).toEqual([false]);
 	});
 
 	it("draws a value below nothing apart from one above", async () => {
-		const { picture } = await opened(client([], monthsOf([-12, 112])));
-		expect(columnsIn(picture)).toEqual([true, false]);
+		const dialog = await overTimeOf(client([], monthsOf([-12, 112])));
+		expect(columnsIn(dialog)).toEqual([true, false]);
 	});
 
 	it("draws a period not yet over pale, inside a dashed edge, as a dashboard's chart does", async () => {
-		const { picture } = await opened(client([]));
+		const dialog = await overTimeOf(client([]));
 		expect(
-			[...picture.querySelectorAll<HTMLElement>(".dd-drill-column")].map(
+			[...dialog.querySelectorAll<HTMLElement>(".dd-drill-column")].map(
 				(column) => column.dataset.partial,
 			),
 		).toEqual([undefined, "true"]);
-	});
-
-	it("draws a step with no period as its title over an empty lane", async () => {
-		const { picture } = await opened(client([], monthsOf([])));
-		expect(within(picture).getByRole("heading", { name: "open over time" })).toBeTruthy();
-		expect(columnsIn(picture)).toEqual([]);
 	});
 });
 
@@ -293,41 +236,20 @@ describe("a panel a host places itself", () => {
 		expect(await screen.findByRole("button", { name: "Core, 3" })).toBeTruthy();
 		expect(asked.map((body) => body.state.view.by)).toEqual(["breakdown"]);
 		expect(screen.getByRole("tab", { name: "Over time" })).toBeTruthy();
-		expect(document.querySelector(".dd-drill-over-time")).toBeNull();
 	});
-});
 
-describe("a drill opened on Over time where the picture's side draws it", () => {
-	it("shows the step's first other view instead", async () => {
-		const side = document.createElement("div");
-		document.body.append(side);
+	it("opened on Over time, stays on Over time", async () => {
 		const change = vi.fn<(next: DrillState | undefined, history: string) => void>();
 		render(
 			<DashboardsProvider client={client([])} locale="en-US">
-				<DrillPicture.Provider value={side}>
-					<DrillPanel
-						state={{ ...placed, view: { by: "trend" } }}
-						onStateChange={change}
-						title="By status"
-					/>
-				</DrillPicture.Provider>
+				<DrillPanel
+					state={{ ...placed, view: { by: "trend" } }}
+					onStateChange={change}
+					title="By status"
+				/>
 			</DashboardsProvider>,
 		);
-		await waitFor(() => {
-			expect(change).toHaveBeenCalledWith({ ...placed, view: { by: "breakdown" } }, "replace");
-		});
-		side.remove();
-	});
-});
-
-describe("the theme, of the step over time on the picture's side", () => {
-	// Under a tall tile in a short window it was held to its least height, which a title on two
-	// lines or a note under the grains is taller than: the columns' dates were written over the
-	// grains. It grows into the room there is and gives up none of what it draws; the side scrolls.
-	it("is never shorter than what it draws", () => {
-		const over = rule(".dd-drill-over-time");
-		expect(over).toContain("flex: 1 0 auto;");
-		expect(over).toContain("min-block-size: 248px;");
-		expect(rule(".dd-drill-origin")).toContain("overflow: auto;");
+		expect(await screen.findByRole("tab", { name: "Over time", selected: true })).toBeTruthy();
+		expect(change.mock.calls.filter(([next]) => next?.view.by !== "trend")).toEqual([]);
 	});
 });

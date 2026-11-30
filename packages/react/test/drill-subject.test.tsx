@@ -105,21 +105,20 @@ describe("what a drill is of", () => {
 		expect(document.querySelector(".dd-drill-stat")?.textContent).toBe("10Tasks");
 	});
 
-	it("draws its share as a part of its whole and says what the whole is", async () => {
+	it("says its share under the value, and what the whole is, with no bar beside the words", async () => {
 		show({
 			summary: summary({ share: { value: 0.25, of: "tile", total: int(40) } }),
 			path: [OPEN],
 			view: byTeam(),
 		});
-		// One sentence for a screen reader; for the eye the percent and its whole at the end of
-		// the value's line, and the bar under the line.
+		// One sentence for a screen reader; for the eye the percent and its whole, under the value.
 		expect(await screen.findByText("25% of this chart's total of 40")).toBeTruthy();
 		expect(document.querySelector(".dd-drill-share strong")?.textContent).toBe("25%");
 		expect(document.querySelector(".dd-drill-share [aria-hidden]")?.textContent).toBe(
 			"25% of 40 in this chart",
 		);
-		const bar = document.querySelector<HTMLElement>(".dd-drill-whole");
-		expect(bar?.style.getPropertyValue("--dd-fill")).toBe("25%");
+		expect(document.querySelector(".dd-drill-stat + .dd-drill-share")).not.toBeNull();
+		expect(document.querySelector(".dd-drill-whole")).toBeNull();
 	});
 
 	it("writes the chart's total in the places of the value it stands beside", async () => {

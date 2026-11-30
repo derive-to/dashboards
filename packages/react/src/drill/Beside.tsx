@@ -66,9 +66,13 @@ export function Beside({ siblings }: { siblings: Siblings }) {
 	);
 }
 
-/** What has a use of its own for the arrow keys: a field's caret, a row of tabs, a chart's marks, a table that scrolls. */
+/**
+ * What has a use of its own for the arrow keys: a field's caret, a row of tabs, a chart's marks,
+ * a table that scrolls, and the tile's chart drawn over the details, whose keys go along its own
+ * marks and never also step the drill.
+ */
 const USES_ARROWS =
-	"input, textarea, select, [contenteditable], [role=tab], [role=tablist], [role=group], [data-roving], table";
+	"input, textarea, select, [contenteditable], [role=tab], [role=tablist], [role=group], [data-roving], table, .dd-tile";
 
 const isArrow = (event: KeyboardEvent) =>
 	(event.key === "ArrowLeft" || event.key === "ArrowRight") &&

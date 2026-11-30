@@ -13,9 +13,7 @@ export type MoveParts = {
 	sheet: HTMLElement;
 	/** Everything the modal holds, at the size it has at rest. */
 	inside: HTMLElement;
-	/** The details, which come up beside the tile. */
-	detail: HTMLElement;
-	/** A picture of the tile as it stood on the page, where the tile cannot be carried. */
+	/** A picture of the tile as it stood on the page, which rides the move and fades. */
 	from: HTMLElement | null;
 };
 
@@ -26,8 +24,6 @@ export type Move = {
 	corners?: string | undefined;
 	/** The modal at rest. */
 	large: Box;
-	/** Whether the tile rides in the modal's corner as it is (`ModalLayout.carried`). */
-	carried: boolean;
 	opening: boolean;
 };
 
@@ -46,36 +42,8 @@ function frame(parts: MoveParts, move: Move & { small: Box }): Frames {
 const way = (opening: boolean, frames: Frames) => (opening ? frames : frames.toReversed());
 
 /**
- * The tile carried: the modal's frame goes from the tile's box to its own, and nothing inside
- * it changes size or place, so the eye follows one chart the whole way. The details come up
- * beside it once there is room for them, and are gone first on the way back.
- */
-function carry(parts: MoveParts, move: Move & { small: Box }, ms: number): Animation[] {
-	const eased = { duration: ms, easing: EASE, fill: "both" } as const;
-	const even = { duration: ms, easing: "linear", fill: "both" } as const;
-	return [
-		parts.sheet.animate(way(move.opening, frame(parts, move)), eased),
-		parts.detail.animate(
-			move.opening
-				? [
-						{ opacity: 0 },
-						{ opacity: 0, offset: 0.14 },
-						{ opacity: 1, offset: 0.62 },
-						{ opacity: 1 },
-					]
-				: [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }],
-			even,
-		),
-		parts.detail.animate(
-			way(move.opening, [{ transform: "translateX(28px)" }, { transform: "none" }]),
-			eased,
-		),
-	];
-}
-
-/**
- * A tile too wide to carry: its picture grows with the frame and fades out, and only then do
- * the modal's own contents fade in at their size, never both at once, which reads as a smear.
+ * Out of the tile: its picture grows with the frame and fades out, and only then do the
+ * modal's own contents fade in at their size, never both at once, which reads as a smear.
  * Closing, the contents fade as the frame goes back to the tile's box.
  */
 function swap(parts: MoveParts, move: Move & { small: Box }, ms: number): Animation[] {
@@ -148,11 +116,10 @@ const NOTHING_MOVING = () => {
 /** Whether this browser animates elements at all: one that does not shows each state at once. */
 const animates = (el: HTMLElement) => typeof el.animate === "function";
 
-/** The move for where the modal comes from: its tile carried, its tile's picture, or nothing. */
+/** The move for where the modal comes from: its tile's picture, or nothing. */
 function movesOf(parts: MoveParts, move: Move, ms: number): Animation[] {
 	const { small } = move;
-	if (small === undefined) return rise(parts, move, ms);
-	return move.carried ? carry(parts, { ...move, small }, ms) : swap(parts, { ...move, small }, ms);
+	return small === undefined ? rise(parts, move, ms) : swap(parts, { ...move, small }, ms);
 }
 
 /**

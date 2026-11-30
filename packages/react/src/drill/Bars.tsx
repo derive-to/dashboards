@@ -198,12 +198,7 @@ function scaleOf(sizes: readonly number[], whole: number | undefined, rate: bool
  * that much of a whole, else sized against the largest; for a Breakdown of the change by its
  * change. It reads as the value, or as now, before and the change. A total is not drawn.
  */
-export function barsOf(
-	view: DrillGroupedView,
-	entry: string | undefined,
-	format: Format,
-	whole?: number,
-) {
+function barsOf(view: DrillGroupedView, entry: string | undefined, format: Format, whole?: number) {
 	const { columns } = view.answer;
 	const at = lineAt(view, entry);
 	const before = columns.findIndex((c) => c.id === "c1");

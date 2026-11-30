@@ -8,14 +8,11 @@ import { fakeClient } from "./fake";
 // holds when it opens from a tile in view.
 
 const WINDOW = { width: 1440, height: 900 };
-// A tile half the page wide: beside it, in the modal's one width, the details read well.
 const TILE = { left: 600, top: 200, width: 700, height: 300 };
-/** The modal's one width in this window: the room inside its edges, and its frame. */
-const SHEET = WINDOW.width - 24 * 2;
 
 const NOWHERE = { left: 0, top: 0, width: 0, height: 0 };
 
-/** The box of an element in these tests: a tile's, the width a host asks the details to be, or none. */
+/** The box of an element in these tests: a tile's, the width a host asks the column to be, or none. */
 function boxOf(node: HTMLElement, tile: typeof TILE, asked: number) {
 	if (node.classList.contains("dd-tile")) return tile;
 	return node.classList.contains("dd-drill-asked") ? { ...NOWHERE, width: asked } : NOWHERE;
@@ -72,58 +69,48 @@ const openRow = async () => {
 /** A length the modal wrote in pixels, as a number. */
 const px = (value = "") => Number(value.replace("px", ""));
 
+/** The sheet's box as the modal wrote it. */
+const sheetOf = (modal: HTMLElement) => {
+	const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
+	return [sheet?.style.left, sheet?.style.top, sheet?.style.width, sheet?.style.height].map((at) =>
+		px(at),
+	);
+};
+
 describe("the dashboard's drill, opened from a tile in view", () => {
-	it("holds the tile again at its left, at the tile's own size, with the mark it opened from marked", async () => {
+	it("is one column, as wide as the details read best, centred, its top edge where a full-height sheet's is", async () => {
 		show();
 		const modal = await openRow();
-		const origin = modal.querySelector<HTMLElement>(".dd-drill-origin");
-		expect(px(origin?.style.inlineSize)).toBe(TILE.width);
-		const cell = origin?.querySelector<HTMLElement>(".dd-drill-origin-cell");
-		expect(px(cell?.style.blockSize)).toBe(TILE.height);
-		expect(cell?.dataset["kind"]).toBe("table");
-		// The tile is the tile: its title, its rows, and the row that was clicked marked.
-		expect(within(origin as HTMLElement).getByRole("heading", { name: "By status" })).toBeTruthy();
-		expect(origin?.querySelector("tr[data-open]")?.textContent).toContain("open");
-		// The tile says its own title: the panel beside it does not say it again.
-		await within(modal).findByRole("button", { name: "Close" });
-		expect(modal.querySelector(".dd-drill-source")).toBeNull();
+		const [left, top, width] = sheetOf(modal);
+		expect([left, top, width]).toEqual([(WINDOW.width - 722) / 2, (WINDOW.height - 780) / 2, 722]);
+		expect(modal.querySelector(".dd-drill-inside > .dd-drill-detail")).not.toBeNull();
 	});
 
-	it("rests inside the window, the tile and the details side by side in it", async () => {
+	it("draws nothing over a table's row: the top row names the tile", async () => {
 		show();
 		const modal = await openRow();
-		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
-		const [left, width] = [px(sheet?.style.left), px(sheet?.style.width)];
-		expect(left).toBeGreaterThanOrEqual(24);
-		expect(left + width).toBeLessThanOrEqual(WINDOW.width - 24);
-		expect(width).toBeGreaterThanOrEqual(TILE.width + 440);
+		await within(modal).findByRole("heading", { name: "open" });
+		expect(modal.querySelector(".dd-drill-ontop")).toBeNull();
+		expect(modal.querySelector(".dd-drill-head .dd-drill-source")?.textContent).toBe("By status");
 	});
 
-	it("has a place for the step over time under the tile, on the tile's side", async () => {
+	it("opens at full height and settles once its move has ended and its answer has landed", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === "(prefers-reduced-motion: reduce)",
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		}));
 		show();
 		const modal = await openRow();
-		const origin = modal.querySelector<HTMLElement>(".dd-drill-origin");
-		expect(origin?.lastElementChild?.className).toBe("dd-drill-picture");
-		expect(origin?.firstElementChild?.className).toContain("dd-drill-origin-cell");
-	});
-
-	it("draws a narrow tile again at the width the details leave, and stays the one size", async () => {
-		vi.restoreAllMocks();
-		layOut();
-		boxes({ ...TILE, width: 400 });
-		show();
-		const modal = await openRow();
-		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
-		expect(px(sheet?.style.width)).toBe(SHEET);
-		const origin = modal.querySelector<HTMLElement>(".dd-drill-origin");
-		// The details at the most they read well at; the tile has the rest, not its own 400.
-		expect(px(origin?.style.inlineSize)).toBe(SHEET - 2 - 720);
-		// Not the page's box, so not held to the page's height outright: a tile whose height is its
-		// own is as tall as what it draws at this width (the stylesheet says so of its cell), and
-		// any other keeps the page's. Given no height at all, a chart that fills its box drew none.
-		expect(origin?.querySelector<HTMLElement>(".dd-drill-origin-cell")?.style.blockSize).toBe(
-			`var(--dd-cell-height, ${String(TILE.height)}px)`,
-		);
+		expect(sheetOf(modal)[3]).toBe(780);
+		await within(modal).findByRole("heading", { name: "open" });
+		// Nothing is laid out on this page: what the column holds is no height, and the sheet
+		// rests at its least, its top edge where it was.
+		await waitFor(() => {
+			expect(sheetOf(modal)[3]).toBe(400);
+		});
+		expect(sheetOf(modal)[1]).toBe((WINDOW.height - 780) / 2);
+		expect(modal.dataset).toHaveProperty("settled");
 	});
 
 	it("takes the page's tile while it is open and gives it back when it closes", async () => {
@@ -158,16 +145,12 @@ describe("the dashboard's drill, opened from a tile that is one number", () => {
 		return screen.findByRole("dialog", { name: "Open tasks" });
 	};
 
-	it("is the size it is from any tile, and does not draw the number again: its side holds the step over time alone", async () => {
+	it("is the size it is from any tile, with nothing on top, its name the tile's title", async () => {
 		show();
 		const modal = await openNumber();
-		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
-		expect(px(sheet?.style.width)).toBe(SHEET);
-		const origin = modal.querySelector<HTMLElement>(".dd-drill-origin");
-		expect(origin?.querySelector(".dd-drill-origin-cell")).toBeNull();
-		expect(origin?.querySelector(".dd-drill-picture")).not.toBeNull();
-		// The details say the number large at their head.
+		expect(sheetOf(modal)[2]).toBe(722);
 		expect((await within(modal).findByRole("heading", { name: "Open tasks" })).tagName).toBe("H3");
+		expect(modal.querySelector(".dd-drill-ontop")).toBeNull();
 	});
 
 	it("still takes the page's tile while it is open: the modal grows out of it", async () => {
@@ -188,16 +171,15 @@ describe("the dashboard's drill, opened from a tile that is one number", () => {
 	});
 });
 
-describe("the dashboard's drill, with a width a host asks its details to be", () => {
-	it("gives the details that width beside the tile, where its own would be wider", async () => {
+describe("the dashboard's drill, with a width a host asks its column to be", () => {
+	it("makes the column that wide, centred", async () => {
 		vi.restoreAllMocks();
 		layOut();
-		boxes(TILE, 460);
+		boxes(TILE, 480);
 		show();
 		const modal = await openRow();
-		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
-		// The tile at its own width, the details at the width asked, and the frame's two pixels.
-		expect(px(sheet?.style.width)).toBe(TILE.width + 460 + 2);
+		const [left, , width] = sheetOf(modal);
+		expect([left, width]).toEqual([(WINDOW.width - 482) / 2, 482]);
 	});
 });
 
@@ -231,10 +213,6 @@ describe("the dashboard's drill, opened from a tile scrolled out of the window",
 		await waitFor(() => {
 			expect(modal.dataset).toHaveProperty("shown");
 		});
-		// The tile is still drawn at its left, at its own width; only the move is another.
-		expect(px(modal.querySelector<HTMLElement>(".dd-drill-origin")?.style.inlineSize)).toBe(
-			TILE.width,
-		);
 		expect(moves.mock.calls.length).toBeGreaterThan(0);
 		expect(moves.mock.calls.filter(([frames]) => fromABox(frames))).toEqual([]);
 	});
@@ -251,7 +229,7 @@ describe("the dashboard's drill, opened from a tile scrolled out of the window",
 });
 
 describe("the dashboard's drill on a phone", () => {
-	it("is the screen, with no tile beside the details", async () => {
+	it("is the screen, the top row naming the tile", async () => {
 		vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(390);
 		// A phone is what the stylesheet's own question says is one, asked of the window.
 		vi.stubGlobal("matchMedia", (query: string) => ({
@@ -261,10 +239,8 @@ describe("the dashboard's drill on a phone", () => {
 		}));
 		show();
 		const modal = await openRow();
-		expect(modal.querySelector(".dd-drill-origin")).toBeNull();
 		const sheet = modal.querySelector<HTMLElement>(".dd-drill-sheet");
 		expect([px(sheet?.style.left), px(sheet?.style.width)]).toEqual([0, 390]);
-		// With no tile beside it, the panel's head says which tile the drill is of.
 		await waitFor(() => {
 			expect(modal.querySelector(".dd-drill-source")?.textContent).toBe("By status");
 		});

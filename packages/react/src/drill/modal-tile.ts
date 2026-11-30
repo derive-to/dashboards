@@ -5,12 +5,26 @@ export type PageTile = {
 	cell: HTMLElement;
 	/** The box the modal's frame starts from: the tile's, edge and all. */
 	box: Box;
-	/** What the tile has inside its edge, which the modal draws it at. */
-	width: number;
-	height: number;
 	/** Its corners, as CSS writes them: the frame's go from these to its own. */
 	corners: string;
+	/**
+	 * Whether its chart fills the box it is given, so it reads drawn short: true for one drawn
+	 * so, false for a chart with a height of its own (bars lying down) or none drawn (empty,
+	 * failed, refused), undefined while its answer is on its way.
+	 */
+	fills: boolean | undefined;
 };
+
+/**
+ * Whether a tile's chart fills its box: a chart of rows, or one as tall as what it draws, has
+ * a height of its own (`data-rows`, `data-fit`), and a tile with no chart drawn has none.
+ */
+function fillsBox(tile: HTMLElement): boolean | undefined {
+	if (tile.querySelector('.dd-tile-state[aria-busy="true"]') !== null) return undefined;
+	const chart = tile.querySelector(".dd-chart");
+	if (chart === null || chart.querySelector("svg") === null) return false;
+	return !chart.matches('[data-rows], [data-fit="content"]');
+}
 
 /**
  * The dashboard an element is in, to look for its tiles in: two dashboards on a page may each
@@ -41,8 +55,7 @@ export function measureTile(
 	if (cell === null || tile === null) return undefined;
 	const at = tile.getBoundingClientRect();
 	if (at.width === 0 || at.height === 0) return undefined;
-	const edge = tile.clientLeft;
-	const out = edge > 0 ? 0 : 1;
+	const out = tile.clientLeft > 0 ? 0 : 1;
 	return {
 		cell,
 		box: {
@@ -51,13 +64,12 @@ export function measureTile(
 			width: at.width + out * 2,
 			height: at.height + out * 2,
 		},
-		width: at.width - edge * 2,
-		height: at.height - edge * 2,
 		corners: getComputedStyle(tile).borderRadius,
+		fills: fillsBox(tile),
 	};
 }
 
-/** A picture of the tile as it stands, for a move that cannot carry the tile itself. */
+/** A picture of the tile as it stands, which rides the modal's move out of it. */
 export function pictureOf(tile: PageTile): HTMLElement | undefined {
 	const copy = tile.cell.querySelector(".dd-tile")?.cloneNode(true);
 	if (!(copy instanceof HTMLElement)) return undefined;
@@ -69,26 +81,30 @@ export function pictureOf(tile: PageTile): HTMLElement | undefined {
 	return copy;
 }
 
-/** Whether a tile drawn again is still without its picture: a chart is measured before it is drawn. */
-const withoutPicture = (origin: HTMLElement | null) =>
-	origin !== null &&
-	origin.querySelector(".dd-chart") !== null &&
-	origin.querySelector(".dd-chart svg") === null;
+/**
+ * Whether the column is still without its panel, or the tile's chart drawn on top without its
+ * picture: the panel's code may be on its way, and a chart is measured before it is drawn.
+ */
+const undrawn = (column: HTMLElement | null) =>
+	column !== null &&
+	(column.querySelector(".dd-drill") === null ||
+		(column.querySelector(".dd-drill-ontop .dd-chart") !== null &&
+			column.querySelector(".dd-drill-ontop .dd-chart svg") === null));
 
-/** The most frames a tile is given to draw its chart again before the modal opens without it. */
+/** The most frames the column is given to draw before the modal opens without it. */
 const PATIENCE = 8;
 
 /**
- * Call `then` once the tile drawn again inside the modal has its picture, a frame or two after
- * it is placed, so the modal stands over the page's tile looking exactly as it does. Returns
- * a way to stop waiting.
+ * Call `then` once the column inside the modal is drawn, the tile's chart on top with its
+ * picture, a frame or two after it is placed, so nothing pops in after the contents have faded
+ * in. Returns a way to stop waiting.
  */
-export function whenDrawn(origin: HTMLElement | null, then: () => void): () => void {
+export function whenDrawn(column: HTMLElement | null, then: () => void): () => void {
 	let frame = 0;
 	let waiting = 0;
 	const look = () => {
 		frame += 1;
-		if (frame >= 2 && (frame > PATIENCE || !withoutPicture(origin))) then();
+		if (frame >= 2 && (frame > PATIENCE || !undrawn(column))) then();
 		else waiting = requestAnimationFrame(look);
 	};
 	waiting = requestAnimationFrame(look);

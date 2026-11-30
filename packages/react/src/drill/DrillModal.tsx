@@ -8,8 +8,8 @@ import {
 	useState,
 } from "react";
 import type { Held } from "../held";
-import { DrillPicture, InDrillModal, TileBeside } from "./modal-context";
-import { boxStyle, inSight, type ModalLayout, modalLayout } from "./modal-layout";
+import { DrillColumn, type InModal } from "./modal-context";
+import { boxStyle, inSight, type ModalLayout, modalLayout, sheetHeight } from "./modal-layout";
 import { type MoveParts, runMove } from "./modal-move";
 import { dashboardOf, measureTile, type PageTile, pictureOf, whenDrawn } from "./modal-tile";
 import { useFocusReturn } from "./panel-focus";
@@ -27,18 +27,19 @@ const prefersStill = () =>
 	typeof globalThis.matchMedia === "function" &&
 	globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Where the modal rests, and the tile it opened from when there is one in view. */
-type Place = { layout: ModalLayout; tile: PageTile | undefined };
+/** Where the modal rests, whether it is a phone's, and the tile it opened from when there is one on the page. */
+type Place = { layout: ModalLayout; phone: boolean; tile: PageTile | undefined };
 
 /** The modal's own elements. `Held`, so they are refs in React 18's types and React 19's alike. */
 type Refs = {
 	dialog: Held<HTMLDialogElement>;
 	sheet: Held<HTMLDivElement>;
+	/** The column's scroller, at the sheet's size inside its frame. */
 	inside: Held<HTMLDivElement>;
-	origin: Held<HTMLDivElement>;
+	/** What the column holds, as tall as that is. */
 	detail: Held<HTMLDivElement>;
 	from: Held<HTMLDivElement>;
-	/** Drawn at the width a host asks the details to be (`--dd-drill-panel`), to read it in pixels. */
+	/** Drawn at the width a host asks the column to be (`--dd-drill-panel`), to read it in pixels. */
 	asked: Held<HTMLElement>;
 };
 
@@ -46,11 +47,10 @@ function useRefs(): Refs {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const sheet = useRef<HTMLDivElement>(null);
 	const inside = useRef<HTMLDivElement>(null);
-	const origin = useRef<HTMLDivElement>(null);
 	const detail = useRef<HTMLDivElement>(null);
 	const from = useRef<HTMLDivElement>(null);
 	const asked = useRef<HTMLElement>(null);
-	return useMemo(() => ({ dialog, sheet, inside, origin, detail, from, asked }), []);
+	return useMemo(() => ({ dialog, sheet, inside, detail, from, asked }), []);
 }
 
 /** The parts a move animates, once they are all on the page. */
@@ -58,13 +58,12 @@ function partsOf(refs: Refs): MoveParts | undefined {
 	const dialog = refs.dialog.current;
 	const sheet = refs.sheet.current;
 	const inside = refs.inside.current;
-	const detail = refs.detail.current;
-	if (dialog === null || sheet === null || inside === null || detail === null) return undefined;
-	return { dialog, sheet, inside, detail, from: refs.from.current };
+	if (dialog === null || sheet === null || inside === null) return undefined;
+	return { dialog, sheet, inside, from: refs.from.current };
 }
 
 /**
- * The window as the modal is laid out in it, with the width a host asks the details to be
+ * The window as the modal is laid out in it, with the width a host asks the column to be
  * (`--dd-drill-panel`, any length): read off an element drawn that wide, so a length in any
  * unit comes back in pixels. Nothing asked is a width of nothing.
  */
@@ -73,30 +72,27 @@ function roomOf(refs: Refs) {
 	return asked > 0 ? { ...windowSize(), detail: asked } : windowSize();
 }
 
+const placeIn = (refs: Refs, tile: PageTile | undefined): Place => {
+	const view = roomOf(refs);
+	return { layout: modalLayout(view), phone: view.phone, tile };
+};
+
 /**
  * Open the dialog and place the modal: once, where its tile stood when it opened, and again
  * for a window resized. The page's tile is given back when the modal goes.
  */
-function usePlace(
-	refs: Refs,
-	widgetId: string | undefined,
-	{ tiled, beside }: { tiled: boolean; beside: boolean },
-) {
+function usePlace(refs: Refs, widgetId: string | undefined, tiled: boolean) {
 	const [place, setPlace] = useState<Place>();
 	useLayout(() => {
 		const node = refs.dialog.current;
 		if (node === null) return;
 		node.toggleAttribute("data-gutter", window.innerWidth > document.documentElement.clientWidth);
 		node.showModal();
-		const view = roomOf(refs);
-		// On a phone the drill is the screen, with no tile beside it to come from.
-		const tile = tiled && !view.phone ? measureTile(widgetId, dashboardOf(node)) : undefined;
-		// The tile is where the modal comes from either way; it is laid out for only where it is
-		// drawn again.
-		const drawn = (from: PageTile | undefined) => (beside ? from : undefined);
-		setPlace({ layout: modalLayout(view, drawn(tile)), tile });
+		// On a phone the drill is the screen, with no tile to come from.
+		const tile = tiled && !onPhone() ? measureTile(widgetId, dashboardOf(node)) : undefined;
+		setPlace(placeIn(refs, tile));
 		const again = () => {
-			setPlace((was) => was && { ...was, layout: modalLayout(roomOf(refs), drawn(was.tile)) });
+			setPlace((was) => was && placeIn(refs, was.tile));
 		};
 		window.addEventListener("resize", again);
 		return () => {
@@ -111,34 +107,32 @@ function usePlace(
 
 /**
  * The tile, where the modal can come from it: one scrolled out of the window (a link opened at
- * the page's top) is not, and the modal rises instead, with the tile at its left all the same.
+ * the page's top) is not, and the modal rises instead.
  */
 const seen = (tile: PageTile | undefined) =>
 	tile !== undefined && inSight(tile.box, windowSize()) ? tile : undefined;
 
+/** Focus goes to the step's name, or to Close while the name is not there yet. */
+function focusFirst(dialog: HTMLElement) {
+	const name = dialog.querySelector<HTMLElement>(".dd-drill-title");
+	(name ?? dialog.querySelector<HTMLElement>(".dd-drill-close"))?.focus({ preventScroll: true });
+}
+
 /**
- * The modal shows itself: the page's tile gives way to the modal's, and the modal grows from
- * where the tile stood. A tile that cannot be carried leaves its picture behind for the move.
+ * The modal shows itself: the page's tile gives way, and the modal grows from where the tile
+ * stood, the tile's picture riding the move and fading before the column comes in.
  */
 function enter(parts: MoveParts, place: Place) {
 	const { layout, tile } = place;
 	parts.dialog.dataset["shown"] = "";
-	parts.dialog
-		.querySelector<HTMLElement>(".dd-drill-title, .dd-drill-close")
-		?.focus({ preventScroll: true });
+	focusFirst(parts.dialog);
 	if (tile !== undefined) tile.cell.dataset["drillLifted"] = "";
 	const from = seen(tile);
-	const picture = from === undefined || layout.carried ? undefined : pictureOf(from);
+	const picture = from === undefined ? undefined : pictureOf(from);
 	if (picture !== undefined) parts.from?.replaceChildren(picture);
 	const run = runMove(
 		parts,
-		{
-			small: from?.box,
-			corners: from?.corners,
-			large: layout.sheet,
-			carried: layout.carried,
-			opening: true,
-		},
+		{ small: from?.box, corners: from?.corners, large: layout.sheet, opening: true },
 		prefersStill(),
 	);
 	void run.done.then((finished) => {
@@ -159,16 +153,14 @@ function tileNow(parts: MoveParts, tile: PageTile | undefined, widgetId: string 
 
 /** The modal goes back to where its tile is now, or sinks away where the tile is out of the window. */
 function exit(parts: MoveParts, place: Place, widgetId: string | undefined) {
-	const { tile } = place;
-	// The tile goes back to the page's ground: the picture's side gives up its own on the way.
+	// Its bottom edge eases no more: the move starts from the sheet as it stands.
 	parts.dialog.dataset["leaving"] = "";
 	return runMove(
 		parts,
 		{
-			small: tileNow(parts, tile, widgetId),
-			corners: tile?.corners,
+			small: tileNow(parts, place.tile, widgetId),
+			corners: place.tile?.corners,
 			large: parts.sheet.getBoundingClientRect(),
-			carried: place.layout.carried,
 			opening: false,
 		},
 		prefersStill(),
@@ -176,8 +168,9 @@ function exit(parts: MoveParts, place: Place, widgetId: string | undefined) {
 }
 
 /**
- * The modal's two moves: in, once it is placed and the tile inside it has drawn; and out, which
- * `leave` starts and which ends by telling the host the drill is closed.
+ * The modal's two moves: in, once it is placed and its column has drawn; and out, which
+ * `leave` starts and which ends by telling the host the drill is closed. `opened` turns true
+ * once the move in has ended.
  */
 function useMoves(
 	refs: Refs,
@@ -186,14 +179,20 @@ function useMoves(
 ) {
 	const moving = useRef<{ stop: () => void } | undefined>(undefined);
 	const phase = useRef<"new" | "open" | "leaving">("new");
+	const [opened, setOpened] = useState(false);
 	const latest = useRef({ place, onClose: a.onClose });
 	latest.current = { place, onClose: a.onClose };
 	useEffect(() => {
 		const parts = partsOf(refs);
 		if (place === undefined || phase.current !== "new" || parts === undefined) return;
-		return whenDrawn(refs.origin.current, () => {
+		return whenDrawn(refs.detail.current, () => {
 			phase.current = "open";
-			moving.current = enter(parts, place);
+			const run = enter(parts, place);
+			moving.current = run;
+			void run.done.then((finished) => {
+				setOpened(true);
+				return finished;
+			});
 		});
 	}, [place, refs]);
 	useEffect(
@@ -203,7 +202,7 @@ function useMoves(
 		[],
 	);
 	const { widgetId } = a;
-	return useCallback(() => {
+	const leave = useCallback(() => {
 		if (phase.current === "leaving") return;
 		phase.current = "leaving";
 		const parts = partsOf(refs);
@@ -225,6 +224,49 @@ function useMoves(
 			return finished;
 		});
 	}, [refs, widgetId]);
+	return { leave, opened };
+}
+
+/**
+ * How tall the sheet is (`sheetHeight`): full until the move in has ended and the first answer
+ * has landed, then as tall as what the column holds, kept while an answer is on its way, and
+ * from there never shorter than it last rested. The panel says when an answer is on its way
+ * (`busy`); what the column holds is watched for every other change of its height (a chart
+ * drawn, rows shown). Its top edge never moves.
+ */
+function useHeight(refs: Refs, place: Place | undefined, opened: boolean) {
+	const [busy, setBusy] = useState(true);
+	const [answered, setAnswered] = useState(false);
+	const [height, setHeight] = useState<number>();
+	const settled = opened && answered;
+	const full = place?.layout.sheet.height;
+	const latest = useRef({ settled, busy, full, height });
+	latest.current = { settled, busy, full, height };
+	const rested = useRef(0);
+	const fit = useCallback(() => {
+		const now = latest.current;
+		const content = refs.detail.current?.offsetHeight;
+		if (now.full === undefined || content === undefined) return;
+		const was = now.height ?? now.full;
+		const next = sheetHeight({ ...now, full: now.full, was, content, rested: rested.current });
+		if (now.settled && !now.busy) rested.current = next;
+		setHeight(next);
+	}, [refs]);
+	useLayout(fit, [fit, settled, busy, full]);
+	useEffect(() => {
+		const column = refs.detail.current;
+		if (column === null || typeof ResizeObserver === "undefined") return;
+		const watch = new ResizeObserver(fit);
+		watch.observe(column);
+		return () => {
+			watch.disconnect();
+		};
+	}, [refs, fit]);
+	const tell = useCallback((now: boolean) => {
+		setBusy(now);
+		if (!now) setAnswered(true);
+	}, []);
+	return { height: height ?? full, settled, tell };
 }
 
 export type DrillModalProps = {
@@ -232,140 +274,76 @@ export type DrillModalProps = {
 	title: string;
 	widgetId: string | undefined;
 	/**
-	 * The tile the drill opened from, drawn again inside; absent when it is not on the page
-	 * shown. `beside: false` says the modal grows out of the tile but does not draw it again: a
-	 * tile that is one number, which the details say large at their head. The picture's side
-	 * then holds the step over time alone.
+	 * The tile the drill opened from, on the page shown; absent when it is not. The modal grows
+	 * out of it, and draws its chart again, short, over the details where `top` says its kind
+	 * reads at that height and the sheet has the room.
 	 */
-	origin?: { kind: string; tile: ReactNode; beside?: boolean } | undefined;
+	origin?: { kind: string; tile: ReactNode; top?: boolean } | undefined;
 	/** The drill is closed: called once the modal has gone back to its tile. */
 	onClose: () => void;
-	/** What the modal holds beside the tile. `leave` closes it the way Escape does. */
+	/** What the modal holds. `leave` closes it the way Escape does. */
 	children: (leave: () => void) => ReactNode;
 };
 
 /**
- * How tall the tile's cell is in the modal. Carried, it is the page's box, at the page's
- * height. Drawn at another width, a tile whose height is its own (a table, a chart of rows:
- * the stylesheet says `--dd-cell-height: auto` of such a cell) is as tall as what it draws
- * there, and any other keeps the page's height. A cell is sized without looking at what it
- * holds, so a chart that fills its box (columns over time, a line) given no height was drawn
- * at none: its title alone, over the step over time's.
+ * The tile's chart, short, for the panel to draw over its details: where its kind reads at that
+ * height (`origin.top`), the sheet has the room (`ModalLayout.top`), and the tile on the page is
+ * a chart that fills its box, or has not yet drawn and may turn out to be one. Drawn on the
+ * surface, without its header or its dates: the top row says its title, the subject the dates.
  */
-function cellHeight(layout: ModalLayout, tile: PageTile) {
-	const page = `${String(tile.height)}px`;
-	return layout.carried ? page : `var(--dd-cell-height, ${page})`;
-}
-
-/**
- * The picture's side, at the modal's left: the tile the drill opened from, in a cell of its
- * own kind and at the size the page's has when it is carried, and under it a place the panel
- * draws the step over time into (`DrillPicture`). A tile that is one number is not drawn
- * again (the details say it large at their head), and the place has the side to itself.
- */
-function Origin(props: {
-	refs: Refs;
-	place: Place;
-	origin: DrillModalProps["origin"];
-	onPicture: (place: HTMLElement | null) => void;
-}) {
-	const { layout, tile } = props.place;
-	const { origin } = props;
-	if (layout.pane === undefined) return null;
-	const drawn = origin !== undefined && origin.beside !== false && tile !== undefined;
+function chartOnTop(place: Place | undefined, origin: DrillModalProps["origin"]): ReactNode {
+	if (place === undefined || origin?.top !== true) return undefined;
+	if (place.phone || !place.layout.top || place.tile?.fills === false) return undefined;
 	return (
-		<div
-			className="dd-drill-origin"
-			ref={props.refs.origin}
-			style={{ inlineSize: `${String(layout.pane)}px` }}
-		>
-			{drawn ? (
-				<div
-					className="dd-cell dd-drill-origin-cell"
-					data-kind={origin.kind}
-					style={{ blockSize: cellHeight(layout, tile) }}
-				>
-					{origin.tile}
-				</div>
-			) : null}
-			<div className="dd-drill-picture" ref={props.onPicture} />
+		<div className="dd-cell dd-drill-ontop-cell" data-kind={origin.kind}>
+			{origin.tile}
 		</div>
 	);
 }
 
-/** The sheet's size inside its edge, which what it holds keeps while the sheet grows around it. */
-const insideOf = (layout: ModalLayout) => ({
-	width: `${String(layout.sheet.width - 2)}px`,
-	height: `${String(layout.sheet.height - 2)}px`,
-});
-
-/**
- * The modal's two sides: the picture's, where it has one, and the details, which are told what
- * stands beside them (the tile drawn again, a place for the step over time).
- */
-function Sides(props: {
-	refs: Refs;
-	place: Place | undefined;
-	origin: DrillModalProps["origin"];
-	children: ReactNode;
-}) {
-	// Where the panel draws the step over time: the picture's side, once it is on the page.
-	const [picture, setPicture] = useState<HTMLElement | null>(null);
-	const { place, origin } = props;
-	const paned = place?.layout.pane !== undefined;
-	const drawn = origin !== undefined && origin.beside !== false;
-	return (
-		<>
-			{place === undefined ? null : (
-				<Origin refs={props.refs} place={place} origin={origin} onPicture={setPicture} />
-			)}
-			<div className="dd-drill-detail" ref={props.refs.detail}>
-				<InDrillModal.Provider value={true}>
-					<TileBeside.Provider value={drawn && paned}>
-						<DrillPicture.Provider value={paned ? picture : undefined}>
-							{props.children}
-						</DrillPicture.Provider>
-					</TileBeside.Provider>
-				</InDrillModal.Provider>
-			</div>
-		</>
-	);
-}
-
-/**
- * The sheet as its layout places it, once it has one: its own box, the size of what it holds,
- * and whether it holds the details alone, which a view that needs the width may then widen.
- */
-function placedAs(layout: ModalLayout | undefined) {
-	if (layout === undefined) return {};
+/** The sheet as its layout places it, once it has one, at the height it is now: its own box, and the size of what it holds. */
+function placedAs(layout: ModalLayout | undefined, height: number | undefined) {
+	if (layout === undefined || height === undefined) return {};
 	return {
-		sheet: boxStyle(layout.sheet),
-		inside: insideOf(layout),
-		alone: layout.pane === undefined ? "" : undefined,
+		sheet: boxStyle({ ...layout.sheet, height }),
+		inside: { width: `${String(layout.sheet.width - 2)}px`, height: `${String(height - 2)}px` },
 	};
 }
 
 /**
- * The dashboard's drill. The tile that was clicked lifts off the page and grows into a modal:
- * the tile at its left, drawn as it was, and what is behind the mark beside it. Closing sends
- * it back into its place. It is a native modal dialog, so it owns focus while it is open and
- * nothing behind it can be reached. A host placing `DrillPanel` itself owns its own surface.
+ * The dashboard's drill. The tile that was clicked grows into a modal of one column: a top row
+ * that names the tile, the tile's chart drawn short where it helps, then what is behind the
+ * mark. Closing sends it back into its tile. It is a native modal dialog, so it owns focus
+ * while it is open and nothing behind it can be reached. A host placing `DrillPanel` itself
+ * owns its own surface.
  */
 export function DrillModal(props: DrillModalProps) {
 	const refs = useRefs();
 	const pressedOutside = useRef(false);
-	const place = usePlace(refs, props.widgetId, {
-		tiled: props.origin !== undefined,
-		beside: props.origin?.beside !== false,
-	});
-	const leave = useMoves(refs, place, props);
+	const place = usePlace(refs, props.widgetId, props.origin !== undefined);
+	const { leave, opened } = useMoves(refs, place, props);
+	const size = useHeight(refs, place, opened);
 	useFocusReturn(refs.dialog, props.widgetId);
-	const placed = placedAs(place?.layout);
+	const placed = placedAs(place?.layout, size.height);
+	const top = chartOnTop(place, props.origin);
+	const marksAbove = place !== undefined && !place.phone;
+	const column = useMemo<InModal>(
+		() => ({
+			top,
+			marksAbove,
+			busy: size.tell,
+			toTop: () => {
+				refs.inside.current?.scrollTo({ top: 0 });
+			},
+		}),
+		[top, marksAbove, size.tell, refs],
+	);
 	return (
 		<dialog
 			className="dd-drill-modal"
 			ref={refs.dialog}
 			aria-label={props.title}
+			data-settled={size.settled ? "" : undefined}
 			onKeyDown={(event) => {
 				event.stopPropagation();
 			}}
@@ -380,18 +358,13 @@ export function DrillModal(props: DrillModalProps) {
 				if (pressedOutside.current && event.target === event.currentTarget) leave();
 			}}
 		>
-			<div
-				className="dd-drill-sheet"
-				data-alone={placed.alone}
-				ref={refs.sheet}
-				style={placed.sheet}
-			>
+			<div className="dd-drill-sheet" ref={refs.sheet} style={placed.sheet}>
 				<div className="dd-drill-from" ref={refs.from} aria-hidden="true" />
 				<i className="dd-drill-asked" ref={refs.asked} aria-hidden="true" />
 				<div className="dd-drill-inside" ref={refs.inside} style={placed.inside}>
-					<Sides refs={refs} place={place} origin={props.origin}>
-						{props.children(leave)}
-					</Sides>
+					<div className="dd-drill-detail" ref={refs.detail}>
+						<DrillColumn.Provider value={column}>{props.children(leave)}</DrillColumn.Provider>
+					</div>
 				</div>
 			</div>
 		</dialog>

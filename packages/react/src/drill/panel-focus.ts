@@ -1,12 +1,12 @@
 import { type RefObject, useContext, useEffect, useRef, useState } from "react";
 
-import { InDrillModal } from "./modal-context";
+import { DrillColumn } from "./modal-context";
 import { cellOf, dashboardOf } from "./modal-tile";
 import { onPhone } from "./phone";
 
 /** A standalone panel is a named landmark. An embedded panel belongs to the named dialog. */
 export function usePanelLandmark(title: string) {
-	return useContext(InDrillModal) ? { role: "presentation" } : { "aria-label": title };
+	return useContext(DrillColumn) === undefined ? { "aria-label": title } : { role: "presentation" };
 }
 
 /** A dashboard's tile by its widget, in the dashboard the panel is in: where focus goes when what opened the drill is gone. */

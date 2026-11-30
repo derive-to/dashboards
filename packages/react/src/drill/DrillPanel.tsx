@@ -5,11 +5,12 @@ import {
 	type ReactNode,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useRef,
 } from "react";
 import { useDashboards } from "../context";
 import { formatHeadline } from "../headline";
-import { stepOnArrow } from "./Beside";
+import { Beside, stepOnArrow } from "./Beside";
 import { Tabs } from "./DrillTabs";
 import {
 	crumbText,
@@ -22,9 +23,8 @@ import {
 	Value,
 } from "./Header";
 import type { ItemOptions } from "./Items";
-import { DrillLink, DrillNamed, DrillSiblings, TileBeside } from "./modal-context";
+import { DrillColumn, DrillLink, DrillNamed, DrillSiblings, type Siblings } from "./modal-context";
 import { valueColumn } from "./Notes";
-import { OverTime, usePictured } from "./OverTime";
 import { Main, SeeRows } from "./PanelBody";
 import { useFocusReturn, usePanelLandmark, usePeek } from "./panel-focus";
 import { type DrillChange, showsFields } from "./state";
@@ -55,9 +55,7 @@ export type DrillPanelProps = PanelOptions &
 function OwnController(
 	props: PanelOptions & { state: DrillState | undefined; onStateChange: DrillChange },
 ) {
-	// Where the dashboard's modal has a side for it, the step over time is read beside the view.
-	const trendGlance = usePictured();
-	const d = useDrill({ state: props.state, onStateChange: props.onStateChange, trendGlance });
+	const d = useDrill({ state: props.state, onStateChange: props.onStateChange });
 	return <Panel {...props} d={d} />;
 }
 
@@ -127,14 +125,7 @@ const isWaiting = (d: DrillController) => d.status === "loading" && d.path.lengt
  * What the drill is of. The steps before it, then its name and its value: while the answer is
  * on its way the name's place is held, so nothing under it jumps when it comes.
  */
-function Subject(props: {
-	d: DrillController;
-	title: string;
-	name: string;
-	over: ReactNode;
-	/** `false` where the picture beside the details says the step's dates. */
-	dated: boolean;
-}) {
+function Subject(props: { d: DrillController; title: string; name: string; over: ReactNode }) {
 	const { d, title } = props;
 	const format = useDashboards();
 	const countAt = useCountAt(d);
@@ -155,7 +146,6 @@ function Subject(props: {
 					summary={d.summary}
 					period={pathPeriod(d.path)}
 					parent={parentText(parent, title, (c) => crumbText(c, format, zone))}
-					dated={props.dated}
 					onRefresh={d.retry}
 				/>
 			)}
@@ -164,20 +154,17 @@ function Subject(props: {
 }
 
 /**
- * What the head's row says before its buttons: which tile the drill is of, where that needs
- * saying, and the way back. Where the tile is drawn beside the panel, title and all, the head
- * leaves the title to it; where the panel takes the modal's whole width, or no tile is beside it
- * (a phone, a tile on another tab, a panel a host placed), its head says which tile it is of.
+ * What the head's row says before its buttons: which tile the drill is of, and the way back.
  * The whole tile's own step is named by the tile's title, large, right under the head: said
- * there too it was read twice (a phone's sheet, a number tile's drill).
+ * there too it was read twice (a number tile's drill, a tile's Rows).
  */
-function useHeadWords(d: DrillController, title: string, wide: boolean) {
-	const beside = useContext(TileBeside) && !wide;
+function useHeadWords(d: DrillController, title: string) {
 	const comparison = isComparison(d);
 	const named = !comparison && ofWholeTile(d);
 	return {
 		comparison,
-		source: beside || named ? undefined : title,
+		named,
+		source: named ? undefined : title,
 		onRoot: comparison ? undefined : rootLink(d),
 		onBack: hasParent(d) ? d.back : undefined,
 	};
@@ -196,6 +183,17 @@ function useStep(d: DrillController, title: string) {
 	return { ...step, siblings };
 }
 
+/**
+ * The tile's chart, short, where the dashboard's modal draws it over the details: for a step of
+ * a mark, not the whole tile's own (its title is the name under it, and read backwards), and not
+ * for a view that takes the width. A hairline under it, the sheet's whole width.
+ */
+function Top({ named, wide }: { named: boolean; wide: boolean }) {
+	const top = useContext(DrillColumn)?.top;
+	if (top === undefined || top === null || named || wide) return null;
+	return <div className="dd-drill-ontop">{top}</div>;
+}
+
 function PanelHead({
 	d,
 	title,
@@ -208,15 +206,13 @@ function PanelHead({
 	wide: boolean;
 }) {
 	const share = useContext(DrillLink);
-	const head = useHeadWords(d, title, wide);
+	const head = useHeadWords(d, title);
 	const step = useStep(d, title);
-	// The picture's side says the step's dates, except while a wide view has taken its place.
-	const pictured = usePictured();
+	// In the dashboard's modal the arrows along the marks sit in the top row, where nothing
+	// moves them; elsewhere beside the field's label.
+	const above = useContext(DrillColumn)?.marksAbove === true;
 	if (head.comparison)
 		return <DrillHead title={head.source} onBack={head.onBack} share={share} onClose={close} />;
-	const over = <FieldLine field={step.field} siblings={step.siblings} />;
-	// The field's line begins the head's row where nothing else does, and so has no row of its own.
-	const leads = head.source === undefined && head.onBack === undefined;
 	return (
 		<>
 			<DrillHead
@@ -226,40 +222,48 @@ function PanelHead({
 				share={share}
 				onClose={close}
 			>
-				{leads ? over : null}
+				{above ? <Marks siblings={step.siblings} /> : null}
 			</DrillHead>
+			<Top named={head.named} wide={wide} />
 			<Subject
 				d={d}
 				title={title}
 				name={step.name}
-				over={leads ? null : over}
-				dated={!pictured || wide}
+				over={<FieldLine field={step.field} siblings={above ? undefined : step.siblings} />}
 			/>
-			<OverTime d={d} name={step.name} />
 		</>
 	);
 }
 
-/** The first of the step's other views, where it has one: its rows broken down, else the rows themselves. */
-function besidesOverTime(d: DrillController): "breakdown" | "items" | undefined {
-	const can = d.summary?.can;
-	if (can?.breakdown.ok === true) return "breakdown";
-	return can?.items.ok === true ? "items" : undefined;
+/** The arrows along the tile's marks, in the top row: at its end, before Share and Close. */
+function Marks({ siblings }: { siblings: Siblings | undefined }) {
+	return siblings === undefined ? null : <Beside siblings={siblings} />;
 }
 
+/** Tells the dashboard's modal whether an answer is on its way, so its height waits for it. */
+function useBusy(d: DrillController) {
+	const busy = useContext(DrillColumn)?.busy;
+	const now = d.status === "loading" || d.updating;
+	useHere(() => {
+		busy?.(now);
+	}, [busy, now]);
+}
+
+const useHere = typeof document === "undefined" ? useEffect : useLayoutEffect;
+
 /**
- * With the step over time drawn beside the details, a drill opened on Over time (a link made
- * on a phone, where it is a view) shows the step's first other view: the same columns twice
- * say nothing more.
+ * A new step (deeper, Back, the trail, the next mark, the whole tile) starts at the column's
+ * top, its name in view; a view of the same step keeps the column where it is.
  */
-function useOnePicture(d: DrillController) {
-	const twice = usePictured() && d.view?.by === "trend";
-	const other = besidesOverTime(d);
-	const latest = useRef(d.setView);
-	latest.current = d.setView;
-	useEffect(() => {
-		if (twice && other !== undefined) latest.current({ by: other });
-	}, [twice, other]);
+function useStepAtTop(d: DrillController) {
+	const toTop = useContext(DrillColumn)?.toTop;
+	const step = JSON.stringify([d.state?.path, d.state?.entry]);
+	const first = useRef(step);
+	useHere(() => {
+		if (step === first.current) return;
+		first.current = step;
+		toTop?.();
+	}, [toTop, step]);
 }
 
 const explicitRecords = (d: DrillController) => d.state?.view?.by === "items";
@@ -289,7 +293,8 @@ function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const [peek, expand] = usePeek(wide, explicitRecords(d));
 	const siblings = useContext(DrillSiblings);
 	useNamedStep(d);
-	useOnePicture(d);
+	useBusy(d);
+	useStepAtTop(d);
 	if (d.state === undefined) return null;
 	const close = props.onClose ?? d.close;
 	return (
