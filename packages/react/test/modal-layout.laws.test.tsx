@@ -176,12 +176,14 @@ describe("a column width a host asks for", () => {
 const FULLS = [0, 200, 399, 400, 401, 602, 668, 780];
 const CONTENTS = [0, 1, 120, 397.5, 398, 504, 700, 776, 777.2, 778, 779, 3000];
 const WAS = [0, 400, 506, 780];
+const RESTED = [0, 506, 780];
+const STATES = [true, false].flatMap((settled) =>
+	[true, false].flatMap((busy) => RESTED.map((rested) => ({ settled, busy, rested }))),
+);
 const SIZINGS: Sizing[] = FULLS.flatMap((full) =>
 	CONTENTS.flatMap((content) =>
 		WAS.flatMap((was) =>
-			[true, false].flatMap((settled) =>
-				[true, false].map((busy) => ({ full, content, was: Math.min(was, full), settled, busy })),
-			),
+			STATES.map((state) => ({ ...state, full, content, was: Math.min(was, full) })),
 		),
 	),
 );
@@ -205,6 +207,26 @@ const stillPastFull = (s: Sizing) =>
 	restingHeight(s.content, s.full) === restingHeight(s.content + 500, s.full);
 const grows = (s: Sizing) =>
 	restingHeight(s.content, s.full) <= restingHeight(s.content + 1, s.full);
+const atRest = (s: Sizing) => s.settled && !s.busy;
+const fitsAtFirstRest = (s: Sizing) =>
+	!atRest(s) || s.rested > 0 || sheetHeight(s) === restingHeight(s.content, s.full);
+const neverShorterThanRested = (s: Sizing) =>
+	!atRest(s) || sheetHeight(s) >= Math.min(s.rested, s.full);
+/** The heights a sheet rests at as one answer after another lands, each resting on the last. */
+function restsOver(full: number, contents: readonly number[]): number[] {
+	const heights: number[] = [];
+	for (const content of contents) {
+		const rested = heights.at(-1) ?? 0;
+		heights.push(sheetHeight({ full, content, was: rested, rested, settled: true, busy: false }));
+	}
+	return heights;
+}
+/** Every run of three answers a full height can see, with a height in it shorter than the one before. */
+const shrunkRuns = FULLS.flatMap((full) =>
+	CONTENTS.flatMap((a) => CONTENTS.flatMap((b) => CONTENTS.map((c) => [a, b, c])))
+		.filter((run) => restsOver(full, run).some((height, i, all) => height < (all[i - 1] ?? 0)))
+		.map((run) => JSON.stringify({ full, run })),
+);
 
 describe("how tall the sheet is", () => {
 	it("is never taller than full height", () => {
@@ -233,5 +255,17 @@ describe("how tall the sheet is", () => {
 
 	it("grows with what it holds, never the other way", () => {
 		expect(brokenSizing(grows)).toEqual([]);
+	});
+
+	it("is as tall as what it holds the first time it rests", () => {
+		expect(brokenSizing(fitsAtFirstRest)).toEqual([]);
+	});
+
+	it("is never shorter than it has rested, where the window still has that room", () => {
+		expect(brokenSizing(neverShorterThanRested)).toEqual([]);
+	});
+
+	it("never gets shorter from one answer to the next: stepping along a chart's marks does not bounce it", () => {
+		expect(shrunkRuns).toEqual([]);
 	});
 });

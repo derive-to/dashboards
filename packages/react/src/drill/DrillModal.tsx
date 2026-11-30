@@ -229,9 +229,10 @@ function useMoves(
 
 /**
  * How tall the sheet is (`sheetHeight`): full until the move in has ended and the first answer
- * has landed, then as tall as what the column holds, kept while an answer is on its way. The
- * panel says when one is (`busy`); what the column holds is watched for every other change of
- * its height (a chart drawn, rows shown). Its top edge never moves.
+ * has landed, then as tall as what the column holds, kept while an answer is on its way, and
+ * from there never shorter than it last rested. The panel says when an answer is on its way
+ * (`busy`); what the column holds is watched for every other change of its height (a chart
+ * drawn, rows shown). Its top edge never moves.
  */
 function useHeight(refs: Refs, place: Place | undefined, opened: boolean) {
 	const [busy, setBusy] = useState(true);
@@ -241,12 +242,15 @@ function useHeight(refs: Refs, place: Place | undefined, opened: boolean) {
 	const full = place?.layout.sheet.height;
 	const latest = useRef({ settled, busy, full, height });
 	latest.current = { settled, busy, full, height };
+	const rested = useRef(0);
 	const fit = useCallback(() => {
 		const now = latest.current;
 		const content = refs.detail.current?.offsetHeight;
 		if (now.full === undefined || content === undefined) return;
 		const was = now.height ?? now.full;
-		setHeight(sheetHeight({ ...now, full: now.full, was, content }));
+		const next = sheetHeight({ ...now, full: now.full, was, content, rested: rested.current });
+		if (now.settled && !now.busy) rested.current = next;
+		setHeight(next);
 	}, [refs]);
 	useLayout(fit, [fit, settled, busy, full]);
 	useEffect(() => {

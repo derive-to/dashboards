@@ -5,7 +5,7 @@ export type Box = { left: number; top: number; width: number; height: number };
 export type ModalLayout = {
 	/**
 	 * The sheet at full height. Its top edge is where the sheet's always is; the sheet itself is
-	 * as tall as what it holds, up to this (`restingHeight`).
+	 * as tall as what it holds, up to this, and never shorter than it has rested (`sheetHeight`).
 	 */
 	sheet: Box;
 	/** How wide the column is, inside the sheet's frame. */
@@ -89,17 +89,21 @@ export type Sizing = {
 	settled: boolean;
 	/** An answer is on its way: a step, a view, a page. */
 	busy: boolean;
+	/** The height it last rested at since it opened; none before its first answer has landed. */
+	rested: number;
 };
 
 /**
- * The sheet's height: full until it has settled, then as tall as what it holds; while an
+ * The sheet's height: full until it has settled, then as tall as what it holds. While an
  * answer is on its way it keeps the height it had, so it moves once, when the answer lands,
- * and never for a loading state.
+ * and never for a loading state. Once it has rested it only grows: a shorter answer leaves it
+ * as tall as it was, so stepping along a chart's marks, each with its own count of rows, moves
+ * its bottom edge down at most and never up and down. Only a window made shorter takes it down.
  */
 export function sheetHeight(at: Sizing): number {
 	if (!at.settled) return at.full;
 	if (at.busy) return Math.min(at.was, at.full);
-	return restingHeight(at.content, at.full);
+	return Math.max(restingHeight(at.content, at.full), Math.min(at.rested, at.full));
 }
 
 /**
