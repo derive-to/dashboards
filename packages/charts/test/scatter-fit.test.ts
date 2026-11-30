@@ -325,12 +325,18 @@ describe("a scatter's link sentence", () => {
 		);
 	});
 
-	it("checks a group with a missing name before describing the pooled trend", () => {
+	it.each([
+		[7, "tends to rise"],
+		[8, "differs by group"],
+	] as const)("checks the opposite trend among %i unnamed points", (count, caption) => {
 		const points = [
-			...against.slice(0, 10),
-			...against.slice(10).map(({ group: _group, ...p }) => p),
+			...onLine(count, { slope: -1 }),
+			...onLine(10, { slope: 2, from: 30, group: "North", name: "N" }).map((p) => ({
+				...p,
+				y: Number(p.y) + 100,
+			})),
 		];
-		expect(scatterChart(points, plain, env).summary).toContain("differs by group");
+		expect(scatterChart(points, plain, env).summary).toContain(caption);
 	});
 
 	it("says the same of groups drawn in panels", () => {

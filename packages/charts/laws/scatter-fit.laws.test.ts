@@ -22,7 +22,8 @@ import { type Drawn, sceneLaws } from "./scene-laws";
  * least count of points (ten for a line, fifty for a smooth fit); a fit wears its points'
  * colour, or ink through every point; and the sentence that says the two measures move
  * together is written only when that many points carry a link that strong, and says the link
- * differs by group exactly where a named group's own points carry one the other way.
+ * differs by group exactly where a group's own points carry one the other way, including
+ * the points that have no group name.
  */
 
 /** The fewest points each kind of fit is drawn through: the laws' own. */
@@ -171,10 +172,10 @@ function wrongR(more: More): string[] {
 /** How far from none a link stands for so many points, by Fisher's z; none under eight points. */
 const zFor = (r: number | undefined, n: number) => (r === undefined || n < 8 ? 0 : zOf(r, n));
 
-/** Each named group's own points, where the points are in two named groups or more; else none. */
+/** Each group's points, including the unnamed group, when there are at least two groups. */
 function groupsOf(plain: readonly Plain[]): Plain[][] {
-	const names = [...new Set(plain.flatMap((p) => (p.group === undefined ? [] : [p.group])))];
-	return names.length < 2 ? [] : names.map((name) => plain.filter((p) => p.group === name));
+	const groups = Map.groupBy(plain, (p) => p.group);
+	return groups.size < 2 ? [] : [...groups.values()];
 }
 
 /**
