@@ -138,16 +138,16 @@ describe("the numbers in a grid's cells", () => {
 		expect(new Set(close(sized(130, 300)))).toEqual(new Set([usd.tick(1_000_001)]));
 	});
 
-	it("are set at a name's weight: the shade is what the grid is read by", () => {
+	it("are set at a tick's size and a value's weight: small enough to sit in air of their own, heavy enough to hold on any shade", () => {
 		const scene = gridChart(
 			{ rows: labelled(["a"]), columns: labelled(["x", "y"]), values: [[1, 2]] },
 			{ measure: usd },
 			sized(900, 300),
 		);
-		expect(of(scene, "value", "text").map((node) => node.weight)).toEqual([
-			TEXT.name.weight,
-			TEXT.name.weight,
-		]);
+		const set = { size: TEXT.tick.size, weight: TEXT.value.weight };
+		expect(
+			of(scene, "value", "text").map((node) => ({ size: node.size, weight: node.weight })),
+		).toEqual([set, set]);
 	});
 });
 
