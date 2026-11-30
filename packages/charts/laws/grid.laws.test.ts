@@ -72,15 +72,18 @@ function full(rows: number, columns: number, size: { width: number; height: numb
 }
 
 /**
- * How a full grid's cells are parted: the room between its first two, and whether both sides of
- * a cell are a tile's (36 pixels, less the room between two tiles).
+ * How a full grid's cells are parted: the room between its first two, and the smaller of the
+ * room a cell and its parting take across and down.
  */
-function partingIn(scene: Scene): { gap: number; tiles: boolean } {
+function partingIn(scene: Scene): { gap: number; side: number } {
 	const [first, beside] = of(scene, "cell", "rect");
-	if (first === undefined || beside === undefined) return { gap: 0, tiles: false };
-	const gap = beside.x - first.x - first.width;
-	return { gap: Math.round(gap * 1e6) / 1e6, tiles: Math.min(first.width, first.height) >= 33 };
+	if (first === undefined || beside === undefined) return { gap: 0, side: 0 };
+	const gap = Math.round((beside.x - first.x - first.width) * 1e6) / 1e6;
+	return { gap, side: Math.min(beside.x - first.x, first.height + gap) };
 }
+
+/** The room that parts cells of a side: a tile's, a parting, or a hair. */
+const partingFor = (side: number) => (side >= 36 ? 3 : side >= 12 ? 2 : 1);
 
 describe("a grid chart", () => {
 	sceneLaws(
@@ -195,7 +198,7 @@ describe("a grid chart", () => {
 		);
 	});
 
-	it("parts cells as large as tiles by more than a hair, and any smaller by a hair", () => {
+	it("parts cells as large as tiles by more than a parting, smaller ones by a parting, and any too small for one by a hair", () => {
 		// Every width with every count of rows and of columns, each cell with a value, at the height asked for.
 		const world = [160, 320, 480, 900].flatMap((width) =>
 			[2, 4, 7, 12].flatMap((rows) => [3, 5, 14].map((columns) => ({ width, rows, columns }))),
@@ -203,14 +206,14 @@ describe("a grid chart", () => {
 		const gaps = world.map(({ width, rows, columns }) =>
 			partingIn(full(rows, columns, { width, height: 400 })),
 		);
-		expect(gaps).toEqual(gaps.map(({ tiles }) => ({ gap: tiles ? 3 : 1, tiles })));
-		expect(new Set(gaps.map(({ tiles }) => tiles)).size).toBe(2);
+		expect(gaps).toEqual(gaps.map(({ side }) => ({ gap: partingFor(side), side })));
+		expect(new Set(gaps.map(({ gap }) => gap))).toEqual(new Set([1, 2, 3]));
 	});
 
 	it.each([
 		[4, 49],
 		[5, 38.6],
-		[8, 29],
+		[8, 28],
 	])(
 		"drawn at the height it asks for, a grid of %i rows draws cells %i tall: few rows are tiles, many are close",
 		(rows, tall) => {

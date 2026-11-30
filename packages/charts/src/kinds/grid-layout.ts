@@ -28,19 +28,24 @@ const tallestFor = (rows: number) =>
 	Math.min(TALLEST.few, Math.max(TALLEST.many, TALLEST.shared / Math.max(1, rows)));
 
 /**
- * A cell as large as a tile is set apart from its neighbours by more than a hair: both sides of
- * it are at least `least`.
+ * A cell as large as a tile is set apart from its neighbours by more than a parting: both sides
+ * of it are at least `least`. One too small to give up a parting's room (`parts`) is set apart
+ * by a hair.
  */
-const TILE = { least: 36, gap: 3 };
+const TILE = { least: 36, gap: 3, parts: 12 };
 
 /**
- * How cells are parted and rounded: apart as tiles where both their sides have the room, else by
- * a hair, and at any size with the corner every mark has.
+ * How cells are parted and rounded: apart as tiles where both their sides have the room; else by
+ * the parting a treemap's cells and a calendar's days have, which sets each cell apart as a
+ * shape of its own (a hair let a grid's cells run together into one coloured table, and its
+ * corners cut notches where four cells met); a hair where a side is too small to give that up;
+ * and at any size with the corner every mark has.
  */
-const partingOf = (rowHeight: number, step: number) => ({
-	gap: Math.min(rowHeight, step) >= TILE.least ? TILE.gap : MARK.hair,
-	radius: MARK.round,
-});
+const partingOf = (rowHeight: number, step: number) => {
+	const side = Math.min(rowHeight, step);
+	const gap = side >= TILE.least ? TILE.gap : side >= TILE.parts ? MARK.parting : MARK.hair;
+	return { gap, radius: MARK.round };
+};
 
 /** The outlined square that keys the best cell in the legend, and the room before it. */
 export const BEST_KEY = { size: 9, lead: 14 };
@@ -101,8 +106,11 @@ export type GridLayout = {
  */
 export const CELL_TEXT = { ...TEXT.value, size: TEXT.tick.size };
 
-/** The room a cell keeps around its number, across and down. */
-const INSET = { across: 6, down: 4 };
+/**
+ * The room a cell keeps around its number, across and down. Down is measured from the number's
+ * size, whose digits stand well inside it: an 11px figure is some 8px tall.
+ */
+const INSET = { across: 6, down: 3 };
 
 /** Whether a cell's number, so written, fits inside it. */
 const fits = (text: string, cell: Cell, env: Env) =>
