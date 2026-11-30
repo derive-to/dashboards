@@ -55,10 +55,14 @@ Use the strongest tool that fits. Reach for an example test last.
      the spec, at the bounds in its `.cfg`, keeps every invariant. `Publish` covers retries,
      lost replies, edits from another tab and two authors at once; `Drafts` covers one
      author's draft under stale tabs, retried batches, undo, discard and reopening.
-   - **Conformance** (`packages/derive-dashboards/test/drafts-conform.test.ts`): the real draft
-     endpoints, driven in random orders on PGlite, recorded step by step and checked with
-     `everystate conform` against `Drafts.tla` (`DraftsConform.cfg`, without the bounds). A
-     step the store takes that the spec forbids fails the test with the step named.
+   - **Conformance** (`packages/derive-dashboards/test/*-conform.test.ts`): the real endpoints,
+     driven in random orders on PGlite, recorded step by step and checked with
+     `everystate conform` against the spec (`DraftsConform.cfg`, `PublishConform.cfg`, without
+     the bounds). `drafts-conform` drives one author's draft; `publish-conform` drives two
+     authors editing and publishing the built-in, with stale heads and lost replies (a publish
+     is one request, so the spec's Send and Read are unlogged steps). A step the store takes
+     that the spec forbids fails the test with the step named. The runs are sequential:
+     concurrent commits are the model check's job.
    Light bounds run in `pnpm test` (about a second); `test:specs:heavy` in `packages/core`
    runs larger ones (about 15 s, 3 GB), in a CI job that reports without blocking.
    Each state machine has mutants in `proofs/models.proof.ts`: a guard the code relies on,
