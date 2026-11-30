@@ -190,6 +190,15 @@ export const of = <K extends SceneNode["kind"]>(scene: Scene, part: Part, kind: 
 		(n): n is Extract<SceneNode, { kind: K }> => n.part === part && n.kind === kind,
 	);
 
+/**
+ * How strong a mark's colour is laid: its tint's strength for a mark shaded by its value
+ * (`TintFill`), else its opacity, full where none is set.
+ */
+export const strengthIn = (node: { fill?: unknown; opacity?: number }) =>
+	typeof node.fill === "object" && node.fill !== null && "strength" in node.fill
+		? Number(node.fill.strength)
+		: (node.opacity ?? 1);
+
 /** The words of every text of a part, in drawing order. */
 export const texts = (scene: Scene, part: Part) => of(scene, part, "text").map((n) => n.text);
 

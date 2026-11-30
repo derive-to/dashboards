@@ -3,7 +3,7 @@ import type { Env, Series, Value } from "../data/types";
 import { type Stack, stackedAt } from "../layout/stack";
 import { zeroIn } from "../marks/axes";
 import { shadeKey, strengthBetween } from "../marks/shade";
-import type { Box, Paint, SceneNode } from "../scene/types";
+import type { Box, Paint, SceneNode, TintFill } from "../scene/types";
 import { LINE, MARK, paintAt, repeatsOf, roundedEnd, SURFACE } from "../theme";
 import { FILL, type Merge, type Shade } from "./columns-data";
 import { KEY_ROOM } from "./columns-layout";
@@ -48,20 +48,25 @@ const LIT = 10;
  * The strengths a column shaded by its value runs between. The least is three tenths, well over
  * a heat grid's palest: a cell is as large at its palest as at its deepest, but a column near
  * zero is short as well as pale, and at a cell's eight hundredths it would not be seen at all.
- * The deepest is a heat grid's for a cell with no number on it, since a column carries none.
+ * The deepest is the colour itself, as a heat grid's is.
  */
-const SHADED = { least: 0.3, deepest: MARK.deepestBare };
+const SHADED = { least: 0.3 };
 
-/** How strong the hue is on a shaded column whose value is some way along from zero to the furthest. */
-const strengthAt = (along: number) => strengthBetween(along, SHADED);
+/** A shaded column's tint, for a value some way along from zero to the furthest. */
+const tintAt = (paint: Paint, along: number): TintFill => ({
+	tint: paint,
+	strength: strengthBetween(along, SHADED),
+});
 
 /**
- * A column's strength by its value, where the columns are shaded; nothing where they are not.
- * It is set before a column is drawn faint, so a period that is not whole keeps the look it has
- * unshaded: it is not judged by a value still running.
+ * A column's tint by its value, where the columns are shaded; nothing where they are not, or
+ * where its period is not whole: such a column keeps the look it has unshaded, faint, and is
+ * not judged by a value still running.
  */
-const shadedBy = (at: Pick<ColumnAt, "shade">, value: Value) =>
-	at.shade === undefined || value === null ? {} : { opacity: strengthAt(at.shade.along(value)) };
+const shadedBy = (at: Pick<ColumnAt, "shade">, value: Value, stand: Stand, paint: Paint) =>
+	at.shade === undefined || value === null || stand.faint
+		? undefined
+		: tintAt(paint, at.shade.along(value));
 
 /**
  * What the columns of a frame are drawn with. A bucket's own column is all one width, the
@@ -101,7 +106,7 @@ export function keyNodes(
 	if (at.shade === undefined) return [];
 	const fill = paintAt(at.paints, 0);
 	return shadeKey(
-		{ words, fill: (along) => ({ fill, opacity: strengthAt(along) }) },
+		{ words, fill: (along) => ({ fill: tintAt(fill, along) }) },
 		{ x: 0, middle: at.frame.plot.y - KEY_ROOM + LINE.tick / 2, measure: env.measure },
 	);
 }
@@ -141,8 +146,8 @@ function segment(
 		stand: Stand;
 		outer: boolean;
 		repeats: boolean;
-		/** How strong its hue is, where the columns are shaded by their value. */
-		opacity?: number;
+		/** Its tint, where the columns are shaded by their value. */
+		tint?: TintFill | undefined;
 	},
 ): SceneNode {
 	const { frame, stand } = at;
@@ -161,9 +166,8 @@ function segment(
 		y,
 		width: stand.width,
 		height,
-		fill: at.fill,
+		fill: at.tint ?? at.fill,
 		...(at.outer ? { radius: roundedEnd(up ? "up" : "down") } : {}),
-		...(at.opacity === undefined ? {} : { opacity: at.opacity }),
 		...faint(stand, at.fill),
 		...cued(at.repeats, at.fill),
 	};
@@ -208,8 +212,8 @@ export function stackedBars(
 			const end = outer(s, i, span.to > span.from);
 			const fill = paintAt(at.paints, s);
 			const look = { fill, series: one, stand, outer: end, repeats: repeats[s] === true };
-			const shaded = shadedBy(at, one.values[i] ?? null);
-			return [segment(span, { frame: at.frame, ...look, ...shaded })];
+			const tint = shadedBy(at, one.values[i] ?? null, stand, fill);
+			return [segment(span, { frame: at.frame, ...look, tint })];
 		}),
 	);
 	const middle = (s: number, i: number) => {
@@ -274,9 +278,8 @@ export function groupedBars(series: readonly Series[], at: ColumnAt): Painted {
 					// From zero up for a value above it, down for one below: never across it.
 					y: value >= 0 ? zero - height : zero,
 					height,
-					fill: paintAt(at.paints, n),
+					fill: shadedBy(at, value, stand, paintAt(at.paints, n)) ?? paintAt(at.paints, n),
 					radius: roundedEnd(value >= 0 ? "up" : "down"),
-					...shadedBy(at, value),
 					...faint(stand, paintAt(at.paints, n)),
 					...cued(repeats[n] === true, paintAt(at.paints, n)),
 				},

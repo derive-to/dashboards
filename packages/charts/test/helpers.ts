@@ -7,7 +7,15 @@ import { measure, type Part, type Scene, type TimeTable } from "../src/index";
 // of one part are picked the way the laws pick them, so each is written once.
 
 export { env, sized } from "../laws/every-kind-cases";
-export { apart, inSortOrder, of, overlappingTexts, stopsOf, texts } from "../laws/scene";
+export {
+	apart,
+	inSortOrder,
+	of,
+	overlappingTexts,
+	stopsOf,
+	strengthIn,
+	texts,
+} from "../laws/scene";
 
 export const usd = revenue;
 const rate = measure("Churn", { percent: true, better: "down" });

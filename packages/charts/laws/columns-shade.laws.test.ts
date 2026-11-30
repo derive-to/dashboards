@@ -4,6 +4,7 @@ import {
 	ChartInputError,
 	columnChart,
 	type Env,
+	fillPaint,
 	type Measure,
 	pairKey,
 	type Scene,
@@ -14,7 +15,7 @@ import { ROOMY, settled, settledTable } from "./arbitraries";
 import { readsOf } from "./drawn";
 import { columnsOffData } from "./drawn-columns";
 import { columnsOwed } from "./merged";
-import { of, pastWords, stopsOf, texts } from "./scene";
+import { of, pastWords, stopsOf, strengthIn, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { anyValue, charts, columnLook } from "./time";
 import { adding, asShares } from "./time-shares";
@@ -30,8 +31,7 @@ import { adding, asShares } from "./time-shares";
 
 /** The house's numbers a shaded column and its key are judged by, stated here apart from `src`. */
 const LEAST_STRENGTH = 0.3;
-const DEEPEST = 0.9;
-const EASE = 0.6;
+const DEEPEST = 1;
 const PARTIAL = 0.55;
 /**
  * The key's ramp is the heatmap's: read off the heatmap's own, so a change to one that the other
@@ -45,8 +45,8 @@ const BESIDE = 7;
 /** How far two strengths may differ and be one: far under anything a picture shows. */
 const SAME = 1e-9;
 
-/** The strength the rule owes a column `along` the way from zero to the value furthest from it. */
-const strengthAt = (along: number) => LEAST_STRENGTH + (DEEPEST - LEAST_STRENGTH) * along ** EASE;
+/** The strength the rule owes a column `along` the way from zero to the value furthest from it: evenly. */
+const strengthAt = (along: number) => LEAST_STRENGTH + (DEEPEST - LEAST_STRENGTH) * along;
 
 /** The table with its first series alone: what a shaded chart draws. */
 const alone = (table: TimeTable): TimeTable => ({ ...table, series: table.series.slice(0, 1) });
@@ -120,8 +120,8 @@ function barsOf(scene: Scene, columns: readonly Column[]) {
 	const byKey = new Map(columns.map((column) => [column.key, column]));
 	return of(scene, "bar", "rect").map((bar) => ({
 		key: String(bar.key),
-		strength: bar.opacity ?? 1,
-		fill: bar.fill,
+		strength: strengthIn(bar),
+		fill: fillPaint(bar.fill),
 		column: byKey.get(bar.key ?? ""),
 	}));
 }
@@ -283,8 +283,8 @@ describe("the key of shaded columns", () => {
 				const steps = stepsOf(scene);
 				const hues = [...new Set(barsOf(scene, columns).map((bar) => bar.fill))];
 				expect([0, RAMP.steps]).toContain(steps.length);
-				expect(steps.map((step) => [step.fill])).toEqual(steps.map(() => hues));
-				expect(steps.map((step) => step.opacity ?? 1)).toEqual(
+				expect(steps.map((step) => [fillPaint(step.fill)])).toEqual(steps.map(() => hues));
+				expect(steps.map((step) => strengthIn(step))).toEqual(
 					steps.map((_step, i): unknown => expect.closeTo(strengthAt(i / (RAMP.steps - 1)), 9)),
 				);
 				expect(steps.map((step) => step.width)).toEqual(

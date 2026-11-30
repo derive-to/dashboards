@@ -16,7 +16,7 @@ import { numbers, roomyEnvs, settled, unfinite } from "./arbitraries";
 import { cellsOffData, outlinesOff } from "./drawn-rows";
 import { bestIn, grids } from "./grid-cases";
 import { asRows, countsTheRest } from "./row-bars";
-import { noValueSaid, of, pathBounds, stopsOf } from "./scene";
+import { noValueSaid, of, pathBounds, stopsOf, strengthIn } from "./scene";
 import { type Drawn, sceneLaws, wordless } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 
@@ -294,8 +294,8 @@ describe("a grid chart", () => {
 				(given, env, value) => {
 					const { range: _range, ...options } = given.options;
 					const drawn = (values: number[][]) =>
-						of(gridChart({ ...TWO_BY_ONE, values }, options, env), "cell", "rect").map(
-							(cell) => cell.opacity,
+						of(gridChart({ ...TWO_BY_ONE, values }, options, env), "cell", "rect").map((cell) =>
+							strengthIn(cell),
 						);
 					const [, deepest] = drawn([[0], [value]]);
 					expect(drawn([[value], [value]])).toEqual([deepest, deepest]);
@@ -319,7 +319,7 @@ describe("a grid chart", () => {
 					);
 					const tree = treemapChart([{ label: "A", value }], { measure: visits, slot }, env);
 					const deepest = (scene: Scene) =>
-						Math.max(...of(scene, "cell", "rect").map((cell) => cell.opacity ?? 1));
+						Math.max(...of(scene, "cell", "rect").map((cell) => strengthIn(cell)));
 					expect(deepest(grid)).toBe(deepest(tree));
 				},
 			),

@@ -5,24 +5,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { strengthOf } from "../src/marks/shade";
+import { TINT_WORDS_RULE, tintPaint, WORDS_TURN, wordsOn } from "../src/scene/tint";
 import { MARK, THEMES } from "../src/theme";
 import { WORD_PAINTS } from "./flow-ground";
 
 const root = new URL("../../../", import.meta.url);
 const audit = fileURLToPath(new URL(".agents/skills/ux-audit/references/contrast.py", root));
 const css = readFileSync(new URL("packages/react/theme.css", root), "utf8");
-
-/** A colour at some strength over a surface, in displayed sRGB. */
-function composite(color: string, surface: string, alpha: number) {
-	const channels = [1, 3, 5].map((at) => {
-		const ink = Number.parseInt(color.slice(at, at + 2), 16);
-		const bg = Number.parseInt(surface.slice(at, at + 2), 16);
-		return Math.round(ink * alpha + bg * (1 - alpha))
-			.toString(16)
-			.padStart(2, "0");
-	});
-	return "#" + channels.join("");
-}
+const chartCss = readFileSync(new URL("packages/charts-react/chart.css", root), "utf8");
 
 const SERIES = Object.keys(THEMES.light).filter((key) => key.startsWith("--dd-series-"));
 
@@ -45,28 +35,69 @@ function drawn(theme: Readonly<Record<string, string>>) {
 	};
 }
 
+/** A token's colour laid on a theme's surface at a strength, as a page mixes it (`tintCss`). */
+const tinted = (theme: Readonly<Record<string, string>>, paint: string, strength: number) =>
+	tintPaint({ tint: paint, strength }, (token) => token, theme).fill;
+
+/** A displayed sRGB colour's three channels, from 0 to 1. */
+const channels = (hex: string) =>
+	[1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255);
+
 /**
- * Heat cells at their deepest with a number on them, as the audit reads them: a series over
- * the surface at the strength a grid stops at, and the ink read on it. A grid's own colour and
- * its negative are the palette's first two unless it is told a slot, and go deeper than the
- * strength every colour of the six is held to.
+ * How well a text colour reads on a background, by APCA (0.0.98G): its lightness contrast, from
+ * 0 to about 106, the same whichever of the two is lighter. WCAG 2's ratio overrates a dark word
+ * on a mid-tone colour, and underrates a white one: APCA is what the words' rule is set by.
  */
-function deepestCells(name: string, theme: Readonly<Record<string, string>>) {
-	const cell = (series: string, strength: number) => ({
-		surface: composite(String(theme[series]), String(theme["--dd-surface"]), strength),
-		text: { "--dd-ink": String(theme["--dd-ink"]) },
-	});
-	return Object.fromEntries<ReturnType<typeof cell>>([
-		...SERIES.slice(0, 2).map(
-			(series) => [`${name} ${series} own`, cell(series, MARK.deepest)] as const,
-		),
-		...SERIES.map((series) => [`${name} ${series} any`, cell(series, MARK.deepestAny)] as const),
-		...SERIES.map(
-			(series, at) =>
-				[`${name} ${series} own place`, cell(series, Number(MARK.deepestBy[at]))] as const,
-		),
-	]);
+function apca(text: string, background: string): number {
+	const y = (hex: string) => {
+		const [r = 0, g = 0, b = 0] = channels(hex).map((c) => c ** 2.4);
+		const v = 0.212_672_9 * r + 0.715_152_2 * g + 0.072_175 * b;
+		// APCA's soft clamp near black: its exponent is 1.414 by the spec, not the square root of two.
+		return v < 0.022 ? v + (0.022 - v) ** (1414 / 1000) : v;
+	};
+	const [t, b] = [y(text), y(background)];
+	const contrast = b > t ? (b ** 0.56 - t ** 0.57) * 1.14 : (t ** 0.62 - b ** 0.65) * 1.14;
+	return contrast < 0.1 ? 0 : (contrast - 0.027) * 100;
 }
+
+/** The two colours a word on a tint may be written in. */
+const WORDS = ["#ffffff", "#161616"] as const;
+
+/** The least a word on a tint reads at, by APCA: over the line for a number read up close. */
+const LEAST_WORDS = 50;
+/**
+ * How far the colour not chosen may read better than the one chosen: near the turn, where the
+ * two read alike. Where white's contrast and dark's meet moves a few hundredths of lightness
+ * about the turn from one hue to another.
+ */
+const TURN_SLACK = 7;
+
+/**
+ * Words on a tint that do not read: in each theme, on every colour of the palette and Other,
+ * at every strength from the palest to the colour itself, each word is white or dark as the
+ * rule picks (`wordsOn`), and is below the least, or reads worse than the other colour by more
+ * than the turn's slack.
+ */
+function wordsOff(themes: Readonly<Record<string, Readonly<Record<string, string>>>>) {
+	return Object.entries(themes).flatMap(([name, theme]) =>
+		[...SERIES, "--dd-other"].flatMap((paint) =>
+			Array.from({ length: 47 }, (_v, i) => strengthOf(i / 46)).flatMap((strength) => {
+				const background = tinted(theme, paint, strength);
+				const chosen = wordsOn({ tint: paint, strength }, theme) ?? "";
+				const other = WORDS.find((word) => word !== chosen) ?? "";
+				const [reads, against] = [apca(chosen, background), apca(other, background)];
+				return reads >= LEAST_WORDS && against - reads <= TURN_SLACK
+					? []
+					: [
+							`${name} ${paint} at ${strength.toFixed(2)}: ${chosen} reads ${reads.toFixed(1)}, ${other} ${against.toFixed(1)}`,
+						];
+			}),
+		),
+	);
+}
+
+/** A rule's text with its spaces made one, so the stylesheet's layout of it does not count. */
+const squeezed = (rule: string) => rule.replaceAll(/\s+/gu, " ").trim();
 
 /** What the colour audit says of these themes. */
 function audited(themes: Readonly<Record<string, unknown>>) {
@@ -85,12 +116,30 @@ it("holds the six series and Other at 3:1 and keeps every pair apart in every co
 	expect(result).toMatch(/\n0 failure\(s\)/u);
 });
 
-it("keeps a heat cell's number readable on its deepest shade, in every colour a grid may wear", () => {
-	const result = audited({
-		...deepestCells("light", THEMES.light),
-		...deepestCells("dark", THEMES.dark),
-	});
-	expect(result).toMatch(/\n0 failure\(s\)/u);
+it("writes each word on a shaded mark white or dark, whichever reads better, and never below Lc 50, on every colour at every shade in both themes", () => {
+	expect(wordsOff(THEMES)).toEqual([]);
+});
+
+it("turns words white where white reads better, at one lightness for every colour", () => {
+	// The turn sits where white's contrast and a near-black's meet on a neutral grey.
+	// White mixed evenly into black is a grey of that lightness.
+	const grey = (l: number) => tinted({ "--dd-surface": "#000000", g: "#ffffff" }, "g", l);
+	const meet = Array.from({ length: 101 }, (_v, i) => i / 100).find(
+		(l) => apca(WORDS[1], grey(l)) >= apca(WORDS[0], grey(l)),
+	);
+	expect(Math.abs((meet ?? 0) - WORDS_TURN)).toBeLessThanOrEqual(0.03);
+});
+
+it("carries the words' rule in the charts' stylesheet, and the same turn in a table's heat cells", () => {
+	expect(squeezed(chartCss)).toContain(squeezed(TINT_WORDS_RULE));
+	// Where a security policy drops the inline style that names the tint, the words are read
+	// against the surface, as the ink is, and never fall to black.
+	expect(TINT_WORDS_RULE).toContain("var(--dd-on, var(--dd-surface))");
+	const turns = [...css.matchAll(/clamp\(0\.2, \(([\d.]+) - l\) \* 1000000, 1\)/gu)].map((m) =>
+		Number(m[1]),
+	);
+	expect(turns.length).toBeGreaterThanOrEqual(2);
+	expect(new Set(turns)).toEqual(new Set([WORDS_TURN]));
 });
 
 it("writes a flow's words, on their ring of the surface, at 4.5:1 in both themes", () => {
@@ -119,12 +168,22 @@ it("writes every colour of the exported themes in the stylesheet, each in its ow
 	}
 });
 
-it("shades a table's heat cells no deeper than a grid's, resting or under the pointer", () => {
-	const deepest = [...css.matchAll(/calc\((\d+)% \+ var\(--dd-heat\) \* (\d+)%\)/gu)].map(
-		(shade) => (Number(shade[1]) + Number(shade[2])) / 100,
+it("shades a table's heat cells as a grid shades its cells: from the palest to the colour itself, mixed evenly into the surface, resting or under the pointer", () => {
+	const ends = [...css.matchAll(/calc\((\d+)% \+ var\(--dd-heat\) \* (\d+)%\)/gu)].map((shade) => ({
+		least: Number(shade[1]) / 100,
+		most: (Number(shade[1]) + Number(shade[2])) / 100,
+	}));
+	expect(ends.length).toBeGreaterThanOrEqual(2);
+	expect(ends[0]).toEqual({ least: MARK.palest, most: 1 });
+	expect(ends.filter((end) => end.least < MARK.palest || end.most !== 1)).toEqual([]);
+	expect(css).toMatch(
+		/--dd-heat-fill: color-mix\(\s*in oklab,[^;]+var\(--dd-heat-strength\),\s*var\(--dd-surface\)\s*\)/u,
 	);
-	expect(deepest.length).toBeGreaterThanOrEqual(3);
-	expect(Math.max(...deepest)).toBeLessThanOrEqual(MARK.deepest);
+	// Under the pointer the cell keeps its own shade, which its words are worked out from, and
+	// never takes the row's wash: white words on the wash did not read.
+	expect(css).toMatch(
+		/tr:hover > td\[data-heat="true"\] \{[^}]*background: var\(--dd-heat-fill\);/u,
+	);
 });
 
 /** A displayed sRGB colour's lightness, CIE L* from 0 (black) to 100 (white). */
@@ -137,28 +196,35 @@ function lightness(hex: string) {
 	return y > 216 / 24_389 ? 116 * Math.cbrt(y) - 16 : (24_389 / 27) * y;
 }
 
-/** The least change of lightness a reader tells apart at a glance between two neighbouring shades. */
-const TOLD_APART = 5;
+/**
+ * The least change of lightness a reader tells apart at a glance between two neighbouring
+ * shades. A light colour (the palette's orange) spans less lightness from the surface to itself
+ * than a dark one, so its even tenths are the smallest, some 3.6 apart.
+ */
+const TOLD_APART = 3.5;
+/** How much larger one tenth of a ramp's steps of lightness may be than another, and still be even. */
+const EVEN = 1.6;
 
 /**
- * Law: a heat grid's low cells are told apart in every theme. The palest cell and one a tenth of
- * the way up the range differ in lightness by a step a reader sees, in the light theme and in
- * the dark, where a hue thinly laid over the surface changes least.
+ * Law: a heat grid's shades are told apart, and evenly, in every theme. Each tenth of the way
+ * from the palest cell to the deepest is a step of lightness a reader sees, in the light theme
+ * and in the dark, and no tenth's step is much larger than another's: the low cells are not
+ * bunched together, and neither are the high ones (an ease that spread the low ones once
+ * squeezed every cell from 70% to 100% into one shade).
  */
-it("tells a heat grid's palest cell from one a tenth up its range, in a light and a dark theme", () => {
+it("steps evenly from a heat grid's palest cell to its deepest, each tenth told apart, in a light and a dark theme", () => {
 	const themes: Readonly<Record<string, Readonly<Record<string, string>>>> = THEMES;
-	const steps = Object.entries(themes).flatMap(([name, theme]) =>
-		SERIES.slice(0, 2).map((series) => {
-			const shade = (at: number) =>
-				lightness(
-					composite(
-						String(theme[series]),
-						String(theme["--dd-surface"]),
-						strengthOf(at, MARK.deepest),
-					),
-				);
-			return { name: `${name} ${series}`, step: Math.abs(shade(0.1) - shade(0)) };
+	const off = Object.entries(themes).flatMap(([name, theme]) =>
+		SERIES.slice(0, 2).flatMap((series) => {
+			const shade = (at: number) => lightness(tinted(theme, series, strengthOf(at)));
+			const steps = Array.from({ length: 10 }, (_v, i) =>
+				Math.abs(shade((i + 1) / 10) - shade(i / 10)),
+			);
+			const [least, most] = [Math.min(...steps), Math.max(...steps)];
+			return least >= TOLD_APART && most <= least * EVEN
+				? []
+				: [`${name} ${series}: tenths step ${steps.map((step) => step.toFixed(1)).join(", ")}`];
 		}),
 	);
-	expect(steps.filter((s) => s.step < TOLD_APART)).toEqual([]);
+	expect(off).toEqual([]);
 });

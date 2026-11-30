@@ -1,11 +1,10 @@
-import { checkInput, HEADER, keysOf } from "../data/clean";
+import { checkInput, finiteRange, HEADER, keysOf } from "../data/clean";
 import type { Env, Header, Measure, TimeX, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
-import { deepestOn } from "../marks/shade";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { cleaned, colorsOf, type GridData as Given } from "./grid-data";
-import { layoutOf, rowRule } from "./grid-layout";
+import { layoutOf, legendFit, rowRule } from "./grid-layout";
 import { legendNodes } from "./grid-legend";
 import { bestNodes, cellNodes, emptyNodes, type GridAt, heads, sides } from "./grid-marks";
 import { fitTimeGrid } from "./grid-time";
@@ -60,6 +59,29 @@ const KEYS = keysOf<GridOptions>({
 	best: true,
 });
 
+/**
+ * The range a grid's shade runs between, and its layout with the legend that writes it. Unless
+ * the host gives a range, it is the range of the rows drawn: rows left out for room take no
+ * part of the shade, so the cells on show use all of it (a grid's oldest cohorts, cut for room,
+ * held the lowest values, and a third of the shade went to cells no one could see). The rows
+ * stay where a layout by the whole range puts them, and only the legend's words follow the
+ * drawn rows' range, in the line kept for it: where those no longer fit its width, the line is
+ * left bare rather than the rows moved, so the rows drawn are the rows the range is of.
+ */
+function shadedLayout(data: Given, options: GridOptions, env: Env) {
+	const whole = colorsOf(data, options.range, options.diverging);
+	const layout = layoutOf(data, options, env, whole.ends);
+	if (finiteRange(options.range) !== undefined) return { colors: whole, layout };
+	const kept = data.values.slice(0, layout.kept.length);
+	if (!kept.some((row) => row.some((value) => value !== null))) return { colors: whole, layout };
+	const colors = colorsOf({ ...data, values: kept }, undefined, options.diverging);
+	if (colors.ends[0] === whole.ends[0] && colors.ends[1] === whole.ends[1])
+		return { colors, layout };
+	const legend =
+		layout.legend === undefined ? undefined : legendFit(options, data, env, colors.ends);
+	return { colors, layout: { ...layout, legend } };
+}
+
 /** A heatmap of one measure by two fields. */
 export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
 	checkInput({ what: "grid", data: given }, options, env, { known: KEYS, needs: ["measure"] });
@@ -71,9 +93,8 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		const drawn = data.values.some((row) => row.some((value) => value !== null));
 		return sizingOf(env, rowRule(options, data, env), { count: data.rows.length, drawn });
 	}
-	// The range the shade runs between is found once, for the cells' colours and the legend's ends.
-	const colors = colorsOf(data, options.range, options.diverging);
-	const layout = layoutOf(data, options, env, colors.ends);
+	// The range the shade runs between, for the cells' colours and the legend's ends.
+	const { colors, layout } = shadedLayout(data, options, env);
 	const { measure } = options;
 	const { frame, plot } = layout;
 	// With no cell to draw, or no room for a row of them, the grid is its header alone, and
@@ -89,9 +110,6 @@ export function gridChart(given: GridData, options: GridOptions, env: Env): Scen
 		...colors,
 		negative,
 		own,
-		// A grid's own colour, and its negative when a cell below zero wears it, take the ink as
-		// deep as the shallowest of them can carry its words.
-		deepest: deepestOn(colors.mixed ? [own, negative] : [own]),
 		env,
 	};
 	const left = leftOut(data.rows, layout.kept);

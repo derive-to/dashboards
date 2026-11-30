@@ -1052,7 +1052,7 @@ import { CHARTS_RENDERERS } from "derive-dashboards/charts-react";
 </DashboardsProvider>;
 ```
 
-`chart.css` holds the tooltip and the focus ring; it sits in the theme's layer
+`chart.css` holds the tooltip, the focus ring and the rule that writes the words on a shaded cell white or dark (without it they keep the ink); it sits in the theme's layer
 (`chart-unlayered.css` goes with `theme-unlayered.css`). The widget builder offers every kind
 the provider can draw, so a dashboard's editor picks an area chart or a funnel as they pick a
 line. Every chart has a tooltip under the pointer and the keyboard, a hidden table for a
@@ -1143,7 +1143,7 @@ What a chart does not draw is named under it, never dropped without a word: a va
 second unit, the measures after the first on a chart of one value, a row with no time bucket.
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
-The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers in full, as its table does, where every cell has the room, else short. A heatmap draws a legend under its rows, from its least value to its most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. The one cell that holds the best value (the highest, or the lowest of a measure that is better lower) is outlined in ink, and keyed after the legend ("Highest") where that fits without moving it; no cell is outlined where two share the best value. A grid of few rows draws its cells as tiles, taller and set apart; one of many rows keeps them close, a hair apart. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers in full, as its table does, where every cell has the room, else short. A heatmap's shade runs from the least value of the rows it draws to their most, unless a `range` is given: rows left out for room take no part of it. A heatmap draws a legend under its rows, from that least value to that most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. The one cell that holds the best value (the highest, or the lowest of a measure that is better lower) is outlined in ink, and keyed after the legend ("Highest") where that fits without moving it; no cell is outlined where two share the best value. A grid of few rows draws its cells as tiles, taller and set 3px apart; one of many rows keeps them closer, 2px apart, and a hair where a cell is under 12px. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an
@@ -2201,6 +2201,14 @@ scene:
   fill that runs from one colour to the other along a line, in the picture's own coordinates (a
   loom's ribbon). A switch over `Fill` needs a branch for it; `fillPaint(fill)` gives the one
   colour of any fill, a blend's first.
+- **`TintFill`**, a new member of `Fill`: `{ tint: paint, strength }`, a colour mixed evenly into
+  the surface (in OKLab) from 0 (the surface) to 1 (the colour): every shaded mark (a heat
+  grid's cell, a treemap's, a calendar's day, a shaded column) is one, where it was a paint and
+  an `opacity`. `tintCss(fill)` writes it as CSS for a page, `tintPaint(fill, paint, theme)` as a
+  standalone picture paints it, and `isTint(fill)` tells it from a fade or a blend; `fillPaint`
+  gives its colour. A text on such a mark carries `on`, its tint: draw it white below the
+  OKLCH lightness `WORDS_TURN` (0.72) of that tint's colour and near-black above
+  (`wordsOn(on, theme)` for a theme of hex colours, `TINT_WORDS_RULE` for a stylesheet).
 - **`ImageNode`**, a new member of `SceneNode` (`kind: "image"`): a picture, `href`, `x`, `y`,
   `width`, `height`, and `round` to cut it to a circle. It is drawn over a mark that stands
   without it, so a picture that does not load leaves that mark. Check `pictureAllowed(href)`
@@ -2575,4 +2583,4 @@ themes (shadcn's names shown):
 }
 ```
 
-This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme. A heat grid and a table's heat cells write their numbers in `--dd-ink` over `--dd-series-1` at up to 72% (another slot at up to 44%): the built-in palette holds 4.5:1 there, and a first colour of your own that is much darker or lighter than its blue should be checked at that strength too.
+This mapping uses the built-in chart palette in both themes. To supply a brand palette, set `--dd-series-1` through `--dd-series-6` together and check their contrast on your card background in each theme. A heat grid, a treemap, a calendar and a table's heat cells shade from a faint tint of their colour to the colour itself, mixed evenly into `--dd-surface`, and write the words on each cell white or near-black, whichever reads better on the colour the cell has (white below an OKLCH lightness of 0.72). This needs no setting and follows any palette; it relies on CSS relative colours, and where a browser lacks them the words keep `--dd-ink`. Include `charts-react/chart.css` for the charts' words. Mid-tone cells read about equally well in either colour, so white is chosen on some that WCAG 2's ratio puts under 4.5:1 although white reads better there by APCA.

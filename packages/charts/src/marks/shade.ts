@@ -1,48 +1,37 @@
 import { pathRound } from "../scene/markup";
-import type { Paint, SceneNode } from "../scene/types";
+import type { Paint, SceneNode, TintFill } from "../scene/types";
 import type { TextMeasurer } from "../text/measure";
-import { MARK, RULE, SPACE, seriesPaint, TEXT } from "../theme";
+import { MARK, RULE, SPACE, TEXT } from "../theme";
 
-// How strong one hue is laid on a cell that is shaded by its value: a heat grid's cells, a
-// treemap's. The ramp runs from the palest to the deepest the cell's words still read on, eased
-// so low values lie further apart than high ones. Every kind that shades cells in one hue takes
-// both rules here, so a cell of one value reads the same in both. A key to a shade (its two ends
-// and a ramp between them) is drawn here too, for every kind that shades by value (`shadeKey`).
-
-/**
- * How strong a cell's hue is, from the palest to `deepest`, for its shade from 0 to 1: eased
- * (`MARK.heatEase`), so low values lie further apart than high ones. A hue thinly laid over a
- * surface, most of all a dark one, changes least where it is faintest, and low cells would
- * otherwise read as one.
- */
-export const strengthOf = (shade: number, deepest: number) =>
-	strengthBetween(shade, { least: MARK.palest, deepest });
+// How strong one hue is laid on a mark that is shaded by its value: a heat grid's cells, a
+// treemap's, a calendar's days, columns. The ramp runs evenly from the palest to the colour
+// itself: a tint is mixed into the surface in OKLab (`scene/tint.ts`), whose lightness moves as
+// the eye sees it, so even steps of strength are even steps of shade in a light theme and a dark
+// one, and no ease is needed to spread the low values. The words on a cell turn white where its
+// colour is deep enough for white to read better, so no ramp stops short of its colour to keep
+// dark words readable. Every kind that shades marks in one hue takes these rules, so a mark of
+// one value reads the same in each. A key to a shade (its two ends and a ramp between them) is
+// drawn here too, for every kind that shades by value (`shadeKey`).
 
 /**
  * How strong a hue is laid for a shade from 0 to 1, between the strength of no shade at all
- * (`least`) and of a whole one (`deepest`), eased as every shade is (`strengthOf`). The one rule
- * of a ramp, whatever its ends: a cell's starts at the palest, and a mark that must still be
- * seen at its least (a column shaded by its value, which is short where it is pale) starts
- * higher.
+ * (`least`) and of a whole one (`deepest`, the colour itself unless a kind says less): evenly.
+ * A cell's ramp starts at the palest; a mark that must still be seen at its least (a column
+ * shaded by its value, which is short where it is pale) starts higher.
  */
-export function strengthBetween(shade: number, ends: { least: number; deepest: number }): number {
-	return ends.least + (ends.deepest - ends.least) * shade ** MARK.heatEase;
+export function strengthBetween(shade: number, ends: { least: number; deepest?: number }): number {
+	const deepest = ends.deepest ?? 1;
+	return ends.least + (deepest - ends.least) * Math.max(0, Math.min(1, shade));
 }
 
-/** How deep a colour may go with words on it: its palette place's own depth, else the depth every colour holds. */
-const deepestOf = (paint: Paint) => {
-	const place = MARK.deepestBy.findIndex((_depth, at) => seriesPaint(at) === paint);
-	return MARK.deepestBy[place] ?? MARK.deepestAny;
-};
+/** How strong a cell's hue is, from the palest to the colour itself, for its shade from 0 to 1. */
+export const strengthOf = (shade: number) => strengthBetween(shade, { least: MARK.palest });
 
-/**
- * How deep the deepest cell may go with its words on it, for the colours its cells wear: each
- * palette colour goes as deep as the ink still reads on it in the light theme and the dark
- * (`MARK.deepestBy`, which the palette law holds), and cells of several colours stop at the
- * shallowest of theirs, so one shade means one value whatever its hue.
- */
-export const deepestOn = (paints: readonly Paint[]) =>
-	Math.min(MARK.deepest, ...paints.map((paint) => deepestOf(paint)));
+/** A cell's fill: its colour laid on the surface as strong as its shade. */
+export const tintOf = (paint: Paint, shade: number): TintFill => ({
+	tint: paint,
+	strength: strengthOf(shade),
+});
 
 /**
  * The ramp of a key to a shade: how wide and how tall it is, and how many steps of shade it is
@@ -54,7 +43,7 @@ export const RAMP = { width: 96, height: 6, steps: 5 };
 /** A key to a shade: the two ends of the shade as it writes them, and how a step of its ramp is filled by how far along it is, from 0 to 1. */
 type ShadeKey = {
 	words: readonly [least: string, most: string];
-	fill: (along: number) => { fill: Paint; opacity: number };
+	fill: (along: number) => { fill: TintFill };
 };
 
 /** How wide a key to a shade is: its two numbers, the ramp between them, and the room each number keeps from it. */

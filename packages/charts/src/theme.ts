@@ -54,9 +54,8 @@ export const LINE = {
  * faint a mark that is not the point is drawn (a period still running, a comparison), and how
  * strong a band's tint, a partial fill and a background wash are; how strong the hue is in a
  * gridline is beside a border in the same colour, so a host's heavy border leaves a plot quiet; how strong the hue is in a
- * heat grid's palest cell and its deepest (with its number on it, in the palette's first two
- * colours, in any of them, and in each of the six by its place, and with no number), and the power a cell's shade is eased by on
- * the way there (`marks/shade.ts`); and the dashes: of a line the data is read against, of a
+ * heat grid's palest cell, from which its shade runs evenly to the colour itself
+ * (`marks/shade.ts`); and the dashes: of a line the data is read against, of a
  * marked moment (finer, since it marks a time and not a value), of the comparison period's
  * line, and of a step into or out of a period that is not whole.
  */
@@ -74,11 +73,6 @@ export const MARK = {
 	areaFill: 0.3,
 	grid: 0.6,
 	palest: 0.08,
-	deepest: 0.72,
-	deepestAny: 0.44,
-	deepestBy: [0.72, 0.72, 0.64, 0.56, 0.56, 0.44],
-	deepestBare: 0.9,
-	heatEase: 0.6,
 	partialFill: 0.55,
 	wash: 0.2,
 	dash: "4 4",

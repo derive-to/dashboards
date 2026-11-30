@@ -5,6 +5,7 @@ import {
 	type CalendarOptions,
 	ChartInputError,
 	calendarChart,
+	fillPaint,
 	INK,
 	type Measure,
 	measure,
@@ -13,7 +14,7 @@ import {
 	timeBuckets,
 } from "../src/index";
 import { MARK, TEXT } from "../src/theme";
-import { env, first, of, sized, stopsOf, table, texts } from "./helpers";
+import { env, first, of, sized, stopsOf, strengthIn, table, texts } from "./helpers";
 
 // One case for each rule a calendar keeps that a law over all data cannot say: which of its two
 // arrangements a span of days takes, where the week starts, whose words name the weekdays and
@@ -58,6 +59,9 @@ function squareOf(scene: Scene, key: string) {
 /** A day's fill, by the day's key; none for a day drawn with no fill. */
 const cellOf = (scene: Scene, key: string) =>
 	of(scene, "cell", "rect").find((cell) => cell.key === key);
+
+/** How strong a day's square is: none where the day has no square. */
+const dayStrength = (scene: Scene, key: string) => strengthIn(cellOf(scene, key) ?? {});
 
 /** Which arrangement a scene from 1 January 2026 is in: a Thursday and its Friday share a row in a block, a column in a week. */
 function arrangementOf(scene: Scene): "blocks" | "weeks" | "neither" {
@@ -182,7 +186,7 @@ describe("a day of zero, a day with no value and a day still running", () => {
 	const scene = draw(given, {}, WIDE);
 
 	it("draws a day of zero as the palest square, with a whole edge", () => {
-		expect(cellOf(scene, "2026-01-02")?.opacity).toBe(MARK.palest);
+		expect(dayStrength(scene, "2026-01-02")).toBe(MARK.palest);
 		expect(squareOf(scene, "2026-01-02").dash).toBeUndefined();
 	});
 
@@ -206,7 +210,7 @@ describe("a day of zero, a day with no value and a day still running", () => {
 		const whole = draw(valued([4, 6, 2, 9]), {}, WIDE);
 		const running = draw(valued([4, 6, 2, 9], { running: true }), {}, WIDE);
 		// The same shade as when the day was whole, and the highest among the whole days outlined.
-		expect(cellOf(running, "2026-01-04")?.opacity).toBe(cellOf(whole, "2026-01-04")?.opacity);
+		expect(dayStrength(running, "2026-01-04")).toBe(dayStrength(whole, "2026-01-04"));
 		expect(squareOf(running, "2026-01-04").dash).toBeDefined();
 		expect(squareOf(running, "2026-01-02").dash).toBeUndefined();
 		expect(inside(outlineOf(running), squareOf(running, "2026-01-02"))).toBe(true);
@@ -237,19 +241,19 @@ describe("a day of zero, a day with no value and a day still running", () => {
 describe("how a calendar is shaded", () => {
 	it("counts from zero for a measure that adds up: the least day is not the palest there could be", () => {
 		const scene = draw(valued([50, 75, 100]), {}, WIDE);
-		expect(cellOf(scene, "2026-01-01")?.opacity).toBeGreaterThan(MARK.palest);
+		expect(dayStrength(scene, "2026-01-01")).toBeGreaterThan(MARK.palest);
 		expect(texts(scene, "legend").slice(0, 2)).toEqual(["0", "100"]);
 	});
 
 	it("runs from the least day to the most for a measure that does not add up", () => {
 		const scene = draw(valued([0.5, 0.75, 1], { of: rate }), {}, WIDE);
-		expect(cellOf(scene, "2026-01-01")?.opacity).toBe(MARK.palest);
+		expect(dayStrength(scene, "2026-01-01")).toBe(MARK.palest);
 		expect(texts(scene, "legend").slice(0, 2)).toEqual(["50%", "100%"]);
 	});
 
 	it.each([[0], [3], [5]])("is one hue, the palette's at its slot (%i)", (slot) => {
 		const scene = draw(days(10), { slot }, WIDE);
-		expect(new Set(of(scene, "cell", "rect").map((cell) => cell.fill))).toEqual(
+		expect(new Set(of(scene, "cell", "rect").map((cell) => fillPaint(cell.fill)))).toEqual(
 			new Set([`--dd-series-${String(slot + 1)}`]),
 		);
 	});

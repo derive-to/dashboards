@@ -57,7 +57,7 @@ draw, their options, and the newer options of the bar (`goal`, `names`, `around`
 (`between`, `around`), the columns (`shade`), the small multiples (`shape`), the parts chart
 (`names`), the swarm (`curve`) and the scatter (`fit`, `corners`, `panels`, a point's `image`)
 are in [Chords, looms, slopes, intervals, densities, calendars and rings](../../docs/react.md#chords-looms-slopes-intervals-densities-calendars-and-rings),
-with what a renderer of its own meets in a scene: a `Blend` fill, an `ImageNode`, and a hover
+with what a renderer of its own meets in a scene: a `Blend` fill, a `TintFill` and the words on it, an `ImageNode`, and a hover
 that reads one stop alone (`Hover.isolate`). The five below are documented here in full.
 
 ## Parts, stacks, treemaps, flows and swarms

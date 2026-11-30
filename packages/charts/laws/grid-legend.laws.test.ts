@@ -12,7 +12,7 @@ import {
 } from "../src/index";
 import { measures, numbers, roomyEnvs, settled, values } from "./arbitraries";
 import { bestIn, grids } from "./grid-cases";
-import { asBounds, type Bounds, of, overlap, textBoxes } from "./scene";
+import { asBounds, type Bounds, of, overlap, strengthIn, textBoxes } from "./scene";
 
 /**
  * A grid says what its shades mean in a legend under its rows: the least value of the range the
@@ -143,7 +143,10 @@ describe("a grid chart's legend", () => {
 			fc.property(grids, fc.boolean(), ({ data, env, options }, diverging) => {
 				const scene = gridChart(data(false), { ...options, diverging }, env);
 				const { texts } = legendOf(scene);
-				const ends = endsOf(data(true), options.range);
+				// With no range given, the shade runs between the ends of the rows drawn.
+				const given = data(true);
+				const rowsDrawn = of(scene, "name", "text").length;
+				const ends = endsOf({ ...given, values: given.values.slice(0, rowsDrawn) }, options.range);
 				fc.pre(texts.length > 0 && ends !== undefined);
 				const { tick, text } = options.measure;
 				const short = ends?.map((end) => tick(end));
@@ -177,7 +180,7 @@ describe("a grid chart's legend", () => {
 				fc.pre(ends !== undefined && ends[1] - ends[0] >= 2 ** -1022);
 				const one = steps.every((step) => step.fill === steps[0]?.fill);
 				const deepening = steps.every(
-					(step, i) => i === 0 || (step.opacity ?? 1) >= (steps[i - 1]?.opacity ?? 1),
+					(step, i) => i === 0 || strengthIn(step) >= strengthIn(steps[i - 1] ?? {}),
 				);
 				expect(!one || deepening).toBe(true);
 			}),

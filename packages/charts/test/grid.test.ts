@@ -8,7 +8,7 @@ import {
 	type Scene,
 	type TimeX,
 } from "../src/index";
-import { LINE, RULE, TEXT } from "../src/theme";
+import { INK, LINE, RULE, SURFACE, TEXT } from "../src/theme";
 import { count, env, first, of, sized, stopsOf, table, texts, usd } from "./helpers";
 
 // One case for each rule a grid keeps that a law over all data cannot say: what its summary
@@ -551,6 +551,14 @@ describe("what a grid marks", () => {
 
 	it("outlines its best cell and says so in its legend, where the legend has the room", () => {
 		expect(marked(gridChart(sparse, { measure: usd }, env))).toEqual({ outlined: 1, keyed: true });
+	});
+
+	it("lays a hair of the surface inside the outline, so it reads on a cell as deep as its colour", () => {
+		const scene = gridChart(sparse, { measure: usd }, env);
+		const [ink] = of(scene, "best", "path");
+		const hairs = of(scene, "best-hair", "path");
+		expect(hairs.map((hair) => [hair.stroke, hair.strokeWidth])).toEqual([[SURFACE, 1]]);
+		expect(ink?.stroke).toBe(INK);
 	});
 
 	it("outlines no cell where its legend has no room to say what the outline is", () => {

@@ -13,7 +13,7 @@ import {
 	squaresIn,
 	zonedCalendars,
 } from "./calendar-cases";
-import { noValueSaid, of, pastHeader, pathBounds, stopsOf, texts } from "./scene";
+import { noValueSaid, of, pastHeader, pathBounds, stopsOf, strengthIn, texts } from "./scene";
 import { type Drawn, sceneLaws } from "./scene-laws";
 import { paintsOff, palette } from "./scene-reads";
 
@@ -212,7 +212,7 @@ describe("a calendar chart", () => {
 			fc.property(calendars, roomyEnvs, (given, env) => {
 				const scene = draw(given, env);
 				const depth = new Map(
-					of(scene, "cell", "rect").map((cell) => [cell.key, cell.opacity ?? 1]),
+					of(scene, "cell", "rect").map((cell) => [cell.key, strengthIn(cell)]),
 				);
 				const ranked = given.owed
 					.flatMap((day) =>
@@ -402,7 +402,7 @@ describe("a calendar chart", () => {
 				]).toContainEqual(written);
 				// The ramp only deepens to the right.
 				const deepening = steps.every(
-					(step, i) => (step.opacity ?? 1) >= (steps[i - 1]?.opacity ?? 0),
+					(step, i) => strengthIn(step) >= (i === 0 ? 0 : strengthIn(steps[i - 1] ?? {})),
 				);
 				expect(deepening).toBe(true);
 			}),

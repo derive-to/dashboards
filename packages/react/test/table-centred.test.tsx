@@ -215,9 +215,12 @@ describe("the theme's shade of a cell below zero", () => {
 		expect([...theme.matchAll(/var\(--dd-series-1, var\(--dd-accent\)\) calc\(/gu)]).toEqual([]);
 	});
 
-	// The palette law (packages/charts) holds the ink at 4.5:1 on either of the heatmap's two
-	// colours at 72% over the surface, in both themes. A table's cell stops short of that.
-	it("never goes as deep as the strength the palette law holds the ink at", () => {
-		expect(Math.max(...deepest)).toBeLessThanOrEqual(72);
+	// As a heatmap's cell does, a table's runs to the colour itself, and its words turn white or
+	// dark by the colour it has (the palette law in packages/charts holds the turn).
+	it("runs to the colour itself, its words white or dark by the shade", () => {
+		expect(new Set(deepest)).toEqual(new Set([100]));
+		expect(theme).toMatch(
+			/td\[data-heat="true"\] \{\s*color: oklch\(from var\(--dd-heat-fill\) clamp\(0\.2, \(0\.72 - l\)/u,
+		);
 	});
 });
