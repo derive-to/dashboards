@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
 	type ChartInputError,
 	columnChart,
+	fillPaint,
 	gridChart,
 	measure,
 	type Scene,
 	seriesPaint,
 } from "../src/index";
 import { LINE, MARK, SPACE, TEXT } from "../src/theme";
-import { count, env, first, of, sized, table, texts, usd } from "./helpers";
+import { count, env, first, of, sized, strengthIn, table, texts, usd } from "./helpers";
 
 // One case for each rule of columns shaded by their value (`shade`) that a law over all data
 // cannot say: what the least and the deepest strengths are, that a loss keeps the hue, how a
@@ -18,14 +19,14 @@ import { count, env, first, of, sized, table, texts, usd } from "./helpers";
 /** The least strength a shaded column wears, stated here apart from `src`. */
 const LEAST = 0.3;
 
-/** The strength the rule owes a column that is `along` the way from zero to the furthest from it. */
-const owed = (along: number) => LEAST + (MARK.deepestBare - LEAST) * along ** MARK.heatEase;
+/** The strength the rule owes a column that is `along` the way from zero to the furthest from it: evenly, to the colour itself. */
+const owed = (along: number) => LEAST + (1 - LEAST) * along;
 
 /** The strength of the column furthest from zero: the deepest, as the rule's sum comes to it in a float. */
 const DEEPEST = owed(1);
 
 /** How strong each column is drawn, in the columns' order: full strength where none is set. */
-const strengths = (scene: Scene) => of(scene, "bar", "rect").map((bar) => bar.opacity ?? 1);
+const strengths = (scene: Scene) => of(scene, "bar", "rect").map((bar) => strengthIn(bar));
 
 /** The steps of the key's ramp: the rectangles of the legend that stand for no series. */
 const steps = (scene: Scene) => of(scene, "legend", "rect").filter((n) => n.key === undefined);
@@ -63,7 +64,7 @@ describe("columns shaded by their value", () => {
 		const drawn = strengths(scene);
 		for (const [i, along] of [0.25, 1, 0.5, 0.75].entries())
 			expect(drawn[i]).toBeCloseTo(owed(along), 9);
-		expect(drawn[1]).toBeCloseTo(MARK.deepestBare, 9);
+		expect(drawn[1]).toBeCloseTo(1, 9);
 	});
 
 	it("draws a value at zero at the least strength, not as nothing", () => {
@@ -74,8 +75,8 @@ describe("columns shaded by their value", () => {
 	it("keeps one hue below zero, a loss as strong as a gain as far from zero", () => {
 		const scene = columnChart(table([[-40, 40, 10]]), { shade: true }, env);
 		const bars = of(scene, "bar", "rect");
-		expect(new Set(bars.map((bar) => bar.fill))).toEqual(new Set([seriesPaint(0)]));
-		expect(bars.map((bar) => bar.opacity)).toEqual([DEEPEST, DEEPEST, owed(0.25)]);
+		expect(new Set(bars.map((bar) => fillPaint(bar.fill)))).toEqual(new Set([seriesPaint(0)]));
+		expect(bars.map((bar) => strengthIn(bar))).toEqual([DEEPEST, DEEPEST, owed(0.25)]);
 	});
 
 	it("draws a period still running as today, lighter, and shades the rest without it", () => {
@@ -123,8 +124,10 @@ describe("the key of shaded columns", () => {
 
 	it("is a ramp of five steps of the columns' hue, from the least strength to the deepest", () => {
 		const ramp = steps(scene);
-		expect(ramp.map((step) => step.opacity)).toEqual([0, 0.25, 0.5, 0.75, 1].map((a) => owed(a)));
-		expect(new Set(ramp.map((step) => step.fill))).toEqual(new Set([seriesPaint(0)]));
+		expect(ramp.map((step) => strengthIn(step))).toEqual(
+			[0, 0.25, 0.5, 0.75, 1].map((a) => owed(a)),
+		);
+		expect(new Set(ramp.map((step) => fillPaint(step.fill)))).toEqual(new Set([seriesPaint(0)]));
 	});
 
 	it("stands under the header and over the plot, from the picture's left edge", () => {

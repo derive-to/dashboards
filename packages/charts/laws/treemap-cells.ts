@@ -16,6 +16,7 @@ import {
 	outsideOf,
 	overlap,
 	readOnce,
+	strengthIn,
 } from "./scene";
 import { PARTING } from "./scene-data";
 import { otherGiven } from "./whole-reads";
@@ -44,7 +45,7 @@ export const cellsOf = (scene: Scene): Drawn[] =>
 		key: rect.key ?? "",
 		box: asBounds(rect),
 		fill: fillPaint(rect.fill),
-		opacity: rect.opacity ?? 1,
+		opacity: strengthIn(rect),
 	}));
 
 /** A value above zero, as a row given owes a cell. */

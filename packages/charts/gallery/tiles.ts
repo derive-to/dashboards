@@ -157,7 +157,6 @@ export const tiles: Section = {
 						columnTitle: "Months since joining",
 						sizes: grid.sizes,
 						sizeTitle: "Size",
-						range: [0.3, 1],
 						slot: 0,
 					},
 					env,

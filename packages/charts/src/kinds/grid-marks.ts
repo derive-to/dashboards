@@ -1,6 +1,6 @@
 import { keyOf } from "../data/rows";
 import type { Env, Measure } from "../data/types";
-import { strengthOf } from "../marks/shade";
+import { tintOf } from "../marks/shade";
 import { pathRound } from "../scene/markup";
 import type { Box, Paint, SceneNode } from "../scene/types";
 import { fitOrNone, fitted, keepsLetters, wholeOf } from "../text/measure";
@@ -160,8 +160,6 @@ export type GridAt = {
 	shade: (value: number) => number;
 	/** The chart's own colour: the one hue every cell is a shade of. */
 	own: Paint;
-	/** How strong the hue is in the deepest cell with its number on it: as deep as the ink still reads on this colour. */
-	deepest: number;
 	negative: Paint;
 	mixed: boolean;
 	env: Env;
@@ -222,22 +220,24 @@ export const colorOf = (
 ): Paint => (at.mixed && cell.value < 0 ? at.negative : at.own);
 
 /**
- * How a cell holding a value is filled: its colour, as strong as its value is high. A cell with
- * its number on it stops short of the full hue, so the ink reads on every cell in a light and a
- * dark theme, which the palette law holds it to. The legend's steps are filled by this too.
+ * How a cell holding a value is filled: its colour, as strong as its value is high, the highest
+ * the colour itself. Its number turns white where the shade is deep enough for white to read
+ * better, so no cell stops short of its colour to keep a dark number readable. The legend's
+ * steps are filled by this too.
  */
-export function fillOf(cell: Pick<Cell, "value">, at: GridAt) {
-	const deepest = at.layout.write === undefined ? MARK.deepestBare : at.deepest;
-	return { fill: colorOf(cell, at), opacity: strengthOf(at.shade(cell.value), deepest) };
-}
+export const fillOf = (cell: Pick<Cell, "value">, at: GridAt) => ({
+	fill: tintOf(colorOf(cell, at), at.shade(cell.value)),
+});
 
 /**
- * A cell: its shade, and its number when the cells' numbers are written. They are written in
- * every cell or in none, so a cell with no number is never taken for a cell with no value.
+ * A cell: its shade, and its number when the cells' numbers are written, white or dark by the
+ * shade. They are written in every cell or in none, so a cell with no number is never taken for
+ * a cell with no value.
  */
 export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 	const { box } = cell;
 	const { write } = at.layout;
+	const { fill } = fillOf(cell, at);
 	return [
 		{
 			kind: "rect",
@@ -245,7 +245,7 @@ export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 			key: cell.key,
 			...box,
 			radius: at.layout.radius,
-			...fillOf(cell, at),
+			fill,
 		},
 		...(write === undefined
 			? []
@@ -257,6 +257,7 @@ export function cellNodes(cell: Cell, at: GridAt): SceneNode[] {
 						y: box.y + box.height / 2,
 						text: write(cell),
 						...CELL_TEXT,
+						on: fill,
 						anchor: "middle" as const,
 						baseline: "middle" as const,
 					},

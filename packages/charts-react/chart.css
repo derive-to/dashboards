@@ -32,6 +32,19 @@
 		overflow: visible;
 	}
 	/*
+	 * Words on a shaded mark (a heat grid's numbers, a treemap's names, a calendar's days) are
+	 * white or dark, whichever reads better on the colour the mark has: white below a lightness of
+	 * 0.72, where white's contrast passes a near-black's for every colour of the palette. Each
+	 * such word says the colour it is on (`--dd-on`); where a browser cannot read a colour's
+	 * lightness, the words keep their ink. A law holds this rule to the charts' own
+	 * (`TINT_WORDS_RULE`).
+	 */
+	@supports (color: oklch(from red calc(l - 0.1) c h)) {
+		svg text[data-on="tint"] {
+			fill: oklch(from var(--dd-on) clamp(0.2, (0.72 - l) * 1000000, 1) 0 0);
+		}
+	}
+	/*
 	 * What fades the marks a held value is not of (`held`): it comes in softly, so the picture
 	 * a reader just pressed does not change under the pointer at a stroke.
 	 */

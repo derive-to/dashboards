@@ -1,6 +1,6 @@
 import type { Env, Measure } from "../data/types";
-import { RAMP, shadeKey, strengthOf } from "../marks/shade";
-import type { Box, Paint, SceneNode } from "../scene/types";
+import { RAMP, shadeKey, tintOf } from "../marks/shade";
+import type { Box, Paint, SceneNode, Tint } from "../scene/types";
 import { INK, LINE, MARK, MUTED, RULE, SPACE, TEXT } from "../theme";
 import type { Day } from "./calendar-data";
 import type { CalendarLayout, KeyFit, Square, Word } from "./calendar-layout";
@@ -21,8 +21,6 @@ export type CalendarAt = {
 	shade: (value: number) => number;
 	/** The chart's own colour: the one hue every square is a shade of. */
 	own: Paint;
-	/** How strong the hue is in the deepest square: as deep as a day's number still reads on it, where numbers are written. */
-	deepest: number;
 	env: Env;
 };
 
@@ -30,10 +28,7 @@ export type CalendarAt = {
 export const colorOf = (_day: Day, at: Pick<CalendarAt, "own">): Paint => at.own;
 
 /** How a value's square is filled: the chart's colour, as strong as the value is high. The key's steps are filled by this too. */
-const fillOf = (value: number, at: CalendarAt) => ({
-	fill: at.own,
-	opacity: strengthOf(at.shade(value), at.deepest),
-});
+const fillOf = (value: number, at: CalendarAt) => ({ fill: tintOf(at.own, at.shade(value)) });
 
 /** A box drawn in by half a line's width, so a line along its edge lies inside it. */
 const within = (box: Box, line: number): Box => ({
@@ -87,7 +82,11 @@ function squareNodes(square: Square, at: CalendarAt): SceneNode[] {
 export const dayNodes = (at: CalendarAt): SceneNode[] =>
 	at.layout.squares.flatMap((square) => squareNodes(square, at));
 
-/** Each day's number in the middle of its square, where the squares have room: in every square or in none. */
+/**
+ * Each day's number in the middle of its square, where the squares have room: in every square or
+ * in none. On a day with a value, white or dark by its square's shade; on a day with none, in ink
+ * on the bare surface inside its dashed edge.
+ */
 export function numberNodes(at: CalendarAt): SceneNode[] {
 	const { number, squares } = at.layout;
 	if (number === undefined) return [];
@@ -101,6 +100,7 @@ export function numberNodes(at: CalendarAt): SceneNode[] {
 		...TEXT.name,
 		anchor: "middle",
 		baseline: "middle",
+		...(day.value === null ? {} : { on: fillOf(day.value, at).fill }),
 	}));
 }
 
@@ -175,7 +175,7 @@ const wordOn = (line: Line, word: string, pen: Pen): Line => ({
 type Swatch = {
 	word: string;
 	edge: Edge & { strokeWidth: number };
-	fill?: { fill: Paint; opacity: number };
+	fill?: { fill: Tint };
 };
 
 /** A small square drawn as a day is, and the word for it, after what is written. */
@@ -231,7 +231,7 @@ export function keyNodes(at: CalendarAt): SceneNode[] {
 		key.none === undefined
 			? best
 			: swatchOn(best, { word: key.none, edge: { ...NONE, strokeWidth: MARK.hair } }, pen);
-	const fill = { fill: at.own, opacity: strengthOf(PART_SHADE, at.deepest) };
+	const fill = { fill: tintOf(at.own, PART_SHADE) };
 	const part =
 		key.part === undefined
 			? none

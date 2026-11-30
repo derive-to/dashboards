@@ -6,7 +6,6 @@ import type { Env, Header, Measure, ValueIn } from "../data/types";
 import { type AllWords, wordsOf } from "../data/words";
 import { bare, headerNodes, roomy as plotFits, whyBare } from "../layout/frame";
 import { leftOf, leftOut, unseenOf } from "../marks/more";
-import { deepestOn } from "../marks/shade";
 import type { Scene } from "../scene/types";
 import { seriesPaint } from "../theme";
 import { partsUnseen } from "./parts-alone";
@@ -82,8 +81,6 @@ export function treemapChart(
 	const at: TreemapAt = {
 		layout,
 		own,
-		// The palette's first two colours take the ink further than the others, as in the heat grid.
-		deepest: deepestOn([own]),
 		most: layout.cells.reduce((top, cell) => Math.max(top, cell.share), 0),
 		measure,
 		percent: said.percent,

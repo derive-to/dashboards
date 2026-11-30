@@ -3,6 +3,7 @@ import { defs, ids } from "./defs";
 import { type Attrs, attrs, escapeText, pathRound, round, stamp } from "./markup";
 import { paintCss, SURFACE } from "./paint";
 import { pictureAllowed } from "./picture";
+import { isTint, tintCss, wordsOn } from "./tint";
 import type {
 	Blend,
 	Box,
@@ -49,6 +50,8 @@ const OWN_FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Context = {
 	markKeys: boolean;
+	/** The colour of each token, in a picture that stands alone. */
+	theme?: Readonly<Record<string, string>>;
 	/** The prefix of the ids the picture defines: a round picture's clip is named with it. */
 	id: string;
 	paint: (paint: Paint) => string;
@@ -62,7 +65,8 @@ type Context = {
 };
 
 /** A fill written as a gradient the mark refers to by id: a fade or a blend. */
-const isGradient = (fill: Fill | undefined): fill is Fade | Blend => typeof fill === "object";
+const isGradient = (fill: Fill | undefined): fill is Fade | Blend =>
+	typeof fill === "object" && !isTint(fill);
 
 /** Every node of a scene, groups and their children alike. */
 const flat = (nodes: readonly SceneNode[]): SceneNode[] =>
@@ -85,10 +89,12 @@ export function renderNodes(nodes: readonly SceneNode[], options: SvgOptions = {
 	const paint = (p: Paint) => paintCss(p, options.theme);
 	const context: Context = {
 		markKeys: options.markKeys !== false,
+		...(options.theme === undefined ? {} : { theme: options.theme }),
 		id,
 		paint,
 		fill: (fill) => {
 			if (isGradient(fill)) return `url(#${fades.get(JSON.stringify(fill)) ?? ""})`;
+			if (isTint(fill)) return tintCss(fill, paint, options.theme);
 			return fill === undefined ? undefined : paint(fill);
 		},
 		clip: (box) =>
@@ -289,6 +295,22 @@ function cornered(box: Box, radius: Corners): string {
 /** How far below `y` the baseline sits, in ems, so no renderer's own baseline rule is relied on. */
 const DROP = { alphabetic: 0, middle: 0.35, hanging: 0.78 };
 
+/**
+ * The colour of words on a tint (`TextNode.on`). In a theme that is given, white or dark worked
+ * out here. On a page, the words keep their ink and say what they are on (`--dd-on`), and the
+ * page's stylesheet turns them white or dark by that colour (`TINT_WORDS_RULE`).
+ */
+function wordsPaint(node: TextNode, context: Context): Attrs {
+	const ink = context.paint(node.fill);
+	if (node.on === undefined) return { fill: ink };
+	if (context.theme !== undefined) return { fill: wordsOn(node.on, context.theme) ?? ink };
+	return {
+		fill: ink,
+		"data-on": "tint",
+		style: `--dd-on: ${tintCss(node.on, context.paint)}`,
+	};
+}
+
 function textSvg(node: TextNode, context: Context): string {
 	const halo = node.halo === true;
 	return `<text${attrs({
@@ -298,7 +320,7 @@ function textSvg(node: TextNode, context: Context): string {
 		"text-anchor": node.anchor,
 		"font-size": node.size,
 		"font-weight": node.weight,
-		fill: context.paint(node.fill),
+		...wordsPaint(node, context),
 		stroke: halo ? context.paint(SURFACE) : undefined,
 		"stroke-width": halo ? HALO : undefined,
 		"stroke-linejoin": halo ? "round" : undefined,

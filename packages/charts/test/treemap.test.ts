@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	ChartInputError,
 	ENGLISH,
+	fillPaint,
 	measure,
 	type Scene,
 	type TreemapRow,
@@ -255,9 +256,9 @@ describe("a treemap's Other", () => {
 			"Switched tools",
 			"Other",
 		]);
-		expect(cells.filter((cell) => cell.fill === "--dd-other").map((cell) => cell.key)).toEqual([
-			"Other",
-		]);
+		expect(
+			cells.filter((cell) => fillPaint(cell.fill) === "--dd-other").map((cell) => cell.key),
+		).toEqual(["Other"]);
 		expect(otherStop(scene)?.title).toBe("Other");
 		expect(scene.left).toBeUndefined();
 	});

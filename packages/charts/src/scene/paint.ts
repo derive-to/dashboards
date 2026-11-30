@@ -22,10 +22,11 @@ export const paintCss = (paint: Paint, theme?: Readonly<Record<string, string>>)
 	paint.startsWith("--") ? (theme?.[paint] ?? `var(${paint})`) : paint;
 
 /**
- * The one colour a fill is of: its own, a fade's, or the colour a blend starts from. What a
+ * The one colour a fill is of: its own, a fade's, a tint's, or the colour a blend starts from. What a
  * tooltip's swatch and a law read a mark's colour as.
  */
 export function fillPaint(fill: Fill): Paint {
 	if (typeof fill === "string") return fill;
+	if ("tint" in fill) return fill.tint;
 	return "fade" in fill ? fill.fade : fill.blend[0];
 }

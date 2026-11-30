@@ -12,7 +12,7 @@ import { MARK } from "../src/theme";
 import { settled } from "./arbitraries";
 import { noZero, owed, reach } from "./drawn";
 import { LEAST_BAR, lengthsOff, shownRows } from "./row-bars";
-import { of } from "./scene";
+import { of, strengthIn } from "./scene";
 import { offScale } from "./scene-data";
 import { barsFromZero } from "./scene-reads";
 
@@ -65,10 +65,10 @@ export function barsOffData(
 }
 
 /**
- * A cell's shade as its strength says it: the strength past the palest, eased back
- * (`MARK.heatEase`), which is on one scale with the values.
+ * A cell's shade as its strength says it: the strength past the palest, as a share of the way
+ * from the palest to the colour itself, which is on one scale with the values.
  */
-const shadeAt = (opacity: number) => Math.max(0, opacity - MARK.palest) ** (1 / MARK.heatEase);
+const shadeAt = (strength: number) => Math.max(0, strength - MARK.palest) / (1 - MARK.palest);
 
 /** A grid's cells: deeper for a higher value, and each in its row and its column, in order. */
 export function cellsOffData(scene: Scene, data: GridData<Value>): string[] {
@@ -95,7 +95,7 @@ export function cellsOffData(scene: Scene, data: GridData<Value>): string[] {
 	return [
 		...shown.astray,
 		...along(
-			(cell) => shadeAt(cell.opacity ?? 1),
+			(cell) => shadeAt(strengthIn(cell)),
 			(d) => d.value,
 			reach(data.values.flat(), { zero: false }),
 		),

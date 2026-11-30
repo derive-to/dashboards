@@ -23,6 +23,7 @@ import {
 	searchOf,
 	shapeHolds,
 } from "../src/scene/nearest";
+import { TINT_WORDS_RULE } from "../src/scene/tint";
 import { anchorOf, CLEAR, GAP as TIP_GAP, TIP_SOURCE, UNDER } from "../src/scene/tip";
 
 // The gallery page: each chart drawn once as SVG text, coloured by CSS variables, so the one
@@ -93,6 +94,7 @@ section > p { font-size: 14px; line-height: 1.55; color: var(--dd-muted); max-wi
 .tip .r span.a { color: var(--dd-muted); padding-left: 8px; } .tip .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 @media (max-width: 860px) { .card { grid-column: span 12; } main { padding: 32px 16px 64px; } h1 { font-size: 26px; } }
 @media (max-width: 860px) { .card .pic { overflow-x: auto; overscroll-behavior-x: contain; } .card svg { min-width: var(--drawn); } }
+${TINT_WORDS_RULE}
 `;
 
 const SCRIPT = `

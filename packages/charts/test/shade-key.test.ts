@@ -8,7 +8,7 @@ import {
 	type SceneNode,
 } from "../src/index";
 import { shadeKey } from "../src/marks/shade";
-import { env, table } from "./helpers";
+import { env, strengthIn, table } from "./helpers";
 
 // A key to a shade is drawn once (`shadeKey`): a heat grid's legend and a calendar's key are its
 // own drawing, at the grid's words and fills, so a key reads the same under every kind that
@@ -21,12 +21,15 @@ function keyed(scene: Scene) {
 	const [least] = legend;
 	const most = legend.find((node, i) => i > steps.length && node.kind === "text");
 	if (least?.kind !== "text" || most?.kind !== "text") return { drawn: legend, owed: [] };
-	// A step's fill is a paint, as a ramp is never a fade: a fade drawn differs from the paint owed.
-	const fills = steps.map((step) => ({ fill: fillPaint(step.fill), opacity: step.opacity ?? 1 }));
+	// A step's fill is a tint, as a ramp is never a fade: a fade drawn differs from the tint owed.
+	const fills = steps.map((step) => ({
+		fill: { tint: fillPaint(step.fill), strength: strengthIn(step) },
+	}));
 	const owed: SceneNode[] = shadeKey(
 		{
 			words: [least.text, most.text],
-			fill: (along) => fills[Math.round(along * (fills.length - 1))] ?? { fill: "", opacity: 0 },
+			fill: (along) =>
+				fills[Math.round(along * (fills.length - 1))] ?? { fill: { tint: "", strength: 0 } },
 		},
 		{ x: least.x, middle: least.y, measure: env.measure },
 	);

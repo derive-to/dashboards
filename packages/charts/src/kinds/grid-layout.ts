@@ -196,7 +196,7 @@ export function endsWritten(
  * asks for: fewer rows drawn only narrow the names, so the height it asks for does not turn on
  * the height it is given.
  */
-function legendFit(
+export function legendFit(
 	options: GridOptions,
 	data: GridData,
 	env: Env,

@@ -2,9 +2,8 @@ import { checkInput, HEADER, keysOf } from "../data/clean";
 import type { Env, Header, TimeTable, ValueIn } from "../data/types";
 import { wordsOf } from "../data/words";
 import { bare, headerNodes, whyBare } from "../layout/frame";
-import { deepestOn } from "../marks/shade";
 import type { Scene } from "../scene/types";
-import { MARK, seriesPaint } from "../theme";
+import { seriesPaint } from "../theme";
 import { cleaned, endsOf, shadeFor, weekStartOf } from "./calendar-data";
 import { layoutOf } from "./calendar-layout";
 import {
@@ -60,8 +59,6 @@ export function calendarChart(
 		measure,
 		shade: shadeFor(ends ?? [0, 0]),
 		own,
-		// With the days' numbers on them, the squares stop at the depth ink still reads on.
-		deepest: layout.number === undefined ? MARK.deepestBare : deepestOn([own]),
 		env,
 	};
 	return {

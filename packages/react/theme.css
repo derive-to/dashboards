@@ -1399,18 +1399,31 @@
 		background: color-mix(in srgb, currentColor 30%, var(--dd-surface));
 	}
 	/*
-	 * A cell shaded by where its value stands between its column's least and most: the first
-	 * series' colour, from a faint tint to a shade never so deep that the ink on it is hard to
-	 * read (the palette law holds ink at 4.5:1 on a 72% cell of either of the heatmap's two
-	 * colours; a table stops at 58%, 62% under the pointer).
+	 * A cell shaded by where its value stands between its column's least and most, as a heatmap's
+	 * cell is (`scene/tint.ts`): the first series' colour mixed evenly into the surface, from a
+	 * faint tint to the colour itself, a little deeper under the pointer. Its words are white or
+	 * dark, whichever reads better on that colour (white below a lightness of 0.72); where a
+	 * browser cannot read a colour's lightness, they keep the ink. A change in a shaded cell is
+	 * written in the cell's own words: its grey, its green or its red would not read on every
+	 * shade, and its arrow still says which way it went.
 	 */
 	.dd-table td[data-heat="true"] {
-		color: var(--dd-ink);
-		background: color-mix(
-			in srgb,
-			var(--dd-heat-hue, var(--dd-series-1, var(--dd-accent))) calc(6% + var(--dd-heat) * 52%),
-			transparent
+		--dd-heat-strength: calc(8% + var(--dd-heat) * 92%);
+		--dd-heat-fill: color-mix(
+			in oklab,
+			var(--dd-heat-hue, var(--dd-series-1, var(--dd-accent))) var(--dd-heat-strength),
+			var(--dd-surface)
 		);
+		color: var(--dd-ink);
+		background: var(--dd-heat-fill);
+	}
+	@supports (color: oklch(from red calc(l - 0.1) c h)) {
+		.dd-table td[data-heat="true"] {
+			color: oklch(from var(--dd-heat-fill) clamp(0.2, (0.72 - l) * 1000000, 1) 0 0);
+		}
+		.dd-table td[data-heat="true"] .dd-table-moved {
+			color: inherit;
+		}
 	}
 	/*
 	 * In a column on both sides of zero, a cell below zero wears the heatmap tile's second
@@ -1420,11 +1433,7 @@
 		--dd-heat-hue: var(--dd-series-2, var(--dd-warn));
 	}
 	.dd-table tbody tr:hover > td[data-heat="true"] {
-		background: color-mix(
-			in srgb,
-			var(--dd-heat-hue, var(--dd-series-1, var(--dd-accent))) calc(10% + var(--dd-heat) * 52%),
-			transparent
-		);
+		--dd-heat-strength: calc(14% + var(--dd-heat) * 86%);
 	}
 	/* A short word in a soft tint: yes and no in a table. */
 	.dd-badge {
@@ -1709,19 +1718,24 @@
 		block-size: 12px;
 		margin-inline: 4px;
 	}
-	/* The shade is the value's own in a card, so the column's name stays on the plain surface. */
+	/*
+	 * The shade is the value's own in a card, so the column's name stays on the plain surface, in
+	 * the ink, and the value alone wears the shade and the words that read on it.
+	 */
 	.dd-table[data-layout="cards"] td[data-heat="true"],
 	.dd-table[data-layout="cards"] tbody tr:hover > td[data-heat="true"] {
+		color: var(--dd-ink);
 		background: none;
 	}
 	.dd-table[data-layout="cards"] td[data-heat="true"] :is(.dd-table-value, .dd-table-bar-value) {
 		padding: 1px 6px;
 		border-radius: var(--dd-radius-mark);
-		background: color-mix(
-			in srgb,
-			var(--dd-heat-hue, var(--dd-series-1, var(--dd-accent))) calc(6% + var(--dd-heat) * 52%),
-			transparent
-		);
+		background: var(--dd-heat-fill);
+	}
+	@supports (color: oklch(from red calc(l - 0.1) c h)) {
+		.dd-table[data-layout="cards"] td[data-heat="true"] :is(.dd-table-value, .dd-table-bar-value) {
+			color: oklch(from var(--dd-heat-fill) clamp(0.2, (0.72 - l) * 1000000, 1) 0 0);
+		}
 	}
 	.dd-lines {
 		container: dd-list / inline-size;
