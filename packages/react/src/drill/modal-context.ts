@@ -1,23 +1,23 @@
 import type { DrillCrumb, DrillState } from "@derive-to/dashboards-core";
-import { createContext } from "react";
-
-/** A panel inside the dashboard's drill modal is not a landmark of its own: the dialog is named. */
-export const InDrillModal = createContext(false);
+import { createContext, type ReactNode } from "react";
 
 /**
- * Whether the tile the drill opened from is drawn beside the panel, title and all. The panel's
- * head then leaves the title to the tile; with no tile beside it (a phone, a window with no
- * room, a tile on another tab) the head says which tile the drill is of.
+ * What the dashboard's modal gives the panel inside it; undefined outside one. A panel inside
+ * the modal is not a landmark of its own: the dialog is named. `top`: the tile's chart, drawn short
+ * over the details, where it helps (a chart over time, on a sheet tall enough for it); the
+ * panel draws it between its top row and its subject, for a step of a mark. `marksAbove`: the
+ * arrows along the tile's marks sit in the top row, where nothing scrolls or moves them; with
+ * no modal around the panel (a panel a host placed) and on a phone they sit beside the field's
+ * label. `busy`: the panel says whether an answer is on its way, so the sheet keeps its height
+ * until it lands. `toTop`: puts the column at its top, for a new step.
  */
-export const TileBeside = createContext(false);
-
-/**
- * Where the panel draws the step over time: the picture's side of the dashboard's modal, under
- * the tile. `undefined` where there is no such side (a phone, a narrow window, a panel a host
- * placed), and Over time is then one of the panel's own views; `null` until the side is on
- * the page.
- */
-export const DrillPicture = createContext<HTMLElement | null | undefined>(undefined);
+export type InModal = {
+	top: ReactNode;
+	marksAbove: boolean;
+	busy: (busy: boolean) => void;
+	toTop: () => void;
+};
+export const DrillColumn = createContext<InModal | undefined>(undefined);
 
 /**
  * Makes the link to the dashboard as it is shown, its drill with it. Given where a dashboard

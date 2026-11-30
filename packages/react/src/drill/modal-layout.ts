@@ -1,42 +1,39 @@
 /** A box in the window, in CSS pixels. */
 export type Box = { left: number; top: number; width: number; height: number };
 
-/** Where the drill's modal rests, and how its two sides share it. */
+/** Where the drill's modal rests: one column, centred. */
 export type ModalLayout = {
-	sheet: Box;
 	/**
-	 * How wide the picture's side is: the tile the drill opened from, and the step over time
-	 * under it. Absent when the modal holds the details alone.
+	 * The sheet at full height. Its top edge is where the sheet's always is; the sheet itself is
+	 * as tall as what it holds, up to this (`restingHeight`).
 	 */
-	pane?: number;
-	/** How wide the details are. */
+	sheet: Box;
+	/** How wide the column is, inside the sheet's frame. */
 	detail: number;
 	/**
-	 * Whether the tile rides into the modal as it is: at its own width, in the modal's corner,
-	 * so nothing of it changes size or place while the modal grows.
+	 * Whether a full-height sheet has room for the tile's chart drawn short over the details,
+	 * with a few rows of a breakdown still in view under it.
 	 */
-	carried: boolean;
+	top: boolean;
 };
 
 /** The room left between the modal and the window's edge. */
 const EDGE = 24;
-/** The modal's frame, which the widths its sides are given do not count. */
+/** The modal's frame, which the column's width does not count. */
 const FRAME = 2;
-/** The modal is this wide wherever the window has the room, whatever it opened from. */
-const WIDEST = 1440;
-/** The details read well from this wide to this wide. */
-const DETAIL = { least: 440, usual: 560, most: 720 };
-/** The least the picture's side is drawn at beside the details. */
-const PANE_LEAST = 320;
-/** The details alone, with no room for a picture beside them. */
-const ALONE = 640;
+/** The column is this wide wherever the window has the room: the width the details read best at. */
+const WIDEST = 720;
 /** The modal is never taller than this, however tall the window. */
 const TALLEST = 780;
+/** The least full height that has room for the chart on top and four rows of a breakdown under it. */
+const TOP_LEAST = 668;
+/** The least a sheet is drawn at, so a short answer is not a sliver. */
+const SHORTEST = 400;
+
 const within = (value: number, least: number, most: number) =>
 	Math.min(Math.max(value, least), Math.max(least, most));
 
 type View = { width: number; height: number; phone: boolean; detail?: number | undefined };
-type Tile = { width: number } | undefined;
 
 /** The sheet centred in the window at a width, as tall as the window lets it be. */
 function centred(view: { width: number; height: number }, width: number): Box {
@@ -49,68 +46,60 @@ function centred(view: { width: number; height: number }, width: number): Box {
 	};
 }
 
-/** The details alone, as wide as they read well and the window lets them be. */
-function alone(view: View, room: number, most: number): ModalLayout {
-	const detail = within(room, 0, most);
-	return { sheet: centred(view, detail + FRAME), detail, carried: false };
-}
-
 /**
- * The modal with its details held to the one width a host asks for (`--dd-drill-panel`): a
- * tile that leaves them that room is carried at its own width, a wider one is drawn in what
- * is left, and with no tile, or no room for one, the details stand alone.
+ * Where the modal rests in a window. It is one column whatever opened it: as wide as the
+ * details read best, or the room the window has where that is less, centred. A host may ask
+ * for the column's width (`detail`): it is that wide, never wider than the window has room for.
+ * On a phone the modal is the screen: whether the window is a phone's is the caller's to say
+ * (`phone.ts`), as the stylesheet says it, since the width measured here leaves out a
+ * scrollbar.
  */
-function asked(view: View, tile: Tile, detail: number): ModalLayout {
-	const room = view.width - EDGE * 2 - FRAME;
-	if (tile !== undefined && tile.width + detail <= room)
-		return {
-			sheet: centred(view, tile.width + detail + FRAME),
-			pane: tile.width,
-			detail,
-			carried: true,
-		};
-	if (tile === undefined || room < PANE_LEAST + detail) return alone(view, room, detail);
-	return { sheet: centred(view, room + FRAME), pane: room - detail, detail, carried: false };
-}
-
-/** How wide the details are beside a tile that cannot ride in at its own width, or beside none. */
-function detailBeside(tile: Tile, width: number) {
-	// A tile too wide to carry is drawn narrower, and keeps what the details can spare; a narrow
-	// one, or the step over time alone, has a picture's room and the details their most.
-	const wide = tile !== undefined && tile.width > width - DETAIL.least;
-	return within(wide ? DETAIL.usual : DETAIL.most, DETAIL.least, width - PANE_LEAST);
-}
-
-/**
- * Where the modal rests in a window, given the tile it opened from. It is one width whatever
- * opened it: as wide as the window has room for, up to its widest, the picture on one side
- * (the tile, the step over time) and the details on the other. A tile that leaves the details
- * a width they read well at rides in at its own width, and the details take the rest; any
- * other is drawn at the width the details leave it; with no tile the picture's side holds the
- * step over time alone. In a window with no room for both, the details stand alone. On a phone
- * the modal is the screen: whether the window is a phone's is the caller's to say (`phone.ts`),
- * as the stylesheet says it, since the width measured here leaves out a scrollbar. A host may
- * ask for the details' width (`detail`): they are that wide, never wider than the window has
- * room for, and the modal is as wide as that makes it.
- */
-export function modalLayout(view: View, tile: Tile): ModalLayout {
+export function modalLayout(view: View): ModalLayout {
 	if (view.phone)
 		return {
 			sheet: { left: 0, top: 0, width: view.width, height: view.height },
 			detail: view.width,
-			carried: false,
+			top: false,
 		};
-	if (view.detail !== undefined && view.detail > 0) return asked(view, tile, view.detail);
 	const room = view.width - EDGE * 2 - FRAME;
-	const width = Math.min(room, WIDEST);
-	if (width < PANE_LEAST + DETAIL.least) return alone(view, room, ALONE);
-	const sheet = centred(view, width + FRAME);
-	// What a tile at its own width leaves the details: where they read well at that, it is carried.
-	const left = tile === undefined ? 0 : width - tile.width;
-	if (tile !== undefined && left >= DETAIL.least && left <= DETAIL.most)
-		return { sheet, pane: tile.width, detail: left, carried: true };
-	const detail = detailBeside(tile, width);
-	return { sheet, pane: width - detail, detail, carried: false };
+	const asked = view.detail !== undefined && view.detail > 0 ? view.detail : WIDEST;
+	const detail = within(asked, 0, room);
+	const sheet = centred(view, detail + FRAME);
+	return { sheet, detail, top: sheet.height >= TOP_LEAST };
+}
+
+/**
+ * How tall the sheet rests, given how tall what it holds is (`content`, its frame not counted)
+ * and its full height: as tall as what it holds, never taller than full height, never shorter
+ * than the least a sheet is drawn at (or full height, where that is less).
+ */
+export function restingHeight(content: number, full: number): number {
+	return within(Math.ceil(content) + FRAME, Math.min(SHORTEST, full), full);
+}
+
+/** What the sheet's height is decided from, at one moment. */
+export type Sizing = {
+	/** The height it has now. */
+	was: number;
+	/** Its full height. */
+	full: number;
+	/** How tall what it holds is now. */
+	content: number;
+	/** The opening move has ended and the first answer has landed. */
+	settled: boolean;
+	/** An answer is on its way: a step, a view, a page. */
+	busy: boolean;
+};
+
+/**
+ * The sheet's height: full until it has settled, then as tall as what it holds; while an
+ * answer is on its way it keeps the height it had, so it moves once, when the answer lands,
+ * and never for a loading state.
+ */
+export function sheetHeight(at: Sizing): number {
+	if (!at.settled) return at.full;
+	if (at.busy) return Math.min(at.was, at.full);
+	return restingHeight(at.content, at.full);
 }
 
 /**

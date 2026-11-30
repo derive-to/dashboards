@@ -41,11 +41,6 @@ export type DrillMessages = {
 	drillOfWhole?: (whole: string | undefined) => string;
 	/** The head of a Breakdown's share column. */
 	drillShareHead?: string;
-	/**
-	 * Over the step over time, where the dashboard's modal draws it under the tile: what it is
-	 * a picture of. "Canceled over time".
-	 */
-	drillOverTime?: (name: string) => string;
 	/** Beside a step's field, its place among the marks beside it in its tile: "2 of 8". */
 	drillBesideAt?: (at: string, count: string) => string;
 	/** The buttons to the mark before it and the mark after. */
@@ -236,7 +231,6 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillOfChart: (total) => `of ${total} in this chart`,
 	drillOfWhole: (whole) => `of ${whole ?? "the tile total"}`,
 	drillShareHead: "Share",
-	drillOverTime: (name) => `${name} over time`,
 	drillBesideAt: (at, count) => `${at} of ${count}`,
 	drillBesidePrevious: "Previous",
 	drillBesideNext: "Next",

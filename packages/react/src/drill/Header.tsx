@@ -1,5 +1,5 @@
 import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboards-core";
-import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
 import { formatCell, formatInstant, formatInstantAt } from "../format";
@@ -54,15 +54,13 @@ const CLOSE = (
 );
 
 /**
- * The panel's head, one row: Back, then the tile's title where the panel stands alone (in the
- * dashboard's modal the tile itself is beside it, title and all), then Share and Close. The
- * title goes back to the whole tile when the drill is of a part of it. Where the row begins
- * with neither, it begins with what it is given (`children`): the line that names the step's
- * field, which then needs no row of its own.
+ * The panel's head, one row: Back, then the tile's title, then at the row's end what it is
+ * given (`children`: in the dashboard's modal, the arrows along the tile's marks), Share and
+ * Close. The title goes back to the whole tile when the drill is of a part of it.
  */
 export function DrillHead(props: {
 	children?: ReactNode;
-	/** The tile's title; left out where the tile itself is in view. */
+	/** The tile's title; left out where the name under it is the title. */
 	title?: string | undefined;
 	onRoot?: (() => void) | undefined;
 	onBack?: (() => void) | undefined;
@@ -384,9 +382,8 @@ function wholeText(summary: DrillSummary, parent: string | undefined, format: Fo
 }
 
 /**
- * The share, drawn: at the end of the value's line the percent and what it is a percent of,
- * and under the line a bar that is this much of its whole. The picture is for the eye; a
- * screen reader hears the one sentence that says it.
+ * The share, under the value: the percent and what it is a percent of. A screen reader hears
+ * the one sentence that says it.
  */
 function Share(props: { summary: DrillSummary; parent: string | undefined }) {
 	const format = useDashboards();
@@ -394,18 +391,13 @@ function Share(props: { summary: DrillSummary; parent: string | undefined }) {
 	const said = shareText(props.summary, props.parent, format);
 	if (share === undefined || said === null) return null;
 	const percent = formatCell(share.value, { format: "percent", fraction: true }, format);
-	const part = Math.min(1, Math.max(0, share.value));
-	const fill: CSSProperties & { "--dd-fill": string } = { "--dd-fill": `${String(part * 100)}%` };
 	return (
-		<>
-			<p className="dd-drill-share">
-				<span aria-hidden="true">
-					<strong>{percent}</strong> {wholeText(props.summary, props.parent, format)}
-				</span>
-				<span className="dd-sr-only">{said}</span>
-			</p>
-			<span className="dd-drill-whole" aria-hidden="true" style={fill} />
-		</>
+		<p className="dd-drill-share">
+			<span aria-hidden="true">
+				<strong>{percent}</strong> {wholeText(props.summary, props.parent, format)}
+			</span>
+			<span className="dd-sr-only">{said}</span>
+		</p>
 	);
 }
 
@@ -440,14 +432,11 @@ export function Value({
 	summary,
 	period,
 	parent,
-	dated,
 	onRefresh,
 }: {
 	summary: DrillSummary;
 	period?: ResolvedRange | undefined;
 	parent: string | undefined;
-	/** `false` where the picture beside the details says the dates. */
-	dated?: boolean | undefined;
 	onRefresh: () => void;
 }) {
 	const format = useDashboards();
@@ -466,7 +455,7 @@ export function Value({
 			</p>
 			<Share summary={summary} parent={parent} />
 			{rows !== undefined && !counted ? <p className="dd-drill-rows">{rows}</p> : null}
-			<Notes summary={summary} period={period} value={value} dated={dated} onRefresh={onRefresh} />
+			<Notes summary={summary} period={period} value={value} onRefresh={onRefresh} />
 		</div>
 	);
 }

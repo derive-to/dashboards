@@ -3306,6 +3306,17 @@
 	.dd-drill-modal[data-shown] .dd-drill-sheet {
 		opacity: 1;
 	}
+	/*
+	 * Once the modal has opened and its first answer has landed, the sheet is as tall as what it
+	 * holds (`modal-layout.ts`), its top edge where it was: when an answer makes it taller or
+	 * shorter, its bottom edge eases there, on the opening move's curve; with less motion asked
+	 * for, it moves at once.
+	 */
+	@media (prefers-reduced-motion: no-preference) {
+		.dd-drill-modal[data-settled]:not([data-leaving]) .dd-drill-sheet {
+			transition: height 180ms cubic-bezier(0.22, 1, 0.36, 1);
+		}
+	}
 	/* What the sheet holds keeps the size it has at rest while the sheet grows around it. */
 	.dd-drill-inside,
 	.dd-drill-from {
@@ -3317,7 +3328,7 @@
 	.dd-drill-from {
 		pointer-events: none;
 	}
-	/* Never seen: as wide as a host asks the details to be (`--dd-drill-panel`, any length), so
+	/* Never seen: as wide as a host asks the column to be (`--dd-drill-panel`, any length), so
 	   the layout reads that width in pixels. With nothing asked it is as wide as nothing. */
 	.dd-drill-asked {
 		position: absolute;
@@ -3326,175 +3337,99 @@
 		inline-size: var(--dd-drill-panel, 0);
 		block-size: 0;
 	}
-	.dd-drill-inside {
-		display: flex;
-	}
-	/* The ground the picture's side stands on, a colour so it can move from one to another. */
-	@property --dd-drill-ground {
-		syntax: "<color>";
-		inherits: true;
-		initial-value: transparent;
-	}
 	/*
-	 * The picture's side, at the modal's left: the tile that was clicked, in the box it has on
-	 * the page, and under it the one part of it the drill is of, over time. It stands on the
-	 * page's ground, the details on the surface, so the two sides read as two things. It takes
-	 * that ground as the modal opens and gives it up as it closes: the tile leaves the page, and
-	 * comes back to it, on the tile's own.
+	 * The column: everything under the top row scrolls as one, the top row and the tabs staying
+	 * in place. The lists inside it do not scroll on their own (a wide table still scrolls
+	 * sideways).
 	 */
-	.dd-drill-origin {
-		--dd-drill-ground: var(--dd-surface);
-		flex: none;
-		display: flex;
-		flex-direction: column;
-		box-sizing: border-box;
-		block-size: 100%;
-		overflow: auto;
-		border-inline-end: 1px solid var(--dd-line);
-		background: var(--dd-drill-ground);
-		transition: --dd-drill-ground 360ms;
+	.dd-drill-inside {
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		scrollbar-width: thin;
 		scrollbar-color: var(--dd-line) transparent;
-	}
-	.dd-drill-modal[data-shown]:not([data-leaving]) .dd-drill-origin {
-		--dd-drill-ground: var(--dd-bg);
-	}
-	/* What a chart draws in the surface's colour (the veil over what is not held, a dot's ring)
-	   is drawn in the ground it stands on here. */
-	.dd-drill-origin-cell {
-		--dd-surface: var(--dd-drill-ground);
-		position: static;
-		flex: none;
-	}
-	.dd-drill-origin-cell > .dd-tile,
-	.dd-drill-from > .dd-tile {
-		border: 0;
-		border-radius: 0;
-		box-shadow: none;
-	}
-	.dd-drill-origin-cell > .dd-tile {
-		background: none;
-	}
-	/* Where the panel draws the step over time: what the tile leaves of the side. */
-	.dd-drill-picture {
-		flex: 1 1 auto;
-		display: flex;
-		flex-direction: column;
-		min-block-size: 0;
-	}
-	.dd-drill-picture:empty {
-		display: none;
-	}
-	/*
-	 * The step over time: its title where a tile's is, the period under the pointer at the
-	 * line's end, then the columns, as tall as the side has room for. It is never shorter than
-	 * what it draws: under a tall tile in a short window the side scrolls. Held to its least
-	 * height there, a title on two lines or a note under the grains left the columns no room,
-	 * and their dates were written over the grains.
-	 */
-	.dd-drill-over-time {
-		flex: 1 0 auto;
-		display: flex;
-		flex-direction: column;
-		box-sizing: border-box;
-		min-block-size: 248px;
-		max-block-size: 340px;
-		padding: 18px 22px 20px;
-		color: var(--dd-ink);
-		font: 400 13px / 1.45 var(--dd-font);
-	}
-	.dd-drill-origin-cell + .dd-drill-picture > .dd-drill-over-time {
-		margin-inline: 22px;
-		padding-inline: 0;
-		border-block-start: 1px solid var(--dd-line);
-	}
-	.dd-drill-over-time[data-loading] {
-		background:
-			linear-gradient(var(--dd-line), var(--dd-line)) 22px 22px / 150px 12px no-repeat,
-			linear-gradient(var(--dd-line), var(--dd-line)) 22px calc(100% - 44px) / calc(100% - 44px) 1px
-			no-repeat;
-		opacity: 0.7;
-	}
-	.dd-drill-origin-cell + .dd-drill-picture > .dd-drill-over-time[data-loading] {
-		background-position:
-			0 22px,
-			0 calc(100% - 44px);
-		background-size:
-			150px 12px,
-			100% 1px;
-	}
-	.dd-drill-over-time .dd-drill-trend {
-		flex: 1 1 auto;
-		display: flex;
-		flex-direction: column;
-		min-block-size: 0;
-	}
-	.dd-drill-over-time .dd-drill-trend figcaption {
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 4px 16px;
-	}
-	.dd-drill-over-head {
-		min-inline-size: 0;
-	}
-	.dd-drill .dd-drill-over-title,
-	.dd-drill-over-title {
-		margin: 0;
-		color: var(--dd-ink);
-		font: 600 15px / 1.35 var(--dd-font-display, var(--dd-font));
-		letter-spacing: -0.012em;
-		overflow-wrap: anywhere;
-	}
-	.dd-drill-over-head .dd-drill-period {
-		margin-block-start: 2px;
-		font-size: 13px;
-	}
-	.dd-drill-over-time .dd-drill-trend-at {
-		flex: none;
-		line-height: 20px;
-	}
-	.dd-drill-over-time .dd-drill-columns {
-		flex: 1 1 auto;
-		min-block-size: 96px;
-		block-size: auto;
-	}
-	.dd-drill-over-foot {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px 12px;
-	}
-	.dd-drill-over-foot:not(:empty) {
-		margin-block-start: 14px;
-	}
-	.dd-drill-over-none {
-		margin: auto;
-		padding: 24px;
-		max-inline-size: 32ch;
-		color: var(--dd-muted);
-		font: 400 13px / 1.45 var(--dd-font);
-		text-align: center;
-	}
-	.dd-drill-detail {
-		flex: 1 1 0;
-		min-inline-size: 0;
-		block-size: 100%;
 	}
 	.dd-drill-detail > .dd-drill {
 		position: static;
 		box-sizing: border-box;
-		block-size: 100%;
 		max-block-size: none;
+		overflow: visible;
 		border: 0;
 		border-radius: 0;
 		box-shadow: none;
-		overscroll-behavior: contain;
 	}
 	.dd-drill-detail > .dd-drill .dd-items,
 	.dd-drill-detail > .dd-drill .dd-records-scroll {
 		max-block-size: none;
 		overflow: visible;
+	}
+	.dd-drill-detail > .dd-drill .dd-records-scroll {
+		overflow-x: auto;
+	}
+	/*
+	 * The tile's chart drawn short over the details: its legend, its plot and its dates, about
+	 * 160 tall, on the surface. Its header and its dates line are the top row's and the
+	 * subject's to say, and are not drawn, so neither Tab nor a screen reader reaches them. A
+	 * legend on two lines grows the box rather than squeezing the plot. A hairline under it, the
+	 * sheet's whole width. A tile that turns out to have no chart that fills it (bars lying
+	 * down, an empty or failed answer) gives its place up.
+	 */
+	.dd-drill-ontop {
+		padding: 0 var(--dd-drill-pad) 8px;
+		border-block-end: 1px solid var(--dd-line);
+	}
+	.dd-drill-ontop + .dd-drill-subject {
+		padding-block-start: 14px;
+	}
+	.dd-drill-ontop:has(.dd-chart:is([data-rows], [data-fit="content"])),
+	.dd-drill-ontop:has(.dd-tile-state:not([aria-busy="true"])) {
+		display: none;
+	}
+	/* A grid of one row, so the chart has a height to fill: 152, or more where its legend needs it. */
+	.dd-dashboard .dd-drill-ontop-cell,
+	.dd-drill-ontop-cell {
+		contain: none;
+		display: grid;
+		grid-template-rows: minmax(152px, auto);
+		min-height: 0;
+	}
+	.dd-drill-ontop-cell > .dd-tile {
+		min-block-size: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+	}
+	.dd-drill-ontop-cell .dd-c-stage {
+		min-block-size: 96px;
+	}
+	.dd-drill-ontop-cell :is(.dd-tile-header, .dd-tile-span) {
+		display: none;
+	}
+	/*
+	 * The subject in the column is set closer than in a panel of its own, so a chart over time
+	 * on top still leaves six rows of a breakdown in view in a laptop's window. With the arrows
+	 * in the top row, the field's line over the name is as tall as its words.
+	 */
+	.dd-drill-detail .dd-drill-subject {
+		padding-block-end: 10px;
+	}
+	.dd-drill-detail .dd-drill-value {
+		margin-block-start: 8px;
+	}
+	.dd-drill-detail .dd-drill-value .dd-drill-period {
+		margin-block-start: 4px;
+	}
+	@media (min-width: 641px) {
+		.dd-drill-detail .dd-drill-over {
+			min-block-size: 0;
+		}
+	}
+	.dd-drill-from > .dd-tile {
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
 	}
 	/* The page's own tile is in the modal while the modal is open. */
 	.dd-cell[data-drill-lifted] > .dd-tile {
@@ -3740,10 +3675,10 @@
 			text-underline-offset: 0.14em;
 		}
 	}
-	.dd-drill-title:focus {
+	/* The name takes focus so a screen reader starts there; it is not a control, and draws no ring. */
+	.dd-drill h3.dd-drill-title:is(:focus, :focus-visible) {
 		outline: none;
 	}
-	.dd-drill-title:focus-visible,
 	.dd-tile-title:focus-visible {
 		outline: 2px solid var(--dd-accent);
 		outline-offset: 2px;
@@ -3965,10 +3900,10 @@
 		white-space: nowrap;
 	}
 	/*
-	 * The field's line, with the marks beside this one at its end: "2 of 8" between the two
-	 * ways. The line is as tall as those buttons whether or not they are there, so the name
-	 * under it stands at one height on every step. In the head it takes the row to itself up
-	 * to Share and Close.
+	 * The field's line, over the name. Where the panel stands alone or on a phone, the marks
+	 * beside this one sit at its end: "2 of 8" between the two ways. The line is as tall as those
+	 * buttons whether or not they are there, so the name under it stands at one height on every
+	 * step. In the dashboard's modal they sit in the top row instead, at its end before Share.
 	 */
 	.dd-drill-over {
 		display: flex;
@@ -3977,15 +3912,11 @@
 		gap: 12px;
 		min-block-size: 24px;
 	}
-	.dd-drill-head > .dd-drill-over {
-		flex: 1 1 0;
-		min-inline-size: 0;
+	.dd-drill-head > .dd-drill-beside {
+		margin-inline: auto 8px;
 	}
-	.dd-drill-head > .dd-drill-over + .dd-drill-link {
-		margin-inline-start: 4px;
-	}
-	.dd-drill-head > .dd-drill-over + .dd-drill-close {
-		margin-inline-start: 4px;
+	.dd-drill-head > .dd-drill-beside + :is(.dd-drill-link, .dd-drill-close) {
+		margin-inline-start: 0;
 	}
 	.dd-drill-over .dd-drill-field {
 		min-inline-size: 0;
@@ -4034,11 +3965,7 @@
 		border-radius: var(--dd-radius-mark);
 		opacity: 0.7;
 	}
-	/*
-	 * The value, large, with what it counts; at the line's end its share and what that is a
-	 * share of; under the line the share drawn as the solid part of its whole, from one edge of
-	 * the panel to the other.
-	 */
+	/* The value, large, with what it counts; under it its share and what that is a share of. */
 	.dd-drill-value {
 		display: flex;
 		flex-wrap: wrap;
@@ -4065,46 +3992,25 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.dd-drill-share {
+		margin-block-start: 2px;
 		color: var(--dd-muted);
 		font: 400 14px / 1.3 var(--dd-font);
 		font-variant-numeric: tabular-nums;
-		text-align: end;
 	}
 	.dd-drill-share strong {
 		color: var(--dd-ink);
 		font-weight: 600;
 	}
-	.dd-drill-value > :is(.dd-drill-whole, .dd-drill-rows, .dd-drill-period, .dd-tile-note) {
+	.dd-drill-value > :is(.dd-drill-share, .dd-drill-rows, .dd-drill-period, .dd-tile-note) {
 		flex: 0 0 100%;
 	}
 	.dd-drill-rows {
 		color: var(--dd-muted);
 		font-size: 13px;
 	}
-	.dd-drill-whole {
-		display: block;
-		block-size: 8px;
-		margin-block: 10px 0;
-		overflow: hidden;
-		border-radius: var(--dd-radius-mark);
-		background: var(--dd-drill-whole);
-	}
-	.dd-drill-whole::before {
-		content: "";
-		display: block;
-		box-sizing: border-box;
-		block-size: 100%;
-		inline-size: var(--dd-fill);
-		min-inline-size: 3px;
-		border-radius: inherit;
-		background: var(--dd-drill-part);
-	}
 	.dd-drill-value .dd-drill-period {
 		margin-block-start: 8px;
 		font-size: 13px;
-	}
-	.dd-drill-value > .dd-drill-whole + .dd-drill-rows {
-		margin-block-start: 8px;
 	}
 	.dd-drill-value > .dd-tile-note {
 		margin-block-start: 10px;
@@ -4664,21 +4570,16 @@
 		}
 	}
 	/*
-	 * A view that needs the width (every field of the rows, a comparison of groups) takes the
-	 * whole modal: the picture gives its side up, and the modal stays the size it is. Only a
-	 * modal that held the details alone (a narrow window, a width a host asked for) grows, to as
-	 * wide as the window allows.
+	 * A view that needs the width (every field of the rows, a comparison of groups) widens the
+	 * column, to as wide as the window allows, centred.
 	 */
 	@media (min-width: 641px) {
-		.dd-drill-sheet[data-alone]:has(.dd-drill[data-wide]) {
+		.dd-drill-sheet:has(.dd-drill[data-wide]) {
 			inset-inline-start: max(24px, calc(50vw - 640px)) !important;
 			inline-size: min(calc(100vw - 48px), 1280px) !important;
 		}
-		.dd-drill-sheet[data-alone]:has(.dd-drill[data-wide]) > .dd-drill-inside {
+		.dd-drill-sheet:has(.dd-drill[data-wide]) > .dd-drill-inside {
 			inline-size: 100% !important;
-		}
-		.dd-drill-sheet:has(.dd-drill[data-wide]) .dd-drill-origin {
-			display: none;
 		}
 	}
 	.dd-compare-label:focus-visible,
@@ -4822,7 +4723,7 @@
 			min-block-size: 44px;
 		}
 	}
-	/* On a phone the drill is the screen: no tile beside it, and first only a button to see the rows. */
+	/* On a phone the drill is the screen, and first only a button to see the rows. */
 	@media (max-width: 640px) {
 		.dd-drill-sheet {
 			inset: 0 !important;
@@ -4834,9 +4735,6 @@
 		.dd-drill-sheet > .dd-drill-inside {
 			inline-size: 100% !important;
 			block-size: 100% !important;
-		}
-		.dd-drill-origin {
-			display: none;
 		}
 		.dd-drill-detail > .dd-drill {
 			padding-block-end: max(18px, env(safe-area-inset-bottom));

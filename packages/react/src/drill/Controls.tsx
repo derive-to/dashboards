@@ -51,7 +51,7 @@ function More<T extends string>(props: {
  * menu at its end (`More`), so none stands alone on a second line. A fieldset named for a
  * screen reader; for the eye a word before the buttons.
  */
-export function Choice<T extends string>(props: {
+function Choice<T extends string>(props: {
 	/** What is being chosen, as a screen reader hears it: "Break down by". */
 	name: string;
 	options: readonly Option<T>[];

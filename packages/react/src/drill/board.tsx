@@ -105,8 +105,8 @@ function useDrillHost(
 }
 
 /**
- * The tile a drill opened from, drawn again for the modal exactly as the page draws it: the
- * same answer, the same notes, the dates said or left to the dashboard as on the page.
+ * The tile a drill opened from, drawn again for the modal as the page draws it: the same answer,
+ * the same notes. The modal draws only its chart, short, over the details.
  */
 function OriginTile({ board, widgetId }: { board: Board; widgetId: string }) {
 	const labels = useControlLabels(board.shown?.doc.controls ?? NO_CONTROLS);
@@ -129,13 +129,16 @@ function OriginTile({ board, widgetId }: { board: Board; widgetId: string }) {
 
 const NO_CONTROLS: NonNullable<Board["shown"]>["doc"]["controls"] = [];
 
+/** The kinds whose chart is drawn short over the drill's details: a chart over time, standing up. */
+const CHART_ON_TOP = new Set(["line", "area", "bar"]);
+
 /** Whether a widget's tile is on the tab shown: only then is there a tile for the modal to open from. */
 const onTab = (board: Board, widgetId: string) =>
 	board.shown?.tab?.layout.some((item) => item.widget === widgetId) === true;
 
 /**
- * The dashboard's drill: a modal that grows from the tile that was clicked, with the tile
- * beside what is behind its mark. Closing, by its own Close, Escape, a click outside or Back at
+ * The dashboard's drill: a modal that grows from the tile that was clicked, one column of what
+ * is behind its mark, the tile's chart over it where that helps. Closing, by its own Close, Escape, a click outside or Back at
  * the first step, sends it back into the tile before the dashboard hears the drill is closed.
  */
 export function DrillSide({
@@ -166,8 +169,8 @@ export function DrillSide({
 					: {
 							kind: widget.kind,
 							tile: <OriginTile board={board} widgetId={widgetId} />,
-							// A number tile is its number, which the details say large at their head.
-							beside: widget.kind !== "number",
+							// The chart over the details, short: only a chart over time reads at that height.
+							top: CHART_ON_TOP.has(widget.kind),
 						}
 			}
 			onClose={() => {
