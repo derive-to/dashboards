@@ -17,7 +17,7 @@ afterEach(cleanup);
 // A tile's marks as a row of columns over its drill's details: the picture a tile has there
 // when its own chart is not drawn again (a table, a number's trend, twenty bars lying down).
 
-type Answer = Pick<TileAnswer, "columns" | "rows" | "drill" | "time">;
+type Answer = Pick<TileAnswer, "columns" | "rows" | "drill" | "time" | "whole">;
 
 const answerOf = (rows: readonly (readonly ResultCell[])[]): Answer => ({
 	columns: [
@@ -98,6 +98,73 @@ describe("a tile's marks as a row of columns", () => {
 	});
 });
 
+// A tile over time and the whole (`time.whole`): a table draws the whole's rows, each agent over
+// the range, and a number its one row with its weeks beside it.
+const AGENT = { id: "d1", role: "dimension", label: "Agent", type: "string" } as const;
+const TICKETS = { id: "m1", role: "measure", label: "Tickets", type: "int" } as const;
+const WEEK = {
+	id: "t1",
+	role: "time",
+	label: "Week",
+	type: "time",
+	member: "ticket.opened",
+	grain: "week",
+} as const;
+
+const agents: Answer = {
+	columns: [WEEK, AGENT, TICKETS],
+	rows: [
+		["2026-09-07", "Dana", 5],
+		["2026-09-07", "Ravi", 2],
+		["2026-09-14", "Dana", 7],
+		["2026-09-14", "Ravi", 1],
+	],
+	whole: {
+		rows: [
+			["Dana", 12],
+			["Ravi", 3],
+			[{ mark: "all" }, 15],
+		],
+	},
+	drill: { execution: "exec", answer: "agents", whole: { answer: "agents-whole" } },
+};
+
+const tickets: Answer = {
+	columns: [WEEK, TICKETS],
+	rows: [
+		["2026-09-07", 7],
+		["2026-09-14", 8],
+	],
+	whole: { rows: [[15]] },
+	drill: { execution: "exec", answer: "tickets", whole: { answer: "tickets-whole" } },
+};
+
+describe("the row of columns of a tile over time and the whole", () => {
+	it("is the whole's rows, in the whole's columns, for a row of a whole of several: a column an agent, not one a week", () => {
+		const above = marksAbove({ answer: agents, mark: { row: { whole: 1 } } });
+		expect(values(above)).toEqual([12, 3]);
+		expect(above?.columns).toEqual([AGENT, TICKETS]);
+		expect(above?.held).toBe(1);
+	});
+
+	it("is the whole's rows for the whole tile's own step too, none held", () => {
+		const above = marksAbove({ answer: agents });
+		expect(values(above)).toEqual([12, 3]);
+		expect(above?.held).toBeUndefined();
+	});
+
+	it("is the weeks for a number's headline, the one row of its whole, none held", () => {
+		const above = marksAbove({ answer: tickets, mark: { row: { whole: 0 } } });
+		expect(values(above)).toEqual([7, 8]);
+		expect(above?.columns).toEqual([WEEK, TICKETS]);
+		expect(above?.held).toBeUndefined();
+	});
+
+	it("is the weeks for a week of the number's, that one held", () => {
+		expect(marksAbove({ answer: tickets, mark: { row: 1 } })?.held).toBe(1);
+	});
+});
+
 const SESSIONS = { id: "m1", role: "measure", label: "Sessions", type: "int" } as const;
 const EXPENSIVE: readonly ResultCell[] = ["Too expensive", { t: "int", v: "40" }];
 const MISSING: readonly ResultCell[] = ["Missing features", { t: "int", v: "10" }];
@@ -105,6 +172,7 @@ const OTHER: readonly ResultCell[] = ["Other", 20];
 
 /** The reasons as a row of columns, the second of them held: what `marksAbove` answers for them. */
 const HELD_SECOND: Marks = {
+	columns: reasons.columns,
 	line: SESSIONS,
 	marks: [
 		{ mark: { row: 0, entry: undefined }, row: EXPENSIVE, cell: { t: "int", v: "40" }, value: 40 },
@@ -143,6 +211,27 @@ describe("the row of columns, drawn", () => {
 		const held = document.querySelectorAll<HTMLElement>(".dd-drill-columns li[data-held]");
 		expect([...held].map((li) => li.dataset["index"])).toEqual(["1"]);
 		expect(document.querySelector(".dd-drill-trend-at")?.textContent).toBe("Missing features 10");
+	});
+
+	it("names a mark of the whole by the whole's columns: an agent, with no week before it", () => {
+		const above: Marks = {
+			columns: [AGENT, TICKETS],
+			line: TICKETS,
+			marks: [
+				{ mark: { row: { whole: 0 } }, row: ["Dana", 12], cell: 12, value: 12 },
+				{ mark: { row: { whole: 1 } }, row: ["Ravi", 3], cell: 3, value: 3 },
+			],
+			held: 0,
+		};
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<MarksAbove answer={agents} above={above} onGo={vi.fn<(mark: OpenedMark) => void>()} />
+			</DashboardsProvider>,
+		);
+		expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+			"Dana, 12",
+			"Ravi, 3",
+		]);
 	});
 
 	it("moves the drill to the mark of a column that is clicked", () => {

@@ -290,6 +290,13 @@ describe("a calendar's key and its busiest day", () => {
 		expect(scene.summary).toContain("Busiest: Fri, Jan 2, 2026, 9.");
 	});
 
+	it("outlines no day and keys none where asked (`best: false`): a picture that marks a day of its own", () => {
+		const scene = draw(valued(TEN), { best: false });
+		expect(of(scene, "best", "path")).toEqual([]);
+		expect(texts(scene, "legend")).not.toContain("Highest");
+		expect(scene.summary).toContain("Busiest");
+	});
+
 	it("outlines no day where two share the highest value", () => {
 		const scene = draw(valued([4, 9, 9, 3, 2]));
 		expect(of(scene, "best", "path")).toEqual([]);

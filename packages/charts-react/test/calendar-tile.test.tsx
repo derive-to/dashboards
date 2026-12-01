@@ -97,6 +97,14 @@ function calendarProps(of: TileAnswer) {
 const sceneOf = (of: TileAnswer): Scene | undefined =>
 	planOf(calendarProps(of), "calendar")?.draw(ENV);
 
+/** The scene a calendar tile draws of an answer while one of its days is held. */
+const heldSceneOf = (of: TileAnswer): Scene | undefined =>
+	planOf(calendarProps(of), "calendar")?.draw(ENV, { held: true });
+
+/** How many days a scene outlines as its busiest. */
+const outlined = (scene: Scene | undefined) =>
+	(scene?.nodes ?? []).filter((node) => node.part === "best").length;
+
 /** A day's stop on a scene, by its date. */
 const stopOn = (scene: Scene | undefined, day: string): HoverStop | undefined =>
 	scene?.hover?.stops.find((stop) => stop.key === day);
@@ -310,5 +318,12 @@ describe("a calendar tile", () => {
 		expect(container.querySelector("caption")?.textContent).toBe(
 			ENGLISH.chartTable({ title: "Tasks", kind: "calendar", points: 28 }),
 		);
+	});
+});
+
+describe("a calendar tile with one of its days held", () => {
+	it("leaves out the outline of its busiest day: the day a reader opened is the one outlined", () => {
+		expect(outlined(sceneOf(daily(14)))).toBeGreaterThan(0);
+		expect(outlined(heldSceneOf(daily(14)))).toBe(0);
 	});
 });

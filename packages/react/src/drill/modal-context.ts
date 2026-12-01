@@ -60,7 +60,7 @@ export const DrillSiblings = createContext<Siblings | undefined>(undefined);
  * of no tile on this dashboard, or its tile has no marks to draw so.
  */
 export type Above = {
-	answer: Pick<TileAnswer, "columns" | "time">;
+	answer: Pick<TileAnswer, "time">;
 	above: MarksAbove;
 	go: (mark: OpenedMark) => void;
 };

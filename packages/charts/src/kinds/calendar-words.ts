@@ -65,6 +65,7 @@ function stopOf(square: Square, title: string, at: CalendarAt & { data: Calendar
 		title,
 		...(note === undefined ? {} : { note }),
 		band: box,
+		shaded: true as const,
 	};
 	// The day's value is written when the stop is first read: building the picture writes none.
 	return lazyStop(stop, () => {

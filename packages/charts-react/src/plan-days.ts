@@ -39,7 +39,9 @@ function daysOf(props: TileRendererProps, drawn: Drawn, from: From): Plan | unde
 	return {
 		drawn,
 		drew: "calendar",
-		draw: (env) => calendarChart(data, options, env),
+		// A day a reader opened is the one outlined: the busiest day's outline gives way to it.
+		draw: (env, how) =>
+			calendarChart(data, { ...options, ...(how?.held === true ? { best: false } : {}) }, env),
 		// A day is a point of the one series, keyed by its bucket's label, as a line's point is.
 		pointOf: byKey(timed.pointOf),
 		...oneOf(drawn.series),

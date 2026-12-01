@@ -17,8 +17,13 @@ const isFigure = (cell: ResultCell) => typeof cell === "number" || typeof cell =
  * A mark's name: its row's groups, as its tile names them ("Week of Sep 28", "Pause · No
  * coupon"), a bare figure with its field before it, as the drill's own heading writes one.
  */
-function nameOf(answer: Pick<TileAnswer, "columns" | "time">, one: MarkAbove, format: Format) {
-	return answer.columns
+function nameOf(
+	answer: Pick<TileAnswer, "time">,
+	at: { columns: Marks["columns"]; one: MarkAbove },
+	format: Format,
+) {
+	const { one } = at;
+	return at.columns
 		.flatMap((column, i) => {
 			if (isLine(column)) return [];
 			const cell = one.row[i] ?? null;
@@ -34,7 +39,7 @@ function nameOf(answer: Pick<TileAnswer, "columns" | "time">, one: MarkAbove, fo
  * at, and each a button that moves the drill to it.
  */
 export function MarksAbove(props: {
-	answer: Pick<TileAnswer, "columns" | "time">;
+	answer: Pick<TileAnswer, "time">;
 	above: Marks;
 	/** Moves the drill to a mark. */
 	onGo: (mark: OpenedMark) => void;
@@ -45,7 +50,7 @@ export function MarksAbove(props: {
 		const sizes = sizesOf(above.marks);
 		return above.marks.map((one, i) => ({
 			bar: {
-				name: nameOf(answer, one, format),
+				name: nameOf(answer, { columns: above.columns, one }, format),
 				text: formatCell(one.cell, above.line, format),
 				width: sizes[i] ?? 0,
 				negative: (one.value ?? 0) < 0,

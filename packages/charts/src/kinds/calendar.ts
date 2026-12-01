@@ -26,10 +26,15 @@ export type CalendarOptions = Header & {
 	weekStart?: 0 | 1 | 6;
 	/** The palette place of the calendar's one colour. */
 	slot?: number;
+	/**
+	 * `false` leaves out the outline of the busiest day and its key: for a picture that marks
+	 * another day as its own (the one a reader opened), which should be the only day outlined.
+	 */
+	best?: boolean;
 };
 
 /** The keys calendarChart takes: any other is refused, with the one it most likely meant. */
-const KEYS = keysOf<CalendarOptions>({ ...HEADER, weekStart: true, slot: true });
+const KEYS = keysOf<CalendarOptions>({ ...HEADER, weekStart: true, slot: true, best: true });
 
 /** A calendar heatmap of one measure by day. */
 export function calendarChart(
@@ -48,7 +53,7 @@ export function calendarChart(
 	const ends = endsOf(data);
 	// With no day or no room for a square a pointer could find, the calendar is its
 	// header and one line that says which.
-	const layout = layoutOf(data, { header: options, weekStart }, env);
+	const layout = layoutOf(data, { header: options, weekStart, best: options.best !== false }, env);
 	if (layout === undefined) {
 		const has = { rows: data.given.length > 0 };
 		return bare(env, options, summary, whyBare(has, wordsOf(env)));
