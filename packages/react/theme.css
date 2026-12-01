@@ -3442,7 +3442,7 @@
 	/* A band the height of the row behind the one held, as a chart stands its held mark in one:
 	   a mark with next to no value is still found. */
 	.dd-drill-marks .dd-drill-columns li[data-held] {
-		border-radius: var(--dd-radius-small) var(--dd-radius-small) 0 0;
+		border-radius: var(--dd-radius-mark) var(--dd-radius-mark) 0 0;
 		background: color-mix(in srgb, var(--dd-ink) 7%, transparent);
 	}
 	.dd-drill-marks .dd-drill-columns li:is([data-held], :hover) .dd-drill-column,
