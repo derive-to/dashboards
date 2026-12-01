@@ -278,6 +278,11 @@ export type HoverStop = {
 	 */
 	band?: Box;
 	/**
+	 * The band is one mark among many shaded by their values (a calendar's day): held, it is drawn
+	 * round, as a grid's cell is, since one a little stronger than its neighbours is not found.
+	 */
+	shaded?: true;
+	/**
 	 * More boxes that are this stop's own, beside its band: a pointer in one finds this stop as
 	 * in its band (a flow's node, found on its bar and on its label), and each lights with it
 	 * when the stop has no `mark`.

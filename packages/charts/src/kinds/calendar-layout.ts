@@ -452,10 +452,16 @@ type Ask = readonly ["ramp" | "none" | "best" | "part" | "named", number];
 /**
  * What a calendar's key would say, in the order a reader needs it: the range its shades run
  * between, the word for a dashed edge when a day has no value, the word for the outlined day
- * when there is one, the word for a day the data covers only part of (whose dashed edge would
- * otherwise read as a day with no value), then the measure's name, which the title says already.
+ * when there is one and it is outlined (`best`), the word for a day the data covers only part
+ * of (whose dashed edge would otherwise read as a day with no value), then the measure's name,
+ * which the title says already.
  */
-function keyAsks(data: CalendarData, env: Env, ends: readonly [string, string] | undefined): Ask[] {
+function keyAsks(
+	data: CalendarData,
+	env: Env,
+	at: { ends: readonly [string, string] | undefined; best: boolean },
+): Ask[] {
+	const { ends } = at;
 	const words = wordsOf(env);
 	const wide = (text: string) => env.measure(text, TEXT.tick) + SPACE.value;
 	const unvalued = spanOf(data) > data.given.filter((day) => day.value !== null).length;
@@ -463,7 +469,9 @@ function keyAsks(data: CalendarData, env: Env, ends: readonly [string, string] |
 		ends === undefined ? [] : [["ramp", wide(ends[0]) + RAMP.width + wide(ends[1])]];
 	const none: Ask[] = unvalued ? [["none", swatchWidth(words.calendar.noValue, env)]] : [];
 	const best: Ask[] =
-		busiestOf(data) === undefined ? [] : [["best", swatchWidth(words.best("highest"), env)]];
+		!at.best || busiestOf(data) === undefined
+			? []
+			: [["best", swatchWidth(words.best("highest"), env)]];
 	const part: Ask[] = data.given.some((day) => day.part && day.value !== null)
 		? [["part", swatchWidth(words.calendar.part, env)]]
 		: [];
@@ -487,10 +495,15 @@ function fitting(asks: readonly Ask[], width: number): Set<Ask[0]> {
  * How much of its key a calendar has room for across the picture. Each part is written whole
  * or not at all, and the measure's name only after the range. None when not one part fits.
  */
-function keyFit(data: CalendarData, env: Env, y: number): KeyFit | undefined {
+function keyFit(
+	data: CalendarData,
+	env: Env,
+	at: { y: number; best: boolean },
+): KeyFit | undefined {
+	const { y } = at;
 	const ends = endsOf(data);
 	const words = ends === undefined ? undefined : endsWritten(ends, data.series.measure);
-	const fits = fitting(keyAsks(data, env, words), env.width);
+	const fits = fitting(keyAsks(data, env, { ends: words, best: at.best }), env.width);
 	if (fits.size === 0) return undefined;
 	const said = wordsOf(env);
 	const ranged = ends !== undefined && words !== undefined && fits.has("ramp");
@@ -514,8 +527,8 @@ function boundsOf(squares: readonly Square[]): Box {
 	return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/** What a calendar is laid out by: its header, and the week's first day. */
-export type Rule = { header: Header; weekStart: WeekStart };
+/** What a calendar is laid out by: its header, the week's first day, and whether its busiest day is outlined. */
+export type Rule = { header: Header; weekStart: WeekStart; best: boolean };
 
 /**
  * Where a calendar's squares, words and key go; none when it has no room: its squares would be
@@ -525,7 +538,7 @@ export function layoutOf(data: CalendarData, rule: Rule, env: Env): CalendarLayo
 	const span = spanOf(data);
 	if (span === 0 || span > shapesFor(env.width)) return undefined;
 	const box = contentBox(env, rule.header);
-	const key = keyFit(data, env, box.y);
+	const key = keyFit(data, env, { y: box.y, best: rule.best });
 	const top = Math.ceil(box.y + (key === undefined ? 0 : KEY_ROOM));
 	const room = { width: env.width, height: box.y + box.height - top };
 	const write = dateWriter(env.locale);

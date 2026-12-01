@@ -273,12 +273,12 @@ function clearOf(
 	return bars.length === held.length ? bars : [band];
 }
 
-/** How thick the line round a held cell is: as strong as any mark a grid draws on a cell. */
+/** How thick the line round a held cell or day is: as strong as any mark a grid draws on a cell. */
 const HELD = 2;
 
 /**
  * A line round a box, inside its edge, its corners turned as a mark's are: what marks the one
- * cell of a grid that is held.
+ * cell of a grid, or day of a calendar, that is held.
  */
 function outline(box: Box): SceneNode {
 	const half = HELD / 2;
@@ -323,8 +323,9 @@ function hole(box: Box, within: { across: Stretch; down: Stretch }): string {
  * a group's columns): given some of them, and a scene with its `nodes`, only their own bars are
  * left clear. Left out, or naming them all, the whole band is.
  *
- * A cell of a grid (a stop with its `cell`) is also drawn round: among a hundred cells that
- * differ by a shade, one a little stronger than its neighbours is not found.
+ * A cell of a grid (a stop with its `cell`) and a day of a calendar (a stop that says it is
+ * `shaded`) are also drawn round: among a hundred that differ by a shade, one a little stronger
+ * than its neighbours is not found.
  *
  * In a chart that isolates (`Hover.isolate`), a held stop is drawn as one under a pointer is,
  * band or no band: the veil over the whole plot and the stop's own marks again over it
@@ -353,5 +354,5 @@ export function heldNodes(scene: Lit, stop: HoverStop, held?: readonly HoverItem
 		fill: SURFACE,
 		opacity: VEIL,
 	};
-	return stop.cell === undefined ? [veil] : [veil, outline(band)];
+	return stop.cell === undefined && stop.shaded !== true ? [veil] : [veil, outline(band)];
 }

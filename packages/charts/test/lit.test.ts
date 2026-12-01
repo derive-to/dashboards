@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type Box,
 	barChart,
+	calendarChart,
 	columnChart,
 	flowChart,
 	gridChart,
@@ -301,6 +302,18 @@ describe("a held cell of a grid", () => {
 		expect(round).toMatchObject({ kind: "path", part: "guide", strokeWidth: 2 });
 		expect(round).not.toHaveProperty("fill");
 		// The line starts a pixel inside the cell's own corner, where its first turn ends.
+		const corner = cornerOf(stop);
+		expect(written(first([round].flatMap((node) => known(node))))).toMatch(
+			new RegExp(`^M${String(corner.x + 1 + MARK.round)} ${String(corner.y + 1)}H`, "u"),
+		);
+	});
+
+	it("a held day of a calendar is drawn round too: its square, among days that differ by a shade", () => {
+		const scene = calendarChart(table([[4, 0, 6, 9, 2, 3, 5]], { grain: "day" }), {}, env);
+		const stop = first(stopsOf(scene).slice(2));
+		const [veil, round] = heldNodes(scene, stop);
+		expect(veil).toMatchObject({ kind: "path", fill: SURFACE });
+		expect(round).toMatchObject({ kind: "path", part: "guide", stroke: INK, strokeWidth: 2 });
 		const corner = cornerOf(stop);
 		expect(written(first([round].flatMap((node) => known(node))))).toMatch(
 			new RegExp(`^M${String(corner.x + 1 + MARK.round)} ${String(corner.y + 1)}H`, "u"),
