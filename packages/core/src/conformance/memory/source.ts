@@ -11,8 +11,8 @@ import type {
 	RecordsRead,
 } from "../../engine/custom/request";
 import { parseExact } from "../../exact/decimal";
-import { bucketLabel } from "../../time/bucket";
-import { formatTextTime, parseTextTime } from "../../time/instant";
+import { bucketLabel, bucketStart, nextBucketStart } from "../../time/bucket";
+import { formatTextTime, type Micros, parseTextTime } from "../../time/instant";
 import type { Primitive } from "../../types/primitives";
 import { canonical } from "../../value/canonical";
 import { fold } from "../../value/casefold";
@@ -38,17 +38,29 @@ function least(a: Primitive, b: Primitive): Primitive {
 
 type Group = { bucket: Primitive; key: Primitive[]; shown: Primitive[]; rows: Row[] };
 
-function bucketOf(store: Store, row: Row, request: GroupedRead): Primitive {
-	const { bucket } = request;
-	if (bucket === undefined) return null;
-	const at = instant(store, row, bucket.time);
-	return at === null ? null : bucketLabel(at, bucket.grain, request.calendar);
+/** Consecutive rows often fall in the same bucket. Use the calendar's exact boundaries. */
+function bucketsOf(store: Store, bucket: GroupedRead["bucket"]): (row: Row) => Primitive {
+	if (bucket === undefined) return () => null;
+	const { grain, time } = bucket;
+	const { calendar } = store;
+	let last: { start: Micros; end: Micros; label: string } | undefined;
+	return (row) => {
+		const at = instant(store, row, time);
+		if (at === null) return null;
+		if (last !== undefined && at >= last.start && at < last.end) return last.label;
+		const start = bucketStart(at, grain, calendar);
+		const end = nextBucketStart(start, grain, calendar);
+		const label = bucketLabel(at, grain, calendar);
+		last = { start, end, label };
+		return label;
+	};
 }
 
 function groupsOf(store: Store, rows: readonly Row[], request: GroupedRead): Group[] {
 	const groups = new Map<string, Group>();
+	const bucketFor = bucketsOf(store, request.bucket);
 	for (const row of rows) {
-		const bucket = bucketOf(store, row, request);
+		const bucket = bucketFor(row);
 		const shown = request.dimensions.map((f) => fieldValue(store, row, f));
 		const key = request.dimensions.map((f, i) => groupKey(shown[i] ?? null, f));
 		const id = canonical([bucket, ...key]);
