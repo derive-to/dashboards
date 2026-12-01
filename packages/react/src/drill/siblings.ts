@@ -24,17 +24,29 @@ const ofLine = (mark: OpenedMark, entry: string | undefined) =>
 	mark.entry === undefined || entry === undefined || mark.entry === entry;
 
 /**
+ * A tile's marks of one line, in the order the tile reads them: the order its renderer says,
+ * or the answer's rows in their own where it says none. With no line named, every mark.
+ */
+export function lineMarks(a: {
+	answer: Answer;
+	entry?: string | undefined;
+	/** The tile's marks in the order its renderer reads them, when it says. */
+	order?: readonly OpenedMark[] | undefined;
+}): readonly OpenedMark[] {
+	const all = a.order ?? marksIn(a.answer, a.entry);
+	return all.filter((one) => ofLine(one, a.entry));
+}
+
+/**
  * A mark's place among the marks beside it, of its own line: none where it is not one of its
  * tile's marks (a row of the period before), or the tile has no other.
  */
 export function besideOf(a: {
 	answer: Answer;
 	mark: OpenedMark;
-	/** The tile's marks in the order its renderer reads them, when it says. */
 	order?: readonly OpenedMark[] | undefined;
 }): { list: readonly OpenedMark[]; at: number } | undefined {
-	const all = a.order ?? marksIn(a.answer, a.mark.entry);
-	const list = all.filter((one) => ofLine(one, a.mark.entry));
+	const list = lineMarks({ answer: a.answer, entry: a.mark.entry, order: a.order });
 	const at = list.findIndex((one) => samePlace(one.row, a.mark.row));
 	return at === -1 || list.length < 2 ? undefined : { list, at };
 }

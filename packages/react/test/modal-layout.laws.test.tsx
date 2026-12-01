@@ -3,9 +3,11 @@ import {
 	inSight,
 	type ModalLayout,
 	modalLayout,
+	pictureAbove,
 	restingHeight,
 	type Sizing,
 	sheetHeight,
+	topOf,
 } from "../src/drill/modal-layout";
 
 // Laws of where the drill's modal rests, over a small world: every window from a phone to a
@@ -45,7 +47,7 @@ const inside = (c: Case) => margins(c).every((room) => room >= 0);
 const edged = (c: Case) => margins(c).every((room) => room >= EDGE);
 const isScreen = ({ width, height, at }: Case) =>
 	JSON.stringify(at) ===
-	JSON.stringify({ sheet: { left: 0, top: 0, width, height }, detail: width, top: false });
+	JSON.stringify({ sheet: { left: 0, top: 0, width, height }, detail: width });
 /** The room a window has for the column, inside its edge and its frame. */
 const roomIn = (c: { width: number }) => c.width - EDGE * 2 - 2;
 const oneColumn = (c: Case) =>
@@ -53,11 +55,29 @@ const oneColumn = (c: Case) =>
 const centred = ({ width, height, at }: Case) =>
 	Math.abs(at.sheet.left * 2 + at.sheet.width - width) <= 1 &&
 	Math.abs(at.sheet.top * 2 + at.sheet.height - height) <= 1;
-const toppedWhereRoom = (c: Case) => c.at.top === (!c.phone && c.at.sheet.height >= 668);
+const toppedWhereRoom = (c: Case) =>
+	(c.at.top !== undefined) === (!c.phone && c.at.sheet.height >= 520);
+const usualWhereRoom = (c: Case) =>
+	c.at.top === undefined || (c.at.top.fill === 152) === c.at.sheet.height >= 668;
+/** The picture on top never takes more than two fifths of the sheet, whichever way it is drawn. */
+const leavesRoom = (c: Case) =>
+	c.at.top === undefined ||
+	Math.max(c.at.top.fill, c.at.top.most, c.at.top.strip) <= Math.ceil(c.at.sheet.height * 0.4);
 /** The same window, taller by some. */
 const taller = (c: Case, by: number) =>
 	modalLayout({ width: c.width, height: c.height + by, phone: c.phone });
-const keepsTop = (c: Case) => !c.at.top || [1, 50, 400].every((by) => taller(c, by).top);
+/** A taller window never takes the picture away, and never gives it less room. */
+const keepsTop = (c: Case) =>
+	c.at.top === undefined ||
+	[1, 50, 400].every((by) => {
+		const more = taller(c, by).top;
+		return (
+			more !== undefined &&
+			more.fill >= (c.at.top?.fill ?? 0) &&
+			more.most >= (c.at.top?.most ?? 0) &&
+			more.strip >= (c.at.top?.strip ?? 0)
+		);
+	});
 
 describe("where the drill's modal rests", () => {
 	it("is inside the window", () => {
@@ -80,17 +100,27 @@ describe("where the drill's modal rests", () => {
 		expect(broken(desk, centred)).toEqual([]);
 	});
 
-	it("has room for the chart on top exactly where a full-height sheet is 668 or more, never on a phone", () => {
+	it("has room for a picture on top exactly where a full-height sheet is 520 or more, never on a phone", () => {
 		expect(broken(WORLD, toppedWhereRoom)).toEqual([]);
 	});
 
-	it("never loses the chart on top by making the window taller", () => {
+	it("draws the picture at its usual size exactly where a full-height sheet is 668 or more, and smaller under that", () => {
+		expect(broken(desk, usualWhereRoom)).toEqual([]);
+	});
+
+	it("never gives the picture on top more than two fifths of the sheet", () => {
+		expect(broken(desk, leavesRoom)).toEqual([]);
+	});
+
+	it("never takes the picture away, nor room from it, by making the window taller", () => {
 		expect(broken(desk, keepsTop)).toEqual([]);
 	});
 
-	it("gives the chart on top at a laptop's 1512 by 860, and none at 1366 by 650", () => {
-		const at = (width: number, height: number) => modalLayout({ width, height, phone: false });
-		expect([at(1512, 860).top, at(1366, 650).top]).toEqual([true, false]);
+	it("gives a laptop's 1512 by 860 the usual picture, 1366 by 650 a smaller one, and a window 500 tall none", () => {
+		const at = (width: number, height: number) => modalLayout({ width, height, phone: false }).top;
+		expect(at(1512, 860)).toEqual({ fill: 152, most: 312, strip: 112 });
+		expect(at(1366, 650)).toEqual({ fill: 120, most: 241, strip: 92 });
+		expect(at(1366, 500)).toBeUndefined();
 	});
 });
 
@@ -267,5 +297,75 @@ describe("how tall the sheet is", () => {
 
 	it("never gets shorter from one answer to the next: stepping along a chart's marks does not bounce it", () => {
 		expect(shrunkRuns).toEqual([]);
+	});
+});
+
+// Which picture of its tile a drill has over its details: every room a sheet gives, crossed
+// with how the page's tile is drawn, how its kind is taken to be drawn, and whether it has marks.
+
+const ROOMS = [undefined, topOf(520), topOf(602), topOf(668), topOf(780)];
+const DRAWN = [
+	undefined,
+	"fills",
+	"none",
+	{ own: 120 },
+	{ own: 241 },
+	{ own: 242 },
+	{ own: 400 },
+] as const;
+const KINDS = ["fills", "own", "none"] as const;
+type Choice = Parameters<typeof pictureAbove>[0];
+const CHOICES: Choice[] = ROOMS.flatMap((room) =>
+	DRAWN.flatMap((drawn) =>
+		KINDS.flatMap((kind) => [true, false].map((marks) => ({ room, drawn, kind, marks }))),
+	),
+);
+const brokenChoice = (holds: (c: Choice) => boolean) =>
+	CHOICES.filter((c) => !holds(c)).map((c) => JSON.stringify(c));
+
+const noneWithoutRoom = (c: Choice) => c.room !== undefined || pictureAbove(c) === undefined;
+const chartOnlyOfAChart = (c: Choice) =>
+	c.kind !== "none" || pictureAbove(c) === undefined || pictureAbove(c) === "marks";
+const ownOnlyWhereItFits = (c: Choice) =>
+	pictureAbove(c) !== "own" ||
+	(typeof c.drawn === "object" && c.room !== undefined && c.drawn.own <= c.room.most);
+const marksOnlyWhereItHasThem = (c: Choice) => pictureAbove(c) !== "marks" || c.marks;
+const heldOnlyForAKindThatFills = (c: Choice) =>
+	c.drawn !== undefined ||
+	pictureAbove(c) === (c.room !== undefined && c.kind === "fills" ? "fills" : undefined);
+/** A tile drawn on the page, with marks, always has a picture where the sheet has room for one. */
+const alwaysSomething = (c: Choice) =>
+	c.room === undefined || c.drawn === undefined || !c.marks || pictureAbove(c) !== undefined;
+/** The tile's own chart is drawn before its marks wherever it reads there. */
+const chartBeforeMarks = (c: Choice) =>
+	c.room === undefined || c.kind === "none" || c.drawn !== "fills" || pictureAbove(c) === "fills";
+
+describe("which picture of its tile a drill has over its details", () => {
+	it("is none where the sheet has no room for one", () => {
+		expect(brokenChoice(noneWithoutRoom)).toEqual([]);
+	});
+
+	it("is the tile's chart only for a tile whose kind is a chart: a table or a number is not drawn again", () => {
+		expect(brokenChoice(chartOnlyOfAChart)).toEqual([]);
+	});
+
+	it("is a chart at its own height only where the sheet has that much room", () => {
+		expect(brokenChoice(ownOnlyWhereItFits)).toEqual([]);
+	});
+
+	it("is the tile's marks as a row of columns only where it has marks to draw so", () => {
+		expect(brokenChoice(marksOnlyWhereItHasThem)).toEqual([]);
+	});
+
+	it("holds a place for a tile still loading only where its kind fills the box it is given", () => {
+		expect(brokenChoice(heldOnlyForAKindThatFills)).toEqual([]);
+	});
+
+	it("is always something for a tile drawn on the page with marks", () => {
+		expect(brokenChoice(alwaysSomething)).toEqual([]);
+	});
+
+	it("is the tile's own chart, not its marks, wherever the chart fills its box", () => {
+		expect(brokenChoice(chartBeforeMarks)).toEqual([]);
 	});
 });

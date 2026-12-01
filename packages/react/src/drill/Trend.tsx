@@ -12,6 +12,11 @@ type TrendProps = {
 	details?: string;
 	limitNote?: string | undefined;
 	pages?: Pick<typeof RECORD_PAGES, "previous" | "next"> | undefined;
+	/**
+	 * The column a drill is of, by its place: it is the one named until another is pointed at,
+	 * and is marked (`data-held`) so a stylesheet draws it at full strength among the others.
+	 */
+	held?: number | undefined;
 };
 
 const periodName = (bar: Bar) => (bar.note === undefined ? bar.name : `${bar.name} · ${bar.note}`);
@@ -22,6 +27,7 @@ type MarkProps = Period & {
 	/** The touch model (`touch.ts`): a finger's first tap shows the period, the second opens it. */
 	tap: (index: number, open: () => void) => void;
 	active: boolean;
+	held: boolean;
 	tabIndex: number;
 	onFocus: (index: number) => void;
 	onHover: (index?: number) => void;
@@ -46,6 +52,7 @@ const Mark = memo(function Mark(props: MarkProps) {
 		<li
 			data-index={index}
 			data-active={props.active}
+			data-held={props.held || undefined}
 			onFocus={() => {
 				props.onFocus(index);
 			}}
@@ -94,6 +101,7 @@ const Marks = memo(function Marks(
 			{...period}
 			index={i}
 			active={i === props.active}
+			held={i === props.held}
 			tabIndex={i === props.entry ? 0 : -1}
 			onOpen={props.onOpen}
 			tap={props.tap}
@@ -120,13 +128,13 @@ function move(event: KeyboardEvent<HTMLOListElement>, entry: number, last: numbe
 	return true;
 }
 
-function usePeriods(bars: Period[]) {
+function usePeriods(bars: Period[], held: number | undefined) {
 	const [hover, setHover] = useState<number>();
 	const [focus, setFocus] = useState<number>();
 	const [entry, setEntry] = useState<number>();
 	const last = bars.length - 1;
 	const complete = useMemo(() => bars.findLastIndex(({ bar }) => bar.note === undefined), [bars]);
-	const initial = complete < 0 ? last : complete;
+	const initial = held ?? (complete < 0 ? last : complete);
 	const at = Math.min(focus ?? initial, last);
 	return {
 		active: bars[Math.min(hover ?? at, last)]?.bar,
@@ -170,7 +178,7 @@ function Top({ bars }: Pick<TrendProps, "bars">) {
 }
 
 function TrendPage(props: TrendProps) {
-	const p = usePeriods(props.bars);
+	const p = usePeriods(props.bars, props.held);
 	const { shown: selected, handlers, tap } = useTapPreview<number>();
 	const touched = selected === null ? undefined : props.bars[selected];
 	const selection = touched?.bar === p.active ? touched?.selection : undefined;

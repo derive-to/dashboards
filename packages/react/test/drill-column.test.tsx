@@ -60,10 +60,11 @@ describe("the tile's chart, given by the modal", () => {
 		expect(document.querySelector(".dd-drill-ontop > .the-chart")).not.toBeNull();
 	});
 
-	it("is not drawn for the whole tile's own step, which the tile's title names", async () => {
+	it("is drawn for the whole tile's own step too, under a top row that leaves the title to the name", async () => {
 		show({ ...placed, path: [], view: { by: "items" } }, column());
 		await screen.findByRole("heading", { name: "By status" });
-		expect(document.querySelector(".dd-drill-ontop")).toBeNull();
+		expect(order().slice(0, 3)).toEqual(["dd-panel-head", "dd-drill-ontop", "dd-drill-subject"]);
+		expect(document.querySelector(".dd-drill-head .dd-drill-source")).toBeNull();
 	});
 
 	it("is not drawn for a view that takes the width", async () => {

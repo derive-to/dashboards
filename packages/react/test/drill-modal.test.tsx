@@ -86,7 +86,7 @@ describe("the dashboard's drill, opened from a tile in view", () => {
 		expect(modal.querySelector(".dd-drill-inside > .dd-drill-detail")).not.toBeNull();
 	});
 
-	it("draws nothing over a table's row: the top row names the tile", async () => {
+	it("draws nothing over the one row of a table: one mark says nothing of the others, and the top row names the tile", async () => {
 		show();
 		const modal = await openRow();
 		await within(modal).findByRole("heading", { name: "open" });

@@ -88,7 +88,8 @@ type Answer = {
 	drill?: AnswerDrill;
 };
 
-const isLine = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "calc";
+/** Whether a column is a line of the answer (a measure, a calc), not one of its groups. */
+export const isLine = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "calc";
 
 /** The line a mark is of, and how its tile writes that line's value when not as `formatCell` does. */
 type Marked = { entry?: string | undefined; written?: string | undefined };
