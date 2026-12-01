@@ -1,4 +1,5 @@
 import { type CustomSource, canonical, type HostRows } from "@derive-to/dashboards-core";
+import { boundedCall } from "./bounded";
 
 // Bounds apply to a single request. Size is estimated from the result's primitive wire cells.
 const MOST_READS = 128;
@@ -14,7 +15,7 @@ function sizeOf(rows: HostRows): number {
 	return bytes;
 }
 
-export function sharedReads(deadline: number) {
+export function sharedReads() {
 	const connections = new Map<CustomSource, Map<number, CustomSource>>();
 	let entries = 0;
 	let bytes = 0;
@@ -22,13 +23,19 @@ export function sharedReads(deadline: number) {
 		const byLimit = connections.get(source) ?? new Map<number, CustomSource>();
 		const wrapped = byLimit.get(maxRows);
 		if (wrapped !== undefined) return wrapped;
-		const reads = new Map<string, Promise<HostRows>>();
+		const reads = new Map<string, { result: Promise<HostRows>; deadline: number }>();
 		const result: CustomSource = {
 			...source,
 			answer(request, context) {
 				const key = canonical(request);
 				const pending = reads.get(key);
-				if (pending !== undefined) return pending;
+				if (pending !== undefined) {
+					if (pending.deadline >= context.deadline) return pending.result;
+					// A later tile keeps its own budget if the earlier read expires.
+					return pending.result.catch(() =>
+						boundedCall(context, () => source.answer(request, context)),
+					);
+				}
 				if (entries >= MOST_READS || bytes + key.length * 2 > MOST_BYTES)
 					return source.answer(request, context);
 				bytes += key.length * 2;
@@ -39,7 +46,7 @@ export function sharedReads(deadline: number) {
 					entries--;
 				};
 				const work = Promise.resolve()
-					.then(() => source.answer(request, context))
+					.then(() => boundedCall(context, () => source.answer(request, context)))
 					.then(
 						(rows) => {
 							const size = sizeOf(rows);
@@ -52,7 +59,7 @@ export function sharedReads(deadline: number) {
 							throw error;
 						},
 					);
-				reads.set(key, work);
+				reads.set(key, { result: work, deadline: context.deadline });
 				return work;
 			},
 		};
@@ -60,7 +67,7 @@ export function sharedReads(deadline: number) {
 		connections.set(source, byLimit);
 		return result;
 	};
-	return { deadline, forSource };
+	return { forSource };
 }
 
 export type SharedReads = ReturnType<typeof sharedReads>;

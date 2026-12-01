@@ -57,7 +57,7 @@ writes them in kebab case, and a callback as a listener:
 | React | Vue |
 | --- | --- |
 | `<DashboardsProvider client viewerKey locale messages authorName csv renderers components dashboards tiles>` | `<DashboardsProvider :client viewer-key locale :messages :author-name :csv ...>` |
-| `<Dashboard id editable tiles filterBar view linkDropped linkFor itemLinks itemHref drill>` | `<Dashboard id :editable tiles :filter-bar :view :link-dropped :link-for :item-links :item-href :drill>` |
+| `<Dashboard id editable leadWidget tiles filterBar view linkDropped linkFor itemLinks itemHref drill>` | `<Dashboard id :editable lead-widget tiles :filter-bar :view :link-dropped :link-for :item-links :item-href :drill>` |
 | `onViewChange`, `onPublish`, `onRemoved`, `onCopied`, `onDrill`, `onItem` | `@view-change`, `@publish`, `@removed`, `@copied`, `@drill`, `@item` |
 | `<DashboardList current linkFor onOpen>` | `<DashboardList current :link-for @open>` |
 

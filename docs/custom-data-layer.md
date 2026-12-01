@@ -170,3 +170,16 @@ plain group-by and filter over rows in memory, a few hundred lines that pass the
 Read it as a specification, or wrap it for a small dataset. A layer in TypeScript can use the
 same helpers it does: `leafHolds` (the filter operators' truth table), `timeValue` (a stored
 time as an instant), `bucketLabel`, `foldCase` and `compareValues` (code-point order).
+
+
+## Read budget and sharing
+
+Set `concurrency` on `customSource` to limit grouped and record calls.
+Create the source once and reuse it across requests so the limit is shared.
+
+When a source returns repeatable results during a tile request, list its
+connection name in `query.shareReads`. For example, a custom source over an
+immutable snapshot can share reads. A connection built from the active
+request, a SQL connection, or a source that charges or audits each call
+cannot opt in. The kit retains up to 128 grouped reads and about 1 MiB per
+request. Each widget still gets its own drill origin and permissions.

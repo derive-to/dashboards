@@ -495,7 +495,7 @@ connection object. This limit applies to one instance of that adapter.
 
 If a static custom connection gives repeatable reads within a request, list
 its connection name in `query.shareReads`. The kit then shares identical
-grouped reads within the tile stream and gives them one deadline. Use this
+grouped reads within the tile stream. Each tile keeps its own deadline. Use this
 only if the adapter permits reusing results and skipping repeat calls. Each
 widget keeps its own drill origin. Connections selected by request and SQL
 sessions keep their own reads.

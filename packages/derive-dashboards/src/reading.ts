@@ -65,7 +65,7 @@ export async function withReader<T>(
 		at.options.query?.shareReads?.includes(name) === true
 			? at.sharedReads
 			: undefined;
-	const deadline = shared?.deadline ?? Date.now() + (at.options.query?.deadlineMs ?? 15_000);
+	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
 	const run = { signal: at.request.signal, deadline, maxRows: at.maxRows };
 	if (isCustomSource(source)) {
 		const value = await fn(
