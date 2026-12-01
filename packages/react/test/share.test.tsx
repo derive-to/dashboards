@@ -78,6 +78,32 @@ describe("Share where the clipboard is refused", () => {
 	});
 });
 
+/**
+ * Presses outside the panel in the turn it is drawn in: a mutation observer hears the page
+ * change before anything React left for later has run.
+ */
+function pressAsDrawn(): Promise<void> {
+	return new Promise((resolve) => {
+		const watch = new MutationObserver(() => {
+			if (panel() === null) return;
+			watch.disconnect();
+			fireEvent.pointerDown(document.body);
+			resolve();
+		});
+		watch.observe(document.body, { childList: true, subtree: true });
+	});
+}
+
+describe("Share's copy-by-hand panel, the moment it is drawn", () => {
+	it("hears a press outside it already: it listens as it is drawn, not a moment after", async () => {
+		clipboard(() => Promise.reject(new DOMException("Denied", "NotAllowedError")));
+		const pressed = pressAsDrawn();
+		await pressShare();
+		await pressed;
+		expect(panel()).toBeNull();
+	});
+});
+
 /** A button on the page that is neither Share nor in its panel. */
 const outsideOf = (share: HTMLElement) =>
 	screen.getAllByRole("button").find((b) => b !== share && panel()?.contains(b) !== true);

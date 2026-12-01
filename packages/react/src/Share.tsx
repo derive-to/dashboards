@@ -87,11 +87,16 @@ function CopyByHand({
 	);
 }
 
-/** Calls `onOutside` on a press anywhere `inside` says is not inside. */
+/**
+ * Calls `onOutside` on a press anywhere `inside` says is not inside. It listens as its caller is
+ * drawn, not a moment after: a press that lands before a later effect has run would be missed,
+ * and what it should have closed stays open. Its caller is drawn after the press that asked for
+ * it (the clipboard has answered since), so that press is never heard as one outside.
+ */
 function useOutside(inside: (target: EventTarget | null) => boolean, onOutside: () => void) {
 	const latest = useRef({ inside, onOutside });
 	latest.current = { inside, onOutside };
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const press = (event: Event) => {
 			if (!latest.current.inside(event.target)) latest.current.onOutside();
 		};
