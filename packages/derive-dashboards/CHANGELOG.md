@@ -1,5 +1,31 @@
 # derive-dashboards
 
+## 0.25.0
+
+### Minor Changes
+
+- 92a735b: **The dashboard's drill is one column.** The modal no longer holds a copy of the tile and a second chart beside the details. It is 720 wide (or the room the window has), centred, and reads top to bottom: a row that names the tile and holds the arrows along its marks ("2 of 13"), Share and Close, and stays in place as the column scrolls; the tile's chart drawn short, only for a `line`, `area` or standing `bar` tile, for a step of a mark, in a window about 720 tall or more; then the field's label over the step's name, the value with its share under it, the step's dates, the tabs and the view.
+  
+  - **Over time is a tab at every width**, its grains its By choices. The step over time is read only when its tab is opened, no longer on every open.
+  - **Height.** The sheet's top edge never moves. It opens at full height and, once its first answer has landed, is as tall as what it holds (never shorter than 400), its bottom edge moving only when an answer lands, never for a loading state. From there it only grows: a shorter answer leaves it as tall as it was, so stepping along a chart's marks does not move its bottom edge up and down.
+  - A new step (deeper, Back, the trail, the next mark) starts at the column's top. A tab change keeps the scroll.
+  - The share sits under the value in words; the bar under it is gone. The name takes focus as the drill opens, also when its answer is already there, with no ring.
+  - The top row does not say the tile's title where the name under it is that title (a number tile, a tile's Rows).
+  - `--dd-drill-panel` sets the column's width. A view that needs the width (every field, a comparison) widens the column as before.
+  - **Removed:** `messages.drillOverTime`, which was said only over the chart under the tile. `useDrill({ trendGlance })` and `d.glance` stay for a surface of your own.
+- 7a9c699: **Shaded cells run from a faint tint to the colour itself, evenly, and their words turn white where white reads better.** A heatmap's cells, a treemap's, a calendar's days, columns shaded by value and a table's heat cells are their colour mixed evenly into the surface (in OKLab), so equal steps of value are equal steps of shade in a light theme and a dark one. Before, a cell with words on it stopped at 72% of its colour (44% in some palette places) so dark words stayed readable, and an ease that spread the low values squeezed the high ones together: every cell of a cohort grid from 70% to 100% wore nearly the same shade. Now the words on a cell are white or near-black, whichever reads better on the colour the page gives the cell (white below an OKLCH lightness of 0.72, where white's APCA contrast passes a near-black's for every colour of the palette), so no cell needs to stop short. It follows any palette, a host's own included. Include `charts-react/chart.css` for the charts' words; a browser without CSS relative colours keeps the ink. A change written in a table's heat cell takes the cell's words' colour.
+  
+  **A heatmap shades by the rows it draws.** Unless a `range` is given, its shade and legend run between the least and the most value of the rows on show: rows left out for room no longer take part of the shade.
+  
+  **For a renderer of its own:** `Fill` has a new member, `TintFill` (`{ tint, strength }`), which every shaded mark now is in place of a paint and an `opacity`, and a text on one carries `on`. `isTint`, `tintCss`, `tintPaint`, `wordsOn`, `WORDS_TURN` and `TINT_WORDS_RULE` are exported to draw them; a switch over `Fill` needs a branch for it.
+  
+  **The busiest cell's outline** in a heatmap and a calendar is ink with a hair of the surface inside it, so it reads on a cell as deep as its colour.
+
+### Patch Changes
+
+- c19aa4d: The page behind an open drill is frosted: a 10px blur under a lighter grey (24%, was 38%), which fades in as the drill opens. A reader whose system asks for less transparency gets the old flat grey. A host that wants it flat sets `backdrop-filter: none` on `.dd-drill-modal::backdrop`.
+- f2a9ecf: **A heatmap's cells are parted by 2px, and their numbers are smaller and heavier.** Cells too small to be tiles were parted by a 1px hair, which let the grid run together into one coloured table and cut white notches where the corners of four cells met. They are now parted by the 2px a treemap's cells and a calendar's days have; a cell too small to give that up keeps the hair. The numbers are 11px at the weight of a value, not 12px at the weight of a name: at 12px they filled the height of their cells and ran together down a column, and at the thinner weight they went faint on the deeper shades. Whether a number fits its cell is measured in the font it is drawn in, so a grid of narrow cells that wrote no numbers may now write them.
+
 ## 0.24.0
 
 ### Minor Changes
