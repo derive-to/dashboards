@@ -117,6 +117,9 @@ const nearArounds = fc
 		),
 	}));
 
+/** How many runs the count of rows near the level takes: enough that no seed meets none. */
+const NEAR_RUNS = 1000;
+
 /** Bars around a level of either kind: any rows, or rows near the level. */
 const leveled = fc.oneof(arounds, nearArounds);
 
@@ -656,6 +659,9 @@ describe("ranked bars around a level", () => {
 		);
 	});
 
+	// A count over the runs, not a law of each: at a hundred runs one fresh seed in about three
+	// hundred met no such row (seed 89; found on CI, Node 22 on main, 30 Nov), where a run meets
+	// some fourteen. A thousand runs of this cheap generator take a second or two.
 	it("meets rows whose values read alike but whose difference from the level is written", () => {
 		let met = 0;
 		fc.assert(
@@ -668,6 +674,7 @@ describe("ranked bars around a level", () => {
 					return alike && wayFromLevel(around.value, value, reads, points) !== 0;
 				}).length;
 			}),
+			{ numRuns: NEAR_RUNS },
 		);
 		expect(met).toBeGreaterThan(0);
 	});
