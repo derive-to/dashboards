@@ -1,3 +1,5 @@
+import type { TileChart } from "./modal-tile";
+
 /** A box in the window, in CSS pixels. */
 export type Box = { left: number; top: number; width: number; height: number };
 
@@ -11,11 +13,19 @@ export type ModalLayout = {
 	/** How wide the column is, inside the sheet's frame. */
 	detail: number;
 	/**
-	 * Whether a full-height sheet has room for the tile's chart drawn short over the details,
-	 * with a few rows of a breakdown still in view under it.
+	 * The room the picture over the details has, by the sheet's full height; none where the
+	 * sheet is too short for one, or the drill is a phone's screen.
 	 */
-	top: boolean;
+	top: Top | undefined;
 };
+
+/**
+ * How tall the picture over the details may be, each way it is drawn: the tile's chart where it
+ * fills the box it is given (`fill`), the most the tile's chart may ask for where it has a
+ * height of its own (`most`: bars lying down, a heatmap), and the tile's marks as a row of
+ * columns, which stands in for a chart taller than that or for a tile with none (`strip`).
+ */
+export type Top = { fill: number; most: number; strip: number };
 
 /** The room left between the modal and the window's edge. */
 const EDGE = 24;
@@ -25,8 +35,13 @@ const FRAME = 2;
 const WIDEST = 720;
 /** The modal is never taller than this, however tall the window. */
 const TALLEST = 780;
-/** The least full height that has room for the chart on top and four rows of a breakdown under it. */
-const TOP_LEAST = 668;
+/** The least full height at which the picture on top is drawn at its usual size: it and four rows of a breakdown fit. */
+const TOP_USUAL = 668;
+/** The least full height that has a picture on top at all, drawn smaller: under it the details start at the name. */
+const TOP_LEAST = 520;
+/** The share of the full height a tile's chart with a height of its own may take, and the most whatever the height. */
+const TOP_SHARE = 0.4;
+const TOP_MOST = 320;
 /** The least a sheet is drawn at, so a short answer is not a sliver. */
 const SHORTEST = 400;
 
@@ -59,13 +74,57 @@ export function modalLayout(view: View): ModalLayout {
 		return {
 			sheet: { left: 0, top: 0, width: view.width, height: view.height },
 			detail: view.width,
-			top: false,
+			top: undefined,
 		};
 	const room = view.width - EDGE * 2 - FRAME;
 	const asked = view.detail !== undefined && view.detail > 0 ? view.detail : WIDEST;
 	const detail = within(asked, 0, room);
 	const sheet = centred(view, detail + FRAME);
-	return { sheet, detail, top: sheet.height >= TOP_LEAST };
+	return { sheet, detail, top: topOf(sheet.height) };
+}
+
+/**
+ * The room for the picture over the details in a sheet of a full height. A reader opens a
+ * drill to see a part of a chart, so the chart stays in view wherever it can: at its usual
+ * size where it and a few rows of a breakdown fit, smaller in a shorter window, and not at all
+ * only where the sheet would hold little else. A chart with a height of its own is given up to
+ * two fifths of the sheet; taller, its marks are drawn as a row of columns in its place.
+ */
+export function topOf(full: number): Top | undefined {
+	if (full < TOP_LEAST) return undefined;
+	const most = Math.min(TOP_MOST, Math.round(full * TOP_SHARE));
+	return full >= TOP_USUAL ? { fill: 152, most, strip: 112 } : { fill: 120, most, strip: 92 };
+}
+
+/** Which picture of its tile a drill has over its details. */
+export type Picture = "fills" | "own" | "marks";
+
+/**
+ * Which picture of the tile is drawn over the details, where the sheet has room for one
+ * (`room`). The tile's own chart wherever that reads there: at the height the sheet gives
+ * where the chart fills its box (`fills`), at its own height where it has one and the sheet has
+ * that much room (`own`). A tile still loading (`drawn` undefined) has its place held if its
+ * kind is one that fills, and gives it up if it turns out otherwise; any other gets nothing,
+ * since a picture coming in later would move what a reader is reading. A tile drawn on the
+ * page that gets no chart gets its marks as a row of columns (`marks`), where it has them: a
+ * chart too tall to draw again, a table, a number with a trend.
+ */
+export function pictureAbove(a: {
+	room: Top | undefined;
+	/** How the page's tile is drawn; undefined while its answer is on its way. */
+	drawn: TileChart | undefined;
+	/** How the tile's kind is taken to be drawn until the page's tile says. */
+	kind: "fills" | "own" | "none";
+	/** Whether the tile has marks to draw as a row of columns. */
+	marks: boolean;
+}): Picture | undefined {
+	if (a.room === undefined) return undefined;
+	if (a.drawn === undefined) return a.kind === "fills" ? "fills" : undefined;
+	if (a.kind !== "none") {
+		if (a.drawn === "fills") return "fills";
+		if (a.drawn !== "none" && a.drawn.own <= a.room.most) return "own";
+	}
+	return a.marks ? "marks" : undefined;
 }
 
 /**

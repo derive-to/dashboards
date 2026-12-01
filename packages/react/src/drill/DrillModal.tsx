@@ -1,4 +1,5 @@
 import {
+	type CSSProperties,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -9,7 +10,14 @@ import {
 } from "react";
 import type { Held } from "../held";
 import { DrillColumn, type InModal } from "./modal-context";
-import { boxStyle, inSight, type ModalLayout, modalLayout, sheetHeight } from "./modal-layout";
+import {
+	boxStyle,
+	inSight,
+	type ModalLayout,
+	modalLayout,
+	pictureAbove,
+	sheetHeight,
+} from "./modal-layout";
 import { type MoveParts, runMove } from "./modal-move";
 import { dashboardOf, measureTile, type PageTile, pictureOf, whenDrawn } from "./modal-tile";
 import { useFocusReturn } from "./panel-focus";
@@ -275,27 +283,58 @@ export type DrillModalProps = {
 	widgetId: string | undefined;
 	/**
 	 * The tile the drill opened from, on the page shown; absent when it is not. The modal grows
-	 * out of it, and draws its chart again, short, over the details where `top` says its kind
-	 * reads at that height and the sheet has the room.
+	 * out of it and keeps a picture of it over the details. `tile` is the tile drawn again, and
+	 * `chart` how its kind is taken to be drawn until the page's tile says: `fills` the box it is
+	 * given, a height of its `own`, or `none` to draw again. `marks` is the tile's marks as a row
+	 * of columns, where it has them.
 	 */
-	origin?: { kind: string; tile: ReactNode; top?: boolean } | undefined;
+	origin?: Origin | undefined;
 	/** The drill is closed: called once the modal has gone back to its tile. */
 	onClose: () => void;
 	/** What the modal holds. `leave` closes it the way Escape does. */
 	children: (leave: () => void) => ReactNode;
 };
 
+type Origin = {
+	kind: string;
+	tile: ReactNode;
+	chart: "fills" | "own" | "none";
+	marks?: ReactNode;
+};
+
 /**
- * The tile's chart, short, for the panel to draw over its details: where its kind reads at that
- * height (`origin.top`), the sheet has the room (`ModalLayout.top`), and the tile on the page is
- * a chart that fills its box, or has not yet drawn and may turn out to be one. Drawn on the
- * surface, without its header or its dates: the top row says its title, the subject the dates.
+ * The picture of the tile for the panel to draw over its details (`pictureAbove`). The tile's
+ * chart is drawn on the surface, without its header or its dates: the top row says its title,
+ * the subject the dates.
  */
-function chartOnTop(place: Place | undefined, origin: DrillModalProps["origin"]): ReactNode {
-	if (place === undefined || origin?.top !== true) return undefined;
-	if (place.phone || !place.layout.top || place.tile?.fills === false) return undefined;
+function pictureOnTop(place: Place | undefined, origin: Origin | undefined): ReactNode {
+	const room = place?.layout.top;
+	if (place === undefined || origin === undefined || room === undefined) return undefined;
+	const picture = pictureAbove({
+		room: place.phone ? undefined : room,
+		drawn: place.tile?.chart,
+		kind: origin.chart,
+		marks: origin.marks !== undefined,
+	});
+	if (picture === undefined) return undefined;
+	if (picture === "marks") {
+		const strip: CSSProperties = { blockSize: `${String(room.strip)}px` };
+		return (
+			<div className="dd-drill-ontop-marks" style={strip}>
+				{origin.marks}
+			</div>
+		);
+	}
+	const fill: CSSProperties & { "--dd-ontop-fill": string } = {
+		"--dd-ontop-fill": `${String(room.fill)}px`,
+	};
 	return (
-		<div className="dd-cell dd-drill-ontop-cell" data-kind={origin.kind}>
+		<div
+			className="dd-cell dd-drill-ontop-cell"
+			data-kind={origin.kind}
+			data-form={picture}
+			style={fill}
+		>
 			{origin.tile}
 		</div>
 	);
@@ -325,7 +364,7 @@ export function DrillModal(props: DrillModalProps) {
 	const size = useHeight(refs, place, opened);
 	useFocusReturn(refs.dialog, props.widgetId);
 	const placed = placedAs(place?.layout, size.height);
-	const top = chartOnTop(place, props.origin);
+	const top = pictureOnTop(place, props.origin);
 	const marksAbove = place !== undefined && !place.phone;
 	const column = useMemo<InModal>(
 		() => ({

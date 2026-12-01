@@ -163,7 +163,6 @@ function useHeadWords(d: DrillController, title: string) {
 	const named = !comparison && ofWholeTile(d);
 	return {
 		comparison,
-		named,
 		source: named ? undefined : title,
 		onRoot: comparison ? undefined : rootLink(d),
 		onBack: hasParent(d) ? d.back : undefined,
@@ -184,13 +183,12 @@ function useStep(d: DrillController, title: string) {
 }
 
 /**
- * The tile's chart, short, where the dashboard's modal draws it over the details: for a step of
- * a mark, not the whole tile's own (its title is the name under it, and read backwards), and not
- * for a view that takes the width. A hairline under it, the sheet's whole width.
+ * The picture of the tile the dashboard's modal gives to draw over the details, for every step
+ * but in a view that takes the width. A hairline under it, the sheet's whole width.
  */
-function Top({ named, wide }: { named: boolean; wide: boolean }) {
+function Top({ wide }: { wide: boolean }) {
 	const top = useContext(DrillColumn)?.top;
-	if (top === undefined || top === null || named || wide) return null;
+	if (top === undefined || top === null || wide) return null;
 	return <div className="dd-drill-ontop">{top}</div>;
 }
 
@@ -224,7 +222,7 @@ function PanelHead({
 			>
 				{above ? <Marks siblings={step.siblings} /> : null}
 			</DrillHead>
-			<Top named={head.named} wide={wide} />
+			<Top wide={wide} />
 			<Subject
 				d={d}
 				title={title}

@@ -3367,12 +3367,14 @@
 		overflow-x: auto;
 	}
 	/*
-	 * The tile's chart drawn short over the details: its legend, its plot and its dates, about
-	 * 160 tall, on the surface. Its header and its dates line are the top row's and the
-	 * subject's to say, and are not drawn, so neither Tab nor a screen reader reaches them. A
-	 * legend on two lines grows the box rather than squeezing the plot. A hairline under it, the
-	 * sheet's whole width. A tile that turns out to have no chart that fills it (bars lying
-	 * down, an empty or failed answer) gives its place up.
+	 * The picture of the tile over the details, on the surface, a hairline under it the sheet's
+	 * whole width. It is the tile's own chart where that reads here: its legend, its plot and its
+	 * dates at the height the sheet gives (`--dd-ontop-fill`) where the chart fills its box, at
+	 * its own height where it has one (bars lying down, a heatmap). Its header and its dates
+	 * line are the top row's and the subject's to say, and are not drawn, so neither Tab nor a
+	 * screen reader reaches them. A legend on two lines grows the box rather than squeezing the
+	 * plot. A chart whose place was held while it loaded gives it up if it turns out to have a
+	 * height of its own, or no answer to draw.
 	 */
 	.dd-drill-ontop {
 		padding: 0 var(--dd-drill-pad) 8px;
@@ -3381,17 +3383,71 @@
 	.dd-drill-ontop + .dd-drill-subject {
 		padding-block-start: 14px;
 	}
-	.dd-drill-ontop:has(.dd-chart:is([data-rows], [data-fit="content"])),
+	.dd-drill-ontop:has([data-form="fills"] .dd-chart:is([data-rows], [data-fit="content"])),
 	.dd-drill-ontop:has(.dd-tile-state:not([aria-busy="true"])) {
 		display: none;
 	}
-	/* A grid of one row, so the chart has a height to fill: 152, or more where its legend needs it. */
+	/* A grid of one row, so a chart that fills its box has a height to fill, and more where its legend needs it. */
 	.dd-dashboard .dd-drill-ontop-cell,
 	.dd-drill-ontop-cell {
 		contain: none;
 		display: grid;
-		grid-template-rows: minmax(152px, auto);
+		grid-template-rows: minmax(var(--dd-ontop-fill, 152px), auto);
 		min-height: 0;
+	}
+	.dd-drill-ontop-cell[data-form="own"] {
+		grid-template-rows: auto;
+	}
+	/*
+	 * The tile's marks as a row of columns, where its own chart is not drawn: the one the drill
+	 * is of at full strength, the others pale, so the eye finds it; the line over them names the
+	 * one held, or the one pointed at. As tall as the sheet gives it, its columns taking what
+	 * the line and the two names under them leave.
+	 */
+	.dd-drill-ontop-marks {
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		padding-block-start: 2px;
+	}
+	.dd-drill-marks,
+	.dd-drill-marks .dd-drill-trend {
+		flex: 1 1 auto;
+		display: flex;
+		flex-direction: column;
+		min-block-size: 0;
+		margin: 0;
+	}
+	.dd-drill-marks .dd-drill-top {
+		display: none;
+	}
+	/* The first and last marks' names, each on one line: a long one ends in an ellipsis. */
+	.dd-drill-marks .dd-drill-axis span,
+	.dd-drill-marks .dd-drill-trend-at {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.dd-drill-marks .dd-drill-axis span {
+		max-inline-size: 48%;
+	}
+	.dd-drill-marks .dd-drill-columns {
+		flex: 1 1 auto;
+		min-block-size: 32px;
+		block-size: auto;
+	}
+	.dd-drill-marks .dd-drill-columns:has([data-held]) li:not([data-held]) .dd-drill-column {
+		opacity: 0.45;
+	}
+	/* A band the height of the row behind the one held, as a chart stands its held mark in one:
+	   a mark with next to no value is still found. */
+	.dd-drill-marks .dd-drill-columns li[data-held] {
+		border-radius: var(--dd-radius-small) var(--dd-radius-small) 0 0;
+		background: color-mix(in srgb, var(--dd-ink) 7%, transparent);
+	}
+	.dd-drill-marks .dd-drill-columns li:is([data-held], :hover) .dd-drill-column,
+	.dd-drill-marks .dd-drill-columns li:focus-within .dd-drill-column {
+		opacity: 1;
 	}
 	.dd-drill-ontop-cell > .dd-tile {
 		min-block-size: 0;

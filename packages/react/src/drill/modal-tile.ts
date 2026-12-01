@@ -7,23 +7,25 @@ export type PageTile = {
 	box: Box;
 	/** Its corners, as CSS writes them: the frame's go from these to its own. */
 	corners: string;
-	/**
-	 * Whether its chart fills the box it is given, so it reads drawn short: true for one drawn
-	 * so, false for a chart with a height of its own (bars lying down) or none drawn (empty,
-	 * failed, refused), undefined while its answer is on its way.
-	 */
-	fills: boolean | undefined;
+	/** How its chart is sized on the page; undefined while its answer is on its way. */
+	chart: TileChart | undefined;
 };
 
 /**
- * Whether a tile's chart fills its box: a chart of rows, or one as tall as what it draws, has
- * a height of its own (`data-rows`, `data-fit`), and a tile with no chart drawn has none.
+ * How a tile's chart is sized: it fills the box it is given (`fills`: columns over time, a
+ * line), so it reads drawn short; or it has a height of its own (`own`, that height: bars lying
+ * down, a heatmap), so drawn shorter it is cut off; or the tile draws no chart (`none`: a
+ * table, a number, an empty or failed answer).
  */
-function fillsBox(tile: HTMLElement): boolean | undefined {
+export type TileChart = "fills" | "none" | { own: number };
+
+/** A chart of rows, or one as tall as what it draws, says so on its box (`data-rows`, `data-fit`). */
+function chartOf(tile: HTMLElement): TileChart | undefined {
 	if (tile.querySelector('.dd-tile-state[aria-busy="true"]') !== null) return undefined;
 	const chart = tile.querySelector(".dd-chart");
-	if (chart === null || chart.querySelector("svg") === null) return false;
-	return !chart.matches('[data-rows], [data-fit="content"]');
+	if (chart === null || chart.querySelector("svg") === null) return "none";
+	if (!chart.matches('[data-rows], [data-fit="content"]')) return "fills";
+	return { own: Math.ceil(chart.getBoundingClientRect().height) };
 }
 
 /**
@@ -65,7 +67,7 @@ export function measureTile(
 			height: at.height + out * 2,
 		},
 		corners: getComputedStyle(tile).borderRadius,
-		fills: fillsBox(tile),
+		chart: chartOf(tile),
 	};
 }
 

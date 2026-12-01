@@ -18,7 +18,16 @@ import { DrillModal } from "./DrillModal";
 import { type DrillHost, DrillHostContext, OpenedMarkContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
-import { DrillLink, DrillNamed, DrillSiblings, type Siblings } from "./modal-context";
+import { MarksAbove } from "./MarksAbove";
+import { marksAbove } from "./marks-above";
+import {
+	type Above,
+	DrillAbove,
+	DrillLink,
+	DrillNamed,
+	DrillSiblings,
+	type Siblings,
+} from "./modal-context";
 import { rowNamed } from "./named-mark";
 import { followed, markOf, type Opened, type TileMark, withOpened } from "./opened-mark";
 import type { OpenedMark } from "./props";
@@ -129,8 +138,15 @@ function OriginTile({ board, widgetId }: { board: Board; widgetId: string }) {
 
 const NO_CONTROLS: NonNullable<Board["shown"]>["doc"]["controls"] = [];
 
-/** The kinds whose chart is drawn short over the drill's details: a chart over time, standing up. */
-const CHART_ON_TOP = new Set(["line", "area", "bar"]);
+/**
+ * How a kind's tile is taken to be drawn until its tile on the page says (`modal-tile.ts`): a
+ * number, a table and a list are no chart to draw again; a chart over time fills the box it is
+ * given, so its place over the details is held while it loads; any other chart is measured.
+ */
+const NO_CHART = new Set(["number", "table", "list"]);
+const FILLS = new Set(["line", "area", "bar"]);
+const chartOfKind = (kind: string) =>
+	NO_CHART.has(kind) ? "none" : FILLS.has(kind) ? "fills" : "own";
 
 /** Whether a widget's tile is on the tab shown: only then is there a tile for the modal to open from. */
 const onTab = (board: Board, widgetId: string) =>
@@ -153,6 +169,7 @@ export function DrillSide({
 }) {
 	const { messages } = useDashboards();
 	const follow = useContext(FollowContext);
+	const above = useContext(DrillAbove);
 	const { drill } = board.view;
 	if (drill === undefined || drill.origin.kind !== "dashboard") return null;
 	const widgetId = drill.origin.widgetId;
@@ -169,8 +186,11 @@ export function DrillSide({
 					: {
 							kind: widget.kind,
 							tile: <OriginTile board={board} widgetId={widgetId} />,
-							// The chart over the details, short: only a chart over time reads at that height.
-							top: CHART_ON_TOP.has(widget.kind),
+							chart: chartOfKind(widget.kind),
+							marks:
+								above === undefined ? undefined : (
+									<MarksAbove answer={above.answer} above={above.above} onGo={above.go} />
+								),
 						}
 			}
 			onClose={() => {
@@ -280,6 +300,45 @@ function siblingsOf(
 }
 
 /**
+ * The drill's tile as a row of columns over its details: its marks of the line the drill is
+ * of, the one it is of held, and the way to another. A click on a column moves the drill to its
+ * mark: at the first step it takes the place of the one shown, keeping its view, as the arrows
+ * along the marks do; deeper, or from the whole tile's own step, it opens as a click on the
+ * tile would.
+ */
+function aboveOf(
+	board: Board,
+	host: DrillHost | null,
+	at: { mark: TileMark | undefined; orders: ReadonlyMap<string, readonly OpenedMark[]> },
+): Above | undefined {
+	const { drill } = board.view;
+	const widgetId = widgetOf(drill);
+	if (drill === undefined || widgetId === undefined || host === null) return;
+	const answer = board.tiles.results.get(widgetId);
+	if (answer === undefined || "error" in answer) return;
+	const mark = at.mark?.widgetId === widgetId ? at.mark.mark : undefined;
+	const above = marksAbove({ answer, mark, order: at.orders.get(widgetId) });
+	if (above === undefined) return;
+	const beside = drill.path.length === 1;
+	return {
+		answer,
+		above,
+		go: (to) => {
+			const entry = to.entry ?? mark?.entry;
+			const from = { row: to.row, entry };
+			const state = drillFrom(host.origin(widgetId), answer.drill, {
+				row: to.row,
+				...(beside && drill.view !== undefined ? { view: drill.view } : {}),
+				...(entry === undefined ? {} : { entry }),
+			});
+			if (state === undefined) return;
+			if (beside && host.onStep !== undefined) host.onStep(state, from);
+			else host.onDrill(state, from);
+		},
+	};
+}
+
+/**
  * The dashboard's drill host, and the mark the drill shown is of. A click's mark is kept with
  * the drill it opened and followed as the panel moves that drill (`opened-mark.ts`). A drill
  * reached another way, Back to another row's or a link, is of the row its first step names
@@ -307,7 +366,8 @@ function useOpened(id: string, board: Board, drill: DashboardDrillProps) {
 		() => siblingsOf(board, host, { mark, order }),
 		[board, host, mark, order],
 	);
-	return { host, follow, onNamed, mark, siblings };
+	const above = useMemo(() => aboveOf(board, host, { mark, orders }), [board, host, mark, orders]);
+	return { host, follow, onNamed, mark, siblings, above };
 }
 
 /**
@@ -323,7 +383,7 @@ export function DrillScope(props: {
 	children: ReactNode;
 }) {
 	const { board } = props;
-	const { host, mark, follow, onNamed, siblings } = useOpened(props.id, board, props.drill);
+	const { host, mark, follow, onNamed, siblings, above } = useOpened(props.id, board, props.drill);
 	const panel = board.panels.panel;
 	const drilling = board.view.drill !== undefined;
 	return (
@@ -333,15 +393,17 @@ export function DrillScope(props: {
 				<FollowContext.Provider value={follow}>
 					<DrillNamed.Provider value={onNamed}>
 						<DrillSiblings.Provider value={siblings}>
-							<div
-								className="dd-dashboard"
-								data-editing={board.edit.draft !== undefined}
-								data-tiles={props.tiles}
-								data-panel={panel !== undefined}
-								data-drill={panel === undefined && drilling}
-							>
-								{props.children}
-							</div>
+							<DrillAbove.Provider value={above}>
+								<div
+									className="dd-dashboard"
+									data-editing={board.edit.draft !== undefined}
+									data-tiles={props.tiles}
+									data-panel={panel !== undefined}
+									data-drill={panel === undefined && drilling}
+								>
+									{props.children}
+								</div>
+							</DrillAbove.Provider>
 						</DrillSiblings.Provider>
 					</DrillNamed.Provider>
 				</FollowContext.Provider>

@@ -1,11 +1,14 @@
-import type { DrillCrumb, DrillState } from "@derive-to/dashboards-core";
+import type { DrillCrumb, DrillState, TileAnswer } from "@derive-to/dashboards-core";
 import { createContext, type ReactNode } from "react";
+import type { MarksAbove } from "./marks-above";
+import type { OpenedMark } from "./props";
 
 /**
  * What the dashboard's modal gives the panel inside it; undefined outside one. A panel inside
- * the modal is not a landmark of its own: the dialog is named. `top`: the tile's chart, drawn short
- * over the details, where it helps (a chart over time, on a sheet tall enough for it); the
- * panel draws it between its top row and its subject, for a step of a mark. `marksAbove`: the
+ * the modal is not a landmark of its own: the dialog is named. `top`: the picture over the
+ * details, which keeps the tile in view while what is behind its mark is read: the tile's
+ * chart drawn again, or its marks as a row of columns; the panel draws it between its top row
+ * and its subject. `marksAbove`: the
  * arrows along the tile's marks sit in the top row, where nothing scrolls or moves them; with
  * no modal around the panel (a panel a host placed) and on a phone they sit beside the field's
  * label. `busy`: the panel says whether an answer is on its way, so the sheet keeps its height
@@ -50,3 +53,15 @@ export type Siblings = {
 	step: (by: -1 | 1) => void;
 };
 export const DrillSiblings = createContext<Siblings | undefined>(undefined);
+
+/**
+ * The drill's tile as a row of columns (`marks-above.ts`): its answer, its marks of the line
+ * the drill is of with the one held, and the way to another of them. Absent where the drill is
+ * of no tile on this dashboard, or its tile has no marks to draw so.
+ */
+export type Above = {
+	answer: Pick<TileAnswer, "columns" | "time">;
+	above: MarksAbove;
+	go: (mark: OpenedMark) => void;
+};
+export const DrillAbove = createContext<Above | undefined>(undefined);
