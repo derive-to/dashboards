@@ -68,7 +68,9 @@ export async function withReader<T>(
 	const deadline = shared?.deadline ?? Date.now() + (at.options.query?.deadlineMs ?? 15_000);
 	const run = { signal: at.request.signal, deadline, maxRows: at.maxRows };
 	if (isCustomSource(source)) {
-		const value = await fn(customReader(boundedSource(shared?.forSource(source) ?? source), run));
+		const value = await fn(
+			customReader(boundedSource(shared?.forSource(source, at.maxRows) ?? source), run),
+		);
 		return { value, consistency: "statement", custom: true };
 	}
 	const { value, consistency } = await source.session(run, (s) => fn(sqlReader(s, source.dialect)));

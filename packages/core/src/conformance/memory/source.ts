@@ -22,9 +22,12 @@ import { columnOf, fieldValue, holds, instant, isCi, type Row, type Store } from
 
 /** A field's value as a group key: folded when it compares without case. */
 function keyValue(store: Store, row: Row, field: ReadField): Primitive {
-	const v = fieldValue(store, row, field);
-	return isCi(field) && typeof v === "string" ? fold(v) : v;
+	return groupKey(fieldValue(store, row, field), field);
 }
+
+const groupKey = (value: Primitive, field: ReadField) => {
+	return isCi(field) && typeof value === "string" ? fold(value) : value;
+};
 
 /** The smaller of two values by code point, null last. */
 function least(a: Primitive, b: Primitive): Primitive {
@@ -46,8 +49,8 @@ function groupsOf(store: Store, rows: readonly Row[], request: GroupedRead): Gro
 	const groups = new Map<string, Group>();
 	for (const row of rows) {
 		const bucket = bucketOf(store, row, request);
-		const key = request.dimensions.map((f) => keyValue(store, row, f));
 		const shown = request.dimensions.map((f) => fieldValue(store, row, f));
+		const key = request.dimensions.map((f, i) => groupKey(shown[i] ?? null, f));
 		const id = canonical([bucket, ...key]);
 		const seen = groups.get(id);
 		if (seen === undefined) groups.set(id, { bucket, key, shown, rows: [row] });
@@ -100,7 +103,7 @@ function restricted(store: Store, row: Row, request: GroupedRead): boolean {
 
 /** The grouped read over every table's rows. */
 function answerFrom(tables: Store["tables"], request: GroupedRead): HostCell[][] {
-	const store: Store = { tables, calendar: request.calendar };
+	const store: Store = { tables, calendar: request.calendar, ranges: new WeakMap() };
 	const rows = (tables[request.source.table ?? request.source.name] ?? []).filter(
 		(row) => holds(store, row, request.where) && restricted(store, row, request),
 	);
@@ -131,7 +134,7 @@ const placeOf = (request: RecordsRead, after: readonly Primitive[]): (Primitive 
 
 /** Records over every table's rows: ordered, then by key, then from the place after `after`. */
 function recordsFrom(tables: Store["tables"], request: RecordsRead): HostCell[][] {
-	const store: Store = { tables, calendar: request.calendar };
+	const store: Store = { tables, calendar: request.calendar, ranges: new WeakMap() };
 	const value = (row: Row, field: ReadField): Primitive | bigint => {
 		if (field.value.kind !== "time") return fieldValue(store, row, field);
 		return instant(store, row, { column: field.value.column, storage: field.value.storage });

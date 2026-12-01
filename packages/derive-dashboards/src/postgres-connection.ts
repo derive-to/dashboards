@@ -147,15 +147,19 @@ export function postgresConnection(options: PostgresConnectionOptions): Introspe
 					consistency: "statement",
 				};
 			}
-			const { begin, snapshot, timeout } = settings(runOptions.deadline);
-			const read = () =>
-				transaction(async (run) => {
-					if (options.sendsBegin !== true) {
-						await run(snapshot, []);
+			const read = () => {
+				const { begin, snapshot } = settings(runOptions.deadline);
+				return transaction(async (run) => {
+					runOptions.signal.throwIfAborted();
+					if (Date.now() >= runOptions.deadline) throw pastDeadline();
+					if (options.sendsBegin !== true) await run(snapshot, []);
+					if (admit !== undefined || options.sendsBegin !== true) {
+						const { timeout } = settings(runOptions.deadline);
 						await run(timeout, []);
 					}
 					return fn(sessionOf(run, runOptions, false));
 				}, begin);
+			};
 			const value = await (admit === undefined ? read() : admit(runOptions, read));
 			return { value, consistency: "snapshot" };
 		},

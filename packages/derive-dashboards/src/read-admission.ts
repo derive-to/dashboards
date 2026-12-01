@@ -6,7 +6,9 @@ type Release = () => void;
 type Waiter = (release: Release) => void;
 
 export function readAdmission(width: number | undefined) {
-	if (width === undefined || !Number.isSafeInteger(width) || width < 1) return undefined;
+	if (width === undefined) return undefined;
+	if (!Number.isSafeInteger(width) || width < 1)
+		throw new RangeError("Connection concurrency must be a positive integer.");
 	let active = 0;
 	const waiting = new Set<Waiter>();
 	const release = () => {

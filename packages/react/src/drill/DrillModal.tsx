@@ -189,6 +189,11 @@ function useMoves(
 	const moving = useRef<{ stop: () => void } | undefined>(undefined);
 	const phase = useRef<"new" | "open" | "leaving">("new");
 	const [opened, setOpened] = useState(false);
+	const entered = useRef(false);
+	const finishOpening = useCallback(() => {
+		entered.current = true;
+		setOpened(true);
+	}, []);
 	const latest = useRef({ place, onClose: a.onClose });
 	latest.current = { place, onClose: a.onClose };
 	useLayout(() => {
@@ -197,17 +202,18 @@ function useMoves(
 		phase.current = "open";
 		const run = enter(parts, place);
 		moving.current = run;
-		if (run.instant) setOpened(true);
+		if (run.instant) finishOpening();
 		else
 			void run.done.then((finished) => {
-				if (finished && moving.current === run && phase.current === "open") setOpened(true);
+				if (finished && moving.current === run && phase.current === "open") finishOpening();
 			});
-	}, [place, refs]);
+	}, [finishOpening, place, refs]);
 	useLayout(
 		() => () => {
 			moving.current?.stop();
 			moving.current = undefined;
 			phase.current = "new";
+			entered.current = false;
 		},
 		[],
 	);
@@ -215,7 +221,7 @@ function useMoves(
 	const { widgetId } = a;
 	const leave = useCallback(() => {
 		if (phase.current === "leaving") return;
-		const opening = !opened;
+		const opening = !entered.current;
 		phase.current = "leaving";
 		const parts = partsOf(refs);
 		const now = latest.current.place;
@@ -234,7 +240,7 @@ function useMoves(
 		void run.done.then((finished) => {
 			if (finished && moving.current === run) latest.current.onClose();
 		});
-	}, [opened, refs, widgetId]);
+	}, [refs, widgetId]);
 	return { leave, opened };
 }
 

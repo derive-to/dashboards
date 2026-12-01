@@ -15,11 +15,12 @@ function sizeOf(rows: HostRows): number {
 }
 
 export function sharedReads(deadline: number) {
-	const connections = new Map<CustomSource, CustomSource>();
+	const connections = new Map<CustomSource, Map<number, CustomSource>>();
 	let entries = 0;
 	let bytes = 0;
-	const forSource = (source: CustomSource): CustomSource => {
-		const wrapped = connections.get(source);
+	const forSource = (source: CustomSource, maxRows: number): CustomSource => {
+		const byLimit = connections.get(source) ?? new Map<number, CustomSource>();
+		const wrapped = byLimit.get(maxRows);
 		if (wrapped !== undefined) return wrapped;
 		const reads = new Map<string, Promise<HostRows>>();
 		const result: CustomSource = {
@@ -37,23 +38,26 @@ export function sharedReads(deadline: number) {
 					bytes -= key.length * 2;
 					entries--;
 				};
-				const work = source.answer(request, context).then(
-					(rows) => {
-						const size = sizeOf(rows);
-						if (bytes + size <= MOST_BYTES) bytes += size;
-						else forget();
-						return rows;
-					},
-					(error: unknown) => {
-						forget();
-						throw error;
-					},
-				);
+				const work = Promise.resolve()
+					.then(() => source.answer(request, context))
+					.then(
+						(rows) => {
+							const size = sizeOf(rows);
+							if (bytes + size <= MOST_BYTES) bytes += size;
+							else forget();
+							return rows;
+						},
+						(error: unknown) => {
+							forget();
+							throw error;
+						},
+					);
 				reads.set(key, work);
 				return work;
 			},
 		};
-		connections.set(source, result);
+		byLimit.set(maxRows, result);
+		connections.set(source, byLimit);
 		return result;
 	};
 	return { deadline, forSource };
