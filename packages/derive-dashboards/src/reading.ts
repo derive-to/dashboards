@@ -1,6 +1,7 @@
 import type { CustomSource, DashOptions, QueryConnection } from "@derive-to/dashboards-core";
 import { customReader, type Reader, sqlReader } from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
+import type { SharedReads } from "./shared-reads";
 
 /** Whether a value is a connection the engine can read through. */
 function isConnection(handle: unknown): handle is QueryConnection {
@@ -14,7 +15,13 @@ export const isSource = (handle: unknown): handle is QueryConnection | CustomSou
 	isConnection(handle) || isCustomSource(handle);
 
 /** What one read needs from its request: the options, the request, the source and the cap. */
-export type ReadAt = { options: DashOptions; request: Request; source: string; maxRows: number };
+export type ReadAt = {
+	options: DashOptions;
+	request: Request;
+	source: string;
+	maxRows: number;
+	sharedReads?: SharedReads;
+};
 
 /** The connection a source reads from; per request where the host gives a function. */
 function connectionOf(at: ReadAt): QueryConnection | CustomSource {
@@ -51,10 +58,17 @@ export async function withReader<T>(
 	fn: (reader: Reader) => Promise<T>,
 ): Promise<Reading<T>> {
 	const source = connectionOf(at);
-	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
+	const name = at.options.model.sources[at.source]?.in;
+	const shared =
+		name !== undefined &&
+		at.options.connections[name] === source &&
+		at.options.query?.shareReads?.includes(name) === true
+			? at.sharedReads
+			: undefined;
+	const deadline = shared?.deadline ?? Date.now() + (at.options.query?.deadlineMs ?? 15_000);
 	const run = { signal: at.request.signal, deadline, maxRows: at.maxRows };
 	if (isCustomSource(source)) {
-		const value = await fn(customReader(boundedSource(source), run));
+		const value = await fn(customReader(boundedSource(shared?.forSource(source) ?? source), run));
 		return { value, consistency: "statement", custom: true };
 	}
 	const { value, consistency } = await source.session(run, (s) => fn(sqlReader(s, source.dialect)));

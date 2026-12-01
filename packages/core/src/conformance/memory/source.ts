@@ -51,12 +51,10 @@ function groupsOf(store: Store, rows: readonly Row[], request: GroupedRead): Gro
 		const id = canonical([bucket, ...key]);
 		const seen = groups.get(id);
 		if (seen === undefined) groups.set(id, { bucket, key, shown, rows: [row] });
-		else
-			groups.set(id, {
-				...seen,
-				shown: seen.shown.map((v, i) => least(v, shown[i] ?? null)),
-				rows: [...seen.rows, row],
-			});
+		else {
+			seen.rows.push(row);
+			for (const [i, value] of seen.shown.entries()) seen.shown[i] = least(value, shown[i] ?? null);
+		}
 	}
 	return [...groups.values()];
 }

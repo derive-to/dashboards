@@ -480,3 +480,22 @@ const result = evaluate({
 	calendar: { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 },
 });
 ```
+
+
+## Loading a dashboard
+
+The dashboard starts its focused tile, linked drill tile, or optional
+`leadWidget` first. It then starts visible tiles before the rest, using
+reading order to break ties. The same stream still returns the whole active tab.
+
+`query.concurrency` limits the widget jobs in each request. It defaults to
+six. A widget can issue several data reads. To limit those separately, set
+`concurrency` on `customSource` or `postgresConnection` and reuse the same
+connection object. This limit applies to one instance of that adapter.
+
+If a static custom connection gives repeatable reads within a request, list
+its connection name in `query.shareReads`. The kit then shares identical
+grouped reads within the tile stream and gives them one deadline. Use this
+only if the adapter permits reusing results and skipping repeat calls. Each
+widget keeps its own drill origin. Connections selected by request and SQL
+sessions keep their own reads.

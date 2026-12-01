@@ -13,6 +13,7 @@ import { issueDrill } from "./drill-seal";
 import { type Execution, execute, type Runtime, wire } from "./execute";
 import { HttpError } from "./http";
 import { calendarOf } from "./request";
+import { type SharedReads, sharedReads } from "./shared-reads";
 
 /** What every tile of one request shares: the dashboard as pinned, the picks and one `now`. */
 export type Ctx = {
@@ -23,6 +24,7 @@ export type Ctx = {
 	doc: Doc;
 	picks: Picks;
 	now: Date;
+	sharedReads?: SharedReads;
 	/** Which document the tiles read, as a drill names it; none for a merged preview, which does not drill. */
 	document?: { version: number } | { draft: true } | "merged";
 	/** The version read, when it is the published one, so a drill opened later can tell it moved. */
@@ -50,6 +52,7 @@ export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 		lock: composed.lock,
 		coverage: composed.coverage,
 		dashboardId: ctx.dashboardId,
+		...(ctx.sharedReads === undefined ? {} : { sharedReads: ctx.sharedReads }),
 	};
 }
 
@@ -149,8 +152,12 @@ export async function* streamLines<T>(
 
 /** Each tile by reference, streamed as it finishes. */
 export function streamTiles(ctx: Ctx, tiles: readonly TileRequest[]) {
+	const query = ctx.rt.options.query;
+	const batch = query?.shareReads?.length
+		? { ...ctx, sharedReads: sharedReads(Date.now() + (query.deadlineMs ?? 15_000)) }
+		: ctx;
 	return streamLines(
-		tiles.map((tile) => () => runTile(ctx, tile)),
+		tiles.map((tile) => () => runTile(batch, tile)),
 		concurrencyOf(ctx.rt),
 	);
 }

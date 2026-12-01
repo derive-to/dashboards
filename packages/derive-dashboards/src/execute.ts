@@ -38,6 +38,7 @@ import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
 import { labelColumns } from "./labels";
 import { withReader } from "./reading";
+import type { SharedReads } from "./shared-reads";
 import { logQuery } from "./store/log";
 
 /** The runtime's state for one handler: its options and its result cache. */
@@ -66,6 +67,7 @@ export type Execution = {
 	query: WireQuery;
 	lock: readonly LockEntry[];
 	coverage: ScopeCoverage;
+	sharedReads?: SharedReads;
 	/** The dashboard the query belongs to; absent for a free query. */
 	dashboardId?: string;
 };
@@ -152,7 +154,16 @@ type Bound = ReturnType<typeof bind>;
 
 /** Reads through the query's connection, under the request's deadline and abort. */
 export const reading = <T>(x: Execution, maxRows: number, fn: (reader: Reader) => Promise<T>) =>
-	withReader({ options: x.rt.options, request: x.request, source: x.query.source, maxRows }, fn);
+	withReader(
+		{
+			options: x.rt.options,
+			request: x.request,
+			source: x.query.source,
+			maxRows,
+			...(x.sharedReads === undefined ? {} : { sharedReads: x.sharedReads }),
+		},
+		fn,
+	);
 
 /** A whole as the answer carries it (`Result.whole`), marked as its rows are; none when absent. */
 function wholeOf(query: WireQuery, whole: Answer["whole"]): Pick<Result, "whole"> {

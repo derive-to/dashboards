@@ -5576,6 +5576,18 @@
 			opacity: 0;
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.dd-fb-sheet {
+			animation: none;
+		}
+		.dd-drill-bar-go {
+			transition: none;
+		}
+		button.dd-drill-bar-row:hover .dd-drill-bar-go,
+		button.dd-drill-bar-row:hover .dd-drill-bar-go:dir(rtl) {
+			transform: none;
+		}
+	}
 	.dd-fb-sheet-head {
 		display: flex;
 		align-items: center;

@@ -78,39 +78,8 @@ export function pictureOf(tile: PageTile): HTMLElement | undefined {
 	// A picture answers to nothing: no id a label points at, no widget a query finds.
 	for (const el of [copy, ...copy.querySelectorAll("*")])
 		for (const name of ["id", "data-widget", "tabindex"]) el.removeAttribute(name);
+	copy.inert = true;
 	copy.style.width = `${String(tile.box.width)}px`;
 	copy.style.height = `${String(tile.box.height)}px`;
 	return copy;
-}
-
-/**
- * Whether the column is still without its panel, or the tile's chart drawn on top without its
- * picture: the panel's code may be on its way, and a chart is measured before it is drawn.
- */
-const undrawn = (column: HTMLElement | null) =>
-	column !== null &&
-	(column.querySelector(".dd-drill") === null ||
-		(column.querySelector(".dd-drill-ontop .dd-chart") !== null &&
-			column.querySelector(".dd-drill-ontop .dd-chart svg") === null));
-
-/** The most frames the column is given to draw before the modal opens without it. */
-const PATIENCE = 8;
-
-/**
- * Call `then` once the column inside the modal is drawn, the tile's chart on top with its
- * picture, a frame or two after it is placed, so nothing pops in after the contents have faded
- * in. Returns a way to stop waiting.
- */
-export function whenDrawn(column: HTMLElement | null, then: () => void): () => void {
-	let frame = 0;
-	let waiting = 0;
-	const look = () => {
-		frame += 1;
-		if (frame >= 2 && (frame > PATIENCE || !undrawn(column))) then();
-		else waiting = requestAnimationFrame(look);
-	};
-	waiting = requestAnimationFrame(look);
-	return () => {
-		cancelAnimationFrame(waiting);
-	};
 }
