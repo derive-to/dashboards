@@ -656,20 +656,22 @@ describe("ranked bars around a level", () => {
 		);
 	});
 
+	// This says the rows near a level include such rows: something of the generator, and true of
+	// it if one draw holds one. So it reads one fixed draw. A fresh hundred hold none about once
+	// in four hundred runs (seed 89, of 1 to 400), which failed main on CI.
 	it("meets rows whose values read alike but whose difference from the level is written", () => {
-		let met = 0;
-		fc.assert(
-			fc.property(nearArounds, ({ rows, around, options }) => {
+		const met = fc
+			.sample(nearArounds, { seed: 1, numRuns: 100 })
+			.flatMap(({ rows, around, options }) => {
 				const { measure: reads, points } = options;
-				met += rows.filter((row) => {
+				return rows.filter((row) => {
 					const value = settled(row.value);
 					if (value === null) return false;
 					const alike = wayAsWritten(around.value, value, reads, points) === 0;
 					return alike && wayFromLevel(around.value, value, reads, points) !== 0;
-				}).length;
-			}),
-		);
-		expect(met).toBeGreaterThan(0);
+				});
+			});
+		expect(met.length).toBeGreaterThan(0);
 	});
 
 	it("keeps room on both sides of the level's line, wherever the rows lie", () => {
