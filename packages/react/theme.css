@@ -5710,4 +5710,67 @@
 		font-weight: 500;
 		line-height: 18px;
 	}
+	/* Notes: a tile's own and its spans' notes in quiet lines under it, a point's under its value
+	   in the drill. Written in place, never in an overlay. A writer's Add note shows on the
+	   tile's hover or focus, so a dashboard with no notes reads as one without them. */
+	.dd-tile-notes {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin-block-start: 6px;
+	}
+	.dd-drill-ontop-cell .dd-tile-notes {
+		display: none;
+	}
+	.dd-drill-note {
+		margin-block-start: 12px;
+	}
+	.dd-note {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.dd-note-text {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.45;
+		color: var(--dd-ink);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.dd-tile-notes .dd-note-text {
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-note-when {
+		margin-inline-end: 6px;
+		color: var(--dd-muted);
+	}
+	.dd-note-agent {
+		margin-inline-end: 6px;
+		background: var(--dd-hover);
+		color: var(--dd-muted);
+	}
+	.dd-note-box {
+		resize: vertical;
+		min-block-size: 64px;
+		line-height: 1.45;
+	}
+	.dd-note-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.dd-note-actions .dd-button,
+	.dd-button.dd-note-add {
+		padding: 2px 8px;
+		font-size: 12px;
+	}
+	.dd-button.dd-note-add {
+		align-self: flex-start;
+		margin-inline-start: -8px;
+	}
+	.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note-add {
+		opacity: 0;
+	}
 }

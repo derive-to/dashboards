@@ -1,4 +1,4 @@
-import type { TileAnswer, Widget } from "@derive-to/dashboards-core";
+import type { Note, TileAnswer, Widget } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
 import type { LinkComponent } from "../context";
 import type { TileDrill } from "../drill/props";
@@ -37,6 +37,12 @@ export type TileRendererProps = {
 	 * there a tile fills its box, and scrolls inside it.
 	 */
 	fit?: boolean;
+	/**
+	 * The notes on this tile, when the host has notes on (the provider's `notes`, with the
+	 * server's notes plugin): a chart over time marks each at its point or span, and marks the
+	 * points that stand out. Undefined when notes are off: then nothing is marked.
+	 */
+	notes?: readonly Note[];
 };
 
 /**
@@ -47,4 +53,16 @@ export type TileRendererProps = {
 export const fitted = (fit: boolean | undefined): { "data-fit"?: "content" } =>
 	fit === true ? { "data-fit": "content" } : {};
 /** Draws one tile's answer. Register more by widget kind on the provider. */
-export type TileRenderer = (props: TileRendererProps) => ReactNode;
+export type TileRenderer = ((props: TileRendererProps) => ReactNode) & {
+	/**
+	 * The renderer draws its widget from the widget alone (a host's own tile: a note, a list
+	 * it reads itself): the dashboard asks the server nothing for it, and `answer` has no rows.
+	 * Mark one with `drawsItself`.
+	 */
+	readonly drawsItself?: true;
+};
+
+/** A renderer that draws its widget from the widget alone (`TileRenderer.drawsItself`). */
+export function drawsItself(renderer: (props: TileRendererProps) => ReactNode): TileRenderer {
+	return Object.assign(renderer, { drawsItself: true as const });
+}

@@ -72,6 +72,9 @@ function checkLine(query: WireQuery, drill: Drill): void {
 		refuse(`The tile has no line "${drill.measure}" to drill.`);
 }
 
+/** The query's own parameters, kept as they are: a drill narrows the rows, not what they mean. */
+const paramsOf = (query: WireQuery) => (query.params === undefined ? {} : { params: query.params });
+
 /**
  * The rows behind a drill, as a query with no grouping: the tile's own query (its filters,
  * picks, range and measures) with each step's values ANDed on as filters and its time windows
@@ -98,5 +101,6 @@ export function composeDrill(input: DrillInput): WireQuery {
 		...(calc.length === 0 ? {} : { calc }),
 		...(only === undefined ? {} : { filters: more.length === 0 ? only : { all: parts } }),
 		...(time === undefined ? {} : { time }),
+		...paramsOf(query),
 	};
 }

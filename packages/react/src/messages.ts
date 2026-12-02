@@ -47,6 +47,29 @@ export type Messages = ReviewMessages &
 		noRenderer: (kind: string, kinds: readonly string[]) => string;
 		noAccess: string;
 		noData: string;
+		/** A point a chart marks because it stands out from the rest of its series (with notes on). */
+		unusualPoint: (direction: "up" | "down") => string;
+		/** Before a note an agent wrote, on a chart's mark: "Agent". */
+		agentNote: string;
+		/** Writing a note where there is none: "Add note". */
+		noteAdd: string;
+		/** Changing a note: "Edit". */
+		noteEdit: string;
+		/** Taking a note away: "Delete", then, asking, "Delete note?". */
+		noteDelete: string;
+		noteDeleteConfirm: string;
+		noteSave: string;
+		noteCancel: string;
+		/** The note box's name, for a screen reader, and what it shows while empty. */
+		notePlaceholder: string;
+		/** Someone else saved this note while it was being written; theirs follows. */
+		noteConflict: string;
+		/** Someone else took this note away while it was being written. */
+		noteGone: string;
+		noteKeepTheirs: string;
+		noteOverwrite: string;
+		/** A note that could not be saved or taken away: what it was is put back. */
+		noteFailed: string;
 		noRows: string;
 		/** Beside the last time bucket while it is still running: its value is not final yet. */
 		soFar: string;

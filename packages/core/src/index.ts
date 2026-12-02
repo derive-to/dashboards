@@ -10,6 +10,15 @@ export type {
 	ReadMeasure,
 	RecordsRead,
 } from "./engine/custom/request";
+export type {
+	ProviderAnswer,
+	ProviderLevels,
+	ProviderRead,
+	ProviderRecords,
+	ProviderRecordsRead,
+	ProviderWants,
+	QueryProvider,
+} from "./engine/provider/request";
 export {
 	BASE_ERROR_CODES,
 	type CatalogIssueCode,
@@ -84,6 +93,14 @@ export type { LinearTerm } from "./model/validate/expr";
 export { didYouMean } from "./model/validate/fields";
 export { validateModel } from "./model/validate/index";
 export { viaJoins } from "./model/validate/via";
+export {
+	NOTE_MAX_LENGTH,
+	type Note,
+	type NoteAt,
+	type NoteAuthor,
+	noteKey,
+} from "./notes/types";
+export { type Unusual, type UnusualOptions, unusualPoints } from "./notes/unusual";
 export {
 	type BoundRule,
 	bindPolicy,
@@ -180,7 +197,13 @@ export {
 } from "./types/dashboard";
 export type * from "./types/drill-api";
 export type * from "./types/infer";
-export type { DashOptions, SecondaryStorage } from "./types/options";
+export type {
+	Connection,
+	DashOptions,
+	HostedDashboard,
+	HostedDashboards,
+	SecondaryStorage,
+} from "./types/options";
 export {
 	dashboardKeyIssues,
 	layoutWidgetIssues,

@@ -25,6 +25,18 @@ export type {
 export type { Dialect, SqlType } from "./dialect";
 export type { AccessPlan, AccessTerm, Guard, SourceRef } from "./plan";
 export { FOLD_FUNCTION, foldFunctionSql, postgres } from "./postgres";
+export { provideRecords } from "./provider/records";
+export type {
+	ProviderAnswer,
+	ProviderLevels,
+	ProviderRange,
+	ProviderRead,
+	ProviderRecords,
+	ProviderRecordsRead,
+	ProviderWants,
+	QueryProvider,
+} from "./provider/request";
+export { provideQuery, providerWants } from "./provider/run";
 export type { Reader } from "./reader";
 export { type RecordPage, type RecordShape, readRecords } from "./records";
 export type { Answer, EngineInput, Ran } from "./run";

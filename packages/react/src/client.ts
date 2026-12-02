@@ -3,13 +3,16 @@ import { signedOut } from "./failure-words";
 
 export { DashboardsError, type DashboardsErrorCode } from "./errors";
 
-import type {
-	ApiError,
-	CoreContract,
-	DashEndpoint,
-	TileLine,
-	TilesRequest,
-	WireQuery,
+import {
+	type ApiError,
+	type CoreContract,
+	type DashEndpoint,
+	type Note,
+	type NoteAt,
+	noteKey,
+	type TileLine,
+	type TilesRequest,
+	type WireQuery,
 } from "@derive-to/dashboards-core";
 import {
 	type ClientSchemas,
@@ -72,7 +75,33 @@ export type DashboardsClient = {
 	version(request: BodyOf<"/dashboards/version">): Answer<"/dashboards/version">;
 	/** Publishes an old version as the next one, for everyone. */
 	restore(request: BodyOf<"/dashboards/restore">): Answer<"/dashboards/restore">;
+	/**
+	 * Notes on a dashboard's tiles, when the server has the notes plugin: every note of one
+	 * dashboard in one read. The dashboard asks only when the provider's `notes` is on.
+	 */
+	listNotes?(dashboardId: string, signal?: AbortSignal): Promise<{ notes: readonly Note[] }>;
+	/**
+	 * Writes the note at a place on a tile. With `expectedUpdatedAt` (the note the writer saw), a
+	 * note someone else saved since is not overwritten: the answer is `conflict`, with that note
+	 * as it is now (null when it was taken away), so the writer can keep theirs or overwrite.
+	 */
+	saveNote?(dashboardId: string, note: NoteWrite, signal?: AbortSignal): Promise<NoteSaved>;
+	/** Takes away the note at a place on a tile, and answers it (null when there was none). */
+	deleteNote?(
+		dashboardId: string,
+		place: NotePlace,
+		signal?: AbortSignal,
+	): Promise<{ removed: Note | null }>;
 };
+
+/** A place on a tile a note sits at: one note per place. */
+export type NotePlace = { widgetId: string; at: NoteAt };
+
+/** A note as a writer sends it; `expectedUpdatedAt`: the `updatedAt` of the note they saw. */
+export type NoteWrite = NotePlace & { text: string; expectedUpdatedAt?: string };
+
+/** A note written, or the one someone else saved since the writer read it (null: taken away). */
+export type NoteSaved = { note: Note } | { conflict: Note | null };
 
 export type ClientOptions = {
 	/** Where the handler is mounted. Defaults to "/api/dashboards". */
@@ -308,9 +337,29 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 		reader.any(path, await fetchJson(path, body, signal));
 	/** One of the library's endpoints, its body from the contract, its answer read by `reader`. */
 	const core: Core = async (path, ...args) => reader.answer(path, await fetchJson(path, ...args));
+	const listNotes = async (dashboardId: string, signal?: AbortSignal) =>
+		(await fetchJson("/notes/list", { dashboardId }, signal)) as { notes: readonly Note[] };
 	return {
 		call: typed,
 		tiles: (body, signal) => tileLines(request, reader, body, signal),
+		listNotes,
+		saveNote: async (dashboardId, note, signal) => {
+			try {
+				return (await fetchJson("/notes/save", { dashboardId, ...note }, signal)) as {
+					note: Note;
+				};
+			} catch (error) {
+				if (!(error instanceof DashboardsError) || error.code !== "NOTE_CONFLICT") throw error;
+				// The refusal says only that the note changed: what it is now is read once, here.
+				const key = noteKey(note.widgetId, note.at);
+				const { notes } = await listNotes(dashboardId, signal);
+				return { conflict: notes.find((n) => noteKey(n.widgetId, n.at) === key) ?? null };
+			}
+		},
+		deleteNote: async (dashboardId, place, signal) =>
+			(await fetchJson("/notes/delete", { dashboardId, ...place }, signal)) as {
+				removed: Note | null;
+			},
 		...methods(core),
 	};
 }

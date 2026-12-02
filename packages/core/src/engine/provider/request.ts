@@ -1,0 +1,113 @@
+// The provider contract: what the library asks a host that answers whole queries itself, and
+// what the host answers. Plain data both ways. Unlike a custom source, which is asked one
+// grouped read at a time in columns, a provider is asked one query once, in the model's own
+// member ids, and answers every level of it.
+
+import type { LockEntry } from "../../query/compose";
+import type { BoundFilter } from "../../query/filter";
+import type { Calendar, WireQuery } from "../../query/types";
+import type { IsoInstant, Primitive, SourceName } from "../../types/primitives";
+import type { Principal } from "../../types/viewer";
+import type { HostRows, ReadContext } from "../custom/request";
+
+/** A resolved range: at or after `from`, before `to`. */
+export type ProviderRange = { from: IsoInstant; to: IsoInstant };
+
+/**
+ * Which levels the answer must carry besides its rows. Each is decided by the query alone, so
+ * a provider may read them from the query itself; they are spelled out so none is missed.
+ */
+export type ProviderWants = {
+	/** The measures over every group: one row per bucket with a grain, else one row. */
+	totals: boolean;
+	/** The measures over the whole range, one row: asked when a formula reads it and the query has a grain. */
+	whole: boolean;
+	/** The measures over the groups the limit left out: one row per bucket with a grain, else one row. */
+	other: boolean;
+};
+
+/**
+ * The one request a provider answers: `query` on its `source`, for `principal`.
+ *
+ * `query` is bound: no viewer reference is left in it, its members are the model's ids, and
+ * its filters, order, limit and Other are the provider's to apply. `lock` and `required` are
+ * filters the viewer cannot remove; every one applies on its own, on the source it names.
+ * The tenant and the row rules of `principal` are the provider's to apply too: on this path
+ * the host owns safety, as it does with a custom source.
+ */
+export type ProviderRead = {
+	source: SourceName;
+	/** The viewer's tenant by the model's tenant keys; `{}` in an app of one tenant. */
+	tenant: Readonly<Record<string, string>>;
+	principal: Principal;
+	calendar: Calendar;
+	query: WireQuery;
+	/** The range `query.time` resolves to at this request's now; absent without a time. */
+	range?: ProviderRange;
+	/** The comparison period's range, when `query.time.compare` asks for one. */
+	compare?: ProviderRange;
+	lock: readonly LockEntry<BoundFilter>[];
+	required: readonly { on: SourceName; filter: BoundFilter }[];
+	wants: ProviderWants;
+	/** The most groups the rows may hold; past it, answer the first ones and say `truncated`. */
+	maxRows: number;
+};
+
+/**
+ * One period's levels. Cells are a custom source's (`HostCell`): a count a whole number, an
+ * exact sum decimal text, any other measure a number, a bucket its label, a dimension its
+ * value, no value null. A measure is one cell, already computed: an average is the average.
+ *
+ * - `rows`: `[bucket?, ...dimensions, ...measures]`, one per group, in the query's order,
+ *   after its limit.
+ * - `totals`, `other`: `[bucket?, ...measures]`; an `other` with no row when the limit left
+ *   no group out.
+ * - `whole`: `[...measures]`, one row.
+ */
+export type ProviderLevels = {
+	rows: HostRows;
+	totals?: HostRows;
+	whole?: HostRows;
+	other?: HostRows;
+};
+
+/** A provider's answer: the period asked and, when the request has `compare`, that period. */
+export type ProviderAnswer = ProviderLevels & {
+	compare?: Omit<ProviderLevels, "other">;
+	/** Set when the rows were cut at `maxRows`. */
+	truncated?: boolean;
+};
+
+/**
+ * A page of the rows behind `query`: one row per record matching its filters, range, locks,
+ * required filters and the viewer's row rules, with one cell per `columns` entry (model
+ * dimension ids), in `order`. `after` is the `next` an earlier page of the same read gave.
+ */
+export type ProviderRecordsRead = Omit<ProviderRead, "wants" | "compare" | "maxRows"> & {
+	columns: readonly string[];
+	order: readonly { member: string; dir: "asc" | "desc" }[];
+	limit: number;
+	after?: string;
+};
+
+/**
+ * A records page: up to `limit` rows, a cell per column (a time as text time with its offset),
+ * each row's key values when the source has a key the drill opens items by, and `next` when
+ * more rows follow.
+ */
+export type ProviderRecords = {
+	rows: HostRows;
+	keys?: readonly (readonly Primitive[])[];
+	next?: string;
+};
+
+/** A host's own query engine for the sources on one connection. */
+export type QueryProvider = {
+	readonly kind: "provider";
+	readonly answer: (request: ProviderRead, context: ReadContext) => Promise<ProviderAnswer>;
+	/** The rows behind an answer; without it, a tile's records and a drill's items are refused. */
+	readonly records?: (
+		request: ProviderRecordsRead,
+		context: ReadContext,
+	) => Promise<ProviderRecords>;
+};

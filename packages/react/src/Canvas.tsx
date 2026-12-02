@@ -141,29 +141,32 @@ export function Canvas(props: {
 	const dates = useDatesSaid();
 	const span = useDatesText(board, shown.tab);
 	const period = usePeriodText(board, shown.doc, shown.tab);
+	const header = props.dashboard.header !== false;
 	return (
 		<SaysDatesContext.Provider value={dates.claim}>
-			<Header
-				doc={shown.doc}
-				version={board.version}
-				unpublished={board.unpublished}
-				canEdit={board.canEdit && panels.previewing === undefined}
-				waiting={board.waiting}
-				edit={edit}
-				historyOpen={panels.panel === "history"}
-				onAdd={add}
-				onHistory={panels.toggleHistory}
-				link={() => linkTo(view.current, props.dashboard.linkFor)}
-				filters={
-					<Filters
-						board={board}
-						doc={shown.doc}
-						span={span}
-						period={period}
-						options={props.dashboard.filterBar}
-					/>
-				}
-			/>
+			{header ? (
+				<Header
+					doc={shown.doc}
+					version={board.version}
+					unpublished={board.unpublished}
+					canEdit={board.canEdit && panels.previewing === undefined}
+					waiting={board.waiting}
+					edit={edit}
+					historyOpen={panels.panel === "history"}
+					onAdd={add}
+					onHistory={panels.toggleHistory}
+					link={() => linkTo(view.current, props.dashboard.linkFor)}
+					filters={
+						<Filters
+							board={board}
+							doc={shown.doc}
+							span={span}
+							period={period}
+							options={props.dashboard.filterBar}
+						/>
+					}
+				/>
+			) : null}
 			<Dropped names={view.dropped} />
 			<TabStrip
 				doc={shown.doc}
@@ -172,7 +175,7 @@ export function Canvas(props: {
 				edit={edit}
 				readOnly={panels.previewing !== undefined}
 			/>
-			<DashboardSpan doc={shown.doc} dates={dates} span={span} />
+			{header ? <DashboardSpan doc={shown.doc} dates={dates} span={span} /> : null}
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
 			<Grid
 				doc={shown.doc}

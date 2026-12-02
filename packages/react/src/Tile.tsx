@@ -1,6 +1,7 @@
 import {
 	isDateRange,
 	sharedDisplay,
+	type TileAnswer,
 	type TileResult,
 	type Widget,
 } from "@derive-to/dashboards-core";
@@ -11,6 +12,8 @@ import { useTileDrill } from "./drill/host";
 import { describedBy, type TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
+import { useTileNotes } from "./notes";
+import { TileNotes } from "./notes/TileNotes";
 import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
@@ -82,8 +85,9 @@ const drawable = (
 	result.rows.length > 0;
 
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
-const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyProps) {
+const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit }: BodyProps) {
 	const { renderers, locale, messages, link } = useDashboards();
+	const notes = useTileNotes(widgetId);
 	// Outside a dashboard (one tile on a page of the host's) the tile keeps a book of its own, so
 	// a filter still repaints no series of it.
 	const shared = useContext(SeriesSlotsContext);
@@ -107,9 +111,30 @@ const Body = memo(function Body({ widget, result, loading, drill, fit }: BodyPro
 			{...(fit === true ? { fit } : {})}
 			timeZone={result.receipt.calendar.timezone}
 			slots={slots}
+			{...(notes === undefined ? {} : { notes })}
 		/>
 	);
 });
+
+/** The answer a self-drawn tile's renderer gets: no rows, and nothing read. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a self-drawn renderer reads no answer
+const NOTHING_READ = { widgetId: "", rows: [], columns: [] } as unknown as TileAnswer;
+
+/** A widget whose renderer draws it from the widget alone (`drawsItself`). */
+function SelfDrawn({ widget }: { widget: BodyProps["widget"] }) {
+	const { renderers, locale, messages, link } = useDashboards();
+	const Renderer = rendererOf(renderers, widget.kind);
+	if (Renderer === undefined) return <Unrendered kind={widget.kind} />;
+	return (
+		<Renderer
+			answer={NOTHING_READ}
+			widget={widget}
+			messages={messages}
+			{...(locale === undefined ? {} : { locale })}
+			{...(link === undefined ? {} : { link })}
+		/>
+	);
+}
 
 /**
  * A tile's body: its answer or its state. What draws the answer may throw (a host's renderer
@@ -126,7 +151,11 @@ function TileBody(props: BodyProps) {
 				tile={{ widgetId: props.widgetId, kind: props.widget.kind }}
 				told={onError}
 			>
-				<Body {...props} />
+				{renderers[props.widget.kind]?.drawsItself === true ? (
+					<SelfDrawn widget={props.widget} />
+				) : (
+					<Body {...props} />
+				)}
 			</TileBoundary>
 		</div>
 	);
@@ -230,6 +259,12 @@ export const Tile = memo(function Tile(props: Props) {
 				fit={props.fit}
 			/>
 			<Notes {...props} stale={notUpdated} />
+			<TileNotes
+				widgetId={props.widgetId}
+				{...(props.result === undefined || "error" in props.result
+					? {}
+					: { timeZone: props.result.receipt.calendar.timezone })}
+			/>
 		</section>
 	);
 });

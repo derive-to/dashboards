@@ -18,7 +18,7 @@ import { figuresAnswer } from "./number-whole";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
 
-export { fitted } from "./props";
+export { drawsItself, fitted } from "./props";
 export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
 

@@ -1,7 +1,14 @@
-import { type Env, pairKey, type Scene, type TimeTable } from "@derive-to/dashboards-charts";
+import {
+	type Env,
+	type EventMark,
+	pairKey,
+	type Scene,
+	type TimeTable,
+} from "@derive-to/dashboards-charts";
 import { roleOf } from "@derive-to/dashboards-core";
 import type { Drawn, TileRendererProps } from "@derive-to/dashboards-react";
 import { type From, timeTableOf } from "./from-answer";
+import { noteMarks } from "./note-marks";
 import { byKey, type Kind, leftOut, nothingOverTime, type Plan } from "./plan-parts";
 
 // A chart over time: lines, columns, a stacked area or a small chart per series, each of the
@@ -12,8 +19,16 @@ import { byKey, type Kind, leftOut, nothingOverTime, type Plan } from "./plan-pa
 /** A picture of a table over time, and the kind of chart it is, which the tile's caption names. */
 type Picture = { drew: Kind; draw: (data: TimeTable, env: Env) => Scene };
 
-/** How a kind pictures a table over time, from the tile and what it draws. */
-type PictureOf = (props: TileRendererProps, drawn: Drawn, data: TimeTable) => Picture;
+/**
+ * How a kind pictures a table over time, from the tile and what it draws. `marks`: the moments
+ * its tile's notes and unusual points mark (`noteMarks`); a kind that draws no moments leaves them.
+ */
+type PictureOf = (
+	props: TileRendererProps,
+	drawn: Drawn,
+	data: TimeTable,
+	marks: readonly EventMark[],
+) => Picture;
 
 /**
  * How a kind over time draws: its picture, whether a stop is keyed by series and bucket (a small
@@ -67,7 +82,8 @@ export function overTime(
 		previous: how.previous,
 	});
 	if (timed === undefined) return undefined;
-	const picture = how.picture(props, drawn, timed.data);
+	const marks = noteMarks(props, timed.data, timed.pointOf);
+	const picture = how.picture(props, drawn, timed.data, marks);
 	const right = drawn.series.filter((s) => !series.includes(s)).map((s) => s.label);
 	// A small chart's stop is keyed by its series and its bucket; any other chart's by its bucket.
 	const points =

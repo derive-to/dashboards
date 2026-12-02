@@ -79,6 +79,9 @@ export const dashOptionsSchema = strict({
 		.array(given<Opt<"dashboards">[number]>(isObject, "A code dashboard is an object."))
 		.readonly()
 		.exactOptional(),
+	hosted: strict({
+		get: fn<NonNullable<Opt<"hosted">>["get"]>("`hosted.get`"),
+	} satisfies ShapeOf<NonNullable<Opt<"hosted">>>).exactOptional(),
 	widgetKinds: z.array(z.string().min(1)).readonly().exactOptional(),
 	rendererKinds: z.array(z.string().min(1)).readonly().exactOptional(),
 	model: given<DashOptions["model"]>(isObject, "`model` is an object."),

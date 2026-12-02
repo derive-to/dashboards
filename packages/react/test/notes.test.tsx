@@ -1,0 +1,333 @@
+import {
+	CONTRACT_VERSION,
+	type DrillCrumb,
+	type DrillState,
+	type Note,
+} from "@derive-to/dashboards-core";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	createDashboardsClient,
+	type DashboardsClient,
+	DashboardsProvider,
+	DrillPanel,
+} from "../src/index";
+import { DashboardNotes } from "../src/notes";
+import { notePlaceOf } from "../src/notes/PointNote";
+import { TileNotes } from "../src/notes/TileNotes";
+import { fakeClient, receipt } from "./fake";
+
+// Notes are written where they are read: a tile's own note under it, a point's in its drill.
+// One read a dashboard; a write shows at once and only its place is put back on failure; a note
+// someone else saved since is never overwritten unseen.
+
+afterEach(() => {
+	cleanup();
+	vi.restoreAllMocks();
+});
+
+const note = (text: string, more: Partial<Note> = {}): Note => ({
+	id: `n-${text}`,
+	dashboardId: "d",
+	widgetId: "w",
+	at: { tile: true },
+	text,
+	author: { id: "u1", kind: "user" },
+	updatedAt: "2026-11-20T00:00:00.000Z",
+	...more,
+});
+
+/** A promise and the hand that settles it, to see what shows before the server answers. */
+function later<T>() {
+	const hands: { settle?: (value: T) => void; fail?: (error: unknown) => void } = {};
+	const promise = new Promise<T>((resolve, reject) => {
+		hands.settle = resolve;
+		hands.fail = reject;
+	});
+	return {
+		promise,
+		settle: (value: T) => hands.settle?.(value),
+		fail: (error: unknown) => hands.fail?.(error),
+	};
+}
+
+function draw(notes: Partial<DashboardsClient>, widgets: readonly string[] = ["w"]) {
+	const client = { ...fakeClient([]), ...notes };
+	render(
+		<DashboardsProvider client={client} locale="en-US" notes>
+			<DashboardNotes dashboardId="d">
+				{widgets.map((id) => (
+					<section className="dd-tile" key={id}>
+						<TileNotes widgetId={id} timeZone="UTC" />
+					</section>
+				))}
+			</DashboardNotes>
+		</DashboardsProvider>,
+	);
+	return client;
+}
+
+const saveKeys = { key: "Enter", metaKey: true };
+
+describe("a tile's notes", () => {
+	it("are read once for the whole dashboard, and an agent's note says so", async () => {
+		const listNotes = vi.fn<NonNullable<DashboardsClient["listNotes"]>>(() =>
+			Promise.resolve({
+				notes: [note("Q4 target changed", { author: { id: "bot", kind: "agent" } })],
+			}),
+		);
+		draw({ listNotes }, ["w", "other"]);
+		expect(await screen.findByText("Q4 target changed")).toBeTruthy();
+		expect(screen.getByText("Agent")).toBeTruthy();
+		expect(listNotes).toHaveBeenCalledTimes(1);
+	});
+
+	it("can be read but not written by a client without saveNote", async () => {
+		draw({ listNotes: () => Promise.resolve({ notes: [note("Read only")] }) });
+		expect(await screen.findByText("Read only")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Add note" })).toBeNull();
+	});
+
+	it("lists a span's note with its dates", async () => {
+		const range = note("Migration", {
+			at: { range: { from: "2026-11-02T00:00:00Z", to: "2026-11-05T00:00:00Z" } },
+		});
+		draw({ listNotes: () => Promise.resolve({ notes: [range] }) });
+		expect(await screen.findByText("Migration")).toBeTruthy();
+		expect(screen.getByText(/Nov 2/u)).toBeTruthy();
+	});
+
+	it("adds a note: Cmd+Enter saves, and it shows before the server answers", async () => {
+		const answer = later<{ note: Note }>();
+		const saveNote = vi.fn<NonNullable<DashboardsClient["saveNote"]>>(() => answer.promise);
+		draw({ listNotes: () => Promise.resolve({ notes: [] }), saveNote });
+		fireEvent.click(await screen.findByRole("button", { name: "Add note" }));
+		const box = screen.getByRole("textbox", { name: "Write a note" });
+		fireEvent.change(box, { target: { value: "First line\nsecond line" } });
+		fireEvent.keyDown(box, { key: "Enter" });
+		expect(saveNote).not.toHaveBeenCalled();
+		fireEvent.keyDown(box, saveKeys);
+		await waitFor(() => {
+			expect(screen.getByText(/First line/u)).toBeTruthy();
+		});
+		expect(saveNote).toHaveBeenCalledWith("d", {
+			widgetId: "w",
+			at: { tile: true },
+			text: "First line\nsecond line",
+		});
+		await act(async () => {
+			answer.settle({ note: note("First line\nsecond line") });
+			await answer.promise;
+		});
+		expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+	});
+
+	it("Escape stops writing without saving", async () => {
+		const saveNote = vi.fn<NonNullable<DashboardsClient["saveNote"]>>();
+		draw({ listNotes: () => Promise.resolve({ notes: [note("Kept")] }), saveNote });
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		const box = screen.getByRole("textbox");
+		fireEvent.change(box, { target: { value: "Changed" } });
+		fireEvent.keyDown(box, { key: "Escape" });
+		expect(saveNote).not.toHaveBeenCalled();
+		expect(screen.getByText("Kept")).toBeTruthy();
+	});
+
+	it("puts the note back and says so when the save fails", async () => {
+		const answer = later<{ note: Note }>();
+		draw({
+			listNotes: () => Promise.resolve({ notes: [note("Before")] }),
+			saveNote: () => answer.promise,
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.change(screen.getByRole("textbox"), { target: { value: "After" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await act(async () => {
+			answer.fail(new Error("down"));
+			await answer.promise.catch((error: unknown) => error);
+		});
+		expect(await screen.findByRole("alert")).toBeTruthy();
+		// The box keeps what was written, to try again; the note under it is what it was.
+		expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("After");
+	});
+
+	it("shows someone else's newer note and saves over it only when asked", async () => {
+		const theirs = note("Theirs", { updatedAt: "2026-11-21T00:00:00.000Z" });
+		const saveNote = vi
+			.fn<NonNullable<DashboardsClient["saveNote"]>>()
+			.mockResolvedValueOnce({ conflict: theirs })
+			.mockResolvedValueOnce({ note: note("Mine") });
+		draw({ listNotes: () => Promise.resolve({ notes: [note("Mine before")] }), saveNote });
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mine" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText(/Someone else changed this note/u)).toBeTruthy();
+		expect(screen.getByText("Theirs")).toBeTruthy();
+		expect(saveNote.mock.calls[0]?.[1]).toMatchObject({
+			expectedUpdatedAt: "2026-11-20T00:00:00.000Z",
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save mine" }));
+		await waitFor(() => {
+			expect(saveNote).toHaveBeenCalledTimes(2);
+		});
+		expect(saveNote.mock.calls[1]?.[1]).toMatchObject({
+			text: "Mine",
+			expectedUpdatedAt: "2026-11-21T00:00:00.000Z",
+		});
+		expect(await screen.findByText("Mine")).toBeTruthy();
+	});
+
+	it("deletes a note after asking once", async () => {
+		const deleteNote = vi.fn<NonNullable<DashboardsClient["deleteNote"]>>(() =>
+			Promise.resolve({ removed: note("Gone") }),
+		);
+		draw({
+			listNotes: () => Promise.resolve({ notes: [note("Gone")] }),
+			saveNote: vi.fn<NonNullable<DashboardsClient["saveNote"]>>(),
+			deleteNote,
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+		fireEvent.click(screen.getByRole("button", { name: "Delete note?" }));
+		await waitFor(() => {
+			expect(screen.queryByText("Gone")).toBeNull();
+		});
+		expect(deleteNote).toHaveBeenCalledWith("d", { widgetId: "w", at: { tile: true } });
+	});
+});
+
+/** The host keeps the drill's state; these tests change none. */
+const keep = () => {
+	// Nothing to keep.
+};
+
+describe("a drill's point note", () => {
+	const state: DrillState = {
+		origin: { kind: "dashboard", dashboardId: "d", widgetId: "w", picks: {} },
+		execution: "e",
+		path: ["s"],
+		view: { by: "items" },
+	};
+	const week: DrillCrumb = { label: "Week", value: "2026-11-09", kind: "time", grain: "week" };
+
+	it("is at the clicked bucket, by its grain and label", () => {
+		expect(notePlaceOf(state, [week])).toEqual({
+			widgetId: "w",
+			at: { point: { grain: "week", bucket: "2026-11-09" } },
+		});
+	});
+
+	it("finds the bucket among a split point's parts", () => {
+		const split: DrillCrumb = {
+			label: "",
+			value: null,
+			parts: [{ label: "Team", value: "Core", kind: "group" }, week],
+		};
+		expect(notePlaceOf(state, [split])?.at).toEqual({
+			point: { grain: "week", bucket: "2026-11-09" },
+		});
+	});
+
+	it("is under the point's value when the drill opens, to read and edit in place", async () => {
+		const int = (v: number) => ({ t: "int", v: String(v) }) as const;
+		const client: DashboardsClient = {
+			...fakeClient([]),
+			listNotes: () =>
+				Promise.resolve({
+					notes: [note("Launch week", { at: { point: { grain: "week", bucket: "2026-11-09" } } })],
+				}),
+			saveNote: vi.fn<NonNullable<DashboardsClient["saveNote"]>>(),
+			drill: (body) =>
+				Promise.resolve({
+					state: body.state,
+					path: [week],
+					summary: {
+						value: int(10),
+						semantics: "rows",
+						can: {
+							breakdown: { ok: false, code: "NO_FIELDS", reason: "None." },
+							trend: { ok: false, code: "NO_FIELDS", reason: "None." },
+							items: { ok: false, code: "NO_FIELDS", reason: "None." },
+							explanation: { ok: false, code: "NOT_FORMULA", reason: "Not a formula." },
+						},
+						offered: [],
+						receipt,
+					},
+					view: {
+						by: "breakdown",
+						member: "task.team.name",
+						offered: [],
+						drill: { answer: "team" },
+						answer: {
+							columns: [
+								{ id: "d1", role: "dimension", label: "Team", type: "string" },
+								{ id: "m1", role: "measure", label: "Tasks", type: "int" },
+							],
+							rows: [["Core", int(10)]],
+							status: "complete",
+							receipt,
+						},
+					},
+				} as never),
+		};
+		render(
+			<DashboardsProvider client={client} locale="en-US" notes>
+				<DashboardNotes dashboardId="d">
+					<DrillPanel state={state} onStateChange={keep} title="Tasks" />
+				</DashboardNotes>
+			</DashboardsProvider>,
+		);
+		const text = await screen.findByText("Launch week");
+		expect(text.closest(".dd-drill-subject")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+	});
+
+	it("has none for a period before's mark, a deeper step, or a free query", () => {
+		expect(notePlaceOf(state, [{ ...week, previous: true }])).toBeUndefined();
+		expect(notePlaceOf({ ...state, path: ["s", "t"] }, [week, week])).toBeUndefined();
+		const query = { ...state, origin: { kind: "query", query: {} } } as unknown as DrillState;
+		expect(notePlaceOf(query, [week])).toBeUndefined();
+	});
+});
+
+describe("the client's note writes", () => {
+	const own = (status: number, body: unknown) =>
+		new Response(JSON.stringify(body), {
+			status,
+			headers: { "content-type": "application/json", "dd-contract": CONTRACT_VERSION },
+		});
+
+	it("answers a conflict with the note as it is now", async () => {
+		const now = note("Now", { at: { point: { grain: "day", bucket: "2026-11-09" } } });
+		const fetch = vi
+			.fn<typeof globalThis.fetch>()
+			.mockResolvedValueOnce(own(409, { error: { code: "NOTE_CONFLICT", message: "Changed." } }))
+			.mockResolvedValueOnce(own(200, { notes: [note("Other"), now] }));
+		const client = createDashboardsClient({ fetch });
+		const saved = await client.saveNote?.("d", {
+			widgetId: "w",
+			at: { point: { grain: "day", bucket: "2026-11-09" } },
+			text: "Mine",
+			expectedUpdatedAt: "2026-11-01T00:00:00.000Z",
+		});
+		expect(saved).toEqual({ conflict: now });
+		expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+			"/api/dashboards/notes/save",
+			"/api/dashboards/notes/list",
+		]);
+	});
+
+	it("deletes over /notes/delete and answers what was removed", async () => {
+		let body: unknown;
+		const client = createDashboardsClient({
+			fetch: (_input, init) => {
+				body = JSON.parse(String(init?.body));
+				return Promise.resolve(own(200, { removed: null }));
+			},
+		});
+		expect(await client.deleteNote?.("d", { widgetId: "w", at: { tile: true } })).toEqual({
+			removed: null,
+		});
+		expect(body).toEqual({ dashboardId: "d", widgetId: "w", at: { tile: true } });
+	});
+});

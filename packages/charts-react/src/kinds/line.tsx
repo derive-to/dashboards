@@ -123,7 +123,7 @@ function readingOf(props: TileRendererProps, drawn: Drawn, around: Around | unde
 /** Lines over time, each series on the first unit's axis, read as the widget asks. */
 const linesOf = (reading: Reading): OverTime => ({
 	previous: reading.previous,
-	picture: (_props, _drawn, data) => {
+	picture: (_props, _drawn, data, marks) => {
 		const { between, ...plain } = reading.options;
 		const previous =
 			between?.length === 1 ? data.series.find((s) => s.key === between[0]) : undefined;
@@ -137,8 +137,11 @@ const linesOf = (reading: Reading): OverTime => ({
 			: reading.notes;
 		return {
 			drew: "line",
-			draw: (table, env) =>
-				withNotes(lineChart(table, missing ? plain : reading.options, env), notes),
+			draw: (table, env) => {
+				const options = missing ? plain : reading.options;
+				const events = marks.length === 0 ? {} : { events: marks };
+				return withNotes(lineChart(table, { ...options, ...events }, env), notes);
+			},
 		};
 	},
 });

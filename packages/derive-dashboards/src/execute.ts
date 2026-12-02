@@ -24,20 +24,14 @@ import {
 	type WireQuery,
 	withTime,
 } from "@derive-to/dashboards-core";
-import {
-	type Answer,
-	EngineError,
-	type EngineInput,
-	type Reader,
-	readQuery,
-} from "@derive-to/dashboards-core/engine";
+import { type Answer, EngineError, type EngineInput } from "@derive-to/dashboards-core/engine";
 import { checkSensitive } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
 import { labelColumns } from "./labels";
-import { withReader } from "./reading";
+import { type Engine, withEngine } from "./reading";
 import { logQuery } from "./store/log";
 
 /** The runtime's state for one handler: its options and its result cache. */
@@ -151,8 +145,8 @@ export function bind(x: Execution) {
 type Bound = ReturnType<typeof bind>;
 
 /** Reads through the query's connection, under the request's deadline and abort. */
-export const reading = <T>(x: Execution, maxRows: number, fn: (reader: Reader) => Promise<T>) =>
-	withReader({ options: x.rt.options, request: x.request, source: x.query.source, maxRows }, fn);
+export const reading = <T>(x: Execution, maxRows: number, fn: (engine: Engine) => Promise<T>) =>
+	withEngine({ options: x.rt.options, request: x.request, source: x.query.source, maxRows }, fn);
 
 /** A whole as the answer carries it (`Result.whole`), marked as its rows are; none when absent. */
 function wholeOf(query: WireQuery, whole: Answer["whole"]): Pick<Result, "whole"> {
@@ -184,8 +178,8 @@ function comparisonOf(
 async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const started = performance.now();
 	const computedAt = new Date().toISOString();
-	const { value, consistency, custom } = await reading(x, bound.maxRows, (reader) =>
-		readQuery(bound.input, reader),
+	const { value, consistency, by } = await reading(x, bound.maxRows, (engine) =>
+		engine.query(bound.input),
 	);
 	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
 	const { truncated, unreadable, compare, unread, whole, ...levels } = value.answer;
@@ -211,9 +205,9 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 				await x.rt.macKey,
 				canonical({ query: bound.input.query, lock: bound.lock, required: bound.required }),
 			),
-			// A custom source's rows come from the host's own code, not the library's SQL.
-			provider: custom ? "custom" : "builtin",
-			trust: custom ? "external" : "builtin",
+			// A custom source's or a provider's rows come from the host's own code, not the library's SQL.
+			provider: by,
+			trust: by === "builtin" ? "builtin" : "external",
 			sources: value.sources,
 			answeredBy: "base",
 			cache: "off",
