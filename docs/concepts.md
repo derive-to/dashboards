@@ -463,7 +463,9 @@ on a free query needs what the free query needs. Every member a drill adds to it
 by, a Breakdown or Over time field, and each Records column. A Records column the viewer may not
 read is left out. The Records view needs `can(viewer, "view", { kind: "records", source })`; answer yes for
 anyone who may view the source to keep them on. Hidden and sensitive fields are never offered or
-shown, for anyone. A source with `drill: false` is refused on the server (`DRILL_DENIED`), and
+shown, for anyone, so a model that names one as a Records column, as what Records are ordered
+by, or by itself in `drill.prefer` does not pass `validateModel` (`RECORD_COLUMN_SENSITIVE`,
+`DRILL_PREFER_SENSITIVE`). A source with `drill: false` is refused on the server (`DRILL_DENIED`), and
 so is a public link. Every request re-runs every check for the person asking: a selection is
 never a grant.
 
@@ -542,7 +544,7 @@ drill and its Records use them. `validateModel` checks each one resolves.
 | `records.order` | Source | How Records sort: `[["closedAt", "desc"]]`. Then the key, ascending. |
 | `records.title` | Source | The field that names an item in a list. Never sensitive or hidden (`HINT_INVALID`). |
 | `records.key` | Source | `"expose"` (default): `item.key` carries the key, for links. `"hide"`: no key, no link. |
-| `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. |
+| `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. Never a sensitive or hidden field by itself (`DRILL_PREFER_SENSITIVE`); a join stands for the fields of it a drill may offer. |
 | `drill: false` | Source | Never drill into this source (`DRILL_DENIED`). |
 | `drill: false` | Dimension | Never offered in Breakdown, never a default Records column. |
 | `format: { unit, minor }` | Number dimension | Its unit (`"USD"`) and whether it is stored in minor units (cents). |
@@ -755,6 +757,14 @@ is a formula too.
 A calc can have a `label` (its column's name; "Calc 2" without one) and a `format`:
 `percent` reads its value in percent points (42.5 is 42.5%), `duration` in seconds, and
 `currency` in the one unit its measures share. `number` is the default.
+
+A calc that is one reference and nothing else (`{ ref: "m1", of: "previous" }`, `of: "total"`,
+`of: "bucket"`, or `{ ref: "m1" }` itself) is that entry's value in the row it reads. With no
+`format` of its own it reads exactly as the entry does: in its unit, as a percent where the
+entry is a ratio read as one (0.33 is 33%), as a duration where it is one. And it is a value,
+not a change: an answer marks a column `signed`, to be written with its sign (+3.2%), only for
+a calc that sets the period before against something, as `changeOf` and a difference do. A
+`format` of its own is read as on any calc.
 
 A dimension can have a limit of its own (`dimensions[i].limit`): a chart's segments. Its
 values are ranked alone over the whole range by its `rankBy` (default: the first measure,

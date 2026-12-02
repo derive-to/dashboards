@@ -22,7 +22,7 @@ export function sourceIssues(model: Model, name: string, source: SourceDef): Iss
 		...memberIssues(model, name, source, path),
 		...timeIssues(source, [...path, "time"]),
 		...recordIssues(source, [...path, "records"]),
-		...drillIssues(source, path),
+		...drillIssues(model, name, source, path),
 	];
 }
 

@@ -1,9 +1,11 @@
 import {
 	displayOf,
+	formulaRefs,
 	type LibraryWidgetKind,
 	type ResultCell,
 	type ResultColumn,
 	roleOf,
+	type Widget,
 } from "@derive-to/dashboards-core";
 import { type CSSProperties, type ReactNode, useId } from "react";
 import { isValue } from "../columns";
@@ -23,19 +25,35 @@ export { TableTile } from "./table";
 export type { TileRenderer, TileRendererProps };
 
 /**
- * The column a number tile shows large: the entry its widget names, else a calc that is not a
- * change (what the query was built to show: a share, a rate), else its first value. The columns
- * shown as the second figure and as the target are passed over, so a widget that names its
- * query's one calc as the second figure or the target keeps its measure large.
+ * The calcs of a widget's query that read the period before, by the id each has in the answer:
+ * a change from that period, or its value alone. Neither is the number of the period asked for.
+ */
+function beforeIds(
+	widget: { queries?: Widget["queries"] },
+	answerId: (entry: string) => string,
+): ReadonlySet<string> {
+	const calcs = widget.queries?.main?.calc ?? [];
+	const before = calcs.filter((c) => formulaRefs(c.formula).some((r) => r.of === "previous"));
+	return new Set(before.map((c) => answerId(c.id)));
+}
+
+/**
+ * The column a number tile shows large: the entry its widget names, else a calc of the period
+ * asked for (what the query was built to show: a share, a rate), else its first value. Never,
+ * unasked, a change (a signed column) or a calc that reads the period before (`before`): its
+ * value alone is a figure, but not this period's. The columns shown as the second figure and
+ * as the target (`taken`) are passed over, so a widget that names its query's one calc as the
+ * second figure or the target keeps its measure large.
  */
 function shownIndex(
 	columns: readonly ResultColumn[],
 	named: string | undefined,
-	taken: readonly number[],
+	passed: { taken: readonly number[]; before: ReadonlySet<string> },
 ) {
 	const asked = columns.findIndex((c) => c.id === named && isValue(c));
 	if (asked !== -1) return asked;
-	const free = (c: ResultColumn, at: number) => !taken.includes(at) && c.signed !== true;
+	const free = (c: ResultColumn, at: number) =>
+		!passed.taken.includes(at) && c.signed !== true && !passed.before.has(c.id);
 	const calc = columns.findIndex((c, at) => roleOf(c) === "calc" && free(c, at));
 	if (calc !== -1) return calc;
 	const value = columns.findIndex((c, at) => isValue(c) && free(c, at));
@@ -64,7 +82,8 @@ export function figuresOf({ answer, widget }: Pick<TileRendererProps, "answer" |
 	// Any change, not only the first: a second figure is never one.
 	const second = answer.columns[asked]?.signed === true || asked === goal ? -1 : asked;
 	const named = display.value === undefined ? undefined : answerId(display.value);
-	const index = shownIndex(answer.columns, named, [second, goal]);
+	const before = beforeIds(widget, answerId);
+	const index = shownIndex(answer.columns, named, { taken: [second, goal], before });
 	const target = goal === index ? -1 : goal;
 	return { index, second, target, change: signed === index || signed === target ? -1 : signed };
 }

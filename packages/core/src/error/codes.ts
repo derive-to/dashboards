@@ -23,6 +23,8 @@ export const MODEL_ISSUES = {
 	BUCKET_LABELS: "A bucket dimension has a different number of labels than buckets.",
 	COLLATION_MISSING: 'A string dimension does not declare "binary" or "ci".',
 	CONNECTION_MISSING: "A source has no connection.",
+	DRILL_PREFER_SENSITIVE:
+		"A source's drill.prefer names a sensitive or hidden dimension; a drill offers one to nobody.",
 	DRILL_PREFER_UNKNOWN:
 		"A source's drill.prefer names a field that is not a dimension, a join or a join's dimension of it.",
 	HINT_INVALID:

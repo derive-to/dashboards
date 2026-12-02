@@ -111,7 +111,8 @@ export type DashOptions = {
 	cache?: { ttl?: number; staleTtl?: number; quantum?: number };
 	secondaryStorage?: SecondaryStorage;
 	/**
-	 * Called with any error the library did not expect, before it answers 500 `INTERNAL`.
+	 * Called with any error the library did not expect, before it answers 500 `INTERNAL`, or, in
+	 * a stream of tiles or queries, before that one's line says `INTERNAL`.
 	 * Defaults to `console.error`; send it to your own logger.
 	 */
 	onError?: (error: unknown, request: Request) => void;

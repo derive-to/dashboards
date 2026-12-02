@@ -1,6 +1,8 @@
+import { BASE_ERROR_CODES, type Doc, defineModel } from "@derive-to/dashboards-core";
 import { describe, expect, it, vi } from "vitest";
+import { deriveDashboards } from "../src/index";
 import { streamLines } from "../src/tiles";
-import { call, dash } from "./fixture";
+import { call, dash, doc, fixtureOptions } from "./fixture";
 
 describe("tiles by reference", () => {
 	it("streams one line per tile, then done", async () => {
@@ -69,7 +71,93 @@ describe("tiles by reference", () => {
 	});
 });
 
+describe("a tile that fails in the database", () => {
+	// The model names a column the table lacks, so the database refuses that tile's statement
+	// with a message of its own, which names the column.
+	const told: unknown[] = [];
+	const { options } = fixtureOptions();
+	const { task } = options.model.sources;
+	const missing = { kind: "string", column: "no_such_column", collation: "binary" } as const;
+	const byMissing = {
+		kind: "aggregate",
+		source: "task",
+		measures: [{ id: "n", measure: "task.count" }],
+		dimensions: [{ id: "s", member: "task.missing" }],
+	} as const;
+	const document: Doc = {
+		...doc,
+		widgets: {
+			...doc.widgets,
+			broken: { kind: "bar", title: "Broken", queries: { main: byMissing } },
+		},
+	};
+	const broken = deriveDashboards({
+		...options,
+		model: defineModel({
+			...options.model,
+			sources: { task: { ...task, dimensions: { ...task.dimensions, missing } } },
+		}),
+		onError: (error) => {
+			told.push(error);
+		},
+		dashboards: [{ key: "tasks", document }],
+	});
+	const internal = { code: "INTERNAL", message: BASE_ERROR_CODES.INTERNAL.message };
+	const free = (member: string) => ({
+		kind: "aggregate",
+		source: "task",
+		measures: [{ id: "m1", measure: "task.count" }],
+		dimensions: [{ id: "d1", member }],
+	});
+
+	it.each([{ order: ["byStatus", "broken"] }, { order: ["broken", "byStatus"] }])(
+		"is its own line of the stream, and the other tile still answers ($order)",
+		async ({ order }) => {
+			told.length = 0;
+			const response = await call(
+				"/dashboards/tiles",
+				"admin",
+				{ dashboardId: "default:tasks", tiles: order.map((widgetId) => ({ widgetId })) },
+				{ handler: broken.handler },
+			);
+			// `call` reads the stream to its end and holds it to its last line, `{ done: true }`.
+			const at = order.indexOf("broken");
+			expect(response.body.results[at]).toEqual({ error: internal });
+			expect(response.body.results[1 - at]).toMatchObject({ rows: expect.any(Array) });
+			// The database's own words go to the host, and never to the page.
+			expect(told.map(String)).toEqual([expect.stringContaining("no_such_column")]);
+			expect(JSON.stringify(response.body)).not.toContain("no_such_column");
+		},
+	);
+
+	it("is its own line of a batch of free queries too", async () => {
+		told.length = 0;
+		const response = await call(
+			"/query/batch",
+			"admin",
+			{ queries: [free("task.missing"), free("task.status")] },
+			{ handler: broken.handler },
+		);
+		expect(response.body.results[0]).toEqual({ error: internal });
+		expect(response.body.results[1]).toMatchObject({ rows: expect.any(Array) });
+		expect(told).toHaveLength(1);
+	});
+
+	it("answers the single-tile endpoint with the same code", async () => {
+		const one = await call(
+			"/dashboards/tile",
+			"admin",
+			{ dashboardId: "default:tasks", widgetId: "broken" },
+			{ handler: broken.handler },
+		);
+		expect(one).toEqual({ status: 500, body: { error: internal } });
+	});
+});
+
 describe("streaming lines", () => {
+	/** No job of these fails. */
+	const said = () => ({ code: "INTERNAL", message: "" });
+
 	/** Ten jobs that each finish when told to, counting how many run at once. */
 	function jobs() {
 		const state = { running: 0, most: 0, started: 0 };
@@ -89,7 +177,7 @@ describe("streaming lines", () => {
 
 	it("runs at most the width at once and yields each answer as it finishes", async () => {
 		const { state, finish, list } = jobs();
-		const lines = streamLines(list, 3);
+		const lines = streamLines(list, 3, said);
 		const got: unknown[] = [];
 		const drained = (async () => {
 			for await (const line of lines) got.push(line);
@@ -110,7 +198,7 @@ describe("streaming lines", () => {
 
 	it("starts no more jobs once the reader stops", async () => {
 		const { state, finish, list } = jobs();
-		const lines = streamLines(list, 2);
+		const lines = streamLines(list, 2, said);
 		const first = lines.next();
 		await vi.waitFor(() => {
 			expect(finish).toHaveLength(2);

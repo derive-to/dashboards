@@ -1,7 +1,7 @@
 import type { Issue } from "../../types/primitives";
-import { parseMemberId } from "../member";
-import type { DimensionDef, SourceDef } from "../types";
-import { type Path, when } from "./issues";
+import { memberIdOf, parseMemberId, resolveDimension } from "../member";
+import type { DimensionDef, Model, SourceDef } from "../types";
+import { issue, type Path, when } from "./issues";
 
 /** Whether a `drill.prefer` entry names a dimension, `join.dimension`, or a join. */
 function names(source: SourceDef, entry: string): boolean {
@@ -10,6 +10,41 @@ function names(source: SourceDef, entry: string): boolean {
 	if (ref === undefined) return false;
 	if (ref.join !== undefined) return source.joins?.[ref.join] !== undefined;
 	return source.dimensions[ref.name] !== undefined || source.joins?.[ref.name] !== undefined;
+}
+
+/**
+ * A field `drill.prefer` names by itself is one a drill may offer: never a sensitive or a
+ * hidden one, which a drill offers to nobody. It is refused as a records column of the same
+ * kind is (`RECORD_COLUMN_SENSITIVE`): passed over in silence, the model would say to prefer a
+ * field that never shows.
+ */
+function shutIssues(def: DimensionDef | undefined, entry: string, path: Path): Issue[] {
+	return when(
+		def?.sensitive === true || def?.hidden === true,
+		"DRILL_PREFER_SENSITIVE",
+		path,
+		`"${entry}" is ${def?.sensitive === true ? "sensitive" : "hidden"}, so a drill offers it to nobody. Take it out of drill.prefer.`,
+	);
+}
+
+/** One `drill.prefer` entry of the source named: it resolves, and to what a drill may offer. */
+function preferIssues(
+	at: { model: Model; name: string; source: SourceDef },
+	entry: string,
+	path: Path,
+): Issue[] {
+	const { model, name, source } = at;
+	if (!names(source, entry))
+		return [
+			issue(
+				"DRILL_PREFER_UNKNOWN",
+				path,
+				`"${entry}" is not a dimension, a join or a join's dimension of this source.`,
+			),
+		];
+	// A join stands for every field of it a drill may offer, so for none of those it leaves out.
+	if (source.joins?.[entry] !== undefined) return [];
+	return shutIssues(resolveDimension(model, name, memberIdOf(name, entry))?.dimension, entry, path);
 }
 
 /** A dimension's hints fit it: a format on a number, tones for values it declares. */
@@ -70,18 +105,13 @@ function recordsIssues(source: SourceDef, path: Path): Issue[] {
 }
 
 /** Each drill and records hint resolves: preferred fields, the records title, tones and formats. */
-export function drillIssues(source: SourceDef, path: Path): Issue[] {
+export function drillIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
 	const prefer = source.drill === false ? [] : (source.drill?.prefer ?? []);
 	const title = source.records?.title;
 	return [
 		...recordsIssues(source, path),
 		...prefer.flatMap((entry, i) =>
-			when(
-				!names(source, entry),
-				"DRILL_PREFER_UNKNOWN",
-				[...path, "drill", "prefer", i],
-				`"${entry}" is not a dimension, a join or a join's dimension of this source.`,
-			),
+			preferIssues({ model, name, source }, entry, [...path, "drill", "prefer", i]),
 		),
 		...when(
 			title !== undefined && source.dimensions[title] === undefined,
@@ -89,8 +119,8 @@ export function drillIssues(source: SourceDef, path: Path): Issue[] {
 			[...path, "records", "title"],
 			`There is no dimension named "${title ?? ""}".`,
 		),
-		...Object.entries(source.dimensions).flatMap(([name, def]) =>
-			dimensionHintIssues(def, [...path, "dimensions", name]),
+		...Object.entries(source.dimensions).flatMap(([dimension, def]) =>
+			dimensionHintIssues(def, [...path, "dimensions", dimension]),
 		),
 	];
 }

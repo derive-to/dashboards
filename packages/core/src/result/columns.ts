@@ -89,10 +89,46 @@ function formulaType(node: FormulaNode, types: ReadonlyMap<string, ColumnType>):
 	return node.args.some((arg) => formulaType(arg, types) === "float") ? "float" : "decimal";
 }
 
+/** How a column's values read, and whether each is a change: what a calc that only reads the column takes. */
+type Reading = Pick<ResultColumn, "unit" | "format" | "fraction" | "signed">;
+
+/** The parts of a column that say how its values read; none of an entry the query lacks. */
+function readingOf(column: { [K in keyof Reading]?: Reading[K] | undefined } | undefined): Reading {
+	return {
+		...(column?.format === undefined ? {} : { format: column.format }),
+		...(column?.signed === true ? { signed: true as const } : {}),
+		...(column?.unit === undefined ? {} : { unit: column.unit }),
+		...(column?.fraction === true ? { fraction: true as const } : {}),
+	};
+}
+
 /** The one unit every ref with a unit has, for a currency calc; none when they differ. */
-function sharedUnit(node: FormulaNode, units: ReadonlyMap<string, string>): string | undefined {
-	const found = new Set(formulaRefs(node).flatMap((r) => units.get(r.ref) ?? []));
+function sharedUnit(node: FormulaNode, read: ReadonlyMap<string, Reading>): string | undefined {
+	const found = new Set(formulaRefs(node).flatMap((r) => read.get(r.ref)?.unit ?? []));
 	return found.size === 1 ? [...found][0] : undefined;
+}
+
+/**
+ * How a calc's values read, from how the entries before it do (`read`).
+ *
+ * A calc that is one reference is that entry's value in some row: the group's own, the total's,
+ * its bucket's or the period before's. Where it states no format, it reads as the entry does:
+ * its unit, its percent of one, its duration, and with a sign only where the entry is itself a
+ * change. A value of the period before is a value, not a change from it.
+ *
+ * Any other calc reads as it says: its format, a currency in the one unit its entries share,
+ * and with its sign where it sets the period before against something (a change, a difference).
+ */
+function calcReading(
+	calc: NonNullable<WireQuery["calc"]>[number],
+	read: ReadonlyMap<string, Reading>,
+): Reading {
+	const { formula, format } = calc;
+	const only = "ref" in formula;
+	if (only && format === undefined) return readingOf(read.get(formula.ref));
+	const unit = format === "currency" ? sharedUnit(formula, read) : undefined;
+	const change = !only && formulaRefs(formula).some((r) => r.of === "previous");
+	return readingOf({ format, unit, signed: change ? true : undefined });
 }
 
 /**
@@ -190,24 +226,22 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 	});
 	const adds = new Map(measures.map((c) => [c.id, c.additive === true]));
 	const types = new Map(measures.map((c) => [c.id, c.type]));
-	const units = new Map(measures.flatMap((c) => (c.unit === undefined ? [] : [[c.id, c.unit]])));
+	const read = new Map(measures.map((c) => [c.id, readingOf(c)]));
 	const calcs = (query.calc ?? []).map((c, i): ResultColumn => {
 		const type = formulaType(c.formula, types);
 		types.set(c.id, type);
-		const unit = c.format === "currency" ? sharedUnit(c.formula, units) : undefined;
-		if (unit !== undefined) units.set(c.id, unit);
 		const additive = calcAddsUp(c.formula, adds);
 		adds.set(c.id, additive);
+		const reading = calcReading(c, read);
+		read.set(c.id, reading);
 		return {
 			id: c.id,
 			role: "calc",
 			label: c.label ?? `Calc ${i + 1}`,
 			type,
 			additive,
-			...(c.format === undefined ? {} : { format: c.format }),
 			...betterOf(c),
-			...(formulaRefs(c.formula).some((r) => r.of === "previous") ? { signed: true as const } : {}),
-			...(unit === undefined ? {} : { unit }),
+			...reading,
 		};
 	});
 	return [...bucket, ...dimensions, ...measures, ...calcs];

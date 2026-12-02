@@ -14,6 +14,7 @@ Returned by `validateModel`, and thrown by `defineModel` as a `ModelError` whose
 | `BUCKET_LABELS` | A bucket dimension has a different number of labels than buckets. |
 | `COLLATION_MISSING` | A string dimension does not declare "binary" or "ci". |
 | `CONNECTION_MISSING` | A source has no connection. |
+| `DRILL_PREFER_SENSITIVE` | A source's drill.prefer names a sensitive or hidden dimension; a drill offers one to nobody. |
 | `DRILL_PREFER_UNKNOWN` | A source's drill.prefer names a field that is not a dimension, a join or a join's dimension of it. |
 | `EXACT_EXPR_COEFFICIENT` | A whole-number factor in an exact expression is 2^31 or more. |
 | `EXACT_EXPR_NOT_LINEAR` | An exact measure is not a linear sum of columns. |
