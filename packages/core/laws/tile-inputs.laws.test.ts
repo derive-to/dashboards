@@ -56,6 +56,7 @@ const EDITS: Record<string, (d: Doc) => unknown> = {
 	colour: (d) => Object.assign(job(d), { display: { ...job(d).display, colour: "red" } }),
 	otherWidget: (d) => Object.assign(d.widgets, { other: { ...d.widgets.other, title: "X" } }),
 	meta: (d) => Object.assign(d, { meta: { title: "Ops" } }),
+	kind: (d) => Object.assign(job(d), { kind: "bar" }),
 	keep: (d) => Object.assign(job(d), { display: { ...job(d).display, keepDateRange: true } }),
 	scopeRange: (d) =>
 		Object.assign(d.scope, { dateRange: { last: 90, unit: "day", includeCurrent: true } }),
@@ -102,7 +103,7 @@ function tile(doc: Doc, p: Picks): string {
 			widgetId: "jobs",
 			picks: p,
 		});
-		return canonical({ query, lock, coverage, aliasToId });
+		return canonical({ query, lock, coverage, aliasToId, seriesDrill: job(doc).kind === "line" });
 	} catch (error) {
 		return canonical({ refused: error instanceof Error ? error.message : "?" });
 	}

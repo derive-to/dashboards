@@ -152,7 +152,7 @@ function tileOf(
 }
 
 /**
- * Everything composing a widget's tiles reads from the document: its queries, whether it keeps
+ * What a tile and its drill read from the document: the widget kind, its queries, whether it keeps
  * its own date range, and the dashboard's scope (its filters, range and lock) and controls.
  * Two documents that agree here compose the same tiles for the same picks, so a client can key
  * a tile's answer by this and skip asking again when only a title, a place or another widget
@@ -161,6 +161,7 @@ function tileOf(
 export function tileInputs(doc: Doc, widgetId: string) {
 	const widget = doc.widgets[widgetId];
 	return {
+		kind: widget?.kind ?? null,
 		queries: widget?.queries ?? null,
 		keepDateRange: widget?.display?.keepDateRange === true,
 		scope: doc.scope,
