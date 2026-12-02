@@ -47,9 +47,13 @@ function SpanAdder({
 		);
 	const both = days.from !== "" && days.to !== "";
 	const picked = both && days.from <= days.to;
-	const range = { from: days.from, to: dayAfter(days.to) };
+	// The span picked, its last day kept whole; none until both days are picked in order.
+	const range = picked ? { from: days.from, to: dayAfter(days.to) } : undefined;
 	// A span that already has a note opens that note, to change it.
-	const existing = ranges.find((n) => n.at.range.from === range.from && n.at.range.to === range.to);
+	const existing =
+		range === undefined
+			? undefined
+			: ranges.find((n) => n.at.range.from === range.from && n.at.range.to === range.to);
 	return (
 		<div className="dd-note-span">
 			<label>
@@ -74,7 +78,7 @@ function SpanAdder({
 					}}
 				/>
 			</label>
-			{picked ? (
+			{range !== undefined ? (
 				<NoteEditor
 					key={`${days.from}/${days.to}`}
 					place={{ widgetId, at: { range } }}
