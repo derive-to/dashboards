@@ -120,8 +120,13 @@ export function Grid(props: GridProps) {
 	const widgets = useSameWidgets(doc.widgets);
 	const { onEdit, onRemove, onStep } = useTileCalls(edit, props);
 	const editing = edit.draft !== undefined && arrangeable;
-	const view = useViewGrid(props.tab.layout, widgets, props.results);
-	const cells = useReadingOrder(props.tab.layout, editing ? arrange.layout : view.layout);
+	const view = useViewGrid(
+		props.tab.layout,
+		widgets,
+		props.results,
+		editing ? arrange.layout : undefined,
+	);
+	const cells = useReadingOrder(props.tab.layout, view.layout);
 	return (
 		<div ref={arrange.gridRef} className="dd-grid">
 			{edit.draft === undefined ? null : (
@@ -149,7 +154,7 @@ export function Grid(props: GridProps) {
 						lit={props.highlight === item.widget}
 						moving={arrange.moving === item.widget}
 						editing={editing}
-						busy={edit.busy}
+						busy={editing && edit.busy}
 						handle={arrange.handle}
 						onEdit={onEdit}
 						onRemove={onRemove}

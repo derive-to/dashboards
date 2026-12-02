@@ -1,5 +1,5 @@
 import type { ViewState } from "@derive-to/dashboards-core";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Canvas } from "./Canvas";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
@@ -143,6 +143,15 @@ function Board(props: DashboardProps) {
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string>();
 	const { error, edit, shown, view } = board;
+	const editing = edit.draft !== undefined;
+	const scope = useMemo(
+		() => ({
+			dashboardId: props.id,
+			picks: view.picks,
+			...(editing ? { draft: true as const } : {}),
+		}),
+		[props.id, view.picks, editing],
+	);
 	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
 	if (error) return <LoadFailed onRetry={board.refresh} failure={board.failure} />;
 	if (shown?.tab === undefined) return <DashboardLoading />;
@@ -162,11 +171,8 @@ function Board(props: DashboardProps) {
 				}}
 			/>
 		);
-	const editing = edit.draft !== undefined;
 	return (
-		<ScopeContext.Provider
-			value={{ dashboardId: props.id, picks: view.picks, ...(editing ? { draft: true } : {}) }}
-		>
+		<ScopeContext.Provider value={scope}>
 			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
 				<div className="dd-board" ref={root}>
 					<Bars board={board} props={props} />

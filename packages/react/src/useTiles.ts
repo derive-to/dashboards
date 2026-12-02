@@ -176,7 +176,7 @@ export function useTiles(
 					}),
 		[dashboardId, doc, tab, picks, sourceText, renderers, a.refreshKey],
 	);
-	const [, redraw] = useReducer((n: number) => n + 1, 0);
+	const [revision, redraw] = useReducer((n: number) => n + 1, 0);
 	const [store] = useState(() => createTileStore(redraw));
 	// Answers read on the server are taken once, for the first tiles there are keys for, as
 	// they are drawn: on the server, which runs no effect, and in the browser over its HTML.
@@ -202,9 +202,26 @@ export function useTiles(
 	}, [signature, queue]);
 	useEffect(() => () => queue.stop(), [queue]);
 	useRetry(store, again);
-	const { results, pending, notUpdated, updating } = collect(keys, store);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a frame commit advances the store revision.
+	const { results, pending, notUpdated, updating } = useMemo(
+		() => collect(keys, store),
+		[keys, store, revision],
+	);
+	const refresh = useRef({ key: a.refreshKey, signature: "" });
+	const changed = !Object.is(a.refreshKey, refresh.current.key);
+	const refreshing = updating && (changed || refresh.current.signature === signature);
+	useEffect(() => {
+		if (changed || pending.size === 0)
+			refresh.current = { key: a.refreshKey, signature: pending.size > 0 ? signature : "" };
+	}, [changed, a.refreshKey, pending.size, signature]);
 	const sameNotUpdated = useSameStale(notUpdated);
 	useStaleCheck(results, signature, a.onStale);
 	/** A sign-in layer turned away some tile's request: the viewer's session may have ended. */
-	return { results, pending, updating, notUpdated: sameNotUpdated, signedOut: store.signedOut() };
+	return {
+		results,
+		pending,
+		updating: refreshing,
+		notUpdated: sameNotUpdated,
+		signedOut: store.signedOut(),
+	};
 }
