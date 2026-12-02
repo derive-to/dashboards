@@ -176,6 +176,7 @@ export function DrillSide({
 	const { drill } = board.view;
 	if (drill === undefined || drill.origin.kind !== "dashboard") return null;
 	const widgetId = drill.origin.widgetId;
+	if (board.tiles.drillRefused(widgetId)) return null;
 	const widget = board.shown?.doc.widgets[widgetId];
 	const title = widget?.title ?? messages.drillTitle;
 	return (

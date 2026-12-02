@@ -76,13 +76,17 @@ function servedFor(
 }
 
 /** Each widget's answer to show, which are still on their way, and which are not updated. */
-function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof createTileStore>) {
+function collect(
+	keys: ReadonlyMap<string, string>,
+	store: ReturnType<typeof createTileStore>,
+	source: string,
+) {
 	const results = new Map<string, TileResult>();
 	const pending = new Set<string>();
 	const notUpdated = new Map<string, Stale>();
 	let updating = false;
 	for (const [widgetId, key] of keys) {
-		const shown = store.shown(widgetId, key);
+		const shown = store.shown(widgetId, key, source);
 		if (shown !== undefined) results.set(widgetId, shown);
 		if (!store.answered(key)) {
 			pending.add(widgetId);
@@ -159,7 +163,7 @@ export function useTiles(
 ) {
 	const { client, served, servedDashboards, renderers } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
-	const sourceText = canonical(a.source ?? null);
+	const sourceText = canonical([dashboardId, a.source ?? null]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
 	const keys = useMemo(
 		() =>
@@ -181,31 +185,34 @@ export function useTiles(
 	// Answers read on the server are taken once, for the first tiles there are keys for, as
 	// they are drawn: on the server, which runs no effect, and in the browser over its HTML.
 	if (doc !== undefined && tab !== undefined)
-		store.seed(() =>
-			servedFor(keys, served?.[dashboardId], servedDashboards?.[dashboardId], {
-				source: a.source,
-				picks,
-				tab,
-				first: doc.tabs[0],
-				dashboardId,
-			}),
+		store.seed(
+			() =>
+				servedFor(keys, served?.[dashboardId], servedDashboards?.[dashboardId], {
+					source: a.source,
+					picks,
+					tab,
+					first: doc.tabs[0],
+					dashboardId,
+				}),
+			sourceText,
 		);
 	const [queue] = useState(() => createTileQueue(store, client));
 	const latest = useRef(a);
 	latest.current = a;
 	const priority = () => latest.current;
 	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
-	const again = () => queue.update({ keys, body: { dashboardId, picks, ...a.source }, priority });
+	const again = () =>
+		queue.update({ keys, body: { dashboardId, picks, ...a.source }, priority, source: sourceText });
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
 	useEffect(() => {
 		again();
-	}, [signature, queue]);
+	}, [signature, sourceText, queue]);
 	useEffect(() => () => queue.stop(), [queue]);
 	useRetry(store, again);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a frame commit advances the store revision.
 	const { results, pending, notUpdated, updating } = useMemo(
-		() => collect(keys, store),
-		[keys, store, revision],
+		() => collect(keys, store, sourceText),
+		[keys, store, revision, sourceText],
 	);
 	const refresh = useRef({ key: a.refreshKey, signature: "" });
 	const changed = !Object.is(a.refreshKey, refresh.current.key);
@@ -223,5 +230,8 @@ export function useTiles(
 		updating: refreshing,
 		notUpdated: sameNotUpdated,
 		signedOut: store.signedOut(),
+		denial: store.denial(),
+		drillRevision: `${sourceText}:${String(store.drillRevision())}`,
+		drillRefused: store.drillRefused,
 	};
 }

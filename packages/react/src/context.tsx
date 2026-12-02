@@ -143,7 +143,7 @@ function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"]) {
 export type Components = { FilterBar: ComponentType<FilterBarProps & FilterBarOptions> };
 
 /** A cache of the provider's own, so answers never mix with the host's or another viewer's. */
-const ownCache = { provider: () => new Map() };
+export const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components } = props;

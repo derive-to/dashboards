@@ -7,7 +7,12 @@ export const SIGNED_OUT = "TILES_SIGNED_OUT";
  * A request with no answer: the server unreachable or failing (5xx), which heal on a retry, or a
  * sign-in layer turning the viewer away, which heals once they sign in again.
  */
-export const FAILED: ReadonlySet<string> = new Set(["TILES_FAILED", "TILES_SERVER", SIGNED_OUT]);
+export const FAILED: ReadonlySet<string> = new Set([
+	"TILES_FAILED",
+	"TILES_SERVER",
+	"TILES_BUSY",
+	SIGNED_OUT,
+]);
 /** Whether a tile's answer is a sign-in layer turning its request away. */
 const turnedAwayTile = (result: TileResult | undefined) =>
 	result !== undefined && "error" in result && result.error.code === SIGNED_OUT;
@@ -15,6 +20,12 @@ const turnedAwayTile = (result: TileResult | undefined) =>
 function some<T>(map: ReadonlyMap<string, T>, test: (value: T) => boolean): boolean {
 	for (const value of map.values()) if (test(value)) return true;
 	return false;
+}
+
+/** An authoritative refusal, or an answer with no readable data, retires this tile's drills. */
+function closesDrill(result: TileResult | undefined): boolean {
+	if (result === undefined) return false;
+	return "error" in result ? !FAILED.has(result.error.code) : result.unreadable === true;
 }
 
 /** Why a tile still shows an earlier answer: the viewer is signed out, or its request failed. */
@@ -54,6 +65,9 @@ export function createTileStore(onDraw: () => void) {
 	const queued = new Map<string, { widgetId: string; result: TileResult }>();
 	let cancel: (() => void) | undefined;
 	let seeded = false;
+	let source: string | undefined;
+	let denied: string | undefined;
+	let drillRevision = 0;
 	let wanted: ReadonlySet<string> | undefined;
 	const draw = () => {
 		cancel = undefined;
@@ -65,6 +79,7 @@ export function createTileStore(onDraw: () => void) {
 			}
 			failed.delete(key);
 			unanswered.delete(key);
+			if (closesDrill(result) && !closesDrill(last.get(widgetId))) drillRevision++;
 			answers.set(key, result);
 			last.set(widgetId, result);
 		}
@@ -73,8 +88,10 @@ export function createTileStore(onDraw: () => void) {
 	};
 	return {
 		/** The answer for a key, or else the last one the widget had, while its new one loads. */
-		shown: (widgetId: string, key: string) =>
-			answers.get(key) ?? last.get(widgetId) ?? failed.get(key),
+		shown: (widgetId: string, key: string, requestedSource = source) =>
+			answers.get(key) ??
+			(requestedSource === source ? last.get(widgetId) : undefined) ??
+			failed.get(key),
 		answered: (key: string) => answers.has(key) || failed.has(key),
 		put: (widgetId: string, key: string, result: TileResult) => {
 			if (wanted !== undefined && !wanted.has(key)) return;
@@ -86,9 +103,10 @@ export function createTileStore(onDraw: () => void) {
 		 * Holds answers already read (on the server) as answered, once: a store takes them only
 		 * before it has asked for anything, for the tiles it first shows.
 		 */
-		seed: (given: () => readonly (readonly [string, string, TileResult])[]) => {
+		seed: (given: () => readonly (readonly [string, string, TileResult])[], forSource?: string) => {
 			if (seeded) return;
 			seeded = true;
+			source = forSource;
 			for (const [widgetId, key, result] of given()) {
 				answers.set(key, result);
 				last.set(widgetId, result);
@@ -133,13 +151,29 @@ export function createTileStore(onDraw: () => void) {
 			return forgot;
 		},
 		/** Forgets answers no tile wants any more; each widget's last answer stays to show. */
-		keepOnly: (keys: ReadonlySet<string>) => {
+		keepOnly: (keys: ReadonlySet<string>, nextSource = source) => {
+			if (source !== nextSource) {
+				source = nextSource;
+				last.clear();
+			}
 			wanted = keys;
 			for (const key of queued.keys()) if (!keys.has(key)) queued.delete(key);
 			for (const key of failed.keys()) if (!keys.has(key)) failed.delete(key);
 			for (const key of answers.keys()) if (!wanted.has(key)) answers.delete(key);
 			for (const key of unanswered.keys()) if (!wanted.has(key)) unanswered.delete(key);
 		},
+		/** A refused board stays hidden until the handler admits a new batch. */
+		deny: (message: string) => {
+			denied = message;
+			drillRevision++;
+			onDraw();
+		},
+		admit: () => {
+			denied = undefined;
+		},
+		denial: () => denied,
+		drillRevision: () => drillRevision,
+		drillRefused: (widgetId: string) => closesDrill(last.get(widgetId)),
 		/** A dashboard-wide refusal invalidates previous values, including hidden tabs. */
 		clear: () => {
 			answers.clear();

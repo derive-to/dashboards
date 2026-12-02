@@ -28,6 +28,7 @@ export function Loading({ busy = true }: { busy?: boolean }) {
 /** What a tile says of a request for every tile that failed: the session ended, the server failed, or it was not reached. */
 function failedWords(code: string, messages: Messages): string {
 	if (code === "TILES_SIGNED_OUT") return messages.dashboardSignedOut;
+	if (code === "TILES_BUSY") return messages.dashboardBusy;
 	return code === "TILES_SERVER" ? messages.tileServerFailed : messages.tileUnreachable;
 }
 

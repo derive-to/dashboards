@@ -9,12 +9,14 @@ type Demand = {
 	keys: ReadonlyMap<string, string>;
 	body: Omit<TilesRequest, "tiles">;
 	priority: () => TilePriority;
+	source?: string;
 };
 type Flight = { entries: readonly Entry[]; controller: AbortController };
 
 function failureCode(error: unknown) {
 	if (signedOut(error)) return SIGNED_OUT;
 	if (!(error instanceof DashboardsError)) return "TILES_FAILED";
+	if (error.status === 429 || error.status === 425) return "TILES_BUSY";
 	if (error.status >= 500) return "TILES_SERVER";
 	if (mayPass(error) || forSetup(error)) return "TILES_FAILED";
 	return error.code;
@@ -36,16 +38,23 @@ export function createTileQueue(store: TileStore, client: DashboardsClient) {
 			code: failureCode(error),
 			message: error instanceof Error ? error.message : String(error),
 		};
-		if (
-			reason.code === "VERSION_CONFLICT" ||
-			(error instanceof DashboardsError &&
-				!forSetup(error) &&
-				(error.status === 403 || error.status === 404))
-		) {
-			rejectBoard(reason);
-			return;
+		if (error instanceof DashboardsError && !forSetup(error)) {
+			if (error.status === 403 || error.status === 404) {
+				rejectBoard(reason);
+				store.deny(reason.message);
+				return;
+			}
+			if (error.status === 400 || reason.code === "VERSION_CONFLICT") {
+				rejectBoard(reason);
+				return;
+			}
 		}
-		for (const [widgetId, key] of flight.entries)
+		// A sign-in or backoff response applies to the rest of this batch demand too.
+		const wide =
+			signedOut(error) ||
+			(error instanceof DashboardsError && [408, 425, 429].includes(error.status));
+		const entries = wide && demand !== undefined ? demand.keys : flight.entries;
+		for (const [widgetId, key] of entries)
 			if (!store.has(key)) store.put(widgetId, key, { widgetId, error: reason });
 	};
 
@@ -59,9 +68,11 @@ export function createTileQueue(store: TileStore, client: DashboardsClient) {
 				const entry = flight.entries[line.i];
 				if (entry === undefined) continue;
 				if (!line.ok && line.error.code === "VERSION_CONFLICT") {
+					flight.controller.abort();
 					rejectBoard(line.error);
 					return;
 				}
+				store.admit();
 				seen.add(line.i);
 				const [widgetId, key] = entry;
 				store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
@@ -97,7 +108,7 @@ export function createTileQueue(store: TileStore, client: DashboardsClient) {
 		update: (next: Demand) => {
 			demand = next;
 			const wanted = new Set(next.keys.values());
-			store.keepOnly(wanted);
+			store.keepOnly(wanted, next.source);
 			if (active !== undefined && !active.entries.some(([, key]) => wanted.has(key))) abort();
 			pump();
 		},

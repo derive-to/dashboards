@@ -9,7 +9,7 @@ import { LoadFailed } from "./LoadFailed";
 import { DashboardNotes } from "./notes";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
-import { DashboardLoading } from "./TileState";
+import { DashboardLoading, Refused } from "./TileState";
 import type { Stale } from "./tile-store";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
@@ -152,6 +152,7 @@ function Board(props: DashboardProps) {
 		}),
 		[props.id, view.picks, editing],
 	);
+	if (board.tiles.denial !== undefined) return <Refused message={board.tiles.denial} />;
 	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
 	if (error) return <LoadFailed onRetry={board.refresh} failure={board.failure} />;
 	if (shown?.tab === undefined) return <DashboardLoading />;

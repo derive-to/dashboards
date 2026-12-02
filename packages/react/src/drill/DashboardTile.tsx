@@ -1,7 +1,9 @@
 import type { DrillState, Picks, Tab } from "@derive-to/dashboards-core";
 import { useMemo, useRef, useState } from "react";
-import { useDashboards } from "../context";
+import { SWRConfig } from "swr";
+import { ownCache, useDashboards } from "../context";
 import { Tile } from "../Tile";
+import { Refused } from "../TileState";
 import { useDashboard } from "../useDashboard";
 import { NotUpdatedContext, useTiles } from "../useTiles";
 import type { DashboardDrillProps } from "./board";
@@ -92,6 +94,7 @@ function SingleTile(props: DashboardTileProps) {
 	const host = useTileHost(props, picks, (state) => {
 		change(state, "push");
 	});
+	if (tiles.denial !== undefined) return <Refused message={tiles.denial} />;
 	if (widget === undefined)
 		return (
 			<div className="dd-tile-state" aria-busy={loaded.error ? undefined : true}>
@@ -114,7 +117,11 @@ function SingleTile(props: DashboardTileProps) {
 						{messages.updatingTiles}
 					</p>
 				) : null}
-				<DrillPanel {...props} state={drill} title={widget.title} onStateChange={change} />
+				<SWRConfig key={tiles.drillRevision} value={ownCache}>
+					{tiles.drillRefused(widgetId) ? null : (
+						<DrillPanel {...props} state={drill} title={widget.title} onStateChange={change} />
+					)}
+				</SWRConfig>
 			</div>
 		</DrillHostContext.Provider>
 	);
