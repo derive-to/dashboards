@@ -1,5 +1,20 @@
 # derive-dashboards
 
+## 0.28.0
+
+### Minor Changes
+
+- 63cb161: Host engines can answer a dashboard. `queryProvider({ answer, records })` is a third kind of connection: the host's engine answers each whole query, applies per-dimension limits and whole-range totals, and serves the rows behind a tile. A provider that fails refuses that tile alone (`PROVIDER_FAILED`). Queries can carry `params` on measures, dimensions and the source, declared in the model; the built-in engine refuses them with `PARAMS_UNSUPPORTED`. The `hosted` option serves read-only dashboards that the host stores. Notes are an opt-in `notes()` plugin: point, range and tile notes, written in the drill and under each tile (a span picked by its first and last day), with who wrote each and when, marks on line, area and bar charts (a span shaded), create-only and guarded deletes, and a conflict that keeps the writer's words. In React, `drawsItself()` marks a renderer that draws its tile, with no kit frame, and `<Dashboard header={false}>` hides the kit's header.
+- bc3e183: - Start focused and visible widgets first. Use `leadWidget` to nominate a widget.
+  - Opt into `query.shareReads` for repeatable grouped reads within one request.
+  - Use `concurrency` to limit reads or transactions on a connection.
+  - Reduce aggregation work and make drill dialogs easier to interrupt.
+
+### Patch Changes
+
+- Keep grid lines inside charts when large values are very close together.
+- 86beba3: Notes: a span can be saved as whole days (`YYYY-MM-DD`), as the span picker sends it, and its shade starts where the chart's own day starts. A conflict keeps the writer's box even when they empty it, and a delete that met a newer note says the note was kept. While a note is written under a tile, the tile grows instead of squeezing its chart. A tile its host draws can take span notes (`display.spans`), and its notes line up with its card. A number tile with no value offers no Rows or CSV.
+
 ## 0.27.0
 
 ### Minor Changes
