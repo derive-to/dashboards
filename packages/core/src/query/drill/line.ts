@@ -203,13 +203,22 @@ function distinctSemantics(model: Model, source: string, column: string): LineSe
 		: { ...base, items: ON, value };
 }
 
+/**
+ * Whether a measure's operand is kept back (its column is read but not shown), so its rows are
+ * not listed. Rows that carry no values (`records.values: false`) are listed all the same.
+ */
+const keptBack = (model: Model, source: string, def: MeasureDef, value: string | undefined) =>
+	model.sources[source]?.records?.values !== false &&
+	operandColumn(def) !== undefined &&
+	value === undefined;
+
 /** A count's, sum's or ranked measure's semantics: its rows, with the field it reads. */
 function valueSemantics(model: Model, source: string, line: Line) {
 	const { def } = line;
 	const value = valueField(model, source, line);
 	const nonNull = Object.hasOwn(NON_NULL, def.kind);
 	const own = value === `${source}.${valueName(line.name)}`;
-	const hidden = operandColumn(def) !== undefined && value === undefined;
+	const hidden = keptBack(model, source, def, value);
 	return {
 		semantics: nonNull ? ("non-null" as const) : ("rows" as const),
 		// Rows whose operand is kept back would show which rows have it set: no list of them.

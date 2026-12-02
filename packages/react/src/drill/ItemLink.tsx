@@ -17,6 +17,10 @@ export const hrefOf = (options: ItemOptions, item: DrillItem): string | undefine
 		? (itemLink(options.itemLinks, item) ?? item.link)
 		: options.itemHref(asItem(item));
 
+/** The host's `onItem` for an item it opens (`canOpen`), else none. */
+export const openerOf = (options: ItemOptions, item: DrillItem) =>
+	options.canOpen === undefined || options.canOpen(asItem(item)) ? options.onItem : undefined;
+
 /** How an item opens: as a link, a button, or not at all. */
 export function Opener(props: {
 	item: DrillItem;
@@ -28,7 +32,7 @@ export function Opener(props: {
 	const close = useContext(DrillHostContext)?.close;
 	const { item, options } = props;
 	const href = hrefOf(options, item);
-	const onItem = options.onItem;
+	const onItem = openerOf(options, item);
 	const said = close === undefined ? {} : { close };
 	if (href === undefined && onItem === undefined)
 		return <div className={props.className}>{props.children}</div>;

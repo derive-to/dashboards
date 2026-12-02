@@ -62,6 +62,16 @@ const setField = (column: string): DimensionDef => ({
 	hidden: true,
 });
 
+/** A row's own value of a measure, where the source's rows carry it and no kept-back field reads it. */
+const valueFields = (
+	def: SourceDef,
+	name: string,
+	of: string | undefined,
+): [string, DimensionDef][] =>
+	of === undefined || def.records?.values === false || !openColumn(def, of)
+		? []
+		: [[valueName(name), textField(of)]];
+
 /**
  * The fields one measure adds: whether its column is set (for its population, whoever asks),
  * its column per row and its distinct values (only when no kept-back field reads the column),
@@ -82,7 +92,7 @@ function measureFields(
 		...(operand === undefined
 			? []
 			: [[setName(name), setField(operand)] as [string, DimensionDef]]),
-		...(of === undefined ? [] : field(openColumn(def, of), [valueName(name), textField(of)])),
+		...valueFields(def, name, of),
 		...(distinct === undefined
 			? []
 			: field(openColumn(def, distinct), [distinctName(name), textField(distinct)])),

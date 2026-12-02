@@ -16,6 +16,12 @@ export type RecordsHint = {
 	 * default; never shown as a column either way.
 	 */
 	key?: "expose" | "hide";
+	/**
+	 * `false` when a row does not carry a measure's own value (a host whose records are not the
+	 * rows its measures read): a drill's items then list in this order, with no value column and
+	 * no ranking by it.
+	 */
+	values?: false;
 };
 
 /** What one row of a source is called: `{ one: "order", other: "orders" }`. */

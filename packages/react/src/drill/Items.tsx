@@ -12,7 +12,7 @@ import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import { headOf } from "./counts";
 import { DrillHostContext } from "./host";
-import { hrefOf, Opener } from "./ItemLink";
+import { hrefOf, Opener, openerOf } from "./ItemLink";
 import {
 	columnShape,
 	type ItemParts,
@@ -40,6 +40,8 @@ export type ItemOptions = {
 	 * the drill the item was listed in, for a host that opens the item over the dashboard.
 	 */
 	onItem?: (item: Item, context: { event?: MouseEvent; close?: () => void }) => void;
+	/** Whether `onItem` opens this item; `false` lists it plain, with no button. All open by default. */
+	canOpen?: (item: Item) => boolean;
 	renderItem?: (item: Item, helpers: ItemHelpers) => ReactNode;
 };
 
@@ -109,7 +111,7 @@ function helpersOf(
 	close: (() => void) | undefined,
 ): ItemHelpers {
 	const href = hrefOf(options, item);
-	const onItem = options.onItem;
+	const onItem = openerOf(options, item);
 	return {
 		...base,
 		...(href === undefined ? {} : { href }),
@@ -165,7 +167,7 @@ function List(props: PageProps) {
 			{props.items.map((item, i) => {
 				const render = options.renderItem;
 				const row = { n: props.start + i + 1, noun: props.noun };
-				const opens = hrefOf(options, item) !== undefined || options.onItem !== undefined;
+				const opens = hrefOf(options, item) !== undefined || openerOf(options, item) !== undefined;
 				return (
 					<li key={item.id} tabIndex={-1}>
 						{render === undefined ? (

@@ -62,6 +62,14 @@ function markOf(
 function dayStartIn(end: string, zone: string): number {
 	const utc = Date.parse(end);
 	if (!/^\d{4}-\d{2}-\d{2}$/u.test(end) || Number.isNaN(utc)) return utc;
+	// The zone's offset at that midnight: read once at the UTC midnight, then again at the guess,
+	// so a day the clocks change on lands on its own local midnight.
+	const first = utc - offsetAt(utc, zone);
+	return utc - offsetAt(first, zone);
+}
+
+/** How far a zone's wall clock is ahead of UTC at an instant, in milliseconds. */
+function offsetAt(at: number, zone: string): number {
 	const parts = new Intl.DateTimeFormat("en-US", {
 		timeZone: zone,
 		hourCycle: "h23",
@@ -71,7 +79,7 @@ function dayStartIn(end: string, zone: string): number {
 		hour: "2-digit",
 		minute: "2-digit",
 		second: "2-digit",
-	}).formatToParts(utc);
+	}).formatToParts(at);
 	const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
 	const wall = Date.UTC(
 		part("year"),
@@ -81,7 +89,7 @@ function dayStartIn(end: string, zone: string): number {
 		part("minute"),
 		part("second"),
 	);
-	return utc - (wall - utc);
+	return wall - (at - (at % 1000));
 }
 
 /** The marks a chart over time draws for its tile's notes and the points that stand out. */

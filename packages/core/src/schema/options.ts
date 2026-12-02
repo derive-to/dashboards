@@ -41,7 +41,12 @@ const cache = strict({
 const time = strict({
 	timezone: z.string().refine(isZone, { error: "Not a known time zone." }).exactOptional(),
 	viewerZone: z.boolean().exactOptional(),
-	weekStart: z.literal([0, 1, 6], { error: "A week starts on day 0, 1 or 6." }).exactOptional(),
+	weekStart: z
+		.union([
+			z.literal([0, 1, 6], { error: "A week starts on day 0, 1 or 6." }),
+			fn<() => 0 | 1 | 6>("A week start read per request"),
+		])
+		.exactOptional(),
 	fiscalYearStartMonth: whole(1, 12).exactOptional(),
 } satisfies ShapeOf<Opt<"time">>);
 const access = strict({
