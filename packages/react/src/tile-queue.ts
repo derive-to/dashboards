@@ -26,10 +26,11 @@ function failureCode(error: unknown) {
 function failedDemand(error: unknown): "access" | "version" | "remaining" | "flight" {
 	if (signedOut(error)) return "remaining";
 	if (!(error instanceof DashboardsError)) return "flight";
+	if ([408, 425, 429].includes(error.status)) return "remaining";
 	if (forSetup(error)) return "flight";
 	if (error.status === 403 || error.status === 404) return "access";
 	if (error.code === "VERSION_CONFLICT") return "version";
-	return [400, 408, 425, 429].includes(error.status) ? "remaining" : "flight";
+	return error.status === 400 ? "remaining" : "flight";
 }
 
 /** One stream at a time. Read the viewport again when admitting the next chunk. */
