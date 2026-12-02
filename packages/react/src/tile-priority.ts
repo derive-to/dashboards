@@ -43,14 +43,16 @@ function addVisibleRanks(
 	}
 }
 
+export type TilePriority = {
+	root?: { current: HTMLDivElement | null };
+	linkedWidget?: string | undefined;
+	leadWidget?: string | undefined;
+};
+
 /** Order the next stream once. Reading order breaks ties and works without a mounted grid. */
 export function prioritizeTiles<T extends readonly [string, string]>(
 	entries: readonly T[],
-	a: {
-		root?: { current: HTMLDivElement | null };
-		linkedWidget?: string | undefined;
-		leadWidget?: string | undefined;
-	},
+	a: TilePriority,
 ): readonly T[] {
 	const root = a.root?.current;
 	const rank = new Map<string, number>();

@@ -6,6 +6,7 @@ import type {
 	TextMeasurer,
 	Words,
 } from "@derive-to/dashboards-charts";
+import { useDashboardMotion } from "@derive-to/dashboards-react";
 import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { boxOf, stageOf } from "./box";
 import { useChartEvents } from "./events";
@@ -214,6 +215,7 @@ function useSceneTold(scene: Scene | undefined, onScene: ChartProps["onScene"]) 
 const byFinger = (lit: { via: string } | undefined) => lit?.via === "touch";
 
 export function Chart(props: ChartProps) {
+	const { mode } = useDashboardMotion();
 	const stage = useRef<HTMLDivElement>(null);
 	const { scene, said, asked } = useScenes(props, stage);
 	useSceneTold(scene, props.onScene);
@@ -229,6 +231,7 @@ export function Chart(props: ChartProps) {
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls, and a chart holds none
 		<div
 			role="group"
+			data-dd-motion={mode}
 			aria-roledescription="chart"
 			{...seriesProps}
 			{...boxOf({ props, said, asked, drillable, open, described })}

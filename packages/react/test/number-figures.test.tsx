@@ -116,6 +116,30 @@ const compared = {
 	compare: { rows: [[{ t: "int", v: "5000" }, 31, { t: "decimal", v: "120000.00" }]] },
 } as unknown as TileAnswer;
 
+/**
+ * Sessions beside a calc that is only their value in the period before. Its column is no change
+ * (`signed`): it is a value, read as the measure is.
+ */
+const beside = {
+	columns: [
+		{ id: "m1", role: "measure", label: "Sessions", type: "int" },
+		{ id: "c1", role: "calc", label: "Sessions before", type: "decimal" },
+	],
+	rows: [
+		[
+			{ t: "int", v: "5838" },
+			{ t: "decimal", v: "5000" },
+		],
+	],
+} as unknown as TileAnswer;
+const BESIDE = {
+	main: {
+		source: "sessions",
+		measures: [{ id: "n", measure: "count" }],
+		calc: [{ id: "was", formula: { ref: "n", of: "previous" } }],
+	},
+} as never;
+
 /** The classes of what a number tile draws, in the order it draws them. */
 const drawn = () => [...document.querySelectorAll(".dd-number > *")].map((part) => part.className);
 
@@ -162,6 +186,20 @@ describe("a number tile", () => {
 		cleanup();
 		expect(figures({ value: "c2" }, changed)).toEqual(["+4.5%", undefined]);
 		expect(changes()).toEqual([]);
+	});
+
+	it("keeps its measure large beside the period before's value, which is a figure and no change", () => {
+		// The number is the period asked for: never the period before's, unless the widget names it.
+		expect(figures({}, beside, BESIDE)).toEqual(["5,838", undefined]);
+		expect(changes()).toEqual([]);
+		cleanup();
+		expect(figures({ secondary: "was" }, beside, BESIDE)).toEqual([
+			"5,838",
+			"5,000 Sessions before",
+		]);
+		expect(changes()).toEqual([]);
+		cleanup();
+		expect(figures({ value: "was" }, beside, BESIDE)).toEqual(["5,000", undefined]);
 	});
 
 	it("passes over a name that reaches a group: only a value is a figure", () => {

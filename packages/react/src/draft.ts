@@ -247,6 +247,19 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		steps.forget();
 	}
 	const { status, attempt, run } = requests;
+	const opening = useLatest<Promise<boolean> | null>(null);
+	const start = () => {
+		const active = opening.current();
+		if (active !== null) return active;
+		if (draft.current() !== undefined) return Promise.resolve(true);
+		const next = run(async () => {
+			draft.set(await client.startDraft(dashboardId));
+		}).finally(() => {
+			opening.set(null);
+		});
+		opening.set(next);
+		return next;
+	};
 	const steps = useSteps(dashboardId, draft, requests);
 	const close = (closed: DraftClosed) => {
 		draft.set(undefined);
@@ -280,10 +293,8 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		canUndo: draft.value !== undefined && draft.value.steps > 0,
 		canRedo: steps.canRedo,
 		lastStep: steps.lastStep,
-		start: () =>
-			run(async () => {
-				draft.set(await client.startDraft(dashboardId));
-			}),
+		opening: opening.value !== null,
+		start,
 	};
 }
 

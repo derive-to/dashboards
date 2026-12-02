@@ -5,10 +5,13 @@
 
 export type {
 	DashboardListProps,
+	DashboardMotion,
 	DashboardProps,
 	DrillEvent,
 	Item,
 	Messages,
+	MotionMode,
+	MotionSettings,
 	ViewChange,
 } from "@derive-to/dashboards-react";
 export {

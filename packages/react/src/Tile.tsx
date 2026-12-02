@@ -12,6 +12,7 @@ import { useTileDrill } from "./drill/host";
 import { describedBy, isLine, type TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
+import { useDashboardMotion } from "./motion";
 import { useTileNotes } from "./notes";
 import { TileNotes } from "./notes/TileNotes";
 import { figuresOf } from "./renderers";
@@ -236,9 +237,16 @@ export const Tile = memo(function Tile(props: Props) {
  */
 function BareTile({ widgetId, widget }: Pick<Props, "widgetId" | "widget">) {
 	const { messages, renderers, onError } = useDashboards();
+	const { mode } = useDashboardMotion();
 	const zone = useContext(BoardZoneContext);
 	return (
-		<section className="dd-tile" data-bare="" data-kind={widget.kind} data-widget={widgetId}>
+		<section
+			className="dd-tile"
+			data-dd-motion={mode}
+			data-bare=""
+			data-kind={widget.kind}
+			data-widget={widgetId}
+		>
 			<div className="dd-bare-body">
 				<TileBoundary
 					of={[widget, renderers]}
@@ -288,6 +296,7 @@ function RowsAndCsv(props: {
 }
 
 function FramedTile(props: Props) {
+	const { mode } = useDashboardMotion();
 	const { messages, components } = useDashboards();
 	const { TileMenu } = components;
 	const own = useTileDrill(props.widgetId, props.result);
@@ -309,6 +318,7 @@ function FramedTile(props: Props) {
 		<section
 			{...roving}
 			className="dd-tile"
+			data-dd-motion={mode}
 			aria-busy={props.loading}
 			data-kind={props.widget.kind}
 			data-widget={props.widgetId}

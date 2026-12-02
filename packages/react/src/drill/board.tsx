@@ -11,6 +11,7 @@ import {
 import { useDashboards } from "../context";
 import { sharedSpan } from "../dates-shown";
 import { useControlLabels } from "../Grid";
+import { useDashboardMotion } from "../motion";
 import { Tile } from "../Tile";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
@@ -180,6 +181,7 @@ export function DrillSide({
 	const { drill } = board.view;
 	if (drill === undefined || drill.origin.kind !== "dashboard") return null;
 	const widgetId = drill.origin.widgetId;
+	if (board.tiles.drillRefused(widgetId)) return null;
 	const widget = board.shown?.doc.widgets[widgetId];
 	const title = widget?.title ?? messages.drillTitle;
 	return (
@@ -389,6 +391,7 @@ export function DrillScope(props: {
 	tiles: "sheet" | "cards";
 	children: ReactNode;
 }) {
+	const { mode } = useDashboardMotion();
 	const { board } = props;
 	const { host, mark, follow, onNamed, siblings, above } = useOpened(props.id, board, props.drill);
 	const panel = board.panels.panel;
@@ -403,6 +406,7 @@ export function DrillScope(props: {
 							<DrillAbove.Provider value={above}>
 								<div
 									className="dd-dashboard"
+									data-dd-motion={mode}
 									data-editing={board.edit.draft !== undefined}
 									data-tiles={props.tiles}
 									data-panel={panel !== undefined}

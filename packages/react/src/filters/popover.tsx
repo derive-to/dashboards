@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { type Place, placeOf } from "./place";
+import { usePortalMotion } from "./portal-motion";
 
 type Anchor = RefObject<HTMLElement | null>;
 type Panel = RefObject<HTMLDivElement | null>;
@@ -164,6 +165,7 @@ export function Popover({
 	children: ReactNode;
 }) {
 	const panel = useRef<HTMLDivElement>(null);
+	const mode = usePortalMotion(open, anchor, panel);
 	const place = usePlace(open, anchor, panel);
 	useDismiss(open, anchor, panel, onClose);
 	useFocusBack(open, anchor, panel);
@@ -172,6 +174,7 @@ export function Popover({
 	return createPortal(
 		<div
 			ref={panel}
+			data-dd-motion={mode}
 			{...(role === "dialog" ? { role, "aria-label": label } : { role })}
 			className={className === undefined ? "dd-fb dd-fb-pop" : `dd-fb dd-fb-pop ${className}`}
 			{...placed(place)}

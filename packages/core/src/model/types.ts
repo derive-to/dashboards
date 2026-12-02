@@ -137,7 +137,11 @@ export type SourceDef = SourceRelation & {
 	limits?: { maxWindowDays?: number };
 	/** The parameters a query of this source may give (`ParamDefs`). */
 	params?: ParamDefs;
-	/** Drill-in: Breakdown's field order (`prefer`), or `false` never to drill into this source. */
+	/**
+	 * Drill-in: Breakdown's field order (`prefer`), or `false` never to drill into this source.
+	 * `prefer` names no sensitive or hidden field by itself (`DRILL_PREFER_SENSITIVE`): a drill
+	 * offers one to nobody.
+	 */
 	drill?: false | { prefer: readonly string[] };
 };
 

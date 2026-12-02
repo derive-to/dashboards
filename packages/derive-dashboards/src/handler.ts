@@ -16,7 +16,7 @@ import { allows } from "./grant";
 import { errorResponse, HttpError, json, ndjson } from "./http";
 import { dashboardResource } from "./owner";
 import { checkTenant, principalOf } from "./principal";
-import { refusalBoundary } from "./refusal";
+import { refusalBoundary, told } from "./refusal";
 
 async function authorize(
 	options: DashOptions,
@@ -140,27 +140,9 @@ export function serverCall(rt: Runtime, endpoint: DashEndpoint) {
 	};
 }
 
-/**
- * A refusal (`run` has made every one an `HttpError`) answers with its own code; what it keeps
- * for the host alone goes to `onError`.
- * Anything else is the library's or the host's bug: it
- * goes to `onError` (the console by default) and answers 500 `INTERNAL`, never a stack.
- */
-function errorOf(rt: Runtime, error: unknown, request: Request): Response {
-	if (error instanceof HttpError) {
-		// oxlint-disable-next-line no-console -- the host's logger, or the console without one
-		if (error.cause !== undefined) (rt.options.onError ?? console.error)(error.cause, request);
-		return errorResponse(error);
-	}
-	// A request nobody waits for any more is not a fault: its statements were cancelled, and
-	// logging every one would bury real errors when a busy page is closed.
-	if (request.signal.aborted)
-		return json(499, { error: { code: "CANCELLED", message: BASE_ERROR_CODES.CANCELLED.message } });
-	// The default when the host gives no logger: an unexpected error must be seen somewhere.
-	// oxlint-disable-next-line no-console
-	(rt.options.onError ?? console.error)(error, request);
-	return json(500, { error: { code: "INTERNAL", message: BASE_ERROR_CODES.INTERNAL.message } });
-}
+/** A thrown value as the response that tells it: its code and words, as `told` gives them. */
+const errorOf = (rt: Runtime, error: unknown, request: Request): Response =>
+	errorResponse(told(rt.options, error, request));
 
 /** Each plugin's hooks, in plugin order. */
 function hooksOf(rt: Runtime): Hooks {

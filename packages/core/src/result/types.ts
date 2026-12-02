@@ -27,9 +27,15 @@ export type ResultColumn = {
 	values?: readonly string[];
 	/** On a dimension the model labels: each value's label, for the values in the answer. */
 	labels?: Readonly<Record<string, string>>;
-	/** On a calc's column, or a ratio the model reads as a percent: how its values read. */
+	/**
+	 * On a calc's column, or a ratio the model reads as a percent: how its values read. A calc
+	 * that is one reference and states no format reads as the entry it reads does.
+	 */
 	format?: Format;
-	/** On a calc that reads the comparison period: a change, shown with its sign (+3.2%). */
+	/**
+	 * On a calc that sets the comparison period against something (a change, a difference): shown
+	 * with its sign (+3.2%). Never on a calc that is only that period's value, which is a value.
+	 */
 	signed?: true;
 	/**
 	 * On a measure or a calc that says which way is better: whether a rise is for the better

@@ -40,6 +40,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 		root,
 		linkedWidget: linkedWidget(id, view.drill),
 		leadWidget: props.leadWidget,
+		refreshKey: props.refreshKey,
 	});
 	useShortcuts({
 		edit,

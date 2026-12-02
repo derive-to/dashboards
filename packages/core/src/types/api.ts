@@ -80,7 +80,7 @@ export type PublishResponse = Published;
 export type ValuesResponse = {
 	values: Primitive[];
 	more: boolean;
-	/** For a member the model labels: each listed value's label. */
+	/** For a member the model labels: the label of each value in `values`, and of no other. */
 	labels?: Readonly<Record<string, string>>;
 };
 
@@ -102,6 +102,9 @@ export type QueryLine =
 export type ValidateResponse = { issues: Issue[] };
 
 export type TileRequest = { widgetId: string; query?: string };
+
+/** Maximum tile references accepted in one streamed HTTP request. */
+export const MAX_TILES_PER_REQUEST = 50;
 
 export type TilesRequest = {
 	dashboardId: string;
@@ -134,8 +137,9 @@ export type TileResult = TileAnswer | { widgetId: string; error: ApiError };
 
 /**
  * One line of the `/dashboards/tiles` stream. Tiles answer in the order they finish; `i` is the
- * tile's index in the request. The last line is `{ done: true }`; a stream that ends without it
- * was cut off.
+ * tile's index in the request. A tile that fails is a line too, with its refusal's code or, for
+ * a failure nobody expected, `INTERNAL`: it never ends the stream. The last line is
+ * `{ done: true }`; a stream that ends without it was cut off.
  */
 export type TileLine =
 	| { i: number; ok: true; result: TileAnswer }

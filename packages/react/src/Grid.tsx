@@ -120,13 +120,15 @@ export function Grid(props: GridProps) {
 	const widgets = useSameWidgets(doc.widgets);
 	const { onEdit, onRemove, onStep } = useTileCalls(edit, props);
 	const editing = edit.draft !== undefined && arrangeable;
-	const view = useViewGrid(props.tab.layout, widgets, props.results);
+	const view = useViewGrid(
+		props.tab.layout,
+		widgets,
+		props.results,
+		editing ? arrange.layout : undefined,
+	);
 	// Read, the order is the drawn layout's, with overlaps a host's older layout keeps resolved;
 	// edited, the saved one's, which a drag never reorders.
-	const cells = useReadingOrder(
-		editing ? props.tab.layout : view.layout,
-		editing ? arrange.layout : view.layout,
-	);
+	const cells = useReadingOrder(editing ? props.tab.layout : view.layout, view.layout);
 	return (
 		<div ref={arrange.gridRef} className="dd-grid">
 			{edit.draft === undefined ? null : (
@@ -154,7 +156,7 @@ export function Grid(props: GridProps) {
 						lit={props.highlight === item.widget}
 						moving={arrange.moving === item.widget}
 						editing={editing}
-						busy={edit.busy}
+						busy={editing && edit.busy}
 						handle={arrange.handle}
 						onEdit={onEdit}
 						onRemove={onRemove}

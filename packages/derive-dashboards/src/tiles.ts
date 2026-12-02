@@ -1,5 +1,7 @@
 import {
+	type ApiError,
 	composeTile,
+	type DashOptions,
 	type Doc,
 	type DrillOrigin,
 	type Picks,
@@ -8,10 +10,9 @@ import {
 	type TileLine,
 	type TileRequest,
 } from "@derive-to/dashboards-core";
-import { EngineError } from "@derive-to/dashboards-core/engine";
 import { issueDrill } from "./drill-seal";
 import { type Execution, execute, type Runtime, wire } from "./execute";
-import { HttpError } from "./http";
+import { told } from "./refusal";
 import { calendarOf } from "./request";
 import { type SharedReads, sharedReads } from "./shared-reads";
 
@@ -93,24 +94,29 @@ export async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> 
 	return { widgetId: tile.widgetId, ...wire(answer), ...(drill === undefined ? {} : { drill }) };
 }
 
-/** An error a client can act on, as a line; anything else ends the stream. */
-function refusal(error: unknown): { code: string; message: string } | undefined {
-	if (error instanceof EngineError || error instanceof HttpError)
-		return { code: error.code, message: error.message };
-	return undefined;
-}
+/**
+ * What a job that failed says on its line, by the one rule every failure is told by (`told`): a
+ * refusal its own code and words, anything nobody expected `INTERNAL`, with the failure itself
+ * sent to the host's `onError`.
+ */
+export const lineError =
+	(options: Pick<DashOptions, "onError">, request: Request) =>
+	(error: unknown): ApiError => {
+		const { code, message } = told(options, error, request);
+		return { code, message };
+	};
 
-type Settled<T> =
-	| { i: number; value: T }
-	| { i: number; error: { code: string; message: string } }
-	| { i: number; failure: unknown };
+type Settled<T> = { i: number; value: T } | { i: number; error: ApiError };
 
-async function settle<T>(i: number, run: () => Promise<T>): Promise<Settled<T>> {
+async function settle<T>(
+	i: number,
+	run: () => Promise<T>,
+	said: (error: unknown) => ApiError,
+): Promise<Settled<T>> {
 	try {
 		return { i, value: await run() };
 	} catch (error) {
-		const refused = refusal(error);
-		return refused === undefined ? { i, failure: error } : { i, error: refused };
+		return { i, error: said(error) };
 	}
 }
 
@@ -122,19 +128,21 @@ export function concurrencyOf(rt: Runtime): number {
 
 /**
  * Runs the jobs, at most `width` at once (each next one starts as one finishes), and yields
- * each answer as it finishes, as an NDJSON line, then `{ done: true }`. A refused job is a line
- * with its error and the others still answer. A reader that stops reading starts no more jobs.
+ * each answer as it finishes, as an NDJSON line, then `{ done: true }`. A job that fails,
+ * refused or for a reason nobody expected, is a line with its error as `said` words it, and the
+ * others still answer: no job ends the stream. A reader that stops reading starts no more jobs.
  */
 export async function* streamLines<T>(
 	jobs: readonly (() => Promise<T>)[],
 	width: number,
+	said: (error: unknown) => ApiError,
 ): AsyncGenerator<{ i: number; ok: true; result: T } | Exclude<TileLine, { ok: true }>> {
 	const running = new Map<number, Promise<Settled<T>>>();
 	let started = 0;
 	const fill = () => {
 		for (; started < jobs.length && running.size < width; started++) {
 			const job = jobs[started];
-			if (job !== undefined) running.set(started, settle(started, job));
+			if (job !== undefined) running.set(started, settle(started, job, said));
 		}
 	};
 	fill();
@@ -144,7 +152,6 @@ export async function* streamLines<T>(
 		const settled = await Promise.race(running.values());
 		running.delete(settled.i);
 		fill();
-		if ("failure" in settled) throw settled.failure;
 		yield "error" in settled
 			? { i: settled.i, ok: false, error: settled.error }
 			: { i: settled.i, ok: true, result: settled.value };
@@ -159,5 +166,6 @@ export function streamTiles(ctx: Ctx, tiles: readonly TileRequest[]) {
 	return streamLines(
 		tiles.map((tile) => () => runTile(batch, tile)),
 		concurrencyOf(ctx.rt),
+		lineError(ctx.rt.options, ctx.request),
 	);
 }

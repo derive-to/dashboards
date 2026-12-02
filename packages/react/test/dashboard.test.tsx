@@ -1,10 +1,83 @@
 import type { TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
+import { Dashboard, DashboardsError, DashboardsProvider, DashboardTile } from "../src/index";
 import { fakeClient } from "./fake";
 
 afterEach(cleanup);
+
+function refreshFixture() {
+	const base = fakeClient([]);
+	const held = Promise.withResolvers<void>();
+	const calls: TilesRequest[] = [];
+	let amount = "1234";
+	const getDashboard = vi.fn<typeof base.getDashboard>((id) => base.getDashboard(id));
+	const client = {
+		...base,
+		getDashboard,
+		async *tiles(request: TilesRequest) {
+			const read = amount;
+			calls.push(request);
+			if (read === "2345") await held.promise;
+			for await (const line of base.tiles(request)) {
+				if ("done" in line || !line.ok || line.result.widgetId !== "open") {
+					yield line;
+					continue;
+				}
+				yield { ...line, result: { ...line.result, rows: [[{ t: "int" as const, v: read }]] } };
+			}
+		},
+	};
+	return {
+		held,
+		calls,
+		getDashboard,
+		client,
+		setAmount: (next: string) => {
+			amount = next;
+		},
+	};
+}
+
+describe("refreshing tile data", () => {
+	it("refreshes each dashboard or standalone tile independently and ignores a late answer", async () => {
+		const { held, calls, getDashboard, client, setAmount } = refreshFixture();
+		const draw = (board: number, one: string) => (
+			<DashboardsProvider client={client} locale="en-US">
+				<section aria-label="Board">
+					<Dashboard id="default:acme" refreshKey={board} />
+				</section>
+				<section aria-label="Standalone">
+					<DashboardTile dashboardId="default:acme" widgetId="open" refreshKey={one} />
+				</section>
+			</DashboardsProvider>
+		);
+		const view = render(draw(0, "initial"));
+		const board = within(screen.getByRole("region", { name: "Board" }));
+		const one = within(screen.getByRole("region", { name: "Standalone" }));
+		await board.findByText("1,234");
+		await one.findByText("1,234");
+		const documentReads = getDashboard.mock.calls.length;
+		expect(calls).toHaveLength(2);
+		view.rerender(draw(0, "initial"));
+		expect(calls).toHaveLength(2);
+
+		setAmount("2345");
+		view.rerender(draw(1, "initial"));
+		await expect.poll(() => calls.length).toBe(3);
+		setAmount("5678");
+		view.rerender(draw(2, "initial"));
+		await board.findByText("5,678");
+		held.resolve();
+
+		view.rerender(draw(2, "changed"));
+		await one.findByText("5,678");
+		expect(board.getByText("5,678")).toBeTruthy();
+		expect(board.queryByText("2,345")).toBeNull();
+		expect(calls.slice(2).map((r) => r.tiles.length)).toEqual([3, 3, 1]);
+		expect(getDashboard).toHaveBeenCalledTimes(documentReads);
+	});
+});
 
 describe("<Dashboard filterBar>", () => {
 	it("hands its filter bar the host's options, with no wrapper to write: the bar's keys turned off", async () => {

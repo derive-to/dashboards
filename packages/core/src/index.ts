@@ -189,7 +189,7 @@ export * from "./store/index";
 export * from "./time/index";
 // Every wire type, and everything the entry function infers.
 export type * from "./types/api";
-export { CONTRACT_VERSION } from "./types/api";
+export { CONTRACT_VERSION, MAX_TILES_PER_REQUEST } from "./types/api";
 export {
 	type CodeDashboard,
 	defineDashboard,

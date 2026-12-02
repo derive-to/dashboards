@@ -36,6 +36,8 @@ props:
 | --- | --- |
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
+| `refreshKey` | Optional string or number. Change it to request the active tab's tile data again. |
+| `leadWidget` | Widget ID to start before other visible tiles. A focused tile or a tile named by a drill link takes priority. |
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
 | `filterBar` | Options for the dashboard's filter bar: `{ shortcuts: false }` on a page with keys of its own, `{ pinned: 6 }`, and the rest in [Filters](filters.md#options). |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
@@ -51,6 +53,124 @@ says how many tiles go with the tab, and the only tab cannot be removed. Each is
 edit (`tab.add`, `tab.update`, `tab.move`, `tab.remove`), so Undo, Redo and the review list
 cover it.
 
+### Refresh tile data
+
+Use a counter to refresh this board after a source update or a button press. A standalone
+`<DashboardTile>` accepts the same `refreshKey` prop.
+
+```tsx
+import { useState } from "react";
+import { Dashboard } from "derive-dashboards/react";
+
+function Overview() {
+	const [refresh, setRefresh] = useState(0);
+	return (
+		<>
+			<button type="button" onClick={() => setRefresh((n) => n + 1)}>Refresh data</button>
+			<Dashboard id="default:overview" refreshKey={refresh} />
+		</>
+	);
+}
+```
+
+To refresh one embedded tile, import `DashboardTile` from `derive-dashboards/react`.
+In the same button example, use the tile in place of the board.
+
+```tsx
+<DashboardTile dashboardId="default:overview" widgetId="revenue" refreshKey={refresh} />
+```
+
+The initial key loads the current view once. Changing it requests the current tile answers
+with the same document, picks and access checks. Other boards keep their own answers.
+Rerendering with the same key adds no request. Refresh targets tile data only. The dashboard
+document has its own revalidation. A newer refresh supersedes an earlier one.
+
+The server follows your existing cache policy. With the result cache off, refresh reads the source.
+With a TTL cache, an answer can be a hit or a stale result. If a source write must appear
+immediately, invalidate the affected tenant and sources on the server before refreshing the UI.
+See [result caching](endpoints.md#the-result-cache).
+
+### Set drill motion
+
+Set `motion` on `<DashboardsProvider>` to choose the pace of built-in dashboard transitions.
+The drill dialog uses these durations.
+
+| Mode | Open | Close |
+| --- | --- | --- |
+| `"normal"` (default) | 520 ms | 360 ms |
+| `"fast"` | 180 ms | 120 ms |
+| `"off"` | Instant | Instant |
+
+Pass an app preference directly. A user who requests reduced motion in their operating system
+gets instant transitions in all three modes.
+
+```tsx
+import { Dashboard, DashboardsProvider, type MotionMode } from "derive-dashboards/react";
+
+function Reports({ motion }: { motion: MotionMode }) {
+	return (
+		<DashboardsProvider client={client} motion={motion}>
+			<Dashboard id="default:overview" />
+		</DashboardsProvider>
+	);
+}
+```
+
+Fast and off also reveal a selected tile without smooth scrolling. While a tile reloads, both
+show a static progress line. Fast scales short fades and drill hover movement by half. To tune just the drill
+dialog, pass a `DashboardMotion` object with optional `mode`, `openMs`, `closeMs` and
+`easing`. Omitted durations use the selected mode. If you omit `mode`, the provider uses
+`"normal"`. Off and reduced motion always take precedence over custom timings.
+
+```tsx
+<DashboardsProvider client={client} motion={{ mode: "fast", closeMs: 100, easing: "ease-out" }}>
+	<Dashboard id="default:overview" />
+</DashboardsProvider>
+```
+
+In a [custom renderer](#your-own-chart), call the React hook `useDashboardMotion()` to read
+the provider's selected `mode`, `openMs`, `closeMs` and `easing`. Here `RevenueChart` is your
+app's chart component.
+
+```tsx
+import { type TileRendererProps, useDashboardMotion } from "derive-dashboards/react";
+
+function RevenueTile({ answer }: TileRendererProps) {
+	const { mode } = useDashboardMotion();
+	return <RevenueChart rows={answer.rows} motion={mode} />;
+}
+```
+
+The hook returns the host setting as `MotionSettings`. Use a valid Web Animations easing
+such as `"ease-out"`. The built-in drill falls back to its default curve if the browser rejects
+a custom easing. If your chart animates with JavaScript, also check the
+user's reduced-motion preference. Set `--dd-motion-fast-scale` or `--dd-motion-normal-scale`
+on a dashboard wrapper or on `:root` to tune CSS effects. Filter menus and phone sheets
+use their opener’s timing when they open.
+The defaults are 0.5 and 1. Custom chart styles can use the effective `--dd-motion-scale`.
+
+```css
+.report-chart-mark {
+	transition: opacity calc(150ms * var(--dd-motion-scale, 1)) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.report-chart-mark { transition: none; }
+}
+```
+
+For data loading, choose a lead tile with `leadWidget` and set the number of widget jobs per server request with
+`query.concurrency`. See [Loading a dashboard](quick-start.md#loading-a-dashboard).
+
+### Open an editor
+
+Edit and Resume editing show “Opening editor…” on the focused button while the server opens the
+draft. Repeated clicks share that request. After confirmation, the title becomes editable and
+the button becomes Add widget. A failed start shows its error beside the button. The viewer
+can try again. Draft tiles read under the editor's current permissions.
+
+### Server rendering
+
 Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
 over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout
 at once, on the server as in the browser (React 18 and 19); the browser reads it again when it
@@ -58,6 +178,11 @@ mounts. Give it the tile answers you read too (`tiles`, by dashboard id) and eac
 is drawn with its answer in the server's HTML, and the browser takes them over as they are,
 with no request for them; a tile you leave out says "Loading" until the browser reads it. The
 answers are for the view the page opens with: the published dashboard, its first tab, no picks.
+A different opening tab, version or filter discards those initial answers. Clearing the filter later
+reads the tile again. Changing the provider’s viewer key or client discards the preload. If you
+pass bare tile answers without their matching dashboard document, supply answers from the same
+live version and viewer. The kit cannot check a version the host omitted.
+
 For a picture outside a dashboard (an email, a report), draw it with the chart functions and
 `renderSvg`, below.
 
@@ -806,8 +931,11 @@ ones your server registers in code) under "Built in", above the ones made in the
 
 ## Numbers
 
-A number tile shows one value large: a calc that is not a change when its query has one (a
-rate, a share), else its first value. `display.value` names the query entry to show large
+A number tile shows one value large: a calc of the period asked for when its query has one (a
+rate, a share), else its first value. Never, unasked, a calc that reads the period before: a
+change from it is written under the number, and its value alone
+(`{ ref: "sessions", of: "previous" }`) is a figure like any other, shown where the widget
+names it. `display.value` names the query entry to show large
 instead, and `display.secondary` puts a second, smaller figure under it beside that entry's
 label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles were needed
 before.
@@ -862,14 +990,18 @@ percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two
 that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
-its sign. A change (a calc that reads the period before) is written with its sign whatever it
-is a change of: +3.2%, +2.32, +$340.03, and nothing as 0. An answer's column says so as
+its sign. A change (a calc that sets the period before against this one, as a change or a
+difference does) is written with its sign whatever it is a change of: +3.2%, +2.32, +$340.03,
+and nothing as 0. An answer's column says so as
 `signed: true`, beside its `format` and not inside it, so a column of your own writes a change
-with `formatCell(2.32, { ...column, signed: true }, props)`.
+with `formatCell(2.32, { ...column, signed: true }, props)`. A calc that is only the period
+before's value (`{ ref: "m1", of: "previous" }`) is a value, not a change: its column has no
+`signed` and reads as `m1` does, so a table writes "145" and "33%" under "30 days before",
+never "+145" and "+0.33".
 `formatCell`, `formatTick` and `formatHeadline` follow both rules.
 A tie rounds half away from zero (0.125 at two places reads "0.13", −0.125 "−0.13"), on screen and in every exact quotient the server computes.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
-period before (a calc that reads `previous`) is written once, under the number: it is not
+period before (a `signed` column) is written once, under the number: it is not
 drawn again as the second figure.
 
 A number over time asks for its whole: `time: { grain: "week", whole: true }` (the widget
@@ -2261,7 +2393,7 @@ exponent has it written out, up to a power of four hundred; past that it is writ
 | --- | --- |
 | `useDashboard(id, events, editable)` | The dashboard's current document and version, what the viewer may do, its draft editor, and `refresh`. |
 | `useTiles({ dashboardId, doc, tab, picks, source, onStale })` | Each tile's answer as it streams in, and which are still on their way; a tile is asked for again only when what its answer depends on changes. |
-| `useBoard(props)` | Everything `<Dashboard>` shows at once: the view in the URL, the draft, the review, the panels and the tiles. |
+| `useBoard(props, root)` | Pass the ref of the dashboard container so the kit can prioritize visible tiles. Returns everything `<Dashboard>` shows at once: the view in the URL, the draft, the review, the panels and the tiles. |
 
 A refusal from the server is a `DashboardsError` with the handler's `code`
 (`DashboardsErrorCode`, a union of the library's codes, so a `switch` over it is checked)
@@ -2532,11 +2664,11 @@ a drill. There the page says the same viewer's words: to sign in again, that the
 busy or failed, or, where the request never arrived, "Can't reach the server. Try again."
 (`messages.serverUnreachable`). A tile whose answer found the viewer signed out says "Your
 session may have ended. Sign in again, then reload." with its "Try again"; one that still shows
-its answer to the filters picked before has its number and chart dimmed and says "Not updated
-for these filters. Sign in again to see it." (`messages.tileNotUpdated`), and no longer says
+its answer to the filters picked before has its number and chart dimmed and says "Showing the last result.
+Sign in again to update it." (`messages.tileNotUpdated`), and no longer says
 which filters did not reach it, until the viewer comes back to the page and it is asked for
 again. A tile whose answer to a new pick did not arrive, or that the server failed, is marked
-the same way and says "Not updated for these filters yet. Trying again."
+the same way and says "Showing the last result. Trying again."
 (`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says how many
 tiles are so once, to a screen reader (`messages.tilesNotUpdatedYet(tiles)`): it never shows the answer to the
 filters before as the answer to these. A filter's list of values that found the viewer signed out says "Sign in again to load

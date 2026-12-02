@@ -42,6 +42,7 @@ type Board = DashboardProps;
 export const dashboardProps = {
 	id: { type: String, required: true },
 	leadWidget: { type: String },
+	refreshKey: prop<Value<Board, "refreshKey">>([String, Number]),
 	editable: { type: Boolean, default: undefined },
 	view: prop<Value<Board, "view">>(Object),
 	onViewChange: prop<Value<Board, "onViewChange">>(Function),
@@ -71,6 +72,7 @@ export const listProps = {
 } satisfies PropsOf<List>;
 
 export const settingsProps = {
+	motion: prop<Value<Settings, "motion">>([String, Object]),
 	client: { ...prop<Value<Settings, "client">>(Object), required: true },
 	renderers: prop<Value<Settings, "renderers">>(Object),
 	locale: { type: String },

@@ -6,6 +6,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
+import { useDashboardMotion } from "../motion";
 import { CalcSection } from "./Calcs";
 import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
 import { FilterSection } from "./Filters";
@@ -203,6 +204,7 @@ export function WidgetBuilder({
 	error,
 	...actions
 }: WidgetBuilderProps) {
+	const { mode } = useDashboardMotion();
 	const b = useBuilder(initial);
 	const { messages } = useDashboards();
 	// A new widget opens on its measure; an existing one opens folded, each part one line.
@@ -216,7 +218,12 @@ export function WidgetBuilder({
 	const root = useRef<HTMLDivElement>(null);
 	useEscapeToLeave(root, JSON.stringify(b.widget), actions.onCancel);
 	return (
-		<div className="dd-builder" ref={root} data-empty={b.state.query === undefined}>
+		<div
+			className="dd-builder"
+			data-dd-motion={mode}
+			ref={root}
+			data-empty={b.state.query === undefined}
+		>
 			{backLabel === undefined ? null : (
 				<button type="button" className="dd-back" onClick={actions.onCancel}>
 					‹ {backLabel}

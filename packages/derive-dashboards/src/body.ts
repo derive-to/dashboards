@@ -1,4 +1,4 @@
-import type { Command } from "@derive-to/dashboards-core";
+import { type Command, MAX_TILES_PER_REQUEST } from "@derive-to/dashboards-core";
 import {
 	commandSchema,
 	drillStateSchema,
@@ -59,7 +59,7 @@ export const bodies = {
 		tiles: z
 			.array(strict({ widgetId: id, query: z.string().max(100).exactOptional() }))
 			.min(1)
-			.max(50),
+			.max(MAX_TILES_PER_REQUEST),
 		picks: picks.exactOptional(),
 		draft: z.literal(true).exactOptional(),
 		merged: z.literal(true).exactOptional(),

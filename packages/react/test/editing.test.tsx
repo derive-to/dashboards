@@ -1,11 +1,57 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
 import { doc, fakeClient } from "./fake";
+import { draftClient } from "./fake-draft";
 
 afterEach(cleanup);
 
+function openingFixture() {
+	const { client: editing, tiles } = draftClient();
+	const first = Promise.withResolvers<void>();
+	let starts = 0;
+	const client: DashboardsClient = {
+		...editing,
+		startDraft: async (id) => {
+			starts++;
+			if (starts === 1) await first.promise;
+			return editing.startDraft(id);
+		},
+	};
+	return { tiles, first, client, starts: () => starts };
+}
+
 describe("editing", () => {
+	it("keeps focus and one draft request from opening through refusal and retry", async () => {
+		const { tiles, first, client, starts } = openingFixture();
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="default:acme" />
+			</DashboardsProvider>,
+		);
+		const edit = await screen.findByRole("button", { name: "Edit" });
+		edit.focus();
+		act(() => {
+			edit.click();
+			edit.click();
+		});
+		expect(edit.textContent).toBe("Opening editor…");
+		fireEvent.click(edit);
+		await expect.poll(starts).toBe(1);
+		expect(document.activeElement).toBe(edit);
+		expect(screen.queryByRole("textbox", { name: "Dashboard title" })).toBeNull();
+		expect(tiles.every((request) => request.draft !== true)).toBe(true);
+		first.reject(new Error("Draft access denied"));
+		expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Draft access denied");
+		expect(screen.getByRole("button", { name: "Edit" })).toBe(edit);
+		expect(document.activeElement).toBe(edit);
+		fireEvent.click(edit);
+		expect(await screen.findByRole("button", { name: "+ Add widget" })).toBe(edit);
+		expect(document.activeElement).toBe(edit);
+		expect(starts()).toBe(2);
+		await expect.poll(() => tiles.some((request) => request.draft === true)).toBe(true);
+	});
+
 	it("moves a tile with the arrow keys and resizes it with Shift, one cell a key", async () => {
 		const sent: { commands: unknown[] }[] = [];
 		const draft = (revision: number) => ({

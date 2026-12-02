@@ -1,5 +1,7 @@
 import { type CSSProperties, useEffect, useRef } from "react";
 
+import { prefersStill, useDashboardMotion } from "./motion";
+
 /** A rectangle on the grid, in grid units. */
 export type Box = { x: number; y: number; w: number; h: number };
 
@@ -21,12 +23,13 @@ export const placeOf = (box: Box): CSSProperties & Record<`--dd-at-${string}`, s
 /** Brings an element into view when asked, without motion if the viewer asked for none. */
 export function useBringIntoView(wanted: boolean) {
 	const ref = useRef<HTMLDivElement>(null);
+	const { mode } = useDashboardMotion();
+	const latest = useRef(mode);
+	latest.current = mode;
 	useEffect(() => {
-		const still =
-			typeof globalThis.matchMedia === "function" &&
-			globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const still = latest.current !== "normal" || prefersStill();
 		if (wanted)
-			ref.current?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+			ref.current?.scrollIntoView?.({ block: "nearest", behavior: still ? "instant" : "smooth" });
 	}, [wanted]);
 	return ref;
 }

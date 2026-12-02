@@ -1,6 +1,7 @@
 import type { TileResult } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
 import type { Messages } from "./messages";
+import { useDashboardMotion } from "./motion";
 import type { TileRenderer } from "./renderers/props";
 import { FAILED, RETRY } from "./tile-store";
 
@@ -28,6 +29,7 @@ export function Loading({ busy = true }: { busy?: boolean }) {
 /** What a tile says of a request for every tile that failed: the session ended, the server failed, or it was not reached. */
 function failedWords(code: string, messages: Messages): string {
 	if (code === "TILES_SIGNED_OUT") return messages.dashboardSignedOut;
+	if (code === "TILES_BUSY") return messages.dashboardBusy;
 	return code === "TILES_SERVER" ? messages.tileServerFailed : messages.tileUnreachable;
 }
 
@@ -123,9 +125,10 @@ export function Unrendered({ kind }: { kind: string }) {
  * (`dashboards`), and the dashboard is drawn as its layout instead, on the server too.
  */
 export function DashboardLoading() {
+	const { mode } = useDashboardMotion();
 	const { messages } = useDashboards();
 	return (
-		<div className="dd-dashboard dd-dashboard-loading" aria-busy="true">
+		<div className="dd-dashboard dd-dashboard-loading" data-dd-motion={mode} aria-busy="true">
 			<p className="dd-tile-state" role="status">
 				{messages.loading}
 			</p>
