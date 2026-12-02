@@ -34,6 +34,8 @@ export type DashboardProps = {
 	id: string;
 	/** A widget to start first when no tile has focus and no linked drill names a tile. */
 	leadWidget?: string;
+	/** Change this value to read tile data again under the host’s cache policy. */
+	refreshKey?: string | number;
 	/** False shows it read-only, whatever the viewer may do: no Edit, no Restore. */
 	editable?: boolean;
 	/** The tab and filters to show, when the host keeps them (from a link, say). */
@@ -97,12 +99,24 @@ function NotUpdatedSaid({ tiles }: { tiles: ReadonlyMap<string, Stale> }) {
  * reached, or a sign-in layer turned the viewer away, where waiting for a connection does not help.
  * It is the board's last child, held at the foot of the view, so its coming moves nothing above.
  */
-function Unreachable({ unreachable, signedOut }: { unreachable: boolean; signedOut: boolean }) {
+function BoardStatus({
+	unreachable,
+	signedOut,
+	updating,
+}: {
+	unreachable: boolean;
+	signedOut: boolean;
+	updating: boolean;
+}) {
 	const { messages } = useDashboards();
-	if (!unreachable && !signedOut) return null;
+	if (!unreachable && !signedOut && !updating) return null;
 	return (
 		<p className="dd-tile-note dd-unreachable" role="status">
-			{signedOut ? messages.dashboardSignedOutShown : messages.dashboardUnreachable}
+			{signedOut
+				? messages.dashboardSignedOutShown
+				: unreachable
+					? messages.dashboardUnreachable
+					: messages.updatingTiles}
 		</p>
 	);
 }
@@ -116,7 +130,7 @@ export function Dashboard(props: DashboardProps) {
 	return (
 		<SeriesSlotsContext.Provider value={slots}>
 			<DashboardNotes dashboardId={props.id}>
-				<Board {...props} />
+				<Board key={props.id} {...props} />
 			</DashboardNotes>
 		</SeriesSlotsContext.Provider>
 	);
@@ -166,7 +180,11 @@ function Board(props: DashboardProps) {
 						/>
 					</NotUpdatedContext.Provider>
 					<NotUpdatedSaid tiles={board.tiles.notUpdated} />
-					<Unreachable unreachable={board.unreachable} signedOut={board.signedOut} />
+					<BoardStatus
+						updating={board.tiles.updating}
+						unreachable={board.unreachable}
+						signedOut={board.signedOut}
+					/>
 				</div>
 				<Side board={board} props={props} />
 			</DrillScope>

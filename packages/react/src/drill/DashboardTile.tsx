@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { Tile } from "../Tile";
 import { useDashboard } from "../useDashboard";
-import { useTiles } from "../useTiles";
+import { NotUpdatedContext, useTiles } from "../useTiles";
 import type { DashboardDrillProps } from "./board";
 import { type DrillHost, DrillHostContext } from "./host";
 import { DrillPanel } from "./lazy";
@@ -12,6 +12,8 @@ import type { DrillChange } from "./state";
 export type DashboardTileProps = DashboardDrillProps & {
 	dashboardId: string;
 	widgetId: string;
+	/** Change this value to read tile data again under the host’s cache policy. */
+	refreshKey?: string | number;
 	/** The dashboard's filters, set by the host (a record page's own id, say). */
 	picks?: Picks;
 	/** The drill open under the tile, when the host keeps it (in its URL, say); its own otherwise. */
@@ -57,13 +59,17 @@ function useTileHost(
  * with the same drill. Unless the host takes a drill (`onDrill`), it opens under the tile.
  */
 export function DashboardTile(props: DashboardTileProps) {
+	return <SingleTile key={props.dashboardId} {...props} />;
+}
+
+function SingleTile(props: DashboardTileProps) {
 	const { messages } = useDashboards();
 	const { dashboardId, widgetId } = props;
 	const picks = useMemo(() => props.picks ?? {}, [props.picks]);
 	const loaded = useDashboard(dashboardId, NO_EVENTS, false);
 	const widget = loaded.doc?.widgets[widgetId];
 	const tab: Tab = {
-		id: "tile",
+		id: loaded.doc?.tabs[0]?.id ?? "tile",
 		title: "",
 		layout: [{ widget: widgetId, x: 0, y: 0, w: 12, h: 4 }],
 	};
@@ -74,6 +80,7 @@ export function DashboardTile(props: DashboardTileProps) {
 		picks,
 		source: { version: loaded.version },
 		onStale: loaded.refresh,
+		refreshKey: props.refreshKey,
 	});
 	const [own, setOwn] = useState<DrillState>();
 	const controlled = "state" in props;
@@ -94,12 +101,19 @@ export function DashboardTile(props: DashboardTileProps) {
 	return (
 		<DrillHostContext.Provider value={host}>
 			<div className="dd-dashboard-tile">
-				<Tile
-					widgetId={widgetId}
-					widget={widget}
-					result={tiles.results.get(widgetId)}
-					loading={tiles.pending.has(widgetId)}
-				/>
+				<NotUpdatedContext.Provider value={tiles.notUpdated}>
+					<Tile
+						widgetId={widgetId}
+						widget={widget}
+						result={tiles.results.get(widgetId)}
+						loading={tiles.pending.has(widgetId)}
+					/>
+				</NotUpdatedContext.Provider>
+				{tiles.updating ? (
+					<p role="status" className="dd-tile-note">
+						{messages.updatingTiles}
+					</p>
+				) : null}
 				<DrillPanel {...props} state={drill} title={widget.title} onStateChange={change} />
 			</div>
 		</DrillHostContext.Provider>

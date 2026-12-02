@@ -148,6 +148,8 @@ export type Messages = ReviewMessages &
 		 * for the filters picked now did not arrive or the server failed it: it is asked for again.
 		 */
 		tileNotUpdatedYet: string;
+		/** Shown while a new read is pending and earlier tile values remain visible. */
+		updatingTiles: string;
 		/** Said once for the whole dashboard, to a screen reader: how many tiles are not updated yet. */
 		tilesNotUpdatedYet: (tiles: number) => string;
 		/** Share, where the clipboard is refused: the line over the link to copy by hand. */

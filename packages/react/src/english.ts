@@ -78,6 +78,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		"Your session may have ended. Showing what was last loaded; sign in again, then reload to update it.",
 	tileNotUpdated: "Not updated for these filters. Sign in again to see it.",
 	tileNotUpdatedYet: "Not updated for these filters yet. Trying again.",
+	updatingTiles: "Updating data…",
 	tilesNotUpdatedYet: (tiles) =>
 		tiles === 1
 			? "1 tile is not updated for these filters yet. Trying again."
