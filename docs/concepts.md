@@ -463,7 +463,9 @@ on a free query needs what the free query needs. Every member a drill adds to it
 by, a Breakdown or Over time field, and each Records column. A Records column the viewer may not
 read is left out. The Records view needs `can(viewer, "view", { kind: "records", source })`; answer yes for
 anyone who may view the source to keep them on. Hidden and sensitive fields are never offered or
-shown, for anyone. A source with `drill: false` is refused on the server (`DRILL_DENIED`), and
+shown, for anyone, so a model that names one as a Records column, as what Records are ordered
+by, or by itself in `drill.prefer` does not pass `validateModel` (`RECORD_COLUMN_SENSITIVE`,
+`DRILL_PREFER_SENSITIVE`). A source with `drill: false` is refused on the server (`DRILL_DENIED`), and
 so is a public link. Every request re-runs every check for the person asking: a selection is
 never a grant.
 
@@ -542,7 +544,7 @@ drill and its Records use them. `validateModel` checks each one resolves.
 | `records.order` | Source | How Records sort: `[["closedAt", "desc"]]`. Then the key, ascending. |
 | `records.title` | Source | The field that names an item in a list. Never sensitive or hidden (`HINT_INVALID`). |
 | `records.key` | Source | `"expose"` (default): `item.key` carries the key, for links. `"hide"`: no key, no link. |
-| `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. |
+| `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. Never a sensitive or hidden field by itself (`DRILL_PREFER_SENSITIVE`); a join stands for the fields of it a drill may offer. |
 | `drill: false` | Source | Never drill into this source (`DRILL_DENIED`). |
 | `drill: false` | Dimension | Never offered in Breakdown, never a default Records column. |
 | `format: { unit, minor }` | Number dimension | Its unit (`"USD"`) and whether it is stored in minor units (cents). |
