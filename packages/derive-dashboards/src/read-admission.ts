@@ -37,7 +37,8 @@ export function readAdmission(width: number | undefined) {
 			};
 			const abort = () => {
 				clean();
-				reject(context.signal.reason);
+				const reason: unknown = context.signal.reason;
+				reject(reason instanceof Error ? reason : new Error("The request was aborted."));
 			};
 			const timer = setTimeout(() => {
 				clean();

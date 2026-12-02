@@ -61,7 +61,8 @@ describe("tile answers read on the server", () => {
 	const answers = async () => {
 		const results: TileResult[] = [];
 		const widgets = ["open", "byStatus", "revenue"];
-		for await (const line of fakeClient([]).tiles({ dashboardId: "default:acme", tiles: [] })) {
+		const tiles = widgets.map((widgetId) => ({ widgetId }));
+		for await (const line of fakeClient([]).tiles({ dashboardId: "default:acme", tiles })) {
 			if ("done" in line) continue;
 			const widgetId = widgets[line.i] ?? "";
 			results.push(line.ok ? line.result : { widgetId, error: line.error });

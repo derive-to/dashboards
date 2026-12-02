@@ -23,7 +23,9 @@ describe("a shared grouped read", () => {
 				answer: () => {
 					calls++;
 					return new Promise((resolve) => {
-						setTimeout(() => resolve([[1]]), 20);
+						setTimeout(() => {
+							resolve([[1]]);
+						}, 20);
 					});
 				},
 			};

@@ -155,7 +155,7 @@ export async function* streamLines<T>(
 /** Each tile by reference, streamed as it finishes. */
 export function streamTiles(ctx: Ctx, tiles: readonly TileRequest[]) {
 	const query = ctx.rt.options.query;
-	const batch = query?.shareReads?.length ? { ...ctx, sharedReads: sharedReads() } : ctx;
+	const batch = (query?.shareReads?.length ?? 0) > 0 ? { ...ctx, sharedReads: sharedReads() } : ctx;
 	return streamLines(
 		tiles.map((tile) => () => runTile(batch, tile)),
 		concurrencyOf(ctx.rt),
