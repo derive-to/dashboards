@@ -5895,7 +5895,39 @@
 	}
 	@media (max-width: 720px) {
 		.dd-tile[data-bare] .dd-bare-body {
-			height: max(var(--dd-bare-rows), min(320px, calc((var(--dd-at-rows, 2) - 2) * 999px)));
+			--dd-bare-least: max(
+				var(--dd-bare-rows),
+				min(320px, calc((var(--dd-at-rows, 2) - 2) * 999px))
+			);
+			height: var(--dd-bare-least);
+		}
+	}
+	/* With no note, the card fills its cell, as tall as its row's tallest tile, so the cards of a
+	   row end together; its tile fills the cell, so the card's height is still a set one. */
+	.dd-tile[data-bare]:not(:has(.dd-tile-notes .dd-note, .dd-note-span)) .dd-bare-body {
+		flex: 1 0 auto;
+		height: auto;
+		min-height: var(--dd-bare-least, var(--dd-bare-rows));
+	}
+	/* Where a pointer hovers, its Add note waits in the gap under the card, taking no room from
+	   it; on touch it stays under the card, in the cell. */
+	@media (hover: hover) and (min-width: 721px) {
+		.dd-tile[data-bare] {
+			position: relative;
+		}
+		.dd-tile[data-bare] .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) {
+			position: absolute;
+			inset-block-start: 100%;
+			inset-inline-start: 0;
+			z-index: 1;
+			display: flex;
+			align-items: center;
+			block-size: var(--dd-gap, 16px);
+		}
+		.dd-tile[data-bare] .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) .dd-note-add {
+			padding-block: 0;
+			line-height: 14px;
+			font-size: 11px;
 		}
 	}
 	/* Under a tile that draws its own card, its notes line up with the card's own text. */
