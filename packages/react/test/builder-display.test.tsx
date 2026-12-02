@@ -58,6 +58,7 @@ describe("what the builder offers for each kind", () => {
 				["avatar", "entry", ANY],
 				["meta", "entry", ANY],
 				["href", "text", []],
+				["records", "boolean", []],
 			],
 		],
 		["line", [["around", "entry", VALUES]]],

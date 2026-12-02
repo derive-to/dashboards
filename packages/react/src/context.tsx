@@ -216,6 +216,11 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	);
 }
 
+/** The parts the host draws itself, or none where a renderer draws outside a provider. */
+export function useHostComponents(): Partial<Components> {
+	return useContext(Context)?.components ?? {};
+}
+
 export function useDashboards(): Value {
 	const value = useContext(Context);
 	if (value === null) throw new Error("Wrap the dashboard in <DashboardsProvider client={…}>.");

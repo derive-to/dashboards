@@ -2,15 +2,15 @@ import {
 	addsUp,
 	isMark,
 	type ResultCell,
-	roleOf,
 	type ResultColumn,
+	roleOf,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
 import type { CSSProperties, ReactNode } from "react";
 import { groupName } from "../bucket-name";
 import { betterMark, type Went, wentFor } from "../change-text";
 import { isNumeric, isValue } from "../columns";
-import { useDashboards } from "../context";
+import { useHostComponents } from "../context";
 import type { DrillMarkProps } from "../drill/props";
 import { compareGroupLabel } from "../drill/words";
 import { formatCell, plotValue } from "../format";
@@ -415,7 +415,7 @@ function WordCell(props: {
 
 /** The host's icon for a dimension's value, when it draws one (`components.ValueIcon`). */
 function ValueIcon(props: { dimension: string; value: string }) {
-	const Icon = useDashboards().components.ValueIcon;
+	const Icon = useHostComponents().ValueIcon;
 	return Icon ? (
 		<span className="dd-value-icon" aria-hidden="true">
 			<Icon {...props} />
