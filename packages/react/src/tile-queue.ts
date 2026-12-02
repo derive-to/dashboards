@@ -24,8 +24,8 @@ function failureCode(error: unknown) {
 
 /** Whether this failure also settles tiles the board has not sent yet. */
 function failedDemand(error: unknown): "access" | "version" | "remaining" | "flight" {
-	if (!(error instanceof DashboardsError)) return "flight";
 	if (signedOut(error)) return "remaining";
+	if (!(error instanceof DashboardsError)) return "flight";
 	if (forSetup(error)) return "flight";
 	if (error.status === 403 || error.status === 404) return "access";
 	if (error.code === "VERSION_CONFLICT") return "version";
