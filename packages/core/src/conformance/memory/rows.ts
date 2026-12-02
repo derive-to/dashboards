@@ -30,7 +30,14 @@ export type Row = Readonly<Record<string, StoredValue>>;
 export const columnOf = (row: Row, column: string): Primitive => plainStored(row[column]);
 
 /** What reading a row needs: every table's rows, and the request's calendar. */
-export type Store = { tables: Readonly<Record<string, readonly Row[]>>; calendar: Calendar };
+type TimeRange = Extract<ReadFilter, { range: unknown }>["range"];
+type Bounds = readonly [Micros | undefined, Micros | undefined];
+
+export type Store = {
+	tables: Readonly<Record<string, readonly Row[]>>;
+	calendar: Calendar;
+	ranges: WeakMap<TimeRange, Bounds>;
+};
 
 /** The stored rows a join reaches from `row`: every `on` pair equal and not null. */
 function reached(store: Store, row: Row, join: ReadJoin): readonly Row[] {
@@ -123,8 +130,14 @@ type Leaf = Extract<ReadFilter, { op: unknown } | { range: unknown }>;
 /** Whether a row passes one leaf: a field, a stored column, or a time range. */
 function leaf(store: Store, row: Row, filter: Leaf): boolean {
 	if ("range" in filter) {
-		const { time, from, to } = filter.range;
-		const [at, start, end] = [instant(store, row, time), parseTextTime(from), parseTextTime(to)];
+		const range = filter.range;
+		let bounds = store.ranges.get(range);
+		if (bounds === undefined) {
+			bounds = [parseTextTime(range.from), parseTextTime(range.to)];
+			store.ranges.set(range, bounds);
+		}
+		const [start, end] = bounds;
+		const at = instant(store, row, range.time);
 		return at !== null && start !== undefined && end !== undefined && at >= start && at < end;
 	}
 	if ("column" in filter)

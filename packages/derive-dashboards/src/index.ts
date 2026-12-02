@@ -22,6 +22,7 @@ import { drillModel } from "@derive-to/dashboards-core/internal";
 import { dashOptionIssues } from "@derive-to/dashboards-core/schema";
 import { createCache } from "./cache";
 import { cursorKey, macKey } from "./cursor-seal";
+import { isCustomSource } from "./custom-source";
 import { type CheckedDashboard, checkedDashboards } from "./dashboard-documents";
 import { warnSecretAtStart } from "./drill-secret";
 import { coreEndpoints } from "./endpoints/index";
@@ -61,7 +62,19 @@ function connectionIssues(options: DashOptions): StartIssue[] {
 			path: ["connections", id],
 			message: `\`connections.${id}\` is not a connection. Wrap your database client, postgresConnection({ run, transaction }), your own data layer, customSource({ answer, records }), or your own query engine, queryProvider({ answer }).`,
 		}));
-	return [...missing, ...wrong];
+	const sharing = (options.query?.shareReads ?? []).flatMap((id, at) =>
+		Object.hasOwn(options.connections, id) && isCustomSource(options.connections[id])
+			? []
+			: [
+					{
+						path: ["query", "shareReads", at],
+						message: Object.hasOwn(options.connections, id)
+							? `"${id}" must name a custom connection object, not a function or a SQL connection.`
+							: `Unknown connection "${id}". Available: ${Object.keys(options.connections).join(", ")}.`,
+					},
+				],
+	);
+	return [...missing, ...wrong, ...sharing];
 }
 
 /**

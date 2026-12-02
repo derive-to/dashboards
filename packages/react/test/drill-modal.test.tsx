@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Dashboard, DashboardsProvider } from "../src/index";
+import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
 import { fakeClient } from "./fake";
 
 // The test page lays nothing out: every box is empty, and the window has no width. So the
@@ -52,9 +52,9 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-const show = () =>
+const show = (client: DashboardsClient = fakeClient([])) =>
 	render(
-		<DashboardsProvider client={fakeClient([])} locale="en-US">
+		<DashboardsProvider client={client} locale="en-US">
 			<Dashboard id="default:acme" />
 		</DashboardsProvider>,
 	);
@@ -100,9 +100,18 @@ describe("the dashboard's drill, opened from a tile in view", () => {
 			addEventListener: () => {},
 			removeEventListener: () => {},
 		}));
-		show();
+		const client = fakeClient([]);
+		const answer = Promise.withResolvers<void>();
+		show({
+			...client,
+			drill: async (body) => {
+				await answer.promise;
+				return client.drill(body);
+			},
+		});
 		const modal = await openRow();
 		expect(sheetOf(modal)[3]).toBe(780);
+		answer.resolve();
 		await within(modal).findByRole("heading", { name: "open" });
 		// Nothing is laid out on this page: what the column holds is no height, and the sheet
 		// rests at its least, its top edge where it was.

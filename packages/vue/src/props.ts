@@ -41,6 +41,7 @@ type Board = DashboardProps;
 
 export const dashboardProps = {
 	id: { type: String, required: true },
+	leadWidget: { type: String },
 	editable: { type: Boolean, default: undefined },
 	view: prop<Value<Board, "view">>(Object),
 	onViewChange: prop<Value<Board, "onViewChange">>(Function),

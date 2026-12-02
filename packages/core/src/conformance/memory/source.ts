@@ -11,8 +11,8 @@ import type {
 	RecordsRead,
 } from "../../engine/custom/request";
 import { parseExact } from "../../exact/decimal";
-import { bucketLabel } from "../../time/bucket";
-import { formatTextTime, parseTextTime } from "../../time/instant";
+import { bucketLabel, bucketStart, nextBucketStart } from "../../time/bucket";
+import { formatTextTime, type Micros, parseTextTime } from "../../time/instant";
 import type { Primitive } from "../../types/primitives";
 import { canonical } from "../../value/canonical";
 import { fold } from "../../value/casefold";
@@ -22,9 +22,12 @@ import { columnOf, fieldValue, holds, instant, isCi, type Row, type Store } from
 
 /** A field's value as a group key: folded when it compares without case. */
 function keyValue(store: Store, row: Row, field: ReadField): Primitive {
-	const v = fieldValue(store, row, field);
-	return isCi(field) && typeof v === "string" ? fold(v) : v;
+	return groupKey(fieldValue(store, row, field), field);
 }
+
+const groupKey = (value: Primitive, field: ReadField) => {
+	return isCi(field) && typeof value === "string" ? fold(value) : value;
+};
 
 /** The smaller of two values by code point, null last. */
 function least(a: Primitive, b: Primitive): Primitive {
@@ -35,28 +38,38 @@ function least(a: Primitive, b: Primitive): Primitive {
 
 type Group = { bucket: Primitive; key: Primitive[]; shown: Primitive[]; rows: Row[] };
 
-function bucketOf(store: Store, row: Row, request: GroupedRead): Primitive {
-	const { bucket } = request;
-	if (bucket === undefined) return null;
-	const at = instant(store, row, bucket.time);
-	return at === null ? null : bucketLabel(at, bucket.grain, request.calendar);
+/** Consecutive rows often fall in the same bucket. Use the calendar's exact boundaries. */
+function bucketsOf(store: Store, bucket: GroupedRead["bucket"]): (row: Row) => Primitive {
+	if (bucket === undefined) return () => null;
+	const { grain, time } = bucket;
+	const { calendar } = store;
+	let last: { start: Micros; end: Micros; label: string } | undefined;
+	return (row) => {
+		const at = instant(store, row, time);
+		if (at === null) return null;
+		if (last !== undefined && at >= last.start && at < last.end) return last.label;
+		const start = bucketStart(at, grain, calendar);
+		const end = nextBucketStart(start, grain, calendar);
+		const label = bucketLabel(at, grain, calendar);
+		last = { start, end, label };
+		return label;
+	};
 }
 
 function groupsOf(store: Store, rows: readonly Row[], request: GroupedRead): Group[] {
 	const groups = new Map<string, Group>();
+	const bucketFor = bucketsOf(store, request.bucket);
 	for (const row of rows) {
-		const bucket = bucketOf(store, row, request);
-		const key = request.dimensions.map((f) => keyValue(store, row, f));
+		const bucket = bucketFor(row);
 		const shown = request.dimensions.map((f) => fieldValue(store, row, f));
+		const key = request.dimensions.map((f, i) => groupKey(shown[i] ?? null, f));
 		const id = canonical([bucket, ...key]);
 		const seen = groups.get(id);
 		if (seen === undefined) groups.set(id, { bucket, key, shown, rows: [row] });
-		else
-			groups.set(id, {
-				...seen,
-				shown: seen.shown.map((v, i) => least(v, shown[i] ?? null)),
-				rows: [...seen.rows, row],
-			});
+		else {
+			seen.rows.push(row);
+			for (const [i, value] of seen.shown.entries()) seen.shown[i] = least(value, shown[i] ?? null);
+		}
 	}
 	return [...groups.values()];
 }
@@ -102,7 +115,7 @@ function restricted(store: Store, row: Row, request: GroupedRead): boolean {
 
 /** The grouped read over every table's rows. */
 function answerFrom(tables: Store["tables"], request: GroupedRead): HostCell[][] {
-	const store: Store = { tables, calendar: request.calendar };
+	const store: Store = { tables, calendar: request.calendar, ranges: new WeakMap() };
 	const rows = (tables[request.source.table ?? request.source.name] ?? []).filter(
 		(row) => holds(store, row, request.where) && restricted(store, row, request),
 	);
@@ -133,7 +146,7 @@ const placeOf = (request: RecordsRead, after: readonly Primitive[]): (Primitive 
 
 /** Records over every table's rows: ordered, then by key, then from the place after `after`. */
 function recordsFrom(tables: Store["tables"], request: RecordsRead): HostCell[][] {
-	const store: Store = { tables, calendar: request.calendar };
+	const store: Store = { tables, calendar: request.calendar, ranges: new WeakMap() };
 	const value = (row: Row, field: ReadField): Primitive | bigint => {
 		if (field.value.kind !== "time") return fieldValue(store, row, field);
 		return instant(store, row, { column: field.value.column, storage: field.value.storage });

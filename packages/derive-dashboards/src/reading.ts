@@ -1,4 +1,9 @@
-import type { Connection, DashOptions, QueryConnection } from "@derive-to/dashboards-core";
+import type {
+	Connection,
+	CustomSource,
+	DashOptions,
+	QueryConnection,
+} from "@derive-to/dashboards-core";
 import {
 	customReader,
 	type EngineInput,
@@ -13,6 +18,7 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
 import { boundedProvider, isQueryProvider } from "./query-provider";
+import type { SharedReads } from "./shared-reads";
 
 /** Whether a value is a connection the engine can read through. */
 function isConnection(handle: unknown): handle is QueryConnection {
@@ -26,7 +32,13 @@ export const isSource = (handle: unknown): handle is Connection =>
 	isConnection(handle) || isCustomSource(handle) || isQueryProvider(handle);
 
 /** What one read needs from its request: the options, the request, the source and the cap. */
-export type ReadAt = { options: DashOptions; request: Request; source: string; maxRows: number };
+export type ReadAt = {
+	options: DashOptions;
+	request: Request;
+	source: string;
+	maxRows: number;
+	sharedReads?: SharedReads;
+};
 
 /** The connection a source reads from; per request where the host gives a function. */
 function connectionOf(at: ReadAt): Connection {
@@ -72,6 +84,16 @@ const reading = (reader: Parameters<typeof readQuery>[1]): Engine => ({
 	records: (input, page) => readRecords(input, page, reader),
 });
 
+/** Only a configured static custom connection can share reads. */
+function sourceForRead(at: ReadAt, source: CustomSource): CustomSource {
+	if (at.sharedReads === undefined) return source;
+	const name = at.options.model.sources[at.source]?.in;
+	if (name === undefined || at.options.connections[name] !== source) return source;
+	return at.options.query?.shareReads?.includes(name) === true
+		? at.sharedReads.forSource(source, at.maxRows)
+		: source;
+}
+
 /**
  * Runs `fn` with what answers the source's connection, under the request's deadline and
  * abort: the engine in one read-only session of a database, the engine through the host's
@@ -93,7 +115,7 @@ export async function withEngine<T>(
 		return { value, consistency: "statement", by: "provider" };
 	}
 	if (isCustomSource(source)) {
-		const value = await fn(reading(customReader(boundedSource(source), run)));
+		const value = await fn(reading(customReader(boundedSource(sourceForRead(at, source)), run)));
 		return { value, consistency: "statement", by: "custom" };
 	}
 	const { value, consistency } = await source.session(run, (s) =>

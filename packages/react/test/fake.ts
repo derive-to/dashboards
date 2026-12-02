@@ -124,7 +124,9 @@ export function fakeClient(calls: TilesRequest[], drills: DrillBody[] = []): Das
 		async *tiles(request) {
 			calls.push(request);
 			await Promise.resolve();
-			for (const [i, result] of response.results.entries()) {
+			for (const [i, tile] of request.tiles.entries()) {
+				const result = response.results.find((r) => r.widgetId === tile.widgetId);
+				if (result === undefined) continue;
 				yield "error" in result ? { i, ok: false, error: result.error } : { i, ok: true, result };
 			}
 			yield { done: true };

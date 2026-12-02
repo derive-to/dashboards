@@ -3,6 +3,7 @@ import { postgres } from "@derive-to/dashboards-core/engine";
 import { bounded, pastDeadline } from "./bounded";
 import { HttpError } from "./http";
 import { describePostgres, introspectPostgres } from "./introspect";
+import { readAdmission } from "./read-admission";
 
 /**
  * Runs one statement with its parameters and returns its rows as arrays, in select order.
@@ -16,6 +17,8 @@ export type RunSql = (
 ) => Promise<readonly (readonly unknown[])[]>;
 
 export type PostgresConnectionOptions = {
+	/** Optional per-instance transaction limit, or statement limit without transactions. */
+	concurrency?: number;
 	/** Defaults to "main". */
 	id?: string;
 	/**
@@ -120,6 +123,7 @@ function sessionOf(run: RunSql, options: RunOptions, concurrent: boolean): ReadS
  * With node-postgres, `nodePostgres(pool)` writes both, and the store's, the safe way.
  */
 export function postgresConnection(options: PostgresConnectionOptions): IntrospectingConnection {
+	const admit = readAdmission(options.concurrency);
 	return {
 		id: options.id ?? "main",
 		dialect: postgres,
@@ -131,18 +135,32 @@ export function postgresConnection(options: PostgresConnectionOptions): Introspe
 			if (transaction === undefined) {
 				// No transaction: every statement is its own, so a tile's independent ones go out at once.
 				return {
-					value: await fn(sessionOf(options.run, runOptions, true)),
+					value: await fn(
+						sessionOf(
+							admit === undefined
+								? options.run
+								: (sql, args, opts) => admit(runOptions, () => options.run(sql, args, opts)),
+							runOptions,
+							true,
+						),
+					),
 					consistency: "statement",
 				};
 			}
-			const { begin, snapshot, timeout } = settings(runOptions.deadline);
-			const value = await transaction(async (run) => {
-				if (options.sendsBegin !== true) {
-					await run(snapshot, []);
-					await run(timeout, []);
-				}
-				return fn(sessionOf(run, runOptions, false));
-			}, begin);
+			const read = () => {
+				const { begin, snapshot } = settings(runOptions.deadline);
+				return transaction(async (run) => {
+					runOptions.signal.throwIfAborted();
+					if (Date.now() >= runOptions.deadline) throw pastDeadline();
+					if (options.sendsBegin !== true) await run(snapshot, []);
+					if (admit !== undefined || options.sendsBegin !== true) {
+						const { timeout } = settings(runOptions.deadline);
+						await run(timeout, []);
+					}
+					return fn(sessionOf(run, runOptions, false));
+				}, begin);
+			};
+			const value = await (admit === undefined ? read() : admit(runOptions, read));
 			return { value, consistency: "snapshot" };
 		},
 	};

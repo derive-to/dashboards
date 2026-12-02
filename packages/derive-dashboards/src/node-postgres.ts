@@ -93,11 +93,11 @@ async function inTransaction<T>(
  */
 export function nodePostgres(
 	pool: PgPool,
-	options: { id?: string } = {},
+	options: { id?: string; concurrency?: number } = {},
 ): { connection: IntrospectingConnection; store: ReturnType<typeof postgresStore> } {
 	return {
 		connection: postgresConnection({
-			...(options.id === undefined ? {} : { id: options.id }),
+			...options,
 			run: arrays(pool),
 			sendsBegin: true,
 			transaction: (fn, begin) => inTransaction(pool, begin, (client) => fn(arrays(client, pool))),

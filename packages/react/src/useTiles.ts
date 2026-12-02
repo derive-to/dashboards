@@ -6,14 +6,30 @@ import {
 	type TileResult,
 	type TilesRequest,
 } from "@derive-to/dashboards-core";
-import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+	createContext,
+	type RefObject,
+	useEffect,
+	useMemo,
+	useReducer,
+	useRef,
+	useState,
+} from "react";
 import { useDashboards } from "./context";
 import { type TileSource, tileKeys } from "./tile-keys";
+import { prioritizeTiles } from "./tile-priority";
 import { createTileStore, type Flight, launch, RETRY, type Stale } from "./tile-store";
 
 export type { TileSource } from "./tile-keys";
 
 const NO_KEYS: ReadonlyMap<string, string> = new Map();
+
+type TileEntry = readonly [string, string];
+type TilePriority = {
+	root?: RefObject<HTMLDivElement | null>;
+	linkedWidget?: string | undefined;
+	leadWidget?: string | undefined;
+};
 
 /**
  * Stops the requests whose tiles no one wants any more, and asks, in one request, for the
@@ -24,6 +40,7 @@ function refresh(a: {
 	keys: ReadonlyMap<string, string>;
 	flights: Set<Flight>;
 	store: ReturnType<typeof createTileStore>;
+	order: (wanted: readonly TileEntry[]) => readonly TileEntry[];
 	start: (wanted: readonly (readonly [string, string])[]) => Flight;
 }) {
 	const wanted = new Set(a.keys.values());
@@ -35,7 +52,7 @@ function refresh(a: {
 		}
 	const flying = new Set([...a.flights].flatMap((flight) => [...flight.keys]));
 	const missing = [...a.keys].filter(([, key]) => !a.store.has(key) && !flying.has(key));
-	if (missing.length > 0) a.flights.add(a.start(missing));
+	if (missing.length > 0) a.flights.add(a.start(a.order(missing)));
 }
 
 /** Asks for the wanted tiles that have no answer, as the latest keys and body say. */
@@ -45,6 +62,7 @@ function refreshNow(a: {
 	client: ReturnType<typeof useDashboards>["client"];
 	store: ReturnType<typeof createTileStore>;
 	flights: Set<Flight>;
+	priority: TilePriority;
 }) {
 	const onEnd = (flight: Flight) => {
 		a.flights.delete(flight);
@@ -53,6 +71,7 @@ function refreshNow(a: {
 		keys: a.keys,
 		flights: a.flights,
 		store: a.store,
+		order: (entries) => prioritizeTiles(entries, a.priority),
 		start: (wanted) => launch({ client: a.client, body: a.body, wanted, store: a.store, onEnd }),
 	});
 }
@@ -165,15 +184,17 @@ function useStaleCheck(
  * changes (`tileKeys`): moving, resizing or renaming a tile, or editing another, asks for
  * nothing. While a tile's new answer loads, it keeps its last one.
  */
-export function useTiles(a: {
-	dashboardId: string;
-	doc: Doc | undefined;
-	tab: Tab | undefined;
-	picks: Picks;
-	source: TileSource;
-	/** Called when a tile was refused because the dashboard moved on to a newer version. */
-	onStale?: () => void;
-}) {
+export function useTiles(
+	a: {
+		dashboardId: string;
+		doc: Doc | undefined;
+		tab: Tab | undefined;
+		picks: Picks;
+		source: TileSource;
+		/** Called when a tile was refused because the dashboard moved on to a newer version. */
+		onStale?: () => void;
+	} & TilePriority,
+) {
 	const { client, served, renderers } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical(a.source ?? null);
@@ -198,8 +219,9 @@ export function useTiles(a: {
 	// they are drawn: on the server, which runs no effect, and in the browser over its HTML.
 	if (keys.size > 0) store.seed(servedFor(keys, served?.[dashboardId], a.source));
 	const flights = useRef(new Set<Flight>());
-	const latest = useRef({ keys, body: { dashboardId, picks, ...a.source } });
-	latest.current = { keys, body: { dashboardId, picks, ...a.source } };
+	const demand = { keys, body: { dashboardId, picks, ...a.source }, priority: a };
+	const latest = useRef(demand);
+	latest.current = demand;
 	const signature = [...keys.values()].toSorted().join("\u0000");
 	const again = () => {
 		refreshNow({ ...latest.current, client, store, flights: flights.current });

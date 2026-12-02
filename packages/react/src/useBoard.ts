@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { DrillState } from "@derive-to/dashboards-core";
+import { type RefObject, useState } from "react";
 import { showing, usePanels, useShortcuts } from "./board";
 import type { DashboardProps } from "./Dashboard";
 import type { JustPublished } from "./Notice";
@@ -7,8 +8,13 @@ import { useDashboard } from "./useDashboard";
 import { useTiles } from "./useTiles";
 import { useView } from "./view";
 
+function linkedWidget(id: string, drill: DrillState | undefined) {
+	const origin = drill?.origin;
+	return origin?.kind === "dashboard" && origin.dashboardId === id ? origin.widgetId : undefined;
+}
+
 /** Everything the dashboard shows at once, gathered from its hooks. */
-export function useBoard(props: DashboardProps) {
+export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement | null>) {
 	const { id, editable = true } = props;
 	const [notice, setNotice] = useState<JustPublished>();
 	const loaded = useDashboard(id, props, editable, (closed) => {
@@ -31,6 +37,9 @@ export function useBoard(props: DashboardProps) {
 		source: shown?.source ?? { version: loaded.version },
 		// A newer version on the server than the one shown: read it, and its tiles follow.
 		onStale: loaded.refresh,
+		root,
+		linkedWidget: linkedWidget(id, view.drill),
+		leadWidget: props.leadWidget,
 	});
 	useShortcuts({
 		edit,
