@@ -52,11 +52,7 @@ function later<T>() {
 	};
 }
 
-function draw(
-	notes: Partial<DashboardsClient>,
-	widgets: readonly string[] = ["w"],
-	spans = false,
-) {
+function draw(notes: Partial<DashboardsClient>, widgets: readonly string[] = ["w"], spans = false) {
 	const client = { ...fakeClient([]), ...notes };
 	render(
 		<DashboardsProvider client={client} locale="en-US" notes>
@@ -106,13 +102,16 @@ describe("a tile's notes", () => {
 	it("picks a span: says when its days are out of order, and opens a span's own note to change", async () => {
 		const range = note("Migration", { at: { range: { from: "2026-11-02", to: "2026-11-05" } } });
 		draw(
-			{ listNotes: () => Promise.resolve({ notes: [range] }), saveNote: vi.fn() },
+			{
+				listNotes: () => Promise.resolve({ notes: [range] }),
+				saveNote: vi.fn<NonNullable<DashboardsClient["saveNote"]>>(),
+			},
 			["w"],
 			true,
 		);
 		fireEvent.click(await screen.findByRole("button", { name: "Note a span" }));
-		const [from, to] = screen.getAllByDisplayValue("");
-		if (from === undefined || to === undefined) throw new Error("The span has two days.");
+		const from = screen.getByLabelText(ENGLISH.noteSpanFrom);
+		const to = screen.getByLabelText(ENGLISH.noteSpanTo);
 		fireEvent.change(from, { target: { value: "2026-11-04" } });
 		fireEvent.change(to, { target: { value: "2026-11-02" } });
 		expect(screen.getByRole("alert").textContent).toBe(ENGLISH.noteSpanOrder);

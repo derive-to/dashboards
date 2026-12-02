@@ -5800,7 +5800,10 @@
 	   it always shows. */
 	@media (hover: hover) and (min-width: 721px) {
 		.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note-add,
-		.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note:not([data-writing], [data-conflict]) .dd-note-actions {
+		.dd-tile:not(:hover, :focus-within)
+			.dd-tile-notes
+			.dd-note:not([data-writing], [data-conflict])
+			.dd-note-actions {
 			opacity: 0;
 		}
 	}
@@ -5857,8 +5860,10 @@
 		height: max(
 			180px,
 			calc(
-				var(--dd-at-rows, 2) * (var(--dd-track, 120px) + var(--dd-between, 16px)) -
-				var(--dd-between, 16px) - 72px
+				var(--dd-at-rows, 2) *
+				(var(--dd-track, 120px) + var(--dd-between, 16px)) -
+				var(--dd-between, 16px) -
+				72px
 			)
 		);
 	}
@@ -5870,7 +5875,8 @@
 		height: max(
 			180px,
 			calc(
-				var(--dd-at-rows, 2) * (var(--dd-track, 120px) + var(--dd-between, 16px)) -
+				var(--dd-at-rows, 2) *
+				(var(--dd-track, 120px) + var(--dd-between, 16px)) -
 				var(--dd-between, 16px)
 			)
 		);

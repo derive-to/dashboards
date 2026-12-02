@@ -273,6 +273,9 @@ function FramedTile(props: Props) {
 	);
 	// Its marks, then its Rows and CSV, are one tab stop with arrow keys between them.
 	const roving = useRoving<HTMLElement>();
+	// What it stands for opens only when it has a value: Rows, CSV and its marks.
+	const opens = opensRows(props.result);
+	const opener = opens ? drill : undefined;
 	return (
 		<section
 			{...roving}
@@ -288,7 +291,7 @@ function FramedTile(props: Props) {
 				</h3>
 				{props.badge}
 				<span className="dd-tile-actions" data-roving-actions="">
-					{opensRows(props.result) && drill !== undefined ? (
+					{opener === undefined ? null : (
 						<button
 							type="button"
 							className="dd-tile-rows"
@@ -296,15 +299,13 @@ function FramedTile(props: Props) {
 							tabIndex={-1}
 							aria-label={messages.rowsBehind(props.widget.title)}
 							onClick={() => {
-								drill.openAll(rowsEntry(props.widget, props.result));
+								opener.openAll(rowsEntry(props.widget, props.result));
 							}}
 						>
 							{messages.rows}
 						</button>
-					) : null}
-					{opensRows(props.result) ? (
-						<ExportButton title={props.widget.title} answer={props.result} />
-					) : null}
+					)}
+					{opens ? <ExportButton title={props.widget.title} answer={props.result} /> : null}
 					{props.actions}
 				</span>
 			</header>
@@ -320,7 +321,7 @@ function FramedTile(props: Props) {
 				result={props.result}
 				loading={props.result === undefined && props.loading}
 				// A number with no value has nothing behind it to open.
-				drill={opensRows(props.result) ? drill : undefined}
+				drill={opener}
 				fit={props.fit}
 			/>
 			<Notes {...props} stale={notUpdated} />

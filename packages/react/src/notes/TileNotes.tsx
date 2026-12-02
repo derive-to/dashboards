@@ -78,18 +78,7 @@ function SpanAdder({
 					}}
 				/>
 			</label>
-			{range !== undefined ? (
-				<NoteEditor
-					key={`${days.from}/${days.to}`}
-					place={{ widgetId, at: { range } }}
-					note={existing}
-					writer={writer}
-					opened
-					onDone={() => {
-						setDays(undefined);
-					}}
-				/>
-			) : (
+			{range === undefined ? (
 				<>
 					{both ? (
 						<p className="dd-tile-note" role="alert">
@@ -106,6 +95,17 @@ function SpanAdder({
 						{messages.noteCancel}
 					</button>
 				</>
+			) : (
+				<NoteEditor
+					key={`${days.from}/${days.to}`}
+					place={{ widgetId, at: { range } }}
+					note={existing}
+					writer={writer}
+					opened
+					onDone={() => {
+						setDays(undefined);
+					}}
+				/>
 			)}
 		</div>
 	);

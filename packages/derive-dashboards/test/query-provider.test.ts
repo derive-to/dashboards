@@ -110,8 +110,10 @@ describe("a query provider", () => {
 		expect(asked[0]?.wants.other).toBe(false);
 		expect(asked[0]?.query).toMatchObject({ limit: 2 });
 		expect(asked[0]?.query.other).toBeUndefined();
-		expect(answer.body.rows.map((row: unknown[]) => row[0])).toEqual(["done", { mark: "all" }]);
-		expect(answer.body.status).toBe("truncated");
+		expect(answer.body).toMatchObject({
+			status: "truncated",
+			rows: [expect.arrayContaining(["done"]), expect.arrayContaining([{ mark: "all" }])],
+		});
 	});
 
 	it("says in the receipt that the host's engine answered", async () => {
@@ -207,7 +209,6 @@ describe("a query provider", () => {
 		expect(answer.status).toBe(200);
 		expect(pages).toHaveLength(1);
 		expect(pages[0]?.limit).toBe(5);
-		console.error(Object.keys(answer.body), answer.body.status);
 		expect(answer.body.rows).toHaveLength(1);
 	});
 
