@@ -198,7 +198,8 @@ inline `top` and `left`; those are the only styles you do not set.)
 
 Panels, the phone sheet and the Undo line render at the end of `<body>`, outside your tree, so
 set variables on `:root` or `.dd-fb` (as below), not on a wrapper of your own; a value set on
-one dashboard's container does not reach its panels.
+one dashboard's container does not reach its panels. The built-in filter bar also carries the
+two [motion scale variables](react.md#set-drill-motion) from the toolbar or opener into its portals.
 
 Change the variables to match your brand:
 
