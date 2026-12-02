@@ -1,5 +1,6 @@
 import type { CustomSource, GroupedRead, HostRows } from "@derive-to/dashboards-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { boundedCall } from "../src/bounded";
 import { HttpError } from "../src/http";
 import { sharedReads } from "../src/shared-reads";
 
@@ -13,6 +14,36 @@ const request: GroupedRead = {
 };
 
 describe("a shared grouped read", () => {
+	it("lets a later tile finish from a read after the first tile times out", async () => {
+		vi.useFakeTimers();
+		try {
+			let calls = 0;
+			const source: CustomSource = {
+				kind: "custom",
+				answer: () => {
+					calls++;
+					return new Promise((resolve) => setTimeout(() => resolve([[1]]), 20));
+				},
+			};
+			const same = sharedReads().forSource(source, 10);
+			const { signal } = new AbortController();
+			const early = { signal, deadline: Date.now() + 10 };
+			const later = { signal, deadline: Date.now() + 30 };
+			const results = Promise.allSettled([
+				boundedCall(early, () => same.answer(request, early)),
+				boundedCall(later, () => same.answer(request, later)),
+			]);
+			await vi.advanceTimersByTimeAsync(30);
+			expect(await results).toEqual([
+				{ status: "rejected", reason: expect.objectContaining({ code: "QUERY_TIMEOUT" }) },
+				{ status: "fulfilled", value: [[1]] },
+			]);
+			expect(calls).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	for (const code of ["QUERY_INVALID", "QUERY_TIMEOUT"] as const) {
 		it(`keeps the later budget only after ${code}`, async () => {
 			const first = Promise.withResolvers<HostRows>();

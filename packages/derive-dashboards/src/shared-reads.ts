@@ -47,8 +47,9 @@ export function sharedReads() {
 					bytes -= key.length * 2;
 					entries--;
 				};
+				// Each caller bounds its own wait. Keep the actual read available to later callers.
 				const work = Promise.resolve()
-					.then(() => boundedCall(context, () => source.answer(request, context)))
+					.then(() => source.answer(request, context))
 					.then(
 						(rows) => {
 							const size = sizeOf(rows);
