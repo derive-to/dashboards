@@ -1,3 +1,4 @@
+import type { MotionMode } from "@derive-to/dashboards-react";
 import { defineComponent, type InjectionKey, inject, onUnmounted, provide, watchEffect } from "vue";
 import { createIsland, type Island } from "./island";
 import type { Load, Settings, Told } from "./parts";
@@ -5,7 +6,7 @@ import { given, prop, settingsProps } from "./props";
 import { type Words, wordsOf } from "./words";
 
 /** What a provider hands the components under it: its island, and the words they show themselves. */
-type Provided = { island: Island; words: () => Words };
+type Provided = { island: Island; words: () => Words; motionMode: () => MotionMode };
 
 const PROVIDED: InjectionKey<Provided> = Symbol("derive-dashboards");
 
@@ -52,7 +53,14 @@ export function providerWith(load: Load) {
 				settings = read();
 				island.redraw();
 			});
-			provide(PROVIDED, { island, words: () => wordsOf(props.messages) });
+			provide(PROVIDED, {
+				island,
+				words: () => wordsOf(props.messages),
+				motionMode: () => {
+					const selected = typeof props.motion === "string" ? props.motion : props.motion?.mode;
+					return selected === "off" || selected === "fast" ? selected : "normal";
+				},
+			});
 			onUnmounted(island.close);
 			return () => slots.default?.();
 		},

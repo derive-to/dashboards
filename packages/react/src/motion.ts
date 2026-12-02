@@ -55,7 +55,7 @@ export function useMotionSettings(setting: DashboardMotion | undefined): MotionS
 	const preset = presetFor(typeof setting === "string" ? setting : options?.mode);
 	const openMs = duration(options?.openMs, preset.openMs);
 	const closeMs = duration(options?.closeMs, preset.closeMs);
-	const selectedEasing = options?.easing ?? easing;
+	const selectedEasing = options?.easing?.trim() || easing;
 	return useMemo(
 		() =>
 			preset.mode === "off"

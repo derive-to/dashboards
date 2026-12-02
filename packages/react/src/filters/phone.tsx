@@ -1,5 +1,5 @@
 import type { Control, Picks } from "@derive-to/dashboards-core";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { Held } from "../held";
 import { useBar, useSummary, useWords, valuePickOf } from "./context";
 import { useDates } from "./dates-said";
@@ -124,16 +124,17 @@ function shownOf(controls: readonly Control[], picks: Picks): Control[] {
 
 /** On a phone: the filters in use in one row, and Filters, which opens the sheet of every filter. */
 export function PhoneBar({
+	row,
 	controls,
 	removeLast,
 	onReset,
 }: {
+	row: Held<HTMLDivElement>;
 	controls: readonly Control[];
 	removeLast: () => void;
 	onReset: () => void;
 }) {
 	const { picks } = useBar();
-	const row = useRef<HTMLDivElement>(null);
 	const [sheet, setSheet] = useState(false);
 	const [expanded, setExpanded] = useState<string | null>(null);
 	const open = (id: string | null) => {

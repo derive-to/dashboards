@@ -78,6 +78,14 @@ const motion = ref<MotionMode>("fast");
 </script>
 
 <template>
+	<label>
+		Animation speed
+		<select v-model="motion">
+			<option value="off">Off</option>
+			<option value="fast">Fast</option>
+			<option value="normal">Normal</option>
+		</select>
+	</label>
 	<DashboardsProvider :client="client" :motion="motion">
 		<Dashboard id="default:overview" />
 	</DashboardsProvider>

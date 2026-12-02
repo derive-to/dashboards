@@ -18,8 +18,8 @@ export function usePortalMotion(
 		const origin = getComputedStyle(from);
 		const page = getComputedStyle(to.ownerDocument.body);
 		for (const token of scales) {
-			const local = origin.getPropertyValue(token);
-			if (local === page.getPropertyValue(token)) to.style.removeProperty(token);
+			const local = origin.getPropertyValue(token).trim();
+			if (local === page.getPropertyValue(token).trim()) to.style.removeProperty(token);
 			else to.style.setProperty(token, local || "initial");
 		}
 	}, [open, mode, anchor, portal]);

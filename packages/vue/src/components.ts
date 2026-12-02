@@ -1,3 +1,4 @@
+import type { MotionMode } from "@derive-to/dashboards-react";
 import {
 	defineComponent,
 	h,
@@ -42,11 +43,15 @@ type Slots = {
  * the same markup, so the theme draws the same skeleton and React's takes its place unseen.
  * `test/loading.laws.test.tsx` holds the two to each other.
  */
-const skeleton = (words: Words): VNodeChild =>
-	h("div", { class: "dd-dashboard dd-dashboard-loading", "aria-busy": "true" }, [
-		h("p", { class: "dd-tile-state", role: "status" }, words.loading),
-		h("div", { class: "dd-skeleton", "aria-hidden": "true" }, [h("span"), h("span"), h("span")]),
-	]);
+const skeleton = (words: Words, mode: MotionMode): VNodeChild =>
+	h(
+		"div",
+		{ class: "dd-dashboard dd-dashboard-loading", "data-dd-motion": mode, "aria-busy": "true" },
+		[
+			h("p", { class: "dd-tile-state", role: "status" }, words.loading),
+			h("div", { class: "dd-skeleton", "aria-hidden": "true" }, [h("span"), h("span"), h("span")]),
+		],
+	);
 
 /** A part that could not be drawn says so, and offers to try again, as a failed read does. */
 const failure = (said: string, again: string, retry: () => void): VNodeChild =>
@@ -65,10 +70,10 @@ const failure = (said: string, again: string, retry: () => void): VNodeChild =>
 function usePart(a: {
 	shown: () => Shown;
 	slots: Slots;
-	loading: (words: Words) => VNodeChild;
+	loading: (words: Words, mode: MotionMode) => VNodeChild;
 	failed: (words: Words) => string;
 }) {
-	const { island, words } = useProvided();
+	const { island, words, motionMode } = useProvided();
 	const key = useId();
 	const at = shallowRef<HTMLElement>();
 	const state = shallowRef<State>({ now: "loading" });
@@ -97,7 +102,7 @@ function usePart(a: {
 	const before = (now: State): VNodeChild => {
 		if (now.now === "drawn") return null;
 		const said = words();
-		if (now.now === "loading") return a.slots.loading?.() ?? a.loading(said);
+		if (now.now === "loading") return a.slots.loading?.() ?? a.loading(said, motionMode());
 		return (
 			a.slots.error?.({ error: now.error, retry }) ??
 			failure(a.failed(said), said.drillRetry, retry)

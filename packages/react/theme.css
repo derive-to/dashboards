@@ -282,16 +282,18 @@
 		border-color: var(--dd-danger);
 	}
 	.dd-cell[data-fresh="true"] .dd-tile {
-		animation: dd-fresh calc(2s * var(--dd-motion-scale, 1)) ease-out;
+		animation: var(--dd-fresh-highlight, dd-fresh) calc(2s * var(--dd-motion-scale, 1)) ease-out;
 	}
 	.dd-cell[data-fresh="true"] .dd-tile[data-dd-motion="off"] {
 		animation: none;
 		outline: 2px solid var(--dd-accent);
+		outline-offset: var(--dd-fresh-outline-offset, 0px);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.dd-cell[data-fresh="true"] .dd-tile {
 			animation: none;
 			outline: 2px solid var(--dd-accent);
+			outline-offset: var(--dd-fresh-outline-offset, 0px);
 		}
 	}
 	@keyframes dd-fresh {
@@ -2931,7 +2933,8 @@
 		box-shadow: inset 0 0 0 3px var(--dd-accent);
 	}
 	.dd-dashboard[data-tiles="sheet"] .dd-grid .dd-cell[data-fresh="true"] .dd-tile {
-		animation-name: dd-fresh-inside;
+		--dd-fresh-highlight: dd-fresh-inside;
+		--dd-fresh-outline-offset: -2px;
 	}
 	@keyframes dd-fresh-inside {
 		from {

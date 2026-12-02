@@ -116,7 +116,8 @@ function Reports({ motion }: { motion: MotionMode }) {
 }
 ```
 
-Fast and off also reveal a selected tile without smooth scrolling. To tune just the drill
+Fast and off also reveal a selected tile without smooth scrolling. While a tile reloads, both
+show a static progress line. Fast scales short fades and drill hover movement by half. To tune just the drill
 dialog, pass a `DashboardMotion` object with optional `mode`, `openMs`, `closeMs` and
 `easing`. Omitted durations use the selected mode. If you omit `mode`, the provider uses
 `"normal"`. Off and reduced motion always take precedence over custom timings.
@@ -140,7 +141,9 @@ function RevenueTile({ answer }: TileRendererProps) {
 }
 ```
 
-The hook reports the host setting. If your chart animates with JavaScript, also check the
+The hook returns the host setting as `MotionSettings`. Use a valid Web Animations easing
+such as `"ease-out"`. The built-in drill falls back to its default curve if the browser rejects
+a custom easing. If your chart animates with JavaScript, also check the
 user's reduced-motion preference. Set `--dd-motion-fast-scale` or `--dd-motion-normal-scale`
 on a dashboard wrapper or on `:root` to tune CSS effects. Filter menus and phone sheets
 use their opener’s timing when they open.

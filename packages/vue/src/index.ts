@@ -11,6 +11,7 @@ export type {
 	Item,
 	Messages,
 	MotionMode,
+	MotionSettings,
 	ViewChange,
 } from "@derive-to/dashboards-react";
 export {
