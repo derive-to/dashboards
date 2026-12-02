@@ -69,11 +69,22 @@ export async function memberValues(
 		return isMark(cell) ? [] : [cell.v];
 	});
 	const page = [...new Set(rows.slice(0, limit))];
-	// `execute` labels a labelled member's column, so the page's labels come with it.
+	// `execute` labels a labelled member's column, so the labels come with it.
 	const labels = answer.columns[0]?.labels;
 	return {
 		values: page,
 		more: rows.length > limit,
-		...(labels === undefined ? {} : { labels }),
+		...(labels === undefined ? {} : { labels: labelsOf(page, labels) }),
 	};
+}
+
+/**
+ * The labels of a page's own values. The query reads one row past the page, to say whether more
+ * follow, and that row's value is labelled with the rest: its label is not the page's to give.
+ */
+function labelsOf(
+	page: readonly unknown[],
+	labels: Readonly<Record<string, string>>,
+): Record<string, string> {
+	return Object.fromEntries(Object.entries(labels).filter(([value]) => page.includes(value)));
 }

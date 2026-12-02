@@ -80,7 +80,7 @@ export type PublishResponse = Published;
 export type ValuesResponse = {
 	values: Primitive[];
 	more: boolean;
-	/** For a member the model labels: each listed value's label. */
+	/** For a member the model labels: the label of each value in `values`, and of no other. */
 	labels?: Readonly<Record<string, string>>;
 };
 
