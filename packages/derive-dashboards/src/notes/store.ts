@@ -26,7 +26,10 @@ export interface NoteStore {
 }
 
 const scopeKey = (scope: NoteScope) =>
-	JSON.stringify([Object.entries(scope.tenant).toSorted(), scope.dashboardId]);
+	JSON.stringify([
+		Object.entries(scope.tenant).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+		scope.dashboardId,
+	]);
 
 /**
  * Notes in this process's memory: for tests, samples and a host trying notes out. `now` and

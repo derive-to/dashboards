@@ -68,7 +68,16 @@ function useEditor(place: NotePlace, writer: NoteWriter | undefined) {
 		setBusy(false);
 		setMode("failed" in outcome ? { kind: "read", failed: true } : { kind: "read" });
 	};
-	return { mode, setMode, busy, save, remove, read: () => setMode({ kind: "read" }) };
+	return {
+		mode,
+		setMode,
+		busy,
+		save,
+		remove,
+		read: () => {
+			setMode({ kind: "read" });
+		},
+	};
 }
 
 type Editor = ReturnType<typeof useEditor>;

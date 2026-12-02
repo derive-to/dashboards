@@ -6,7 +6,7 @@ import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
 import { checkPositions } from "./aliases";
 import { withNullOpValues } from "./null-ops";
-import { either, name, pathOf, strict } from "./strict";
+import { either, map, name, pathOf, strict } from "./strict";
 
 /**
  * The schemas a query from outside is checked against before anything reads it. Like every
@@ -71,8 +71,7 @@ const formula: z.ZodType<FormulaNode> = z.lazy(() =>
 );
 
 /** Values a query gives a member or its source, by parameter name (`ParamDefs`). */
-export const params = z
-	.record(name, z.union([z.string().max(10_000), z.number(), z.boolean()]))
+export const params = map(z.union([z.string().max(10_000), z.number(), z.boolean()]))
 	.refine((p) => Object.keys(p).length <= 20, { error: "A query gives at most 20 parameters." })
 	.readonly();
 

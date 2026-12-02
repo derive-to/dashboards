@@ -338,6 +338,7 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	/** One of the library's endpoints, its body from the contract, its answer read by `reader`. */
 	const core: Core = async (path, ...args) => reader.answer(path, await fetchJson(path, ...args));
 	const listNotes = async (dashboardId: string, signal?: AbortSignal) =>
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the notes plugin's own answer to /notes/list
 		(await fetchJson("/notes/list", { dashboardId }, signal)) as { notes: readonly Note[] };
 	return {
 		call: typed,
@@ -345,6 +346,7 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 		listNotes,
 		saveNote: async (dashboardId, note, signal) => {
 			try {
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the notes plugin's own answer to /notes/save
 				return (await fetchJson("/notes/save", { dashboardId, ...note }, signal)) as {
 					note: Note;
 				};
@@ -357,6 +359,7 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 			}
 		},
 		deleteNote: async (dashboardId, place, signal) =>
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the notes plugin's own answer to /notes/delete
 			(await fetchJson("/notes/delete", { dashboardId, ...place }, signal)) as {
 				removed: Note | null;
 			},

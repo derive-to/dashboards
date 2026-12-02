@@ -26,7 +26,7 @@ export const notesKey = (dashboardId: string) => ["dd-notes", dashboardId] as co
 /** Reads one dashboard's notes once, when notes are on, and gives each tile its own. */
 export function DashboardNotes(props: { dashboardId: string; children: ReactNode }) {
 	const { client, notes } = useDashboards();
-	const on = notes === true && client.listNotes !== undefined;
+	const on = notes && client.listNotes !== undefined;
 	const read = useSWR(on ? notesKey(props.dashboardId) : null, () =>
 		client.listNotes?.(props.dashboardId),
 	);

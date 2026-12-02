@@ -14,6 +14,7 @@ import {
 	noteListSchema,
 	noteSaveSchema,
 } from "@derive-to/dashboards-core/schema";
+import { z } from "zod";
 import { parseWith } from "../body";
 
 type NoteList = ReturnType<typeof noteListSchema.parse>;
@@ -48,11 +49,14 @@ const scopeOf = (principal: Principal | null, dashboardId: string): NoteScope =>
 });
 
 /** Who may call: the viewer must have `verb` on the dashboard the body names. */
+/** The part of every notes body that names its dashboard. */
+const onBoard = z.object({ dashboardId: z.string() });
+
 const onDashboard = (verb: Verb): EndpointAccess => ({
 	kind: "can",
 	verb,
 	// The handler checks access after `parse`, so the body is the parsed one, which names it.
-	resource: (body) => ({ kind: "dashboard", id: (body as { dashboardId: string }).dashboardId }),
+	resource: (body) => ({ kind: "dashboard", id: onBoard.parse(body).dashboardId }),
 });
 
 /**

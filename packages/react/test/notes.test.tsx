@@ -149,7 +149,7 @@ describe("a tile's notes", () => {
 		});
 		expect(await screen.findByRole("alert")).toBeTruthy();
 		// The box keeps what was written, to try again; the note under it is what it was.
-		expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("After");
+		expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("After");
 	});
 
 	it("shows someone else's newer note and saves over it only when asked", async () => {
@@ -311,7 +311,7 @@ describe("the client's note writes", () => {
 			expectedUpdatedAt: "2026-11-01T00:00:00.000Z",
 		});
 		expect(saved).toEqual({ conflict: now });
-		expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([
 			"/api/dashboards/notes/save",
 			"/api/dashboards/notes/list",
 		]);
@@ -320,9 +320,9 @@ describe("the client's note writes", () => {
 	it("deletes over /notes/delete and answers what was removed", async () => {
 		let body: unknown;
 		const client = createDashboardsClient({
-			fetch: (_input, init) => {
-				body = JSON.parse(String(init?.body));
-				return Promise.resolve(own(200, { removed: null }));
+			fetch: async (_input, init) => {
+				body = await new Response(init?.body).json();
+				return own(200, { removed: null });
 			},
 		});
 		expect(await client.deleteNote?.("d", { widgetId: "w", at: { tile: true } })).toEqual({

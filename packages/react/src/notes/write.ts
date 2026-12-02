@@ -39,7 +39,8 @@ export function useNoteWriter(): NoteWriter | undefined {
 	const { client } = useDashboards();
 	const dashboardId = useNotesDashboard();
 	const { mutate } = useSWRConfig();
-	const { saveNote, deleteNote } = client;
+	const saveNote = client.saveNote?.bind(client);
+	const deleteNote = client.deleteNote?.bind(client);
 	if (dashboardId === undefined || saveNote === undefined) return undefined;
 	const key = notesKey(dashboardId);
 	const put = (place: NotePlace, note: Note | null | undefined) =>
