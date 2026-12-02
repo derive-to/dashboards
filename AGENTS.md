@@ -83,9 +83,9 @@ Change it only in a PR of its own; a score moves only when the code moves.
 | `dx-audit` | Adopting the packages from a fresh host app, timed: install, own rows, SSR, `<Dashboard>`, theming, wrong input, docs, types, bundle |
 | `ux-audit` | Real renders in T3 Code’s built-in browser or Aside covering themes, phone, hostile data, keyboard, screen reader, touch, computed contrast, colour blindness, states |
 | `perf-audit` | Measured median and p95 at realistic and large sizes, profiles, complexity, render counts, bundle, a 12-tile dashboard |
-| `security-audit` | A lightweight security review (DeepSec-style, one reviewer): access, injection, output sinks, requests, secrets, agents, supply chain; severity, file:line and fix |
+| `security-audit` | A lightweight security review (DeepSec-style, independent model reviewers): access, injection, output sinks, requests, secrets, agents, supply chain; severity, file:line and fix |
 | `spec-audit` | Every claim in a named spec tried against hostile valid input, PASS or FAIL with a repro |
-| `full-audit` | All of the above as independent reviewers on four models, one of each at a time, grade only or `--fix`, report and hub update |
+| `full-audit` | Independent model reviewers cover every selected area. Grade only or `--fix`, with a report and hub update. |
 
 Run `full-audit` on a PR before it merges and on the whole codebase at the end of each
 milestone; run `eng-audit` alone on a change before pushing to main. Reviewers follow

@@ -14,6 +14,9 @@ metadata:
 
 # Developer experience audit
 
+For a standalone audit, use the [audit reviewer guide](../../audit-reviewers.md). If you are an assigned
+reviewer or this skill is a checklist in a larger audit, run the checklist within your brief.
+
 A host team installs these packages into an app we never see. The audit plays that team: a
 fresh app, only the published entry points and the docs, a stopwatch. Grade only.
 

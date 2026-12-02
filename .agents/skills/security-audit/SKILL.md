@@ -2,7 +2,7 @@
 name: security-audit
 description: >
   A lightweight security review of Derive Dashboards, in the spirit of Vercel's DeepSec but run
-  by one reviewer with no external scanner: a short project context, a sink scan, a bounded first
+  with independent model reviewers and no external scanner. Includes project context, a sink scan, a bounded
   pass over each boundary, and a findings report with severity, file:line and fix. Use for
   "security audit", "security check", "is this safe to ship", or before a release.
 metadata:
@@ -11,9 +11,9 @@ metadata:
 
 # Security audit
 
-One reviewer, about 15 minutes, source first. List every real finding in one pass; skip
-contrived inputs and theory. Not a pen test, and no paid scanner (DeepSec sends code to a paid
-model; this does not).
+Use the [audit reviewer guide](../../audit-reviewers.md). Give each reviewer the same scope and
+this defensive checklist. Start with source and spend about 15 minutes per reviewer. Report
+concrete findings and fixes. Keep each pass read-only and source-based.
 
 ## 1. Set up
 
