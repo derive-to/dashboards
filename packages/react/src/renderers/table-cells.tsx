@@ -15,7 +15,7 @@ import { formatCell, plotValue } from "../format";
 import type { CellFormat, Messages } from "../messages";
 import type { Moved } from "./moved";
 import type { Course } from "./table-over";
-import { depthOf, reachOf, sideDepthOf } from "./table-scale";
+import { depthOf, dotReach, reachOf, sideDepthOf } from "./table-scale";
 import { Trend } from "./table-trend";
 import { valueText } from "./table-whole";
 
@@ -80,7 +80,13 @@ export type Measured = {
 	 * Set when its bar is a dot on the scale (`display.dots`): where the total row stands on it,
 	 * from 0 to 1, drawn as a tick; no tick for a table with no total.
 	 */
-	dot?: { against: number | undefined } | undefined;
+	dot?:
+		| {
+				bounds: { least: number; most: number };
+				against: number | undefined;
+				tick: string | undefined;
+		  }
+		| undefined;
 	/**
 	 * Set when the column is the whole of `display.parts`: by a row's place in the answer, how
 	 * much of its bar the part fills, from 0 to 1.
@@ -155,7 +161,7 @@ function Bar({ text, cell, at }: { text: string; cell: ResultCell; at: Measured 
 	const part = at.parts?.get(at.place);
 	const against = at.dot?.against;
 	const vars: Vars = {
-		"--dd-fill": percent(reachOf(cell, at.scale)),
+		"--dd-fill": percent(at.dot ? (dotReach(cell, at.dot.bounds) ?? 0) : reachOf(cell, at.scale)),
 		"--dd-chars": String(at.chars),
 		...(part === undefined ? {} : { "--dd-part": String(Math.round(part * 1000) / 1000) }),
 		...(against === undefined ? {} : { "--dd-against": percent(against) }),

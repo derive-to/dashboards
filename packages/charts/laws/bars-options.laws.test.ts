@@ -573,7 +573,11 @@ function signedRight(scene: Scene, bar: Bar, way: number, read: Around): boolean
 		(text) => Math.abs(text.y - (bar.y + bar.height / 2)) < 1e-6,
 	);
 	const signed = read.measure.share !== true || read.points !== undefined;
-	return number === undefined || !signed || signIn(number.text) === way;
+	return (
+		number === undefined ||
+		!signed ||
+		signIn(number.text.match(/\(([^()]*)\)$/u)?.[1] ?? "") === way
+	);
 }
 
 /** How one row drawn around a level is wrong, given the way its value stands to the level as written. */

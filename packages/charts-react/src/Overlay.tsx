@@ -205,12 +205,35 @@ function placeInside({ tip, hover }: Drawn, { scene, stop, pointer }: Placed): n
 	return undefined;
 }
 
+function overlaps(
+	actions: DOMRect,
+	tip: { left: number; top: number; width: number; height: number },
+) {
+	return (
+		tip.left < actions.right &&
+		tip.left + tip.width > actions.left &&
+		tip.top < actions.bottom &&
+		tip.top + tip.height > actions.top
+	);
+}
+
 /** Places a tooltip outside its box: in the window, from where its box is in it now. */
 function placeOutside({ tip, stage, hover }: Drawn, { scene, stop, pointer }: Placed) {
 	const around = windowRoom(stage);
 	const size = { width: tip.offsetWidth, height: tip.offsetHeight };
 	const at = tipOutside(anchorOf(hover, stop, pointer), size, scene, around);
-	moveTo(tip, around.left + at.left, around.top + at.top);
+	const left = around.left + at.left;
+	const top = around.top + at.top;
+	const actions = stage
+		.closest(".dd-tile")
+		?.querySelector(".dd-tile-actions")
+		?.getBoundingClientRect();
+	const covers = actions !== undefined && overlaps(actions, { left, top, ...size });
+	const below = around.top + scene.height + 8;
+	if (covers && below + size.height <= document.documentElement.clientHeight)
+		moveTo(tip, left, below);
+	else if (covers && actions.left > size.width + 8) moveTo(tip, actions.left - size.width - 8, top);
+	else moveTo(tip, left, top);
 }
 
 /**

@@ -302,7 +302,7 @@ describe("bars around a level", () => {
 	});
 
 	it("writes each bar's signed difference at its end, the value itself in the tooltip", () => {
-		expect(texts(scene, "value")).toEqual(["+3.1", "+1.2", "0", "−2.6"]);
+		expect(texts(scene, "value")).toEqual(["15.5 (+3.1)", "13.6 (+1.2)", "12.4 (0)", "9.8 (−2.6)"]);
 		const north = first(stopsOf(scene));
 		expect(first(north.items).value).toBe("15.5");
 		expect(first(north.items).aside).toBe("+3.1 vs Average 12.4");
@@ -374,7 +374,7 @@ describe("bars around a level", () => {
 		[
 			"in points when the host says how",
 			{ points },
-			["+6 pts", "−10 pts"],
+			["46% (+6 pts)", "30% (−10 pts)"],
 			"+6 pts vs All plans 40%",
 		],
 		["as the value itself when it does not", {}, ["46%", "30%"], "vs All plans 40%"],
@@ -399,7 +399,7 @@ describe("bars around a level", () => {
 		const around = { value: 0.12, label: "All plans" };
 		const drawn = barChart(rows, { measure: churn, around, points: tenths }, env);
 		expect(rows.map((row) => churn.text(row.value))).toEqual(["12%", "12%", "12%"]);
-		expect(texts(drawn, "value")).toEqual(["+0.4 pts", "0.0 pts", "−0.3 pts"]);
+		expect(texts(drawn, "value")).toEqual(["12% (+0.4 pts)", "12% (0.0 pts)", "12% (−0.3 pts)"]);
 		expect(of(drawn, "bar", "rect").map((bar) => bar.fill)).toEqual([BAD, MUTED, GOOD]);
 		expect(drawn.summary).toContain("1 of 3 is above All plans 12%");
 	});

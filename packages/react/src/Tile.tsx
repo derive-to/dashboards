@@ -9,11 +9,12 @@ import { memo, type ReactNode, useContext, useId, useMemo, useState } from "reac
 import { useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { useTileDrill } from "./drill/host";
-import { describedBy, type TileDrill } from "./drill/props";
+import { describedBy, isLine, type TileDrill } from "./drill/props";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
 import { useTileNotes } from "./notes";
 import { TileNotes } from "./notes/TileNotes";
+import { figuresOf } from "./renderers";
 import { useRoving } from "./roving";
 import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
@@ -83,6 +84,14 @@ const drawable = (
 	!("error" in result) &&
 	result.unreadable !== true &&
 	result.rows.length > 0;
+
+/** The number tile's Rows button follows its headline when the answer has several lines. */
+function rowsEntry(widget: Widget, answer: TileResult | undefined) {
+	if (widget.kind !== "number" || !drawable(answer) || answer.columns.filter(isLine).length < 2)
+		return;
+	const { index } = figuresOf({ widget, answer });
+	return answer.columns[index]?.id;
+}
 
 /** The answer drawn: a memo of its own, so a change to the tile's buttons or badge never draws the chart again. */
 const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit }: BodyProps) {
@@ -262,7 +271,7 @@ function FramedTile(props: Props) {
 							tabIndex={-1}
 							aria-label={messages.rowsBehind(props.widget.title)}
 							onClick={() => {
-								drill.openAll();
+								drill.openAll(rowsEntry(props.widget, props.result));
 							}}
 						>
 							{messages.rows}

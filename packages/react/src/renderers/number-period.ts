@@ -55,9 +55,16 @@ function justBefore(before: Ends, own: Ends, days: number): boolean {
  * not before in that sense, and none where a range is not known.
  */
 export function daysBefore(answer: TileAnswer): number | undefined {
-	const before = endsOf(answer.compare?.range);
-	const own = before === undefined ? undefined : endsOf(answer.receipt.range);
-	if (before === undefined || own === undefined) return undefined;
+	return daysInPrevious(answer.compare?.range, answer.receipt?.range);
+}
+
+export function daysInPrevious(
+	previous?: { from: string; to: string },
+	current?: { from: string; to: string },
+) {
+	const before = endsOf(previous);
+	const own = endsOf(current);
+	if (before === undefined || own === undefined) return;
 	const days = daysBetween(before.from, own.from);
 	return days > 0 && justBefore(before, own, days) ? days : undefined;
 }

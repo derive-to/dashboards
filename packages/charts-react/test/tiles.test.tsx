@@ -168,8 +168,8 @@ describe("time", () => {
 	it("is named as every other tile names it", () => {
 		render(<BarTile {...tileProps(weekly, "bar")} />);
 		expect(rowNames()).toEqual([
-			formatBucket("2026-11-09", "week", "en-US"),
-			`${formatBucket("2026-11-16", "week", "en-US")} (${ENGLISH.soFar})`,
+			ENGLISH.drillWeekOf(formatBucket("2026-11-09", "week", "en-US")),
+			`${ENGLISH.drillWeekOf(formatBucket("2026-11-16", "week", "en-US"))} (${ENGLISH.soFar})`,
 		]);
 	});
 });
@@ -188,7 +188,7 @@ describe("a line tile", () => {
 	it("names a point with no time bucket under the chart, in the dashboards' word, and stays a line", () => {
 		const { container } = render(<LineTile {...tileProps(weeklyWithNoWeek, "line")} />);
 		expect(summary()).toMatch(/^Line chart/u);
-		expect(rowNames()).toEqual(["Nov 9", "Nov 16 (so far)"]);
+		expect(rowNames()).toEqual(["Week of Nov 9", "Week of Nov 16 (so far)"]);
 		expect(note(container)).toBe(ENGLISH.notDrawn([ENGLISH.drillNone("Week")]));
 	});
 });

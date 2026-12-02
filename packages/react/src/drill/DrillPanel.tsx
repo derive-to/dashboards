@@ -98,7 +98,7 @@ const isComparison = (d: DrillController) => d.view?.by === "comparison";
 function ofWholeTile(d: DrillController) {
 	const last = d.path.at(-1);
 	if ((d.state?.path.length ?? 0) === 0) return true;
-	return last?.kind === "total" && last.previous !== true;
+	return last?.kind === "total";
 }
 const hasParent = (d: DrillController) => showsFields(d.state) || (d.state?.path.length ?? 0) > 1;
 
@@ -176,6 +176,7 @@ function useStep(d: DrillController, title: string) {
 	const siblings = useBeside(d);
 	const step = useStepName({
 		crumb: d.path.at(-1),
+		range: d.summary?.range,
 		title,
 		timeZone: d.summary?.receipt.calendar.timezone,
 		waiting: isWaiting(d),

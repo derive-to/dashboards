@@ -12,13 +12,23 @@ import { formatBucket } from "@derive-to/dashboards-react";
 export type PlacedBucket = { given: TimeBucket; bucket: Bucket; name: string };
 
 /** How buckets are named: by their grain, in the reader's locale and the answer's zone. */
-type NameAt = { grain: Grain; locale?: string | undefined; zone?: string | undefined };
+type NameAt = {
+	grain: Grain;
+	locale?: string | undefined;
+	weekOf?: ((date: string) => string) | undefined;
+	zone?: string | undefined;
+};
 
 /** Every bucket's whole name, in the order given. */
 export function titlesOf(placed: readonly PlacedBucket[], at: NameAt): string[] {
 	const years = placed[0]?.given.label.slice(0, 4) !== placed.at(-1)?.given.label.slice(0, 4);
 	const dated = years && (at.grain === "day" || at.grain === "week");
-	if (at.grain !== "hour" && !dated) return placed.map((p) => p.name);
 	const bucketAt = { timeZone: at.zone, withYear: years };
-	return placed.map((p) => formatBucket(p.given.label, at.grain, at.locale, bucketAt));
+	return placed.map((point) => {
+		const date =
+			at.grain === "hour" || dated
+				? formatBucket(point.given.label, at.grain, at.locale, bucketAt)
+				: point.name;
+		return at.grain === "week" ? (at.weekOf?.(date) ?? `Week of ${date}`) : date;
+	});
 }

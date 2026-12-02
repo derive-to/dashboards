@@ -8,7 +8,7 @@ import { TrendPeriod } from "./Notes";
 import type { DrillController } from "./useDrill";
 import { ENGLISH_DRILL } from "./words";
 
-type Option<T extends string> = { id: T; label: string };
+type Option<T extends string> = { id: T; label: string; single?: true };
 
 /**
  * The choices a row had no room for, in a menu at its end, drawn as one more button. It reads
@@ -60,8 +60,9 @@ function Choice<T extends string>(props: {
 }) {
 	const { messages } = useDashboards();
 	const { row, within, fit } = useFit<HTMLDivElement, HTMLFieldSetElement>();
-	const shown = fit === undefined ? props.options : props.options.slice(0, fit);
-	const rest = props.options.slice(shown.length);
+	const choices = props.options.filter((field) => !field.single);
+	const shown = fit === undefined ? choices : choices.slice(0, fit);
+	const rest = [...choices.slice(shown.length), ...props.options.filter((field) => field.single)];
 	return (
 		<fieldset className="dd-drill-by" ref={within}>
 			<legend className="dd-sr-only">{props.name}</legend>
@@ -287,11 +288,11 @@ export function Operands({ d }: { d: DrillController }) {
 					return (
 						<li key={`${o.entry}-${o.scope}`}>
 							{state === undefined || !o.can.ok ? (
-								<div className="dd-drill-bar-row">{body}</div>
+								<div className="dd-drill-operand">{body}</div>
 							) : (
 								<button
 									type="button"
-									className="dd-drill-bar-row"
+									className="dd-drill-operand"
 									onClick={() => {
 										d.openState(state);
 									}}

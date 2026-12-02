@@ -22,14 +22,31 @@ const compatibleAnswers = {
 
 /** The contract as data: each path's answer schema, and the tiles line, as JSON Schema. */
 function fingerprint(): string {
+	const queryDrill = answerSchemas["/query/run"].shape.drill.unwrap();
+	const summary = answerSchemas["/dashboards/drill"].shape.summary.unwrap();
+	const field = summary.shape.offered.element;
+	// These additions are optional on the precise loose object that an older reader parses.
+	const options: z.core.ToJSONSchemaParams = {
+		unrepresentable: "any",
+		override: ({ zodSchema, jsonSchema }) => {
+			const fields = jsonSchema.properties;
+			if (!fields) return;
+			if (zodSchema === queryDrill) {
+				delete fields.withoutItems;
+				delete fields.series;
+			}
+			if (zodSchema === summary) delete fields.followingRange;
+			if (zodSchema === field) delete fields.single;
+		},
+	};
 	const shapes = {
 		...Object.fromEntries(
 			Object.entries(compatibleAnswers).map(([path, schema]) => [
 				path,
-				z.toJSONSchema(schema, { unrepresentable: "any" }),
+				z.toJSONSchema(schema, options),
 			]),
 		),
-		"/dashboards/tiles": z.toJSONSchema(tileLineSchema, { unrepresentable: "any" }),
+		"/dashboards/tiles": z.toJSONSchema(tileLineSchema, options),
 	};
 	return createHash("sha256").update(JSON.stringify(shapes)).digest("hex").slice(0, 16);
 }

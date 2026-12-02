@@ -3,18 +3,21 @@ import {
 	type ClosedRow,
 	DRILL_REASONS,
 	type DrillOrigin,
+	isMark,
 	MAX_DRILL_ROWS,
 	type PinnedExecution,
 	type Principal,
+	roleOf,
 	type SealedAnswer,
 	type Selection,
 	type WireQuery,
 	wholeAnswer,
 } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
-import { type Drawn, rowSelection } from "@derive-to/dashboards-core/internal";
+import { type Drawn, lineSemantics, rowSelection } from "@derive-to/dashboards-core/internal";
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
 import { base64url, seal, unseal } from "./cursor-seal";
+import { recordsRefusal } from "./drill-access";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
 import { warnSecret } from "./drill-secret";
 import type { Answered, Runtime } from "./execute";
@@ -133,6 +136,16 @@ async function pinnedFor(
 	};
 }
 
+/** A denied source disables every line. Line-specific refusals need no extra database read. */
+async function linesWithoutItems(scope: DrillScope, query: WireQuery, request: Request) {
+	const lines = [...query.measures, ...(query.calc ?? [])].map(({ id }) => id);
+	const unavailable = lines.filter(
+		(measure) => !lineSemantics(scope.rt.options.model, query, { steps: [], measure }).items.ok,
+	);
+	if (unavailable.length === lines.length) return unavailable;
+	return (await recordsRefusal(scope, request, query.source)) === undefined ? unavailable : lines;
+}
+
 /**
  * What a client drills an answer with: its execution (range, comparison range, calendar,
  * version, who drew it) and the answer sealed once (and the comparison
@@ -141,7 +154,7 @@ async function pinnedFor(
 export async function issueDrill(
 	scope: DrillScope,
 	answer: Answered,
-	at: { query: WireQuery; version?: number; now?: Date },
+	at: { query: WireQuery; request: Request; series?: boolean; version?: number; now?: Date },
 ): Promise<AnswerDrill | undefined> {
 	if (!drillsHere(scope, at.query)) return undefined;
 	warnSecret(scope.rt);
@@ -149,7 +162,7 @@ export async function issueDrill(
 	const pinned = await pinnedFor(scope, answer, at);
 	const root = await pathDigest([]);
 	const own = { limited: at.query.limit !== undefined && at.query.other === true };
-	const [execution, sealed, previous] = await Promise.all([
+	const [execution, sealed, previous, series, withoutItems, wholes] = await Promise.all([
 		seal(await scope.rt.cursorKey, JSON.stringify(pinned), bindingOf(scope, "execution")),
 		sealAnswer(scope, drawnOf(answer, answer.rows, answer.receipt.range, own), {
 			exec: pinned.id,
@@ -162,16 +175,49 @@ export async function issueDrill(
 					parent: root,
 					previous: true,
 				}),
+		at.series === true ? sealSeries(scope, answer, { exec: pinned.id, parent: root }) : undefined,
+		linesWithoutItems(scope, at.query, at.request),
+		sealWholes(scope, answer, { exec: pinned.id, parent: root, own }),
 	]);
-	const wholes = await sealWholes(scope, answer, { exec: pinned.id, parent: root, own });
-	const cut = [answer.rows, answer.whole?.rows ?? []].some((rows) => rows.length > MAX_DRILL_ROWS);
+	const cut = capped(answer);
 	return {
 		execution,
+		...(withoutItems.length > 0 ? { withoutItems } : {}),
 		...sealed,
+		...(series === undefined ? {} : { series }),
 		...(previous === undefined ? {} : { previous }),
 		...wholes,
 		...(cut ? { code: "ROW_CAP" as const, reason: DRILL_REASONS.ROW_CAP } : {}),
 	};
+}
+
+const capped = (answer: Answered) =>
+	[answer.rows, answer.whole?.rows ?? []].some((rows) => rows.length > MAX_DRILL_ROWS);
+
+/** A split line's groups over the period, without claiming a bucket value as the group's total. */
+async function sealSeries(
+	scope: DrillScope,
+	answer: Answered,
+	at: { exec: string; parent: string },
+) {
+	if (answer.whole !== undefined || !answer.columns.some((c) => roleOf(c) === "time")) return;
+	const fields = answer.columns.flatMap((c, i) => (roleOf(c) === "dimension" ? [{ c, i }] : []));
+	if (fields.length === 0) return;
+	const groups = new Map<string, { cells: Drawn["rows"][number]; first: number }>();
+	for (const [first, row] of answer.rows.slice(0, MAX_DRILL_ROWS).entries()) {
+		const cells = fields.map(({ i }) => row[i] ?? null);
+		if (cells.some((cell) => isMark(cell))) continue;
+		const key = JSON.stringify(cells);
+		if (!groups.has(key)) groups.set(key, { cells, first });
+	}
+	const kept = [...groups.values()];
+	if (kept.length === 0) return;
+	const drawn = {
+		columns: fields.map(({ c }) => c),
+		rows: kept.map((g) => g.cells),
+		calendar: answer.receipt.calendar,
+	};
+	return { ...(await sealAnswer(scope, drawn, at)), first: kept.map((g) => g.first) };
 }
 
 /**

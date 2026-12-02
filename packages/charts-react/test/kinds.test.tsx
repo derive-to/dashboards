@@ -78,18 +78,18 @@ describe("an area tile", () => {
 		const { drew, summary, rows } = drawnBy(weeklyByStatus, "area");
 		expect(drew).toBe("area");
 		expect(summary).toBe(
-			"Stacked area chart of Tasks, 2 series, Nov 9 to Nov 16. open went from 7 to 3 so far; Other went from 2 to 1 so far.",
+			"Stacked area chart of Tasks, 2 series, Week of Nov 9 to Week of Nov 16. open went from 7 to 3 so far; Other went from 2 to 1 so far.",
 		);
 		// A stop is a week, and its first value the top of the stack, Other's: rows 1 and 3 of the answer.
 		expect(rows).toEqual([
-			["Nov 9", 1],
-			["Nov 16", 3],
+			["Week of Nov 9", 1],
+			["Week of Nov 16", 3],
 		]);
 	});
 
 	it("draws each band as its share of the whole when its widget asks: 7 of 9 is 78%", () => {
 		expect(drawnBy(weeklyByStatus, "area", { share: true }).summary).toBe(
-			"Stacked area chart of Tasks, share of total, 2 series, Nov 9 to Nov 16. open went from 78% to 75% so far; Other went from 22% to 25% so far.",
+			"Stacked area chart of Tasks, share of total, 2 series, Week of Nov 9 to Week of Nov 16. open went from 78% to 75% so far; Other went from 22% to 25% so far.",
 		);
 	});
 });
@@ -99,14 +99,14 @@ describe("a multiples tile", () => {
 		const { drew, summary, rows } = drawnBy(weeklyByStatus, "multiples");
 		expect(drew).toBe("multiples");
 		expect(summary).toBe(
-			"Small multiples of Tasks, 2 series, Nov 9 to Nov 16. open went from 7 to 3 so far; Other went from 2 to 1 so far.",
+			"Small multiples of Tasks, 2 series, Week of Nov 9 to Week of Nov 16. open went from 7 to 3 so far; Other went from 2 to 1 so far.",
 		);
 		// open's two weeks are rows 0 and 2 of the answer, Other's rows 1 and 3.
 		expect(rows).toEqual([
-			["Nov 9", 0],
-			["Nov 16", 2],
-			["Nov 9", 1],
-			["Nov 16", 3],
+			["Week of Nov 9", 0],
+			["Week of Nov 16", 2],
+			["Week of Nov 9", 1],
+			["Week of Nov 16", 3],
 		]);
 	});
 });
@@ -132,13 +132,13 @@ describe("a heatmap tile", () => {
 	it("runs the buckets across and the other field down when the answer is over time", () => {
 		const { summary, rows } = drawnBy(weeklyByStatus, "heatmap");
 		expect(summary).toBe(
-			"Heatmap of Tasks, 2 rows, 2 columns. Highest: open · Nov 9, 7. Lowest: Other · Nov 16, 1.",
+			"Heatmap of Tasks, 2 rows, 2 columns. Highest: open · Week of Nov 9, 7. Lowest: Other · Week of Nov 16, 1.",
 		);
 		expect(rows).toEqual([
-			["open · Nov 9", 0],
-			["open · Nov 16", 2],
-			["Other · Nov 9", 1],
-			["Other · Nov 16", 3],
+			["open · Week of Nov 9", 0],
+			["open · Week of Nov 16", 2],
+			["Other · Week of Nov 9", 1],
+			["Other · Week of Nov 16", 3],
 		]);
 	});
 
@@ -152,7 +152,7 @@ describe("a heatmap tile", () => {
 
 	it("names the field across over its columns, and over dates no word", () => {
 		expect(columnWords(byStatusAndPriority)).toEqual(["Priority", "Status", "high", "low"]);
-		expect(columnWords(weeklyByStatus)).toEqual(["Status", "Nov 9", "Nov 16"]);
+		expect(columnWords(weeklyByStatus)).toEqual(["Status", "Week of Nov 9", "Week of Nov 16"]);
 	});
 
 	it("shades a rate as it shades a count: the cells are never summed", () => {

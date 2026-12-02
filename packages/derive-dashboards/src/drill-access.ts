@@ -18,9 +18,11 @@ import {
 	stepMembers,
 } from "@derive-to/dashboards-core/internal";
 import type { Opened } from "./drill-open";
+import type { DrillScope } from "./drill-seal";
 import { type Answered, DEFAULT_QUANTUM, type Execution, execute } from "./execute";
 import { allows } from "./grant";
 import { HttpError } from "./http";
+import { servesRecords } from "./reading";
 
 // Who may read what in a drill (Rules, section 4). A drill reads more than its tile showed: a
 // field to break down by, a time field to draw over, the columns of its items. Every member a
@@ -145,10 +147,16 @@ export async function readableColumns(o: Opened, source: string, names: readonly
 }
 
 /** Whether this viewer may see a source's rows as items: `view` on its records. */
-export function mayList(o: Opened, source: string): Promise<boolean> {
-	const { principal } = o.scope;
+export function mayList(scope: DrillScope, source: string): Promise<boolean> {
+	const { principal } = scope;
 	if (principal.channel !== "user") return Promise.resolve(false);
-	return allows(o.x.rt.options.access, principal.viewer, "view", { kind: "records", source });
+	return allows(scope.rt.options.access, principal.viewer, "view", { kind: "records", source });
+}
+
+/** The same source and viewer check for the tile action and the drill it opens. */
+export async function recordsRefusal(scope: DrillScope, request: Request, source: string) {
+	if (!servesRecords({ options: scope.rt.options, request, source })) return "RECORDS_UNAVAILABLE";
+	return (await mayList(scope, source)) ? undefined : "RECORDS_DENIED";
 }
 
 /** Label the offered dimensions in the same context as the result columns. */

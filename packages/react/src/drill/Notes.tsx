@@ -2,6 +2,7 @@ import type { DrillSummary, ResolvedRange } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
 import { formatPeriod } from "../format-time";
 import { formatFull } from "../headline";
+import { daysInPrevious } from "../renderers/number-period";
 import { trendWindowLabel } from "./words";
 
 /** The value as the line reads it: a ratio as a percent when its column says so. */
@@ -40,7 +41,12 @@ function Period({ summary, range }: { summary: DrillSummary; range: ResolvedRang
 	const period = formatPeriod(range, format, summary.receipt.calendar.timezone);
 	return (
 		<p className="dd-drill-period">
-			{summary.previous === true ? messages.drillEarlier(period) : period}
+			{summary.previous === true
+				? messages.drillEarlier(
+						period,
+						range === summary.range ? daysInPrevious(range, summary.followingRange) : undefined,
+					)
+				: period}
 		</p>
 	);
 }

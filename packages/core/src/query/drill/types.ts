@@ -119,7 +119,7 @@ export const MAX_DRILL_ROWS = 1000;
 export const MAX_KEPT_GROUPS = 50;
 
 /** A field a drill can be broken down by, as a viewer reads it. */
-export type DrillField = { id: string; label: string };
+export type DrillField = { id: string; label: string; single?: true };
 
 /** What the rows behind a line are, and so what its Items list. */
 export type DrillSemantics = "rows" | "non-null" | "distinct" | "ratio" | "expression";

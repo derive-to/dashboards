@@ -1,5 +1,5 @@
 import type { TileAnswer } from "@derive-to/dashboards-core";
-import { formatBucket, OTHER_KEY, toSeries } from "@derive-to/dashboards-react";
+import { ENGLISH, formatBucket, OTHER_KEY, toSeries } from "@derive-to/dashboards-react";
 import { describe, expect, it } from "vitest";
 import { barRowsOf, measureOf, timeTableOf } from "../src/from-answer";
 import { answer, STATUS, TASKS, tileProps } from "./answer-parts";
@@ -48,8 +48,8 @@ describe("an answer over time", () => {
 	it("names each bucket as the dashboards do, and finds its point by its label", () => {
 		const timed = timedOf(weekly);
 		expect(timed?.data.x.titles).toEqual([
-			formatBucket("2026-11-09", "week", "en-US"),
-			formatBucket("2026-11-16", "week", "en-US"),
+			ENGLISH.drillWeekOf(formatBucket("2026-11-09", "week", "en-US")),
+			ENGLISH.drillWeekOf(formatBucket("2026-11-16", "week", "en-US")),
 		]);
 		expect(timed?.pointOf).toEqual(
 			new Map([

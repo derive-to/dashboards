@@ -115,11 +115,14 @@ function inOrder(things: readonly Thing[], kind: LinkKind): Thing[] {
 }
 
 /** The things with their places in the palette: each keeps the colour the other tiles paint its place with. */
-function inPalette(things: readonly Thing[]): ChordNode[] {
-	const colors = chartColors(
-		things.map((thing) => (thing.book === undefined ? {} : { slot: thing.book })),
-		PALETTE,
-	);
+function inPalette(things: readonly Thing[], kind: LinkKind): ChordNode[] {
+	const colors =
+		kind === "loom"
+			? things.map((thing) => (thing.book === undefined ? undefined : thing.book % PALETTE))
+			: chartColors(
+					things.map((thing) => (thing.book === undefined ? {} : { slot: thing.book })),
+					PALETTE,
+				);
 	return things.map((thing, at) => {
 		const slot = colors[at];
 		const node = { key: thing.key, label: thing.label, other: thing.other };
@@ -140,7 +143,13 @@ function linksIn(props: TileRendererProps, read: Read, kind: LinkKind) {
 	const thingOf = (cell: ResultCell, column: ResultColumn) => {
 		const key = keyOf(cell);
 		const had = things.get(key);
-		if (had !== undefined) return had;
+		if (had !== undefined) {
+			if (kind === "loom" && column === read.to && !had.other && had.received === 0) {
+				const { slot } = splitSlot(book, [column], [cell]);
+				if (slot !== undefined) had.book = slot;
+			}
+			return had;
+		}
 		const other = isMark(cell);
 		const { slot } = splitSlot(book, [column], [cell]);
 		const made: Thing = {
@@ -177,7 +186,7 @@ function linksOf(props: TileRendererProps, read: Read): AnswerLinks {
 	return {
 		data: {
 			links: links.map(({ from, to, value }) => ({ from, to, value })),
-			nodes: inPalette(things),
+			nodes: inPalette(things, kind),
 		},
 		measure: measureOf(read.value, props),
 		rows: new Map(links.map(({ from, to, row }) => [pairKey(from, to), { row, from, to }])),

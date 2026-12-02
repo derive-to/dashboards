@@ -30,6 +30,25 @@ function moveOf(key: string, hover: Hover, was: Told, chosen: ReturnType<typeof 
 	return item === undefined ? undefined : { item };
 }
 
+/** Select a whole series with Shift+Enter or the chosen point with Enter or Space. */
+function selectKey(
+	event: KeyboardEvent<HTMLDivElement>,
+	scene: Scene | undefined,
+	callbacks: Callbacks,
+	chosen: ReturnType<typeof chosenOf>,
+) {
+	if (!chosen || !isSelect(event.key)) return false;
+	if (event.shiftKey && event.key === "Enter" && callbacks.onSeriesSelect) {
+		const key = chosen.item.key;
+		if (scene?.nodes.some((node) => node.part === "end-label" && node.key === key) === true)
+			callbacks.onSeriesSelect(key);
+	} else if (opens(callbacks, chosen.stop, chosen.item)) {
+		callbacks.onSelect?.(chosen.stop, chosen.item);
+	} else return false;
+	event.preventDefault();
+	return true;
+}
+
 /** What a key does: clear, select the chosen item, step to another stop, or choose another item. */
 function keyHandler(scene: Scene | undefined, callbacks: Callbacks, at: Stopped) {
 	return (event: KeyboardEvent<HTMLDivElement>) => {
@@ -41,11 +60,7 @@ function keyHandler(scene: Scene | undefined, callbacks: Callbacks, at: Stopped)
 		}
 		const was = at.current();
 		const chosen = chosenOf(hover.stops, was);
-		if (isSelect(event.key) && chosen !== undefined && opens(callbacks, chosen.stop, chosen.item)) {
-			event.preventDefault();
-			callbacks.onSelect?.(chosen.stop, chosen.item);
-			return;
-		}
+		if (selectKey(event, scene, callbacks, chosen)) return;
 		const move = moveOf(event.key, hover, was, chosen);
 		if (move === undefined) return;
 		event.preventDefault();

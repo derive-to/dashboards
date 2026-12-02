@@ -38,6 +38,7 @@ export type Label = {
 	out: Point;
 	/** Its name, cut to its column where it had to be, with the whole of it then. */
 	name: { text: string; full?: string };
+	second?: string;
 	/** A quieter text after its name, on its line. */
 	beside?: string | undefined;
 	/** A quieter line under its name. */
@@ -55,26 +56,34 @@ export type Named = Label & { x: number; y: number; box: Box; leader: readonly P
 export type Edge = { cx: number; cy: number; outer: number; reach: number };
 
 /** Where the names go: round each side's edge, and between a top and a bottom. */
-export type Sides = { left: Edge; right: Edge; top: number; bottom: number };
+export type Sides = { left: Edge; right: Edge; top: number; bottom: number; spread?: number };
 
 /** How tall a name is with what is under it. */
-const heightOf = (label: Pick<Label, "under">) =>
-	LINE.pair + (label.under === undefined ? 0 : LINE.tick);
+const heightOf = (label: Pick<Label, "under" | "second">) =>
+	LINE.pair +
+	(label.second === undefined ? 0 : LINE.pair) +
+	(label.under === undefined ? 0 : LINE.tick);
 
 /** The room kept between two names of a column. */
-const gapOf = (labels: readonly Pick<Label, "under">[]) =>
+const gapOf = (labels: readonly Pick<Label, "under" | "second">[]) =>
 	labels.some((label) => label.under !== undefined) ? BETWEEN : 0;
 
 /** How wide a name is with what is after it and under it. */
-function widthOf(label: Pick<Label, "name" | "beside" | "under">, env: Env): number {
+function widthOf(label: Pick<Label, "name" | "beside" | "under" | "second">, env: Env): number {
 	const line =
 		env.measure(label.name.text, TEXT.name) +
 		(label.beside === undefined ? 0 : env.measure(label.beside, TEXT.name));
-	return Math.max(line, label.under === undefined ? 0 : env.measure(label.under, TEXT.tick));
+	return Math.max(
+		line,
+		label.second === undefined ? 0 : env.measure(label.second, TEXT.name),
+		label.under === undefined ? 0 : env.measure(label.under, TEXT.tick),
+	);
 }
 
 /** How tall each side's names are, stacked with the room kept between them. */
-export function columnHeights(labels: readonly Pick<Label, "side" | "under">[]): number[] {
+export function columnHeights(
+	labels: readonly Pick<Label, "side" | "under" | "second">[],
+): number[] {
 	const gap = gapOf(labels);
 	return (["left", "right"] as const).map((side) => {
 		const own = labels.filter((label) => label.side === side);
@@ -108,7 +117,10 @@ function columnOf(
 	// A name's own line stands level with its knee, whatever is under it.
 	const centres = dodge(
 		own.map((label, i) => ({
-			at: (knees[i]?.[1] ?? 0) + (heightOf(label) - LINE.pair) / 2,
+			at:
+				at.edge.cy +
+				((knees[i]?.[1] ?? at.edge.cy) - at.edge.cy) * (at.spread ?? 1) +
+				(heightOf(label) - LINE.pair) / 2,
 			size: heightOf(label),
 		})),
 		{ min: at.top, max: at.bottom, gap: at.gap },
