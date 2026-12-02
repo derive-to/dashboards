@@ -274,6 +274,7 @@ export type Messages = ReviewMessages &
 		reorder: string;
 		// Editing a dashboard.
 		edit: string;
+		openingEditor: string;
 		/** Edit, when the viewer left a draft open: it picks up where they stopped. */
 		resumeEditing: string;
 		/** Over a dashboard being edited: who sees the changes. */

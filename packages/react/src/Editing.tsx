@@ -34,22 +34,31 @@ export function EditButton({
 	const { messages } = useDashboards();
 	if (edit.draft === undefined && !canEdit) return null;
 	const adding = edit.draft !== undefined;
+	const busy = edit.opening || edit.busy || edit.retrying;
+	const action = adding ? messages.addWidget : waiting ? messages.resumeEditing : messages.edit;
 	return (
-		<button
-			type="button"
-			className={adding ? "dd-button dd-primary" : "dd-button"}
-			// Where focus goes when a panel closes with the button that opened it gone.
-			data-focus-after=""
-			// Busy, it says so but keeps focus: Edit turns into Add widget under the keyboard.
-			aria-disabled={edit.busy || edit.retrying}
-			onClick={() => {
-				if (edit.busy || edit.retrying) return;
-				if (adding) onAdd();
-				else void edit.start();
-			}}
-		>
-			{adding ? messages.addWidget : waiting ? messages.resumeEditing : messages.edit}
-		</button>
+		<>
+			<button
+				type="button"
+				className={adding ? "dd-button dd-primary" : "dd-button"}
+				// Where focus goes when a panel closes with the button that opened it gone.
+				data-focus-after=""
+				// Edit turns into Add widget under the keyboard. Keep the same focusable button.
+				aria-disabled={busy}
+				onClick={() => {
+					if (busy) return;
+					if (adding) onAdd();
+					else void edit.start();
+				}}
+			>
+				<span aria-live="polite">{!adding && edit.opening ? messages.openingEditor : action}</span>
+			</button>
+			{!adding && !edit.opening && edit.error !== undefined ? (
+				<span className="dd-draft-error" role="alert">
+					{edit.error}
+				</span>
+			) : null}
+		</>
 	);
 }
 

@@ -202,6 +202,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 			: `On the dashboard: follows its ${labels.join(", ")} ${labels.length === 1 ? "filter" : "filters"}.`,
 	reorder: "Drag, or use the arrow keys, to reorder",
 	edit: "Edit",
+	openingEditor: "Opening editor…",
 	resumeEditing: "Resume editing",
 	editing: "Editing. Only you see these changes until you publish.",
 	publish: "Publish",

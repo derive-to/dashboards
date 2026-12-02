@@ -7,7 +7,7 @@ import {
 	type ViewState,
 	viewFor,
 } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { DrillHistory } from "./drill/state";
 
 /**
@@ -31,13 +31,15 @@ export function useView(
 	const [own, setOwn] = useState<ViewState>({ picks: {} });
 	// A host view with no `drill` key (one rebuilt as { tab, picks }) leaves the drill to the
 	// dashboard, so drilling still works; one that says `drill: undefined` closes it.
-	const wanted =
-		view === undefined
-			? own
-			: "drill" in view || own.drill === undefined
-				? view
-				: { ...view, drill: own.drill };
-	const kept = doc === undefined ? { view: wanted, dropped: [] } : viewFor(doc, wanted);
+	const kept = useMemo(() => {
+		const wanted =
+			view === undefined
+				? own
+				: "drill" in view || own.drill === undefined
+					? view
+					: { ...view, drill: own.drill };
+		return doc === undefined ? { view: wanted, dropped: [] } : viewFor(doc, wanted);
+	}, [doc, own, view]);
 	const set = (next: ViewState, history: DrillHistory = "replace") => {
 		setOwn(next);
 		onViewChange?.(next, { history });
