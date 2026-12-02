@@ -17,6 +17,7 @@ import { readTarget, type Target, TargetLine } from "./number-target";
 import { figuresAnswer } from "./number-whole";
 import type { TileRenderer, TileRendererProps } from "./props";
 import { TableTile } from "./table";
+import { TextTile } from "./text";
 
 export { drawsItself, fitted } from "./props";
 export { TableTile } from "./table";
@@ -289,9 +290,10 @@ export function NumberTile({
 	);
 }
 
-/** The renderers every dashboard has: a number, a table and a list. */
+/** The renderers every dashboard has: a number, a table, a list and text. */
 export const BUILTIN_RENDERERS = {
 	number: NumberTile,
 	table: TableTile,
 	list: ListTile,
+	text: TextTile,
 } satisfies Partial<Record<LibraryWidgetKind, TileRenderer>>;

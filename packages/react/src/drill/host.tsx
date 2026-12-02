@@ -1,6 +1,7 @@
 import type { DrillOrigin, DrillState, TileResult } from "@derive-to/dashboards-core";
 import { createContext, useContext, useMemo } from "react";
 import { useDashboards } from "../context";
+import type { ItemOptions } from "./Items";
 import { type OpenedMark, type TileDrill, tileDrill } from "./props";
 
 /** What a dashboard's tiles drill through: where a drill into a tile starts, and who opens it. */
@@ -14,6 +15,8 @@ export type DrillHost = {
 	onOrder?: (widgetId: string, marks: readonly OpenedMark[]) => void;
 	/** The drill open closes, as Back would leave it: for a host that opens an item elsewhere. */
 	close?: () => void;
+	/** How an item opens (the host's own page of it), for a tile that lists its records in place. */
+	items?: ItemOptions;
 };
 
 /** The dashboard's drill host; absent where drilling is off. */

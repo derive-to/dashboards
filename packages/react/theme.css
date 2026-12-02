@@ -751,6 +751,31 @@
 		overflow: auto;
 		max-height: calc(100vh - 200px);
 	}
+	/* A tile that lists its records in place scrolls inside its card, which keeps its rows' height. */
+	.dd-records-in-place {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-height: 0;
+		height: 100%;
+		overflow: auto;
+	}
+	.dd-records-in-place .dd-records-scroll {
+		max-height: none;
+	}
+	/* A text tile: words at reading size, the card's own padding, no chart beneath them. */
+	.dd-text-body {
+		overflow: auto;
+		color: var(--dd-ink);
+		font-size: 14px;
+		line-height: 1.55;
+	}
+	.dd-text-body p {
+		margin: 0 0 10px;
+	}
+	.dd-text-body p:last-child {
+		margin-bottom: 0;
+	}
 	.dd-records-more {
 		margin-top: 12px;
 	}

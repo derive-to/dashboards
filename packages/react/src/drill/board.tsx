@@ -112,6 +112,10 @@ function useDrillHost(
 			close: () => {
 				latest.current.board.view.setDrill(undefined, "push");
 			},
+			// Read when an item opens, so a tile listing records in place opens them as the drill does.
+			get items() {
+				return latest.current.props;
+			},
 		};
 	}, [dashboardId, picks, source, props.drill]);
 }

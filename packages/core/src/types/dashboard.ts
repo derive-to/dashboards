@@ -43,6 +43,7 @@ export const LIBRARY_WIDGET_KINDS = [
 	"calendar",
 	"chord",
 	"loom",
+	"text",
 ] as const;
 
 export type LibraryWidgetKind = (typeof LIBRARY_WIDGET_KINDS)[number];
