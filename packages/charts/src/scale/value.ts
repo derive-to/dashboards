@@ -57,9 +57,11 @@ function stepped(from: number, to: number, count: number): readonly number[] {
 	return ticksIn(spanTicks(from, to, count), from, to);
 }
 
-/** A float step or unit conversion can round a tick back to its neighbour or past an end. */
+/** Reject a step too small to separate its ticks, and keep only ticks inside the span. */
 const ticksIn = (ticks: readonly number[], low: number, high: number) =>
-	ticks.filter((tick, i) => tick >= low && tick <= high && tick !== ticks[i - 1]);
+	ticks.every((tick, i) => tick > (ticks[i - 1] ?? Number.NEGATIVE_INFINITY))
+		? ticks.filter((tick) => tick >= low && tick <= high)
+		: [];
 
 /**
  * For a measure counted in several units (a duration), the axis in the largest unit whose
@@ -79,7 +81,7 @@ function unitAxis(low: number, high: number, rule: AxisRule): ValueAxis | undefi
 		min,
 		max,
 	);
-	return ticks.length >= 2 ? { min, max, ticks, unit } : undefined;
+	return ticks.length >= 2 && ticks.at(-1) === max ? { min, max, ticks, unit } : undefined;
 }
 
 /** Whether a span has zero in it: the rule kept it, or the values lie on both sides. */
@@ -106,7 +108,7 @@ function roundAxis(low: number, high: number, count: number): ValueAxis {
 		// Rounding the ends never lets a value fall off the axis, and the top is a tick.
 		const ticks = toppedOff(stepped(from, to, ask), Math.max(to, high));
 		const ends = { min: Math.min(from, low), max: Math.max(to, high, ticks.at(-1) ?? high) };
-		const fits = ticks.length >= 2 && ticks.length <= count + 1;
+		const fits = ticks.length >= 2 && ticks.length <= count + 1 && ticks.at(-1) === ends.max;
 		if (
 			fits &&
 			Number.isFinite(ends.min) &&
@@ -164,16 +166,16 @@ function ownEnds(low: number, high: number, count: number): ValueAxis {
 			all.slice(-(count + 1)),
 		];
 		const keeps = (some: readonly number[]) => {
-			const top = some.at(-1) ?? high;
+			const top = some.at(-1);
+			if (top === undefined || top < high) return false;
 			// Topped off, an axis that left zero out does not reach back to it.
 			const zeroBack = !holdsZero(low, high) && holdsZero(low, top);
 			return some.length >= 2 && !zeroBack && !stretched({ min: low, max: top }, low, high);
 		};
 		// The fewest round numbers, topped off where that keeps the span, so the axis ends on a tick.
 		const top = topped[0] ?? ticks;
-		first ??= keeps(top)
-			? { min: low, max: Math.max(high, top.at(-1) ?? high), ticks: top }
-			: { min: low, max: high, ticks };
+		if (first === undefined && keeps(top))
+			first = { min: low, max: Math.max(high, top.at(-1) ?? high), ticks: top };
 		const fit = topped.find((some) => keeps(some) && some.length <= count + 1);
 		if (fit !== undefined) return { min: low, max: Math.max(high, fit.at(-1) ?? high), ticks: fit };
 	}

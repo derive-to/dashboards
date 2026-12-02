@@ -193,6 +193,12 @@ describe("the value axis", () => {
 				const axis = valueAxis(given, { zero, count, reads: undefined });
 				expect(axis.ticks.at(-1)).toBe(axis.max);
 			}),
+			{
+				examples: [
+					[[240_373_788.82057965, 240_373_788.82057977], 3, "near"],
+					[[263_742_759.17187333, 263_742_759.17187357], 6, "near"],
+				],
+			},
 		);
 	});
 
