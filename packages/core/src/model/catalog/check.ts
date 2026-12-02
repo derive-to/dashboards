@@ -1,8 +1,9 @@
 import type { Issue } from "../../types/primitives";
 import type { ColumnType, DbSchema } from "../../types/source";
+import { dimensionColumns, measureColumns } from "../reads";
 import type { DimensionDef, MeasureDef, Model, SourceDef, TimeStorage } from "../types";
 import { exprLinearTerms } from "../validate/expr";
-import { dimensionColumns, measureColumns, policyColumnsOf } from "./columns";
+import { policyColumnsOf } from "./columns";
 
 type Table = DbSchema["tables"][number];
 type Column = Table["columns"][number];

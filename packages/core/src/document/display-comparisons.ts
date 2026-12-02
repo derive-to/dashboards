@@ -1,4 +1,5 @@
-import { resolveDimension } from "../model/member";
+import { parseMemberId, type ResolvedDimension, resolveDimension } from "../model/member";
+import { isSensitive } from "../model/sensitive";
 import type { Model } from "../model/types";
 import { nearest } from "../model/validate/fields";
 import { drillableMembers, drillMembers } from "../query/drill/fields";
@@ -6,12 +7,18 @@ import type { StoredQuery } from "../query/types";
 import type { Issue } from "../types/primitives";
 import type { ComparisonFields } from "./display";
 
+/** Whether a drill never reads a field: hidden, marked `drill: false`, or sensitive by the one rule. */
+function excluded(model: Model, resolved: ResolvedDimension, field: string): boolean {
+	const { dimension } = resolved;
+	if (dimension.hidden === true || dimension.drill === false) return true;
+	return isSensitive(model, resolved.source, parseMemberId(field)?.name ?? "");
+}
+
 function fieldReason(model: Model, source: string, field: string, choices: string[]) {
-	const dimension = resolveDimension(model, source, field)?.dimension;
-	if (dimension) {
-		if (dimension.sensitive === true || dimension.hidden === true || dimension.drill === false)
-			return "This dimension is excluded from drill-downs.";
-		if (dimension.kind === "time") return "Time fields belong in the Over time view.";
+	const resolved = resolveDimension(model, source, field);
+	if (resolved) {
+		if (excluded(model, resolved, field)) return "This dimension is excluded from drill-downs.";
+		if (resolved.dimension.kind === "time") return "Time fields belong in the Over time view.";
 		if (drillableMembers(model, source, () => true).includes(field))
 			return "Add the field to the source’s drill.prefer list to enable it.";
 	}

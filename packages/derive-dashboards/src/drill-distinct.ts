@@ -63,7 +63,7 @@ function keyOfTarget(
  * cursor never continues another viewer's list or one read under another policy.
  */
 async function distinctAt(o: Opened, rows: WireQuery, field: string) {
-	const bound = bind(running(o.x, rows));
+	const bound = await bind(running(o.x, rows));
 	const by = await fingerprint(o.x.rt, o.scope.principal);
 	return {
 		principal: o.scope.principal,

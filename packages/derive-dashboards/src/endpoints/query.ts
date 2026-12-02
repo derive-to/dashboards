@@ -5,7 +5,7 @@ import {
 	recordDimensions,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { authorizeFree, checkSensitive, readableOffer } from "../authorize";
+import { type Asked, authorizeFree, checkSensitive, readableOffer } from "../authorize";
 import { bodies, parseWith } from "../body";
 import { issueDrill } from "../drill-seal";
 import { type Execution, execute, type Runtime, wire } from "../execute";
@@ -23,7 +23,8 @@ export async function freeExecution(
 	query: WireQuery,
 ): Promise<Execution> {
 	const user = userOf(principal);
-	await authorizeFree(rt.options, user.viewer, query);
+	const asked: Asked = new Map();
+	await authorizeFree(rt.options, user.viewer, query, asked);
 	return {
 		rt,
 		request,
@@ -33,6 +34,7 @@ export async function freeExecution(
 		query,
 		lock: [],
 		coverage: { applied: [], dropped: [] },
+		asked,
 	};
 }
 

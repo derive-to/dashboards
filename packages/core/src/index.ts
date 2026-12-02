@@ -61,11 +61,18 @@ export {
 	type MemberRef,
 	parseMemberId,
 	type ResolvedDimension,
-	recordDimensions,
 	resolveDimension,
 	shownAsMember,
 	sourceOf,
 } from "./model/member";
+export { recordDimensions, recordOrder } from "./model/records";
+export {
+	isSensitive,
+	keptBack,
+	membersShowing,
+	sensitiveIndex,
+	sensitiveOwners,
+} from "./model/sensitive";
 export type {
 	Better,
 	DatePart,
@@ -124,6 +131,7 @@ export {
 	type ComposedTile,
 	composeTile,
 	documentLock,
+	runningLock,
 	type TileInput,
 	tileInputs,
 } from "./query/compose-tile";

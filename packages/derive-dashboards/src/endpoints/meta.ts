@@ -9,10 +9,10 @@ import {
 	type Viewer,
 } from "@derive-to/dashboards-core";
 import { toolSchemas } from "@derive-to/dashboards-core/schema";
-import { authorizeFree } from "../authorize";
+import { authorizeFree, withoutSensitive } from "../authorize";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
-import { allows, allowsSensitive } from "../grant";
+import { allows } from "../grant";
 import { nowOf, userOf } from "../request";
 import { viewMember } from "./access";
 import { memberValues } from "./values";
@@ -82,16 +82,27 @@ function staticValues(def: DimensionDef): Pick<MetaMember, "values" | "labelled"
 }
 
 /**
- * What a viewer may use: every source and member `can` allows, never hidden or sensitive ones
- * (unless the host allows the sensitive one), with labels, types and value lists. Never a
- * table, column or expression.
+ * What a viewer may use: every source and member `can` allows, never a hidden one, and a
+ * sensitive one (marked so, or showing a sensitive member's column) only when the host allows
+ * this viewer each member it answers to; with labels, types and value lists. Never a table,
+ * column or expression.
  */
 async function metaFor(rt: Runtime, viewer: Viewer) {
 	const { options } = rt;
 	const can = (kind: "source" | "member", id: string) =>
 		allows(options.access, viewer, "view", { kind, id });
-	const shown = (id: string, m: { hidden?: boolean; sensitive?: boolean }) =>
-		m.hidden !== true && (m.sensitive !== true || allowsSensitive(options.access, viewer, id));
+	const open = new Set(
+		withoutSensitive(
+			options,
+			viewer,
+			Object.entries(options.model.sources).flatMap(([source, def]) =>
+				[...Object.keys(def.measures), ...Object.keys(def.dimensions)].map(
+					(name) => `${source}.${name}`,
+				),
+			),
+		),
+	);
+	const shown = (id: string, m: { hidden?: boolean }) => m.hidden !== true && open.has(id);
 	const sources = await Promise.all(
 		Object.entries(options.model.sources).map(async ([name, source]) => {
 			if (!(await can("source", name))) return null;
@@ -164,6 +175,7 @@ export function metaEndpoints(rt: Runtime) {
 						now: nowOf(rt.options),
 						lock: [],
 						coverage: { applied: [], dropped: [] },
+						asked: new Map(),
 					},
 					body,
 				);

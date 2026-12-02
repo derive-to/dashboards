@@ -24,11 +24,11 @@ export const MODEL_ISSUES = {
 	COLLATION_MISSING: 'A string dimension does not declare "binary" or "ci".',
 	CONNECTION_MISSING: "A source has no connection.",
 	DRILL_PREFER_SENSITIVE:
-		"A source's drill.prefer names a sensitive or hidden dimension; a drill offers one to nobody.",
+		"A source's drill.prefer names a hidden dimension, a sensitive one, or one that reads a sensitive member's column; a drill offers one to nobody.",
 	DRILL_PREFER_UNKNOWN:
 		"A source's drill.prefer names a field that is not a dimension, a join or a join's dimension of it.",
 	HINT_INVALID:
-		"A records title, a number format or a value's tone names a field or value that does not exist, or sits on a field of another kind.",
+		"A records title, a number format or a value's tone names a field or value that does not exist, sits on a field of another kind, or names a title the model keeps from some viewers.",
 	EXACT_EXPR_COEFFICIENT: "A whole-number factor in an exact expression is 2^31 or more.",
 	EXACT_EXPR_NOT_LINEAR: "An exact measure is not a linear sum of columns.",
 	EXACT_EXPR_TERMS: "An exact expression has too many terms.",
@@ -52,7 +52,8 @@ export const MODEL_ISSUES = {
 	MODEL_SHAPE:
 		"A member of the model has a kind, merge or storage that does not exist, or lacks a field its kind needs.",
 	MODEL_VERSION: "The model version is not 1.",
-	NAME_INVALID: "A name is not a letter followed by letters, digits or underscores.",
+	NAME_INVALID:
+		"A name is not a letter followed by letters, digits or underscores, or is one the library keeps: a member's name never starts with dd_.",
 	NUMERIC_SCALE: "An exact number's scale is not a whole number from 0 to 38.",
 	OPEN_POLICY_UNACKNOWLEDGED:
 		"A source that allows every row joins a guarded one without acknowledgeOpenPolicy.",
@@ -72,7 +73,7 @@ export const MODEL_ISSUES = {
 	RATIO_OPERAND_UNKNOWN: "A ratio names a measure that does not exist.",
 	RECORD_COLUMN_UNKNOWN: "A record column names a dimension that does not exist.",
 	RECORD_COLUMN_SENSITIVE:
-		"A records column, or one the records are ordered by, is a sensitive or hidden dimension; the rows are shown to every viewer of the tile.",
+		"A records column, or one the records are ordered by, is a hidden dimension, a sensitive one, or one that reads a sensitive member's column; the rows are shown to every viewer of the tile.",
 	REF_JOIN_TO_MANY: "A dimension reference goes through a join to many rows.",
 	REF_JOIN_UNKNOWN: "A dimension reference names a join that does not exist.",
 	SHARED_DIMENSIONS_RESERVED: "The model declares shared dimensions, which are reserved.",
@@ -211,7 +212,8 @@ export const DOCUMENT_REFUSALS = {
  * dashboard's document is refused as DOCUMENT_INVALID (`DashboardDocumentError`).
  */
 export const START_REFUSALS = {
-	ACCESS_INVALID: "The access option is missing, or its can or sensitive is not a function.",
+	ACCESS_INVALID:
+		"The access option is missing, its can or sensitive is not a function, or its everyRead is not true or false.",
 	CONNECTIONS_INVALID: "The model reads a connection that is missing, or one given is not one.",
 	DASHBOARD_KEY_DUPLICATE: "Two code dashboards have the same key.",
 	ITEM_LINK_INVALID:

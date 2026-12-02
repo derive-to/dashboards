@@ -1,6 +1,6 @@
 import {
-	type DimensionDef,
 	type DrillField,
+	isSensitive,
 	parseMemberId,
 	queryClosure,
 	resolveDimension,
@@ -17,6 +17,7 @@ import {
 	type Readable,
 	stepMembers,
 } from "@derive-to/dashboards-core/internal";
+import { keptFrom, keyMembers, mayView, ownersOf } from "./authorize";
 import type { Opened } from "./drill-open";
 import type { DrillScope } from "./drill-seal";
 import { type Answered, DEFAULT_QUANTUM, type Execution, execute } from "./execute";
@@ -28,13 +29,19 @@ import { servesRecords } from "./reading";
 // field to break down by, a time field to draw over, the columns of its items. Every member a
 // drill's query reads that its tile did not already show needs `view` on that member, as a free
 // query's members do; a drill of a free query checks every member it reads. A drill's own
-// fields (`dd_...`) are checked as the host's member they stand for (`drillOwner`).
+// fields (`dd_...`) are checked as the host's member they stand for (`drillOwner`), and a field
+// through a join as the joined source's own member, so the host is asked only about members it
+// declared, by the id a grant names.
 
-/** Which fields this viewer may see in a drill: never a sensitive one (Rules, section 6). */
+/**
+ * Which fields this viewer may see in a drill, beyond the model's own rule: core never offers or
+ * steps on a hidden or sensitive field, for anyone (Rules, section 6), and the host's `can` is
+ * asked field by field (`mayRead`), so nothing more is kept back here.
+ */
 export const readableFor =
 	(_x: Execution): Readable =>
-	(_member: string, def: DimensionDef) =>
-		def.sensitive !== true;
+	() =>
+		true;
 
 /** The clock the engine resolves ranges by, so a drill's window matches the tile's. */
 export const clockOf = (x: Execution): DrillClock => ({
@@ -57,24 +64,29 @@ function disclosed(o: Opened): Set<string> {
 	]);
 }
 
-/** Whether the viewer may read a member on its own: `view` on it, asked once per request. */
-export function mayRead(o: Opened, member: string): Promise<boolean> {
-	if (disclosed(o).has(member)) return Promise.resolve(true);
-	const asked = o.reads.get(member);
-	if (asked !== undefined) return asked;
+/**
+ * Whether the viewer may read a member on its own: `view` on the member of the host's model
+ * that answers for it (`drillOwner`), asked once per request. A field that needs no owner (a
+ * drill's row count) is read by whoever reads the source.
+ */
+export async function mayRead(o: Opened, member: string): Promise<boolean> {
+	if (disclosed(o).has(member)) return true;
 	const { principal } = o.scope;
-	const answer =
-		principal.channel === "user"
-			? allows(o.x.rt.options.access, principal.viewer, "view", { kind: "member", id: member })
-			: Promise.resolve(false);
-	o.reads.set(member, answer);
-	return answer;
+	if (principal.channel !== "user") return false;
+	const { options } = o.x.rt;
+	const answers = await Promise.all(
+		ownersOf(options, [member]).map((id) =>
+			mayView(options, principal.viewer, { kind: "member", id }, o.x.asked),
+		),
+	);
+	return answers.every(Boolean);
 }
 
 /** The host's members a query reads, as the host names them. */
 function membersOf(o: Opened, query: WireQuery): Set<string> {
-	const closure = queryClosure(o.x.rt.options.model, query);
-	return new Set(closure.members.flatMap((m) => drillOwner(m) ?? []));
+	const { model } = o.x.rt.options;
+	const closure = queryClosure(model, query);
+	return new Set(closure.members.flatMap((m) => drillOwner(model, m) ?? []));
 }
 
 /**
@@ -88,6 +100,9 @@ function addedMembers(o: Opened, query: WireQuery, used: readonly string[]): str
 	const read = [...membersOf(o, query)].filter((m) => !tile.has(m));
 	return [...new Set([...read, ...steps, ...used])];
 }
+
+/** The name of the member a refusal is about, as the host's model has it. */
+const namedBy = (o: Opened, member: string) => drillOwner(o.x.rt.options.model, member) ?? member;
 
 /** The first member a drill's query adds that this viewer may not read, if any. */
 async function refusedMember(
@@ -104,7 +119,7 @@ async function refusedMember(
 async function authorize(o: Opened, query: WireQuery, used: readonly string[] = []): Promise<void> {
 	const refused = await refusedMember(o, query, used);
 	if (refused !== undefined)
-		throw new HttpError(403, "FORBIDDEN", `You cannot read the member "${refused}".`);
+		throw new HttpError(403, "FORBIDDEN", `You cannot read the member "${namedBy(o, refused)}".`);
 }
 
 /** A drill's query, authorized for this viewer and run under the drill's execution. */
@@ -125,7 +140,7 @@ async function mayReadColumn(o: Opened, source: string, member: string) {
 	if (shown === undefined) return true;
 	const resolved = resolveDimension(model, source, shown);
 	const ref = parseMemberId(shown);
-	if (!resolved || !ref || resolved.dimension.sensitive === true) return false;
+	if (!resolved || !ref || isSensitive(model, resolved.source, ref.name)) return false;
 	if (disclosed(o).has(member)) return true;
 	const principal = o.scope.principal;
 	if (
@@ -153,10 +168,17 @@ export function mayList(scope: DrillScope, source: string): Promise<boolean> {
 	return allows(scope.rt.options.access, principal.viewer, "view", { kind: "records", source });
 }
 
-/** The same source and viewer check for the tile action and the drill it opens. */
+/**
+ * The same source and viewer check for the tile action and the drill it opens: the source's
+ * connection serves rows, the viewer may list them, and neither rule keeps the viewer from a
+ * member that shows the source's key, whose values the rows are ordered by.
+ */
 export async function recordsRefusal(scope: DrillScope, request: Request, source: string) {
-	if (!servesRecords({ options: scope.rt.options, request, source })) return "RECORDS_UNAVAILABLE";
-	return (await mayList(scope, source)) ? undefined : "RECORDS_DENIED";
+	const { options } = scope.rt;
+	if (!servesRecords({ options, request, source })) return "RECORDS_UNAVAILABLE";
+	if (!(await mayList(scope, source))) return "RECORDS_DENIED";
+	const kept = await keptFrom(options, scope.principal, keyMembers(options, source));
+	return kept ? "RECORDS_DENIED" : undefined;
 }
 
 /** Label the offered dimensions in the same context as the result columns. */

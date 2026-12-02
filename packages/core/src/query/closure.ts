@@ -6,6 +6,7 @@ import {
 	shownAsMember,
 	sourceOf,
 } from "../model/member";
+import { sensitiveNames } from "../model/sensitive";
 import type { MeasureDef, MemberMeta, Model, ParamDefs } from "../model/types";
 import { didYouMean } from "../model/validate/fields";
 import type { Issue, SourceName } from "../types/primitives";
@@ -48,8 +49,9 @@ function shownMeant(
 	source: string,
 	defs: Readonly<Record<string, MemberMeta>> = {},
 ) {
+	const sensitive = sensitiveNames(w.model, source);
 	const shown = Object.entries(defs).filter(
-		([name, d]) => d.hidden !== true && d.sensitive !== true && w.offer(`${source}.${name}`),
+		([name, d]) => d.hidden !== true && !sensitive.has(name) && w.offer(`${source}.${name}`),
 	);
 	return didYouMean(
 		id,

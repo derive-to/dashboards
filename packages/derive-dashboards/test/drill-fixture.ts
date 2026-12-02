@@ -48,6 +48,8 @@ const dash = deriveDashboards({
 			!(v.id === "u3" && r.kind === "member" && r.id === "task.priority") &&
 			!(v.id === "u3" && r.kind === "records") &&
 			!(v.id === "u4" && r.kind === "member" && ["task.createdAt", "task.title"].includes(r.id)),
+		// A badge's code is its key: only `a` may read it. Nobody may read a task's owner.
+		sensitive: (v: Viewer, member: string) => v.id === "u1" && member === "badge.code",
 	},
 	connections: {
 		main: postgresConnection({

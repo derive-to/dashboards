@@ -25,7 +25,7 @@ import {
 	withTime,
 } from "@derive-to/dashboards-core";
 import { type Answer, EngineError, type EngineInput } from "@derive-to/dashboards-core/engine";
-import { checkSensitive } from "./authorize";
+import { type Asked, admitQuery, checkSensitive } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
@@ -64,6 +64,8 @@ export type Execution = {
 	sharedReads?: SharedReads;
 	/** The dashboard the query belongs to; absent for a free query. */
 	dashboardId?: string;
+	/** What the host has answered in this request, so it is asked about each source and member once. */
+	asked: Asked;
 };
 
 /**
@@ -111,13 +113,16 @@ function receiptFilter(bound: Bound): BoundFilter {
 }
 
 /**
- * The query bound for the engine: no sensitive member, and the signed-in viewer's values in
- * place of every viewer reference (query, measure, lock and required filters). The bound query
- * is what keys the cache, the receipt and a cursor, so two viewers never share an answer.
+ * The query bound for the engine, and the one place every read passes: no member the sensitive
+ * rule keeps from the person reading; where the host asks on every read (the host's `everyRead`),
+ * `view` on each source and member for that person; and the signed-in viewer's values in place
+ * of every viewer reference (query, measure, lock and required filters). The bound query is what
+ * keys the cache, the receipt and a cursor, so two viewers never share an answer.
  */
-export function bind(x: Execution) {
+export async function bind(x: Execution) {
 	const { options } = x.rt;
 	checkSensitive(options, x.principal, x.query);
+	await admitQuery(options, x.principal, x.query, x.asked);
 	const query = bindQueryViewer(x.query, x.principal);
 	const lock = boundEntries(x.lock, "lock", x.principal);
 	const required = boundEntries(
@@ -144,7 +149,7 @@ export function bind(x: Execution) {
 	return { input, lock, required, maxRows };
 }
 
-type Bound = ReturnType<typeof bind>;
+type Bound = Awaited<ReturnType<typeof bind>>;
 
 /** Reads through the query's connection, under the request's deadline and abort. */
 export const reading = <T>(x: Execution, maxRows: number, fn: (engine: Engine) => Promise<T>) =>
@@ -268,7 +273,7 @@ function record(x: Execution, answer: Answered): void {
 }
 
 async function answered(x: Execution): Promise<Answered> {
-	const bound = bind(x);
+	const bound = await bind(x);
 	const { cache, options } = x.rt;
 	if (cache === undefined) return compute(x, bound);
 	const on = [...bound.lock, ...bound.required].map((e) => e.on);

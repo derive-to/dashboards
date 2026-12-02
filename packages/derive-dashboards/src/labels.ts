@@ -1,5 +1,6 @@
 import {
 	isMark,
+	isSensitive,
 	type Model,
 	parseMemberId,
 	type ResultCell,
@@ -76,21 +77,21 @@ const sameTenant = (model: Model, source: string, to: string, [local, foreign]: 
 
 /** Only use the names table directly when its query can group by the unmodified key
  * with an ordinary row count. Otherwise the fact-side join already supplies the measure. */
-function lookupFields(target: SourceDef, foreign: string) {
+function lookupFields(model: Model, source: string, target: SourceDef, foreign: string) {
 	const key = Object.entries(target.dimensions).find(
-		([, d]) =>
+		([name, d]) =>
 			d.kind === "string" &&
 			d.column === foreign &&
 			d.collation === "binary" &&
-			d.sensitive !== true &&
+			!isSensitive(model, source, name) &&
 			d.shownAs === undefined,
 	)?.[0];
 	const count = Object.entries(target.measures).find(
-		([, m]) =>
+		([name, m]) =>
 			m.kind === "count" &&
 			m.distinct === undefined &&
 			m.where === undefined &&
-			m.sensitive !== true,
+			!isSensitive(model, source, name),
 	)?.[0];
 	return key === undefined || count === undefined ? undefined : { key, count };
 }
@@ -108,7 +109,7 @@ function namesTable(model: Model, source: string, member: string) {
 	const others = join.on.filter((pair) => pair !== join.id);
 	if (!others.every((pair) => sameTenant(model, source, join.to, pair))) return;
 	const target = model.sources[join.to];
-	const fields = target && lookupFields(target, join.id[1]);
+	const fields = target && lookupFields(model, join.to, target, join.id[1]);
 	if (fields === undefined) return;
 	return {
 		source: join.to,

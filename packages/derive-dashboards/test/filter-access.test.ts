@@ -21,10 +21,14 @@ const { model } = fixtureOptions().options;
 /** What a resource is asked by: a field's id, or its kind for one that has none. */
 const named = (resource: Resource) => ("id" in resource ? resource.id : resource.kind);
 
-/** A runtime that holds only what the checks read: the model and the host's access rule. */
+/**
+ * A runtime that holds only what the checks read: the model and the host's access rule. The
+ * host lets this editor read the fixture's sensitive field, so each case is about `can` alone.
+ */
 const runtime = (can: Can, over: unknown = model) => {
 	const access = {
 		can: (_viewer: Viewer, _verb: string, resource: Resource) => can(named(resource)),
+		sensitive: () => true,
 	};
 	// SAFETY: `checkCommands` reads `options.model` and `options.access` alone for a filter.
 	return { options: { model: over, access } } as unknown as Runtime;

@@ -1,0 +1,91 @@
+import { isDrillField, memberIdOf, sourceOf } from "./member";
+import { type ColumnAt, type MemberReads, memberReads, sameColumn } from "./reads";
+import type { Model } from "./types";
+
+/**
+ * The one rule of `sensitive`, and the only file that reads a member's `sensitive` mark
+ * (`laws/sensitive.laws.test.ts` holds that). The rule follows the column, not the name:
+ *
+ * - A column is sensitive when a member marked `sensitive: true` reads it (`reads.ts`).
+ * - A member answers to every marked member whose column its answers can show: a dimension
+ *   shows every column it reads; a min, max, sum, average or percentile shows the column it is
+ *   over; a count, distinct or not, shows none. A marked member answers to itself.
+ * - A viewer may read a member only when the host's `access.sensitive` allows them every member
+ *   it answers to (`sensitiveOwners`). So a host that names one member is asked about that one,
+ *   whichever field of the same column is read.
+ *
+ * It is specified in specs/Fields.tla and compared with it case by case in
+ * proofs/fields.proof.ts.
+ */
+
+const isMarked = (member: MemberReads) => member.meta.sensitive === true;
+
+/** Whether a member's answers can show a column that `marked` reads, or it is `marked` itself. */
+const answersTo = (member: MemberReads, marked: MemberReads) =>
+	member.id === marked.id ||
+	marked.reads.some((read) => member.shows.some((shown) => sameColumn(read, shown)));
+
+/**
+ * For every member of the model, by id, the marked members it answers to: the whole rule worked
+ * out once, for a caller that asks about many members of one model.
+ */
+export function sensitiveIndex(model: Model): ReadonlyMap<string, readonly string[]> {
+	const all = memberReads(model);
+	const marked = all.filter((member) => isMarked(member));
+	return new Map(
+		all.map((member) => [member.id, marked.filter((m) => answersTo(member, m)).map((m) => m.id)]),
+	);
+}
+
+/**
+ * The members marked sensitive that the member `source.name` answers to, by id: a viewer reads
+ * it only when the host allows them each one. None for a member that is not sensitive, and for a
+ * name that is no member of the model.
+ */
+export function sensitiveOwners(model: Model, source: string, name: string): readonly string[] {
+	return sensitiveIndex(model).get(memberIdOf(source, name)) ?? [];
+}
+
+/** Whether a member is sensitive: marked so, or showing a column a marked member reads. */
+export const isSensitive = (model: Model, source: string, name: string): boolean =>
+	sensitiveOwners(model, source, name).length > 0;
+
+/**
+ * The names of a source's members that are sensitive, worked out together: for code that asks
+ * about each member of one source in turn.
+ */
+export function sensitiveNames(model: Model, source: string): ReadonlySet<string> {
+	const owners = sensitiveIndex(model);
+	const def = sourceOf(model, source);
+	const names =
+		def === undefined ? [] : [...Object.keys(def.dimensions), ...Object.keys(def.measures)];
+	return new Set(names.filter((name) => (owners.get(memberIdOf(source, name)) ?? []).length > 0));
+}
+
+/**
+ * Whether the host keeps a column back: one of its own members that is sensitive or hidden
+ * reads it. A field the library adds for a drill never shows such a column row by row, and a
+ * key over one is never carried. A drill's own hidden fields are not the host keeping anything
+ * back.
+ */
+export function keptBack(model: Model, source: string, column: string): boolean {
+	const at: ColumnAt = { source, column };
+	return memberReads(model).some(
+		(member) =>
+			!isDrillField(member.name) &&
+			(isMarked(member) || member.meta.hidden === true) &&
+			member.reads.some((read) => sameColumn(read, at)),
+	);
+}
+
+/**
+ * The host's own members whose answers can show a column, by id: what a viewer must be allowed
+ * to read before the column's values reach them some other way (a key carried with a row).
+ */
+export function membersShowing(model: Model, source: string, column: string): string[] {
+	const at: ColumnAt = { source, column };
+	return memberReads(model)
+		.filter((member) => !isDrillField(member.name))
+		.filter((member) => member.shows.some((shown) => sameColumn(shown, at)))
+		.map((member) => member.id);
+}

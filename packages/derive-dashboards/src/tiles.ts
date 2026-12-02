@@ -10,6 +10,7 @@ import {
 	type TileLine,
 	type TileRequest,
 } from "@derive-to/dashboards-core";
+import type { Asked } from "./authorize";
 import { issueDrill } from "./drill-seal";
 import { type Execution, execute, type Runtime, wire } from "./execute";
 import { told } from "./refusal";
@@ -26,6 +27,8 @@ export type Ctx = {
 	picks: Picks;
 	now: Date;
 	sharedReads?: SharedReads;
+	/** What the host has answered in this request: every tile of it asks about a member once. */
+	asked: Asked;
 	/** Which document the tiles read, as a drill names it; none for a merged preview, which does not drill. */
 	document?: { version: number } | { draft: true } | "merged";
 	/** The version read, when it is the published one, so a drill opened later can tell it moved. */
@@ -53,6 +56,7 @@ export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 		lock: composed.lock,
 		coverage: composed.coverage,
 		dashboardId: ctx.dashboardId,
+		asked: ctx.asked,
 		...(ctx.sharedReads === undefined ? {} : { sharedReads: ctx.sharedReads }),
 	};
 }

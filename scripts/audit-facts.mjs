@@ -28,6 +28,16 @@ const KEY_RULES = {
 		"conformance/cases-core.ts",
 		"test/assert-plan.test.ts",
 	],
+	"columns: a column a viewer is refused reaches them by no member that reads it and no way of reading":
+		[
+			"proofs/fields.proof.ts",
+			"laws/sensitive.laws.test.ts",
+			"test/records-model.test.ts",
+			"../derive-dashboards/test/column-access.laws.test.ts",
+			"../derive-dashboards/test/grant.laws.test.ts",
+			"../derive-dashboards/test/every-read.test.ts",
+			"../derive-dashboards/test/records-order-kept.test.ts",
+		],
 	"engines: Postgres gives the oracle's answers": [
 		"conformance/engine.test.ts",
 		"laws/engine.laws.test.ts",

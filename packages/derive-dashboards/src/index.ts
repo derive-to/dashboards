@@ -119,7 +119,7 @@ function refuseAccess(options: { access?: unknown }, issues: readonly StartIssue
 	const at = issues.find(({ path }) => path[0] === "access");
 	if (at === undefined) return;
 	const [, part] = at.path;
-	if (part === "can" || part === "sensitive")
+	if (part === "can" || part === "sensitive" || part === "everyRead")
 		throw new AccessOptionError(`access.${part}`, at.message);
 	const none = typeof options.access !== "object" || options.access === null;
 	throw new AccessOptionError(

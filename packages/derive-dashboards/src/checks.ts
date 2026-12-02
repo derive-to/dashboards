@@ -12,18 +12,24 @@ import {
 	QueryReferenceError,
 	type Resource,
 	resolveDimension,
+	runningLock,
+	type StoredLockEntry,
 	toWire,
 	type Viewer,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { authorizeFree } from "./authorize";
+import { authorizeFree, authorizeReads, readsOf, refuseSensitive } from "./authorize";
 import { editorOf, storedId, storeFor } from "./editing";
 import type { Runtime } from "./execute";
-import { allows, allowsEach } from "./grant";
+import { allows, allowsEach, asksOnEveryRead } from "./grant";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
 
-/** The checks an edit passes: every query readable by the editor, a lock changed only with `manage`. */
+/**
+ * The checks an edit passes: every query, filter and lock readable by the editor (the host's
+ * `can` on what a query or a filter reads, and the sensitive rule on all three), and a lock
+ * changed only with `manage`.
+ */
 
 type User = Principal & { viewer: Viewer };
 
@@ -35,6 +41,38 @@ function wireOf(query: Parameters<typeof toWire>[0]) {
 		if (error instanceof QueryReferenceError)
 			throw new HttpError(400, "QUERY_REFERENCE", error.message);
 		throw error;
+	}
+}
+
+/**
+ * One query an editor brings: it resolves against the model, the host grants them `view` on
+ * every source and member it reads, and it reads no member the sensitive rule keeps from them.
+ */
+async function checkQuery(rt: Runtime, viewer: Viewer, query: Parameters<typeof toWire>[0]) {
+	const wire = wireOf(query);
+	await authorizeFree(rt.options, viewer, wire);
+	refuseSensitive(rt.options, viewer, readsOf(rt.options, wire).members);
+}
+
+/**
+ * The lock entries an editor brings: each a filter they could test rows with, so none reads a
+ * member the sensitive rule keeps from them; and where the host asks on every read
+ * (the host's `everyRead`), they need `view` on what it reads, as for any filter of their own. A
+ * person who only reads a locked dashboard is not asked: its lock is its author's, the same for
+ * everyone, and they cannot change it.
+ */
+async function checkLocks(rt: Runtime, viewer: Viewer, entries: readonly StoredLockEntry[]) {
+	for (const entry of entries) {
+		const { on, filter } = runningLock(entry);
+		const reads = readsOf(rt.options, {
+			kind: "aggregate",
+			source: on,
+			measures: [],
+			filters: filter,
+		});
+		refuseSensitive(rt.options, viewer, reads.members);
+		// oxlint-disable-next-line no-await-in-loop -- one check per entry, in order
+		if (asksOnEveryRead(rt.options.access)) await authorizeReads(rt.options, viewer, reads);
 	}
 }
 
@@ -56,7 +94,12 @@ export async function checkCommands(
 				: [],
 	);
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
-	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
+	for (const query of queries) await checkQuery(rt, viewer, query);
+	await checkLocks(
+		rt,
+		viewer,
+		commands.flatMap((c) => (c.type === "lock.set" ? [c.entry] : [])),
+	);
 	await checkFilters(
 		rt,
 		viewer,
@@ -145,8 +188,9 @@ async function grantsOf(rt: Runtime, viewer: Viewer, fields: readonly string[]):
 /**
  * Every filter an edit adds narrows a field the model has, that the editor may read, and that
  * could ever apply (`controlFieldIssues`): a filter on a field that does not exist would never
- * apply, and one on a hidden field would show its values. Read access is asked first, so a
- * refusal never describes a field the editor may not read. The first field refused in the
+ * apply, and one on a hidden field would show its values. Read access is asked first (the
+ * host's `can`, then the sensitive rule), so a refusal never describes a field the editor may
+ * not read. The first field refused in the
  * order named is the one reported, whichever answer came first, so the same edit is always
  * refused for the same field. A wrong field refuses the edit as EDIT_REFUSED, each issue
  * CONTROL_FIELD at its place, as a code dashboard is refused at start.
@@ -156,6 +200,7 @@ async function checkFilters(rt: Runtime, viewer: Viewer, placed: readonly Placed
 	const refused = [...granted].find(([, may]) => !may)?.[0];
 	if (refused !== undefined)
 		throw new HttpError(403, "FORBIDDEN", `A filter on "${refused}" needs view on it.`);
+	refuseSensitive(rt.options, viewer, [...granted.keys()]);
 	// Nothing wrong is the usual case, and is known without asking the host anything more.
 	if (placedIssues(rt, placed).length === 0) return;
 	// Something is: it is said with the name a typo most likely meant, which is offered only
@@ -199,7 +244,10 @@ export async function checkDocument(
 	const { restored: doc, current } = docs;
 	const queries = Object.values(doc.widgets).flatMap((w) => Object.values(w.queries));
 	// oxlint-disable-next-line no-await-in-loop -- one check per query, in order
-	for (const query of queries) await authorizeFree(rt.options, viewer, wireOf(query));
+	for (const query of queries) await checkQuery(rt, viewer, query);
+	// A lock that comes back with the document is theirs to answer for, as if they had set it.
+	if (current === undefined || lockChanged(current, doc))
+		await checkLocks(rt, viewer, doc.scope.lock ?? []);
 	await checkFilters(
 		rt,
 		viewer,
