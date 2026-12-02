@@ -60,8 +60,15 @@ map:
   completed tasks, `better: "lower"` on churn, failures or overdue items. A change of it is then
   drawn green or red; leave it off where neither is plainly better.
 - Leave out, or set `hidden: true` on, anything a customer should never chart or filter by:
-  tokens, hashes, secrets, raw email bodies, internal ids. Mark personal data `sensitive: true`
-  and decide in `access.sensitive` who may see it.
+  tokens, hashes, secrets, raw email bodies, internal ids. `hidden` only keeps a field out of
+  lists; it is not access. Mark personal data `sensitive: true` and decide in
+  `access.sensitive` who may see it: the mark follows the column, so every other field of that
+  source that shows it (an expression, a bucket, a min or a sum over it) is kept back with it.
+  It does not see through a source's own `sql`, nor to another source over the same table:
+  mark the field on each.
+- Where staff in different roles open the same dashboards, set `access.everyRead: true` so
+  `can` is asked about each field for whoever reads a tile, not only for whoever built it, and
+  write `can` as what each role may read.
 - Give each source a default `time` when it has one: the trend tiles and date filter use it.
 
 ## Then

@@ -44,6 +44,14 @@ a person uses shares that one agent draft; to tell clients apart, return a viewe
 as an agent (`{ ...person, agent: { for: person.id } }` with an id of the client's), and
 remember your row rules then see that id.
 
+Every op calls the endpoints a person's page calls, so an agent reads exactly what its person
+may: `describe` lists the fields `can` and `sensitive` allow them, `ask` and `rows` are free
+queries, and `open` runs each tile by reference. A [sensitive column](concepts.md#sensitive-columns)
+is refused the agent wherever its person is refused it, whichever field reads it; `open` then
+answers the other tiles and says why that one has no answer. Where people in different roles
+open the same dashboards, set [`access.everyRead`](concepts.md#the-readers-own-access): without
+it `open`, like the page, shows a dashboard's own tiles to whoever may view the dashboard.
+
 ## Choose a chart for the host
 
 Before adding a widget or changing its kind, call `dashboards_api` with `{ "path": "/meta/schemas" }`.
