@@ -73,6 +73,13 @@ function Overview() {
 }
 ```
 
+To refresh one embedded tile, import `DashboardTile` from `derive-dashboards/react`.
+In the same button example, use the tile in place of the board.
+
+```tsx
+<DashboardTile dashboardId="default:overview" widgetId="revenue" refreshKey={refresh} />
+```
+
 The initial key loads the current view once. Changing it requests the current tile answers
 with the same document, picks and access checks. Other boards keep their own answers.
 Rerendering with the same key adds no request. Refresh targets tile data only. The dashboard
@@ -2573,11 +2580,11 @@ a drill. There the page says the same viewer's words: to sign in again, that the
 busy or failed, or, where the request never arrived, "Can't reach the server. Try again."
 (`messages.serverUnreachable`). A tile whose answer found the viewer signed out says "Your
 session may have ended. Sign in again, then reload." with its "Try again"; one that still shows
-its answer to the filters picked before has its number and chart dimmed and says "Not updated
-for these filters. Sign in again to see it." (`messages.tileNotUpdated`), and no longer says
+its answer to the filters picked before has its number and chart dimmed and says "Showing the last result.
+Sign in again to update it." (`messages.tileNotUpdated`), and no longer says
 which filters did not reach it, until the viewer comes back to the page and it is asked for
 again. A tile whose answer to a new pick did not arrive, or that the server failed, is marked
-the same way and says "Not updated for these filters yet. Trying again."
+the same way and says "Showing the last result. Trying again."
 (`messages.tileNotUpdatedYet`) until its own answer is in, and the dashboard says how many
 tiles are so once, to a screen reader (`messages.tilesNotUpdatedYet(tiles)`): it never shows the answer to the
 filters before as the answer to these. A filter's list of values that found the viewer signed out says "Sign in again to load

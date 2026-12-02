@@ -76,13 +76,13 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		"Can't reach the server. Showing what was last loaded; it updates when the connection is back.",
 	dashboardSignedOutShown:
 		"Your session may have ended. Showing what was last loaded; sign in again, then reload to update it.",
-	tileNotUpdated: "Not updated for these filters. Sign in again to see it.",
-	tileNotUpdatedYet: "Not updated for these filters yet. Trying again.",
+	tileNotUpdated: "Showing the last result. Sign in again to update it.",
+	tileNotUpdatedYet: "Showing the last result. Trying again.",
 	updatingTiles: "Updating data…",
 	tilesNotUpdatedYet: (tiles) =>
 		tiles === 1
-			? "1 tile is not updated for these filters yet. Trying again."
-			: `${String(tiles)} tiles are not updated for these filters yet. Trying again.`,
+			? "1 tile still shows its last result. Trying again."
+			: `${String(tiles)} tiles still show their last results. Trying again.`,
 	shareCopyByHand: "Copy this link to share this view.",
 	dashboardMissing: "This dashboard isn't here. It may not be published yet, or it was removed.",
 	rowsFailed: "These rows could not be loaded.",
