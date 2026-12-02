@@ -1,5 +1,5 @@
 import type { ViewState } from "@derive-to/dashboards-core";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Canvas } from "./Canvas";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
@@ -9,8 +9,8 @@ import { LoadFailed } from "./LoadFailed";
 import { DashboardNotes } from "./notes";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
-import { DashboardLoading } from "./TileState";
-import type { Stale } from "./tile-store";
+import { TileRequestStatus } from "./TileRequestStatus";
+import { DashboardLoading, Refused } from "./TileState";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
 import { NotUpdatedContext } from "./useTiles";
@@ -34,6 +34,8 @@ export type DashboardProps = {
 	id: string;
 	/** A widget to start first when no tile has focus and no linked drill names a tile. */
 	leadWidget?: string;
+	/** Change this value to read tile data again under the host’s cache policy. */
+	refreshKey?: string | number;
 	/** False shows it read-only, whatever the viewer may do: no Edit, no Restore. */
 	editable?: boolean;
 	/** The tab and filters to show, when the host keeps them (from a link, say). */
@@ -77,37 +79,6 @@ function focusOpener(widgetId: string | undefined) {
 }
 
 /**
- * How many tiles still show their answer to the filters before, while theirs is asked for
- * again: said once for the whole board, for a screen reader, which reads a tile's own note only
- * when it reaches the tile. The region is always there, empty while every tile is current, so
- * the line is heard as it comes. Tiles a sign-in layer turned away are said by the line under it.
- */
-function NotUpdatedSaid({ tiles }: { tiles: ReadonlyMap<string, Stale> }) {
-	const { messages } = useDashboards();
-	const trying = [...tiles.values()].filter((why) => why === "failed").length;
-	return (
-		<p className="dd-sr-only" role="status">
-			{trying === 0 ? "" : messages.tilesNotUpdatedYet(trying)}
-		</p>
-	);
-}
-
-/**
- * The dashboard stays while it cannot be read again, and says why quietly: the server cannot be
- * reached, or a sign-in layer turned the viewer away, where waiting for a connection does not help.
- * It is the board's last child, held at the foot of the view, so its coming moves nothing above.
- */
-function Unreachable({ unreachable, signedOut }: { unreachable: boolean; signedOut: boolean }) {
-	const { messages } = useDashboards();
-	if (!unreachable && !signedOut) return null;
-	return (
-		<p className="dd-tile-note dd-unreachable" role="status">
-			{signedOut ? messages.dashboardSignedOutShown : messages.dashboardUnreachable}
-		</p>
-	);
-}
-
-/**
  * One dashboard. Everything drawn in it, the builder's preview too, shares one book of series
  * colours, kept for as long as this dashboard is shown.
  */
@@ -116,7 +87,7 @@ export function Dashboard(props: DashboardProps) {
 	return (
 		<SeriesSlotsContext.Provider value={slots}>
 			<DashboardNotes dashboardId={props.id}>
-				<Board {...props} />
+				<Board key={props.id} {...props} />
 			</DashboardNotes>
 		</SeriesSlotsContext.Provider>
 	);
@@ -129,6 +100,16 @@ function Board(props: DashboardProps) {
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string>();
 	const { error, edit, shown, view } = board;
+	const editing = edit.draft !== undefined;
+	const scope = useMemo(
+		() => ({
+			dashboardId: props.id,
+			picks: view.picks,
+			...(editing ? { draft: true as const } : {}),
+		}),
+		[props.id, view.picks, editing],
+	);
+	if (board.tiles.denial !== undefined) return <Refused message={board.tiles.denial} />;
 	if (board.missing) return <div className="dd-tile-state">{messages.dashboardMissing}</div>;
 	if (error) return <LoadFailed onRetry={board.refresh} failure={board.failure} />;
 	if (shown?.tab === undefined) return <DashboardLoading />;
@@ -148,11 +129,8 @@ function Board(props: DashboardProps) {
 				}}
 			/>
 		);
-	const editing = edit.draft !== undefined;
 	return (
-		<ScopeContext.Provider
-			value={{ dashboardId: props.id, picks: view.picks, ...(editing ? { draft: true } : {}) }}
-		>
+		<ScopeContext.Provider value={scope}>
 			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
 				<div className="dd-board" ref={root}>
 					<Bars board={board} props={props} />
@@ -165,8 +143,12 @@ function Board(props: DashboardProps) {
 							dashboard={props}
 						/>
 					</NotUpdatedContext.Provider>
-					<NotUpdatedSaid tiles={board.tiles.notUpdated} />
-					<Unreachable unreachable={board.unreachable} signedOut={board.signedOut} />
+					<TileRequestStatus
+						stale={board.tiles.notUpdated}
+						updating={board.tiles.updating}
+						unreachable={board.unreachable}
+						signedOut={board.signedOut}
+					/>
 				</div>
 				<Side board={board} props={props} />
 			</DrillScope>

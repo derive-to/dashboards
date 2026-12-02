@@ -6,11 +6,13 @@ import {
 	type ReactNode,
 	useContext,
 	useMemo,
+	useState,
 } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import type { DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
+import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
 import type { TileError } from "./tile-boundary";
 
@@ -41,6 +43,8 @@ type Value = {
 	cacheScope: string;
 	/** Tile answers already read, by dashboard id: drawn at once, and not asked for again. */
 	served?: ServedTiles;
+	/** The dashboard read with the initial tile answers, when the host supplied it. */
+	servedDashboards?: Readonly<Record<string, DashboardRead>>;
 	/** Told of what a tile's renderer threw, and the tile, for the host's own error log. */
 	onError?: (failed: TileError) => void;
 };
@@ -62,6 +66,8 @@ function clientId(client: DashboardsClient): number {
 const Context = createContext<Value | null>(null);
 
 export type DashboardsProviderProps = {
+	/** Preset for kit motion, with optional drill timings. Defaults to normal. */
+	motion?: DashboardMotion;
 	client: DashboardsClient;
 	/** Renderers by widget kind, added to the built-in "number" and "table". */
 	renderers?: Record<string, TileRenderer>;
@@ -105,6 +111,8 @@ export type DashboardsProviderProps = {
 	 * on, on the server, say), for the view the page opens with: the published dashboard, its
 	 * first tab, no picks. Given with its dashboard, each tile is drawn with its answer at once,
 	 * on the server too, and the browser takes them over without asking for them again.
+	 * Without a paired dashboard the host must supply tiles for the exact version and viewer.
+	 * A viewer or client change discards these initial answers.
 	 */
 	tiles?: ServedTiles;
 	/**
@@ -138,16 +146,21 @@ function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"]) {
 export type Components = { FilterBar: ComponentType<FilterBarProps & FilterBarOptions> };
 
 /** A cache of the provider's own, so answers never mix with the host's or another viewer's. */
-const ownCache = { provider: () => new Map() };
+export const ownCache = { provider: () => new Map() };
 
 export function DashboardsProvider(props: DashboardsProviderProps) {
-	const { client, renderers, locale, messages, viewerKey, authorName, link, components, tiles } =
-		props;
+	const { client, renderers, locale, messages, viewerKey, authorName, link, components } = props;
 	const { onError } = props;
+	const motion = useMotionSettings(props.motion);
 	const csv = props.csv !== false;
 	const notes = props.notes === true;
-	const cache = useCacheConfig(props.dashboards);
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
+	const preload = { scope: cacheScope, tiles: props.tiles, dashboards: props.dashboards };
+	const [initial, setInitial] = useState<typeof preload | undefined>(preload);
+	// Preloaded props belong to the viewer and client that hydrated this provider.
+	if (initial !== undefined && initial.scope !== cacheScope) setInitial(undefined);
+	const served = initial?.scope === cacheScope ? initial : undefined;
+	const cache = useCacheConfig(served === undefined ? undefined : props.dashboards);
 	const value = useMemo(
 		() => ({
 			client,
@@ -160,7 +173,8 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
-			...(tiles === undefined ? {} : { served: tiles }),
+			...(served?.tiles === undefined ? {} : { served: served.tiles }),
+			...(served?.dashboards === undefined ? {} : { servedDashboards: served.dashboards }),
 			...(onError === undefined ? {} : { onError }),
 		}),
 		[
@@ -174,13 +188,15 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			authorName,
 			link,
 			components,
-			tiles,
+			served,
 			onError,
 		],
 	);
 	return (
 		<SWRConfig key={cacheScope} value={cache}>
-			<Context.Provider value={value}>{props.children}</Context.Provider>
+			<MotionContext.Provider value={motion}>
+				<Context.Provider value={value}>{props.children}</Context.Provider>
+			</MotionContext.Provider>
 		</SWRConfig>
 	);
 }

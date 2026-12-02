@@ -632,9 +632,20 @@ describe("ranked bars around a level", () => {
 			points: (n) => `${String(Math.round(n * 100))} pts`,
 		},
 	};
+	const longNumbers: Given = {
+		...wideDifferences,
+		rows: [
+			{ label: "Decrease", value: -999999927407 },
+			{ label: "Increase", value: 100 },
+		],
+		options: {
+			...wideDifferences.options,
+			points: (n) => `${(n * 100).toFixed(1)} pts`,
+		},
+	};
 	sceneLaws(
 		arounds.map((given) => drawnOf(given, true)),
-		[drawnOf(wideDifferences, true)],
+		[drawnOf(wideDifferences, true), drawnOf(longNumbers, true)],
 	);
 
 	it("draws each bar from the level's line as long as its row's difference, on one scale, the one its axis numbers", () => {

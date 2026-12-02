@@ -99,7 +99,7 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 /** The options every test handler shares; a test adds what it is about (a cache, a plugin). */
-export function fixtureOptions() {
+export function fixtureOptions(document: Doc = doc) {
 	let statements = 0;
 	return {
 		/** How many statements the source has run. */
@@ -120,7 +120,7 @@ export function fixtureOptions() {
 					},
 				}),
 			},
-			dashboards: [{ key: "tasks", document: doc }],
+			dashboards: [{ key: "tasks", document }],
 			trustedOrigins: ["https://app.example"],
 		} satisfies DashOptions,
 	};

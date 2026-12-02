@@ -486,7 +486,15 @@ const result = evaluate({
 
 The dashboard starts its focused tile, linked drill tile, or optional
 `leadWidget` first. It then starts visible tiles before the rest, using
-reading order to break ties. The same stream still returns the whole active tab.
+reading order to break ties. The same priority applies when tile data refreshes.
+Each stream requests up to 50 query-backed widgets. A large tab starts its next stream
+when the previous one ends. The dashboard checks the current viewport again before each
+stream. A widget that draws without a query uses no stream slot. See
+[Refresh tile data](react.md#refresh-tile-data) for a host button example.
+
+To change animation speed, set `motion="fast"`, `"normal"`, or `"off"` on
+`DashboardsProvider`. Both React and Vue accept custom drill timings.
+See [motion settings and examples](react.md#set-drill-motion).
 
 | To limit | Set |
 | --- | --- |

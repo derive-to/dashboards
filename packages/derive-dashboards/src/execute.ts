@@ -267,7 +267,7 @@ function record(x: Execution, answer: Answered): void {
 	options.advanced?.backgroundTasks?.handler(task);
 }
 
-function answered(x: Execution): Promise<Answered> {
+async function answered(x: Execution): Promise<Answered> {
 	const bound = bind(x);
 	const { cache, options } = x.rt;
 	if (cache === undefined) return compute(x, bound);
@@ -282,5 +282,7 @@ function answered(x: Execution): Promise<Answered> {
 		now: formatTextTime(requestInstant(x.now, bound.input.quantumSeconds)),
 		sources: manifest(options.model, bound.input.query, on),
 	};
-	return cache.answer(key, () => compute(x, bound));
+	const answer = await cache.answer(key, () => compute(x, bound));
+	// Equal predicates share rows. Which filter controls applied belongs to this request.
+	return { ...answer, receipt: { ...answer.receipt, coverage: x.coverage } };
 }

@@ -1,4 +1,5 @@
-import { useDashboards } from "./context";
+import { SWRConfig } from "swr";
+import { ownCache, useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { DrillSide } from "./drill/board";
 import { lazyPart } from "./lazy";
@@ -103,5 +104,9 @@ export function Side({ board, props }: { board: Board; props: DashboardProps }) 
 	// Share is behind the drill's modal while it is open, so the modal offers the same link: not
 	// for a dashboard no one else can open yet, which has no Share either.
 	const link = board.unpublished ? undefined : () => linkTo(board.view.current, props.linkFor);
-	return <DrillSide board={board} props={props} link={link} />;
+	return (
+		<SWRConfig key={board.tiles.drillRevision} value={ownCache}>
+			<DrillSide board={board} props={props} link={link} />
+		</SWRConfig>
+	);
 }

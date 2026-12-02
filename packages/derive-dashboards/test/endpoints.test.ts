@@ -1,7 +1,7 @@
 import { createDashEndpoint, type DashPlugin } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards } from "../src/index";
-import { call, fixtureOptions } from "./fixture";
+import { call, doc, fixtureOptions } from "./fixture";
 
 const dashboardId = "default:tasks";
 const byStatus = {
@@ -197,6 +197,50 @@ describe("the handler's guards", () => {
 });
 
 describe("the result cache", () => {
+	it.each([
+		{ ttl: 0, cache: "stale" },
+		{ ttl: 60, cache: "hit" },
+	])("keeps each caller's filter coverage on shared answers (ttl $ttl)", async ({ ttl, cache }) => {
+		const document = {
+			...doc,
+			controls: [...doc.controls, ...doc.controls.map((c) => ({ ...c, id: "same" }))],
+		};
+		const refreshed: Promise<unknown>[] = [];
+		const dash = deriveDashboards({
+			...fixtureOptions(document).options,
+			cache: { ttl, staleTtl: 60 },
+			advanced: {
+				backgroundTasks: {
+					handler: (task) => {
+						refreshed.push(task);
+					},
+				},
+			},
+		});
+		const ask = async (id: string) => {
+			const response = await call(
+				"/dashboards/tile",
+				"admin",
+				{
+					dashboardId,
+					widgetId: "byStatus",
+					picks: { [id]: { op: "equals", values: ["done"] } },
+				},
+				{ handler: dash.handler },
+			);
+			expect(response.status).toBe(200);
+			expect(response.body.receipt).toMatchObject({ coverage: { applied: [id], dropped: [] } });
+			return response.body;
+		};
+		const [a, b] = await Promise.all([ask("status"), ask("same")]);
+		expect(a.rows).toEqual(b.rows);
+		const next = await ask("same");
+		expect(next.receipt?.cache).toBe(cache);
+		await Promise.all(refreshed);
+		await ask("status");
+		await Promise.all(refreshed);
+	});
+
 	it("answers an equal request from the cache until a write invalidates its source", async () => {
 		const fixture = fixtureOptions();
 		const dash = deriveDashboards({

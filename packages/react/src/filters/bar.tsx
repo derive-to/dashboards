@@ -1,13 +1,15 @@
 import type { Control } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDashboards } from "../context";
+import type { Held } from "../held";
 import { useSaysDates } from "../says-dates";
 import { Chip } from "./chip";
 import { BarContext, type BarState, type FilterBarOptions, useBar, useWords } from "./context";
 import { type FilterBarProps, useChosenLabels, useFilterFields } from "./hooks";
 import { FilterMenu } from "./menu";
 import { PhoneBar } from "./phone";
+import { usePortalMotion } from "./portal-motion";
 import { type Undo, useBarPicks, useFromLink, useNarrow, useShortcuts, useShown } from "./state";
 
 const PINNED = 4;
@@ -35,11 +37,27 @@ function Status({ linked, onReset }: { linked: boolean; onReset: () => void }) {
 }
 
 /** "Status filter removed · Undo", for a few seconds after a removal. */
-function UndoToast({ undo, onUndo }: { undo: Undo | null; onUndo: (u: Undo) => void }) {
+function UndoToast({
+	undo,
+	onUndo,
+	row,
+}: {
+	undo: Undo | null;
+	onUndo: (u: Undo) => void;
+	row: Held<HTMLDivElement>;
+}) {
+	const toast = useRef<HTMLDivElement>(null);
+	const mode = usePortalMotion(undo !== null, row, toast);
 	const words = useWords();
 	if (undo === null) return null;
 	return createPortal(
-		<div className="dd-fb dd-fb-toast" role="status" aria-live="polite">
+		<div
+			className="dd-fb dd-fb-toast"
+			ref={toast}
+			data-dd-motion={mode}
+			role="status"
+			aria-live="polite"
+		>
 			{undo.cleared ? words.cleared : words.removed(undo.labels)}
 			<button
 				type="button"
@@ -57,12 +75,14 @@ function UndoToast({ undo, onUndo }: { undo: Undo | null; onUndo: (u: Undo) => v
 
 /** On a wider screen: the date chip, the shown filters' chips, Filter, and the status. */
 function DesktopBar({
+	row,
 	controls,
 	pinned,
 	linked,
 	removeLast,
 	onReset,
 }: {
+	row: Held<HTMLDivElement>;
 	controls: readonly Control[];
 	pinned: number;
 	linked: boolean;
@@ -87,7 +107,7 @@ function DesktopBar({
 	);
 	const last = visible.at(-1);
 	return (
-		<div className="dd-fb dd-fb-bar" role="toolbar" aria-label={words.filters(0)}>
+		<div className="dd-fb dd-fb-bar" ref={row} role="toolbar" aria-label={words.filters(0)}>
 			{date === undefined ? null : chip(date)}
 			{visible.slice(0, -1).map((c) => chip(c))}
 			{/* The last chip and Filter wrap together, so Filter never sits alone on a row. */}
@@ -129,6 +149,7 @@ export function FilterBar({
 	useSaysDates();
 	const fields = useFilterFields(controls);
 	const narrow = useNarrow();
+	const row = useRef<HTMLDivElement>(null);
 	const { setPick, removeLast, reset, undo, takeBack } = useBarPicks(controls, picks, onChange);
 	const linked = useFromLink(picks);
 	const labels = useChosenLabels(controls, picks, fields);
@@ -137,9 +158,10 @@ export function FilterBar({
 	return (
 		<BarContext.Provider value={bar}>
 			{narrow ? (
-				<PhoneBar controls={controls} removeLast={removeLast} onReset={reset} />
+				<PhoneBar row={row} controls={controls} removeLast={removeLast} onReset={reset} />
 			) : (
 				<DesktopBar
+					row={row}
 					controls={controls}
 					pinned={options.pinned ?? PINNED}
 					linked={linked}
@@ -147,7 +169,7 @@ export function FilterBar({
 					onReset={reset}
 				/>
 			)}
-			<UndoToast undo={undo} onUndo={takeBack} />
+			<UndoToast row={row} undo={undo} onUndo={takeBack} />
 		</BarContext.Provider>
 	);
 }

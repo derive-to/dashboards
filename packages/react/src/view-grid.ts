@@ -11,14 +11,16 @@ export function useViewGrid(
 	layout: readonly LayoutItem[],
 	widgets: Doc["widgets"],
 	results: ReadonlyMap<string, TileResult>,
+	editingLayout: readonly LayoutItem[] | undefined,
 ) {
 	const viewed = useMemo(
 		() =>
+			editingLayout ??
 			viewLayout(
 				layout.filter((item) => widgets[item.widget] !== undefined),
 				(widget) => widgets[widget]?.kind,
 			),
-		[layout, widgets],
+		[layout, widgets, editingLayout],
 	);
 	const shared = useMemo(() => sharedSpan(results), [results]);
 	return { layout: viewed, sharedSpan: shared };

@@ -1,15 +1,18 @@
-import type { TileResult, TilesRequest } from "@derive-to/dashboards-core";
-import { type DashboardsClient, DashboardsError } from "./client";
-import { forSetup, signedOut, tellSetup } from "./failure-words";
+import type { TileResult } from "@derive-to/dashboards-core";
 
 /** The tile error of a request a sign-in layer turned away. */
-const SIGNED_OUT = "TILES_SIGNED_OUT";
+export const SIGNED_OUT = "TILES_SIGNED_OUT";
 
 /**
  * A request with no answer: the server unreachable or failing (5xx), which heal on a retry, or a
  * sign-in layer turning the viewer away, which heals once they sign in again.
  */
-export const FAILED: ReadonlySet<string> = new Set(["TILES_FAILED", "TILES_SERVER", SIGNED_OUT]);
+export const FAILED: ReadonlySet<string> = new Set([
+	"TILES_FAILED",
+	"TILES_SERVER",
+	"TILES_BUSY",
+	SIGNED_OUT,
+]);
 /** Whether a tile's answer is a sign-in layer turning its request away. */
 const turnedAwayTile = (result: TileResult | undefined) =>
 	result !== undefined && "error" in result && result.error.code === SIGNED_OUT;
@@ -17,6 +20,16 @@ const turnedAwayTile = (result: TileResult | undefined) =>
 function some<T>(map: ReadonlyMap<string, T>, test: (value: T) => boolean): boolean {
 	for (const value of map.values()) if (test(value)) return true;
 	return false;
+}
+
+function keepKeys<T>(map: Map<string, T>, keys: ReadonlySet<string>) {
+	for (const key of map.keys()) if (!keys.has(key)) map.delete(key);
+}
+
+/** An authoritative refusal, or an answer with no readable data, retires this tile's drills. */
+function closesDrill(result: TileResult | undefined): boolean {
+	if (result === undefined) return false;
+	return "error" in result ? !FAILED.has(result.error.code) : result.unreadable === true;
 }
 
 /** Why a tile still shows an earlier answer: the viewer is signed out, or its request failed. */
@@ -56,6 +69,9 @@ export function createTileStore(onDraw: () => void) {
 	const queued = new Map<string, { widgetId: string; result: TileResult }>();
 	let cancel: (() => void) | undefined;
 	let seeded = false;
+	let source: string | undefined;
+	let denied: string | undefined;
+	let drillRevision = 0;
 	let wanted: ReadonlySet<string> | undefined;
 	const draw = () => {
 		cancel = undefined;
@@ -67,6 +83,7 @@ export function createTileStore(onDraw: () => void) {
 			}
 			failed.delete(key);
 			unanswered.delete(key);
+			if (closesDrill(result) && !closesDrill(last.get(widgetId))) drillRevision++;
 			answers.set(key, result);
 			last.set(widgetId, result);
 		}
@@ -75,8 +92,10 @@ export function createTileStore(onDraw: () => void) {
 	};
 	return {
 		/** The answer for a key, or else the last one the widget had, while its new one loads. */
-		shown: (widgetId: string, key: string) =>
-			answers.get(key) ?? last.get(widgetId) ?? failed.get(key),
+		shown: (widgetId: string, key: string, requestedSource = source) =>
+			answers.get(key) ??
+			(requestedSource === source ? last.get(widgetId) : undefined) ??
+			failed.get(key),
 		answered: (key: string) => answers.has(key) || failed.has(key),
 		put: (widgetId: string, key: string, result: TileResult) => {
 			if (wanted !== undefined && !wanted.has(key)) return;
@@ -88,10 +107,11 @@ export function createTileStore(onDraw: () => void) {
 		 * Holds answers already read (on the server) as answered, once: a store takes them only
 		 * before it has asked for anything, for the tiles it first shows.
 		 */
-		seed: (given: readonly (readonly [string, string, TileResult])[]) => {
+		seed: (given: () => readonly (readonly [string, string, TileResult])[], forSource?: string) => {
 			if (seeded) return;
 			seeded = true;
-			for (const [widgetId, key, result] of given) {
+			source = forSource;
+			for (const [widgetId, key, result] of given()) {
 				answers.set(key, result);
 				last.set(widgetId, result);
 			}
@@ -135,12 +155,36 @@ export function createTileStore(onDraw: () => void) {
 			return forgot;
 		},
 		/** Forgets answers no tile wants any more; each widget's last answer stays to show. */
-		keepOnly: (keys: ReadonlySet<string>) => {
+		keepOnly: (keys: ReadonlySet<string>, nextSource = source) => {
+			if (source !== nextSource) {
+				source = nextSource;
+				last.clear();
+			}
 			wanted = keys;
-			for (const key of queued.keys()) if (!keys.has(key)) queued.delete(key);
-			for (const key of failed.keys()) if (!keys.has(key)) failed.delete(key);
-			for (const key of answers.keys()) if (!wanted.has(key)) answers.delete(key);
-			for (const key of unanswered.keys()) if (!wanted.has(key)) unanswered.delete(key);
+			keepKeys(queued, keys);
+			keepKeys(failed, keys);
+			keepKeys(answers, keys);
+			keepKeys(unanswered, keys);
+		},
+		/** A refused board stays hidden until the handler admits a new batch. */
+		deny: (message: string) => {
+			denied = message;
+			drillRevision++;
+			onDraw();
+		},
+		admit: () => {
+			denied = undefined;
+		},
+		denial: () => denied,
+		drillRevision: () => drillRevision,
+		drillRefused: (widgetId: string) => closesDrill(last.get(widgetId)),
+		/** A dashboard-wide refusal invalidates previous values, including hidden tabs. */
+		clear: () => {
+			answers.clear();
+			last.clear();
+			failed.clear();
+			unanswered.clear();
+			queued.clear();
 		},
 		stop: () => {
 			cancel?.();
@@ -151,64 +195,3 @@ export function createTileStore(onDraw: () => void) {
 }
 
 export type TileStore = ReturnType<typeof createTileStore>;
-
-/** One request for some tiles: the keys it answers, and how to stop it. */
-export type Flight = { keys: ReadonlySet<string>; controller: AbortController };
-
-/** Which way a request for tiles failed: the viewer signed out, a server's failure, or never arriving. */
-function failureCode(error: unknown): string {
-	if (signedOut(error)) return SIGNED_OUT;
-	return error instanceof DashboardsError && error.status >= 500 ? "TILES_SERVER" : "TILES_FAILED";
-}
-
-/**
- * A tile's answer for a request that failed. What the client says when no handler answered is
- * for whoever set the page up: it goes to the console, as for every other request.
- */
-function failedTile(widgetId: string, error: unknown): TileResult {
-	if (error instanceof DashboardsError && forSetup(error)) tellSetup(error.message);
-	return {
-		widgetId,
-		error: {
-			code: failureCode(error),
-			message: error instanceof Error ? error.message : String(error),
-		},
-	};
-}
-
-/**
- * Asks for the tiles in `wanted` (widget id and key) in one streamed request, and puts each
- * answer in the store under its key as it comes. A failed stream answers each tile it had not
- * yet answered with the failure; a stopped one answers nothing.
- */
-export function launch(a: {
-	client: DashboardsClient;
-	body: Omit<TilesRequest, "tiles">;
-	wanted: readonly (readonly [string, string])[];
-	store: TileStore;
-	onEnd: (flight: Flight) => void;
-}): Flight {
-	const controller = new AbortController();
-	const flight: Flight = { keys: new Set(a.wanted.map(([, key]) => key)), controller };
-	const request = { ...a.body, tiles: a.wanted.map(([widgetId]) => ({ widgetId })) };
-	const read = async () => {
-		try {
-			for await (const line of a.client.tiles(request, controller.signal)) {
-				const entry = "done" in line ? undefined : a.wanted[line.i];
-				if (controller.signal.aborted || entry === undefined || "done" in line) continue;
-				const [widgetId, key] = entry;
-				a.store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
-			}
-		} catch (error) {
-			const unanswered = controller.signal.aborted
-				? []
-				: a.wanted.filter(([, key]) => !a.store.has(key));
-			for (const [widgetId, key] of unanswered)
-				a.store.put(widgetId, key, failedTile(widgetId, error));
-		} finally {
-			a.onEnd(flight);
-		}
-	};
-	void read();
-	return flight;
-}

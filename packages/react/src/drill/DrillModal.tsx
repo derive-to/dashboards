@@ -9,6 +9,12 @@ import {
 	useState,
 } from "react";
 import type { Held } from "../held";
+import {
+	type MotionSettings,
+	prefersStill,
+	reducedMotionQuery,
+	useDashboardMotion,
+} from "../motion";
 import { DrillColumn, type InModal } from "./modal-context";
 import {
 	boxStyle,
@@ -30,10 +36,6 @@ const windowSize = () => ({
 	height: window.innerHeight,
 	phone: onPhone(),
 });
-
-const prefersStill = () =>
-	typeof globalThis.matchMedia === "function" &&
-	globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Where the modal rests, whether it is a phone's, and the tile it opened from when there is one on the page. */
 type Place = { layout: ModalLayout; phone: boolean; tile: PageTile | undefined };
@@ -130,19 +132,25 @@ function focusFirst(dialog: HTMLElement) {
  * The modal shows itself: the page's tile gives way, and the modal grows from where the tile
  * stood, the tile's picture riding the move and fading before the column comes in.
  */
-function enter(parts: MoveParts, place: Place) {
+function enter(parts: MoveParts, place: Place, motion: MotionSettings) {
 	const { layout, tile } = place;
 	parts.dialog.dataset["shown"] = "";
 	focusFirst(parts.dialog);
-	const still = prefersStill();
-	if (!still && tile !== undefined) tile.cell.dataset["drillLifted"] = "";
-	const from = still ? undefined : seen(tile);
+	const ms = prefersStill() ? 0 : motion.openMs;
+	if (ms > 0 && tile !== undefined) tile.cell.dataset["drillLifted"] = "";
+	const from = ms === 0 ? undefined : seen(tile);
 	const picture = from === undefined ? undefined : pictureOf(from);
 	if (picture !== undefined) parts.from?.replaceChildren(picture);
 	const run = runMove(
 		parts,
-		{ small: from?.box, corners: from?.corners, large: layout.sheet, opening: true },
-		still,
+		{
+			small: from?.box,
+			corners: from?.corners,
+			large: layout.sheet,
+			opening: true,
+			easing: motion.easing,
+		},
+		ms,
 	);
 	void run.done.then((finished) => {
 		// Its own styles hold it from here, so a resized window can place it again.
@@ -161,18 +169,25 @@ function tileNow(parts: MoveParts, tile: PageTile | undefined, widgetId: string 
 }
 
 /** The modal goes back to where its tile is now, or sinks away where the tile is out of the window. */
-function exit(parts: MoveParts, place: Place, widgetId: string | undefined) {
+function exit(
+	parts: MoveParts,
+	place: Place,
+	widgetId: string | undefined,
+	motion: MotionSettings,
+) {
 	// Its bottom edge eases no more: the move starts from the sheet as it stands.
 	parts.dialog.dataset["leaving"] = "";
+	const ms = prefersStill() ? 0 : motion.closeMs;
 	return runMove(
 		parts,
 		{
-			small: tileNow(parts, place.tile, widgetId),
+			small: ms === 0 ? undefined : tileNow(parts, place.tile, widgetId),
 			corners: place.tile?.corners,
-			large: parts.sheet.getBoundingClientRect(),
+			large: ms === 0 ? place.layout.sheet : parts.sheet.getBoundingClientRect(),
+			easing: motion.easing,
 			opening: false,
 		},
-		prefersStill(),
+		ms,
 	);
 }
 
@@ -186,7 +201,8 @@ function useMoves(
 	place: Place | undefined,
 	a: Pick<DrillModalProps, "widgetId" | "onClose">,
 ) {
-	const moving = useRef<{ stop: () => void } | undefined>(undefined);
+	const motion = useDashboardMotion();
+	const moving = useRef<ReturnType<typeof runMove> | undefined>(undefined);
 	const phase = useRef<"new" | "open" | "leaving">("new");
 	const [opened, setOpened] = useState(false);
 	const entered = useRef(false);
@@ -200,7 +216,7 @@ function useMoves(
 		const parts = partsOf(refs);
 		if (place === undefined || phase.current !== "new" || parts === undefined) return;
 		phase.current = "open";
-		const run = enter(parts, place);
+		const run = enter(parts, place, motion);
 		moving.current = run;
 		if (run.instant) {
 			finishOpening();
@@ -210,7 +226,22 @@ function useMoves(
 			if (finished && moving.current === run && phase.current === "open") finishOpening();
 			return finished;
 		});
-	}, [finishOpening, place, refs]);
+	}, [finishOpening, place, refs, motion]);
+	// Switching off motion also ends a move already in progress.
+	useLayout(() => {
+		if (motion.mode === "off") moving.current?.finish();
+	}, [motion.mode]);
+	useEffect(() => {
+		const media = reducedMotionQuery();
+		const changed = () => {
+			if (media?.matches) moving.current?.finish();
+		};
+		media?.addEventListener?.("change", changed);
+		changed();
+		return () => {
+			media?.removeEventListener?.("change", changed);
+		};
+	}, []);
 	useLayout(
 		() => () => {
 			moving.current?.stop();
@@ -233,7 +264,7 @@ function useMoves(
 			latest.current.onClose();
 			return;
 		}
-		const run = exit(parts, now, widgetId);
+		const run = exit(parts, now, widgetId, motion);
 		moving.current = run;
 		// With nothing to animate the drill closes in the same turn, as a plain dialog would.
 		if (run.instant) {
@@ -244,7 +275,7 @@ function useMoves(
 			if (finished && moving.current === run) latest.current.onClose();
 			return finished;
 		});
-	}, [refs, widgetId]);
+	}, [refs, widgetId, motion]);
 	return { leave, opened };
 }
 
@@ -371,6 +402,7 @@ function placedAs(layout: ModalLayout | undefined, height: number | undefined) {
  */
 export function DrillModal(props: DrillModalProps) {
 	const refs = useRefs();
+	const { mode } = useDashboardMotion();
 	const pressedOutside = useRef(false);
 	const place = usePlace(refs, props.widgetId, props.origin !== undefined);
 	const { leave, opened } = useMoves(refs, place, props);
@@ -393,6 +425,7 @@ export function DrillModal(props: DrillModalProps) {
 	return (
 		<dialog
 			className="dd-drill-modal"
+			data-dd-motion={mode}
 			ref={refs.dialog}
 			aria-label={props.title}
 			data-settled={size.settled ? "" : undefined}

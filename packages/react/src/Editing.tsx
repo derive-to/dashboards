@@ -19,6 +19,17 @@ export const WidgetBuilder = lazyPart(
 );
 
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
+function editAction(
+	adding: boolean,
+	waiting: boolean,
+	opening: boolean,
+	messages: ReturnType<typeof useDashboards>["messages"],
+) {
+	if (adding) return messages.addWidget;
+	if (opening) return messages.openingEditor;
+	return waiting ? messages.resumeEditing : messages.edit;
+}
+
 export function EditButton({
 	edit,
 	canEdit,
@@ -34,22 +45,34 @@ export function EditButton({
 	const { messages } = useDashboards();
 	if (edit.draft === undefined && !canEdit) return null;
 	const adding = edit.draft !== undefined;
+	const busy = edit.opening || edit.busy || edit.retrying;
+	const action = editAction(adding, waiting, edit.opening, messages);
 	return (
-		<button
-			type="button"
-			className={adding ? "dd-button dd-primary" : "dd-button"}
-			// Where focus goes when a panel closes with the button that opened it gone.
-			data-focus-after=""
-			// Busy, it says so but keeps focus: Edit turns into Add widget under the keyboard.
-			aria-disabled={edit.busy || edit.retrying}
-			onClick={() => {
-				if (edit.busy || edit.retrying) return;
-				if (adding) onAdd();
-				else void edit.start();
-			}}
-		>
-			{adding ? messages.addWidget : waiting ? messages.resumeEditing : messages.edit}
-		</button>
+		<>
+			<button
+				type="button"
+				className={adding ? "dd-button dd-primary" : "dd-button"}
+				// Where focus goes when a panel closes with the button that opened it gone.
+				data-focus-after=""
+				// Edit turns into Add widget under the keyboard. Keep the same focusable button.
+				aria-disabled={busy}
+				onClick={() => {
+					if (busy) return;
+					if (adding) onAdd();
+					else void edit.start();
+				}}
+			>
+				{action}
+			</button>
+			<span className="dd-sr-only" role="status">
+				{edit.opening ? messages.openingEditor : ""}
+			</span>
+			{!adding && !edit.opening && edit.error !== undefined ? (
+				<span className="dd-draft-error" role="alert">
+					{edit.error}
+				</span>
+			) : null}
+		</>
 	);
 }
 

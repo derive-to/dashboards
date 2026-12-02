@@ -1,5 +1,5 @@
 import type { Control } from "@derive-to/dashboards-core";
-import { useEffect, useId, useRef } from "react";
+import { type RefObject, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useDashboards } from "../context";
 import { Icon, Picker } from "./chip";
@@ -7,6 +7,7 @@ import { useBar, useSummary, useWords, valuePickOf } from "./context";
 import { useDates } from "./dates-said";
 import { flipped, isNumber } from "./logic";
 import { OperatorToggle } from "./operator";
+import { usePortalMotion } from "./portal-motion";
 
 const FOCUSABLE = "button:not([disabled]), input:not([disabled]), [tabindex='0']";
 
@@ -186,6 +187,7 @@ function SheetItem({
  * at a time, never on top of it.
  */
 export function Sheet({
+	anchor,
 	controls,
 	open,
 	onClose,
@@ -193,6 +195,7 @@ export function Sheet({
 	setExpanded,
 	onReset,
 }: {
+	anchor: RefObject<HTMLElement | null>;
 	controls: readonly Control[];
 	open: boolean;
 	onClose: () => void;
@@ -202,11 +205,13 @@ export function Sheet({
 }) {
 	const words = useWords();
 	const panel = useRef<HTMLDivElement>(null);
+	const layer = useRef<HTMLDivElement>(null);
+	const mode = usePortalMotion(open, anchor, layer);
 	const titleId = useId();
 	useModal(open, panel, onClose);
 	if (!open) return null;
 	return createPortal(
-		<div className="dd-fb dd-fb-sheet-layer">
+		<div className="dd-fb dd-fb-sheet-layer" ref={layer} data-dd-motion={mode}>
 			<button type="button" className="dd-fb-backdrop" aria-label={words.done} onClick={onClose} />
 			<div
 				ref={panel}
