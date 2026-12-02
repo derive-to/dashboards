@@ -731,6 +731,20 @@
 		gap: 4px 8px;
 		margin-bottom: 10px;
 	}
+	/* A line under the title says what the tile shows: muted, small, two lines at most. */
+	.dd-tile-header:has(+ .dd-tile-description) {
+		margin-bottom: 2px;
+	}
+	.dd-tile-description {
+		margin: 0 0 10px;
+		font-size: 12px;
+		line-height: 1.4;
+		color: var(--dd-muted);
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+	}
 	.dd-tile-rows,
 	.dd-records-more {
 		font: inherit;
@@ -762,19 +776,6 @@
 	}
 	.dd-records-in-place .dd-records-scroll {
 		max-height: none;
-	}
-	/* A text tile: words at reading size, the card's own padding, no chart beneath them. */
-	.dd-text-body {
-		overflow: auto;
-		color: var(--dd-ink);
-		font-size: 14px;
-		line-height: 1.55;
-	}
-	.dd-text-body p {
-		margin: 0 0 10px;
-	}
-	.dd-text-body p:last-child {
-		margin-bottom: 0;
 	}
 	.dd-records-more {
 		margin-top: 12px;
@@ -1152,6 +1153,23 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* A host's icon for a value (a platform's logo) sits on the name's line, before it. An icon
+	   the host draws as nothing leaves no gap. */
+	.dd-value-icon {
+		display: inline-flex;
+		vertical-align: -0.2em;
+		margin-inline-end: 6px;
+		inline-size: 1em;
+		block-size: 1em;
+	}
+	.dd-value-icon:empty {
+		display: none;
+	}
+	.dd-value-icon > svg,
+	.dd-value-icon > img {
+		inline-size: 100%;
+		block-size: 100%;
 	}
 	/* The rest, as Other, is context: its name is muted. A total is set apart by weight and a full rule over it. */
 	.dd-table .dd-table-summary[data-mark="other"] > th {

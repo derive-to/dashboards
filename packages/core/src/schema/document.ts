@@ -139,6 +139,7 @@ export const extEntrySchema = open({ v: z.number() });
 export const widgetSchema = strict({
 	kind: name,
 	title: z.string(),
+	description: z.string().exactOptional(),
 	queries: map(storedQuery),
 	display: displaySchema.exactOptional(),
 });

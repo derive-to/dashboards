@@ -28,6 +28,8 @@ export {
 	type LinkComponent,
 	type LinkProps,
 	type ServedTiles,
+	type TileMenuProps,
+	type ValueIconProps,
 	useDashboards,
 } from "./context";
 export { Dashboard, type DashboardProps } from "./Dashboard";

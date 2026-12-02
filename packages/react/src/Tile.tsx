@@ -288,7 +288,8 @@ function RowsAndCsv(props: {
 }
 
 function FramedTile(props: Props) {
-	const { messages } = useDashboards();
+	const { messages, components } = useDashboards();
+	const { TileMenu } = components;
 	const own = useTileDrill(props.widgetId, props.result);
 	// Its answer is to the filters picked before: the one for these did not come, the viewer
 	// being signed out or the request having failed.
@@ -323,8 +324,12 @@ function FramedTile(props: Props) {
 						<RowsAndCsv widget={props.widget} answer={opened} drill={drill} />
 					)}
 					{props.actions}
+					{TileMenu ? <TileMenu widgetId={props.widgetId} widget={props.widget} /> : null}
 				</span>
 			</header>
+			{props.widget.description ? (
+				<p className="dd-tile-description">{props.widget.description}</p>
+			) : null}
 			<Span result={props.result} shared={props.sharedSpan} />
 			{notUpdated ? (
 				<p id={noteId} className="dd-tile-note dd-not-updated">

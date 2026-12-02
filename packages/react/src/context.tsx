@@ -1,4 +1,4 @@
-import type { Author, TileResult } from "@derive-to/dashboards-core";
+import type { Author, TileResult, Widget } from "@derive-to/dashboards-core";
 import {
 	type ComponentType,
 	createContext,
@@ -133,9 +133,24 @@ function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"]) {
 	}, [dashboards]);
 }
 
-/** The parts a host may draw itself. Each defaults to the library's own. */
-/** The filter bar is handed the dashboard's `filterBar` options beside its own props. */
-export type Components = { FilterBar: ComponentType<FilterBarProps & FilterBarOptions> };
+/** What a host's tile menu is drawn for: the tile's widget and its id on the dashboard. */
+export type TileMenuProps = { widgetId: string; widget: Widget };
+
+/** What a host's value icon is drawn for: a dimension's model member and one of its values. */
+export type ValueIconProps = { dimension: string; value: string };
+
+/**
+ * The parts a host may draw itself. The filter bar defaults to the library's own, and is handed
+ * the dashboard's `filterBar` options beside its own props. The others are the host's only:
+ * `TileMenu` is drawn after a framed tile's own actions (the host's own menu of what a tile can
+ * do there), and `ValueIcon` before a dimension's value in a table's rows (a platform's logo, a
+ * person's avatar). Either draws nothing where it returns null.
+ */
+export type Components = {
+	FilterBar: ComponentType<FilterBarProps & FilterBarOptions>;
+	TileMenu?: ComponentType<TileMenuProps>;
+	ValueIcon?: ComponentType<ValueIconProps>;
+};
 
 /** A cache of the provider's own, so answers never mix with the host's or another viewer's. */
 const ownCache = { provider: () => new Map() };

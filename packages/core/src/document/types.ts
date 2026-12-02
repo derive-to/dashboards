@@ -15,6 +15,8 @@ export type Widget = {
 	/** The renderer that draws it: "line", "bar", "table", "number", or a plugin's kind. */
 	kind: string;
 	title: string;
+	/** A line under the title: what the tile shows, or how to read it. */
+	description?: string;
 	/** Named stored queries. The one a tile runs by default is "main". */
 	queries: Record<string, StoredQuery>;
 	display?: Display;

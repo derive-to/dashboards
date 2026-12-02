@@ -71,7 +71,6 @@ export const DISPLAY_OPTIONS = {
 		href: "link",
 		records: "boolean",
 	},
-	text: { ...SHARED, body: "text" },
 	line: { ...CHART, around: "text", between: "texts" },
 	bar: {
 		...CHART,
@@ -128,7 +127,6 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	compact: "Draw a table's rows closer together.",
 	records:
 		"List the tile's records themselves, as its drill lists them, in place of its groups: the rows behind the answer, more on request, each opening as the host opens it.",
-	body: "A text tile's words: paragraphs split by blank lines.",
 	colors: "A colour per series, by the series' label: any CSS colour.",
 	against:
 		"The query entry each bar is read against (a goal, the average of all): drawn as a tick on the bar, not as a bar of its own.",
