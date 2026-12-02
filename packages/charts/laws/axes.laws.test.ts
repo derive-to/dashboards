@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type Grain, tableMeasure, timeBuckets } from "../src/index";
 import { timeTicks } from "../src/scale/time-ticks";
-import { type ValueAxis, valueAxis } from "../src/scale/value";
+import { spanAxis, type ValueAxis, valueAxis } from "../src/scale/value";
 import { numbers } from "./arbitraries";
 
 /**
@@ -123,27 +123,45 @@ describe("the value axis", () => {
 
 	it("holds every value, and its ticks are inside it, in order and evenly spaced", () => {
 		fc.assert(
-			fc.property(values, counts, zeros, (given, count, zero) => {
-				const axis = valueAxis(given, { zero, count, reads: undefined });
-				// A value too near zero to divide by is placed as zero.
-				for (const value of given.map((v) => flush(v))) {
-					expect(value).toBeGreaterThanOrEqual(axis.min);
-					expect(value).toBeLessThanOrEqual(axis.max);
-				}
-				expect(axis.max).toBeGreaterThan(axis.min);
-				expect(axis.ticks.length).toBeGreaterThanOrEqual(2);
-				expect(axis.ticks.length).toBeLessThanOrEqual(count + 1);
-				const steps = stepsOf(axis.ticks);
-				const first = stepOf(axis.ticks);
-				for (const step of steps)
-					expect(Math.abs(step - first)).toBeLessThanOrEqual(evenWithin(axis.ticks, first));
-				expect(first).toBeGreaterThan(0);
-				expect(axis.ticks[0]).toBeGreaterThanOrEqual(axis.min);
-				expect(axis.ticks.at(-1)).toBeLessThanOrEqual(axis.max);
-			}),
-			// Found by a fresh seed: room for two steps, and 40,000 and 80,000 hold the span and
-			// end on a tick, where the axis once took four.
-			{ examples: [[[15_001, 60_001], 2, "near"]] },
+			fc.property(
+				values,
+				counts,
+				zeros,
+				fc.constantFrom(undefined, 1, 1e-8),
+				(given, count, zero, unit) => {
+					const axis = valueAxis(given, { zero, count, reads: undefined });
+					// A value too near zero to divide by is placed as zero.
+					for (const value of given.map((v) => flush(v))) {
+						expect(value).toBeGreaterThanOrEqual(axis.min);
+						expect(value).toBeLessThanOrEqual(axis.max);
+					}
+					expect(axis.max).toBeGreaterThan(axis.min);
+					expect(axis.ticks.length).toBeGreaterThanOrEqual(2);
+					expect(axis.ticks.length).toBeLessThanOrEqual(count + 1);
+					const steps = stepsOf(axis.ticks);
+					const first = stepOf(axis.ticks);
+					for (const step of steps)
+						expect(Math.abs(step - first)).toBeLessThanOrEqual(evenWithin(axis.ticks, first));
+					expect(first).toBeGreaterThan(0);
+					expect(axis.ticks[0]).toBeGreaterThanOrEqual(axis.min);
+					expect(axis.ticks.at(-1)).toBeLessThanOrEqual(axis.max);
+
+					const reads = unit === undefined ? undefined : { units: [unit] };
+					const span = spanAxis(given, { zero, count, reads });
+					expect(span.ticks[0]).toBeGreaterThanOrEqual(span.min);
+					expect(span.ticks.at(-1)).toBeLessThanOrEqual(span.max);
+					expect(stepsOf(span.ticks).every((step) => step > 0)).toBe(true);
+				},
+			),
+			// Include the close values that sent a scatter grid line outside its plot.
+			{
+				examples: [
+					[[15_001, 60_001], 2, "near", undefined],
+					[[-999_999_999.9999975, -999_999_999.9999956], 3, "near", undefined],
+					[[-1_000_000_000, -999_999_999.9999999], 3, "near", undefined],
+					[[-999_999_999.9999989, -999_999_999.9999988], 4, "near", 1e-8],
+				],
+			},
 		);
 	});
 
@@ -175,6 +193,12 @@ describe("the value axis", () => {
 				const axis = valueAxis(given, { zero, count, reads: undefined });
 				expect(axis.ticks.at(-1)).toBe(axis.max);
 			}),
+			{
+				examples: [
+					[[240_373_788.82057965, 240_373_788.82057977], 3, "near"],
+					[[263_742_759.17187333, 263_742_759.17187357], 6, "near"],
+				],
+			},
 		);
 	});
 
