@@ -24,7 +24,11 @@ type Mode =
 function NoteMeta({ note }: { note: Note }) {
 	const { authorName, locale } = useDashboards();
 	const name = note.author.kind === "agent" ? undefined : authorName?.(note.author);
-	const when = agoText(Date.parse(note.updatedAt), Date.now(), locale);
+	const at = Date.parse(note.updatedAt);
+	// Past a week, a date says more than how long ago.
+	const when =
+		agoText(at, Date.now(), locale) ??
+		new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(at);
 	const said = [name, when].filter((part) => part !== undefined).join(" · ");
 	return said === "" ? null : <span className="dd-note-meta">{said}</span>;
 }
@@ -83,9 +87,13 @@ function useEditor(
 	place: NotePlace,
 	writer: NoteWriter | undefined,
 	open: { opened?: boolean | undefined; onDone?: (() => void) | undefined },
+	note: Note | undefined,
 ) {
+	// Opened on a place that has a note, it starts from that note's words, to change them.
 	const [mode, setMode] = useState<Mode>(
-		open.opened === true ? { kind: "write", text: "", base: null } : { kind: "read" },
+		open.opened === true
+			? { kind: "write", text: note?.text ?? "", base: note?.updatedAt ?? null }
+			: { kind: "read" },
 	);
 	const [busy, setBusy] = useState(false);
 	const save = async (text: string, expected: string | null) => {
@@ -101,7 +109,9 @@ function useEditor(
 		setBusy(true);
 		const outcome = await writer.remove(place, seen.updatedAt);
 		setBusy(false);
-		if ("conflict" in outcome)
+		// A note someone else already took away is gone, as asked: nothing is in the way.
+		if ("conflict" in outcome && outcome.conflict === null) setMode({ kind: "read" });
+		else if ("conflict" in outcome)
 			setMode({ kind: "conflict", text: "", theirs: outcome.conflict, deleting: true });
 		else setMode("failed" in outcome ? { kind: "read", failed: true } : { kind: "read" });
 	};
@@ -150,8 +160,12 @@ function Conflict({ e, mode }: { e: Editor; mode: Extract<Mode, { kind: "conflic
 					onChange={(event) => {
 						e.setMode({ ...mode, text: event.target.value });
 					}}
+					onKeyDown={keysOf(() => {
+						if (mode.text.trim() !== "") void e.save(mode.text, theirs?.updatedAt ?? null);
+					}, e.read)}
 				/>
 			) : null}
+			{mine ? <Counter text={mode.text} /> : null}
 			<div className="dd-note-actions">
 				{mine ? (
 					<button
@@ -281,7 +295,12 @@ export function NoteEditor(props: {
 }) {
 	const { messages } = useDashboards();
 	const { note, writer } = props;
-	const e = useEditor(props.place, writer, { opened: props.opened, onDone: props.onDone });
+	const e = useEditor(
+		props.place,
+		writer,
+		{ opened: props.opened, onDone: props.onDone },
+		props.note,
+	);
 	const { mode } = e;
 	if (mode.kind === "conflict") return <Conflict e={e} mode={mode} />;
 	if (mode.kind === "write") return <Writing e={e} mode={mode} note={note} before={props.before} />;

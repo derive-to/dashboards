@@ -94,10 +94,10 @@ describe("the layout a viewer sees", () => {
 		]);
 	});
 
-	it("gives every kind of chart the room its axes need, and a kind it does not know a number's", () => {
+	it("gives every kind of chart the room its axes need, and a kind it does not know none of its own", () => {
 		const charts = ["line", "bar", "area", "multiples", "heatmap", "funnel"];
 		expect(charts.map((kind) => smallestFor(kind))).toEqual(charts.map(() => ({ w: 4, h: 3 })));
-		expect(smallestFor("gauge")).toEqual({ w: 2, h: 2 });
+		expect(smallestFor("gauge")).toEqual({ w: 1, h: 1 });
 		// A parts tile is one bar with its names: two rows hold it, as they hold a number.
 		expect(smallestFor("parts")).toEqual({ w: 4, h: 2 });
 		// A chart saved one column wide is drawn four wide, and the tile beside it moves over.

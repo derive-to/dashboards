@@ -22,9 +22,12 @@ const SMALLEST: Readonly<Record<string, { w: number; h: number }>> = {
 	list: { w: 3, h: 3 },
 };
 
-/** The smallest a tile of this kind can be; a kind the kit does not know gets the number's size. */
+/**
+ * The smallest a tile of this kind can be. A kind the kit does not know is the host's own (it
+ * draws itself, at the size the host gave it), so it is held to no least size of the kit's.
+ */
 export const smallestFor = (kind: string | undefined): { w: number; h: number } =>
-	(kind === undefined ? undefined : SMALLEST[kind]) ?? { w: 2, h: 2 };
+	(kind === undefined ? undefined : SMALLEST[kind]) ?? { w: 1, h: 1 };
 
 /**
  * The tiles of one row band: items that start on the same row, are the same height and nothing

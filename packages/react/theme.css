@@ -5835,23 +5835,44 @@
 		font-size: 12px;
 		color: var(--dd-muted);
 	}
-	/* While a note is written under a tile (a note, a span, a conflict), the tile grows to hold
-	   it and its chart keeps its height, instead of the box squeezing the chart. */
-	.dd-dashboard .dd-cell:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) {
+	/* A tile with notes under it (saved, being written, a span, a conflict) grows to hold them,
+	   and its body keeps the height its rows gave it: a chart drawn at its body's full height
+	   needs a height that is set, not one its content gives (that is none). */
+	.dd-dashboard .dd-cell:has(.dd-tile-notes .dd-note, .dd-note-span) {
 		contain: none;
 		--dd-cell-height: auto;
 	}
-	.dd-tile:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) {
+	.dd-tile:has(.dd-tile-notes .dd-note, .dd-note-span) {
 		height: auto;
 		min-height: 100%;
 	}
-	.dd-tile:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) .dd-tile-body {
+	.dd-tile:has(.dd-tile-notes .dd-note, .dd-note-span) :is(.dd-tile-body, .dd-bare-body) {
 		flex: none;
-		min-height: 180px;
+		height: max(
+			180px,
+			calc(
+				var(--dd-at-rows, 2) * (var(--dd-track, 120px) + var(--dd-between, 16px)) -
+				var(--dd-between, 16px) - 72px
+			)
+		);
+	}
+	.dd-cell[data-kind="number"] .dd-tile:has(.dd-tile-notes .dd-note) .dd-tile-body {
+		height: auto;
 	}
 	/* Under a tile that draws its own card, its notes line up with the card's own text. */
 	.dd-tile[data-bare] .dd-tile-notes {
 		padding-inline: 16px;
+	}
+	/* What a self-drawn tile draws fills the tile, above its notes. */
+	.dd-bare-body {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.dd-bare-body > * {
+		flex: 1;
+		min-height: 0;
 	}
 	/* A tile its renderer draws brings its own frame: no card, border or padding of the kit's. */
 	.dd-tile[data-bare] {

@@ -40,10 +40,11 @@ function markOf(
 		if (first === undefined || last === undefined) return undefined;
 		// The part of the span the chart draws: a range that starts before it still shows. A day
 		// the chart draws as a bucket is where that bucket starts, in the chart's own zone.
+		const zone = props.answer.receipt.calendar.timezone;
 		const startOf = (end: string) => {
 			const index = pointOf.get(end);
 			const bucket = index === undefined ? undefined : data.x.buckets[index];
-			return bucket === undefined ? Date.parse(end) : bucket.from;
+			return bucket === undefined ? dayStartIn(end, zone) : bucket.from;
 		};
 		const from = Math.max(startOf(note.at.range.from), first.from);
 		const to = Math.min(startOf(note.at.range.to), last.to);
@@ -51,6 +52,36 @@ function markOf(
 		return { at: from, to, label: labelOf(note, props) };
 	}
 	return undefined;
+}
+
+/**
+ * When a span's end starts in the chart's zone: a day (`YYYY-MM-DD`) at its midnight there, an
+ * instant as itself. A week or month chart has no bucket for most days, so the day is placed by
+ * its zone's offset on it, not read as UTC.
+ */
+function dayStartIn(end: string, zone: string): number {
+	const utc = Date.parse(end);
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || Number.isNaN(utc)) return utc;
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone: zone,
+		hourCycle: "h23",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+	}).formatToParts(utc);
+	const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+	const wall = Date.UTC(
+		part("year"),
+		part("month") - 1,
+		part("day"),
+		part("hour"),
+		part("minute"),
+		part("second"),
+	);
+	return utc - (wall - utc);
 }
 
 /** The marks a chart over time draws for its tile's notes and the points that stand out. */

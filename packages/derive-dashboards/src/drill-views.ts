@@ -175,7 +175,10 @@ async function breakdownView(
 ): Promise<DrillGroupedView> {
 	const { member } = ask;
 	const { answer, text, rankedBy, compared } = await readBreakdown(o, ask);
-	const more = answer.rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
+	// More groups than the top ones: an Other row, or a provider without Other that left some out.
+	const more =
+		answer.status === "truncated" ||
+		answer.rows.some((r) => r.some((c) => isMark(c) && c.mark === "other"));
 	const drill = await sealedView(o, answer, {
 		limited: true,
 		...(text === undefined ? {} : { search: { member, text } }),
