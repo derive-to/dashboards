@@ -106,6 +106,11 @@ mounts. Give it the tile answers you read too (`tiles`, by dashboard id) and eac
 is drawn with its answer in the server's HTML, and the browser takes them over as they are,
 with no request for them; a tile you leave out says "Loading" until the browser reads it. The
 answers are for the view the page opens with: the published dashboard, its first tab, no picks.
+A different opening tab, version or filter discards those initial answers. Clearing the filter later
+reads the tile again. Changing the provider’s viewer key or client discards the preload. If you
+pass bare tile answers without their matching dashboard document, supply answers from the same
+live version and viewer. The kit cannot check a version the host omitted.
+
 For a picture outside a dashboard (an email, a report), draw it with the chart functions and
 `renderSvg`, below.
 

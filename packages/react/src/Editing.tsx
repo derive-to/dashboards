@@ -51,8 +51,11 @@ export function EditButton({
 					else void edit.start();
 				}}
 			>
-				<span aria-live="polite">{!adding && edit.opening ? messages.openingEditor : action}</span>
+				{!adding && edit.opening ? messages.openingEditor : action}
 			</button>
+			<span className="dd-sr-only" role="status">
+				{edit.opening ? messages.openingEditor : ""}
+			</span>
 			{!adding && !edit.opening && edit.error !== undefined ? (
 				<span className="dd-draft-error" role="alert">
 					{edit.error}

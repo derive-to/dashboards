@@ -4,6 +4,7 @@ import { SWRConfig } from "swr";
 import { ownCache, useDashboards } from "../context";
 import { Tile } from "../Tile";
 import { Refused } from "../TileState";
+import { TileRequestStatus } from "../TileRequestStatus";
 import { useDashboard } from "../useDashboard";
 import { NotUpdatedContext, useTiles } from "../useTiles";
 import type { DashboardDrillProps } from "./board";
@@ -112,11 +113,12 @@ function SingleTile(props: DashboardTileProps) {
 						loading={tiles.pending.has(widgetId)}
 					/>
 				</NotUpdatedContext.Provider>
-				{tiles.updating ? (
-					<p role="status" className="dd-tile-note">
-						{messages.updatingTiles}
-					</p>
-				) : null}
+				<TileRequestStatus
+					stale={tiles.notUpdated}
+					updating={tiles.updating}
+					signedOut={loaded.signedOut || tiles.signedOut}
+					unreachable={loaded.unreachable}
+				/>
 				<SWRConfig key={tiles.drillRevision} value={ownCache}>
 					{tiles.drillRefused(widgetId) ? null : (
 						<DrillPanel {...props} state={drill} title={widget.title} onStateChange={change} />

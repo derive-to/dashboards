@@ -10,7 +10,7 @@ import { DashboardNotes } from "./notes";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
 import { DashboardLoading, Refused } from "./TileState";
-import type { Stale } from "./tile-store";
+import { TileRequestStatus } from "./TileRequestStatus";
 import { useBoard } from "./useBoard";
 import type { DashboardEvents } from "./useDashboard";
 import { NotUpdatedContext } from "./useTiles";
@@ -79,49 +79,6 @@ function focusOpener(widgetId: string | undefined) {
 }
 
 /**
- * How many tiles still show their answer to the filters before, while theirs is asked for
- * again: said once for the whole board, for a screen reader, which reads a tile's own note only
- * when it reaches the tile. The region is always there, empty while every tile is current, so
- * the line is heard as it comes. Tiles a sign-in layer turned away are said by the line under it.
- */
-function NotUpdatedSaid({ tiles }: { tiles: ReadonlyMap<string, Stale> }) {
-	const { messages } = useDashboards();
-	const trying = [...tiles.values()].filter((why) => why === "failed").length;
-	return (
-		<p className="dd-sr-only" role="status">
-			{trying === 0 ? "" : messages.tilesNotUpdatedYet(trying)}
-		</p>
-	);
-}
-
-/**
- * The dashboard stays while it cannot be read again, and says why quietly: the server cannot be
- * reached, or a sign-in layer turned the viewer away, where waiting for a connection does not help.
- * It is the board's last child, held at the foot of the view, so its coming moves nothing above.
- */
-function BoardStatus({
-	unreachable,
-	signedOut,
-	updating,
-}: {
-	unreachable: boolean;
-	signedOut: boolean;
-	updating: boolean;
-}) {
-	const { messages } = useDashboards();
-	if (!unreachable && !signedOut && !updating) return null;
-	return (
-		<p className="dd-tile-note dd-unreachable" role="status">
-			{signedOut
-				? messages.dashboardSignedOutShown
-				: unreachable
-					? messages.dashboardUnreachable
-					: messages.updatingTiles}
-		</p>
-	);
-}
-
-/**
  * One dashboard. Everything drawn in it, the builder's preview too, shares one book of series
  * colours, kept for as long as this dashboard is shown.
  */
@@ -186,8 +143,8 @@ function Board(props: DashboardProps) {
 							dashboard={props}
 						/>
 					</NotUpdatedContext.Provider>
-					<NotUpdatedSaid tiles={board.tiles.notUpdated} />
-					<BoardStatus
+					<TileRequestStatus
+						stale={board.tiles.notUpdated}
 						updating={board.tiles.updating}
 						unreachable={board.unreachable}
 						signedOut={board.signedOut}
