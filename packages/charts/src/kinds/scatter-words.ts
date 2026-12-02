@@ -26,6 +26,12 @@ import { colorOf, type ScatterAt } from "./scatter-marks";
 /** How a count is written in a summary's own sentence: the sentences are English, so its grouping is too. */
 const COUNT = writerIn("en-US");
 
+function relationship(x: string, y: string, direction: "up" | "down" | "none", count: number) {
+	if (direction === "none")
+		return `No clear link between ${x} and ${y} in these ${counted(count, "point")}`;
+	return direction === "up" ? `${y} tends to rise with ${x}` : `${y} tends to fall as ${x} rises`;
+}
+
 /**
  * How the two measures move together, said of two points or more: "Revenue tends to rise with
  * Seats" when that many points carry a link of that strength (`carried`), else that these
@@ -33,20 +39,18 @@ const COUNT = writerIn("en-US");
  * one two times in three. Where a group's own points carry a link against it, that the link
  * differs by group: the pooled one would be said against the lines drawn for each group.
  */
-function linkSaid(
+export function linkSaid(
 	points: readonly Placed[],
 	at: { x: Measure; y: Measure; env: Env },
 ): string | undefined {
 	const count = points.length;
 	if (count < 2) return undefined;
 	const r = correlation(points);
-	if (!carried(r, count))
-		return `No clear link between ${at.x.label} and ${at.y.label} in these ${counted(count, "point")}`;
-	if (groupAgainst(points, r))
-		return (wordsOf(at.env).scatter.linkByGroup ?? linkByGroup)(at.x.label, at.y.label);
-	return r > 0
-		? `${at.y.label} tends to rise with ${at.x.label}`
-		: `${at.y.label} tends to fall as ${at.x.label} rises`;
+	const words = wordsOf(at.env).scatter;
+	const say = words.relationship ?? relationship;
+	if (!carried(r, count)) return say(at.x.label, at.y.label, "none", count);
+	if (groupAgainst(points, r)) return (words.linkByGroup ?? linkByGroup)(at.x.label, at.y.label);
+	return say(at.x.label, at.y.label, r > 0 ? "up" : "down", count);
 }
 
 /**
@@ -110,7 +114,11 @@ function cornersSaid(counts: CornerCounts | undefined): (string | undefined)[] {
  * value was missing, and in a sized chart the points drawn hollow. Of panels it names no
  * strongest or weakest: the highest r is most often the smallest panel's, by chance.
  */
-export function describeScatter(data: Plotted, at: Wording & { shown: number; env: Env }): string {
+export function describeScatter(
+	data: Plotted,
+	at: Wording & { shown: number; env: Env },
+	link = linkSaid(data.points, at),
+): string {
 	const { points, given, groups, panels } = data;
 	const drawn = at.shown > 0;
 	const sized = drawn ? at.size : undefined;
@@ -123,7 +131,7 @@ export function describeScatter(data: Plotted, at: Wording & { shown: number; en
 			sized === undefined ? undefined : `sized by ${sized.label}`,
 		],
 		[
-			linkSaid(points, at),
+			link,
 			...cornersSaid(data.corners),
 			noValue(given - points.length, "point"),
 			...hollowOf(points, sized),

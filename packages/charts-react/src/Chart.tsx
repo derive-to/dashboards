@@ -27,6 +27,8 @@ import { useScenes } from "./useScene";
 export type ChartProps = {
 	/** Include mark keys on the SVG, for hosts that style individual data marks. */
 	markKeys?: boolean;
+	/** Select an entire named series from its direct end label. */
+	onSeriesSelect?: ((key: string) => void) | undefined;
 	/** Navigation text for paged reader tables. */
 	tablePages?: ReaderPages;
 	/**

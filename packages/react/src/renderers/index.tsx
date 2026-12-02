@@ -50,7 +50,7 @@ function shownIndex(
  * large. The target is the line under the number: never also the second figure or the change,
  * and no target at all when it names the number itself.
  */
-function figuresOf({ answer, widget }: TileRendererProps) {
+export function figuresOf({ answer, widget }: Pick<TileRendererProps, "answer" | "widget">) {
 	const display = displayOf("number", widget.display);
 	const answerId = answerIds(widget);
 	// Only a value is a figure: a name that reaches a group (stored before names were checked) is passed over.

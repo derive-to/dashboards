@@ -82,6 +82,8 @@ export async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> 
 	const version = document !== undefined && "version" in document ? document.version : ctx.version;
 	const drill = await issueDrill(scope, answer, {
 		query: x.query,
+		request: ctx.request,
+		series: ctx.doc.widgets[tile.widgetId]?.kind === "line",
 		now: x.now,
 		...(version === undefined ? {} : { version }),
 	});

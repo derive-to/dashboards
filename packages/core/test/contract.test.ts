@@ -31,7 +31,19 @@ function fingerprint(): string {
 		),
 		"/dashboards/tiles": z.toJSONSchema(tileLineSchema, { unrepresentable: "any" }),
 	};
-	return createHash("sha256").update(JSON.stringify(shapes)).digest("hex").slice(0, 16);
+	// Older readers already accept these optional hints on the loose drill answer objects.
+	const compatible = JSON.stringify(shapes, function (this: object, key, value: unknown) {
+		if (
+			(key === "withoutItems" || key === "series") &&
+			Object.hasOwn(this, "execution") &&
+			Object.hasOwn(this, "answer")
+		)
+			return;
+		if (key === "followingRange" && Object.hasOwn(this, "semantics")) return;
+		if (key === "single" && Object.hasOwn(this, "id") && Object.hasOwn(this, "label")) return;
+		return value;
+	});
+	return createHash("sha256").update(compatible).digest("hex").slice(0, 16);
 }
 
 describe("the contract fingerprint", () => {

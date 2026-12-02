@@ -138,8 +138,8 @@ describe("a breadcrumb step for a week", () => {
 });
 
 describe("a count, wherever it shows", () => {
-	it("reads in full up to 10,000, and as 10,000+ past it", () => {
+	it("preserves the exact count above ten thousand", () => {
 		expect(countText({ t: "int", v: "9876" }, format)).toBe("9,876");
-		expect(countText({ t: "int", v: "123456" }, format)).toBe("10,000+");
+		expect(countText({ t: "int", v: "123456" }, format)).toBe("123,456");
 	});
 });

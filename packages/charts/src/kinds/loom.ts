@@ -5,6 +5,7 @@ import { wordsOf } from "../data/words";
 import { bare, headerNodes, whyBare } from "../layout/frame";
 import { leftOf } from "../marks/more";
 import type { Scene } from "../scene/types";
+import { seriesPaint } from "../theme";
 import { layoutOf, naturalOf } from "./loom-layout";
 import { type LoomAt, loomNodes } from "./loom-marks";
 import { describeLoom, hoverOf } from "./loom-words";
@@ -49,6 +50,19 @@ const KEYS = keysOf<LoomOptions>({
 /** Each loom as read and made a graph, while it holds what it held (`once`, by the data as checked): a resize reads it no more. */
 const READ: Kept<Checked<ChordData>, Graph> = new WeakMap();
 
+function loomPaints(graph: Graph, start: number) {
+	const paints = ringPaints(graph.things, {
+		start,
+		size: (thing) => thing.sent.value,
+	});
+	// Senders and receivers have separate palette books. Both may deliberately own slot zero.
+	for (const thing of graph.things) {
+		if (!thing.other && thing.tint.color === undefined && thing.tint.slot !== undefined)
+			paints.set(thing.key, seriesPaint(thing.tint.slot));
+	}
+	return paints;
+}
+
 /** How much goes from each of some things to each of others, as two half rings joined by ribbons. */
 export function loomChart(given: ChordData, options: LoomOptions, env: Env): Scene {
 	const checked = checkInput({ what: "chord", data: given }, options, env, {
@@ -82,10 +96,7 @@ export function loomChart(given: ChordData, options: LoomOptions, env: Env): Sce
 		// With nothing to draw, or no room for the halves, the chart is its header and its words.
 		return { ...bare(env, options, summary, whyBare(has, words)), ...asks };
 	}
-	const paints = ringPaints(graph.things, {
-		start: options.slot ?? 0,
-		size: (thing) => thing.sent.value,
-	});
+	const paints = loomPaints(graph, options.slot ?? 0);
 	const at: LoomAt = { layout, rule, paints, env };
 	return {
 		width: env.width,

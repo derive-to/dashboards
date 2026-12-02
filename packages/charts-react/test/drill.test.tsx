@@ -1,9 +1,9 @@
 import type { HoverItem, HoverStop } from "@derive-to/dashboards-charts";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { BarTile, Chart } from "../src/index";
+import { BarTile, Chart, LineTile } from "../src/index";
 import { tileProps } from "./answer-parts";
-import { byStatus } from "./answers";
+import { byStatus, weeklyByStatus, weeklyTasksAndHours } from "./answers";
 import { draw } from "./scenes";
 import { fakeDrill, stubResizeObserver } from "./stubs";
 
@@ -45,7 +45,24 @@ describe("a chart", () => {
 	});
 });
 
+function clickLabel(container: HTMLElement) {
+	const label = container.querySelector('[data-part="end-label"]');
+	if (!label) throw new Error("Expected a visible series end label");
+	fireEvent.click(label.querySelector("tspan") ?? label);
+}
+
 describe("a tile", () => {
+	it.each([
+		["openAll", weeklyTasksAndHours],
+		["openSeries", weeklyByStatus],
+	] as const)("opens the %s line's label over the entire period", (kind, answer) => {
+		const drill = { ...fakeDrill(), openAll: vi.fn<() => void>(), openSeries: vi.fn<() => void>() };
+		const { container } = render(<LineTile {...tileProps(answer, "line", drill)} />);
+		clickLabel(container);
+		expect(drill[kind]).toHaveBeenCalledTimes(1);
+		expect(drill.opened).toEqual([]);
+	});
+
 	it("with a drill that opens no value is described by nothing and not marked drillable", () => {
 		// oxlint-disable-next-line unicorn/no-useless-undefined -- a drill's props are undefined for a value that does not open
 		const drill = { ...fakeDrill(), props: () => undefined };

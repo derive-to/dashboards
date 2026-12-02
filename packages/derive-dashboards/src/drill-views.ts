@@ -139,10 +139,15 @@ async function firstTelling(
 	const [member, ...rest] = fields;
 	if (member === undefined) return unsupported("There is no field to break this down by.");
 	const shown = await breakdownView(o, { ...ask, member });
-	const groups = shown.answer.rows.filter((r) => r.every((c) => !isMark(c)));
-	return groups.length !== 1 || rest.length === 0
-		? { shown, view: { by: "breakdown", member } }
-		: firstTelling(o, ask, rest);
+	const groups = shown.answer.rows.filter((r) => !r.some((c) => isMark(c) && c.mark === "all"));
+	if (groups.length !== 1 || shown.search !== undefined || shown.answer.status !== "complete")
+		return { shown, view: { by: "breakdown", member } };
+	const offered = ask.offered.map((field) =>
+		field.id === member ? { ...field, single: true as const } : field,
+	);
+	return rest.length === 0
+		? { shown: { ...shown, offered }, view: { by: "breakdown", member } }
+		: firstTelling(o, { ...ask, offered }, rest);
 }
 
 /** Whether a field's values are text a person can search: a string or a ref, never a number's bucket. */

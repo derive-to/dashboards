@@ -13,7 +13,7 @@ export async function mayLink(o: Opened, source: string): Promise<boolean> {
 	const { principal } = o.scope;
 	if (principal.channel !== "user") return false;
 	const [records, own] = await Promise.all([
-		mayList(o, source),
+		mayList(o.scope, source),
 		allows(o.x.rt.options.access, principal.viewer, "view", { kind: "source", id: source }),
 	]);
 	return records && own;

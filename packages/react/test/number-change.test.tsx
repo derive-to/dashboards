@@ -249,8 +249,20 @@ describe("a change too small, or of values that are no numbers", () => {
 
 	it.each([
 		["past a tenth", 0.4427, 0.42, "↑ up 2.3 pts from 42%", "+2.27 pts"],
-		["too small to write", 0.42001, 0.42, "↑ up less than 0.01 pts from 42%", "+0.001 pts"],
-		["a ten-millionth", 0.440000001, 0.44, "↑ up less than 0.01 pts from 44%", "+0.0000001 pts"],
+		[
+			"too small to write",
+			0.42001,
+			0.42,
+			"↑ up less than 0.01 pts from 42%",
+			"+less than 0.01 pts",
+		],
+		[
+			"a ten-millionth",
+			0.440000001,
+			0.44,
+			"↑ up less than 0.01 pts from 44%",
+			"+less than 0.01 pts",
+		],
 	])(
 		"keeps a rate's exact change, %s, a pointer away: the line rounds it, its title does not",
 		(_what, now, was, text, title) => {
@@ -282,8 +294,15 @@ describe("a change too small, or of values that are no numbers", () => {
 			decimal("98000"),
 			"+$27,000",
 		],
+		[
+			"a currency average to cents",
+			{ ...REVENUE, type: "float", unit: "USD" },
+			110.0998161101873,
+			110,
+			"+$0.10",
+		],
 		["a float's own figures", { ...REVENUE, type: "float" }, 12.3456, 10, "+2.3456"],
-		["a rate's points past the tenth", RATE, 0.442345, 0.42, "+2.2345 pts"],
+		["a rate's points past the tenth", RATE, 0.442345, 0.42, "+2.23 pts"],
 	] as const)(
 		"keeps the change as it is a pointer away, %s: the line may round, its title does not",
 		(_what, column, now, was, title) => {

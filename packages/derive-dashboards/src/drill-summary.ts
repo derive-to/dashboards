@@ -24,12 +24,11 @@ import {
 	summaryQuery,
 	trendDimension,
 } from "@derive-to/dashboards-core/internal";
-import { clockOf, drillRead, mayList, mayRead, readableFor } from "./drill-access";
+import { clockOf, drillRead, mayRead, readableFor, recordsRefusal } from "./drill-access";
 import type { Opened } from "./drill-open";
 import { operandLabel, parentOf, shareFrom } from "./drill-share";
 import { numberOf } from "./drill-totals";
 import type { Answered } from "./execute";
-import { servesRecords } from "./reading";
 
 /** A value cell as a plain cell: a mark (Other, Total) has no value of its own here. */
 const plainCell = (cell: ResultCell | undefined): Cell =>
@@ -53,10 +52,8 @@ const off = (code: DrillReason): DrillCan => ({
 /** Whether Items can list: the line lists rows, the data layer serves them, and the viewer may see them. */
 async function itemsCan(o: Opened, line: LineSemantics): Promise<DrillCan> {
 	if (!line.items.ok) return line.items;
-	const { source } = o.x.query;
-	if (!servesRecords({ options: o.x.rt.options, request: o.x.request, source }))
-		return off("RECORDS_UNAVAILABLE");
-	return (await mayList(o, source)) ? ON : off("RECORDS_DENIED");
+	const reason = await recordsRefusal(o.scope, o.x.request, o.x.query.source);
+	return reason === undefined ? ON : off(reason);
 }
 
 /** Whether Over time can draw: a time field the viewer may read. */
@@ -161,6 +158,7 @@ function readOptional(
 		column: resultColumns(model, o.x.query).find((c) => c.id === at.entry),
 		noun: model.sources[at.set.source]?.noun,
 		range: previous ? o.pinned.compare : o.pinned.range,
+		followingRange: previous ? o.pinned.range : undefined,
 		counted: flag(at.line.counted),
 		conditional: flag(at.line.conditional === true),
 		previous: flag(previous),

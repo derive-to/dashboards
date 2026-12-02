@@ -75,6 +75,7 @@ const GERMAN = {
 	...ENGLISH,
 	scatter: {
 		...ENGLISH.scatter,
+		relationship: (x: string, y: string) => `${y} steigt mit ${x}`,
 		line: (count: number, r?: string) => `Gerade durch ${String(count)} Punkte (r = ${r ?? ""})`,
 	},
 };
@@ -104,13 +105,21 @@ describe("a scatter's fit", () => {
 	});
 
 	it.each([
-		["a rising line", WOBBLY, "Line fitted to 10 points (r = 0.94)"],
+		[
+			"a rising line",
+			WOBBLY,
+			"Revenue tends to rise with Seats. Line fitted to 10 points (r = 0.94)",
+		],
 		[
 			"a falling line, with a true minus",
 			WOBBLY.map((p) => ({ ...p, y: 11 - Number(p.y) })),
-			"Line fitted to 10 points (r = −0.94)",
+			"Revenue tends to fall as Seats rises. Line fitted to 10 points (r = −0.94)",
 		],
-		["a level line, which has no r", onLine(12, { slope: 0 }), "Line fitted to 12 points"],
+		[
+			"a level line, which has no r",
+			onLine(12, { slope: 0 }),
+			"No clear link between Seats and Revenue in these 12 points. Line fitted to 12 points",
+		],
 	])("writes under the chart what it fitted: %s", (_name, points, said) => {
 		expect(scatterChart(points, { ...plain, fit: "line" }, env).footnote).toBe(said);
 	});
@@ -177,7 +186,7 @@ describe("a scatter's fit", () => {
 		const [team, starter] = drawn.map((line) => through(line.d).map((p) => p.x));
 		expect(team?.[1]).toBeCloseTo(dotAt(scene, "T11").cx, 0);
 		expect(starter?.[0]).toBeCloseTo(dotAt(scene, "S0").cx, 0);
-		expect(scene.footnote).toBe("Lines fitted: Team (r = 1.00), Starter (r = −1.00)");
+		expect(scene.footnote).toContain("Lines fitted: Team (r = 1.00), Starter (r = −1.00)");
 	});
 
 	it("draws no fit for a group under the least count, and says which and why", () => {
@@ -188,7 +197,7 @@ describe("a scatter's fit", () => {
 		];
 		const scene = scatterChart(points, { ...plain, fit: "line" }, env);
 		expect(fits(scene)).toHaveLength(1);
-		expect(scene.footnote).toBe(
+		expect(scene.footnote).toContain(
 			"Lines fitted: Team (r = 1.00) · No line for Trial, Legacy: fewer than 10 points",
 		);
 	});
@@ -215,7 +224,9 @@ describe("a scatter's fit", () => {
 			{ label: "Lost", x: null, y: 9 },
 		];
 		const scene = scatterChart(points, { ...plain, fit: "line" }, env);
-		expect(scene.footnote).toBe("Line fitted to 10 points (r = 1.00)");
+		expect(scene.footnote).toBe(
+			"Revenue tends to rise with Seats. Line fitted to 10 points (r = 1.00)",
+		);
 		expect(scene.summary).toContain("No value: 2 points.");
 	});
 
@@ -236,7 +247,7 @@ describe("a scatter's fit", () => {
 
 	it("writes its words in the host's own", () => {
 		const scene = scatterChart(WOBBLY, { ...plain, fit: "line" }, { ...env, words: GERMAN });
-		expect(scene.footnote).toBe("Gerade durch 10 Punkte (r = 0.94)");
+		expect(scene.footnote).toBe("Revenue steigt mit Seats. Gerade durch 10 Punkte (r = 0.94)");
 	});
 
 	it("refuses a fit it does not know, at its path", () => {

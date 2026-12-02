@@ -1,5 +1,5 @@
 import type { DrillGroupedView, ResultCell, ResultColumn } from "@derive-to/dashboards-core";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { signedChange } from "../src/change-text";
 import { Bars } from "../src/drill/Bars";
@@ -85,12 +85,17 @@ describe("a Breakdown of the change", () => {
 		]);
 		expect(totals()).toEqual(["24.6% | 25.1% | −0.5 pts"]);
 		// Each column says which period it is: the field, now, before, the change.
-		expect(screen.getAllByRole("columnheader").map((s) => s.textContent)).toEqual([
+		expect(screen.getAllByRole("columnheader").map((s) => s.textContent?.trim())).toEqual([
 			"Reason",
 			"Now",
 			"Before",
-			"Change",
+			"Change ↓",
 		]);
+		fireEvent.click(screen.getByRole("button", { name: "Now" }));
+		expect(values()[0]).toContain("28% |");
+		expect(screen.getByRole("columnheader", { name: "Now" }).getAttribute("aria-sort")).toBe(
+			"descending",
+		);
 		cleanup();
 		const { fraction: _fraction, ...points } = share;
 		draw(points, [["Technical issues", 7.6, 11.7, -4.1]]);

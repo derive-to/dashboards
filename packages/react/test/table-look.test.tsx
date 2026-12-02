@@ -97,6 +97,14 @@ const badgesOf = (view: HTMLElement) =>
 const [ONE = [], TWO = [], , , , TOTAL = []] = rows;
 const SUBTOTALLED = [ONE, TOTAL, TWO];
 
+it("explains a dot's bounds and total tick and identifies groups folded into Other", () => {
+	table({ dots: ["c1"] });
+	expect(screen.getByText(/Save rate scale/u).textContent).toContain(
+		"Save rate scale 0–50% · All rows tick 30%",
+	);
+	expect(screen.getByText(/Save rate scale/u).textContent).toContain("4 groups shown");
+});
+
 describe("a table's bars", () => {
 	it("are as long as each value's size beside the column's largest, Other's in grey and one below zero in the warning tone; a row with no value has none, nor has the total", () => {
 		table({ bars: ["m1"] });

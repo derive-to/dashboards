@@ -97,50 +97,48 @@ function everyDigit({ digits, places, style }: Written, locale: string | undefin
 	return written.includes("∞") ? digits : written;
 }
 
-/**
- * The size of a rate's change in points as it is, for whoever asks: 2.2345 pts where the line
- * says 2.2. Exact digits keep every one, their point moved by the two places of a percent; two
- * floats' change keeps the figures a float holds.
- */
+/** A rate's change, in points to two places. Preserve the direction of sub-hundredth changes. */
 export function pointsExact(
 	size: ResultCell,
 	column: Pick<ResultColumn, "fraction">,
 	format: AsItIs,
 ): string {
 	const digits = exactDigits(size);
-	const shift = column.fraction === true ? 2 : 0;
-	if (digits === undefined) {
-		const points = pointsOf(typeof size === "number" ? size : Number.NaN, column);
-		return format.messages.changePoints(floatFigures(points, {}, format.locale));
-	}
-	const moved = `${digits}E${String(shift)}`;
-	const places = Math.max(0, placesKept(digits) - shift);
-	const points =
-		format.float === true
-			? floatFigures(moved, {}, format.locale)
-			: everyDigit({ digits: moved, places }, format.locale);
-	return format.messages.changePoints(points);
+	const value = typeof size === "number" ? size : Number(digits);
+	const points = pointsOf(value, column);
+	if (points > 0 && points < LEAST_HUNDREDTH)
+		return format.messages.changeUnder(pointsTo(upTo(2), 0.01, format));
+	const amount = digits === undefined ? points : `${digits}E${column.fraction === true ? 2 : 0}`;
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intl rounds decimal text exactly.
+	const text = writerIn(format.locale).styled(upTo(2), amount as number | `${number}`);
+	return format.messages.changePoints(text);
 }
 
-/**
- * The size of an amount's change as it is, for whoever asks: exact digits with every one they
- * hold (1.23456789 where a cell would write 1.23), money with cents to its currency's places
- * ($27,000.50), and two floats' change to the figures a float keeps. A length of time is
- * written as its cell is.
- */
+/** Currency changes use the currency's minor units. Keep exact decimal strings out of floats. */
+function currencyChange(amount: string | number, currency: string, locale: string | undefined) {
+	const places = writerIn(locale).places(currency);
+	const whole = typeof amount === "number" ? Number.isInteger(amount) : placesKept(amount) === 0;
+	const style = {
+		style: "currency",
+		currency,
+		minimumFractionDigits: whole ? 0 : places,
+		maximumFractionDigits: places,
+	} as const;
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intl accepts decimal text.
+	return writerIn(locale).styled(style, amount as number | `${number}`);
+}
+
+/** A change in the measure's own units, with currency precision and exact integer counts. */
 export function amountExact(size: ResultCell, column: ResultColumn, format: AsItIs): string {
 	if (column.format === "duration") return formatCell(size, column, format);
 	const currency = currencyOf(column.unit);
-	const style = currency === undefined ? {} : { style: "currency" as const, currency };
 	const digits = exactDigits(size);
-	if (digits === undefined)
-		return typeof size === "number"
-			? floatFigures(size, style, format.locale)
-			: formatCell(size, column, format);
-	if (format.float === true) return floatFigures(digits, style, format.locale);
-	const kept = placesKept(digits);
-	const places = kept === 0 ? 0 : Math.max(kept, writerIn(format.locale).places(currency));
-	return everyDigit({ digits, places, style }, format.locale);
+	const amount = digits ?? (typeof size === "number" ? size : undefined);
+	if (amount === undefined) return formatCell(size, column, format);
+	if (currency !== undefined) return currencyChange(amount, currency, format.locale);
+	if (typeof amount === "number" || format.float === true)
+		return floatFigures(amount, {}, format.locale);
+	return everyDigit({ digits: amount, places: placesKept(amount) }, format.locale);
 }
 
 /**

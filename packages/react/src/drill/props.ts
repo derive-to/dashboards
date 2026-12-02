@@ -13,6 +13,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { groupName } from "../bucket-name";
 import { formatCell, isTotal } from "../format";
 import type { CellFormat, Messages } from "../messages";
+import { splitKey } from "../series";
 import { drillFrom, type RowPlace } from "./state";
 
 /**
@@ -71,6 +72,8 @@ export type TileDrill = {
 	) => void;
 	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
 	openAll: (entry?: string, view?: DrillView) => void;
+	/** Open a time series over the full period by its splitKey. */
+	openSeries?: (key: string, entry: string) => void;
 };
 
 type Rows = readonly (readonly ResultCell[])[];
@@ -115,6 +118,27 @@ function markLabel(
 		})
 		.join(", ");
 	return format.messages.drillMark(text);
+}
+
+/** Match the series by its raw dimensions, on the whole answer or the sealed group list. */
+function seriesState(answer: Answer, origin: DrillOrigin, key: string, entry: string) {
+	const drill = answer.drill;
+	if (!drill) return;
+	const whole = wholeAnswer(answer);
+	const sealed = whole ? drill.whole : drill.series;
+	if (!sealed) return;
+	const fields = (whole ?? answer).columns.flatMap((c, i) =>
+		roleOf(c) === "dimension" ? [i] : [],
+	);
+	const rows = whole?.rows ?? drill.series?.first.map((i) => answer.rows[i]) ?? [];
+	const row = rows.findIndex(
+		(cells) => cells !== undefined && splitKey(fields.map((i) => cells[i] ?? null)) === key,
+	);
+	return drillFrom(
+		origin,
+		{ ...sealed, execution: drill.execution },
+		{ row, entry, view: { by: "trend" } },
+	);
 }
 
 /** Find a renderer’s original row by identity, indexing each answer only when a renderer passes a row. */
@@ -232,8 +256,18 @@ export function tileDrill(a: {
 						a.onDrill(state);
 					};
 		},
+		openSeries: (key, entry) => {
+			const state = seriesState(answer, a.origin, key, entry);
+			if (state !== undefined) a.onDrill(state);
+		},
 		openAll: (entry, view) => {
-			open(undefined, entry ?? (single ? undefined : firstLine), view ?? ITEMS);
+			const line = entry ?? firstLine;
+			const unavailable = line !== undefined && answer.drill?.withoutItems?.includes(line) === true;
+			open(
+				undefined,
+				entry ?? (single ? undefined : firstLine),
+				view ?? (unavailable ? undefined : ITEMS),
+			);
 		},
 		props: (row, entry, written) => {
 			const cells = typeof row === "number" ? answer.rows[row] : row;

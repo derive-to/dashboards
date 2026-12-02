@@ -5,6 +5,7 @@ import { fitted, type TileRendererProps } from "./props";
 import { nameCut, useFit } from "./table-fit";
 import { Head } from "./table-head";
 import { drawnOf, measuredOf, partsOf } from "./table-measure";
+import { TableNotes } from "./table-notes";
 import { tableAnswer } from "./table-over";
 import { Row, useComparisons } from "./table-row";
 import { isSummary, isTotal } from "./table-scale";
@@ -140,6 +141,7 @@ function Rows(props: Drawn) {
 					{drawn.slice(until).map((place, i) => row(place, until + i))}
 				</tbody>
 			</table>
+			<TableNotes tile={props} measured={measured} />
 		</>
 	);
 }

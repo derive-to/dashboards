@@ -228,7 +228,7 @@ export function Steps(props: {
 
 /** What a step is named by: its field and its value; nothing for the whole tile's own step, which the tile's title names. */
 function namedBy(crumb: DrillCrumb | undefined, format: Format, timeZone: string | undefined) {
-	if (crumb === undefined || (crumb.kind === "total" && crumb.previous !== true)) return;
+	if (crumb === undefined || crumb.kind === "total") return;
 	return { field: fieldOf(crumb, format.messages), name: crumbText(crumb, format, timeZone) };
 }
 
@@ -447,11 +447,14 @@ export function Value({
 	const rows = rowsLine(summary, format);
 	const counted = sameCount(summary);
 	const label = summary.column?.label ?? (counted ? nounOnly(summary, format) : undefined);
+	const word = label === undefined ? null : <span>{label}</span>;
+	const formula = summary.semantics === "expression";
 	return (
 		<div className="dd-drill-value" data-share={summary.share !== undefined || undefined}>
 			<p className="dd-drill-stat">
+				{formula ? word : null}
 				<Headline shown={headline} full={value} />
-				{label === undefined ? null : <span>{label}</span>}
+				{formula ? null : word}
 			</p>
 			<Share summary={summary} parent={parent} />
 			{rows !== undefined && !counted ? <p className="dd-drill-rows">{rows}</p> : null}

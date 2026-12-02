@@ -47,7 +47,7 @@ const MOST = 440;
 const FINDABLE = 4;
 
 /** The most of the width one column of names is given before the halves take what is left. */
-const NAMES = 0.25;
+const NAMES = 0.33;
 
 /** The room a word over a side takes, its line and the gap under it. */
 const HEAD = LINE.tick + SPACE.value;
@@ -276,11 +276,30 @@ function crowded(pieces: readonly Piece[], frame: Frame): boolean {
 	return thin.size >= 2 || (thin.size === 1 && pieces.some((piece) => piece.thing.other));
 }
 
+/** Split a long name at the last word that fits the first line. */
+function wrappedName(thing: Thing, room: number, at: Naming) {
+	const name = nameIn(thing, room, at);
+	if (name?.full === undefined || thing.holds.length > 0) return { name };
+	const words = thing.label.trim().split(/\s+/u);
+	let split = 0;
+	while (
+		split < words.length &&
+		at.env.measure(words.slice(0, split + 1).join(" "), TEXT.name) <= room
+	)
+		split++;
+	if (split === 0 || split === words.length) return { name };
+	const tail = words.slice(split).join(" ");
+	const second = nameIn({ ...thing, label: tail }, room, at)?.text;
+	return second === undefined
+		? { name }
+		: { name: { text: words.slice(0, split).join(" "), full: thing.label }, second };
+}
+
 /** Each piece's name, cut to its column, on its own side, with its amount under it where the names wear them. */
 function labelsOf(pieces: readonly Piece[], side: "left" | "right", at: Naming & { frame: Frame }) {
 	return pieces.map((piece): Label | undefined => {
 		const middle = (piece.arc.from + piece.arc.to) / 2;
-		const name = nameIn(piece.thing, at.frame.room, at);
+		const { name, second } = wrappedName(piece.thing, at.frame.room, at);
 		if (name === undefined) return undefined;
 		return {
 			key: piece.key,
@@ -288,6 +307,7 @@ function labelsOf(pieces: readonly Piece[], side: "left" | "right", at: Naming &
 			from: pointOn(piece.arc, piece.arc.outer, middle),
 			out: [Math.sin(middle), -Math.cos(middle)],
 			name,
+			...(second === undefined ? {} : { second }),
 			...(at.amounts ? { under: amountsOf(piece.thing, side, at.rule) } : {}),
 		};
 	});
@@ -314,6 +334,7 @@ function namesOf(pieces: Halves, frame: Frame, at: Naming): Placed | undefined {
 	if (!all.every((label) => label !== undefined)) return undefined;
 	const labels = all.flatMap((label) => (label === undefined ? [] : [label]));
 	const half = Math.max(
+		Math.min(MOST, frame.content.height - frame.head, Math.max(...columnHeights(labels)) * 1.6) / 2,
 		tallOf(frame.outer) / 2 + pastOf(at.amounts),
 		Math.max(...columnHeights(labels)) / 2,
 	);
@@ -326,6 +347,7 @@ function namesOf(pieces: Halves, frame: Frame, at: Naming): Placed | undefined {
 		right: edgeOf(frame.right, frame),
 		top: cy - half,
 		bottom: cy + half,
+		spread: Math.max(1, (half - pastOf(at.amounts)) / (tallOf(frame.outer) / 2)),
 	};
 	return { names: placeNames(labels, { ...sides, env: at.env }), top, tall: 2 * half + frame.head };
 }

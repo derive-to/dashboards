@@ -52,6 +52,8 @@ function under(
 ): Found | undefined {
 	const hover = scene?.hover;
 	if (scene === undefined || hover === undefined) return;
+	// Direct labels identify a series across the period. Snapping them to one bucket opens the wrong rows.
+	if (event.target instanceof Element && event.target.closest('[data-part="end-label"]')) return;
 	const at = pointerAt(event, scene, stage);
 	const near = nearestStop(hover, at.x, at.y);
 	const found = near === undefined ? undefined : valued(hover.stops, hover.stops.indexOf(near));
@@ -95,6 +97,17 @@ type PointerOf = {
  */
 const onWayIn = (event: { target: EventTarget }) =>
 	event.target instanceof Element && event.target.closest("[data-tip-open]") !== null;
+
+function selectEnd(target: EventTarget, scene: Scene | undefined, callbacks: Callbacks) {
+	const end =
+		target instanceof Element ? target.closest<SVGElement>('[data-part="end-label"]') : null;
+	if (!end) return false;
+	const labels = end.ownerSVGElement?.querySelectorAll('[data-part="end-label"]');
+	const at = labels === undefined ? -1 : Array.from(labels).indexOf(end);
+	const key = end.dataset.key ?? scene?.nodes.filter((node) => node.part === "end-label")[at]?.key;
+	if (key !== undefined) callbacks.onSeriesSelect?.(key);
+	return true;
+}
 
 /** The handlers that light, clear and select by a mouse or a finger. */
 export function usePointer({ scene, callbacks, stage, stopped }: PointerOf) {
@@ -140,6 +153,10 @@ export function usePointer({ scene, callbacks, stage, stopped }: PointerOf) {
 			callbacks.onSelect?.(chosen.stop, chosen.item);
 	};
 	const onClick = (event: MouseEvent<HTMLDivElement>) => {
+		if (selectEnd(event.target, scene, callbacks)) {
+			touch.current = undefined;
+			return;
+		}
 		if (onWayIn(event)) {
 			touch.current = undefined;
 			openLit();
