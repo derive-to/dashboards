@@ -28,6 +28,21 @@ function viewportOf(root: HTMLElement): Bounds {
 const touches = (a: Bounds, b: Bounds) =>
 	a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
+function addVisibleRanks(
+	root: HTMLElement,
+	wanted: ReadonlySet<string>,
+	rank: Map<string, number>,
+) {
+	const bounds = viewportOf(root);
+	const active = root.ownerDocument.activeElement;
+	for (const cell of root.querySelectorAll<HTMLElement>(":scope > .dd-grid > .dd-cell")) {
+		const id = cell.dataset["widget"];
+		if (id === undefined || !wanted.has(id)) continue;
+		if (cell.contains(active)) rank.set(id, 0);
+		else if (!rank.has(id) && touches(cell.getBoundingClientRect(), bounds)) rank.set(id, 3);
+	}
+}
+
 /** Order the next stream once. Reading order breaks ties and works without a mounted grid. */
 export function prioritizeTiles<T extends readonly [string, string]>(
 	entries: readonly T[],
@@ -40,17 +55,8 @@ export function prioritizeTiles<T extends readonly [string, string]>(
 	const root = a.root?.current;
 	const rank = new Map<string, number>();
 	if (a.leadWidget !== undefined) rank.set(a.leadWidget, 2);
-	if (root != null) {
-		const bounds = viewportOf(root);
-		const active = root.ownerDocument.activeElement;
-		const wanted = new Set(entries.map(([id]) => id));
-		for (const cell of root.querySelectorAll<HTMLElement>(":scope > .dd-grid > .dd-cell")) {
-			const id = cell.dataset["widget"];
-			if (id === undefined || !wanted.has(id)) continue;
-			if (cell.contains(active)) rank.set(id, 0);
-			else if (!rank.has(id) && touches(cell.getBoundingClientRect(), bounds)) rank.set(id, 3);
-		}
-	}
+	if (root !== undefined && root !== null)
+		addVisibleRanks(root, new Set(entries.map(([id]) => id)), rank);
 	if (a.linkedWidget !== undefined && rank.get(a.linkedWidget) !== 0) rank.set(a.linkedWidget, 1);
 	return entries.toSorted(([left], [right]) => (rank.get(left) ?? 4) - (rank.get(right) ?? 4));
 }

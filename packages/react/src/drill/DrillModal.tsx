@@ -202,11 +202,14 @@ function useMoves(
 		phase.current = "open";
 		const run = enter(parts, place);
 		moving.current = run;
-		if (run.instant) finishOpening();
-		else
-			void run.done.then((finished) => {
-				if (finished && moving.current === run && phase.current === "open") finishOpening();
-			});
+		if (run.instant) {
+			finishOpening();
+			return;
+		}
+		void run.done.then((finished) => {
+			if (finished && moving.current === run && phase.current === "open") finishOpening();
+			return finished;
+		});
 	}, [finishOpening, place, refs]);
 	useLayout(
 		() => () => {
@@ -239,6 +242,7 @@ function useMoves(
 		}
 		void run.done.then((finished) => {
 			if (finished && moving.current === run) latest.current.onClose();
+			return finished;
 		});
 	}, [refs, widgetId]);
 	return { leave, opened };

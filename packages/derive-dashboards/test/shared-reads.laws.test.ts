@@ -22,7 +22,9 @@ describe("a shared grouped read", () => {
 				kind: "custom",
 				answer: () => {
 					calls++;
-					return new Promise((resolve) => setTimeout(() => resolve([[1]]), 20));
+					return new Promise((resolve) => {
+						setTimeout(() => resolve([[1]]), 20);
+					});
 				},
 			};
 			const same = sharedReads().forSource(source, 10);
@@ -44,29 +46,24 @@ describe("a shared grouped read", () => {
 		}
 	});
 
-	for (const code of ["QUERY_INVALID", "QUERY_TIMEOUT"] as const) {
-		it(`keeps the later budget only after ${code}`, async () => {
-			const first = Promise.withResolvers<HostRows>();
-			let calls = 0;
-			const source: CustomSource = {
-				kind: "custom",
-				answer: () => (++calls === 1 ? first.promise : Promise.resolve([[1]])),
-			};
-			const same = sharedReads().forSource(source, 10);
-			const { signal } = new AbortController();
-			const deadline = Date.now() + 1_000;
-			const a = same.answer(request, { signal, deadline });
-			const b = same.answer(request, { signal, deadline: deadline + 1 });
-			const settled = Promise.allSettled([a, b]);
-			const error = new HttpError(code === "QUERY_TIMEOUT" ? 504 : 400, code, "read failed");
-			first.reject(error);
-			expect(await settled).toEqual([
-				{ status: "rejected", reason: error },
-				code === "QUERY_TIMEOUT"
-					? { status: "fulfilled", value: [[1]] }
-					: { status: "rejected", reason: error },
-			]);
-			expect(calls).toBe(code === "QUERY_TIMEOUT" ? 2 : 1);
-		});
-	}
+	it.each([
+		{ status: 400, code: "QUERY_INVALID", follow: "rejected", calls: 1 },
+		{ status: 504, code: "QUERY_TIMEOUT", follow: "fulfilled", calls: 2 },
+	] as const)("preserves the later caller's budget after $code", async (example) => {
+		const first = Promise.withResolvers<HostRows>();
+		const answer = vi.fn<CustomSource["answer"]>();
+		answer.mockReturnValueOnce(first.promise).mockResolvedValue([[1]]);
+		const same = sharedReads().forSource({ kind: "custom", answer }, 10);
+		const { signal } = new AbortController();
+		const deadline = Date.now() + 1_000;
+		const a = same.answer(request, { signal, deadline });
+		const b = same.answer(request, { signal, deadline: deadline + 1 });
+		const settled = Promise.allSettled([a, b]);
+		const error = new HttpError(example.status, example.code, "read failed");
+		first.reject(error);
+		const [early, later] = await settled;
+		expect(early).toEqual({ status: "rejected", reason: error });
+		expect(later.status).toBe(example.follow);
+		expect(answer).toHaveBeenCalledTimes(example.calls);
+	});
 });

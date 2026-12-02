@@ -6,7 +6,7 @@ type Release = () => void;
 type Waiter = (release: Release) => void;
 
 export function readAdmission(width: number | undefined) {
-	if (width === undefined) return undefined;
+	if (width === undefined) return;
 	if (!Number.isSafeInteger(width) || width < 1)
 		throw new StartError("OPTIONS_INVALID", [
 			{ path: ["concurrency"], message: "Set connection concurrency to a positive integer." },
