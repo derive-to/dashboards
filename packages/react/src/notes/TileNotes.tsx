@@ -125,6 +125,10 @@ export function TileNotes(props: { widgetId: string; timeZone?: string; spans?: 
 	return (
 		<div className="dd-tile-notes">
 			<NoteEditor place={{ widgetId, at: TILE }} note={own} writer={writer} />
+			{/* Beside Add note, so the two stay on one line above the saved spans. */}
+			{props.spans === true && writer !== undefined ? (
+				<SpanAdder widgetId={widgetId} writer={writer} ranges={ranges} />
+			) : null}
 			{ranges.map((note) => (
 				<NoteEditor
 					key={note.id}
@@ -139,9 +143,6 @@ export function TileNotes(props: { widgetId: string; timeZone?: string; spans?: 
 					}
 				/>
 			))}
-			{props.spans === true && writer !== undefined ? (
-				<SpanAdder widgetId={widgetId} writer={writer} ranges={ranges} />
-			) : null}
 		</div>
 	);
 }

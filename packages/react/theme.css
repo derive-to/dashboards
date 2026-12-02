@@ -787,11 +787,11 @@
 	.dd-tile-body:has(.dd-chart) {
 		overflow: clip;
 	}
-	/* A host whose own metric cards title them in its ink sets `--dd-number-title-ink` and
-	   `--dd-number-title-weight`, so its cards and the kit's read as one set. */
+	/* A host whose own metric cards title them in its ink sets `--dd-number-title-ink`, so its
+	   cards and the kit's read as one set. */
 	.dd-cell[data-kind="number"] .dd-tile-title {
 		font-size: 13px;
-		font-weight: var(--dd-number-title-weight, 500);
+		font-weight: 500;
 		color: var(--dd-number-title-ink, var(--dd-muted));
 		letter-spacing: 0;
 		white-space: normal;
