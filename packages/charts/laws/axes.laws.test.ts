@@ -141,9 +141,14 @@ describe("the value axis", () => {
 				expect(axis.ticks[0]).toBeGreaterThanOrEqual(axis.min);
 				expect(axis.ticks.at(-1)).toBeLessThanOrEqual(axis.max);
 			}),
-			// Found by a fresh seed: room for two steps, and 40,000 and 80,000 hold the span and
-			// end on a tick, where the axis once took four.
-			{ examples: [[[15_001, 60_001], 2, "near"]] },
+			// Include the close values that sent a scatter grid line outside its plot.
+			{
+				examples: [
+					[[15_001, 60_001], 2, "near"],
+					[[-999_999_999.9999975, -999_999_999.9999956], 3, "near"],
+					[[-1_000_000_000, -999_999_999.9999999], 3, "near"],
+				],
+			},
 		);
 	});
 

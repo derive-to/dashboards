@@ -52,8 +52,12 @@ export function valueAxis(values: readonly number[], rule: AxisRule): ValueAxis 
  * D3 has no step for such a span and throws rather than name a number, so it is not asked: the
  * axis then keeps its values' own ends.
  */
-const stepped = (from: number, to: number, count: number): readonly number[] =>
-	tickStep(from, to, count) > 0 ? spanTicks(from, to, count) : [];
+function stepped(from: number, to: number, count: number): readonly number[] {
+	if (!(tickStep(from, to, count) > 0)) return [];
+	const ticks = spanTicks(from, to, count);
+	// Steps close to machine precision can round back to the previous tick or past an end.
+	return ticks.filter((tick, i) => tick >= from && tick <= to && tick !== ticks[i - 1]);
+}
 
 /**
  * For a measure counted in several units (a duration), the axis in the largest unit whose
@@ -124,7 +128,11 @@ function toppedOff(ticks: readonly number[], high: number): readonly number[] {
 	const last = ticks.at(-1);
 	if (a === undefined || b === undefined || last === undefined || last >= high) return ticks;
 	const step = b - a;
-	return [...ticks, Number((last + step).toPrecision(12))];
+	const next = last + step;
+	const rounded = Number(next.toPrecision(12));
+	// Removing decimal noise may erase most of a tick step on a narrow span far from zero.
+	const top = Math.abs(rounded - next) <= step * 1e-6 ? rounded : next;
+	return top >= high && Number.isFinite(top) ? [...ticks, top] : ticks;
 }
 
 /**
