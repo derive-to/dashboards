@@ -251,7 +251,9 @@
 			padding-inline-start: 8px;
 			background: var(--dd-surface);
 		}
-		.dd-dashboard .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
+		/* Keyboard focus shows them; focus a click or a closing panel hands back does not, so a
+		   title is not left covered once the pointer is gone. */
+		.dd-dashboard .dd-tile:not(:hover):not(:has(:focus-visible)) .dd-tile-actions {
 			opacity: 0;
 		}
 	}
@@ -785,10 +787,12 @@
 	.dd-tile-body:has(.dd-chart) {
 		overflow: clip;
 	}
+	/* A host whose own metric cards title them in its ink sets `--dd-number-title-ink` and
+	   `--dd-number-title-weight`, so its cards and the kit's read as one set. */
 	.dd-cell[data-kind="number"] .dd-tile-title {
 		font-size: 13px;
-		font-weight: 500;
-		color: var(--dd-muted);
+		font-weight: var(--dd-number-title-weight, 500);
+		color: var(--dd-number-title-ink, var(--dd-muted));
 		letter-spacing: 0;
 		white-space: normal;
 	}
@@ -5744,11 +5748,16 @@
 	/* Notes: a tile's own and its spans' notes in quiet lines under it, a point's under its value
 	   in the drill. Written in place, never in an overlay. A writer's Add note shows on the
 	   tile's hover or focus, so a dashboard with no notes reads as one without them. */
+	/* Add note and Note a span share one line; a saved note and an open form take the whole width. */
 	.dd-tile-notes {
 		display: flex;
-		flex-direction: column;
-		gap: 4px;
+		flex-flow: row wrap;
+		align-items: center;
+		gap: 4px 16px;
 		margin-block-start: 6px;
+	}
+	.dd-tile-notes > :not(.dd-note-add) {
+		flex-basis: 100%;
 	}
 	.dd-drill-ontop-cell .dd-tile-notes {
 		display: none;
@@ -5881,9 +5890,10 @@
 		contain: none;
 		--dd-cell-height: auto;
 	}
-	/* Its card is exactly its rows' height: a chart drawn at its card's full height needs a height
-	   that is set. On a phone a chart's card is at least 320 px, so its axes fit; a one-row card
-	   (a KPI) keeps its row. */
+	/* Its card is exactly its rows' height, noted or not, as on a host's own grid: a chart drawn
+	   at its card's full height needs a height that is set, a long table scrolls inside its card,
+	   and the cards of a row end together. On a phone a chart's card is at least 320 px, so its
+	   axes fit; a one-row card (a KPI) keeps its row. */
 	.dd-tile[data-bare] .dd-bare-body {
 		--dd-bare-rows: calc(
 			var(--dd-at-rows, 2) *
@@ -5901,13 +5911,6 @@
 			);
 			height: var(--dd-bare-least);
 		}
-	}
-	/* With no note, the card fills its cell, as tall as its row's tallest tile, so the cards of a
-	   row end together; its tile fills the cell, so the card's height is still a set one. */
-	.dd-tile[data-bare]:not(:has(.dd-tile-notes .dd-note, .dd-note-span)) .dd-bare-body {
-		flex: 1 0 auto;
-		height: auto;
-		min-height: var(--dd-bare-least, var(--dd-bare-rows));
 	}
 	/* Where a pointer hovers, its Add note waits in the gap under the card, taking no room from
 	   it; on touch it stays under the card, in the cell. */

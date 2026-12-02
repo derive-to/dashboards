@@ -57,6 +57,23 @@ const spiky = answer(
 	{ time: { grain: "week", buckets: weeks.map(({ value: _v, ...bucket }) => bucket) } },
 );
 
+/** Ten weeks, steady but for two weeks in a row that stand far out the same way. */
+const twoWeeks = [10, 11, 9, 10, 12, 10, 11, 95, 97, 10].map((value, i) => {
+	const from = new Date(Date.UTC(2026, 8, 7 + i * 7));
+	const to = new Date(Date.UTC(2026, 8, 14 + i * 7));
+	return {
+		label: from.toISOString().slice(0, 10),
+		from: from.toISOString(),
+		to: to.toISOString(),
+		value,
+	};
+});
+const twoSpikes = answer(
+	[WEEK, TASKS],
+	twoWeeks.map((w) => [w.label, w.value]),
+	{ time: { grain: "week", buckets: twoWeeks.map(({ value: _v, ...bucket }) => bucket) } },
+);
+
 /** The events a line tile asked its chart for. */
 function eventsOf(props: ReturnType<typeof tileProps>) {
 	planOf(props, "line")?.draw(ENV);
@@ -143,15 +160,28 @@ describe("notes on a tile drawn on the page", () => {
 		]);
 	});
 
-	it("shades a span from where the chart starts when the span began before it", () => {
+	it("shades a span from where the chart starts when the span began before it, to the end of the week it ends in", () => {
 		const span = note("", "Migration", {
 			at: { range: { from: "2025-01-01", to: "2026-11-10" } },
 		});
 		const event = eventsOf(tileProps(weekly, "line", undefined, { notes: [span] }))?.[0];
 		expect(event?.label).toBe("Migration");
-		expect(event?.to).toBe(Date.parse("2026-11-10"));
+		// Its last day (Nov 9) is in the week of Nov 9, which the band covers whole.
+		expect(event?.to).toBe(Date.parse("2026-11-16"));
 		expect(event?.at).toBeLessThan(Date.parse("2026-11-10"));
 		expect(event?.at).toBeGreaterThan(Date.parse("2025-01-01"));
+	});
+
+	it("says neighbouring weeks that stand out the same way once, as one span over both", () => {
+		const events = eventsOf(tileProps(twoSpikes, "line", undefined, { notes: [] }));
+		expect(events).toEqual([
+			{
+				// The weeks of Oct 26 and Nov 2, whole.
+				at: Date.parse("2026-10-26"),
+				to: Date.parse("2026-11-09"),
+				label: "Unusually high",
+			},
+		]);
 	});
 
 	it("leaves the points that stand out unmarked on a tile that says so", () => {

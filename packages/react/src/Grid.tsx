@@ -97,12 +97,12 @@ function useTileCalls(edit: DraftEditor, props: Pick<GridProps, "tab" | "onEdit"
 }
 
 /**
- * The tiles in the saved layout's reading order, wherever a preview draws them. The order of
- * the cells never changes during a drag: moving the dragged tile's element in the page would
- * make the browser let go of the pointer.
+ * The tiles in a layout's reading order (`by`), wherever a preview draws them. The order of the
+ * cells never changes during a drag: moving the dragged tile's element in the page would make
+ * the browser let go of the pointer.
  */
-function useReadingOrder(saved: readonly LayoutItem[], drawn: readonly LayoutItem[]) {
-	const order = useMemo(() => new Map(readingOrder(saved).map((i, n) => [i.widget, n])), [saved]);
+function useReadingOrder(by: readonly LayoutItem[], drawn: readonly LayoutItem[]) {
+	const order = useMemo(() => new Map(readingOrder(by).map((i, n) => [i.widget, n])), [by]);
 	const at = (i: LayoutItem) => order.get(i.widget) ?? order.size;
 	return drawn.toSorted((a, b) => at(a) - at(b));
 }
@@ -121,7 +121,12 @@ export function Grid(props: GridProps) {
 	const { onEdit, onRemove, onStep } = useTileCalls(edit, props);
 	const editing = edit.draft !== undefined && arrangeable;
 	const view = useViewGrid(props.tab.layout, widgets, props.results);
-	const cells = useReadingOrder(props.tab.layout, editing ? arrange.layout : view.layout);
+	// Read, the order is the drawn layout's, with overlaps a host's older layout keeps resolved;
+	// edited, the saved one's, which a drag never reorders.
+	const cells = useReadingOrder(
+		editing ? props.tab.layout : view.layout,
+		editing ? arrange.layout : view.layout,
+	);
 	return (
 		<div ref={arrange.gridRef} className="dd-grid">
 			{edit.draft === undefined ? null : (

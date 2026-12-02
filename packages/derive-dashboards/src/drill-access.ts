@@ -1,9 +1,11 @@
 import {
 	type DimensionDef,
 	type DrillField,
+	type Model,
 	parseMemberId,
 	queryClosure,
 	resolveDimension,
+	resolveMeasure,
 	resultColumns,
 	shownAsMember,
 	type WireQuery,
@@ -23,6 +25,11 @@ import { type Answered, DEFAULT_QUANTUM, type Execution, execute } from "./execu
 import { allows } from "./grant";
 import { HttpError } from "./http";
 import { servesRecords } from "./reading";
+
+/** Whether the model lets a query drill: its source, and every measure it reads. */
+export const modelDrills = (model: Model, query: WireQuery): boolean =>
+	model.sources[query.source]?.drill !== false &&
+	query.measures.every((m) => resolveMeasure(model, query.source, m.measure)?.drill !== false);
 
 // Who may read what in a drill (Rules, section 4). A drill reads more than its tile showed: a
 // field to break down by, a time field to draw over, the columns of its items. Every member a

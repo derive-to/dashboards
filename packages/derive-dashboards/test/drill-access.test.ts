@@ -91,4 +91,25 @@ describe("drill-in, on by default", () => {
 		expect(off.refused.status).toBe(403);
 		expect(off.refused.body.error).toMatchObject({ code: "DRILL_DENIED" });
 	});
+
+	it("is off for a query of a measure the model says not to drill", async () => {
+		const { options } = fixtureOptions();
+		const model = countNotDrilled(options.model);
+		const run = (dash: ReturnType<typeof deriveDashboards>) =>
+			call("/query/run", "admin", { query: BY_STATUS }, { handler: dash.handler });
+		const drilled = await run(deriveDashboards(options));
+		const kept = await run(deriveDashboards({ ...options, model }));
+		expect(drilled.body.drill).toBeDefined();
+		expect(kept.status).toBe(200);
+		expect(kept.body.drill).toBeUndefined();
+	});
 });
+
+/** The fixture's model with `task.count` marked not to drill. */
+function countNotDrilled(model: ReturnType<typeof fixtureOptions>["options"]["model"]) {
+	const task = model.sources["task"];
+	const count = task?.measures["count"];
+	if (task === undefined || count === undefined) throw new Error("The fixture has no task.count.");
+	const measures = { ...task.measures, count: { ...count, drill: false as const } };
+	return { ...model, sources: { ...model.sources, task: { ...task, measures } } };
+}

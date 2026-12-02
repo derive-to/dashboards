@@ -145,8 +145,9 @@ function wordsIn(
 }
 
 /**
- * A thin line from where the series ends to its label, when the label is off it: moved up or
- * down to clear another, or `apart` from marks that end short of the plot's edge.
+ * A thin dotted line from where the series ends to its label, when the label is off it: moved up
+ * or down to clear another, or `apart` from marks that end short of the plot's edge. Dotted and
+ * faint, so a series that ends early never reads as running flat to the edge.
  */
 function leader(at: {
 	from: number;
@@ -163,6 +164,8 @@ function leader(at: {
 			part: "leader",
 			d: `M${pathRound(at.from)},${pathRound(at.y)}L${pathRound(at.to)},${pathRound(at.moved)}`,
 			stroke: at.color,
+			strokeWidth: 1,
+			dash: "1 3",
 			opacity: MARK.faint,
 		},
 	];

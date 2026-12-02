@@ -63,6 +63,7 @@ export {
 	type ResolvedDimension,
 	recordDimensions,
 	resolveDimension,
+	resolveMeasure,
 	shownAsMember,
 	sourceOf,
 } from "./model/member";
