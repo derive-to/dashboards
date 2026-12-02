@@ -39,14 +39,9 @@ export function drillEasing(value: string) {
 }
 
 function presetFor(mode: MotionMode | undefined) {
-	switch (mode) {
-		case "fast":
-			return presets.fast;
-		case "off":
-			return presets.off;
-		default:
-			return presets.normal;
-	}
+	if (mode === "fast") return presets.fast;
+	if (mode === "off") return presets.off;
+	return presets.normal;
 }
 
 /** A fresh options literal with the same values keeps the same context for every tile. */
@@ -55,7 +50,8 @@ export function useMotionSettings(setting: DashboardMotion | undefined): MotionS
 	const preset = presetFor(typeof setting === "string" ? setting : options?.mode);
 	const openMs = duration(options?.openMs, preset.openMs);
 	const closeMs = duration(options?.closeMs, preset.closeMs);
-	const selectedEasing = options?.easing?.trim() || easing;
+	const trimmed = options?.easing?.trim() ?? "";
+	const selectedEasing = trimmed === "" ? easing : trimmed;
 	return useMemo(
 		() =>
 			preset.mode === "off"
@@ -66,4 +62,4 @@ export function useMotionSettings(setting: DashboardMotion | undefined): MotionS
 }
 
 export const reducedMotionQuery = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
-export const prefersStill = () => reducedMotionQuery()?.matches === true;
+export const prefersStill = () => reducedMotionQuery()?.matches ?? false;

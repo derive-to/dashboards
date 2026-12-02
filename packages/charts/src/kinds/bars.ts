@@ -150,8 +150,10 @@ export function barChart(rows: readonly BarRow[], options: BarOptions, env: Env)
 	const wording = { ...says, focus, against, againstLabel: options.againstLabel };
 	// With nothing to draw, or no room for a row, the chart is its header and its words, and
 	// says of its rows only how many it was given.
-	// A bar is drawn only with its number: a chart with room for none draws none.
-	const roomy = hasRoom(layout.frame, layout.reach, layout.drawn) && layout.write !== undefined;
+	// The labelled level axis still identifies each side if the row numbers cannot fit.
+	// The tooltip and table keep the exact values.
+	const readable = layout.write !== undefined || layout.around !== undefined;
+	const roomy = hasRoom(layout.frame, layout.reach, layout.drawn) && readable;
 	const summary = describeBars(all, { ...wording, shown: roomy ? layout.kept.length : 0 });
 	if (!roomy) return bare(env, options, summary);
 	return sceneOf(all, { options, env, layout, wording, summary });

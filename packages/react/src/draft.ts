@@ -254,7 +254,9 @@ export function useDraft(dashboardId: string, onClosed: (closed: DraftClosed) =>
 		if (draft.current() !== undefined) return Promise.resolve(true);
 		const next = run(async () => {
 			draft.set(await client.startDraft(dashboardId));
-		}).finally(() => opening.set(null));
+		}).finally(() => {
+			opening.set(null);
+		});
 		opening.set(next);
 		return next;
 	};

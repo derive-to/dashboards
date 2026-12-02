@@ -210,13 +210,19 @@ export function useTiles(
 	latest.current = a;
 	const priority = () => latest.current;
 	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
-	const again = () =>
+	const again = () => {
 		queue.update({ keys, body: { dashboardId, picks, ...a.source }, priority, source: sourceText });
+	};
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
 	useEffect(() => {
 		again();
 	}, [signature, sourceText, queue]);
-	useEffect(() => () => queue.stop(), [queue]);
+	useEffect(
+		() => () => {
+			queue.stop();
+		},
+		[queue],
+	);
 	useRetry(store, again);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a frame commit advances the store revision.
 	const { results, pending, notUpdated, updating } = useMemo(

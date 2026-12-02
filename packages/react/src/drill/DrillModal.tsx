@@ -238,7 +238,9 @@ function useMoves(
 		};
 		media?.addEventListener?.("change", changed);
 		changed();
-		return () => media?.removeEventListener?.("change", changed);
+		return () => {
+			media?.removeEventListener?.("change", changed);
+		};
 	}, []);
 	useLayout(
 		() => () => {

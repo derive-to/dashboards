@@ -145,6 +145,7 @@ export function runMove(parts: MoveParts, move: Move, ms: number) {
 		const end = (finished: boolean) => {
 			clearTimeout(timer);
 			resolve(finished);
+			return finished;
 		};
 		void Promise.all(moves.map((m) => m.finished)).then(
 			() => end(true),

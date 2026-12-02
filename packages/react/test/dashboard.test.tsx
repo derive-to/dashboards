@@ -11,7 +11,7 @@ function refreshFixture() {
 	const held = Promise.withResolvers<void>();
 	const calls: TilesRequest[] = [];
 	let amount = "1234";
-	const getDashboard = vi.fn<typeof base.getDashboard>(base.getDashboard);
+	const getDashboard = vi.fn<typeof base.getDashboard>((id) => base.getDashboard(id));
 	const client = {
 		...base,
 		getDashboard,

@@ -76,7 +76,7 @@ export const doc = {
 		},
 	],
 	scope: { bySource: {} },
-} satisfies Doc & CodeDashboard<typeof model>["document"];
+} satisfies Doc & CodeDashboard<typeof model, never, "byStatus">["document"];
 
 const VIEWERS: Record<string, ViewerFor<typeof model>> = {
 	admin: { id: "u1", tenant: { org: "a" }, roles: ["admin"] },

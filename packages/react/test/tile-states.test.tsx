@@ -27,6 +27,7 @@ function filteredSeed(tiles: Record<string, readonly TileResult[]>) {
 		...waiting(),
 		tiles: async function* (request) {
 			calls.push(request);
+			await Promise.resolve();
 			for (const [i] of request.tiles.entries())
 				yield { i, ok: false, error: { code: "FORBIDDEN", message: "No access." } };
 			yield { done: true };
@@ -53,9 +54,10 @@ function changedSeed(
 	const document = { ...doc, tabs: [first, { ...first, id: "second" }] };
 	const calls: TilesRequest[] = [];
 	const clients = [waiting(), waiting()] as const;
+	const answering = fakeClient(calls);
 	const initial = {
 		...clients[0],
-		tiles: fakeClient(calls).tiles,
+		tiles: (request: TilesRequest) => answering.tiles(request),
 	};
 	const draw = (show: boolean) => (
 		<DashboardsProvider

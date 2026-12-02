@@ -211,7 +211,13 @@ describe("the result cache", () => {
 			...options,
 			cache: { ttl, staleTtl: 60 },
 			dashboards: [{ key: "tasks", document }],
-			advanced: { backgroundTasks: { handler: (task) => refreshed.push(task) } },
+			advanced: {
+				backgroundTasks: {
+					handler: (task) => {
+						refreshed.push(task);
+					},
+				},
+			},
 		});
 		const ask = async (id: string) => {
 			const response = await call(
