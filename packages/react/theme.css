@@ -1892,7 +1892,7 @@
 			grid-column: 1 / -1;
 			grid-row: auto;
 			/* Four rows, and never less than a chart's plot needs, whatever a host's row is. */
-			min-height: max(calc(var(--dd-row) * 4), 320px);
+			min-height: max(calc(var(--dd-row) * 4), 400px);
 			--dd-chart-grow: 1;
 		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
