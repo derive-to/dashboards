@@ -35,6 +35,12 @@ const CASES: [
 	["a misspelt option", { secrt: "x".repeat(40) }, "OPTIONS_INVALID", ["secrt"]],
 	["a nested misspelt option", { cache: { quantm: 60 } }, "OPTIONS_INVALID", ["cache", "quantm"]],
 	["a cache quantum of 0", { cache: { quantum: 0 } }, "OPTIONS_INVALID", ["cache", "quantum"]],
+	[
+		"an unknown shared connection",
+		{ query: { shareReads: ["typo"] } },
+		"CONNECTIONS_INVALID",
+		["query", "shareReads", 0],
+	],
 	["no access", { access: undefined }, "ACCESS_INVALID", ["access"]],
 	[
 		"an invalid model",

@@ -56,6 +56,7 @@ export function createTileStore(onDraw: () => void) {
 	const queued = new Map<string, { widgetId: string; result: TileResult }>();
 	let cancel: (() => void) | undefined;
 	let seeded = false;
+	let wanted: ReadonlySet<string> | undefined;
 	const draw = () => {
 		cancel = undefined;
 		for (const [key, { widgetId, result }] of queued) {
@@ -78,6 +79,7 @@ export function createTileStore(onDraw: () => void) {
 			answers.get(key) ?? last.get(widgetId) ?? failed.get(key),
 		answered: (key: string) => answers.has(key) || failed.has(key),
 		put: (widgetId: string, key: string, result: TileResult) => {
+			if (wanted !== undefined && !wanted.has(key)) return;
 			queued.set(key, { widgetId, result });
 			cancel ??= nextFrame(draw);
 		},
@@ -133,7 +135,10 @@ export function createTileStore(onDraw: () => void) {
 			return forgot;
 		},
 		/** Forgets answers no tile wants any more; each widget's last answer stays to show. */
-		keepOnly: (wanted: ReadonlySet<string>) => {
+		keepOnly: (keys: ReadonlySet<string>) => {
+			wanted = keys;
+			for (const key of queued.keys()) if (!keys.has(key)) queued.delete(key);
+			for (const key of failed.keys()) if (!keys.has(key)) failed.delete(key);
 			for (const key of answers.keys()) if (!wanted.has(key)) answers.delete(key);
 			for (const key of unanswered.keys()) if (!wanted.has(key)) unanswered.delete(key);
 		},
@@ -190,7 +195,7 @@ export function launch(a: {
 		try {
 			for await (const line of a.client.tiles(request, controller.signal)) {
 				const entry = "done" in line ? undefined : a.wanted[line.i];
-				if (entry === undefined || "done" in line) continue;
+				if (controller.signal.aborted || entry === undefined || "done" in line) continue;
 				const [widgetId, key] = entry;
 				a.store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
 			}

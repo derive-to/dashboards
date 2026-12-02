@@ -71,7 +71,14 @@ export type DashOptions = {
 	 * own connection when the connection runs transactions; default 6. The rest start as those
 	 * finish, and every answer still streams as soon as it is ready.
 	 */
-	query?: { deadlineMs?: number; maxRows?: number; maxBatch?: number; concurrency?: number };
+	query?: {
+		deadlineMs?: number;
+		maxRows?: number;
+		maxBatch?: number;
+		concurrency?: number;
+		/** Static custom connections with repeatable grouped reads for a tile request. */
+		shareReads?: readonly ConnectionId[];
+	};
 	/**
 	 * The result cache: off unless given. A result is fresh for `ttl` seconds and served stale,
 	 * while it refreshes, for `staleTtl` more. A range that includes the current unit ends at

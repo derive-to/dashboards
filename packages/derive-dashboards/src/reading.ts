@@ -1,6 +1,7 @@
 import type { CustomSource, DashOptions, QueryConnection } from "@derive-to/dashboards-core";
 import { customReader, type Reader, sqlReader } from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
+import type { SharedReads } from "./shared-reads";
 
 /** Whether a value is a connection the engine can read through. */
 function isConnection(handle: unknown): handle is QueryConnection {
@@ -14,7 +15,13 @@ export const isSource = (handle: unknown): handle is QueryConnection | CustomSou
 	isConnection(handle) || isCustomSource(handle);
 
 /** What one read needs from its request: the options, the request, the source and the cap. */
-export type ReadAt = { options: DashOptions; request: Request; source: string; maxRows: number };
+export type ReadAt = {
+	options: DashOptions;
+	request: Request;
+	source: string;
+	maxRows: number;
+	sharedReads?: SharedReads;
+};
 
 /** The connection a source reads from; per request where the host gives a function. */
 function connectionOf(at: ReadAt): QueryConnection | CustomSource {
@@ -41,6 +48,16 @@ export type Reading<T> = {
 	custom: boolean;
 };
 
+/** Only a configured static custom connection can share reads. */
+function sourceForRead(at: ReadAt, source: CustomSource): CustomSource {
+	if (at.sharedReads === undefined) return source;
+	const name = at.options.model.sources[at.source]?.in;
+	if (name === undefined || at.options.connections[name] !== source) return source;
+	return at.options.query?.shareReads?.includes(name) === true
+		? at.sharedReads.forSource(source, at.maxRows)
+		: source;
+}
+
 /**
  * Runs `fn` with a reader for the source's connection, under the request's deadline and abort:
  * in one read-only session of a database, or through the host's custom source, each of its
@@ -54,7 +71,7 @@ export async function withReader<T>(
 	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
 	const run = { signal: at.request.signal, deadline, maxRows: at.maxRows };
 	if (isCustomSource(source)) {
-		const value = await fn(customReader(boundedSource(source), run));
+		const value = await fn(customReader(boundedSource(sourceForRead(at, source)), run));
 		return { value, consistency: "statement", custom: true };
 	}
 	const { value, consistency } = await source.session(run, (s) => fn(sqlReader(s, source.dialect)));

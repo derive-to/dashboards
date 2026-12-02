@@ -6,11 +6,14 @@ import type {
 	RecordsRead,
 } from "@derive-to/dashboards-core";
 import { boundedCall } from "./bounded";
+import { readAdmission } from "./read-admission";
 
 type Rows = Promise<HostRows>;
 
 /** What a host writes for its own data layer: the grouped read and, optionally, records. */
 export type CustomSourceOptions = {
+	/** Optional per-instance limit on concurrent grouped and records calls. */
+	concurrency?: number;
 	/**
 	 * One grouped read: the rows of `request.source` passing `request.where`, grouped by the
 	 * bucket and dimensions, each measure aggregated. Every access rule is already in `where`:
@@ -29,7 +32,18 @@ export type CustomSourceOptions = {
  */
 export function customSource(options: CustomSourceOptions): CustomSource {
 	const { answer, records } = options;
-	return { kind: "custom", answer, ...(records === undefined ? {} : { records }) };
+	const admit = readAdmission(options.concurrency);
+	if (admit === undefined)
+		return { kind: "custom", answer, ...(records === undefined ? {} : { records }) };
+	return {
+		kind: "custom",
+		answer: (request, context) => admit(context, () => answer(request, context)),
+		...(records === undefined
+			? {}
+			: {
+					records: (request, context) => admit(context, () => records(request, context)),
+				}),
+	};
 }
 
 /** Whether a value is a custom source. */

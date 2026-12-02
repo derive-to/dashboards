@@ -1,5 +1,5 @@
 import type { ViewState } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Canvas } from "./Canvas";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
@@ -31,6 +31,8 @@ import { NotUpdatedContext } from "./useTiles";
  */
 export type DashboardProps = {
 	id: string;
+	/** A widget to start first when no tile has focus and no linked drill names a tile. */
+	leadWidget?: string;
 	/** False shows it read-only, whatever the viewer may do: no Edit, no Restore. */
 	editable?: boolean;
 	/** The tab and filters to show, when the host keeps them (from a link, say). */
@@ -114,7 +116,8 @@ export function Dashboard(props: DashboardProps) {
 
 function Board(props: DashboardProps) {
 	const { messages } = useDashboards();
-	const board = useBoard(props);
+	const root = useRef<HTMLDivElement>(null);
+	const board = useBoard(props, root);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string>();
 	const { error, edit, shown, view } = board;
@@ -143,7 +146,7 @@ function Board(props: DashboardProps) {
 			value={{ dashboardId: props.id, picks: view.picks, ...(editing ? { draft: true } : {}) }}
 		>
 			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
-				<div className="dd-board">
+				<div className="dd-board" ref={root}>
 					<Bars board={board} props={props} />
 					<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
 						<Canvas

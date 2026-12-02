@@ -1,4 +1,11 @@
-import { canonical, type Doc, type Picks, type Tab, tileInputs } from "@derive-to/dashboards-core";
+import {
+	canonical,
+	type Doc,
+	type Picks,
+	readingOrder,
+	type Tab,
+	tileInputs,
+} from "@derive-to/dashboards-core";
 
 /**
  * Which document the tiles run against: the viewer's draft, what publishing it would make, or
@@ -37,7 +44,7 @@ export function tileKeys(a: {
 		ext: a.doc.ext ?? null,
 	});
 	return new Map(
-		a.tab.layout.map((item) => {
+		readingOrder(a.tab.layout).map((item) => {
 			const inputs = canonical(tileInputs(a.doc, item.widget));
 			return [item.widget, `${item.widget}\n${inputs}\n${shared}`];
 		}),

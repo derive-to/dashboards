@@ -19,7 +19,7 @@ import {
 	sheetHeight,
 } from "./modal-layout";
 import { type MoveParts, runMove } from "./modal-move";
-import { dashboardOf, measureTile, type PageTile, pictureOf, whenDrawn } from "./modal-tile";
+import { dashboardOf, measureTile, type PageTile, pictureOf } from "./modal-tile";
 import { useFocusReturn } from "./panel-focus";
 import { onPhone } from "./phone";
 
@@ -134,14 +134,15 @@ function enter(parts: MoveParts, place: Place) {
 	const { layout, tile } = place;
 	parts.dialog.dataset["shown"] = "";
 	focusFirst(parts.dialog);
-	if (tile !== undefined) tile.cell.dataset["drillLifted"] = "";
-	const from = seen(tile);
+	const still = prefersStill();
+	if (!still && tile !== undefined) tile.cell.dataset["drillLifted"] = "";
+	const from = still ? undefined : seen(tile);
 	const picture = from === undefined ? undefined : pictureOf(from);
 	if (picture !== undefined) parts.from?.replaceChildren(picture);
 	const run = runMove(
 		parts,
 		{ small: from?.box, corners: from?.corners, large: layout.sheet, opening: true },
-		prefersStill(),
+		still,
 	);
 	void run.done.then((finished) => {
 		// Its own styles hold it from here, so a resized window can place it again.
@@ -188,35 +189,47 @@ function useMoves(
 	const moving = useRef<{ stop: () => void } | undefined>(undefined);
 	const phase = useRef<"new" | "open" | "leaving">("new");
 	const [opened, setOpened] = useState(false);
+	const entered = useRef(false);
+	const finishOpening = useCallback(() => {
+		entered.current = true;
+		setOpened(true);
+	}, []);
 	const latest = useRef({ place, onClose: a.onClose });
 	latest.current = { place, onClose: a.onClose };
-	useEffect(() => {
+	useLayout(() => {
 		const parts = partsOf(refs);
 		if (place === undefined || phase.current !== "new" || parts === undefined) return;
-		return whenDrawn(refs.detail.current, () => {
-			phase.current = "open";
-			const run = enter(parts, place);
-			moving.current = run;
-			void run.done.then((finished) => {
-				setOpened(true);
-				return finished;
-			});
+		phase.current = "open";
+		const run = enter(parts, place);
+		moving.current = run;
+		if (run.instant) {
+			finishOpening();
+			return;
+		}
+		void run.done.then((finished) => {
+			if (finished && moving.current === run && phase.current === "open") finishOpening();
+			return finished;
 		});
-	}, [place, refs]);
-	useEffect(
+	}, [finishOpening, place, refs]);
+	useLayout(
 		() => () => {
 			moving.current?.stop();
+			moving.current = undefined;
+			phase.current = "new";
+			entered.current = false;
 		},
 		[],
 	);
+
 	const { widgetId } = a;
 	const leave = useCallback(() => {
 		if (phase.current === "leaving") return;
+		const opening = !entered.current;
 		phase.current = "leaving";
 		const parts = partsOf(refs);
 		const now = latest.current.place;
 		moving.current?.stop();
-		if (parts === undefined || now === undefined) {
+		if (opening || parts === undefined || now === undefined) {
 			latest.current.onClose();
 			return;
 		}
@@ -228,7 +241,7 @@ function useMoves(
 			return;
 		}
 		void run.done.then((finished) => {
-			latest.current.onClose();
+			if (finished && moving.current === run) latest.current.onClose();
 			return finished;
 		});
 	}, [refs, widgetId]);
