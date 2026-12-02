@@ -315,7 +315,9 @@ function TileHeader(props: Props & { children: ReactNode }) {
 					{TileMenu ? <TileMenu widgetId={props.widgetId} widget={widget} /> : null}
 				</span>
 			</header>
-			{widget.description ? <p className="dd-tile-description">{widget.description}</p> : null}
+			{(widget.description ?? "") === "" ? null : (
+				<p className="dd-tile-description">{widget.description}</p>
+			)}
 		</>
 	);
 }

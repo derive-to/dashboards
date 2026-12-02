@@ -44,6 +44,9 @@ function rendered(tile: React.ReactElement, check: (host: HTMLElement) => void) 
 const drill: TileDrill = {
 	open: () => {},
 	openAll: () => {},
+	items: () => {
+		// No items here.
+	},
 	props: (row) => ({
 		role: "button",
 		tabIndex: -1,
