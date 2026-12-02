@@ -1891,8 +1891,8 @@
 		.dd-cell {
 			grid-column: 1 / -1;
 			grid-row: auto;
-			/* Four rows, and never less than a chart's plot needs, whatever a host's row is. */
-			min-height: max(calc(var(--dd-row) * 4), 400px);
+			/* Four rows, or a host's own phone height (`--dd-cell-phone`) where its rows are short. */
+			min-height: var(--dd-cell-phone, calc(var(--dd-row) * 4));
 			--dd-chart-grow: 1;
 		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
