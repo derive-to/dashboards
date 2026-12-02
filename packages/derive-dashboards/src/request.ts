@@ -1,4 +1,11 @@
-import type { Calendar, DashOptions, Doc, Principal, Viewer } from "@derive-to/dashboards-core";
+import type {
+	Calendar,
+	DashOptions,
+	Doc,
+	Principal,
+	Viewer,
+	WeekStart,
+} from "@derive-to/dashboards-core";
 import { ZONE_HEADER } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
 
@@ -33,6 +40,10 @@ const switchedZone = (options: DashOptions, request?: Request) =>
 		? knownZone(request?.headers.get(ZONE_HEADER) ?? undefined)
 		: undefined;
 
+/** The week start the host gave, read for this request when it gave how to read it; Monday else. */
+const weekStartOf = (given: WeekStart | (() => WeekStart) | undefined): WeekStart =>
+	(typeof given === "function" ? given() : given) ?? 1;
+
 /**
  * The request's calendar. The standard view is one zone for everyone who opens a dashboard: its
  * own, then the host's, then UTC. Where the host sets `time.viewerZone`, a viewer may switch to
@@ -42,7 +53,7 @@ export function calendarOf(options: DashOptions, doc?: Doc, request?: Request): 
 	const { time } = options;
 	return {
 		timezone: switchedZone(options, request) ?? doc?.scope.timezone ?? time?.timezone ?? "UTC",
-		weekStart: time?.weekStart ?? 1,
+		weekStart: weekStartOf(time?.weekStart),
 		fiscalYearStartMonth: time?.fiscalYearStartMonth ?? 1,
 	};
 }

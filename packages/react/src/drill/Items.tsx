@@ -1,10 +1,18 @@
 import type { DrillItem, DrillItemsView, ItemLinks } from "@derive-to/dashboards-core";
-import { type ComponentType, type MouseEvent, type ReactNode, useEffect, useRef } from "react";
+import {
+	type ComponentType,
+	type MouseEvent,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useRef,
+} from "react";
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import { headOf } from "./counts";
-import { hrefOf, Opener } from "./ItemLink";
+import { DrillHostContext } from "./host";
+import { hrefOf, Opener, openerOf } from "./ItemLink";
 import {
 	columnShape,
 	type ItemParts,
@@ -27,8 +35,13 @@ export type ItemOptions = {
 	itemLinks?: ItemLinks;
 	/** An item's link; `undefined` means this item has none, even when `itemLinks` has a template. */
 	itemHref?: (item: Item) => string | undefined;
-	/** A plain left click; Cmd, Ctrl, Shift or a middle click still open the link. */
-	onItem?: (item: Item, context: { event?: MouseEvent }) => void;
+	/**
+	 * A plain left click; Cmd, Ctrl, Shift or a middle click still open the link. `close` closes
+	 * the drill the item was listed in, for a host that opens the item over the dashboard.
+	 */
+	onItem?: (item: Item, context: { event?: MouseEvent; close?: () => void }) => void;
+	/** Whether `onItem` opens this item; `false` lists it plain, with no button. All open by default. */
+	canOpen?: (item: Item) => boolean;
 	renderItem?: (item: Item, helpers: ItemHelpers) => ReactNode;
 };
 
@@ -91,9 +104,14 @@ function Table(props: PageProps) {
 }
 
 /** One item with the host's own row: its parts, its link, and how to open it. */
-function helpersOf(options: ItemOptions, item: DrillItem, base: ItemHelpers): ItemHelpers {
+function helpersOf(
+	options: ItemOptions,
+	item: DrillItem,
+	base: ItemHelpers,
+	close: (() => void) | undefined,
+): ItemHelpers {
 	const href = hrefOf(options, item);
-	const onItem = options.onItem;
+	const onItem = openerOf(options, item);
 	return {
 		...base,
 		...(href === undefined ? {} : { href }),
@@ -101,7 +119,7 @@ function helpersOf(options: ItemOptions, item: DrillItem, base: ItemHelpers): It
 			? {}
 			: {
 					open: () => {
-						onItem(asItem(item), {});
+						onItem(asItem(item), close === undefined ? {} : { close });
 					},
 				}),
 	};
@@ -137,6 +155,7 @@ function useAppendedRow<T extends HTMLElement>({ loaded, start }: PageProps) {
 }
 
 function List(props: PageProps) {
+	const close = useContext(DrillHostContext)?.close;
 	const format = useDashboards();
 	const { view, options } = props;
 	const list = useAppendedRow<HTMLUListElement>(props);
@@ -148,7 +167,7 @@ function List(props: PageProps) {
 			{props.items.map((item, i) => {
 				const render = options.renderItem;
 				const row = { n: props.start + i + 1, noun: props.noun };
-				const opens = hrefOf(options, item) !== undefined || options.onItem !== undefined;
+				const opens = hrefOf(options, item) !== undefined || openerOf(options, item) !== undefined;
 				return (
 					<li key={item.id} tabIndex={-1}>
 						{render === undefined ? (
@@ -166,7 +185,7 @@ function List(props: PageProps) {
 						) : (
 							render(
 								asItem(item),
-								helpersOf(options, item, { ...itemParts(view, item, row, cell), view }),
+								helpersOf(options, item, { ...itemParts(view, item, row, cell), view }, close),
 							)
 						)}
 					</li>

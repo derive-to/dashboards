@@ -83,6 +83,9 @@ function refreshNow(a: {
  */
 export const NotUpdatedContext = createContext<ReadonlyMap<string, Stale>>(new Map());
 
+/** The zone the dashboard's dates are read in, for what a tile draws without an answer of its own. */
+export const BoardZoneContext = createContext<string | undefined>(undefined);
+
 /** No tile is stale: one map for every render. */
 const NOTHING_STALE: ReadonlyMap<string, Stale> = new Map();
 

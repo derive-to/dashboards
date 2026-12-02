@@ -51,7 +51,8 @@ function unitOf(def: MeasureDef | undefined): string | undefined {
 function readsAs(def: MeasureDef | undefined) {
 	const unit = unitOf(def);
 	const format = def !== undefined && "format" in def ? def.format : undefined;
-	const percent = def?.kind === "ratio" && format === "percent";
+	// A ratio, or any measure the model says is a share of one.
+	const percent = format === "percent";
 	const duration = format === "duration" || overElapsed(def);
 	return {
 		...(unit === undefined ? {} : { unit }),

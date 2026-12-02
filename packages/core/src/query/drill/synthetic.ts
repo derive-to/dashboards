@@ -27,7 +27,7 @@ export const minName = (measure: string) => `dd_min_${measure}`;
 const bucketName = (dimension: string) => `dd_bucket_${dimension}`;
 
 /** A column no sensitive or hidden field reads, so showing it row by row shows nothing kept back. */
-function openColumn(def: SourceDef, column: string): boolean {
+export function openColumn(def: SourceDef, column: string): boolean {
 	return !Object.values(def.dimensions).some(
 		(d) => "column" in d && d.column === column && (d.sensitive === true || d.hidden === true),
 	);
@@ -62,6 +62,16 @@ const setField = (column: string): DimensionDef => ({
 	hidden: true,
 });
 
+/** A row's own value of a measure, where the source's rows carry it and no kept-back field reads it. */
+const valueFields = (
+	def: SourceDef,
+	name: string,
+	of: string | undefined,
+): [string, DimensionDef][] =>
+	of === undefined || def.records?.values === false || !openColumn(def, of)
+		? []
+		: [[valueName(name), textField(of)]];
+
 /**
  * The fields one measure adds: whether its column is set (for its population, whoever asks),
  * its column per row and its distinct values (only when no kept-back field reads the column),
@@ -82,7 +92,7 @@ function measureFields(
 		...(operand === undefined
 			? []
 			: [[setName(name), setField(operand)] as [string, DimensionDef]]),
-		...(of === undefined ? [] : field(openColumn(def, of), [valueName(name), textField(of)])),
+		...valueFields(def, name, of),
 		...(distinct === undefined
 			? []
 			: field(openColumn(def, distinct), [distinctName(name), textField(distinct)])),

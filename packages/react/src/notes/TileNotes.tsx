@@ -22,7 +22,15 @@ const dayAfter = (day: string) =>
 	new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
 
 /** Picks the first and last day of a new span note, then writes it like any other note. */
-function SpanAdder({ widgetId, writer }: { widgetId: string; writer: NoteWriter }) {
+function SpanAdder({
+	widgetId,
+	writer,
+	ranges,
+}: {
+	widgetId: string;
+	writer: NoteWriter;
+	ranges: readonly RangeNote[];
+}) {
 	const { messages } = useDashboards();
 	const [days, setDays] = useState<{ from: string; to: string }>();
 	if (days === undefined)
@@ -37,7 +45,15 @@ function SpanAdder({ widgetId, writer }: { widgetId: string; writer: NoteWriter 
 				{messages.noteSpan}
 			</button>
 		);
-	const picked = days.from !== "" && days.to !== "" && days.from <= days.to;
+	const both = days.from !== "" && days.to !== "";
+	const picked = both && days.from <= days.to;
+	// The span picked, its last day kept whole; none until both days are picked in order.
+	const range = picked ? { from: days.from, to: dayAfter(days.to) } : undefined;
+	// A span that already has a note opens that note, to change it.
+	const existing =
+		range === undefined
+			? undefined
+			: ranges.find((n) => n.at.range.from === range.from && n.at.range.to === range.to);
 	return (
 		<div className="dd-note-span">
 			<label>
@@ -62,27 +78,34 @@ function SpanAdder({ widgetId, writer }: { widgetId: string; writer: NoteWriter 
 					}}
 				/>
 			</label>
-			{picked ? (
+			{range === undefined ? (
+				<>
+					{both ? (
+						<p className="dd-tile-note" role="alert">
+							{messages.noteSpanOrder}
+						</p>
+					) : null}
+					<button
+						type="button"
+						className="dd-button dd-quiet"
+						onClick={() => {
+							setDays(undefined);
+						}}
+					>
+						{messages.noteCancel}
+					</button>
+				</>
+			) : (
 				<NoteEditor
 					key={`${days.from}/${days.to}`}
-					place={{ widgetId, at: { range: { from: days.from, to: dayAfter(days.to) } } }}
-					note={undefined}
+					place={{ widgetId, at: { range } }}
+					note={existing}
 					writer={writer}
 					opened
 					onDone={() => {
 						setDays(undefined);
 					}}
 				/>
-			) : (
-				<button
-					type="button"
-					className="dd-button dd-quiet"
-					onClick={() => {
-						setDays(undefined);
-					}}
-				>
-					{messages.noteCancel}
-				</button>
 			)}
 		</div>
 	);
@@ -117,7 +140,7 @@ export function TileNotes(props: { widgetId: string; timeZone?: string; spans?: 
 				/>
 			))}
 			{props.spans === true && writer !== undefined ? (
-				<SpanAdder widgetId={widgetId} writer={writer} />
+				<SpanAdder widgetId={widgetId} writer={writer} ranges={ranges} />
 			) : null}
 		</div>
 	);

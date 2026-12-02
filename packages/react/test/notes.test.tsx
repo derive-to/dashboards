@@ -11,6 +11,7 @@ import {
 	type DashboardsClient,
 	DashboardsProvider,
 	DrillPanel,
+	ENGLISH,
 } from "../src/index";
 import { DashboardNotes } from "../src/notes";
 import { notePlaceOf } from "../src/notes/PointNote";
@@ -51,14 +52,14 @@ function later<T>() {
 	};
 }
 
-function draw(notes: Partial<DashboardsClient>, widgets: readonly string[] = ["w"]) {
+function draw(notes: Partial<DashboardsClient>, widgets: readonly string[] = ["w"], spans = false) {
 	const client = { ...fakeClient([]), ...notes };
 	render(
 		<DashboardsProvider client={client} locale="en-US" notes>
 			<DashboardNotes dashboardId="d">
 				{widgets.map((id) => (
 					<section className="dd-tile" key={id}>
-						<TileNotes widgetId={id} timeZone="UTC" />
+						<TileNotes widgetId={id} timeZone="UTC" spans={spans} />
 					</section>
 				))}
 			</DashboardNotes>
@@ -95,7 +96,28 @@ describe("a tile's notes", () => {
 		});
 		draw({ listNotes: () => Promise.resolve({ notes: [range] }) });
 		expect(await screen.findByText("Migration")).toBeTruthy();
-		expect(screen.getByText(/Nov 2/u)).toBeTruthy();
+		expect(screen.getByText(/Nov 2 to Nov 4/u)).toBeTruthy();
+	});
+
+	it("picks a span: says when its days are out of order, and opens a span's own note to change", async () => {
+		const range = note("Migration", { at: { range: { from: "2026-11-02", to: "2026-11-05" } } });
+		draw(
+			{
+				listNotes: () => Promise.resolve({ notes: [range] }),
+				saveNote: vi.fn<NonNullable<DashboardsClient["saveNote"]>>(),
+			},
+			["w"],
+			true,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Note a span" }));
+		const from = screen.getByLabelText(ENGLISH.noteSpanFrom);
+		const to = screen.getByLabelText(ENGLISH.noteSpanTo);
+		fireEvent.change(from, { target: { value: "2026-11-04" } });
+		fireEvent.change(to, { target: { value: "2026-11-02" } });
+		expect(screen.getByRole("alert").textContent).toBe(ENGLISH.noteSpanOrder);
+		fireEvent.change(from, { target: { value: "2026-11-02" } });
+		fireEvent.change(to, { target: { value: "2026-11-04" } });
+		expect(screen.getByDisplayValue("Migration")).toBeTruthy();
 	});
 
 	it("adds a note: Cmd+Enter saves, and it shows before the server answers", async () => {

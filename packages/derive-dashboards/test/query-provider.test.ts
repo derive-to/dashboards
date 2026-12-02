@@ -47,6 +47,7 @@ function withParams(model: Model): Model {
 function providerDash(
 	levels: (request: ProviderRead) => object,
 	records?: (request: ProviderRecordsRead) => ProviderRecords,
+	other?: false,
 ) {
 	const asked: ProviderRead[] = [];
 	const options = fixtureOptions().options;
@@ -62,6 +63,7 @@ function providerDash(
 					return Promise.resolve(levels(request) as { rows: [] });
 				},
 				...(records === undefined ? {} : { records: (r) => Promise.resolve(records(r)) }),
+				...(other === undefined ? {} : { other }),
 			}),
 		},
 	});
@@ -84,6 +86,34 @@ describe("a query provider", () => {
 		expect(asked).toHaveLength(1);
 		expect(asked[0]?.wants).toEqual({ totals: true, whole: false, other: true });
 		expect(asked[0]?.principal).toMatchObject({ channel: "user" });
+	});
+
+	it("asks a provider without Other for one group past the limit, and says the answer is cut", async () => {
+		const { dash, asked } = providerDash(
+			() => ({
+				rows: [
+					["done", 2],
+					["open", 1],
+				],
+				totals: [[3]],
+			}),
+			undefined,
+			false,
+		);
+		const answer = await call(
+			"/query/run",
+			"admin",
+			{ query: byStatus },
+			{ handler: dash.handler },
+		);
+		expect(answer.status).toBe(200);
+		expect(asked[0]?.wants.other).toBe(false);
+		expect(asked[0]?.query).toMatchObject({ limit: 2 });
+		expect(asked[0]?.query.other).toBeUndefined();
+		expect(answer.body).toMatchObject({
+			status: "truncated",
+			rows: [expect.arrayContaining(["done"]), expect.arrayContaining([{ mark: "all" }])],
+		});
 	});
 
 	it("says in the receipt that the host's engine answered", async () => {

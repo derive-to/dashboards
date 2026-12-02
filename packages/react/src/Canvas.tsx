@@ -9,6 +9,7 @@ import { Header } from "./Header";
 import { type DatesSaid, SaysDatesContext, useDatesSaid, useSaid } from "./says-dates";
 import { TabStrip } from "./TabStrip";
 import type { Board } from "./useBoard";
+import { BoardZoneContext } from "./useTiles";
 import { linkTo } from "./view";
 
 /** The filters a link carried that this dashboard does not have, named once. */
@@ -177,21 +178,25 @@ export function Canvas(props: {
 			/>
 			{header ? <DashboardSpan doc={shown.doc} dates={dates} span={span} /> : null}
 			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
-			<Grid
-				doc={shown.doc}
-				tab={shown.tab}
-				edit={edit}
-				results={board.tiles.results}
-				pending={board.tiles.pending}
-				marks={shown.marks}
-				ghosts={shown.ghosts}
-				highlight={panels.point}
-				fresh={props.fresh}
-				arrangeable={shown.arrangeable}
-				onEdit={(widgetId) => {
-					props.onBuild({ widgetId });
-				}}
-			/>
+			<BoardZoneContext.Provider
+				value={shown.doc.scope.timezone ?? answeredZone(board.tiles.results)}
+			>
+				<Grid
+					doc={shown.doc}
+					tab={shown.tab}
+					edit={edit}
+					results={board.tiles.results}
+					pending={board.tiles.pending}
+					marks={shown.marks}
+					ghosts={shown.ghosts}
+					highlight={panels.point}
+					fresh={props.fresh}
+					arrangeable={shown.arrangeable}
+					onEdit={(widgetId) => {
+						props.onBuild({ widgetId });
+					}}
+				/>
+			</BoardZoneContext.Provider>
 		</SaysDatesContext.Provider>
 	);
 }

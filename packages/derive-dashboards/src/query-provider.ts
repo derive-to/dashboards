@@ -23,6 +23,12 @@ export type QueryProviderOptions = {
 	 * Without it, both are refused with `RECORDS_UNAVAILABLE`.
 	 */
 	records?: (request: ProviderRecordsRead, context: ReadContext) => Promise<ProviderRecords>;
+	/**
+	 * `false` when the host cannot add up the groups a limit leaves out (its groups overlap, or
+	 * its measures do not add up). It is then never asked for Other: the top groups are answered
+	 * without it, and an answer with more groups than its limit says `truncated`.
+	 */
+	other?: false;
 };
 
 /**
@@ -36,10 +42,13 @@ export type QueryProviderOptions = {
  * answered yet (a known gap): a dimension's own Other.
  */
 export function queryProvider(options: QueryProviderOptions): QueryProvider {
-	const { answer, records } = options;
-	return records === undefined
-		? { kind: "provider", answer }
-		: { kind: "provider", answer, records };
+	const { answer, records, other } = options;
+	return {
+		kind: "provider",
+		answer,
+		...(records === undefined ? {} : { records }),
+		...(other === undefined ? {} : { other }),
+	};
 }
 
 /** Whether a value is a query provider. */
@@ -56,9 +65,10 @@ export function isQueryProvider(handle: unknown): handle is QueryProvider {
 
 /** A provider whose call starts inside the deadline and ends at it or on abort. */
 export function boundedProvider(provider: QueryProvider): QueryProvider {
-	const { records } = provider;
+	const { records, other } = provider;
 	return {
 		kind: "provider",
+		...(other === undefined ? {} : { other }),
 		answer: (request, context) => boundedCall(context, () => provider.answer(request, context)),
 		...(records === undefined
 			? {}

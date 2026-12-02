@@ -109,6 +109,9 @@ function useDrillHost(
 			onOrder: (widgetId: string, marks: readonly OpenedMark[]) => {
 				latest.current.onOrder(widgetId, marks);
 			},
+			close: () => {
+				latest.current.board.view.setDrill(undefined, "push");
+			},
 		};
 	}, [dashboardId, picks, source, props.drill]);
 }

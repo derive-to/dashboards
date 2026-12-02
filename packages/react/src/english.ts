@@ -55,6 +55,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	noteYours: "Your note",
 	noteSpan: "Note a span",
 	noteSpanFrom: "From",
+	noteSpanOrder: "The last day comes before the first.",
 	noteSpanTo: "To",
 	notesFailed: "Notes could not be loaded. Try again.",
 	noRows: "No rows",

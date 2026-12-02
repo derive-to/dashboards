@@ -93,7 +93,7 @@ const SOURCE = fields(
 		where: filter,
 		records: fields(
 			"a source's records",
-			fieldsOf<RecordsHint>()(["order", "columns", "title", "key"]),
+			fieldsOf<RecordsHint>()(["order", "columns", "title", "key", "values"]),
 			{},
 			{
 				link: "records.link was removed: pass itemLinks to deriveDashboards and the React UI instead.",

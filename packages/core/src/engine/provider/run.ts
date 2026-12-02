@@ -152,8 +152,34 @@ function withCuts(query: WireQuery, ran: Ran): Ran {
 	return { ...ran, cuts: segmentCuts(query, kept) };
 }
 
+/**
+ * A query with Other, for a provider that does not answer it: the top groups without Other,
+ * one more read past an ungrained limit to tell whether a group was left out.
+ */
+function withoutOther(query: WireQuery): { query: WireQuery; limit?: number } {
+	if (query.other !== true || query.limit === undefined) return { query };
+	const { other: _other, ...rest } = query;
+	if (query.time?.grain !== undefined) return { query: rest };
+	return { query: { ...rest, limit: query.limit + 1 }, limit: query.limit };
+}
+
 /** One request to the provider, for a query with no whole to answer apart. */
 async function provideOnce(
+	asked: EngineInput,
+	provider: QueryProvider,
+	context: ReadContext,
+): Promise<Ran> {
+	if (provider.other !== false) return provideAsked(asked, provider, context);
+	const { query, limit } = withoutOther(asked.query);
+	const ran = await provideAsked({ ...asked, query }, provider, context);
+	if (limit === undefined || ran.answer.rows.length <= limit) return ran;
+	return {
+		...ran,
+		answer: { ...ran.answer, rows: ran.answer.rows.slice(0, limit), truncated: true },
+	};
+}
+
+async function provideAsked(
 	input: EngineInput,
 	provider: QueryProvider,
 	context: ReadContext,

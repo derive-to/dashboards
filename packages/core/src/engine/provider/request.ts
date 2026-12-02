@@ -110,4 +110,10 @@ export type QueryProvider = {
 		request: ProviderRecordsRead,
 		context: ReadContext,
 	) => Promise<ProviderRecords>;
+	/**
+	 * `false` when the host cannot add up the groups a limit leaves out (its groups may overlap,
+	 * or its measures may not add up). It is then never asked for Other: a query's top groups are
+	 * answered without it, and an answer with more groups than its limit says `truncated`.
+	 */
+	readonly other?: false;
 };

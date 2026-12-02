@@ -1891,12 +1891,17 @@
 		.dd-cell {
 			grid-column: 1 / -1;
 			grid-row: auto;
-			min-height: calc(var(--dd-row) * 4);
+			/* Four rows, or a host's own phone height (`--dd-cell-phone`) where its rows are short. */
+			min-height: var(--dd-cell-phone, calc(var(--dd-row) * 4));
 			--dd-chart-grow: 1;
 		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
 		.dd-cell[data-kind="number"],
 		.dd-cell:has(.dd-tile-state:not([aria-busy])) {
+			min-height: 0;
+		}
+		/* A self-drawn tile is as tall as its host made it, and its notes under it. */
+		.dd-cell:has(> .dd-tile[data-bare]) {
 			min-height: 0;
 		}
 		.dd-number {
@@ -5799,9 +5804,18 @@
 	/* Add note hides until the tile is hovered or focused only where a pointer can hover; on touch
 	   it always shows. */
 	@media (hover: hover) and (min-width: 721px) {
-		.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note-add {
+		.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note-add,
+		.dd-tile:not(:hover, :focus-within)
+			.dd-tile-notes
+			.dd-note:not([data-writing], [data-conflict])
+			.dd-note-actions {
 			opacity: 0;
 		}
+	}
+	/* A saved note's Delete is as quiet as its Edit until it asks to be pressed again. */
+	.dd-note-actions .dd-button:not(.dd-primary, .dd-danger) {
+		border-color: transparent;
+		background: transparent;
 	}
 	.dd-note-meta {
 		margin-inline-start: 6px;
@@ -5835,23 +5849,102 @@
 		font-size: 12px;
 		color: var(--dd-muted);
 	}
-	/* While a note is written under a tile (a note, a span, a conflict), the tile grows to hold
-	   it and its chart keeps its height, instead of the box squeezing the chart. */
-	.dd-dashboard .dd-cell:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) {
+	/* A tile with notes under it (saved, being written, a span, a conflict) grows to hold them,
+	   and its body keeps the height its rows gave it: a chart drawn at its body's full height
+	   needs a height that is set, not one its content gives (that is none). */
+	.dd-dashboard .dd-cell:has(.dd-tile-notes .dd-note, .dd-note-span) {
 		contain: none;
 		--dd-cell-height: auto;
 	}
-	.dd-tile:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) {
+	.dd-tile:has(.dd-tile-notes .dd-note, .dd-note-span) {
 		height: auto;
 		min-height: 100%;
 	}
-	.dd-tile:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) .dd-tile-body {
+	.dd-tile:has(.dd-tile-notes .dd-note, .dd-note-span) .dd-tile-body {
 		flex: none;
-		min-height: 180px;
+		height: max(
+			180px,
+			calc(
+				var(--dd-at-rows, 2) *
+				(var(--dd-track, 120px) + var(--dd-between, 16px)) -
+				var(--dd-between, 16px) -
+				72px
+			)
+		);
+	}
+	.dd-cell[data-kind="number"] .dd-tile:has(.dd-tile-notes .dd-note) .dd-tile-body {
+		height: auto;
+	}
+	/* A self-drawn tile's own card holds its title: it is at least as tall as its rows, and grows
+	   when its host draws more (a phone's taller chart); its notes sit under it, in the cell. */
+	.dd-dashboard .dd-cell:has(> .dd-tile[data-bare]) {
+		contain: none;
+		--dd-cell-height: auto;
+	}
+	/* Its card is exactly its rows' height: a chart drawn at its card's full height needs a height
+	   that is set. On a phone a chart's card is at least 320 px, so its axes fit; a one-row card
+	   (a KPI) keeps its row. */
+	.dd-tile[data-bare] .dd-bare-body {
+		--dd-bare-rows: calc(
+			var(--dd-at-rows, 2) *
+			(var(--dd-track, var(--dd-row)) + var(--dd-between, var(--dd-gap))) -
+			var(--dd-between, var(--dd-gap))
+		);
+		flex: none;
+		height: var(--dd-bare-rows);
+	}
+	@media (max-width: 720px) {
+		.dd-tile[data-bare] .dd-bare-body {
+			--dd-bare-least: max(
+				var(--dd-bare-rows),
+				min(320px, calc((var(--dd-at-rows, 2) - 2) * 999px))
+			);
+			height: var(--dd-bare-least);
+		}
+	}
+	/* With no note, the card fills its cell, as tall as its row's tallest tile, so the cards of a
+	   row end together; its tile fills the cell, so the card's height is still a set one. */
+	.dd-tile[data-bare]:not(:has(.dd-tile-notes .dd-note, .dd-note-span)) .dd-bare-body {
+		flex: 1 0 auto;
+		height: auto;
+		min-height: var(--dd-bare-least, var(--dd-bare-rows));
+	}
+	/* Where a pointer hovers, its Add note waits in the gap under the card, taking no room from
+	   it; on touch it stays under the card, in the cell. */
+	@media (hover: hover) and (min-width: 721px) {
+		.dd-tile[data-bare] {
+			position: relative;
+		}
+		.dd-tile[data-bare] .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) {
+			position: absolute;
+			inset-block-start: 100%;
+			inset-inline-start: 0;
+			margin-block-start: 0;
+			z-index: 1;
+			display: flex;
+			align-items: center;
+			block-size: var(--dd-gap, 16px);
+		}
+		.dd-tile[data-bare] .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) .dd-note-add {
+			padding-block: 0;
+			line-height: 14px;
+			font-size: 12px;
+		}
 	}
 	/* Under a tile that draws its own card, its notes line up with the card's own text. */
 	.dd-tile[data-bare] .dd-tile-notes {
 		padding-inline: 16px;
+	}
+	/* What a self-drawn tile draws fills the tile, above its notes. */
+	.dd-bare-body {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.dd-bare-body > * {
+		flex: 1;
+		min-height: 0;
 	}
 	/* A tile its renderer draws brings its own frame: no card, border or padding of the kit's. */
 	.dd-tile[data-bare] {

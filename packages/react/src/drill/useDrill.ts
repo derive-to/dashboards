@@ -296,7 +296,8 @@ function statusOf(asked: { data?: unknown; error?: unknown }): "loading" | "read
  */
 /** How the read stands: ready while a new view of the same step loads over the last, and what failed, if it did. */
 const outcomeOf = (asked: { data?: unknown; error?: unknown }, updating: boolean) => ({
-	status: updating ? ("ready" as const) : statusOf(asked),
+	// A new view that failed says so: the last view is not left standing under its tab.
+	status: updating && asked.error === undefined ? ("ready" as const) : statusOf(asked),
 	error: asked.error instanceof Error ? asked.error : undefined,
 });
 

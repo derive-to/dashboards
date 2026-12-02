@@ -128,7 +128,11 @@ export type DashOptions = {
 		 * `timezone`, then UTC). Off by default.
 		 */
 		viewerZone?: boolean;
-		weekStart?: WeekStart;
+		/**
+		 * The first day of a week (0 Sunday, 1 Monday, 6 Saturday), or how to read it for the request
+		 * that asks: a host whose week start is each tenant's own setting reads it there.
+		 */
+		weekStart?: WeekStart | (() => WeekStart);
 		fiscalYearStartMonth?: number;
 	};
 	/** The request's now. Defaults to the system clock; tests and samples pin it. */

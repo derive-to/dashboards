@@ -55,6 +55,7 @@ export const dashboardProps = {
 	itemLinks: prop<Value<Board, "itemLinks">>(Object),
 	itemHref: prop<Value<Board, "itemHref">>(Function),
 	onItem: prop<Value<Board, "onItem">>(Function),
+	canOpen: prop<Value<Board, "canOpen">>(Function),
 	renderItem: prop<Value<Board, "renderItem">>(Function),
 	drill: { ...prop<Value<Board, "drill">>(Boolean), default: undefined },
 	header: { type: Boolean, default: undefined },

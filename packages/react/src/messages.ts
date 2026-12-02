@@ -78,6 +78,8 @@ export type Messages = ReviewMessages &
 		noteSpan: string;
 		/** The first and the last day of a span a note is on. */
 		noteSpanFrom: string;
+		/** Under a span's days when the last comes before the first. */
+		noteSpanOrder: string;
 		noteSpanTo: string;
 		/** The dashboard's notes could not be read; notes stay hidden until they can be. */
 		notesFailed: string;
