@@ -931,8 +931,11 @@ ones your server registers in code) under "Built in", above the ones made in the
 
 ## Numbers
 
-A number tile shows one value large: a calc that is not a change when its query has one (a
-rate, a share), else its first value. `display.value` names the query entry to show large
+A number tile shows one value large: a calc of the period asked for when its query has one (a
+rate, a share), else its first value. Never, unasked, a calc that reads the period before: a
+change from it is written under the number, and its value alone
+(`{ ref: "sessions", of: "previous" }`) is a figure like any other, shown where the widget
+names it. `display.value` names the query entry to show large
 instead, and `display.secondary` puts a second, smaller figure under it beside that entry's
 label, so one tile reads "5,838" with "30% Save rate" beneath it where two tiles were needed
 before.
@@ -987,14 +990,18 @@ percent is whole from 10%, has one decimal down to 0.5%, and keeps its first two
 that (0.06%). An axis tick has three figures, short (1.25K, $1.5M); money stays short at any
 size ($15,000T), where a plain number past a thousand trillion is written by its power of ten.
 Every negative is written with a true minus (−12.5, −$205.35), in the place the locale writes
-its sign. A change (a calc that reads the period before) is written with its sign whatever it
-is a change of: +3.2%, +2.32, +$340.03, and nothing as 0. An answer's column says so as
+its sign. A change (a calc that sets the period before against this one, as a change or a
+difference does) is written with its sign whatever it is a change of: +3.2%, +2.32, +$340.03,
+and nothing as 0. An answer's column says so as
 `signed: true`, beside its `format` and not inside it, so a column of your own writes a change
-with `formatCell(2.32, { ...column, signed: true }, props)`.
+with `formatCell(2.32, { ...column, signed: true }, props)`. A calc that is only the period
+before's value (`{ ref: "m1", of: "previous" }`) is a value, not a change: its column has no
+`signed` and reads as `m1` does, so a table writes "145" and "33%" under "30 days before",
+never "+145" and "+0.33".
 `formatCell`, `formatTick` and `formatHeadline` follow both rules.
 A tie rounds half away from zero (0.125 at two places reads "0.13", −0.125 "−0.13"), on screen and in every exact quotient the server computes.
 Naming the query's one calc as `secondary` leaves the measure large. A change against the
-period before (a calc that reads `previous`) is written once, under the number: it is not
+period before (a `signed` column) is written once, under the number: it is not
 drawn again as the second figure.
 
 A number over time asks for its whole: `time: { grain: "week", whole: true }` (the widget

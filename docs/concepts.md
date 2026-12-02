@@ -756,6 +756,14 @@ A calc can have a `label` (its column's name; "Calc 2" without one) and a `forma
 `percent` reads its value in percent points (42.5 is 42.5%), `duration` in seconds, and
 `currency` in the one unit its measures share. `number` is the default.
 
+A calc that is one reference and nothing else (`{ ref: "m1", of: "previous" }`, `of: "total"`,
+`of: "bucket"`, or `{ ref: "m1" }` itself) is that entry's value in the row it reads. With no
+`format` of its own it reads exactly as the entry does: in its unit, as a percent where the
+entry is a ratio read as one (0.33 is 33%), as a duration where it is one. And it is a value,
+not a change: an answer marks a column `signed`, to be written with its sign (+3.2%), only for
+a calc that sets the period before against something, as `changeOf` and a difference do. A
+`format` of its own is read as on any calc.
+
 A dimension can have a limit of its own (`dimensions[i].limit`): a chart's segments. Its
 values are ranked alone over the whole range by its `rankBy` (default: the first measure,
 descending), apart from the rows' order, and the query keeps only those. With `other: true`
