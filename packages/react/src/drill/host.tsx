@@ -12,6 +12,8 @@ export type DrillHost = {
 	onStep?: (state: DrillState, from: OpenedMark) => void;
 	/** A tile's renderer says the order it reads its marks in. */
 	onOrder?: (widgetId: string, marks: readonly OpenedMark[]) => void;
+	/** The drill open closes, as Back would leave it: for a host that opens an item elsewhere. */
+	close?: () => void;
 };
 
 /** The dashboard's drill host; absent where drilling is off. */

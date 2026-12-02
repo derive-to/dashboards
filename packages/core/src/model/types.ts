@@ -179,9 +179,10 @@ type OverColumn = {
 	where?: WireFilter;
 	/**
 	 * `duration`: the values are seconds, shown as "3.7 days", "2 h". A measure over an `elapsed`
-	 * alone is a duration without saying so, read in the microseconds it counts.
+	 * alone is a duration without saying so, read in the microseconds it counts. `percent`: the
+	 * values are a share of one (0.52), shown as a percent ("52%"), as a ratio's are.
 	 */
-	format?: "duration";
+	format?: "duration" | "percent";
 	/** Reserved for snapshot measures (the last value per partition). Refused by the model check until computed. */
 	partitionBy?: DimensionName;
 };

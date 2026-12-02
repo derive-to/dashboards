@@ -1,6 +1,7 @@
 import { type DrillItem, itemLink } from "@derive-to/dashboards-core";
-import type { MouseEvent, ReactNode } from "react";
+import { type MouseEvent, type ReactNode, useContext } from "react";
 import { useDashboards } from "../context";
+import { DrillHostContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { asItem } from "./item-type";
 
@@ -24,9 +25,11 @@ export function Opener(props: {
 	children: ReactNode;
 }) {
 	const { link: Link = "a" } = useDashboards();
+	const close = useContext(DrillHostContext)?.close;
 	const { item, options } = props;
 	const href = hrefOf(options, item);
 	const onItem = options.onItem;
+	const said = close === undefined ? {} : { close };
 	if (href === undefined && onItem === undefined)
 		return <div className={props.className}>{props.children}</div>;
 	if (href === undefined)
@@ -34,7 +37,7 @@ export function Opener(props: {
 			<button
 				type="button"
 				className={props.className}
-				onClick={(event) => onItem?.(asItem(item), { event })}
+				onClick={(event) => onItem?.(asItem(item), { event, ...said })}
 			>
 				{props.children}
 			</button>
@@ -42,7 +45,7 @@ export function Opener(props: {
 	const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
 		if (onItem === undefined || !plainClick(event)) return;
 		event.preventDefault();
-		onItem(asItem(item), { event });
+		onItem(asItem(item), { event, ...said });
 	};
 	return (
 		<Link href={href} className={props.className} onClick={onClick}>
