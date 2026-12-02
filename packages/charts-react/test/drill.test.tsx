@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BarTile, Chart, LineTile } from "../src/index";
 import { tileProps } from "./answer-parts";
 import { byStatus, weeklyByStatus, weeklyTasksAndHours } from "./answers";
-import { draw } from "./scenes";
+import { draw, SCENE } from "./scenes";
 import { fakeDrill, stubResizeObserver } from "./stubs";
 
 // What a chart says of opening its values as a whole: it is marked drillable, as the theme marks
@@ -51,6 +51,34 @@ function clickLabel(container: HTMLElement) {
 	fireEvent.click(label.querySelector("tspan") ?? label);
 }
 
+it("retains point selection on a standalone line when the host supplies no series action", () => {
+	const onSelect = vi.fn<(stop: HoverStop, item: HoverItem) => void>();
+	const { container } = render(
+		<Chart
+			width={200}
+			height={100}
+			draw={() => ({
+				...SCENE,
+				nodes: [
+					{
+						kind: "text",
+						part: "end-label",
+						key: "s",
+						x: 180,
+						y: 40,
+						text: "Signups",
+						size: 12,
+						fill: "--dd-ink",
+					},
+				],
+			})}
+			onSelect={onSelect}
+		/>,
+	);
+	clickLabel(container);
+	expect(onSelect).toHaveBeenCalledTimes(1);
+});
+
 describe("a tile", () => {
 	it.each([
 		["openAll", weeklyTasksAndHours],
@@ -60,6 +88,15 @@ describe("a tile", () => {
 		const { container } = render(<LineTile {...tileProps(answer, "line", drill)} />);
 		clickLabel(container);
 		expect(drill[kind]).toHaveBeenCalledTimes(1);
+		expect(drill.opened).toEqual([]);
+	});
+
+	it("opens the chosen series over the whole period by keyboard", () => {
+		const drill = { ...fakeDrill(), openSeries: vi.fn<(key: string, entry: string) => void>() };
+		render(<LineTile {...tileProps(weeklyByStatus, "line", drill)} />);
+		fireEvent.keyDown(group(), { key: "Home" });
+		fireEvent.keyDown(group(), { key: "Enter", shiftKey: true });
+		expect(drill.openSeries).toHaveBeenCalledTimes(1);
 		expect(drill.opened).toEqual([]);
 	});
 

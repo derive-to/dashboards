@@ -66,6 +66,32 @@ const invalid = (field: string): Pick<ChartInputError, "field" | "name"> =>
 describe("a loom", () => {
 	const scene = drawn(YEAR);
 
+	it("measures each label only once per font when trying radii and folds", () => {
+		const calls: string[] = [];
+		const links = Array.from({ length: 7 }, (_, i) => ({
+			from: `Sender label with a few more words ${String(i)}`,
+			to: `Receiver ${String(i % 3)}`,
+			value: 5 + i,
+		}));
+		loomChart(
+			{ links },
+			{ measure: customers },
+			{
+				...env,
+				width: 470,
+				height: 400,
+				measure(text, font) {
+					const key = JSON.stringify([font, text]);
+					calls.push(key);
+					return env.measure(text, font);
+				},
+			},
+		);
+		const distinct = new Set(calls);
+		expect(distinct.size).toBeGreaterThan(7);
+		expect(calls.length).toBeLessThanOrEqual(distinct.size * 2);
+	});
+
 	it("says how much went in all, the largest link, and the largest that moved", () => {
 		expect(scene.summary).toBe(
 			"Loom chart of Customers, Last year to This year, 3 nodes, 9 paths. 11,464 in all. Most: Team to Team, 4,204. Most that moved: Starter to Team, 310.",

@@ -44,16 +44,20 @@ function pointerAt(event: MouseEvent<HTMLElement>, scene: Scene, stage: HTMLElem
 	return { x: (event.clientX - box.left) * scale, y: (event.clientY - box.top) * scale };
 }
 
+const endLabel = (target: EventTarget) =>
+	target instanceof Element ? target.closest<SVGElement>('[data-part="end-label"]') : null;
+
 /** The value under a pointer; none over a stop with no value, or on a scene with no stops. */
 function under(
 	event: MouseEvent<HTMLElement>,
 	scene: Scene | undefined,
 	stage: HTMLElement | null,
+	seriesLabels: boolean,
 ): Found | undefined {
 	const hover = scene?.hover;
 	if (scene === undefined || hover === undefined) return;
 	// Direct labels identify a series across the period. Snapping them to one bucket opens the wrong rows.
-	if (event.target instanceof Element && event.target.closest('[data-part="end-label"]')) return;
+	if (seriesLabels && endLabel(event.target)) return;
 	const at = pointerAt(event, scene, stage);
 	const near = nearestStop(hover, at.x, at.y);
 	const found = near === undefined ? undefined : valued(hover.stops, hover.stops.indexOf(near));
@@ -99,13 +103,14 @@ const onWayIn = (event: { target: EventTarget }) =>
 	event.target instanceof Element && event.target.closest("[data-tip-open]") !== null;
 
 function selectEnd(target: EventTarget, scene: Scene | undefined, callbacks: Callbacks) {
-	const end =
-		target instanceof Element ? target.closest<SVGElement>('[data-part="end-label"]') : null;
+	if (!callbacks.onSeriesSelect) return false;
+	const end = endLabel(target);
 	if (!end) return false;
 	const labels = end.ownerSVGElement?.querySelectorAll('[data-part="end-label"]');
 	const at = labels === undefined ? -1 : Array.from(labels).indexOf(end);
 	const key = end.dataset.key ?? scene?.nodes.filter((node) => node.part === "end-label")[at]?.key;
-	if (key !== undefined) callbacks.onSeriesSelect?.(key);
+	if (key === undefined) return false;
+	callbacks.onSeriesSelect(key);
 	return true;
 }
 
@@ -115,7 +120,8 @@ export function usePointer({ scene, callbacks, stage, stopped }: PointerOf) {
 	// touch's when no other pointer went down since.
 	const touch = useRef<{ moved: boolean } | undefined>(undefined);
 	useTouchAway(stopped.lit?.via === "touch", stage, stopped.clear);
-	const find = (event: MouseEvent<HTMLElement>) => under(event, scene, stage.current);
+	const find = (event: MouseEvent<HTMLElement>) =>
+		under(event, scene, stage.current, callbacks.onSeriesSelect !== undefined);
 	const isLit = (found: Found | undefined) => {
 		const was = stopped.current();
 		return found !== undefined && was?.index === found.index && was.item === found.place;

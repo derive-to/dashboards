@@ -31,7 +31,7 @@ const upTo = (most: number): Intl.NumberFormatOptions => ({
 });
 
 /** A number of points written by some rule of digits ("2.2 pts"). */
-const pointsTo = (digits: Intl.NumberFormatOptions, points: number, format: Format) =>
+const pointsTo = (digits: Intl.NumberFormatOptions, points: number | `${number}`, format: Format) =>
 	format.messages.changePoints(writerIn(format.locale).styled(digits, points));
 
 /**
@@ -47,8 +47,14 @@ export function pointsText(
 ): string {
 	const points = pointsOf(size, column);
 	if (points >= LEAST_TENTH) return pointsTo(upTo(1), points, format);
-	if (points >= LEAST_HUNDREDTH) return pointsTo(upTo(2), points, format);
-	return format.messages.changeUnder(pointsTo(upTo(2), 0.01, format));
+	return finePoints(points, points, format);
+}
+
+/** The detailed change in points, with a lower bound when rounding would write zero. */
+function finePoints(points: number, digits: number | `${number}`, format: Format): string {
+	return points < LEAST_HUNDREDTH
+		? format.messages.changeUnder(pointsTo(upTo(2), 0.01, format))
+		: pointsTo(upTo(2), digits, format);
 }
 
 /**
@@ -106,17 +112,15 @@ export function pointsExact(
 	const digits = exactDigits(size);
 	const value = typeof size === "number" ? size : Number(digits);
 	const points = pointsOf(value, column);
-	if (points > 0 && points < LEAST_HUNDREDTH)
-		return format.messages.changeUnder(pointsTo(upTo(2), 0.01, format));
 	const amount = digits === undefined ? points : `${digits}E${column.fraction === true ? 2 : 0}`;
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intl rounds decimal text exactly.
-	const text = writerIn(format.locale).styled(upTo(2), amount as number | `${number}`);
-	return format.messages.changePoints(text);
+	return finePoints(points, amount as number | `${number}`, format);
 }
 
 /** Currency changes use the currency's minor units. Keep exact decimal strings out of floats. */
-function currencyChange(amount: string | number, currency: string, locale: string | undefined) {
-	const places = writerIn(locale).places(currency);
+function currencyChange(amount: string | number, currency: string, format: Format) {
+	const writer = writerIn(format.locale);
+	const places = writer.places(currency);
 	const whole = typeof amount === "number" ? Number.isInteger(amount) : placesKept(amount) === 0;
 	const style = {
 		style: "currency",
@@ -125,7 +129,10 @@ function currencyChange(amount: string | number, currency: string, locale: strin
 		maximumFractionDigits: places,
 	} as const;
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Intl accepts decimal text.
-	return writerIn(locale).styled(style, amount as number | `${number}`);
+	const text = writer.styled(style, amount as number | `${number}`);
+	return !whole && text === writer.styled(style, 0)
+		? format.messages.changeUnder(writer.styled(style, 10 ** -places))
+		: text;
 }
 
 /** A change in the measure's own units, with currency precision and exact integer counts. */
@@ -135,7 +142,7 @@ export function amountExact(size: ResultCell, column: ResultColumn, format: AsIt
 	const digits = exactDigits(size);
 	const amount = digits ?? (typeof size === "number" ? size : undefined);
 	if (amount === undefined) return formatCell(size, column, format);
-	if (currency !== undefined) return currencyChange(amount, currency, format.locale);
+	if (currency !== undefined) return currencyChange(amount, currency, format);
 	if (typeof amount === "number" || format.float === true)
 		return floatFigures(amount, {}, format.locale);
 	return everyDigit({ digits: amount, places: placesKept(amount) }, format.locale);

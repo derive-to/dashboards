@@ -89,8 +89,11 @@ describe("a Breakdown of the change", () => {
 			"Reason",
 			"Now",
 			"Before",
-			"Change ↓",
+			"Change · largest move first",
 		]);
+		expect(
+			screen.getByRole("columnheader", { name: /largest move first/u }).getAttribute("aria-sort"),
+		).toBe("other");
 		fireEvent.click(screen.getByRole("button", { name: "Now" }));
 		expect(values()[0]).toContain("28% |");
 		expect(screen.getByRole("columnheader", { name: "Now" }).getAttribute("aria-sort")).toBe(

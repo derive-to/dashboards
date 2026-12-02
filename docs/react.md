@@ -449,6 +449,14 @@ const held = useCallback(
 <Chart draw={draw} held={held} onSelect={(stop, item) => drill?.open(rowOf(stop), item.key)} />;
 ```
 
+For a split line chart, pass `onSeriesSelect={(key) => drill?.openSeries?.(key, entry)}`
+to open one series over the displayed period. `key` is the series key from `toSeries(answer)`,
+and `entry` is its measure or calculation column ID. With the keyboard, select a point with the arrow keys and press Shift+Enter to open the series. Use `messages.chartSeriesShortcut` to translate that instruction. On an unsplit line, use
+`drill?.openAll(entry, { by: "trend" })`. A press on a plotted point opens that bucket.
+
+A host stylesheet can select the dashboard while its drill is open with
+`.dd-dashboard[data-drill-open="true"]`. Elements inside it that open a drill carry `data-drill`.
+
 A picture drawn without `<Chart>` gets the same fade from `heldNodes(scene, stop)` in
 `derive-dashboards/charts`: scene nodes to draw over the picture, as `litNodes` gives a lit
 stop's. Where a stop has several values and some are held (one part of a stack), pass them as
@@ -1144,6 +1152,13 @@ second unit, the measures after the first on a chart of one value, a row with no
 A chart with no drawable values displays the widget's `display.empty` or the dashboard's `noData` message. If the plot needs more room, the tile asks the viewer to enlarge it. In a share chart, a period with zero total has no percentage. When every total is zero, the tile draws the original zeros.
 
 The small-multiples table has a row per period and a column per visible panel. Heatmaps use the same row and column headings on screen and in the accessible table, the words over the rows' names and over the columns' among them. A heatmap's cells write their numbers in full, as its table does, where every cell has the room, else short. A heatmap's shade runs from the least value of the rows it draws to their most, unless a `range` is given: rows left out for room take no part of it. A heatmap draws a legend under its rows, from that least value to that most, whether or not its cells have room for their numbers; a narrow tile starts it at the picture's edge, under the row names, then drops the measure's name from it, then the whole legend. Its two numbers are written short, as an axis tick is, or in full where short they would read alike; a range of one value has no legend. The one cell that holds the best value (the highest, or the lowest of a measure that is better lower) is outlined in ink, and keyed after the legend ("Highest") where that fits without moving it; no cell is outlined where two share the best value. A grid of few rows draws its cells as tiles, taller and set 3px apart; one of many rows keeps them closer, 2px apart, and a hair where a cell is under 12px. Its summary names the highest and the lowest cell, each where one cell alone reads so. A heatmap by two fields writes the second field's name over its columns, and names every column even where the names must be cut to fit (the whole name is the cut one's title); over time the columns are dates, have no such word, and are named by the first and the last where they do not all fit. Arrow keys move in both directions across the grid. Day and week labels include the year when the chart crosses a year boundary.
+
+Table notes take their translations from `messages.tableComparePeriod(dates)`,
+`messages.tableDotScale(column, start, end, tick?)` and `messages.tableLimitedGroups(shown)`.
+The drill uses `messages.drillEarlier(range, days?)` for the earlier period and
+`messages.drillLargestMoveFirst` for the active change ranking. A standalone scatter chart
+takes its fit description from `env.words.scatter.relationship(x, y, direction, count)`,
+where `direction` is `"up"`, `"down"` or `"none"`.
 
 Known gaps: past six series a chart's colours repeat (limit a split with `limit` and `other`);
 a name written right to left beside a value can draw the value's sign on the wrong side in an

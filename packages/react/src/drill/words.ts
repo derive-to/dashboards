@@ -109,6 +109,8 @@ export type DrillMessages = {
 	drillNowHead?: string;
 	drillBeforeHead?: string;
 	drillChangeHead?: string;
+	/** How the change column is ordered, by absolute movement. */
+	drillLargestMoveFirst?: string;
 	/** The search in a Breakdown's field. */
 	drillSearch: string;
 	/** A ratio's Items: only the rows its numerator counts, "Only Won (12)". */
@@ -166,7 +168,7 @@ export type DrillMessages = {
 	drillOtherOf: (field: string) => string;
 	/** A time point in a breadcrumb: "Week of Nov 9". */
 	tableComparePeriod?: (dates: string) => string;
-	tableDotScale?: (column: string, end: string, tick?: string) => string;
+	tableDotScale?: (column: string, start: string, end: string, tick?: string) => string;
 	tableLimitedGroups?: (shown: number) => string;
 	drillWeekOf: (date: string) => string;
 	/** A true or false value in a list or table. */
@@ -217,8 +219,8 @@ function spanBefore(days: number): string {
 
 export const TABLE_WORDS = {
 	tableComparePeriod: (dates: string) => `Change from ${dates}`,
-	tableDotScale: (column: string, end: string, tick?: string) =>
-		`${column} scale 0–${end}${tick === undefined ? "" : ` · All rows tick ${tick}`}`,
+	tableDotScale: (column: string, start: string, end: string, tick?: string) =>
+		`${column} scale ${start}–${end}${tick === undefined ? "" : ` · All rows tick ${tick}`}`,
 	tableLimitedGroups: (shown: number) =>
 		`${String(shown)} groups shown. The total includes the remaining groups.`,
 };
@@ -289,6 +291,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillNowHead: "Now",
 	drillBeforeHead: "Before",
 	drillChangeHead: "Change",
+	drillLargestMoveFirst: "largest move first",
 	drillSearch: "Search",
 	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
 	drillBefore: (value) => `Before: ${value}`,

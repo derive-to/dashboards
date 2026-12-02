@@ -174,6 +174,7 @@ function useStep(d: DrillController, title: string) {
 	const siblings = useBeside(d);
 	const step = useStepName({
 		crumb: d.path.at(-1),
+		range: d.summary?.range,
 		title,
 		timeZone: d.summary?.receipt.calendar.timezone,
 		waiting: isWaiting(d),

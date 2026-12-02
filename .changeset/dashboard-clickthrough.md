@@ -1,9 +1,9 @@
 ---
-"derive-dashboards": patch
+"derive-dashboards": minor
 ---
 
-Dashboard drill marks use a pointer only where a press opens a detail. Hosts styling the root drill state should use `.dd-dashboard[data-drill-open="true"]`. The `data-drill` attribute identifies interactive marks.
+**Host CSS migration.** Change the dashboard root selector from `.dd-dashboard[data-drill="true"]` to `.dd-dashboard[data-drill-open="true"]`. Interactive marks keep `data-drill`. Titles, tile backgrounds and plain record rows now use the default cursor.
 
-Rows opens the available view for a calculated measure. Conditional count ratios recognize shared denominator conditions, and permanent drill refusals explain the reason. Formula operands wrap as chips. Comparison breakdowns show their sort order and can be sorted by the current value. Counts, currency changes, comparison periods and table benchmarks have clearer labels.
+**Rows and comparisons.** Rows opens matching records for conditional count ratios and the explanation for a formula. Formula parts stay together when they wrap. Permanent refusals explain why the drill cannot open. Comparison breakdowns let readers rank by the current value or the size of the change. Table notes explain the comparison period, scale, benchmark and incomplete group count. Changes use the currency’s minor units or up to two decimal places for percentage points.
 
-Lookup filters reuse successful searches for three minutes within a viewer's dashboard provider. Chart updates cover weekly tooltips, loom labels and colors, bar values beside a reference level, scatter fit descriptions and line end labels.
+**Filters and charts.** Lookup filters reuse successful searches for three minutes within a viewer’s provider and accept narrower searches while loading. Weekly tooltips identify their week. Looms wrap long names and keep receiver colors across filters. Bars read against a level show the value beside its difference. Scatter fits describe the relationship in words, and pressing a line’s end label opens that series across the period.

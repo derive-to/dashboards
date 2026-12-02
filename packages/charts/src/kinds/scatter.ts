@@ -104,18 +104,6 @@ const KEYS = keysOf<ScatterOptions>({
 /** The fits a scatter draws: any other is refused by name. */
 const FITS: readonly ScatterFit[] = ["line", "smooth"];
 
-function fittedSentence(
-	fits: Parameters<typeof fitNote>[0],
-	link: string | undefined,
-	options: ScatterOptions,
-	env: Env,
-) {
-	const note = fitNote(fits, { kind: options.fit, x: options.x, env });
-	if (note === undefined || options.fit !== "line" || !fits.some((fit) => fit.path !== undefined))
-		return note;
-	return [link, note].filter(Boolean).join(". ");
-}
-
 /** A scatter in one plot: its dots, and over them its fits and names. */
 function drawn(all: readonly Placed[], given: number, options: ScatterOptions, env: Env): Scene {
 	const layout = layoutOf(all, options, env);
@@ -136,7 +124,13 @@ function drawn(all: readonly Placed[], given: number, options: ScatterOptions, e
 	const at: ScatterAt = { groups: layout.groups, own, env };
 	const notes = notesOf(layout, { rule: options, env });
 	const chosen = chosenOf(all, options.named ?? "notable");
-	const footnote = fittedSentence(layout.fits, link, options, env);
+	const footnote = fitNote(layout.fits, {
+		kind: options.fit,
+		x: options.x,
+		y: options.y,
+		link,
+		env,
+	});
 	const words = { ...at, x: options.x, y: options.y, size, pictured: layout.pictured };
 	return {
 		width: env.width,
@@ -175,6 +169,7 @@ function panelled(all: readonly Placed[], given: number, options: ScatterOptions
 	const layout = panelsOf(all, options, env);
 	const { panels } = layout;
 	const size = layout.look.sized ? options.size : undefined;
+	const link = linkSaid(all, { x: options.x, y: options.y, env });
 	const summary = describeScatter(
 		{
 			points: all,
@@ -184,6 +179,7 @@ function panelled(all: readonly Placed[], given: number, options: ScatterOptions
 			panels: { all: layout.sets.length, shown: panels.length },
 		},
 		{ x: options.x, y: options.y, size, shown: panels.length, env },
+		link,
 	);
 	if (panels.length === 0) return asking(bare(env, options, summary), layout.natural);
 	const at: PanelsAt = {
@@ -200,6 +196,8 @@ function panelled(all: readonly Placed[], given: number, options: ScatterOptions
 	const footnote = fitNote(layout.fits, {
 		kind: options.fit,
 		x: options.x,
+		y: options.y,
+		link,
 		env,
 		overPanels: layout.heads.aside === "all",
 	});

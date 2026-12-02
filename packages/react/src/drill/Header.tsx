@@ -1,17 +1,18 @@
 import type { DrillCrumb, DrillSummary, ResolvedRange } from "@derive-to/dashboards-core";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useContext, useEffect, useId, useRef } from "react";
 import { bucketName } from "../bucket-name";
 import { useDashboards } from "../context";
 import { formatCell, formatInstant, formatInstantAt } from "../format";
+import { spansYears } from "../format-time";
 import { formatFull, formatHeadline } from "../headline";
 import { ShareButton } from "../Share";
 import { Beside } from "./Beside";
 import { countOf, countText } from "./counts";
-import type { Siblings } from "./modal-context";
+import { DrillAbove, type Siblings } from "./modal-context";
 import { Notes, valueColumn } from "./Notes";
 import { ENGLISH_DRILL } from "./words";
 
-type Format = ReturnType<typeof useDashboards>;
+type Format = ReturnType<typeof useDashboards> & { withYear?: boolean };
 
 /** A number of rows in words: "36 orders" with the source's noun, else "36 rows". */
 function rowsText(count: DrillSummary["itemCount"], summary: DrillSummary, format: Format) {
@@ -172,7 +173,10 @@ function whenText(
 	const { locale, messages } = format;
 	if (timeZone === undefined) return c.label;
 	if (c.kind !== "time") return formatInstant(c.value, locale, timeZone);
-	const date = formatInstantAt(c.value, c.grain ?? "day", locale, timeZone);
+	const date = formatInstantAt(c.value, c.grain ?? "day", locale, {
+		timeZone,
+		withYear: format.withYear === true,
+	});
 	return bucketName(c.grain === "week" ? messages.drillWeekOf(date) : date, c.bucket, messages);
 }
 
@@ -265,6 +269,7 @@ export type StepNaming = {
 	crumb: DrillCrumb | undefined;
 	/** The tile's title, which names the whole tile's own step. */
 	title: string;
+	range?: ResolvedRange | undefined;
 	timeZone: string | undefined;
 	/** The answer is on its way: the name's place is held. */
 	waiting: boolean;
@@ -275,7 +280,12 @@ export type StepNaming = {
 /** A step's field and its name, as its line and its heading say them. */
 export function useStepName(a: StepNaming) {
 	const format = useDashboards();
-	const said = namedBy(a.crumb, format, a.timeZone);
+	const buckets = useContext(DrillAbove)?.answer.time?.buckets;
+	const withYear =
+		buckets !== undefined && buckets.length > 0
+			? buckets[0]?.label.slice(0, 4) !== buckets.at(-1)?.label.slice(0, 4)
+			: spansYears(a.range, a.timeZone);
+	const said = namedBy(a.crumb, { ...format, withYear }, a.timeZone);
 	return {
 		field: useField(said?.field, a.waiting, a.siblings),
 		name: said?.name ?? a.title,

@@ -27,7 +27,7 @@ import { useScenes } from "./useScene";
 export type ChartProps = {
 	/** Include mark keys on the SVG, for hosts that style individual data marks. */
 	markKeys?: boolean;
-	/** Select an entire named series from its direct end label. */
+	/** Select a series from its direct end label or with Shift+Enter on a point of that series. */
 	onSeriesSelect?: ((key: string) => void) | undefined;
 	/** Navigation text for paged reader tables. */
 	tablePages?: ReaderPages;
@@ -150,13 +150,26 @@ export type ChartProps = {
  * chart, when there is one; with nothing to open, nothing describes it.
  */
 function useDrillable(props: ChartProps, scene: Scene | undefined) {
-	const { onSelect, selectable, instruction } = props;
+	const { onSelect, onSeriesSelect, selectable, instruction } = props;
+	const endLabels = useMemo(
+		() =>
+			onSeriesSelect !== undefined &&
+			scene?.nodes.some((node) => node.part === "end-label") === true,
+		[onSeriesSelect, scene],
+	);
 	const drillable = useMemo(
 		() => opensAny({ onSelect, selectable }, scene),
 		[onSelect, selectable, scene],
 	);
 	const id = `${useId()}-how`;
-	return { drillable, described: drillable && instruction !== undefined ? id : undefined };
+	const canOpen = drillable || endLabels;
+	return {
+		drillable: canOpen,
+		seriesProps: endLabels
+			? { "aria-keyshortcuts": "Shift+Enter", "data-series-selectable": true }
+			: {},
+		described: canOpen && instruction !== undefined ? id : undefined,
+	};
 }
 
 /** What the live region says of a value a stop lacks: the host's `noValue`, else the words' "no value". */
@@ -208,7 +221,7 @@ export function Chart(props: ChartProps) {
 	const held = useHeld(scene, props.held);
 	const open = offers(props, lit, stop);
 	const spoken = spokenOf(props, lit, stop);
-	const { drillable, described } = useDrillable(props, said);
+	const { drillable, described, seriesProps } = useDrillable(props, said);
 	return (
 		// A group, not an image: an image's children are presentational, which would hide the data
 		// table inside it, and a focusable image reads oddly. A group named by the summary and
@@ -217,6 +230,7 @@ export function Chart(props: ChartProps) {
 		<div
 			role="group"
 			aria-roledescription="chart"
+			{...seriesProps}
 			{...boxOf({ props, said, asked, drillable, open, described })}
 			{...handlers}
 		>

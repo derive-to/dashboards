@@ -141,8 +141,8 @@ describe("a scatter's fit", () => {
 	});
 
 	it.each([
-		[50, "Smooth fit through 50 points"],
-		[2140, "Smooth fit through 2,140 points"],
+		[50, "Revenue tends to rise with Seats. Smooth fit through 50 points"],
+		[2140, "Revenue tends to rise with Seats. Smooth fit through 2,140 points"],
 	])("draws a smooth fit through %i points and writes no r", (count, said) => {
 		const scene = scatterChart(onLine(count), { ...plain, fit: "smooth" }, env);
 		expect(fits(scene)).toHaveLength(1);
@@ -186,6 +186,8 @@ describe("a scatter's fit", () => {
 		const [team, starter] = drawn.map((line) => through(line.d).map((p) => p.x));
 		expect(team?.[1]).toBeCloseTo(dotAt(scene, "T11").cx, 0);
 		expect(starter?.[0]).toBeCloseTo(dotAt(scene, "S0").cx, 0);
+		expect(scene.footnote).toMatch(/Team.+rise/u);
+		expect(scene.footnote).toMatch(/Starter.+fall/u);
 		expect(scene.footnote).toContain("Lines fitted: Team (r = 1.00), Starter (r = −1.00)");
 	});
 

@@ -191,6 +191,7 @@ describe("a loom tile", () => {
 		expect(colors(filtered)).toEqual(colors(full));
 		expect(labels?.join(" ")).toContain(sender);
 		expect(full?.plot?.height).toBeGreaterThan(300);
+		expect(filtered?.plot?.height).toBeGreaterThan(300);
 	});
 
 	it("is a kind the charts draw", () => {

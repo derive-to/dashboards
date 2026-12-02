@@ -16,6 +16,7 @@ import type { Measured, MovedSaid } from "./table-cells";
 import { beforeOf, type Course, coursesOf } from "./table-over";
 import {
 	crossesZero,
+	dotReach,
 	dotScale,
 	isSummary,
 	isTotal,
@@ -23,7 +24,6 @@ import {
 	rangeOf,
 	scaleOf,
 	shareOf,
-	totalReach,
 	wholeAndPart,
 } from "./table-scale";
 import { valueText } from "./table-whole";
@@ -137,16 +137,14 @@ const unlessTotal =
 function beyond(
 	asked: Asked,
 	places: readonly number[],
-	column: { at: number; is: ResultColumn; scale: number },
+	column: { at: number; is: ResultColumn },
 	draws: Draws,
 ): Pick<Measured, "dot" | "parts" | "courses" | "moved"> {
-	const { rows } = asked.answer;
-	const { at, scale } = column;
+	const { at } = column;
 	const { part, course, before } = draws;
 	const share = (cells: readonly ResultCell[]) =>
 		part === undefined ? undefined : shareOf(cells[at] ?? null, cells[part] ?? null);
 	return {
-		...(draws.dot ? { dot: { against: totalReach(rows, at, scale) } } : {}),
 		...(part === undefined ? {} : { parts: byPlace(asked, places, unlessTotal(share)) }),
 		...(course === undefined ? {} : { courses: byPlace(asked, places, unlessTotal(course)) }),
 		...(before === undefined ? {} : { moved: movedOfRows(asked, at, column.is, before) }),
@@ -164,7 +162,30 @@ function centredOf(rows: Asked["answer"]["rows"], at: number, draws: Draws): Mea
 	return { bar, heat: draws.shaded };
 }
 
-/** One column's measure: its scale over every row, and the values of the rows drawn as written, with the room the longest takes. */
+/** The benchmark uses the total row's own text and the same scale as its dots. */
+function dotOf(
+	rows: Asked["answer"]["rows"],
+	at: number,
+	bounds: ReturnType<typeof dotScale>,
+	write: (cell: ResultCell) => string,
+) {
+	const total = rows.find((row) => isTotal(row))?.[at] ?? null;
+	const against = dotReach(total, bounds);
+	return { bounds, against, tick: against === undefined ? undefined : write(total) };
+}
+
+function columnScale(
+	rows: Asked["answer"]["rows"],
+	{ at, column }: { at: number; column: ResultColumn },
+	dot: Measured["dot"],
+	centred: Measured["centred"],
+) {
+	return dot
+		? Math.max(-dot.bounds.least, dot.bounds.most)
+		: scaleOf(rows, at, column, centred?.bar === true);
+}
+
+/** The scale and written values of a column whose cells carry marks. */
 function measure(asked: Asked, at: number, column: ResultColumn, draws: Draws): Measured {
 	const { rows } = asked.answer;
 	const places = asked.drawn ?? rows.map((_, place) => place);
@@ -172,7 +193,8 @@ function measure(asked: Asked, at: number, column: ResultColumn, draws: Draws): 
 	const texts = new Map(places.map((place) => [place, write(rows[place]?.[at] ?? null)]));
 	const barred = draws.bar || draws.dot || draws.part !== undefined;
 	const centred = centredOf(rows, at, draws);
-	const scale = draws.dot ? dotScale(rows, at) : scaleOf(rows, at, column, centred?.bar === true);
+	const dot = draws.dot ? dotOf(rows, at, dotScale(rows, at), write) : undefined;
+	const scale = columnScale(rows, { at, column }, dot, centred);
 	return {
 		scale,
 		chars: Math.max(0, ...[...texts.values()].map((text) => text.length)),
@@ -181,7 +203,8 @@ function measure(asked: Asked, at: number, column: ResultColumn, draws: Draws): 
 		bar: barred && measurable(scale),
 		heat: draws.shaded ? rangeOf(rows, at) : undefined,
 		...(centred === undefined ? {} : { centred }),
-		...beyond(asked, places, { at, is: column, scale }, draws),
+		dot,
+		...beyond(asked, places, { at, is: column }, draws),
 	};
 }
 

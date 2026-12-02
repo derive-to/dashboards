@@ -8,16 +8,13 @@ import { isSummary, isTotal } from "./table-scale";
 
 type Read = { tile: TileRendererProps; measured: ReadonlyMap<string, Measured> };
 
-function dotNote({ tile, measured }: Read, column: ResultColumn, at: number) {
+function dotNote({ tile, measured }: Read, column: ResultColumn) {
 	const measure = measured.get(column.id);
 	if (!measure?.dot || !measure.bar || measure.scale <= 0) return [];
-	const total =
-		measure.dot.against === undefined
-			? undefined
-			: tile.answer.rows.find((row) => isTotal(row))?.[at];
-	const tick = total === undefined ? undefined : formatCell(total, column, tile);
-	const end = formatCell(measure.scale, column, tile);
-	return (tile.messages.tableDotScale ?? TABLE_WORDS.tableDotScale)(column.label, end, tick);
+	const { bounds, tick } = measure.dot;
+	const start = bounds.least === 0 ? "0" : formatCell(bounds.least, column, tile);
+	const end = formatCell(bounds.most, column, tile);
+	return (tile.messages.tableDotScale ?? TABLE_WORDS.tableDotScale)(column.label, start, end, tick);
 }
 
 function limitedNote(tile: TileRendererProps) {
@@ -34,7 +31,7 @@ function limitedNote(tile: TileRendererProps) {
 export function TableNotes(read: Read) {
 	const { tile, measured } = read;
 	const { columns, compare, receipt } = tile.answer;
-	const notes = columns.flatMap((column, at) => dotNote(read, column, at));
+	const notes = columns.flatMap((column) => dotNote(read, column));
 	if (compare?.range && [...measured.values()].some((m) => m.moved !== undefined)) {
 		const dates = formatPeriod(compare.range, tile, receipt.calendar.timezone);
 		notes.unshift((tile.messages.tableComparePeriod ?? TABLE_WORDS.tableComparePeriod)(dates));

@@ -264,7 +264,7 @@ describe("a change too small, or of values that are no numbers", () => {
 			"+less than 0.01 pts",
 		],
 	])(
-		"keeps a rate's exact change, %s, a pointer away: the line rounds it, its title does not",
+		"writes a rate's change, %s, to at most two decimal places in its title",
 		(_what, now, was, text, title) => {
 			const line = said(RATE, now, { was });
 			expect(line.text).toBe(text);
@@ -301,10 +301,24 @@ describe("a change too small, or of values that are no numbers", () => {
 			110,
 			"+$0.10",
 		],
+		[
+			"a sub-cent price change",
+			{ ...REVENUE, unit: "USD" },
+			decimal("1.004"),
+			decimal("1"),
+			"+less than $0.01",
+		],
+		[
+			"half a cent rounds to one cent",
+			{ ...REVENUE, unit: "USD" },
+			decimal("1.005"),
+			decimal("1"),
+			"+$0.01",
+		],
 		["a float's own figures", { ...REVENUE, type: "float" }, 12.3456, 10, "+2.3456"],
 		["a rate's points past the tenth", RATE, 0.442345, 0.42, "+2.23 pts"],
 	] as const)(
-		"keeps the change as it is a pointer away, %s: the line may round, its title does not",
+		"writes the change in the column's units and precision in its title: %s",
 		(_what, column, now, was, title) => {
 			expect(said(column, now, { was }).moved?.getAttribute("title")).toBe(title);
 		},

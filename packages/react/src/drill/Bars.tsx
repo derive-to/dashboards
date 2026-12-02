@@ -379,14 +379,15 @@ function ChangeTable(props: {
 						</button>
 					</th>
 					<th scope="col">{heads.before}</th>
-					<th scope="col" aria-sort={byNow ? undefined : "descending"}>
+					<th scope="col" aria-sort={byNow ? undefined : "other"}>
 						<button
 							type="button"
 							onClick={() => {
 								setByNow(false);
 							}}
 						>
-							{heads.change} {!byNow && <span aria-hidden="true">↓</span>}
+							{heads.change}
+							{!byNow && ` · ${format.messages.drillLargestMoveFirst ?? "largest move first"}`}
 						</button>
 					</th>
 				</tr>

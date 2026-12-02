@@ -1,8 +1,11 @@
 import type { DrillCrumb } from "@derive-to/dashboards-core";
+import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { DashboardsProvider } from "../src/context";
 import { countText } from "../src/drill/counts";
-import { crumbText } from "../src/drill/Header";
+import { crumbText, useStepName } from "../src/drill/Header";
 import { ENGLISH } from "../src/messages";
+import { fakeClient } from "./fake";
 
 const format = { locale: "en-US", messages: ENGLISH } as Parameters<typeof crumbText>[1];
 
@@ -125,6 +128,29 @@ describe("a breadcrumb step for a week", () => {
 		grain: "week",
 	} as const;
 	const bucket = { from: "2026-11-09T00:00:00Z", to: "2026-11-16T00:00:00Z" };
+	it("includes the week’s year in the drill heading when the original range crosses New Year", () => {
+		const from = "2026-12-28T00:00:00Z";
+		const { result, unmount } = renderHook(
+			() =>
+				useStepName({
+					crumb: { ...week, value: from },
+					timeZone: "UTC",
+					title: "Tasks",
+					waiting: false,
+					siblings: undefined,
+					range: { from, to: "2027-01-11T00:00:00Z" },
+				}),
+			{
+				wrapper: ({ children }) => (
+					<DashboardsProvider client={fakeClient([])} locale="en-US">
+						{children}
+					</DashboardsProvider>
+				),
+			},
+		);
+		expect(result.current.name).toBe("Week of Dec 28, 2026");
+		unmount();
+	});
 	it("says so far while it is still running, as the chart names it", () => {
 		expect(crumbText({ ...week, bucket }, format, "UTC")).toBe("Week of Nov 9");
 		expect(

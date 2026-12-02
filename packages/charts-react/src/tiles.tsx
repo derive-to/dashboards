@@ -54,7 +54,10 @@ export function selectOf(
 	};
 	return {
 		hint: messages.drillHint,
-		instruction: messages.chartPoints,
+		instruction:
+			plan.drew === "line"
+				? `${messages.chartPoints}. ${messages.chartSeriesShortcut ?? "Shift+Enter opens the selected series over the whole period."}`
+				: messages.chartPoints,
 		selectable: (stop: HoverStop, item: HoverItem) => opened(stop, item) !== undefined,
 		spoken: (stop: HoverStop, item: HoverItem) =>
 			opened(stop, item) === undefined ? undefined : messages.drillMark(itemText(item)),
@@ -164,7 +167,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 		[drill, messages, plan],
 	);
 	const draw = useDraw(plan, props);
-	const endLabels = seriesLabels(plan, drill);
+	const endLabels = useMemo(() => seriesLabels(plan, drill), [plan, drill]);
 	const said =
 		plan === undefined
 			? ""

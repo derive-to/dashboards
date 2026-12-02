@@ -105,6 +105,21 @@ it("explains a dot's bounds and total tick and identifies groups folded into Oth
 	expect(screen.getByText(/Save rate scale/u).textContent).toContain("4 groups shown");
 });
 
+it("places negative and positive dots on opposite ends of one signed scale", () => {
+	const view = table({ dots: ["c1"] }, [
+		["Loss", true, int(5), -20],
+		["Gain", false, int(6), 20],
+		[{ mark: "all" }, { mark: "all" }, int(11), -5],
+	]);
+	const dots = [...view.querySelectorAll<HTMLElement>('[data-form="dot"]')];
+	expect(dots.slice(0, 2).map((dot) => dot.style.getPropertyValue("--dd-fill"))).toEqual([
+		"0%",
+		"100%",
+	]);
+	expect(dots[0]?.style.getPropertyValue("--dd-against")).toBe("37.5%");
+	expect(screen.getByText(/Save rate scale/u).textContent).toContain("−20%–20%");
+});
+
 describe("a table's bars", () => {
 	it("are as long as each value's size beside the column's largest, Other's in grey and one below zero in the warning tone; a row with no value has none, nor has the total", () => {
 		table({ bars: ["m1"] });

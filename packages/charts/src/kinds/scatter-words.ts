@@ -143,7 +143,14 @@ export function describeScatter(
 const setName = (set: PointSet, words: AllWords) => set.group ?? words.scatter.ungrouped;
 
 /** What a chart's fits are said with: which kind was asked, the x measure, and whether each fit's r is already written over its panel. */
-type FitWording = { kind: ScatterFit; x: Measure; env: Env; overPanels?: boolean };
+type FitWording = {
+	kind: ScatterFit;
+	x: Measure;
+	y: Measure;
+	link: string | undefined;
+	env: Env;
+	overPanels?: boolean;
+};
 
 /**
  * What was fitted: a fit through every point with its count (and its r, for a line); else the
@@ -162,6 +169,35 @@ function fittedSaid(fits: readonly Fitted[], at: FitWording): string | undefined
 	if (at.overPanels === true) return words.scatter.panelFits(kind);
 	const named = drawn.map((fit) => words.scatter.fitted(setName(fit.set, words), rText(fit.r)));
 	return words.scatter.fits(kind, named);
+}
+
+/** A group's own trend beside its name and point count. */
+function groupDirection(x: string, y: string, direction: "up" | "down" | "none", count: number) {
+	if (direction === "none") return relationship(x, y, direction, count);
+	return direction === "up"
+		? `${y} generally rises with ${x}`
+		: `${y} generally falls as ${x} rises`;
+}
+
+/** Plain words describe the fitted groups themselves, whose directions can disagree. */
+function fitRelationship(fits: readonly Fitted[], at: FitWording) {
+	const drawn = fits.filter((fit) => fit.path !== undefined);
+	if (drawn.length === 0) return;
+	if (at.kind !== "line" || drawn.every((fit) => isEvery(fit.set))) return at.link;
+	const words = wordsOf(at.env);
+	const sections = drawn.slice(0, FEW).map((fit) => {
+		const { r, count } = fit;
+		const direction = carried(r, count) ? (r > 0 ? "up" : "down") : "none";
+		const x = at.x.label;
+		const y = at.y.label;
+		const trend =
+			words.scatter.relationship?.(x, y, direction, count) ??
+			groupDirection(x, y, direction, count);
+		return `${setName(fit.set, words)} (${words.scatter.panel(count)}) · ${trend}`;
+	});
+	if (drawn.length > sections.length) sections.push(words.more(drawn.length - sections.length));
+	const count = fits.reduce((sum, fit) => sum + fit.count, 0);
+	return [words.scatter.panel(count), ...sections].join(". ");
 }
 
 /** Why some sets have no fit, for one reason: every point's, or the groups', the first few by name. */
@@ -198,7 +234,10 @@ export function fitNote(
 	const how = { ...at, kind };
 	const said = [fittedSaid(fits, how), noFitSaid(fits, "few", how), noFitSaid(fits, "flat", how)];
 	const parts = said.filter((part) => part !== undefined);
-	return parts.length === 0 ? undefined : parts.join(" · ");
+	const details = parts.join(" · ");
+	if (!details) return;
+	const trend = fitRelationship(fits, how);
+	return trend === undefined ? details : `${trend}. ${details}`;
 }
 
 /** What a dot's stop is written with, besides its marks' colours: the measures, whether points are drawn as pictures, and what is said beside its name. */

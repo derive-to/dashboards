@@ -1,7 +1,7 @@
 import type { ResultCell, ResultColumn, TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { beforeOf, coursesOf, tableAnswer } from "../src/renderers/table-over";
-import { dotScale, reachOf, shareOf, totalReach, wholeAndPart } from "../src/renderers/table-scale";
+import { dotReach, dotScale, reachOf, shareOf, wholeAndPart } from "../src/renderers/table-scale";
 
 // A table over time and the whole: its rows are the whole's, a row's small chart is its own
 // buckets and no other row's, and its row in the period before is found by its groups. And what
@@ -162,22 +162,23 @@ describe("law: the scale a column's dots stand on", () => {
 	it("is a round number no value is past, the total's among them, and the least such", () => {
 		for (const [values, total] of COLUMNS_OF) {
 			const rows = column(values, total);
-			const scale = dotScale(rows, 1);
+			const bounds = dotScale(rows, 1);
+			const scale = bounds.most;
 			const most = Math.max(total, ...values);
 			const unit = 10 ** Math.floor(Math.log10(scale));
 			expect(scale).toBeGreaterThanOrEqual(most);
 			expect(ROUND.some((step) => Math.abs(scale / unit - step) < 1e-9)).toBe(true);
 			// No smaller round number holds the largest: the scale is never more than 2.5 times it.
 			expect(scale).toBeLessThanOrEqual(most * 2.5 * (1 + 1e-9));
-			expect(totalReach(rows, 1, scale)).toBe(reachOf(total, scale));
+			expect(dotReach(total, bounds)).toBe(reachOf(total, scale));
 		}
 	});
 
 	it("reads rates of 41% at most on a scale to 50%, has no tick with no total, and is nothing for a column of nothing", () => {
 		const rows = column([0.29, 0.07, 0.41]);
-		expect(dotScale(rows, 1)).toBe(0.5);
-		expect(totalReach(rows, 1, 0.5)).toBeUndefined();
-		expect(dotScale(column([0, 0], 0), 1)).toBe(0);
+		expect(dotScale(rows, 1).most).toBe(0.5);
+		expect(dotReach(null, dotScale(rows, 1))).toBeUndefined();
+		expect(dotScale(column([0, 0], 0), 1).most).toBe(0);
 	});
 });
 
