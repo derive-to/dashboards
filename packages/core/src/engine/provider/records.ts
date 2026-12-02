@@ -14,6 +14,7 @@ import type { HostRows, ReadContext } from "../custom/request";
 import { type RecordPage, type RecordShape, recordLayout } from "../record-layout";
 import type { EngineInput } from "../types";
 import type { ProviderRecords, ProviderRecordsRead, QueryProvider } from "./request";
+import { failsAlone } from "./run";
 
 /** A record's cell: a time column an instant as text time, anything else as given. */
 function cellOf(member: string, time: boolean, cell: HostRows[number][number]): Cell {
@@ -92,7 +93,9 @@ export async function provideRecords(
 	if (ids.length === 0 || !readable(planAccess(access, query.source), query.source))
 		return { columns: ids, rows: [] };
 	const order = layout.order.map(([name, dir]) => ({ member: `${query.source}.${name}`, dir }));
-	const answered = await read(recordsRead(input, page, { columns: ids, order }), context);
+	const answered = await failsAlone(query.source, () =>
+		read(recordsRead(input, page, { columns: ids, order }), context),
+	);
 	const timed = layout.columns.map((c) => c.dim.kind === "time");
 	const rows = checkedRows(answered, query.source, ids.length)
 		.slice(0, page.limit)

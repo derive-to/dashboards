@@ -13,9 +13,17 @@ type List = { notes: readonly Note[] } | undefined;
 /** What a write came to: done, someone else's note in the way (null: they took it away), or a failure. */
 export type WriteOutcome = { done: true } | { conflict: Note | null } | { failed: true };
 
+/**
+ * Writes at one place. `expectedUpdatedAt`: the note the writer saw (its `updatedAt`), or null
+ * when they saw none; either way a note someone else wrote meanwhile comes back as a conflict.
+ */
 export type NoteWriter = {
-	save: (place: NotePlace, text: string, expectedUpdatedAt?: string) => Promise<WriteOutcome>;
-	remove: (place: NotePlace) => Promise<WriteOutcome>;
+	save: (
+		place: NotePlace,
+		text: string,
+		expectedUpdatedAt?: string | null,
+	) => Promise<WriteOutcome>;
+	remove: (place: NotePlace, expectedUpdatedAt?: string) => Promise<WriteOutcome>;
 };
 
 /** The list with the note at a place replaced by `note`, or taken away when it is undefined. */
@@ -89,11 +97,16 @@ export function useNoteWriter(): NoteWriter | undefined {
 					return "note" in saved ? { done: true } : { conflict: saved.conflict };
 				},
 			),
-		remove: (place) =>
+		remove: (place, expectedUpdatedAt) =>
 			optimistic(place, undefined, async () => {
 				if (deleteNote === undefined) throw new Error("This client cannot delete notes.");
-				await deleteNote(dashboardId, place);
-				return { done: true };
+				const removed = await deleteNote(dashboardId, {
+					...place,
+					...(expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt }),
+				});
+				if (!("conflict" in removed)) return { done: true };
+				await put(place, removed.conflict);
+				return { conflict: removed.conflict };
 			}),
 	};
 }

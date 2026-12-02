@@ -5770,7 +5770,50 @@
 		align-self: flex-start;
 		margin-inline-start: -8px;
 	}
-	.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note-add {
-		opacity: 0;
+	/* Add note hides until the tile is hovered or focused only where a pointer can hover; on touch
+	   it always shows. */
+	@media (hover: hover) and (min-width: 721px) {
+		.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note-add {
+			opacity: 0;
+		}
+	}
+	.dd-note-meta {
+		margin-inline-start: 6px;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-note-count {
+		align-self: flex-end;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-note-span {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 6px;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-note-span label {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.dd-note-span .dd-note {
+		flex-basis: 100%;
+	}
+	.dd-button.dd-notes-failed {
+		align-self: flex-start;
+		margin-block-end: 8px;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	/* A tile its renderer draws brings its own frame: no card, border or padding of the kit's. */
+	.dd-tile[data-bare] {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
 	}
 }

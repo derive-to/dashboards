@@ -115,6 +115,8 @@ describe("a tile's notes", () => {
 			widgetId: "w",
 			at: { tile: true },
 			text: "First line\nsecond line",
+			// The writer saw no note there: a note written meanwhile is never replaced unseen.
+			expectedUpdatedAt: null,
 		});
 		await act(async () => {
 			answer.settle({ note: note("First line\nsecond line") });
@@ -192,7 +194,12 @@ describe("a tile's notes", () => {
 		await waitFor(() => {
 			expect(screen.queryByText("Gone")).toBeNull();
 		});
-		expect(deleteNote).toHaveBeenCalledWith("d", { widgetId: "w", at: { tile: true } });
+		// Only the note the writer saw is taken away: a newer one is a conflict.
+		expect(deleteNote).toHaveBeenCalledWith("d", {
+			widgetId: "w",
+			at: { tile: true },
+			expectedUpdatedAt: note("Gone").updatedAt,
+		});
 	});
 });
 

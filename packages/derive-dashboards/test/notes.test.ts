@@ -67,6 +67,30 @@ describe("the notes plugin", () => {
 		expect(stale).toMatchObject({ status: 409, body: { error: { code: "NOTE_CONFLICT" } } });
 	});
 
+	it("writes a note the writer saw none of only where there is still none", async () => {
+		const h = notedDash();
+		expect(
+			(await save(h, "member", { at: day, text: "Mine", expectedUpdatedAt: null })).status,
+		).toBe(200);
+		const second = await save(h, "admin", { at: day, text: "Theirs", expectedUpdatedAt: null });
+		expect(second).toMatchObject({ status: 409, body: { error: { code: "NOTE_CONFLICT" } } });
+	});
+
+	it("takes away only the note the writer saw", async () => {
+		const h = notedDash();
+		await save(h, "member", { at: day, text: "Newer" });
+		const place = { dashboardId: DASHBOARD, widgetId: "byStatus", at: day };
+		const stale = await call(
+			"/notes/delete",
+			"admin",
+			{ ...place, expectedUpdatedAt: "2026-01-01T00:00:00.000Z" },
+			h,
+		);
+		expect(stale).toMatchObject({ status: 409, body: { error: { code: "NOTE_CONFLICT" } } });
+		const listed = await call("/notes/list", "member", { dashboardId: DASHBOARD }, h);
+		expect(listed.body).toMatchObject({ notes: [{ text: "Newer" }] });
+	});
+
 	it("answers a removed note, so a client can put it back", async () => {
 		const h = notedDash();
 		await save(h, "member", { at: day, text: "Keep me" });

@@ -27,15 +27,21 @@ export const noteListSchema = strict({ dashboardId: id });
 /**
  * A note written at a place on a tile: a new one, or the one already there replaced.
  * `expectedUpdatedAt`: the `updatedAt` of the note the writer saw, so a note someone else saved
- * since is never overwritten unseen; left out, the note is written whatever is there.
+ * since is never overwritten unseen; null: the writer saw none, so it is written only where there
+ * is still none; left out, the note is written whatever is there.
  */
 export const noteSaveSchema = strict({
 	dashboardId: id,
 	widgetId: id,
 	at: noteAtSchema,
 	text: z.string().trim().min(1).max(NOTE_MAX_LENGTH),
-	expectedUpdatedAt: instant.exactOptional(),
+	expectedUpdatedAt: instant.nullable().exactOptional(),
 });
 
-/** The note at a place on a tile, taken away. */
-export const noteDeleteSchema = strict({ dashboardId: id, widgetId: id, at: noteAtSchema });
+/** The note at a place on a tile, taken away; with `expectedUpdatedAt`, only the note the writer saw. */
+export const noteDeleteSchema = strict({
+	dashboardId: id,
+	widgetId: id,
+	at: noteAtSchema,
+	expectedUpdatedAt: instant.exactOptional(),
+});

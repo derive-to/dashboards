@@ -1,9 +1,11 @@
 import { areaChart, columnChart, lineChart } from "@derive-to/dashboards-charts";
 import type { Note } from "@derive-to/dashboards-core";
-import { cleanup } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LineTile } from "../src/index";
 import { answer, planOf, TASKS, tileEnv, tileProps, WEEK } from "./answer-parts";
 import { weekly } from "./answers";
+import { stubResizeObserver } from "./stubs";
 
 // A chart over time (line, area, columns) marks its notes and the points that stand out, and only when notes are on: a
 // point note at its bucket, an agent's note said to be one, a note at another grain left off, and
@@ -125,5 +127,36 @@ describe("an area or bar tile over time with notes", () => {
 		planOf(tileProps(spiky, "bar"), "bar")?.draw(ENV);
 		expect(vi.mocked(areaChart).mock.lastCall?.[1]).not.toHaveProperty("events");
 		expect(vi.mocked(columnChart).mock.lastCall?.[1]).not.toHaveProperty("events");
+	});
+});
+
+describe("notes on a tile drawn on the page", () => {
+	it("reach its chart: the tile hands its notes to the plan", () => {
+		stubResizeObserver(480, 240);
+		render(
+			<LineTile
+				{...tileProps(weekly, "line", undefined, { notes: [note("2026-11-09", "Launch week")] })}
+			/>,
+		);
+		expect(vi.mocked(lineChart).mock.lastCall?.[1].events?.map((e) => e.label)).toEqual([
+			"Launch week",
+		]);
+	});
+
+	it("shades a span from where the chart starts when the span began before it", () => {
+		const span = note("", "Migration", {
+			at: { range: { from: "2025-01-01", to: "2026-11-10" } },
+		});
+		const event = eventsOf(tileProps(weekly, "line", undefined, { notes: [span] }))?.[0];
+		expect(event?.label).toBe("Migration");
+		expect(event?.to).toBe(Date.parse("2026-11-10"));
+		expect(event?.at).toBeLessThan(Date.parse("2026-11-10"));
+		expect(event?.at).toBeGreaterThan(Date.parse("2025-01-01"));
+	});
+
+	it("leaves the points that stand out unmarked on a tile that says so", () => {
+		const props = tileProps(spiky, "line", undefined, { notes: [] });
+		const quiet = { ...props, widget: { ...props.widget, display: { unusual: false } } };
+		expect(eventsOf(quiet)).toBeUndefined();
 	});
 });

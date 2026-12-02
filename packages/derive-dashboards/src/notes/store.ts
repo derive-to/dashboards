@@ -18,11 +18,25 @@ export interface NoteStore {
 	list(scope: NoteScope): Promise<readonly Note[]>;
 	/**
 	 * Writes the note at its place. With `expectedUpdatedAt`, only when the note there was saved
-	 * at that time (none there: refused too); otherwise a conflict with the note as it is.
+	 * at that time (none there: refused too); with null, only when there is none there yet.
+	 * Otherwise a conflict with the note as it is. A store refuses a note on a widget the
+	 * dashboard does not have (it throws), where it can tell.
 	 */
-	save(scope: NoteScope, note: NoteWrite, expectedUpdatedAt?: string): Promise<Note | NoteConflict>;
-	/** Takes away the note at a place, and answers it, so a caller can put it back; null for none. */
-	remove(scope: NoteScope, widgetId: string, at: NoteAt): Promise<Note | null>;
+	save(
+		scope: NoteScope,
+		note: NoteWrite,
+		expectedUpdatedAt?: string | null,
+	): Promise<Note | NoteConflict>;
+	/**
+	 * Takes away the note at a place, and answers it, so a caller can put it back; null for none.
+	 * With `expectedUpdatedAt`, only the note saved at that time; otherwise a conflict.
+	 */
+	remove(
+		scope: NoteScope,
+		widgetId: string,
+		at: NoteAt,
+		expectedUpdatedAt?: string,
+	): Promise<Note | null | NoteConflict>;
 }
 
 const scopeKey = (scope: NoteScope) =>
@@ -51,8 +65,11 @@ export function memoryNotes(options: { now?: () => Date; newId?: () => string } 
 			const notes = notesOf(scope);
 			const key = noteKey(note.widgetId, note.at);
 			const there = notes.get(key);
-			if (expected !== undefined && there?.updatedAt !== expected)
-				return Promise.resolve({ conflict: there ?? null });
+			const missed =
+				expected === null
+					? there !== undefined
+					: expected !== undefined && there?.updatedAt !== expected;
+			if (missed) return Promise.resolve({ conflict: there ?? null });
 			const saved: Note = {
 				...note,
 				id: there?.id ?? newId(),
@@ -62,10 +79,12 @@ export function memoryNotes(options: { now?: () => Date; newId?: () => string } 
 			notes.set(key, saved);
 			return Promise.resolve(saved);
 		},
-		remove: (scope, widgetId, at) => {
+		remove: (scope, widgetId, at, expected) => {
 			const notes = notesOf(scope);
 			const key = noteKey(widgetId, at);
 			const there = notes.get(key) ?? null;
+			if (expected !== undefined && there?.updatedAt !== expected)
+				return Promise.resolve({ conflict: there });
 			notes.delete(key);
 			return Promise.resolve(there);
 		},

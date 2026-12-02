@@ -223,6 +223,27 @@ export function formatInstantAt(
 	return dateFormat(locale, styleFor(grain), timeZone).format(date);
 }
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/**
+ * The days of a span a note is on (`to` not included): its first day to its last, or the one
+ * day. A span given as dates (YYYY-MM-DD) names days, not instants, so it reads the same in every
+ * zone; one given as instants reads in the tile's zone.
+ */
+export function formatSpan(
+	range: { from: string; to: string },
+	format: { locale?: string | undefined; messages: Messages },
+	timeZone: string | undefined,
+): string {
+	if (!DATE_ONLY.test(range.from) || !DATE_ONLY.test(range.to))
+		return formatPeriod(range, format, timeZone);
+	return formatPeriod(
+		{ from: `${range.from}T00:00:00Z`, to: `${range.to}T00:00:00Z` },
+		format,
+		"UTC",
+	);
+}
+
 /**
  * The included calendar days in a receipt, shared by tiles and every drill view: its first day
  * to its last, or the one day when it is one ("Nov 1", not "Nov 1 to Nov 1").

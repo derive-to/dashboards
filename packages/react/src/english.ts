@@ -51,6 +51,11 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	noteKeepTheirs: "Keep theirs",
 	noteOverwrite: "Save mine",
 	noteFailed: "The note could not be changed. Try again.",
+	noteYours: "Your note",
+	noteSpan: "Note a span",
+	noteSpanFrom: "From",
+	noteSpanTo: "To",
+	notesFailed: "Notes could not be loaded. Try again.",
 	noRows: "No rows",
 	soFar: "so far",
 	targetShare: ({ share, label, target, over }) =>

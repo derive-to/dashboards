@@ -70,6 +70,15 @@ export type Messages = ReviewMessages &
 		noteOverwrite: string;
 		/** A note that could not be saved or taken away: what it was is put back. */
 		noteFailed: string;
+		/** The writer's own words beside someone else's note, in a conflict, for a screen reader. */
+		noteYours: string;
+		/** Starts a note on a span of time under a chart over time: "Note a span". */
+		noteSpan: string;
+		/** The first and the last day of a span a note is on. */
+		noteSpanFrom: string;
+		noteSpanTo: string;
+		/** The dashboard's notes could not be read; notes stay hidden until they can be. */
+		notesFailed: string;
 		noRows: string;
 		/** Beside the last time bucket while it is still running: its value is not final yet. */
 		soFar: string;

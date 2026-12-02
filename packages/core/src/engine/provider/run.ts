@@ -63,6 +63,23 @@ function readOf(input: EngineInput, span: Span | undefined, compare: ProviderRea
 }
 
 /** The levels the request asked for and the answer lacks, by name. */
+/**
+ * A provider's call, whose failure refuses this tile alone: a refusal it threw itself passes
+ * through, and any other error becomes `PROVIDER_FAILED`, with the host's error as its cause.
+ */
+export async function failsAlone<T>(source: string, run: () => Promise<T>): Promise<T> {
+	try {
+		return await run();
+	} catch (error) {
+		if (error instanceof EngineError) throw error;
+		throw new EngineError(
+			"PROVIDER_FAILED",
+			`The host's engine could not answer a query of "${source}".`,
+			{ cause: error },
+		);
+	}
+}
+
 function missing(request: ProviderRead, answered: Awaited<ReturnType<QueryProvider["answer"]>>) {
 	const asked = [
 		["totals", request.wants.totals, answered.totals],
@@ -148,7 +165,7 @@ async function provideOnce(
 	const span = spanOf(input, query);
 	const second = span === undefined ? undefined : comparisonQuery(query, span, input.calendar);
 	const request = readOf(input, span, second?.range);
-	const answered = await provider.answer(request, context);
+	const answered = await failsAlone(query.source, () => provider.answer(request, context));
 	const lacks = missing(request, answered);
 	if (lacks.length > 0)
 		throw new EngineError(

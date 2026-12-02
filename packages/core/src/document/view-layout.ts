@@ -18,7 +18,7 @@ const SMALLEST: Readonly<Record<string, { w: number; h: number }>> = {
 	calendar: { w: 4, h: 3 },
 	chord: { w: 4, h: 3 },
 	loom: { w: 4, h: 3 },
-	table: { w: 4, h: 3 },
+	table: { w: 3, h: 3 },
 	list: { w: 3, h: 3 },
 };
 

@@ -86,19 +86,25 @@ export type DashboardsClient = {
 	 * as it is now (null when it was taken away), so the writer can keep theirs or overwrite.
 	 */
 	saveNote?(dashboardId: string, note: NoteWrite, signal?: AbortSignal): Promise<NoteSaved>;
-	/** Takes away the note at a place on a tile, and answers it (null when there was none). */
+	/**
+	 * Takes away the note at a place on a tile, and answers it (null when there was none). With
+	 * `expectedUpdatedAt`, only the note the writer saw: else `conflict`, with the note as it is.
+	 */
 	deleteNote?(
 		dashboardId: string,
-		place: NotePlace,
+		place: NotePlace & { expectedUpdatedAt?: string },
 		signal?: AbortSignal,
-	): Promise<{ removed: Note | null }>;
+	): Promise<{ removed: Note | null } | { conflict: Note | null }>;
 };
 
 /** A place on a tile a note sits at: one note per place. */
 export type NotePlace = { widgetId: string; at: NoteAt };
 
-/** A note as a writer sends it; `expectedUpdatedAt`: the `updatedAt` of the note they saw. */
-export type NoteWrite = NotePlace & { text: string; expectedUpdatedAt?: string };
+/**
+ * A note as a writer sends it; `expectedUpdatedAt`: the `updatedAt` of the note they saw, or null
+ * when they saw none (the write then never replaces one written meanwhile).
+ */
+export type NoteWrite = NotePlace & { text: string; expectedUpdatedAt?: string | null };
 
 /** A note written, or the one someone else saved since the writer read it (null: taken away). */
 export type NoteSaved = { note: Note } | { conflict: Note | null };
@@ -340,6 +346,17 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 	const listNotes = async (dashboardId: string, signal?: AbortSignal) =>
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the notes plugin's own answer to /notes/list
 		(await fetchJson("/notes/list", { dashboardId }, signal)) as { notes: readonly Note[] };
+	/** A write the server refused as a conflict: the note there now, read once; any other failure throws. */
+	const conflictOf = async (
+		error: unknown,
+		at: { dashboardId: string; place: NotePlace; signal: AbortSignal | undefined },
+	) => {
+		if (!(error instanceof DashboardsError) || error.code !== "NOTE_CONFLICT") throw error;
+		// The refusal says only that the note changed: what it is now is read once, here.
+		const key = noteKey(at.place.widgetId, at.place.at);
+		const { notes } = await listNotes(at.dashboardId, at.signal);
+		return { conflict: notes.find((n) => noteKey(n.widgetId, n.at) === key) ?? null };
+	};
 	return {
 		call: typed,
 		tiles: (body, signal) => tileLines(request, reader, body, signal),
@@ -351,18 +368,19 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 					note: Note;
 				};
 			} catch (error) {
-				if (!(error instanceof DashboardsError) || error.code !== "NOTE_CONFLICT") throw error;
-				// The refusal says only that the note changed: what it is now is read once, here.
-				const key = noteKey(note.widgetId, note.at);
-				const { notes } = await listNotes(dashboardId, signal);
-				return { conflict: notes.find((n) => noteKey(n.widgetId, n.at) === key) ?? null };
+				return conflictOf(error, { dashboardId, place: note, signal });
 			}
 		},
-		deleteNote: async (dashboardId, place, signal) =>
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the notes plugin's own answer to /notes/delete
-			(await fetchJson("/notes/delete", { dashboardId, ...place }, signal)) as {
-				removed: Note | null;
-			},
+		deleteNote: async (dashboardId, place, signal) => {
+			try {
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the notes plugin's own answer to /notes/delete
+				return (await fetchJson("/notes/delete", { dashboardId, ...place }, signal)) as {
+					removed: Note | null;
+				};
+			} catch (error) {
+				return conflictOf(error, { dashboardId, place, signal });
+			}
+		},
 		...methods(core),
 	};
 }

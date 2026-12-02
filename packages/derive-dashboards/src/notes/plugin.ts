@@ -102,9 +102,18 @@ export function notes(options: NotesOptions) {
 				method: "POST",
 				access: onDashboard(write),
 				parse: (input): NoteDelete => parseWith(noteDeleteSchema, input),
-				handler: async ({ body, principal }): Promise<{ removed: Note | null }> => ({
-					removed: await store.remove(scopeOf(principal, body.dashboardId), body.widgetId, body.at),
-				}),
+				handler: async ({ body, principal }): Promise<{ removed: Note | null }> => {
+					const { dashboardId, widgetId, at, expectedUpdatedAt } = body;
+					const removed = await store.remove(
+						scopeOf(principal, dashboardId),
+						widgetId,
+						at,
+						expectedUpdatedAt,
+					);
+					if (removed !== null && "conflict" in removed)
+						throw new HttpError(409, "NOTE_CONFLICT", BASE_ERROR_CODES.NOTE_CONFLICT.message);
+					return { removed };
+				},
 			}),
 		},
 	} satisfies DashPlugin;

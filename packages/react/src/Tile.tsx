@@ -120,6 +120,10 @@ const Body = memo(function Body({ widgetId, widget, result, loading, drill, fit 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a self-drawn renderer reads no answer
 const NOTHING_READ = { widgetId: "", rows: [], columns: [] } as unknown as TileAnswer;
 
+/** Whether any query of a widget reads over time buckets: its notes can then be on a span. */
+const overTime = (widget: BodyProps["widget"]) =>
+	Object.values(widget.queries).some((query) => query.time?.grain !== undefined);
+
 /** A widget whose renderer draws it from the widget alone (`drawsItself`). */
 function SelfDrawn({ widget }: { widget: BodyProps["widget"] }) {
 	const { renderers, locale, messages, link } = useDashboards();
@@ -151,11 +155,7 @@ function TileBody(props: BodyProps) {
 				tile={{ widgetId: props.widgetId, kind: props.widget.kind }}
 				told={onError}
 			>
-				{renderers[props.widget.kind]?.drawsItself === true ? (
-					<SelfDrawn widget={props.widget} />
-				) : (
-					<Body {...props} />
-				)}
+				<Body {...props} />
 			</TileBoundary>
 		</div>
 	);
@@ -195,6 +195,36 @@ export function Span({ result, shared }: { result: Props["result"]; shared?: str
  * on request (Rows opens its drill on Items). It draws again only when one of its props changes.
  */
 export const Tile = memo(function Tile(props: Props) {
+	const { renderers } = useDashboards();
+	return renderers[props.widget.kind]?.drawsItself === true ? (
+		<BareTile widgetId={props.widgetId} widget={props.widget} />
+	) : (
+		<FramedTile {...props} />
+	);
+});
+
+/**
+ * A widget its renderer draws (`drawsItself`): it brings its own frame, so the kit adds no card,
+ * title or actions around it, only its notes under it.
+ */
+function BareTile({ widgetId, widget }: Pick<Props, "widgetId" | "widget">) {
+	const { messages, renderers, onError } = useDashboards();
+	return (
+		<section className="dd-tile" data-bare="" data-kind={widget.kind} data-widget={widgetId}>
+			<TileBoundary
+				of={[widget, renderers]}
+				said={messages.tileFailed}
+				tile={{ widgetId, kind: widget.kind }}
+				told={onError}
+			>
+				<SelfDrawn widget={widget} />
+			</TileBoundary>
+			<TileNotes widgetId={widgetId} />
+		</section>
+	);
+}
+
+function FramedTile(props: Props) {
 	const { messages } = useDashboards();
 	const own = useTileDrill(props.widgetId, props.result);
 	// Its answer is to the filters picked before: the one for these did not come, the viewer
@@ -261,10 +291,11 @@ export const Tile = memo(function Tile(props: Props) {
 			<Notes {...props} stale={notUpdated} />
 			<TileNotes
 				widgetId={props.widgetId}
+				spans={overTime(props.widget)}
 				{...(props.result === undefined || "error" in props.result
 					? {}
 					: { timeZone: props.result.receipt.calendar.timezone })}
 			/>
 		</section>
 	);
-});
+}

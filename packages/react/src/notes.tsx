@@ -39,10 +39,24 @@ export function DashboardNotes(props: { dashboardId: string; children: ReactNode
 		}
 		return { dashboardId: props.dashboardId, byWidget: map, read: read.data !== undefined };
 	}, [read.data, props.dashboardId]);
-	return on ? (
-		<TileNotesContext.Provider value={value}>{props.children}</TileNotesContext.Provider>
-	) : (
-		props.children
+	if (!on) return props.children;
+	return (
+		<TileNotesContext.Provider value={value}>
+			{read.error === undefined ? null : <NotesFailed retry={() => void read.mutate()} />}
+			{props.children}
+		</TileNotesContext.Provider>
+	);
+}
+
+/** The one line a dashboard shows when its notes could not be read: pressing it reads again. */
+function NotesFailed({ retry }: { retry: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<div role="alert">
+			<button type="button" className="dd-button dd-quiet dd-notes-failed" onClick={retry}>
+				{messages.notesFailed}
+			</button>
+		</div>
 	);
 }
 

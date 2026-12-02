@@ -138,6 +138,8 @@ export const QUERY_REFUSALS = {
 	RANGE_INVALID: "The date range is not valid.",
 	PARAMS_UNSUPPORTED:
 		"The query gives parameters, which only a host's provider reads; this source reads through the built-in engine or a custom source.",
+	PROVIDER_FAILED:
+		"The host's engine failed to answer this tile; the other tiles still answer. The host's own error is the cause.",
 	PROVIDER_UNSUPPORTED:
 		"The source is answered by a host's provider, which does not answer this kind of query yet; the message names it.",
 	RECORDS_UNAVAILABLE:

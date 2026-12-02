@@ -108,6 +108,20 @@ describe("a query provider", () => {
 		expect(answer.body).toMatchObject({ error: { code: "ANSWER_INVALID" } });
 	});
 
+	it("refuses a query its provider failed on as that query's own failure, naming the source", async () => {
+		const { dash } = providerDash(() => {
+			throw new Error("connection reset");
+		});
+		const answer = await call(
+			"/query/run",
+			"admin",
+			{ query: byStatus },
+			{ handler: dash.handler },
+		);
+		expect(answer.body).toMatchObject({ error: { code: "PROVIDER_FAILED" } });
+		expect(JSON.stringify(answer.body)).not.toContain("connection reset");
+	});
+
 	it("hands a query's parameters to the provider, checked against the model", async () => {
 		const { dash, asked } = providerDash(() => ({ rows: [[5]] }));
 		const query = {

@@ -108,6 +108,7 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | `MODEL_FILTER_NOT_BOUND` | A source's where holds a viewer value or a variable (the model check refuses it first). |
 | `PARAMS_UNSUPPORTED` | The query gives parameters, which only a host's provider reads; this source reads through the built-in engine or a custom source. |
 | `PICK_INVALID` | A pick names a control the dashboard lacks, or an operator or value the control does not allow. |
+| `PROVIDER_FAILED` | The host's engine failed to answer this tile; the other tiles still answer. The host's own error is the cause. |
 | `PROVIDER_UNSUPPORTED` | The source is answered by a host's provider, which does not answer this kind of query yet; the message names it. |
 | `QUANTUM_INVALID` | The request's quantum (`cache.quantum`) is not a whole number of seconds, 1 or more; the options schema refuses it at start. |
 | `RANGE_INVALID` | The date range is not valid. |

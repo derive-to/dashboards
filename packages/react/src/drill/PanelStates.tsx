@@ -5,6 +5,12 @@ import { forSetup, tellSetup, turnedAway } from "../failure-words";
 import { countText } from "./counts";
 import type { DrillController } from "./useDrill";
 
+/** A refusal the server named (rows a source does not serve, an engine that failed): why, in its words. */
+function Why({ error, quiet }: { error: unknown; quiet: boolean }) {
+	if (quiet || !(error instanceof DashboardsError) || error.code === "INTERNAL") return null;
+	return <span className="dd-drill-why">{error.message} </span>;
+}
+
 /** A failed read in words a person can act on: out of date (close it), or could not load (try again). */
 export function Failed({ d, close }: { d: DrillController; close: () => void }) {
 	const { messages } = useDashboards();
@@ -20,6 +26,7 @@ export function Failed({ d, close }: { d: DrillController; close: () => void }) 
 	return (
 		<p className="dd-tile-error" role="alert">
 			{stale ? messages.drillStale : failed}{" "}
+			<Why error={d.error} quiet={stale || advice !== undefined} />
 			<button type="button" className="dd-button dd-quiet" onClick={stale ? close : d.retry}>
 				{stale ? messages.drillStaleClose : messages.drillRetry}
 			</button>
