@@ -360,11 +360,7 @@ function namesOf(
 	const labels = all.flatMap((label) => (label === undefined ? [] : [label]));
 	const column = Math.max(...columnHeights(labels));
 	const half = Math.max(
-		Math.min(
-			MOST,
-			frame.content.height - frame.head,
-			at.env.height === ENDLESS ? column * 1.6 : MOST,
-		) / 2,
+		Math.min(MOST, frame.content.height - frame.head) / 2,
 		tallOf(frame.outer) / 2 + pastOf(at.amounts),
 		column / 2,
 	);
