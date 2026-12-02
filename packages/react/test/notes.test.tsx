@@ -96,7 +96,7 @@ describe("a tile's notes", () => {
 		});
 		draw({ listNotes: () => Promise.resolve({ notes: [range] }) });
 		expect(await screen.findByText("Migration")).toBeTruthy();
-		expect(screen.getByText(/Nov 2/u)).toBeTruthy();
+		expect(screen.getByText(/Nov 2 to Nov 4/u)).toBeTruthy();
 	});
 
 	it("picks a span: says when its days are out of order, and opens a span's own note to change", async () => {
