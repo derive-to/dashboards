@@ -6,19 +6,24 @@ import { draftClient } from "./fake-draft";
 
 afterEach(cleanup);
 
+function openingFixture() {
+	const { client: editing, tiles } = draftClient();
+	const first = Promise.withResolvers<void>();
+	let starts = 0;
+	const client: DashboardsClient = {
+		...editing,
+		startDraft: async (id) => {
+			starts++;
+			if (starts === 1) await first.promise;
+			return editing.startDraft(id);
+		},
+	};
+	return { tiles, first, client, starts: () => starts };
+}
+
 describe("editing", () => {
 	it("keeps focus and one draft request from opening through refusal and retry", async () => {
-		const { client: editing, tiles } = draftClient();
-		const first = Promise.withResolvers<void>();
-		let starts = 0;
-		const client: DashboardsClient = {
-			...editing,
-			startDraft: async (id) => {
-				starts++;
-				if (starts === 1) await first.promise;
-				return editing.startDraft(id);
-			},
-		};
+		const { tiles, first, client, starts } = openingFixture();
 		render(
 			<DashboardsProvider client={client} locale="en-US">
 				<Dashboard id="default:acme" />
@@ -32,7 +37,7 @@ describe("editing", () => {
 		});
 		expect(edit.textContent).toBe("Opening editor…");
 		fireEvent.click(edit);
-		await expect.poll(() => starts).toBe(1);
+		await expect.poll(starts).toBe(1);
 		expect(document.activeElement).toBe(edit);
 		expect(screen.queryByRole("textbox", { name: "Dashboard title" })).toBeNull();
 		expect(tiles.every((request) => request.draft !== true)).toBe(true);
@@ -43,7 +48,7 @@ describe("editing", () => {
 		fireEvent.click(edit);
 		expect(await screen.findByRole("button", { name: "+ Add widget" })).toBe(edit);
 		expect(document.activeElement).toBe(edit);
-		expect(starts).toBe(2);
+		expect(starts()).toBe(2);
 		await expect.poll(() => tiles.some((request) => request.draft === true)).toBe(true);
 	});
 

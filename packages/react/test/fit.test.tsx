@@ -163,7 +163,7 @@ describe("a dashboard", () => {
 		expect(table.dataset["fit"]).toBe("content");
 		fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 		await screen.findByRole("button", { name: "Move Revenue" });
-		expect(screen.getByRole("table").dataset["fit"]).toBe("content");
+		expect((await screen.findByRole("table")).dataset["fit"]).toBe("content");
 	});
 });
 

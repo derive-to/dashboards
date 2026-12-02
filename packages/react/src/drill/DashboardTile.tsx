@@ -4,8 +4,8 @@ import { SWRConfig } from "swr";
 import { ownCache, useDashboards } from "../context";
 import { useDashboardMotion } from "../motion";
 import { Tile } from "../Tile";
-import { Refused } from "../TileState";
 import { TileRequestStatus } from "../TileRequestStatus";
+import { Refused } from "../TileState";
 import { useDashboard } from "../useDashboard";
 import { NotUpdatedContext, useTiles } from "../useTiles";
 import type { DashboardDrillProps } from "./board";
@@ -66,9 +66,18 @@ export function DashboardTile(props: DashboardTileProps) {
 	return <SingleTile key={props.dashboardId} {...props} />;
 }
 
+function MissingTile({ failed }: { failed: boolean }) {
+	const { messages } = useDashboards();
+	const { mode } = useDashboardMotion();
+	return (
+		<div className="dd-tile-state" data-dd-motion={mode} aria-busy={failed ? undefined : true}>
+			{failed ? messages.dashboardMissing : messages.loading}
+		</div>
+	);
+}
+
 function SingleTile(props: DashboardTileProps) {
 	const { mode } = useDashboardMotion();
-	const { messages } = useDashboards();
 	const { dashboardId, widgetId } = props;
 	const picks = useMemo(() => props.picks ?? {}, [props.picks]);
 	const loaded = useDashboard(dashboardId, NO_EVENTS, false);
@@ -98,16 +107,7 @@ function SingleTile(props: DashboardTileProps) {
 		change(state, "push");
 	});
 	if (tiles.denial !== undefined) return <Refused message={tiles.denial} />;
-	if (widget === undefined)
-		return (
-			<div
-				className="dd-tile-state"
-				data-dd-motion={mode}
-				aria-busy={loaded.error ? undefined : true}
-			>
-				{loaded.error ? messages.dashboardMissing : messages.loading}
-			</div>
-		);
+	if (widget === undefined) return <MissingTile failed={loaded.error} />;
 	return (
 		<DrillHostContext.Provider value={host}>
 			<div className="dd-dashboard-tile" data-dd-motion={mode}>

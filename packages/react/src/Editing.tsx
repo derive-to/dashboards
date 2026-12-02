@@ -19,6 +19,17 @@ export const WidgetBuilder = lazyPart(
 );
 
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
+function editAction(
+	adding: boolean,
+	waiting: boolean,
+	opening: boolean,
+	messages: ReturnType<typeof useDashboards>["messages"],
+) {
+	if (adding) return messages.addWidget;
+	if (opening) return messages.openingEditor;
+	return waiting ? messages.resumeEditing : messages.edit;
+}
+
 export function EditButton({
 	edit,
 	canEdit,
@@ -35,7 +46,7 @@ export function EditButton({
 	if (edit.draft === undefined && !canEdit) return null;
 	const adding = edit.draft !== undefined;
 	const busy = edit.opening || edit.busy || edit.retrying;
-	const action = adding ? messages.addWidget : waiting ? messages.resumeEditing : messages.edit;
+	const action = editAction(adding, waiting, edit.opening, messages);
 	return (
 		<>
 			<button
@@ -51,7 +62,7 @@ export function EditButton({
 					else void edit.start();
 				}}
 			>
-				{!adding && edit.opening ? messages.openingEditor : action}
+				{action}
 			</button>
 			<span className="dd-sr-only" role="status">
 				{edit.opening ? messages.openingEditor : ""}

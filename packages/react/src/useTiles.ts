@@ -44,6 +44,18 @@ function useSameStale(stale: ReadonlyMap<string, Stale>): ReadonlyMap<string, St
 	return held.current.stale;
 }
 
+function matchesServedVersion(
+	source: TileSource,
+	read: DashboardRead | undefined,
+	dashboardId: string,
+) {
+	return (
+		source !== undefined &&
+		"version" in source &&
+		(read === undefined || (source.version === read.version && read.id === dashboardId))
+	);
+}
+
 /**
  * The answers read on the server for the tiles first shown, each under its key: only for the
  * live dashboard, which is what they were read for.
@@ -54,13 +66,10 @@ function servedFor(
 	read: DashboardRead | undefined,
 	view: { source: TileSource; picks: Picks; tab: Tab; first: Tab | undefined; dashboardId: string },
 ): (readonly [string, string, TileResult])[] {
-	const { source } = view;
 	const first = read?.document.tabs[0] ?? view.first;
 	if (
 		served === undefined ||
-		source === undefined ||
-		!("version" in source) ||
-		(read !== undefined && (source.version !== read.version || read.id !== view.dashboardId)) ||
+		!matchesServedVersion(view.source, read, view.dashboardId) ||
 		first === undefined ||
 		view.tab.id !== first.id ||
 		Object.keys(view.picks).length > 0

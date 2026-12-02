@@ -43,6 +43,11 @@ export function createTileQueue(store: TileStore, client: DashboardsClient) {
 		for (const [widgetId, key] of demand?.keys ?? []) store.put(widgetId, key, { widgetId, error });
 	};
 
+	const rejectEntries = (entries: Iterable<Entry>, error: { code: string; message: string }) => {
+		for (const [widgetId, key] of entries)
+			if (!store.has(key)) store.put(widgetId, key, { widgetId, error });
+	};
+
 	const fail = (flight: Flight, error: unknown) => {
 		if (error instanceof DashboardsError && forSetup(error)) tellSetup(error.message);
 		const reason = {
@@ -56,31 +61,34 @@ export function createTileQueue(store: TileStore, client: DashboardsClient) {
 			return;
 		}
 		const entries = affected === "remaining" && demand !== undefined ? demand.keys : flight.entries;
-		for (const [widgetId, key] of entries)
-			if (!store.has(key)) store.put(widgetId, key, { widgetId, error: reason });
+		rejectEntries(entries, reason);
+	};
+
+	const consume = async (flight: Flight, body: Demand["body"]) => {
+		const tiles = flight.entries.map(([widgetId]) => ({ widgetId }));
+		const seen = new Set<number>();
+		for await (const line of client.tiles({ ...body, tiles }, flight.controller.signal)) {
+			if (active !== flight) return;
+			if ("done" in line) break;
+			const entry = flight.entries[line.i];
+			if (entry === undefined) continue;
+			if (!line.ok && line.error.code === "VERSION_CONFLICT") {
+				flight.controller.abort();
+				rejectBoard(line.error);
+				return;
+			}
+			store.admit();
+			seen.add(line.i);
+			const [widgetId, key] = entry;
+			store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
+		}
+		if (active === flight && seen.size < tiles.length)
+			throw new Error("The tile stream ended before every tile answered.");
 	};
 
 	const read = async (flight: Flight, body: Demand["body"]) => {
-		const tiles = flight.entries.map(([widgetId]) => ({ widgetId }));
-		const seen = new Set<number>();
 		try {
-			for await (const line of client.tiles({ ...body, tiles }, flight.controller.signal)) {
-				if (active !== flight) return;
-				if ("done" in line) break;
-				const entry = flight.entries[line.i];
-				if (entry === undefined) continue;
-				if (!line.ok && line.error.code === "VERSION_CONFLICT") {
-					flight.controller.abort();
-					rejectBoard(line.error);
-					return;
-				}
-				store.admit();
-				seen.add(line.i);
-				const [widgetId, key] = entry;
-				store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
-			}
-			if (active === flight && seen.size < tiles.length)
-				fail(flight, new Error("The tile stream ended before every tile answered."));
+			await consume(flight, body);
 		} catch (error) {
 			if (active === flight) fail(flight, error);
 		} finally {

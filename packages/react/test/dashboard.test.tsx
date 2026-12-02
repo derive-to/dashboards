@@ -6,29 +6,42 @@ import { fakeClient } from "./fake";
 
 afterEach(cleanup);
 
+function refreshFixture() {
+	const base = fakeClient([]);
+	const held = Promise.withResolvers<void>();
+	const calls: TilesRequest[] = [];
+	let amount = "1234";
+	const getDashboard = vi.fn<typeof base.getDashboard>(base.getDashboard);
+	const client = {
+		...base,
+		getDashboard,
+		async *tiles(request: TilesRequest) {
+			const read = amount;
+			calls.push(request);
+			if (read === "2345") await held.promise;
+			for await (const line of base.tiles(request)) {
+				if ("done" in line || !line.ok || line.result.widgetId !== "open") {
+					yield line;
+					continue;
+				}
+				yield { ...line, result: { ...line.result, rows: [[{ t: "int" as const, v: read }]] } };
+			}
+		},
+	};
+	return {
+		held,
+		calls,
+		getDashboard,
+		client,
+		setAmount: (next: string) => {
+			amount = next;
+		},
+	};
+}
+
 describe("refreshing tile data", () => {
 	it("refreshes each dashboard or standalone tile independently and ignores a late answer", async () => {
-		const base = fakeClient([]);
-		const held = Promise.withResolvers<void>();
-		const calls: TilesRequest[] = [];
-		let amount = "1234";
-		const getDashboard = vi.fn(base.getDashboard);
-		const client = {
-			...base,
-			getDashboard,
-			async *tiles(request: TilesRequest) {
-				const read = amount;
-				calls.push(request);
-				if (read === "2345") await held.promise;
-				for await (const line of base.tiles(request)) {
-					if ("done" in line || !line.ok || line.result.widgetId !== "open") {
-						yield line;
-						continue;
-					}
-					yield { ...line, result: { ...line.result, rows: [[{ t: "int" as const, v: read }]] } };
-				}
-			},
-		};
+		const { held, calls, getDashboard, client, setAmount } = refreshFixture();
 		const draw = (board: number, one: string) => (
 			<DashboardsProvider client={client} locale="en-US">
 				<section aria-label="Board">
@@ -49,10 +62,10 @@ describe("refreshing tile data", () => {
 		view.rerender(draw(0, "initial"));
 		expect(calls).toHaveLength(2);
 
-		amount = "2345";
+		setAmount("2345");
 		view.rerender(draw(1, "initial"));
 		await expect.poll(() => calls.length).toBe(3);
-		amount = "5678";
+		setAmount("5678");
 		view.rerender(draw(2, "initial"));
 		await board.findByText("5,678");
 		held.resolve();

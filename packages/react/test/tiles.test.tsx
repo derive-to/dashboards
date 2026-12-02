@@ -77,6 +77,49 @@ function Probe(props: {
 	return null;
 }
 
+function heldStream(large: Doc) {
+	const { client: base } = draftClient(large);
+	const first = Promise.withResolvers<void>();
+	const calls: string[][] = [];
+	const client = {
+		...base,
+		async *tiles(request: TilesRequest) {
+			calls.push(request.tiles.map((tile) => tile.widgetId));
+			if (calls.length === 1) await first.promise;
+			yield* base.tiles(request);
+		},
+	};
+	return { first, calls, client };
+}
+
+function changingStream() {
+	const { client: base } = draftClient(withQueries);
+	const held = Promise.withResolvers<void>();
+	const calls: string[][] = [];
+	const seen: ReadonlyMap<string, TileResult>[] = [];
+	const client = {
+		...base,
+		async *tiles(request: TilesRequest) {
+			const first = calls.length === 0;
+			calls.push(request.tiles.map((tile) => tile.widgetId));
+			for await (const line of base.tiles(request)) {
+				if ("done" in line || !line.ok || line.result.widgetId !== "revenue") {
+					yield line;
+					continue;
+				}
+				if (first) await held.promise;
+				yield { ...line, result: { ...line.result, rows: [[first ? 111 : 222]] } };
+			}
+		},
+	};
+	return { held, calls, seen, client };
+}
+
+const revenue = (results: ReadonlyMap<string, TileResult> | undefined) => {
+	const tile = results?.get("revenue");
+	return tile !== undefined && !("error" in tile) ? tile.rows[0]?.[0] : undefined;
+};
+
 describe("tile answers", () => {
 	it("finishes a large tab in bounded streams and prioritizes the current lead at each start", async () => {
 		const layout = Array.from({ length: 101 }, (_, i) => ({
@@ -100,17 +143,7 @@ describe("tile answers", () => {
 				]),
 			),
 		};
-		const { client: base } = draftClient(large);
-		const first = Promise.withResolvers<void>();
-		const calls: string[][] = [];
-		const client = {
-			...base,
-			async *tiles(request: TilesRequest) {
-				calls.push(request.tiles.map((tile) => tile.widgetId));
-				if (calls.length === 1) await first.promise;
-				yield* base.tiles(request);
-			},
-		};
+		const { first, calls, client } = heldStream(large);
 		const seen: ReadonlyMap<string, TileResult>[] = [];
 		const draw = (leadWidget: string) => (
 			<DashboardsProvider client={client}>
@@ -130,25 +163,7 @@ describe("tile answers", () => {
 	});
 
 	it("keeps useful in-flight answers when one query changes and drops its older row", async () => {
-		const { client: base } = draftClient(withQueries);
-		const held = Promise.withResolvers<void>();
-		const calls: string[][] = [];
-		const seen: ReadonlyMap<string, TileResult>[] = [];
-		const client = {
-			...base,
-			async *tiles(request: TilesRequest) {
-				const first = calls.length === 0;
-				calls.push(request.tiles.map((tile) => tile.widgetId));
-				for await (const line of base.tiles(request)) {
-					if ("done" in line || !line.ok || line.result.widgetId !== "revenue") {
-						yield line;
-						continue;
-					}
-					if (first) await held.promise;
-					yield { ...line, result: { ...line.result, rows: [[first ? 111 : 222]] } };
-				}
-			},
-		};
+		const { held, calls, seen, client } = changingStream();
 		const draw = (document: Doc) => (
 			<DashboardsProvider client={client}>
 				<Probe doc={document} source={{ draft: true }} seen={seen} />
@@ -158,12 +173,9 @@ describe("tile answers", () => {
 		await expect.poll(() => seen.at(-1)?.size).toBe(2);
 		view.rerender(draw(edited));
 		held.resolve();
-		const revenue = (results: ReadonlyMap<string, TileResult> | undefined) => {
-			const tile = results?.get("revenue");
-			return tile !== undefined && !("error" in tile) ? tile.rows[0]?.[0] : undefined;
-		};
+
 		await expect.poll(() => revenue(seen.at(-1))).toBe(222);
-		expect(seen.map(revenue)).not.toContain(111);
+		expect(seen.map((results) => revenue(results))).not.toContain(111);
 		expect(calls).toEqual([["open", "byStatus", "revenue"], ["revenue"]]);
 	});
 

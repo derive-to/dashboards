@@ -22,6 +22,10 @@ function some<T>(map: ReadonlyMap<string, T>, test: (value: T) => boolean): bool
 	return false;
 }
 
+function keepKeys<T>(map: Map<string, T>, keys: ReadonlySet<string>) {
+	for (const key of map.keys()) if (!keys.has(key)) map.delete(key);
+}
+
 /** An authoritative refusal, or an answer with no readable data, retires this tile's drills. */
 function closesDrill(result: TileResult | undefined): boolean {
 	if (result === undefined) return false;
@@ -157,10 +161,10 @@ export function createTileStore(onDraw: () => void) {
 				last.clear();
 			}
 			wanted = keys;
-			for (const key of queued.keys()) if (!keys.has(key)) queued.delete(key);
-			for (const key of failed.keys()) if (!keys.has(key)) failed.delete(key);
-			for (const key of answers.keys()) if (!wanted.has(key)) answers.delete(key);
-			for (const key of unanswered.keys()) if (!wanted.has(key)) unanswered.delete(key);
+			keepKeys(queued, keys);
+			keepKeys(failed, keys);
+			keepKeys(answers, keys);
+			keepKeys(unanswered, keys);
 		},
 		/** A refused board stays hidden until the handler admits a new batch. */
 		deny: (message: string) => {
