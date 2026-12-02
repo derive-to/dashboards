@@ -36,12 +36,14 @@ export function tileKeys(a: {
 	tab: Tab;
 	picks: Picks;
 	source: TileSource;
+	refreshKey?: string | number | undefined;
 	/** Widget kinds whose renderer draws itself (`drawsItself`): never asked for. */
 	drawsItself?: (kind: string) => boolean;
 }): ReadonlyMap<string, string> {
 	const shared = canonical({
 		dashboard: a.dashboardId,
 		picks: a.picks,
+		refresh: a.refreshKey ?? null,
 		source: a.source ?? null,
 		ext: a.doc.ext ?? null,
 	});

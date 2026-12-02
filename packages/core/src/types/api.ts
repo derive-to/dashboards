@@ -103,6 +103,9 @@ export type ValidateResponse = { issues: Issue[] };
 
 export type TileRequest = { widgetId: string; query?: string };
 
+/** Maximum tile references accepted in one streamed HTTP request. */
+export const MAX_TILES_PER_REQUEST = 50;
+
 export type TilesRequest = {
 	dashboardId: string;
 	/** The version the client is showing: a newer current version refuses each tile with VERSION_CONFLICT. */

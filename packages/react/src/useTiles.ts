@@ -4,77 +4,17 @@ import {
 	type Picks,
 	type Tab,
 	type TileResult,
-	type TilesRequest,
 } from "@derive-to/dashboards-core";
-import {
-	createContext,
-	type RefObject,
-	useEffect,
-	useMemo,
-	useReducer,
-	useRef,
-	useState,
-} from "react";
-import { useDashboards } from "./context";
+import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type DashboardRead, useDashboards } from "./context";
 import { type TileSource, tileKeys } from "./tile-keys";
-import { prioritizeTiles } from "./tile-priority";
-import { createTileStore, type Flight, launch, RETRY, type Stale } from "./tile-store";
+import type { TilePriority } from "./tile-priority";
+import { createTileQueue } from "./tile-queue";
+import { createTileStore, RETRY, type Stale } from "./tile-store";
 
 export type { TileSource } from "./tile-keys";
 
 const NO_KEYS: ReadonlyMap<string, string> = new Map();
-
-type TileEntry = readonly [string, string];
-type TilePriority = {
-	root?: RefObject<HTMLDivElement | null>;
-	linkedWidget?: string | undefined;
-	leadWidget?: string | undefined;
-};
-
-/**
- * Stops the requests whose tiles no one wants any more, and asks, in one request, for the
- * wanted tiles that have no answer and none on its way. A request still answering a wanted
- * tile keeps going.
- */
-function refresh(a: {
-	keys: ReadonlyMap<string, string>;
-	flights: Set<Flight>;
-	store: ReturnType<typeof createTileStore>;
-	order: (wanted: readonly TileEntry[]) => readonly TileEntry[];
-	start: (wanted: readonly (readonly [string, string])[]) => Flight;
-}) {
-	const wanted = new Set(a.keys.values());
-	a.store.keepOnly(wanted);
-	for (const flight of a.flights)
-		if (![...flight.keys].some((key) => wanted.has(key))) {
-			flight.controller.abort();
-			a.flights.delete(flight);
-		}
-	const flying = new Set([...a.flights].flatMap((flight) => [...flight.keys]));
-	const missing = [...a.keys].filter(([, key]) => !a.store.has(key) && !flying.has(key));
-	if (missing.length > 0) a.flights.add(a.start(a.order(missing)));
-}
-
-/** Asks for the wanted tiles that have no answer, as the latest keys and body say. */
-function refreshNow(a: {
-	keys: ReadonlyMap<string, string>;
-	body: Omit<TilesRequest, "tiles">;
-	client: ReturnType<typeof useDashboards>["client"];
-	store: ReturnType<typeof createTileStore>;
-	flights: Set<Flight>;
-	priority: TilePriority;
-}) {
-	const onEnd = (flight: Flight) => {
-		a.flights.delete(flight);
-	};
-	refresh({
-		keys: a.keys,
-		flights: a.flights,
-		store: a.store,
-		order: (entries) => prioritizeTiles(entries, a.priority),
-		start: (wanted) => launch({ client: a.client, body: a.body, wanted, store: a.store, onEnd }),
-	});
-}
 
 /**
  * The widgets whose answer shown is not the one for the filters picked now, and why: the viewer
@@ -111,13 +51,27 @@ function useSameStale(stale: ReadonlyMap<string, Stale>): ReadonlyMap<string, St
 function servedFor(
 	keys: ReadonlyMap<string, string>,
 	served: readonly TileResult[] | undefined,
-	source: TileSource,
+	read: DashboardRead | undefined,
+	view: { source: TileSource; picks: Picks; tab: Tab; first: Tab | undefined; dashboardId: string },
 ): (readonly [string, string, TileResult])[] {
-	if (served === undefined || source === undefined || !("version" in source)) return [];
-	const byWidget = new Map(served.map((result) => [result.widgetId, result]));
-	return [...keys].flatMap(([widgetId, key]) => {
-		const result = byWidget.get(widgetId);
-		return result === undefined ? [] : [[widgetId, key, result] as const];
+	const { source } = view;
+	const first = read?.document.tabs[0] ?? view.first;
+	if (
+		served === undefined ||
+		source === undefined ||
+		!("version" in source) ||
+		(read !== undefined && (source.version !== read.version || read.id !== view.dashboardId)) ||
+		first === undefined ||
+		view.tab.id !== first.id ||
+		Object.keys(view.picks).length > 0
+	)
+		return [];
+	const onFirstTab = new Set(first.layout.map((item) => item.widget));
+	return served.flatMap((answer) => {
+		const key = keys.get(answer.widgetId);
+		return key === undefined || !onFirstTab.has(answer.widgetId)
+			? []
+			: [[answer.widgetId, key, answer] as const];
 	});
 }
 
@@ -126,14 +80,18 @@ function collect(keys: ReadonlyMap<string, string>, store: ReturnType<typeof cre
 	const results = new Map<string, TileResult>();
 	const pending = new Set<string>();
 	const notUpdated = new Map<string, Stale>();
+	let updating = false;
 	for (const [widgetId, key] of keys) {
 		const shown = store.shown(widgetId, key);
 		if (shown !== undefined) results.set(widgetId, shown);
-		if (!store.answered(key)) pending.add(widgetId);
+		if (!store.answered(key)) {
+			pending.add(widgetId);
+			if (shown !== undefined && !("error" in shown)) updating = true;
+		}
 		const stale = store.stale(widgetId, key);
 		if (stale !== undefined) notUpdated.set(widgetId, stale);
 	}
-	return { results, pending, notUpdated };
+	return { results, pending, notUpdated, updating };
 }
 
 /**
@@ -194,11 +152,12 @@ export function useTiles(
 		tab: Tab | undefined;
 		picks: Picks;
 		source: TileSource;
+		refreshKey?: string | number | undefined;
 		/** Called when a tile was refused because the dashboard moved on to a newer version. */
 		onStale?: () => void;
 	} & TilePriority,
 ) {
-	const { client, served, renderers } = useDashboards();
+	const { client, served, servedDashboards, renderers } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical(a.source ?? null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
@@ -212,39 +171,40 @@ export function useTiles(
 						tab,
 						picks,
 						source: a.source,
+						refreshKey: a.refreshKey,
 						drawsItself: (kind) => renderers[kind]?.drawsItself === true,
 					}),
-		[dashboardId, doc, tab, picks, sourceText, renderers],
+		[dashboardId, doc, tab, picks, sourceText, renderers, a.refreshKey],
 	);
 	const [, redraw] = useReducer((n: number) => n + 1, 0);
 	const [store] = useState(() => createTileStore(redraw));
 	// Answers read on the server are taken once, for the first tiles there are keys for, as
 	// they are drawn: on the server, which runs no effect, and in the browser over its HTML.
-	if (keys.size > 0) store.seed(servedFor(keys, served?.[dashboardId], a.source));
-	const flights = useRef(new Set<Flight>());
-	const demand = { keys, body: { dashboardId, picks, ...a.source }, priority: a };
-	const latest = useRef(demand);
-	latest.current = demand;
-	const signature = [...keys.values()].toSorted().join("\u0000");
-	const again = () => {
-		refreshNow({ ...latest.current, client, store, flights: flights.current });
-	};
-	// biome-ignore lint/correctness/useExhaustiveDependencies: runs when the set of wanted answers changes, and reads the rest as it is then.
+	if (doc !== undefined && tab !== undefined)
+		store.seed(() =>
+			servedFor(keys, served?.[dashboardId], servedDashboards?.[dashboardId], {
+				source: a.source,
+				picks,
+				tab,
+				first: doc.tabs[0],
+				dashboardId,
+			}),
+		);
+	const [queue] = useState(() => createTileQueue(store, client));
+	const latest = useRef(a);
+	latest.current = a;
+	const priority = () => latest.current;
+	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
+	const again = () => queue.update({ keys, body: { dashboardId, picks, ...a.source }, priority });
+	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
 	useEffect(() => {
 		again();
-	}, [signature, client, store]);
-	useEffect(() => {
-		const current = flights.current;
-		return () => {
-			for (const flight of current) flight.controller.abort();
-			current.clear();
-			store.stop();
-		};
-	}, [store]);
+	}, [signature, queue]);
+	useEffect(() => () => queue.stop(), [queue]);
 	useRetry(store, again);
-	const { results, pending, notUpdated } = collect(keys, store);
+	const { results, pending, notUpdated, updating } = collect(keys, store);
 	const sameNotUpdated = useSameStale(notUpdated);
 	useStaleCheck(results, signature, a.onStale);
 	/** A sign-in layer turned away some tile's request: the viewer's session may have ended. */
-	return { results, pending, notUpdated: sameNotUpdated, signedOut: store.signedOut() };
+	return { results, pending, updating, notUpdated: sameNotUpdated, signedOut: store.signedOut() };
 }

@@ -1,9 +1,7 @@
-import type { TileResult, TilesRequest } from "@derive-to/dashboards-core";
-import { type DashboardsClient, DashboardsError } from "./client";
-import { forSetup, signedOut, tellSetup } from "./failure-words";
+import type { TileResult } from "@derive-to/dashboards-core";
 
 /** The tile error of a request a sign-in layer turned away. */
-const SIGNED_OUT = "TILES_SIGNED_OUT";
+export const SIGNED_OUT = "TILES_SIGNED_OUT";
 
 /**
  * A request with no answer: the server unreachable or failing (5xx), which heal on a retry, or a
@@ -88,10 +86,10 @@ export function createTileStore(onDraw: () => void) {
 		 * Holds answers already read (on the server) as answered, once: a store takes them only
 		 * before it has asked for anything, for the tiles it first shows.
 		 */
-		seed: (given: readonly (readonly [string, string, TileResult])[]) => {
+		seed: (given: () => readonly (readonly [string, string, TileResult])[]) => {
 			if (seeded) return;
 			seeded = true;
-			for (const [widgetId, key, result] of given) {
+			for (const [widgetId, key, result] of given()) {
 				answers.set(key, result);
 				last.set(widgetId, result);
 			}
@@ -142,6 +140,14 @@ export function createTileStore(onDraw: () => void) {
 			for (const key of answers.keys()) if (!wanted.has(key)) answers.delete(key);
 			for (const key of unanswered.keys()) if (!wanted.has(key)) unanswered.delete(key);
 		},
+		/** A dashboard-wide refusal invalidates previous values, including hidden tabs. */
+		clear: () => {
+			answers.clear();
+			last.clear();
+			failed.clear();
+			unanswered.clear();
+			queued.clear();
+		},
 		stop: () => {
 			cancel?.();
 			cancel = undefined;
@@ -151,64 +157,3 @@ export function createTileStore(onDraw: () => void) {
 }
 
 export type TileStore = ReturnType<typeof createTileStore>;
-
-/** One request for some tiles: the keys it answers, and how to stop it. */
-export type Flight = { keys: ReadonlySet<string>; controller: AbortController };
-
-/** Which way a request for tiles failed: the viewer signed out, a server's failure, or never arriving. */
-function failureCode(error: unknown): string {
-	if (signedOut(error)) return SIGNED_OUT;
-	return error instanceof DashboardsError && error.status >= 500 ? "TILES_SERVER" : "TILES_FAILED";
-}
-
-/**
- * A tile's answer for a request that failed. What the client says when no handler answered is
- * for whoever set the page up: it goes to the console, as for every other request.
- */
-function failedTile(widgetId: string, error: unknown): TileResult {
-	if (error instanceof DashboardsError && forSetup(error)) tellSetup(error.message);
-	return {
-		widgetId,
-		error: {
-			code: failureCode(error),
-			message: error instanceof Error ? error.message : String(error),
-		},
-	};
-}
-
-/**
- * Asks for the tiles in `wanted` (widget id and key) in one streamed request, and puts each
- * answer in the store under its key as it comes. A failed stream answers each tile it had not
- * yet answered with the failure; a stopped one answers nothing.
- */
-export function launch(a: {
-	client: DashboardsClient;
-	body: Omit<TilesRequest, "tiles">;
-	wanted: readonly (readonly [string, string])[];
-	store: TileStore;
-	onEnd: (flight: Flight) => void;
-}): Flight {
-	const controller = new AbortController();
-	const flight: Flight = { keys: new Set(a.wanted.map(([, key]) => key)), controller };
-	const request = { ...a.body, tiles: a.wanted.map(([widgetId]) => ({ widgetId })) };
-	const read = async () => {
-		try {
-			for await (const line of a.client.tiles(request, controller.signal)) {
-				const entry = "done" in line ? undefined : a.wanted[line.i];
-				if (controller.signal.aborted || entry === undefined || "done" in line) continue;
-				const [widgetId, key] = entry;
-				a.store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
-			}
-		} catch (error) {
-			const unanswered = controller.signal.aborted
-				? []
-				: a.wanted.filter(([, key]) => !a.store.has(key));
-			for (const [widgetId, key] of unanswered)
-				a.store.put(widgetId, key, failedTile(widgetId, error));
-		} finally {
-			a.onEnd(flight);
-		}
-	};
-	void read();
-	return flight;
-}
