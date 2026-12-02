@@ -54,10 +54,12 @@ export function valueAxis(values: readonly number[], rule: AxisRule): ValueAxis 
  */
 function stepped(from: number, to: number, count: number): readonly number[] {
 	if (!(tickStep(from, to, count) > 0)) return [];
-	const ticks = spanTicks(from, to, count);
-	// Steps close to machine precision can round back to the previous tick or past an end.
-	return ticks.filter((tick, i) => tick >= from && tick <= to && tick !== ticks[i - 1]);
+	return ticksIn(spanTicks(from, to, count), from, to);
 }
+
+/** A float step or unit conversion can round a tick back to its neighbour or past an end. */
+const ticksIn = (ticks: readonly number[], low: number, high: number) =>
+	ticks.filter((tick, i) => tick >= low && tick <= high && tick !== ticks[i - 1]);
 
 /**
  * For a measure counted in several units (a duration), the axis in the largest unit whose
@@ -70,12 +72,14 @@ function unitAxis(low: number, high: number, rule: AxisRule): ValueAxis | undefi
 	);
 	if (unit === undefined) return undefined;
 	const counted = roundAxis(low / unit, high / unit, rule.count);
-	return {
-		min: Math.min(low, counted.min * unit),
-		max: Math.max(high, counted.max * unit),
-		ticks: counted.ticks.map((tick) => tick * unit),
-		unit,
-	};
+	const min = Math.min(low, counted.min * unit);
+	const max = Math.max(high, counted.max * unit);
+	const ticks = ticksIn(
+		counted.ticks.map((tick) => tick * unit),
+		min,
+		max,
+	);
+	return ticks.length >= 2 ? { min, max, ticks, unit } : undefined;
 }
 
 /** Whether a span has zero in it: the rule kept it, or the values lie on both sides. */
@@ -193,12 +197,11 @@ export function spanAxis(values: readonly number[], rule: AxisRule): ValueAxis {
 		(size) => tickStep(low / size, high / size, rule.count) >= 1,
 	);
 	const whole = unit !== undefined || rule.reads?.whole === true;
-	const size = unit ?? 1;
-	const ticks = insideTicks(low / size, high / size, { count: rule.count, whole });
+	const ticks = insideTicks(low, high, { count: rule.count, whole, size: unit ?? 1 });
 	return {
 		min: low,
 		max: high,
-		ticks: ticks === undefined ? [low, high] : ticks.map((tick) => tick * size),
+		ticks: ticks ?? [low, high],
 		...(unit === undefined ? {} : { unit }),
 	};
 }
@@ -210,19 +213,24 @@ export function spanAxis(values: readonly number[], rule: AxisRule): ValueAxis {
 function insideTicks(
 	low: number,
 	high: number,
-	at: { count: number; whole: boolean },
+	at: { count: number; whole: boolean; size: number },
 ): readonly number[] | undefined {
-	const asks = Array.from({ length: at.count + SPARE }, (_v, i) => at.count + SPARE - i);
-	const tried = [
-		...asks.map((ask) => stepped(low, high, ask)),
-		...asks.map((ask) => everyOther(stepped(low, high, ask))),
-	];
-	return tried.find(
-		(ticks) =>
-			ticks.length >= 2 &&
-			ticks.length <= at.count + 1 &&
-			(!at.whole || ticks.every((tick) => Number.isInteger(tick))),
-	);
+	const { count, size, whole } = at;
+	const asks = Array.from({ length: count + SPARE }, (_v, i) => count + SPARE - i);
+	const scales = asks.map((ask) => stepped(low / size, high / size, ask));
+	for (const scale of [...scales, ...scales.map((ticks) => everyOther(ticks))]) {
+		if (whole && !scale.every((tick) => Number.isInteger(tick))) continue;
+		const ticks =
+			size === 1
+				? scale
+				: ticksIn(
+						scale.map((tick) => tick * size),
+						low,
+						high,
+					);
+		if (ticks.length >= 2 && ticks.length <= count + 1) return ticks;
+	}
+	return undefined;
 }
 
 /** Round ticks twice as far apart: those on a whole number of the wider step, zero among them. */
