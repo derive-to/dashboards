@@ -258,6 +258,35 @@ function BareTile({ widgetId, widget }: Pick<Props, "widgetId" | "widget">) {
 	);
 }
 
+/** A tile's Rows (where it drills) and CSV: shown only for an answer with a value to open. */
+function RowsAndCsv(props: {
+	widget: Widget;
+	answer: Extract<TileResult, { rows: unknown }>;
+	drill: TileDrill | undefined;
+}) {
+	const { messages } = useDashboards();
+	const { drill, widget, answer } = props;
+	return (
+		<>
+			{drill === undefined ? null : (
+				<button
+					type="button"
+					className="dd-tile-rows"
+					data-roving=""
+					tabIndex={-1}
+					aria-label={messages.rowsBehind(widget.title)}
+					onClick={() => {
+						drill.openAll(rowsEntry(widget, answer));
+					}}
+				>
+					{messages.rows}
+				</button>
+			)}
+			<ExportButton title={widget.title} answer={answer} />
+		</>
+	);
+}
+
 function FramedTile(props: Props) {
 	const { messages } = useDashboards();
 	const own = useTileDrill(props.widgetId, props.result);
@@ -274,8 +303,7 @@ function FramedTile(props: Props) {
 	// Its marks, then its Rows and CSV, are one tab stop with arrow keys between them.
 	const roving = useRoving<HTMLElement>();
 	// What it stands for opens only when it has a value: Rows, CSV and its marks.
-	const opens = opensRows(props.result);
-	const opener = opens ? drill : undefined;
+	const opened = opensRows(props.result) ? props.result : undefined;
 	return (
 		<section
 			{...roving}
@@ -291,21 +319,9 @@ function FramedTile(props: Props) {
 				</h3>
 				{props.badge}
 				<span className="dd-tile-actions" data-roving-actions="">
-					{opener === undefined ? null : (
-						<button
-							type="button"
-							className="dd-tile-rows"
-							data-roving=""
-							tabIndex={-1}
-							aria-label={messages.rowsBehind(props.widget.title)}
-							onClick={() => {
-								opener.openAll(rowsEntry(props.widget, props.result));
-							}}
-						>
-							{messages.rows}
-						</button>
+					{opened === undefined ? null : (
+						<RowsAndCsv widget={props.widget} answer={opened} drill={drill} />
 					)}
-					{opens ? <ExportButton title={props.widget.title} answer={props.result} /> : null}
 					{props.actions}
 				</span>
 			</header>
@@ -321,7 +337,7 @@ function FramedTile(props: Props) {
 				result={props.result}
 				loading={props.result === undefined && props.loading}
 				// A number with no value has nothing behind it to open.
-				drill={opener}
+				drill={opened === undefined ? undefined : drill}
 				fit={props.fit}
 			/>
 			<Notes {...props} stale={notUpdated} />
