@@ -52,7 +52,7 @@ describe("how the props are declared", () => {
 	it("gives every boolean an undefined default, so Vue does not read one left out as false", () => {
 		const all = { ...dashboardProps, ...listProps, ...settingsProps };
 		const booleans = Object.entries(all).filter(([, prop]) => prop.type === Boolean);
-		expect(booleans.map(([name]) => name).toSorted()).toEqual(["csv", "drill", "editable"]);
+		expect(booleans.map(([name]) => name).toSorted()).toEqual(["csv", "drill", "editable", "header", "notes"]);
 		expect(booleans.filter(([, prop]) => !Object.hasOwn(prop, "default"))).toEqual([]);
 	});
 });
