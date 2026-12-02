@@ -5928,7 +5928,7 @@
 		.dd-tile[data-bare] .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) .dd-note-add {
 			padding-block: 0;
 			line-height: 14px;
-			font-size: 11px;
+			font-size: 12px;
 		}
 	}
 	/* Under a tile that draws its own card, its notes line up with the card's own text. */

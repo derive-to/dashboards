@@ -1,5 +1,5 @@
 import type { EventMark, TimeTable } from "@derive-to/dashboards-charts";
-import { dayStartMs, type Note, unusualPoints } from "@derive-to/dashboards-core";
+import { type Note, unusualPoints } from "@derive-to/dashboards-core";
 import type { TileRendererProps } from "@derive-to/dashboards-react";
 
 // What a chart over time marks of its tile's notes (the notes plugin): a point note at its
@@ -55,11 +55,40 @@ function markOf(
 }
 
 /**
- * When a span's end starts in the chart's zone: a day (`YYYY-MM-DD`) at that day's first instant
- * there (the calendar's own rule, clock changes included), an instant as itself. A week or month
- * chart has no bucket for most days.
+ * When a span's end starts in the chart's zone: a day (`YYYY-MM-DD`) at its first instant there,
+ * an instant as itself. A week or month chart has no bucket for most days. The day starts where the
+ * zone's date last turns to it near its UTC midnight: after a gap at midnight, the gap's end; where
+ * midnight comes twice, the later one (as the calendar's own `startOfDate`). Zone offsets are whole
+ * quarter hours, so a quarter-hour scan finds every turn.
  */
-const dayStartIn = (end: string, zone: string): number => dayStartMs(end, zone) ?? Date.parse(end);
+function dayStartIn(end: string, zone: string): number {
+	const utc = Date.parse(end);
+	if (!/^\d{4}-\d{2}-\d{2}$/u.test(end) || Number.isNaN(utc)) return utc;
+	let start = utc;
+	for (let at = utc - REACH; at <= utc + REACH; at += QUARTER)
+		if (dayIn(at - QUARTER, zone) < end && dayIn(at, zone) >= end) start = at;
+	return start;
+}
+
+const QUARTER = 900_000;
+/** Farther than any zone's midnight is from UTC midnight (UTC-12 to UTC+14). */
+const REACH = 15 * 3_600_000;
+
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+/** The local date of an instant in a zone, as `YYYY-MM-DD`. */
+function dayIn(at: number, zone: string): string {
+	let format = dayFormats.get(zone);
+	if (format === undefined) {
+		format = new Intl.DateTimeFormat("en-CA", {
+			timeZone: zone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		});
+		dayFormats.set(zone, format);
+	}
+	return format.format(at);
+}
 
 /** The marks a chart over time draws for its tile's notes and the points that stand out. */
 export function noteMarks(
