@@ -11,3 +11,4 @@ export {
 	wallClock,
 } from "./text-time";
 export type { NaiveRule } from "./zone";
+export { dayStartMs } from "./zone";

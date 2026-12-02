@@ -1,4 +1,4 @@
-import type { Micros } from "./instant";
+import { type Micros, parseDate } from "./instant";
 import type { Span } from "./range";
 import { microsOf, type Temporal, zonedAt } from "./temporal";
 
@@ -78,4 +78,13 @@ export function lastChange(instant: Micros, zone: string): Micros | undefined {
 export function nextChange(instant: Micros, zone: string): Micros | undefined {
 	const change = zonedAt(instant, zone).getTimeZoneTransition("next");
 	return change === null ? undefined : microsOf(change);
+}
+
+/**
+ * When a calendar date (`YYYY-MM-DD`) starts in a zone, in milliseconds: `startOfDate`'s first
+ * instant of the day, whatever the clocks do at midnight. Undefined for text that is no date.
+ */
+export function dayStartMs(date: string, zone: string): number | undefined {
+	const day = parseDate(date);
+	return day === undefined ? undefined : Number(startOfDate(day, zone) / 1000n);
 }

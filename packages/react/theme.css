@@ -5881,13 +5881,22 @@
 		contain: none;
 		--dd-cell-height: auto;
 	}
+	/* Its card is exactly its rows' height: a chart drawn at its card's full height needs a height
+	   that is set. On a phone a chart's card is at least 320 px, so its axes fit; a one-row card
+	   (a KPI) keeps its row. */
 	.dd-tile[data-bare] .dd-bare-body {
-		flex: 1 0 auto;
-		min-height: calc(
+		--dd-bare-rows: calc(
 			var(--dd-at-rows, 2) *
 			(var(--dd-track, var(--dd-row)) + var(--dd-between, var(--dd-gap))) -
 			var(--dd-between, var(--dd-gap))
 		);
+		flex: none;
+		height: var(--dd-bare-rows);
+	}
+	@media (max-width: 720px) {
+		.dd-tile[data-bare] .dd-bare-body {
+			height: max(var(--dd-bare-rows), min(320px, calc((var(--dd-at-rows, 2) - 2) * 999px)));
+		}
 	}
 	/* Under a tile that draws its own card, its notes line up with the card's own text. */
 	.dd-tile[data-bare] .dd-tile-notes {

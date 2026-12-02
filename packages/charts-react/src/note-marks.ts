@@ -1,5 +1,5 @@
 import type { EventMark, TimeTable } from "@derive-to/dashboards-charts";
-import { type Note, unusualPoints } from "@derive-to/dashboards-core";
+import { dayStartMs, type Note, unusualPoints } from "@derive-to/dashboards-core";
 import type { TileRendererProps } from "@derive-to/dashboards-react";
 
 // What a chart over time marks of its tile's notes (the notes plugin): a point note at its
@@ -55,50 +55,11 @@ function markOf(
 }
 
 /**
- * When a span's end starts in the chart's zone: a day (`YYYY-MM-DD`) at its midnight there, an
- * instant as itself. A week or month chart has no bucket for most days, so the day is placed by
- * its zone's offset on it, not read as UTC.
+ * When a span's end starts in the chart's zone: a day (`YYYY-MM-DD`) at that day's first instant
+ * there (the calendar's own rule, clock changes included), an instant as itself. A week or month
+ * chart has no bucket for most days.
  */
-function dayStartIn(end: string, zone: string): number {
-	const utc = Date.parse(end);
-	if (!/^\d{4}-\d{2}-\d{2}$/u.test(end) || Number.isNaN(utc)) return utc;
-	// The zone's offset at that midnight: read once at the UTC midnight, then again at the guess,
-	// so a day the clocks change on lands on its own local midnight.
-	const first = utc - offsetAt(utc, zone);
-	const guess = utc - offsetAt(first, zone);
-	// Where the clocks skip midnight, the day starts at its first instant: the hour after the gap.
-	return dayIn(guess, zone) < end ? guess + HOUR : guess;
-}
-
-const HOUR = 3_600_000;
-
-/** The local date of an instant in a zone, as `YYYY-MM-DD`. */
-const dayIn = (at: number, zone: string) =>
-	new Intl.DateTimeFormat("en-CA", { timeZone: zone, dateStyle: "short" }).format(at);
-
-/** How far a zone's wall clock is ahead of UTC at an instant, in milliseconds. */
-function offsetAt(at: number, zone: string): number {
-	const parts = new Intl.DateTimeFormat("en-US", {
-		timeZone: zone,
-		hourCycle: "h23",
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-		second: "2-digit",
-	}).formatToParts(at);
-	const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-	const wall = Date.UTC(
-		part("year"),
-		part("month") - 1,
-		part("day"),
-		part("hour"),
-		part("minute"),
-		part("second"),
-	);
-	return wall - (at - (at % 1000));
-}
+const dayStartIn = (end: string, zone: string): number => dayStartMs(end, zone) ?? Date.parse(end);
 
 /** The marks a chart over time draws for its tile's notes and the points that stand out. */
 export function noteMarks(
