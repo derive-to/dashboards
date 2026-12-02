@@ -11,7 +11,7 @@ import { issueDrill } from "../drill-seal";
 import { type Execution, execute, type Runtime, wire } from "../execute";
 import { executeRecords } from "../records-read";
 import { calendarOf, nowOf, userOf } from "../request";
-import { concurrencyOf, streamLines } from "../tiles";
+import { concurrencyOf, lineError, streamLines } from "../tiles";
 
 const RECORDS_LIMIT = 50;
 
@@ -73,6 +73,7 @@ export function queryEndpoints(rt: Runtime) {
 						(q) => async () => wire(await execute(await freeExecution(rt, principal, request, q))),
 					),
 					concurrencyOf(rt),
+					lineError(rt.options, request),
 				),
 		}),
 		queryRecords: createDashEndpoint("/query/records", {

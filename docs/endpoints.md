@@ -141,7 +141,12 @@ History records it as the author with `kind: "agent"`.
   ahead of offscreen tiles. See [Loading a dashboard](quick-start.md#loading-a-dashboard) for
   connection limits and request-local grouped read sharing.
 - **Errors** are `{ error: { code, message, issues? } }`, with codes from `docs/errors.md`. In a
-  stream, a refused tile or query is its own line and the others still answer.
+  stream, a tile or query that fails is its own line (`{ i, ok: false, error }`), the others
+  still answer, and the stream ends with `{ done: true }` as it always does. That holds for a
+  refusal, which says its own code, and for a failure the library did not expect, such as a
+  statement the database refuses: its line says `INTERNAL`, as the same tile asked for alone
+  answers 500 `INTERNAL`, and the failure itself goes to `onError`, never into the line. A
+  stream that ends without `{ done: true }` was cut off on the way.
 
 ## Calling from your server
 

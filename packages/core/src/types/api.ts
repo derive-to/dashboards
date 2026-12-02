@@ -137,8 +137,9 @@ export type TileResult = TileAnswer | { widgetId: string; error: ApiError };
 
 /**
  * One line of the `/dashboards/tiles` stream. Tiles answer in the order they finish; `i` is the
- * tile's index in the request. The last line is `{ done: true }`; a stream that ends without it
- * was cut off.
+ * tile's index in the request. A tile that fails is a line too, with its refusal's code or, for
+ * a failure nobody expected, `INTERNAL`: it never ends the stream. The last line is
+ * `{ done: true }`; a stream that ends without it was cut off.
  */
 export type TileLine =
 	| { i: number; ok: true; result: TileAnswer }
