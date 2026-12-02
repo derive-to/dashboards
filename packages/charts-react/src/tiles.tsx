@@ -54,7 +54,10 @@ export function selectOf(
 	};
 	return {
 		hint: messages.drillHint,
-		instruction: messages.chartPoints,
+		instruction:
+			plan.drew === "line"
+				? `${messages.chartPoints}. ${messages.chartSeriesShortcut ?? "Shift+Enter opens the selected series over the whole period."}`
+				: messages.chartPoints,
 		selectable: (stop: HoverStop, item: HoverItem) => opened(stop, item) !== undefined,
 		spoken: (stop: HoverStop, item: HoverItem) =>
 			opened(stop, item) === undefined ? undefined : messages.drillMark(itemText(item)),
@@ -116,6 +119,18 @@ function useDraw(plan: Plan | undefined, props: TileRendererProps) {
 	return useMemo(() => (env: Env) => (plan ?? unplanned()).draw(env, { held }), [plan, held]);
 }
 
+/** A line's name opens its measure or its group over the period. */
+function seriesLabels(plan: Plan | undefined, drill: TileRendererProps["drill"]) {
+	return plan?.drew === "line" && drill
+		? (key: string) => {
+				const series = plan.drawn.series.find((s) => s.key === key);
+				if (!series) return;
+				if (plan.drawn.split) drill.openSeries?.(key, series.column.id);
+				else drill.openAll(series.column.id, { by: "trend" });
+			}
+		: undefined;
+}
+
 /** A tile with no plan says it has nothing to draw, and never asks for a picture. */
 function unplanned(): never {
 	throw new Error("A tile with no plan draws no picture.");
@@ -152,6 +167,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 		[drill, messages, plan],
 	);
 	const draw = useDraw(plan, props);
+	const endLabels = useMemo(() => seriesLabels(plan, drill), [plan, drill]);
 	const said =
 		plan === undefined
 			? ""
@@ -172,6 +188,7 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 			draw={draw}
 			fit={fits(props, plan)}
 			markKeys={false}
+			onSeriesSelect={endLabels}
 			{...(messages.chartTablePages === undefined ? {} : { tablePages: messages.chartTablePages })}
 			// The provider fills every word a host leaves out, so a tile brings none of the catalog.
 			{...(messages.chartTooSmall === undefined ? {} : { noPlot: messages.chartTooSmall })}

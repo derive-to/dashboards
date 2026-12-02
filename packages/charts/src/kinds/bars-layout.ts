@@ -124,8 +124,11 @@ function levelWays(level: number, says: Says): [Way, Way] {
 	const [full, short] = zeroWays(says.measure);
 	const signedIn =
 		(form: "text" | "tick", own: Write): Write =>
-		(row, value) =>
-			signedOf(differenceOf({ value, level, form }, says)) ?? own(row, value);
+		(row, value) => {
+			const gap = signedOf(differenceOf({ value, level, form }, says));
+			const amount = own(row, value);
+			return gap === undefined ? amount : `${amount} (${gap})`;
+		};
 	return [
 		{ write: signedIn("text", full.write), gaps: false },
 		{ write: signedIn("tick", short.write), gaps: false },

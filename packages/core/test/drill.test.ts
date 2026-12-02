@@ -62,6 +62,12 @@ describe("which fields a drill offers", () => {
 			dimensions: [{ id: "d1" as const, member: "task.status" }],
 		};
 		const readable = () => true;
+		for (const op of ["in", "equals"] as const) {
+			const filtered = { ...query, filters: { member: "task.status", op, values: ["done"] } };
+			expect(offeredMembers(model, filtered, { fixed: [], other: [] }, readable)).not.toContain(
+				"task.status",
+			);
+		}
 		expect(offeredMembers(model, query, { fixed: [], other: [] }, readable)).toContain(
 			"task.status",
 		);

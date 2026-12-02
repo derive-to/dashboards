@@ -10,12 +10,14 @@ import {
 	roleOf,
 	type TimeBucket,
 } from "@derive-to/dashboards-core";
+import { useState } from "react";
 import { signedChange } from "../change-text";
 import { useDashboards } from "../context";
 import { ENGLISH } from "../english";
 import { formatCell, plotValue } from "../format";
 import { formatPeriod } from "../format-time";
 import { formatFull } from "../headline";
+import { orderOf } from "../renderers/table-sort";
 import { rowEntry } from "./state";
 import { Columns } from "./Trend";
 import { ENGLISH_DRILL } from "./words";
@@ -203,7 +205,7 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	const at = lineAt(view, entry);
 	const before = columns.findIndex((c) => c.id === "c1");
 	const rows = view.answer.rows
-		.map((row, i) => ({ row, selection: rowEntry(view.drill, i) }))
+		.map((row, i) => ({ row, place: i, selection: rowEntry(view.drill, i) }))
 		.filter(({ row }) => !isAll(row));
 	// A comparison keeps both periods even when every displayed group is new.
 	const change = columns.findIndex((c) => c.id === "c2");
@@ -213,7 +215,7 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 	const { parts, max } = scaleOf(sizes, whole, ofRates(view, entry));
 	const reading: Reading = { at, before, change, compared, columns, format };
 	const notes = partialNotes(view, format);
-	return rows.map(({ row, selection }) => {
+	return rows.map(({ row, place, selection }) => {
 		const size = plotValue(row[sized] ?? null) ?? 0;
 		const bar: Bar = {
 			name: rowName(view, row, format),
@@ -223,7 +225,7 @@ function barsOf(view: DrillGroupedView, entry: string | undefined, format: Forma
 			negative: size < 0,
 			...written(row, reading),
 		};
-		return { bar, selection };
+		return { bar, selection, place };
 	});
 }
 
@@ -346,6 +348,16 @@ function ChangeTable(props: {
 	onOpen: (selection: string) => void;
 }) {
 	const format = useDashboards();
+	const [byNow, setByNow] = useState(false);
+	const { rows, columns } = props.view.answer;
+	const line = lineColumn(props.view, props.entry);
+	const byPlace = new Map(props.bars.map((row) => [row.place, row]));
+	const sorted =
+		byNow && line
+			? orderOf(rows, columns, { sort: { id: line.id, way: "descending" } }).flatMap(
+					(place) => byPlace.get(place) ?? [],
+				)
+			: props.bars;
 	const heads = changeHeads(props.view, format);
 	const total = totalRow(props.view, props.entry, format);
 	return (
@@ -356,17 +368,35 @@ function ChangeTable(props: {
 					<th scope="col">
 						<span className="dd-sr-only">{heads.field}</span>
 					</th>
-					<th scope="col">{heads.now}</th>
+					<th scope="col" aria-sort={byNow ? "descending" : undefined}>
+						<button
+							type="button"
+							onClick={() => {
+								setByNow(true);
+							}}
+						>
+							{heads.now} {byNow && <span aria-hidden="true">↓</span>}
+						</button>
+					</th>
 					<th scope="col">{heads.before}</th>
-					<th scope="col">{heads.change}</th>
+					<th scope="col" aria-sort={byNow ? undefined : "other"}>
+						<button
+							type="button"
+							onClick={() => {
+								setByNow(false);
+							}}
+						>
+							{heads.change}
+							{!byNow && ` · ${format.messages.drillLargestMoveFirst ?? "largest move first"}`}
+						</button>
+					</th>
 				</tr>
 			</thead>
 			<tbody>
-				{props.bars.map(
-					({ bar, selection }, i) =>
+				{sorted.map(
+					({ bar, selection, place }) =>
 						bar.cells && (
-							// biome-ignore lint/suspicious/noArrayIndexKey: rows are in the answer's own order.
-							<tr key={i}>
+							<tr key={place}>
 								<th scope="row">
 									{selection === undefined ? (
 										bar.name
@@ -378,7 +408,7 @@ function ChangeTable(props: {
 												props.onOpen(selection);
 											}}
 										>
-											{bar.name}
+											{bar.name} <span className="dd-drill-bar-go dd-direction">{GO}</span>
 										</button>
 									)}
 								</th>

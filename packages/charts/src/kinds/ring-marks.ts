@@ -121,13 +121,24 @@ function nameOf(named: Named): SceneNode[] {
 			strokeWidth: MARK.hair,
 		},
 		{ ...set, part: "name", y: named.y, ...lineOf(named), ...TEXT.name },
+		...(named.second === undefined
+			? []
+			: [
+					{
+						...set,
+						part: "name" as const,
+						y: named.y + LINE.pair,
+						text: named.second,
+						...TEXT.name,
+					},
+				]),
 		...(named.under === undefined
 			? []
 			: [
 					{
 						...set,
 						part: "value" as const,
-						y: named.y + (LINE.pair + LINE.tick) / 2,
+						y: named.y + (named.second === undefined ? 0 : LINE.pair) + (LINE.pair + LINE.tick) / 2,
 						text: named.under,
 						...TEXT.tick,
 					},

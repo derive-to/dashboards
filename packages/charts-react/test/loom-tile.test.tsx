@@ -1,6 +1,6 @@
 import { type HoverStop, loomChart, type Scene } from "@derive-to/dashboards-charts";
 import type { ResultColumn, TileAnswer } from "@derive-to/dashboards-core";
-import { ENGLISH, type TileRendererProps } from "@derive-to/dashboards-react";
+import { ENGLISH, seriesSlots, type TileRendererProps } from "@derive-to/dashboards-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CHARTS_RENDERERS, LoomTile } from "../src/index";
@@ -163,7 +163,37 @@ function offered(props: TileRendererProps) {
 const fitOf = (container: HTMLElement) =>
 	container.querySelector<HTMLElement>(".dd-chart")?.dataset.fit;
 
+function filteredLoom() {
+	const slots = seriesSlots();
+	const sender = "I found a better value for my money";
+	const senders = [sender, "B", "C", "D", "E", "F", "G"];
+	const receivers = ["Saved", "Left", "Paused"];
+	const draw = (names: string[]) => {
+		const rows = names.flatMap((from) =>
+			receivers.map((to) => [from, to, from === sender ? 64 : 6]),
+		);
+		const props = { ...loomProps(answer([BEFORE, AFTER, ACCOUNTS], rows)), slots };
+		return planOf(props, "loom")?.draw(tileEnv({ width: 470, height: 400 }));
+	};
+	const full = draw(senders);
+	const filtered = draw([sender]);
+	const colors = (scene: Scene | undefined) => receivers.flatMap((name) => coloursOf(scene, name));
+	const labels = full?.nodes.flatMap((node) =>
+		node.kind === "text" && node.part === "name" ? [node.text] : [],
+	);
+	return { full, filtered, colors, labels, sender };
+}
+
 describe("a loom tile", () => {
+	it("keeps all receiver colours when a 470px loom is filtered from seven senders to one", () => {
+		const { full, filtered, colors, labels, sender } = filteredLoom();
+		expect(new Set(colors(full)).size).toBe(3);
+		expect(colors(filtered)).toEqual(colors(full));
+		expect(labels?.join(" ")).toContain(sender);
+		expect(full?.plot?.height).toBeGreaterThan(300);
+		expect(filtered?.plot?.height).toBeGreaterThan(300);
+	});
+
 	it("is a kind the charts draw", () => {
 		expect(CHARTS_RENDERERS.loom).toBe(LoomTile);
 	});

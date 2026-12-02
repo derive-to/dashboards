@@ -407,6 +407,13 @@ export type Words = {
 		 * when left out.
 		 */
 		linkByGroup?: (x: string, y: string) => string;
+		/** Describe the direction supported by the plotted points. */
+		relationship?: (
+			x: string,
+			y: string,
+			direction: "up" | "down" | "none",
+			count: number,
+		) => string;
 	};
 	/** Ranked bars' words, for bars read against a goal each. English when left out. */
 	bars?: {

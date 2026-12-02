@@ -400,7 +400,7 @@ content. A bar of yours that wants a line of its own takes one with a rule of yo
 
 - `useControlValues(control, { search, limit })`: a control's values, searched on the server,
   with `failed` and `retry`, and `signedOut` where the read found the viewer signed out, when
-  asking again cannot pass.
+  asking again cannot pass. A successful lookup is reused for three minutes for the same dashboard, field, draft mode, search and limit. Pass the signed-in user's ID as `<DashboardsProvider viewerKey={user.id}>` when a provider can switch viewers. The list covers all dates, and typing starts a separate, narrower search.
 - `useFilterFields(controls)`: each control's field from the model: type, tones, buckets, unit.
 - `filterRules`: the bar's rules apart from its look, all aware of each control's `ops`:
   `toggled`, `flipped`, `canFlip`, `nonePick`, `numberDraft`, `numberSides`, `daysPick`,

@@ -25,6 +25,10 @@ export type SealedAnswer = {
  */
 export type AnswerDrill = SealedAnswer & {
 	execution: string;
+	/** Lines whose individual rows cannot be listed. */
+	withoutItems?: string[];
+	/** A split line's sealed groups and a representative answer row for each. */
+	series?: SealedAnswer & { first: number[] };
 	/** The comparison period's rows (`compare.rows`), when there is one. */
 	previous?: SealedAnswer;
 	/**
@@ -96,6 +100,8 @@ export type DrillSummary = {
 	noun?: Noun;
 	/** The window read: the tile's range, or the period before for a mark of it (`previous`). */
 	range?: ResolvedRange;
+	/** The current tile range when reading its comparison, for naming contiguous periods. */
+	followingRange?: ResolvedRange;
 	previous?: true;
 	/**
 	 * The link was drawn by another viewer: nothing it saw travels (no clicked value), and the

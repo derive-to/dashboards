@@ -47,7 +47,7 @@ const MOST = 440;
 const FINDABLE = 4;
 
 /** The most of the width one column of names is given before the halves take what is left. */
-const NAMES = 0.25;
+const NAMES = 0.33;
 
 /** The room a word over a side takes, its line and the gap under it. */
 const HEAD = LINE.tick + SPACE.value;
@@ -276,19 +276,60 @@ function crowded(pieces: readonly Piece[], frame: Frame): boolean {
 	return thin.size >= 2 || (thin.size === 1 && pieces.some((piece) => piece.thing.other));
 }
 
-/** Each piece's name, cut to its column, on its own side, with its amount under it where the names wear them. */
-function labelsOf(pieces: readonly Piece[], side: "left" | "right", at: Naming & { frame: Frame }) {
+/** Split a long name at the last word that fits the first line. */
+function wrappedName(thing: Thing, room: number, at: Naming) {
+	const name = nameIn(thing, room, at);
+	if (name?.full === undefined || thing.holds.length > 0) return { name };
+	const words = thing.label.trim().split(/\s+/u);
+	let split = 0;
+	while (
+		split < words.length &&
+		at.env.measure(words.slice(0, split + 1).join(" "), TEXT.name) <= room
+	)
+		split++;
+	if (split === 0 || split === words.length) return { name };
+	const tail = words.slice(split).join(" ");
+	const second = nameIn({ ...thing, label: tail }, room, at)?.text;
+	return second === undefined
+		? { name }
+		: { name: { text: words.slice(0, split).join(" "), full: thing.label }, second };
+}
+
+/** The text of a piece stays the same at every radius tried for the same column width. */
+type LabelText = Pick<Label, "name" | "second" | "under">;
+type LabelFor = (thing: Thing, side: "left" | "right") => LabelText | undefined;
+
+function labelReader(room: number, at: Naming): LabelFor {
+	const labels = {
+		left: new Map<Thing, LabelText | undefined>(),
+		right: new Map<Thing, LabelText | undefined>(),
+	};
+	return (thing, side) => {
+		const cache = labels[side];
+		if (cache.has(thing)) return cache.get(thing);
+		const { name, second } = wrappedName(thing, room, at);
+		const text = name && {
+			name,
+			...(second === undefined ? {} : { second }),
+			...(at.amounts ? { under: amountsOf(thing, side, at.rule) } : {}),
+		};
+		cache.set(thing, text);
+		return text;
+	};
+}
+
+/** Place the measured text at the middle of its piece at this radius. */
+function labelsOf(pieces: readonly Piece[], side: "left" | "right", labelFor: LabelFor) {
 	return pieces.map((piece): Label | undefined => {
+		const text = labelFor(piece.thing, side);
+		if (!text) return undefined;
 		const middle = (piece.arc.from + piece.arc.to) / 2;
-		const name = nameIn(piece.thing, at.frame.room, at);
-		if (name === undefined) return undefined;
 		return {
 			key: piece.key,
 			side,
 			from: pointOn(piece.arc, piece.arc.outer, middle),
 			out: [Math.sin(middle), -Math.cos(middle)],
-			name,
-			...(at.amounts ? { under: amountsOf(piece.thing, side, at.rule) } : {}),
+			...text,
 		};
 	});
 }
@@ -306,16 +347,22 @@ const edgeOf = ([cx, cy]: Point, frame: Frame): Edge => ({
  * halves and a name past them reach, or as the taller column needs: none where a name has no
  * room or that is taller than the room.
  */
-function namesOf(pieces: Halves, frame: Frame, at: Naming): Placed | undefined {
+function namesOf(
+	pieces: Halves,
+	frame: Frame,
+	at: Naming & { labelFor: LabelFor },
+): Placed | undefined {
 	const all = [
-		...labelsOf(pieces.left, "left", { ...at, frame }),
-		...labelsOf(pieces.right, "right", { ...at, frame }),
+		...labelsOf(pieces.left, "left", at.labelFor),
+		...labelsOf(pieces.right, "right", at.labelFor),
 	];
 	if (!all.every((label) => label !== undefined)) return undefined;
 	const labels = all.flatMap((label) => (label === undefined ? [] : [label]));
+	const column = Math.max(...columnHeights(labels));
 	const half = Math.max(
+		Math.min(MOST, frame.content.height - frame.head) / 2,
 		tallOf(frame.outer) / 2 + pastOf(at.amounts),
-		Math.max(...columnHeights(labels)) / 2,
+		column / 2,
 	);
 	const cy = frame.left[1];
 	const { content } = frame;
@@ -326,6 +373,7 @@ function namesOf(pieces: Halves, frame: Frame, at: Naming): Placed | undefined {
 		right: edgeOf(frame.right, frame),
 		top: cy - half,
 		bottom: cy + half,
+		spread: Math.max(1, (half - pastOf(at.amounts)) / (tallOf(frame.outer) / 2)),
 	};
 	return { names: placeNames(labels, { ...sides, env: at.env }), top, tall: 2 * half + frame.head };
 }
@@ -416,7 +464,11 @@ function headsOf(frame: Frame, rule: LoomRule, top: number): Head[] {
 }
 
 /** Halves of a height, their pieces and their names: nothing where a piece is too thin or a name has no place down its side. */
-function loomAt(graph: Graph, size: number, at: Naming & { room: number }): Loom | undefined {
+function loomAt(
+	graph: Graph,
+	size: number,
+	at: Naming & { room: number; labelFor: LabelFor },
+): Loom | undefined {
 	const frame = frameAt(size, at);
 	const pieces = piecesOf(graph, frame);
 	if (pieces.left.length === 0 || pieces.right.length === 0) return undefined;
@@ -429,8 +481,9 @@ function loomAt(graph: Graph, size: number, at: Naming & { room: number }): Loom
 function largestLoom(graph: Graph, at: Naming): Loom | undefined {
 	const sizes = sizesOf(graph, at);
 	if (sizes === undefined) return undefined;
+	const named = { ...at, room: sizes.room, labelFor: labelReader(sizes.room, at) };
 	for (const size of triedOf(sizes.sizes, graph)) {
-		const loom = loomAt(graph, size, { ...at, room: sizes.room });
+		const loom = loomAt(graph, size, named);
 		if (loom === undefined || inside(loom.set.names, at.content)) return loom;
 	}
 	return undefined;

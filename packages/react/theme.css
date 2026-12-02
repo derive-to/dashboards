@@ -4420,26 +4420,26 @@
 		overflow-wrap: inherit;
 		cursor: pointer;
 	}
-	.dd-drill-change button::after {
+	.dd-drill-change tbody button::after {
 		content: "";
 		position: absolute;
 		inset: 0;
 	}
-	.dd-drill-change tr:has(button:hover, button:focus-visible) {
+	.dd-drill-change tbody tr:has(button:hover, button:focus-visible) {
 		--dd-drill-wash: color-mix(in srgb, var(--dd-drill-part) 7%, transparent);
 		background: var(--dd-drill-wash);
 	}
 	/* The wash reaches past the text on both sides, as a bar row's does. */
-	.dd-drill-change tr:has(button:hover, button:focus-visible) > :first-child {
+	.dd-drill-change tbody tr:has(button:hover, button:focus-visible) > :first-child {
 		box-shadow: -12px 0 0 var(--dd-drill-wash);
 	}
-	.dd-drill-change tr:has(button:hover, button:focus-visible) > :last-child {
+	.dd-drill-change tbody tr:has(button:hover, button:focus-visible) > :last-child {
 		box-shadow: 12px 0 0 var(--dd-drill-wash);
 	}
-	.dd-drill-change tr:has(button:hover, button:focus-visible) > :first-child:dir(rtl) {
+	.dd-drill-change tbody tr:has(button:hover, button:focus-visible) > :first-child:dir(rtl) {
 		box-shadow: 12px 0 0 var(--dd-drill-wash);
 	}
-	.dd-drill-change tr:has(button:hover, button:focus-visible) > :last-child:dir(rtl) {
+	.dd-drill-change tbody tr:has(button:hover, button:focus-visible) > :last-child:dir(rtl) {
 		box-shadow: -12px 0 0 var(--dd-drill-wash);
 	}
 	.dd-drill-cell {
@@ -4894,6 +4894,20 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+	.dd-drill-operands > li,
+	.dd-drill-operand {
+		max-inline-size: 100%;
+	}
+	.dd-drill-operand > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.dd-drill-operand {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.4em;
+		white-space: nowrap;
 	}
 	.dd-drill-operands button {
 		padding-block: 2px;

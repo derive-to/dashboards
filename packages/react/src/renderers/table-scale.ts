@@ -135,6 +135,7 @@ const ROUND = [1, 2, 2.5, 5, 10];
 function roundUp(size: number): number {
 	if (!(size > 0) || !Number.isFinite(size)) return size;
 	const unit = 10 ** Math.floor(Math.log10(size));
+	if (unit === 0) return size;
 	return (ROUND.find((step) => step * unit >= size) ?? 10) * unit;
 }
 
@@ -143,18 +144,21 @@ function roundUp(size: number): number {
  * is past, the total's among them, since the total stands on the scale too. A rate of 41% at
  * most is read on a scale to 50%, where a scale to the whole would crowd every dot to one end.
  */
-export function dotScale(rows: readonly (readonly ResultCell[])[], at: number): number {
-	return roundUp(rows.reduce((most, cells) => Math.max(most, sizeOf(cells[at] ?? null)), 0));
+export function dotScale(rows: readonly (readonly ResultCell[])[], at: number) {
+	let least = 0;
+	let most = 0;
+	for (const row of rows) {
+		const value = numberOf(row[at] ?? null) ?? 0;
+		least = Math.min(least, value);
+		most = Math.max(most, value);
+	}
+	return { least: -roundUp(-least), most: roundUp(most) };
 }
 
-/** Where the total row stands on a column's scale, from 0 to 1; none for a table with no total, or a total with no value. */
-export function totalReach(
-	rows: readonly (readonly ResultCell[])[],
-	at: number,
-	scale: number,
-): number | undefined {
-	const total = rows.find((cells) => isTotal(cells))?.[at] ?? null;
-	return numberOf(total) === null ? undefined : reachOf(total, scale);
+/** A dot and a benchmark use the same signed coordinate on the track. */
+export function dotReach(cell: ResultCell, bounds: ReturnType<typeof dotScale>) {
+	if (bounds.least === bounds.most) return numberOf(cell) === null ? undefined : 0;
+	return depthOf(cell, bounds);
 }
 
 /**

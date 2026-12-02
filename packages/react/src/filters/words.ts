@@ -95,7 +95,7 @@ export const ENGLISH_FILTERS: FilterWords = {
 	more: (count) => `+${String(count)}`,
 	moreFilters: (count) => (count === 1 ? "1 more filter" : `${String(count)} more filters`),
 	search: (label) => `Search ${label.toLowerCase()}…`,
-	searching: "Searching…",
+	searching: "Searching… Type to narrow the list.",
 	noMatch: (label, query) => `No ${label.toLowerCase()} matches “${query}”`,
 	anyValue: "Any value",
 	selected: (count) => `${String(count)} selected`,

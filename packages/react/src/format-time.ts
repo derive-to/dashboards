@@ -215,12 +215,22 @@ export function formatInstantAt(
 	text: string,
 	grain: Grain,
 	locale?: string,
-	timeZone?: string,
+	zone?: string | BucketAt,
 ): string {
+	const { timeZone, withYear } = typeof zone === "string" ? { timeZone: zone } : (zone ?? {});
 	const date = instantOf(text);
 	if (date === undefined) return text;
 	if (grain === "hour") return hourText(date, locale, timeZone);
-	return dateFormat(locale, styleFor(grain), timeZone).format(date);
+	return dateFormat(locale, styleFor(grain, withYear), timeZone).format(date);
+}
+
+/** Whether dates in a receipt need their years to distinguish its calendar years. */
+export function spansYears(range: ResolvedRange | undefined, timeZone: string | undefined) {
+	if (!range) return false;
+	const first = instantOf(range.from);
+	const last = lastIncludedMillisecond(range);
+	const year = dateFormat("en-US", STYLES.year, timeZone);
+	return first !== undefined && last !== undefined && year.format(first) !== year.format(last);
 }
 
 /**

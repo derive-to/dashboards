@@ -1,7 +1,7 @@
 import type { DrillSummary, DrillView } from "@derive-to/dashboards-core";
 import type { KeyboardEvent } from "react";
 import { useDashboards } from "../context";
-import { countText, headOf } from "./counts";
+import { headOf, tabCount } from "./counts";
 import type { DrillController } from "./useDrill";
 
 const VIEWS = ["breakdown", "trend", "items", "explanation"] as const;
@@ -30,7 +30,7 @@ function RowsTab({ d }: { d: DrillController }) {
 			{name}
 			{count === undefined ? null : " "}
 			{count === undefined ? null : (
-				<span className="dd-drill-tab-count">{countText(count, format)}</span>
+				<span className="dd-drill-tab-count">{tabCount(count, format)}</span>
 			)}
 		</>
 	);

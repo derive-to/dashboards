@@ -22,7 +22,12 @@ type Drawn = {
 	rows?: unknown[][];
 	whole?: { rows: unknown[][] };
 	compare?: { whole?: { rows: unknown[][] } };
-	drill?: { execution: string; whole?: Sealed; previousWhole?: Sealed } & Sealed;
+	drill?: {
+		execution: string;
+		series?: Sealed & { first: number[] };
+		whole?: Sealed;
+		previousWhole?: Sealed;
+	} & Sealed;
 };
 
 const placeOf = (rows: unknown[][] | undefined, first: string) =>
@@ -41,7 +46,22 @@ async function items(query: object, execution: string | undefined, path: string 
 	return body.view?.items?.map((i) => i.key?.id);
 }
 
+const seriesPlace = (drawn: Drawn, name: string) =>
+	drawn.drill?.series?.first.findIndex((i) => drawn.rows?.[i]?.[1] === name) ?? -1;
+
 describe("a whole row", () => {
+	it("opens a split line across two days even when the tile did not request whole totals", async () => {
+		const query = byStatus({ grain: "day", range: { ...RANGE, from: "2026-11-01T00:00:00Z" } });
+		const drawn = (await post("/query/run", "a", { query })).body as Drawn;
+		const series = drawn.drill?.series;
+		const open = seriesPlace(drawn, "open");
+		expect(open).toBeGreaterThanOrEqual(0);
+		expect((await items(query, drawn.drill?.execution, ref(series, open)))?.toSorted()).toEqual([
+			"t1",
+			"t2",
+		]);
+	});
+
 	it("opens the items its row without the grain opens, and the comparison's whole its earlier ones", async () => {
 		const query = byStatus({ grain: "day", compare: "previous_period", whole: true });
 		const drawn = (await post("/query/run", "a", { query })).body as Drawn;

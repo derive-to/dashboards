@@ -26,6 +26,12 @@ import { colorOf, type ScatterAt } from "./scatter-marks";
 /** How a count is written in a summary's own sentence: the sentences are English, so its grouping is too. */
 const COUNT = writerIn("en-US");
 
+function relationship(x: string, y: string, direction: "up" | "down" | "none", count: number) {
+	if (direction === "none")
+		return `No clear link between ${x} and ${y} in these ${counted(count, "point")}`;
+	return direction === "up" ? `${y} tends to rise with ${x}` : `${y} tends to fall as ${x} rises`;
+}
+
 /**
  * How the two measures move together, said of two points or more: "Revenue tends to rise with
  * Seats" when that many points carry a link of that strength (`carried`), else that these
@@ -33,20 +39,18 @@ const COUNT = writerIn("en-US");
  * one two times in three. Where a group's own points carry a link against it, that the link
  * differs by group: the pooled one would be said against the lines drawn for each group.
  */
-function linkSaid(
+export function linkSaid(
 	points: readonly Placed[],
 	at: { x: Measure; y: Measure; env: Env },
 ): string | undefined {
 	const count = points.length;
 	if (count < 2) return undefined;
 	const r = correlation(points);
-	if (!carried(r, count))
-		return `No clear link between ${at.x.label} and ${at.y.label} in these ${counted(count, "point")}`;
-	if (groupAgainst(points, r))
-		return (wordsOf(at.env).scatter.linkByGroup ?? linkByGroup)(at.x.label, at.y.label);
-	return r > 0
-		? `${at.y.label} tends to rise with ${at.x.label}`
-		: `${at.y.label} tends to fall as ${at.x.label} rises`;
+	const words = wordsOf(at.env).scatter;
+	const say = words.relationship ?? relationship;
+	if (!carried(r, count)) return say(at.x.label, at.y.label, "none", count);
+	if (groupAgainst(points, r)) return (words.linkByGroup ?? linkByGroup)(at.x.label, at.y.label);
+	return say(at.x.label, at.y.label, r > 0 ? "up" : "down", count);
 }
 
 /**
@@ -110,7 +114,11 @@ function cornersSaid(counts: CornerCounts | undefined): (string | undefined)[] {
  * value was missing, and in a sized chart the points drawn hollow. Of panels it names no
  * strongest or weakest: the highest r is most often the smallest panel's, by chance.
  */
-export function describeScatter(data: Plotted, at: Wording & { shown: number; env: Env }): string {
+export function describeScatter(
+	data: Plotted,
+	at: Wording & { shown: number; env: Env },
+	link = linkSaid(data.points, at),
+): string {
 	const { points, given, groups, panels } = data;
 	const drawn = at.shown > 0;
 	const sized = drawn ? at.size : undefined;
@@ -123,7 +131,7 @@ export function describeScatter(data: Plotted, at: Wording & { shown: number; en
 			sized === undefined ? undefined : `sized by ${sized.label}`,
 		],
 		[
-			linkSaid(points, at),
+			link,
 			...cornersSaid(data.corners),
 			noValue(given - points.length, "point"),
 			...hollowOf(points, sized),
@@ -135,7 +143,14 @@ export function describeScatter(data: Plotted, at: Wording & { shown: number; en
 const setName = (set: PointSet, words: AllWords) => set.group ?? words.scatter.ungrouped;
 
 /** What a chart's fits are said with: which kind was asked, the x measure, and whether each fit's r is already written over its panel. */
-type FitWording = { kind: ScatterFit; x: Measure; env: Env; overPanels?: boolean };
+type FitWording = {
+	kind: ScatterFit;
+	x: Measure;
+	y: Measure;
+	link: string | undefined;
+	env: Env;
+	overPanels?: boolean;
+};
 
 /**
  * What was fitted: a fit through every point with its count (and its r, for a line); else the
@@ -154,6 +169,35 @@ function fittedSaid(fits: readonly Fitted[], at: FitWording): string | undefined
 	if (at.overPanels === true) return words.scatter.panelFits(kind);
 	const named = drawn.map((fit) => words.scatter.fitted(setName(fit.set, words), rText(fit.r)));
 	return words.scatter.fits(kind, named);
+}
+
+/** A group's own trend beside its name and point count. */
+function groupDirection(x: string, y: string, direction: "up" | "down" | "none", count: number) {
+	if (direction === "none") return relationship(x, y, direction, count);
+	return direction === "up"
+		? `${y} generally rises with ${x}`
+		: `${y} generally falls as ${x} rises`;
+}
+
+/** Plain words describe the fitted groups themselves, whose directions can disagree. */
+function fitRelationship(fits: readonly Fitted[], at: FitWording) {
+	const drawn = fits.filter((fit) => fit.path !== undefined);
+	if (drawn.length === 0) return;
+	if (at.kind !== "line" || drawn.every((fit) => isEvery(fit.set))) return at.link;
+	const words = wordsOf(at.env);
+	const sections = drawn.slice(0, FEW).map((fit) => {
+		const { r, count } = fit;
+		const direction = carried(r, count) ? (r > 0 ? "up" : "down") : "none";
+		const x = at.x.label;
+		const y = at.y.label;
+		const trend =
+			words.scatter.relationship?.(x, y, direction, count) ??
+			groupDirection(x, y, direction, count);
+		return `${setName(fit.set, words)} (${words.scatter.panel(count)}) · ${trend}`;
+	});
+	if (drawn.length > sections.length) sections.push(words.more(drawn.length - sections.length));
+	const count = fits.reduce((sum, fit) => sum + fit.count, 0);
+	return [words.scatter.panel(count), ...sections].join(". ");
 }
 
 /** Why some sets have no fit, for one reason: every point's, or the groups', the first few by name. */
@@ -190,7 +234,10 @@ export function fitNote(
 	const how = { ...at, kind };
 	const said = [fittedSaid(fits, how), noFitSaid(fits, "few", how), noFitSaid(fits, "flat", how)];
 	const parts = said.filter((part) => part !== undefined);
-	return parts.length === 0 ? undefined : parts.join(" · ");
+	const details = parts.join(" · ");
+	if (!details) return;
+	const trend = fitRelationship(fits, how);
+	return trend === undefined ? details : `${trend}. ${details}`;
 }
 
 /** What a dot's stop is written with, besides its marks' colours: the measures, whether points are drawn as pictures, and what is said beside its name. */
