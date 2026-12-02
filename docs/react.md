@@ -36,6 +36,8 @@ props:
 | --- | --- |
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
+| `refreshKey` | Optional string or number. Change it to request the active tab's tile data again. |
+| `leadWidget` | Widget ID to start before other visible tiles. A focused tile or a tile named by a drill link takes priority. |
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
 | `filterBar` | Options for the dashboard's filter bar: `{ shortcuts: false }` on a page with keys of its own, `{ pinned: 6 }`, and the rest in [Filters](filters.md#options). |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
@@ -50,6 +52,45 @@ button beside it, to rename it, move it left or right, or remove it; removing as
 says how many tiles go with the tab, and the only tab cannot be removed. Each is a draft
 edit (`tab.add`, `tab.update`, `tab.move`, `tab.remove`), so Undo, Redo and the review list
 cover it.
+
+### Refresh tile data
+
+Use a counter to refresh this board after a source update or a button press. A standalone
+`<DashboardTile>` accepts the same `refreshKey` prop.
+
+```tsx
+import { useState } from "react";
+import { Dashboard } from "derive-dashboards/react";
+
+function Overview() {
+	const [refresh, setRefresh] = useState(0);
+	return (
+		<>
+			<button type="button" onClick={() => setRefresh((n) => n + 1)}>Refresh data</button>
+			<Dashboard id="default:overview" refreshKey={refresh} />
+		</>
+	);
+}
+```
+
+The initial key loads the current view once. Changing it requests the current tile answers
+with the same document, picks and access checks. Other boards keep their own answers.
+Rerendering with the same key adds no request. Refresh targets tile data only. The dashboard
+document has its own revalidation. A newer refresh supersedes an earlier one.
+
+The server follows your existing cache policy. With the result cache off, refresh reads the source.
+With a TTL cache, an answer can be a hit or a stale result. If a source write must appear
+immediately, invalidate the affected tenant and sources on the server before refreshing the UI.
+See [result caching](endpoints.md#the-result-cache).
+
+### Open an editor
+
+Edit and Resume editing show “Opening editor…” on the focused button while the server opens the
+draft. Repeated clicks share that request. After confirmation, the title becomes editable and
+the button becomes Add widget. A failed start shows its error beside the button. The viewer
+can try again. Draft tiles read under the editor's current permissions.
+
+### Server rendering
 
 Until its document arrives, a dashboard says "Loading" (`role="status"`, seen and announced)
 over three tile shapes. Give the provider a dashboard already read and it is drawn as its layout

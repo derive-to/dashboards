@@ -1,4 +1,4 @@
-import type { Doc, Picks, StoredQuery, TileResult } from "@derive-to/dashboards-core";
+import type { Doc, Picks, StoredQuery, TileResult, TilesRequest } from "@derive-to/dashboards-core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -59,19 +59,114 @@ const settle = () =>
 	});
 
 /** Draws nothing; reports every answer map it was given, so a test can see what it drew. */
-function Probe(props: { doc: Doc; source: TileSource; seen: ReadonlyMap<string, TileResult>[] }) {
+function Probe(props: {
+	doc: Doc;
+	source: TileSource;
+	seen: ReadonlyMap<string, TileResult>[];
+	leadWidget?: string;
+}) {
 	const { results } = useTiles({
 		dashboardId: "default:acme",
 		doc: props.doc,
 		tab: props.doc.tabs[0],
 		picks: NO_PICKS,
 		source: props.source,
+		leadWidget: props.leadWidget,
 	});
 	props.seen.push(results);
 	return null;
 }
 
 describe("tile answers", () => {
+	it("finishes a large tab in bounded streams and prioritizes the current lead at each start", async () => {
+		const layout = Array.from({ length: 101 }, (_, i) => ({
+			widget: `w${String(i)}`,
+			x: (i % 3) * 4,
+			y: Math.floor(i / 3) * 2,
+			w: 4,
+			h: 2,
+		}));
+		const large: Doc = {
+			...doc,
+			tabs: [{ id: "main", title: "Overview", layout }],
+			widgets: Object.fromEntries(
+				layout.map(({ widget }) => [
+					widget,
+					{
+						title: widget,
+						kind: "number",
+						queries: { main: query("count") },
+					},
+				]),
+			),
+		};
+		const { client: base } = draftClient(large);
+		const first = Promise.withResolvers<void>();
+		const calls: string[][] = [];
+		const client = {
+			...base,
+			async *tiles(request: TilesRequest) {
+				calls.push(request.tiles.map((tile) => tile.widgetId));
+				if (calls.length === 1) await first.promise;
+				yield* base.tiles(request);
+			},
+		};
+		const seen: ReadonlyMap<string, TileResult>[] = [];
+		const draw = (leadWidget: string) => (
+			<DashboardsProvider client={client}>
+				<Probe doc={large} source={{ version: 1 }} leadWidget={leadWidget} seen={seen} />
+			</DashboardsProvider>
+		);
+		const view = render(draw("w99"));
+		await expect.poll(() => calls.length).toBe(1);
+		expect(calls[0]?.[0]).toBe("w99");
+		view.rerender(draw("w100"));
+		expect(calls).toHaveLength(1);
+		first.resolve();
+		await expect.poll(() => seen.at(-1)?.size).toBe(101);
+		expect(calls.map((batch) => batch.length)).toEqual([50, 50, 1]);
+		expect(calls[1]?.[0]).toBe("w100");
+		expect(new Set(calls.flat())).toEqual(new Set(layout.map(({ widget }) => widget)));
+	});
+
+	it("keeps useful in-flight answers when one query changes and drops its older row", async () => {
+		const { client: base } = draftClient(withQueries);
+		const held = Promise.withResolvers<void>();
+		const calls: string[][] = [];
+		const seen: ReadonlyMap<string, TileResult>[] = [];
+		const client = {
+			...base,
+			async *tiles(request: TilesRequest) {
+				const first = calls.length === 0;
+				calls.push(request.tiles.map((tile) => tile.widgetId));
+				for await (const line of base.tiles(request)) {
+					if ("done" in line || !line.ok || line.result.widgetId !== "revenue") {
+						yield line;
+						continue;
+					}
+					if (first) await held.promise;
+					yield { ...line, result: { ...line.result, rows: [[first ? 111 : 222]] } };
+				}
+			},
+		};
+		const draw = (document: Doc) => (
+			<DashboardsProvider client={client}>
+				<Probe doc={document} source={{ draft: true }} seen={seen} />
+			</DashboardsProvider>
+		);
+		const view = render(draw(withQueries));
+		await expect.poll(() => seen.at(-1)?.size).toBe(2);
+		view.rerender(draw(edited));
+		held.resolve();
+		const revenue = (results: ReadonlyMap<string, TileResult> | undefined) => {
+			const tile = results?.get("revenue");
+			return tile !== undefined && !("error" in tile) ? tile.rows[0]?.[0] : undefined;
+		};
+		await expect.poll(() => revenue(seen.at(-1))).toBe(222);
+		expect(seen.map(revenue)).not.toContain(111);
+		expect(calls).toEqual([["open", "byStatus", "revenue"], ["revenue"]]);
+	});
+
 	it("are asked for again only for the tile whose queries changed", async () => {
 		const { client, tiles } = draftClient(withQueries);
 		const seen: ReadonlyMap<string, TileResult>[] = [];
