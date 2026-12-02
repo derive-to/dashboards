@@ -387,11 +387,6 @@ function WordCell(props: {
 	const text = groupName(at, { cell, column }, at.format);
 	// Only the row's name needs the words in sight: in any other column they would repeat down it.
 	const none = cell === null && !at.heading;
-	// The host's icon for a group's value (a platform's logo), before its name.
-	const icon =
-		typeof cell === "string" && roleOf(column) === "dimension" ? (
-			<ValueIcon dimension={column.member ?? column.id} value={cell} />
-		) : null;
 	return (
 		<Tag
 			data-empty={cell === null ? "true" : undefined}
@@ -400,16 +395,22 @@ function WordCell(props: {
 			{...semantics(at)}
 		>
 			<Marked mark={mark} label={<Label column={column} at={at} />}>
-				{none ? (
-					<NoValue text={text} />
-				) : (
-					<span className="dd-table-text">
-						{icon}
-						{text}
-					</span>
-				)}
+				{none ? <NoValue text={text} /> : <Words cell={cell} column={column} text={text} />}
 			</Marked>
 		</Tag>
+	);
+}
+
+/** A cell's words, after the host's icon for a group's value (a platform's logo), if any. */
+function Words(props: { cell: ResultCell; column: ResultColumn; text: string }) {
+	const { cell, column } = props;
+	return (
+		<span className="dd-table-text">
+			{typeof cell === "string" && roleOf(column) === "dimension" ? (
+				<ValueIcon dimension={column.member ?? column.id} value={cell} />
+			) : null}
+			{props.text}
+		</span>
 	);
 }
 

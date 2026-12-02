@@ -295,10 +295,34 @@ function RowsAndCsv(props: {
 	);
 }
 
+/**
+ * A framed tile's title, its mark, its actions (its own, the page's, the host's menu) and the line
+ * under its title.
+ */
+function TileHeader(props: Props & { children: ReactNode }) {
+	const { TileMenu } = useDashboards().components;
+	const { widget } = props;
+	return (
+		<>
+			<header className="dd-tile-header">
+				<h3 className="dd-tile-title" title={widget.title} tabIndex={-1}>
+					{widget.title}
+				</h3>
+				{props.badge}
+				<span className="dd-tile-actions" data-roving-actions="">
+					{props.children}
+					{props.actions}
+					{TileMenu ? <TileMenu widgetId={props.widgetId} widget={widget} /> : null}
+				</span>
+			</header>
+			{widget.description ? <p className="dd-tile-description">{widget.description}</p> : null}
+		</>
+	);
+}
+
 function FramedTile(props: Props) {
 	const { mode } = useDashboardMotion();
-	const { messages, components } = useDashboards();
-	const { TileMenu } = components;
+	const { messages } = useDashboards();
 	const own = useTileDrill(props.widgetId, props.result);
 	// Its answer is to the filters picked before: the one for these did not come, the viewer
 	// being signed out or the request having failed.
@@ -324,22 +348,11 @@ function FramedTile(props: Props) {
 			data-widget={props.widgetId}
 			{...(notUpdated ? { "data-not-updated": "" } : {})}
 		>
-			<header className="dd-tile-header">
-				<h3 className="dd-tile-title" title={props.widget.title} tabIndex={-1}>
-					{props.widget.title}
-				</h3>
-				{props.badge}
-				<span className="dd-tile-actions" data-roving-actions="">
-					{opened === undefined ? null : (
-						<RowsAndCsv widget={props.widget} answer={opened} drill={drill} />
-					)}
-					{props.actions}
-					{TileMenu ? <TileMenu widgetId={props.widgetId} widget={props.widget} /> : null}
-				</span>
-			</header>
-			{props.widget.description ? (
-				<p className="dd-tile-description">{props.widget.description}</p>
-			) : null}
+			<TileHeader {...props}>
+				{opened === undefined ? null : (
+					<RowsAndCsv widget={props.widget} answer={opened} drill={drill} />
+				)}
+			</TileHeader>
 			<Span result={props.result} shared={props.sharedSpan} />
 			{notUpdated ? (
 				<p id={noteId} className="dd-tile-note dd-not-updated">
