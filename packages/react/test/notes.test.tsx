@@ -180,6 +180,21 @@ describe("a tile's notes", () => {
 		expect(await screen.findByText("Mine")).toBeTruthy();
 	});
 
+	it("keeps the writer's box in a conflict while they rewrite it from empty", async () => {
+		const theirs = note("Theirs", { updatedAt: "2026-11-21T00:00:00.000Z" });
+		const saveNote = vi
+			.fn<NonNullable<DashboardsClient["saveNote"]>>()
+			.mockResolvedValueOnce({ conflict: theirs });
+		draw({ listNotes: () => Promise.resolve({ notes: [note("Mine before")] }), saveNote });
+		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+		fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mine" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		const box = await screen.findByRole("textbox", { name: "Your note" });
+		fireEvent.change(box, { target: { value: "" } });
+		expect(screen.getByRole("textbox", { name: "Your note" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Save mine" })).toHaveProperty("disabled", true);
+	});
+
 	it("deletes a note after asking once", async () => {
 		const deleteNote = vi.fn<NonNullable<DashboardsClient["deleteNote"]>>(() =>
 			Promise.resolve({ removed: note("Gone") }),
