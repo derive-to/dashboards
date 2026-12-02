@@ -38,9 +38,15 @@ function markOf(
 		const [first] = data.x.buckets;
 		const last = data.x.buckets.at(-1);
 		if (first === undefined || last === undefined) return undefined;
-		// The part of the span the chart draws: a range that starts before it still shows.
-		const from = Math.max(Date.parse(note.at.range.from), first.from);
-		const to = Math.min(Date.parse(note.at.range.to), last.to);
+		// The part of the span the chart draws: a range that starts before it still shows. A day
+		// the chart draws as a bucket is where that bucket starts, in the chart's own zone.
+		const startOf = (end: string) => {
+			const index = pointOf.get(end);
+			const bucket = index === undefined ? undefined : data.x.buckets[index];
+			return bucket === undefined ? Date.parse(end) : bucket.from;
+		};
+		const from = Math.max(startOf(note.at.range.from), first.from);
+		const to = Math.min(startOf(note.at.range.to), last.to);
 		if (!(from < to)) return undefined;
 		return { at: from, to, label: labelOf(note, props) };
 	}

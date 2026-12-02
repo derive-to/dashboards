@@ -6,6 +6,8 @@ import { strict } from "./strict";
 
 const id = z.string().min(1).max(200);
 const instant = z.iso.datetime({ offset: true, local: false });
+/** A span's end: an instant, or a day (YYYY-MM-DD) for a span of whole calendar days. */
+const spanEnd = z.union([instant, z.iso.date()]);
 
 const noteAtSchema: z.ZodType<NoteAt> = z.union([
 	strict({
@@ -14,10 +16,15 @@ const noteAtSchema: z.ZodType<NoteAt> = z.union([
 			bucket: z.string().min(1).max(64),
 		}),
 	}),
-	strict({ range: strict({ from: instant, to: instant }) }).refine(
-		(at) => Date.parse(at.range.from) < Date.parse(at.range.to),
-		"A range ends after it starts.",
-	),
+	strict({ range: strict({ from: spanEnd, to: spanEnd }) })
+		.refine(
+			(at) => (at.range.from.length === 10) === (at.range.to.length === 10),
+			"A range's ends are both days or both instants.",
+		)
+		.refine(
+			(at) => Date.parse(at.range.from) < Date.parse(at.range.to),
+			"A range ends after it starts.",
+		),
 	strict({ tile: z.literal(true) }),
 ]);
 

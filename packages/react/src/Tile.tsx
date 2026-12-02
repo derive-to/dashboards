@@ -85,6 +85,23 @@ const drawable = (
 	result.unreadable !== true &&
 	result.rows.length > 0;
 
+/**
+ * Whether an answer's rows are worth opening: any rows, and for a number tile a value to stand
+ * behind (a number with no value has no rows to list or to save).
+ */
+const opensRows = (
+	widget: Widget,
+	result: TileResult | undefined,
+): result is Extract<TileResult, { rows: unknown }> =>
+	drawable(result) &&
+	(widget.kind !== "number" ||
+		result.rows.some((row) => row.some((cell, i) => cell !== null && isLineAt(result, i))));
+
+const isLineAt = (result: Extract<TileResult, { rows: unknown }>, i: number) => {
+	const column = result.columns[i];
+	return column !== undefined && isLine(column);
+};
+
 /** The number tile's Rows button follows its headline when the answer has several lines. */
 function rowsEntry(widget: Widget, answer: TileResult | undefined) {
 	if (widget.kind !== "number" || !drawable(answer) || answer.columns.filter(isLine).length < 2)
@@ -214,7 +231,8 @@ export const Tile = memo(function Tile(props: Props) {
 
 /**
  * A widget its renderer draws (`drawsItself`): it brings its own frame, so the kit adds no card,
- * title or actions around it, only its notes under it.
+ * title or actions around it, only its notes under it. Its host says when it is a chart over time
+ * (`display.spans`), so its notes can be on spans of time too.
  */
 function BareTile({ widgetId, widget }: Pick<Props, "widgetId" | "widget">) {
 	const { messages, renderers, onError } = useDashboards();
@@ -228,7 +246,7 @@ function BareTile({ widgetId, widget }: Pick<Props, "widgetId" | "widget">) {
 			>
 				<SelfDrawn widget={widget} />
 			</TileBoundary>
-			<TileNotes widgetId={widgetId} />
+			<TileNotes widgetId={widgetId} spans={widget.display?.["spans"] === true} />
 		</section>
 	);
 }
@@ -263,7 +281,7 @@ function FramedTile(props: Props) {
 				</h3>
 				{props.badge}
 				<span className="dd-tile-actions" data-roving-actions="">
-					{drawable(props.result) && drill !== undefined ? (
+					{opensRows(props.widget, props.result) && drill !== undefined ? (
 						<button
 							type="button"
 							className="dd-tile-rows"
@@ -277,7 +295,7 @@ function FramedTile(props: Props) {
 							{messages.rows}
 						</button>
 					) : null}
-					{drawable(props.result) ? (
+					{opensRows(props.widget, props.result) ? (
 						<ExportButton title={props.widget.title} answer={props.result} />
 					) : null}
 					{props.actions}

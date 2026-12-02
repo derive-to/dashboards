@@ -18,7 +18,7 @@ import type { NoteWriter, WriteOutcome } from "./write";
 type Mode =
 	| { kind: "read"; failed?: boolean }
 	| { kind: "write"; text: string; base: string | null; failed?: boolean }
-	| { kind: "conflict"; text: string; theirs: Note | null };
+	| { kind: "conflict"; text: string; theirs: Note | null; deleting?: boolean };
 
 /** Who wrote a note and how long ago, quietly; an agent's is said by its badge. */
 function NoteMeta({ note }: { note: Note }) {
@@ -101,7 +101,8 @@ function useEditor(
 		setBusy(true);
 		const outcome = await writer.remove(place, seen.updatedAt);
 		setBusy(false);
-		if ("conflict" in outcome) setMode({ kind: "conflict", text: "", theirs: outcome.conflict });
+		if ("conflict" in outcome)
+			setMode({ kind: "conflict", text: "", theirs: outcome.conflict, deleting: true });
 		else setMode("failed" in outcome ? { kind: "read", failed: true } : { kind: "read" });
 	};
 	return {
@@ -127,11 +128,16 @@ type Editor = ReturnType<typeof useEditor>;
 function Conflict({ e, mode }: { e: Editor; mode: Extract<Mode, { kind: "conflict" }> }) {
 	const { messages } = useDashboards();
 	const { theirs } = mode;
-	const mine = mode.text.trim() !== "";
+	// A save that met another note keeps the writer's box, even emptied; a delete has no words.
+	const mine = mode.deleting !== true;
 	return (
 		<div className="dd-note" data-conflict="">
 			<p className="dd-tile-note" role="status">
-				{theirs === null ? messages.noteGone : messages.noteConflict}
+				{theirs === null
+					? messages.noteGone
+					: mode.deleting === true
+						? messages.noteConflictDelete
+						: messages.noteConflict}
 			</p>
 			{theirs === null ? null : <NoteText note={theirs} />}
 			{mine ? (
@@ -151,7 +157,7 @@ function Conflict({ e, mode }: { e: Editor; mode: Extract<Mode, { kind: "conflic
 					<button
 						type="button"
 						className="dd-button dd-primary"
-						disabled={e.busy}
+						disabled={e.busy || mode.text.trim() === ""}
 						onClick={() => void e.save(mode.text, theirs?.updatedAt ?? null)}
 					>
 						{messages.noteOverwrite}

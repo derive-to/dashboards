@@ -64,6 +64,8 @@ export type Messages = ReviewMessages &
 		notePlaceholder: string;
 		/** Someone else saved this note while it was being written; theirs follows. */
 		noteConflict: string;
+		/** A delete that met a note someone else changed since it was read: theirs follows, kept. */
+		noteConflictDelete: string;
 		/** Someone else took this note away while it was being written. */
 		noteGone: string;
 		noteKeepTheirs: string;

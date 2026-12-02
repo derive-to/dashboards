@@ -48,6 +48,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	notePlaceholder: "Write a note",
 	noteConflict: "Someone else changed this note while you were writing:",
 	noteGone: "Someone else deleted this note while you were writing.",
+	noteConflictDelete: "Someone else changed this note since you read it, so it was kept:",
 	noteKeepTheirs: "Keep theirs",
 	noteOverwrite: "Save mine",
 	noteFailed: "The note could not be changed. Try again.",

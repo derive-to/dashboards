@@ -76,6 +76,14 @@ describe("the notes plugin", () => {
 		expect(second).toMatchObject({ status: 409, body: { error: { code: "NOTE_CONFLICT" } } });
 	});
 
+	it("keeps a note on a span of whole days, given as days", async () => {
+		const h = notedDash();
+		const at = { range: { from: "2026-11-03", to: "2026-11-06" } };
+		expect((await save(h, "member", { at, text: "Release week" })).status).toBe(200);
+		const mixed = { range: { from: "2026-11-03", to: "2026-11-06T00:00:00Z" } };
+		expect((await save(h, "member", { at: mixed, text: "Mixed" })).status).toBe(400);
+	});
+
 	it("takes away only the note the writer saw", async () => {
 		const h = notedDash();
 		await save(h, "member", { at: day, text: "Newer" });

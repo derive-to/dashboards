@@ -5835,6 +5835,24 @@
 		font-size: 12px;
 		color: var(--dd-muted);
 	}
+	/* While a note is written under a tile (a note, a span, a conflict), the tile grows to hold
+	   it and its chart keeps its height, instead of the box squeezing the chart. */
+	.dd-dashboard .dd-cell:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) {
+		contain: none;
+		--dd-cell-height: auto;
+	}
+	.dd-tile:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) {
+		height: auto;
+		min-height: 100%;
+	}
+	.dd-tile:has(.dd-note[data-writing], .dd-note[data-conflict], .dd-note-span) .dd-tile-body {
+		flex: none;
+		min-height: 180px;
+	}
+	/* Under a tile that draws its own card, its notes line up with the card's own text. */
+	.dd-tile[data-bare] .dd-tile-notes {
+		padding-inline: 16px;
+	}
 	/* A tile its renderer draws brings its own frame: no card, border or padding of the kit's. */
 	.dd-tile[data-bare] {
 		padding: 0;
