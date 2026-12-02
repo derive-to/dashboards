@@ -22,6 +22,16 @@ function failureCode(error: unknown) {
 	return error.code;
 }
 
+/** Whether this failure also settles tiles the board has not sent yet. */
+function failedDemand(error: unknown): "access" | "version" | "remaining" | "flight" {
+	if (!(error instanceof DashboardsError)) return "flight";
+	if (signedOut(error)) return "remaining";
+	if (forSetup(error)) return "flight";
+	if (error.status === 403 || error.status === 404) return "access";
+	if (error.code === "VERSION_CONFLICT") return "version";
+	return [400, 408, 425, 429].includes(error.status) ? "remaining" : "flight";
+}
+
 /** One stream at a time. Read the viewport again when admitting the next chunk. */
 export function createTileQueue(store: TileStore, client: DashboardsClient) {
 	let demand: Demand | undefined;
@@ -38,22 +48,13 @@ export function createTileQueue(store: TileStore, client: DashboardsClient) {
 			code: failureCode(error),
 			message: error instanceof Error ? error.message : String(error),
 		};
-		if (error instanceof DashboardsError && !forSetup(error)) {
-			if (error.status === 403 || error.status === 404) {
-				rejectBoard(reason);
-				store.deny(reason.message);
-				return;
-			}
-			if (error.status === 400 || reason.code === "VERSION_CONFLICT") {
-				rejectBoard(reason);
-				return;
-			}
+		const affected = failedDemand(error);
+		if (affected === "access" || affected === "version") {
+			rejectBoard(reason);
+			if (affected === "access") store.deny(reason.message);
+			return;
 		}
-		// A sign-in or backoff response applies to the rest of this batch demand too.
-		const wide =
-			signedOut(error) ||
-			(error instanceof DashboardsError && [408, 425, 429].includes(error.status));
-		const entries = wide && demand !== undefined ? demand.keys : flight.entries;
+		const entries = affected === "remaining" && demand !== undefined ? demand.keys : flight.entries;
 		for (const [widgetId, key] of entries)
 			if (!store.has(key)) store.put(widgetId, key, { widgetId, error: reason });
 	};
