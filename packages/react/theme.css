@@ -5799,9 +5799,15 @@
 	/* Add note hides until the tile is hovered or focused only where a pointer can hover; on touch
 	   it always shows. */
 	@media (hover: hover) and (min-width: 721px) {
-		.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note-add {
+		.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note-add,
+		.dd-tile:not(:hover, :focus-within) .dd-tile-notes .dd-note:not([data-writing], [data-conflict]) .dd-note-actions {
 			opacity: 0;
 		}
+	}
+	/* A saved note's Delete is as quiet as its Edit until it asks to be pressed again. */
+	.dd-note-actions .dd-button:not(.dd-primary, .dd-danger) {
+		border-color: transparent;
+		background: transparent;
 	}
 	.dd-note-meta {
 		margin-inline-start: 6px;
