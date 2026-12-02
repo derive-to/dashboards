@@ -5859,6 +5859,16 @@
 	.dd-cell[data-kind="number"] .dd-tile:has(.dd-tile-notes .dd-note) .dd-tile-body {
 		height: auto;
 	}
+	/* A self-drawn tile's own card holds its title: it keeps the whole height of its rows. */
+	.dd-tile[data-bare]:has(.dd-tile-notes .dd-note, .dd-note-span) .dd-bare-body {
+		height: max(
+			180px,
+			calc(
+				var(--dd-at-rows, 2) * (var(--dd-track, 120px) + var(--dd-between, 16px)) -
+				var(--dd-between, 16px)
+			)
+		);
+	}
 	/* Under a tile that draws its own card, its notes line up with the card's own text. */
 	.dd-tile[data-bare] .dd-tile-notes {
 		padding-inline: 16px;
