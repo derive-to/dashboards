@@ -36,6 +36,8 @@ export function tileKeys(a: {
 	tab: Tab;
 	picks: Picks;
 	source: TileSource;
+	/** Widget kinds whose renderer draws itself (`drawsItself`): never asked for. */
+	drawsItself?: (kind: string) => boolean;
 }): ReadonlyMap<string, string> {
 	const shared = canonical({
 		dashboard: a.dashboardId,
@@ -44,9 +46,14 @@ export function tileKeys(a: {
 		ext: a.doc.ext ?? null,
 	});
 	return new Map(
-		readingOrder(a.tab.layout).map((item) => {
-			const inputs = canonical(tileInputs(a.doc, item.widget));
-			return [item.widget, `${item.widget}\n${inputs}\n${shared}`];
-		}),
+		readingOrder(a.tab.layout)
+			.filter((item) => {
+				const kind = a.doc.widgets[item.widget]?.kind;
+				return kind === undefined || a.drawsItself?.(kind) !== true;
+			})
+			.map((item) => {
+				const inputs = canonical(tileInputs(a.doc, item.widget));
+				return [item.widget, `${item.widget}\n${inputs}\n${shared}`];
+			}),
 	);
 }

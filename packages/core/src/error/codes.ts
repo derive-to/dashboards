@@ -136,6 +136,12 @@ export const QUERY_REFUSALS = {
 	QUANTUM_INVALID:
 		"The request's quantum (`cache.quantum`) is not a whole number of seconds, 1 or more; the options schema refuses it at start.",
 	RANGE_INVALID: "The date range is not valid.",
+	PARAMS_UNSUPPORTED:
+		"The query gives parameters, which only a host's provider reads; this source reads through the built-in engine or a custom source.",
+	PROVIDER_FAILED:
+		"The host's engine failed to answer this tile; the other tiles still answer. The host's own error is the cause.",
+	PROVIDER_UNSUPPORTED:
+		"The source is answered by a host's provider, which does not answer this kind of query yet; the message names it.",
 	RECORDS_UNAVAILABLE:
 		"The source reads through a custom data layer that does not serve the rows behind an answer.",
 	SOURCE_UNKNOWN: "The query names a source that does not exist.",
@@ -232,6 +238,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	ANSWER_INVALID:
 		"A custom source or a database driver answered a value that breaks the contract, a bug in the host; the message names the column.",
 	VERSION_CONFLICT: "The dashboard changed since this draft was started.",
+	NOTE_CONFLICT:
+		"Someone changed or removed this note since it was read. Read the note again, then save.",
 	DRAFT_CONFLICT: "The draft changed since this edit was made. Reload the draft and try again.",
 	DRAFT_CLOSED: "The draft was published or discarded. Start a new edit.",
 	DUPLICATE_COMMAND_ID: "A command id was reused with different contents.",

@@ -6,6 +6,7 @@ import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/b
 import { BuildPage } from "./Editing";
 import type { FilterBarOptions } from "./FilterBar";
 import { LoadFailed } from "./LoadFailed";
+import { DashboardNotes } from "./notes";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
 import { DashboardLoading } from "./TileState";
@@ -54,6 +55,11 @@ export type DashboardProps = {
 	 * (`components.FilterBar`) is handed them as props too.
 	 */
 	filterBar?: FilterBarOptions;
+	/**
+	 * False leaves out the dashboard's header (its title, actions and filter bar) and the dates
+	 * under the tabs: for a host page that draws its own around the board.
+	 */
+	header?: boolean;
 } & DashboardEvents &
 	DashboardDrillProps;
 
@@ -109,7 +115,9 @@ export function Dashboard(props: DashboardProps) {
 	const slots = useSeriesSlots(props.id);
 	return (
 		<SeriesSlotsContext.Provider value={slots}>
-			<Board {...props} />
+			<DashboardNotes dashboardId={props.id}>
+				<Board {...props} />
+			</DashboardNotes>
 		</SeriesSlotsContext.Provider>
 	);
 }

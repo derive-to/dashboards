@@ -178,4 +178,5 @@ export type Header = { title?: string; subtitle?: string; source?: string };
 export type Reference = { value: number; label: string };
 
 /** A moment marked on a time axis: a launch, a price change. */
-export type EventMark = { at: number; label: string };
+/** A moment marked on a time axis; with `to`, the span from `at` to `to` is shaded too. */
+export type EventMark = { at: number; label: string; to?: number };

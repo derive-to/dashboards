@@ -106,7 +106,10 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | `MEASURE_UNKNOWN` | The query names a measure that does not exist. |
 | `MEMBER_UNKNOWN` | The query names a member that does not exist. |
 | `MODEL_FILTER_NOT_BOUND` | A source's where holds a viewer value or a variable (the model check refuses it first). |
+| `PARAMS_UNSUPPORTED` | The query gives parameters, which only a host's provider reads; this source reads through the built-in engine or a custom source. |
 | `PICK_INVALID` | A pick names a control the dashboard lacks, or an operator or value the control does not allow. |
+| `PROVIDER_FAILED` | The host's engine failed to answer this tile; the other tiles still answer. The host's own error is the cause. |
+| `PROVIDER_UNSUPPORTED` | The source is answered by a host's provider, which does not answer this kind of query yet; the message names it. |
 | `QUANTUM_INVALID` | The request's quantum (`cache.quantum`) is not a whole number of seconds, 1 or more; the options schema refuses it at start. |
 | `RANGE_INVALID` | The date range is not valid. |
 | `RECORDS_UNAVAILABLE` | The source reads through a custom data layer that does not serve the rows behind an answer. |
@@ -207,6 +210,7 @@ Returned to a client by the request handler. Plugins add their own.
 | `LOCK_NOT_APPLICABLE` | A lock on this dashboard cannot be applied to this tile. |
 | `NO_HANDLER` | No dashboards handler answered at the client's path: mount the handler there or set baseURL. |
 | `NOT_FOUND` | There is no such endpoint, dashboard or control. |
+| `NOTE_CONFLICT` | Someone changed or removed this note since it was read. Read the note again, then save. |
 | `NOTHING_TO_UNDO` | The draft has no edits left to undo. |
 | `NUMERIC_STORAGE` | A column declared as an exact number holds a value that is not one. |
 | `PLAN_ASSERTION` | The query plan is missing a required tenant, policy or lock filter. |

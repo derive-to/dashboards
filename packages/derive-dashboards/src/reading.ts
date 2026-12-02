@@ -1,6 +1,23 @@
-import type { CustomSource, DashOptions, QueryConnection } from "@derive-to/dashboards-core";
-import { customReader, type Reader, sqlReader } from "@derive-to/dashboards-core/engine";
+import type {
+	Connection,
+	CustomSource,
+	DashOptions,
+	QueryConnection,
+} from "@derive-to/dashboards-core";
+import {
+	customReader,
+	type EngineInput,
+	provideQuery,
+	provideRecords,
+	type Ran,
+	type RecordPage,
+	type RecordShape,
+	readQuery,
+	readRecords,
+	sqlReader,
+} from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
+import { boundedProvider, isQueryProvider } from "./query-provider";
 import type { SharedReads } from "./shared-reads";
 
 /** Whether a value is a connection the engine can read through. */
@@ -10,9 +27,9 @@ function isConnection(handle: unknown): handle is QueryConnection {
 	);
 }
 
-/** Whether a value is anything `connections` may hold: a database or a host's data layer. */
-export const isSource = (handle: unknown): handle is QueryConnection | CustomSource =>
-	isConnection(handle) || isCustomSource(handle);
+/** Whether a value is anything `connections` may hold: a database, a host's data layer or its query engine. */
+export const isSource = (handle: unknown): handle is Connection =>
+	isConnection(handle) || isCustomSource(handle) || isQueryProvider(handle);
 
 /** What one read needs from its request: the options, the request, the source and the cap. */
 export type ReadAt = {
@@ -24,29 +41,48 @@ export type ReadAt = {
 };
 
 /** The connection a source reads from; per request where the host gives a function. */
-function connectionOf(at: ReadAt): QueryConnection | CustomSource {
+function connectionOf(at: ReadAt): Connection {
 	const connection = at.options.model.sources[at.source]?.in ?? "";
 	const entry = at.options.connections[connection];
 	const handle: unknown = typeof entry === "function" ? entry(at.request) : entry;
 	if (!isSource(handle))
 		throw new Error(
-			`\`connections.${connection}\` gave no connection for this request. It must return postgresConnection({ run, transaction }) or customSource({ answer }).`,
+			`\`connections.${connection}\` gave no connection for this request. It must return postgresConnection({ run, transaction }), customSource({ answer }) or queryProvider({ answer }).`,
 		);
 	return handle;
 }
 
-/** Whether a source's connection serves the rows behind an answer: a database does, a host's data layer when it gives `records`. */
+/**
+ * Whether a source's connection serves the rows behind an answer: a database does, a host's
+ * data layer or query engine when it gives `records`.
+ */
 export function servesRecords(at: Omit<ReadAt, "maxRows">): boolean {
 	const handle = connectionOf({ ...at, maxRows: 0 });
-	return !isCustomSource(handle) || handle.records !== undefined;
+	if (isQueryProvider(handle) || isCustomSource(handle)) return handle.records !== undefined;
+	return true;
 }
+
+/** A page of the rows behind a query, as `readRecords` takes it. */
+type RecordsPage = { limit: number; after?: string; shape?: RecordShape };
+
+/** What answers one request's reads: the library's engine through a reader, or a host's provider. */
+export type Engine = {
+	query(input: EngineInput): Promise<Ran>;
+	records(input: EngineInput, page: RecordsPage): Promise<RecordPage>;
+};
 
 export type Reading<T> = {
 	value: T;
 	consistency: "snapshot" | "statement";
-	/** Whether the host's own data layer answered, not the library's SQL. */
-	custom: boolean;
+	/** Who answered: the library's SQL, a host's data layer, or a host's query engine. */
+	by: "builtin" | "custom" | "provider";
 };
+
+/** The engine over a reader: every query composed of the reader's levels. */
+const reading = (reader: Parameters<typeof readQuery>[1]): Engine => ({
+	query: (input) => readQuery(input, reader),
+	records: (input, page) => readRecords(input, page, reader),
+});
 
 /** Only a configured static custom connection can share reads. */
 function sourceForRead(at: ReadAt, source: CustomSource): CustomSource {
@@ -59,21 +95,31 @@ function sourceForRead(at: ReadAt, source: CustomSource): CustomSource {
 }
 
 /**
- * Runs `fn` with a reader for the source's connection, under the request's deadline and abort:
- * in one read-only session of a database, or through the host's custom source, each of its
- * calls bounded by the same deadline.
+ * Runs `fn` with what answers the source's connection, under the request's deadline and
+ * abort: the engine in one read-only session of a database, the engine through the host's
+ * custom source, or the host's provider, each call bounded by the same deadline.
  */
-export async function withReader<T>(
+export async function withEngine<T>(
 	at: ReadAt,
-	fn: (reader: Reader) => Promise<T>,
+	fn: (engine: Engine) => Promise<T>,
 ): Promise<Reading<T>> {
 	const source = connectionOf(at);
 	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
 	const run = { signal: at.request.signal, deadline, maxRows: at.maxRows };
-	if (isCustomSource(source)) {
-		const value = await fn(customReader(boundedSource(sourceForRead(at, source)), run));
-		return { value, consistency: "statement", custom: true };
+	if (isQueryProvider(source)) {
+		const provider = boundedProvider(source);
+		const value = await fn({
+			query: (input) => provideQuery(input, provider, run),
+			records: (input, page) => provideRecords(input, page, provider, run),
+		});
+		return { value, consistency: "statement", by: "provider" };
 	}
-	const { value, consistency } = await source.session(run, (s) => fn(sqlReader(s, source.dialect)));
-	return { value, consistency, custom: false };
+	if (isCustomSource(source)) {
+		const value = await fn(reading(customReader(boundedSource(sourceForRead(at, source)), run)));
+		return { value, consistency: "statement", by: "custom" };
+	}
+	const { value, consistency } = await source.session(run, (s) =>
+		fn(reading(sqlReader(s, source.dialect))),
+	);
+	return { value, consistency, by: "builtin" };
 }

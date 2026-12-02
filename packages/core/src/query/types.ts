@@ -71,6 +71,9 @@ export type CalcEntry<Id extends string, F> = {
  * A dimension's own top N (a chart's segments), ranked alone over the whole range by `rankBy`
  * (default: the first measure, descending); with `other`, the rest return marked Other.
  */
+/** Values a query gives a member or its source, by the parameter's name (`ParamDefs`). */
+export type Params = Readonly<Record<string, string | number | boolean>>;
+
 export type DimensionCut<R extends string = MeasureAlias | CalcAlias> = {
 	limit?: number;
 	other?: boolean;
@@ -92,9 +95,10 @@ export type WireQuery = {
 		measure: string;
 		filter?: WireFilter;
 		label?: string;
+		params?: Params;
 	}[];
 	/** 0 to 10: own (`source.dim`) or one hop away (`source.join.dim`). */
-	dimensions?: readonly ({ id: DimensionAlias; member: string } & DimensionCut)[];
+	dimensions?: readonly ({ id: DimensionAlias; member: string; params?: Params } & DimensionCut)[];
 	time?: {
 		dimension: string;
 		grain?: Grain;
@@ -116,6 +120,8 @@ export type WireQuery = {
 	other?: boolean;
 	total?: boolean;
 	fill?: "zero" | "none";
+	/** Values for the source's parameters (`SourceDef.params`). */
+	params?: Params;
 };
 
 /** A filter whose leaves may only name dimensions that `S` can reach. */
@@ -139,8 +145,13 @@ export type TypedQuery<M extends Model> = {
 			measure: MeasureId<M, S>;
 			filter?: TypedFilter<M, S>;
 			label?: string;
+			params?: Params;
 		}[];
-		dimensions?: readonly ({ id: DimensionAlias; member: DimensionId<M, S> } & DimensionCut)[];
+		dimensions?: readonly ({
+			id: DimensionAlias;
+			member: DimensionId<M, S>;
+			params?: Params;
+		} & DimensionCut)[];
 		time?: {
 			dimension: OwnDimensionId<M, S>;
 			grain?: Grain;
@@ -166,8 +177,13 @@ export type StoredQuery = {
 		measure: string;
 		filter?: StoredFilter;
 		label?: string;
+		params?: Params;
 	}[];
-	dimensions?: readonly ({ id: EntryId; member: string } & DimensionCut<EntryId>)[];
+	dimensions?: readonly ({
+		id: EntryId;
+		member: string;
+		params?: Params;
+	} & DimensionCut<EntryId>)[];
 	time?: WireQuery["time"];
 	filters?: StoredFilter;
 	calc?: readonly CalcEntry<EntryId, StoredFormulaNode>[];
@@ -176,6 +192,7 @@ export type StoredQuery = {
 	other?: boolean;
 	total?: boolean;
 	fill?: "zero" | "none";
+	params?: Params;
 };
 
 export type StoredFormulaNode = Formula<EntryId>;

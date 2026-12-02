@@ -6,13 +6,13 @@ import {
 	shownAsMember,
 	sourceOf,
 } from "../model/member";
-import type { MeasureDef, MemberMeta, Model } from "../model/types";
+import type { MeasureDef, MemberMeta, Model, ParamDefs } from "../model/types";
 import { didYouMean } from "../model/validate/fields";
 import type { Issue, SourceName } from "../types/primitives";
 import { derivedIssues } from "./derived-rules";
 import type { WireFilter } from "./filter";
 import { formulaRefs } from "./formulas";
-import type { WireQuery } from "./types";
+import type { Params, WireQuery } from "./types";
 
 /**
  * Everything a query reads that a viewer must be allowed to read: each source and each member,
@@ -80,13 +80,36 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 	return resolved;
 }
 
-function measure(w: Walk, source: string, id: string, path: readonly (string | number)[]): void {
+/** Each value given is a parameter `defs` declares, of its type. */
+function paramIssues(
+	w: Walk,
+	of: string,
+	given: { defs: ParamDefs | undefined; params: Params | undefined },
+	path: readonly (string | number)[],
+): void {
+	const { defs } = given;
+	for (const [key, value] of Object.entries(given.params ?? {})) {
+		const type = defs !== undefined && Object.hasOwn(defs, key) ? defs[key] : undefined;
+		if (type === undefined) issue(w, `${of} takes no parameter "${key}".`, [...path, key]);
+		else if (typeof value !== type)
+			issue(w, `${of}'s parameter "${key}" is a ${type}.`, [...path, key]);
+	}
+}
+
+function measure(
+	w: Walk,
+	source: string,
+	entry: { measure: string; params?: Params },
+	path: readonly (string | number)[],
+): void {
+	const id = entry.measure;
 	const def = resolveMeasure(w.model, source, id);
 	if (def === undefined) {
 		const near = shownMeant(w, id, source, sourceOf(w.model, source)?.measures);
-		issue(w, `"${id}" is not a measure of "${source}".${near}`, path);
+		issue(w, `"${id}" is not a measure of "${source}".${near}`, [...path, "measure"]);
 		return;
 	}
+	paramIssues(w, `"${id}"`, { defs: def.params, params: entry.params }, [...path, "params"]);
 	w.members.add(id);
 	if (def.kind === "ratio") for (const name of operands(def)) w.members.add(`${source}.${name}`);
 }
@@ -184,11 +207,21 @@ export function queryClosure(
 	}
 	w.sources.add(source);
 	for (const [i, m] of query.measures.entries()) {
-		measure(w, source, m.measure, ["measures", i, "measure"]);
+		measure(w, source, m, ["measures", i]);
 		if (m.filter !== undefined) filter(w, source, m.filter, ["measures", i, "filter"]);
 	}
-	for (const [i, d] of (query.dimensions ?? []).entries())
-		dimension(w, source, d.member, ["dimensions", i, "member"]);
+	for (const [i, d] of (query.dimensions ?? []).entries()) {
+		const found = dimension(w, source, d.member, ["dimensions", i, "member"]);
+		if (found !== undefined)
+			paramIssues(w, `"${d.member}"`, { defs: found.dimension.params, params: d.params }, [
+				"dimensions",
+				i,
+				"params",
+			]);
+	}
+	paramIssues(w, `"${source}"`, { defs: sourceOf(model, source)?.params, params: query.params }, [
+		"params",
+	]);
 	if (query.filters !== undefined) filter(w, source, query.filters, ["filters"]);
 	timeAxis(w, source, query);
 	aliases(w, query);

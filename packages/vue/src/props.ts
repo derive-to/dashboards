@@ -57,6 +57,7 @@ export const dashboardProps = {
 	onItem: prop<Value<Board, "onItem">>(Function),
 	renderItem: prop<Value<Board, "renderItem">>(Function),
 	drill: { ...prop<Value<Board, "drill">>(Boolean), default: undefined },
+	header: { type: Boolean, default: undefined },
 	onDrill: prop<Value<Board, "onDrill">>(Function),
 } satisfies PropsOf<Board>;
 
@@ -75,6 +76,7 @@ export const settingsProps = {
 	messages: prop<Value<Settings, "messages">>(Object),
 	viewerKey: { type: String },
 	csv: { type: Boolean, default: undefined },
+	notes: { type: Boolean, default: undefined },
 	authorName: prop<Value<Settings, "authorName">>(Function),
 	// A React component is a function, or an object (one made by `memo` or `forwardRef`).
 	link: prop<Value<Settings, "link">>([Function, Object]),

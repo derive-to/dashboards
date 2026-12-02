@@ -195,7 +195,7 @@ export function useTiles(
 		onStale?: () => void;
 	} & TilePriority,
 ) {
-	const { client, served } = useDashboards();
+	const { client, served, renderers } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical(a.source ?? null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
@@ -203,8 +203,15 @@ export function useTiles(
 		() =>
 			doc === undefined || tab === undefined
 				? NO_KEYS
-				: tileKeys({ dashboardId, doc, tab, picks, source: a.source }),
-		[dashboardId, doc, tab, picks, sourceText],
+				: tileKeys({
+						dashboardId,
+						doc,
+						tab,
+						picks,
+						source: a.source,
+						drawsItself: (kind) => renderers[kind]?.drawsItself === true,
+					}),
+		[dashboardId, doc, tab, picks, sourceText, renderers],
 	);
 	const [, redraw] = useReducer((n: number) => n + 1, 0);
 	const [store] = useState(() => createTileStore(redraw));

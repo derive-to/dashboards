@@ -10,8 +10,8 @@ export type EngineErrorCode =
 /** Thrown by the engine. A host maps `code` to its response; the message names the value. */
 export class EngineError extends Error {
 	readonly code: EngineErrorCode;
-	constructor(code: EngineErrorCode, message: string) {
-		super(message);
+	constructor(code: EngineErrorCode, message: string, options?: ErrorOptions) {
+		super(message, options);
 		this.name = "EngineError";
 		this.code = code;
 	}

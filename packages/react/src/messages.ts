@@ -47,6 +47,38 @@ export type Messages = ReviewMessages &
 		noRenderer: (kind: string, kinds: readonly string[]) => string;
 		noAccess: string;
 		noData: string;
+		/** A point a chart marks because it stands out from the rest of its series (with notes on). */
+		unusualPoint: (direction: "up" | "down") => string;
+		/** Before a note an agent wrote, on a chart's mark: "Agent". */
+		agentNote: string;
+		/** Writing a note where there is none: "Add note". */
+		noteAdd: string;
+		/** Changing a note: "Edit". */
+		noteEdit: string;
+		/** Taking a note away: "Delete", then, asking, "Delete note?". */
+		noteDelete: string;
+		noteDeleteConfirm: string;
+		noteSave: string;
+		noteCancel: string;
+		/** The note box's name, for a screen reader, and what it shows while empty. */
+		notePlaceholder: string;
+		/** Someone else saved this note while it was being written; theirs follows. */
+		noteConflict: string;
+		/** Someone else took this note away while it was being written. */
+		noteGone: string;
+		noteKeepTheirs: string;
+		noteOverwrite: string;
+		/** A note that could not be saved or taken away: what it was is put back. */
+		noteFailed: string;
+		/** The writer's own words beside someone else's note, in a conflict, for a screen reader. */
+		noteYours: string;
+		/** Starts a note on a span of time under a chart over time: "Note a span". */
+		noteSpan: string;
+		/** The first and the last day of a span a note is on. */
+		noteSpanFrom: string;
+		noteSpanTo: string;
+		/** The dashboard's notes could not be read; notes stay hidden until they can be. */
+		notesFailed: string;
 		noRows: string;
 		/** Beside the last time bucket while it is still running: its value is not final yet. */
 		soFar: string;

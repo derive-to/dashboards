@@ -8,6 +8,14 @@ import type { DrillController } from "./useDrill";
 const setupAdvice = (error: unknown) =>
 	error instanceof DashboardsError && forSetup(error) ? error.message : undefined;
 
+/** A refusal the server named (rows a source does not serve, an engine that failed): why, in its words. */
+function Why(props: { error: unknown; stale: boolean; advice: string | undefined }) {
+	const { error } = props;
+	if (props.stale || props.advice !== undefined) return null;
+	if (!(error instanceof DashboardsError) || error.code === "INTERNAL") return null;
+	return <span className="dd-drill-why">{error.message} </span>;
+}
+
 /** A failed read in words a person can act on: out of date (close it), or could not load (try again). */
 export function Failed({ d, close }: { d: DrillController; close: () => void }) {
 	const { messages } = useDashboards();
@@ -28,7 +36,7 @@ export function Failed({ d, close }: { d: DrillController; close: () => void }) 
 	const failed = turnedAway(d.error) ? messages.dashboardSignedOut : messages.drillFailed;
 	return (
 		<p className="dd-tile-error" role="alert">
-			{stale ? messages.drillStale : failed}{" "}
+			{stale ? messages.drillStale : failed} <Why error={d.error} stale={stale} advice={advice} />
 			<button type="button" className="dd-button dd-quiet" onClick={stale ? close : d.retry}>
 				{stale ? messages.drillStaleClose : messages.drillRetry}
 			</button>

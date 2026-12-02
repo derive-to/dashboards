@@ -34,6 +34,8 @@ type Value = {
 	messages: Messages;
 	/** Whether a tile offers its answer as a CSV file. */
 	csv: boolean;
+	/** Whether dashboards read and mark notes (the provider's `notes`). */
+	notes: boolean;
 	authorName?: (author: Author) => string | undefined;
 	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
 	cacheScope: string;
@@ -79,6 +81,11 @@ export type DashboardsProviderProps = {
 	csv?: boolean;
 	/** A person's or agent's name, for the history; without it, versions show only when. */
 	authorName?: (author: Author) => string | undefined;
+	/**
+	 * Notes on tiles, for a server with the notes plugin: each dashboard reads its notes in one
+	 * request, and its charts over time mark them and the points that stand out. Off unless set.
+	 */
+	notes?: boolean;
 	/** The link component every link the library draws uses, so they go through your router. */
 	link?: LinkComponent;
 	/**
@@ -138,6 +145,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 		props;
 	const { onError } = props;
 	const csv = props.csv !== false;
+	const notes = props.notes === true;
 	const cache = useCacheConfig(props.dashboards);
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const value = useMemo(
@@ -148,6 +156,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			...(locale === undefined ? {} : { locale }),
 			messages: { ...ENGLISH, ...messages },
 			csv,
+			notes,
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
@@ -161,6 +170,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			locale,
 			messages,
 			csv,
+			notes,
 			authorName,
 			link,
 			components,

@@ -6,7 +6,7 @@ import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
 import { checkPositions } from "./aliases";
 import { withNullOpValues } from "./null-ops";
-import { either, name, pathOf, strict } from "./strict";
+import { either, map, name, pathOf, strict } from "./strict";
 
 /**
  * The schemas a query from outside is checked against before anything reads it. Like every
@@ -70,6 +70,11 @@ const formula: z.ZodType<FormulaNode> = z.lazy(() =>
 	]),
 );
 
+/** Values a query gives a member or its source, by parameter name (`ParamDefs`). */
+export const params = map(z.union([z.string().max(10_000), z.number(), z.boolean()]))
+	.refine((p) => Object.keys(p).length <= 20, { error: "A query gives at most 20 parameters." })
+	.readonly();
+
 export const grain = z.enum(["hour", "day", "week", "month", "quarter", "year"]);
 const rangeEnd = z
 	.string()
@@ -113,6 +118,7 @@ const wireQueryShape = strict({
 				measure: name,
 				filter: filter.exactOptional(),
 				label: name.exactOptional(),
+				params: params.exactOptional(),
 			}),
 		)
 		.min(1)
@@ -123,6 +129,7 @@ const wireQueryShape = strict({
 			strict({
 				id: dimensionAlias,
 				member: name,
+				params: params.exactOptional(),
 				limit: z.number().int().min(1).max(1000).exactOptional(),
 				other: z.boolean().exactOptional(),
 				rankBy: strict({
@@ -163,6 +170,7 @@ const wireQueryShape = strict({
 	other: z.boolean().exactOptional(),
 	total: z.boolean().exactOptional(),
 	fill: z.enum(["zero", "none"]).exactOptional(),
+	params: params.exactOptional(),
 }) satisfies z.ZodType<WireQuery>;
 
 /** A query from outside: its fields, then each id checked to be its entry's position. */

@@ -152,12 +152,14 @@ export function toWire(stored: StoredQuery): {
 				measure: entry.measure,
 				filter: entry.filter && stripIds(entry.filter),
 				label: entry.label,
+				params: entry.params,
 			}),
 		),
 		dimensions: stored.dimensions?.map((entry, i) =>
 			defined({
 				id: `d${i + 1}` as const,
 				member: entry.member,
+				params: entry.params,
 				limit: entry.limit,
 				other: entry.other,
 				rankBy: entry.rankBy && rankOf(entry.rankBy, aliases),
@@ -179,6 +181,7 @@ export function toWire(stored: StoredQuery): {
 		other: stored.other,
 		total: stored.total,
 		fill: stored.fill,
+		params: stored.params,
 	});
 	const aliasToId = Object.fromEntries([...aliases].map(([id, name]) => [name, id]));
 	return { wire, aliasToId };

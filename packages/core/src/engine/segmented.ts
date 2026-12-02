@@ -1,3 +1,4 @@
+import { EngineError } from "../error/refusal";
 import {
 	hasSegments,
 	type Kept,
@@ -21,6 +22,19 @@ import { sqlReader } from "./sql-reader";
 import type { EngineInput, Ran } from "./types";
 
 type Query = EngineInput["query"];
+
+/** Parameters are a host engine's (`ParamDefs`): this engine has nothing to read them with. */
+function refuseParams(query: Query): void {
+	const given =
+		query.params !== undefined ||
+		query.measures.some((m) => m.params !== undefined) ||
+		(query.dimensions ?? []).some((d) => d.params !== undefined);
+	if (given)
+		throw new EngineError(
+			"PARAMS_UNSUPPORTED",
+			`"${query.source}" reads through the built-in engine or a custom source, which reads no parameters.`,
+		);
+}
 
 /** Each limited dimension's kept values, each ranked alone. */
 async function keptValues(
@@ -68,6 +82,7 @@ function splitting(
  * values that do not read as their column's storage are left out and counted (`unread`).
  */
 export async function readQuery(input: EngineInput, reader: Reader): Promise<Ran> {
+	refuseParams(input.query);
 	const ran = await readRows(input, reader);
 	if (ran.answer.unreadable === true) return ran;
 	const unread = await startBase(input, reader).store.unread(input.query);

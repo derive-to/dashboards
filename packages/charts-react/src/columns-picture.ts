@@ -30,11 +30,12 @@ function shadeOf(props: TileRendererProps, table: TimeTable) {
  * value when it asks.
  */
 export const COLUMNS: OverTime = {
-	picture: (props, drawn, data) => {
+	picture: (props, drawn, data, marks) => {
 		const { shade, notes } = shadeOf(props, data);
 		const options = {
 			...(drawn.split ? {} : { arrange: "grouped" as const }),
 			...(shade ? { shade: true } : {}),
+			...(marks.length === 0 ? {} : { events: marks }),
 		};
 		return {
 			drew: "bar",

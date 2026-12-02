@@ -60,7 +60,7 @@ function connectionIssues(options: DashOptions): StartIssue[] {
 		.filter(([, c]) => typeof c !== "function" && !isSource(c))
 		.map(([id]) => ({
 			path: ["connections", id],
-			message: `\`connections.${id}\` is not a connection. Wrap your database client, postgresConnection({ run, transaction }), or your own data layer, customSource({ answer, records }).`,
+			message: `\`connections.${id}\` is not a connection. Wrap your database client, postgresConnection({ run, transaction }), your own data layer, customSource({ answer, records }), or your own query engine, queryProvider({ answer }).`,
 		}));
 	const sharing = (options.query?.shareReads ?? []).flatMap((id, at) =>
 		Object.hasOwn(options.connections, id) && isCustomSource(options.connections[id])
@@ -270,12 +270,21 @@ export function deriveDashboards<const O extends DashOptions>(
 export { type CustomSourceOptions, customSource } from "./custom-source";
 export { HttpError } from "./http";
 export { nodePostgres, type PgPool, type PgQueryable } from "./node-postgres";
+export { type NotesOptions, notes } from "./notes/plugin";
+export {
+	memoryNotes,
+	type NoteConflict,
+	type NoteScope,
+	type NoteStore,
+	type NoteWrite,
+} from "./notes/store";
 export {
 	type PostgresConnectionOptions,
 	postgresConnection,
 	type RunSql,
 } from "./postgres-connection";
 export { type PostgresStoreOptions, postgresStore, type RunRows } from "./postgres-store";
+export { type QueryProviderOptions, queryProvider } from "./query-provider";
 export { memoryStorage } from "./storage";
 export {
 	createTables,

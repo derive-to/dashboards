@@ -5,6 +5,7 @@ import {
 	type Doc,
 	type Principal,
 	principalTenant,
+	type Tenant,
 } from "@derive-to/dashboards-core";
 import { codeDocument } from "./dashboard-documents";
 import { builtInId, parseDashboardId } from "./dashboard-id";
@@ -12,6 +13,7 @@ import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import { requestDashboardRow } from "./request-rows";
 import { createReader, storedHead } from "./store/reader";
+import { documentOf } from "./store/rows";
 
 /** A dashboard as the runtime serves it: its id, the version pinned for this request, its document. */
 export type Loaded = { id: string; version: number; document: Doc };
@@ -95,6 +97,18 @@ export async function listDashboards(
 	];
 }
 
+/** The host's own dashboard of that id, its document checked as a stored one is. */
+async function hostedDashboard(
+	rt: Runtime,
+	request: Request,
+	tenant: Tenant,
+	id: string,
+): Promise<{ version: number; document: Doc } | undefined> {
+	const found = await rt.options.hosted?.get(id, { request, tenant });
+	if (found === undefined || found === null) return undefined;
+	return { version: found.version, document: documentOf(found.document, `dashboard "${id}"`) };
+}
+
 async function find(
 	rt: Runtime,
 	request: Request,
@@ -112,6 +126,8 @@ async function find(
 	// A built-in's copy answers only to its built-in id, never to its stored one.
 	if (stored !== null && ("key" in ref || stored.defaultOf === undefined))
 		return { id, version: stored.currentVersion, document: stored.doc };
+	const hosted = "id" in ref ? await hostedDashboard(rt, request, tenant, ref.id) : undefined;
+	if (hosted !== undefined) return { id, ...hosted };
 	const key = "key" in ref ? ref.key : undefined;
 	const code = key === undefined ? undefined : codeDocument(rt.dashboards, key);
 	if (code === undefined)

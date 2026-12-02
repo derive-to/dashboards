@@ -78,6 +78,8 @@ export type Note = {
 	/** The whole of the line's words, when `text` is cut from them. */
 	full?: string;
 	spots: readonly NameSpot[];
+	/** Where a marked span ends across the plot, when the note is of a span and not a moment. */
+	span?: number;
 };
 
 /** What was drawn: the lines, the names that found a place, and every box now taken. */
@@ -205,8 +207,26 @@ export function eventNotes(
 	room: NoteRoom,
 ): Note[] {
 	return events.flatMap((event) =>
-		upright({ x: at.x(event.at), words: { name: event.label }, part: "event" }, room),
+		upright({ x: at.x(event.at), words: { name: event.label }, part: "event" }, room).map((note) =>
+			event.to === undefined ? note : { ...note, span: at.x(event.to) },
+		),
 	);
+}
+
+/** The shade of a marked span, under the series, across the plot's height. */
+function spanOf(note: Note, plot: Box): SceneNode | undefined {
+	if (note.span === undefined) return undefined;
+	const x = Math.min(note.at, note.span);
+	const width = Math.abs(note.span - note.at);
+	return {
+		kind: "rect",
+		part: "event",
+		x,
+		y: plot.y,
+		width,
+		height: plot.height,
+		fill: { tint: MUTED, strength: 0.12 },
+	};
 }
 
 /** A note's line: across the plot, an upright one reaching up to its name when that sits above. */
@@ -230,6 +250,8 @@ export function marked(notes: readonly Note[], room: NoteRoom): Marked {
 		const found =
 			firstFree(note.spots, (s) => s.box, { bounds, taken, dots: [...dots, ...along] }) ??
 			firstFree(note.spots, (s) => s.box, { bounds, taken, dots });
+		const span = spanOf(note, room.plot);
+		if (span !== undefined) lines.push(span);
 		lines.push(lineOf(note, room.plot, found));
 		if (found === undefined) continue;
 		taken.push(found.box);

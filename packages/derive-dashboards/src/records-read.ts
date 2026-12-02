@@ -1,5 +1,5 @@
 import { type RecordsResponse, recordColumns } from "@derive-to/dashboards-core";
-import { type RecordShape, readRecords } from "@derive-to/dashboards-core/engine";
+import type { RecordShape } from "@derive-to/dashboards-core/engine";
 import { openCursor, sealCursor } from "./cursor-seal";
 import { bind, type Execution, reading } from "./execute";
 
@@ -23,8 +23,8 @@ export async function readPage(x: Execution, page: Page & { by?: string }) {
 	const at = { principal: x.principal, on };
 	const after = page.after === undefined ? {} : { after: await openCursor(key, page.after, at) };
 	const shape = page.shape === undefined ? {} : { shape: page.shape };
-	const { value } = await reading(x, page.limit, (reader) =>
-		readRecords(bound.input, { limit: page.limit, ...after, ...shape }, reader),
+	const { value } = await reading(x, page.limit, (engine) =>
+		engine.records(bound.input, { limit: page.limit, ...after, ...shape }),
 	);
 	const next = value.next === undefined ? {} : { next: await sealCursor(key, value.next, at) };
 	return {

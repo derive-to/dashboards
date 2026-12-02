@@ -14,6 +14,9 @@ export {
 	DashboardsError,
 	type DashboardsErrorCode,
 	type DashboardsServer,
+	type NotePlace,
+	type NoteSaved,
+	type NoteWrite,
 	type TypedCall,
 } from "./client";
 export { isValue } from "./columns";
@@ -80,6 +83,7 @@ export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
 	BUILTIN_RENDERERS,
+	drawsItself,
 	fitted,
 	headlineColumn,
 	NumberTile,

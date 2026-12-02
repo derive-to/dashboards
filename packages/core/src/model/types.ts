@@ -135,6 +135,8 @@ export type SourceDef = SourceRelation & {
 	dimensions: Record<DimensionName, DimensionDef>;
 	segments?: Record<string, WireFilter>;
 	limits?: { maxWindowDays?: number };
+	/** The parameters a query of this source may give (`ParamDefs`). */
+	params?: ParamDefs;
 	/** Drill-in: Breakdown's field order (`prefer`), or `false` never to drill into this source. */
 	drill?: false | { prefer: readonly string[] };
 };
@@ -148,7 +150,19 @@ export type MemberMeta = {
 	/** Refused for everyone unless `access.sensitive` allows it. */
 	sensitive?: boolean;
 	hidden?: boolean;
+	/** The parameters a query may give this member (`ParamDefs`). */
+	params?: ParamDefs;
 };
+
+/** A parameter's type: what a query's value for it must be. */
+type ParamType = "string" | "number" | "boolean";
+
+/**
+ * The parameters a member or a source takes, by name: values a query gives it beside its id,
+ * such as a threshold or the key of a field kept per tenant. Only a host's own engine (a
+ * provider) reads them; the built-in engine and a custom source refuse a query that gives any.
+ */
+export type ParamDefs = Readonly<Record<string, ParamType>>;
 
 export type Unit = string;
 

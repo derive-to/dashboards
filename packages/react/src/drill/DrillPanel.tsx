@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useDashboards } from "../context";
 import { formatHeadline } from "../headline";
+import { PointNote } from "../notes/PointNote";
 import { Beside, stepOnArrow } from "./Beside";
 import { Tabs } from "./DrillTabs";
 import {
@@ -149,6 +150,7 @@ function Subject(props: { d: DrillController; title: string; name: string; over:
 					onRefresh={d.retry}
 				/>
 			)}
+			{waiting ? null : <PointNote state={d.state} path={d.path} />}
 		</div>
 	);
 }

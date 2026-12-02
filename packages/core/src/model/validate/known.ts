@@ -70,6 +70,7 @@ const SOURCE = fields(
 		"dimensions",
 		"segments",
 		"limits",
+		"params",
 		"drill",
 	]),
 	{

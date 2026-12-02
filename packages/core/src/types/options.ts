@@ -1,4 +1,5 @@
 import type { CustomSource } from "../engine/custom/request";
+import type { QueryProvider } from "../engine/provider/request";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import type { ItemLinks } from "../query/drill/links";
@@ -6,8 +7,23 @@ import type { CodeDashboard } from "./dashboard";
 import type { DashPlugin } from "./plugin";
 import type { Awaitable, ConnectionId, IanaZone, WeekStart } from "./primitives";
 import type { QueryConnection } from "./source";
-import type { DashAdapter } from "./store";
+import type { DashAdapter, Tenant } from "./store";
 import type { CanFn, Viewer } from "./viewer";
+
+/** A dashboard a host serves from its own store (`DashOptions.hosted`). */
+export type HostedDashboard = {
+	title: string;
+	description?: string;
+	/** The host's version of it: a different number tells clients it changed. */
+	version: number;
+	/** The document, as a stored version holds it; checked on every read. */
+	document: unknown;
+};
+
+/** Where the host's own dashboards are found: one by id, or none for an id it does not keep. */
+export type HostedDashboards = {
+	get(id: string, at: { request: Request; tenant: Tenant }): Awaitable<HostedDashboard | null>;
+};
 
 /**
  * A key-value store the host already runs (Redis, Workers KV), shared by every instance. The
@@ -19,6 +35,9 @@ export type SecondaryStorage = {
 	set(key: string, value: string, ttl?: number): Awaitable<void>;
 	delete(key: string): Awaitable<void>;
 };
+
+/** What a source reads through: a database, a host's data layer, or a host's query engine. */
+export type Connection = QueryConnection | CustomSource | QueryProvider;
 
 export type DashOptions = {
 	basePath?: string;
@@ -36,6 +55,12 @@ export type DashOptions = {
 	 */
 	dashboards?: readonly CodeDashboard[];
 	/**
+	 * Dashboards the host keeps in its own store, served read-only by id: the library opens
+	 * them, runs their tiles, drills and notes, and the host edits them in its own editor. Asked
+	 * after the stored dashboards, before a 404. The document is checked as a stored one is.
+	 */
+	hosted?: HostedDashboards;
+	/**
 	 * The kinds your own renderers draw, besides the library's (`LIBRARY_WIDGET_KINDS`): a code
 	 * dashboard's widget of any other kind is refused at start, naming the kinds there are.
 	 */
@@ -45,13 +70,10 @@ export type DashOptions = {
 	model: Model;
 	/**
 	 * The connections the model's sources read, by the name each source gives (`in`): a
-	 * database (`postgresConnection(...)`), a host's own data layer (`customSource(...)`), or a
-	 * function giving one per request.
+	 * database (`postgresConnection(...)`), a host's own data layer (`customSource(...)`), a
+	 * host's own query engine (`queryProvider(...)`), or a function giving one per request.
 	 */
-	connections: Record<
-		ConnectionId,
-		QueryConnection | CustomSource | ((request: Request) => QueryConnection | CustomSource)
-	>;
+	connections: Record<ConnectionId, Connection | ((request: Request) => Connection)>;
 	viewer: (request: Request) => Awaitable<Viewer | null>;
 	/**
 	 * The key for everything the server seals or signs: records and Items cursors, a drill's

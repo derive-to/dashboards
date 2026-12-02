@@ -1,0 +1,124 @@
+import { type Note, noteKey } from "@derive-to/dashboards-core";
+import { useState } from "react";
+import { useDashboards } from "../context";
+import { formatSpan } from "../format-time";
+import { useTileNotes } from "../notes";
+import { NoteEditor } from "./NoteEditor";
+import { type NoteWriter, useNoteWriter } from "./write";
+
+// The quiet lines under a tile: its own note, then its notes on spans of time, each dated. A
+// point's note is on the chart's mark and in the drill of that point, not here. With notes off
+// there is nothing; with nothing written, a writer sees Add note (shown on hover or focus), and
+// under a chart over time, Note a span: two days, then the note on the days between them.
+
+const TILE = { tile: true } as const;
+
+type RangeNote = Note & { at: { range: { from: string; to: string } } };
+const isRange = (note: Note): note is RangeNote => "range" in note.at;
+
+const DAY_MS = 86_400_000;
+/** The day after a date (YYYY-MM-DD): a span's end, which it does not include. */
+const dayAfter = (day: string) =>
+	new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+
+/** Picks the first and last day of a new span note, then writes it like any other note. */
+function SpanAdder({ widgetId, writer }: { widgetId: string; writer: NoteWriter }) {
+	const { messages } = useDashboards();
+	const [days, setDays] = useState<{ from: string; to: string }>();
+	if (days === undefined)
+		return (
+			<button
+				type="button"
+				className="dd-button dd-quiet dd-note-add"
+				onClick={() => {
+					setDays({ from: "", to: "" });
+				}}
+			>
+				{messages.noteSpan}
+			</button>
+		);
+	const picked = days.from !== "" && days.to !== "" && days.from <= days.to;
+	return (
+		<div className="dd-note-span">
+			<label>
+				{messages.noteSpanFrom}
+				<input
+					type="date"
+					className="dd-search"
+					value={days.from}
+					onChange={(event) => {
+						setDays({ ...days, from: event.target.value });
+					}}
+				/>
+			</label>
+			<label>
+				{messages.noteSpanTo}
+				<input
+					type="date"
+					className="dd-search"
+					value={days.to}
+					onChange={(event) => {
+						setDays({ ...days, to: event.target.value });
+					}}
+				/>
+			</label>
+			{picked ? (
+				<NoteEditor
+					key={`${days.from}/${days.to}`}
+					place={{ widgetId, at: { range: { from: days.from, to: dayAfter(days.to) } } }}
+					note={undefined}
+					writer={writer}
+					opened
+					onDone={() => {
+						setDays(undefined);
+					}}
+				/>
+			) : (
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					onClick={() => {
+						setDays(undefined);
+					}}
+				>
+					{messages.noteCancel}
+				</button>
+			)}
+		</div>
+	);
+}
+
+/** A tile's note and its range notes, read and, where the client can, written in place. */
+export function TileNotes(props: { widgetId: string; timeZone?: string; spans?: boolean }) {
+	const { widgetId } = props;
+	const notes = useTileNotes(widgetId);
+	const writer = useNoteWriter();
+	const format = useDashboards();
+	if (notes === undefined) return null;
+	const tileKey = noteKey(widgetId, TILE);
+	const own = notes.find((n) => noteKey(n.widgetId, n.at) === tileKey);
+	const ranges = notes.filter((n): n is RangeNote => isRange(n));
+	if (own === undefined && ranges.length === 0 && writer === undefined) return null;
+	return (
+		<div className="dd-tile-notes">
+			<NoteEditor place={{ widgetId, at: TILE }} note={own} writer={writer} />
+			{ranges.map((note) => (
+				<NoteEditor
+					key={note.id}
+					place={{ widgetId, at: note.at }}
+					note={note}
+					writer={writer}
+					adds={false}
+					before={
+						<span className="dd-note-when">
+							{formatSpan(note.at.range, format, props.timeZone)}
+						</span>
+					}
+				/>
+			))}
+			{props.spans === true && writer !== undefined ? (
+				<SpanAdder widgetId={widgetId} writer={writer} />
+			) : null}
+		</div>
+	);
+}

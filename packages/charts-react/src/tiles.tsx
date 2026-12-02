@@ -146,8 +146,9 @@ function emptyMessage(plan: Plan | undefined, { widget, messages }: TileRenderer
  * stylesheet; its look (the tooltip, the focus ring) is in `chart.css`, and its reader table stays out of layout even without the theme.
  */
 export function Tile({ props, plan: planned }: { props: TileRendererProps; plan: Planner }) {
-	const { answer, slots, locale, messages, widget } = props;
-	// The plan is made again only when the answer or how it reads changes, so its `draw` is stable.
+	const { answer, slots, locale, messages, widget, notes } = props;
+	// The plan is made again only when the answer, its notes or how it reads changes, so its
+	// `draw` is stable.
 	const plan = useMemo(
 		() =>
 			planned({
@@ -156,8 +157,9 @@ export function Tile({ props, plan: planned }: { props: TileRendererProps; plan:
 				widget,
 				...(slots === undefined ? {} : { slots }),
 				...(locale === undefined ? {} : { locale }),
+				...(notes === undefined ? {} : { notes }),
 			}),
-		[answer, slots, locale, messages, widget, planned],
+		[answer, slots, locale, messages, widget, notes, planned],
 	);
 	const words = useMemo(() => chartWords(messages), [messages]);
 	// Made again only when the drill or the plan is, so the chart looks for its held value once.

@@ -22,9 +22,10 @@ const anyLoss = (data: TimeTable) =>
  * none of which is a loss: a share of a whole with a loss in it is no share.
  */
 const AREA: OverTime = {
-	picture: (props, drawn, data) => {
+	picture: (props, drawn, data, marks) => {
+		const events = marks.length === 0 ? {} : { events: marks };
 		if (!drawn.split && data.series.length > 1)
-			return { drew: "line", draw: (table, env) => lineChart(table, {}, env) };
+			return { drew: "line", draw: (table, env) => lineChart(table, events, env) };
 		const share =
 			displayOf("area", props.widget.display).share === true &&
 			!anyLoss(data) &&
@@ -32,7 +33,8 @@ const AREA: OverTime = {
 		const form = areaDraws(data);
 		return {
 			drew: form === "area" ? "area" : form === "lines" ? "line" : "bar",
-			draw: (table, env) => areaChart(table, share ? { arrange: "share" } : {}, env),
+			draw: (table, env) =>
+				areaChart(table, { ...(share ? { arrange: "share" as const } : {}), ...events }, env),
 		};
 	},
 };

@@ -41,7 +41,8 @@ export const hasSegments = (query: WireQuery): boolean =>
 export const limitedDimensions = (query: WireQuery): number[] =>
 	(query.dimensions ?? []).flatMap((d, i) => (d.limit === undefined ? [] : [i]));
 
-const plain = ({ id, member }: Dimension) => ({ id, member });
+const plain = ({ id, member, params }: Dimension) =>
+	params === undefined ? { id, member } : { id, member, params };
 
 /**
  * The range a ranking reads: no grain, and no comparison unless a formula reads the earlier
@@ -69,13 +70,14 @@ export function rankQuery(query: WireQuery, index: number): WireQuery {
 		kind: query.kind,
 		source: query.source,
 		measures: query.measures,
-		dimensions: [{ id: "d1", member: dimension.member }],
+		dimensions: [plain({ ...dimension, id: "d1" })],
 		...(time === undefined ? {} : { time }),
 		...(query.filters === undefined ? {} : { filters: query.filters }),
 		...(query.calc === undefined ? {} : { calc: query.calc }),
 		order: [dimension.rankBy ?? { by: "m1", dir: "desc" }],
 		// One more than kept, so the answer says whether the limit left a value out.
 		limit: (dimension.limit ?? 0) + 1,
+		...(query.params === undefined ? {} : { params: query.params }),
 	};
 }
 
