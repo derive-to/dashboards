@@ -2,14 +2,7 @@
  * One handler over a tiny task table in PGlite, shared by the runtime's tests. Importing this
  * module opens the database for the importing test file and closes it after.
  */
-import type {
-	CodeDashboard,
-	DashOptions,
-	Doc,
-	Resource,
-	Viewer,
-	ViewerFor,
-} from "@derive-to/dashboards-core";
+import type { DashOptions, Doc, Resource, Viewer, ViewerFor } from "@derive-to/dashboards-core";
 import { defineModel } from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
@@ -44,7 +37,7 @@ const model = defineModel({
 	},
 });
 
-export const doc = {
+export const doc: Doc = {
 	specVersion: 1,
 	meta: { title: "Tasks" },
 	tabs: [
@@ -76,7 +69,7 @@ export const doc = {
 		},
 	],
 	scope: { bySource: {} },
-} satisfies Doc & CodeDashboard<typeof model, never, "byStatus">["document"];
+};
 
 const VIEWERS: Record<string, ViewerFor<typeof model>> = {
 	admin: { id: "u1", tenant: { org: "a" }, roles: ["admin"] },
@@ -106,7 +99,7 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 /** The options every test handler shares; a test adds what it is about (a cache, a plugin). */
-export function fixtureOptions() {
+export function fixtureOptions(document: Doc = doc) {
 	let statements = 0;
 	return {
 		/** How many statements the source has run. */
@@ -127,7 +120,7 @@ export function fixtureOptions() {
 					},
 				}),
 			},
-			dashboards: [{ key: "tasks", document: doc }],
+			dashboards: [{ key: "tasks", document }],
 			trustedOrigins: ["https://app.example"],
 		} satisfies DashOptions,
 	};

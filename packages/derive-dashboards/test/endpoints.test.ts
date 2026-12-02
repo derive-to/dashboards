@@ -201,16 +201,14 @@ describe("the result cache", () => {
 		{ ttl: 0, cache: "stale" },
 		{ ttl: 60, cache: "hit" },
 	])("keeps each caller's filter coverage on shared answers (ttl $ttl)", async ({ ttl, cache }) => {
-		const options = fixtureOptions().options;
 		const document = {
 			...doc,
 			controls: [...doc.controls, ...doc.controls.map((c) => ({ ...c, id: "same" }))],
 		};
 		const refreshed: Promise<unknown>[] = [];
 		const dash = deriveDashboards({
-			...options,
+			...fixtureOptions(document).options,
 			cache: { ttl, staleTtl: 60 },
-			dashboards: [{ key: "tasks", document }],
 			advanced: {
 				backgroundTasks: {
 					handler: (task) => {
