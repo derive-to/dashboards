@@ -6,7 +6,7 @@ import { canonical } from "../../value/canonical";
 import { aliasPart, lineAlias } from "../alias";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
 import { operandColumn } from "./operand";
-import { flagName, setName, valueName } from "./synthetic";
+import { flagName, openColumn, setName, valueName } from "./synthetic";
 import type { Drill, DrillCan, DrillSemantics } from "./types";
 
 /** The line a drill reads: the one clicked, or the tile's only measure. */
@@ -61,6 +61,8 @@ function valueField(
 ): string | undefined {
 	const { def } = m;
 	if (!("of" in def) || typeof def.of !== "string") return undefined;
+	// Rows that carry no measure values show none and rank by none, whatever field reads its column.
+	if (model.sources[source]?.records?.values === false) return undefined;
 	return shownOn(model, source, def.of, true) ?? field(model, source, valueName(m.name));
 }
 
@@ -207,10 +209,13 @@ function distinctSemantics(model: Model, source: string, column: string): LineSe
  * Whether a measure's operand is kept back (its column is read but not shown), so its rows are
  * not listed. Rows that carry no values (`records.values: false`) are listed all the same.
  */
-const keptBack = (model: Model, source: string, def: MeasureDef, value: string | undefined) =>
-	model.sources[source]?.records?.values !== false &&
-	operandColumn(def) !== undefined &&
-	value === undefined;
+const keptBack = (model: Model, source: string, def: MeasureDef, value: string | undefined) => {
+	const operand = operandColumn(def);
+	const own = model.sources[source];
+	if (operand === undefined || own === undefined) return false;
+	// Rows that carry no values show no value by design: kept back only where a field hides it.
+	return own.records?.values === false ? !openColumn(own, operand) : value === undefined;
+};
 
 /** A count's, sum's or ranked measure's semantics: its rows, with the field it reads. */
 function valueSemantics(model: Model, source: string, line: Line) {

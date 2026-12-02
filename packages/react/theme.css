@@ -1891,7 +1891,8 @@
 		.dd-cell {
 			grid-column: 1 / -1;
 			grid-row: auto;
-			min-height: calc(var(--dd-row) * 4);
+			/* Four rows, and never less than a chart's plot needs, whatever a host's row is. */
+			min-height: max(calc(var(--dd-row) * 4), 320px);
 			--dd-chart-grow: 1;
 		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
@@ -1899,9 +1900,9 @@
 		.dd-cell:has(.dd-tile-state:not([aria-busy])) {
 			min-height: 0;
 		}
-		/* A self-drawn tile is as tall as its host made it: its rows, not a chart's least. */
+		/* A self-drawn tile is as tall as its host made it, and its notes under it. */
 		.dd-cell:has(> .dd-tile[data-bare]) {
-			min-height: calc(var(--dd-at-rows, 2) * (var(--dd-row) + var(--dd-gap)) - var(--dd-gap));
+			min-height: 0;
 		}
 		.dd-number {
 			flex-flow: row wrap;
@@ -5859,7 +5860,7 @@
 		height: auto;
 		min-height: 100%;
 	}
-	.dd-tile:has(.dd-tile-notes .dd-note, .dd-note-span) :is(.dd-tile-body, .dd-bare-body) {
+	.dd-tile:has(.dd-tile-notes .dd-note, .dd-note-span) .dd-tile-body {
 		flex: none;
 		height: max(
 			180px,
@@ -5874,24 +5875,19 @@
 	.dd-cell[data-kind="number"] .dd-tile:has(.dd-tile-notes .dd-note) .dd-tile-body {
 		height: auto;
 	}
-	/* A self-drawn tile's own card holds its title: it keeps the whole height of its rows. */
-	.dd-tile[data-bare]:has(.dd-tile-notes .dd-note, .dd-note-span) .dd-bare-body {
-		height: calc(
+	/* A self-drawn tile's own card holds its title: it is at least as tall as its rows, and grows
+	   when its host draws more (a phone's taller chart); its notes sit under it, in the cell. */
+	.dd-dashboard .dd-cell:has(> .dd-tile[data-bare]) {
+		contain: none;
+		--dd-cell-height: auto;
+	}
+	.dd-tile[data-bare] .dd-bare-body {
+		flex: 1 0 auto;
+		min-height: calc(
 			var(--dd-at-rows, 2) *
-			(var(--dd-track, 120px) + var(--dd-between, 16px)) -
-			var(--dd-between, 16px)
+			(var(--dd-track, var(--dd-row)) + var(--dd-between, var(--dd-gap))) -
+			var(--dd-between, var(--dd-gap))
 		);
-	}
-	/* With no note yet, a self-drawn tile's Add note sits in its card's corner, taking no room
-	   from a card sized to its rows. */
-	.dd-tile[data-bare] {
-		position: relative;
-	}
-	.dd-tile[data-bare] .dd-tile-notes:not(:has(.dd-note, .dd-note-span)) {
-		position: absolute;
-		inset-block-end: 6px;
-		inset-inline-end: 8px;
-		padding-inline: 0;
 	}
 	/* Under a tile that draws its own card, its notes line up with the card's own text. */
 	.dd-tile[data-bare] .dd-tile-notes {

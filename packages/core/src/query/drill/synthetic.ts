@@ -27,7 +27,7 @@ export const minName = (measure: string) => `dd_min_${measure}`;
 const bucketName = (dimension: string) => `dd_bucket_${dimension}`;
 
 /** A column no sensitive or hidden field reads, so showing it row by row shows nothing kept back. */
-function openColumn(def: SourceDef, column: string): boolean {
+export function openColumn(def: SourceDef, column: string): boolean {
 	return !Object.values(def.dimensions).some(
 		(d) => "column" in d && d.column === column && (d.sensitive === true || d.hidden === true),
 	);

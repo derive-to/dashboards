@@ -65,8 +65,16 @@ function dayStartIn(end: string, zone: string): number {
 	// The zone's offset at that midnight: read once at the UTC midnight, then again at the guess,
 	// so a day the clocks change on lands on its own local midnight.
 	const first = utc - offsetAt(utc, zone);
-	return utc - offsetAt(first, zone);
+	const guess = utc - offsetAt(first, zone);
+	// Where the clocks skip midnight, the day starts at its first instant: the hour after the gap.
+	return dayIn(guess, zone) < end ? guess + HOUR : guess;
 }
+
+const HOUR = 3_600_000;
+
+/** The local date of an instant in a zone, as `YYYY-MM-DD`. */
+const dayIn = (at: number, zone: string) =>
+	new Intl.DateTimeFormat("en-CA", { timeZone: zone, dateStyle: "short" }).format(at);
 
 /** How far a zone's wall clock is ahead of UTC at an instant, in milliseconds. */
 function offsetAt(at: number, zone: string): number {
