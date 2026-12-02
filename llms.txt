@@ -21,6 +21,8 @@ Install skill for coding agents: `npx skills add derive-to/dashboards --skill de
 - [A custom data layer](https://github.com/derive-to/dashboards/blob/main/docs/custom-data-layer.md): other databases, with the conformance kit.
 - [Errors](https://github.com/derive-to/dashboards/blob/main/docs/errors.md): every error code and what to do.
 
+- [Loading a dashboard](https://github.com/derive-to/dashboards/blob/main/docs/quick-start.md#loading-a-dashboard): use `leadWidget`, choose the widget and connection limits, and opt into request-local grouping with `query.shareReads`.
+
 ## Example
 
 - [Acme](https://github.com/derive-to/dashboards/tree/main/examples/acme): a complete host (Hono, PGlite) with tenants, row policies, editing, filters and agents, its page in React and again in Vue (`web/vue/App.vue`); its Charts dashboard (`src/dashboards/charts.ts`) shows every chart kind and option on one model.

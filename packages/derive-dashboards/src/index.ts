@@ -68,7 +68,9 @@ function connectionIssues(options: DashOptions): StartIssue[] {
 			: [
 					{
 						path: ["query", "shareReads", at],
-						message: `"${id}" must name a custom connection object, not a function or a SQL connection.`,
+						message: Object.hasOwn(options.connections, id)
+							? `"${id}" must name a custom connection object, not a function or a SQL connection.`
+							: `Unknown connection "${id}". Available: ${Object.keys(options.connections).join(", ")}.`,
 					},
 				],
 	);

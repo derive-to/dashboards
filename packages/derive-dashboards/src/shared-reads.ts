@@ -1,5 +1,6 @@
 import { type CustomSource, canonical, type HostRows } from "@derive-to/dashboards-core";
 import { boundedCall } from "./bounded";
+import { HttpError } from "./http";
 
 // Bounds apply to a single request. Size is estimated from the result's primitive wire cells.
 const MOST_READS = 128;
@@ -32,9 +33,10 @@ export function sharedReads() {
 				if (pending !== undefined) {
 					if (pending.deadline >= context.deadline) return pending.result;
 					// A later tile keeps its own budget if the earlier read expires.
-					return pending.result.catch(() =>
-						boundedCall(context, () => source.answer(request, context)),
-					);
+					return pending.result.catch((error: unknown) => {
+						if (!(error instanceof HttpError) || error.code !== "QUERY_TIMEOUT") throw error;
+						return boundedCall(context, () => source.answer(request, context));
+					});
 				}
 				if (entries >= MOST_READS || bytes + key.length * 2 > MOST_BYTES)
 					return source.answer(request, context);

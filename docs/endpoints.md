@@ -137,7 +137,9 @@ History records it as the author with `kind: "agent"`.
   (`QUERY_TIMEOUT`).
 - **Concurrency.** A stream runs at most `query.concurrency` tiles or queries at once (default
   6), each on its own connection when the source runs transactions; the rest start as those
-  finish, and each answer is a line as soon as it is ready.
+  finish, and each answer is a line as soon as it is ready. The dashboard sends visible tiles
+  ahead of offscreen tiles. See [Loading a dashboard](quick-start.md#loading-a-dashboard) for
+  connection limits and request-local grouped read sharing.
 - **Errors** are `{ error: { code, message, issues? } }`, with codes from `docs/errors.md`. In a
   stream, a refused tile or query is its own line and the others still answer.
 

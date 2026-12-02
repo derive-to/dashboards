@@ -1,4 +1,4 @@
-import type { RunOptions } from "@derive-to/dashboards-core";
+import { type RunOptions, StartError } from "@derive-to/dashboards-core";
 import { pastDeadline } from "./bounded";
 
 type Context = Pick<RunOptions, "signal" | "deadline">;
@@ -8,7 +8,9 @@ type Waiter = (release: Release) => void;
 export function readAdmission(width: number | undefined) {
 	if (width === undefined) return undefined;
 	if (!Number.isSafeInteger(width) || width < 1)
-		throw new RangeError("Connection concurrency must be a positive integer.");
+		throw new StartError("OPTIONS_INVALID", [
+			{ path: ["concurrency"], message: "Set connection concurrency to a positive integer." },
+		]);
 	let active = 0;
 	const waiting = new Set<Waiter>();
 	const release = () => {

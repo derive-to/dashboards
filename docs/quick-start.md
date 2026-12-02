@@ -488,10 +488,14 @@ The dashboard starts its focused tile, linked drill tile, or optional
 `leadWidget` first. It then starts visible tiles before the rest, using
 reading order to break ties. The same stream still returns the whole active tab.
 
-`query.concurrency` limits the widget jobs in each request. It defaults to
-six. A widget can issue several data reads. To limit those separately, set
-`concurrency` on `customSource` or `postgresConnection` and reuse the same
-connection object. This limit applies to one instance of that adapter.
+| To limit | Set |
+| --- | --- |
+| Widget jobs in one request | `query.concurrency` (default 6) |
+| Reads on a custom source | `customSource({ answer, concurrency: 4 })` |
+| Transactions on a PostgreSQL connection | `nodePostgres(pool, { concurrency: 4 })` or `postgresConnection({ run, transaction, concurrency: 4 })` |
+
+A widget can issue several reads. Reuse the connection object so all requests
+share its limit. Without a transaction, `postgresConnection` limits statements.
 
 If a static custom connection gives repeatable reads within a request, list
 its connection name in `query.shareReads`. The kit then shares identical
