@@ -90,6 +90,75 @@ With a TTL cache, an answer can be a hit or a stale result. If a source write mu
 immediately, invalidate the affected tenant and sources on the server before refreshing the UI.
 See [result caching](endpoints.md#the-result-cache).
 
+### Set drill motion
+
+Set `motion` on `<DashboardsProvider>` to choose the pace of built-in dashboard transitions.
+The drill dialog uses these durations.
+
+| Mode | Open | Close |
+| --- | --- | --- |
+| `"normal"` (default) | 520 ms | 360 ms |
+| `"fast"` | 180 ms | 120 ms |
+| `"off"` | Instant | Instant |
+
+Pass an app preference directly. A user who requests reduced motion in their operating system
+gets instant transitions in all three modes.
+
+```tsx
+import { Dashboard, DashboardsProvider, type MotionMode } from "derive-dashboards/react";
+
+function Reports({ motion }: { motion: MotionMode }) {
+	return (
+		<DashboardsProvider client={client} motion={motion}>
+			<Dashboard id="default:overview" />
+		</DashboardsProvider>
+	);
+}
+```
+
+Fast and off also reveal a selected tile without smooth scrolling. To tune just the drill
+dialog, pass a `DashboardMotion` object with optional `mode`, `openMs`, `closeMs` and
+`easing`. Omitted durations use the selected mode. If you omit `mode`, the provider uses
+`"normal"`. Off and reduced motion always take precedence over custom timings.
+
+```tsx
+<DashboardsProvider client={client} motion={{ mode: "fast", closeMs: 100, easing: "ease-out" }}>
+	<Dashboard id="default:overview" />
+</DashboardsProvider>
+```
+
+In a [custom renderer](#your-own-chart), call the React hook `useDashboardMotion()` to read
+the provider's selected `mode`, `openMs`, `closeMs` and `easing`. Here `RevenueChart` is your
+app's chart component.
+
+```tsx
+import { type TileRendererProps, useDashboardMotion } from "derive-dashboards/react";
+
+function RevenueTile({ answer }: TileRendererProps) {
+	const { mode } = useDashboardMotion();
+	return <RevenueChart rows={answer.rows} motion={mode} />;
+}
+```
+
+The hook reports the host setting. If your chart animates with JavaScript, also check the
+user's reduced-motion preference. Set `--dd-motion-fast-scale` or `--dd-motion-normal-scale`
+on a dashboard wrapper or on `:root` to tune CSS effects. Filter menus and phone sheets
+use their opener’s timing when they open.
+The defaults are 0.5 and 1. Custom chart styles can use the effective `--dd-motion-scale`.
+
+```css
+.report-chart-mark {
+	transition: opacity calc(150ms * var(--dd-motion-scale, 1)) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.report-chart-mark { transition: none; }
+}
+```
+
+For data loading, choose a lead tile with `leadWidget` and set the number of widget jobs per server request with
+`query.concurrency`. See [Loading a dashboard](quick-start.md#loading-a-dashboard).
+
 ### Open an editor
 
 Edit and Resume editing show “Opening editor…” on the focused button while the server opens the

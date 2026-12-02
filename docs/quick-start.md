@@ -492,6 +492,10 @@ when the previous one ends. The dashboard checks the current viewport again befo
 stream. A widget that draws without a query uses no stream slot. See
 [Refresh tile data](react.md#refresh-tile-data) for a host button example.
 
+To change animation speed, set `motion="fast"`, `"normal"`, or `"off"` on
+`DashboardsProvider`. Both React and Vue accept custom drill timings.
+See [motion settings and examples](react.md#set-drill-motion).
+
 | To limit | Set |
 | --- | --- |
 | Widget jobs in one request | `query.concurrency` (default 6) |

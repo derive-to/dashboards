@@ -72,6 +72,7 @@ export const listProps = {
 } satisfies PropsOf<List>;
 
 export const settingsProps = {
+	motion: prop<Value<Settings, "motion">>([String, Object]),
 	client: { ...prop<Value<Settings, "client">>(Object), required: true },
 	renderers: prop<Value<Settings, "renderers">>(Object),
 	locale: { type: String },

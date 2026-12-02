@@ -1,9 +1,6 @@
+import { drillEasing } from "../motion";
 import { type Box, boxStyle } from "./modal-layout";
 
-/** Fast out of the tile, slow into place: the modal settles, it does not bounce. */
-const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-const OPENING = 520;
-const CLOSING = 360;
 /** How long past its length a move is waited for before it is taken as over. */
 const GRACE = 120;
 
@@ -25,6 +22,7 @@ export type Move = {
 	/** The modal at rest. */
 	large: Box;
 	opening: boolean;
+	easing: string;
 };
 
 type Frames = Keyframe[];
@@ -47,7 +45,7 @@ const way = (opening: boolean, frames: Frames) => (opening ? frames : frames.toR
  * Closing, the contents fade as the frame goes back to the tile's box.
  */
 function swap(parts: MoveParts, move: Move & { small: Box }, ms: number): Animation[] {
-	const eased = { duration: ms, easing: EASE, fill: "both" } as const;
+	const eased = { duration: ms, easing: move.easing, fill: "both" } as const;
 	const even = { duration: ms, easing: "linear", fill: "both" } as const;
 	const scale = move.small.width / move.large.width;
 	const moves = [
@@ -87,7 +85,7 @@ function rise(parts: MoveParts, move: Move, ms: number): Animation[] {
 				{ opacity: 0, transform: "translateY(10px) scale(0.985)" },
 				{ opacity: 1, transform: "none" },
 			]),
-			{ duration: ms * 0.6, easing: EASE, fill: "both" },
+			{ duration: ms * 0.6, easing: move.easing, fill: "both" },
 		),
 	];
 }
@@ -128,24 +126,39 @@ function movesOf(parts: MoveParts, move: Move, ms: number): Animation[] {
  * `done` settles when the move has finished (true) or was stopped (false), and `stop` ends it
  * where it is and gives the parts back to their own styles.
  */
-export function runMove(parts: MoveParts, move: Move, still: boolean) {
-	if (still || !animates(parts.sheet))
-		return { instant: true, done: Promise.resolve(true), stop: NOTHING_MOVING };
-	const ms = move.opening ? OPENING : CLOSING;
-	const moves = [...movesOf(parts, move, ms), ...dim(parts.dialog, move.opening, ms)];
-	const settled = Promise.all(moves.map((m) => m.finished)).then(
-		() => true,
-		() => false,
-	);
-	// A move that never reports its end (a page whose animations are held) is taken as over a
-	// moment after it should be: closing must never wait on a picture.
-	const late = new Promise<boolean>((resolve) => {
-		setTimeout(resolve, ms + GRACE, true);
+export function runMove(parts: MoveParts, move: Move, ms: number) {
+	if (ms === 0 || !animates(parts.sheet))
+		return {
+			instant: true,
+			done: Promise.resolve(true),
+			stop: NOTHING_MOVING,
+			finish: NOTHING_MOVING,
+		};
+	const moves = [
+		...movesOf(parts, { ...move, easing: drillEasing(move.easing) }, ms),
+		...dim(parts.dialog, move.opening, ms),
+	];
+	// Some browsers hold animations without reporting an end. Release the dialog after its
+	// deadline, and clear the timer when a long custom move ends or is interrupted early.
+	const done = new Promise<boolean>((resolve) => {
+		const timer = setTimeout(resolve, ms + GRACE, true);
+		const end = (finished: boolean) => {
+			clearTimeout(timer);
+			resolve(finished);
+		};
+		void Promise.all(moves.map((m) => m.finished)).then(
+			() => end(true),
+			() => end(false),
+		);
 	});
-	const done = Promise.race([settled, late]);
 	return {
 		instant: false,
 		done,
+		finish: () => {
+			for (const m of moves) {
+				if (m.playState === "running" || m.playState === "paused") m.finish();
+			}
+		},
 		stop: () => {
 			for (const m of moves) m.cancel();
 		},

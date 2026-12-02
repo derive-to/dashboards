@@ -1,5 +1,6 @@
 import type { Control, Picks } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { Held } from "../held";
 import { useBar, useSummary, useWords, valuePickOf } from "./context";
 import { useDates } from "./dates-said";
 import { chosenOf, isNegative, isNumber } from "./logic";
@@ -64,11 +65,13 @@ function Pill({ control, onOpen }: { control: Control; onOpen: () => void }) {
 
 /** The phone row: Filters with how many are set, then the date control and a pill per filter in use. */
 function PhoneRow({
+	row,
 	set,
 	inUse,
 	sheetOpen,
 	onOpen,
 }: {
+	row: Held<HTMLDivElement>;
 	set: number;
 	inUse: readonly Control[];
 	sheetOpen: boolean;
@@ -76,7 +79,13 @@ function PhoneRow({
 }) {
 	const words = useWords();
 	return (
-		<div className="dd-fb dd-fb-bar" data-narrow role="toolbar" aria-label={words.filters(set)}>
+		<div
+			className="dd-fb dd-fb-bar"
+			ref={row}
+			data-narrow
+			role="toolbar"
+			aria-label={words.filters(set)}
+		>
 			<button
 				type="button"
 				className="dd-fb-add"
@@ -124,6 +133,7 @@ export function PhoneBar({
 	onReset: () => void;
 }) {
 	const { picks } = useBar();
+	const row = useRef<HTMLDivElement>(null);
 	const [sheet, setSheet] = useState(false);
 	const [expanded, setExpanded] = useState<string | null>(null);
 	const open = (id: string | null) => {
@@ -136,12 +146,14 @@ export function PhoneBar({
 	return (
 		<>
 			<PhoneRow
+				row={row}
 				set={controls.filter((c) => picks[c.id] !== undefined).length}
 				inUse={shownOf(controls, picks)}
 				sheetOpen={sheet}
 				onOpen={open}
 			/>
 			<Sheet
+				anchor={row}
 				controls={controls}
 				open={sheet}
 				onClose={() => {

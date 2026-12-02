@@ -56,7 +56,7 @@ writes them in kebab case, and a callback as a listener:
 
 | React | Vue |
 | --- | --- |
-| `<DashboardsProvider client viewerKey locale messages authorName csv renderers components dashboards tiles>` | `<DashboardsProvider :client viewer-key locale :messages :author-name :csv ...>` |
+| `<DashboardsProvider client viewerKey locale messages motion authorName csv renderers components dashboards tiles>` | `<DashboardsProvider :client viewer-key locale :messages :motion :author-name :csv ...>` |
 | `<Dashboard id editable leadWidget refreshKey tiles filterBar view linkDropped linkFor itemLinks itemHref drill>` | `<Dashboard id :editable lead-widget :refresh-key tiles :filter-bar :view :link-dropped :link-for :item-links :item-href :drill>` |
 | `onViewChange`, `onPublish`, `onRemoved`, `onCopied`, `onDrill`, `onItem` | `@view-change`, `@publish`, `@removed`, `@copied`, `@drill`, `@item` |
 | `<DashboardList current linkFor onOpen>` | `<DashboardList current :link-for @open>` |
@@ -66,10 +66,32 @@ To refresh tile data, pass a string or number to `:refresh-key`. For example, us
 and `<Dashboard id="default:overview" :refresh-key="refresh" />` inside your provider.
 The [React refresh contract](react.md#refresh-tile-data) describes the cache behavior.
 
+Bind drill motion to your app setting just like any other provider prop.
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { createDashboardsClient, Dashboard, DashboardsProvider, type MotionMode } from "derive-dashboards/vue";
+
+const client = createDashboardsClient();
+const motion = ref<MotionMode>("fast");
+</script>
+
+<template>
+	<DashboardsProvider :client="client" :motion="motion">
+		<Dashboard id="default:overview" />
+	</DashboardsProvider>
+</template>
+```
+
+Use `:motion="{ mode: 'fast', openMs: 150, closeMs: 100, easing: 'ease-out' }"` for custom
+timing. The operating system's reduced-motion preference takes precedence.
+See [Set drill motion](react.md#set-drill-motion) for the preset durations and defaults.
+
 Three things differ from a component written in Vue:
 
-- **A prop is drawn again when it is another object**, not when the one it holds is changed in
-  place. Keep the view in a `shallowRef` and set it whole (`view.value = next`), as below.
+- **Replace the view object to update it.** Keep the view in a `shallowRef` and assign
+  `view.value = next`. For motion, you can also update individual fields of a reactive object.
 - **A listener you leave out is left out for React too.** With `@item`, a plain click on a
   drill item calls you in place of following its link; without it, the link is followed.
 - **`editable`, `csv` and `drill` left out are left out**, not `false` as a Vue boolean

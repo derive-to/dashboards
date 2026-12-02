@@ -1,6 +1,7 @@
 import type { TileResult } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
 import type { Messages } from "./messages";
+import { useDashboardMotion } from "./motion";
 import type { TileRenderer } from "./renderers/props";
 import { FAILED, RETRY } from "./tile-store";
 
@@ -124,9 +125,10 @@ export function Unrendered({ kind }: { kind: string }) {
  * (`dashboards`), and the dashboard is drawn as its layout instead, on the server too.
  */
 export function DashboardLoading() {
+	const { mode } = useDashboardMotion();
 	const { messages } = useDashboards();
 	return (
-		<div className="dd-dashboard dd-dashboard-loading" aria-busy="true">
+		<div className="dd-dashboard dd-dashboard-loading" data-dd-motion={mode} aria-busy="true">
 			<p className="dd-tile-state" role="status">
 				{messages.loading}
 			</p>

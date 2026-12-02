@@ -12,6 +12,7 @@ import { SWRConfig, unstable_serialize } from "swr";
 import type { DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
+import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
 import type { TileError } from "./tile-boundary";
 
@@ -65,6 +66,8 @@ function clientId(client: DashboardsClient): number {
 const Context = createContext<Value | null>(null);
 
 export type DashboardsProviderProps = {
+	/** Preset for kit motion, with optional drill timings. Defaults to normal. */
+	motion?: DashboardMotion;
 	client: DashboardsClient;
 	/** Renderers by widget kind, added to the built-in "number" and "table". */
 	renderers?: Record<string, TileRenderer>;
@@ -148,6 +151,7 @@ export const ownCache = { provider: () => new Map() };
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components } = props;
 	const { onError } = props;
+	const motion = useMotionSettings(props.motion);
 	const csv = props.csv !== false;
 	const notes = props.notes === true;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
@@ -190,7 +194,9 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	);
 	return (
 		<SWRConfig key={cacheScope} value={cache}>
-			<Context.Provider value={value}>{props.children}</Context.Provider>
+			<MotionContext.Provider value={motion}>
+				<Context.Provider value={value}>{props.children}</Context.Provider>
+			</MotionContext.Provider>
 		</SWRConfig>
 	);
 }

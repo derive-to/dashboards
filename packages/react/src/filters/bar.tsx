@@ -2,6 +2,7 @@ import type { Control } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useDashboards } from "../context";
+import { useDashboardMotion } from "../motion";
 import { useSaysDates } from "../says-dates";
 import { Chip } from "./chip";
 import { BarContext, type BarState, type FilterBarOptions, useBar, useWords } from "./context";
@@ -36,10 +37,11 @@ function Status({ linked, onReset }: { linked: boolean; onReset: () => void }) {
 
 /** "Status filter removed · Undo", for a few seconds after a removal. */
 function UndoToast({ undo, onUndo }: { undo: Undo | null; onUndo: (u: Undo) => void }) {
+	const { mode } = useDashboardMotion();
 	const words = useWords();
 	if (undo === null) return null;
 	return createPortal(
-		<div className="dd-fb dd-fb-toast" role="status" aria-live="polite">
+		<div className="dd-fb dd-fb-toast" data-dd-motion={mode} role="status" aria-live="polite">
 			{undo.cleared ? words.cleared : words.removed(undo.labels)}
 			<button
 				type="button"

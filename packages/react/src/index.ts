@@ -77,6 +77,7 @@ export { formatPeriod } from "./format-time";
 export { formatHeadline } from "./headline";
 export { levelReading, sameReading } from "./level-reading";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
+export { type DashboardMotion, type MotionMode, useDashboardMotion } from "./motion";
 export { ChangeList, Panel } from "./Panel";
 export { EditBar, HistoryPanel, ReviewPanel, VersionBar } from "./Parts";
 export type { ClientSchemas } from "./read";

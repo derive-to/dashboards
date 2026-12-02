@@ -37,7 +37,9 @@ export function providerWith(load: Load) {
 		setup(props, { slots }) {
 			const read = (): Settings => {
 				const { onError: _told, ...settings } = given(props);
-				return settings;
+				// Read the fields through Vue's proxy so changing a single timing redraws the island.
+				const motion = props.motion;
+				return typeof motion === "object" ? { ...settings, motion: { ...motion } } : settings;
 			};
 			let settings = read();
 			const island = createIsland({

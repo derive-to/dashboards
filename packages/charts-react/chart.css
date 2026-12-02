@@ -50,8 +50,18 @@
 	 * What fades the marks a held value is not of (`held`): it comes in softly, so the picture
 	 * a reader just pressed does not change under the pointer at a stroke.
 	 */
+	/* A standalone chart can load this stylesheet without the dashboard theme. */
+	.dd-chart[data-dd-motion="normal"] {
+		--dd-motion-scale: var(--dd-motion-normal-scale, 1);
+	}
+	.dd-chart[data-dd-motion="fast"] {
+		--dd-motion-scale: var(--dd-motion-fast-scale, 0.5);
+	}
+	.dd-chart[data-dd-motion="off"] {
+		--dd-motion-scale: 0;
+	}
 	.dd-c-veil {
-		animation: dd-c-veil-in 260ms ease-out both;
+		animation: dd-c-veil-in calc(260ms * var(--dd-motion-scale, 1)) ease-out both;
 	}
 	@keyframes dd-c-veil-in {
 		from {
@@ -59,6 +69,9 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.dd-chart[data-dd-motion] {
+			--dd-motion-scale: 0;
+		}
 		.dd-c-veil {
 			animation: none;
 		}

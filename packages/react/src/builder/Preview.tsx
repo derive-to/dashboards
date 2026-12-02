@@ -1,6 +1,7 @@
 import type { TileAnswer, Widget } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
 import { useDashboards } from "../context";
+import { useDashboardMotion } from "../motion";
 import { TableTile } from "../renderers/index";
 import { Loading, Refused, rendererOf, Unrendered } from "../TileState";
 import { TileBoundary } from "../tile-boundary";
@@ -90,13 +91,18 @@ function Empty({ b }: { b: Builder }) {
 /** The live chart, drawn by the same renderer a tile uses; with `data`, its rows under it. */
 export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 	const { messages, renderers, onError } = useDashboards();
+	const { mode } = useDashboardMotion();
 	const widget = b.widget;
 	if (widget === undefined) return <Empty b={b} />;
 	const answer = b.preview.answer;
 	const tile = answer === undefined ? undefined : { ...answer, widgetId: "preview" };
 	return (
 		<>
-			<div className="dd-tile dd-builder-preview" aria-busy={b.preview.loading}>
+			<div
+				className="dd-tile dd-builder-preview"
+				data-dd-motion={mode}
+				aria-busy={b.preview.loading}
+			>
 				{/* A tile's header, as on a dashboard: the title grows along it, not down the tile. */}
 				<header className="dd-tile-header">
 					<h3 className="dd-tile-title">{b.state.title || messages.untitledWidget}</h3>

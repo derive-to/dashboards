@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useDashboards } from "../context";
 import { formatHeadline } from "../headline";
+import { useDashboardMotion } from "../motion";
 import { PointNote } from "../notes/PointNote";
 import { Beside, stepOnArrow } from "./Beside";
 import { Tabs } from "./DrillTabs";
@@ -284,6 +285,7 @@ function useNamedStep(d: DrillController) {
 
 function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 	const format = useDashboards();
+	const { mode } = useDashboardMotion();
 	const title = props.title ?? format.messages.drillTitle;
 	const landmark = usePanelLandmark(title);
 	const panel = useRef<HTMLElement>(null);
@@ -302,6 +304,7 @@ function Panel({ d, ...props }: PanelOptions & { d: DrillController }) {
 		<aside
 			ref={panel}
 			className="dd-panel dd-drill"
+			data-dd-motion={mode}
 			{...landmark}
 			data-peek={peek}
 			data-wide={wide || undefined}
