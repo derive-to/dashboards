@@ -9,7 +9,9 @@ import type { Lit, Told } from "./useStop";
 
 /** What a chart's caller is told and asked of a value: the chart's own props for it, each there or not. */
 export type Callbacks = {
-	[K in "onSelect" | "selectable" | "onHover" | "spoken"]?: ChartProps[K] | undefined;
+	[K in "onSelect" | "onSeriesSelect" | "selectable" | "onHover" | "spoken"]?:
+		| ChartProps[K]
+		| undefined;
 };
 
 /** Whether selecting a value does something: there is `onSelect`, and the value opens. */

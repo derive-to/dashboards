@@ -195,6 +195,8 @@ export type Messages = ReviewMessages &
 		chartTable: (chart: { title: string; kind: ChartKind; points: number }) => string;
 		/** The name of a chart's list of points to open; arrow keys move along it. */
 		chartPoints: string;
+		/** Keyboard shortcut for opening a full line series. */
+		chartSeriesShortcut?: string;
 		/** When there is data but the plot has no room. */
 		chartTooSmall?: string;
 		/** Navigation for a large chart reader table. */

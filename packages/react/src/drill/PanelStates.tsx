@@ -5,17 +5,26 @@ import { forSetup, tellSetup, turnedAway } from "../failure-words";
 import { countText } from "./counts";
 import type { DrillController } from "./useDrill";
 
+const setupAdvice = (error: unknown) =>
+	error instanceof DashboardsError && forSetup(error) ? error.message : undefined;
+
 /** A failed read in words a person can act on: out of date (close it), or could not load (try again). */
 export function Failed({ d, close }: { d: DrillController; close: () => void }) {
 	const { messages } = useDashboards();
-	const code = d.error instanceof DashboardsError ? d.error.code : undefined;
+	const refusal = d.error instanceof DashboardsError ? d.error : undefined;
+	const code = refusal?.code;
 	const stale = code === "SELECTION_INVALID" || code === "DRILL_STALE";
 	// What the client says when no handler answered is for whoever set the page up: the console.
-	const advice =
-		d.error instanceof DashboardsError && forSetup(d.error) ? d.error.message : undefined;
+	const advice = setupAdvice(d.error);
 	useEffect(() => {
 		if (advice !== undefined) tellSetup(advice);
 	}, [advice]);
+	if (refusal?.code === "DRILL_UNSUPPORTED")
+		return (
+			<p className="dd-tile-error" role="alert">
+				{refusal.message}
+			</p>
+		);
 	const failed = turnedAway(d.error) ? messages.dashboardSignedOut : messages.drillFailed;
 	return (
 		<p className="dd-tile-error" role="alert">

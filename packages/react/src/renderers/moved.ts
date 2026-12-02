@@ -166,7 +166,8 @@ export type Moved = {
 
 /**
  * The change as it is, without a sign, for whoever asks: a rate's in points, never as a percent
- * of a percent; an amount's with every digit it holds, where the line itself rounds.
+ * of a percent. Points take up to two decimal places, money uses the currency's minor units,
+ * and an exact count keeps all of its digits.
  */
 function exactText(delta: Difference, column: ResultColumn, props: MovedFormat) {
 	// Two floats' change is by their written digits, to the figures a float keeps.

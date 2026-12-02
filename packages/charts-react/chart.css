@@ -24,6 +24,7 @@
 		outline-offset: 2px;
 	}
 	/* Over the picture, the pointer cursor while the value under the pointer opens. */
+	.dd-chart[data-series-selectable="true"] [data-part="end-label"],
 	.dd-chart[data-opens="true"] > .dd-c-stage {
 		cursor: pointer;
 	}

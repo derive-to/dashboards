@@ -20,6 +20,8 @@ const sealedAnswer = z.looseObject({ answer: z.string(), closed });
 export const queryDrill = sealedAnswer
 	.extend({
 		execution: z.string(),
+		withoutItems: z.array(z.string()).exactOptional(),
+		series: sealedAnswer.extend({ first: z.array(z.int()) }).exactOptional(),
 		previous: sealedAnswer.exactOptional(),
 		whole: sealedAnswer.exactOptional(),
 		previousWhole: sealedAnswer.exactOptional(),
@@ -33,7 +35,11 @@ const can = z.union([
 	z.looseObject({ ok: z.literal(false), code: reason, reason: z.string() }),
 ]);
 
-const field = z.looseObject({ id: z.string(), label: z.string() });
+const field = z.looseObject({
+	id: z.string(),
+	label: z.string(),
+	single: z.literal(true).exactOptional(),
+});
 const range = z.looseObject({ from: z.string(), to: z.string() });
 
 const summary = z.looseObject({
@@ -54,6 +60,7 @@ const summary = z.looseObject({
 	column: column.exactOptional(),
 	noun: z.looseObject({ one: z.string(), other: z.string() }).exactOptional(),
 	range: range.exactOptional(),
+	followingRange: range.exactOptional(),
 	previous: z.literal(true).exactOptional(),
 	foreign: z.literal(true).exactOptional(),
 	omitted: z.literal(true).exactOptional(),

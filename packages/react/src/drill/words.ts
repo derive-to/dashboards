@@ -55,7 +55,7 @@ export type DrillMessages = {
 	/** A link whose step this viewer may not open: never how many rows. */
 	drillOmitted: string;
 	/** A mark of the period before: "Before · Sep 15 to Oct 14". */
-	drillEarlier: (range: string) => string;
+	drillEarlier: (range: string, days?: number) => string;
 	/** Under a mark that opens: what a click does. */
 	drillHint: string;
 	/** A Breakdown's field picker. */
@@ -109,6 +109,8 @@ export type DrillMessages = {
 	drillNowHead?: string;
 	drillBeforeHead?: string;
 	drillChangeHead?: string;
+	/** How the change column is ordered, by absolute movement. */
+	drillLargestMoveFirst?: string;
 	/** The search in a Breakdown's field. */
 	drillSearch: string;
 	/** A ratio's Items: only the rows its numerator counts, "Only Won (12)". */
@@ -165,6 +167,9 @@ export type DrillMessages = {
 	/** Other of one field in a breadcrumb: "Other priority". */
 	drillOtherOf: (field: string) => string;
 	/** A time point in a breadcrumb: "Week of Nov 9". */
+	tableComparePeriod?: (dates: string) => string;
+	tableDotScale?: (column: string, start: string, end: string, tick?: string) => string;
+	tableLimitedGroups?: (shown: number) => string;
 	drillWeekOf: (date: string) => string;
 	/** A true or false value in a list or table. */
 	drillYes: string;
@@ -212,6 +217,14 @@ function spanBefore(days: number): string {
 	return `in the ${String(days)} days before`;
 }
 
+export const TABLE_WORDS = {
+	tableComparePeriod: (dates: string) => `Change from ${dates}`,
+	tableDotScale: (column: string, start: string, end: string, tick?: string) =>
+		`${column} scale ${start}–${end}${tick === undefined ? "" : ` · All rows tick ${tick}`}`,
+	tableLimitedGroups: (shown: number) =>
+		`${String(shown)} groups shown. The total includes the remaining groups.`,
+};
+
 export const ENGLISH_DRILL: DrillMessages = {
 	drillTitle: "Analysis",
 	drillViews: {
@@ -238,7 +251,10 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillRefresh: "Refresh",
 	drillYours: (noun) => `Counts include only ${noun} you can see.`,
 	drillOmitted: "Part of this link was left out.",
-	drillEarlier: (range) => `The period before · ${range}`,
+	drillEarlier: (range, days) =>
+		days === undefined
+			? `The period before · ${range}`
+			: `${days === 1 ? "The day before" : `The ${String(days)} days before`} · ${range}`,
 	drillHint: "Open details",
 	drillBy: "Break down by",
 	drillByShort: "By",
@@ -275,6 +291,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillNowHead: "Now",
 	drillBeforeHead: "Before",
 	drillChangeHead: "Change",
+	drillLargestMoveFirst: "largest move first",
 	drillSearch: "Search",
 	drillOnly: (numerator, count) => `Only ${numerator} (${count})`,
 	drillBefore: (value) => `Before: ${value}`,
@@ -293,6 +310,7 @@ export const ENGLISH_DRILL: DrillMessages = {
 	drillCut: "Only the first rows of this answer open; narrow the filters to open the rest.",
 	drillNone: ENGLISH_CELL.drillNone,
 	drillOtherOf: (field) => `Other ${field.toLowerCase()}`,
+	...TABLE_WORDS,
 	drillWeekOf: (date) => `Week of ${date}`,
 	drillYes: ENGLISH_CELL.drillYes,
 	drillNo: ENGLISH_CELL.drillNo,

@@ -162,6 +162,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	chartTable: ({ title, kind, points }) =>
 		`${title}, ${CHART_NAMES[kind]} of ${String(points)} ${points === 1 ? "point" : "points"}`,
 	chartPoints: "Points to open (arrow keys move between them)",
+	chartSeriesShortcut: "Shift+Enter opens the selected series over the whole period.",
 	keptAside: ({ display, queries, fields }) => {
 		const parts = [
 			...(display ? ["its other display settings"] : []),

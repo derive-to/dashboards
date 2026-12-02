@@ -157,9 +157,9 @@ describe("a scatter in panels", () => {
 				.map((p) => p.stroke),
 		);
 		expect(lines).toEqual([[INK], [INK], []]);
-		expect(scene.footnote).toBe(
-			"A line is fitted to each panel's points · No line for Scale: fewer than 10 points",
-		);
+		expect(scene.footnote).toContain("Starter (12 points) · Revenue generally rises with Seats");
+		expect(scene.footnote).toContain("Team (14 points) · Revenue generally falls as Seats rises");
+		expect(scene.footnote).toContain("No line for Scale: fewer than 10 points");
 	});
 
 	it("writes no r for a smooth fit", () => {
@@ -169,7 +169,8 @@ describe("a scatter in panels", () => {
 			["Starter", "60 points"],
 			["Team", "55 points"],
 		]);
-		expect(scene.footnote).toBe("A smooth fit runs through each panel's points");
+		expect(scene.footnote).toContain("A smooth fit runs through each panel's points");
+		expect(scene.footnote?.split(". ")[0]).toBe(scene.summary.split(". ")[1]?.replace(/\.$/u, ""));
 	});
 
 	it("asks for the height its panels need, the same at any height", () => {

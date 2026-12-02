@@ -81,7 +81,7 @@ function fixedByWhere(where: WireFilter | undefined): string[] {
 	if ("all" in where) return where.all.flatMap((f) => fixedByWhere(f));
 	return "member" in where &&
 		"values" in where &&
-		where.op === "equals" &&
+		(where.op === "equals" || where.op === "in") &&
 		where.values.length === 1
 		? [where.member]
 		: [];
@@ -99,7 +99,11 @@ export function offeredMembers(
 	path: { fixed: readonly string[]; other: readonly string[]; where?: WireFilter | undefined },
 	readable: Readable,
 ): string[] {
-	const taken = new Set([...path.fixed, ...fixedByWhere(path.where)]);
+	const taken = new Set([
+		...path.fixed,
+		...fixedByWhere(query.filters),
+		...fixedByWhere(path.where),
+	]);
 	const all = drillMembers(model, query.source, readable);
 	const tail = path.other.filter((m) => all.includes(m) || taken.has(m));
 	return [...new Set([...tail, ...all.filter((id) => !taken.has(id))])];

@@ -28,7 +28,7 @@ import {
 	type ScatterAt,
 } from "./scatter-marks";
 import { naturalOf, panelsLeft, panelsOf } from "./scatter-panels";
-import { describeScatter, fitNote, stopOf } from "./scatter-words";
+import { describeScatter, fitNote, linkSaid, stopOf } from "./scatter-words";
 
 // A scatter: one dot per thing, placed by two measures, so a reader sees how they move
 // together and which things stand apart. Dots are never moved to make room; their names are,
@@ -113,16 +113,24 @@ function drawn(all: readonly Placed[], given: number, options: ScatterOptions, e
 	// The measure the dots' sizes show: one decision for the summary and the pointer alike.
 	const size = layout.sized ? options.size : undefined;
 	const corners = cornerCounts(all, options.corners, options.references);
+	const link = linkSaid(all, { x: options.x, y: options.y, env });
 	const summary = describeScatter(
 		{ points: all, given, groups: layout.groups.length, corners },
 		{ x: options.x, y: options.y, size, shown: roomy ? all.length : 0, env },
+		link,
 	);
 	if (!roomy) return bare(env, options, summary);
 	const own = seriesPaint(options.slot ?? 0);
 	const at: ScatterAt = { groups: layout.groups, own, env };
 	const notes = notesOf(layout, { rule: options, env });
 	const chosen = chosenOf(all, options.named ?? "notable");
-	const footnote = fitNote(layout.fits, { kind: options.fit, x: options.x, env });
+	const footnote = fitNote(layout.fits, {
+		kind: options.fit,
+		x: options.x,
+		y: options.y,
+		link,
+		env,
+	});
 	const words = { ...at, x: options.x, y: options.y, size, pictured: layout.pictured };
 	return {
 		width: env.width,
@@ -161,6 +169,7 @@ function panelled(all: readonly Placed[], given: number, options: ScatterOptions
 	const layout = panelsOf(all, options, env);
 	const { panels } = layout;
 	const size = layout.look.sized ? options.size : undefined;
+	const link = linkSaid(all, { x: options.x, y: options.y, env });
 	const summary = describeScatter(
 		{
 			points: all,
@@ -170,6 +179,7 @@ function panelled(all: readonly Placed[], given: number, options: ScatterOptions
 			panels: { all: layout.sets.length, shown: panels.length },
 		},
 		{ x: options.x, y: options.y, size, shown: panels.length, env },
+		link,
 	);
 	if (panels.length === 0) return asking(bare(env, options, summary), layout.natural);
 	const at: PanelsAt = {
@@ -186,6 +196,8 @@ function panelled(all: readonly Placed[], given: number, options: ScatterOptions
 	const footnote = fitNote(layout.fits, {
 		kind: options.fit,
 		x: options.x,
+		y: options.y,
+		link,
 		env,
 		overPanels: layout.heads.aside === "all",
 	});

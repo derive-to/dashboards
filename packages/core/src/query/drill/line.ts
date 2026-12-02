@@ -157,7 +157,11 @@ function rateOfRows(numerator: MeasureDef | undefined, denominator: MeasureDef |
 	if (below === undefined) return true;
 	const top = numerator.where;
 	const parts = top === undefined ? [] : "all" in top ? top.all : [top];
-	return parts.some((p) => canonical(p) === canonical(below));
+	const conditions = new Set(parts.map((part) => canonical(part)));
+	const required = "all" in below ? below.all : [below];
+	return (
+		conditions.has(canonical(below)) || required.every((part) => conditions.has(canonical(part)))
+	);
 }
 
 /** What each kind of measure's drill shows (Rules, section 2). */

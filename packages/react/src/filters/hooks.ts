@@ -72,7 +72,7 @@ function useLookup(control: Extract<Control, { kind: "filter" }>, search: string
 	const key =
 		typeof control.values === "object" || scope === null
 			? null
-			: ["dd-values", scope.dashboardId, control.id, draft, search, limit];
+			: ["dd-values", scope.dashboardId, control.id, control.member, draft, search, limit];
 	return useSWR(
 		key,
 		() =>
@@ -83,7 +83,7 @@ function useLookup(control: Extract<Control, { kind: "filter" }>, search: string
 				...(search === "" ? {} : { search }),
 				...(draft ? { draft: true as const } : {}),
 			}),
-		{ keepPreviousData: true },
+		{ keepPreviousData: true, dedupingInterval: 180_000 },
 	);
 }
 

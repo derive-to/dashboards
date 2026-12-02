@@ -99,9 +99,9 @@ const spaced = (name: string) => name.replaceAll(/\s/gu, " ");
 function nameOf(answer: TileAnswer, row: number) {
 	const [x] = answer.columns;
 	const cell = answer.rows[row]?.[0] ?? null;
-	return x?.grain === "hour" && typeof cell === "string"
-		? HOURS[cell]
-		: formatCell(cell, x, tileProps(answer, "line"));
+	const title = formatCell(cell, x, tileProps(answer, "line"));
+	if (x?.grain === "week") return ENGLISH.drillWeekOf(title);
+	return x?.grain === "hour" && typeof cell === "string" ? HOURS[cell] : title;
 }
 
 /** What a value of a stop says against the row it opens; undefined when they agree. */

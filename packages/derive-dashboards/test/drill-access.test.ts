@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deriveDashboards } from "../src/index";
-import { drill, stateFor } from "./drill-fixture";
+import { drill, stateFor, tile } from "./drill-fixture";
 import { call, fixtureOptions } from "./fixture";
 
 /**
@@ -46,6 +46,8 @@ describe("a drill can only narrow", () => {
 	});
 
 	it("lists items only for a viewer who may see the source's records", async () => {
+		const drawn = await tile("n", "byStatus");
+		expect(drawn.drill).toMatchObject({ withoutItems: ["m1"] });
 		const { body } = await drill("n", await stateFor("n", "byStatus", "open"));
 		expect(body.error?.code).toBe("DRILL_UNSUPPORTED");
 	});

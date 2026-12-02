@@ -217,8 +217,13 @@ export function timeTableOf(
 	const x = {
 		grain: time.grain,
 		buckets: placed.map((p) => p.bucket),
-		titles: titlesOf(placed, { grain: time.grain, locale: at.format.locale, zone: at.zone }),
-		...(at.zone === undefined ? {} : { zone: at.zone }),
+		titles: titlesOf(placed, {
+			grain: time.grain,
+			locale: at.format.locale,
+			zone: at.zone,
+			weekOf: at.format.messages?.drillWeekOf,
+		}),
+		...(at.zone === undefined ? {} : { zone: at.zone, weekOf: at.format.messages?.drillWeekOf }),
 	};
 	return {
 		data: { x, series: at.series.map((s) => chartSeries(drawn, s, { ...at, points, places })) },

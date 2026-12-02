@@ -92,6 +92,9 @@ describe("a ratio's rows", () => {
 		expect(items({ kind: "count", distinct: "buyer", merge: "none" }, all).ok).toBe(false);
 		// The denominator counts closed deals; a numerator not limited to them is not a share of them.
 		const closed = { member: "deal.stage", op: "in", values: ["won", "lost"] };
+		for (const where of [closed, { all: [closed] }, { all: [closed, won] }]) {
+			expect(items({ ...all, where: { all: [won, closed] } }, { ...all, where }).ok).toBe(true);
+		}
 		expect(items({ ...all, where: won }, { ...all, where: closed }).ok).toBe(false);
 		expect(items({ ...all, where: { all: [won, closed] } }, { ...all, where: closed }).ok).toBe(
 			true,
