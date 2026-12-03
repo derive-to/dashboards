@@ -39,6 +39,7 @@ props:
 | `refreshKey` | Optional string or number. Change it to request the active tab's tile data again. |
 | `leadWidget` | Widget ID to start before other visible tiles. A focused tile or a tile named by a drill link takes priority. |
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
+| `tileHeight` | How tall a tile is when the dashboard is read: `"content"` (the default) as tall as what it holds, `"saved"` as tall as it was saved, with what it draws scrolling inside. |
 | `filterBar` | Options for the dashboard's filter bar: `{ shortcuts: false }` on a page with keys of its own, `{ pinned: 6 }`, and the rest in [Filters](filters.md#options). |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. Its words are `messages.linkCopied` and `messages.shareCopyByHand`. |

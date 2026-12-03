@@ -190,7 +190,7 @@ describe("the theme", () => {
 		const sizedByWhatItHolds = cellRules.filter((r) => r.declares.includes("contain: none;"));
 		expect(sizedByWhatItHolds.map((r) => r.selector)).toEqual(
 			expect.arrayContaining([
-				'.dd-dashboard .dd-cell[data-kind="number"]',
+				'.dd-dashboard .dd-cell[data-kind="number"]:not([data-saved])',
 				'.dd-dashboard .dd-cell:has([data-fit="content"])',
 			]),
 		);

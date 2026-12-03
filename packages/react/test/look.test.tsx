@@ -49,7 +49,7 @@ describe("a row's height", () => {
 	});
 
 	it("lets a number ask only for its own lines, with a floor so its row does not jump when it loads", () => {
-		const number = wide.slice(wide.indexOf('.dd-dashboard .dd-cell[data-kind="number"] {'));
+		const number = wide.slice(wide.indexOf('.dd-dashboard .dd-cell[data-kind="number"]:not([data-saved]) {'));
 		expect(number.slice(0, number.indexOf("}"))).toMatch(/contain: none;\s+min-height: \d+px;/u);
 	});
 
