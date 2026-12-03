@@ -1,7 +1,14 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useDashboards } from "../context";
 
-export type PickerOption = { id: string; label: string; group: string; hint?: string };
+export type PickerOption = {
+	id: string;
+	label: string;
+	group: string;
+	hint?: string;
+	/** On a row a person can star: whether it is starred, and what a press on its star does. */
+	star?: { on: boolean; toggle: () => void };
+};
 
 type Props = {
 	options: readonly PickerOption[];
@@ -70,10 +77,33 @@ function OptionList({ id, found, search, active, onHover, onPick }: ListProps) {
 							<Marked label={option.label} search={search} />
 						</span>
 						{option.hint === undefined ? null : <i>{option.hint}</i>}
+						{option.star === undefined ? null : <Star label={option.label} star={option.star} />}
 					</div>
 				</div>
 			))}
 		</div>
+	);
+}
+
+/** A row's star: filled while starred; a press toggles it and leaves the row unpicked. */
+function Star({ label, star }: { label: string; star: NonNullable<PickerOption["star"]> }) {
+	const { messages } = useDashboards();
+	return (
+		<button
+			type="button"
+			className="dd-star"
+			aria-pressed={star.on}
+			aria-label={`${messages.favorite} ${label}`}
+			title={messages.favorite}
+			onMouseDown={(event) => {
+				// The row picks on mouse down: the star's press is the star's alone.
+				event.preventDefault();
+				event.stopPropagation();
+				star.toggle();
+			}}
+		>
+			{star.on ? "★" : "☆"}
+		</button>
 	);
 }
 

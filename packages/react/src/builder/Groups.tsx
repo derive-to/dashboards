@@ -1,15 +1,28 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
-import { useContext, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useDashboards } from "../context";
 import { OwnFilter } from "./Filters";
 import { sourceIn } from "./labels";
 import { fieldOptions } from "./options";
-import { Picker } from "./Picker";
+import { Picker, type PickerOption } from "./Picker";
 import { Chip, Entry, OpenSection, Section, type SectionProps } from "./Sections";
 import { hidesEmpty } from "./state";
 import type { Builder } from "./useBuilder";
 
 type Group = NonNullable<StoredQuery["dimensions"]>[number];
+
+/**
+ * A host's favorite fields to group by: listed first under `heading`, in this order. With
+ * `toggle`, each row of the field search has a star that adds or removes it.
+ */
+export type Favorites = {
+	members: readonly string[];
+	heading: string;
+	toggle?: (member: string) => void;
+};
+
+/** The favorites a host gave the builder, for its field search. */
+export const FavoriteFields = createContext<Favorites | undefined>(undefined);
 
 /** The keys that move a group, and by how much. */
 const STEPS: Record<string, number | undefined> = { ArrowUp: -1, ArrowDown: 1 };
@@ -201,13 +214,36 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 	);
 }
 
+/**
+ * A host's favorite fields first, under their own heading, in the host's order; each row with a
+ * star where the host lets a person change them.
+ */
+function starred(options: PickerOption[], favorites: Favorites | undefined): PickerOption[] {
+	if (favorites === undefined) return options;
+	const { members, toggle, heading } = favorites;
+	const withStar = (o: PickerOption): PickerOption => {
+		if (toggle === undefined) return o;
+		const flip = () => {
+			toggle(o.id);
+		};
+		return { ...o, star: { on: members.includes(o.id), toggle: flip } };
+	};
+	const first = members.flatMap((id) => {
+		const found = options.find((o) => o.id === id);
+		return found === undefined ? [] : [{ ...withStar(found), group: heading }];
+	});
+	const rest = options.filter((o) => !members.includes(o.id));
+	return [...first, ...rest.map((o) => withStar(o))];
+}
+
 /** The search for a field to group by: `onDone` once one is picked, `onClose` when it is left with none. */
 function AddField(props: { b: Builder; onDone: () => void; onClose: () => void }) {
 	const { messages } = useDashboards();
+	const favorites = useContext(FavoriteFields);
 	const { b } = props;
 	return (
 		<Picker
-			options={fieldOptions(b.meta, b.state.query?.source ?? "", "group")}
+			options={starred(fieldOptions(b.meta, b.state.query?.source ?? "", "group"), favorites)}
 			placeholder={messages.searchFields}
 			autoFocus
 			onPick={(id) => {

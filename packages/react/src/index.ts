@@ -9,6 +9,7 @@ export {
 	emptyBuilder as builderState,
 	widgetOf as builtWidget,
 } from "./builder/base";
+export type { Favorites } from "./builder/Groups";
 export { WidgetPreview } from "./builder/Preview";
 export type { EntryExtra } from "./builder/state";
 export { type Builder, type HeldBuilder, useBuilder } from "./builder/useBuilder";

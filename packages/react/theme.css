@@ -2565,6 +2565,15 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* A star that is on is drawn filled (★): its glyph says so. */
+	.dd-star {
+		border: 0;
+		background: transparent;
+		color: var(--dd-muted);
+		font: inherit;
+		cursor: pointer;
+		padding: 0 2px;
+	}
 	.dd-picker-option i {
 		font-style: normal;
 		color: var(--dd-muted);

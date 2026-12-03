@@ -1,12 +1,13 @@
 import type { WireQuery } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type BuilderExtras,
 	type BuilderState,
 	builderState,
 	DashboardsProvider,
+	type Favorites,
 	WidgetBuilder,
 } from "../src/index";
 import { client } from "./builder-client";
@@ -56,19 +57,26 @@ const EXTRAS: BuilderExtras = {
 };
 
 /** A host that holds the builder's state, and shows the test the newest. */
-function Host({ seen }: { seen: { state: BuilderState } }) {
+function Host({ seen, favorites }: { seen: { state: BuilderState }; favorites?: Favorites }) {
 	const [state, setState] = useState(() => builderState(TASKS_BY_STATUS));
 	seen.state = state;
-	return <WidgetBuilder state={state} onStateChange={setState} extras={EXTRAS} />;
+	return (
+		<WidgetBuilder
+			state={state}
+			onStateChange={setState}
+			extras={EXTRAS}
+			{...(favorites === undefined ? {} : { favorites })}
+		/>
+	);
 }
 
 /** A widget of tasks by status, open in a builder whose state the test reads. */
-async function open() {
+async function open(favorites?: Favorites) {
 	const runs: WireQuery[] = [];
 	const seen = { state: builderState() };
 	render(
 		<DashboardsProvider client={client(runs)} locale="en-US">
-			<Host seen={seen} />
+			<Host seen={seen} {...(favorites === undefined ? {} : { favorites })} />
 		</DashboardsProvider>,
 	);
 	// The builder's code loads on first mount.
@@ -148,6 +156,19 @@ describe("a group in the builder", () => {
 		// The same field asked the same way is one group; asked another way, it is another.
 		fireEvent.click(within(groups).getByRole("button", { name: "Add a custom field" }));
 		expect(at.query().dimensions).toHaveLength(2);
+	});
+});
+
+describe("favorite fields to group by", () => {
+	it("lists the host's favorites first, and a star changes them", async () => {
+		const toggle = vi.fn<(member: string) => void>();
+		await open({ members: ["task.assignee.name"], heading: "Favorites", toggle });
+		fireEvent.click(within(section("Group by")).getByRole("button", { name: "+ Add" }));
+		const [first] = await screen.findAllByRole("option");
+		expect(first?.textContent).toContain("Assignee");
+		expect(screen.getByText("Favorites")).toBeTruthy();
+		fireEvent.mouseDown(within(must(first)).getByRole("button", { name: /^Favorite/u }));
+		expect(toggle).toHaveBeenCalledWith("task.assignee.name");
 	});
 });
 

@@ -12,7 +12,7 @@ import type { BuilderState } from "./base";
 import { CalcSection } from "./Calcs";
 import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
 import { FilterSection, KeptLocked, OwnFilter } from "./Filters";
-import { GroupSection } from "./Groups";
+import { FavoriteFields, type Favorites, GroupSection } from "./Groups";
 import { KindNeeds } from "./KindNeeds";
 import { MeasureSection } from "./Measures";
 import { Preview } from "./Preview";
@@ -72,6 +72,8 @@ export type WidgetBuilderProps = {
 	 * does not hold): they cannot be removed. For a host whose measures are defined by such a part.
 	 */
 	keptLocked?: boolean;
+	/** Fields listed first when grouping, with a star to change them where the host allows. */
+	favorites?: Favorites;
 	/** Each answer the preview draws, as it arrives: for a host that counts or records results. */
 	onResult?: (answer: QueryAnswer) => void;
 };
@@ -338,6 +340,7 @@ export function WidgetBuilder({
 	copyJson,
 	keptLocked,
 	onResult,
+	favorites,
 	...actions
 }: WidgetBuilderProps) {
 	const { mode } = useDashboardMotion();
@@ -386,12 +389,14 @@ export function WidgetBuilder({
 					<div className="dd-builder-panel">
 						<KeptLocked.Provider value={keptLocked === true}>
 							<OwnFilter.Provider value={filters === undefined}>
-								<MeasureSection b={b} extra={extra.measures} />
-								<TimeSection b={b} />
-								<GroupSection b={b} extra={extra.groups} />
-								{filters === undefined ? <FilterSection b={b} /> : null}
-								<SortSection b={b} />
-								<CalcSection b={b} />
+								<FavoriteFields.Provider value={favorites}>
+									<MeasureSection b={b} extra={extra.measures} />
+									<TimeSection b={b} />
+									<GroupSection b={b} extra={extra.groups} />
+									{filters === undefined ? <FilterSection b={b} /> : null}
+									<SortSection b={b} />
+									<CalcSection b={b} />
+								</FavoriteFields.Provider>
 							</OwnFilter.Provider>
 						</KeptLocked.Provider>
 						<OptionsSection b={b} extra={extra.options} copies={copyJson !== false} />

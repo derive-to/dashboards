@@ -201,6 +201,8 @@ export type Messages = ReviewMessages &
 		rankMost: string;
 		rankFewest: string;
 		groupRest: string;
+		/** A field search row's star, that keeps the field among the favorites. */
+		favorite: string;
 		comparedWith: (period: Compare) => string;
 		presets: Record<"share" | "bucketShare" | "change" | "difference", string>;
 		is: string;
