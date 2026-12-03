@@ -33,8 +33,8 @@ export type ColumnAt = {
 	given: readonly Series[];
 	/** The column each bucket is drawn in, by the bucket's place. */
 	slotOf: readonly number[];
-	/** The width a pointer lights at a bucket: its own band, or its column and a little past it, whichever is less. */
-	lit: number;
+	/** The stretch a pointer lights at a bucket, by the bucket's place (`litAt`). */
+	lit: (bucket: number) => Pick<Box, "x" | "width">;
 	/** How one series' columns are shaded by their value; left out, every column wears its colour whole. */
 	shade?: Shade;
 };
@@ -51,6 +51,31 @@ const LIT = 10;
  * The deepest is the colour itself, as a heat grid's is.
  */
 const SHADED = { least: 0.3 };
+
+/**
+ * The stretch a pointer lights at each bucket. A bucket in a column of its own lights its own
+ * band about its middle, or its column and a little past it, whichever is less. A bucket that
+ * shares a column lights the stretch that column stands over, all of it, as every bucket drawn
+ * in it does: the column is drawn across the whole stretch, which may reach past its buckets'
+ * own time (the last runs to the end, and a bucket the data skips leaves its room in one), and
+ * one of its buckets may have no stop (a panel's, with no value). So a pointer anywhere in a
+ * column, at any height of the plot, finds a bucket drawn in it, the nearest of them, and never
+ * one of the column beside it whose middle is nearer.
+ *
+ * A known gap: above and below the plot no band is lit, here as in every chart, and a pointer
+ * there finds the bucket whose own middle is nearest. Under the end of a shared column that
+ * may be a bucket drawn in the column beside it.
+ */
+function litAt(time: TimePlot["time"], merge: Merge, own: number): ColumnAt["lit"] {
+	const about = (bucket: number, width: number) => ({ x: time.center(bucket) - width / 2, width });
+	if (merge.size <= 1) return (bucket) => about(bucket, Math.min(time.band, own + LIT));
+	return (bucket) => {
+		const slot = merge.slots[merge.slotOf[bucket] ?? -1];
+		if (slot === undefined) return about(bucket, time.band);
+		const from = time.at(slot.start);
+		return { x: from, width: time.at(slot.end) - from };
+	};
+}
 
 /** A shaded column's tint, for a value some way along from zero to the furthest. */
 const tintAt = (paint: Paint, along: number): TintFill => ({
@@ -88,7 +113,7 @@ export function columnAt(
 			faint: slot.partial,
 		};
 	});
-	const lit = rows.merge.size > 1 ? time.band : Math.min(time.band, own + LIT);
+	const lit = litAt(time, rows.merge, own);
 	const shade = rows.shade === undefined ? {} : { shade: rows.shade };
 	return { frame, paints, stands, given: rows.given, slotOf: rows.merge.slotOf, lit, ...shade };
 }
