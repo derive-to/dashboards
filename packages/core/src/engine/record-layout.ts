@@ -1,4 +1,4 @@
-import { recordDimensions } from "../model/member";
+import { recordDimensions, recordOrder } from "../model/records";
 import type { DimensionDef, Model, SourceDef } from "../model/types";
 import type { Cell } from "../query/types";
 import { formatTextTime, wholeMicros } from "../time/instant";
@@ -36,12 +36,6 @@ function columnsOf(model: Model, name: string, def: SourceDef, shape?: RecordSha
 	});
 }
 
-/** Newest first by the source's time dimension unless `records.order` says otherwise. */
-function orderOf(def: SourceDef): readonly (readonly [string, "asc" | "desc"])[] {
-	if (def.records?.order !== undefined) return def.records.order;
-	return def.time === undefined ? [] : [[def.time, "desc"]];
-}
-
 export function decode({ id, dim }: Column, raw: unknown): Cell {
 	if (raw === null || raw === undefined) return null;
 	if (dim.kind === "time") return formatTextTime(wholeMicros(raw, id));
@@ -56,7 +50,7 @@ export function recordLayout(model: Model, source: string, shape?: RecordShape) 
 	return {
 		def,
 		columns: columnsOf(model, source, def, shape),
-		order: shape?.order ?? orderOf(def),
+		order: shape?.order ?? recordOrder(model, source),
 		key: def.key,
 	};
 }

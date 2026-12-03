@@ -25,12 +25,13 @@ import {
 	withTime,
 } from "@derive-to/dashboards-core";
 import { type Answer, EngineError, type EngineInput } from "@derive-to/dashboards-core/engine";
-import { checkSensitive } from "./authorize";
+import { type Asked, admitRead, keptFrom } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
 import { labelColumns } from "./labels";
+import { listing } from "./listing";
 import { type Engine, withEngine } from "./reading";
 import type { SharedReads } from "./shared-reads";
 import { logQuery } from "./store/log";
@@ -64,6 +65,8 @@ export type Execution = {
 	sharedReads?: SharedReads;
 	/** The dashboard the query belongs to; absent for a free query. */
 	dashboardId?: string;
+	/** What the host has answered in this request, so it is asked about each source and member once. */
+	asked: Asked;
 };
 
 /**
@@ -111,13 +114,15 @@ function receiptFilter(bound: Bound): BoundFilter {
 }
 
 /**
- * The query bound for the engine: no sensitive member, and the signed-in viewer's values in
- * place of every viewer reference (query, measure, lock and required filters). The bound query
- * is what keys the cache, the receipt and a cursor, so two viewers never share an answer.
+ * The query bound for the engine, and the one place every read passes: no member the sensitive
+ * rule keeps from the person reading; where the host asks on every read (the host's `everyRead`),
+ * `view` on each source and member for that person; and the signed-in viewer's values in place
+ * of every viewer reference (query, measure, lock and required filters). The bound query is what
+ * keys the cache, the receipt and a cursor, so two viewers never share an answer.
  */
-export function bind(x: Execution) {
+export async function bind(x: Execution) {
 	const { options } = x.rt;
-	checkSensitive(options, x.principal, x.query);
+	await admitRead(options, x.principal, x.query, x.asked);
 	const query = bindQueryViewer(x.query, x.principal);
 	const lock = boundEntries(x.lock, "lock", x.principal);
 	const required = boundEntries(
@@ -144,7 +149,7 @@ export function bind(x: Execution) {
 	return { input, lock, required, maxRows };
 }
 
-type Bound = ReturnType<typeof bind>;
+type Bound = Awaited<ReturnType<typeof bind>>;
 
 /** Reads through the query's connection, under the request's deadline and abort. */
 export const reading = <T>(x: Execution, maxRows: number, fn: (engine: Engine) => Promise<T>) =>
@@ -247,13 +252,22 @@ export async function execute(x: Execution): Promise<Answered> {
 	return answer;
 }
 
-/** The answer with the labels of each dimension column shown as another, read under the same viewer and lock. */
+/**
+ * The answer with the labels of each dimension column shown as another, read under the same
+ * viewer and lock. The names are looked up by the library's own fields (`listing`), so they ask
+ * the host nothing the answer's own query did not.
+ */
 async function labelled(x: Execution, answer: Answered): Promise<Answered> {
 	const sets = [answer.rows, answer.compare?.rows, answer.whole?.rows];
+	const names = listing(x);
+	const { options } = names.rt;
 	const columns = await labelColumns(
-		x.rt.options.model,
+		options.model,
 		{ query: x.query, columns: answer.columns, sets },
-		(query) => answered({ ...x, query }),
+		{
+			run: (query) => answered({ ...names, query }),
+			mayRead: async (member) => !(await keptFrom(options, x.principal, [member], x.asked)),
+		},
 	);
 	return { ...answer, columns };
 }
@@ -268,7 +282,7 @@ function record(x: Execution, answer: Answered): void {
 }
 
 async function answered(x: Execution): Promise<Answered> {
-	const bound = bind(x);
+	const bound = await bind(x);
 	const { cache, options } = x.rt;
 	if (cache === undefined) return compute(x, bound);
 	const on = [...bound.lock, ...bound.required].map((e) => e.on);

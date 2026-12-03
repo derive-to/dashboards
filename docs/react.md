@@ -772,7 +772,7 @@ URL:
 | --- | --- | --- |
 | One column, `["id"]` | The key's value: `/orders/{id}` gives `/orders/1042` | The same value: `{key.id}` |
 | Compound, `["org_id", "number"]` | The values as JSON: `["o1",1042]`, encoded | One value: `/orgs/{key.org_id}/orders/{key.number}` |
-| Hidden (`records.key: "hide"`, or a sensitive or hidden field reads a key column) | An opaque id sealed by the server; no link is built | No link is built |
+| Hidden (`records.key: "hide"`, a key column is sensitive, or a hidden field is on a key column) | An opaque id sealed by the server; no link is built | No link is built |
 
 A key value that is empty builds no link either. `itemLinks` is checked when the server starts:
 a source the model lacks, a template that is neither a path starting with one `/` nor an `http(s)`

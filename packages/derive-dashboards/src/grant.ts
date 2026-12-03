@@ -10,8 +10,8 @@ import {
  * The one rule of access: a grant is the answer `true`, and nothing else. `"yes"`, `1`, an object
  * or a promise of one is not a grant, on every endpoint, the same way. Every question the library
  * asks of the host's `access` goes through this file; `test/grant.laws.test.ts` holds that no
- * other file reads `access.can` or `access.sensitive`, and that each endpoint grants exactly on
- * `true`.
+ * other file reads `access.can`, `access.sensitive` or `access.everyRead`, and that each
+ * endpoint grants exactly on `true`.
  */
 
 type Access = DashOptions["access"];
@@ -61,11 +61,20 @@ export function allowsSensitive(access: Access, viewer: Viewer, member: string):
 }
 
 /**
+ * Whether the host asks to be asked about each source and member on every read, for the person
+ * reading (`access.everyRead`): only `true` turns it on.
+ */
+export function asksOnEveryRead(access: Access): boolean {
+	const asked: unknown = access.everyRead;
+	return asked === true;
+}
+
+/**
  * The `access` option is not one the server can ask: it names the option and what it must be. A
  * kind of `StartError`, code ACCESS_INVALID.
  */
 export class AccessOptionError extends StartError {
-	readonly option: "access" | "access.can" | "access.sensitive";
+	readonly option: "access" | "access.can" | "access.sensitive" | "access.everyRead";
 	constructor(option: AccessOptionError["option"], message: string) {
 		super("ACCESS_INVALID", [{ path: option.split("."), message }], { message });
 		this.name = "AccessOptionError";

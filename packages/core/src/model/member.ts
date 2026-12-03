@@ -24,6 +24,15 @@ export const isOnSource = (id: string, source: string): boolean =>
 	id.startsWith(source) && id.charAt(source.length) === ".";
 
 /**
+ * The start of every name the library gives a field it adds for a drill (`drillModel`). A
+ * model's own members never start so (the model check refuses one), so a name tells whose it is.
+ */
+export const DRILL_FIELD_PREFIX = "dd_";
+
+/** Whether a member's name is one of a drill's own fields, never the host's. */
+export const isDrillField = (name: string): boolean => name.startsWith(DRILL_FIELD_PREFIX);
+
+/**
  * The entry a name from outside the model names in one of its maps: only the map's own, so
  * `toString`, `constructor` or `__proto__` never reads what every object inherits.
  */
@@ -108,44 +117,6 @@ export function resolveMeasure(
 	const ref = parseMemberId(id);
 	if (ref === undefined || ref.source !== sourceName || ref.join !== undefined) return undefined;
 	return ownEntry(sourceOf(model, sourceName)?.measures, ref.name);
-}
-
-/** A dimension's place in a default records view: text first, then time, then the rest. */
-function shownRank(def: DimensionDef, isTime: boolean): number {
-	if (def.kind === "string" || def.kind === "ref" || def.kind === "bucket") return 0;
-	if (def.kind === "expr" && def.type === "string") return 0;
-	return isTime ? 1 : 2;
-}
-
-/** A records view's columns when the source names none: up to this many of its dimensions. */
-const DEFAULT_RECORD_COLUMNS = 12;
-
-/**
- * The dimensions a records view of a source shows, by name: its `records.columns`, or else up
- * to twelve that are neither hidden, sensitive nor `drill: false`: its text fields, then its
- * time field, then numbers and booleans, each in the model's order. The same rule serves the
- * records endpoint and a drill's Items.
- */
-export function recordDimensions(model: Model, sourceName: string): string[] {
-	const def = sourceOf(model, sourceName);
-	if (def === undefined) return [];
-	// The field that names each row leads, so a table of rows says which row is which.
-	const title = def.records?.title;
-	const named = title !== undefined && def.dimensions[title] !== undefined ? title : undefined;
-	const lead = (names: string[]) =>
-		named === undefined || names.includes(named) ? names : [named, ...names];
-	if (def.records?.columns !== undefined)
-		return lead(def.records.columns.filter((n) => def.dimensions[n] !== undefined));
-	const time = def.time ?? Object.entries(def.dimensions).find(([, d]) => d.kind === "time")?.[0];
-	const rank = ([n, d]: [string, DimensionDef]) => shownRank(d, n === time);
-	const shown = Object.entries(def.dimensions)
-		// `dd_` fields are a drill's own (`drillModel`), never a default column.
-		.filter(([n]) => !n.startsWith("dd_") && n !== named)
-		.filter(([, d]) => d.hidden !== true && d.sensitive !== true && d.drill !== false)
-		.filter(([n, d]) => d.kind !== "time" || n === time)
-		.toSorted((a, b) => rank(a) - rank(b))
-		.map(([n]) => n);
-	return lead(shown.slice(0, DEFAULT_RECORD_COLUMNS - (named === undefined ? 0 : 1)));
 }
 
 /**

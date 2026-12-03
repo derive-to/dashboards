@@ -1,6 +1,14 @@
 import { storedExact } from "../../exact/stored";
 import { formatExact } from "../../exact/text";
-import { parseMemberId } from "../../model/member";
+import {
+	DRILL_FIELD_PREFIX,
+	isDrillField,
+	memberIdOf,
+	ownEntry,
+	parseMemberId,
+	sourceOf,
+} from "../../model/member";
+import { keptBack, sensitiveNames } from "../../model/sensitive";
 import type { DimensionDef, MeasureDef, Model, Numeric, SourceDef } from "../../model/types";
 import { memberLabel } from "../../result/columns";
 import type { Cell } from "../types";
@@ -12,25 +20,60 @@ import { branch, FALSE, numeratorExpr, TRUE } from "./synthetic-expr";
 // row is in a ratio's numerator, and a number's declared buckets. They are added to the model
 // a drill reads, under names that start `dd_`, each built from what the model already says, so
 // nothing is read that the model does not already read.
+//
+// Each shows only what a member the model declares already shows, and that member answers for
+// the field (`drillOwner`): a viewer reads a drill's field exactly when they may read its owner,
+// so the host is never asked about a name the host did not write.
+//
+// - `dd_rows`: how many rows. No owner: reading the source is enough.
+// - `dd_value_<measure>`: the measure's column, row by row. Owner: the measure. A sum, an
+//   average, a min, a max and a percentile show their column's values already.
+// - `dd_min_<measure>`: a sum's least row value. Owner: the measure.
+// - `dd_set_<measure>`: whether the measure's column is set. Owner: the measure, whose value
+//   already counts only those rows.
+// - `dd_flag_<ratio>`: whether a row is in the numerator. Owner: the ratio, whose numerator's
+//   own rows say the same.
+// - `dd_bucket_<dimension>`: a number's bands. Owner: the number dimension.
+// - `dd_distinct_<measure>`: the column's values. Owner: a dimension the model declares on that
+//   column. A count of different values shows none of them, so without such a dimension there
+//   is no field, and nobody lists them.
+// - `dd_key`: a one-column key, to look a linked row up. No owner: the caller has checked the
+//   source, its records, and that its key is carried.
 
 /** The row count every source has in a drill. */
-export const ROW_COUNT = "dd_rows";
-export const valueName = (measure: string) => `dd_value_${measure}`;
-const distinctName = (measure: string) => `dd_distinct_${measure}`;
+export const ROW_COUNT = `${DRILL_FIELD_PREFIX}rows`;
+const VALUE = `${DRILL_FIELD_PREFIX}value_`;
+const DISTINCT = `${DRILL_FIELD_PREFIX}distinct_`;
+const FLAG = `${DRILL_FIELD_PREFIX}flag_`;
+const SET = `${DRILL_FIELD_PREFIX}set_`;
+const MIN = `${DRILL_FIELD_PREFIX}min_`;
+const BUCKET = `${DRILL_FIELD_PREFIX}bucket_`;
+export const valueName = (measure: string) => `${VALUE}${measure}`;
+const distinctName = (measure: string) => `${DISTINCT}${measure}`;
 /** A one-column key as a field, hidden: a drill looks a linked row up by it. */
-export const KEY_FIELD = "dd_key";
+export const KEY_FIELD = `${DRILL_FIELD_PREFIX}key`;
 
-export const flagName = (measure: string) => `dd_flag_${measure}`;
-export const setName = (measure: string) => `dd_set_${measure}`;
+export const flagName = (measure: string) => `${FLAG}${measure}`;
+export const setName = (measure: string) => `${SET}${measure}`;
 /** A sum's least row value: a share of it is only a share when no row is negative. */
-export const minName = (measure: string) => `dd_min_${measure}`;
-const bucketName = (dimension: string) => `dd_bucket_${dimension}`;
+export const minName = (measure: string) => `${MIN}${measure}`;
+const bucketName = (dimension: string) => `${BUCKET}${dimension}`;
 
-/** A column no sensitive or hidden field reads, so showing it row by row shows nothing kept back. */
-export function openColumn(def: SourceDef, column: string): boolean {
-	return !Object.values(def.dimensions).some(
-		(d) => "column" in d && d.column === column && (d.sensitive === true || d.hidden === true),
-	);
+/** Whether a field's name is a drill's own list of a distinct count's values. */
+export const isDistinctField = (name: string): boolean => name.startsWith(DISTINCT);
+
+/** One source of the model, by name: what a drill's fields are built from. */
+type Of = { model: Model; source: string; def: SourceDef };
+
+/**
+ * The dimension that answers for a distinct count's values: the first the model declares on
+ * that very column and does not hide. A count of different values shows none of them, so only a
+ * field that already shows the column can stand for listing them; none when the model has none.
+ */
+export function distinctOwner(def: SourceDef, column: string): string | undefined {
+	return Object.entries(def.dimensions).find(
+		([name, d]) => !isDrillField(name) && "column" in d && d.column === column && d.hidden !== true,
+	)?.[0];
 }
 
 /** A column's values as text, exactly as stored: a drill's own field, never offered. */
@@ -63,39 +106,42 @@ const setField = (column: string): DimensionDef => ({
 });
 
 /** A row's own value of a measure, where the source's rows carry it and no kept-back field reads it. */
-const valueFields = (
-	def: SourceDef,
-	name: string,
-	of: string | undefined,
-): [string, DimensionDef][] =>
-	of === undefined || def.records?.values === false || !openColumn(def, of)
+const valueFields = (at: Of, name: string, of: string | undefined): [string, DimensionDef][] =>
+	of === undefined || at.def.records?.values === false || keptBack(at.model, at.source, of)
 		? []
 		: [[valueName(name), textField(of)]];
 
 /**
- * The fields one measure adds: whether its column is set (for its population, whoever asks),
- * its column per row and its distinct values (only when no kept-back field reads the column),
- * and its numerator flag.
+ * A distinct count's values as a field, only when a dimension the model declares already shows
+ * that column to whoever may read it (`distinctOwner`) and no kept-back field reads it.
  */
-function measureFields(
-	def: SourceDef,
-	source: string,
+const distinctFields = (
+	at: Of,
 	name: string,
-	m: MeasureDef,
-): [string, DimensionDef][] {
+	distinct: string | undefined,
+): [string, DimensionDef][] =>
+	distinct === undefined ||
+	keptBack(at.model, at.source, distinct) ||
+	distinctOwner(at.def, distinct) === undefined
+		? []
+		: [[distinctName(name), textField(distinct)]];
+
+/**
+ * The fields one measure adds: whether its column is set (for its population, whoever asks),
+ * its column per row and its distinct values (only when no kept-back field reads the column,
+ * and the values only where a declared dimension shows them), and its numerator flag.
+ */
+function measureFields(at: Of, name: string, m: MeasureDef): [string, DimensionDef][] {
 	const operand = operandColumn(m);
 	const of = "of" in m && typeof m.of === "string" ? m.of : undefined;
 	const distinct = m.kind === "count" ? m.distinct : undefined;
-	const expr = m.kind === "ratio" ? numeratorExpr(def, source, m.numerator) : undefined;
-	const field = (on: boolean, entry: [string, DimensionDef]) => (on ? [entry] : []);
+	const expr = m.kind === "ratio" ? numeratorExpr(at.def, at.source, m.numerator) : undefined;
 	return [
 		...(operand === undefined
 			? []
 			: [[setName(name), setField(operand)] as [string, DimensionDef]]),
-		...valueFields(def, name, of),
-		...(distinct === undefined
-			? []
-			: field(openColumn(def, distinct), [distinctName(name), textField(distinct)])),
+		...valueFields(at, name, of),
+		...distinctFields(at, name, distinct),
 		...(expr === undefined
 			? []
 			: [
@@ -108,12 +154,13 @@ function measureFields(
 }
 
 /** A number's declared buckets as a bucket field, offered in Breakdown in its place. */
-function bucketFields(def: SourceDef): [string, DimensionDef][] {
-	return Object.entries(def.dimensions).flatMap(([name, d]): [string, DimensionDef][] =>
+function bucketFields(at: Of): [string, DimensionDef][] {
+	const sensitive = sensitiveNames(at.model, at.source);
+	return Object.entries(at.def.dimensions).flatMap(([name, d]): [string, DimensionDef][] =>
 		d.kind === "number" &&
 		d.buckets !== undefined &&
 		d.buckets.length > 0 &&
-		d.sensitive !== true &&
+		!sensitive.has(name) &&
 		d.hidden !== true &&
 		d.drill !== false
 			? [
@@ -132,13 +179,14 @@ function bucketFields(def: SourceDef): [string, DimensionDef][] {
 	);
 }
 
-/** One source with a drill's own fields; a name the source already has is left as it is. */
-function drillSource(source: string, def: SourceDef): SourceDef {
+/** One source with a drill's own fields. */
+function drillSource(model: Model, source: string, def: SourceDef): SourceDef {
+	const at = { model, source, def };
 	const fields = [
-		...Object.entries(def.measures).flatMap(([n, m]) => measureFields(def, source, n, m)),
-		...bucketFields(def),
+		...Object.entries(def.measures).flatMap(([n, m]) => measureFields(at, n, m)),
+		...bucketFields(at),
 		...keyField(def),
-	].filter(([n]) => def.dimensions[n] === undefined);
+	];
 	const rows =
 		def.measures[ROW_COUNT] === undefined
 			? { [ROW_COUNT]: { kind: "count" as const, merge: "sum" as const } }
@@ -160,7 +208,7 @@ export function drillModel(model: Model): Model {
 	return {
 		...model,
 		sources: Object.fromEntries(
-			Object.entries(model.sources).map(([n, s]) => [n, drillSource(n, s)]),
+			Object.entries(model.sources).map(([n, s]) => [n, drillSource(model, n, s)]),
 		),
 	};
 }
@@ -187,27 +235,48 @@ export function flagCell(cell: Cell): Cell {
 	return cell === "false" || cell === "f" ? false : cell;
 }
 
-/** A drill's own field's prefix, and whether the rest of its name is a measure's or a dimension's. */
-const OWN: readonly (readonly [string, "measure" | "dimension"])[] = Object.freeze([
-	["dd_value_", "measure"],
-	["dd_distinct_", "measure"],
-	["dd_flag_", "measure"],
-	["dd_set_", "measure"],
-	["dd_min_", "measure"],
-	["dd_bucket_", "dimension"],
-]);
+/** The start of each of a drill's own fields that stands for a measure of its source. */
+const OF_MEASURE: readonly string[] = Object.freeze([VALUE, FLAG, SET, MIN]);
+
+/** The source a member id is a member of: its own, or the one its join reaches. */
+function ownerSource(model: Model, ref: { source: string; join?: string }): string | undefined {
+	if (ref.join === undefined) return ref.source;
+	return ownEntry(sourceOf(model, ref.source)?.joins, ref.join)?.to;
+}
+
+/** The dimension that answers for a distinct count's values field, by the measure's name. */
+function distinctOwnerOf(model: Model, source: string, measure: string): string | undefined {
+	const def = sourceOf(model, source);
+	const counted = ownEntry(def?.measures, measure);
+	const column = counted?.kind === "count" ? counted.distinct : undefined;
+	return def === undefined || column === undefined ? undefined : distinctOwner(def, column);
+}
+
+/** The name of the member a drill's own field stands for, on its source; none for one that needs no owner. */
+function ownerName(model: Model, source: string, field: string): string | undefined {
+	if (field === ROW_COUNT || field === KEY_FIELD) return undefined;
+	if (field.startsWith(BUCKET)) return field.slice(BUCKET.length);
+	if (field.startsWith(DISTINCT))
+		return distinctOwnerOf(model, source, field.slice(DISTINCT.length));
+	const prefix = OF_MEASURE.find((start) => field.startsWith(start));
+	return prefix === undefined ? field : field.slice(prefix.length);
+}
 
 /**
- * The member of the host's model a drill's own field stands for, so an access check asks the
- * host about a member it knows: a measure's field is that measure, a bucket its number field,
- * the row count none (the source's own check covers it). Any other member is itself.
+ * The member of the host's model that answers for a member id, as a grant names it
+ * (`source.name`, on the source the member is of): a member the host declared is itself, also
+ * when reached through a join; a field a drill adds stands for the declared member that already
+ * shows what it shows (the list at the top of this file). None for a field that needs no owner
+ * (the row count, the key lookup). An access check asks about this id, so the host is only ever
+ * asked about members it wrote.
  */
-export function drillOwner(id: string): string | undefined {
+export function drillOwner(model: Model, id: string): string | undefined {
 	const ref = parseMemberId(id);
-	if (ref === undefined || !ref.name.startsWith("dd_")) return id;
-	if (ref.name === ROW_COUNT) return undefined;
-	const own = OWN.find(([prefix]) => ref.name.startsWith(prefix));
-	if (own === undefined) return id;
-	const name = ref.name.slice(own[0].length);
-	return ref.join === undefined ? `${ref.source}.${name}` : `${ref.source}.${ref.join}.${name}`;
+	if (ref === undefined) return id;
+	const source = ownerSource(model, ref);
+	// A join the model does not have names no member: the id stays as it is, and is refused as it is.
+	if (source === undefined) return id;
+	if (!isDrillField(ref.name)) return memberIdOf(source, ref.name);
+	const name = ownerName(model, source, ref.name);
+	return name === undefined ? undefined : memberIdOf(source, name);
 }

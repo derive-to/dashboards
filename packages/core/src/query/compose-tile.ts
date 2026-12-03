@@ -2,7 +2,12 @@ import type { Doc, Widget } from "../document/types";
 import { EngineError } from "../error/refusal";
 import { isOnSource, resolveDimension } from "../model/member";
 import type { Model } from "../model/types";
-import { type CompositionPolicy, DEFAULT_COMPOSITION_POLICY, type LockEntry } from "./compose";
+import {
+	type CompositionPolicy,
+	DEFAULT_COMPOSITION_POLICY,
+	type LockEntry,
+	type StoredLockEntry,
+} from "./compose";
 import { stripIds, type WireFilter } from "./filter";
 import { isDateRange, pickProblem } from "./picks";
 import { toWire } from "./to-wire";
@@ -169,12 +174,14 @@ export function tileInputs(doc: Doc, widgetId: string) {
 	};
 }
 
+/** A stored lock entry as it runs: its filter's editing ids removed. */
+export function runningLock({ id: _id, filter, ...entry }: StoredLockEntry): LockEntry {
+	return { ...entry, filter: stripIds(filter) };
+}
+
 /** A dashboard's lock as it runs: each entry with its filter's editing ids removed. */
 export function documentLock(doc: Doc): LockEntry[] {
-	return (doc.scope.lock ?? []).map(({ id: _id, filter, ...entry }) => ({
-		...entry,
-		filter: stripIds(filter),
-	}));
+	return (doc.scope.lock ?? []).map((entry) => runningLock(entry));
 }
 
 /**

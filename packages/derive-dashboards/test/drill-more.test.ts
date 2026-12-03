@@ -3,7 +3,7 @@ import { open, tile } from "./drill-more-fixture";
 
 /**
  * Every line drills fully with no setup beyond the model: rows counted without a count measure,
- * a sum's own column exact, a distinct count's values, a ratio's numerator, a change against a
+ * a sum's own column exact, a distinct count counted, a ratio's numerator, a change against a
  * comparison, the period before, a search, a number's buckets, and an answer too large to seal.
  */
 
@@ -22,15 +22,19 @@ describe("lines a model declares no field for", () => {
 		expect(values(b, "sale.dd_value_revenue")).toContainEqual({ t: "decimal", v: "1.50" });
 	});
 
-	it("a distinct count: its distinct values with their rows", async () => {
+	it("a distinct count of a column no field names: counted, its values listed to nobody", async () => {
+		// A count of different buyers shows how many, never who. With no dimension on the column
+		// there is no member whose access could decide who reads the list, so there is no list.
 		const b = await open("buyers", "north");
-		expect(
-			b.view?.items?.map((i) => [i.values["sale.dd_distinct_buyers"], i.values["count"]]),
-		).toEqual([
-			["b1", { t: "int", v: "2" }],
-			["b2", { t: "int", v: "1" }],
-			["b4", { t: "int", v: "1" }],
-		]);
+		expect(b.error).toMatchObject({
+			code: "DRILL_UNSUPPORTED",
+			message: "Its distinct field is not one the model may show.",
+		});
+		const counted = await open("buyers", "north", { view: { by: "breakdown" } });
+		expect(counted.summary).toMatchObject({
+			can: { items: { ok: false, code: "DISTINCT_HIDDEN" } },
+			value: { t: "int", v: "3" },
+		});
 	});
 
 	it("a ratio: its rows each flagged by the numerator, and Only the numerator's rows", async () => {

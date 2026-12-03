@@ -53,6 +53,7 @@ const access = strict({
 	can: fn<DashOptions["access"]["can"]>("`access.can`"),
 	sensitive:
 		fn<NonNullable<DashOptions["access"]["sensitive"]>>("`access.sensitive`").exactOptional(),
+	everyRead: z.boolean().exactOptional(),
 } satisfies ShapeOf<DashOptions["access"]>);
 type Tasks = NonNullable<Opt<"advanced">["backgroundTasks"]>;
 const advanced = strict({

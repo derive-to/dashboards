@@ -1,4 +1,5 @@
-import { parseMemberId, resolveDimension } from "../../model/member";
+import { parseMemberId, type ResolvedDimension, resolveDimension } from "../../model/member";
+import { sensitiveNames } from "../../model/sensitive";
 import type { DimensionDef, Model, SourceDef } from "../../model/types";
 import type { WireFilter } from "../filter";
 import type { WireQuery } from "../types";
@@ -6,9 +7,24 @@ import type { WireQuery } from "../types";
 /** Which members a viewer may see in a drill; the server's answer for sensitive members. */
 export type Readable = (member: string, def: DimensionDef) => boolean;
 
-/** A field a drill may read at all: not hidden, not sensitive, not marked `drill: false`. */
-const open = (def: DimensionDef) =>
-	def.hidden !== true && def.sensitive !== true && def.drill !== false;
+/**
+ * Whether a drill may read a field at all: not hidden, not marked `drill: false`, and not
+ * sensitive (marked so, or reading a column a sensitive member reads). Each source's sensitive
+ * names are worked out once for the fields asked about.
+ */
+function opener(model: Model) {
+	const bySource = new Map<string, ReadonlySet<string>>();
+	const sensitiveOf = (source: string) => {
+		const known = bySource.get(source) ?? sensitiveNames(model, source);
+		bySource.set(source, known);
+		return known;
+	};
+	return (resolved: ResolvedDimension, id: string): boolean => {
+		const d = resolved.dimension;
+		const name = parseMemberId(id)?.name ?? "";
+		return d.hidden !== true && d.drill !== false && !sensitiveOf(resolved.source).has(name);
+	};
+}
 
 /**
  * A field with a known, small set of values (Rules, section 6): declared `values`, a ref, a
@@ -48,9 +64,17 @@ function preferred(source: string, entry: string, all: readonly string[]): strin
 export function drillableMembers(model: Model, source: string, readable: Readable): string[] {
 	const def = model.sources[source];
 	if (def === undefined || def.drill === false) return [];
+	const open = opener(model);
 	return listed(model, source, def).filter((id) => {
-		const d = resolveDimension(model, source, id)?.dimension;
-		return d !== undefined && open(d) && groupable(d) && readable(id, d);
+		const resolved = resolveDimension(model, source, id);
+		const d = resolved?.dimension;
+		return (
+			resolved !== undefined &&
+			d !== undefined &&
+			open(resolved, id) &&
+			groupable(d) &&
+			readable(id, d)
+		);
 	});
 }
 
@@ -62,11 +86,12 @@ export function drillableMembers(model: Model, source: string, readable: Readabl
 export function drillMembers(model: Model, source: string, readable: Readable): string[] {
 	const def = model.sources[source];
 	if (def === undefined || def.drill === false) return [];
+	const open = opener(model);
 	const fit = listed(model, source, def).flatMap((id) => {
 		const resolved = resolveDimension(model, source, id);
 		if (resolved === undefined) return [];
 		const d = resolved.dimension;
-		return open(d) && groupable(d) && readable(id, d) ? [{ id, small: small(d) }] : [];
+		return open(resolved, id) && groupable(d) && readable(id, d) ? [{ id, small: small(d) }] : [];
 	});
 	const all = fit.map((f) => f.id);
 	const first = (def.drill?.prefer ?? []).flatMap((entry) => preferred(source, entry, all));
@@ -117,9 +142,11 @@ export function trendDimension(model: Model, query: WireQuery): string | undefin
 	if (query.time !== undefined) return query.time.dimension;
 	const def = model.sources[query.source];
 	if (def === undefined || def.drill === false) return undefined;
+	const open = opener(model);
 	const usable = (name: string) => {
 		const d = def.dimensions[name];
-		return d !== undefined && d.kind === "time" && open(d);
+		const id = `${query.source}.${name}`;
+		return d !== undefined && d.kind === "time" && open({ source: query.source, dimension: d }, id);
 	};
 	const name =
 		def.time !== undefined && usable(def.time)

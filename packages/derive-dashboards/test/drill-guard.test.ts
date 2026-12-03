@@ -94,6 +94,23 @@ describe("what a drill reads", () => {
 		expect(JSON.stringify(body)).not.toMatch(/"b1"|"b2"/u);
 	});
 
+	it("lists no rows to a viewer kept from the key's field: rows are ordered by their key", async () => {
+		// Rows page in key order, so their order follows the key's values: whoever may not read
+		// the sensitive field on the key is told the rows are not shown, on the tile and in a drill.
+		const rows = await drill("a2", await stateFor("a2", "badges", "gold"));
+		expect(rows.body.error).toMatchObject({
+			code: "DRILL_UNSUPPORTED",
+			message: "The rows of this source are not shown to this viewer.",
+		});
+		const page = await post("/dashboards/records", "a2", {
+			dashboardId: "default:tasks",
+			widgetId: "badges",
+		});
+		expect(page.status).toBe(403);
+		expect(page.body.error?.message).toBe('"badge.code" is sensitive.');
+		expect(JSON.stringify([rows.body, page.body])).not.toMatch(/"b1"|"b2"/u);
+	});
+
 	it("draws over time only by a time field the viewer may read", async () => {
 		const own = await drill("a", await stateFor("a", "byStatus", "open"));
 		expect(own.body.summary?.can?.trend?.ok).toBe(true);

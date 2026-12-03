@@ -17,13 +17,13 @@ import {
 	population,
 	storedCell,
 } from "@derive-to/dashboards-core/internal";
-import { drillRead, readableColumns, running } from "./drill-access";
+import { drillAdmits, drillRead, namesRead, readableColumns, running } from "./drill-access";
 import { distinctItems, ITEMS_LIMIT } from "./drill-distinct";
 import { fingerprint } from "./drill-identity";
 import { itemId, keyHidden, linked } from "./drill-item-id";
 import type { Opened } from "./drill-open";
 import { lineValue } from "./drill-summary";
-import { type Execution, execute } from "./execute";
+import type { Execution } from "./execute";
 import { namesOf } from "./labels";
 import { type Page, readPage } from "./records-read";
 
@@ -54,7 +54,7 @@ async function itemsOf(o: Opened, x: Execution, page: Page, r: Reading) {
 	const { source } = x.query;
 	const { model } = x.rt.options;
 	const hide = keyHidden(model, source);
-	const names = model.sources[source]?.key ?? [];
+	const keyed = model.sources[source]?.key ?? [];
 	const keys = read.keys ?? [];
 	const stored = r.line.stored;
 	const cell = (member: string, v: Cell) => {
@@ -67,7 +67,7 @@ async function itemsOf(o: Opened, x: Execution, page: Page, r: Reading) {
 			const item: DrillItem = {
 				source,
 				id: await itemId(o, source, key, hide),
-				...(hide ? {} : { key: Object.fromEntries(names.map((k, i) => [k, key[i] ?? null])) }),
+				...(hide ? {} : { key: Object.fromEntries(keyed.map((k, i) => [k, key[i] ?? null])) }),
 				values: Object.fromEntries(
 					read.columns.map((c, i) => [c.member, cell(c.member, row[i] ?? null)]),
 				),
@@ -77,33 +77,48 @@ async function itemsOf(o: Opened, x: Execution, page: Page, r: Reading) {
 	);
 	// A field shown as another (a plan id as its name) is named for this page's values, read as
 	// the tile's names are: under the same viewer and lock.
+	const names = namesRead(o);
 	const columns = await Promise.all(
 		read.columns.map(async (c, i) => {
 			const column = columnOf(model, source, c, r);
 			const values = read.rows.map((row) => row[i]);
-			const labels = await namesOf(model, { source, member: c.member, keys: values }, (query) =>
-				execute({ ...o.x, query }),
-			);
+			const labels = await namesOf(model, { source, member: c.member, keys: values }, names);
 			return labels === undefined ? column : { ...column, labels };
 		}),
 	);
 	return { source, columns, items, ...(read.next === undefined ? {} : { next: read.next }) };
 }
 
-/** A ratio's numerator: its label and flag, how many rows it counts, and whether the list shows only those. */
-async function numeratorOf(o: Opened, set: WireQuery, line: LineSemantics, only: boolean) {
-	const numerator = line.numerator;
+/** How many rows a ratio's numerator counts behind the drill, as a query: its own condition is in it. */
+const numeratorCount = (o: Opened, set: WireQuery) =>
+	countQuery(population(o.x.rt.options.model, set, o.drill, true));
+
+/**
+ * A ratio's numerator, for the first page of its Items: its label and flag, how many rows it
+ * counts, and whether the list shows only those.
+ */
+async function numeratorOf(o: Opened, ask: { set: WireQuery; line: LineSemantics; only: boolean }) {
+	const numerator = ask.line.numerator;
 	if (numerator === undefined) return {};
-	const { model } = o.x.rt.options;
-	const counted = await drillRead(o, countQuery(population(model, set, o.drill, true)));
+	const counted = await drillRead(o, numeratorCount(o, ask.set));
 	return {
 		numerator: {
 			...numerator,
 			count: lineValue(counted, "m1"),
-			...(only ? { only: true as const } : {}),
+			...(ask.only ? { only: true as const } : {}),
 			...(numerator.flag === undefined ? { unmarked: true as const } : {}),
 		},
 	};
+}
+
+/**
+ * What a later page of a ratio's Items passes before it is read. Every page marks the rows the
+ * numerator counts, and only the first reads the numerator's count; so a later page passes the
+ * checks that read does (`drillAdmits`), without reading it. A reader refused what the
+ * numerator's own condition reads after their first page is refused the next.
+ */
+async function admitNumerator(o: Opened, ask: { set: WireQuery; line: LineSemantics }) {
+	if (ask.line.numerator !== undefined) await drillAdmits(o, numeratorCount(o, ask.set));
 }
 
 /**
@@ -127,9 +142,11 @@ export async function drillItems(
 	const columns = await readableColumns(o, set.source, shape.columns);
 	const after = page.after === undefined ? {} : { after: page.after };
 	const read = { limit: page.limit ?? ITEMS_LIMIT, shape: { ...shape, columns }, ...after };
+	const first = page.after === undefined;
+	if (!first) await admitNumerator(o, ask);
 	const [listed, numerator] = await Promise.all([
 		itemsOf(o, running(o.x, rows), read, { line, column: ask.column }),
-		page.after === undefined ? numeratorOf(o, set, line, ask.only) : Promise.resolve({}),
+		first ? numeratorOf(o, ask) : Promise.resolve({}),
 	]);
 	return { ...itemsView(listed, { title, badge, sorted, fixed }, line), ...numerator };
 }

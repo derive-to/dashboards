@@ -1,5 +1,7 @@
 import type { Tone } from "../../model/hints";
-import { parseMemberId, recordDimensions } from "../../model/member";
+import { parseMemberId } from "../../model/member";
+import { recordDimensions, recordOrder } from "../../model/records";
+import { sensitiveNames } from "../../model/sensitive";
 import type { DimensionDef, Model, SourceDef } from "../../model/types";
 import type { WireQuery } from "../types";
 import type { LineSemantics } from "./line";
@@ -24,18 +26,23 @@ const NOT_TITLE = /(?:^id$|Id$|_id$|email|key$)/iu;
 const isText = (def: DimensionDef) =>
 	def.kind === "ref" || (def.kind === "string" && !Array.isArray(def.values));
 
-/** A field a list may show: not hidden, not sensitive. */
-const safe = (def: DimensionDef | undefined) =>
-	def !== undefined && def.hidden !== true && def.sensitive !== true;
-
 /**
- * The field that names an item: `records.title` (read even when it is not a column), else a
- * name-like text field, else the first free text field the path does not fix; none when there
- * is no such field (a list then names its rows by the source's noun).
+ * The field that names an item: `records.title` (read even when it is not a column; never a
+ * hidden or sensitive field), else a name-like text field, else the first free text field the
+ * path does not fix; none when there is no such field (a list then names its rows by the
+ * source's noun).
  */
-function titleOf(def: SourceDef, shown: readonly string[]): string | undefined {
+function titleOf(
+	def: SourceDef,
+	shown: readonly string[],
+	sensitive: ReadonlySet<string>,
+): string | undefined {
 	const declared = def.records?.title;
-	if (declared !== undefined) return safe(def.dimensions[declared]) ? declared : undefined;
+	if (declared !== undefined) {
+		const titled = def.dimensions[declared];
+		const safe = titled !== undefined && titled.hidden !== true && !sensitive.has(declared);
+		return safe ? declared : undefined;
+	}
 	const text = shown.filter((n) => {
 		const d = def.dimensions[n];
 		return d !== undefined && isText(d) && !NOT_TITLE.test(n);
@@ -57,9 +64,8 @@ function badgeOf(def: SourceDef, source: string, shown: readonly string[]) {
 /** How items are sorted, stated truthfully: by the line's value, or the records order. */
 export type ItemsOrder = { member: string; dir: "asc" | "desc"; time: boolean };
 
-function orderOf(def: SourceDef, source: string): ItemsOrder | undefined {
-	const [first] =
-		def.records?.order ?? (def.time === undefined ? [] : [[def.time, "desc"] as const]);
+function orderOf(model: Model, def: SourceDef, source: string): ItemsOrder | undefined {
+	const [first] = recordOrder(model, source);
 	if (first === undefined) return undefined;
 	const [name, dir] = first;
 	return { member: `${source}.${name}`, dir, time: def.dimensions[name]?.kind === "time" };
@@ -87,13 +93,13 @@ export function itemsShape(model: Model, set: WireQuery, drill: Drill, line: Lin
 	const free = all.filter((n) => !fixed.has(`${source}.${n}`));
 	const value = ownName(source, line.value);
 	const flag = ownName(source, line.numerator?.flag);
-	const title = titleOf(def, free);
+	const title = titleOf(def, free, sensitiveNames(model, source));
 	const extra = [title, value, flag].filter(
 		(n): n is string => n !== undefined && !all.includes(n),
 	);
 	const ranked = line.ranked === true && value !== undefined;
 	const badge = badgeOf(def, source, free);
-	const order = ranked ? undefined : orderOf(def, source);
+	const order = ranked ? undefined : orderOf(model, def, source);
 	return {
 		columns: [...all, ...extra],
 		fixed: all.filter((n) => fixed.has(`${source}.${n}`)).map((n) => `${source}.${n}`),

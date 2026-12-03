@@ -266,12 +266,23 @@ no default. The library asks each verb on its own, so answer them nested: whoeve
 | --- | --- | --- | --- |
 | `{ kind: "dashboard", id, owner? }` | See it, run its tiles, see its history | Open a draft, change it, publish or discard it, run tiles against the draft; restore an old version | Change its lock |
 | `{ kind: "tenant" }` (the viewer's tenant; in an app of one tenant, the whole app) | | Create a new dashboard | |
-| `{ kind: "source", id }` | Read the source in a free query (the builder, an agent) | | |
-| `{ kind: "member", id }` | Read that field in a free query or a new widget | | |
+| `{ kind: "source", id }` | Read the source in a free query (the builder, an agent), in a widget or a filter someone adds, and through a field of it a drill adds to a tile of another source; with [`everyRead`](#the-readers-own-access), on every read | | |
+| `{ kind: "member", id }` | Read that field in a free query, a new widget or filter, or as a field a drill adds; with [`everyRead`](#the-readers-own-access), on every read. Always a field you declared, by its own source's id (`team.name`, also when read as `task.team.name`) | | |
 
 A dashboard's own tiles run under `view` on the dashboard; a widget someone adds or changes
 needs `view` on every source and field each of its queries reads, so nobody builds a widget
-over data they cannot see. Row policies still apply to every answer.
+over data they cannot see ([Edits and what they commit](#edits-and-what-they-commit)). Row
+policies still apply to every answer.
+
+A list of a field's values (a filter's list, `/meta/values`) needs the field and its source,
+and nothing else. The library counts the list's groups by its own row count, never by a
+measure of yours, so whoever may read a field lists its values whatever measures they may read.
+
+That default suits a product whose customers each see their own data: whoever may open a
+dashboard sees all of it, and `can` on a field decides only who may build with it. Two more
+rules decide who may *read* a field, for an app where people in different roles open the same
+dashboards: [the reader's own access](#the-readers-own-access) and
+[sensitive columns](#sensitive-columns).
 
 A stored dashboard comes with its `owner` (`{ id, kind }`, who made it), so a rule such as
 "people edit what they made" reads it directly: `resource.owner?.id === viewer.id`. A built-in
@@ -290,6 +301,193 @@ access: {
 	},
 },
 ```
+
+### The reader's own access
+
+Set `access.everyRead: true` and `can` is asked about each source and field for the person
+*reading*, on every read, as it always is for a free query:
+
+```ts
+access: {
+	can: (viewer, verb, resource) => {
+		// Staff see every customer's bookings; only finance reads what a guest paid.
+		if (resource.kind === "member" && PAID.has(resource.id))
+			return viewer.roles?.includes("finance") === true;
+		return verb === "view" || viewer.roles?.includes("editor") === true;
+	},
+	everyRead: true,
+},
+```
+
+With it, `view` on each source and field is needed to read them through:
+
+- a dashboard's tiles, stored, in code or hosted, with or without picks;
+- the rows behind a tile (`/dashboards/records`): its columns, the fields it is ordered by, and
+  the fields on the source's key, since rows are paged in key order;
+- a filter's list of values, its own or read from the rows, and a tile narrowed by a pick;
+- a drill, the fields its tile already shows included;
+- every agent tool, `open` among them, which calls the same endpoints.
+
+Two kinds of field read another source, and are asked about as what they read:
+
+- A **`ref`** shows a label of the source it joins. Its reader needs `view` on the ref itself,
+  on the joined source, and on each field you declared on the label's column there: a ref to
+  the owner's `name` needs `person` and `person.name`, as `task.owner.name` does.
+- A field **shown as** another (`shownAs`) needs `view` on the field that names it and on that
+  field's source. It needs nothing else of that source: where the names are read from their
+  own table by its id field, a reader who may not read that field still gets the names, read
+  through the rows that hold the ids.
+
+A tile that reads a field its reader may not read is refused with `FORBIDDEN`, naming the
+field; the other tiles of the page still answer. The host is asked about each source and field
+once in a request, however many tiles read it. A tile's answer and a drill's summary say
+whether the rows behind them open *for this reader* (`can.items`), and a drill offers only the
+fields it will then answer, so nobody is offered rows or a field and then refused them. An
+editor who sets a lock needs `view` on what its filter reads, since a
+lock is a filter they could test rows with; a person who only reads a locked dashboard is not
+asked about its lock.
+
+Left out, nothing changes: a dashboard's own tiles run under `view` on the dashboard alone, and
+a `ref` is asked about by its own id, in a free query too.
+
+`can` names fields, so it guards exactly the fields it names. A field added later is as open
+as your `can` makes it: write it as a list of what a role may read, not of what it may not.
+To guard a *column*, whichever fields read it, mark it sensitive.
+
+### Sensitive columns
+
+Mark a field `sensitive: true` and decide who reads it in `access.sensitive(viewer, member)`.
+With no `sensitive` function, nobody does.
+
+```ts
+// A booking app's staff: customer success sees every booking, never a guest's email.
+dimensions: {
+	guestEmail: { kind: "string", column: "guest_email", collation: "ci", sensitive: true },
+},
+// ...
+access: {
+	can,
+	sensitive: (viewer, member) => viewer.roles?.includes("finance") === true,
+},
+```
+
+**The rule follows the column, not the name.** A column is sensitive when a field or measure
+marked `sensitive` reads it on its own source, and every other field that can show that
+column's values is sensitive with it, with nothing more to write:
+
+| A field of the same source that | Is sensitive too |
+| --- | --- |
+| is another dimension on the column | yes |
+| reads it in an `expr` (`coalesce`, `length`, a `case`), or buckets it | yes |
+| is a `ref` to it through a join, or is `shownAs` it | yes |
+| is a `min`, `max`, `sum`, `avg` or `percentile` over it, or a ratio of one | yes: each returns its values, or gives them away over few rows |
+| is a count, or a count of its different values | no: it answers how many, and stays open to everyone |
+
+The host is asked about the field it marked, never about one the rule found: a viewer reads a
+field only when `access.sensitive` allows them every marked field whose column it shows. So a
+`sensitive` function that names one field keeps working, and one that allows a role allows it
+everything derived from that field.
+
+**What a mark covers.** A mark makes columns of the marked member's *own source* sensitive, and
+only those:
+
+- a field marks its column; an `expr` marks every column in it, and a bucket its column;
+- a measure marks the column it reads, whatever its kind: a marked sum over `amount` makes
+  `amount` sensitive, and so does a marked count of its different values, though a count shows
+  none of them. A measure over an expression marks each column in it, and a ratio its parts';
+- a `ref`, which reads no column of its own source, marks the columns of its source its join
+  matches rows by; a field `shownAs` another marks its own column.
+
+**A mark never crosses to another source.** Marking `task.ownerId` (shown as the owner's name),
+or a `ref` to that name, keeps that field from viewers the host does not allow. It does not
+make `person.name` sensitive, so `person`'s own tiles, records and model check are untouched.
+To guard the name wherever it shows, mark `person.name`: every `ref` to it and every field
+shown as it is then sensitive with it, as the table says.
+
+A viewer who is refused cannot group by the field, list its values, filter or search by it,
+order by it or measure it: in a free query, a dashboard's tile, the rows behind one, a filter's
+list, a drill, or an edit to a draft (a widget, a filter or a lock that reads it). `/meta` does
+not list it for them. Three things follow for everyone, whoever is allowed:
+
+- **Records never show or are ordered by a sensitive field**, since the rows behind a tile are
+  shown to everyone who sees it. The model check refuses one named in `records.columns`,
+  `records.order` or `records.title`, or by itself in `drill.prefer`
+  (`RECORD_COLUMN_SENSITIVE`, `HINT_INVALID`, `DRILL_PREFER_SENSITIVE`), and the default columns
+  leave it out, for viewers the host allows too. A source's `time` is not refused when it is
+  sensitive, since it does more than order rows: its rows are then read in key order, not
+  newest first, for everyone alike, so the rows behind a tile that shows nothing sensitive stay
+  open.
+- **A source's key is guarded with its column.** Rows are paged in key order, so where a key
+  column is sensitive, however it was marked (a field on it, an expression over it, or a
+  measure that only counts it), the rows are listed only to viewers the host allows every
+  marked member of that column (`RECORDS_DENIED`, and a 403 on `/dashboards/records` and
+  `/query/records`, for the rest). An item's key then leaves as an opaque id, with no link.
+- **A drill never lists a sensitive column's values.** A count of different emails opens on
+  its number, its Breakdown and its trend; its Records answer `DISTINCT_HIDDEN`.
+
+### Edits and what they commit
+
+Nobody builds on what they may not read, and nobody commits it either:
+
+- **An edit** (a widget, a filter, a lock) needs `view` on every source and field it reads, and
+  reads nothing sensitive for its editor. A filter is asked about as a free query grouped by
+  its field would be: the field's source, the field by the id its own source declares
+  (`person` and `person.name` for `task.owner.name`), and the name it is shown as, which its
+  list would show.
+- **A whole document** brought back (a restore, a copy) is checked as if its editor had made
+  each part of it: its queries, its filters, its own filter for each source
+  (`scope.bySource`), and its lock when that differs from the current one.
+- **A publish, and a draft moved onto a newer version,** are checked again as their author's
+  access stands *then*: whatever the draft changes from the published dashboard must read
+  nothing sensitive for them and, with [`everyRead`](#the-readers-own-access), nothing `can`
+  refuses them. What it changes is each query that is new or different (query by query: a
+  widget's other queries are not read again), a filter that is new or different in more than
+  its label, and a lock entry that is new or different. What it leaves as published is not
+  theirs to answer for, and neither is a title, a display, a place on the page, or anything
+  the draft only takes out: nobody is kept from removing what they may no longer read. So a
+  draft made before its author lost access, or before a field was marked, is not a way around
+  the rule: the publish is refused with `FORBIDDEN`, naming the field, and the draft stays as
+  it is. Dropping the change (an undo, or `drop` in a rebase) lets the rest through.
+- **A draft's own lock** is its author's filter, not yet anybody else's. What it changes from
+  the published lock is checked for its author each time they read the draft. A published lock
+  is not: a reader is not asked about a dashboard's lock.
+
+### What the rules do not follow
+
+Each of these is the model author's to cover, by marking every field that shows the column:
+
+- **A source's own `sql`.** The library reads the columns the query returns. A column the SQL
+  computes from a guarded one (`lower(email) AS email_key`) is another column to it.
+- **Two sources over one table, or a copy of the column in another.** Each source's columns
+  are its own: `sensitive` on `booking.guestEmail` says nothing of `refund.guestEmail`, though
+  both read `guest_email` of one table, nor of a `guest_email` column another table keeps a
+  copy in. A `ref` through a declared join *is* followed.
+- **The model's own structure.** A source's `where`, a measure's `where`, a segment and a row
+  policy test a column the same way for everyone and never return its values, so they are not
+  reads: "bookings with a company email" stays a count anyone may read. The columns a join
+  matches rows by are structure too. A sensitive `person.id` does not make every field read
+  through a join on it sensitive: a public field reached through the join (`task.owner.team`)
+  shows that a match exists, and which rows share one, never the key.
+- **Counts.** A count answers to everyone, in three forms: how many rows, how many rows have a
+  value (what a sum or an average over a column counts, and the row count a drill shows beside
+  it), and how many different values. None returns a value of the column. Over few rows a count
+  can still say something of one (one booking, and whether its email is set), which is the
+  price of a count staying open. A count you mark `sensitive` yourself answers to its own mark.
+- **Filters the host adds.** A required filter (`compose.required`) is yours, bound for each
+  viewer, and is part of what decided an answer: it is in the answer's receipt
+  (`receipt.filter`) with its values, beside the query's own filters and the lock's. Put no
+  value in a required filter that its viewer must not see.
+- **A dashboard's own words.** Its titles, the values written into a filter's own list or a
+  widget's filter, and its lock travel with the document to whoever may view the dashboard; a
+  lock's filter is also in each answer's receipt. A filter's own list is not *served* to a
+  viewer refused its field, but the document holds it.
+- **`hidden`** keeps a field out of lists: `/meta`, the fields a drill offers, the default
+  Records columns. It is not access: named by its id, a hidden field answers. As it always
+  has, a hidden field also keeps its own column out of what a drill lists row by row (a
+  measure's values, an item's key and link); a hidden expression or measure over a column
+  keeps nothing back.
+- **Masking.** A tile that reads a refused field is refused whole; its other columns are not
+  shown without it.
 
 ## Locks and required filters
 
@@ -326,7 +524,9 @@ never matches null; a negative one always does, because it is exactly NOT of its
 enough (`values` may be left out).
 
 **Required** filters come from the host's composition policy and apply to every query the
-same way.
+same way. They are part of what decided an answer, so each is in the answer's receipt
+(`receipt.filter`) with its values, as the lock's and the query's own are: write one with
+values its viewer may see.
 
 The filter that runs is always:
 
@@ -448,26 +648,50 @@ code from `DRILL_REASONS` (`NO_FIELD`, `RECORDS_DENIED`, `OTHER_TOO_LARGE` and t
 them.
 
 **Fields a drill adds itself.** A drill reads a widened copy of the model (`drillModel`, on the
-engine entry). Per source it adds hidden `dd_` fields: a row count; for a sum, average,
-percentile or distinct count of a column that no field names, an exact text field of that column
-(shown as a decimal, formatted like the measure, minor units shifted by their scale); whether a
-measure's field is set; for a ratio, a flag of its numerator's `where`; for a sum, its least
-value; and for a number field with a `buckets` hint, its buckets. A `dd_` field that shows a
-column is added only when no hidden or sensitive field reads the same column, and is never a
-default column or a field a viewer can pick. [A custom data layer](custom-data-layer.md#drill-on-your-layer)
-lists them as a layer sees them.
+engine entry). Per source it adds hidden `dd_` fields: a row count; for a sum, average or
+percentile of a column that no field names, an exact text field of that column (shown as a
+decimal, formatted like the measure, minor units shifted by their scale); whether a measure's
+field is set; for a ratio, a flag of its numerator's `where`; for a sum, its least value; and
+for a number field with a `buckets` hint, its buckets. A member's own name never starts with
+`dd_` (`NAME_INVALID`), so a name tells whose a field is.
+
+Each `dd_` field shows only what a member you declared already shows, and that member answers
+for it: your `can` and `sensitive` are asked about the measure or the dimension it stands for,
+never about a `dd_` name. A measure's column is shown row by row only when the column is not
+sensitive and no hidden field is on it. A count of different values shows none of them, so its values are
+listed only by a dimension the model declares on that column (not hidden, not sensitive), to a
+viewer who may read that dimension; with no such dimension, nobody lists them
+(`DISTINCT_HIDDEN`). A `dd_` field is never a default column or a field a viewer can pick.
+[A custom data layer](custom-data-layer.md#drill-on-your-layer) lists them as a layer sees them.
 
 **Who may see what.** A drill on a tile needs `view` on the dashboard, as the tile does; a drill
-on a free query needs what the free query needs. Every member a drill adds to its tile needs
-`view` on that member, the free-query rule, for both: a step on a field the tile does not group
-by, a Breakdown or Over time field, and each Records column. A Records column the viewer may not
-read is left out. The Records view needs `can(viewer, "view", { kind: "records", source })`; answer yes for
-anyone who may view the source to keep them on. Hidden and sensitive fields are never offered or
-shown, for anyone, so a model that names one as a Records column, as what Records are ordered
-by, or by itself in `drill.prefer` does not pass `validateModel` (`RECORD_COLUMN_SENSITIVE`,
-`DRILL_PREFER_SENSITIVE`). A source with `drill: false` is refused on the server (`DRILL_DENIED`), and
-so is a public link. Every request re-runs every check for the person asking: a selection is
-never a grant.
+on a free query needs what the free query needs. Whoever may not read the tile itself (a
+[sensitive](#sensitive-columns) field it reads, or, with
+[`access.everyRead`](#the-readers-own-access), a field `can` refuses them) does not drill it.
+Whatever a drill adds to what its tile showed needs what a free query grouped by it would
+need, for both, with or without `everyRead`: a step on a field the tile does not group by, a
+Breakdown or Over time field, and each Records column. That is `view` on the field, by its own
+source's id (`team.name` for `task.team.name`); on that source when it is not the one the tile
+reads from (`team`), since the tile's own source is read under `view` on the dashboard and
+another is not; and on the name a field is shown as, with that name's source. One reading of
+what a field reads decides what a drill offers, lists and then reads: a field the viewer may
+not read is not offered, a Records column of it is left out, and a step on it in a link
+somebody else drew is left out too. The Records view needs
+`can(viewer, "view", { kind: "records", source })`; answer yes for anyone who may view the
+source to keep them on. Rows are paged in key order, so Records also need the source's key to
+be one the viewer may read; a count's different values need the field they are listed by; and
+with `everyRead`, Records need the fields the rows are ordered by, each with what it reads on
+another source (`RECORDS_DENIED` otherwise). `can.items` says which it is for the person
+asking, so a small group whose rows they may not list opens on its Breakdown, not on a
+refusal; with `everyRead` the tile's own answer says the same (`drill.withoutItems`). Every page
+of a list passes what its first page passed: a ratio's rows are marked by its numerator's
+condition on each page, so a reader refused what that condition reads after their first page is
+refused the next. Hidden and sensitive fields (marked so, or reading a sensitive field's column)
+are never offered or shown, for anyone, so a model that names one as a Records column, as what
+Records are ordered by, or by itself in `drill.prefer` does not pass `validateModel`
+(`RECORD_COLUMN_SENSITIVE`, `DRILL_PREFER_SENSITIVE`). A source with `drill: false` is refused
+on the server (`DRILL_DENIED`), and so is a public link. Every request re-runs every check for
+the person asking: a selection is never a grant.
 
 **Links opened by someone else.** A sealed path is bound to an access fingerprint (the tenant,
 the viewer's id, roles and attributes, and the agent, if any), to its execution and to the steps
@@ -509,7 +733,9 @@ one of `records.columns`), else a field named like a name, else the first text f
 is a field with declared `values` (with `tones`); its noun is the source's `noun`.
 
 **Item keys and links.** The key is never a column. `item.key` carries it for links unless it is
-hidden: by `records.key: "hide"`, or because a sensitive or hidden field reads a key column. A
+hidden: by `records.key: "hide"`, because a key column is sensitive (however it was marked: a
+field on it, an expression or a measure over it), or because a hidden field is on a key
+column. A
 hidden key leaves as an opaque id (an HMAC under the server's secret, bound to the tenant) and
 never builds a link. `itemLinks` (`{ order: "/orders/{id}" }`) turns items into links, for the
 React UI and for agents; given to the server, each item carries its `link`, so a browser client
@@ -542,9 +768,9 @@ drill and its Records use them. `validateModel` checks each one resolves.
 | `noun: { one, other }` | Source | What one row is called: "14 deals", "Showing 50 of 212 deals". |
 | `records.columns` | Source | The fields Records show, in order. Without `records`, up to 12 safe fields. |
 | `records.order` | Source | How Records sort: `[["closedAt", "desc"]]`. Then the key, ascending. |
-| `records.title` | Source | The field that names an item in a list. Never sensitive or hidden (`HINT_INVALID`). |
+| `records.title` | Source | The field that names an item in a list. Never hidden, sensitive, or one that reads a sensitive field's column (`HINT_INVALID`). |
 | `records.key` | Source | `"expose"` (default): `item.key` carries the key, for links. `"hide"`: no key, no link. |
-| `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. Never a sensitive or hidden field by itself (`DRILL_PREFER_SENSITIVE`); a join stands for the fields of it a drill may offer. |
+| `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. Never a hidden or sensitive field by itself, nor one that reads a sensitive field's column (`DRILL_PREFER_SENSITIVE`); a join stands for the fields of it a drill may offer. |
 | `drill: false` | Source | Never drill into this source (`DRILL_DENIED`). |
 | `drill: false` | Dimension | Never offered in Breakdown, never a default Records column. |
 | `format: { unit, minor }` | Number dimension | Its unit (`"USD"`) and whether it is stored in minor units (cents). |

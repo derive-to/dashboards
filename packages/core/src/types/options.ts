@@ -85,8 +85,22 @@ export type DashOptions = {
 	 * into 256-bit keys, so a shorter one is a weaker key than they hold, and is refused.
 	 */
 	secret?: string;
-	/** `can` is required. Access is never open by default. */
-	access: { can: CanFn; sensitive?: (viewer: Viewer, member: string) => boolean };
+	/**
+	 * Who may do what. `can` is required: access is never open by default.
+	 *
+	 * `sensitive` decides who reads a member the model marks `sensitive: true`, and every other
+	 * member that shows the same column; with none, nobody does.
+	 *
+	 * `everyRead: true` asks `can` about each source and member on every read, for the person
+	 * reading: a dashboard's tiles, the rows behind them, a filter's list, a drill and an agent's
+	 * tools, as a free query is always asked. Left out, a dashboard's own tiles run under `view`
+	 * on the dashboard alone, so everyone who may open a dashboard sees all of it.
+	 */
+	access: {
+		can: CanFn;
+		sensitive?: (viewer: Viewer, member: string) => boolean;
+		everyRead?: boolean;
+	};
 	plugins?: readonly DashPlugin[];
 	/**
 	 * `concurrency`: how many tiles (or batch queries) of one request run at once, each on its

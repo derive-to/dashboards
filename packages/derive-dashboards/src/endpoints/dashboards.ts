@@ -1,12 +1,14 @@
 import {
 	createDashEndpoint,
 	documentLock,
+	type Primitive,
 	parseMemberId,
 	resolveDimension,
 	type ValuesResponse,
 } from "@derive-to/dashboards-core";
+import { admitRead } from "../authorize";
 import { bodies, parseWith } from "../body";
-import type { Runtime } from "../execute";
+import type { Execution, Runtime } from "../execute";
 import { HttpError } from "../http";
 import { executeRecords } from "../records-read";
 import { nowOf, userOf } from "../request";
@@ -34,6 +36,7 @@ export async function tileContext(rt: Runtime, a: TileCtx): Promise<Ctx> {
 		doc: loaded.document,
 		picks: a.picks ?? {},
 		now: nowOf(rt.options),
+		asked: new Map(),
 		...documentOf(a),
 		...("version" in loaded ? { version: loaded.version } : {}),
 	};
@@ -50,8 +53,6 @@ function controlValues(
 	const control = ctx.doc.controls.find((c) => c.id === a.controlId);
 	if (control?.kind !== "filter")
 		throw new HttpError(404, "NOT_FOUND", `There is no filter control "${a.controlId}".`);
-	const own = control.values;
-	if (typeof own === "object") return Promise.resolve({ values: [...own], more: false });
 	const x = {
 		rt,
 		request: ctx.request,
@@ -60,10 +61,36 @@ function controlValues(
 		lock: documentLock(ctx.doc),
 		coverage: { applied: [], dropped: [] },
 		dashboardId: ctx.dashboardId,
+		asked: ctx.asked,
 	};
+	const own = control.values;
+	if (typeof own === "object") return ownValues(x, control.member, own);
 	return memberValues(x, { ...a, member: control.member }).then((page) =>
 		inDeclaredOrder(rt, control.member, page),
 	);
+}
+
+/**
+ * A filter's own list of values. They are its field's values, whoever wrote them down, so they
+ * are read under the same two rules as a list read from the rows (`admitRead`): the sensitive
+ * rule, and the reader's own access where the host asks on every read. A field the model no
+ * longer has is refused as invalid, as a list read from the rows would be: nobody can be asked
+ * about a field that is not there, so its list is served to nobody.
+ */
+async function ownValues(
+	x: Omit<Execution, "query" | "calendar">,
+	member: string,
+	values: readonly Primitive[],
+): Promise<ValuesResponse> {
+	const source = parseMemberId(member)?.source ?? "";
+	const listed = {
+		kind: "aggregate" as const,
+		source,
+		measures: [],
+		dimensions: [{ id: "d1" as const, member }],
+	};
+	await admitRead(x.rt.options, x.principal, listed, x.asked);
+	return { values: [...values], more: false };
 }
 
 /** A page of values in the order the model declares them, when it declares a list. */

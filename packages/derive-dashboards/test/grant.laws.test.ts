@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Resource, Verb, Viewer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { allows, allowsSensitive } from "../src/grant";
+import { allows, allowsSensitive, asksOnEveryRead } from "../src/grant";
 import { deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";
 
@@ -34,7 +34,7 @@ const answering =
 
 /** A question put to `access` directly: `access.can`, or `can` taken out of an access. */
 const ASKS_ACCESS =
-	/access\s*\.\s*(?:can|sensitive)\b|\{[^}]*\b(?:can|sensitive)\b[^}]*\}\s*=\s*[\w.]*access\b/u;
+	/access\s*\.\s*(?:can|sensitive|everyRead)\b|\{[^}]*\b(?:can|sensitive|everyRead)\b[^}]*\}\s*=\s*[\w.]*access\b/u;
 
 /** The source files, other than grant.ts, that ask `access` themselves. */
 function readersOfAccess(): string[] {
@@ -55,8 +55,14 @@ describe("the rule", () => {
 		);
 	});
 
-	it("is the only reader of access: no other file asks `can` or `sensitive` itself", () => {
+	it("is the only reader of access: no other file asks `can`, `sensitive` or `everyRead` itself", () => {
 		expect(readersOfAccess()).toEqual([]);
+	});
+
+	it.each(ANSWERS)("asks on every read only when `everyRead` is true itself: %s", (given) => {
+		const can = answering(true, false);
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a host's value of any type, as JavaScript allows
+		expect(asksOnEveryRead({ can, everyRead: given as boolean })).toBe(given === true);
 	});
 });
 

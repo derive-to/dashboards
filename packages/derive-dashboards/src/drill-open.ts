@@ -8,6 +8,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { keptPath } from "@derive-to/dashboards-core/internal";
+import { admitQuery, checkSensitive } from "./authorize";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
 import {
 	type DrillScope,
@@ -74,8 +75,6 @@ export type Opened = {
 	selections: Selection[];
 	foreign: boolean;
 	omitted: boolean;
-	/** Member reads already asked of the host this request, so each is asked once. */
-	reads: Map<string, Promise<boolean>>;
 };
 
 type Asked = { rt: Runtime; principal: Principal | null; request: Request; state: DrillState };
@@ -83,7 +82,12 @@ type Asked = { rt: Runtime; principal: Principal | null; request: Request; state
 /** The tile or query a drill starts from, composed as its answer was. */
 async function originExecution(a: Asked, principal: Principal): Promise<Execution> {
 	const { origin } = a.state;
-	if (origin.kind === "query") return freeExecution(a.rt, principal, a.request, origin.query);
+	if (origin.kind === "query") {
+		const free = await freeExecution(a.rt, { principal, request: a.request }, origin.query);
+		// As for a tile below: whoever the sensitive rule keeps the question from does not drill it.
+		checkSensitive(a.rt.options, principal, free.query);
+		return free;
+	}
 	const document = origin.document;
 	const ctx = await tileContext(a.rt, {
 		dashboardId: origin.dashboardId,
@@ -93,10 +97,16 @@ async function originExecution(a: Asked, principal: Principal): Promise<Executio
 		principal,
 		request: a.request,
 	});
-	return tileExecution(ctx, {
+	const x = tileExecution(ctx, {
 		widgetId: origin.widgetId,
 		...(origin.query === undefined ? {} : { query: origin.query }),
 	});
+	// A drill is more `where` on its tile's own query: whoever may not read the tile (a member
+	// the sensitive rule keeps from them, or one the host refuses them on every read) does not
+	// drill it, whoever drew the link they hold.
+	checkSensitive(a.rt.options, principal, x.query);
+	await admitQuery(a.rt.options, principal, x.query, x.asked);
+	return x;
 }
 
 /** A settled read's value, or its error thrown. */
@@ -235,7 +245,6 @@ export async function openDrill(a: Asked): Promise<Opened> {
 		selections: kept,
 		foreign,
 		omitted: false,
-		reads: new Map(),
 	};
 }
 

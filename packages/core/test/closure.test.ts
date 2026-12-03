@@ -15,8 +15,45 @@ describe("a query's closure", () => {
 		expect(closure).toEqual({
 			sources: ["agent", "job"],
 			members: ["agent.name", "job.createdAt", "job.spend", "job.status"],
+			joined: { sources: [], members: [] },
 			issues: [],
 		});
+	});
+
+	it("says apart what a ref reads on the source it joins: that source, and each field declared on its label column", () => {
+		const job = deriveModel.sources.job;
+		const agent = deriveModel.sources.agent;
+		const model = {
+			...deriveModel,
+			sources: {
+				...deriveModel.sources,
+				job: {
+					...job,
+					dimensions: {
+						...job.dimensions,
+						agentName: { kind: "ref" as const, join: "agent", label: "name" },
+					},
+				},
+				agent: {
+					...agent,
+					dimensions: {
+						...agent.dimensions,
+						// A second field on the label's column.
+						alias: { kind: "string" as const, column: "name", collation: "ci" as const },
+					},
+				},
+			},
+		};
+		const closure = queryClosure(model, {
+			kind: "aggregate",
+			source: "job",
+			measures: [{ id: "m1", measure: "job.count" }],
+			dimensions: [{ id: "d1", member: "job.agentName" }],
+		});
+		// The ref is a field of its own source, and a grant on it is asked by its own id.
+		expect(closure.sources).toEqual(["job"]);
+		expect(closure.members).toEqual(["job.agentName", "job.count"]);
+		expect(closure.joined).toEqual({ sources: ["agent"], members: ["agent.alias", "agent.name"] });
 	});
 
 	it("reports every reference that does not resolve, with its path", () => {

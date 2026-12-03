@@ -8,8 +8,8 @@ import {
 	resultColumns,
 	type Selection,
 } from "@derive-to/dashboards-core";
+import { namesRead } from "./drill-access";
 import type { Opened } from "./drill-open";
-import { execute } from "./execute";
 import { namesOf } from "./labels";
 
 /** A field as a column of the tile would hold it. */
@@ -132,7 +132,7 @@ async function pathNames(o: Opened): Promise<Names> {
 	const read = await Promise.all(
 		[...values].map(async ([member, steps]) => {
 			const at = { source: o.x.query.source, member, keys: steps.map((g) => g.value) };
-			return [member, await namesOf(model, at, (query) => execute({ ...o.x, query }))] as const;
+			return [member, await namesOf(model, at, namesRead(o))] as const;
 		}),
 	);
 	return new Map(read.flatMap(([m, n]) => (n === undefined ? [] : [[m, n] as const])));

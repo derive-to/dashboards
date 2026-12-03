@@ -106,13 +106,13 @@ the model already says, so it reads only columns the model already reads:
 
 | Field | Kind | What it is |
 | --- | --- | --- |
-| `dd_rows` | Measure: count | Every row of the source. The item count, for any measure. |
+| `dd_rows` | Measure: count | Every row of the source. The item count, for any measure. Also what counts the groups of a list of a field's values and of a lookup of the names a field is shown as, with or without a drill: the library counts those by its own row count, never by a measure of yours, so they need no grant on one. |
 | `dd_value_<measure>` | Dimension: string | A sum's, average's or percentile's column as text, exactly as stored. An Item's value. |
 | `dd_set_<measure>` | Dimension: boolean expression | Whether the measure's column is set: the rows a sum or an average counts. |
 | `dd_flag_<ratio>` | Dimension: boolean expression | Whether a row is in a ratio's numerator (its `where`, as a `case`). |
 | `dd_bucket_<dimension>` | Dimension: bucket | A number's `buckets` hint, as `< 10`, `10 to 100`, `100 or more`. |
 | `dd_min_<measure>` | Measure: min | A sum's least row value, so a share is shown only when none is negative. |
-| `dd_distinct_<measure>` | Dimension: string | A distinct count's column as text: its Items are these values, without the empty one. |
+| `dd_distinct_<measure>` | Dimension: string | A distinct count's column as text. The model has it only where it declares a dimension on that column, and a drill reads it only where that dimension is a time: any other dimension lists the values itself, without the empty one. With no dimension on the column, nobody lists a count's values. |
 
 A Breakdown is a grouped read with `limit` and Other; a step is `field equals value` (`notSet`
 for the empty value); Other of a limit is `not` of `any` of the kept groups; a ratio's Items read

@@ -181,50 +181,78 @@ async function putBack(row: Row, head: Doc, widgetId: string, revision: number):
 	return { commandId, body, revision, digest: await sha256(canonical(body)) };
 }
 
+/** What a rebase is asked: the draft as its author last saw it, the version to move onto, and each decision. */
+type Rebase = ByAuthor & {
+	expectedGeneration?: number;
+	expectedRevision: number;
+	head: number;
+	drop: readonly string[];
+	restore: readonly string[];
+};
+
+/**
+ * A rebase worked out, nothing written: the author's open draft at the revision named, the
+ * current version `head`, and the draft's commands as they would stand on it (the `drop`
+ * commands left out, the `restore` widgets put back as the draft has them, every other command
+ * replayed). All must apply, or it is refused.
+ */
+async function rebasing(tx: DashAdapter, a: Rebase) {
+	const { row, dashboard } = await openDraft(tx, a);
+	expectRevision(row, a.expectedRevision);
+	const head = await headDoc(tx, dashboard);
+	expectHead(head.version, a.head);
+	const kept = await keptCommands(tx, row.id);
+	const onto = head.doc;
+	if (onto === undefined)
+		throw new HttpError(
+			400,
+			"EDIT_REFUSED",
+			"Nothing has been published yet, so there is nothing to move the draft onto.",
+		);
+	refuseUnknownDrops(a.drop, kept);
+	// Put-backs join the draft's first edit, so undoing every edit takes them away too.
+	const first = Math.min(Number(row.revision) + 1, ...kept.map((k) => k.revision));
+	const restored = await Promise.all(a.restore.map((w) => putBack(row, onto, w, first)));
+	const next = [...restored, ...kept.filter((k) => !a.drop.includes(k.commandId))];
+	const outcome = reduceAll(
+		onto,
+		next.map((k) => k.body),
+	);
+	if (!outcome.ok)
+		throw new HttpError(409, "REPLAY_REFUSED", outcome.issue.message, {
+			issues: [outcome.issue],
+		});
+	return { row, head, onto, next, doc: outcome.doc };
+}
+
+/**
+ * What a rebase would leave, without writing anything: the draft's document on `head`, the
+ * document of `head` itself, and the generation of the draft it was worked out for. For whoever
+ * must judge the result before it is written: a rebase then sent with the same revision, head
+ * and generation leaves exactly this document, or is refused because the draft or the head
+ * moved in between.
+ */
+export function rebased(
+	db: DashAdapter,
+	a: Rebase,
+): Promise<{ generation: number; doc: Doc; onto: Doc }> {
+	return inTransaction(db, async (tx) => {
+		const { row, onto, doc } = await rebasing(tx, a);
+		return { generation: Number(row.generation), doc, onto };
+	});
+}
+
 /**
  * Moves the author's draft onto the current version `head`, deciding each change that no
  * longer applies: the `drop` commands are left out, the `restore` widgets are put back as the
  * draft has them, and every other command replays on `head`. All must apply, or nothing changes. After
  * it, the draft starts from `head`, so its review and its publish show the same thing.
  */
-export function rebase(
-	db: DashAdapter,
-	a: ByAuthor & {
-		expectedGeneration?: number;
-		expectedRevision: number;
-		head: number;
-		drop: readonly string[];
-		restore: readonly string[];
-	},
-): Promise<Draft> {
+export function rebase(db: DashAdapter, a: Rebase): Promise<Draft> {
 	return inTransaction(db, async (tx) => {
-		const { row, dashboard } = await openDraft(tx, a);
-		expectRevision(row, a.expectedRevision);
-		const head = await headDoc(tx, dashboard);
-		expectHead(head.version, a.head);
-		const kept = await keptCommands(tx, row.id);
-		const onto = head.doc;
-		if (onto === undefined)
-			throw new HttpError(
-				400,
-				"EDIT_REFUSED",
-				"Nothing has been published yet, so there is nothing to move the draft onto.",
-			);
-		refuseUnknownDrops(a.drop, kept);
-		// Put-backs join the draft's first edit, so undoing every edit takes them away too.
-		const first = Math.min(Number(row.revision) + 1, ...kept.map((k) => k.revision));
-		const restored = await Promise.all(a.restore.map((w) => putBack(row, onto, w, first)));
-		const next = [...restored, ...kept.filter((k) => !a.drop.includes(k.commandId))];
-		const outcome = reduceAll(
-			onto,
-			next.map((k) => k.body),
-		);
-		if (!outcome.ok)
-			throw new HttpError(409, "REPLAY_REFUSED", outcome.issue.message, {
-				issues: [outcome.issue],
-			});
+		const { row, head, onto, next, doc } = await rebasing(tx, a);
 		const set = {
-			spec: outcome.doc,
+			spec: doc,
 			base_spec: onto,
 			base_version: head.version,
 			// Where the draft first started, kept through every move until it is published.

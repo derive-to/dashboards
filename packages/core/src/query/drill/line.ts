@@ -1,12 +1,13 @@
 import { DRILL_REASONS, type DrillReason } from "../../error/codes";
-import { mergesBySum, parseMemberId, resolveMeasure } from "../../model/member";
+import { isDrillField, mergesBySum, parseMemberId, resolveMeasure } from "../../model/member";
+import { keptBack, sensitiveNames } from "../../model/sensitive";
 import type { MeasureDef, Model, Numeric } from "../../model/types";
 import { memberLabel } from "../../result/columns";
 import { canonical } from "../../value/canonical";
 import { aliasPart, lineAlias } from "../alias";
 import type { CalcAlias, MeasureAlias, WireQuery } from "../types";
 import { operandColumn } from "./operand";
-import { flagName, openColumn, setName, valueName } from "./synthetic";
+import { flagName, isDistinctField, setName, valueName } from "./synthetic";
 import type { Drill, DrillCan, DrillSemantics } from "./types";
 
 /** The line a drill reads: the one clicked, or the tile's only measure. */
@@ -52,7 +53,7 @@ const field = (model: Model, source: string, name: string) =>
 /**
  * The field a measure adds up or ranks, to show: a number field the model shows on its column,
  * else the drill's own field of that column (`dd_value_...`, exact as stored). None when the
- * column is kept back (a sensitive or hidden field reads it).
+ * column is kept back (a sensitive or hidden member reads it).
  */
 function valueField(
 	model: Model,
@@ -73,7 +74,10 @@ function valueField(
 export const operandSet = (model: Model, source: string, name: string) =>
 	field(model, source, setName(name));
 
-/** A field the model shows on a column (a number one, when asked), never time, sensitive or hidden. */
+/**
+ * A field the model shows on a column (a number one, when asked), never time or hidden, nor
+ * sensitive: marked so, or on a column a sensitive member reads.
+ */
 function shownOn(
 	model: Model,
 	source: string,
@@ -81,14 +85,15 @@ function shownOn(
 	numberOnly: boolean,
 ): string | undefined {
 	const dims = model.sources[source]?.dimensions ?? {};
+	const sensitive = sensitiveNames(model, source);
 	const shown = Object.entries(dims).find(
 		([name, d]) =>
-			!name.startsWith("dd_") &&
+			!isDrillField(name) &&
 			"column" in d &&
 			d.column === column &&
 			d.kind !== "time" &&
 			(!numberOnly || d.kind === "number") &&
-			d.sensitive !== true &&
+			!sensitive.has(name) &&
 			d.hidden !== true,
 	);
 	return shown === undefined ? undefined : `${source}.${shown[0]}`;
@@ -191,12 +196,16 @@ export function lineSemantics(model: Model, set: WireQuery, drill: Drill): LineS
 	};
 }
 
-/** A distinct count's semantics: its distinct values, by a field the model shows or its own. */
+/**
+ * A distinct count's semantics: its distinct values, by a field the model shows on its column,
+ * or by the drill's own field of it, which exists only where the model declares a dimension on
+ * that column (`distinctOwner`). With neither, nobody lists the values.
+ */
 function distinctSemantics(model: Model, source: string, column: string): LineSemantics {
 	const shown = shownOn(model, source, column, false);
 	const own = model.sources[source]?.dimensions;
 	const dd = Object.entries(own ?? {}).find(
-		([n, d]) => n.startsWith("dd_distinct_") && "column" in d && d.column === column,
+		([n, d]) => isDistinctField(n) && "column" in d && d.column === column,
 	)?.[0];
 	const value = shown ?? (dd === undefined ? undefined : `${source}.${dd}`);
 	const base = { semantics: "distinct" as const, additive: false, counted: false };
@@ -209,12 +218,12 @@ function distinctSemantics(model: Model, source: string, column: string): LineSe
  * Whether a measure's operand is kept back (its column is read but not shown), so its rows are
  * not listed. Rows that carry no values (`records.values: false`) are listed all the same.
  */
-const keptBack = (model: Model, source: string, def: MeasureDef, value: string | undefined) => {
+const operandKept = (model: Model, source: string, def: MeasureDef, value: string | undefined) => {
 	const operand = operandColumn(def);
 	const own = model.sources[source];
 	if (operand === undefined || own === undefined) return false;
 	// Rows that carry no values show no value by design: kept back only where a field hides it.
-	return own.records?.values === false ? !openColumn(own, operand) : value === undefined;
+	return own.records?.values === false ? keptBack(model, source, operand) : value === undefined;
 };
 
 /** A count's, sum's or ranked measure's semantics: its rows, with the field it reads. */
@@ -223,7 +232,7 @@ function valueSemantics(model: Model, source: string, line: Line) {
 	const value = valueField(model, source, line);
 	const nonNull = Object.hasOwn(NON_NULL, def.kind);
 	const own = value === `${source}.${valueName(line.name)}`;
-	const hidden = keptBack(model, source, def, value);
+	const hidden = operandKept(model, source, def, value);
 	return {
 		semantics: nonNull ? ("non-null" as const) : ("rows" as const),
 		// Rows whose operand is kept back would show which rows have it set: no list of them.

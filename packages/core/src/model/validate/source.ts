@@ -1,9 +1,11 @@
 import type { Issue } from "../../types/primitives";
 import { tenantEntry, tenantKeys } from "../defaults";
+import { DRILL_FIELD_PREFIX, isDrillField } from "../member";
 import type { Model, SourceDef } from "../types";
 import { drillIssues } from "./drill";
 import { modelFilterIssues } from "./filter";
 import { issue, nameIssues, type Path, when } from "./issues";
+import { keptWords } from "./kept";
 import { dimensionIssues, measureIssues } from "./members";
 import { policyBindingIssues } from "./policy";
 import { viaJoinIssues } from "./via";
@@ -21,7 +23,7 @@ export function sourceIssues(model: Model, name: string, source: SourceDef): Iss
 		...filterIssues(model, name, source, path),
 		...memberIssues(model, name, source, path),
 		...timeIssues(source, [...path, "time"]),
-		...recordIssues(source, [...path, "records"]),
+		...recordIssues(model, name, [...path, "records"]),
 		...drillIssues(model, name, source, path),
 	];
 }
@@ -147,11 +149,26 @@ function clashIssues(name: string, taken: object | undefined, what: string, path
 	return when(clash, "MEMBER_NAME_CLASH", path, `"${name}" is also a ${what}.`);
 }
 
+/**
+ * A member's name never starts as the fields a drill adds itself do: a name tells whose a field
+ * is, so the host is never asked about one of the library's, nor the library's rules for its own
+ * fields applied to one of the host's.
+ */
+function ownNameIssues(name: string, path: Path): Issue[] {
+	return when(
+		isDrillField(name),
+		"NAME_INVALID",
+		path,
+		`"${name}" starts with "${DRILL_FIELD_PREFIX}", which the library keeps for the fields a drill adds itself; pick another name.`,
+	);
+}
+
 function memberIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
 	const dimensions = Object.entries(source.dimensions ?? {}).flatMap(([dimName, dim]) => {
 		const at = [...path, "dimensions", dimName];
 		return [
 			...nameIssues(dimName, at),
+			...ownNameIssues(dimName, at),
 			...clashIssues(dimName, source.measures, "measure", at),
 			...clashIssues(dimName, source.joins, "join", at),
 			...dimensionIssues(model, source, dim, at),
@@ -161,6 +178,7 @@ function memberIssues(model: Model, name: string, source: SourceDef, path: Path)
 		const at = [...path, "measures", measureName];
 		return [
 			...nameIssues(measureName, at),
+			...ownNameIssues(measureName, at),
 			...clashIssues(measureName, source.joins, "join", at),
 			...measureIssues(model, name, measure, at),
 		];
@@ -180,9 +198,10 @@ function timeIssues(source: SourceDef, path: Path): Issue[] {
 	);
 }
 
-function recordIssues(source: SourceDef, path: Path): Issue[] {
-	const records = source.records;
-	if (!records) return [];
+function recordIssues(model: Model, name: string, path: Path): Issue[] {
+	const source = model.sources[name];
+	const records = source?.records;
+	if (source === undefined || !records) return [];
 	const unknown = (column: string, at: Path) =>
 		when(
 			!source.dimensions?.[column],
@@ -195,12 +214,17 @@ function recordIssues(source: SourceDef, path: Path): Issue[] {
 	// some viewers.
 	const shown = (column: string, at: Path) => {
 		const def = source.dimensions?.[column];
-		return when(
-			def?.sensitive === true || def?.hidden === true,
-			"RECORD_COLUMN_SENSITIVE",
-			at,
-			`"${column}" is ${def?.sensitive === true ? "sensitive" : "hidden"}, so the records cannot show or be ordered by it: they are shown to everyone who sees the tile.`,
-		);
+		const kept =
+			def === undefined ? undefined : keptWords(model, { source: name, name: column }, def);
+		return kept === undefined
+			? []
+			: [
+					issue(
+						"RECORD_COLUMN_SENSITIVE",
+						at,
+						`"${column}" ${kept}, so the records cannot show or be ordered by it: they are shown to everyone who sees the tile.`,
+					),
+				];
 	};
 	return [
 		...(records.columns ?? []).flatMap((column, i) => [

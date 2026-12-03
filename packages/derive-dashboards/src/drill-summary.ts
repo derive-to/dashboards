@@ -49,11 +49,19 @@ const off = (code: DrillReason): DrillCan => ({
 	reason: DRILL_REASONS[code],
 });
 
-/** Whether Items can list: the line lists rows, the data layer serves them, and the viewer may see them. */
+/**
+ * Whether Items can list, for this reader: the line lists rows, the data layer serves them, and
+ * the viewer may see them (`recordsRefusal`); a count of different values lists them by a field
+ * the viewer may read. It answers what opening Items would: a reader told they open is not
+ * then refused them, and one for whom they do not opens on another view.
+ */
 async function itemsCan(o: Opened, line: LineSemantics): Promise<DrillCan> {
 	if (!line.items.ok) return line.items;
-	const reason = await recordsRefusal(o.scope, o.x.request, o.x.query.source);
-	return reason === undefined ? ON : off(reason);
+	const { source } = o.x.query;
+	const reason = await recordsRefusal(o.scope, { request: o.x.request, source, asked: o.x.asked });
+	if (reason !== undefined) return off(reason);
+	const listedBy = line.semantics === "distinct" ? line.value : undefined;
+	return listedBy === undefined || (await mayRead(o, listedBy)) ? ON : off("RECORDS_DENIED");
 }
 
 /** Whether Over time can draw: a time field the viewer may read. */

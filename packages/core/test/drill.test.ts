@@ -154,10 +154,10 @@ describe("a drill's line and its items", () => {
 	});
 
 	it("checks a drill's own field as the host's member it stands for", () => {
-		expect(drillOwner("task.dd_value_logged")).toBe("task.logged");
-		expect(drillOwner("task.dd_bucket_hours")).toBe("task.hours");
-		expect(drillOwner("task.dd_rows")).toBeUndefined();
-		expect(drillOwner("task.status")).toBe("task.status");
+		expect(drillOwner(model, "task.dd_value_logged")).toBe("task.logged");
+		expect(drillOwner(model, "task.dd_bucket_hours")).toBe("task.hours");
+		expect(drillOwner(model, "task.dd_rows")).toBeUndefined();
+		expect(drillOwner(model, "task.status")).toBe("task.status");
 	});
 
 	it("builds no link from a hidden key", () => {
