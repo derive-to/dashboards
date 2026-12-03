@@ -867,7 +867,8 @@ them. The line under the title is the widget's description.
 
 A group opens on its own name too, which its column then says, beside its top values. A
 number's target is an entry of the query or a figure typed in its place (a calc of that one
-number). A host adds its own controls to a section with `extras`: `measures`, `groups` and
+number under the option's own id, `target_figure`, which goes when the target names an entry
+again). A condition on a field the viewer's listing does not hold is kept as written. A host adds its own controls to a section with `extras`: `measures`, `groups` and
 `options` are each given the builder and drawn under the kit's controls, to add an entry the
 meta does not list (`b.addGroup(member, { params, label })` for a member that takes a parameter,
 with the name it should show) or to keep an option of the host's own.

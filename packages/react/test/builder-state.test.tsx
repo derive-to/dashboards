@@ -3,6 +3,7 @@ import { parseWireQuery } from "@derive-to/dashboards-core/schema";
 import { describe, expect, it } from "vitest";
 import * as base from "../src/builder/base";
 import * as calc from "../src/builder/calc";
+import { offers } from "../src/builder/display";
 import * as entries from "../src/builder/entries";
 import { labelOf } from "../src/builder/labels";
 import { fieldOptions, measureOptions } from "../src/builder/options";
@@ -253,5 +254,37 @@ describe("the builder's entries", () => {
 		const grouped = b.addGroup(META, start(), "task.status");
 		expect(b.setLimit(META, grouped, 20_000).query?.limit).toBe(entries.ROWS_MOST);
 		expect(b.setLimit(META, grouped, 0).query?.limit).toBeUndefined();
+	});
+});
+
+describe("a figure typed for a display option", () => {
+	it("is offered for a number of one measure, and never touches a calc a person made", () => {
+		const one = b.setKind(META, start(), "number");
+		const offered = offers("number", one.query).map((o) => o.name);
+		expect(offered).toContain("target");
+		const own = b.addFormula(META, one, { label: "Ninety", formula: { lit: 90 } });
+		const picked = b.setDisplay(META, own, "target", "Ninety");
+		expect(b.figureOf(picked, "target")).toBeUndefined();
+		const typed = b.setFigure(META, picked, { option: "target", figure: 50, label: "Target" });
+		expect(typed.query?.calc?.map((c) => [c.id, c.formula])).toEqual([
+			["Ninety", { lit: 90 }],
+			["target_figure", { lit: 50 }],
+		]);
+		const cleared = b.setFigure(META, typed, {
+			option: "target",
+			figure: undefined,
+			label: "Target",
+		});
+		expect(cleared.query?.calc?.map((c) => c.id)).toEqual(["Ninety"]);
+		// Clearing the figure's field while the option names a person's calc changes nothing.
+		expect(b.setFigure(META, picked, { option: "target", figure: undefined, label: "T" })).toBe(
+			picked,
+		);
+	});
+
+	it("treats the same parameters in another order as the same ask", () => {
+		const grouped = b.addGroup(META, start(), "task.custom", { params: { a: "1", b: "2" } });
+		const again = b.addGroup(META, grouped, "task.custom", { params: { b: "2", a: "1" } });
+		expect(again.query?.dimensions).toHaveLength(1);
 	});
 });

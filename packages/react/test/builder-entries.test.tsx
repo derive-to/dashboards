@@ -207,19 +207,45 @@ describe("a widget's description in the builder", () => {
 });
 
 describe("a number's target in the builder", () => {
-	it("is a figure typed in place: a calc of that number, changed in place, gone when cleared", async () => {
+	it("is a figure typed in place: a calc of its own, changed in place, gone when cleared", async () => {
 		const at = await open();
 		fireEvent.click(screen.getByRole("button", { name: "Number" }));
 		const figure = await screen.findByLabelText("or type a figure");
 		fireEvent.change(figure, { target: { value: "90" } });
-		const goal = must(at.query().calc?.[0]);
-		expect(goal).toMatchObject({ formula: { lit: 90 }, label: "Target" });
-		expect(at.state().display?.target).toBe(goal.id);
+		expect(at.query().calc).toEqual([
+			{ id: "target_figure", formula: { lit: 90 }, label: "Target" },
+		]);
+		expect(at.state().display?.target).toBe("target_figure");
 		fireEvent.change(screen.getByLabelText("or type a figure"), { target: { value: "95" } });
-		expect(at.query().calc).toHaveLength(1);
-		expect(at.query().calc?.[0]).toMatchObject({ id: goal.id, formula: { lit: 95 } });
+		expect(at.query().calc).toEqual([
+			{ id: "target_figure", formula: { lit: 95 }, label: "Target" },
+		]);
 		fireEvent.change(screen.getByLabelText("or type a figure"), { target: { value: "" } });
 		expect(at.query().calc).toHaveLength(0);
 		expect(at.state().display?.target).toBeUndefined();
+	});
+
+	it("goes when the target names an entry instead, or the kind takes no target", async () => {
+		const at = await open();
+		fireEvent.click(screen.getByRole("button", { name: "Number" }));
+		fireEvent.change(await screen.findByLabelText("or type a figure"), { target: { value: "90" } });
+		fireEvent.change(screen.getByLabelText("Target"), { target: { value: "hours" } });
+		expect(at.state().display?.target).toBe("hours");
+		expect(at.query().calc).toHaveLength(0);
+		fireEvent.change(screen.getByLabelText("or type a figure"), { target: { value: "40" } });
+		fireEvent.click(screen.getByRole("button", { name: "Table" }));
+		expect(at.state().display?.target).toBeUndefined();
+		expect(at.query().calc).toHaveLength(0);
+	});
+
+	it("is its figure alone, under its own name, for a number of one measure", async () => {
+		const at = await open();
+		fireEvent.click(screen.getByRole("button", { name: "Number" }));
+		const measures = section("Measure");
+		fireEvent.click(within(measures).getByRole("button", { name: "Remove Hours logged" }));
+		const target = await screen.findByRole("spinbutton", { name: "Target" });
+		fireEvent.change(target, { target: { value: "12" } });
+		expect(at.state().display?.target).toBe("target_figure");
+		expect(at.query().calc?.[0]).toMatchObject({ formula: { lit: 12 } });
 	});
 });

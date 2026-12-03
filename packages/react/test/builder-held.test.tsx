@@ -91,9 +91,11 @@ describe("a builder given a state and nowhere for a change to go", () => {
 				<WidgetBuilder state={state} copyJson={false} />
 			</DashboardsProvider>,
 		);
-		const title = await screen.findByLabelText("Widget title");
+		const title = await screen.findByLabelText<HTMLInputElement>("Widget title");
+		// Nothing edits it: the whole builder is inert, and a change that got through is not kept.
+		expect(title.closest(".dd-builder")?.hasAttribute("inert")).toBe(true);
 		fireEvent.change(title, { target: { value: "Renamed" } });
-		expect((title as HTMLInputElement).value).toBe("Tasks");
+		expect(title.value).toBe("Tasks");
 		// A host that turns the JSON off shows no button for it.
 		expect(screen.queryByRole("button", { name: "Copy as JSON" })).toBeNull();
 	});

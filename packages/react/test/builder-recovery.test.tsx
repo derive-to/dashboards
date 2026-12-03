@@ -1,6 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type DashboardsClient, DashboardsProvider, ENGLISH, WidgetBuilder } from "../src/index";
+import {
+	builderState,
+	type DashboardsClient,
+	DashboardsProvider,
+	ENGLISH,
+	WidgetBuilder,
+} from "../src/index";
 import { client } from "./builder-client";
 import { META } from "./fixtures";
 import { editable, show } from "./review-fixture";
@@ -81,6 +87,36 @@ describe("the builder's value picker", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Done" }));
 		fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
 		expect(await screen.findByText(/is Done/u)).toBeTruthy();
+	});
+
+	it("keeps a condition on a field the listing does not hold as written, never as a raw id", async () => {
+		const state = builderState({
+			kind: "number",
+			title: "Tasks",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "n", measure: "task.count" }],
+					filters: {
+						id: "filters",
+						all: [
+							{ id: "f1", member: "task.kept_out", op: "equals", values: ["raw-value"] },
+							{ id: "f2", member: "task.status", op: "in", values: ["done"] },
+						],
+					},
+				},
+			},
+		});
+		render(
+			<DashboardsProvider client={client([])} locale="en-US">
+				<WidgetBuilder state={state} onStateChange={noop} />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
+		expect(await screen.findByText("Conditions set in code, kept as written")).toBeTruthy();
+		expect(screen.queryByText(/raw-value/u)).toBeNull();
+		expect(screen.getByText(/is done/u)).toBeTruthy();
 	});
 
 	it("says when the field has no values to pick", async () => {

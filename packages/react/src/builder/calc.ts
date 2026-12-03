@@ -6,8 +6,8 @@ import {
 	type StoredQuery,
 	shareOf,
 } from "@derive-to/dashboards-core";
-import { type BuilderState, freshId, refersTo, withQuery } from "./base";
-import { setOption } from "./display";
+import { type BuilderState, freshId, ownFigures, refersTo, withQuery } from "./base";
+import { figureId, setOption } from "./display";
 import { labelOf, type Meta } from "./labels";
 
 /** Calculations the builder offers by name; each writes an ordinary formula. */
@@ -107,36 +107,21 @@ export function addFormula(
 	return withQuery(meta, state, { ...query, calc: [...(query.calc ?? []), next] });
 }
 
-/** The figure a calc is, when it is one typed number and nothing else. */
-export const figureOf = (query: StoredQuery | undefined, id: string | undefined) => {
-	const formula = query?.calc?.find((c) => c.id === id)?.formula;
+/** The figure typed for a display option, when it has one (`figureId`). */
+export const figureOf = (state: BuilderState, option: string): number | undefined => {
+	const id = figureId(option);
+	if (state.display?.[option] !== id) return undefined;
+	const formula = state.query?.calc?.find((c) => c.id === id)?.formula;
 	return formula !== undefined && "lit" in formula && typeof formula.lit === "number"
 		? formula.lit
 		: undefined;
 };
 
-/** The calc a display option names, when that calc is one typed figure. */
-const figureCalc = (state: BuilderState, option: string): string | undefined => {
-	const named = state.display?.[option];
-	return typeof named === "string" && figureOf(state.query, named) !== undefined
-		? named
-		: undefined;
-};
-
-/** The option cleared, and the figure's own calc with it; a real entry only stops being named. */
-function clearFigure(meta: Meta, state: BuilderState, option: string): BuilderState {
-	const query = state.query;
-	const id = figureCalc(state, option);
-	if (query === undefined) return state;
-	const calc = (query.calc ?? []).filter((c) => c.id !== id);
-	const next = id === undefined ? state : withQuery(meta, state, { ...query, calc });
-	return { ...next, display: setOption(next.display ?? {}, option, undefined) };
-}
-
 /**
  * A typed figure as the entry a display option names (a number's target): a calc of that one
- * number, named `label`, made or changed in place. With no figure, the option is cleared and the
- * figure's calc goes with it; an option that named a real entry only stops naming it.
+ * number under the option's own id (`figureId`), named `label`, made or changed in place. A calc
+ * a person made is never touched: one the option named before only stops being named. With no
+ * figure the option is cleared, and the figure's calc goes with it (`ownFigures`).
  */
 export function setFigure(
 	meta: Meta,
@@ -145,19 +130,24 @@ export function setFigure(
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	if (change.figure === undefined || !Number.isFinite(change.figure))
-		return clearFigure(meta, state, change.option);
-	const was = figureCalc(state, change.option);
-	const calc = {
-		id: was ?? freshId(query, change.label),
-		formula: { lit: change.figure },
-		label: change.label,
+	const id = figureId(change.option);
+	if (change.figure === undefined || !Number.isFinite(change.figure)) {
+		// Only a figure is cleared here: an entry picked in the menu is the menu's to change.
+		if (state.display?.[change.option] !== id) return state;
+		return ownFigures({
+			...state,
+			display: setOption(state.display ?? {}, change.option, undefined),
+		});
+	}
+	const calc = { id, formula: { lit: change.figure }, label: change.label };
+	const others = (query.calc ?? []).filter((c) => c.id !== id);
+	const held = { ...query, calc: [...others, calc] };
+	// The query holds the figure before the option names it: an option is kept across a change
+	// only where it names an entry the query already had.
+	const named = {
+		...state,
+		query: held,
+		display: setOption(state.display ?? {}, change.option, id),
 	};
-	const others = (query.calc ?? []).filter((c) => c.id !== calc.id);
-	const kept = (query.calc ?? []).map((c) => (c.id === calc.id ? calc : c));
-	const next = withQuery(meta, state, {
-		...query,
-		calc: was === undefined ? [...others, calc] : kept,
-	});
-	return { ...next, display: setOption(next.display ?? {}, change.option, calc.id) };
+	return withQuery(meta, named, held);
 }

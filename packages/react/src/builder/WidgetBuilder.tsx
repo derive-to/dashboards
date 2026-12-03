@@ -323,6 +323,8 @@ export function WidgetBuilder({
 }: WidgetBuilderProps) {
 	const { mode } = useDashboardMotion();
 	const b = useBuilder(initial, heldOf(state, onStateChange));
+	// A state given with nowhere for a change to go: the widget is shown, and nothing edits it.
+	const still = state !== undefined && onStateChange === undefined;
 	const { messages } = useDashboards();
 	const extra = extrasOf(extras, b);
 	// A new widget opens on its measure; an existing one opens folded, each part one line.
@@ -341,6 +343,7 @@ export function WidgetBuilder({
 			data-dd-motion={mode}
 			ref={root}
 			data-empty={b.state.query === undefined}
+			{...(still ? INERT : {})}
 		>
 			{backLabel === undefined ? null : (
 				<button type="button" className="dd-back" onClick={actions.onCancel}>

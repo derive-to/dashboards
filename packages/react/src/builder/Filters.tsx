@@ -106,11 +106,52 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 	);
 }
 
+/**
+ * Whether the viewer's listing holds every field these conditions test. A condition on a field
+ * the listing does not hold (one a host keeps out of it) has no name to show and no values to
+ * pick, so it is kept as written, never shown as a raw id and value. All are known while the
+ * listing loads.
+ */
+function listed(b: Builder, conditions: readonly Condition[]): boolean {
+	if (b.meta.sources.length === 0) return true;
+	const fields = new Set(b.meta.sources.flatMap((s) => s.dimensions.map((d) => d.id)));
+	return conditions.every((c) => fields.has(fieldOf(b, c.member)));
+}
+
+/** A member by the id its own source lists it under: `person.name` for `task.owner.name`. */
+function fieldOf(b: Builder, member: string): string {
+	const [source, join, name] = member.split(".");
+	if (name === undefined) return member;
+	const target = b.meta.sources.find((s) => s.name === source)?.joins.find((j) => j.name === join);
+	return target === undefined ? member : `${target.source}.${name}`;
+}
+
+/** A part the builder does not edit, kept as written: it can only be removed whole. */
+function KeptEntry({ b, id }: { b: Builder; id: string }) {
+	const { messages } = useDashboards();
+	const scope = useContext(Scope);
+	return (
+		<Entry
+			label={messages.keptNested}
+			onRemove={() => {
+				b.removeFilter(id, scope);
+			}}
+		/>
+	);
+}
+
 function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) => void }) {
 	const { messages } = useDashboards();
 	const scope = useContext(Scope);
 	const { b, child } = props;
-	if (child.kind === "condition") return <ConditionEntry b={b} c={child.node} />;
+	if (child.kind === "condition")
+		return listed(b, [child.node]) ? (
+			<ConditionEntry b={b} c={child.node} />
+		) : (
+			<KeptEntry b={b} id={child.node.id} />
+		);
+	if (child.kind === "group" && !listed(b, child.conditions))
+		return <KeptEntry b={b} id={child.id} />;
 	if (child.kind === "group")
 		return (
 			<Group

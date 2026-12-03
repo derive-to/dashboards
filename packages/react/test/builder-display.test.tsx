@@ -217,7 +217,8 @@ describe("what the builder offers for each kind", () => {
 		expect(names("scatter", 2)).not.toContain("up");
 		expect(names("scatter", 3)).toEqual(expect.arrayContaining(["across", "up"]));
 		// A number's target is read beside its figure; a bar's or a line's level beside its value.
-		expect(names("number", 1)).not.toContain("target");
+		// A number's target is offered with one value too: its figure can be typed.
+		expect(names("number", 1)).toContain("target");
 		expect(names("number", 2)).toContain("target");
 		expect(names("bar", 1)).not.toContain("around");
 		expect(names("bar", 2)).toContain("around");
@@ -247,7 +248,9 @@ describe("what the builder offers for each kind", () => {
 			measures: [{ id: "count", measure: "task.count" }],
 			calc: [],
 		};
+		// A number's target stays: its figure is typed where there is no second value to pick.
 		expect(offers("number", oneValue).map((o) => o.name)).toEqual([
+			"target",
 			"full",
 			"keepDateRange",
 			"empty",

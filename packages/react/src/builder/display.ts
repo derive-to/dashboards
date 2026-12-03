@@ -108,6 +108,20 @@ function editedRules(kind: string): [string, Rule][] {
 export const hasOwnOptions = (kind: string) =>
 	editedRules(kind).some(([name]) => !SHARED_OPTIONS.includes(name));
 
+/** The options whose entry may be a figure typed in place: a goal is a number, not a formula. */
+export const TAKES_FIGURE: ReadonlySet<string> = new Set(["target"]);
+
+const FIGURE = "_figure";
+
+/**
+ * The id of the calc that holds a figure typed for a display option (a number's target): the
+ * option's own, so a calc a person made is never taken for one, changed or removed as one.
+ */
+export const figureId = (option: string): EntryId => `${option}${FIGURE}`;
+/** Whether an entry is a typed figure's calc, and the option it is for. */
+export const isFigure = (id: string) => id.endsWith(FIGURE);
+export const figureOption = (id: string) => id.slice(0, -FIGURE.length);
+
 /** One option the builder offers: its name, how it is set, and the entries it may name in query order. */
 export type Offer = { name: string; shape: Shape; entries: readonly EntryId[] };
 
@@ -155,7 +169,10 @@ export function offers(kind: string, query: StoredQuery | undefined): Offer[] {
 		if (!applies(name, query)) return [];
 		if (!("names" in rule)) return [{ name, shape: rule.shape, entries: [] }];
 		const entries = entriesFor(rule.names, query);
-		return entries.length < (LEAST[name] ?? 1) ? [] : [{ name, shape: rule.shape, entries }];
+		// An option that takes a typed figure is offered whatever the query holds: a target is
+		// typed for a number of one measure too.
+		const enough = entries.length >= (LEAST[name] ?? 1) || TAKES_FIGURE.has(name);
+		return enough ? [{ name, shape: rule.shape, entries }] : [];
 	});
 }
 

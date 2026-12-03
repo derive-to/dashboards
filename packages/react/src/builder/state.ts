@@ -17,6 +17,7 @@ import {
 	fitWhole,
 	freshId,
 	lastPart,
+	ownFigures,
 	refersTo,
 	startQuery,
 	withQuery,
@@ -45,9 +46,13 @@ const extraOf = (extra: EntryExtra | undefined) => ({
 	...(extra?.label === undefined || extra.label === "" ? {} : { label: extra.label }),
 });
 
+/** Parameters as one text, whatever order their keys were written in. */
+const askKey = (params: Params | undefined) =>
+	JSON.stringify(Object.entries(params ?? {}).toSorted(([a], [b]) => a.localeCompare(b)));
+
 /** Whether two entries read the same thing: one member, asked with the same parameters. */
 const sameAsk = (a: { params?: Params }, b: EntryExtra | undefined) =>
-	JSON.stringify(a.params ?? {}) === JSON.stringify(b?.params ?? {});
+	askKey(a.params) === askKey(b?.params);
 
 /**
  * Adds a measure. One from another source starts a new query on that source; one the query has
@@ -287,7 +292,8 @@ export function setDisplay(
 	value: unknown,
 ): BuilderState {
 	const { dropped: _last, ...rest } = state;
-	return { ...rest, display: setOption(displayIn(state), name, value) };
+	// A figure typed for this option goes when the option names something else.
+	return ownFigures({ ...rest, display: setOption(displayIn(state), name, value) });
 }
 
 /** Ticks or unticks one entry of an option that names several (a table's bars, a list's subtitle). */

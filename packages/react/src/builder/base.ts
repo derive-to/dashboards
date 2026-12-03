@@ -7,7 +7,7 @@ import {
 	type StoredQuery,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { type Display, keepsOthers, pruned } from "./display";
+import { type Display, figureOption, isFigure, keepsOthers, pruned } from "./display";
 import { timedFor } from "./kind-needs";
 import { fittingTitle, type Meta, sourceIn } from "./labels";
 
@@ -121,10 +121,22 @@ function fittingKind(query: StoredQuery | undefined): string {
  */
 function fitDisplay(before: StoredQuery | undefined, given: BuilderState): BuilderState {
 	const { dropped: _last, ...state } = given;
-	if (state.display === undefined) return state;
+	if (state.display === undefined) return ownFigures(state);
 	const display = pruned(state.display, { kind: state.kind, before, after: state.query });
 	const gone = Object.keys(state.display).filter((name) => !Object.hasOwn(display, name));
-	return { ...state, display, ...(gone.length === 0 ? {} : { dropped: gone }) };
+	return ownFigures({ ...state, display, ...(gone.length === 0 ? {} : { dropped: gone }) });
+}
+
+/**
+ * The state without a typed figure its option no longer names: the option now names another
+ * entry or none, or the kind no longer takes it. A figure lives only as what its option shows.
+ */
+export function ownFigures(state: BuilderState): BuilderState {
+	const query = state.query;
+	const calcs = query?.calc ?? [];
+	const stray = calcs.filter((c) => isFigure(c.id) && state.display?.[figureOption(c.id)] !== c.id);
+	if (query === undefined || stray.length === 0) return state;
+	return { ...state, query: { ...query, calc: calcs.filter((c) => !stray.includes(c)) } };
 }
 
 /**

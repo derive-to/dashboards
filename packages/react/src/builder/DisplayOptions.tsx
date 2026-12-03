@@ -7,9 +7,11 @@ import {
 	chosen,
 	type Display,
 	drawn,
+	figureId,
 	hasOwnOptions,
 	type Offer,
 	offers,
+	TAKES_FIGURE,
 } from "./display";
 import type { Builder } from "./useBuilder";
 import { type BuilderMessages, ENGLISH_BUILDER } from "./words";
@@ -71,27 +73,26 @@ function Help({ id, text }: { id: string; text: string | undefined }) {
 	);
 }
 
-/** The options whose entry may be a figure typed in place: a goal is a number, not a formula. */
-const TAKES_FIGURE = new Set(["target"]);
-
-/** A figure typed for an option that names an entry: it becomes a calc of that one number. */
-function FigureInput({ b, option, label }: { b: Builder; option: string; label: string }) {
+/**
+ * A figure typed for an option that names an entry: it becomes a calc of that one number, named
+ * as the option is. `said` is what its field is called: the option's own name where it stands
+ * alone, else "or type a figure" beside the menu of entries.
+ */
+function FigureInput({ b, option, said }: { b: Builder; option: string; said: string }) {
 	const { messages } = useDashboards();
-	const named = b.state.display?.[option];
-	const figure = figureOf(b.state.query, typeof named === "string" ? named : undefined);
 	return (
 		<label className="dd-row">
-			{messages.optionFigure}
+			{said}
 			<input
 				type="number"
 				className="dd-control"
-				value={figure ?? ""}
+				value={figureOf(b.state, option) ?? ""}
 				onChange={(event) => {
 					const typed = event.target.value;
 					b.setFigure({
 						option,
 						figure: typed === "" ? undefined : Number(typed),
-						label: messages.figureName(label),
+						label: messages.figureName(labelOf(messages, option)),
 					});
 				}}
 			/>
@@ -99,12 +100,39 @@ function FigureInput({ b, option, label }: { b: Builder; option: string; label: 
 	);
 }
 
-/** One entry, or the tile's own choice. */
+/** The entry an option names, as the menu shows it: none while a typed figure stands in. */
+function pickedEntry(b: Builder, display: Display, offer: Offer): string {
+	const named = chosen(display, b.state.query, offer.name)[0] ?? "";
+	return named === figureId(offer.name) ? "" : named;
+}
+
+/** The entries of an option's menu: a figure typed for the option is not one to pick. */
+const menuOf = (offer: Offer) => offer.entries.filter((id) => id !== figureId(offer.name));
+
+/**
+ * An option that takes a typed figure, where the query has no second value to pick from: the
+ * figure's field alone, under the option's own name (a target for a number of one measure).
+ */
+function FigureAlone({ b, offer }: OptionProps) {
+	const words = useWords(offer.name);
+	return (
+		<div className="dd-option">
+			<FigureInput b={b} option={offer.name} said={words.label} />
+			<Help id={words.help} text={words.text} />
+		</div>
+	);
+}
+
+/** One entry, or the tile's own choice; and a figure typed in its place where the option takes one. */
 function EntrySelect({ b, offer, display }: OptionProps) {
 	const { messages } = useDashboards();
 	const words = useWords(offer.name);
 	const field = useId();
 	const unset = choosesItself(offer.name) ? messages.optionAutomatic : messages.optionNone;
+	const figures = TAKES_FIGURE.has(offer.name);
+	// The menu needs a value beside the tile's own to choose: with none, the figure stands alone.
+	if (figures && menuOf(offer).length < 2)
+		return <FigureAlone b={b} offer={offer} display={display} />;
 	return (
 		<div className="dd-option">
 			<label className="dd-option-name" htmlFor={field}>
@@ -115,21 +143,20 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 				id={field}
 				className="dd-control"
 				aria-describedby={words.help}
-				value={chosen(display, b.state.query, offer.name)[0] ?? ""}
+				// A typed figure is no entry of the menu: the menu then reads as not set.
+				value={pickedEntry(b, display, offer)}
 				onChange={(event) => {
 					b.setDisplay(offer.name, event.target.value === "" ? undefined : event.target.value);
 				}}
 			>
 				<option value="">{unset}</option>
-				{offer.entries.map((id) => (
+				{menuOf(offer).map((id) => (
 					<option key={id} value={id}>
 						{b.entryLabel(id)}
 					</option>
 				))}
 			</select>
-			{TAKES_FIGURE.has(offer.name) ? (
-				<FigureInput b={b} option={offer.name} label={words.label} />
-			) : null}
+			{figures ? <FigureInput b={b} option={offer.name} said={messages.optionFigure} /> : null}
 		</div>
 	);
 }
