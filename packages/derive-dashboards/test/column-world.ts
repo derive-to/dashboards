@@ -4,7 +4,12 @@
  * `success` may not. Each world guards one column (the email, or the spend), in one of two ways
  * (the host's `can` on every read, or `sensitive`), and holds every way the model can read that
  * column: a plain field, a second field on the same column, expressions, a bucket, a field
- * through a join, every kind of measure, and a source with nothing but a distinct count.
+ * through a join (a `ref`, and a field shown as the joined one), every kind of measure, a table
+ * keyed by the column (marked by a field, and marked only by a measure that counts it), a
+ * source the host refuses whole, and a source with nothing but a distinct count.
+ *
+ * A third person, `temp`, is allowed the column until the host takes it away (`revoke`): what
+ * they built while allowed is theirs to answer for afterwards.
  *
  * Each world runs on two databases that differ only in the guarded column's values, renamed one
  * for one (so which rows share a value, and which have none, is the same in both).
@@ -110,7 +115,14 @@ function seed(data: Data): string {
 		(lead, i) =>
 			`('l${String(i)}', ${text(lead === null ? null : (LEADS[data][lead] ?? null))}, '${i % 2 === 0 ? "web" : "phone"}', '2026-11-0${String(i + 1)}T09:00:00Z')`,
 	);
+	// A refund keeps its own copy of the guest's email and of what they spent.
+	const refunds = [0, 1, 2, 3].map(
+		(guest, i) =>
+			`('r${String(i)}', '${EMAILS[data][guest] ?? ""}', ${String(SPENDS[data][guest] ?? 0)}, '${i % 2 === 0 ? "late" : "error"}')`,
+	);
 	return `
+		CREATE TABLE refund (id text PRIMARY KEY, guest_email text, spend_cents bigint, reason text);
+		INSERT INTO refund VALUES ${refunds.join(", ")};
 		CREATE TABLE booking (id text PRIMARY KEY, status text, guest_email text, spend_cents bigint, fee_cents bigint, nights integer, created_at timestamptz);
 		CREATE TABLE payment (id text PRIMARY KEY, booking_id text, method text, created_at timestamptz);
 		CREATE TABLE lead (id text PRIMARY KEY, lead_email text, channel text, created_at timestamptz);
@@ -199,7 +211,7 @@ const spendMeasures = {
 	spendPerBooking: { kind: "ratio", numerator: "sumSpend", denominator: "count", merge: "none" },
 } as const;
 
-/** The members of each world that show the guarded column's values: what a host's `can` must name. */
+/** The members of each world that show the guarded column's values, however the host guards them. */
 export const SHOWING: Record<
 	Column,
 	{ dimensions: readonly string[]; measures: readonly string[] }
@@ -211,21 +223,106 @@ export const SHOWING: Record<
 			"booking.emailOrNone",
 			"booking.emailLength",
 			"payment.guestEmail",
+			"payment.bookingRef",
 			"guest.email",
+			"refund.guestEmail",
 		],
 		measures: [],
 	},
 	spend: {
-		dimensions: ["booking.spend", "booking.spendBand", "booking.bigSpender"],
+		dimensions: ["booking.spend", "booking.spendBand", "booking.bigSpender", "refund.amount"],
 		measures: Object.keys(spendMeasures).map((name) => `booking.${name}`),
 	},
 };
+
+/**
+ * What a host that guards by `can` names: each field and measure on the guarded column's own
+ * table, by its own id. The rest it does not name, and the library follows:
+ *
+ * - `payment.guestEmail` is a `ref` to the column, and `payment.bookingRef` is shown as the
+ *   booking's email: each reads a field the host does name, through a join.
+ * - `refund` keeps a copy of the column. The host refuses the source whole.
+ */
+const NAMED: Record<Column, readonly string[]> = {
+	email: [
+		"booking.email",
+		"booking.contact",
+		"booking.emailOrNone",
+		"booking.emailLength",
+		"guest.email",
+	],
+	spend: [
+		"booking.spend",
+		"booking.spendBand",
+		"booking.bigSpender",
+		...Object.keys(spendMeasures).map((name) => `booking.${name}`),
+	],
+};
+
+/** The source a host that guards by `can` refuses whole: it holds a copy of the guarded column. */
+export const REFUSED_SOURCE = "refund";
 
 /** The measures that read the guarded column and answer only a number: they stay open to everyone. */
 export const COUNTING: Record<Column, readonly string[]> = {
 	email: ["booking.guests"],
 	spend: ["booking.spenders"],
 };
+
+/**
+ * The sources that hold the guarded column a second time: a table that keeps a copy of it, and
+ * (where the world marks) a table keyed by it that only a count marks.
+ */
+function copiesOf(world: World) {
+	const marked = world.guard === "sensitive";
+	const email = world.column === "email";
+	return {
+		/** A copy of the guarded column in another table: marked on its own, or refused as a source. */
+		refund: {
+			table: "refund",
+			in: "main",
+			key: ["id"],
+			measures: { count: { kind: "count", merge: "sum" } },
+			dimensions: {
+				reason: { kind: "string", column: "reason", collation: "binary" },
+				...(email
+					? {
+							guestEmail: {
+								kind: "string",
+								column: "guest_email",
+								collation: "binary",
+								...(marked ? { sensitive: true } : {}),
+							},
+						}
+					: {
+							amount: {
+								kind: "number",
+								column: "spend_cents",
+								...(marked ? { sensitive: true } : {}),
+							},
+						}),
+			},
+		},
+		/**
+		 * Keyed by the email, which no field of it shows: only a count of the different ones
+		 * marks it. (A host that guards by `can` names fields, and here there is none to name.)
+		 */
+		...(email && marked
+			? {
+					invitee: {
+						table: "guest",
+						in: "main",
+						key: ["email"],
+						noun: { one: "invitee", other: "invitees" },
+						measures: {
+							count: { kind: "count", merge: "sum" },
+							people: { kind: "count", distinct: "email", merge: "none", sensitive: true },
+						},
+						dimensions: { tier: { kind: "string", column: "tier", collation: "binary" } },
+					},
+				}
+			: {}),
+	};
+}
 
 /** The model of one world. `sensitive` marks one member; the rest are for the library to follow. */
 function modelOf(world: World): Model {
@@ -271,9 +368,21 @@ function modelOf(world: World): Model {
 				dimensions: {
 					method: { kind: "string", column: "method", collation: "binary" },
 					createdAt,
-					...(email ? { guestEmail: { kind: "ref", join: "booking", label: "guest_email" } } : {}),
+					...(email
+						? {
+								guestEmail: { kind: "ref", join: "booking", label: "guest_email" },
+								/** The booking's id, shown as the booking's email. */
+								bookingRef: {
+									kind: "string",
+									column: "booking_id",
+									collation: "binary",
+									shownAs: "booking.email",
+								},
+							}
+						: {}),
 				},
 			},
+			...copiesOf(world),
 			/** Its key is the email itself: a row's key is the column's values. */
 			...(email
 				? {
@@ -315,11 +424,13 @@ function modelOf(world: World): Model {
 	} as Model;
 }
 
-const ROLES = { finance: ["finance"], success: ["success"] } as const;
+const ROLES = { finance: ["finance"], success: ["success"], temp: ["temp"] } as const;
 export type Person = keyof typeof ROLES;
 const VIEWERS: Record<Person, Viewer> = {
 	finance: { id: "fin-1", roles: [...ROLES.finance] },
 	success: { id: "suc-1", roles: [...ROLES.success] },
+	/** Allowed the column until the host takes it away (`revoke`). */
+	temp: { id: "tmp-1", roles: [...ROLES.temp] },
 };
 
 const widget = (kind: string, title: string, query: object) => ({
@@ -377,6 +488,20 @@ export function documentOf(world: World): Doc {
 				}),
 			]),
 		),
+		refunds: widget("table", "Refunds by reason", {
+			source: "refund",
+			measures: [{ id: "n", measure: "refund.count" }],
+			dimensions: [{ id: "r", member: "refund.reason" }],
+		}),
+		...(world.column === "email" && world.guard === "sensitive"
+			? {
+					invitees: widget("table", "Invitees by tier", {
+						source: "invitee",
+						measures: [{ id: "n", measure: "invitee.count" }],
+						dimensions: [{ id: "t", member: "invitee.tier" }],
+					}),
+				}
+			: {}),
 		...(world.column === "email"
 			? {
 					payments: widget("table", "Payments by guest", {
@@ -388,6 +513,11 @@ export function documentOf(world: World): Doc {
 						source: "payment",
 						measures: [{ id: "n", measure: "payment.count" }],
 						dimensions: [{ id: "g", member: "payment.booking.email" }],
+					}),
+					paymentsShown: widget("table", "Payments by booking, shown as its email", {
+						source: "payment",
+						measures: [{ id: "n", measure: "payment.count" }],
+						dimensions: [{ id: "g", member: "payment.bookingRef" }],
 					}),
 					paymentCount: widget("number", "Payments", {
 						source: "payment",
@@ -424,6 +554,34 @@ export function documentOf(world: World): Doc {
 	} as unknown as Doc;
 }
 
+/**
+ * A second dashboard, whose own filter for bookings (`scope.bySource`) is a guess at the guarded
+ * column: every tile of it is narrowed by that filter, whoever reads it.
+ */
+function scopedOf(world: World): Doc {
+	const [member = ""] = SHOWING[world.column].dimensions;
+	return {
+		specVersion: 1,
+		meta: { title: "Desk, scoped" },
+		tabs: [{ id: "main", title: "Main", layout: [{ widget: "count", x: 0, y: 0, w: 6, h: 4 }] }],
+		widgets: {
+			count: widget("number", "Bookings", {
+				source: "booking",
+				measures: [{ id: "n", measure: "booking.count" }],
+			}),
+		},
+		controls: [],
+		scope: {
+			bySource: {
+				booking: { id: "s1", member, op: "equals", values: [GUESS[world.column].value] },
+			},
+		},
+	} as unknown as Doc;
+}
+
+/** Every source the model declares. */
+export const declaredSources = (model: Model): Set<string> => new Set(Object.keys(model.sources));
+
 /** Every member id the model declares: what a host can be asked about. */
 export function declaredMembers(model: Model): Set<string> {
 	return new Set(
@@ -449,26 +607,33 @@ export function markedMembers(model: Model): Set<string> {
 /** What the host was asked, so a law can read it back. */
 export type Asked = { can: { verb: Verb; resource: Resource }[]; sensitive: string[] };
 
+/** Whether the host has taken the column away from `temp`. */
+type Revoked = { temp: boolean };
+
 /**
  * The host's access for a world. Everyone may view, edit and manage every dashboard, so the
- * refused person can try every way in. Under `can`, the host refuses `success` each member that
- * shows the column, by name, and asks to be asked on every read. Under `sensitive`, `can` allows
- * everything and `sensitive` allows `finance` alone.
+ * refused person can try every way in. Under `can`, the host refuses `success` each member it
+ * names (`NAMED`) and the source that copies the column (`REFUSED_SOURCE`), and asks to be asked
+ * on every read. Under `sensitive`, `can` allows everything and `sensitive` allows `finance`
+ * alone. `temp` is allowed as `finance` is until the host revokes it, then refused as `success`.
  */
-function accessOf(world: World, asked: Asked) {
-	const refused = new Set([...SHOWING[world.column].dimensions, ...SHOWING[world.column].measures]);
-	const isSuccess = (viewer: Viewer) => viewer.roles?.includes("success") === true;
+function accessOf(world: World, asked: Asked, revoked: Revoked) {
+	const named = new Set(NAMED[world.column]);
+	const refusedNow = (viewer: Viewer) =>
+		viewer.roles?.includes("success") === true ||
+		(revoked.temp && viewer.roles?.includes("temp") === true);
 	const can = (viewer: Viewer, verb: Verb, resource: Resource) => {
 		asked.can.push({ verb, resource });
-		if (world.guard !== "can" || resource.kind !== "member") return true;
-		return !(isSuccess(viewer) && refused.has(resource.id));
+		if (world.guard !== "can" || !refusedNow(viewer)) return true;
+		if (resource.kind === "source") return resource.id !== REFUSED_SOURCE;
+		return resource.kind !== "member" || !named.has(resource.id);
 	};
 	if (world.guard === "can") return { can, everyRead: true as const };
 	return {
 		can,
 		sensitive: (viewer: Viewer, member: string) => {
 			asked.sensitive.push(member);
-			return viewer.roles?.includes("finance") === true;
+			return !refusedNow(viewer);
 		},
 	};
 }
@@ -481,6 +646,7 @@ export async function serverOf(world: World, data: Data) {
 	const adapter = pgliteAdapter(db);
 	await createTables(adapter);
 	const asked: Asked = { can: [], sensitive: [] };
+	const revoked: Revoked = { temp: false };
 	const model = modelOf(world);
 	let ids = 0;
 	const dash = deriveDashboards({
@@ -490,16 +656,19 @@ export async function serverOf(world: World, data: Data) {
 		database: adapter,
 		viewer: (request: Request) => {
 			const who = request.headers.get("x-viewer");
-			return who === "finance" || who === "success" ? VIEWERS[who] : null;
+			return who === "finance" || who === "success" || who === "temp" ? VIEWERS[who] : null;
 		},
-		access: accessOf(world, asked),
+		access: accessOf(world, asked, revoked),
 		connections: {
 			main: postgresConnection({
 				run: async (sql, params) =>
 					(await db.query<unknown[]>(sql, [...params], { rowMode: "array" })).rows,
 			}),
 		},
-		dashboards: [{ key: "desk", document: documentOf(world) }],
+		dashboards: [
+			{ key: "desk", document: documentOf(world) },
+			{ key: "scoped", document: scopedOf(world) },
+		],
 		plugins: [
 			notes({
 				store: memoryNotes({
@@ -513,7 +682,19 @@ export async function serverOf(world: World, data: Data) {
 			...(world.column === "email" ? { guest: "/guests/{id}" } : {}),
 		},
 	});
-	return { world, data, dash, model, asked, viewers: VIEWERS, close: () => db.close() };
+	return {
+		world,
+		data,
+		dash,
+		model,
+		asked,
+		viewers: VIEWERS,
+		/** The host takes the column away from `temp`, as it keeps it from `success`. */
+		revoke: () => {
+			revoked.temp = true;
+		},
+		close: () => db.close(),
+	};
 }
 
 export type Server = Awaited<ReturnType<typeof serverOf>>;

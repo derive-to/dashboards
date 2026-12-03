@@ -25,12 +25,13 @@ import {
 	withTime,
 } from "@derive-to/dashboards-core";
 import { type Answer, EngineError, type EngineInput } from "@derive-to/dashboards-core/engine";
-import { type Asked, admitQuery, checkSensitive } from "./authorize";
+import { type Asked, admitRead, keptFrom } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
 import { labelColumns } from "./labels";
+import { listing } from "./listing";
 import { type Engine, withEngine } from "./reading";
 import type { SharedReads } from "./shared-reads";
 import { logQuery } from "./store/log";
@@ -121,8 +122,7 @@ function receiptFilter(bound: Bound): BoundFilter {
  */
 export async function bind(x: Execution) {
 	const { options } = x.rt;
-	checkSensitive(options, x.principal, x.query);
-	await admitQuery(options, x.principal, x.query, x.asked);
+	await admitRead(options, x.principal, x.query, x.asked);
 	const query = bindQueryViewer(x.query, x.principal);
 	const lock = boundEntries(x.lock, "lock", x.principal);
 	const required = boundEntries(
@@ -252,13 +252,22 @@ export async function execute(x: Execution): Promise<Answered> {
 	return answer;
 }
 
-/** The answer with the labels of each dimension column shown as another, read under the same viewer and lock. */
+/**
+ * The answer with the labels of each dimension column shown as another, read under the same
+ * viewer and lock. The names are looked up by the library's own fields (`listing`), so they ask
+ * the host nothing the answer's own query did not.
+ */
 async function labelled(x: Execution, answer: Answered): Promise<Answered> {
 	const sets = [answer.rows, answer.compare?.rows, answer.whole?.rows];
+	const names = listing(x);
+	const { options } = names.rt;
 	const columns = await labelColumns(
-		x.rt.options.model,
+		options.model,
 		{ query: x.query, columns: answer.columns, sets },
-		(query) => answered({ ...x, query }),
+		{
+			run: (query) => answered({ ...names, query }),
+			mayRead: async (member) => !(await keptFrom(options, x.principal, [member], x.asked)),
+		},
 	);
 	return { ...answer, columns };
 }

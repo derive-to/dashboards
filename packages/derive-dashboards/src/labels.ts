@@ -1,21 +1,27 @@
 import {
 	isMark,
-	isSensitive,
 	type Model,
 	parseMemberId,
 	type ResultCell,
 	type ResultColumn,
 	resolveDimension,
-	type SourceDef,
 	shownAsMember,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { listingMeasure } from "./listing";
+import { isDrillField } from "@derive-to/dashboards-core/internal";
+import { rowCount } from "./listing";
 
 type Rows = readonly (readonly ResultCell[])[];
 
-/** Runs one query under the request's own viewer, lock and policy, and returns its rows. */
-export type RunRows = (query: WireQuery) => Promise<{ rows: Rows }>;
+/**
+ * How names are read for one request: `run` runs one query under the request's own viewer, lock
+ * and policy and returns its rows; `mayRead` says whether that viewer may read a member on its
+ * own (neither rule keeps them from it).
+ */
+export type NamesRead = {
+	run: (query: WireQuery) => Promise<{ rows: Rows }>;
+	mayRead: (member: string) => Promise<boolean>;
+};
 
 /** Each value's name from rows that hold the value at `key` and its name at `name`; the first wins. */
 function namesIn(rows: Rows, key: number, name: number): Record<string, string> {
@@ -75,30 +81,26 @@ const sameTenant = (model: Model, source: string, to: string, [local, foreign]: 
 	);
 };
 
-/** Only use the names table directly when its query can group by the unmodified key
- * with an ordinary row count. Otherwise the fact-side join already supplies the measure. */
-function lookupFields(model: Model, source: string, target: SourceDef, foreign: string) {
-	const key = Object.entries(target.dimensions).find(
+/**
+ * The names table's field on the column the join matches the id to: one the model declares, of
+ * text compared as stored and shown as itself, so its values are the ids. None when the model
+ * declares none: the names are then read through the rows that hold the ids.
+ */
+function idField(model: Model, to: string, foreign: string): string | undefined {
+	const found = Object.entries(model.sources[to]?.dimensions ?? {}).find(
 		([name, d]) =>
+			!isDrillField(name) &&
 			d.kind === "string" &&
 			d.column === foreign &&
 			d.collation === "binary" &&
-			!isSensitive(model, source, name) &&
 			d.shownAs === undefined,
-	)?.[0];
-	const count = Object.entries(target.measures).find(
-		([name, m]) =>
-			m.kind === "count" &&
-			m.distinct === undefined &&
-			m.where === undefined &&
-			!isSensitive(model, source, name),
-	)?.[0];
-	return key === undefined || count === undefined ? undefined : { key, count };
+	);
+	return found === undefined ? undefined : `${to}.${found[0]}`;
 }
 
 /**
- * Where a name one join away can be read from its own table: the joined source's dimension on
- * the column the join matches the id to, and the name. Only when every other pair of the join
+ * Where a name one join away can be read from its own table: the joined source's field on the
+ * column the join matches the id to, and the name. Only when every other pair of the join
  * matches a tenant column to the same tenant's, which the tenant filter on the joined source
  * already holds. Reading the names through the rows that hold the ids reads every one of those
  * rows first: all of an account's sessions, for a few plans' names.
@@ -108,55 +110,56 @@ function namesTable(model: Model, source: string, member: string) {
 	if (join === undefined) return;
 	const others = join.on.filter((pair) => pair !== join.id);
 	if (!others.every((pair) => sameTenant(model, source, join.to, pair))) return;
-	const target = model.sources[join.to];
-	const fields = target && lookupFields(model, join.to, target, join.id[1]);
-	if (fields === undefined) return;
-	return {
-		source: join.to,
-		key: `${join.to}.${fields.key}`,
-		name: `${join.to}.${join.name}`,
-		measure: `${join.to}.${fields.count}`,
-	};
+	const key = idField(model, join.to, join.id[1]);
+	if (key === undefined) return;
+	return { source: join.to, key, name: `${join.to}.${join.name}` };
 }
 
 /**
  * The names of some values of a dimension shown as another, read by one query grouped by the
- * value and its name under the same viewer and lock (the query's closure holds the names, so
- * whoever may not read them was refused before): from the names' own table when the join allows
- * (`namesTable`), else through the rows that hold the values. Undefined for a dimension shown as
- * itself.
+ * value and its name under the same viewer and lock: from the names' own table when the join
+ * allows and the reader may read its id field (`namesTable`), else through the rows that hold
+ * the values. Undefined for a dimension shown as itself.
+ *
+ * Showing a field by another's name needs of its reader the name's field and its source, which
+ * the query's closure holds (whoever may not read them was refused before), and nothing more:
+ * the lookup's groups are counted by the library's own row count (`rowCount`, in the model a
+ * drill reads, which `model` is), and a reader kept from the names table's id field is not
+ * refused the names; they are read for them through the rows that hold the ids, which the
+ * answer's own query already reads.
  */
 export async function namesOf(
 	model: Model,
 	at: { source: string; member: string; keys: readonly unknown[] },
-	run: RunRows,
+	read: NamesRead,
 ): Promise<Record<string, string> | undefined> {
 	const shown = shownAsMember(model, at.source, at.member);
 	if (shown === undefined) return undefined;
 	const keys = [...new Set(at.keys.filter((v): v is string => typeof v === "string"))];
 	if (keys.length === 0) return {};
-	const table = namesTable(model, at.source, at.member);
+	const found = namesTable(model, at.source, at.member);
+	const table = found !== undefined && (await read.mayRead(found.key)) ? found : undefined;
 	const [source, key, name] =
 		table === undefined ? [at.source, at.member, shown] : [table.source, table.key, table.name];
 	// No limit: the keys bound the rows, and a value with two names must not crowd one out.
-	const read = await run({
+	const answer = await read.run({
 		kind: "aggregate",
 		source,
-		measures: [{ id: "m1", measure: table?.measure ?? listingMeasure(model, key) }],
+		measures: [{ id: "m1", measure: rowCount(source) }],
 		dimensions: [
 			{ id: "d1", member: key },
 			{ id: "d2", member: name },
 		],
 		filters: { member: key, op: "in", values: keys },
 	});
-	return namesIn(read.rows, 0, 1);
+	return namesIn(answer.rows, 0, 1);
 }
 
 /**
  * The labels of an answer's dimension columns that are `shownAs` another: from the answer's own
  * rows when it groups by the names too, else by one query grouped by the value and its name,
- * under the same viewer and lock (the query's closure holds the names, so whoever may not read
- * them was refused before). A value with no name is left out, and shows as itself.
+ * under the same viewer and lock (`namesOf`). A value with no name is left out, and shows as
+ * itself.
  */
 export function labelColumns(
 	model: Model,
@@ -165,7 +168,7 @@ export function labelColumns(
 		columns: readonly ResultColumn[];
 		sets: readonly (Rows | undefined)[];
 	},
-	run: RunRows,
+	read: NamesRead,
 ): Promise<ResultColumn[]> {
 	const { query, columns, sets } = answer;
 	return Promise.all(
@@ -185,7 +188,7 @@ export function labelColumns(
 				};
 			const keys = cellsAt(i, sets);
 			const at = { source: query.source, member: column.member, keys };
-			return { ...column, labels: (await namesOf(model, at, run)) ?? {} };
+			return { ...column, labels: (await namesOf(model, at, read)) ?? {} };
 		}),
 	);
 }

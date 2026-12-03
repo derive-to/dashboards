@@ -93,6 +93,7 @@ export async function runTile(ctx: Ctx, tile: TileRequest): Promise<TileAnswer> 
 		request: ctx.request,
 		series: ctx.doc.widgets[tile.widgetId]?.kind === "line",
 		now: x.now,
+		asked: x.asked,
 		...(version === undefined ? {} : { version }),
 	});
 	return { widgetId: tile.widgetId, ...wire(answer), ...(drill === undefined ? {} : { drill }) };

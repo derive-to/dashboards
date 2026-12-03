@@ -11,6 +11,7 @@ import {
 	documentOf,
 	GUESS,
 	type Person,
+	REFUSED_SOURCE,
 	type Server,
 	SHOWING,
 } from "./column-world";
@@ -69,6 +70,8 @@ function session(server: Server, who: Person) {
 type Session = ReturnType<typeof session>;
 
 const CODE = "default:desk";
+/** The dashboard whose own filter for bookings is a guess at the guarded column. */
+const SCOPED = "default:scoped";
 const short = (member: string) => member.replaceAll(".", "_");
 const count = (source: string) => [{ id: "m1", measure: `${source}.count` }];
 
@@ -100,6 +103,12 @@ function membersOf(s: Session) {
 		measures: SHOWING[column].measures,
 		counting: COUNTING[column],
 	};
+}
+
+/** The first guarded field of a booking, as a payment names it through its join. */
+function joinedSpelling(s: Session): string {
+	const onBooking = membersOf(s).dimensions.find((member) => member.startsWith("booking.")) ?? "";
+	return `payment.booking.${onBooking.split(".")[1] ?? ""}`;
 }
 
 /** Free questions: grouped by a field, filtered by a guess at it, a measure over it, ordered by it. */
@@ -175,22 +184,56 @@ function freeQueries(s: Session) {
 				...guesses(column)[0],
 			},
 		},
-		// A booking with at least one payment whose guest is guessed.
+		// A booking with at least one payment whose guest is guessed, and one with none.
 		...(column === "email"
-			? [
-					{
-						kind: "aggregate",
-						source: "booking",
-						measures: count("booking"),
-						filters: {
-							some: {
-								join: "payments",
-								where: { member: "payment.guestEmail", ...guesses(column)[0] },
-							},
+			? (["some", "none"] as const).map((which) => ({
+					kind: "aggregate",
+					source: "booking",
+					measures: count("booking"),
+					filters: {
+						[which]: {
+							join: "payments",
+							where: { member: "payment.guestEmail", ...guesses(column)[0] },
 						},
 					},
-				]
+				}))
 			: []),
+		// A status ranked by a measure over the column, which is not otherwise shown.
+		...measures.slice(0, 1).map((measure) => ({
+			kind: "aggregate",
+			source: "booking",
+			measures: [
+				{ id: "m1", measure: "booking.count" },
+				{ id: "m2", measure },
+			],
+			dimensions: [
+				{ id: "d1", member: "booking.status", limit: 1, rankBy: { by: "m2", dir: "desc" } },
+			],
+		})),
+		// The source that keeps a copy of the column: its rows counted, and by a field that is not the copy.
+		{ kind: "aggregate", source: REFUSED_SOURCE, measures: count(REFUSED_SOURCE) },
+		{
+			kind: "aggregate",
+			source: REFUSED_SOURCE,
+			measures: count(REFUSED_SOURCE),
+			dimensions: [{ id: "d1", member: `${REFUSED_SOURCE}.reason` }],
+		},
+		// A source keyed by the column, where only a count of it marks the key.
+		...(s.server.model.sources["invitee"] === undefined
+			? []
+			: [
+					{
+						kind: "aggregate",
+						source: "invitee",
+						measures: [{ id: "m1", measure: "invitee.people" }],
+					},
+					{
+						kind: "aggregate",
+						source: "invitee",
+						measures: count("invitee"),
+						dimensions: [{ id: "d1", member: "invitee.tier" }],
+					},
+				]),
 		{ kind: "aggregate", source: "lead", measures: [{ id: "m1", measure: "lead.leads" }] },
 		{ kind: "aggregate", source: "booking", measures: count("booking") },
 	];
@@ -210,6 +253,10 @@ async function free(s: Session) {
 			search: String(GUESS[column].prefix),
 		});
 	}
+	// The same field named through the join from a payment to its booking, and fields that are
+	// not guarded, whose lists answer whatever else of their source is.
+	for (const member of [joinedSpelling(s), "booking.status", `${REFUSED_SOURCE}.reason`])
+		await s.call("/meta/values", `values of ${member}`, { member });
 	const all = [...q.byField, ...q.guessed, ...q.measured, ...q.more];
 	const answers: { query: unknown; reply: Reply }[] = [];
 	for (const [i, query] of all.entries())
@@ -234,6 +281,12 @@ async function free(s: Session) {
 	await s.call("/query/records", "records of leads", {
 		query: { kind: "aggregate", source: "lead", measures: count("lead") },
 	});
+	for (const source of [REFUSED_SOURCE, "invitee"].filter(
+		(name) => s.server.model.sources[name] !== undefined,
+	))
+		await s.call("/query/records", `records of ${source}`, {
+			query: { kind: "aggregate", source, measures: count(source) },
+		});
 	return answers;
 }
 
@@ -517,9 +570,12 @@ async function draftReads(s: Session) {
 		merged: true,
 	});
 	await s.call("/dashboards/records", "the draft's rows", { ...drafted, widgetId: "count" });
-	const lists = dimensions.flatMap((member) =>
-		["f", "listed", "also"].map((kind) => `mine_${kind}_${short(member)}`),
-	);
+	const lists = [
+		...dimensions.flatMap((member) =>
+			["f", "listed", "also"].map((kind) => `mine_${kind}_${short(member)}`),
+		),
+		"mine_f_joined",
+	];
 	for (const controlId of lists)
 		await s.call("/dashboards/control-values", `the draft's list of ${controlId}`, {
 			...drafted,
@@ -538,6 +594,20 @@ async function editing(s: Session) {
 	for (const [n, member] of dimensions.entries())
 		for (const command of editsOf(s, member, n)) await apply(command);
 	for (const measure of measures) await apply(measureEdit(measure));
+	// A filter on the field as a payment names it through its join.
+	await apply({
+		commandId: "control-joined",
+		type: "control.add",
+		control: {
+			id: "mine_f_joined",
+			label: "Joined",
+			kind: "filter",
+			member: joinedSpelling(s),
+			ops: ["equals", "contains"],
+			values: "lookup",
+			multi: true,
+		},
+	});
 	// One edit that reads nothing guarded, so the draft has something to review and undo.
 	await apply({ commandId: "title", type: "meta.set", title: "Desk, edited" });
 	await s.call("/dashboards/get", "get the dashboard with a draft open", { dashboardId: CODE });
@@ -614,6 +684,35 @@ async function history(s: Session, stored: string) {
 		version: 1,
 		requestId: `restore-${s.who}`,
 	});
+	// A version whose own filter for bookings reads the column: brought back, or copied.
+	await s.call("/dashboards/new", "a copy of the scoped dashboard", {
+		title: "Scoped copy",
+		requestId: `scoped-copy-${s.who}`,
+		from: { dashboardId: SCOPED, version: 1 },
+	});
+	await s.call("/dashboards/restore", "restore the scoped dashboard", {
+		dashboardId: SCOPED,
+		version: 1,
+		requestId: `scoped-restore-${s.who}`,
+	});
+}
+
+/**
+ * The dashboard whose own filter reads the column: its tile, the rows behind it, a drill. Its
+ * document is not read here: it holds the guess the world wrote into it, and a dashboard's own
+ * words travel with its document to whoever may view it.
+ */
+async function scoped(s: Session) {
+	const tile = await s.call("/dashboards/tile", "the scoped tile", {
+		dashboardId: SCOPED,
+		widgetId: "count",
+	});
+	await s.call("/dashboards/records", "rows of the scoped tile", {
+		dashboardId: SCOPED,
+		widgetId: "count",
+	});
+	const origin = { kind: "dashboard", dashboardId: SCOPED, widgetId: "count", picks: {} };
+	await drills(s, { path: "/dashboards/drill", origin, label: "drill the scoped tile" }, tile.json);
 }
 
 /** The notes plugin: a note written, read and taken away. */
@@ -665,6 +764,16 @@ async function agent(s: Session, stored: string, drawn: unknown) {
 	for (const member of dimensions)
 		for (const [i, query] of agentQuestions(s, member).entries())
 			await run(`ask ${String(i)} of ${member}`, { op: "ask", query });
+	// The field as a payment names it through its join, and a name that is no member at all.
+	for (const member of [joinedSpelling(s), "payment.nothingHere"])
+		await run(`ask by ${member}`, {
+			op: "ask",
+			query: {
+				source: "payment",
+				measures: [{ measure: "payment.count" }],
+				dimensions: [{ member }],
+			},
+		});
 	const counted = (source: string, measure: string) => ({ source, measures: [{ measure }] });
 	await run("rows", { op: "rows", query: counted("booking", "booking.count") });
 	await run("rows of leads", { op: "rows", query: counted("lead", "lead.leads") });
@@ -739,7 +848,122 @@ export async function publishStored(server: Server): Promise<string> {
 	});
 	if (published.status !== 200)
 		throw new Error(`The stored dashboard was not published: ${applied.text} ${published.text}`);
+	await publishScoped(s);
 	return dashboardId;
+}
+
+/**
+ * The scoped dashboard published twice by `finance`, each time retitled, so it has an earlier
+ * version to copy and to restore: each carries the code document's own filter for bookings.
+ */
+async function publishScoped(s: Session) {
+	for (const n of [1, 2]) {
+		const started = await s.call("/dashboards/draft/start", "start", { dashboardId: SCOPED });
+		const applied = await s.call("/dashboards/draft/apply", "retitle", {
+			dashboardId: SCOPED,
+			expectedRevision: numberAt(started.json, "revision"),
+			commands: [
+				{ commandId: `scoped-${String(n)}`, type: "meta.set", title: `Scoped ${String(n)}` },
+			],
+		});
+		const published = await s.call("/dashboards/draft/publish", "publish", {
+			dashboardId: SCOPED,
+			expectedRevision: numberAt(applied.json, "draft", "revision"),
+			requestId: `scoped-${String(n)}`,
+			head: n - 1,
+		});
+		if (published.status !== 200)
+			throw new Error(`The scoped dashboard was not published: ${published.text}`);
+	}
+}
+
+/** Where `temp` built while allowed: a draft of the stored dashboard, and a dashboard of their own. */
+export type Built = { stored: string; own: string; revision: number; ownRevision: number };
+
+/**
+ * What `temp` builds while the host still allows them the column: on the stored dashboard, a
+ * widget, a filter and a lock that read it; and a dashboard of their own with a widget on it.
+ * Nothing is published. Refused if any of it is refused: they are allowed, so none is.
+ */
+export async function builtWhileAllowed(server: Server, stored: string): Promise<Built> {
+	const s = session(server, "temp");
+	const [first = ""] = membersOf(s).dimensions;
+	const { draft, apply } = await draftOf(s, stored);
+	for (const command of editsOf(s, first, 0)) await apply(command);
+	// The widget, its filtered twin, the filter and the lock at least: an edit that is wrong
+	// for another reason (a filter over two types of value) is refused for everyone.
+	if (draft.revision < 4)
+		throw new Error(`temp's edits, while allowed, were refused: ${s.replies.at(-1)?.text ?? ""}`);
+	const made = await s.call("/dashboards/new", "temp's own", {
+		title: "Temp's",
+		requestId: "temp-own",
+	});
+	const own = textAt(made.json, "dashboardId") ?? "";
+	const built = await s.call("/dashboards/draft/apply", "temp builds their own", {
+		dashboardId: own,
+		expectedRevision: numberAt(made.json, "revision"),
+		commands: editsOf(s, first, 0).slice(0, 1),
+	});
+	const ownRevision = numberAt(built.json, "draft", "revision");
+	if (ownRevision === 0) throw new Error(`temp's own dashboard was not built: ${built.text}`);
+	return { stored, own, revision: draft.revision, ownRevision };
+}
+
+/**
+ * What `temp` can still do with what they built, once the host has taken the column away: read
+ * the drafts' tiles, rows and lists, review them, move one onto a newer version, publish them.
+ */
+export async function afterRevoked(server: Server, built: Built): Promise<Reply[]> {
+	const s = session(server, "temp");
+	const [first = ""] = membersOf(s).dimensions;
+	const id = `mine_${short(first)}`;
+	for (const dashboardId of [built.stored, built.own]) {
+		const drafted = { dashboardId, draft: true };
+		await s.call("/dashboards/tiles", `temp's draft tiles of ${dashboardId}`, {
+			...drafted,
+			tiles: [{ widgetId: id }, { widgetId: `${id}_guess` }, { widgetId: "count" }],
+		});
+		await s.call("/dashboards/tile", "temp's merged tile", {
+			dashboardId,
+			widgetId: id,
+			merged: true,
+		});
+		await s.call("/dashboards/records", "temp's draft rows", { ...drafted, widgetId: id });
+		for (const kind of ["f", "listed", "also"])
+			await s.call("/dashboards/control-values", `temp's draft list ${kind}`, {
+				...drafted,
+				controlId: `mine_${kind}_${short(first)}`,
+			});
+		await s.call("/dashboards/draft/preview", "temp's preview", { dashboardId });
+	}
+	const preview = await s.call("/dashboards/draft/preview", "temp's preview of the stored one", {
+		dashboardId: built.stored,
+	});
+	const head = numberAt(preview.json, "head");
+	await s.call("/dashboards/draft/rebase", "temp moves the draft onto the newer version", {
+		dashboardId: built.stored,
+		expectedRevision: numberAt(preview.json, "revision"),
+		head,
+	});
+	await s.call("/dashboards/draft/publish", "temp publishes the stored one", {
+		dashboardId: built.stored,
+		expectedRevision: numberAt(preview.json, "revision"),
+		requestId: "temp-publish",
+		head,
+	});
+	await s.call("/dashboards/draft/publish", "temp publishes their own", {
+		dashboardId: built.own,
+		expectedRevision: built.ownRevision,
+		requestId: "temp-publish-own",
+		head: 0,
+	});
+	// What was published, if anything was: read back by the person the column is kept from.
+	const reader = session(server, "success");
+	for (const dashboardId of [built.stored, built.own]) {
+		await reader.call("/dashboards/get", `get ${dashboardId} after temp`, { dashboardId });
+		await reader.call("/dashboards/tile", "the tile temp built", { dashboardId, widgetId: id });
+	}
+	return [...s.replies, ...reader.replies];
 }
 
 /** The tiles of the code dashboard as `finance` draws them: what a link from finance carries. */
@@ -767,6 +991,7 @@ export async function everyRead(
 	const answers = await free(s);
 	const tiles = await dashboard(s, CODE, { link: given.link, full: true });
 	await dashboard(s, given.stored, { full: false });
+	await scoped(s);
 	// A drill of a free question the person was answered: the whole of it, by every view.
 	for (const [i, { query, reply }] of answers.entries())
 		if (i % 7 === 0 || i >= answers.length - 2)

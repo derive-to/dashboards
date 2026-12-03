@@ -1,8 +1,8 @@
 import { createDashEndpoint } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
-import { checkWidgets } from "../checks";
+import { checkCommitted, checkWidgets } from "../checks";
 import { servedDraft } from "../dashboard-id";
-import { editorOf, rowId, storeFor } from "../editing";
+import { editorOf, rebasedDraft, rowId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
@@ -70,7 +70,7 @@ function rebaseEndpoint(rt: Runtime) {
 					});
 					await checkWidgets(rt, user.viewer, resource, widgets);
 				}
-				const rebased = await store.rebase({
+				const move = {
 					...editorOf(user),
 					id,
 					expectedRevision: body.expectedRevision,
@@ -80,7 +80,14 @@ function rebaseEndpoint(rt: Runtime) {
 					head: body.head,
 					drop: body.drop ?? [],
 					restore,
-				});
+				};
+				// The draft as it would stand on the newer version changes nothing its author may
+				// not read now, a change made before they lost access included: worked out first,
+				// nothing written, then moved at the same generation, revision and head, so the
+				// document written is the one checked.
+				const next = await rebasedDraft(rt, request, move);
+				await checkCommitted(rt, user.viewer, { from: next.onto, to: next.doc });
+				const rebased = await store.rebase({ ...move, expectedGeneration: next.generation });
 				return servedDraft(rebased, body.dashboardId);
 			},
 		}),

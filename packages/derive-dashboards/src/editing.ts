@@ -10,12 +10,13 @@ import {
 } from "@derive-to/dashboards-core";
 import { codeDocument } from "./dashboard-documents";
 import { expectServedAs, parseDashboardId } from "./dashboard-id";
-import { adapterFor } from "./dashboards";
+import { adapterFor, loadDashboard } from "./dashboards";
 import type { Runtime } from "./execute";
 import { allows } from "./grant";
 import { HttpError } from "./http";
 import { dashboardResource } from "./owner";
 import { requestDashboardRow } from "./request-rows";
+import { rebased } from "./store/review";
 import { draftClosed, draftOf, draftRow } from "./store/rows";
 import { createStore } from "./store/writer";
 
@@ -109,6 +110,55 @@ export async function draftDoc(
 	});
 	if (doc === null) throw draftClosed();
 	return doc;
+}
+
+/**
+ * The document a dashboard is served as now, which a draft of it stands beside: its current
+ * published version, or for a built-in nobody has customized, its code document. None for a
+ * dashboard nobody has published: everything in a draft of one is its author's own.
+ */
+export async function servedDoc(
+	rt: Runtime,
+	request: Request,
+	user: User,
+	id: string,
+): Promise<Doc | undefined> {
+	try {
+		return (await loadDashboard(rt, request, user, { id })).document;
+	} catch (error) {
+		if (error instanceof HttpError && error.status === 404) return undefined;
+		throw error;
+	}
+}
+
+/**
+ * The document a publish on top of version `head` is committed over: that version's own, which
+ * never changes, or with nothing published yet, a built-in's code document. None for a new
+ * dashboard: everything in its first version is its author's own.
+ */
+export async function committedOver(
+	rt: Runtime,
+	request: Request,
+	user: User,
+	at: { dashboardId: string; id: string; head: number },
+): Promise<Doc | undefined> {
+	if (at.head > 0) {
+		const { tenant } = editorOf(user);
+		const version = await storeFor(rt, request).getVersion({ tenant, id: at.id, version: at.head });
+		return version?.doc;
+	}
+	const ref = parseDashboardId(at.dashboardId);
+	return "key" in ref ? codeDocument(rt.dashboards, ref.key) : undefined;
+}
+
+/**
+ * What moving the editor's draft onto a newer version would leave, nothing written
+ * (`rebased`): for the check a rebase passes before it is made.
+ */
+export function rebasedDraft(rt: Runtime, request: Request, a: Parameters<typeof rebased>[1]) {
+	const adapter = adapterFor(rt.options, request);
+	if (adapter === undefined) throw draftClosed();
+	return rebased(adapter, a);
 }
 
 /**

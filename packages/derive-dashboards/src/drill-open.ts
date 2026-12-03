@@ -83,7 +83,7 @@ type Asked = { rt: Runtime; principal: Principal | null; request: Request; state
 async function originExecution(a: Asked, principal: Principal): Promise<Execution> {
 	const { origin } = a.state;
 	if (origin.kind === "query") {
-		const free = await freeExecution(a.rt, principal, a.request, origin.query);
+		const free = await freeExecution(a.rt, { principal, request: a.request }, origin.query);
 		// As for a tile below: whoever the sensitive rule keeps the question from does not drill it.
 		checkSensitive(a.rt.options, principal, free.query);
 		return free;

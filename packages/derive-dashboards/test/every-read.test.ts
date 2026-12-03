@@ -99,7 +99,9 @@ describe("with everyRead true", () => {
 			tiles: [{ widgetId: "byStatus" }, { widgetId: "byStatus" }],
 		});
 		expect(stream.body.results.map((r) => r.error)).toEqual([undefined, undefined]);
-		expect(server.asked.toSorted()).toEqual(["task.count", "task.status"]);
+		// What the tiles read, and the field their rows are ordered by: whether a tile's Records
+		// open for this reader is said with its answer.
+		expect(server.asked.toSorted()).toEqual(["task.count", "task.createdAt", "task.status"]);
 	});
 });
 

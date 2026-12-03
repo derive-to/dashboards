@@ -12,7 +12,7 @@ import { HttpError } from "../http";
 import type { DashServer } from "../index";
 import { drillRows } from "./drill";
 import { answerText, ok, type ToolResult, table } from "./format";
-import { dashboardOf, resolveQuery, sourceOf } from "./resolve";
+import { dashboardOf, type Missing, resolveQuery, sourceOf } from "./resolve";
 
 /** What the tools need of `deriveDashboards(...)`: its calls, by name and by path. */
 export type Callable = Pick<DashServer<DashOptions>, "api" | "call" | "routes"> & {
@@ -115,17 +115,54 @@ async function resolved(c: QueryContext, input: QueryInput) {
 	return resolveQuery(await meta(c), { ...input.query, kind: "aggregate" as const });
 }
 
+type Resolved = Awaited<ReturnType<typeof resolved>>;
+
+/**
+ * The question put to the server, which is the one judge of a name the viewer's catalogue lacks
+ * (`resolveQuery`): a member they may not read is refused by it as FORBIDDEN, naming the member,
+ * exactly as over HTTP. Only when the server says the question names something that is not
+ * there is it refused with the names that would have worked. So an agent can tell "not allowed"
+ * from "does not exist".
+ */
+async function put<T>(
+	c: QueryContext,
+	input: QueryInput,
+	run: (query: Resolved["query"]) => Promise<T>,
+): Promise<T> {
+	const { query, missing } = await resolved(c, input);
+	try {
+		return await run(query);
+	} catch (error) {
+		throw absentOf(missing, error)?.refusal ?? error;
+	}
+}
+
+/**
+ * The name the server's refusal says is not there, among those sent on as the ids they would
+ * be: its refusal is QUERY_INVALID and one of its problems names that id. None for any other
+ * refusal, which stands as the server gave it.
+ */
+function absentOf(missing: readonly Missing[], error: unknown): Missing | undefined {
+	if (!(error instanceof HttpError) || error.code !== "QUERY_INVALID") return undefined;
+	const said = [error.message, ...(error.issues ?? []).map((issue) => issue.message)];
+	return missing.find(({ id }) => said.some((text) => text.includes(`"${id}"`)));
+}
+
 async function ask(c: QueryContext, input: QueryInput): Promise<ToolResult> {
-	const query = await resolved(c, input);
-	const answer = await c.dashboards.api.queryRun({ body: { query }, viewer: c.viewer });
+	const answer = await put(c, input, (query) =>
+		c.dashboards.api.queryRun({ body: { query }, viewer: c.viewer }),
+	);
 	return ok(answerText(answer), answer);
 }
 
 async function rows(c: QueryContext, input: QueryInput): Promise<ToolResult> {
 	if (input.drill !== undefined) return drillRows(c, input.drill, input);
-	const query = await resolved(c, input);
-	const body = { query, limit: input.limit ?? 50 };
-	const page = await c.dashboards.api.queryRecords({ body, viewer: c.viewer });
+	const page = await put(c, input, (query) =>
+		c.dashboards.api.queryRecords({
+			body: { query, limit: input.limit ?? 50 },
+			viewer: c.viewer,
+		}),
+	);
 	const labels = page.columns.map((col) => col.label);
 	return ok(table(labels, page.rows), page);
 }

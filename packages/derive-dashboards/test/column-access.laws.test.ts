@@ -1,9 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { queryInput } from "../src/mcp/query";
-import { drawnBy, everyRead, publishStored, type Reply } from "./column-script";
+import {
+	afterRevoked,
+	builtWhileAllowed,
+	drawnBy,
+	everyRead,
+	publishStored,
+	type Reply,
+} from "./column-script";
 import {
 	type Data,
 	declaredMembers,
+	declaredSources,
+	GUESS,
 	markedMembers,
 	type Server,
 	serverOf,
@@ -23,6 +32,10 @@ import {
  *
  * The two databases rename the values one for one: which rows share a value and which have none
  * is the same in both, since a count and a count of different values stay open to everyone.
+ *
+ * It holds as well for a person the host allowed and then refused (`temp`): what they built on
+ * the column while allowed (a widget, a filter, a lock, in a draft) answers them nothing once
+ * they are refused, and cannot be published.
  */
 
 /** Each request's own noise set aside: a sealed token's bytes (its length kept), times, durations, made-up ids. */
@@ -59,7 +72,15 @@ const compared = (reply: Reply) => steady(JSON.stringify(inAskedOrder(reply.json
 /** A sealed token is unreadable without the server's key: what could be read is what is outside one. */
 const readable = (text: string) => text.replaceAll(/[\w-]{16}\.[\w-]{20,}/gu, "<sealed>");
 
-type Run = { server: Server; stored: string; success: Reply[]; finance: Reply[]; ops: string[] };
+type Run = {
+	server: Server;
+	stored: string;
+	success: Reply[];
+	/** `temp`'s requests after the host took the column away, and what was read of what they built. */
+	temp: Reply[];
+	finance: Reply[];
+	ops: string[];
+};
 
 /** The person allowed the column, asked the same on the first database alone. */
 async function allowedReads(server: Server, data: Data, stored: string): Promise<Reply[]> {
@@ -72,10 +93,14 @@ async function allowedReads(server: Server, data: Data, stored: string): Promise
 async function runOn(world: (typeof WORLDS)[number], data: Data): Promise<Run> {
 	const server = await serverOf(world, data);
 	const stored = await publishStored(server);
+	const built = await builtWhileAllowed(server, stored);
 	const link = await drawnBy(server, "finance");
+	server.revoke();
 	const success = await everyRead(server, "success", { stored, link });
+	// Before `finance` restores a version: so far both databases have the same versions.
+	const temp = await afterRevoked(server, built);
 	const finance = await allowedReads(server, data, stored);
-	return { server, stored, success: success.replies, finance, ops: success.ops };
+	return { server, stored, success: success.replies, temp, finance, ops: success.ops };
 }
 
 /** The answers that hold a value of the guarded column, each as its path and what was asked. */
@@ -99,13 +124,24 @@ function differences(one: readonly Reply[], two: readonly Reply[]): string[] {
 	});
 }
 
-/** The member ids the host's `can` was asked about. */
-const memberQuestions = (asked: Server["asked"]) =>
-	asked.can.flatMap(({ resource }) => (resource.kind === "member" ? [resource.id] : []));
+/** The ids of one kind the host's `can` was asked about. */
+const questions = (asked: Server["asked"], kind: "member" | "source") =>
+	asked.can.flatMap(({ resource }) => (resource.kind === kind ? [resource.id] : []));
+const memberQuestions = (asked: Server["asked"]) => questions(asked, "member");
 
-/** The ids among `ids` that are no member the model declares. */
-const undeclared = (model: Server["model"], ids: readonly string[]) =>
-	[...new Set(ids)].filter((id) => !declaredMembers(model).has(id));
+/** The ids among `ids` that are not in `declared`. */
+const undeclared = (declared: ReadonlySet<string>, ids: readonly string[]) =>
+	[...new Set(ids)].filter((id) => !declared.has(id));
+
+/**
+ * The column's values but the one the script itself guesses: `temp` wrote that guess into a
+ * filter while allowed, and a dashboard's own words travel with its document.
+ */
+function unwritten(world: (typeof WORLDS)[number], data: Data): string[] {
+	const guess = GUESS[world.column].value;
+	const written = typeof guess === "number" ? [String(guess), (guess / 100).toFixed(2)] : [guess];
+	return valuesOf(world.column, data).filter((value) => !written.includes(value));
+}
 
 /** The ids among `ids` that the model does not mark sensitive. */
 const unmarked = (model: Server["model"], ids: readonly string[]) =>
@@ -151,6 +187,15 @@ describe.each(WORLDS)("a column guarded by $guard: $column", (world) => {
 		expect(differences(one.success, two.success)).toEqual([]);
 	});
 
+	it("answers nothing of it to a person refused after they built on it, and publishes none of it", () => {
+		expect(leaks(one.temp, unwritten(world, "one"))).toEqual([]);
+		expect(leaks(two.temp, unwritten(world, "two"))).toEqual([]);
+		expect(differences(one.temp, two.temp)).toEqual([]);
+		// Not vacuous: they did try to publish, and were refused by the rule the world guards with.
+		const published = one.temp.filter((reply) => reply.path === "/dashboards/draft/publish");
+		expect(published.map((reply) => reply.status)).toEqual([403, 403]);
+	});
+
 	it("is read by the person allowed it, through the same requests", () => {
 		// Not vacuous: the requests do reach the column, and the other person is shown it.
 		const values = valuesOf(world.column, "one");
@@ -177,8 +222,10 @@ describe.each(WORLDS)("a column guarded by $guard: $column", (world) => {
 	});
 
 	it("asks the host only about members its model declares, and `sensitive` only about those it marks", () => {
+		// Every question the host was put, by every person, on every endpoint and agent op.
 		const { model, asked } = one.server;
-		expect(undeclared(model, memberQuestions(asked))).toEqual([]);
+		expect(undeclared(declaredMembers(model), memberQuestions(asked))).toEqual([]);
+		expect(undeclared(declaredSources(model), questions(asked, "source"))).toEqual([]);
 		expect(unmarked(model, asked.sensitive)).toEqual([]);
 		// Not vacuous: the host was asked, by the rule its world guards with.
 		expect(questionsBy(world.guard, asked)).toBeGreaterThan(0);

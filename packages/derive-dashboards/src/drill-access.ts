@@ -3,6 +3,7 @@ import {
 	isSensitive,
 	parseMemberId,
 	queryClosure,
+	recordOrder,
 	resolveDimension,
 	resultColumns,
 	shownAsMember,
@@ -17,12 +18,13 @@ import {
 	type Readable,
 	stepMembers,
 } from "@derive-to/dashboards-core/internal";
-import { keptFrom, keyMembers, mayView, ownersOf } from "./authorize";
+import { type Asked, keptFrom, keptFromKey, mayView, ownersOf } from "./authorize";
 import type { Opened } from "./drill-open";
 import type { DrillScope } from "./drill-seal";
-import { type Answered, DEFAULT_QUANTUM, type Execution, execute } from "./execute";
+import { type Answered, bind, DEFAULT_QUANTUM, type Execution, execute } from "./execute";
 import { allows } from "./grant";
 import { HttpError } from "./http";
+import type { NamesRead } from "./labels";
 import { servesRecords } from "./reading";
 
 // Who may read what in a drill (Rules, section 4). A drill reads more than its tile showed: a
@@ -132,6 +134,27 @@ export async function drillRead(
 	return execute(running(o.x, query));
 }
 
+/**
+ * Every check `drillRead` makes of a query, without reading it: what the drill adds to its tile
+ * (`authorize`), and the two rules every read passes (`bind`). For a page that shows what a
+ * query would tell without running it again: a ratio's Items mark each row that its numerator
+ * counts, on every page, so every page passes what counting the numerator passes.
+ */
+export async function drillAdmits(o: Opened, query: WireQuery): Promise<void> {
+	await authorize(o, query);
+	await bind(running(o.x, query));
+}
+
+/**
+ * How a drill reads the names of a field shown as another: under its own viewer and lock, as
+ * its tile's names are read.
+ */
+export const namesRead = (o: Opened): NamesRead => ({
+	run: (query) => execute(running(o.x, query)),
+	mayRead: async (member) =>
+		!(await keptFrom(o.x.rt.options, o.scope.principal, [member], o.x.asked)),
+});
+
 /** A record field discloses its display name as well as its stored value. */
 async function mayReadColumn(o: Opened, source: string, member: string) {
 	if (!(await mayRead(o, member))) return false;
@@ -170,15 +193,22 @@ export function mayList(scope: DrillScope, source: string): Promise<boolean> {
 
 /**
  * The same source and viewer check for the tile action and the drill it opens: the source's
- * connection serves rows, the viewer may list them, and neither rule keeps the viewer from a
- * member that shows the source's key, whose values the rows are ordered by.
+ * connection serves rows, the viewer may list them, and neither rule keeps the viewer from what
+ * the rows are ordered by: the source's key (a key column however it was marked, and the
+ * members that show it) and the fields of its own order (`recordOrder`). So what it answers is
+ * what reading the rows would: a viewer told the rows open is not then refused them.
  */
-export async function recordsRefusal(scope: DrillScope, request: Request, source: string) {
+export async function recordsRefusal(
+	scope: DrillScope,
+	at: { request: Request; source: string; asked?: Asked | undefined },
+) {
 	const { options } = scope.rt;
-	if (!servesRecords({ options, request, source })) return "RECORDS_UNAVAILABLE";
+	const { source, asked } = at;
+	if (!servesRecords({ options, request: at.request, source })) return "RECORDS_UNAVAILABLE";
 	if (!(await mayList(scope, source))) return "RECORDS_DENIED";
-	const kept = await keptFrom(options, scope.principal, keyMembers(options, source));
-	return kept ? "RECORDS_DENIED" : undefined;
+	if (await keptFromKey(options, scope.principal, source, asked)) return "RECORDS_DENIED";
+	const order = recordOrder(options.model, source).map(([name]) => `${source}.${name}`);
+	return (await keptFrom(options, scope.principal, order, asked)) ? "RECORDS_DENIED" : undefined;
 }
 
 /** Label the offered dimensions in the same context as the result columns. */

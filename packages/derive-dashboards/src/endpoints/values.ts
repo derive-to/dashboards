@@ -6,12 +6,16 @@ import {
 	type WireQuery,
 } from "@derive-to/dashboards-core";
 import { type Execution, execute } from "../execute";
-import { listingMeasure } from "../listing";
+import { listing, rowCount } from "../listing";
 import { calendarOf } from "../request";
 
 const DEFAULT_LIMIT = 100;
 
-/** A query listing a member's distinct values in code-point order (by name, for one shown as another), narrowed by a search. */
+/**
+ * A query listing a member's distinct values in code-point order (by name, for one shown as
+ * another), narrowed by a search. Its groups are counted by the library's own row count, so it
+ * reads the field, the names it is shown as, and nothing else of the host's.
+ */
 function valuesQuery(
 	x: Pick<Execution, "rt">,
 	a: { member: string; search?: string; keys?: readonly string[] },
@@ -31,7 +35,7 @@ function valuesQuery(
 	return {
 		kind: "aggregate",
 		source,
-		measures: [{ id: "m1", measure: listingMeasure(model, member) }],
+		measures: [{ id: "m1", measure: rowCount(source) }],
 		dimensions: [
 			{ id: "d1", member },
 			...(shown === undefined ? [] : [{ id: "d2" as const, member: shown }]),
@@ -56,7 +60,7 @@ export async function memberValues(
 	const limit = a.limit ?? DEFAULT_LIMIT;
 	const query = valuesQuery(x, a, limit);
 	const answer = await execute({
-		...x,
+		...listing(x),
 		query,
 		calendar: calendarOf(x.rt.options, undefined, x.request),
 	});

@@ -16,6 +16,7 @@ import {
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { type Drawn, lineSemantics, rowSelection } from "@derive-to/dashboards-core/internal";
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
+import type { Asked } from "./authorize";
 import { base64url, seal, unseal } from "./cursor-seal";
 import { recordsRefusal } from "./drill-access";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
@@ -137,13 +138,18 @@ async function pinnedFor(
 }
 
 /** A denied source disables every line. Line-specific refusals need no extra database read. */
-async function linesWithoutItems(scope: DrillScope, query: WireQuery, request: Request) {
+async function linesWithoutItems(
+	scope: DrillScope,
+	at: { query: WireQuery; request: Request; asked?: Asked | undefined },
+) {
+	const { query } = at;
 	const lines = [...query.measures, ...(query.calc ?? [])].map(({ id }) => id);
 	const unavailable = lines.filter(
 		(measure) => !lineSemantics(scope.rt.options.model, query, { steps: [], measure }).items.ok,
 	);
 	if (unavailable.length === lines.length) return unavailable;
-	return (await recordsRefusal(scope, request, query.source)) === undefined ? unavailable : lines;
+	const refused = await recordsRefusal(scope, { ...at, source: query.source });
+	return refused === undefined ? unavailable : lines;
 }
 
 /**
@@ -154,7 +160,15 @@ async function linesWithoutItems(scope: DrillScope, query: WireQuery, request: R
 export async function issueDrill(
 	scope: DrillScope,
 	answer: Answered,
-	at: { query: WireQuery; request: Request; series?: boolean; version?: number; now?: Date },
+	at: {
+		query: WireQuery;
+		request: Request;
+		series?: boolean;
+		version?: number;
+		now?: Date;
+		/** What the host has answered in this request, so it is asked about each member once. */
+		asked?: Asked;
+	},
 ): Promise<AnswerDrill | undefined> {
 	if (!drillsHere(scope, at.query)) return undefined;
 	warnSecret(scope.rt);
@@ -176,7 +190,7 @@ export async function issueDrill(
 					previous: true,
 				}),
 		at.series === true ? sealSeries(scope, answer, { exec: pinned.id, parent: root }) : undefined,
-		linesWithoutItems(scope, at.query, at.request),
+		linesWithoutItems(scope, at),
 		sealWholes(scope, answer, { exec: pinned.id, parent: root, own }),
 	]);
 	const cut = capped(answer);

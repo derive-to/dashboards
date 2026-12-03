@@ -1,12 +1,14 @@
 import { createDashEndpoint, type Doc, emptyDoc } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
-import { checkCommands, checkDocument, versionDoc } from "../checks";
+import { checkCommands, checkCommitted, checkDocument, versionDoc } from "../checks";
 import { servedAs, servedDraft } from "../dashboard-id";
-import { editorOf, rowId, storeFor, targetOf } from "../editing";
+import { committedOver, editorOf, rowId, storeFor, targetOf } from "../editing";
 import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
+import { expectHead } from "../store/review";
+import { expectDraftGeneration, expectDraftRevision } from "../store/rows";
 import { editDashboard, editTenant } from "./access";
 
 /**
@@ -99,6 +101,52 @@ function applyEndpoint(rt: Runtime) {
 	});
 }
 
+/** What a publish names: the dashboard, and the draft and version its author reviewed. */
+type Publishing = {
+	dashboardId: string;
+	expectedGeneration?: number | undefined;
+	expectedRevision: number;
+	head: number;
+};
+
+/** What publishing the editor's open draft would do now; none when they have no open draft. */
+async function openPreview(
+	rt: Runtime,
+	request: Request,
+	editor: Parameters<ReturnType<typeof storeFor>["preview"]>[0],
+) {
+	try {
+		return await storeFor(rt, request).preview(editor);
+	} catch (error) {
+		if (error instanceof HttpError && error.code === "DRAFT_CLOSED") return;
+		throw error;
+	}
+}
+
+/**
+ * The check a publish passes before anything is written: the document it would make, read as
+ * its author reviewed it (the draft's generation and revision, on the version `head`), changes
+ * nothing its author may not read now (`checkCommitted`). It answers the draft's generation,
+ * which the publish is then held to: the store publishes exactly the document checked here, or
+ * refuses because the draft or the head moved in between. None when the author has no open
+ * draft: the store then answers a retry with the version it made, or says the draft is closed.
+ */
+async function reviewedForPublish(
+	rt: Runtime,
+	request: Request,
+	user: ReturnType<typeof userOf>,
+	at: Publishing & { id: string },
+): Promise<number | undefined> {
+	const reviewed = await openPreview(rt, request, { ...editorOf(user), id: at.id });
+	if (reviewed === undefined) return undefined;
+	expectDraftGeneration(reviewed.generation, at.expectedGeneration);
+	expectDraftRevision(reviewed.revision, at.expectedRevision);
+	expectHead(reviewed.head, at.head);
+	const from = await committedOver(rt, request, user, { ...at, head: reviewed.head });
+	await checkCommitted(rt, user.viewer, { from, to: reviewed.doc });
+	return reviewed.generation;
+}
+
 /** Publishing the draft as the next version, or dropping it. */
 function closeEndpoints(rt: Runtime) {
 	return {
@@ -109,13 +157,14 @@ function closeEndpoints(rt: Runtime) {
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
 				const editor = editorOf(user);
+				const id = await rowId(rt, request, user, body.dashboardId);
+				const generation =
+					(await reviewedForPublish(rt, request, user, { ...body, id })) ?? body.expectedGeneration;
 				const published = await storeFor(rt, request).publish({
 					...editor,
-					id: await rowId(rt, request, user, body.dashboardId),
+					id,
 					expectedRevision: body.expectedRevision,
-					...(body.expectedGeneration === undefined
-						? {}
-						: { expectedGeneration: body.expectedGeneration }),
+					...(generation === undefined ? {} : { expectedGeneration: generation }),
 					requestId: body.requestId,
 					head: body.head,
 				});

@@ -6,7 +6,7 @@ import {
 	resolveDimension,
 	type ValuesResponse,
 } from "@derive-to/dashboards-core";
-import { admitReader, checkSensitiveMembers, readsOf } from "../authorize";
+import { admitRead } from "../authorize";
 import { bodies, parseWith } from "../body";
 import type { Execution, Runtime } from "../execute";
 import { HttpError } from "../http";
@@ -72,8 +72,10 @@ function controlValues(
 
 /**
  * A filter's own list of values. They are its field's values, whoever wrote them down, so they
- * are read under the same two rules as a list read from the rows: the sensitive rule, and the
- * reader's own access where the host asks on every read.
+ * are read under the same two rules as a list read from the rows (`admitRead`): the sensitive
+ * rule, and the reader's own access where the host asks on every read. A field the model no
+ * longer has is refused as invalid, as a list read from the rows would be: nobody can be asked
+ * about a field that is not there, so its list is served to nobody.
  */
 async function ownValues(
 	x: Omit<Execution, "query" | "calendar">,
@@ -81,14 +83,13 @@ async function ownValues(
 	values: readonly Primitive[],
 ): Promise<ValuesResponse> {
 	const source = parseMemberId(member)?.source ?? "";
-	const reads = readsOf(x.rt.options, {
-		kind: "aggregate",
+	const listed = {
+		kind: "aggregate" as const,
 		source,
 		measures: [],
-		dimensions: [{ id: "d1", member }],
-	});
-	checkSensitiveMembers(x.rt.options, x.principal, reads.members);
-	await admitReader(x.rt.options, x.principal, { ...reads, asked: x.asked });
+		dimensions: [{ id: "d1" as const, member }],
+	};
+	await admitRead(x.rt.options, x.principal, listed, x.asked);
 	return { values: [...values], more: false };
 }
 
