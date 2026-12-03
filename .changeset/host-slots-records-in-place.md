@@ -17,3 +17,10 @@
 **A measure can turn its drill off.** `drill: false` on a measure keeps its values from opening a drill, as it already does on a dimension.
 
 **Smaller fixes.** A tile with no chart is exactly as tall as its rows. A note on a span of time covers whole buckets, and runs of unusual points read as one. End labels draw a dotted leader to their line. A tile's actions show a focus ring from the keyboard. A phone reads tiles in the order they are drawn. A ring needs at least three columns. The number title's ink is a token, `--dd-number-title-ink`.
+
+**A host can hold the builder's state.** `WidgetBuilder` takes `state` and `onStateChange`
+(`builderState(widget)` makes one, `builtWidget(state)` is the widget it saves), so a host keeps
+the widget being built in an address, undoes a change or lets an agent make one. `onSave` and
+`onCancel` are optional: a host that saves with its own button gets a header of the title alone.
+`filters` takes a host's own filter editor, drawn over the preview in place of the Filters
+section, for an engine that filters in its own words.

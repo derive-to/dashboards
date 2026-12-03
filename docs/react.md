@@ -858,6 +858,19 @@ any other kind, or where the server would refuse them. So the widget it saves, c
 into a dashboard in code, starts. A host's own `display` keys are kept as they are, and a
 host's own kind keeps every option but the ones the builder edits for other kinds.
 
+A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
+make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget
+(of none, an empty one) and `builtWidget(state)` is the widget it saves, undefined until it has
+a measure. A host that saves with a button of its own leaves `onSave` and `onCancel` out, and
+the header is the title alone. A host whose engine filters in its own words passes its editor
+as `filters`: it is drawn over the preview in place of the Filters section, and the host keeps
+what is picked in the query's `params`, so the preview reads with it and the widget carries it.
+
+```tsx
+const [state, setState] = useState(() => builderState(widget));
+<WidgetBuilder state={state} onStateChange={setState} filters={<MyFilters />} />;
+```
+
 An editor of your own reads the same rules, from `derive-dashboards/core`, so it never restates
 them:
 

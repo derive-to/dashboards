@@ -4,8 +4,13 @@ import type { DrillItem } from "@derive-to/dashboards-core";
 import type { ItemFor as ItemsOf } from "./drill/item-type";
 
 export { bucketName } from "./bucket-name";
+export {
+	type BuilderState,
+	emptyBuilder as builderState,
+	widgetOf as builtWidget,
+} from "./builder/base";
 export { WidgetPreview } from "./builder/Preview";
-export { type Builder, useBuilder } from "./builder/useBuilder";
+export { type Builder, type HeldBuilder, useBuilder } from "./builder/useBuilder";
 export type { WidgetBuilderProps } from "./builder/WidgetBuilder";
 export {
 	type ClientOptions,

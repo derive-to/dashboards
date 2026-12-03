@@ -4,9 +4,10 @@ import {
 	TITLE_MOST,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { useDashboardMotion } from "../motion";
+import type { BuilderState } from "./base";
 import { CalcSection } from "./Calcs";
 import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
 import { FilterSection } from "./Filters";
@@ -15,14 +16,18 @@ import { KindNeeds } from "./KindNeeds";
 import { Preview } from "./Preview";
 import { Chip, KeptNote, MeasureSection, OpenSection } from "./Sections";
 import { TimeSection } from "./Time";
-import { type Builder, useBuilder, useEscapeToLeave } from "./useBuilder";
+import { type Builder, type HeldBuilder, useBuilder, useEscapeToLeave } from "./useBuilder";
 import { kindLine } from "./words";
 
 export type WidgetBuilderProps = {
 	/** The widget to edit; none starts empty. */
 	initial?: Widget;
-	onSave: (widget: Widget) => void;
-	onCancel: () => void;
+	/**
+	 * Saves the widget built. A host that holds the state (`state`) and saves with a button of
+	 * its own leaves both out: the header is then the title alone.
+	 */
+	onSave?: (widget: Widget) => void;
+	onCancel?: () => void;
 	/** The back link's text: where Cancel returns to, such as the dashboard's title. */
 	backLabel?: string;
 	/** The save button's text; "Save" by default. */
@@ -35,7 +40,23 @@ export type WidgetBuilderProps = {
 	retrySave?: () => void;
 	/** Why the last save was refused, shown under the title; what was built is kept. */
 	error?: string;
+	/**
+	 * The builder's state, held by the host: to keep it in an address, undo a change, or let an
+	 * agent make one. With it, `initial` is not read; `builderState(widget)` makes one of a widget.
+	 */
+	state?: BuilderState;
+	/** The next state, on each change of a builder whose state the host holds. */
+	onStateChange?: (next: BuilderState) => void;
+	/**
+	 * The host's own filter editor, for an engine that filters in its own words: drawn over the
+	 * preview, in place of the Filters section. The host keeps what is picked in the query it
+	 * holds (its `params`), so the preview reads with it and the saved widget carries it.
+	 */
+	filters?: ReactNode;
 };
+
+/** Escape in a builder with no Cancel of its own: the host's page keeps it. */
+const STAYS = (): void => {};
 
 /** The usual kinds first; any other renderer the host registered follows, by its kind. */
 const USUAL = ["number", "line", "bar", "table"];
@@ -49,17 +70,50 @@ function kindsOf(renderers: Record<string, unknown>): string[] {
 	return [...USUAL.filter((k) => known.includes(k)), ...known.filter((k) => !USUAL.includes(k))];
 }
 
-/** The title, typed in place, then Cancel and Save. */
-function Header({
-	b,
-	onSave,
-	onCancel,
-	saveLabel,
-	saving,
-	retrySave,
-}: { b: Builder } & Omit<WidgetBuilderProps, "initial" | "controls">) {
+type HeaderProps = { b: Builder } & Pick<
+	WidgetBuilderProps,
+	"onSave" | "onCancel" | "saveLabel" | "saving" | "retrySave"
+>;
+
+/** Cancel and Save, each only where the host gave one. */
+function HeaderActions({ b, onSave, onCancel, saveLabel, saving, retrySave }: HeaderProps) {
 	const { messages } = useDashboards();
 	const widget = b.widget;
+	return (
+		<>
+			{onCancel === undefined ? null : (
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					data-builder-cancel=""
+					onClick={onCancel}
+				>
+					{messages.cancel}
+				</button>
+			)}
+			{onSave === undefined && retrySave === undefined ? null : (
+				<button
+					type="button"
+					className="dd-button dd-primary"
+					disabled={
+						saving === true ||
+						(retrySave === undefined && (widget === undefined || b.preview.error !== undefined))
+					}
+					onClick={() => {
+						if (retrySave !== undefined) retrySave();
+						else if (widget !== undefined) onSave?.(widget);
+					}}
+				>
+					{retrySave === undefined ? (saveLabel ?? messages.save) : messages.retrySave}
+				</button>
+			)}
+		</>
+	);
+}
+
+/** The title, typed in place, then Cancel and Save. */
+function Header({ b, ...actions }: HeaderProps) {
+	const { messages } = useDashboards();
 	// The builder replaces the page. A widget being edited starts on its name; a new one starts
 	// on the search for its measure, which names it (the picker takes focus as it opens).
 	const title = useRef<HTMLInputElement>(null);
@@ -77,33 +131,12 @@ function Header({
 				// No more than a title may hold: a longer one is refused only on Save.
 				maxLength={TITLE_MOST}
 				value={b.state.title}
-				readOnly={saving === true || retrySave !== undefined}
+				readOnly={actions.saving === true || actions.retrySave !== undefined}
 				onChange={(event) => {
 					b.setTitle(event.target.value);
 				}}
 			/>
-			<button
-				type="button"
-				className="dd-button dd-quiet"
-				data-builder-cancel=""
-				onClick={onCancel}
-			>
-				{messages.cancel}
-			</button>
-			<button
-				type="button"
-				className="dd-button dd-primary"
-				disabled={
-					saving === true ||
-					(retrySave === undefined && (widget === undefined || b.preview.error !== undefined))
-				}
-				onClick={() => {
-					if (retrySave !== undefined) retrySave();
-					else if (widget !== undefined) onSave(widget);
-				}}
-			>
-				{retrySave === undefined ? (saveLabel ?? messages.save) : messages.retrySave}
-			</button>
+			<HeaderActions b={b} {...actions} />
 		</header>
 	);
 }
@@ -192,6 +225,19 @@ function OptionsSection({ b }: { b: Builder }) {
 	);
 }
 
+/** The state a host holds, when it gave both the state and where each change goes. */
+function heldOf(
+	state: BuilderState | undefined,
+	onChange: WidgetBuilderProps["onStateChange"],
+): HeldBuilder | undefined {
+	return state === undefined || onChange === undefined ? undefined : { state, onChange };
+}
+
+/** The host's own filter editor over the preview, where it gave one. */
+function HostFilters({ filters }: { filters: ReactNode }) {
+	return filters === undefined ? null : <div className="dd-builder-filters">{filters}</div>;
+}
+
 /**
  * The widget builder: one full page. Pick a measure by searching, then group, filter, add a
  * calculation; the chart redraws on every change. Saving hands the widget to `onSave`, so the
@@ -202,21 +248,24 @@ export function WidgetBuilder({
 	backLabel,
 	controls,
 	error,
+	state,
+	onStateChange,
+	filters,
 	...actions
 }: WidgetBuilderProps) {
 	const { mode } = useDashboardMotion();
-	const b = useBuilder(initial);
+	const b = useBuilder(initial, heldOf(state, onStateChange));
 	const { messages } = useDashboards();
 	// A new widget opens on its measure; an existing one opens folded, each part one line.
 	const [fold, setFold] = useState({
-		open: initial === undefined ? messages.measure : undefined,
+		open: b.state.base === undefined ? messages.measure : undefined,
 		search: false,
 	});
 	const setOpen = (open: string | undefined, search = false) => {
 		setFold({ open, search });
 	};
 	const root = useRef<HTMLDivElement>(null);
-	useEscapeToLeave(root, JSON.stringify(b.widget), actions.onCancel);
+	useEscapeToLeave(root, JSON.stringify(b.widget), actions.onCancel ?? STAYS);
 	return (
 		<div
 			className="dd-builder"
@@ -245,11 +294,12 @@ export function WidgetBuilder({
 						<MeasureSection b={b} />
 						<TimeSection b={b} />
 						<GroupSection b={b} />
-						<FilterSection b={b} />
+						{filters === undefined ? <FilterSection b={b} /> : null}
 						<CalcSection b={b} />
 						<OptionsSection b={b} />
 					</div>
 					<div className="dd-builder-main">
+						<HostFilters filters={filters} />
 						<Kinds b={b} />
 						<KindNeeds b={b} />
 						<DashboardNote b={b} controls={controls} />

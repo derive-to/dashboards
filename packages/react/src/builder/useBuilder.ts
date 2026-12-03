@@ -1,5 +1,5 @@
 import type { Widget } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";
 import type { BuilderState } from "./base";
@@ -15,18 +15,37 @@ const NO_META: Meta = { sources: [] };
 type Change<A extends unknown[]> = (meta: Meta, state: BuilderState, ...args: A) => BuilderState;
 
 /**
+ * A builder whose state the host holds, to keep it in an address, undo a change, or let an
+ * agent make one. Each change hands the next state to `onChange`; the host hands it back.
+ */
+export type HeldBuilder = {
+	state: BuilderState;
+	onChange: (next: BuilderState) => void;
+};
+
+/**
  * The widget builder without its look: the widget being built, the viewer's meta, the live
  * preview, and every change as a function. `<WidgetBuilder>` draws it; a host can draw its own.
+ * It keeps its own state from `initial`, unless the host holds it (`held`).
  */
-export function useBuilder(initial?: Widget) {
+export function useBuilder(initial?: Widget, held?: HeldBuilder) {
 	const { client } = useDashboards();
 	const metaSwr = useSWR("dd-meta", () => client.meta());
 	const meta = metaSwr.data ?? NO_META;
-	const [state, setState] = useState<BuilderState>(() => base.emptyBuilder(initial));
+	const [own, setOwn] = useState<BuilderState>(() => held?.state ?? base.emptyBuilder(initial));
+	const state = held?.state ?? own;
+	// Two changes in one event each build on the one before, as a state setter's would.
+	const latest = useRef(state);
+	latest.current = state;
 	const on =
 		<A extends unknown[]>(fn: Change<A>) =>
 		(...args: A) => {
-			setState((s) => fn(meta, s, ...args));
+			if (held === undefined) {
+				setOwn((s) => fn(meta, s, ...args));
+				return;
+			}
+			latest.current = fn(meta, latest.current, ...args);
+			held.onChange(latest.current);
 		};
 	return {
 		state,
