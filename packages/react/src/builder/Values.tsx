@@ -4,24 +4,45 @@ import useSWR from "swr";
 import { useDashboards } from "../context";
 import { useDebounced } from "../debounce";
 import { type Condition, type Tree, treeOf } from "./filter-tree";
-import { Chip } from "./Sections";
 import type { Builder } from "./useBuilder";
 
-/** A field's values as chips, the chosen ones pressed; a value that is an id shows by its name. */
-function ValueChips(props: {
+/** One value's row: a check, on when it is chosen, and the value by its name. */
+function ValueRow(props: { on: boolean; label: string; onClick: () => void }) {
+	return (
+		<button
+			type="button"
+			className="dd-value-option"
+			aria-pressed={props.on}
+			title={props.label}
+			onClick={props.onClick}
+		>
+			<span className="dd-fb-check" data-on={props.on || undefined} aria-hidden />
+			<span className="dd-value-text">{props.label}</span>
+		</button>
+	);
+}
+
+/**
+ * A field's values as one list that scrolls, a check beside each chosen one; a value that is an
+ * id shows by its name. What is chosen leads the list, so a search never hides it.
+ */
+function ValueList(props: {
 	values: readonly Primitive[];
-	labels: Readonly<Record<string, string>> | undefined;
+	labels: Readonly<Record<string, string>>;
 	chosen: readonly Primitive[];
 	onToggle: (value: Primitive) => void;
 }) {
 	const { messages } = useDashboards();
+	const rows = [...props.chosen, ...props.values.filter((v) => !props.chosen.includes(v))];
+	if (rows.length === 0) return null;
 	return (
-		<div className="dd-chips">
-			{props.values.map((v) => (
-				<Chip
+		// biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own box and legend; the list has one already
+		<div className="dd-picker-list dd-value-list" role="group" aria-label={messages.searchValues}>
+			{rows.map((v) => (
+				<ValueRow
 					key={String(v)}
 					on={props.chosen.includes(v)}
-					label={v === null ? messages.empty : (props.labels?.[String(v)] ?? String(v))}
+					label={v === null ? messages.empty : (props.labels[String(v)] ?? String(v))}
 					onClick={() => {
 						props.onToggle(v);
 					}}
@@ -68,6 +89,7 @@ export function ValuePicker(props: {
 }) {
 	const { client, messages } = useDashboards();
 	const [search, setSearch] = useState("");
+	const [named, setNamed] = useState<Readonly<Record<string, string>>>({});
 	const sent = useDebounced(search, 250);
 	const values = useSWR(["dd-member-values", props.member, sent], () =>
 		client.memberValues({
@@ -87,11 +109,16 @@ export function ValuePicker(props: {
 					setSearch(event.target.value);
 				}}
 			/>
-			<ValueChips
+			<ValueList
 				values={values.data?.values ?? []}
-				labels={values.data?.labels}
+				labels={{ ...named, ...values.data?.labels }}
 				chosen={props.chosen}
-				onToggle={props.onToggle}
+				onToggle={(v) => {
+					// A chosen value keeps the name it was picked by, whatever the next search lists.
+					const name = values.data?.labels?.[String(v)];
+					if (name !== undefined) setNamed({ ...named, [String(v)]: name });
+					props.onToggle(v);
+				}}
 			/>
 			<ValuesState
 				loading={values.isLoading}

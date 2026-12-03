@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	builderState,
@@ -148,6 +148,31 @@ describe("the builder's value picker", () => {
 		expect(await screen.findByText("Conditions set in code, kept as written")).toBeTruthy();
 		expect(screen.queryByText(/raw-value/u)).toBeNull();
 		expect(screen.getByText(/is done/u)).toBeTruthy();
+	});
+
+	it("keeps a chosen value in the list, checked and by its name, when a search no longer lists it", async () => {
+		const values = vi
+			.fn<DashboardsClient["memberValues"]>()
+			.mockResolvedValueOnce({
+				values: ["u1", "u2"],
+				labels: { u1: "Ada", u2: "Grace" },
+				more: false,
+			})
+			.mockResolvedValue({ values: ["u2"], labels: { u2: "Grace" }, more: false });
+		open({ ...client([]), memberValues: values });
+		await filterOnStatus();
+		fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+		fireEvent.change(screen.getByPlaceholderText("Search values"), { target: { value: "gr" } });
+		await waitFor(() => {
+			expect(values).toHaveBeenCalledWith(expect.objectContaining({ search: "gr" }));
+		});
+		const rows = within(await screen.findByRole("group", { name: "Search values" })).getAllByRole(
+			"button",
+		);
+		expect(rows.map((r) => [r.textContent, r.getAttribute("aria-pressed")])).toEqual([
+			["Ada", "true"],
+			["Grace", "false"],
+		]);
 	});
 
 	it("says when the field has no values to pick", async () => {

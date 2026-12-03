@@ -2529,6 +2529,35 @@
 		padding: 6px 10px;
 		cursor: pointer;
 	}
+	/* A field's values to pick from: one row each, a few in view and the rest a scroll away. */
+	.dd-value-list {
+		max-height: 232px;
+		padding: 4px;
+	}
+	.dd-value-option {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		inline-size: 100%;
+		min-block-size: var(--dd-control-small);
+		padding: 0 6px;
+		border: 0;
+		border-radius: calc(var(--dd-radius-control) - 1px);
+		background: transparent;
+		color: var(--dd-ink);
+		font: inherit;
+		font-size: 13px;
+		text-align: start;
+		cursor: pointer;
+	}
+	.dd-value-option:hover {
+		background: var(--dd-hover);
+	}
+	.dd-value-text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.dd-picker-option i {
 		font-style: normal;
 		color: var(--dd-muted);
