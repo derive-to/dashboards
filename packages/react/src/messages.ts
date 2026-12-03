@@ -350,6 +350,8 @@ export type Messages = ReviewMessages &
 		noValues: string;
 		/** An empty page of a list its source cut: the value may exist past what was read. */
 		valuesCut: string;
+		/** Under a page of values that is not the whole list. */
+		valuesMore: string;
 		/** Copy refused by the browser: the text is shown to copy by hand. */
 		copyByHand: string;
 		/** Said once a draft is discarded, as focus returns to Edit. */

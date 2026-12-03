@@ -89,6 +89,13 @@ describe("the builder's value picker", () => {
 		expect(await screen.findByText("No values to pick.")).toBeTruthy();
 	});
 
+	it("says under a page of values that it is not the whole list", async () => {
+		open({ ...client([]), memberValues: () => Promise.resolve({ values: ["done"], more: true }) });
+		await filterOnStatus();
+		expect(await screen.findByRole("button", { name: "done" })).toBeTruthy();
+		expect(screen.getByText(/Not every value is listed/u)).toBeTruthy();
+	});
+
 	it("says a cut list was not all searched, never that the value does not exist", async () => {
 		open({ ...client([]), memberValues: () => Promise.resolve({ values: [], more: true }) });
 		await filterOnStatus();

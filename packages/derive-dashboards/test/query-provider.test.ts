@@ -142,20 +142,16 @@ describe("a query provider", () => {
 		expect(asked[0]?.query.dimensions?.[0]?.other).toBeUndefined();
 	});
 
-	it("says in the meta that a provider without Other answers none, and a database does", async () => {
+	it("says in the meta that a provider without Other answers none, and one with it says nothing", async () => {
 		const { dash } = providerDash(() => ({ rows: [] }), undefined, false);
 		const without = await call("/meta", "admin", undefined, { handler: dash.handler });
-		const task = (without.body as { sources: { name: string; other?: false }[] }).sources.find(
-			(s) => s.name === "task",
-		);
-		expect(task?.other).toBe(false);
+		expect(without.body).toMatchObject({
+			sources: expect.arrayContaining([expect.objectContaining({ name: "task", other: false })]),
+		});
 		const { dash: able } = providerDash(() => ({ rows: [] }));
 		const withOther = await call("/meta", "admin", undefined, { handler: able.handler });
-		const tasks = (withOther.body as { sources: { name: string; other?: false }[] }).sources.find(
-			(s) => s.name === "task",
-		);
-		expect(tasks).toBeDefined();
-		expect(tasks?.other).toBeUndefined();
+		expect(withOther.status).toBe(200);
+		expect(JSON.stringify(withOther.body)).not.toContain('"other":false');
 	});
 
 	it("says a field has more values when the host's engine cut its list before the search", async () => {

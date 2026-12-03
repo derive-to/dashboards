@@ -33,7 +33,10 @@ const TASKS_BY_STATUS = {
 				{ id: "hours", measure: "task.hours" },
 			],
 			dimensions: [{ id: "status", member: "task.status" }],
-			time: { dimension: "task.created_at", range: { last: 30, unit: "day" as const } },
+			time: {
+				dimension: "task.created_at",
+				range: { last: 30, unit: "day" as const, includeCurrent: true },
+			},
 		},
 	},
 };
