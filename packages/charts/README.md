@@ -293,3 +293,7 @@ A chart's words are `env.words`, `ENGLISH` unless a host gives its own table. Pa
   a histogram or a waterfall yet either.
 - **Summaries are English.** A chart's words come from `env.words`, but the summary a screen
   reader is given is written in English.
+- **Above and below the plot a pointer finds a period by its own time.** Where several periods
+  share a column, a pointer in the plot finds a period drawn in the column under it. Over the
+  axis labels or the header it is in no column's band and finds the period whose own middle is
+  nearest, which near the end of a shared column can be one drawn in the column beside it.

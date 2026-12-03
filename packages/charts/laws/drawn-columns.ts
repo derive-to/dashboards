@@ -1,4 +1,11 @@
-import { nearestItem, nearestStop, pairKey, type Scene, type TimeTable } from "../src/index";
+import {
+	type HoverStop,
+	nearestItem,
+	nearestStop,
+	pairKey,
+	type Scene,
+	type TimeTable,
+} from "../src/index";
 import { allOf, noZero, owed, reach, readsOf, stacksOf, valuesOf, zeroOf } from "./drawn";
 import { of } from "./scene";
 import { type Datum, HAIR, LEAST, offScale, type Placed } from "./scene-data";
@@ -146,6 +153,43 @@ export function misfound(scene: Scene, table: TimeTable): string[] {
 			const stop = nearestStop(hover, middle.x, middle.y);
 			const found = nearestItem(stop?.items ?? [], middle)?.key;
 			return found === series.key ? [] : [`${String(bar.key)} finds ${String(found)}`];
+		}),
+	);
+}
+
+/**
+ * Every column or segment a pointer finds a bucket of another column from, at its left end, its
+ * middle or its right end. A bar is keyed by the first bucket of the column it is drawn in, and
+ * a bucket that shares a column says which buckets it shares it with (`HoverStop.span`): so the
+ * bucket found is one drawn in the bar's own column, however far the column reaches past its
+ * buckets' own stretches of time.
+ *
+ * The pointer is at the height of the bar's middle, or on the plot's edge where that is past
+ * it: a value too small to see is kept at its least height from the zero line, and where the
+ * zero line is the plot's edge its bar hangs past the plot. A column is lit over the plot's
+ * height and no further, in every chart, so a pointer past the plot is in no band and finds the
+ * bucket whose own middle is nearest: this law says nothing of it there.
+ */
+export function strayed(scene: Scene, table: TimeTable): string[] {
+	const hover = scene.hover;
+	if (hover === undefined) return [];
+	const bars = new Map(of(scene, "bar", "rect").map((bar) => [bar.key, bar]));
+	/** The first bucket of the column a stop's bucket is drawn in: the bucket itself, in a column of its own. */
+	const columnOf = (stop: HoverStop | undefined) =>
+		hover.stops[stop?.span?.[0] ?? -1]?.key ?? stop?.key;
+	const { plot } = scene;
+	return table.series.flatMap((series) =>
+		table.x.buckets.flatMap((bucket) => {
+			const bar = bars.get(pairKey(series.key, bucket.label));
+			if (bar === undefined) return [];
+			const y = Math.min(plot.y + plot.height, Math.max(plot.y, bar.y + bar.height / 2));
+			return [0, 0.5, 1].flatMap((along) => {
+				const x = bar.x + along * bar.width;
+				const found = columnOf(nearestStop(hover, x, y));
+				return found === bucket.label
+					? []
+					: [`${String(bar.key)} finds ${String(found)} at ${String(x)}`];
+			});
 		}),
 	);
 }

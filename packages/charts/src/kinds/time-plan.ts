@@ -77,8 +77,8 @@ export type Painted = {
 	markAt?: (series: Series, index: number) => { x: number; y: number; bounds?: Box } | undefined;
 	/** Original bucket indices in a shared column, end exclusive. */
 	spanAt?: (i: number) => readonly [number, number] | undefined;
-	/** The width a pointer lights at a bucket, for bars. */
-	band?: number;
+	/** The stretch a pointer lights at a bucket, for bars: by the bucket's place. */
+	band?: (bucket: number) => Pick<Box, "x" | "width">;
 };
 
 /** A chart narrower than this names its series in a legend: labels beside it would squeeze the plot. */
