@@ -164,6 +164,8 @@ function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): Com
 			type: "widget.update",
 			id: widgetId,
 			title: widget.title,
+			// Said either way: an empty one removes a description the widget had.
+			description: widget.description ?? "",
 			kind: widget.kind,
 			...(widget.display === undefined ? {} : { display: widget.display }),
 		},

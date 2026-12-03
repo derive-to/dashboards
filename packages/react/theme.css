@@ -2158,15 +2158,20 @@
 		color: var(--dd-muted);
 		padding: 2px 0;
 	}
-	.dd-builder-description:hover,
-	.dd-builder-description:focus {
+	.dd-builder-description:hover {
 		border-bottom-color: var(--dd-line);
-		outline: none;
 		color: var(--dd-ink);
 	}
-	.dd-builder-title:hover,
-	.dd-builder-title:focus {
+	.dd-builder-description:focus {
+		color: var(--dd-ink);
+	}
+	.dd-builder-title:hover {
 		border-bottom-color: var(--dd-line);
+	}
+	/* A field with the cursor in it shows a solid line in the text's own ink (3:1 and more). */
+	.dd-builder-title:focus,
+	.dd-builder-description:focus {
+		border-bottom: 1px solid var(--dd-ink);
 		outline: none;
 	}
 	/* A button is as tall as a filter's chip (32px), so a row of both has one height. */

@@ -128,7 +128,9 @@ type RowProps = {
 /** One group, with its grip: drag it, or press the arrow keys on it, to reorder. */
 function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 	const { messages } = useDashboards();
-	const other = group.other === true ? ` · ${messages.other}` : "";
+	// A source that answers no Other shows none, whatever an opened widget asked for.
+	const answers = sourceIn(b.meta, b.state.query?.source ?? "")?.other !== false;
+	const other = group.other === true && answers ? ` · ${messages.other}` : "";
 	const detail =
 		group.limit === undefined ? undefined : `${messages.topValues(group.limit)}${other}`;
 	const grip = (

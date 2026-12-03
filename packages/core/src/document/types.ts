@@ -62,11 +62,15 @@ export type CommandBody =
 	| { type: "widget.add"; tab: TabId; id: WidgetId; widget: Widget; at: Omit<LayoutItem, "widget"> }
 	| { type: "widget.remove"; id: WidgetId }
 	| { type: "widget.setQuery"; id: WidgetId; name: string; query: StoredQuery }
-	/** A widget's title, kind or display; its queries change with `widget.setQuery`. */
+	/**
+	 * A widget's title, description, kind or display; its queries change with
+	 * `widget.setQuery`. An empty description removes it.
+	 */
 	| {
 			type: "widget.update";
 			id: WidgetId;
 			title?: string;
+			description?: string;
 			kind?: string;
 			display?: Display;
 	  }

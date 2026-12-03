@@ -88,10 +88,23 @@ export function Entry({ label, detail, onRemove, grip, open, onOpen }: EntryProp
 	return (
 		<div className="dd-entry" data-open={open === true}>
 			{grip}
-			<button type="button" className="dd-entry-label" onClick={onOpen}>
-				<b>{label}</b>
-				{detail === undefined ? null : <span>{detail}</span>}
-			</button>
+			{onOpen === undefined ? (
+				// An entry with nothing to open is its words alone, not a button that does nothing.
+				<span className="dd-entry-label">
+					<b>{label}</b>
+					{detail === undefined ? null : <span title={detail}>{detail}</span>}
+				</span>
+			) : (
+				<button
+					type="button"
+					className="dd-entry-label"
+					aria-expanded={open === true}
+					onClick={onOpen}
+				>
+					<b>{label}</b>
+					{detail === undefined ? null : <span title={detail}>{detail}</span>}
+				</button>
+			)}
 			<button
 				type="button"
 				className="dd-entry-remove"

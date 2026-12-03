@@ -3,11 +3,12 @@ import { parseWireQuery } from "@derive-to/dashboards-core/schema";
 import { describe, expect, it } from "vitest";
 import * as base from "../src/builder/base";
 import * as calc from "../src/builder/calc";
+import * as entries from "../src/builder/entries";
 import { labelOf } from "../src/builder/labels";
 import { fieldOptions, measureOptions } from "../src/builder/options";
 import * as ops from "../src/builder/state";
 
-const b = { ...base, ...calc, ...ops, labelOf };
+const b = { ...base, ...calc, ...entries, ...ops, labelOf };
 
 import { META } from "./fixtures";
 
@@ -223,5 +224,34 @@ describe("a number over time asks for its whole", () => {
 		const grouped = b.addMeasure(META, opened, "task.hours");
 		expect(grouped.query?.time).toEqual(time);
 		expect(b.setTime(META, grouped, { grain: "day" }).query?.time?.whole).toBe(true);
+	});
+});
+
+describe("the builder's entries", () => {
+	it("adds a measure the query already has again, as a second slice with an id of its own", () => {
+		const twice = b.addMeasure(META, start(), "task.count");
+		expect(twice.query?.measures).toEqual([
+			{ id: "count", measure: "task.count" },
+			{ id: "count2", measure: "task.count" },
+		]);
+	});
+
+	it("keeps an order written behind the first when the first is changed or cleared", () => {
+		const grouped = b.addGroup(META, start(), "task.status");
+		const query = must(grouped.query);
+		const later = { id: "o2", by: "status", dir: "asc" as const };
+		const two = b.withQuery(META, grouped, {
+			...query,
+			order: [{ id: "o1", by: "count", dir: "desc" }, later],
+		});
+		const changed = b.setOrder(META, two, { by: "count", dir: "asc" });
+		expect(changed.query?.order).toEqual([{ id: "o1", by: "count", dir: "asc" }, later]);
+		expect(b.setOrder(META, two, undefined).query?.order).toEqual([later]);
+	});
+
+	it("keeps no more rows than a query may ask for", () => {
+		const grouped = b.addGroup(META, start(), "task.status");
+		expect(b.setLimit(META, grouped, 20_000).query?.limit).toBe(entries.ROWS_MOST);
+		expect(b.setLimit(META, grouped, 0).query?.limit).toBeUndefined();
 	});
 });

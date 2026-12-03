@@ -91,5 +91,7 @@ function labelsOf(
 	page: readonly unknown[],
 	labels: Readonly<Record<string, string>>,
 ): Record<string, string> {
-	return Object.fromEntries(Object.entries(labels).filter(([value]) => page.includes(value)));
+	// Labels are keyed by a value's text, so a page of numeric ids is matched by text too.
+	const own = new Set(page.map(String));
+	return Object.fromEntries(Object.entries(labels).filter(([value]) => own.has(value)));
 }

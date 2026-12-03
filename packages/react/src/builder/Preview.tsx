@@ -88,6 +88,11 @@ function Empty({ b }: { b: Builder }) {
 	);
 }
 
+/** The line under the title, as a tile on a dashboard says it; nothing where there is none. */
+function Described({ text }: { text: string | undefined }) {
+	return text === undefined || text === "" ? null : <p className="dd-tile-description">{text}</p>;
+}
+
 /** The live chart, drawn by the same renderer a tile uses; with `data`, its rows under it. */
 export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 	const { messages, renderers, onError } = useDashboards();
@@ -107,6 +112,7 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 				<header className="dd-tile-header">
 					<h3 className="dd-tile-title">{b.state.title || messages.untitledWidget}</h3>
 				</header>
+				<Described text={b.state.description} />
 				<div className="dd-tile-body">
 					{/* A renderer that throws says why here, as on a tile, and the builder goes on. */}
 					<TileBoundary

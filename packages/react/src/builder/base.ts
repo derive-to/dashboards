@@ -66,7 +66,7 @@ export function emptyBuilder(widget?: Widget): BuilderState {
 }
 
 /** The fields every widget has; anything else on one is a host's or a plugin's own. */
-const WIDGET_FIELDS = new Set(["kind", "title", "queries", "display"]);
+const WIDGET_FIELDS = new Set(["kind", "title", "description", "queries", "display"]);
 
 /** What the builder keeps but does not edit: display options it does not offer, other queries, host fields. */
 export function keptAside(state: BuilderState): Kept {

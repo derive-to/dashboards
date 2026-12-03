@@ -8,6 +8,8 @@ import type { Need } from "./kind-needs";
 export type RangeUnit = Exclude<Grain, "hour">;
 
 export type BuilderMessages = {
+	/** The offer that draws a widget's dates by day, for a kind that reads no other grain. */
+	byDay: string;
 	/** Beside an option that names an entry: a figure typed in its place, such as a goal. */
 	optionFigure: string;
 	/** The name of the calc a typed figure becomes, by the option it is for. */
@@ -187,6 +189,7 @@ const ENGLISH_OPS: Record<Op, string> = {
 };
 
 export const ENGLISH_BUILDER: BuilderMessages = {
+	byDay: "By day",
 	optionFigure: "or type a figure",
 	figureName: (option) => option,
 	entryName: "Name",

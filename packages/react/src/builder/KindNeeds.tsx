@@ -50,18 +50,23 @@ function Fields({ b, taken, search }: Offer) {
 	);
 }
 
-/** The widget's dates, where it has them and is not drawn over them yet: at the grain its range reads best at. */
+/**
+ * The widget's dates, where it has them and the kind is not drawn over them as it reads: at the
+ * grain its range reads best at, or by day for a calendar, which reads no other grain (so one
+ * drawn by week is offered its days too).
+ */
 function OverTime({ b, taken }: Offer) {
 	const { messages } = useDashboards();
 	const time = b.state.query?.time;
-	if (time === undefined || time.grain !== undefined) return null;
+	const daily = b.state.kind === "calendar";
+	if (time === undefined || (time.grain !== undefined && !daily)) return null;
 	return (
 		<Chip
 			add
 			on={false}
-			label={messages.overTime}
+			label={daily ? messages.byDay : messages.overTime}
 			onClick={() => {
-				b.setTime({ grain: grainFor(time.range) });
+				b.setTime({ grain: daily ? "day" : grainFor(time.range) });
 				taken();
 			}}
 		/>

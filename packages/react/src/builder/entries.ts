@@ -76,18 +76,24 @@ export function setOrder(
 	const query = state.query;
 	if (query === undefined) return state;
 	const { order: was, ...without } = query;
-	if (order === undefined) return withQuery(meta, state, without);
-	const id = was?.[0]?.id ?? "o1";
-	return withQuery(meta, state, { ...without, order: [{ id, ...order }] });
+	// The builder edits the first order; any after it (written in code) is kept behind it.
+	const [first, ...later] = was ?? [];
+	if (order === undefined)
+		return withQuery(meta, state, later.length === 0 ? without : { ...without, order: later });
+	const id = first?.id ?? "o1";
+	return withQuery(meta, state, { ...without, order: [{ id, ...order }, ...later] });
 }
 
-/** Keeps the first rows only, or (with none) every row. */
+/** The most rows a query may ask to keep. */
+export const ROWS_MOST = 10_000;
+
+/** Keeps the first rows only (at most `ROWS_MOST`), or (with none) every row. */
 export function setLimit(meta: Meta, state: BuilderState, limit: number | undefined): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
 	const { limit: _was, ...without } = query;
 	const kept = limit !== undefined && Number.isInteger(limit) && limit >= 1;
-	return withQuery(meta, state, kept ? { ...without, limit } : without);
+	return withQuery(meta, state, kept ? { ...without, limit: Math.min(limit, ROWS_MOST) } : without);
 }
 
 /** The line under the tile's title that says what it shows; empty removes it. */

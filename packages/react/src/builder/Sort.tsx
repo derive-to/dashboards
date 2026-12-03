@@ -1,10 +1,8 @@
+import type { StoredQuery } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
-import { rowOrderOf } from "./entries";
+import { ROWS_MOST, type RowOrder, rowOrderOf } from "./entries";
 import { Chip, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
-
-/** The most rows a tile is asked to keep. */
-const ROWS_MOST = 1000;
 
 /** The entry the rows are in order of, picked from the query's own: measures, groups, calcs. */
 function OrderSelect({ b, by }: { b: Builder; by: string | undefined }) {
@@ -56,14 +54,38 @@ function RowLimit({ b, limit }: { b: Builder; limit: number | undefined }) {
 	);
 }
 
+/** Which way the rows run, once they are in order of an entry. */
+function Direction({ b, order }: { b: Builder; order: RowOrder | undefined }) {
+	const { messages } = useDashboards();
+	if (order === undefined) return null;
+	return (
+		<div className="dd-chips">
+			{(["desc", "asc"] as const).map((dir) => (
+				<Chip
+					key={dir}
+					on={order.dir === dir}
+					label={messages.sortDirs[dir]}
+					onClick={() => {
+						b.setOrder({ by: order.by, dir });
+					}}
+				/>
+			))}
+		</div>
+	);
+}
+
+/** Whether a query has rows to order: it groups by a field, or by a grain of time. */
+const hasRows = (query: StoredQuery) =>
+	(query.dimensions ?? []).length > 0 || query.time?.grain !== undefined;
+
 /**
- * The order of a grouped tile's rows and how many it keeps. A tile of one figure has no rows to
- * order, so the section shows once the query groups by a field.
+ * The order of a tile's rows and how many it keeps. A tile of one figure has no rows to order,
+ * so the section shows once the query groups by a field or by a grain of time.
  */
 export function SortSection({ b }: SectionProps) {
 	const { messages } = useDashboards();
 	const query = b.state.query;
-	if (query === undefined || (query.dimensions ?? []).length === 0) return null;
+	if (query === undefined || !hasRows(query)) return null;
 	const order = rowOrderOf(query);
 	const said = order === undefined ? undefined : { label: b.entryLabel(order.by), dir: order.dir };
 	return (
@@ -72,24 +94,7 @@ export function SortSection({ b }: SectionProps) {
 				<span className="dd-form-label">{messages.orderRowsBy}</span>
 				<OrderSelect b={b} by={order?.by} />
 			</div>
-			{order === undefined ? null : (
-				<div className="dd-chips">
-					<Chip
-						on={order.dir === "desc"}
-						label={messages.sortDirs.desc}
-						onClick={() => {
-							b.setOrder({ by: order.by, dir: "desc" });
-						}}
-					/>
-					<Chip
-						on={order.dir === "asc"}
-						label={messages.sortDirs.asc}
-						onClick={() => {
-							b.setOrder({ by: order.by, dir: "asc" });
-						}}
-					/>
-				</div>
-			)}
+			<Direction b={b} order={order} />
 			<RowLimit b={b} limit={query.limit} />
 		</Section>
 	);

@@ -197,6 +197,10 @@ describe("a widget's description in the builder", () => {
 			target: { value: "Work by where it stands" },
 		});
 		expect(at.state().description).toBe("Work by where it stands");
+		// The preview says it under its title, as the tile on a dashboard will.
+		expect(document.querySelector(".dd-builder-preview .dd-tile-description")?.textContent).toBe(
+			"Work by where it stands",
+		);
 		fireEvent.change(screen.getByLabelText("Description"), { target: { value: "" } });
 		expect(at.state().description).toBeUndefined();
 	});

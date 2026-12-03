@@ -64,7 +64,7 @@ export function addCalc(meta: Meta, state: BuilderState, preset: CalcPreset): Bu
 	const calc = {
 		id: freshId(query, preset),
 		formula: presetFormula(preset, first.id),
-		label: label(labelOf(meta, first.measure).toLowerCase()),
+		label: label((first.label ?? labelOf(meta, first.measure)).toLowerCase()),
 		format,
 	};
 	return withQuery(meta, state, {

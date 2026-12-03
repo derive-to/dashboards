@@ -77,6 +77,28 @@ function Fixed({ seen }: { seen: BuilderState[] }) {
 	);
 }
 
+describe("a builder given a state and nowhere for a change to go", () => {
+	it("shows the widget and keeps no state of its own", async () => {
+		const state = builderState({
+			kind: "number",
+			title: "Tasks",
+			queries: {
+				main: { kind: "aggregate", source: "task", measures: [{ id: "n", measure: "task.count" }] },
+			},
+		});
+		render(
+			<DashboardsProvider client={client([])} locale="en-US">
+				<WidgetBuilder state={state} copyJson={false} />
+			</DashboardsProvider>,
+		);
+		const title = await screen.findByLabelText("Widget title");
+		fireEvent.change(title, { target: { value: "Renamed" } });
+		expect((title as HTMLInputElement).value).toBe("Tasks");
+		// A host that turns the JSON off shows no button for it.
+		expect(screen.queryByRole("button", { name: "Copy as JSON" })).toBeNull();
+	});
+});
+
 describe("a builder whose host declines a change", () => {
 	it("builds the next change on what the host holds, not on the change it declined", async () => {
 		const seen: BuilderState[] = [];

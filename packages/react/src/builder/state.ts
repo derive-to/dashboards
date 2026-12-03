@@ -49,7 +49,10 @@ const extraOf = (extra: EntryExtra | undefined) => ({
 const sameAsk = (a: { params?: Params }, b: EntryExtra | undefined) =>
 	JSON.stringify(a.params ?? {}) === JSON.stringify(b?.params ?? {});
 
-/** Adds a measure. One from another source starts a new query on that source. */
+/**
+ * Adds a measure. One from another source starts a new query on that source; one the query has
+ * already is added again, as a second slice of it.
+ */
 export function addMeasure(
 	meta: Meta,
 	state: BuilderState,
@@ -67,7 +70,8 @@ export function addMeasure(
 			...(time === undefined ? {} : { time }),
 		});
 	}
-	if (current.measures.some((m) => m.measure === measure && sameAsk(m, extra))) return state;
+	// The same measure may be added again: each takes a name and a filter of its own, so two of
+	// one measure are two slices of it side by side.
 	const added = { id: freshId(current, lastPart(measure)), measure, ...extraOf(extra) };
 	return withQuery(meta, state, { ...current, measures: [...current.measures, added] });
 }

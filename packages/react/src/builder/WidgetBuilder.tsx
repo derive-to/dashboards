@@ -61,6 +61,11 @@ export type WidgetBuilderProps = {
 	 * the name it should show), or an option of the host's own kept on the widget.
 	 */
 	extras?: BuilderExtras;
+	/**
+	 * Whether Options offers the widget as JSON to copy, for an agent or a dashboard kept in
+	 * code. On unless the host turns it off, for a page whose people never keep one in code.
+	 */
+	copyJson?: boolean;
 };
 
 /** A host's own controls for the sections that take them, each made from the builder. */
@@ -69,6 +74,9 @@ export type BuilderExtras = {
 	groups?: (b: Builder) => ReactNode;
 	options?: (b: Builder) => ReactNode;
 };
+
+/** Where a change goes in a builder whose host holds the state and takes no change. */
+const HELD_STILL = (): void => {};
 
 /** The longest description a tile holds: a line or two under its title. */
 const DESCRIPTION_MOST = 280;
@@ -217,15 +225,10 @@ function DashboardNote({ b, controls }: { b: Builder; controls: readonly Control
 	return <p className="dd-builder-note">{messages.followsFilters(followed(controls, query))}</p>;
 }
 
-/**
- * How the tile looks, then the widget as JSON, to hand to an agent or keep in code. It shows
- * once the widget has a measure, open.
- */
-function OptionsSection({ b, extra }: { b: Builder; extra?: ReactNode }) {
+/** The widget as JSON, to hand to an agent or keep in code; shown to copy by hand where the clipboard refuses. */
+function CopyJson({ widget }: { widget: Widget }) {
 	const { messages } = useDashboards();
 	const [copied, setCopied] = useState<"no" | "yes" | "refused">("no");
-	const widget = b.widget;
-	if (widget === undefined) return null;
 	const json = JSON.stringify(widget, null, 2);
 	const copy = async () => {
 		try {
@@ -237,10 +240,7 @@ function OptionsSection({ b, extra }: { b: Builder; extra?: ReactNode }) {
 		}
 	};
 	return (
-		<details className="dd-builder-section" open>
-			<summary>{messages.options}</summary>
-			<DisplayOptions b={b} />
-			{extra}
+		<>
 			<button type="button" className="dd-button" onClick={() => void copy()}>
 				{copied === "yes" ? messages.copied : messages.copyJson}
 			</button>
@@ -258,6 +258,24 @@ function OptionsSection({ b, extra }: { b: Builder; extra?: ReactNode }) {
 					/>
 				</>
 			) : null}
+		</>
+	);
+}
+
+/**
+ * How the tile looks, a host's own options, then the widget as JSON where the host offers it.
+ * It shows once the widget has a measure, open.
+ */
+function OptionsSection(props: { b: Builder; extra?: ReactNode; copies: boolean }) {
+	const { messages } = useDashboards();
+	const widget = props.b.widget;
+	if (widget === undefined) return null;
+	return (
+		<details className="dd-builder-section" open>
+			<summary>{messages.options}</summary>
+			<DisplayOptions b={props.b} />
+			{props.extra}
+			{props.copies ? <CopyJson widget={widget} /> : null}
 		</details>
 	);
 }
@@ -276,7 +294,9 @@ function heldOf(
 	state: BuilderState | undefined,
 	onChange: WidgetBuilderProps["onStateChange"],
 ): HeldBuilder | undefined {
-	return state === undefined || onChange === undefined ? undefined : { state, onChange };
+	// A state given with nowhere for a change to go is held as it is: the host shows a widget
+	// it does not let change, never a builder that silently keeps a state of its own.
+	return state === undefined ? undefined : { state, onChange: onChange ?? HELD_STILL };
 }
 
 /** The host's own filter editor over the preview, where it gave one. */
@@ -298,6 +318,7 @@ export function WidgetBuilder({
 	onStateChange,
 	filters,
 	extras,
+	copyJson,
 	...actions
 }: WidgetBuilderProps) {
 	const { mode } = useDashboardMotion();
@@ -346,7 +367,7 @@ export function WidgetBuilder({
 						{filters === undefined ? <FilterSection b={b} /> : null}
 						<SortSection b={b} />
 						<CalcSection b={b} />
-						<OptionsSection b={b} extra={extra.options} />
+						<OptionsSection b={b} extra={extra.options} copies={copyJson !== false} />
 					</div>
 					<div className="dd-builder-main">
 						<HostFilters filters={filters} />

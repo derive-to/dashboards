@@ -53,8 +53,12 @@ function updateWidget(doc: Doc, c: Extract<CommandBody, { type: "widget.update" 
 	const widget = doc.widgets[c.id];
 	if (widget === undefined) return refuse("WIDGET_UNKNOWN", `There is no widget "${c.id}".`);
 	if (c.title === "") return refuse("TITLE_EMPTY", "A widget needs a title.");
+	const { description: _was, ...undescribed } = widget;
+	// A description given replaces the widget's; an empty one removes it.
+	const described = c.description === undefined ? widget : undescribed;
 	const updated: Widget = {
-		...widget,
+		...described,
+		...(c.description === undefined || c.description === "" ? {} : { description: c.description }),
 		...(c.title === undefined ? {} : { title: c.title }),
 		...(c.kind === undefined ? {} : { kind: c.kind }),
 		...(c.display === undefined ? {} : { display: c.display }),

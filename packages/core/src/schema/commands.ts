@@ -67,6 +67,7 @@ export const commandSchema = z.discriminatedUnion("type", [
 		type: z.literal("widget.update"),
 		id: nameSchema,
 		title: z.string().max(TITLE_MOST).exactOptional(),
+		description: z.string().exactOptional(),
 		kind: nameSchema.exactOptional(),
 		display: displaySchema.exactOptional(),
 	}),

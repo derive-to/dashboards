@@ -121,6 +121,24 @@ describe("updating and moving widgets", () => {
 		expect(moved.tabs.map((tab) => tab.layout.map((item) => item.widget))).toEqual([[], ["a"]]);
 	});
 
+	it("set a widget's description, and remove it with an empty one", () => {
+		const added = [COMMANDS[0]].filter((c) => c !== undefined);
+		const said = run([...added, { type: "widget.update", id: "a", description: "Open work" }]);
+		expect(said.widgets.a?.description).toBe("Open work");
+		const kept = run([
+			...added,
+			{ type: "widget.update", id: "a", description: "Open work" },
+			{ type: "widget.update", id: "a", title: "Renamed" },
+		]);
+		expect(kept.widgets.a).toMatchObject({ title: "Renamed", description: "Open work" });
+		const cleared = run([
+			...added,
+			{ type: "widget.update", id: "a", description: "Open work" },
+			{ type: "widget.update", id: "a", description: "" },
+		]);
+		expect(cleared.widgets.a?.description).toBeUndefined();
+	});
+
 	it("refuse an empty title, an unknown widget and an unknown tab with their reasons", () => {
 		const doc = run([COMMANDS[0]].filter((c) => c !== undefined));
 		const refused: CommandBody[] = [
