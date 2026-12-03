@@ -119,6 +119,37 @@ describe("the builder's value picker", () => {
 		expect(screen.getByText(/is done/u)).toBeTruthy();
 	});
 
+	it("judges each condition of a group by itself: one kept, the one beside it editable", async () => {
+		const state = builderState({
+			kind: "number",
+			title: "Tasks",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "n", measure: "task.count" }],
+					// A top written elsewhere, all conditions: the builder reads it as one group.
+					filters: {
+						id: "own",
+						all: [
+							{ id: "f1", member: "task.kept_out", op: "equals", values: ["raw-value"] },
+							{ id: "f2", member: "task.status", op: "in", values: ["done"] },
+						],
+					},
+				},
+			},
+		});
+		render(
+			<DashboardsProvider client={client([])} locale="en-US">
+				<WidgetBuilder state={state} onStateChange={noop} />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
+		expect(await screen.findByText("Conditions set in code, kept as written")).toBeTruthy();
+		expect(screen.queryByText(/raw-value/u)).toBeNull();
+		expect(screen.getByText(/is done/u)).toBeTruthy();
+	});
+
 	it("says when the field has no values to pick", async () => {
 		open({ ...client([]), memberValues: () => Promise.resolve({ values: [], more: false }) });
 		await filterOnStatus();

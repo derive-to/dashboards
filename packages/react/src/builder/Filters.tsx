@@ -97,7 +97,7 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 				</button>
 			</div>
 			{child.conditions.map((c) => (
-				<ConditionEntry key={c.id} b={b} c={c} />
+				<Part key={c.id} b={b} c={c} />
 			))}
 			<button type="button" className="dd-link" onClick={props.onAdd}>
 				{messages.addToGroup}
@@ -126,6 +126,15 @@ function fieldOf(b: Builder, member: string): string {
 	return target === undefined ? member : `${target.source}.${name}`;
 }
 
+/**
+ * One condition: its field and test, or kept as written where the listing does not hold its
+ * field. Alone or in a group, each is judged by itself, so a condition a person added stays
+ * editable beside one that is kept.
+ */
+function Part({ b, c }: { b: Builder; c: Condition }) {
+	return listed(b, [c]) ? <ConditionEntry b={b} c={c} /> : <KeptEntry b={b} id={c.id} />;
+}
+
 /** A part the builder does not edit, kept as written: it can only be removed whole. */
 function KeptEntry({ b, id }: { b: Builder; id: string }) {
 	const { messages } = useDashboards();
@@ -144,14 +153,7 @@ function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) =
 	const { messages } = useDashboards();
 	const scope = useContext(Scope);
 	const { b, child } = props;
-	if (child.kind === "condition")
-		return listed(b, [child.node]) ? (
-			<ConditionEntry b={b} c={child.node} />
-		) : (
-			<KeptEntry b={b} id={child.node.id} />
-		);
-	if (child.kind === "group" && !listed(b, child.conditions))
-		return <KeptEntry b={b} id={child.id} />;
+	if (child.kind === "condition") return <Part b={b} c={child.node} />;
 	if (child.kind === "group")
 		return (
 			<Group
