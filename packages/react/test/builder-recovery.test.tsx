@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type DashboardsClient, DashboardsProvider, ENGLISH, WidgetBuilder } from "../src/index";
 import { client } from "./builder-client";
+import { META } from "./fixtures";
 import { editable, show } from "./review-fixture";
 
 afterEach(cleanup);
@@ -28,6 +29,15 @@ async function filterOnStatus() {
 	fireEvent.mouseDown(await screen.findByText("Status"));
 }
 
+type Source = (typeof META.sources)[number];
+
+/** Status as a field whose values are ids, each shown by its name. */
+const LABELLED = new Map([["task.status", { labelled: true as const }]]);
+const withLabelledStatus = (source: Source): Source => ({
+	...source,
+	dimensions: source.dimensions.map((d) => ({ ...d, ...LABELLED.get(d.id) })),
+});
+
 describe("the builder's value picker", () => {
 	it("says the list could not load, and Try again reads it again", async () => {
 		const values = vi
@@ -41,6 +51,19 @@ describe("the builder's value picker", () => {
 		fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
 		expect(await screen.findByRole("button", { name: "done" })).toBeTruthy();
 		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("shows a value that is an id by its name, in the list and in the filter it makes", async () => {
+		const meta = { sources: META.sources.map(withLabelledStatus) };
+		const values = vi
+			.fn<DashboardsClient["memberValues"]>()
+			.mockResolvedValue({ values: ["s1"], more: false, labels: { s1: "Done" } });
+		open({ ...client([]), meta: () => Promise.resolve(meta), memberValues: values });
+		await filterOnStatus();
+		fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+		expect(await screen.findByText(/is Done/u)).toBeTruthy();
+		expect(values).toHaveBeenCalledWith({ member: "task.status", keys: ["s1"], limit: 1 });
 	});
 
 	it("says when the field has no values to pick", async () => {

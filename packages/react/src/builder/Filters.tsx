@@ -6,17 +6,19 @@ import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
+import { useValueWords } from "./Values";
 
 /** Where a new condition goes: the top, a group, or a new group of its own. */
 type Target = { group?: string } | undefined;
 
-/** A condition's test in the viewer's words. */
-function useTest() {
+/** A condition's test in the viewer's words, a value that is an id by its name. */
+function useTest(b: Builder) {
 	const { messages } = useDashboards();
+	const said = useValueWords(b);
 	return (c: Condition) =>
 		messages.filterTest(
 			c.op,
-			c.values.map((v) => (v === null ? messages.empty : String(v))),
+			c.values.map((v) => said(c.member, v)),
 		);
 }
 
@@ -46,7 +48,7 @@ function ModeChips(props: {
 }
 
 function ConditionEntry({ b, c }: { b: Builder; c: Condition }) {
-	const test = useTest();
+	const test = useTest(b);
 	return (
 		<Entry
 			label={b.labelOf(c.member)}
@@ -160,7 +162,7 @@ function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => 
 /** The filter in one line, for its folded section. */
 function useSummary(b: Builder): string {
 	const { messages } = useDashboards();
-	const test = useTest();
+	const test = useTest(b);
 	return summaryOf(b, treeOf(b.state.query?.filters).children, test, {
 		none: messages.noFilters,
 		nested: messages.keptNested,

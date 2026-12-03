@@ -12,6 +12,8 @@
 
 **Small multiples shade marked spans.** A span (`events` with a `to`) is shaded in every panel, unnamed: a panel has no room for its name. A list of records has no Rows or CSV of the count it reads them through.
 
+**The builder fits a host's own engine.** A provider that answers no Other (`other: false`) is no longer refused a group's own Other: its top values show without it, the meta says so (`other: false` on the source), and the builder offers no Other there. The builder's Group by offers only fields Breakdown offers (not `drill: false`), and holds back a member that takes a parameter until it can ask for one; the meta carries both (`drill`, `params`). A filter's values that are ids show by their names, in the list and in the filter they make; `/meta/values` takes `keys` for that, as `/dashboards/control-values` does.
+
 **A measure can turn its drill off.** `drill: false` on a measure keeps its values from opening a drill, as it already does on a dimension.
 
 **Smaller fixes.** A tile with no chart is exactly as tall as its rows. A note on a span of time covers whole buckets, and runs of unusual points read as one. End labels draw a dotted leader to their line. A tile's actions show a focus ring from the keyboard. A phone reads tiles in the order they are drawn. A ring needs at least three columns. The number title's ink is a token, `--dd-number-title-ink`.

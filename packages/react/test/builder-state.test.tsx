@@ -43,6 +43,14 @@ describe("the builder's state", () => {
 		expect([state.title, state.kind]).toEqual(["Weekly tasks", "bar"]);
 	});
 
+	it("adds a group with no Other where its source answers none", () => {
+		const meta = { sources: META.sources.map((s) => ({ ...s, other: false as const })) };
+		const state = b.addGroup(meta, start(), "task.status");
+		expect(state.query?.dimensions).toEqual([
+			{ id: "status", member: "task.status", limit: 10, other: false },
+		]);
+	});
+
 	it("keeps Other on one group: the newest, which splits the others, unless moved", () => {
 		let state = b.addGroup(META, start(), "task.status");
 		state = b.addGroup(META, state, "task.assignee.name");
@@ -121,8 +129,43 @@ describe("the builder's state", () => {
 			"task.status",
 			"task.assignee.name",
 		]);
-		expect(fieldOptions(META, "task", true).map((o) => o.id)).toEqual(["task.createdAt"]);
+		expect(fieldOptions(META, "task", "time").map((o) => o.id)).toEqual(["task.createdAt"]);
 		expect(b.labelOf(META, "task.assignee.name")).toBe("Assignee › Name");
+	});
+
+	it("offers no field to group by that Breakdown never offers, and no member that asks for a parameter", () => {
+		const [task, ...others] = META.sources;
+		const meta = {
+			sources: [
+				{
+					...must(task),
+					measures: [
+						...must(task).measures,
+						{
+							id: "task.kept",
+							label: "Kept field",
+							type: "number" as const,
+							params: { key: "string" as const },
+						},
+					],
+					dimensions: [
+						...must(task).dimensions,
+						{ id: "task.body", label: "Body", type: "string" as const, drill: false as const },
+						{
+							id: "task.custom",
+							label: "Custom",
+							type: "string" as const,
+							params: { key: "string" as const },
+						},
+					],
+				},
+				...others,
+			],
+		};
+		const ids = (use: "group" | "filter") => fieldOptions(meta, "task", use).map((o) => o.id);
+		expect(ids("group")).toEqual(["task.status", "task.assignee.name"]);
+		expect(ids("filter")).toEqual(["task.status", "task.body", "task.assignee.name"]);
+		expect(measureOptions(meta).map((o) => o.id)).not.toContain("task.kept");
 	});
 
 	it("never shows an id core's parseMemberId refuses as a field", () => {

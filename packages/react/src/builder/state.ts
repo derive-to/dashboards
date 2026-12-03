@@ -23,7 +23,7 @@ import {
 } from "./base";
 import { type Display, setOption, toggleEntry } from "./display";
 import { addCondition, type GroupMode, removeNode, setMode } from "./filter-tree";
-import type { Meta } from "./labels";
+import { type Meta, sourceIn } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
@@ -70,11 +70,13 @@ export function addGroup(meta: Meta, state: BuilderState, member: string): Build
 	const query = state.query;
 	if (query === undefined || (query.dimensions ?? []).some((d) => d.member === member))
 		return state;
+	// The rest shows as Other where the source answers one; where it cannot, the top values alone.
+	const other = sourceIn(meta, query.source)?.other !== false;
 	const dimension = {
 		id: freshId(query, lastPart(member)),
 		member,
 		limit: GROUP_LIMIT,
-		other: true,
+		other,
 	};
 	const before = (query.dimensions ?? []).map((d) => ({ ...d, other: false }));
 	return withQuery(meta, state, { ...query, total: true, dimensions: [...before, dimension] });

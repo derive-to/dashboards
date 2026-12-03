@@ -13,6 +13,7 @@ import { authorizeFree } from "../authorize";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
 import { allows, allowsSensitive } from "../grant";
+import { answersOther } from "../reading";
 import { nowOf, userOf } from "../request";
 import { viewMember } from "./access";
 import { memberValues } from "./values";
@@ -34,7 +35,11 @@ type Member =
 
 /** A member as the viewer's meta lists it: label, type, and a measure's aggregate and unit. */
 function memberMeta(m: Member): MetaMember & { kind: Member["kind"] } {
-	const base = { id: m.id, label: memberLabel(m.id, m.def.label) };
+	const base = {
+		id: m.id,
+		label: memberLabel(m.id, m.def.label),
+		...(m.def.params === undefined ? {} : { params: m.def.params }),
+	};
 	if (m.kind === "measure")
 		return {
 			kind: "measure",
@@ -49,6 +54,7 @@ function memberMeta(m: Member): MetaMember & { kind: Member["kind"] } {
 		type: dimensionType(m.def),
 		...staticValues(m.def),
 		...hintsOf(m.def),
+		...(m.def.drill === false ? { drill: false as const } : {}),
 	};
 }
 
@@ -86,7 +92,7 @@ function staticValues(def: DimensionDef): Pick<MetaMember, "values" | "labelled"
  * (unless the host allows the sensitive one), with labels, types and value lists. Never a
  * table, column or expression.
  */
-async function metaFor(rt: Runtime, viewer: Viewer) {
+async function metaFor(rt: Runtime, viewer: Viewer, request: Request) {
 	const { options } = rt;
 	const can = (kind: "source" | "member", id: string) =>
 		allows(options.access, viewer, "view", { kind, id });
@@ -115,6 +121,8 @@ async function metaFor(rt: Runtime, viewer: Viewer) {
 				measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
 				dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
 				joins: oneRowJoins(source),
+				// Said only where it cannot: a builder then offers no Other on a group of this source.
+				...(answersOther({ options, request, source: name }) ? {} : { other: false as const }),
 			};
 		}),
 	);
@@ -132,7 +140,7 @@ export function metaEndpoints(rt: Runtime) {
 			method: "GET",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.list, input),
-			handler: ({ principal }) => metaFor(rt, userOf(principal).viewer),
+			handler: ({ principal, request }) => metaFor(rt, userOf(principal).viewer, request),
 		}),
 		/** The shapes an agent sends, as JSON Schema, to build its tools from. The same for everyone. */
 		schemas: createDashEndpoint("/meta/schemas", {

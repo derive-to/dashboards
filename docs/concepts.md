@@ -546,7 +546,7 @@ drill and its Records use them. `validateModel` checks each one resolves.
 | `records.key` | Source | `"expose"` (default): `item.key` carries the key, for links. `"hide"`: no key, no link. |
 | `drill.prefer` | Source | Breakdown's fields, first to last: a dimension, `join.dimension`, or a join. Never a sensitive or hidden field by itself (`DRILL_PREFER_SENSITIVE`); a join stands for the fields of it a drill may offer. |
 | `drill: false` | Source | Never drill into this source (`DRILL_DENIED`). |
-| `drill: false` | Dimension | Never offered in Breakdown, never a default Records column. |
+| `drill: false` | Dimension | Never offered in Breakdown or in the builder's Group by, never a default Records column. It still filters. |
 | `format: { unit, minor }` | Number dimension | Its unit (`"USD"`) and whether it is stored in minor units (cents). |
 | `buckets: [10, 100]` | Number dimension | Breakdown offers it by these edges, ascending. |
 | `values: [...]` | String dimension | Its known values: offered in Breakdown, shown as a badge in Records. |

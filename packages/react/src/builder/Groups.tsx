@@ -1,6 +1,7 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
 import { useContext, useState } from "react";
 import { useDashboards } from "../context";
+import { sourceIn } from "./labels";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { Chip, Entry, OpenSection, Section, type SectionProps } from "./Sections";
@@ -67,17 +68,26 @@ function CutEditor({ b, group }: { b: Builder; group: Group }) {
 					}}
 				/>
 			</div>
-			<label className="dd-row">
-				<input
-					type="checkbox"
-					checked={group.other === true}
-					onChange={(event) => {
-						b.cutGroup(group.id, { other: event.target.checked });
-					}}
-				/>
-				{messages.groupRest}
-			</label>
+			<RestAsOther b={b} group={group} />
 		</div>
+	);
+}
+
+/** Whether the rest past a group's top values shows as Other, where its source answers one. */
+function RestAsOther({ b, group }: { b: Builder; group: Group }) {
+	const { messages } = useDashboards();
+	if (sourceIn(b.meta, b.state.query?.source ?? "")?.other === false) return null;
+	return (
+		<label className="dd-row">
+			<input
+				type="checkbox"
+				checked={group.other === true}
+				onChange={(event) => {
+					b.cutGroup(group.id, { other: event.target.checked });
+				}}
+			/>
+			{messages.groupRest}
+		</label>
 	);
 }
 
@@ -143,7 +153,7 @@ function AddField(props: { b: Builder; onDone: () => void; onClose: () => void }
 	const { b } = props;
 	return (
 		<Picker
-			options={fieldOptions(b.meta, b.state.query?.source ?? "")}
+			options={fieldOptions(b.meta, b.state.query?.source ?? "", "group")}
 			placeholder={messages.searchFields}
 			autoFocus
 			onPick={(id) => {

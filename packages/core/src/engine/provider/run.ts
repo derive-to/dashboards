@@ -21,9 +21,11 @@ import type { ProviderRead, ProviderWants, QueryProvider } from "./request";
  * The query shapes a provider is not asked yet (a known gap): a dimension's own Other, which
  * would be one more level per limited dimension. A dimension's own limit is the provider's to
  * apply, as the query's limit is: it keeps the dimension's top values by its ranking, each with
- * all its rows.
+ * all its rows. A provider that answers no Other at all (`other: false`) is never asked for a
+ * dimension's either: its top values are shown without it (`withoutOther`).
  */
-function refuseUnsupported(query: WireQuery): void {
+function refuseUnsupported(query: WireQuery, provider: QueryProvider): void {
+	if (provider.other === false) return;
 	if ((query.dimensions ?? []).some((d) => d.limit !== undefined && d.other === true))
 		throw new EngineError(
 			"PROVIDER_UNSUPPORTED",
@@ -102,7 +104,7 @@ export async function provideQuery(
 	context: ReadContext,
 ): Promise<Ran> {
 	check(input);
-	refuseUnsupported(input.query);
+	refuseUnsupported(input.query, provider);
 	const { query } = input;
 	if (!answersWhole(query)) return withCuts(query, await provideOnce(input, provider, context));
 	// The whole is the query without its grain: one more request, as the engine reads it apart.
@@ -152,11 +154,20 @@ function withCuts(query: WireQuery, ran: Ran): Ran {
 	return { ...ran, cuts: segmentCuts(query, kept) };
 }
 
+/** The query with no dimension asking for its own Other: each keeps its top values alone. */
+function withoutOwnOther(query: WireQuery): WireQuery {
+	const dimensions = query.dimensions;
+	if (dimensions === undefined || !dimensions.some((d) => d.other === true)) return query;
+	return { ...query, dimensions: dimensions.map(({ other: _other, ...d }) => d) };
+}
+
 /**
- * A query with Other, for a provider that does not answer it: the top groups without Other,
- * one more read past an ungrained limit to tell whether a group was left out.
+ * A query with Other, for a provider that does not answer it: the top groups without Other
+ * (the query's, and each dimension's own), one more read past an ungrained limit to tell whether
+ * a group was left out.
  */
-function withoutOther(query: WireQuery): { query: WireQuery; limit?: number } {
+function withoutOther(asked: WireQuery): { query: WireQuery; limit?: number } {
+	const query = withoutOwnOther(asked);
 	if (query.other !== true || query.limit === undefined) return { query };
 	const { other: _other, ...rest } = query;
 	if (query.time?.grain !== undefined) return { query: rest };

@@ -21,7 +21,7 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 	const close = () => {
 		setPicking(false);
 	};
-	const others = fieldOptions(b.meta, source, true).filter((o) => o.id !== time.dimension);
+	const others = fieldOptions(b.meta, source, "time").filter((o) => o.id !== time.dimension);
 	if (others.length === 0) return null;
 	return (
 		<>

@@ -3,11 +3,14 @@ import { useState } from "react";
 import useSWR from "swr";
 import { useDashboards } from "../context";
 import { useDebounced } from "../debounce";
+import { type Condition, type Tree, treeOf } from "./filter-tree";
 import { Chip } from "./Sections";
+import type { Builder } from "./useBuilder";
 
-/** A field's values as chips, the chosen ones pressed. */
+/** A field's values as chips, the chosen ones pressed; a value that is an id shows by its name. */
 function ValueChips(props: {
 	values: readonly Primitive[];
+	labels: Readonly<Record<string, string>> | undefined;
 	chosen: readonly Primitive[];
 	onToggle: (value: Primitive) => void;
 }) {
@@ -18,7 +21,7 @@ function ValueChips(props: {
 				<Chip
 					key={String(v)}
 					on={props.chosen.includes(v)}
-					label={v === null ? messages.empty : String(v)}
+					label={v === null ? messages.empty : (props.labels?.[String(v)] ?? String(v))}
 					onClick={() => {
 						props.onToggle(v);
 					}}
@@ -78,6 +81,7 @@ export function ValuePicker(props: {
 			/>
 			<ValueChips
 				values={values.data?.values ?? []}
+				labels={values.data?.labels}
 				chosen={props.chosen}
 				onToggle={props.onToggle}
 			/>
@@ -89,4 +93,41 @@ export function ValuePicker(props: {
 			/>
 		</>
 	);
+}
+
+/** The conditions of a filter the builder edits, a group's among them. */
+const conditionsIn = (tree: Tree): Condition[] =>
+	tree.children.flatMap((child) =>
+		child.kind === "condition" ? [child.node] : child.kind === "group" ? child.conditions : [],
+	);
+
+/**
+ * How a filter's values read: a value of a field whose values are ids (`labelled` in the meta)
+ * by its name, any other as itself. The names of what the filter holds are read once per field
+ * (`/meta/values` with `keys`), and again only when the filter's values change.
+ */
+export function useValueWords(b: Builder): (member: string, value: Primitive) => string {
+	const { client, messages } = useDashboards();
+	const labelled = new Set(
+		b.meta.sources.flatMap((s) => s.dimensions.filter((d) => d.labelled === true).map((d) => d.id)),
+	);
+	const held = new Map<string, Set<string>>();
+	for (const c of conditionsIn(treeOf(b.state.query?.filters))) {
+		if (!labelled.has(c.member)) continue;
+		const keys = held.get(c.member) ?? new Set<string>();
+		for (const v of c.values) if (v !== null) keys.add(String(v));
+		held.set(c.member, keys);
+	}
+	const asked = [...held].map(([member, keys]) => [member, [...keys].toSorted()] as const);
+	const names = useSWR(asked.length === 0 ? null : ["dd-filter-labels", asked], async () => {
+		const read = await Promise.all(
+			asked.map(async ([member, keys]) => {
+				const page = await client.memberValues({ member, keys, limit: keys.length });
+				return [member, page.labels ?? {}] as const;
+			}),
+		);
+		return new Map(read);
+	});
+	return (member, value) =>
+		value === null ? messages.empty : (names.data?.get(member)?.[String(value)] ?? String(value));
 }

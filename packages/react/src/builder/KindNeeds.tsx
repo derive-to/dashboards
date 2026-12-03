@@ -20,7 +20,7 @@ type Offer = { b: Builder; taken: () => void; search: () => void };
 function freeFields(b: Builder) {
 	const query = b.state.query;
 	const taken = new Set((query?.dimensions ?? []).map((d) => d.member));
-	return fieldOptions(b.meta, query?.source ?? "").filter((field) => !taken.has(field.id));
+	return fieldOptions(b.meta, query?.source ?? "", "group").filter((field) => !taken.has(field.id));
 }
 
 /** The fields to group by, the first few as chips and the rest behind one that opens Group by. */
