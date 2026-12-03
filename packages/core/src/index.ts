@@ -174,6 +174,7 @@ export type {
 	DateRange,
 	DimensionAlias,
 	DimensionCut,
+	DurationUnit,
 	EntryId,
 	ExplicitRange,
 	Format,

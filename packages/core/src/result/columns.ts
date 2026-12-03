@@ -9,7 +9,7 @@ import {
 import type { Better, DimensionDef, MeasureDef, Model } from "../model/types";
 import { idRole } from "../query/alias";
 import { formulaRefs } from "../query/formulas";
-import type { FormulaNode, WireQuery } from "../query/types";
+import type { FormulaNode, WireQuery, WrittenAs } from "../query/types";
 import { calcAddsUp } from "./additive";
 import type { ColumnRole, RecordColumn, ResultColumn } from "./types";
 
@@ -90,7 +90,10 @@ function formulaType(node: FormulaNode, types: ReadonlyMap<string, ColumnType>):
 }
 
 /** How a column's values read, and whether each is a change: what a calc that only reads the column takes. */
-type Reading = Pick<ResultColumn, "unit" | "format" | "fraction" | "signed">;
+type Reading = Pick<
+	ResultColumn,
+	"unit" | "format" | "fraction" | "signed" | "places" | "durationUnit"
+>;
 
 /** The parts of a column that say how its values read; none of an entry the query lacks. */
 function readingOf(column: { [K in keyof Reading]?: Reading[K] | undefined } | undefined): Reading {
@@ -101,6 +104,12 @@ function readingOf(column: { [K in keyof Reading]?: Reading[K] | undefined } | u
 		...(column?.fraction === true ? { fraction: true as const } : {}),
 	};
 }
+
+/** How a person asked an entry to be written, where they did; a calc's own is over its entry's. */
+const writtenOf = (entry: WrittenAs | undefined): WrittenAs => ({
+	...(entry?.places === undefined ? {} : { places: entry.places }),
+	...(entry?.durationUnit === undefined ? {} : { durationUnit: entry.durationUnit }),
+});
 
 /** The one unit every ref with a unit has, for a currency calc; none when they differ. */
 function sharedUnit(node: FormulaNode, read: ReadonlyMap<string, Reading>): string | undefined {
@@ -125,10 +134,13 @@ function calcReading(
 ): Reading {
 	const { formula, format } = calc;
 	const only = "ref" in formula;
-	if (only && format === undefined) return readingOf(read.get(formula.ref));
+	if (only && format === undefined) {
+		const entry = read.get(formula.ref);
+		return { ...readingOf(entry), ...writtenOf(entry), ...writtenOf(calc) };
+	}
 	const unit = format === "currency" ? sharedUnit(formula, read) : undefined;
 	const change = !only && formulaRefs(formula).some((r) => r.of === "previous");
-	return readingOf({ format, unit, signed: change ? true : undefined });
+	return { ...readingOf({ format, unit, signed: change ? true : undefined }), ...writtenOf(calc) };
 }
 
 /**
@@ -222,12 +234,15 @@ export function resultColumns(model: Model, query: WireQuery): ResultColumn[] {
 			label: m.label ?? memberLabel(m.measure, def?.label),
 			type: def === undefined ? "float" : measureType(model, query.source, def),
 			...readsAs(def),
+			...writtenOf(m),
 			additive: def !== undefined && mergesBySum(def),
 		};
 	});
 	const adds = new Map(measures.map((c) => [c.id, c.additive === true]));
 	const types = new Map(measures.map((c) => [c.id, c.type]));
-	const read = new Map(measures.map((c) => [c.id, readingOf(c)]));
+	const read = new Map(
+		measures.map((c): [string, Reading] => [c.id, { ...readingOf(c), ...writtenOf(c) }]),
+	);
 	const calcs = (query.calc ?? []).map((c, i): ResultColumn => {
 		const type = formulaType(c.formula, types);
 		types.set(c.id, type);

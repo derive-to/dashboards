@@ -18,6 +18,16 @@ describe("a number as text", () => {
 		expect(en.text({ v: "-8.420000" }, change)).toBe("−8.4%");
 	});
 
+	it("writes to the places a person asked for, and a duration in the unit they picked", () => {
+		expect(en.text(1234.5, { places: 0 })).toBe("1,235");
+		expect(en.text(3, { places: 2 })).toBe("3.00");
+		expect(en.text({ v: "12.3456" }, { places: 1, unit: "USD" })).toBe("$12.3");
+		expect(en.text(0.4567, { format: "percent", fraction: true, places: 1 })).toBe("45.7%");
+		const duration = { format: "duration" as const };
+		expect(en.text(5400, { ...duration, durationUnit: "minute" })).toBe("90 min");
+		expect(en.text(5400, { ...duration, durationUnit: "hour", places: 2 })).toBe("1.50 hr");
+	});
+
 	it("writes a change with its sign whatever it is a change of: a number, an amount, a time", () => {
 		// A calc that reads the period before is a change (`signed`): which way it went is half of
 		// what it says. It was said only of a percent; a change in points read "2.32".

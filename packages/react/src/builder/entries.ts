@@ -1,4 +1,4 @@
-import type { EntryId, StoredQuery } from "@derive-to/dashboards-core";
+import type { DurationUnit, EntryId, StoredQuery } from "@derive-to/dashboards-core";
 import { type BuilderState, withQuery } from "./base";
 import type { Meta } from "./labels";
 
@@ -20,6 +20,36 @@ export function renameMeasure(
 		if (m.id !== id) return m;
 		const { label: _was, ...plain } = m;
 		return label.trim() === "" ? plain : { ...plain, label };
+	});
+	return withQuery(meta, state, { ...query, measures });
+}
+
+/** The most decimal places a person can ask for. */
+export const PLACES_MOST = 6;
+
+/**
+ * How a measure's values are written: the decimal places and, for a duration, the unit. Each
+ * left out, or out of range, goes back to what the library chooses.
+ */
+export function writeMeasure(
+	meta: Meta,
+	state: BuilderState,
+	id: EntryId,
+	change: { places?: number | undefined; durationUnit?: DurationUnit | undefined },
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const measures = query.measures.map((m) => {
+		if (m.id !== id) return m;
+		const { places: _places, durationUnit: _unit, ...plain } = m;
+		const next = { places: m.places, durationUnit: m.durationUnit, ...change };
+		const whole = next.places !== undefined && Number.isInteger(next.places);
+		const fits = whole && (next.places ?? -1) >= 0 && (next.places ?? 0) <= PLACES_MOST;
+		return {
+			...plain,
+			...(fits && next.places !== undefined ? { places: next.places } : {}),
+			...(next.durationUnit === undefined ? {} : { durationUnit: next.durationUnit }),
+		};
 	});
 	return withQuery(meta, state, { ...query, measures });
 }

@@ -1,6 +1,7 @@
-import type { StoredQuery } from "@derive-to/dashboards-core";
+import type { DurationUnit, StoredQuery } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { PLACES_MOST } from "./entries";
 import { FilterList, type Target } from "./Filters";
 import { measureOptions } from "./options";
 import { Picker } from "./Picker";
@@ -35,6 +36,61 @@ function NameInput({ b, measure }: { b: Builder; measure: Measure }) {
 	);
 }
 
+const DURATION_UNITS: readonly DurationUnit[] = ["day", "hour", "minute", "second"];
+const isDurationUnit = (value: string): value is DurationUnit =>
+	DURATION_UNITS.some((unit) => unit === value);
+
+/** Whether the preview reads a measure as a duration: its column there says so. */
+function isDuration(b: Builder, measure: Measure): boolean {
+	const at = (b.state.query?.measures ?? []).indexOf(measure);
+	const column = b.preview.answer?.columns.find((c) => c.id === `m${String(at + 1)}`);
+	return column?.format === "duration";
+}
+
+/** How a measure's values are written: its decimal places and, for a duration, its unit. */
+function Written({ b, measure }: { b: Builder; measure: Measure }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-row">
+			<label className="dd-row">
+				{messages.places}
+				<input
+					type="number"
+					className="dd-control dd-places"
+					min={0}
+					max={PLACES_MOST}
+					placeholder={messages.optionAutomatic}
+					value={measure.places ?? ""}
+					onChange={(event) => {
+						const typed = event.target.value;
+						b.writeMeasure(measure.id, { places: typed === "" ? undefined : Number(typed) });
+					}}
+				/>
+			</label>
+			{isDuration(b, measure) ? (
+				<select
+					className="dd-control"
+					aria-label={messages.durationUnit}
+					value={measure.durationUnit ?? ""}
+					onChange={(event) => {
+						const picked = event.target.value;
+						b.writeMeasure(measure.id, {
+							durationUnit: isDurationUnit(picked) ? picked : undefined,
+						});
+					}}
+				>
+					<option value="">{messages.optionAutomatic}</option>
+					{DURATION_UNITS.map((unit) => (
+						<option key={unit} value={unit}>
+							{messages.durationUnits[unit]}
+						</option>
+					))}
+				</select>
+			) : null}
+		</div>
+	);
+}
+
 /** A measure's name and the rows it alone counts, edited in place under its entry. */
 function MeasureEditor({ b, measure }: { b: Builder; measure: Measure }) {
 	const { messages } = useDashboards();
@@ -42,6 +98,7 @@ function MeasureEditor({ b, measure }: { b: Builder; measure: Measure }) {
 	return (
 		<div className="dd-inline">
 			<NameInput b={b} measure={measure} />
+			<Written b={b} measure={measure} />
 			<FilterList b={b} scope={{ measure: measure.id }} target={target} setTarget={setTarget} />
 			{target === undefined ? (
 				<button

@@ -119,6 +119,8 @@ const wireQueryShape = strict({
 				filter: filter.exactOptional(),
 				label: name.exactOptional(),
 				params: params.exactOptional(),
+				places: z.number().int().min(0).max(6).exactOptional(),
+				durationUnit: z.enum(["day", "hour", "minute", "second"]).exactOptional(),
 			}),
 		)
 		.min(1)
@@ -152,6 +154,8 @@ const wireQueryShape = strict({
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 				label: z.string().min(1).max(200).exactOptional(),
 				better: z.enum(["higher", "lower"]).exactOptional(),
+				places: z.number().int().min(0).max(6).exactOptional(),
+				durationUnit: z.enum(["day", "hour", "minute", "second"]).exactOptional(),
 			}),
 		)
 		.max(20)

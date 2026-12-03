@@ -1,6 +1,14 @@
 import type { Better, Unit } from "../model/types";
 import type { BoundFilter } from "../query/filter";
-import type { Calendar, Cell, Format, Grain, ResolvedRange, ScopeCoverage } from "../query/types";
+import type {
+	Calendar,
+	Cell,
+	DurationUnit,
+	Format,
+	Grain,
+	ResolvedRange,
+	ScopeCoverage,
+} from "../query/types";
 import type { IsoInstant, Issue, SourceName } from "../types/primitives";
 
 /** The answer's shape: its columns, its rows in one layout, and the receipt of what was read. */
@@ -45,6 +53,10 @@ export type ResultColumn = {
 	better?: Better;
 	/** On a ratio read as a percent: its values are fractions of one (0.55 reads 55%), not points. */
 	fraction?: true;
+	/** On a measure or a calc a person set it on: the decimal places its values are written to. */
+	places?: number;
+	/** On a duration a person set it on: the one unit its values are written in. */
+	durationUnit?: DurationUnit;
 	/**
 	 * On a measure and a calc: whether its values add up across the parts of a split, so the
 	 * parts may be stacked or summed into a whole. A measure says it by the model's merge rule:

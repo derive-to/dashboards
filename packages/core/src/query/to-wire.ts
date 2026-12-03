@@ -153,6 +153,8 @@ export function toWire(stored: StoredQuery): {
 				filter: entry.filter && stripIds(entry.filter),
 				label: entry.label,
 				params: entry.params,
+				places: entry.places,
+				durationUnit: entry.durationUnit,
 			}),
 		),
 		dimensions: stored.dimensions?.map((entry, i) =>
@@ -175,6 +177,8 @@ export function toWire(stored: StoredQuery): {
 				format: entry.format,
 				label: entry.label,
 				better: entry.better,
+				places: entry.places,
+				durationUnit: entry.durationUnit,
 			}),
 		),
 		order: orderOf(stored, aliases),

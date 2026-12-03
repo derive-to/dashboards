@@ -54,6 +54,20 @@ export type FormulaNode = Formula<MeasureAlias | CalcAlias>;
  */
 export type Format = "number" | "percent" | "currency" | "duration";
 
+/** The unit a duration is written in, where a person picks one. */
+export type DurationUnit = "day" | "hour" | "minute" | "second";
+
+/**
+ * How a person asks an entry's values to be written, over what the library would choose: the
+ * decimal places they are written to, and the unit a duration is written in.
+ */
+export type WrittenAs = {
+	/** 0 to 6 decimal places, kept though a value comes to a whole one. */
+	places?: number;
+	/** The one unit a duration is written in, whatever its size. */
+	durationUnit?: DurationUnit;
+};
+
 /**
  * A calc: its formula, how its value reads, its label, and which way a change of it is for the
  * better. A calc's `better` is its own, never read from the measures it uses: a formula can turn
@@ -65,7 +79,7 @@ export type CalcEntry<Id extends string, F> = {
 	format?: Format;
 	label?: string;
 	better?: Better;
-};
+} & WrittenAs;
 
 /**
  * A dimension's own top N (a chart's segments), ranked alone over the whole range by `rankBy`
@@ -90,13 +104,13 @@ export type WireQuery = {
 	kind: "aggregate";
 	source: SourceName;
 	/** 1 to 20, all own measures of `source`, as `source.measure`. */
-	measures: readonly {
+	measures: readonly ({
 		id: MeasureAlias;
 		measure: string;
 		filter?: WireFilter;
 		label?: string;
 		params?: Params;
-	}[];
+	} & WrittenAs)[];
 	/**
 	 * 0 to 10: own (`source.dim`) or one hop away (`source.join.dim`). A `label` names the
 	 * column in the person's words, as a measure's does; without one it is the field's own.
@@ -148,13 +162,13 @@ export type TypedQuery<M extends Model> = {
 		"source" | "measures" | "dimensions" | "time" | "filters"
 	> & {
 		source: S;
-		measures: readonly {
+		measures: readonly ({
 			id: MeasureAlias;
 			measure: MeasureId<M, S>;
 			filter?: TypedFilter<M, S>;
 			label?: string;
 			params?: Params;
-		}[];
+		} & WrittenAs)[];
 		dimensions?: readonly ({
 			id: DimensionAlias;
 			member: DimensionId<M, S>;
@@ -180,13 +194,13 @@ export type EntryId = string;
 export type StoredQuery = {
 	kind: "aggregate";
 	source: SourceName;
-	measures: readonly {
+	measures: readonly ({
 		id: EntryId;
 		measure: string;
 		filter?: StoredFilter;
 		label?: string;
 		params?: Params;
-	}[];
+	} & WrittenAs)[];
 	dimensions?: readonly ({
 		id: EntryId;
 		member: string;

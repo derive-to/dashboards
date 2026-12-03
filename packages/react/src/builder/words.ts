@@ -1,5 +1,5 @@
 // The widget builder's words beyond the basics in messages.ts: custom ranges and typed filters.
-import type { DisplayOptionName, Grain, Op } from "@derive-to/dashboards-core";
+import type { DisplayOptionName, DurationUnit, Grain, Op } from "@derive-to/dashboards-core";
 import type { GroupMode } from "./filter-tree";
 import type { FormulaProblem } from "./formula-parse";
 import type { Need } from "./kind-needs";
@@ -16,6 +16,10 @@ export type BuilderMessages = {
 	figureName: (option: string) => string;
 	/** The label of an entry's own name, typed in place. */
 	entryName: string;
+	/** A measure's decimal places, and the unit its durations are written in. */
+	places: string;
+	durationUnit: string;
+	durationUnits: Readonly<Record<DurationUnit, string>>;
 	/** A group's checkbox that leaves its empty values out. */
 	hideEmpty: string;
 	/** The link that adds a condition to a measure's own filter. */
@@ -187,6 +191,9 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	optionFigure: "or type a number",
 	figureName: (option) => option,
 	entryName: "Name",
+	places: "Decimals",
+	durationUnit: "Unit",
+	durationUnits: { day: "Days", hour: "Hours", minute: "Minutes", second: "Seconds" },
 	hideEmpty: "Hide empty",
 	measureNarrow: "+ Filter",
 	measureFiltered: "filtered",

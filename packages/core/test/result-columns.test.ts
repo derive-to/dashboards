@@ -71,6 +71,17 @@ describe("result columns", () => {
 		expect(wait?.unit).toBeUndefined();
 	});
 
+	it("carry the places and the unit a person asked an entry to be written with, a calc of it too", () => {
+		const columns = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.wait", places: 1, durationUnit: "hour" }],
+			calc: [{ id: "c1", formula: { ref: "m1" } }],
+		});
+		expect(columns[0]).toMatchObject({ places: 1, durationUnit: "hour" });
+		expect(columns[1]).toMatchObject({ format: "duration", places: 1, durationUnit: "hour" });
+	});
+
 	it("read a measure over an elapsed as a duration in the microseconds it counts", () => {
 		const [cycle] = resultColumns(model, {
 			kind: "aggregate",

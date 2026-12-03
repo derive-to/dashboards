@@ -120,6 +120,8 @@ export function formatHeadline(
 	format: CellFormat = {},
 	headline: ResultCell = cell,
 ): string {
+	// The places a person asked for are what is written: no headline rule rounds them away.
+	if (column?.places !== undefined) return formatCell(cell, column, format);
 	const rate =
 		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
 	return wholeText(cell, column, format, headline) ?? rate ?? formatCell(cell, column, format);
@@ -135,6 +137,7 @@ export function formatFull(
 	column?: Partial<Shape>,
 	format: CellFormat = {},
 ): string {
+	if (column?.places !== undefined) return formatCell(cell, column, format);
 	const rate =
 		column?.format === "percent" ? rateText(cell, column, writerIn(format.locale)) : null;
 	return rate ?? formatCell(cell, column, format);

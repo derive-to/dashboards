@@ -2296,6 +2296,9 @@
 		border-radius: var(--dd-radius-control);
 		padding: 5px 8px;
 	}
+	.dd-places {
+		inline-size: 9ch;
+	}
 	.dd-entry-lock {
 		flex: none;
 		color: var(--dd-muted);

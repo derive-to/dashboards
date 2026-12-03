@@ -257,6 +257,21 @@ describe("the builder's entries", () => {
 	});
 });
 
+describe("how a measure's values are written", () => {
+	it("keeps the places and unit asked for, and drops either when cleared or out of range", () => {
+		const id = "count";
+		const set = b.writeMeasure(META, start(), id, { places: 2, durationUnit: "hour" });
+		expect(set.query?.measures[0]).toMatchObject({ id, places: 2, durationUnit: "hour" });
+		expect(b.widgetOf(set)?.queries.main?.measures[0]).toMatchObject({ places: 2 });
+		const cleared = b.writeMeasure(META, set, id, { places: undefined });
+		expect(cleared.query?.measures[0]).toMatchObject({ durationUnit: "hour" });
+		expect(cleared.query?.measures[0]).not.toHaveProperty("places");
+		expect(b.writeMeasure(META, set, id, { places: 9 }).query?.measures[0]).not.toHaveProperty(
+			"places",
+		);
+	});
+});
+
 describe("a group's empty values", () => {
 	it("are hidden by a has-a-value condition on its field, and shown again without it", () => {
 		const grouped = b.addGroup(META, start(), "task.status");
