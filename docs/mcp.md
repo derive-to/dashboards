@@ -52,6 +52,13 @@ answers the other tiles and says why that one has no answer. Where people in dif
 open the same dashboards, set [`access.everyRead`](concepts.md#the-readers-own-access): without
 it `open`, like the page, shows a dashboard's own tiles to whoever may view the dashboard.
 
+An agent can tell "not allowed" from "does not exist". `describe` lists what its person may
+read, so a member they may not read is not in it; asked for all the same, by its id
+(`sale.total`) or its short name (`total`), `ask` and `rows` answer `FORBIDDEN`, naming the
+member, exactly as the HTTP endpoint does. A name that is no member answers `QUERY_INVALID`
+with the names that would work. A refusal that no other input would fix (`FORBIDDEN`, or not
+signed in) comes without the advice to fix the input and call again.
+
 ## Choose a chart for the host
 
 Before adding a widget or changing its kind, call `dashboards_api` with `{ "path": "/meta/schemas" }`.

@@ -106,7 +106,7 @@ the model already says, so it reads only columns the model already reads:
 
 | Field | Kind | What it is |
 | --- | --- | --- |
-| `dd_rows` | Measure: count | Every row of the source. The item count, for any measure. |
+| `dd_rows` | Measure: count | Every row of the source. The item count, for any measure. Also what counts the groups of a list of a field's values and of a lookup of the names a field is shown as, with or without a drill: the library counts those by its own row count, never by a measure of yours, so they need no grant on one. |
 | `dd_value_<measure>` | Dimension: string | A sum's, average's or percentile's column as text, exactly as stored. An Item's value. |
 | `dd_set_<measure>` | Dimension: boolean expression | Whether the measure's column is set: the rows a sum or an average counts. |
 | `dd_flag_<ratio>` | Dimension: boolean expression | Whether a row is in a ratio's numerator (its `where`, as a `case`). |

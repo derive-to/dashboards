@@ -42,16 +42,28 @@ on named members, asked of whoever reads when `access.everyRead` is set.
 | Threat | Defence | Checked by |
 | --- | --- | --- |
 | A sensitive column read through another member of it (a second field, an expression, a bucket, a join, a min or a sum) | A member answers to every marked member whose column it can show, and is read only by a viewer the host allows each one; a count shows no column and stays open | Spec: `NoColumnEscapes`, `OnlyRefusesMore`, `CountsStayOpen` (specs/Fields.tla); `fields.proof.ts` compares the code with it |
+| A mark that reaches further than its author meant, and stops another source's tiles or model check | A mark makes sensitive only columns of the marked member's own source (a `ref` marks its join's own key columns there); the label on a joined source is marked on that source or not at all | Spec: `MarksStayHome`, `NoMarkCrosses` (specs/Fields.tla), each with a mutant that fails it |
+| A key column read as the order of a page of rows, where no member shows the key | A key is guarded by its column's marks, however the column was marked (a measure that only counts it included), not by which members show it | Spec: `ColumnOwnersAreOwners`; `sensitive.laws.test.ts`; the column law (a table keyed by a column only a count marks) |
+| Rows ordered by a sensitive time nobody wrote down as an order | A source's own `time` orders its rows only when it is not sensitive; else they come in key order, for everyone | `sensitive.laws.test.ts` (every model of its world); `records-order-kept.test.ts` |
 | A refused column read through some other path (a tile, its records, a filter's list, a drill, an agent's tool, a draft) | Every query and every page of rows is bound in one place, which applies the sensitive rule always and the reader's `can` under `access.everyRead`; edits pass the same checks | Law: `column-access.laws.test.ts`, over every endpoint the handler lists and every agent op |
 | A value guessed by filtering, searching or ordering | A refused member is refused however it is read; rows are never ordered by one, their key included | The same law: the refused viewer's answers are the same on two databases that differ only in the column |
 | A field a drill adds itself (`dd_...`) showing what no declared member shows | Each stands for a declared member, which the host is asked about; a count's values are listed only by a declared dimension on its column | `sensitive.laws.test.ts`; the same law (the host is asked only about members it declared) |
+| A host rule that names a declared id, walked around by another spelling of it (`task.owner.name` for `person.name`) | `can` and `sensitive` are asked only about sources and members the model declares, by the declaring source's id, on every path: reads, `/meta/values`, and draft edits | The column law records every id the host is asked about, by every person, on every endpoint and agent op, and requires each to be declared |
+| A list of an open field's values refused, or a helper read asking for more than the answer shows | A value list and a name lookup are counted by the library's own row count, which answers to no member; they need the field (or the name) and its source, nothing else | `listing.laws.test.ts`, for every open field under each way a host keeps measures back |
+| A draft made while its author was allowed, published or read after they were refused | A publish and a rebase check what the draft changes under its author's access as it is then; a draft's own lock is checked each time its author reads the draft | The column law (a person refused after building); `reader-commit.test.ts` |
+| A whole document brought back with a filter its editor may not read | A restore and a copy check every query, filter control, lock and source filter (`scope.bySource`) of the document | `reader-commit.test.ts`; the column law (a copy and a restore of a scoped dashboard) |
 | A `can` answer other than `true` read as a grant | Only `true` grants, on every endpoint; one file reads `access` | `grant.laws.test.ts` |
 
 What the rule does not follow is the host's to cover, by marking each field: a column a
-source's own `sql` computes from a guarded one, and a second source over the same table. A
-filter the model itself fixes (a `where`, a segment, a row policy) is not a read. A count and a
-count of different values answer how many to everyone. A dashboard's own words (titles, a
-filter's written values, its lock) travel with its document.
+source's own `sql` computes from a guarded one, and a second source over the same table. The
+model's own structure is not a read: a filter it fixes (a `where`, a segment, a row policy),
+and the columns a join matches rows by, so a public field reached through a join on a
+sensitive key shows that a match exists, never the key. Counts answer to everyone: how many
+rows, how many rows have a value (a drill's row count is one), and how many different values.
+A dashboard's own words (titles, a filter's written values, its lock) travel with its
+document, and the filters a host adds itself (`compose.required`) are in each answer's receipt
+with their values. `hidden` is a listing flag, not access: a hidden field answers when named
+by its id.
 
 ## Left to the host
 

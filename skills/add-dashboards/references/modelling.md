@@ -62,8 +62,10 @@ map:
 - Leave out, or set `hidden: true` on, anything a customer should never chart or filter by:
   tokens, hashes, secrets, raw email bodies, internal ids. `hidden` only keeps a field out of
   lists; it is not access. Mark personal data `sensitive: true` and decide in
-  `access.sensitive` who may see it: the mark follows the column, so every other field of that
-  source that shows it (an expression, a bucket, a min or a sum over it) is kept back with it.
+  `access.sensitive` who may see it: the mark follows the column, so every other field that
+  shows it (an expression, a bucket, a min or a sum over it, a `ref` to it) is kept back with
+  it. Mark the field on the source whose column it is: a mark never crosses to another source,
+  so marking a field that is only *shown as* a person's name does not guard the name itself.
   It does not see through a source's own `sql`, nor to another source over the same table:
   mark the field on each.
 - Where staff in different roles open the same dashboards, set `access.everyRead: true` so
