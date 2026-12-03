@@ -114,7 +114,7 @@ describe("the builder's value picker", () => {
 			</DashboardsProvider>,
 		);
 		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
-		expect(await screen.findByText("Conditions set in code, kept as written")).toBeTruthy();
+		expect(await screen.findByText("Conditions kept as written")).toBeTruthy();
 		expect(screen.queryByText(/raw-value/u)).toBeNull();
 		expect(screen.getByText(/is done/u)).toBeTruthy();
 	});
@@ -128,7 +128,7 @@ describe("the builder's value picker", () => {
 					kind: "aggregate",
 					source: "task",
 					measures: [{ id: "n", measure: "task.count" }],
-					// A top written elsewhere, all conditions: the builder reads it as one group.
+					// A top written elsewhere: each of its conditions is judged by itself.
 					filters: {
 						id: "own",
 						all: [
@@ -145,7 +145,7 @@ describe("the builder's value picker", () => {
 			</DashboardsProvider>,
 		);
 		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
-		expect(await screen.findByText("Conditions set in code, kept as written")).toBeTruthy();
+		expect(await screen.findByText("Conditions kept as written")).toBeTruthy();
 		expect(screen.queryByText(/raw-value/u)).toBeNull();
 		expect(screen.getByText(/is done/u)).toBeTruthy();
 	});

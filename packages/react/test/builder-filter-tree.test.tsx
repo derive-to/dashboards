@@ -61,7 +61,7 @@ describe("the builder's filter tree", () => {
 		expect(edited).toEqual(f);
 	});
 
-	it("reads a filter set in code with another top as one part, keeping its meaning", () => {
+	it("opens a top set in code like its own: by its parts, in its own mode, keeping its meaning", () => {
 		const f: StoredFilter = {
 			id: "own",
 			any: [
@@ -70,18 +70,9 @@ describe("the builder's filter tree", () => {
 			],
 		};
 		const tree = treeOf(f);
-		expect(tree.children).toEqual([
-			{
-				kind: "group",
-				id: "own",
-				mode: "any",
-				conditions: [
-					{ id: "a", ...status },
-					{ id: "b", ...high },
-				],
-			},
-		]);
-		expect(storedOf(tree)).toEqual({ id: "filters", all: [f] });
+		expect(tree.mode).toBe("any");
+		expect(tree.children.map((c) => c.kind)).toEqual(["condition", "condition"]);
+		expect(storedOf(tree)).toEqual({ id: "filters", any: f.any });
 	});
 
 	it("opens a top set in code by its parts when they are not all conditions, so a condition beside a kept part stays editable", () => {

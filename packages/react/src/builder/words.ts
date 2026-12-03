@@ -248,7 +248,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	addToGroup: "+ Add to this group",
 	removeGroup: "Remove group",
 	keptAsWritten: "set in code, kept as is",
-	keptNested: "Conditions set in code, kept as written",
+	keptNested: "Conditions kept as written",
 	value: "Value",
 	bothEnds: "Both ends included.",
 	formula: "Formula",
