@@ -281,4 +281,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "72af730658f6c6fc";
+export const CONTRACT_VERSION = "3fc86b2db4b3a198";

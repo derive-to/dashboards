@@ -44,3 +44,5 @@ section, for an engine that filters in its own words.
 The builder's value picker is one list that scrolls: a row per value with a check beside each chosen one, the chosen ones first so a search never hides them. In a filter group, each condition is judged by itself: one on a field the listing does not hold is kept as written while the one beside it stays editable.
 
 **Fewer words in the builder.** An option's help is on hover, not under it; empty sections say nothing; a measure's filter has no heading; a part the builder cannot edit is a lock and "Built in". Option names are shorter ("Full numbers", "Lock date range", "Main number").
+
+**How a value is written, and what it is compared with.** A measure or a calc takes `places` (0 to 6 decimals) and `durationUnit` (day, hour, minute, second); the one writer of numbers honours both, so tables, headlines and labels agree, and the builder sets them on a measure. `time.compare` takes `{ back, unit }`: the same span a count of units back. A group can hide its empty values. `WidgetBuilder` takes `keptLocked` (a part of a filter it cannot edit cannot be removed) and `onResult` (each answer the preview draws).

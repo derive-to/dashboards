@@ -873,6 +873,14 @@ again). A condition on a field the viewer's listing does not hold is kept as wri
 meta does not list (`b.addGroup(member, { params, label })` for a member that takes a parameter,
 with the name it should show) or to keep an option of the host's own.
 
+A measure opens on how its values are written too: `places` (0 to 6 decimals) and, for a
+duration, `durationUnit` (day, hour, minute or second), which every table, headline and label
+then writes it by. Compare with takes a count of units back (`time.compare: { back: 4, unit:
+"week" }`) beside the period before and the year before. A group can hide its empty values (a
+"has a value" condition on its field), where the builder edits the filter. `keptLocked` locks
+the parts of a filter the builder cannot edit, for a host whose measures are defined by one;
+`onResult` is told each answer the preview draws.
+
 A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
 make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget
 (of none, an empty one) and `builtWidget(state)` is the widget it saves, undefined until it has
