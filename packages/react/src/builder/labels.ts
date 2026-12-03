@@ -46,7 +46,7 @@ export function entryLabelOf(meta: Meta, query: StoredQuery | undefined, id: str
 	const measure = query.measures.find((m) => m.id === id);
 	if (measure !== undefined) return measure.label ?? labelOf(meta, measure.measure);
 	const group = (query.dimensions ?? []).find((d) => d.id === id);
-	if (group !== undefined) return labelOf(meta, group.member);
+	if (group !== undefined) return group.label ?? labelOf(meta, group.member);
 	return (query.calc ?? []).find((c) => c.id === id)?.label ?? id;
 }
 
@@ -55,7 +55,7 @@ export function fittingTitle(meta: Meta, query: StoredQuery | undefined): string
 	if (query === undefined) return "";
 	const measures = query.measures.map((m) => m.label ?? labelOf(meta, m.measure)).join(", ");
 	const groups = (query.dimensions ?? []).map((d) =>
-		labelOf(meta, d.member).replace(" › ", " ").toLowerCase(),
+		(d.label ?? labelOf(meta, d.member)).replace(" › ", " ").toLowerCase(),
 	);
 	const by = groups.length === 0 ? "" : ` by ${groups.join(" and ")}`;
 	const grain = query.time?.grain;

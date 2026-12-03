@@ -59,6 +59,7 @@ const storedQuery = strict({
 			strict({
 				id: name,
 				member: name,
+				label: name.exactOptional(),
 				params: params.exactOptional(),
 				limit: z.number().int().min(1).max(1000).exactOptional(),
 				other: z.boolean().exactOptional(),

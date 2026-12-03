@@ -865,6 +865,13 @@ time compares with the period before or the same period a year before. Sort and 
 query groups by a field, puts the rows in order of one entry, either way, and keeps the first of
 them. The line under the title is the widget's description.
 
+A group opens on its own name too, which its column then says, beside its top values. A
+number's target is an entry of the query or a figure typed in its place (a calc of that one
+number). A host adds its own controls to a section with `extras`: `measures`, `groups` and
+`options` are each given the builder and drawn under the kit's controls, to add an entry the
+meta does not list (`b.addGroup(member, { params, label })` for a member that takes a parameter,
+with the name it should show) or to keep an option of the host's own.
+
 A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
 make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget
 (of none, an empty one) and `builtWidget(state)` is the widget it saves, undefined until it has

@@ -157,7 +157,8 @@ function dimensionColumns(model: Model, query: WireQuery): ResultColumn[] {
 		return {
 			id: d.id,
 			role: "dimension",
-			label,
+			// The entry's own name, where the query gives it one.
+			label: d.label ?? label,
 			type: dimensionType(resolved?.dimension),
 			member: d.member,
 			...declaredValues(resolved?.dimension),

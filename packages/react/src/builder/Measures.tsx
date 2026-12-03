@@ -123,7 +123,7 @@ function MeasureRow({ b, measure, index, moves, open, onOpen, onDrag, onDrop }: 
 }
 
 /** The measures: search to add one; open one to name it or narrow what it counts; drag to reorder. */
-export function MeasureSection({ b }: SectionProps) {
+export function MeasureSection({ b, extra }: SectionProps) {
 	const { messages } = useDashboards();
 	const [adding, setAdding] = useState(false);
 	const [open, setOpen] = useState<string>();
@@ -179,6 +179,7 @@ export function MeasureSection({ b }: SectionProps) {
 					onClose={close}
 				/>
 			) : null}
+			{extra}
 		</Section>
 	);
 }

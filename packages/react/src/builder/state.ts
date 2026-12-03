@@ -30,8 +30,32 @@ import { type Meta, sourceIn } from "./labels";
 const GROUP_LIMIT = 10;
 const sourceOf = (member: string) => parseMemberId(member)?.source ?? member;
 
+/**
+ * What an entry is added with beyond its member: the parameters a member that takes them is
+ * asked with, and a name of its own. A host that adds such an entry gives both, since the
+ * member's own label says nothing of which one it is.
+ */
+export type EntryExtra = { params?: Params; label?: string };
+
+/** The parameters an entry asks its member with. */
+type Params = NonNullable<StoredQuery["measures"][number]["params"]>;
+
+const extraOf = (extra: EntryExtra | undefined) => ({
+	...(extra?.params === undefined ? {} : { params: extra.params }),
+	...(extra?.label === undefined || extra.label === "" ? {} : { label: extra.label }),
+});
+
+/** Whether two entries read the same thing: one member, asked with the same parameters. */
+const sameAsk = (a: { params?: Params }, b: EntryExtra | undefined) =>
+	JSON.stringify(a.params ?? {}) === JSON.stringify(b?.params ?? {});
+
 /** Adds a measure. One from another source starts a new query on that source. */
-export function addMeasure(meta: Meta, state: BuilderState, measure: string): BuilderState {
+export function addMeasure(
+	meta: Meta,
+	state: BuilderState,
+	measure: string,
+	extra?: EntryExtra,
+): BuilderState {
 	const name = sourceOf(measure);
 	const current = state.query;
 	if (current === undefined || current.source !== name) {
@@ -39,13 +63,13 @@ export function addMeasure(meta: Meta, state: BuilderState, measure: string): Bu
 		return startQuery(meta, state, {
 			kind: "aggregate",
 			source: name,
-			measures: [{ id: freshId(undefined, lastPart(measure)), measure }],
+			measures: [{ id: freshId(undefined, lastPart(measure)), measure, ...extraOf(extra) }],
 			...(time === undefined ? {} : { time }),
 		});
 	}
-	if (current.measures.some((m) => m.measure === measure)) return state;
-	const id = freshId(current, lastPart(measure));
-	return withQuery(meta, state, { ...current, measures: [...current.measures, { id, measure }] });
+	if (current.measures.some((m) => m.measure === measure && sameAsk(m, extra))) return state;
+	const added = { id: freshId(current, lastPart(measure)), measure, ...extraOf(extra) };
+	return withQuery(meta, state, { ...current, measures: [...current.measures, added] });
 }
 
 /** Removes a measure, and every calc and ranking that read it. The last one empties the query. */
@@ -66,15 +90,21 @@ export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): Bui
  * group, which splits the ones before it (a bar's segments); one field at most keeps it. A
  * grouped widget has a Total row.
  */
-export function addGroup(meta: Meta, state: BuilderState, member: string): BuilderState {
+export function addGroup(
+	meta: Meta,
+	state: BuilderState,
+	member: string,
+	extra?: EntryExtra,
+): BuilderState {
 	const query = state.query;
-	if (query === undefined || (query.dimensions ?? []).some((d) => d.member === member))
-		return state;
+	const has = (query?.dimensions ?? []).some((d) => d.member === member && sameAsk(d, extra));
+	if (query === undefined || has) return state;
 	// The rest shows as Other where the source answers one; where it cannot, the top values alone.
 	const other = sourceIn(meta, query.source)?.other !== false;
 	const dimension = {
 		id: freshId(query, lastPart(member)),
 		member,
+		...extraOf(extra),
 		limit: GROUP_LIMIT,
 		other,
 	};

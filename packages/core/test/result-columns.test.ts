@@ -176,6 +176,20 @@ describe("result columns", () => {
 		expect(done).not.toHaveProperty("values");
 	});
 
+	it("name a group's column by the entry's own label, where the query gives it one", () => {
+		const [named, own] = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [
+				{ id: "d1", member: "task.assignee.team", label: "Squad" },
+				{ id: "d2", member: "task.assignee.name" },
+			],
+		});
+		expect(named).toMatchObject({ id: "d1", label: "Squad" });
+		expect(own?.label).not.toBe("Squad");
+	});
+
 	it("name each column by its field when two reach through the same join", () => {
 		const columns = resultColumns(model, {
 			kind: "aggregate",

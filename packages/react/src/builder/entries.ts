@@ -24,6 +24,23 @@ export function renameMeasure(
 	return withQuery(meta, state, { ...query, measures });
 }
 
+/** Names a group's column in the person's words; an empty name goes back to the field's own. */
+export function renameGroup(
+	meta: Meta,
+	state: BuilderState,
+	id: EntryId,
+	label: string,
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const dimensions = (query.dimensions ?? []).map((d) => {
+		if (d.id !== id) return d;
+		const { label: _was, ...plain } = d;
+		return label.trim() === "" ? plain : { ...plain, label };
+	});
+	return withQuery(meta, state, { ...query, dimensions });
+}
+
 /** Moves a measure to another place among the measures: the first one leads the tile. */
 export function moveMeasure(
 	meta: Meta,

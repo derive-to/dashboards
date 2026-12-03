@@ -2,7 +2,13 @@ import type { WireQuery } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { type BuilderState, builderState, DashboardsProvider, WidgetBuilder } from "../src/index";
+import {
+	type BuilderExtras,
+	type BuilderState,
+	builderState,
+	DashboardsProvider,
+	WidgetBuilder,
+} from "../src/index";
 import { client } from "./builder-client";
 
 afterEach(cleanup);
@@ -32,11 +38,25 @@ const TASKS_BY_STATUS = {
 	},
 };
 
+/** A host's own control in Group by: it adds a field the meta does not list, by its own name. */
+const EXTRAS: BuilderExtras = {
+	groups: (b) => (
+		<button
+			type="button"
+			onClick={() => {
+				b.addGroup("task.custom", { params: { field: "tier" }, label: "Plan tier" });
+			}}
+		>
+			Add a custom field
+		</button>
+	),
+};
+
 /** A host that holds the builder's state, and shows the test the newest. */
 function Host({ seen }: { seen: { state: BuilderState } }) {
 	const [state, setState] = useState(() => builderState(TASKS_BY_STATUS));
 	seen.state = state;
-	return <WidgetBuilder state={state} onStateChange={setState} />;
+	return <WidgetBuilder state={state} onStateChange={setState} extras={EXTRAS} />;
 }
 
 /** A widget of tasks by status, open in a builder whose state the test reads. */
@@ -100,6 +120,34 @@ describe("a measure in the builder", () => {
 	});
 });
 
+describe("a group in the builder", () => {
+	it("takes a name of its own for its column; empty goes back to the field's", async () => {
+		const at = await open();
+		const groups = section("Group by");
+		fireEvent.click(await within(groups).findByRole("button", { name: /^Status/u }));
+		fireEvent.change(within(groups).getByLabelText("Name"), { target: { value: "Stage" } });
+		expect(at.query().dimensions?.[0]).toMatchObject({ id: "status", label: "Stage" });
+		expect(within(groups).getByRole("button", { name: /^Stage/u })).toBeTruthy();
+		fireEvent.change(within(groups).getByLabelText("Name"), { target: { value: "" } });
+		expect(at.query().dimensions?.[0]?.label).toBeUndefined();
+	});
+
+	it("is added by a host's own control, with the parameters and the name the host gives", async () => {
+		const at = await open();
+		const groups = section("Group by");
+		fireEvent.click(within(groups).getByRole("button", { name: "Add a custom field" }));
+		expect(at.query().dimensions?.[1]).toMatchObject({
+			member: "task.custom",
+			params: { field: "tier" },
+			label: "Plan tier",
+		});
+		expect(await within(groups).findByRole("button", { name: /^Plan tier/u })).toBeTruthy();
+		// The same field asked the same way is one group; asked another way, it is another.
+		fireEvent.click(within(groups).getByRole("button", { name: "Add a custom field" }));
+		expect(at.query().dimensions).toHaveLength(2);
+	});
+});
+
 describe("a query's comparison, order and rows in the builder", () => {
 	it("compares with the period before, or the same period a year before", async () => {
 		const at = await open();
@@ -137,5 +185,23 @@ describe("a widget's description in the builder", () => {
 		expect(at.state().description).toBe("Work by where it stands");
 		fireEvent.change(screen.getByLabelText("Description"), { target: { value: "" } });
 		expect(at.state().description).toBeUndefined();
+	});
+});
+
+describe("a number's target in the builder", () => {
+	it("is a figure typed in place: a calc of that number, changed in place, gone when cleared", async () => {
+		const at = await open();
+		fireEvent.click(screen.getByRole("button", { name: "Number" }));
+		const figure = await screen.findByLabelText("or type a figure");
+		fireEvent.change(figure, { target: { value: "90" } });
+		const goal = must(at.query().calc?.[0]);
+		expect(goal).toMatchObject({ formula: { lit: 90 }, label: "Target" });
+		expect(at.state().display?.target).toBe(goal.id);
+		fireEvent.change(screen.getByLabelText("or type a figure"), { target: { value: "95" } });
+		expect(at.query().calc).toHaveLength(1);
+		expect(at.query().calc?.[0]).toMatchObject({ id: goal.id, formula: { lit: 95 } });
+		fireEvent.change(screen.getByLabelText("or type a figure"), { target: { value: "" } });
+		expect(at.query().calc).toHaveLength(0);
+		expect(at.state().display?.target).toBeUndefined();
 	});
 });

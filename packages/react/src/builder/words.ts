@@ -8,6 +8,10 @@ import type { Need } from "./kind-needs";
 export type RangeUnit = Exclude<Grain, "hour">;
 
 export type BuilderMessages = {
+	/** Beside an option that names an entry: a figure typed in its place, such as a goal. */
+	optionFigure: string;
+	/** The name of the calc a typed figure becomes, by the option it is for. */
+	figureName: (option: string) => string;
 	/** The label of an entry's own name, typed in place. */
 	entryName: string;
 	/** Over a measure's own filter: the rows that measure alone counts. */
@@ -183,6 +187,8 @@ const ENGLISH_OPS: Record<Op, string> = {
 };
 
 export const ENGLISH_BUILDER: BuilderMessages = {
+	optionFigure: "or type a figure",
+	figureName: (option) => option,
 	entryName: "Name",
 	measureCounts: "Counts only the rows where",
 	measureNarrow: "Add condition",

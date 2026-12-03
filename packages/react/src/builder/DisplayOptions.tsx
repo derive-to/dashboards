@@ -1,6 +1,7 @@
 import type { DisplayOptionName } from "@derive-to/dashboards-core";
 import { type ReactNode, useId } from "react";
 import { useDashboards } from "../context";
+import { figureOf } from "./calc";
 import {
 	choosesItself,
 	chosen,
@@ -70,6 +71,34 @@ function Help({ id, text }: { id: string; text: string | undefined }) {
 	);
 }
 
+/** The options whose entry may be a figure typed in place: a goal is a number, not a formula. */
+const TAKES_FIGURE = new Set(["target"]);
+
+/** A figure typed for an option that names an entry: it becomes a calc of that one number. */
+function FigureInput({ b, option, label }: { b: Builder; option: string; label: string }) {
+	const { messages } = useDashboards();
+	const named = b.state.display?.[option];
+	const figure = figureOf(b.state.query, typeof named === "string" ? named : undefined);
+	return (
+		<label className="dd-row">
+			{messages.optionFigure}
+			<input
+				type="number"
+				className="dd-control"
+				value={figure ?? ""}
+				onChange={(event) => {
+					const typed = event.target.value;
+					b.setFigure({
+						option,
+						figure: typed === "" ? undefined : Number(typed),
+						label: messages.figureName(label),
+					});
+				}}
+			/>
+		</label>
+	);
+}
+
 /** One entry, or the tile's own choice. */
 function EntrySelect({ b, offer, display }: OptionProps) {
 	const { messages } = useDashboards();
@@ -98,6 +127,9 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 					</option>
 				))}
 			</select>
+			{TAKES_FIGURE.has(offer.name) ? (
+				<FigureInput b={b} option={offer.name} label={words.label} />
+			) : null}
 		</div>
 	);
 }

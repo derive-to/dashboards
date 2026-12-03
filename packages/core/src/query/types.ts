@@ -97,8 +97,16 @@ export type WireQuery = {
 		label?: string;
 		params?: Params;
 	}[];
-	/** 0 to 10: own (`source.dim`) or one hop away (`source.join.dim`). */
-	dimensions?: readonly ({ id: DimensionAlias; member: string; params?: Params } & DimensionCut)[];
+	/**
+	 * 0 to 10: own (`source.dim`) or one hop away (`source.join.dim`). A `label` names the
+	 * column in the person's words, as a measure's does; without one it is the field's own.
+	 */
+	dimensions?: readonly ({
+		id: DimensionAlias;
+		member: string;
+		label?: string;
+		params?: Params;
+	} & DimensionCut)[];
 	time?: {
 		dimension: string;
 		grain?: Grain;
@@ -182,6 +190,7 @@ export type StoredQuery = {
 	dimensions?: readonly ({
 		id: EntryId;
 		member: string;
+		label?: string;
 		params?: Params;
 	} & DimensionCut<EntryId>)[];
 	time?: WireQuery["time"];

@@ -10,8 +10,9 @@ export {
 	widgetOf as builtWidget,
 } from "./builder/base";
 export { WidgetPreview } from "./builder/Preview";
+export type { EntryExtra } from "./builder/state";
 export { type Builder, type HeldBuilder, useBuilder } from "./builder/useBuilder";
-export type { WidgetBuilderProps } from "./builder/WidgetBuilder";
+export type { BuilderExtras, WidgetBuilderProps } from "./builder/WidgetBuilder";
 export {
 	type ClientOptions,
 	createDashboardsClient,

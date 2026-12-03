@@ -159,6 +159,7 @@ export function toWire(stored: StoredQuery): {
 			defined({
 				id: `d${i + 1}` as const,
 				member: entry.member,
+				label: entry.label,
 				params: entry.params,
 				limit: entry.limit,
 				other: entry.other,

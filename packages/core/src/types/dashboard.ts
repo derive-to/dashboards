@@ -95,7 +95,11 @@ type StoredQueryFor<M extends Model> = {
 			filter?: StoredFilterFor<M, S>;
 			label?: string;
 		}[];
-		dimensions?: readonly ({ id: EntryId; member: DimensionId<M, S> } & DimensionCut<EntryId>)[];
+		dimensions?: readonly ({
+			id: EntryId;
+			member: DimensionId<M, S>;
+			label?: string;
+		} & DimensionCut<EntryId>)[];
 		time?: Omit<NonNullable<StoredQuery["time"]>, "dimension" | "range"> & {
 			dimension: TimeDimensionId<M, S>;
 			range: RangeWritten;

@@ -55,6 +55,19 @@ export type WidgetBuilderProps = {
 	 * holds (its `params`), so the preview reads with it and the saved widget carries it.
 	 */
 	filters?: ReactNode;
+	/**
+	 * A host's own controls inside the panel's sections, each drawn under the kit's and given
+	 * the builder: to add an entry the meta does not list (a member that takes a parameter, with
+	 * the name it should show), or an option of the host's own kept on the widget.
+	 */
+	extras?: BuilderExtras;
+};
+
+/** A host's own controls for the sections that take them, each made from the builder. */
+export type BuilderExtras = {
+	measures?: (b: Builder) => ReactNode;
+	groups?: (b: Builder) => ReactNode;
+	options?: (b: Builder) => ReactNode;
 };
 
 /** The longest description a tile holds: a line or two under its title. */
@@ -208,7 +221,7 @@ function DashboardNote({ b, controls }: { b: Builder; controls: readonly Control
  * How the tile looks, then the widget as JSON, to hand to an agent or keep in code. It shows
  * once the widget has a measure, open.
  */
-function OptionsSection({ b }: { b: Builder }) {
+function OptionsSection({ b, extra }: { b: Builder; extra?: ReactNode }) {
 	const { messages } = useDashboards();
 	const [copied, setCopied] = useState<"no" | "yes" | "refused">("no");
 	const widget = b.widget;
@@ -227,6 +240,7 @@ function OptionsSection({ b }: { b: Builder }) {
 		<details className="dd-builder-section" open>
 			<summary>{messages.options}</summary>
 			<DisplayOptions b={b} />
+			{extra}
 			<button type="button" className="dd-button" onClick={() => void copy()}>
 				{copied === "yes" ? messages.copied : messages.copyJson}
 			</button>
@@ -246,6 +260,15 @@ function OptionsSection({ b }: { b: Builder }) {
 			) : null}
 		</details>
 	);
+}
+
+/** A host's controls for each section, made from the builder; none where the host gave none. */
+function extrasOf(extras: BuilderExtras | undefined, b: Builder) {
+	return {
+		measures: extras?.measures?.(b),
+		groups: extras?.groups?.(b),
+		options: extras?.options?.(b),
+	};
 }
 
 /** The state a host holds, when it gave both the state and where each change goes. */
@@ -274,11 +297,13 @@ export function WidgetBuilder({
 	state,
 	onStateChange,
 	filters,
+	extras,
 	...actions
 }: WidgetBuilderProps) {
 	const { mode } = useDashboardMotion();
 	const b = useBuilder(initial, heldOf(state, onStateChange));
 	const { messages } = useDashboards();
+	const extra = extrasOf(extras, b);
 	// A new widget opens on its measure; an existing one opens folded, each part one line.
 	const [fold, setFold] = useState({
 		open: b.state.base === undefined ? messages.measure : undefined,
@@ -315,13 +340,13 @@ export function WidgetBuilder({
 				{/* One section open at a time, for the panel and for what opens one from beside the preview. */}
 				<OpenSection.Provider value={{ ...fold, setOpen }}>
 					<div className="dd-builder-panel">
-						<MeasureSection b={b} />
+						<MeasureSection b={b} extra={extra.measures} />
 						<TimeSection b={b} />
-						<GroupSection b={b} />
+						<GroupSection b={b} extra={extra.groups} />
 						{filters === undefined ? <FilterSection b={b} /> : null}
 						<SortSection b={b} />
 						<CalcSection b={b} />
-						<OptionsSection b={b} />
+						<OptionsSection b={b} extra={extra.options} />
 					</div>
 					<div className="dd-builder-main">
 						<HostFilters filters={filters} />

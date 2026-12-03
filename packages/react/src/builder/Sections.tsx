@@ -3,7 +3,11 @@ import { useDashboards } from "../context";
 import { keptAside } from "./base";
 import type { Builder } from "./useBuilder";
 
-export type SectionProps = { b: Builder };
+export type SectionProps = {
+	b: Builder;
+	/** A host's own controls for this section, drawn under the kit's while it is open. */
+	extra?: ReactNode;
+};
 
 /**
  * Which section of the panel is open: one at a time, the others folded to a line. A section

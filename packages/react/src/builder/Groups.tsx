@@ -32,7 +32,30 @@ function LimitInput({ b, group }: { b: Builder; group: Group }) {
 	);
 }
 
-/** A group's top N, what ranks it, and whether the rest show as Other; edited in place. */
+/** The longest name a group's column is given. */
+const NAME_MOST = 80;
+
+/** A group's own name on the tile; empty goes back to its field's. */
+function NameInput({ b, group }: { b: Builder; group: Group }) {
+	const { messages } = useDashboards();
+	return (
+		<label className="dd-row">
+			{messages.entryName}
+			<input
+				type="text"
+				className="dd-control dd-grow"
+				maxLength={NAME_MOST}
+				placeholder={b.labelOf(group.member)}
+				value={group.label ?? ""}
+				onChange={(event) => {
+					b.renameGroup(group.id, event.target.value);
+				}}
+			/>
+		</label>
+	);
+}
+
+/** A group's name, its top N, what ranks it, and whether the rest show as Other; edited in place. */
 function CutEditor({ b, group }: { b: Builder; group: Group }) {
 	const { messages } = useDashboards();
 	const measures = b.state.query?.measures ?? [];
@@ -40,6 +63,7 @@ function CutEditor({ b, group }: { b: Builder; group: Group }) {
 	const dir = group.rankBy?.dir ?? "desc";
 	return (
 		<div className="dd-inline">
+			<NameInput b={b} group={group} />
 			<LimitInput b={b} group={group} />
 			<div className="dd-chips">
 				{messages.rankBy}
@@ -47,7 +71,7 @@ function CutEditor({ b, group }: { b: Builder; group: Group }) {
 					<Chip
 						key={m.id}
 						on={by === m.id}
-						label={b.labelOf(m.measure)}
+						label={m.label ?? b.labelOf(m.measure)}
 						onClick={() => {
 							b.cutGroup(group.id, { rankBy: { by: m.id, dir } });
 						}}
@@ -133,7 +157,7 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 			onDrop={onDrop}
 		>
 			<Entry
-				label={b.labelOf(group.member)}
+				label={group.label ?? b.labelOf(group.member)}
 				detail={detail}
 				open={open}
 				onOpen={onOpen}
@@ -170,7 +194,7 @@ function AddField(props: { b: Builder; onDone: () => void; onClose: () => void }
  * no field yet, or opened to search (`fold.search`), it is the search for one. Closing the
  * search of a section with no field folds it back to its line: there is nothing else there.
  */
-export function GroupSection({ b }: SectionProps) {
+export function GroupSection({ b, extra }: SectionProps) {
 	const { messages } = useDashboards();
 	const fold = useContext(OpenSection);
 	const [adding, setAdding] = useState(false);
@@ -190,7 +214,9 @@ export function GroupSection({ b }: SectionProps) {
 		<Section
 			title={messages.groupBy}
 			summary={
-				groups.length === 0 ? messages.noGroups : groups.map((g) => b.labelOf(g.member)).join(", ")
+				groups.length === 0
+					? messages.noGroups
+					: groups.map((g) => g.label ?? b.labelOf(g.member)).join(", ")
 			}
 			onAdd={() => {
 				setAdding(true);
@@ -226,6 +252,7 @@ export function GroupSection({ b }: SectionProps) {
 					}}
 				/>
 			) : null}
+			{extra}
 		</Section>
 	);
 }
