@@ -83,4 +83,14 @@ describe("the builder's filter tree", () => {
 		]);
 		expect(storedOf(tree)).toEqual({ id: "filters", all: [f] });
 	});
+
+	it("opens a top set in code by its parts when they are not all conditions, so a condition beside a kept part stays editable", () => {
+		const kept: StoredFilter = { id: "deep", all: [{ id: "x", all: [{ id: "y", ...hours }] }] };
+		const f: StoredFilter = { id: "own", all: [kept, { id: "a", ...status }] };
+		const tree = treeOf(f);
+		expect(tree.mode).toBe("all");
+		expect(tree.children.map((c) => c.kind)).toEqual(["kept", "condition"]);
+		// Written back, it is the same parts under the builder's own top.
+		expect(storedOf(tree)).toEqual({ id: "filters", all: [kept, { id: "a", ...status }] });
+	});
 });

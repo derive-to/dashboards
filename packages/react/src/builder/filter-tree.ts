@@ -54,6 +54,12 @@ export function treeOf(filter: StoredFilter | undefined): Tree {
 		return { mode: "all", children: filter.all.map((n) => childOf(n)) };
 	if ("any" in filter && filter.id === TOP)
 		return { mode: "any", children: filter.any.map((n) => childOf(n)) };
+	// A top written elsewhere (in code, by a host) whose parts are not all conditions cannot be
+	// one group: it opens by its parts, so the conditions among them stay editable beside what
+	// is kept as written.
+	const parts = groupParts(filter);
+	if (parts !== undefined && parts.mode !== "none" && conditionsOf(parts.list) === undefined)
+		return { mode: parts.mode, children: parts.list.map((n) => childOf(n)) };
 	return { mode: "all", children: [childOf(filter)] };
 }
 
