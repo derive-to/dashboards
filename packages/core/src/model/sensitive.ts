@@ -6,10 +6,14 @@ import type { Model } from "./types";
  * The one rule of `sensitive`, and the only file that reads a member's `sensitive` mark
  * (`laws/sensitive.laws.test.ts` holds that). The rule follows the column, not the name:
  *
- * - A column is sensitive when a member marked `sensitive: true` reads it (`reads.ts`).
+ * - A column is sensitive when a member marked `sensitive: true` marks it (`reads.ts`): the
+ *   columns of its own source it reads, and for a `ref` the columns of its own source its join
+ *   matches rows by. A mark never crosses to another source: the label a ref reads, and the
+ *   name a field is shown as, are marked on their own source or not at all.
  * - A member answers to every marked member whose column its answers can show: a dimension
- *   shows every column it reads; a min, max, sum, average or percentile shows the column it is
- *   over; a count, distinct or not, shows none. A marked member answers to itself.
+ *   shows every column it reads (a joined source's too); a min, max, sum, average or percentile
+ *   shows the column it is over; a count, distinct or not, shows none. A marked member answers
+ *   to itself.
  * - A viewer may read a member only when the host's `access.sensitive` allows them every member
  *   it answers to (`sensitiveOwners`). So a host that names one member is asked about that one,
  *   whichever field of the same column is read.
@@ -20,10 +24,10 @@ import type { Model } from "./types";
 
 const isMarked = (member: MemberReads) => member.meta.sensitive === true;
 
-/** Whether a member's answers can show a column that `marked` reads, or it is `marked` itself. */
+/** Whether a member's answers can show a column that `marked` marks, or it is `marked` itself. */
 const answersTo = (member: MemberReads, marked: MemberReads) =>
 	member.id === marked.id ||
-	marked.reads.some((read) => member.shows.some((shown) => sameColumn(read, shown)));
+	marked.marks.some((kept) => member.shows.some((shown) => sameColumn(kept, shown)));
 
 /**
  * For every member of the model, by id, the marked members it answers to: the whole rule worked
@@ -63,18 +67,34 @@ export function sensitiveNames(model: Model, source: string): ReadonlySet<string
 }
 
 /**
- * Whether the host keeps a column back: one of its own members that is sensitive or hidden
- * reads it. A field the library adds for a drill never shows such a column row by row, and a
- * key over one is never carried. A drill's own hidden fields are not the host keeping anything
- * back.
+ * The marked members that make a column sensitive, by id: a viewer who reads the column some
+ * other way than through a member (a row's key, the order a page of rows comes in) must be
+ * allowed each of them. It does not matter how the column was marked: by a field on it, an
+ * expression over it, or a measure that only counts it.
+ */
+export function columnOwners(model: Model, source: string, column: string): string[] {
+	const at: ColumnAt = { source, column };
+	return memberReads(model)
+		.filter((member) => isMarked(member) && member.marks.some((kept) => sameColumn(kept, at)))
+		.map((member) => member.id);
+}
+
+/**
+ * Whether the host keeps a column back from a list of rows: the column is sensitive
+ * (`columnOwners`), or a dimension of the host's own on that very column is `hidden`. A field
+ * the library adds for a drill never shows such a column row by row, and a key over one is never
+ * carried.
+ *
+ * `hidden` is a listing flag, not access, and means here what it always has: only a hidden
+ * dimension on the column itself keeps it back, never a hidden expression or measure over it. A
+ * drill's own hidden fields are not the host keeping anything back.
  */
 export function keptBack(model: Model, source: string, column: string): boolean {
-	const at: ColumnAt = { source, column };
-	return memberReads(model).some(
-		(member) =>
-			!isDrillField(member.name) &&
-			(isMarked(member) || member.meta.hidden === true) &&
-			member.reads.some((read) => sameColumn(read, at)),
+	if (columnOwners(model, source, column).length > 0) return true;
+	const dimensions = sourceOf(model, source)?.dimensions ?? {};
+	return Object.entries(dimensions).some(
+		([name, dim]) =>
+			!isDrillField(name) && dim.hidden === true && "column" in dim && dim.column === column,
 	);
 }
 

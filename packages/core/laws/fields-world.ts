@@ -3,9 +3,10 @@ import type { DimensionDef, MeasureDef, Model } from "../src/index";
 /**
  * A small world for the rule of `sensitive` (specs/Fields.tla, `proofs/fields.proof.ts`,
  * `sensitive.laws.test.ts`): one model with every way a member can read a column, and every
- * choice of none, one or two of its members marked. What each member reads and what its answers
- * can show is written here by hand, beside its definition, so a check is given the columns
- * independently of the code it checks.
+ * choice of none, one or two of its members marked. What each member reads, what its answers
+ * can show and what a mark on it makes sensitive is written here by hand, beside its definition,
+ * so a check is given the columns independently of the code it checks. A column is written
+ * `source/column`.
  */
 
 export type Entry = {
@@ -13,7 +14,12 @@ export type Entry = {
 	source: "s" | "t";
 	reads: readonly string[];
 	shows: readonly string[];
+	/** The columns a mark on it makes sensitive, when they are not the columns it reads. */
+	marks?: readonly string[];
 } & ({ dimension: DimensionDef } | { measure: MeasureDef });
+
+/** The columns a mark on an entry makes sensitive: those it reads, unless it says otherwise. */
+export const marksOf = (entry: Entry): readonly string[] => entry.marks ?? entry.reads;
 
 /* oxlint-disable unicorn/no-thenable -- the model's case branch names its result "then" */
 /** Whether column `b` is over one: a test of a column, as a `case`. */
@@ -81,18 +87,31 @@ export const ENTRIES: readonly Entry[] = [
 		shows: ["s/at"],
 	},
 	{
+		// A label on the joined source: a mark on it marks the join's column on its own source.
 		name: "joined",
 		source: "s",
 		dimension: { kind: "ref", join: "other", label: "c" },
 		reads: ["t/c"],
 		shows: ["t/c"],
+		marks: ["s/k"],
 	},
 	{
+		// Shown by another field's name: it shows both columns, and a mark on it marks its own.
 		name: "named",
 		source: "s",
-		dimension: { kind: "string", column: "k", collation: "binary", shownAs: "plain" },
-		reads: ["s/k", "s/a"],
-		shows: ["s/k", "s/a"],
+		dimension: { kind: "string", column: "n", collation: "binary", shownAs: "plain" },
+		reads: ["s/n", "s/a"],
+		shows: ["s/n", "s/a"],
+		marks: ["s/n"],
+	},
+	{
+		// Shown by a name on the joined source.
+		name: "titled",
+		source: "s",
+		dimension: { kind: "string", column: "k", collation: "binary", shownAs: "other.label" },
+		reads: ["s/k", "t/c"],
+		shows: ["s/k", "t/c"],
+		marks: ["s/k"],
 	},
 	{ name: "rows", source: "s", measure: { kind: "count", merge: "sum" }, reads: [], shows: [] },
 	{

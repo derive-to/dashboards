@@ -67,6 +67,7 @@ export {
 } from "./model/member";
 export { recordDimensions, recordOrder } from "./model/records";
 export {
+	columnOwners,
 	isSensitive,
 	keptBack,
 	membersShowing,

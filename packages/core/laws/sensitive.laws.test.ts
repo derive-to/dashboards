@@ -1,14 +1,20 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type Model, recordDimensions, validateModel } from "../src/index";
+import { type Model, recordDimensions, recordOrder, validateModel } from "../src/index";
 import { isDrillField, memberIdOf } from "../src/model/member";
 import { dimensionReads } from "../src/model/reads";
-import { isSensitive, keptBack, sensitiveNames, sensitiveOwners } from "../src/model/sensitive";
+import {
+	columnOwners,
+	isSensitive,
+	keptBack,
+	sensitiveNames,
+	sensitiveOwners,
+} from "../src/model/sensitive";
 import { drillMembers } from "../src/query/drill/fields";
 import { lineSemantics } from "../src/query/drill/line";
 import { distinctOwner, drillModel, drillOwner } from "../src/query/drill/synthetic";
-import { ENTRIES, IDS, idOf, MARKS, modelOf } from "./fields-world";
+import { ENTRIES, IDS, idOf, MARKS, marksOf, modelOf } from "./fields-world";
 
 /**
  * The rule of `sensitive` has one owner (`model/sensitive.ts`), and everything that reads a
@@ -78,6 +84,38 @@ function listedByDeclared(model: Model, at: { id: string; source: string; column
 		distinctOwner(def, at.column) !== undefined &&
 		showsColumn(model, owner, at.column)
 	);
+}
+
+/** Every column the world's members read, written `source/column`. */
+const COLUMNS = [...new Set(ENTRIES.flatMap((entry) => [...entry.reads, ...marksOf(entry)]))];
+
+/** A column of the world as its source and name. */
+const columnOf = (written: string): [string, string] => {
+	const [source = "", column = ""] = written.split("/");
+	return [source, column];
+};
+
+/** The world's entries a model flags, by the ids given. */
+const flagged = (ids: ReadonlySet<string>) => ENTRIES.filter((entry) => ids.has(idOf(entry)));
+
+/**
+ * What `hidden` kept back before sensitivity followed the column (0.29.0), written again by
+ * hand: only a hidden dimension on the column itself, never an expression or a measure over it.
+ */
+const hiddenOn = (hidden: ReadonlySet<string>, written: string) =>
+	flagged(hidden).some(
+		(entry) =>
+			"dimension" in entry &&
+			"column" in entry.dimension &&
+			`${entry.source}/${entry.dimension.column}` === written,
+	);
+
+/** The world's model with source `s` read newest first by its time field. */
+function timed(marked: ReadonlySet<string>, hidden?: ReadonlySet<string>): Model {
+	const model = modelOf(marked, hidden);
+	const s = model.sources["s"];
+	if (s === undefined) throw new Error("The world has a source s.");
+	return { ...model, sources: { ...model.sources, s: { ...s, time: "at" } } };
 }
 
 /** The first model, and what about it, for which a law does not hold; none when it holds for all. */
@@ -252,6 +290,81 @@ describe("for every model of the world", () => {
 				});
 			}),
 		).toEqual([]);
+	});
+});
+
+describe("a column", () => {
+	it("is sensitive exactly when a marked member marks it, a measure that only counts it included", () => {
+		for (const marked of MARKS) {
+			const model = modelOf(marked);
+			const wrong = COLUMNS.filter((written) => {
+				const owners = flagged(marked)
+					.filter((entry) => marksOf(entry).includes(written))
+					.map((entry) => idOf(entry));
+				return (
+					JSON.stringify(columnOwners(model, ...columnOf(written)).toSorted()) !==
+					JSON.stringify(owners.toSorted())
+				);
+			});
+			expect({ marked: [...marked], wrong }).toEqual({ marked: [...marked], wrong: [] });
+		}
+		// Not vacuous: a count of different values marks its column, and shows none of it.
+		expect(columnOwners(modelOf(new Set(["s.different"])), "s", "a")).toEqual(["s.different"]);
+		expect(isSensitive(modelOf(new Set(["s.different"])), "s", "plain")).toBe(true);
+	});
+
+	it("is never made sensitive by a mark on another source", () => {
+		for (const marked of MARKS) {
+			const model = modelOf(marked);
+			const sources = new Set<string>(flagged(marked).map((entry) => entry.source));
+			const crossed = COLUMNS.filter(
+				(written) =>
+					!sources.has(columnOf(written)[0]) &&
+					columnOwners(model, ...columnOf(written)).length > 0,
+			);
+			expect({ marked: [...marked], crossed }).toEqual({ marked: [...marked], crossed: [] });
+		}
+		// A ref and a field shown as a joined name, marked: the joined label stays open.
+		for (const id of ["s.joined", "s.titled"]) {
+			const model = modelOf(new Set([id]));
+			expect(isSensitive(model, "t", "label")).toBe(false);
+			expect(sensitiveOwners(model, ...parts(id))).toEqual([id]);
+		}
+	});
+
+	it("is kept back by `hidden` only as it always was: by a hidden dimension on that very column", () => {
+		for (const id of IDS) {
+			const hidden = new Set([id]);
+			const model = modelOf(new Set(), hidden);
+			const wrong = COLUMNS.filter(
+				(written) => keptBack(model, ...columnOf(written)) !== hiddenOn(hidden, written),
+			);
+			expect({ hidden: id, wrong }).toEqual({ hidden: id, wrong: [] });
+		}
+		// Not vacuous, both ways: a hidden field keeps its column back, a hidden expression or
+		// measure over a column does not.
+		expect(keptBack(modelOf(new Set(), new Set(["s.plain"])), "s", "a")).toBe(true);
+		expect(keptBack(modelOf(new Set(), new Set(["s.either"])), "s", "a")).toBe(false);
+		expect(keptBack(modelOf(new Set(), new Set(["s.least"])), "s", "a")).toBe(false);
+	});
+});
+
+describe("the order of a source's rows", () => {
+	it("is never a sensitive field by default: a source's time orders its rows only when it is not", () => {
+		for (const marked of MARKS) {
+			const model = timed(marked);
+			const order = recordOrder(model, "s");
+			const expected = isSensitive(model, "s", "at") ? [] : [["at", "desc"]];
+			expect({ marked: [...marked], order }).toEqual({ marked: [...marked], order: expected });
+			expect(validateModel(model).map((issue) => issue.message)).toEqual([]);
+		}
+		// Not vacuous: a second field on the time's column, marked, takes the order away.
+		expect(recordOrder(timed(new Set(["s.month"])), "s")).toEqual([]);
+		expect(recordOrder(timed(new Set(["s.plain"])), "s")).toEqual([["at", "desc"]]);
+	});
+
+	it("is still a hidden time, as it was before sensitivity followed the column", () => {
+		expect(recordOrder(timed(new Set(), new Set(["s.at"])), "s")).toEqual([["at", "desc"]]);
 	});
 });
 

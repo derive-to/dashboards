@@ -7,9 +7,9 @@ import type { DimensionDef, Expr, MeasureDef, MemberMeta, Model } from "./types"
  *
  * A column here is a column of one source, as the model names it. Two things the model cannot
  * say are not followed: what a source's own `sql` computes its columns from, and that two
- * sources read one physical table. And a filter the model itself fixes (a source's or a
- * measure's `where`, a segment, a row policy) is not a read: it tests a column the same way for
- * everyone, and never returns its values.
+ * sources read one physical table. And the model's own structure is not a read: a filter it
+ * fixes (a source's or a measure's `where`, a segment, a row policy) and the columns a join
+ * matches rows by test a column the same way for everyone, and never return its values.
  */
 
 /** One column of one source. */
@@ -97,6 +97,13 @@ function reachedByDimension(model: Model, source: string, dim: DimensionDef): Co
 	return shown === undefined ? [] : at(shown.source, dimensionColumns(shown.dim));
 }
 
+/** The columns of its own source a dimension takes its values from; none for a `ref`. */
+function ownReads(model: Model, source: string, dim: DimensionDef): ColumnAt[] {
+	return dim.kind === "expr"
+		? exprReads(model, source, dim.expr)
+		: at(source, dimensionColumns(dim));
+}
+
 /**
  * Every column a dimension takes its values from: its column, every column inside its
  * expression (and the columns of the time fields the expression names), a bucket's column, a
@@ -105,9 +112,24 @@ function reachedByDimension(model: Model, source: string, dim: DimensionDef): Co
  * column's.
  */
 export function dimensionReads(model: Model, source: string, dim: DimensionDef): ColumnAt[] {
-	const own =
-		dim.kind === "expr" ? exprReads(model, source, dim.expr) : at(source, dimensionColumns(dim));
-	return [...own, ...reachedByDimension(model, source, dim)];
+	return [...ownReads(model, source, dim), ...reachedByDimension(model, source, dim)];
+}
+
+/**
+ * The columns a mark on a dimension makes sensitive: those of its own source it reads, and for a
+ * `ref`, which reads none of its own, the columns of its source its join matches rows by (each
+ * row's label follows from them). Never a column of another source: a ref's label and the name a
+ * field is shown as stay as open as their own source's model says.
+ */
+function dimensionMarks(model: Model, source: string, dim: DimensionDef): ColumnAt[] {
+	if (dim.kind !== "ref") return ownReads(model, source, dim);
+	const join = ownEntry(sourceOf(model, source)?.joins, dim.join);
+	return join === undefined
+		? []
+		: at(
+				source,
+				join.on.map(([local]) => local),
+			);
 }
 
 /** A ratio's two parts, as measures of its source: none for a part that is itself a ratio or missing. */
@@ -144,7 +166,10 @@ function measureShows(model: Model, source: string, def: MeasureDef): ColumnAt[]
 	return measureReads(model, source, def);
 }
 
-/** A member as the access rules read it: whose it is, what it reads and what its answers can show. */
+/**
+ * A member as the access rules read it: whose it is, what it reads, what its answers can show,
+ * and what a mark on it makes sensitive (`marks`: columns of its own source only).
+ */
 export type MemberReads = {
 	source: string;
 	name: string;
@@ -152,26 +177,36 @@ export type MemberReads = {
 	meta: MemberMeta;
 	reads: readonly ColumnAt[];
 	shows: readonly ColumnAt[];
+	marks: readonly ColumnAt[];
 };
 
 /** Whether two columns are one: the same column of the same source. */
 export const sameColumn = (a: ColumnAt, b: ColumnAt): boolean =>
 	a.source === b.source && a.column === b.column;
 
-/** Every member of the model, with the columns it reads and the columns its answers can show. */
+/**
+ * Every member of the model, with the columns it reads, the columns its answers can show, and
+ * the columns a mark on it makes sensitive. A measure reads only its own source's columns, so a
+ * mark on one marks each column it reads (an expression's every column, a ratio's parts').
+ */
 export function memberReads(model: Model): MemberReads[] {
 	return Object.entries(model.sources).flatMap(([source, def]) => [
 		...Object.entries(def.dimensions).map(([name, dim]) => {
 			const reads = dimensionReads(model, source, dim);
-			return { source, name, id: memberIdOf(source, name), meta: dim, reads, shows: reads };
+			const marks = dimensionMarks(model, source, dim);
+			return { source, name, id: memberIdOf(source, name), meta: dim, reads, shows: reads, marks };
 		}),
-		...Object.entries(def.measures).map(([name, measure]) => ({
-			source,
-			name,
-			id: memberIdOf(source, name),
-			meta: measure,
-			reads: measureReads(model, source, measure),
-			shows: measureShows(model, source, measure),
-		})),
+		...Object.entries(def.measures).map(([name, measure]) => {
+			const reads = measureReads(model, source, measure);
+			return {
+				source,
+				name,
+				id: memberIdOf(source, name),
+				meta: measure,
+				reads,
+				shows: measureShows(model, source, measure),
+				marks: reads,
+			};
+		}),
 	]);
 }

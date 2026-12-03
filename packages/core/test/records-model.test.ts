@@ -124,3 +124,65 @@ describe("a member's name", () => {
 		expect(issues[0]?.message).toContain('starts with "dd_", which the library keeps');
 	});
 });
+
+/** Tickets and the people they belong to: a ticket names its owner through a join. */
+const joinedModel = (ticket: Record<string, unknown>) =>
+	({
+		version: 1,
+		sources: {
+			ticket: {
+				table: "ticket",
+				in: "main",
+				key: ["id"],
+				joins: { owner: { to: "person", on: [["owner_id", "id"]], relationship: "many_to_one" } },
+				measures: { count: { kind: "count", merge: "sum" } },
+				dimensions: {
+					status: { kind: "string", column: "status", collation: "binary" },
+					...ticket,
+				},
+			},
+			person: {
+				table: "person",
+				in: "main",
+				key: ["id"],
+				measures: { count: { kind: "count", merge: "sum" } },
+				dimensions: { name: { kind: "string", column: "name", collation: "binary" } },
+				records: { columns: ["name"], order: [["name", "asc"]], title: "name" },
+				drill: { prefer: ["name"] },
+			},
+		},
+	}) as unknown as Model;
+
+describe("a mark on a field that reads another source", () => {
+	it.each([
+		[
+			"a field shown as the joined name",
+			{
+				ownerId: {
+					kind: "string",
+					column: "owner_id",
+					collation: "binary",
+					shownAs: "owner.name",
+					sensitive: true,
+				},
+			},
+		],
+		[
+			"a ref to the joined name",
+			{ ownerName: { kind: "ref", join: "owner", label: "name", sensitive: true } },
+		],
+	])(
+		"stays on its own source, so the other source's model check still passes: %s",
+		(_what, marked) => {
+			expect(validateModel(joinedModel(marked))).toEqual([]);
+		},
+	);
+
+	it("is still refused as a records column of its own source", () => {
+		const marked = { ownerName: { kind: "ref", join: "owner", label: "name", sensitive: true } };
+		const base = joinedModel(marked);
+		const ticket = { ...base.sources["ticket"], records: { columns: ["ownerName"], order: [] } };
+		const issues = validateModel({ ...base, sources: { ...base.sources, ticket } } as Model);
+		expect(issues.map((i) => i.code)).toEqual(["RECORD_COLUMN_SENSITIVE"]);
+	});
+});

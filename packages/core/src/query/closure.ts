@@ -1,6 +1,9 @@
 import {
+	isDrillField,
+	memberIdOf,
 	ownEntry,
 	parseMemberId,
+	type ResolvedDimension,
 	resolveDimension,
 	resolveMeasure,
 	shownAsMember,
@@ -20,8 +23,18 @@ import type { Params, WireQuery } from "./types";
  * by id. A member reached through a join counts as the joined source's own member, since that
  * is what a grant names. Members only a model's own filters read (a measure's `where`) are not
  * listed: they are the host's, not the viewer's.
+ *
+ * `joined` is what the query's `ref` dimensions read on the sources they join: each such
+ * source, and each field the model declares on a ref's label column there. A `ref` is a field
+ * of its own source and a grant on it is asked by its own id, so these are not in `sources` and
+ * `members`; a host that asks about every read (`access.everyRead`) is asked about them too, as
+ * for a field named through the join.
  */
-export type Closure = { sources: SourceName[]; members: string[] };
+export type Closure = {
+	sources: SourceName[];
+	members: string[];
+	joined: { sources: SourceName[]; members: string[] };
+};
 
 /** Which members a typo may be offered as: those the asker may read. None unless the caller says. */
 export type Offer = (memberId: string) => boolean;
@@ -30,6 +43,7 @@ type Walk = {
 	model: Model;
 	sources: Set<SourceName>;
 	members: Set<string>;
+	joined: { sources: Set<SourceName>; members: Set<string> };
 	issues: Issue[];
 	offer: Offer;
 };
@@ -59,6 +73,22 @@ function shownMeant(
 	);
 }
 
+/**
+ * What a `ref` reads on the source it joins: that source, and each field the model declares on
+ * its label column there, by that source's own id.
+ */
+function refReads(w: Walk, resolved: ResolvedDimension): void {
+	const { dimension: dim } = resolved;
+	if (dim.kind !== "ref") return;
+	const join = ownEntry(sourceOf(w.model, resolved.source)?.joins, dim.join);
+	const target = join === undefined ? undefined : sourceOf(w.model, join.to);
+	if (join === undefined || target === undefined) return;
+	w.joined.sources.add(join.to);
+	for (const [name, d] of Object.entries(target.dimensions))
+		if (!isDrillField(name) && "column" in d && d.column === dim.label)
+			w.joined.members.add(memberIdOf(join.to, name));
+}
+
 /** A dimension id seen from `source`: own or one join away, recorded as its target's own member. */
 function dimension(w: Walk, source: string, id: string, path: readonly (string | number)[]) {
 	const resolved = resolveDimension(w.model, source, id);
@@ -70,6 +100,7 @@ function dimension(w: Walk, source: string, id: string, path: readonly (string |
 	const name = parseMemberId(id)?.name ?? id;
 	w.sources.add(resolved.source);
 	w.members.add(`${resolved.source}.${name}`);
+	refReads(w, resolved);
 	// A dimension shown as another reads that one too (its names), on its own source or one join
 	// away: whoever may not read the names may not read the dimension.
 	const shownId = shownAsMember(w.model, source, id);
@@ -200,12 +231,19 @@ export function queryClosure(
 	query: WireQuery,
 	offer: Offer = () => false,
 ): Closure & { issues: Issue[] } {
-	const w: Walk = { model, sources: new Set(), members: new Set(), issues: [], offer };
+	const w: Walk = {
+		model,
+		sources: new Set(),
+		members: new Set(),
+		joined: { sources: new Set(), members: new Set() },
+		issues: [],
+		offer,
+	};
 	const { source } = query;
 	// Only a source the model declares: `constructor` names nothing here, though every object has one.
 	if (sourceOf(model, source) === undefined) {
 		issue(w, `There is no source "${source}".`, ["source"]);
-		return { sources: [], members: [], issues: w.issues };
+		return { sources: [], members: [], joined: { sources: [], members: [] }, issues: w.issues };
 	}
 	w.sources.add(source);
 	for (const [i, m] of query.measures.entries()) {
@@ -231,6 +269,10 @@ export function queryClosure(
 	return {
 		sources: [...w.sources].toSorted(),
 		members: [...w.members].toSorted(),
+		joined: {
+			sources: [...w.joined.sources].toSorted(),
+			members: [...w.joined.members].toSorted(),
+		},
 		issues: w.issues,
 	};
 }

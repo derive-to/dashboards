@@ -1,5 +1,5 @@
 import { isDrillField, sourceOf } from "./member";
-import { sensitiveNames } from "./sensitive";
+import { isSensitive, sensitiveNames } from "./sensitive";
 import type { DimensionDef, Model } from "./types";
 
 /** A dimension's place in a default records view: text first, then time, then the rest. */
@@ -44,6 +44,12 @@ export function recordDimensions(model: Model, sourceName: string): string[] {
 /**
  * The order a records view of a source reads in when the caller names none: its
  * `records.order`, else newest first by its time dimension, else none (its key alone).
+ *
+ * Never by a sensitive time (marked so, or on a column a sensitive member marks): the rows are
+ * shown to everyone who sees the tile, and their order would tell the time's values, so such a
+ * source reads in key order, for everyone alike. The model check refuses a sensitive
+ * `records.order` outright (`RECORD_COLUMN_SENSITIVE`); a source's `time` is not refused, since
+ * it does far more than order rows. A hidden time still orders: `hidden` is a listing flag.
  */
 export function recordOrder(
 	model: Model,
@@ -51,5 +57,6 @@ export function recordOrder(
 ): readonly (readonly [string, "asc" | "desc"])[] {
 	const def = sourceOf(model, sourceName);
 	if (def?.records?.order !== undefined) return def.records.order;
-	return def?.time === undefined ? [] : [[def.time, "desc"]];
+	if (def?.time === undefined || isSensitive(model, sourceName, def.time)) return [];
+	return [[def.time, "desc"]];
 }
