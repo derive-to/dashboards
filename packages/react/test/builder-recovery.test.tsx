@@ -44,6 +44,14 @@ const withLabelledStatus = (source: Source): Source => ({
 	dimensions: source.dimensions.map((d) => ({ ...d, ...LABELLED.get(d.id) })),
 });
 
+/** Two people by id: the whole list, a search that finds only Grace, and names read by key. */
+const PEOPLE: Readonly<Record<string, string>> = { u1: "Ada", u2: "Grace" };
+const namedPeople: DashboardsClient["memberValues"] = ({ search, keys }) => {
+	const found = keys ?? (search === undefined ? ["u1", "u2"] : ["u2"]);
+	const labels = Object.fromEntries(found.map((k) => [k, PEOPLE[k] ?? k]));
+	return Promise.resolve({ values: [...found], labels, more: false });
+};
+
 describe("the builder's value picker", () => {
 	it("says the list could not load, and Try again reads it again", async () => {
 		const values = vi
@@ -151,14 +159,7 @@ describe("the builder's value picker", () => {
 	});
 
 	it("keeps a chosen value in the list, checked and by its name, when a search no longer lists it", async () => {
-		const values = vi
-			.fn<DashboardsClient["memberValues"]>()
-			.mockResolvedValueOnce({
-				values: ["u1", "u2"],
-				labels: { u1: "Ada", u2: "Grace" },
-				more: false,
-			})
-			.mockResolvedValue({ values: ["u2"], labels: { u2: "Grace" }, more: false });
+		const values = vi.fn<DashboardsClient["memberValues"]>().mockImplementation(namedPeople);
 		open({ ...client([]), memberValues: values });
 		await filterOnStatus();
 		fireEvent.click(await screen.findByRole("button", { name: "Ada" }));

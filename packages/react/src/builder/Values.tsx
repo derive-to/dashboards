@@ -86,7 +86,6 @@ export function ValuePicker(props: {
 }) {
 	const { client, messages } = useDashboards();
 	const [search, setSearch] = useState("");
-	const [named, setNamed] = useState<Readonly<Record<string, string>>>({});
 	const sent = useDebounced(search, 250);
 	const values = useSWR(["dd-member-values", props.member, sent], () =>
 		client.memberValues({
@@ -94,6 +93,13 @@ export function ValuePicker(props: {
 			limit: 50,
 			...(sent === "" ? {} : { search: sent }),
 		}),
+	);
+	// What is chosen reads by its name whatever the search lists: its names are read by key.
+	const keys = props.chosen.flatMap((v) => (v === null ? [] : [String(v)])).toSorted();
+	const named = useSWR(
+		keys.length === 0 ? null : ["dd-chosen-labels", props.member, keys],
+		() => client.memberValues({ member: props.member, keys, limit: keys.length }),
+		{ keepPreviousData: true },
 	);
 	return (
 		<>
@@ -108,14 +114,9 @@ export function ValuePicker(props: {
 			/>
 			<ValueList
 				values={values.data?.values ?? []}
-				labels={{ ...named, ...values.data?.labels }}
+				labels={{ ...named.data?.labels, ...values.data?.labels }}
 				chosen={props.chosen}
-				onToggle={(v) => {
-					// A chosen value keeps the name it was picked by, whatever the next search lists.
-					const name = values.data?.labels?.[String(v)];
-					if (name !== undefined) setNamed({ ...named, [String(v)]: name });
-					props.onToggle(v);
-				}}
+				onToggle={props.onToggle}
 			/>
 			<ValuesState
 				loading={values.isLoading}

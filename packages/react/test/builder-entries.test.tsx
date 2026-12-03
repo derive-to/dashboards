@@ -213,12 +213,12 @@ describe("a number's target in the builder", () => {
 		const figure = await screen.findByLabelText("or type a number");
 		fireEvent.change(figure, { target: { value: "90" } });
 		expect(at.query().calc).toEqual([
-			{ id: "target_figure", formula: { lit: 90 }, label: "Target" },
+			{ id: "target__figure", formula: { lit: 90 }, label: "Target" },
 		]);
-		expect(at.state().display?.target).toBe("target_figure");
+		expect(at.state().display?.target).toBe("target__figure");
 		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "95" } });
 		expect(at.query().calc).toEqual([
-			{ id: "target_figure", formula: { lit: 95 }, label: "Target" },
+			{ id: "target__figure", formula: { lit: 95 }, label: "Target" },
 		]);
 		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "" } });
 		expect(at.query().calc).toHaveLength(0);
@@ -245,7 +245,7 @@ describe("a number's target in the builder", () => {
 		fireEvent.click(within(measures).getByRole("button", { name: "Remove Hours logged" }));
 		const target = await screen.findByRole("spinbutton", { name: "Target" });
 		fireEvent.change(target, { target: { value: "12" } });
-		expect(at.state().display?.target).toBe("target_figure");
+		expect(at.state().display?.target).toBe("target__figure");
 		expect(at.query().calc?.[0]).toMatchObject({ formula: { lit: 12 } });
 	});
 });

@@ -109,11 +109,10 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 /**
  * Whether the viewer's listing holds every field these conditions test. A condition on a field
  * the listing does not hold (one a host keeps out of it) has no name to show and no values to
- * pick, so it is kept as written, never shown as a raw id and value. All are known while the
- * listing loads.
+ * pick, so it is kept as written, never shown as a raw id and value: so is every one until
+ * the listing has loaded.
  */
 function listed(b: Builder, conditions: readonly Condition[]): boolean {
-	if (b.meta.sources.length === 0) return true;
 	const fields = new Set(b.meta.sources.flatMap((s) => s.dimensions.map((d) => d.id)));
 	return conditions.every((c) => fields.has(fieldOf(b, c.member)));
 }

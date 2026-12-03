@@ -268,7 +268,7 @@ describe("a figure typed for a display option", () => {
 		const typed = b.setFigure(META, picked, { option: "target", figure: 50, label: "Target" });
 		expect(typed.query?.calc?.map((c) => [c.id, c.formula])).toEqual([
 			["Ninety", { lit: 90 }],
-			["target_figure", { lit: 50 }],
+			["target__figure", { lit: 50 }],
 		]);
 		const cleared = b.setFigure(META, typed, {
 			option: "target",
@@ -280,6 +280,15 @@ describe("a figure typed for a display option", () => {
 		expect(b.setFigure(META, picked, { option: "target", figure: undefined, label: "T" })).toBe(
 			picked,
 		);
+	});
+
+	it("leaves a calc a person named like a figure alone, and offers no figure to sort or build on", () => {
+		const one = b.setKind(META, start(), "number");
+		const own = b.addFormula(META, one, { label: "Target figure", formula: { lit: 90 } });
+		const typed = b.setFigure(META, own, { option: "target", figure: 50, label: "Target" });
+		const cleared = b.setFigure(META, typed, { option: "target", figure: undefined, label: "T" });
+		expect(typed.query?.calc?.map((c) => c.id)).toEqual(["Target_figure", "target__figure"]);
+		expect(cleared.query?.calc?.map((c) => c.id)).toEqual(["Target_figure"]);
 	});
 
 	it("treats the same parameters in another order as the same ask", () => {

@@ -111,16 +111,19 @@ export const hasOwnOptions = (kind: string) =>
 /** The options whose entry may be a figure typed in place: a goal is a number, not a formula. */
 export const TAKES_FIGURE: ReadonlySet<string> = new Set(["target"]);
 
-const FIGURE = "_figure";
+// Two underscores: an id made from a name (`freshId`) never has two in a row, so no entry a
+// person names can take a figure's id.
+const FIGURE = "__figure";
 
 /**
  * The id of the calc that holds a figure typed for a display option (a number's target): the
  * option's own, so a calc a person made is never taken for one, changed or removed as one.
  */
 export const figureId = (option: string): EntryId => `${option}${FIGURE}`;
-/** Whether an entry is a typed figure's calc, and the option it is for. */
-export const isFigure = (id: string) => id.endsWith(FIGURE);
+/** The option a typed figure's calc is for. */
 export const figureOption = (id: string) => id.slice(0, -FIGURE.length);
+/** Whether an entry is a typed figure's calc: the id of an option that takes one, nothing looser. */
+export const isFigure = (id: string) => id.endsWith(FIGURE) && TAKES_FIGURE.has(figureOption(id));
 
 /** One option the builder offers: its name, how it is set, and the entries it may name in query order. */
 export type Offer = { name: string; shape: Shape; entries: readonly EntryId[] };

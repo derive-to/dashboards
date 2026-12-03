@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { isFigure } from "./display";
 import { Actions } from "./FilterEditor";
 import { parseFormula } from "./formula-parse";
 import type { Builder } from "./useBuilder";
@@ -9,7 +10,8 @@ function namesOf(b: Builder) {
 	const query = b.state.query;
 	const entries = [
 		...(query?.measures ?? []).map((m) => m.id),
-		...(query?.calc ?? []).map((c) => c.id),
+		// A figure typed for an option is not an entry to build on: it goes when the option does.
+		...(query?.calc ?? []).map((c) => c.id).filter((id) => !isFigure(id)),
 	];
 	return entries.map((id) => ({ id, label: b.entryLabel(id) }));
 }
