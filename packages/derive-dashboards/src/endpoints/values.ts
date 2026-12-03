@@ -61,8 +61,8 @@ export async function memberValues(
 		calendar: calendarOf(x.rt.options, undefined, x.request),
 	});
 	// The values query has no Other or total, so no row is marked. A value with two names is a row
-	// each: the page is the first `limit` rows, each value once, and there is more past it exactly
-	// when a row was left out.
+	// each: the page is the first `limit` rows, each value once, and there is more past it when a
+	// row was left out, or when the source answered a cut list (a query provider's `truncated`).
 	const rows = answer.rows.flatMap((row) => {
 		const cell = row[0] ?? null;
 		if (cell === null || typeof cell !== "object") return [cell];
@@ -73,7 +73,8 @@ export async function memberValues(
 	const labels = answer.columns[0]?.labels;
 	return {
 		values: page,
-		more: rows.length > limit,
+		// More follow the page, or the source said its own list was cut before the search.
+		more: rows.length > limit || answer.status === "truncated",
 		...(labels === undefined ? {} : { labels: labelsOf(page, labels) }),
 	};
 }

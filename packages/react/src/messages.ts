@@ -348,6 +348,8 @@ export type Messages = ReviewMessages &
 		readFailed: string;
 		/** A field with no values this viewer can see (or none matching the search). */
 		noValues: string;
+		/** An empty page of a list its source cut: the value may exist past what was read. */
+		valuesCut: string;
 		/** Copy refused by the browser: the text is shown to copy by hand. */
 		copyByHand: string;
 		/** Said once a draft is discarded, as focus returns to Edit. */

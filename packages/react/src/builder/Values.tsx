@@ -36,6 +36,8 @@ function ValuesState(props: {
 	loading: boolean;
 	failed: boolean;
 	empty: boolean;
+	/** The source's list was cut before it was searched: more values exist than were read. */
+	cut: boolean;
 	retry: () => void;
 }) {
 	const { messages } = useDashboards();
@@ -49,7 +51,9 @@ function ValuesState(props: {
 			</p>
 		);
 	if (props.loading) return <p className="dd-builder-note">{messages.loading}</p>;
-	return props.empty ? <p className="dd-builder-note">{messages.noValues}</p> : null;
+	if (!props.empty) return null;
+	// An empty page of a list that was cut is no proof the value does not exist.
+	return <p className="dd-builder-note">{props.cut ? messages.valuesCut : messages.noValues}</p>;
 }
 
 /** A field's values to pick from: the ones this viewer can see, narrowed as they type. */
@@ -89,6 +93,7 @@ export function ValuePicker(props: {
 				loading={values.isLoading}
 				failed={values.error !== undefined}
 				empty={values.data?.values.length === 0}
+				cut={values.data?.more === true}
 				retry={() => void values.mutate()}
 			/>
 		</>

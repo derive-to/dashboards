@@ -252,6 +252,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	tileFailed: "This tile could not be drawn.",
 	readFailed: "Could not load this list.",
 	noValues: "No values to pick.",
+	valuesCut: "No match in the values read. This field has more values than could be searched.",
 	copyByHand: "The browser would not copy it. Select the text below and copy it.",
 	changesDiscarded: "Changes discarded",
 	draftChanged: "Your draft changed in another tab. It has been reloaded; make that change again.",
