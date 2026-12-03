@@ -6,7 +6,7 @@ import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { RangeEditor } from "./RangeEditor";
 import { RANGES } from "./ranges";
-import { Entry, Section, type SectionProps } from "./Sections";
+import { Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
 const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
@@ -129,6 +129,31 @@ function GrainSelect({ b, time }: { b: Builder; time: Time }) {
 	);
 }
 
+const PERIODS = ["previous_period", "previous_year"] as const;
+
+/** The period the query is compared with: none, the one before, or the same one a year before. */
+function CompareSelect({ b, time }: { b: Builder; time: Time }) {
+	const { messages } = useDashboards();
+	return (
+		<select
+			className="dd-control"
+			aria-label={messages.compareWith}
+			value={time.compare ?? "none"}
+			onChange={(e) => {
+				const compare = (["none", ...PERIODS] as const).find((p) => p === e.target.value);
+				if (compare !== undefined) b.setTime({ compare });
+			}}
+		>
+			<option value="none">{messages.compareNone}</option>
+			{PERIODS.map((p) => (
+				<option key={p} value={p}>
+					{messages.comparePeriods[p]}
+				</option>
+			))}
+		</select>
+	);
+}
+
 /** Over time: the time field, the whole period or a time grain, the range, and any comparison. */
 export function TimeSection({ b }: SectionProps) {
 	const { messages, locale } = useDashboards();
@@ -150,14 +175,10 @@ export function TimeSection({ b }: SectionProps) {
 			{b.state.removed === undefined ? null : (
 				<p className="dd-muted">{messages.removedCalcs(b.state.removed)}</p>
 			)}
-			{time.compare === undefined ? null : (
-				<Entry
-					label={messages.comparedWith(time.compare)}
-					onRemove={() => {
-						b.setTime({ compare: "none" });
-					}}
-				/>
-			)}
+			<div className="dd-form">
+				<span className="dd-form-label">{messages.compareWith}</span>
+				<CompareSelect b={b} time={time} />
+			</div>
 		</Section>
 	);
 }

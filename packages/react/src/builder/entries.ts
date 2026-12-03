@@ -1,0 +1,84 @@
+import type { EntryId, StoredQuery } from "@derive-to/dashboards-core";
+import { type BuilderState, withQuery } from "./base";
+import type { Meta } from "./labels";
+
+/**
+ * The builder's changes to what a query already has: a measure's own name and place, the order
+ * of the rows and how many are kept, and the widget's description.
+ */
+
+/** Names a measure in the person's words; an empty name goes back to the field's own. */
+export function renameMeasure(
+	meta: Meta,
+	state: BuilderState,
+	id: EntryId,
+	label: string,
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const measures = query.measures.map((m) => {
+		if (m.id !== id) return m;
+		const { label: _was, ...plain } = m;
+		return label.trim() === "" ? plain : { ...plain, label };
+	});
+	return withQuery(meta, state, { ...query, measures });
+}
+
+/** Moves a measure to another place among the measures: the first one leads the tile. */
+export function moveMeasure(
+	meta: Meta,
+	state: BuilderState,
+	id: EntryId,
+	to: number,
+): BuilderState {
+	const query = state.query;
+	const from = query?.measures.findIndex((m) => m.id === id) ?? -1;
+	if (query === undefined || from < 0 || to < 0 || to >= query.measures.length) return state;
+	const measures = [...query.measures];
+	const [moved] = measures.splice(from, 1);
+	if (moved === undefined) return state;
+	measures.splice(to, 0, moved);
+	return withQuery(meta, state, { ...query, measures });
+}
+
+/** The one entry the rows are in order of, and which way; none goes back to the tile's own order. */
+export type RowOrder = { by: EntryId; dir: "asc" | "desc" };
+
+/** The order the builder edits: the query's first. */
+export const rowOrderOf = (query: StoredQuery | undefined): RowOrder | undefined => {
+	const first = query?.order?.[0];
+	return first === undefined ? undefined : { by: first.by, dir: first.dir };
+};
+
+/** Puts the rows in order of one entry, or (with none) back in the tile's own order. */
+export function setOrder(
+	meta: Meta,
+	state: BuilderState,
+	order: RowOrder | undefined,
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const { order: was, ...without } = query;
+	if (order === undefined) return withQuery(meta, state, without);
+	const id = was?.[0]?.id ?? "o1";
+	return withQuery(meta, state, { ...without, order: [{ id, ...order }] });
+}
+
+/** Keeps the first rows only, or (with none) every row. */
+export function setLimit(meta: Meta, state: BuilderState, limit: number | undefined): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const { limit: _was, ...without } = query;
+	const kept = limit !== undefined && Number.isInteger(limit) && limit >= 1;
+	return withQuery(meta, state, kept ? { ...without, limit } : without);
+}
+
+/** The line under the tile's title that says what it shows; empty removes it. */
+export function setDescription(
+	_meta: Meta,
+	state: BuilderState,
+	description: string,
+): BuilderState {
+	const { description: _was, ...rest } = state;
+	return description === "" ? rest : { ...rest, description };
+}

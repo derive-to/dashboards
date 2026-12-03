@@ -133,6 +133,8 @@ export function FilterEditor(props: {
 	b: Builder;
 	member: string;
 	group?: string;
+	/** The measure whose own filter the condition joins; none for the query's filter. */
+	measure?: string;
 	onDone: () => void;
 }) {
 	const { b, member } = props;
@@ -163,7 +165,8 @@ export function FilterEditor(props: {
 				onAdd={() => {
 					if (values === undefined) return;
 					const group = props.group === undefined ? {} : { group: props.group };
-					b.addFilter({ member, op, values, ...group });
+					const measure = props.measure === undefined ? {} : { measure: props.measure };
+					b.addFilter({ member, op, values, ...group, ...measure });
 					props.onDone();
 				}}
 			/>

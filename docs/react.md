@@ -858,6 +858,13 @@ any other kind, or where the server would refuse them. So the widget it saves, c
 into a dashboard in code, starts. A host's own `display` keys are kept as they are, and a
 host's own kind keeps every option but the ones the builder edits for other kinds.
 
+Beyond adding and removing, the builder edits what a query has. A measure opens on its own
+name (the tile's column and the title then say it), the rows it alone counts (a filter of its
+own, which leaves the other measures as they are), and a grip to move it among several. Over
+time compares with the period before or the same period a year before. Sort and rows, once the
+query groups by a field, puts the rows in order of one entry, either way, and keeps the first of
+them. The line under the title is the widget's description.
+
 A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
 make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget
 (of none, an empty one) and `builtWidget(state)` is the widget it saves, undefined until it has

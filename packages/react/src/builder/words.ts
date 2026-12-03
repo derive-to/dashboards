@@ -8,6 +8,42 @@ import type { Need } from "./kind-needs";
 export type RangeUnit = Exclude<Grain, "hour">;
 
 export type BuilderMessages = {
+	/** The label of an entry's own name, typed in place. */
+	entryName: string;
+	/** Over a measure's own filter: the rows that measure alone counts. */
+	measureCounts: string;
+	/** The link that adds a condition to a measure's own filter. */
+	measureNarrow: string;
+	/** What a measure with no filter of its own counts. */
+	measureCountsAll: string;
+	/** Beside a measure that has a filter of its own. */
+	measureFiltered: string;
+	/** The label of the period a query is compared with. */
+	compareWith: string;
+	/** No comparison, in the menu of periods to compare with. */
+	compareNone: string;
+	/** Each period a query can be compared with, in that menu. */
+	comparePeriods: Record<"previous_period" | "previous_year", string>;
+	/** The section that orders the rows and keeps the first of them. */
+	sortSection: string;
+	/** The label of the entry the rows are in order of. */
+	orderRowsBy: string;
+	/** No order of the builder's: the tile's own. */
+	sortOwn: string;
+	/** Which way the rows run, on its two chips. */
+	sortDirs: Record<"asc" | "desc", string>;
+	/** The label of how many rows are kept. */
+	rowLimit: string;
+	/** In the row limit's field when every row is kept. */
+	rowLimitAll: string;
+	/** The sort section in one line: "Tasks, highest first · first 10 rows". */
+	sortSummary: (
+		order: { label: string; dir: "asc" | "desc" } | undefined,
+		limit?: number,
+	) => string;
+	/** The line under the title that says what the tile shows, and its hint. */
+	description: string;
+	descriptionHint: string;
 	/** The chip that opens the custom range editor. */
 	customRange: string;
 	/** Label for the date field used to group and filter the query. */
@@ -147,6 +183,32 @@ const ENGLISH_OPS: Record<Op, string> = {
 };
 
 export const ENGLISH_BUILDER: BuilderMessages = {
+	entryName: "Name",
+	measureCounts: "Counts only the rows where",
+	measureNarrow: "Add condition",
+	measureCountsAll: "Every row the widget reads.",
+	measureFiltered: "some rows only",
+	compareWith: "Compare with",
+	compareNone: "Nothing",
+	comparePeriods: {
+		previous_period: "The period before",
+		previous_year: "The same period a year before",
+	},
+	sortSection: "Sort and rows",
+	orderRowsBy: "Order rows by",
+	sortOwn: "The tile's own order",
+	sortDirs: { desc: "Highest first", asc: "Lowest first" },
+	rowLimit: "Keep the first",
+	rowLimitAll: "all",
+	sortSummary: (order, limit) => {
+		const by =
+			order === undefined
+				? "The tile's own order"
+				: `${order.label}, ${order.dir === "desc" ? "highest" : "lowest"} first`;
+		return limit === undefined ? by : `${by} · first ${String(limit)} rows`;
+	},
+	description: "Description",
+	descriptionHint: "What this shows, in a line",
 	customRange: "Custom",
 	timeField: "Field",
 	shortRange: (r) => `${String(r.last)}${r.unit.charAt(0).toUpperCase()}`,

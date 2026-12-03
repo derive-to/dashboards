@@ -5,6 +5,7 @@ import { useDashboards } from "../context";
 import type { BuilderState } from "./base";
 import * as base from "./base";
 import * as calc from "./calc";
+import * as entries from "./entries";
 import { entryLabelOf, labelOf, type Meta } from "./labels";
 import { measureHint } from "./options";
 import * as ops from "./state";
@@ -67,6 +68,11 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder) {
 		addFormula: on(calc.addFormula),
 		updateCalc: on(calc.updateCalc),
 		removeCalc: on(calc.removeCalc),
+		renameMeasure: on(entries.renameMeasure),
+		moveMeasure: on(entries.moveMeasure),
+		setOrder: on(entries.setOrder),
+		setLimit: on(entries.setLimit),
+		setDescription: on(entries.setDescription),
 		setTitle: on(base.setTitle),
 		setDisplay: on(ops.setDisplay),
 		toggleDisplay: on(ops.toggleDisplay),

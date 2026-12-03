@@ -710,10 +710,7 @@
 		 * keeping its rows' height.
 		 */
 		.dd-dashboard
-			.dd-cell[data-saved]:not(
-				[data-kind="number"],
-				:has(.dd-tile-notes .dd-note, .dd-note-span)
-			) {
+			.dd-cell[data-saved]:not([data-kind="number"], :has(.dd-tile-notes .dd-note, .dd-note-span)) {
 			height: calc(
 				var(--dd-at-rows, 1) *
 				(var(--dd-track) + var(--dd-between)) -
@@ -2150,6 +2147,22 @@
 		background: none;
 		color: var(--dd-ink);
 		padding: 2px 0;
+	}
+	.dd-builder-description {
+		inline-size: 100%;
+		font: inherit;
+		font-size: 13px;
+		border: 0;
+		border-bottom: 1px dashed transparent;
+		background: none;
+		color: var(--dd-muted);
+		padding: 2px 0;
+	}
+	.dd-builder-description:hover,
+	.dd-builder-description:focus {
+		border-bottom-color: var(--dd-line);
+		outline: none;
+		color: var(--dd-ink);
 	}
 	.dd-builder-title:hover,
 	.dd-builder-title:focus {

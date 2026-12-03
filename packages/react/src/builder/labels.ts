@@ -53,7 +53,7 @@ export function entryLabelOf(meta: Meta, query: StoredQuery | undefined, id: str
 /** A title from what the widget shows: "Tasks by assignee name", "Hours logged per week". */
 export function fittingTitle(meta: Meta, query: StoredQuery | undefined): string {
 	if (query === undefined) return "";
-	const measures = query.measures.map((m) => labelOf(meta, m.measure)).join(", ");
+	const measures = query.measures.map((m) => m.label ?? labelOf(meta, m.measure)).join(", ");
 	const groups = (query.dimensions ?? []).map((d) =>
 		labelOf(meta, d.member).replace(" › ", " ").toLowerCase(),
 	);

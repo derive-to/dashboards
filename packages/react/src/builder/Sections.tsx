@@ -1,8 +1,6 @@
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { useDashboards } from "../context";
 import { keptAside } from "./base";
-import { measureOptions } from "./options";
-import { Picker } from "./Picker";
 import type { Builder } from "./useBuilder";
 
 export type SectionProps = { b: Builder };
@@ -123,53 +121,6 @@ export function Chip(props: ChipProps) {
 		>
 			{props.label}
 		</button>
-	);
-}
-
-export function MeasureSection({ b }: SectionProps) {
-	const { messages } = useDashboards();
-	const [adding, setAdding] = useState(false);
-	const query = b.state.query;
-	const close = () => {
-		setAdding(false);
-	};
-	const add =
-		query === undefined
-			? {}
-			: {
-					onAdd: () => {
-						setAdding(true);
-					},
-				};
-	return (
-		<Section
-			title={messages.measure}
-			summary={(query?.measures ?? []).map((m) => b.labelOf(m.measure)).join(", ")}
-			{...add}
-		>
-			{(query?.measures ?? []).map((m) => (
-				<Entry
-					key={m.id}
-					label={b.labelOf(m.measure)}
-					detail={b.measureDetail(m.measure)}
-					onRemove={() => {
-						b.removeMeasure(m.id);
-					}}
-				/>
-			))}
-			{adding || query === undefined ? (
-				<Picker
-					options={measureOptions(b.meta, query?.source, messages.startsNew)}
-					placeholder={messages.searchFields}
-					autoFocus
-					onPick={(id) => {
-						b.addMeasure(id);
-						close();
-					}}
-					onClose={close}
-				/>
-			) : null}
-		</Section>
 	);
 }
 

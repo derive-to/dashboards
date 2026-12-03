@@ -26,3 +26,5 @@ the widget being built in an address, undoes a change or lets an agent make one.
 section, for an engine that filters in its own words.
 
 **A cut list of values says so.** `/meta/values` answers `more: true` when a host's query engine answered a cut list (`truncated`), and the builder's value picker then says the field has more values than could be searched, never that there are none.
+
+**The builder edits more of a query.** A measure takes a name of its own, a filter of its own (the rows it alone counts) and a place among several (drag, or the arrow keys). Over time picks the period to compare with. A new Sort and rows section orders a grouped tile's rows by one entry and keeps the first of them. The widget's description is typed under its title. `useBuilder` gives the same changes as functions: `renameMeasure`, `moveMeasure`, `setOrder`, `setLimit`, `setDescription`, and `addFilter`, `removeFilter` and `setFilterMode` with a `measure` to scope them.

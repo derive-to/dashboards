@@ -168,14 +168,35 @@ export function setTime(meta: Meta, state: BuilderState, change: TimeChange): Bu
 	return gone.length === 0 ? next : { ...next, removed: gone.map((c) => c.label ?? c.id) };
 }
 
-/** The query with its filter replaced; none when the filter is gone. */
+/**
+ * Which filter a change is to: the query's own, or (with `measure`) the one a single measure
+ * counts by, which narrows that measure alone.
+ */
+export type FilterScope = { measure?: EntryId };
+
+/** The filter a scope names. */
+export const filterIn = (query: StoredQuery, scope: FilterScope): StoredFilter | undefined =>
+	scope.measure === undefined
+		? query.filters
+		: query.measures.find((m) => m.id === scope.measure)?.filter;
+
+/** The query with a scope's filter replaced; none when the filter is gone. */
 function withFilter(
 	meta: Meta,
 	state: BuilderState,
 	filter: StoredFilter | undefined,
+	scope: FilterScope,
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
+	if (scope.measure !== undefined) {
+		const measures = query.measures.map((m) => {
+			if (m.id !== scope.measure) return m;
+			const { filter: _old, ...without } = m;
+			return filter === undefined ? without : { ...without, filter };
+		});
+		return withQuery(meta, state, { ...query, measures });
+	}
 	const { filters: _old, ...without } = query;
 	return withQuery(meta, state, filter === undefined ? without : { ...without, filters: filter });
 }
@@ -184,30 +205,38 @@ function withFilter(
 export function addFilter(
 	meta: Meta,
 	state: BuilderState,
-	filter: { member: string; op: Op; values: readonly Primitive[]; group?: string },
+	filter: { member: string; op: Op; values: readonly Primitive[]; group?: string } & FilterScope,
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	const { group, ...condition } = filter;
-	return withFilter(meta, state, addCondition(query.filters, condition, group));
+	const { group, measure, ...condition } = filter;
+	const scope = measure === undefined ? {} : { measure };
+	return withFilter(meta, state, addCondition(filterIn(query, scope), condition, group), scope);
 }
 
 /** Removes a condition, a group, or a part the builder keeps as written. */
-export function removeFilter(meta: Meta, state: BuilderState, id: string): BuilderState {
+export function removeFilter(
+	meta: Meta,
+	state: BuilderState,
+	id: string,
+	scope: FilterScope = {},
+): BuilderState {
 	return state.query === undefined
 		? state
-		: withFilter(meta, state, removeNode(state.query.filters, id));
+		: withFilter(meta, state, removeNode(filterIn(state.query, scope), id), scope);
 }
 
 /** How the top matches its parts, or (with `group`) how a group matches its conditions. */
 export function setFilterMode(
 	meta: Meta,
 	state: BuilderState,
-	change: { mode: GroupMode; group?: string },
+	change: { mode: GroupMode; group?: string } & FilterScope,
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	return withFilter(meta, state, setMode(query.filters, change.mode, change.group));
+	const scope = change.measure === undefined ? {} : { measure: change.measure };
+	const next = setMode(filterIn(query, scope), change.mode, change.group);
+	return withFilter(meta, state, next, scope);
 }
 
 /** The state's display, or none yet. */

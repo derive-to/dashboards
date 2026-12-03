@@ -25,6 +25,8 @@ export type BuilderState = {
 	kindSet: boolean;
 	/** Undefined until the first measure: the measure decides the source. */
 	query: StoredQuery | undefined;
+	/** The line under the title that says what the tile shows; undefined when it has none. */
+	description?: string;
 	/**
 	 * How the tile looks (`display`): the opened widget's, with the options the builder edits set
 	 * or cleared here. Kept valid as the query and the kind change. Undefined until one is set.
@@ -57,6 +59,7 @@ export function emptyBuilder(widget?: Widget): BuilderState {
 		kind: widget.kind,
 		kindSet: true,
 		query,
+		...(widget.description === undefined ? {} : { description: widget.description }),
 		...(widget.display === undefined ? {} : { display: widget.display }),
 		base: widget,
 	};
@@ -210,12 +213,13 @@ export function setTitle(meta: Meta, state: BuilderState, title: string): Builde
  */
 export function widgetOf(state: BuilderState): Widget | undefined {
 	if (state.query === undefined) return undefined;
-	const { display: _was, ...kept } = state.base ?? {};
+	const { display: _was, description: _said, ...kept } = state.base ?? {};
 	const display = state.display ?? {};
 	return {
 		...kept,
 		kind: state.kind,
 		title: state.title || "Untitled widget",
+		...(state.description === undefined ? {} : { description: state.description }),
 		queries: { ...state.base?.queries, main: state.query },
 		...(Object.keys(display).length === 0 ? {} : { display }),
 	};

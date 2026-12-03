@@ -13,8 +13,10 @@ import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
 import { FilterSection } from "./Filters";
 import { GroupSection } from "./Groups";
 import { KindNeeds } from "./KindNeeds";
+import { MeasureSection } from "./Measures";
 import { Preview } from "./Preview";
-import { Chip, KeptNote, MeasureSection, OpenSection } from "./Sections";
+import { Chip, KeptNote, OpenSection } from "./Sections";
+import { SortSection } from "./Sort";
 import { TimeSection } from "./Time";
 import { type Builder, type HeldBuilder, useBuilder, useEscapeToLeave } from "./useBuilder";
 import { kindLine } from "./words";
@@ -54,6 +56,9 @@ export type WidgetBuilderProps = {
 	 */
 	filters?: ReactNode;
 };
+
+/** The longest description a tile holds: a line or two under its title. */
+const DESCRIPTION_MOST = 280;
 
 /** Escape in a builder with no Cancel of its own: the host's page keeps it. */
 const STAYS = (): void => {};
@@ -138,6 +143,24 @@ function Header({ b, ...actions }: HeaderProps) {
 			/>
 			<HeaderActions b={b} {...actions} />
 		</header>
+	);
+}
+
+/** The line under the title that says what the tile shows, once it has a measure. */
+function Description({ b }: { b: Builder }) {
+	const { messages } = useDashboards();
+	if (b.state.query === undefined) return null;
+	return (
+		<input
+			className="dd-builder-description"
+			aria-label={messages.description}
+			placeholder={messages.descriptionHint}
+			maxLength={DESCRIPTION_MOST}
+			value={b.state.description ?? ""}
+			onChange={(event) => {
+				b.setDescription(event.target.value);
+			}}
+		/>
 	);
 }
 
@@ -279,6 +302,7 @@ export function WidgetBuilder({
 				</button>
 			)}
 			<Header b={b} {...actions} />
+			<Description b={b} />
 			{error === undefined ? null : (
 				<p className="dd-builder-error" role="alert">
 					{error}
@@ -295,6 +319,7 @@ export function WidgetBuilder({
 						<TimeSection b={b} />
 						<GroupSection b={b} />
 						{filters === undefined ? <FilterSection b={b} /> : null}
+						<SortSection b={b} />
 						<CalcSection b={b} />
 						<OptionsSection b={b} />
 					</div>

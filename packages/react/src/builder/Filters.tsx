@@ -1,15 +1,22 @@
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useDashboards } from "../context";
 import { FilterEditor } from "./FilterEditor";
 import { type Child, type Condition, type GroupMode, type Tree, treeOf } from "./filter-tree";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { Entry, Section, type SectionProps } from "./Sections";
+import { type FilterScope, filterIn } from "./state";
 import type { Builder } from "./useBuilder";
 import { useValueWords } from "./Values";
 
 /** Where a new condition goes: the top, a group, or a new group of its own. */
-type Target = { group?: string } | undefined;
+export type Target = { group?: string } | undefined;
+
+/** The query's own filter. */
+const TOP: FilterScope = {};
+
+/** The filter the parts below edit: the query's own, or one measure's. */
+const Scope = createContext<FilterScope>(TOP);
 
 /** A condition's test in the viewer's words, a value that is an id by its name. */
 function useTest(b: Builder) {
@@ -49,12 +56,13 @@ function ModeChips(props: {
 
 function ConditionEntry({ b, c }: { b: Builder; c: Condition }) {
 	const test = useTest(b);
+	const scope = useContext(Scope);
 	return (
 		<Entry
 			label={b.labelOf(c.member)}
 			detail={test(c)}
 			onRemove={() => {
-				b.removeFilter(c.id);
+				b.removeFilter(c.id, scope);
 			}}
 		/>
 	);
@@ -63,6 +71,7 @@ function ConditionEntry({ b, c }: { b: Builder; c: Condition }) {
 /** A group: how it matches, its conditions, and adding one more to it. */
 function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; onAdd: () => void }) {
 	const { messages } = useDashboards();
+	const scope = useContext(Scope);
 	const { b, child } = props;
 	return (
 		<div className="dd-filter-group" data-mode={child.mode}>
@@ -71,7 +80,7 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 					modes={["all", "any", "none"]}
 					on={child.mode}
 					pick={(mode) => {
-						b.setFilterMode({ mode, group: child.id });
+						b.setFilterMode({ mode, group: child.id, ...scope });
 					}}
 				/>
 				<span className="dd-grow">{messages.ofThese}</span>
@@ -81,7 +90,7 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 					aria-label={messages.removeGroup}
 					title={messages.removeGroup}
 					onClick={() => {
-						b.removeFilter(child.id);
+						b.removeFilter(child.id, scope);
 					}}
 				>
 					×
@@ -99,6 +108,7 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 
 function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) => void }) {
 	const { messages } = useDashboards();
+	const scope = useContext(Scope);
 	const { b, child } = props;
 	if (child.kind === "condition") return <ConditionEntry b={b} c={child.node} />;
 	if (child.kind === "group")
@@ -118,7 +128,7 @@ function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) =
 			label={own ? b.labelOf(node.member) : messages.keptNested}
 			{...(own ? { detail: messages.keptAsWritten } : {})}
 			onRemove={() => {
-				b.removeFilter(node.id);
+				b.removeFilter(node.id, scope);
 			}}
 		/>
 	);
@@ -144,6 +154,7 @@ function summaryOf(
 /** Picking a field, then its condition, for wherever `target` says. */
 function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => void }) {
 	const { messages } = useDashboards();
+	const scope = useContext(Scope);
 	const [member, setMember] = useState<string>();
 	const source = props.b.state.query?.source ?? "";
 	if (member === undefined)
@@ -156,7 +167,9 @@ function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => 
 				onClose={props.onDone}
 			/>
 		);
-	return <FilterEditor b={props.b} member={member} {...props.target} onDone={props.onDone} />;
+	return (
+		<FilterEditor b={props.b} member={member} {...props.target} {...scope} onDone={props.onDone} />
+	);
 }
 
 /** The filter in one line, for its folded section. */
@@ -172,6 +185,7 @@ function useSummary(b: Builder): string {
 /** How the top matches its parts: "Rows matching all of these". */
 function TopMode({ b, mode }: { b: Builder; mode: Tree["mode"] }) {
 	const { messages } = useDashboards();
+	const scope = useContext(Scope);
 	return (
 		<div className="dd-range-row">
 			{messages.matching}
@@ -179,7 +193,7 @@ function TopMode({ b, mode }: { b: Builder; mode: Tree["mode"] }) {
 				modes={["all", "any"]}
 				on={mode}
 				pick={(m) => {
-					b.setFilterMode({ mode: m });
+					b.setFilterMode({ mode: m, ...scope });
 				}}
 			/>
 			{messages.ofThese}
@@ -187,27 +201,27 @@ function TopMode({ b, mode }: { b: Builder; mode: Tree["mode"] }) {
 	);
 }
 
-/** Filters: the widget's own, on top of whatever the dashboard applies. */
-export function FilterSection({ b }: SectionProps) {
-	const summary = useSummary(b);
-	const { messages } = useDashboards();
-	const [target, setTarget] = useState<Target>();
+/**
+ * One filter's conditions and groups, and adding to them: the query's own, or (with `measure`)
+ * the one a single measure counts by. `target` is where a new condition is being added.
+ */
+export function FilterList(props: {
+	b: Builder;
+	scope: FilterScope;
+	target: Target;
+	setTarget: (target: Target) => void;
+	/** What an empty filter says; nothing when left out. */
+	empty?: string;
+}) {
+	const { b, scope, target, setTarget } = props;
 	const query = b.state.query;
 	if (query === undefined) return null;
-	const tree = treeOf(query.filters);
-	const done = () => {
-		setTarget(undefined);
-	};
+	const tree = treeOf(filterIn(query, scope));
+	const none = tree.children.length === 0;
 	return (
-		<Section
-			title={messages.filters}
-			summary={summary}
-			onAdd={() => {
-				setTarget({});
-			}}
-		>
-			{tree.children.length === 0 && target === undefined ? (
-				<p className="dd-muted">{messages.noFilters}</p>
+		<Scope.Provider value={scope}>
+			{none && target === undefined && props.empty !== undefined ? (
+				<p className="dd-muted">{props.empty}</p>
 			) : null}
 			{tree.children.length > 1 ? <TopMode b={b} mode={tree.mode} /> : null}
 			{tree.children.map((child) => (
@@ -220,19 +234,66 @@ export function FilterSection({ b }: SectionProps) {
 					}}
 				/>
 			))}
-			{target === undefined && tree.children.length === 0 ? null : target === undefined ? (
-				<button
-					type="button"
-					className="dd-link"
-					onClick={() => {
-						setTarget({ group: "new" });
-					}}
-				>
-					{messages.addGroup}
-				</button>
-			) : (
-				<Adding key={target.group ?? "top"} b={b} target={target} onDone={done} />
-			)}
+			<AddMore none={none} target={target} setTarget={setTarget} b={b} />
+		</Scope.Provider>
+	);
+}
+
+/** Under a filter's parts: the editor of the condition being added, else the link for a new group. */
+function AddMore(props: {
+	b: Builder;
+	none: boolean;
+	target: Target;
+	setTarget: (target: Target) => void;
+}) {
+	const { messages } = useDashboards();
+	const { target, setTarget } = props;
+	if (target !== undefined)
+		return (
+			<Adding
+				key={target.group ?? "top"}
+				b={props.b}
+				target={target}
+				onDone={() => {
+					setTarget(undefined);
+				}}
+			/>
+		);
+	if (props.none) return null;
+	return (
+		<button
+			type="button"
+			className="dd-link"
+			onClick={() => {
+				setTarget({ group: "new" });
+			}}
+		>
+			{messages.addGroup}
+		</button>
+	);
+}
+
+/** Filters: the widget's own, on top of whatever the dashboard applies. */
+export function FilterSection({ b }: SectionProps) {
+	const summary = useSummary(b);
+	const { messages } = useDashboards();
+	const [target, setTarget] = useState<Target>();
+	if (b.state.query === undefined) return null;
+	return (
+		<Section
+			title={messages.filters}
+			summary={summary}
+			onAdd={() => {
+				setTarget({});
+			}}
+		>
+			<FilterList
+				b={b}
+				scope={TOP}
+				target={target}
+				setTarget={setTarget}
+				empty={messages.noFilters}
+			/>
 		</Section>
 	);
 }
