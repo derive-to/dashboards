@@ -107,6 +107,10 @@ function Star({ label, star }: { label: string; star: NonNullable<PickerOption["
 	);
 }
 
+/** Options with no hint: a field's type says nothing a person picks it by. */
+export const unhinted = (options: readonly PickerOption[]): PickerOption[] =>
+	options.map(({ hint: _type, ...option }) => option);
+
 /** A key handler that runs the action for a key and swallows it, and ignores other keys. */
 function keyHandler(actions: Record<string, (() => void) | undefined>) {
 	return (event: KeyboardEvent<HTMLInputElement>) => {

@@ -4,7 +4,7 @@ import { useDashboards } from "../context";
 import { OwnFilter } from "./Filters";
 import { sourceIn } from "./labels";
 import { fieldOptions } from "./options";
-import { Picker, type PickerOption } from "./Picker";
+import { Picker, type PickerOption, unhinted } from "./Picker";
 import { Chip, Entry, OpenSection, Section, type SectionProps } from "./Sections";
 import { hidesEmpty } from "./state";
 import type { Builder } from "./useBuilder";
@@ -243,7 +243,10 @@ function AddField(props: { b: Builder; onDone: () => void; onClose: () => void }
 	const { b } = props;
 	return (
 		<Picker
-			options={starred(fieldOptions(b.meta, b.state.query?.source ?? "", "group"), favorites)}
+			options={starred(
+				unhinted(fieldOptions(b.meta, b.state.query?.source ?? "", "group")),
+				favorites,
+			)}
 			placeholder={messages.searchFields}
 			autoFocus
 			onPick={(id) => {

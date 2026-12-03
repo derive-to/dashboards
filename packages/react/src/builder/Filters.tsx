@@ -3,7 +3,7 @@ import { useDashboards } from "../context";
 import { FilterEditor } from "./FilterEditor";
 import { type Child, type Condition, type GroupMode, type Tree, treeOf } from "./filter-tree";
 import { fieldOptions } from "./options";
-import { Picker } from "./Picker";
+import { Picker, unhinted } from "./Picker";
 import { Entry, Section, type SectionProps } from "./Sections";
 import { type FilterScope, filterIn } from "./state";
 import type { Builder } from "./useBuilder";
@@ -244,7 +244,7 @@ function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => 
 	if (member === undefined)
 		return (
 			<Picker
-				options={fieldOptions(props.b.meta, source)}
+				options={unhinted(fieldOptions(props.b.meta, source))}
 				placeholder={messages.searchFields}
 				autoFocus
 				onPick={setMember}
