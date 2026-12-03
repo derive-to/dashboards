@@ -40,13 +40,17 @@ function barsTold(
 	};
 }
 
+/** Whether the widget's own query says the order of its rows. */
+const ordered = (props: TileRendererProps) => (props.widget.queries.main?.order ?? []).length > 0;
+
 /**
  * The order of bars by category: by value for a bar tile, unless its x column is a time
- * (grouped with no grain, it has no time axis and still reads in time order); as given for
+ * (grouped with no grain, it has no time axis and still reads in time order) or its query
+ * gives an order of its own (lowest first, by name), which the bars then follow; as given for
  * every other kind, which was asked to follow the answer's order.
  */
 const sortOf = (props: TileRendererProps, kind: Kind) =>
-	kind === "bar" && props.answer.columns[0]?.type !== "time"
+	kind === "bar" && props.answer.columns[0]?.type !== "time" && !ordered(props)
 		? ("value" as const)
 		: ("given" as const);
 

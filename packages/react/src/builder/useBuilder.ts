@@ -35,9 +35,13 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder) {
 	const meta = metaSwr.data ?? NO_META;
 	const [own, setOwn] = useState<BuilderState>(() => held?.state ?? base.emptyBuilder(initial));
 	const state = held?.state ?? own;
-	// Two changes in one event each build on the one before, as a state setter's would.
+	// Two changes in one event each build on the one before, as a state setter's would. Once the
+	// event is over the next change builds on what the host holds: a change the host declined
+	// (it handed back the state it had) is not built on.
 	const latest = useRef(state);
 	latest.current = state;
+	const hosted = useRef(state);
+	hosted.current = state;
 	const on =
 		<A extends unknown[]>(fn: Change<A>) =>
 		(...args: A) => {
@@ -47,6 +51,9 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder) {
 			}
 			latest.current = fn(meta, latest.current, ...args);
 			held.onChange(latest.current);
+			queueMicrotask(() => {
+				latest.current = hosted.current;
+			});
 		};
 	return {
 		state,

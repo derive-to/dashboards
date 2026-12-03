@@ -149,6 +149,22 @@ describe("a bar tile read against a goal", () => {
 });
 
 describe("a bar tile with its names inside the bars", () => {
+	it("sorts its bars by value, unless its query gives the rows an order of its own", () => {
+		const ownOrder = {
+			kind: "aggregate" as const,
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [{ id: "d1", member: "task.status" }],
+			order: [{ id: "o1", by: "m1", dir: "asc" as const }],
+		};
+		const props = tileProps(tasksAndPlan, "bar");
+		planOf(props, "bar")?.draw(ENV);
+		expect(vi.mocked(barChart).mock.lastCall?.[1].sort).toBe("value");
+		const widget = { kind: "bar", title: "Tasks", queries: { main: ownOrder } };
+		planOf({ ...props, widget }, "bar")?.draw(ENV);
+		expect(vi.mocked(barChart).mock.lastCall?.[1].sort).toBe("given");
+	});
+
 	it("asks its chart for the names inside", () => {
 		expect(drawnBy(tasksAndPlan, { namesInside: true }).bars?.names).toBe("inside");
 	});

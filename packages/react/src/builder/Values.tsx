@@ -117,7 +117,9 @@ export function useValueWords(b: Builder): (member: string, value: Primitive) =>
 		b.meta.sources.flatMap((s) => s.dimensions.filter((d) => d.labelled === true).map((d) => d.id)),
 	);
 	const held = new Map<string, Set<string>>();
-	for (const c of conditionsIn(treeOf(b.state.query?.filters))) {
+	// The query's own filter, and each measure's: a condition reads by name wherever it is.
+	const filters = [b.state.query?.filters, ...(b.state.query?.measures ?? []).map((m) => m.filter)];
+	for (const c of filters.flatMap((filter) => conditionsIn(treeOf(filter)))) {
 		if (!labelled.has(c.member)) continue;
 		const keys = held.get(c.member) ?? new Set<string>();
 		for (const v of c.values) if (v !== null) keys.add(String(v));

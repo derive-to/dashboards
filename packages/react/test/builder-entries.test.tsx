@@ -160,6 +160,17 @@ describe("a query's comparison, order and rows in the builder", () => {
 		expect(at.query().time?.compare).toBeUndefined();
 	});
 
+	it("drops the order of the rows with the entry it was by, so the query still reads", async () => {
+		const at = await open();
+		const sort = section("Sort and rows");
+		fireEvent.change(within(sort).getByLabelText("Order rows by"), { target: { value: "hours" } });
+		expect(at.query().order).toHaveLength(1);
+		const measures = section("Measure");
+		fireEvent.click(within(measures).getByRole("button", { name: "Remove Hours logged" }));
+		expect(at.query().measures.map((m) => m.id)).toEqual(["count"]);
+		expect(at.query().order).toBeUndefined();
+	});
+
 	it("orders the rows by an entry, either way, and keeps the first of them", async () => {
 		const at = await open();
 		const sort = section("Sort and rows");

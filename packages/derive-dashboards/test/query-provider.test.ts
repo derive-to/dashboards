@@ -116,6 +116,48 @@ describe("a query provider", () => {
 		});
 	});
 
+	it("asks a provider without Other for a group's top values alone, its own Other left out", async () => {
+		const { dash, asked } = providerDash(
+			() => ({ rows: [["done", 2]], totals: [[3]] }),
+			undefined,
+			false,
+		);
+		const answer = await call(
+			"/query/run",
+			"admin",
+			{
+				query: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "m1", measure: "task.count" }],
+					dimensions: [{ id: "d1", member: "task.status", limit: 1, other: true }],
+					total: true,
+				},
+			},
+			{ handler: dash.handler },
+		);
+		expect(answer.status).toBe(200);
+		expect(asked[0]?.wants.other).toBe(false);
+		expect(asked[0]?.query.dimensions?.[0]).toMatchObject({ member: "task.status", limit: 1 });
+		expect(asked[0]?.query.dimensions?.[0]?.other).toBeUndefined();
+	});
+
+	it("says in the meta that a provider without Other answers none, and a database does", async () => {
+		const { dash } = providerDash(() => ({ rows: [] }), undefined, false);
+		const without = await call("/meta", "admin", undefined, { handler: dash.handler });
+		const task = (without.body as { sources: { name: string; other?: false }[] }).sources.find(
+			(s) => s.name === "task",
+		);
+		expect(task?.other).toBe(false);
+		const { dash: able } = providerDash(() => ({ rows: [] }));
+		const withOther = await call("/meta", "admin", undefined, { handler: able.handler });
+		const tasks = (withOther.body as { sources: { name: string; other?: false }[] }).sources.find(
+			(s) => s.name === "task",
+		);
+		expect(tasks).toBeDefined();
+		expect(tasks?.other).toBeUndefined();
+	});
+
 	it("says a field has more values when the host's engine cut its list before the search", async () => {
 		const { dash } = providerDash(() => ({ rows: [], truncated: true }));
 		const cut = await call(

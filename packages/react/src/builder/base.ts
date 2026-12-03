@@ -165,9 +165,22 @@ function settle(meta: Meta, before: StoredQuery | undefined, state: BuilderState
 	return fitDisplay(before, touched ? fitWhole(next) : next);
 }
 
+/**
+ * The query without an order that names an entry it no longer has: a measure, a group or a calc
+ * removed takes the order of the rows by it away too, as a group's ranking by it goes.
+ */
+function liveOrder(query: StoredQuery): StoredQuery {
+	if (query.order === undefined) return query;
+	const has = ids(query);
+	const order = query.order.filter((o) => has.has(o.by));
+	if (order.length === query.order.length) return query;
+	const { order: _gone, ...rest } = query;
+	return order.length === 0 ? rest : { ...rest, order };
+}
+
 export function withQuery(meta: Meta, state: BuilderState, query: StoredQuery): BuilderState {
 	const { removed: _last, ...rest } = state;
-	return settle(meta, state.query, { ...rest, query });
+	return settle(meta, state.query, { ...rest, query: liveOrder(query) });
 }
 
 /** Back to no measure: the next one picks the source again. */

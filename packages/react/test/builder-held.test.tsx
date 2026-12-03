@@ -64,6 +64,36 @@ async function pick(text: string) {
 	fireEvent.keyDown(search, { key: "Enter" });
 }
 
+/** A host that takes no change at all: it hands back the state it had. */
+function Fixed({ seen }: { seen: BuilderState[] }) {
+	const [state] = useState(() => builderState());
+	return (
+		<WidgetBuilder
+			state={state}
+			onStateChange={(next) => {
+				seen.push(next);
+			}}
+		/>
+	);
+}
+
+describe("a builder whose host declines a change", () => {
+	it("builds the next change on what the host holds, not on the change it declined", async () => {
+		const seen: BuilderState[] = [];
+		render(
+			<DashboardsProvider client={client([])} locale="en-US">
+				<Fixed seen={seen} />
+			</DashboardsProvider>,
+		);
+		await pick("hours");
+		await pick("tasks");
+		expect(seen).toHaveLength(2);
+		// Each is the empty state with one measure: the first was declined, so the second does
+		// not add to it.
+		expect(seen.map((s) => s.query?.measures.length)).toEqual([1, 1]);
+	});
+});
+
 describe("a builder whose state the host holds", () => {
 	it("hands each change to the host, and the state is the widget it saves", async () => {
 		const { seen } = open();

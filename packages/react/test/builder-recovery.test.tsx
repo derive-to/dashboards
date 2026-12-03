@@ -66,6 +66,23 @@ describe("the builder's value picker", () => {
 		expect(values).toHaveBeenCalledWith({ member: "task.status", keys: ["s1"], limit: 1 });
 	});
 
+	it("shows a measure's own condition by the value's name too, not its id", async () => {
+		const meta = { sources: META.sources.map(withLabelledStatus) };
+		const values = vi
+			.fn<DashboardsClient["memberValues"]>()
+			.mockResolvedValue({ values: ["s1"], more: false, labels: { s1: "Done" } });
+		open({ ...client([]), meta: () => Promise.resolve(meta), memberValues: values });
+		const search = await screen.findByRole("combobox");
+		await screen.findByText("Tasks");
+		fireEvent.keyDown(search, { key: "Enter" });
+		fireEvent.click(await screen.findByRole("button", { name: /^Tasks/u }));
+		fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
+		fireEvent.mouseDown(await screen.findByText("Status"));
+		fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+		expect(await screen.findByText(/is Done/u)).toBeTruthy();
+	});
+
 	it("says when the field has no values to pick", async () => {
 		open({ ...client([]), memberValues: () => Promise.resolve({ values: [], more: false }) });
 		await filterOnStatus();

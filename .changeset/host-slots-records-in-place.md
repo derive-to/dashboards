@@ -34,3 +34,5 @@ section, for an engine that filters in its own words.
 **A host adds to the builder's sections.** `WidgetBuilder` takes `extras` (`measures`, `groups`, `options`): each is given the builder and drawn under the kit's controls. `addMeasure` and `addGroup` take the parameters and the label an entry is added with, so a host adds a member that takes a parameter by the name it should show.
 
 **A number's target can be typed.** Beside the entry a target names, the builder takes a figure: it becomes a calc of that one number (`setFigure`, `figureOf`).
+
+**Builder fixes.** Removing the entry the rows are ordered by removes that order too. A measure's own condition reads its values by name. A held builder builds its next change on what the host holds, so a change the host declined is not built on. A bar whose query gives its rows an order follows it. `/meta` still answers when a source's connection cannot be looked up.
