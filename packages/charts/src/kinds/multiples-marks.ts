@@ -1,9 +1,9 @@
-import type { Env, Reference, Series, TimeX } from "../data/types";
+import type { Env, EventMark, Reference, Series, TimeX } from "../data/types";
 import { tickUnder, valueGrid, zeroLine, zeroOn } from "../marks/axes";
 import { alongLine, levelNotes, marked } from "../marks/notes";
 import { pointsOf, seriesLine } from "../marks/series-line";
 import type { Paint, SceneNode } from "../scene/types";
-import { ownPaint } from "../theme";
+import { MUTED, ownPaint } from "../theme";
 import { columnAt, groupedBars, mergedTargets } from "./columns-marks";
 import { headNodes } from "./multiples-head";
 import type { PanelPlace } from "./multiples-layout";
@@ -27,6 +27,8 @@ export type MultiplesAt = {
 	x: TimeX;
 	curve: Curve;
 	references: readonly Reference[];
+	/** The marked spans every panel shades, unnamed. */
+	spans: readonly EventMark[];
 	own: Paint;
 	env: Env;
 	/** How many pixels wide a panel's line is thinned in: the mark budget's say (`marks/budget.ts`). */
@@ -115,6 +117,28 @@ function lineOf(at: PanelPlace, look: MultiplesAt): SceneNode[] {
 	);
 }
 
+/** The panel's shade of each marked span, under its line, clipped to its plot. */
+function spanBands(at: PanelPlace, look: MultiplesAt): SceneNode[] {
+	const { plot } = at;
+	return look.spans.flatMap((event) => {
+		const ends = [at.time.at(event.at), at.time.at(event.to ?? event.at)];
+		const x = Math.max(plot.x, Math.min(...ends));
+		const right = Math.min(plot.x + plot.width, Math.max(...ends));
+		if (right <= x) return [];
+		return [
+			{
+				kind: "rect" as const,
+				part: "event" as const,
+				x,
+				y: plot.y,
+				width: right - x,
+				height: plot.height,
+				fill: { tint: MUTED, strength: 0.12 },
+			},
+		];
+	});
+}
+
 /**
  * A panel: its grid (with its numbers when it names them), line and wash or columns, levels,
  * name, value and time. All of it is one group, the series': a panel is a series in a frame of
@@ -126,6 +150,7 @@ export function panelNodes(at: PanelPlace, look: MultiplesAt): SceneNode[] {
 	const notes = levels(at, look);
 	const children = [
 		...grid,
+		...spanBands(at, look),
 		...(barsOf(at, look)?.nodes ?? lineOf(at, look)),
 		...zeroLine(at.axis, { plot, place }),
 		...notes.lines,

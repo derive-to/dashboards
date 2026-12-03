@@ -261,3 +261,17 @@ describe("small multiples on a phone's tile", () => {
 		expect(underName(scene)).toEqual(REASONS.map(() => ({ down: LINE.name, left: true })));
 	});
 });
+
+describe("a marked span on small multiples", () => {
+	it("is shaded in every panel and named in none; a moment of no length is not drawn", () => {
+		const given = table(TWO);
+		const [jan, feb] = given.x.buckets.map((bucket) => bucket.from);
+		const events = [
+			{ at: Number(jan), to: Number(feb), label: "Launch week" },
+			{ at: Number(feb), label: "Outage" },
+		];
+		const scene = multiplesChart(given, { events }, wide);
+		expect(of(scene, "event", "rect")).toHaveLength(2);
+		expect(texts(scene, "event")).toEqual([]);
+	});
+});

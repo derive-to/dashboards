@@ -692,7 +692,7 @@
 				var(--dd-between)
 			);
 		}
-		.dd-dashboard .dd-cell[data-kind="number"] {
+		.dd-dashboard .dd-cell[data-kind="number"]:not([data-saved]) {
 			contain: none;
 			min-height: 116px;
 			--dd-cell-height: auto;
@@ -702,6 +702,17 @@
 		 * (`arrange` writes them), so the tiles that make room move no row under the pointer:
 		 * every tile fills the rows it is in, and asks for no height of its own.
 		 */
+		/*
+		 * A dashboard that keeps its saved heights (`tileHeight="saved"`, `data-saved` on each
+		 * cell) holds every tile to the rows it was saved with: what it draws scrolls inside it.
+		 */
+		.dd-dashboard .dd-cell[data-saved] {
+			height: calc(
+				var(--dd-at-rows, 1) *
+				(var(--dd-track) + var(--dd-between)) -
+				var(--dd-between)
+			);
+		}
 		.dd-dashboard .dd-grid[data-arranging] .dd-cell {
 			min-height: 0;
 		}
@@ -719,7 +730,7 @@
 				[data-kind="list"],
 				:has(.dd-chart[data-rows]),
 				:has(.dd-tile-state:not([aria-busy]))
-			):not(:has(.dd-tile-state[aria-busy="true"])) {
+			):not(:has(.dd-tile-state[aria-busy="true"]), [data-saved]) {
 			contain: none;
 			min-height: 0;
 			--dd-chart-grow: 1;

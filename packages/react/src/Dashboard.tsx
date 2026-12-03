@@ -1,6 +1,7 @@
 import type { ViewState } from "@derive-to/dashboards-core";
 import { useMemo, useRef, useState } from "react";
 import { Canvas } from "./Canvas";
+import { SavedHeightsContext } from "./Cell";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
 import { BuildPage } from "./Editing";
@@ -51,6 +52,12 @@ export type DashboardProps = {
 	 * sharing hairline rules; "cards" keeps each a card of its own, with room between.
 	 */
 	tiles?: "sheet" | "cards";
+	/**
+	 * How tall a tile is when it is read: "content" (the default) as tall as what it holds, a
+	 * table's first rows or a list, its row on the grid with it; "saved" as tall as it was saved,
+	 * filling its rows and scrolling inside, for a host whose people arranged the page to a height.
+	 */
+	tileHeight?: "content" | "saved";
 	/**
 	 * Options for the dashboard's filter bar, the built-in one's (`pinned`, `shortcuts`, `icons`,
 	 * ...): `filterBar={{ shortcuts: false }}` on a page with keys of its own. A bar of your own
@@ -135,13 +142,15 @@ function Board(props: DashboardProps) {
 				<div className="dd-board" ref={root}>
 					<Bars board={board} props={props} />
 					<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
-						<Canvas
-							board={board}
-							shown={{ ...shown, tab }}
-							fresh={fresh}
-							onBuild={setBuilding}
-							dashboard={props}
-						/>
+						<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
+							<Canvas
+								board={board}
+								shown={{ ...shown, tab }}
+								fresh={fresh}
+								onBuild={setBuilding}
+								dashboard={props}
+							/>
+						</SavedHeightsContext.Provider>
 					</NotUpdatedContext.Provider>
 					<TileRequestStatus
 						stale={board.tiles.notUpdated}

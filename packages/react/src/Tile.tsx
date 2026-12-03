@@ -1,4 +1,5 @@
 import {
+	displayOf,
 	isDateRange,
 	sharedDisplay,
 	type TileAnswer,
@@ -102,6 +103,13 @@ const isLineAt = (result: Extract<TileResult, { rows: unknown }>, i: number) => 
 	const column = result.columns[i];
 	return column !== undefined && isLine(column);
 };
+
+/**
+ * Whether a tile lists its records in place (`display.records` on a list): its body is the
+ * records, so it has no Rows to open and no CSV of the count it reads them through.
+ */
+const listsRecords = (widget: Widget) =>
+	widget.kind === "list" && displayOf("list", widget.display).records === true;
 
 /** The number tile's Rows button follows its headline when the answer has several lines. */
 function rowsEntry(widget: Widget, answer: TileResult | undefined) {
@@ -274,6 +282,7 @@ function RowsAndCsv(props: {
 }) {
 	const { messages } = useDashboards();
 	const { drill, widget, answer } = props;
+	if (listsRecords(widget)) return null;
 	return (
 		<>
 			{drill === undefined ? null : (

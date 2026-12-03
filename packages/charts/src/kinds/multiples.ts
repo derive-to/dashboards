@@ -1,5 +1,5 @@
 import { checkInput, HEADER, keysOf, panelTable } from "../data/clean";
-import type { Env, Header, Reference, TimeTable, ValueIn } from "../data/types";
+import type { Env, EventMark, Header, Reference, TimeTable, ValueIn } from "../data/types";
 import { bare, headerNodes } from "../layout/frame";
 import { thinningStep } from "../marks/budget";
 import { leftLine, leftOf, leftOut } from "../marks/more";
@@ -21,8 +21,9 @@ import type { Curve } from "./time-chart";
 // summary says the panels cannot be compared by height. The panels wear the chart's own colour
 // (`slot`): they are named, so colour would tell nothing more. A series that brings its own
 // colour keeps it, and Other with none is the quiet grey; a series' own `slot` is not read. The
-// panels are read against levels (a goal, an average) as a line chart is, but not against
-// marked moments (`events`): a panel has no room for their names. The chart asks for a height
+// panels are read against levels (a goal, an average) as a line chart is. Of the marked moments
+// (`events`) a panel shades only the spans, across its plot and unnamed: it has no room for
+// their names, and a moment of no length would be a name-less line. The chart asks for a height
 // (`Scene.natural`): the one at which every series has a panel at its best shape. Asked only
 // for that (`Env.sizing`), it answers with its header and the height, and places no panel.
 // Asked for columns (`shape`), each panel draws the columns a column chart draws, standing on
@@ -30,13 +31,16 @@ import type { Curve } from "./time-chart";
 // that does not add up keeps its lines, since a rate's columns would read as amounts.
 
 /**
- * What small multiples are drawn with. They take the notes a line chart takes, all but its
- * marked moments (`events`), left out on purpose: a panel has no room for their names. The
- * levels (`references`) are drawn in every panel, and named where a panel names its scale.
+ * What small multiples are drawn with. They take the notes a line chart takes. The levels
+ * (`references`) are drawn in every panel, and named where a panel names its scale. Of the
+ * marked moments (`events`) only the spans are drawn, shaded in every panel and unnamed: a panel
+ * has no room for their names.
  */
 export type MultiplesOptions = Header & {
 	/** The levels every panel is read against: a goal, an average. */
 	references?: readonly Reference[];
+	/** Marked moments: each span (`to`) is shaded in every panel; a moment of no length is not drawn. */
+	events?: readonly EventMark[];
 	curve?: Curve;
 	/** One value axis for every panel (the default), or each its own. */
 	shared?: boolean;
@@ -70,6 +74,7 @@ const asking = (scene: Scene, natural: number | undefined): Scene =>
 const KEYS = keysOf<MultiplesOptions>({
 	...HEADER,
 	references: true,
+	events: true,
 	curve: true,
 	shared: true,
 	across: true,
@@ -108,6 +113,7 @@ export function multiplesChart(
 		x: table.x,
 		curve: options.curve ?? "straight",
 		references: options.references ?? [],
+		spans: (options.events ?? []).filter((event) => event.to !== undefined),
 		own: seriesPaint(options.slot ?? 0),
 		env,
 		step: stepOf(panels, table.x.buckets.length),

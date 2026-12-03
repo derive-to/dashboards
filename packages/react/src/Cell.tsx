@@ -1,11 +1,17 @@
 import type { LayoutItem, TileResult, Widget } from "@derive-to/dashboards-core";
-import { memo, useEffect, useMemo } from "react";
+import { createContext, memo, useContext, useEffect, useMemo } from "react";
 import type { Arranger } from "./arrange";
 import { useDashboards } from "./context";
 import { TileActions } from "./Editing";
 import type { Mark } from "./marks";
 import { placeOf, useBringIntoView } from "./place";
 import { Tile } from "./Tile";
+
+/**
+ * Whether a dashboard's tiles keep the heights they were saved with (`tileHeight="saved"`): each
+ * then fills its rows and scrolls inside, as a tile on a host's own page does.
+ */
+export const SavedHeightsContext = createContext(false);
 
 /** The grip that moves a tile, and the corner that resizes it, while the dashboard is a draft. */
 function Handles(props: { item: LayoutItem; title: string; handle: Arranger["handle"] }) {
@@ -94,6 +100,7 @@ function useActions(props: CellProps) {
 /** One widget in its place on the grid; while editing, with its grip, corner, Edit and Remove. */
 export const Cell = memo(function Cell(props: CellProps) {
 	const { messages } = useDashboards();
+	const savedHeights = useContext(SavedHeightsContext);
 	const { item, widget, mark, editing } = props;
 	const ref = useBringIntoView(props.fresh || props.lit);
 	// Just saved from the builder: focus comes back to the tile it made or changed.
@@ -110,6 +117,7 @@ export const Cell = memo(function Cell(props: CellProps) {
 		<div
 			ref={ref}
 			className="dd-cell"
+			data-saved={savedHeights ? "" : undefined}
 			data-widget={item.widget}
 			data-kind={widget.kind}
 			data-fresh={props.fresh}
@@ -129,7 +137,8 @@ export const Cell = memo(function Cell(props: CellProps) {
 				badge={badge}
 				sharedSpan={props.sharedSpan}
 				// A tile is as tall as what it holds, read and edited: the page arranged is the page read.
-				fit
+				// With saved heights it fills its rows instead.
+				fit={!savedHeights}
 			/>
 		</div>
 	);
