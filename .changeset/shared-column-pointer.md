@@ -1,5 +1,0 @@
----
-"derive-dashboards": patch
----
-
-**A pointer on a column that several periods share finds a period drawn in that column.** Where a column chart has more periods than room, neighbouring periods share a column drawn as their average. A pointer near one end of such a column could show the tooltip of a period drawn in the column beside it: over months, whose lengths differ, where the data skips a period, and in the last column, which runs to the end and can be wider than the rest. With several series side by side it was a pixel or two at the column's end. A period in a shared column now lights the whole column it is drawn in, where it lit its own sliver of time, and a pointer anywhere in the column, at any height of the plot, finds the nearest period drawn in it. Above and below the plot a pointer finds a period by its own time, as before. The same holds stacked and as shares, in small multiples of columns, and in the trend beside a headline number. A chart with a column for each period is unchanged.
