@@ -105,7 +105,7 @@ describe("a measure in the builder", () => {
 		const at = await open();
 		const measures = section("Measure");
 		fireEvent.click(await within(measures).findByRole("button", { name: /^Tasks/u }));
-		fireEvent.click(within(measures).getByRole("button", { name: "Add condition" }));
+		fireEvent.click(within(measures).getByRole("button", { name: "+ Filter" }));
 		const search = await within(measures).findByRole("combobox");
 		fireEvent.change(search, { target: { value: "status" } });
 		fireEvent.keyDown(search, { key: "Enter" });
@@ -165,8 +165,8 @@ describe("a query's comparison, order and rows in the builder", () => {
 
 	it("drops the order of the rows with the entry it was by, so the query still reads", async () => {
 		const at = await open();
-		const sort = section("Sort and rows");
-		fireEvent.change(within(sort).getByLabelText("Order rows by"), { target: { value: "hours" } });
+		const sort = section("Sort");
+		fireEvent.change(within(sort).getByLabelText("Sort by"), { target: { value: "hours" } });
 		expect(at.query().order).toHaveLength(1);
 		const measures = section("Measure");
 		fireEvent.click(within(measures).getByRole("button", { name: "Remove Hours logged" }));
@@ -176,8 +176,8 @@ describe("a query's comparison, order and rows in the builder", () => {
 
 	it("orders the rows by an entry, either way, and keeps the first of them", async () => {
 		const at = await open();
-		const sort = section("Sort and rows");
-		fireEvent.change(within(sort).getByLabelText("Order rows by"), { target: { value: "hours" } });
+		const sort = section("Sort");
+		fireEvent.change(within(sort).getByLabelText("Sort by"), { target: { value: "hours" } });
 		expect(at.query().order).toEqual([{ id: "o1", by: "hours", dir: "desc" }]);
 		fireEvent.click(within(sort).getByRole("button", { name: "Lowest first" }));
 		expect(at.query().order).toEqual([{ id: "o1", by: "hours", dir: "asc" }]);
@@ -185,7 +185,7 @@ describe("a query's comparison, order and rows in the builder", () => {
 		expect(at.query().limit).toBe(5);
 		fireEvent.change(within(sort).getByRole("spinbutton"), { target: { value: "" } });
 		expect(at.query().limit).toBeUndefined();
-		fireEvent.change(within(sort).getByLabelText("Order rows by"), { target: { value: "" } });
+		fireEvent.change(within(sort).getByLabelText("Sort by"), { target: { value: "" } });
 		expect(at.query().order).toBeUndefined();
 	});
 });
@@ -210,17 +210,17 @@ describe("a number's target in the builder", () => {
 	it("is a figure typed in place: a calc of its own, changed in place, gone when cleared", async () => {
 		const at = await open();
 		fireEvent.click(screen.getByRole("button", { name: "Number" }));
-		const figure = await screen.findByLabelText("or type a figure");
+		const figure = await screen.findByLabelText("or type a number");
 		fireEvent.change(figure, { target: { value: "90" } });
 		expect(at.query().calc).toEqual([
 			{ id: "target_figure", formula: { lit: 90 }, label: "Target" },
 		]);
 		expect(at.state().display?.target).toBe("target_figure");
-		fireEvent.change(screen.getByLabelText("or type a figure"), { target: { value: "95" } });
+		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "95" } });
 		expect(at.query().calc).toEqual([
 			{ id: "target_figure", formula: { lit: 95 }, label: "Target" },
 		]);
-		fireEvent.change(screen.getByLabelText("or type a figure"), { target: { value: "" } });
+		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "" } });
 		expect(at.query().calc).toHaveLength(0);
 		expect(at.state().display?.target).toBeUndefined();
 	});
@@ -228,11 +228,11 @@ describe("a number's target in the builder", () => {
 	it("goes when the target names an entry instead, or the kind takes no target", async () => {
 		const at = await open();
 		fireEvent.click(screen.getByRole("button", { name: "Number" }));
-		fireEvent.change(await screen.findByLabelText("or type a figure"), { target: { value: "90" } });
+		fireEvent.change(await screen.findByLabelText("or type a number"), { target: { value: "90" } });
 		fireEvent.change(screen.getByLabelText("Target"), { target: { value: "hours" } });
 		expect(at.state().display?.target).toBe("hours");
 		expect(at.query().calc).toHaveLength(0);
-		fireEvent.change(screen.getByLabelText("or type a figure"), { target: { value: "40" } });
+		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "40" } });
 		fireEvent.click(screen.getByRole("button", { name: "Table" }));
 		expect(at.state().display?.target).toBeUndefined();
 		expect(at.query().calc).toHaveLength(0);

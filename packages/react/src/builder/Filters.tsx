@@ -83,7 +83,7 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 						b.setFilterMode({ mode, group: child.id, ...scope });
 					}}
 				/>
-				<span className="dd-grow">{messages.ofThese}</span>
+				<span className="dd-grow" />
 				<button
 					type="button"
 					className="dd-entry-remove"
@@ -141,11 +141,23 @@ function KeptEntry({ b, id }: { b: Builder; id: string }) {
 	const scope = useContext(Scope);
 	return (
 		<Entry
+			grip={<Lock />}
 			label={messages.keptNested}
+			title={messages.keptAsWritten}
 			onRemove={() => {
 				b.removeFilter(id, scope);
 			}}
 		/>
+	);
+}
+
+/** A lock: this part is not edited here. */
+function Lock() {
+	return (
+		<svg className="dd-entry-lock" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+			<rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+			<path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+		</svg>
 	);
 }
 
@@ -168,8 +180,9 @@ function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) =
 	const own = "member" in node;
 	return (
 		<Entry
+			grip={<Lock />}
 			label={own ? b.labelOf(node.member) : messages.keptNested}
-			{...(own ? { detail: messages.keptAsWritten } : {})}
+			title={messages.keptAsWritten}
 			onRemove={() => {
 				b.removeFilter(node.id, scope);
 			}}
@@ -225,7 +238,7 @@ function useSummary(b: Builder): string {
 	});
 }
 
-/** How the top matches its parts: "Rows matching all of these". */
+/** How the top matches its parts: all of them, or any. */
 function TopMode({ b, mode }: { b: Builder; mode: Tree["mode"] }) {
 	const { messages } = useDashboards();
 	const scope = useContext(Scope);
@@ -239,7 +252,6 @@ function TopMode({ b, mode }: { b: Builder; mode: Tree["mode"] }) {
 					b.setFilterMode({ mode: m, ...scope });
 				}}
 			/>
-			{messages.ofThese}
 		</div>
 	);
 }
@@ -263,7 +275,7 @@ export function FilterList(props: {
 	const none = tree.children.length === 0;
 	return (
 		<Scope.Provider value={scope}>
-			{none && target === undefined && props.empty !== undefined ? (
+			{none && target === undefined && props.empty !== undefined && props.empty !== "" ? (
 				<p className="dd-muted">{props.empty}</p>
 			) : null}
 			{tree.children.length > 1 ? <TopMode b={b} mode={tree.mode} /> : null}

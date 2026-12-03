@@ -36,9 +36,9 @@ describe("the words of the builder's display options", () => {
 			</DashboardsProvider>,
 		);
 		expect(await screen.findByRole("combobox", { name: "Deuxième chiffre" })).toBeTruthy();
-		const main = screen.getByRole("combobox", { name: "Main figure" });
+		const main = screen.getByRole("combobox", { name: "Main number" });
 		expect(main.getAttribute("aria-describedby")).toBeTruthy();
-		expect(screen.getByText(/The figure shown large/u)).toBeTruthy();
+		expect(screen.getByText(/Automatic uses a calculation/u)).toBeTruthy();
 	});
 
 	it("names only the options the library draws", () => {

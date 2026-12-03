@@ -77,7 +77,6 @@ export function CalcSection({ b }: SectionProps) {
 				calcs.length === 0 ? messages.noCalculations : calcs.map((c) => c.label ?? c.id).join(", ")
 			}
 		>
-			{calcs.length === 0 ? <p className="dd-muted">{messages.noCalculations}</p> : null}
 			{calcs.map((c) => (
 				<div key={c.id}>
 					<Entry

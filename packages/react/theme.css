@@ -2296,6 +2296,10 @@
 		border-radius: var(--dd-radius-control);
 		padding: 5px 8px;
 	}
+	.dd-entry-lock {
+		flex: none;
+		color: var(--dd-muted);
+	}
 	.dd-entry[data-open="true"] {
 		outline: 2px solid var(--dd-accent);
 		outline-offset: -1px;
@@ -2542,7 +2546,7 @@
 		min-block-size: var(--dd-control-small);
 		padding: 0 6px;
 		border: 0;
-		border-radius: calc(var(--dd-radius-control) - 1px);
+		border-radius: var(--dd-radius-mark);
 		background: transparent;
 		color: var(--dd-ink);
 		font: inherit;

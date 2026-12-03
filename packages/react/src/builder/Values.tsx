@@ -72,12 +72,9 @@ function ValuesState(props: {
 			</p>
 		);
 	if (props.loading) return <p className="dd-builder-note">{messages.loading}</p>;
-	// A page that is not the whole list says so under it, whatever it holds: an empty page of a
-	// cut list is no proof the value does not exist, and a full one is not every value.
+	// An empty page of a cut list is no proof the value does not exist: it says to search on.
 	if (props.cut)
-		return (
-			<p className="dd-builder-note">{props.empty ? messages.valuesCut : messages.valuesMore}</p>
-		);
+		return props.empty ? <p className="dd-builder-note">{messages.valuesCut}</p> : null;
 	return props.empty ? <p className="dd-builder-note">{messages.noValues}</p> : null;
 }
 

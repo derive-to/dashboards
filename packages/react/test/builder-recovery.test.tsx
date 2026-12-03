@@ -82,7 +82,7 @@ describe("the builder's value picker", () => {
 		await screen.findByText("Tasks");
 		fireEvent.keyDown(search, { key: "Enter" });
 		fireEvent.click(await screen.findByRole("button", { name: /^Tasks/u }));
-		fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
+		fireEvent.click(screen.getByRole("button", { name: "+ Filter" }));
 		fireEvent.mouseDown(await screen.findByText("Status"));
 		fireEvent.click(await screen.findByRole("button", { name: "Done" }));
 		fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
@@ -114,7 +114,7 @@ describe("the builder's value picker", () => {
 			</DashboardsProvider>,
 		);
 		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
-		expect(await screen.findByText("Conditions kept as written")).toBeTruthy();
+		expect(await screen.findByText("Built in")).toBeTruthy();
 		expect(screen.queryByText(/raw-value/u)).toBeNull();
 		expect(screen.getByText(/is done/u)).toBeTruthy();
 	});
@@ -145,7 +145,7 @@ describe("the builder's value picker", () => {
 			</DashboardsProvider>,
 		);
 		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
-		expect(await screen.findByText("Conditions kept as written")).toBeTruthy();
+		expect(await screen.findByText("Built in")).toBeTruthy();
 		expect(screen.queryByText(/raw-value/u)).toBeNull();
 		expect(screen.getByText(/is done/u)).toBeTruthy();
 	});
@@ -178,21 +178,21 @@ describe("the builder's value picker", () => {
 	it("says when the field has no values to pick", async () => {
 		open({ ...client([]), memberValues: () => Promise.resolve({ values: [], more: false }) });
 		await filterOnStatus();
-		expect(await screen.findByText("No values to pick.")).toBeTruthy();
+		expect(await screen.findByText("No values.")).toBeTruthy();
 	});
 
-	it("says under a page of values that it is not the whole list", async () => {
+	it("says nothing under a page of values that is not the whole list: the search finds the rest", async () => {
 		open({ ...client([]), memberValues: () => Promise.resolve({ values: ["done"], more: true }) });
 		await filterOnStatus();
 		expect(await screen.findByRole("button", { name: "done" })).toBeTruthy();
-		expect(screen.getByText(/Not every value is listed/u)).toBeTruthy();
+		expect(screen.queryByText(/Try a longer search/u)).toBeNull();
 	});
 
 	it("says a cut list was not all searched, never that the value does not exist", async () => {
 		open({ ...client([]), memberValues: () => Promise.resolve({ values: [], more: true }) });
 		await filterOnStatus();
-		expect(await screen.findByText(/more values than could be searched/u)).toBeTruthy();
-		expect(screen.queryByText("No values to pick.")).toBeNull();
+		expect(await screen.findByText(/Try a longer search/u)).toBeTruthy();
+		expect(screen.queryByText("No values.")).toBeNull();
 	});
 });
 

@@ -110,9 +110,9 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	searchFields: "Search measures and fields",
 	pickMeasure: "Pick a measure to see a chart",
 	pickMeasureHint: "Counts, sums, averages: anything listed on the left.",
-	noGroups: "Nothing yet. Add a field to split it.",
-	noFilters: "Every row you can see.",
-	noCalculations: "Share, change or difference.",
+	noGroups: "",
+	noFilters: "",
+	noCalculations: "",
 	allTime: "Whole period",
 	grains: {
 		hour: "hour",
@@ -195,7 +195,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 						`its ${queries.map((q) => `"${q}"`).join(", ")} ${queries.length === 1 ? "query" : "queries"}`,
 					]),
 		];
-		return `Kept as they are: ${parts.join(" and ")}. This builder edits the title, the chart, its options and the main query.`;
+		return `Not editable here: ${parts.join(" and ")}.`;
 	},
 	followsFilters: (labels) =>
 		labels.length === 0
@@ -251,9 +251,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	tileServerFailed: "The server couldn't load this tile.",
 	tileFailed: "This tile could not be drawn.",
 	readFailed: "Could not load this list.",
-	noValues: "No values to pick.",
-	valuesCut: "No match in the values read. This field has more values than could be searched.",
-	valuesMore: "Not every value is listed. Search to find one that is missing.",
+	noValues: "No values.",
+	valuesCut: "No match found. Try a longer search.",
 	copyByHand: "The browser would not copy it. Select the text below and copy it.",
 	changesDiscarded: "Changes discarded",
 	draftChanged: "Your draft changed in another tab. It has been reloaded; make that change again.",

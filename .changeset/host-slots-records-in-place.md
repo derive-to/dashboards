@@ -42,3 +42,5 @@ section, for an engine that filters in its own words.
 **A typed target stands on its own.** A figure typed for a number's target is a calc under the option's own id, so a calc a person made is never changed or removed as one; it goes when the target names an entry instead or the kind takes no target. A number of one measure offers the target as its figure alone. A condition on a field the viewer's listing does not hold is kept as written, never shown as a raw id and value. A `state` given with no `onStateChange` makes the builder inert.
 
 The builder's value picker is one list that scrolls: a row per value with a check beside each chosen one, the chosen ones first so a search never hides them. In a filter group, each condition is judged by itself: one on a field the listing does not hold is kept as written while the one beside it stays editable.
+
+**Fewer words in the builder.** An option's help is on hover, not under it; empty sections say nothing; a measure's filter has no heading; a part the builder cannot edit is a lock and "Built in". Option names are shorter ("Full numbers", "Lock date range", "Main number").

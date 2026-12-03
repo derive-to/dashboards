@@ -50,7 +50,7 @@ export function Section(props: {
 						}}
 					>
 						<h4>{props.title}</h4>
-						{open || props.summary === undefined ? null : (
+						{open || props.summary === undefined || props.summary === "" ? null : (
 							<span className="dd-section-summary">{props.summary}</span>
 						)}
 					</button>
@@ -80,13 +80,15 @@ type EntryProps = {
 	grip?: ReactNode;
 	open?: boolean;
 	onOpen?: () => void;
+	/** Said on hover, where the entry needs a word more. */
+	title?: string;
 };
 
 /** One entry: a grip when it can move, its label and a quiet detail, and remove. */
-export function Entry({ label, detail, onRemove, grip, open, onOpen }: EntryProps) {
+export function Entry({ label, detail, onRemove, grip, open, onOpen, title }: EntryProps) {
 	const { messages } = useDashboards();
 	return (
-		<div className="dd-entry" data-open={open === true}>
+		<div className="dd-entry" data-open={open === true} title={title}>
 			{grip}
 			{onOpen === undefined ? (
 				// An entry with nothing to open is its words alone, not a button that does nothing.

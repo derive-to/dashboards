@@ -75,12 +75,9 @@ function Inputs(props: {
 	if (TEXT.has(op)) return <div className="dd-range-row">{box(0, "text")}</div>;
 	if (NUMBER.has(op)) return <div className="dd-range-row">{box(0, "number")}</div>;
 	return (
-		<>
-			<div className="dd-range-row">
-				{box(0, "number")} {messages.rangeTo} {box(1, "number")}
-			</div>
-			<p className="dd-builder-note">{messages.bothEnds}</p>
-		</>
+		<div className="dd-range-row">
+			{box(0, "number")} {messages.rangeTo} {box(1, "number")}
+		</div>
 	);
 }
 

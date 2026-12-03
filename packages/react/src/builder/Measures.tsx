@@ -20,10 +20,10 @@ function NameInput({ b, measure }: { b: Builder; measure: Measure }) {
 	const { messages } = useDashboards();
 	return (
 		<label className="dd-row">
-			{messages.entryName}
 			<input
 				type="text"
 				className="dd-control dd-grow"
+				aria-label={messages.entryName}
 				maxLength={NAME_MOST}
 				placeholder={b.labelOf(measure.measure)}
 				value={measure.label ?? ""}
@@ -42,8 +42,8 @@ function MeasureEditor({ b, measure }: { b: Builder; measure: Measure }) {
 	return (
 		<div className="dd-inline">
 			<NameInput b={b} measure={measure} />
-			<div className="dd-row">
-				<span className="dd-grow">{messages.measureCounts}</span>
+			<FilterList b={b} scope={{ measure: measure.id }} target={target} setTarget={setTarget} />
+			{target === undefined ? (
 				<button
 					type="button"
 					className="dd-link"
@@ -53,14 +53,7 @@ function MeasureEditor({ b, measure }: { b: Builder; measure: Measure }) {
 				>
 					{messages.measureNarrow}
 				</button>
-			</div>
-			<FilterList
-				b={b}
-				scope={{ measure: measure.id }}
-				target={target}
-				setTarget={setTarget}
-				empty={messages.measureCountsAll}
-			/>
+			) : null}
 		</div>
 	);
 }

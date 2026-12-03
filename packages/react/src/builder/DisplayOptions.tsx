@@ -64,10 +64,10 @@ export function ClearedOptions({ b }: { b: Builder }) {
 	);
 }
 
-/** The quiet line under an option's name; none when the words have no help for it. */
+/** An option's help, for a screen reader; sighted, the name says it. None when the words have none. */
 function Help({ id, text }: { id: string; text: string | undefined }) {
 	return text === undefined ? null : (
-		<span className="dd-option-help" id={id}>
+		<span className="dd-option-help dd-sr-only" id={id}>
 			{text}
 		</span>
 	);
@@ -116,7 +116,7 @@ const menuOf = (offer: Offer) => offer.entries.filter((id) => id !== figureId(of
 function FigureAlone({ b, offer }: OptionProps) {
 	const words = useWords(offer.name);
 	return (
-		<div className="dd-option">
+		<div className="dd-option" title={words.text}>
 			<FigureInput b={b} option={offer.name} said={words.label} />
 			<Help id={words.help} text={words.text} />
 		</div>
@@ -134,7 +134,7 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 	if (figures && menuOf(offer).length < 2)
 		return <FigureAlone b={b} offer={offer} display={display} />;
 	return (
-		<div className="dd-option">
+		<div className="dd-option" title={words.text}>
 			<label className="dd-option-name" htmlFor={field}>
 				{words.label}
 			</label>
@@ -166,7 +166,7 @@ function EntryChecks({ b, offer, display }: OptionProps) {
 	const words = useWords(offer.name);
 	const on = drawn(display, b.state.query, offer.name);
 	return (
-		<fieldset className="dd-option" aria-describedby={words.help}>
+		<fieldset className="dd-option" aria-describedby={words.help} title={words.text}>
 			<legend className="dd-option-name">{words.label}</legend>
 			<Help id={words.help} text={words.text} />
 			{offer.entries.map((id) => (
@@ -189,7 +189,7 @@ function EntryChecks({ b, offer, display }: OptionProps) {
 function Toggle({ b, offer, display }: OptionProps) {
 	const words = useWords(offer.name);
 	return (
-		<div className="dd-option">
+		<div className="dd-option" title={words.text}>
 			<label className="dd-check dd-option-name">
 				<input
 					type="checkbox"
@@ -219,7 +219,7 @@ function TextField({ b, offer, display }: OptionProps) {
 		if (text.trim() !== saved) b.setDisplay(offer.name, text);
 	};
 	return (
-		<div className="dd-option">
+		<div className="dd-option" title={words.text}>
 			<label className="dd-option-name" htmlFor={field}>
 				{words.label}
 			</label>
