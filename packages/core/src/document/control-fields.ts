@@ -7,6 +7,7 @@ import {
 	resolveMeasure,
 	sourceOf,
 } from "../model/member";
+import { sensitiveNames } from "../model/sensitive";
 import type { Model } from "../model/types";
 import { didYouMean, nearTo } from "../model/validate/fields";
 import type { Offer } from "../query/closure";
@@ -40,8 +41,9 @@ const issue = (path: Issue["path"], message: string): Issue => ({
 /** The dimensions of a name's source that a refusal may offer: those the model shows, never a hidden or sensitive one. */
 function shownFields(model: Model, id: string): string[] {
 	const source = parseMemberId(id)?.source ?? "";
+	const sensitive = sensitiveNames(model, source);
 	return Object.entries(sourceOf(model, source)?.dimensions ?? {})
-		.filter(([, d]) => d.hidden !== true && d.sensitive !== true)
+		.filter(([name, d]) => d.hidden !== true && !sensitive.has(name))
 		.map(([name]) => memberIdOf(source, name));
 }
 

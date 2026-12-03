@@ -24,3 +24,5 @@ the widget being built in an address, undoes a change or lets an agent make one.
 `onCancel` are optional: a host that saves with its own button gets a header of the title alone.
 `filters` takes a host's own filter editor, drawn over the preview in place of the Filters
 section, for an engine that filters in its own words.
+
+**A cut list of values says so.** `/meta/values` answers `more: true` when a host's query engine answered a cut list (`truncated`), and the builder's value picker then says the field has more values than could be searched, never that there are none.

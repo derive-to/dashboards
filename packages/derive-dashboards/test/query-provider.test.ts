@@ -116,6 +116,26 @@ describe("a query provider", () => {
 		});
 	});
 
+	it("says a field has more values when the host's engine cut its list before the search", async () => {
+		const { dash } = providerDash(() => ({ rows: [], truncated: true }));
+		const cut = await call(
+			"/meta/values",
+			"admin",
+			{ member: "task.status", search: "rare" },
+			{ handler: dash.handler },
+		);
+		expect(cut.status).toBe(200);
+		expect(cut.body).toMatchObject({ values: [], more: true });
+		const { dash: whole } = providerDash(() => ({ rows: [] }));
+		const all = await call(
+			"/meta/values",
+			"admin",
+			{ member: "task.status", search: "rare" },
+			{ handler: whole.handler },
+		);
+		expect(all.body).toMatchObject({ values: [], more: false });
+	});
+
 	it("says in the receipt that the host's engine answered", async () => {
 		const { dash } = providerDash(() => ({ rows: [["done", 2]], totals: [[3]], other: [[1]] }));
 		const answer = await call(

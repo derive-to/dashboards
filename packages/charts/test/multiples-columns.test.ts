@@ -188,6 +188,22 @@ describe("a pointer on small multiples of columns", () => {
 		expect(stop?.key).toBe(pairKey("s1", "2026-02-01"));
 	});
 
+	// A bucket with no value has no stop in a panel, so its room in a column it shares was no
+	// bucket's. 120 days in a picture 120 wide share columns in threes; with 31 January and
+	// 1 February missing, a pointer at the left end of their column, at 52.0, was nearer the
+	// middle of 30 January (51.4), a day of the column before, than of 2 February (53.5), the one
+	// day drawn in it.
+	it("finds, from the end of a shared column, the bucket drawn in it, where the column's first buckets have no value", () => {
+		const tens = (length: number) => Array.from({ length }, () => 10);
+		const days = [...tens(30), null, null, ...tens(88)];
+		const merged = multiplesChart(table([days], { grain: "day" }), columns, sized(120, 160));
+		const column = first(
+			barsOf(merged, "s0").filter((bar) => bar.key === pairKey("s0", "2026-01-31")),
+		);
+		const stop = nearestStop(hoverOf(merged), column.x, column.y + column.height / 2);
+		expect(stop?.key).toBe(pairKey("s0", "2026-02-02"));
+	});
+
 	it("lights the column's band down its own panel, not a hairline", () => {
 		const stop = first(stopsOf(scene).slice(2));
 		const lit = litNodes(scene, stop);

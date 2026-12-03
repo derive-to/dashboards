@@ -4,8 +4,9 @@ import { drillMembers } from "../src/query/drill/fields";
 
 /**
  * Laws of the fields a model prefers for a drill's Breakdown (`drill.prefer`), on every
- * combination of a small world: a field that is plain, sensitive, hidden or both, on the
- * source itself or one join away, named by itself or by its join.
+ * combination of a small world: a field that is plain, sensitive, hidden, both, or sensitive
+ * only by its column (another field on the same column is marked), on the source itself or one
+ * join away, named by itself or by its join.
  *
  * A drill offers a sensitive or a hidden field to nobody. So an entry that names one such field
  * is a model that contradicts itself, and it is refused, as a records column of the same kind
@@ -18,6 +19,8 @@ const FLAGS = {
 	sensitive: { sensitive: true },
 	hidden: { hidden: true },
 	both: { sensitive: true, hidden: true },
+	/** Not marked itself: a second field on its column is, so it is sensitive by its column. */
+	derived: {},
 } as const;
 type Flag = keyof typeof FLAGS;
 
@@ -31,6 +34,9 @@ const text = (column: string, flags: object = {}) => ({
 /** A deal with its owner, joined to its account: one of the two fields flagged, and a hint. */
 function modelOf(at: "own" | "joined", flag: Flag, hints: object): Model {
 	const flags = (where: typeof at) => (where === at ? FLAGS[flag] : {});
+	/** The marked field beside the one named, on the same column, where the world asks for one. */
+	const marked = (where: typeof at, column: string) =>
+		where === at && flag === "derived" ? { marked: text(column, { sensitive: true }) } : {};
 	return {
 		version: 1,
 		sources: {
@@ -39,7 +45,11 @@ function modelOf(at: "own" | "joined", flag: Flag, hints: object): Model {
 				in: "main",
 				key: ["id"],
 				measures: { count: { kind: "count", merge: "sum" } },
-				dimensions: { name: text("name", flags("joined")), tier: text("tier") },
+				dimensions: {
+					name: text("name", flags("joined")),
+					tier: text("tier"),
+					...marked("joined", "name"),
+				},
 			},
 			deal: {
 				table: "deals",
@@ -49,7 +59,11 @@ function modelOf(at: "own" | "joined", flag: Flag, hints: object): Model {
 					account: { to: "account", on: [["account_id", "id"]], relationship: "many_to_one" },
 				},
 				measures: { count: { kind: "count", merge: "sum" } },
-				dimensions: { owner: text("owner", flags("own")), stage: text("stage") },
+				dimensions: {
+					owner: text("owner", flags("own")),
+					stage: text("stage"),
+					...marked("own", "owner"),
+				},
 				...hints,
 			},
 		},
@@ -69,6 +83,7 @@ const REFUSAL: Record<Flag, readonly string[]> = {
 	sensitive: ["DRILL_PREFER_SENSITIVE"],
 	hidden: ["DRILL_PREFER_SENSITIVE"],
 	both: ["DRILL_PREFER_SENSITIVE"],
+	derived: ["DRILL_PREFER_SENSITIVE"],
 };
 /** The joined source's fields a drill offers when the join is named: never the flagged one. */
 const OF_JOIN: Record<Flag, readonly string[]> = {
@@ -76,6 +91,7 @@ const OF_JOIN: Record<Flag, readonly string[]> = {
 	sensitive: ["deal.account.tier"],
 	hidden: ["deal.account.tier"],
 	both: ["deal.account.tier"],
+	derived: ["deal.account.tier"],
 };
 
 describe("a field a model prefers for a drill", () => {

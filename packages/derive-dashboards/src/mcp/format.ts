@@ -115,6 +115,10 @@ export const ok = (text: string, data?: unknown): ToolResult => ({
  * A refusal the model can act on: the code, the reason, each problem with the input, and a hint.
  * An engine refusal keeps its code; anything else goes to `onError` and the model reads only
  * INTERNAL, never a database's own message, which can name columns or echo stored values.
+ *
+ * The hint says how to fix the input, so it is left off a refusal that no other input fixes
+ * (the viewer is not signed in, or is not allowed): a model told to fix what is not wrong asks
+ * again.
  */
 export function refused(
 	error: unknown,
@@ -137,10 +141,11 @@ export function refused(
 	}
 	if (error.cause !== undefined) onError(error.cause);
 	const issues = (error.issues ?? []).map((i) => `- ${i.path.join(".") || "input"}: ${i.message}`);
+	const denied = error.status === 401 || error.status === 403;
 	const text = [
 		`${error.code}: ${error.message}`,
 		...issues,
-		...(hint === undefined ? [] : [hint]),
+		...(hint === undefined || denied ? [] : [hint]),
 	];
 	return { content: [{ type: "text", text: text.join("\n") }], isError: true };
 }

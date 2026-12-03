@@ -21,8 +21,8 @@ export type StopPlace = {
 	spanAt?: (i: number) => readonly [number, number] | undefined;
 	titles: readonly string[];
 	paints: readonly Paint[];
-	/** Each bucket's band, for charts that light the bucket and not a line. */
-	band?: number;
+	/** Each bucket's band across, by the bucket's place, for charts that light the bucket and not a line. */
+	band?: (bucket: number) => Pick<Box, "x" | "width">;
 	/** What the kind says beside a bucket's name, by the bucket's place: that its column is an average. */
 	noteAt?: ((bucket: number) => string | undefined) | undefined;
 	/** The series are stacked: their items are listed from the top of the stack down, as it reads. */
@@ -104,7 +104,7 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace, shape?: Sha
 			title: at.titles[i] ?? bucket.label,
 			...(span === undefined ? {} : { span }),
 			...noteOf([periodNote(bucket, words), at.noteAt?.(i)]),
-			...(at.band === undefined ? {} : { band: bandAt(x, at.band, at.plot) }),
+			...(at.band === undefined ? {} : { band: bandDown(at.band(i), at.plot) }),
 		};
 		const shaped = shape === undefined ? fields : shape(fields, i);
 		return shaped === undefined
@@ -113,10 +113,10 @@ export function timeStops(table: TimeTable, env: Env, at: StopPlace, shape?: Sha
 	});
 }
 
-/** The band a pointer lights at a bucket: its width, the plot's height. */
-const bandAt = (x: number, band: number, plot: Box): Box => ({
-	x: x - band / 2,
+/** The band a pointer lights at a bucket: its stretch across, the plot's height. */
+const bandDown = (across: Pick<Box, "x" | "width">, plot: Box): Box => ({
+	x: across.x,
 	y: plot.y,
-	width: band,
+	width: across.width,
 	height: plot.height,
 });

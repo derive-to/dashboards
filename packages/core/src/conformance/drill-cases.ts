@@ -7,7 +7,8 @@ import { deriveModel } from "./dataset-model";
 // The reads a drill sends, on the kit's dataset: more `where` on a tile's own query, over the
 // model a drill reads (`drillModel`), so a host's layer sees the drill's own `dd_` fields (the
 // row count, a measure's column as text, "operand is set", a ratio's numerator flag, a sum's
-// least value, a distinct count's values) exactly as a drill asks for them.
+// least value) exactly as a drill asks for them. A distinct count's values are listed by a
+// dimension the model declares on its column, never by a field of the drill's own alone.
 
 /** The kit's model with one ratio, so a drill of a ratio has a numerator flag to read. */
 function withRatio(model: Model): Model {
@@ -25,8 +26,26 @@ function withRatio(model: Model): Model {
 	return { ...model, sources: { ...model.sources, job: { ...job, measures } } };
 }
 
-/** The model every drill case reads: the kit's, with a ratio, widened as a drill widens it. */
-export const DRILL_MODEL: Model = drillModel(withRatio(deriveModel));
+/** One more dimension on a source of the model. */
+function withDimension(model: Model, source: string, added: SourceDef["dimensions"]): Model {
+	const def = model.sources[source];
+	if (def === undefined) throw new Error(`The kit's model has a ${source} source.`);
+	const dimensions = { ...def.dimensions, ...added };
+	return { ...model, sources: { ...model.sources, [source]: { ...def, dimensions } } };
+}
+
+/**
+ * The kit's model with a dimension on each column a distinct count reads: a drill lists a
+ * count's different values only by a field the model itself declares on that column.
+ */
+function withCounted(model: Model): Model {
+	const viewer = { viewer: { kind: "string", column: "viewer", collation: "binary" } } as const;
+	const thread = { thread: { kind: "string", column: "thread_id", collation: "binary" } } as const;
+	return withDimension(withDimension(model, "view", viewer), "comment", thread);
+}
+
+/** The model every drill case reads: the kit's, with a ratio and those dimensions, widened as a drill widens it. */
+export const DRILL_MODEL: Model = drillModel(withCounted(withRatio(deriveModel)));
 
 const q = (source: string, measures: readonly string[], more: Partial<WireQuery> = {}) => ({
 	kind: "aggregate" as const,
@@ -79,14 +98,14 @@ export const DRILL_QUERIES: Readonly<Record<string, WireQuery>> = {
 		...by("job.dd_flag_doneShare"),
 	}),
 	"drill: a distinct count's values, without the empty one, paged": q("view", ["view.dd_rows"], {
-		...by("view.dd_distinct_viewers"),
-		filters: isSet("view.dd_distinct_viewers"),
+		...by("view.viewer"),
+		filters: isSet("view.viewer"),
 		...ranked,
 		limit: 2,
 	}),
 	"drill: a distinct count with its own where": q("comment", ["comment.dd_rows"], {
-		...by("comment.dd_distinct_openThreads"),
-		filters: { all: [step("comment.state", "open"), isSet("comment.dd_distinct_openThreads")] },
+		...by("comment.thread"),
+		filters: { all: [step("comment.state", "open"), isSet("comment.thread")] },
 		...ranked,
 	}),
 	"drill: a sum's rows with a value, summed exactly, with its least": q(

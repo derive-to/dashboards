@@ -16,6 +16,7 @@ import {
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { type Drawn, lineSemantics, rowSelection } from "@derive-to/dashboards-core/internal";
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
+import { type Asked, keptFromFields } from "./authorize";
 import { base64url, seal, unseal } from "./cursor-seal";
 import { modelDrills, recordsRefusal } from "./drill-access";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
@@ -136,14 +137,38 @@ async function pinnedFor(
 	};
 }
 
-/** A denied source disables every line. Line-specific refusals need no extra database read. */
-async function linesWithoutItems(scope: DrillScope, query: WireQuery, request: Request) {
-	const lines = [...query.measures, ...(query.calc ?? [])].map(({ id }) => id);
-	const unavailable = lines.filter(
-		(measure) => !lineSemantics(scope.rt.options.model, query, { steps: [], measure }).items.ok,
+/**
+ * The lines of an answer whose rows do not open for this reader, said with the answer itself
+ * so nobody is offered rows and then refused them: a line that lists none, every line where the
+ * source's rows are refused (`recordsRefusal`), and a count of different values where either
+ * rule keeps the reader from the field its values are listed by. No statement is read for it.
+ * A tile's reader is asked only what reading its rows would ask them: nothing of the host's
+ * `can` unless it asks on every read.
+ */
+async function linesWithoutItems(
+	scope: DrillScope,
+	at: { query: WireQuery; request: Request; asked?: Asked | undefined },
+) {
+	const { query } = at;
+	const { options } = scope.rt;
+	const lines = [...query.measures, ...(query.calc ?? [])].map(({ id }) => ({
+		id,
+		line: lineSemantics(options.model, query, { steps: [], measure: id }),
+	}));
+	const listed = lines.filter(({ line }) => line.items.ok);
+	const every = lines.map(({ id }) => id);
+	if (listed.length === 0) return every;
+	if ((await recordsRefusal(scope, { ...at, source: query.source })) !== undefined) return every;
+	const kept = await Promise.all(
+		listed.map(({ line }) => {
+			const listedBy = line.semantics === "distinct" ? line.value : undefined;
+			if (listedBy === undefined) return Promise.resolve(false);
+			const read = { source: query.source, fields: [listedBy] };
+			return keptFromFields(options, scope.principal, read, at.asked);
+		}),
 	);
-	if (unavailable.length === lines.length) return unavailable;
-	return (await recordsRefusal(scope, request, query.source)) === undefined ? unavailable : lines;
+	const open = new Set(listed.filter((_line, i) => kept[i] !== true).map(({ id }) => id));
+	return every.filter((id) => !open.has(id));
 }
 
 /**
@@ -154,7 +179,15 @@ async function linesWithoutItems(scope: DrillScope, query: WireQuery, request: R
 export async function issueDrill(
 	scope: DrillScope,
 	answer: Answered,
-	at: { query: WireQuery; request: Request; series?: boolean; version?: number; now?: Date },
+	at: {
+		query: WireQuery;
+		request: Request;
+		series?: boolean;
+		version?: number;
+		now?: Date;
+		/** What the host has answered in this request, so it is asked about each member once. */
+		asked?: Asked;
+	},
 ): Promise<AnswerDrill | undefined> {
 	if (!drillsHere(scope, at.query)) return undefined;
 	warnSecret(scope.rt);
@@ -176,7 +209,7 @@ export async function issueDrill(
 					previous: true,
 				}),
 		at.series === true ? sealSeries(scope, answer, { exec: pinned.id, parent: root }) : undefined,
-		linesWithoutItems(scope, at.query, at.request),
+		linesWithoutItems(scope, at),
 		sealWholes(scope, answer, { exec: pinned.id, parent: root, own }),
 	]);
 	const cut = capped(answer);

@@ -2,6 +2,7 @@ import type { Issue } from "../../types/primitives";
 import { memberIdOf, parseMemberId, resolveDimension } from "../member";
 import type { DimensionDef, Model, SourceDef } from "../types";
 import { issue, type Path, when } from "./issues";
+import { keptWords } from "./kept";
 
 /** Whether a `drill.prefer` entry names a dimension, `join.dimension`, or a join. */
 function names(source: SourceDef, entry: string): boolean {
@@ -13,18 +14,26 @@ function names(source: SourceDef, entry: string): boolean {
 }
 
 /**
- * A field `drill.prefer` names by itself is one a drill may offer: never a sensitive or a
- * hidden one, which a drill offers to nobody. It is refused as a records column of the same
- * kind is (`RECORD_COLUMN_SENSITIVE`): passed over in silence, the model would say to prefer a
- * field that never shows.
+ * A field `drill.prefer` names by itself is one a drill may offer: never a hidden one, nor a
+ * sensitive one (marked so, or reading a sensitive member's column), which a drill offers to
+ * nobody. It is refused as a records column of the same kind is (`RECORD_COLUMN_SENSITIVE`):
+ * passed over in silence, the model would say to prefer a field that never shows.
  */
-function shutIssues(def: DimensionDef | undefined, entry: string, path: Path): Issue[] {
-	return when(
-		def?.sensitive === true || def?.hidden === true,
-		"DRILL_PREFER_SENSITIVE",
-		path,
-		`"${entry}" is ${def?.sensitive === true ? "sensitive" : "hidden"}, so a drill offers it to nobody. Take it out of drill.prefer.`,
-	);
+function shutIssues(model: Model, name: string, entry: string, path: Path): Issue[] {
+	const id = memberIdOf(name, entry);
+	const resolved = resolveDimension(model, name, id);
+	const field = parseMemberId(id)?.name;
+	if (resolved === undefined || field === undefined) return [];
+	const kept = keptWords(model, { source: resolved.source, name: field }, resolved.dimension);
+	return kept === undefined
+		? []
+		: [
+				issue(
+					"DRILL_PREFER_SENSITIVE",
+					path,
+					`"${entry}" ${kept}, so a drill offers it to nobody. Take it out of drill.prefer.`,
+				),
+			];
 }
 
 /** One `drill.prefer` entry of the source named: it resolves, and to what a drill may offer. */
@@ -44,7 +53,7 @@ function preferIssues(
 		];
 	// A join stands for every field of it a drill may offer, so for none of those it leaves out.
 	if (source.joins?.[entry] !== undefined) return [];
-	return shutIssues(resolveDimension(model, name, memberIdOf(name, entry))?.dimension, entry, path);
+	return shutIssues(model, name, entry, path);
 }
 
 /** A dimension's hints fit it: a format on a number, tones for values it declares. */
@@ -82,7 +91,7 @@ function dimensionHintIssues(def: DimensionDef, path: Path): Issue[] {
  * A `records` hint has a `key` of "expose" or "hide", and a title a list may show. A field it
  * does not have is named by the field check (`known.ts`).
  */
-function recordsIssues(source: SourceDef, path: Path): Issue[] {
+function recordsIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {
 	if (source.records === undefined) return [];
 	const at = [...path, "records"];
 	const title = source.records?.title;
@@ -96,10 +105,12 @@ function recordsIssues(source: SourceDef, path: Path): Issue[] {
 			`records.key is "expose" or "hide", not ${JSON.stringify(key)}.`,
 		),
 		...when(
-			titled !== undefined && (titled.sensitive === true || titled.hidden === true),
+			title !== undefined &&
+				titled !== undefined &&
+				keptWords(model, { source: name, name: title }, titled) !== undefined,
 			"HINT_INVALID",
 			[...at, "title"],
-			"A records title is never a sensitive or hidden field: it shows on every item.",
+			"A records title is never a sensitive or hidden field, nor one that reads a sensitive field's column: it shows on every item.",
 		),
 	];
 }
@@ -109,7 +120,7 @@ export function drillIssues(model: Model, name: string, source: SourceDef, path:
 	const prefer = source.drill === false ? [] : (source.drill?.prefer ?? []);
 	const title = source.records?.title;
 	return [
-		...recordsIssues(source, path),
+		...recordsIssues(model, name, source, path),
 		...prefer.flatMap((entry, i) =>
 			preferIssues({ model, name, source }, entry, [...path, "drill", "prefer", i]),
 		),

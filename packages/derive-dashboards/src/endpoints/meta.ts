@@ -9,13 +9,18 @@ import {
 	type Viewer,
 } from "@derive-to/dashboards-core";
 import { toolSchemas } from "@derive-to/dashboards-core/schema";
-import { authorizeFree } from "../authorize";
+import {
+	type Asked,
+	type AskedSensitive,
+	authorizeFree,
+	mayView,
+	withoutSensitive,
+} from "../authorize";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
-import { allows, allowsSensitive } from "../grant";
 import { answersOther } from "../reading";
+import { told } from "../refusal";
 import { nowOf, userOf } from "../request";
-import { viewMember } from "./access";
 import { memberValues } from "./values";
 
 function dimensionType(def: DimensionDef): MetaMember["type"] {
@@ -87,44 +92,105 @@ function staticValues(def: DimensionDef): Pick<MetaMember, "values" | "labelled"
 	return def.kind === "bucket" ? { values: def.labels } : {};
 }
 
+/** A source's own members, each with its id and kind, hidden ones left out: `hidden` is what `/meta` does not list. */
+function listedMembers(name: string, source: SourceDef): Member[] {
+	const measures = Object.entries(source.measures).map(
+		([n, def]): Member => ({ id: `${name}.${n}`, def, kind: "measure" }),
+	);
+	const dimensions = Object.entries(source.dimensions).map(
+		([n, def]): Member => ({ id: `${name}.${n}`, def, kind: "dimension" }),
+	);
+	return [...measures, ...dimensions].filter((m) => m.def.hidden !== true);
+}
+
 /**
- * What a viewer may use: every source and member `can` allows, never hidden or sensitive ones
- * (unless the host allows the sensitive one), with labels, types and value lists. Never a
- * table, column or expression.
+ * Who a listing is for: the request, its viewer, and what the host has answered in it so far:
+ * its `can` of each source and member, its `sensitive` of each marked member, and the failures
+ * of either it has been told of.
  */
-async function metaFor(rt: Runtime, viewer: Viewer, request: Request) {
-	const { options } = rt;
-	const can = (kind: "source" | "member", id: string) =>
-		allows(options.access, viewer, "view", { kind, id });
-	const shown = (id: string, m: { hidden?: boolean; sensitive?: boolean }) =>
-		m.hidden !== true && (m.sensitive !== true || allowsSensitive(options.access, viewer, id));
+type Listing = {
+	rt: Runtime;
+	request: Request;
+	viewer: Viewer;
+	asked: Asked;
+	marks: AskedSensitive;
+	failures: Set<unknown>;
+};
+
+/**
+ * The host's answer about one source or member, where its function may throw: a function that
+ * throws grants nothing, so that one is withheld, the failure is told to the host (`told`, its
+ * `onError`), and the rest of the listing still answers. A listing never fails whole because the
+ * host could not answer for one of its entries. One failure is told once, however many entries
+ * it withholds: a marked member the host could not answer for withholds every member that
+ * shows its column.
+ */
+async function granted(at: Listing, ask: () => boolean | Promise<boolean>): Promise<boolean> {
+	try {
+		return await ask();
+	} catch (error) {
+		if (!at.failures.has(error)) told(at.rt.options, error, at.request);
+		at.failures.add(error);
+		return false;
+	}
+}
+
+/**
+ * Whether the host lets this viewer use one member: the sensitive rule (the member itself, and
+ * each marked member whose column it shows), then `can`.
+ */
+const usable = (at: Listing, id: string) =>
+	granted(at, () => {
+		const { options } = at.rt;
+		if (withoutSensitive(options, at.viewer, [id], at.marks).length === 0) return false;
+		return mayView(options, at.viewer, { kind: "member", id }, at.asked);
+	});
+
+/** Whether the host lets this viewer read a source. */
+const readable = (at: Listing, id: string) =>
+	granted(at, () => mayView(at.rt.options, at.viewer, { kind: "source", id }, at.asked));
+
+/** One source as the viewer's meta lists it, or none when the host does not let them read it. */
+async function sourceMeta(at: Listing, name: string, source: SourceDef) {
+	// The source first: the host is asked nothing about the members of one the viewer may not read.
+	if (!(await readable(at, name))) return null;
+	const members = listedMembers(name, source);
+	const allowed = await Promise.all(members.map((m) => usable(at, m.id)));
+	const meta = members.filter((_m, i) => allowed[i] === true).map((m) => memberMeta(m));
+	return {
+		name,
+		label: memberLabel(name),
+		measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
+		dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
+		joins: oneRowJoins(source),
+		// Said only where it cannot: a builder then offers no Other on a group of this source.
+		...(answersOther({ options: at.rt.options, request: at.request, source: name })
+			? {}
+			: { other: false as const }),
+	};
+}
+
+/**
+ * What a viewer may use: every source and member `can` allows, never a hidden one, and a
+ * sensitive one (marked so, or showing a sensitive member's column) only when the host allows
+ * this viewer each member it answers to; with labels, types and value lists. Never a table,
+ * column or expression.
+ *
+ * The host is asked in the order it always was: about a source, then, only for a source the
+ * viewer may read, about each member the model does not hide (`sensitive`, then `can`), and
+ * about each source, member and marked member once.
+ */
+async function metaFor(rt: Runtime, request: Request, viewer: Viewer) {
+	const at: Listing = {
+		rt,
+		request,
+		viewer,
+		asked: new Map(),
+		marks: new Map(),
+		failures: new Set(),
+	};
 	const sources = await Promise.all(
-		Object.entries(options.model.sources).map(async ([name, source]) => {
-			if (!(await can("source", name))) return null;
-			const members = [
-				...Object.entries(source.measures).map(([n, m]) => ({
-					id: `${name}.${n}`,
-					def: m,
-					kind: "measure" as const,
-				})),
-				...Object.entries(source.dimensions).map(([n, d]) => ({
-					id: `${name}.${n}`,
-					def: d,
-					kind: "dimension" as const,
-				})),
-			].filter((m) => shown(m.id, m.def));
-			const allowed = await Promise.all(members.map((m) => can("member", m.id)));
-			const meta = members.filter((_m, i) => allowed[i] === true).map((m) => memberMeta(m));
-			return {
-				name,
-				label: memberLabel(name),
-				measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
-				dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
-				joins: oneRowJoins(source),
-				// Said only where it cannot: a builder then offers no Other on a group of this source.
-				...(answersOther({ options, request, source: name }) ? {} : { other: false as const }),
-			};
-		}),
+		Object.entries(rt.options.model.sources).map(([name, source]) => sourceMeta(at, name, source)),
 	);
 	return { sources: sources.filter((s) => s !== null) };
 }
@@ -140,7 +206,7 @@ export function metaEndpoints(rt: Runtime) {
 			method: "GET",
 			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.list, input),
-			handler: ({ principal, request }) => metaFor(rt, userOf(principal).viewer, request),
+			handler: ({ principal, request }) => metaFor(rt, request, userOf(principal).viewer),
 		}),
 		/** The shapes an agent sends, as JSON Schema, to build its tools from. The same for everyone. */
 		schemas: createDashEndpoint("/meta/schemas", {
@@ -152,18 +218,22 @@ export function metaEndpoints(rt: Runtime) {
 		}),
 		memberValues: createDashEndpoint("/meta/values", {
 			method: "POST",
-			access: viewMember,
+			// The handler asks, by the id the member's own source declares it under (`person.name`
+			// for `task.owner.name`): the body's spelling is never put to the host.
+			access: { kind: "signed_in" },
 			parse: (input) => parseWith(bodies.memberValues, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				// The member's closure: for one shown as another, its names too.
+				const asked: Asked = new Map();
+				// The member's closure: its source, itself, and for one shown as another, its names.
 				const source = parseMemberId(body.member)?.source ?? "";
-				await authorizeFree(rt.options, user.viewer, {
-					kind: "aggregate",
+				const listed = {
+					kind: "aggregate" as const,
 					source,
 					measures: [],
-					dimensions: [{ id: "d1", member: body.member }],
-				});
+					dimensions: [{ id: "d1" as const, member: body.member }],
+				};
+				await authorizeFree(rt.options, user.viewer, listed, asked);
 				return memberValues(
 					{
 						rt,
@@ -172,6 +242,7 @@ export function metaEndpoints(rt: Runtime) {
 						now: nowOf(rt.options),
 						lock: [],
 						coverage: { applied: [], dropped: [] },
+						asked,
 					},
 					body,
 				);

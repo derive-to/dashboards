@@ -71,6 +71,13 @@ describe("the builder's value picker", () => {
 		await filterOnStatus();
 		expect(await screen.findByText("No values to pick.")).toBeTruthy();
 	});
+
+	it("says a cut list was not all searched, never that the value does not exist", async () => {
+		open({ ...client([]), memberValues: () => Promise.resolve({ values: [], more: true }) });
+		await filterOnStatus();
+		expect(await screen.findByText(/more values than could be searched/u)).toBeTruthy();
+		expect(screen.queryByText("No values to pick.")).toBeNull();
+	});
 });
 
 describe("the builder's Copy as JSON", () => {

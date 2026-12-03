@@ -1,22 +1,26 @@
 import { canonical, type Primitive, type WireQuery } from "@derive-to/dashboards-core";
 import { KEY_FIELD, ROW_COUNT } from "@derive-to/dashboards-core/internal";
+import { keptFromKey, mayView } from "./authorize";
 import { drillRead, mayList } from "./drill-access";
 import type { Opened } from "./drill-open";
-import { allows } from "./grant";
 import { HttpError } from "./http";
 
 /**
- * Whether distinct values may link to another source's rows: the viewer may list its rows and
- * view that source itself. The tile's own grant never stands in for a source it did not read.
+ * Whether distinct values may link to another source's rows: the viewer may list its rows, view
+ * that source itself, and read its key, which a link is made of (neither rule keeps them from a
+ * key column, however it was marked, or from a member that shows it). The tile's own grant
+ * never stands in for a source it did not read.
  */
 export async function mayLink(o: Opened, source: string): Promise<boolean> {
 	const { principal } = o.scope;
 	if (principal.channel !== "user") return false;
-	const [records, own] = await Promise.all([
+	const { options } = o.x.rt;
+	const [records, own, kept] = await Promise.all([
 		mayList(o.scope, source),
-		allows(o.x.rt.options.access, principal.viewer, "view", { kind: "source", id: source }),
+		mayView(options, principal.viewer, { kind: "source", id: source }, o.x.asked),
+		keptFromKey(options, principal, source, o.x.asked),
 	]);
-	return records && own;
+	return records && own && !kept;
 }
 
 /**

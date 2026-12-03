@@ -32,10 +32,3 @@ export const editTenant: EndpointAccess = {
 	verb: "edit",
 	resource: () => ({ kind: "tenant" }),
 };
-
-/** `view` on the member the body names. */
-export const viewMember: EndpointAccess = {
-	kind: "can",
-	verb: "view",
-	resource: (body: unknown): Resource => ({ kind: "member", id: idIn(body, "member") }),
-};
