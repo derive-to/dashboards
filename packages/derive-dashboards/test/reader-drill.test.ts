@@ -111,6 +111,35 @@ describe("a drill whose reader may not read what its rows are listed by, where t
 	});
 });
 
+/** The ids among `ids` the host was asked about more than once. */
+const twice = (ids: readonly string[]) => ids.filter((id, i) => ids.indexOf(id) !== i);
+
+describe("one drill, where the host asks on every read", () => {
+	const rules: Rules = {
+		everyRead: true,
+		shape: { records: { columns: ["priority", "ownerId", "ownerTeam"] } },
+	};
+
+	it.each([
+		["the rows of a tile, whose columns read another source", "byPriority"],
+		["a count's different values, each linked to its row of another source", "owners"],
+	])("asks about each source and member once: %s", async (_what, widgetId) => {
+		const world = serverWith(rules);
+		const tile = await tileOf(world, widgetId);
+		world.asked.length = 0;
+		const rows = await drillOf(
+			world,
+			{ widgetId, tile: tile.body, entry: "m1" },
+			{ view: { by: "items" } },
+		);
+		expect(rows.status).toBe(200);
+		expect(twice(world.askedOf("source"))).toEqual([]);
+		expect(twice(world.askedOf("member"))).toEqual([]);
+		// Not vacuous: the drill does read the people a task's owner is one of.
+		expect(world.askedOf("source").toSorted()).toEqual(["person", "task"]);
+	});
+});
+
 describe.each([
 	[
 		"sensitive",

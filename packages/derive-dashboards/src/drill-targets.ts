@@ -1,9 +1,8 @@
 import { canonical, type Primitive, type WireQuery } from "@derive-to/dashboards-core";
 import { KEY_FIELD, ROW_COUNT } from "@derive-to/dashboards-core/internal";
-import { keptFromKey } from "./authorize";
+import { keptFromKey, mayView } from "./authorize";
 import { drillRead, mayList } from "./drill-access";
 import type { Opened } from "./drill-open";
-import { allows } from "./grant";
 import { HttpError } from "./http";
 
 /**
@@ -18,7 +17,7 @@ export async function mayLink(o: Opened, source: string): Promise<boolean> {
 	const { options } = o.x.rt;
 	const [records, own, kept] = await Promise.all([
 		mayList(o.scope, source),
-		allows(options.access, principal.viewer, "view", { kind: "source", id: source }),
+		mayView(options, principal.viewer, { kind: "source", id: source }, o.x.asked),
 		keptFromKey(options, principal, source, o.x.asked),
 	]);
 	return records && own && !kept;

@@ -266,8 +266,8 @@ no default. The library asks each verb on its own, so answer them nested: whoeve
 | --- | --- | --- | --- |
 | `{ kind: "dashboard", id, owner? }` | See it, run its tiles, see its history | Open a draft, change it, publish or discard it, run tiles against the draft; restore an old version | Change its lock |
 | `{ kind: "tenant" }` (the viewer's tenant; in an app of one tenant, the whole app) | | Create a new dashboard | |
-| `{ kind: "source", id }` | Read the source in a free query (the builder, an agent); with [`everyRead`](#the-readers-own-access), on every read | | |
-| `{ kind: "member", id }` | Read that field in a free query or a new widget; with [`everyRead`](#the-readers-own-access), on every read. Always a field you declared, by its own source's id (`team.name`, also when read as `task.team.name`) | | |
+| `{ kind: "source", id }` | Read the source in a free query (the builder, an agent), in a widget or a filter someone adds, and through a field of it a drill adds to a tile of another source; with [`everyRead`](#the-readers-own-access), on every read | | |
+| `{ kind: "member", id }` | Read that field in a free query, a new widget or filter, or as a field a drill adds; with [`everyRead`](#the-readers-own-access), on every read. Always a field you declared, by its own source's id (`team.name`, also when read as `task.team.name`) | | |
 
 A dashboard's own tiles run under `view` on the dashboard; a widget someone adds or changes
 needs `view` on every source and field each of its queries reads, so nobody builds a widget
@@ -341,8 +341,9 @@ Two kinds of field read another source, and are asked about as what they read:
 A tile that reads a field its reader may not read is refused with `FORBIDDEN`, naming the
 field; the other tiles of the page still answer. The host is asked about each source and field
 once in a request, however many tiles read it. A tile's answer and a drill's summary say
-whether the rows behind them open *for this reader* (`can.items`), so nobody is offered rows
-and then refused them. An editor who sets a lock needs `view` on what its filter reads, since a
+whether the rows behind them open *for this reader* (`can.items`), and a drill offers only the
+fields it will then answer, so nobody is offered rows or a field and then refused them. An
+editor who sets a lock needs `view` on what its filter reads, since a
 lock is a filter they could test rows with; a person who only reads a locked dashboard is not
 asked about its lock.
 
@@ -429,19 +430,24 @@ not list it for them. Three things follow for everyone, whoever is allowed:
 Nobody builds on what they may not read, and nobody commits it either:
 
 - **An edit** (a widget, a filter, a lock) needs `view` on every source and field it reads, and
-  reads nothing sensitive for its editor. A filter is asked about by the field its own source
-  declares (`person.name` for `task.owner.name`), and by the name it is shown as, which its
+  reads nothing sensitive for its editor. A filter is asked about as a free query grouped by
+  its field would be: the field's source, the field by the id its own source declares
+  (`person` and `person.name` for `task.owner.name`), and the name it is shown as, which its
   list would show.
 - **A whole document** brought back (a restore, a copy) is checked as if its editor had made
   each part of it: its queries, its filters, its own filter for each source
   (`scope.bySource`), and its lock when that differs from the current one.
 - **A publish, and a draft moved onto a newer version,** are checked again as their author's
-  access stands *then*: whatever the draft changes from the published dashboard (a widget's
-  queries, a filter, a lock entry) must read nothing sensitive for them and, with
-  [`everyRead`](#the-readers-own-access), nothing `can` refuses them. So a draft made before
-  its author lost access, or before a field was marked, is not a way around the rule: the
-  publish is refused with `FORBIDDEN`, naming the field, and the draft stays as it is. Dropping
-  the change (an undo, or `drop` in a rebase) lets the rest through.
+  access stands *then*: whatever the draft changes from the published dashboard must read
+  nothing sensitive for them and, with [`everyRead`](#the-readers-own-access), nothing `can`
+  refuses them. What it changes is each query that is new or different (query by query: a
+  widget's other queries are not read again), a filter that is new or different in more than
+  its label, and a lock entry that is new or different. What it leaves as published is not
+  theirs to answer for, and neither is a title, a display, a place on the page, or anything
+  the draft only takes out: nobody is kept from removing what they may no longer read. So a
+  draft made before its author lost access, or before a field was marked, is not a way around
+  the rule: the publish is refused with `FORBIDDEN`, naming the field, and the draft stays as
+  it is. Dropping the change (an undo, or `drop` in a rebase) lets the rest through.
 - **A draft's own lock** is its author's filter, not yet anybody else's. What it changes from
   the published lock is checked for its author each time they read the draft. A published lock
   is not: a reader is not asked about a dashboard's lock.
@@ -662,24 +668,30 @@ viewer who may read that dimension; with no such dimension, nobody lists them
 on a free query needs what the free query needs. Whoever may not read the tile itself (a
 [sensitive](#sensitive-columns) field it reads, or, with
 [`access.everyRead`](#the-readers-own-access), a field `can` refuses them) does not drill it.
-Every member a drill adds to its tile needs `view` on that member, the free-query rule, for
-both: a step on a field the tile does not group by, a Breakdown or Over time field, and each
-Records column. A field through a join is asked about by its own source's id (`team.name`), as
-a free query asks. A Records column the viewer may not read is left out. The Records view needs
+Whatever a drill adds to what its tile showed needs what a free query grouped by it would
+need, for both, with or without `everyRead`: a step on a field the tile does not group by, a
+Breakdown or Over time field, and each Records column. That is `view` on the field, by its own
+source's id (`team.name` for `task.team.name`); on that source when it is not the one the tile
+reads from (`team`), since the tile's own source is read under `view` on the dashboard and
+another is not; and on the name a field is shown as, with that name's source. One reading of
+what a field reads decides what a drill offers, lists and then reads: a field the viewer may
+not read is not offered, a Records column of it is left out, and a step on it in a link
+somebody else drew is left out too. The Records view needs
 `can(viewer, "view", { kind: "records", source })`; answer yes for anyone who may view the
 source to keep them on. Rows are paged in key order, so Records also need the source's key to
-be one the viewer may read, and with `everyRead`, the field its rows are ordered by and the
-field a count's different values are listed by (`RECORDS_DENIED` otherwise). `can.items` says
-which it is for the person asking, so a small group whose rows they may not list opens on its
-Breakdown, not on a refusal. Every page of a list passes what its first page passed: a ratio's
-rows are marked by its numerator's condition on each page, so a reader refused what that
-condition reads after their first page is refused the next. Hidden and sensitive
-fields (marked so, or reading a sensitive field's column) are never offered or shown, for
-anyone, so a model that names one as a Records column, as what Records are ordered by, or by
-itself in `drill.prefer` does not pass `validateModel` (`RECORD_COLUMN_SENSITIVE`,
-`DRILL_PREFER_SENSITIVE`). A source with `drill: false` is refused on the server (`DRILL_DENIED`), and
-so is a public link. Every request re-runs every check for the person asking: a selection is
-never a grant.
+be one the viewer may read; a count's different values need the field they are listed by; and
+with `everyRead`, Records need the fields the rows are ordered by, each with what it reads on
+another source (`RECORDS_DENIED` otherwise). `can.items` says which it is for the person
+asking, so a small group whose rows they may not list opens on its Breakdown, not on a
+refusal; with `everyRead` the tile's own answer says the same (`drill.withoutItems`). Every page
+of a list passes what its first page passed: a ratio's rows are marked by its numerator's
+condition on each page, so a reader refused what that condition reads after their first page is
+refused the next. Hidden and sensitive fields (marked so, or reading a sensitive field's column)
+are never offered or shown, for anyone, so a model that names one as a Records column, as what
+Records are ordered by, or by itself in `drill.prefer` does not pass `validateModel`
+(`RECORD_COLUMN_SENSITIVE`, `DRILL_PREFER_SENSITIVE`). A source with `drill: false` is refused
+on the server (`DRILL_DENIED`), and so is a public link. Every request re-runs every check for
+the person asking: a selection is never a grant.
 
 **Links opened by someone else.** A sealed path is bound to an access fingerprint (the tenant,
 the viewer's id, roles and attributes, and the agent, if any), to its execution and to the steps

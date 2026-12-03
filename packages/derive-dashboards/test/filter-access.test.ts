@@ -5,10 +5,10 @@ import { checkCommands } from "../src/checks";
 import type { Runtime } from "../src/execute";
 import { fixtureOptions } from "./fixture";
 
-// An edit that adds filters asks the host whether the editor may read each field. A host's
-// check may read its own database, and a dashboard names many fields, more since one filter
-// can name a field on each source: asked one after another, a save waited for every answer in
-// turn.
+// An edit that adds filters asks the host whether the editor may read each field and the source
+// it is on, as a free question grouped by the field would. A host's check may read its own
+// database, and a dashboard names many fields, more since one filter can name a field on each
+// source: asked one after another, a save waited for every answer in turn.
 
 const VIEWER: Viewer = { id: "u1", tenant: { org: "a" }, roles: ["admin"] };
 const BOARD: Resource = { kind: "dashboard", id: "default:tasks" };
@@ -75,17 +75,18 @@ describe("the fields an edit's filters name", () => {
 			return true;
 		};
 		await checkCommands(runtime(can), VIEWER, BOARD, THREE);
-		expect(asked.most).toBe(3);
+		// The three fields and the source they are on.
+		expect(asked.most).toBe(4);
 	});
 
-	it("are each asked once, however many filters name one", async () => {
+	it("are each asked once, and their source once, however many filters name one", async () => {
 		const fields: string[] = [];
 		const can: Can = (field) => {
 			fields.push(field);
 			return Promise.resolve(true);
 		};
 		await checkCommands(runtime(can), VIEWER, BOARD, [...THREE, filter("d", "task.status")]);
-		expect(fields.toSorted()).toEqual(["task.createdAt", "task.owner", "task.status"]);
+		expect(fields.toSorted()).toEqual(["task", "task.createdAt", "task.owner", "task.status"]);
 	});
 
 	it("refuse the edit for the first field named that the editor may not read, whichever answer came first", async () => {
@@ -97,7 +98,7 @@ describe("the fields an edit's filters name", () => {
 		]);
 		const can: Can = async (field) => {
 			await sleep(wait.get(field));
-			return field === "task.owner";
+			return ["task.owner", "task"].includes(field);
 		};
 		await expect(checkCommands(runtime(can), VIEWER, BOARD, THREE)).rejects.toMatchObject({
 			status: 403,
@@ -134,6 +135,8 @@ describe("an edit with a mistyped filter field", () => {
 			message: '"task.statu" is not a field of the model. Did you mean "task.status"?',
 		});
 		expect(fields.filter((field) => field === "task.status")).toHaveLength(1);
+		// Nor about their source twice: once for the right filter, and not again for the typo.
+		expect(fields.filter((field) => field === "task")).toHaveLength(1);
 	});
 
 	it("asks the host only about the names the typo could have meant, however many fields the model has", async () => {

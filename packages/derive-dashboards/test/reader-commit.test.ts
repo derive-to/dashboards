@@ -191,6 +191,118 @@ describe.each(GUARDS)(
 	},
 );
 
+const countBy = (member: string, more: object = {}) => ({
+	kind: "aggregate",
+	source: "task",
+	measures: [{ id: "n", measure: "task.count" }],
+	dimensions: [{ id: "d", member }],
+	...more,
+});
+
+/** A widget with two queries: one counts tasks by priority, the other by status. */
+const twoQueries = {
+	commandId: "add-both",
+	type: "widget.add",
+	tab: "main",
+	id: "both",
+	widget: {
+		kind: "table",
+		title: "Both",
+		queries: { main: countBy("task.priority"), other: countBy("task.status") },
+	},
+	at: { x: 6, y: 4, w: 6, h: 4 },
+};
+
+/** The open query of that widget, changed: it still reads nothing of `task.status`. */
+const openQueryChanged = {
+	commandId: "set-main",
+	type: "widget.setQuery",
+	id: "both",
+	name: "main",
+	query: countBy("task.priority", { limit: 5 }),
+};
+
+/** The dashboard's written filter on `task.status`, as it is published and under another label. */
+const statusFilter = (label: string) => ({
+	id: "statusListed",
+	label,
+	kind: "filter",
+	member: "task.status",
+	ops: ["equals"],
+	values: ["open"],
+	multi: false,
+});
+
+describe.each(GUARDS)(
+	"a draft that changes nothing of what its author may no longer read, guarded by %s",
+	(_guard, rules, revoke, refusal) => {
+		/** A world where a widget with two queries is published, and staff are then refused the status. */
+		const published = async () => {
+			const world = worldOf(rules);
+			const author = await draftOf(world, "finance");
+			await author.apply(twoQueries);
+			expect((await author.publish("f-both")).body.version).toBe(1);
+			return world;
+		};
+
+		it("is published when it changes one query of a widget whose other query reads it", async () => {
+			const world = await published();
+			revoke(world);
+			const draft = await draftOf(world, "staff");
+			expect((await draft.apply(openQueryChanged)).status).toBe(200);
+			expect((await draft.publish("s-main")).body).toEqual({ dashboardId: world.id, version: 2 });
+			// Not vacuous: the query that does read it is still theirs to be refused.
+			const again = await draftOf(world, "staff");
+			const other = { ...openQueryChanged, name: "other", query: countBy("task.status") };
+			expect((await again.apply(other)).body.error?.message).toBe(refusal);
+		});
+
+		it("is moved onto a newer version when it changes one query of such a widget", async () => {
+			const world = await published();
+			revoke(world);
+			const theirs = await draftOf(world, "staff");
+			await theirs.apply(openQueryChanged);
+			const others = await draftOf(world, "finance");
+			await others.apply(retitle("Newer"));
+			expect((await others.publish("f-newer")).body.version).toBe(2);
+			const moved = await world.call("/dashboards/draft/rebase", "staff", {
+				dashboardId: world.id,
+				expectedRevision: theirs.at.revision,
+				head: 2,
+			});
+			expect(moved.body.error).toBeUndefined();
+			expect(moved.status).toBe(200);
+		});
+
+		it("is published when it changes only a widget's title and place, or a filter's label", async () => {
+			const world = await published();
+			const draft = await draftOf(world, "staff");
+			// While still allowed: a filter is given another label by taking it out and adding it again.
+			await draft.apply({ commandId: "out", type: "control.remove", id: "statusListed" });
+			const relabelled = { commandId: "in", type: "control.add", control: statusFilter("State") };
+			expect((await draft.apply(relabelled)).status).toBe(200);
+			revoke(world);
+			await draft.apply({ commandId: "t", type: "widget.update", id: "byStatus", title: "States" });
+			const moved = { commandId: "m", type: "widget.move", id: "byStatus", tab: "main" };
+			await draft.apply({ ...moved, at: { x: 6, y: 20, w: 6, h: 4 } });
+			expect((await draft.publish("s-words")).body).toEqual({ dashboardId: world.id, version: 2 });
+		});
+
+		it("is published when it only takes out a widget and a filter that read it", async () => {
+			const world = await published();
+			revoke(world);
+			const draft = await draftOf(world, "staff");
+			for (const command of [
+				{ commandId: "w1", type: "widget.remove", id: "byStatus" },
+				{ commandId: "w2", type: "widget.remove", id: "both" },
+				{ commandId: "c1", type: "control.remove", id: "statusListed" },
+			])
+				expect((await draft.apply(command)).status).toBe(200);
+			expect((await draft.publish("s-out")).body).toEqual({ dashboardId: world.id, version: 2 });
+		});
+	},
+);
+
 /**
  * The dashboard's own filter for tasks: only the bugs. It reads `task.kind`, which no tile and
  * no filter control of the dashboard reads, so only this filter stands between an editor and it.

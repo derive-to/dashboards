@@ -38,6 +38,45 @@ const FIELDS: readonly Field[] = [
 	{ member: "task.owner.team", values: ["core", "growth"] },
 ];
 
+/**
+ * The tiles grouped by a field shown as another, with the names each shows and the measures of
+ * the names' source the tile does not read: the owner of a task, named from the table of
+ * people; and the buyer of a sale, named by another field of the sale itself, a source whose
+ * first measure is a sum over a sensitive column.
+ */
+const SHOWN = [
+	{
+		tile: "byOwner",
+		member: "task.ownerId",
+		labels: { p1: "Ada", p2: "Bo" },
+		measures: ["person.count"],
+	},
+	{
+		tile: "byBuyer",
+		member: "sale.buyer",
+		labels: { c1: "EU", c2: "US" },
+		measures: ["sale.total"],
+	},
+];
+
+/**
+ * A host's rules with every measure a tile of `SHOWN` does not show kept from staff, the way
+ * that host keeps measures from them: `sale.total` sums a marked column for every host, and the
+ * count of people is marked, or refused by `can` on every read. The measure each tile does show
+ * (`task.count`, `sale.buyers`) stays theirs.
+ */
+function namesMeasuresKept(rules: Rules): Rules {
+	const shape = { ...rules.shape, buyerShown: true };
+	return rules.everyRead === true
+		? {
+				...rules,
+				shape,
+				refuseMeasures: false,
+				refuse: [...(rules.refuse ?? []), "member:person.count"],
+			}
+		: { ...rules, shape: { ...shape, sensitiveHeadcount: true } };
+}
+
 /** The source and member a field is declared as, by its own source's id. */
 const declaredAs = (member: string) =>
 	member === "task.owner.team"
@@ -79,16 +118,21 @@ describe.each(HOSTS)("a host that %s", (_what, rules) => {
 		},
 	);
 
-	it("names a field shown as another without asking for a field the tile does not show", async () => {
-		const world = serverWith({ ...rules, refuseMeasures: false });
-		const tile = await world.call("/dashboards/tile", "staff", {
-			dashboardId: DASHBOARD,
-			widgetId: "byOwner",
-		});
-		expect(tile.body.error).toBeUndefined();
-		const column = tile.body.columns?.find((c) => c.member === "task.ownerId");
-		expect(column?.labels).toEqual({ p1: "Ada", p2: "Bo" });
-	});
+	it.each(SHOWN)(
+		"names a field shown as another for a reader kept from every other measure of the names' source: $tile",
+		async ({ tile: widgetId, member, labels, measures }) => {
+			const world = serverWith(namesMeasuresKept(rules));
+			const tile = await world.call("/dashboards/tile", "staff", {
+				dashboardId: DASHBOARD,
+				widgetId,
+			});
+			expect(tile.body.error).toBeUndefined();
+			expect(tile.body.columns?.find((c) => c.member === member)?.labels).toEqual(labels);
+			// The names are counted by the library's own row count: the host is asked about no
+			// measure the tile does not show, by `can` or by `sensitive`.
+			expect(world.asked.filter((q) => measures.includes(q.id))).toEqual([]);
+		},
+	);
 
 	it("is asked only about sources and members its model declares", async () => {
 		const world = serverWith(rules);

@@ -28,6 +28,19 @@ type Shape = {
 	withoutStatus?: boolean;
 	/** Marks `task.kind` sensitive: a field no tile or filter of the dashboard reads. */
 	sensitiveKind?: boolean;
+	/** Hides `task.kind`: a field `/meta` and a drill never list. */
+	hiddenKind?: boolean;
+	/** Marks the count of people sensitive: the names table's own measure. */
+	sensitiveHeadcount?: boolean;
+	/**
+	 * Gives a sale its buyer, shown as the region they bought in, and a tile grouped by it: a
+	 * field named by another field of its own source, whose first measure is the sensitive total.
+	 */
+	buyerShown?: boolean;
+	/** The fields a drill of a task offers first (`drill.prefer`), by name. */
+	prefer?: readonly string[];
+	/** What a task's rows show and are ordered by (`records`), by name. */
+	records?: { columns: readonly string[]; order?: readonly (readonly [string, "asc" | "desc"])[] };
 };
 
 /** The measures of a task that read its status: a conditional count, a ratio of it, a count of the different ones. */
@@ -40,6 +53,12 @@ const statusMeasures = {
 	doneShare: { kind: "ratio", numerator: "done", denominator: "count", merge: "none" },
 	statuses: { kind: "count", distinct: "status", merge: "none" },
 } as const;
+
+/** What a test says of a task's drill and rows, as the model writes it. */
+const drilled = (shape: Shape) => ({
+	...(shape.prefer === undefined ? {} : { drill: { prefer: shape.prefer } }),
+	...(shape.records === undefined ? {} : { records: shape.records }),
+});
 
 /** The model: a sale has no plain count, a task names its owner through a join. */
 function modelOf(shape: Shape = {}): Model {
@@ -65,6 +84,9 @@ function modelOf(shape: Shape = {}): Model {
 				dimensions: {
 					region: text("region"),
 					channel: text("channel"),
+					...(shape.buyerShown === true
+						? { buyer: { ...text("customer_id"), shownAs: "region" } }
+						: {}),
 					amount: { kind: "number", column: "amount_cents", sensitive: true },
 					soldAt: time("sold_at"),
 				},
@@ -78,15 +100,22 @@ function modelOf(shape: Shape = {}): Model {
 				joins: {
 					owner: { to: "person", on: [["owner_id", "id"]], relationship: "many_to_one" },
 				},
+				...drilled(shape),
 				measures: {
 					count: { kind: "count", merge: "sum" },
+					/** How many different owners: a count over the column `ownerId` shows by name. */
+					owners: { kind: "count", distinct: "owner_id", merge: "none" },
 					...(shape.withoutStatus === true ? {} : statusMeasures),
 				},
 				dimensions: {
 					...(shape.withoutStatus === true ? {} : { status }),
 					priority: { ...text("priority"), values: ["low", "high"] },
 					/** Read by no tile and no filter of the world's dashboard. */
-					kind: { ...text("kind"), ...(shape.sensitiveKind === true ? { sensitive: true } : {}) },
+					kind: {
+						...text("kind"),
+						...(shape.sensitiveKind === true ? { sensitive: true } : {}),
+						...(shape.hiddenKind === true ? { hidden: true } : {}),
+					},
 					/** The owner's id, shown as the owner's name. */
 					ownerId: { ...text("owner_id"), shownAs: "owner.name" },
 					/** The owner's team, read through the join. */
@@ -101,7 +130,13 @@ function modelOf(shape: Shape = {}): Model {
 				table: "person",
 				in: "main",
 				key: ["id"],
-				measures: { count: { kind: "count", merge: "sum" } },
+				measures: {
+					count: {
+						kind: "count",
+						merge: "sum",
+						...(shape.sensitiveHeadcount === true ? { sensitive: true } : {}),
+					},
+				},
 				dimensions: { id: text("id"), name: text("name"), team: text("team") },
 			},
 		},
@@ -148,6 +183,10 @@ function documentOf(shape: Shape = {}, bySource: Record<string, unknown> = {}): 
 			dimensions: [{ id: "p", member: "task.priority" }],
 		}),
 		...(shape.withoutStatus === true ? {} : { byStatus, ...onStatus }),
+		owners: tile("number", "Different owners", {
+			source: "task",
+			measures: [{ id: "o", measure: "task.owners" }],
+		}),
 		byOwner: tile("table", "Tasks by owner", {
 			source: "task",
 			measures: tasks,
@@ -163,6 +202,15 @@ function documentOf(shape: Shape = {}, bySource: Record<string, unknown> = {}): 
 			measures: [{ id: "b", measure: "sale.buyers" }],
 			dimensions: [{ id: "g", member: "sale.region" }],
 		}),
+		...(shape.buyerShown === true
+			? {
+					byBuyer: tile("table", "Sales by buyer", {
+						source: "sale",
+						measures: [{ id: "b", measure: "sale.buyers" }],
+						dimensions: [{ id: "c", member: "sale.buyer" }],
+					}),
+				}
+			: {}),
 	};
 	const controls = [
 		filter("region", "sale.region"),
@@ -228,7 +276,10 @@ export type Rules = {
 	shape?: Shape;
 	/** The dashboard's own filter for each source. */
 	bySource?: Record<string, unknown>;
-	/** Resources the host's `can` throws for, as `source:<id>` or `member:<id>`: its own check failing. */
+	/**
+	 * What the host's own check throws for: `source:<id>` or `member:<id>` asked of `can`, and
+	 * `sensitive:<id>` asked of `sensitive`.
+	 */
 	failing?: { for: readonly string[]; with: Error };
 	onError?: (error: unknown) => void;
 };
@@ -265,6 +316,7 @@ export function serverWith(rules: Rules = {}) {
 	};
 	const sensitive = (viewer: Viewer, member: string) => {
 		asked.push({ fn: "sensitive", who: viewer.id, kind: "member", id: member });
+		if (live.failing?.for.includes(`sensitive:${member}`) === true) throw live.failing.with;
 		return viewer.roles?.includes("finance") === true || live.staffSensitive === true;
 	};
 	const options = {
@@ -320,8 +372,21 @@ export type Answer = {
 	head?: number;
 	version?: number;
 	draft?: { revision: number };
-	summary?: { can: { items: { ok: boolean; code?: string } }; itemCount?: unknown };
-	view?: { by: string; next?: string; items?: { values: Record<string, unknown> }[] };
+	summary?: {
+		can: Record<"items" | "trend" | "breakdown", { ok: boolean; code?: string }>;
+		itemCount?: unknown;
+		offered?: { id: string }[];
+		omitted?: boolean;
+	};
+	view?: {
+		by: string;
+		next?: string;
+		columns?: { member: string }[];
+		items?: { values: Record<string, unknown> }[];
+		answer?: { rows: unknown[][] };
+		drill?: { answer: string };
+	};
+	path?: { label: string; value: unknown }[];
 	state?: unknown;
 };
 

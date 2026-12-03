@@ -113,3 +113,49 @@ describe("a name that is no member, asked of the agent's tools", () => {
 		for (const answer of answers) expect(answer).toContain("| 2 |");
 	});
 });
+
+const COUNT = {
+	kind: "aggregate",
+	source: "task",
+	measures: [{ id: "m1", measure: "task.count" }],
+};
+
+/**
+ * A link to the first owner's tasks, drawn by somebody the host allows, and what the agent's
+ * tool answers each person who asks the rows behind it.
+ */
+async function rowsBehindAnOwner(rules: Rules) {
+	const world = serverWith(rules);
+	const origin = { kind: "query", query: COUNT };
+	const run = await world.call("/query/run", "finance", { query: COUNT });
+	const state = { origin, entry: "m1", execution: run.body.drill?.execution, path: [] };
+	const owners = await world.call("/query/drill", "finance", {
+		state: { ...state, view: { by: "breakdown", member: "task.owner.name" } },
+	});
+	const drill = {
+		...state,
+		path: [`${owners.body.view?.drill?.answer ?? ""}#0`],
+		view: { by: "items" },
+	};
+	const [tool] = dashboardTools(world.dash);
+	const rows = async (who: "staff" | "finance") => {
+		const result = await tool?.run({ op: "rows", drill }, world.viewers[who] ?? { id: "nobody" });
+		return result?.content[0]?.text ?? "";
+	};
+	return { allowed: await rows("finance"), refused: await rows("staff") };
+}
+
+describe("the rows behind a mark, asked of the agent's tools for a person refused a joined source", () => {
+	it("come without a step on a field of that source, and without a column that shows its names", async () => {
+		// The host refuses staff the source and allows each of its fields: `everyRead` left out.
+		const { allowed, refused } = await rowsBehindAnOwner({
+			refuse: ["source:person"],
+			shape: { prefer: ["owner.name"], records: { columns: ["priority", "ownerId"] } },
+		});
+		// Not vacuous: for a person the host allows, the link opens on that owner's two tasks.
+		expect(allowed).toMatch(/^2 rows behind .*: Ada/u);
+		expect(allowed).toContain("Owner");
+		expect(refused).toMatch(/^4 rows behind the tile/u);
+		expect(refused).not.toMatch(/Ada|Bo\b|Owner/u);
+	});
+});

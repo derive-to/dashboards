@@ -8,6 +8,7 @@ import type { RecordShape } from "@derive-to/dashboards-core/engine";
 import {
 	admitReader,
 	checkSensitiveMembers,
+	fieldsRead,
 	keyMembers,
 	keyOwners,
 	type Reads,
@@ -23,18 +24,16 @@ export type Page = { limit: number; after?: string; shape?: RecordShape };
  * caller's, else the source's record columns) and the order (the caller's, else the source's
  * own), as the engine lays a page out, read as a query grouped by them would be: each by the id
  * its own source declares it under, with the name a field is shown as and what a `ref` reads
- * through its join.
+ * through its join. A place that says beforehand whether these rows open reads the same fields
+ * the same way (`keptFromFields`).
  */
 function pageReads(x: Execution, shape: RecordShape | undefined): Reads {
 	const { model } = x.rt.options;
 	const { source } = x.query;
 	const columns = shape?.columns ?? recordDimensions(model, source);
 	const order = (shape?.order ?? recordOrder(model, source)).map(([name]) => name);
-	const dimensions = [...new Set([...columns, ...order])].map((name, i) => ({
-		id: `d${i + 1}` as const,
-		member: `${source}.${name}`,
-	}));
-	return readsOf(x.rt.options, { kind: "aggregate", source, measures: [], dimensions });
+	const fields = [...new Set([...columns, ...order])].map((name) => `${source}.${name}`);
+	return readsOf(x.rt.options, fieldsRead(source, fields));
 }
 
 /**

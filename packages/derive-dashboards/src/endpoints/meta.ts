@@ -9,7 +9,13 @@ import {
 	type Viewer,
 } from "@derive-to/dashboards-core";
 import { toolSchemas } from "@derive-to/dashboards-core/schema";
-import { type Asked, authorizeFree, mayView, withoutSensitive } from "../authorize";
+import {
+	type Asked,
+	type AskedSensitive,
+	authorizeFree,
+	mayView,
+	withoutSensitive,
+} from "../authorize";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
 import { told } from "../refusal";
@@ -91,20 +97,34 @@ function listedMembers(name: string, source: SourceDef): Member[] {
 	return [...measures, ...dimensions].filter((m) => m.def.hidden !== true);
 }
 
-/** Who a listing is for: the request, its viewer, and what the host has answered in it so far. */
-type Listing = { rt: Runtime; request: Request; viewer: Viewer; asked: Asked };
+/**
+ * Who a listing is for: the request, its viewer, and what the host has answered in it so far:
+ * its `can` of each source and member, its `sensitive` of each marked member, and the failures
+ * of either it has been told of.
+ */
+type Listing = {
+	rt: Runtime;
+	request: Request;
+	viewer: Viewer;
+	asked: Asked;
+	marks: AskedSensitive;
+	failures: Set<unknown>;
+};
 
 /**
  * The host's answer about one source or member, where its function may throw: a function that
  * throws grants nothing, so that one is withheld, the failure is told to the host (`told`, its
  * `onError`), and the rest of the listing still answers. A listing never fails whole because the
- * host could not answer for one of its entries.
+ * host could not answer for one of its entries. One failure is told once, however many entries
+ * it withholds: a marked member the host could not answer for withholds every member that
+ * shows its column.
  */
 async function granted(at: Listing, ask: () => boolean | Promise<boolean>): Promise<boolean> {
 	try {
 		return await ask();
 	} catch (error) {
-		told(at.rt.options, error, at.request);
+		if (!at.failures.has(error)) told(at.rt.options, error, at.request);
+		at.failures.add(error);
 		return false;
 	}
 }
@@ -116,7 +136,7 @@ async function granted(at: Listing, ask: () => boolean | Promise<boolean>): Prom
 const usable = (at: Listing, id: string) =>
 	granted(at, () => {
 		const { options } = at.rt;
-		if (withoutSensitive(options, at.viewer, [id]).length === 0) return false;
+		if (withoutSensitive(options, at.viewer, [id], at.marks).length === 0) return false;
 		return mayView(options, at.viewer, { kind: "member", id }, at.asked);
 	});
 
@@ -147,10 +167,18 @@ async function sourceMeta(at: Listing, name: string, source: SourceDef) {
  * column or expression.
  *
  * The host is asked in the order it always was: about a source, then, only for a source the
- * viewer may read, about each member the model does not hide (`sensitive`, then `can`).
+ * viewer may read, about each member the model does not hide (`sensitive`, then `can`), and
+ * about each source, member and marked member once.
  */
 async function metaFor(rt: Runtime, request: Request, viewer: Viewer) {
-	const at: Listing = { rt, request, viewer, asked: new Map() };
+	const at: Listing = {
+		rt,
+		request,
+		viewer,
+		asked: new Map(),
+		marks: new Map(),
+		failures: new Set(),
+	};
 	const sources = await Promise.all(
 		Object.entries(rt.options.model.sources).map(([name, source]) => sourceMeta(at, name, source)),
 	);

@@ -135,6 +135,44 @@ describe("/meta", () => {
 		expect(told).toEqual([failure]);
 	});
 
+	it("lists no hidden member, and asks the host nothing about one", async () => {
+		// Hidden and marked: neither `can` nor `sensitive` is asked about a member never listed.
+		const world = serverWith({
+			sensitive: "finance",
+			shape: { hiddenKind: true, sensitiveKind: true },
+		});
+		const meta = await listed(world);
+		expect(meta.ids).not.toContain("task.kind");
+		expect(meta.ids).toContain("task.priority");
+		expect(world.asked.filter((q) => q.id === "task.kind")).toEqual([]);
+		// Not vacuous: left unhidden, it is asked about, and listed for whoever is allowed it.
+		const shown = serverWith({ sensitive: "finance", shape: { sensitiveKind: true } });
+		await listed(shown);
+		expect(shown.asked.filter((q) => q.id === "task.kind").map((q) => q.fn)).toEqual(["sensitive"]);
+	});
+
+	it("still lists the rest when the host's `sensitive` throws: what answers to that mark is withheld, and the host is asked and told once", async () => {
+		const told: unknown[] = [];
+		const failure = new Error("the host's permission service is down");
+		const world = serverWith({
+			sensitive: "finance",
+			failing: { for: ["sensitive:sale.amount"], with: failure },
+			onError: (error) => {
+				told.push(error);
+			},
+		});
+		const meta = await listed(world);
+		expect(meta.status).toBe(200);
+		expect(meta.sources).toEqual(["sale", "task", "person"]);
+		// `sale.total` sums the marked column, so it answers to the same mark as `sale.amount`.
+		expect(meta.ids).not.toContain("sale.amount");
+		expect(meta.ids).not.toContain("sale.total");
+		expect(meta.ids).toEqual(expect.arrayContaining(["sale.region", "sale.buyers"]));
+		const marks = world.asked.filter((q) => q.fn === "sensitive").map((q) => q.id);
+		expect(marks).toEqual(["sale.amount"]);
+		expect(told).toEqual([failure]);
+	});
+
 	it("withholds a source whose own check throws, and lists the rest", async () => {
 		const told: unknown[] = [];
 		const world = serverWith({
@@ -202,6 +240,35 @@ describe("a filter an edit adds", () => {
 		expect(added.body.error?.message).toBe(
 			'A filter on "task.ownerId" needs view on "person.name".',
 		);
+		await draft.discard();
+	});
+
+	it.each([
+		["through a join", "task.owner.name"],
+		["of that source itself", "person.name"],
+	])(
+		"needs view on its field's source, as a free question does: a field %s",
+		async (_what, member) => {
+			// The host refuses the source and allows each of its fields: `everyRead` left out.
+			const world = serverWith({ refuse: ["source:person"] });
+			const draft = await draftOf(world, "staff");
+			const added = await draft.apply(control("owner", member));
+			expect(added.status).toBe(403);
+			expect(added.body.error?.message).toBe(
+				`A filter on "${member}" needs view on the source "person".`,
+			);
+			await draft.discard();
+		},
+	);
+
+	it("asks about each source and member once, where the host asks on every read", async () => {
+		const world = serverWith({ everyRead: true });
+		const draft = await draftOf(world, "staff");
+		world.asked.length = 0;
+		expect((await draft.apply(control("owner", "task.ownerId"))).status).toBe(200);
+		// The field and its source, and the name it is shown as and that name's source.
+		expect(world.askedOf("source").toSorted()).toEqual(["person", "task"]);
+		expect(world.askedOf("member").toSorted()).toEqual(["person.name", "task.ownerId"]);
 		await draft.discard();
 	});
 

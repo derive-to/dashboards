@@ -28,7 +28,8 @@ const viewOrigin: EndpointAccess = { kind: "can", verb: "view", resource: dashbo
 /**
  * The rows behind a mark: of a dashboard's tile by reference, or of a free query. A drill reads
  * what its tile or query reads, narrowed; a field it adds (a Breakdown's) needs `view` on that
- * field, and its items need `view` on the source's records.
+ * field and, when it is a field of another source, on that source, as a free query does; its
+ * items need `view` on the source's records.
  */
 export function drillEndpoints(rt: Runtime) {
 	return {

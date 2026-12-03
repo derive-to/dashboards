@@ -5,6 +5,7 @@ import {
 	membersShowing,
 	type Offer,
 	type Principal,
+	parseMemberId,
 	queryClosure,
 	type Resource,
 	sensitiveIndex,
@@ -13,7 +14,7 @@ import {
 	type WireQuery,
 } from "@derive-to/dashboards-core";
 import { drillOwner } from "@derive-to/dashboards-core/internal";
-import { allows, allowsSensitive, asksOnEveryRead } from "./grant";
+import { allows, allowsEach, allowsSensitive, asksOnEveryRead } from "./grant";
 import { HttpError } from "./http";
 
 /**
@@ -22,19 +23,46 @@ import { HttpError } from "./http";
  */
 export type Asked = Map<string, Promise<boolean>>;
 
+/** A source or a member: what the host is asked `view` on for a read. */
+type Read = Extract<Resource, { kind: "source" | "member" }>;
+
+const askedAs = (resource: Read) => `${resource.kind}:${resource.id}`;
+
 /** Whether the host grants `view` on a source or a member, asked once per request (`asked`). */
 export function mayView(
 	options: DashOptions,
 	viewer: Viewer,
-	resource: Extract<Resource, { kind: "source" | "member" }>,
+	resource: Read,
 	asked?: Asked,
 ): Promise<boolean> {
-	const key = `${resource.kind}:${resource.id}`;
+	const key = askedAs(resource);
 	const known = asked?.get(key);
 	if (known !== undefined) return known;
 	const answer = allows(options.access, viewer, "view", resource);
 	asked?.set(key, answer);
 	return answer;
+}
+
+/**
+ * `mayView` for each of `resources`, in their order, for a check that names many at once (a
+ * document's filters): those the host has not answered for in this request are asked together,
+ * at most sixteen at a time (`allowsEach`), each once, and their answers kept in `asked`.
+ */
+export async function mayViewEach(
+	options: DashOptions,
+	viewer: Viewer,
+	resources: readonly Read[],
+	asked: Asked,
+): Promise<boolean[]> {
+	const fresh = [
+		...new Map(
+			resources.filter((r) => !asked.has(askedAs(r))).map((r) => [askedAs(r), r]),
+		).values(),
+	];
+	const answers = await allowsEach({ access: options.access, viewer, verb: "view" }, fresh);
+	for (const [at, resource] of fresh.entries())
+		asked.set(askedAs(resource), Promise.resolve(answers[at] === true));
+	return Promise.all(resources.map((resource) => mayView(options, viewer, resource, asked)));
 }
 
 /**
@@ -60,6 +88,33 @@ function indexOf(model: DashOptions["model"]) {
 }
 
 /**
+ * What the host's `sensitive` has said of each marked member so far in one listing: its answer,
+ * or what it threw. One marked member answers for every member that shows its column, so a
+ * listing of them all asks about it once, and a function that throws is called once.
+ */
+export type AskedSensitive = Map<string, { allowed: boolean } | { threw: unknown }>;
+
+/** Whether the host lets this viewer read a marked member, asked once where `asked` is kept. */
+function allowedSensitive(
+	options: DashOptions,
+	viewer: Viewer,
+	owner: string,
+	asked?: AskedSensitive,
+): boolean {
+	const known = asked?.get(owner);
+	if (known !== undefined && "threw" in known) throw known.threw;
+	if (known !== undefined) return known.allowed;
+	try {
+		const allowed = allowsSensitive(options.access, viewer, owner);
+		asked?.set(owner, { allowed });
+		return allowed;
+	} catch (error) {
+		asked?.set(owner, { threw: error });
+		throw error;
+	}
+}
+
+/**
  * The first of `members` the sensitive rule keeps from this viewer: one that answers to a
  * member the model marks sensitive (itself, or one whose column it shows) which the host's
  * `sensitive` does not allow them. A principal with no viewer (a public link) reads none.
@@ -68,6 +123,7 @@ function refusedSensitive(
 	options: DashOptions,
 	viewer: Viewer | undefined,
 	members: readonly string[],
+	asked?: AskedSensitive,
 ): string | undefined {
 	const index = indexOf(options.model);
 	return ownersOf(options, members).find((id) => {
@@ -75,18 +131,22 @@ function refusedSensitive(
 		if (owners.length === 0) return false;
 		return (
 			viewer === undefined ||
-			!owners.every((owner) => allowsSensitive(options.access, viewer, owner))
+			!owners.every((owner) => allowedSensitive(options, viewer, owner, asked))
 		);
 	});
 }
 
-/** The members a viewer may read under the sensitive rule: `members` without those it keeps from them. */
+/**
+ * The members a viewer may read under the sensitive rule: `members` without those it keeps from
+ * them. With `asked`, the host is asked about each marked member once across calls.
+ */
 export function withoutSensitive(
 	options: DashOptions,
 	viewer: Viewer,
 	members: readonly string[],
+	asked?: AskedSensitive,
 ): string[] {
-	return members.filter((id) => refusedSensitive(options, viewer, [id]) === undefined);
+	return members.filter((id) => refusedSensitive(options, viewer, [id], asked) === undefined);
 }
 
 /**
@@ -160,20 +220,41 @@ export async function readableOffer(
 	return (id) => readable.has(id);
 }
 
+/** The sources and members a read names, by the ids the host is asked about. */
+export type Reads = { sources: readonly string[]; members: readonly string[] };
+
+/** The resources the host is asked `view` on for some reads: each source, and each member's owner. */
+export const asksFor = (options: DashOptions, reads: Reads): Read[] => [
+	...reads.sources.map((id) => ({ kind: "source" as const, id })),
+	...ownersOf(options, reads.members).map((id) => ({ kind: "member" as const, id })),
+];
+
+/**
+ * The first source or member of some reads the host does not grant this viewer `view` on, if
+ * any: sources first, then members, in the order given, whichever answer came first.
+ */
+export async function refusedRead(
+	options: DashOptions,
+	viewer: Viewer,
+	reads: Reads & { asked?: Asked | undefined },
+): Promise<Read | undefined> {
+	const checks = asksFor(options, reads);
+	const answers = await Promise.all(checks.map((r) => mayView(options, viewer, r, reads.asked)));
+	return checks.find((_r, i) => answers[i] !== true);
+}
+
+/** A read refused for a source or a member the host does not grant: named as the host declares it. */
+export const readRefusal = (refused: Read) =>
+	new HttpError(403, "FORBIDDEN", `You cannot read the ${refused.kind} "${refused.id}".`);
+
 /** Refused unless the host grants this viewer `view` on each source and each member's owner. */
 export async function authorizeReads(
 	options: DashOptions,
 	viewer: Viewer,
-	reads: { sources: readonly string[]; members: readonly string[]; asked?: Asked | undefined },
+	reads: Reads & { asked?: Asked | undefined },
 ): Promise<void> {
-	const checks = [
-		...reads.sources.map((id) => ({ kind: "source" as const, id })),
-		...ownersOf(options, reads.members).map((id) => ({ kind: "member" as const, id })),
-	];
-	const answers = await Promise.all(checks.map((r) => mayView(options, viewer, r, reads.asked)));
-	const refused = checks.find((_r, i) => answers[i] !== true);
-	if (refused !== undefined)
-		throw new HttpError(403, "FORBIDDEN", `You cannot read the ${refused.kind} "${refused.id}".`);
+	const refused = await refusedRead(options, viewer, reads);
+	if (refused !== undefined) throw readRefusal(refused);
 }
 
 /**
@@ -189,9 +270,6 @@ export async function authorizeFree(
 	const closure = closureOf(options, query, await readableOffer(options, viewer, query));
 	await authorizeReads(options, viewer, { ...closure, asked });
 }
-
-/** The sources and members a read names, by the ids the host is asked about. */
-export type Reads = { sources: readonly string[]; members: readonly string[] };
 
 /**
  * The reader's own access, where the host asks for it on every read (the host's `everyRead`): the
@@ -250,24 +328,47 @@ export function keyOwners(options: DashOptions, source: string): readonly string
 }
 
 /**
- * Whether either rule keeps this principal from any of `members`: the sensitive rule, or, where
- * the host asks on every read, its `can` (asked once per request, `asked`). For a place that
- * says so in its own words, not by a refusal.
+ * Whether either rule keeps this principal from some reads: the sensitive rule from a member,
+ * or, where the host asks on every read, its `can` from a source or a member (asked once per
+ * request, `asked`). For a place that says so in its own words, not by a refusal.
  */
-export async function keptFrom(
+async function keptFromReads(
+	options: DashOptions,
+	principal: Principal,
+	reads: Reads & { asked?: Asked | undefined },
+): Promise<boolean> {
+	const viewer = principal.channel === "user" ? principal.viewer : undefined;
+	if (refusedSensitive(options, viewer, reads.members) !== undefined) return true;
+	if (!asksOnEveryRead(options.access)) return false;
+	if (viewer === undefined) return true;
+	return (await refusedRead(options, viewer, reads)) !== undefined;
+}
+
+/** Whether either rule keeps this principal from any of `members`, each asked about as itself. */
+export function keptFrom(
 	options: DashOptions,
 	principal: Principal,
 	members: readonly string[],
 	asked?: Asked,
 ): Promise<boolean> {
-	const viewer = principal.channel === "user" ? principal.viewer : undefined;
-	if (refusedSensitive(options, viewer, members) !== undefined) return true;
-	if (!asksOnEveryRead(options.access)) return false;
-	if (viewer === undefined) return true;
-	const answers = await Promise.all(
-		ownersOf(options, members).map((id) => mayView(options, viewer, { kind: "member", id }, asked)),
-	);
-	return !answers.every(Boolean);
+	return keptFromReads(options, principal, { sources: [], members, asked });
+}
+
+/**
+ * Whether either rule keeps this principal from fields of a source, read as a page of its rows
+ * reads the fields it lists or is ordered by (`readsOf`): each with the name it is shown as,
+ * and what a `ref` reads through its join. So what this says of a field is what reading it
+ * would: a reader told its rows open is not then refused them for what a field of theirs reads
+ * on another source.
+ */
+export function keptFromFields(
+	options: DashOptions,
+	principal: Principal,
+	read: { source: string; fields: readonly string[] },
+	asked?: Asked,
+): Promise<boolean> {
+	const reads = readsOf(options, fieldsRead(read.source, read.fields));
+	return keptFromReads(options, principal, { ...reads, asked });
 }
 
 /**
@@ -302,6 +403,35 @@ const everyRead = (closure: Closure): Reads => ({
 export function readsOf(options: DashOptions, query: WireQuery): Reads {
 	return everyRead(queryClosure(options.model, query));
 }
+
+/**
+ * What the host is asked of whoever reads a query as a free question: `view` on each source
+ * and member it reads, and, where the host asks on every read (the host's `everyRead`), on
+ * what its `ref`s read through their joins. Without that option a `ref` is asked about by its
+ * own id alone.
+ */
+export function askedOf(options: DashOptions, query: WireQuery): Reads {
+	const closure = queryClosure(options.model, query);
+	return asksOnEveryRead(options.access)
+		? everyRead(closure)
+		: { sources: closure.sources, members: closure.members };
+}
+
+/** Fields of one source, as a query that reads only what listing them reads. */
+export const fieldsRead = (source: string, fields: readonly string[]): WireQuery => ({
+	kind: "aggregate",
+	source,
+	measures: [],
+	dimensions: fields.map((member, at) => ({ id: `d${at + 1}` as const, member })),
+});
+
+/**
+ * One field, as a query that reads only what reading it reads: itself, by the id its own
+ * source declares it under, and the name it is shown as. A field's id starts with the source
+ * it is read from (`task.owner.name` is read from `task`).
+ */
+export const fieldRead = (field: string): WireQuery =>
+	fieldsRead(parseMemberId(field)?.source ?? "", [field]);
 
 /**
  * `admitReader` for a query: every source and member its closure reads, and what a `ref` in it
