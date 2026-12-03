@@ -199,8 +199,11 @@ function summaryOf(
 	if (children.length === 0) return words.none;
 	return children
 		.map((c) => {
-			if (c.kind === "condition") return `${b.labelOf(c.node.member)} ${test(c.node)}`;
-			if (c.kind === "group") return `(${c.conditions.map((k) => b.labelOf(k.member)).join(", ")})`;
+			// A condition on a field the listing does not hold is never said by its raw id.
+			const said = (k: Condition) => (listed(b, [k]) ? b.labelOf(k.member) : words.nested);
+			if (c.kind === "condition")
+				return listed(b, [c.node]) ? `${said(c.node)} ${test(c.node)}` : words.nested;
+			if (c.kind === "group") return `(${c.conditions.map(said).join(", ")})`;
 			return "member" in c.node ? b.labelOf(c.node.member) : words.nested;
 		})
 		.join(", ");

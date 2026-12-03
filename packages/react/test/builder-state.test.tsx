@@ -288,6 +288,9 @@ describe("a figure typed for a display option", () => {
 		const typed = b.setFigure(META, own, { option: "target", figure: 50, label: "Target" });
 		const cleared = b.setFigure(META, typed, { option: "target", figure: undefined, label: "T" });
 		expect(typed.query?.calc?.map((c) => c.id)).toEqual(["Target_figure", "target__figure"]);
+		// The figure is its option's alone: it gives no other option a second value to pick.
+		const alone = b.setFigure(META, one, { option: "target", figure: 50, label: "Target" });
+		expect(offers("number", alone.query).map((o) => o.name)).not.toContain("secondary");
 		expect(cleared.query?.calc?.map((c) => c.id)).toEqual(["Target_figure"]);
 	});
 

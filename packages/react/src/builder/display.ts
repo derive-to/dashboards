@@ -171,10 +171,14 @@ export function offers(kind: string, query: StoredQuery | undefined): Offer[] {
 	return editedRules(kind).flatMap(([name, rule]): Offer[] => {
 		if (!applies(name, query)) return [];
 		if (!("names" in rule)) return [{ name, shape: rule.shape, entries: [] }];
-		const entries = entriesFor(rule.names, query);
+		// A figure typed for an option is that option's alone: no other option names it, and it is
+		// no second value that gives another option a choice to make.
+		const all = entriesFor(rule.names, query);
+		const entries = all.filter((id) => !isFigure(id) || id === figureId(name));
+		const picks = all.filter((id) => !isFigure(id)).length;
 		// An option that takes a typed figure is offered whatever the query holds: a target is
 		// typed for a number of one measure too.
-		const enough = entries.length >= (LEAST[name] ?? 1) || TAKES_FIGURE.has(name);
+		const enough = picks >= (LEAST[name] ?? 1) || TAKES_FIGURE.has(name);
 		return enough ? [{ name, shape: rule.shape, entries }] : [];
 	});
 }
