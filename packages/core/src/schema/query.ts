@@ -99,7 +99,15 @@ export const time = strict({
 	dimension: name,
 	grain: grain.exactOptional(),
 	range,
-	compare: z.enum(["previous_period", "previous_year"]).exactOptional(),
+	compare: z
+		.union([
+			z.enum(["previous_period", "previous_year"]),
+			strict({
+				back: z.number().int().min(1).max(3660),
+				unit: z.enum(["day", "week", "month", "quarter", "year"]),
+			}),
+		])
+		.exactOptional(),
 	whole: z.literal(true).exactOptional(),
 }).refine((t) => t.whole === undefined || t.grain !== undefined, {
 	error:

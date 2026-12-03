@@ -169,6 +169,7 @@ export type {
 	CalcEntry,
 	Calendar,
 	Cell,
+	Compare,
 	Control,
 	ControlId,
 	DateRange,

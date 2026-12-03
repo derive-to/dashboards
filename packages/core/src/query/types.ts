@@ -54,6 +54,15 @@ export type FormulaNode = Formula<MeasureAlias | CalcAlias>;
  */
 export type Format = "number" | "percent" | "currency" | "duration";
 
+/**
+ * The period a query is compared with: the one before it, the same one a year before, or the
+ * same span moved back by a count of units (four weeks back, two months back).
+ */
+export type Compare =
+	| "previous_period"
+	| "previous_year"
+	| { back: number; unit: Exclude<Grain, "hour"> };
+
 /** The unit a duration is written in, where a person picks one. */
 export type DurationUnit = "day" | "hour" | "minute" | "second";
 
@@ -125,7 +134,7 @@ export type WireQuery = {
 		dimension: string;
 		grain?: Grain;
 		range: DateRange;
-		compare?: "previous_period" | "previous_year";
+		compare?: Compare;
 		/**
 		 * With a grain: also answer the query without its grain, over the same range and in the
 		 * same read, beside the rows (`Result.whole`): each group over the whole range, as a
@@ -178,7 +187,7 @@ export type TypedQuery<M extends Model> = {
 			dimension: OwnDimensionId<M, S>;
 			grain?: Grain;
 			range: DateRange;
-			compare?: "previous_period" | "previous_year";
+			compare?: Compare;
 			whole?: true;
 		};
 		filters?: TypedFilter<M, S>;

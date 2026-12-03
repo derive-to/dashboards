@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import type { Calendar, WireQuery } from "../src/index";
+import { parseWireQuery } from "../src/schema/query";
+import { comparisonQuery } from "../src/time/compare";
+
+const calendar: Calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 };
+/** Microseconds since the epoch at midnight UTC of a day. */
+const at = (day: string) => BigInt(Date.parse(`${day}T00:00:00Z`)) * 1000n;
+const span = { from: at("2026-03-01"), to: at("2026-03-08") };
+
+const counted = (back: number): unknown => ({
+	kind: "aggregate",
+	source: "task",
+	measures: [{ id: "m1", measure: "task.count" }],
+	time: {
+		dimension: "task.created_at",
+		range: { from: "2026-03-01", to: "2026-03-08" },
+		compare: { back, unit: "week" },
+	},
+});
+
+describe("a comparison a count of units back", () => {
+	it("reads the same span moved back by that many units", () => {
+		const query: WireQuery = {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			time: {
+				dimension: "task.created_at",
+				range: { from: "2026-03-01", to: "2026-03-08" },
+				compare: { back: 4, unit: "week" },
+			},
+		};
+		const before = comparisonQuery(query, span, calendar);
+		expect(before?.range.from.slice(0, 10)).toBe("2026-02-01");
+		expect(before?.range.to.slice(0, 10)).toBe("2026-02-08");
+		expect(before?.query.time?.compare).toBeUndefined();
+	});
+
+	it("is a query the schema reads, and a count below one is refused", () => {
+		expect(parseWireQuery(counted(4)).ok).toBe(true);
+		expect(parseWireQuery(counted(0)).ok).toBe(false);
+	});
+});

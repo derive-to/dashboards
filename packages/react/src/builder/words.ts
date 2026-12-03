@@ -32,6 +32,9 @@ export type BuilderMessages = {
 	compareNone: string;
 	/** Each period a query can be compared with, in that menu. */
 	comparePeriods: Record<"previous_period" | "previous_year", string>;
+	/** The compare menu's last choice, a count of units back, and the name of its count. */
+	compareCustom: string;
+	compareBack: string;
 	/** The section that orders the rows and keeps the first of them. */
 	sortSection: string;
 	/** The label of the entry the rows are in order of. */
@@ -203,6 +206,8 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		previous_period: "Previous period",
 		previous_year: "Previous year",
 	},
+	compareCustom: "Custom",
+	compareBack: "How many back",
 	sortSection: "Sort",
 	orderRowsBy: "Sort by",
 	sortOwn: "Default",

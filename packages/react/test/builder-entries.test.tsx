@@ -163,6 +163,16 @@ describe("a query's comparison, order and rows in the builder", () => {
 		expect(at.query().time?.compare).toBeUndefined();
 	});
 
+	it("compares with the same span a count of units back", async () => {
+		const at = await open();
+		const time = section("Over time");
+		fireEvent.change(within(time).getByLabelText("Compare with"), { target: { value: "back" } });
+		expect(at.query().time?.compare).toEqual({ back: 1, unit: "week" });
+		fireEvent.change(within(time).getByLabelText("How many back"), { target: { value: "4" } });
+		fireEvent.change(within(time).getByLabelText("Unit"), { target: { value: "month" } });
+		expect(at.query().time?.compare).toEqual({ back: 4, unit: "month" });
+	});
+
 	it("drops the order of the rows with the entry it was by, so the query still reads", async () => {
 		const at = await open();
 		const sort = section("Sort");
