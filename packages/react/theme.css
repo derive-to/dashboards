@@ -705,18 +705,20 @@
 		/*
 		 * A dashboard that keeps its saved heights (`tileHeight="saved"`, `data-saved` on each
 		 * cell) holds every tile to the rows it was saved with: what it draws scrolls inside it.
-		 * A number still asks for its own lines, so its headline is never cut; a tile's notes and
-		 * a span being noted scroll inside it with the rest, never over the tile below.
+		 * A number still asks for its own lines, so its headline is never cut, and a tile with
+		 * notes under it (or a span being noted) grows by them as on any dashboard, its body
+		 * keeping its rows' height.
 		 */
-		.dd-dashboard .dd-cell[data-saved]:not([data-kind="number"]) {
+		.dd-dashboard
+			.dd-cell[data-saved]:not(
+				[data-kind="number"],
+				:has(.dd-tile-notes .dd-note, .dd-note-span)
+			) {
 			height: calc(
 				var(--dd-at-rows, 1) *
 				(var(--dd-track) + var(--dd-between)) -
 				var(--dd-between)
 			);
-		}
-		.dd-dashboard .dd-cell[data-saved]:not([data-kind="number"]) > .dd-tile {
-			overflow: auto;
 		}
 		.dd-dashboard .dd-grid[data-arranging] .dd-cell {
 			min-height: 0;
