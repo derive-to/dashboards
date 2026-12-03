@@ -76,7 +76,8 @@ export function Section(props: {
 type EntryProps = {
 	label: string;
 	detail?: string | undefined;
-	onRemove: () => void;
+	/** Removes the entry; an entry that cannot be removed leaves it out and shows no ×. */
+	onRemove?: (() => void) | undefined;
 	grip?: ReactNode;
 	open?: boolean;
 	onOpen?: () => void;
@@ -107,14 +108,16 @@ export function Entry({ label, detail, onRemove, grip, open, onOpen, title }: En
 					{detail === undefined ? null : <span title={detail}>{detail}</span>}
 				</button>
 			)}
-			<button
-				type="button"
-				className="dd-entry-remove"
-				aria-label={`${messages.remove} ${label}`}
-				onClick={onRemove}
-			>
-				×
-			</button>
+			{onRemove === undefined ? null : (
+				<button
+					type="button"
+					className="dd-entry-remove"
+					aria-label={`${messages.remove} ${label}`}
+					onClick={onRemove}
+				>
+					×
+				</button>
+			)}
 		</div>
 	);
 }

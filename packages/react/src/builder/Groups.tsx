@@ -1,10 +1,12 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
 import { useContext, useState } from "react";
 import { useDashboards } from "../context";
+import { OwnFilter } from "./Filters";
 import { sourceIn } from "./labels";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { Chip, Entry, OpenSection, Section, type SectionProps } from "./Sections";
+import { hidesEmpty } from "./state";
 import type { Builder } from "./useBuilder";
 
 type Group = NonNullable<StoredQuery["dimensions"]>[number];
@@ -93,7 +95,33 @@ function CutEditor({ b, group }: { b: Builder; group: Group }) {
 				/>
 			</div>
 			<RestAsOther b={b} group={group} />
+			<HideEmpty b={b} group={group} />
 		</div>
+	);
+}
+
+/**
+ * Whether a group's empty values are left out: a "has a value" condition on its field in the
+ * query's own filter. Not offered where a host edits the filter itself, for a field asked with
+ * parameters (a condition names a field alone), or where the filter could not say it.
+ */
+function HideEmpty({ b, group }: { b: Builder; group: Group }) {
+	const { messages } = useDashboards();
+	const own = useContext(OwnFilter);
+	const query = b.state.query;
+	const hidden = query === undefined ? undefined : hidesEmpty(query, group.member);
+	if (!own || group.params !== undefined || hidden === undefined) return null;
+	return (
+		<label className="dd-row">
+			<input
+				type="checkbox"
+				checked={hidden}
+				onChange={(event) => {
+					b.hideEmpty({ member: group.member, hidden: event.target.checked });
+				}}
+			/>
+			{messages.hideEmpty}
+		</label>
 	);
 }
 

@@ -16,6 +16,8 @@ export type BuilderMessages = {
 	figureName: (option: string) => string;
 	/** The label of an entry's own name, typed in place. */
 	entryName: string;
+	/** A group's checkbox that leaves its empty values out. */
+	hideEmpty: string;
 	/** The link that adds a condition to a measure's own filter. */
 	measureNarrow: string;
 	/** Beside a measure that has a filter of its own. */
@@ -185,6 +187,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	optionFigure: "or type a number",
 	figureName: (option) => option,
 	entryName: "Name",
+	hideEmpty: "Hide empty",
 	measureNarrow: "+ Filter",
 	measureFiltered: "filtered",
 	compareWith: "Compare with",

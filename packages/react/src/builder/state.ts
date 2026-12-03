@@ -23,7 +23,7 @@ import {
 	withQuery,
 } from "./base";
 import { type Display, setOption, toggleEntry } from "./display";
-import { addCondition, type GroupMode, removeNode, setMode } from "./filter-tree";
+import { addCondition, type GroupMode, removeNode, setMode, treeOf } from "./filter-tree";
 import { type Meta, sourceIn } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
@@ -251,6 +251,40 @@ export function addFilter(
 	const { group, measure, ...condition } = filter;
 	const scope = measure === undefined ? {} : { measure };
 	return withFilter(meta, state, addCondition(filterIn(query, scope), condition, group), scope);
+}
+
+/** The top condition that keeps only rows where a field has a value, when the filter has one. */
+function hasValueOn(query: StoredQuery, member: string) {
+	const tree = treeOf(filterIn(query, {}));
+	const found = tree.children.find(
+		(c) => c.kind === "condition" && c.node.member === member && c.node.op === "set",
+	);
+	return { tree, id: found?.kind === "condition" ? found.node.id : undefined };
+}
+
+/**
+ * Whether a field's empty values are hidden (a top condition "has a value" on it), or undefined
+ * where the filter cannot say it: its parts match by any, so one more would widen it.
+ */
+export function hidesEmpty(query: StoredQuery, member: string): boolean | undefined {
+	const { tree, id } = hasValueOn(query, member);
+	if (id !== undefined) return true;
+	return tree.mode === "all" || tree.children.length < 2 ? false : undefined;
+}
+
+/** Hides or shows a field's empty values: a "has a value" condition on it in the query's filter. */
+export function hideEmpty(
+	meta: Meta,
+	state: BuilderState,
+	change: { member: string; hidden: boolean },
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const { id } = hasValueOn(query, change.member);
+	if (change.hidden === (id !== undefined)) return state;
+	return id === undefined
+		? addFilter(meta, state, { member: change.member, op: "set", values: [] })
+		: removeFilter(meta, state, id);
 }
 
 /** Removes a condition, a group, or a part the builder keeps as written. */

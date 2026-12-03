@@ -1,5 +1,6 @@
 import {
 	type Control,
+	type QueryAnswer,
 	type StoredQuery,
 	TITLE_MOST,
 	type Widget,
@@ -10,7 +11,7 @@ import { useDashboardMotion } from "../motion";
 import type { BuilderState } from "./base";
 import { CalcSection } from "./Calcs";
 import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
-import { FilterSection } from "./Filters";
+import { FilterSection, KeptLocked, OwnFilter } from "./Filters";
 import { GroupSection } from "./Groups";
 import { KindNeeds } from "./KindNeeds";
 import { MeasureSection } from "./Measures";
@@ -66,6 +67,13 @@ export type WidgetBuilderProps = {
 	 * code. On unless the host turns it off, for a page whose people never keep one in code.
 	 */
 	copyJson?: boolean;
+	/**
+	 * Locks the parts of a filter the builder cannot edit (a condition on a field the listing
+	 * does not hold): they cannot be removed. For a host whose measures are defined by such a part.
+	 */
+	keptLocked?: boolean;
+	/** Each answer the preview draws, as it arrives: for a host that counts or records results. */
+	onResult?: (answer: QueryAnswer) => void;
 };
 
 /** A host's own controls for the sections that take them, each made from the builder. */
@@ -299,6 +307,15 @@ function heldOf(
 	return state === undefined ? undefined : { state, onChange: onChange ?? HELD_STILL };
 }
 
+/** Tells the host each answer the preview draws, once each. */
+function useResult(answer: QueryAnswer | undefined, told: WidgetBuilderProps["onResult"]) {
+	const latest = useRef(told);
+	latest.current = told;
+	useEffect(() => {
+		if (answer !== undefined) latest.current?.(answer);
+	}, [answer]);
+}
+
 /** The host's own filter editor over the preview, where it gave one. */
 function HostFilters({ filters }: { filters: ReactNode }) {
 	return filters === undefined ? null : <div className="dd-builder-filters">{filters}</div>;
@@ -319,6 +336,8 @@ export function WidgetBuilder({
 	filters,
 	extras,
 	copyJson,
+	keptLocked,
+	onResult,
 	...actions
 }: WidgetBuilderProps) {
 	const { mode } = useDashboardMotion();
@@ -337,6 +356,7 @@ export function WidgetBuilder({
 	};
 	const root = useRef<HTMLDivElement>(null);
 	useEscapeToLeave(root, JSON.stringify(b.widget), actions.onCancel ?? STAYS);
+	useResult(b.preview.answer, onResult);
 	return (
 		<div
 			className="dd-builder"
@@ -364,12 +384,16 @@ export function WidgetBuilder({
 				{/* One section open at a time, for the panel and for what opens one from beside the preview. */}
 				<OpenSection.Provider value={{ ...fold, setOpen }}>
 					<div className="dd-builder-panel">
-						<MeasureSection b={b} extra={extra.measures} />
-						<TimeSection b={b} />
-						<GroupSection b={b} extra={extra.groups} />
-						{filters === undefined ? <FilterSection b={b} /> : null}
-						<SortSection b={b} />
-						<CalcSection b={b} />
+						<KeptLocked.Provider value={keptLocked === true}>
+							<OwnFilter.Provider value={filters === undefined}>
+								<MeasureSection b={b} extra={extra.measures} />
+								<TimeSection b={b} />
+								<GroupSection b={b} extra={extra.groups} />
+								{filters === undefined ? <FilterSection b={b} /> : null}
+								<SortSection b={b} />
+								<CalcSection b={b} />
+							</OwnFilter.Provider>
+						</KeptLocked.Provider>
 						<OptionsSection b={b} extra={extra.options} copies={copyJson !== false} />
 					</div>
 					<div className="dd-builder-main">

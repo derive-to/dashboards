@@ -1,3 +1,4 @@
+import type { QueryAnswer } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -156,6 +157,42 @@ describe("the builder's value picker", () => {
 		expect(await screen.findByText("Built in")).toBeTruthy();
 		expect(screen.queryByText(/raw-value/u)).toBeNull();
 		expect(screen.getByText(/is done/u)).toBeTruthy();
+	});
+
+	it("locks a kept part where the host says so: no remove, no change of how the parts match, and tells each answer", async () => {
+		const told = vi.fn<(answer: QueryAnswer) => void>();
+		const state = builderState({
+			kind: "number",
+			title: "Tasks",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "n", measure: "task.count" }],
+					// A top written elsewhere: each of its conditions is judged by itself.
+					filters: {
+						id: "own",
+						all: [
+							{ id: "f1", member: "task.kept_out", op: "equals", values: ["raw-value"] },
+							{ id: "f2", member: "task.status", op: "in", values: ["done"] },
+						],
+					},
+				},
+			},
+		});
+		render(
+			<DashboardsProvider client={client([])} locale="en-US">
+				<WidgetBuilder state={state} onStateChange={noop} keptLocked onResult={told} />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
+		expect(await screen.findByText("Built in")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Remove Built in" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Remove Status" })).toBeTruthy();
+		expect(screen.queryByText("Match")).toBeNull();
+		await waitFor(() => {
+			expect(told).toHaveBeenCalled();
+		});
 	});
 
 	it("keeps a chosen value in the list, checked and by its name, when a search no longer lists it", async () => {

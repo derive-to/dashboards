@@ -18,6 +18,16 @@ const TOP: FilterScope = {};
 /** The filter the parts below edit: the query's own, or one measure's. */
 const Scope = createContext<FilterScope>(TOP);
 
+/**
+ * Whether a part the builder cannot edit is locked: it cannot be removed, and how the parts
+ * beside it match cannot be changed around it. A host sets it where such a part is a rule of
+ * its own that a measure is defined by.
+ */
+export const KeptLocked = createContext(false);
+
+/** Whether the builder edits the query's own filter: not where a host draws its own editor. */
+export const OwnFilter = createContext(true);
+
 /** A condition's test in the viewer's words, a value that is an id by its name. */
 function useTest(b: Builder) {
 	const { messages } = useDashboards();
@@ -138,17 +148,28 @@ function Part({ b, c }: { b: Builder; c: Condition }) {
 function KeptEntry({ b, id }: { b: Builder; id: string }) {
 	const { messages } = useDashboards();
 	const scope = useContext(Scope);
+	const locked = useContext(KeptLocked);
 	return (
 		<Entry
 			grip={<Lock />}
 			label={messages.keptNested}
 			title={messages.keptAsWritten}
-			onRemove={() => {
-				b.removeFilter(id, scope);
-			}}
+			onRemove={
+				locked
+					? undefined
+					: () => {
+							b.removeFilter(id, scope);
+						}
+			}
 		/>
 	);
 }
+
+/** Whether a part is one the builder cannot edit: not a condition, or one on a field not listed. */
+const isKept = (b: Builder, child: Child): boolean =>
+	child.kind === "kept" ||
+	(child.kind === "condition" && !listed(b, [child.node])) ||
+	(child.kind === "group" && !listed(b, child.conditions));
 
 /** A lock: this part is not edited here. */
 function Lock() {
@@ -163,6 +184,7 @@ function Lock() {
 function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) => void }) {
 	const { messages } = useDashboards();
 	const scope = useContext(Scope);
+	const locked = useContext(KeptLocked);
 	const { b, child } = props;
 	if (child.kind === "condition") return <Part b={b} c={child.node} />;
 	if (child.kind === "group")
@@ -182,9 +204,13 @@ function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) =
 			grip={<Lock />}
 			label={own ? b.labelOf(node.member) : messages.keptNested}
 			title={messages.keptAsWritten}
-			onRemove={() => {
-				b.removeFilter(node.id, scope);
-			}}
+			onRemove={
+				locked
+					? undefined
+					: () => {
+							b.removeFilter(node.id, scope);
+						}
+			}
 		/>
 	);
 }
@@ -271,16 +297,19 @@ export function FilterList(props: {
 	empty?: string;
 }) {
 	const { b, scope, target, setTarget } = props;
+	const locked = useContext(KeptLocked);
 	const query = b.state.query;
 	if (query === undefined) return null;
 	const tree = treeOf(filterIn(query, scope));
 	const none = tree.children.length === 0;
+	// Beside a locked part, the parts match as they do: changing that would change the part.
+	const fixed = locked && tree.children.some((child) => isKept(b, child));
 	return (
 		<Scope.Provider value={scope}>
 			{none && target === undefined && props.empty !== undefined && props.empty !== "" ? (
 				<p className="dd-muted">{props.empty}</p>
 			) : null}
-			{tree.children.length > 1 ? <TopMode b={b} mode={tree.mode} /> : null}
+			{tree.children.length > 1 && !fixed ? <TopMode b={b} mode={tree.mode} /> : null}
 			{tree.children.map((child) => (
 				<ChildView
 					key={child.kind === "group" ? child.id : child.node.id}

@@ -257,6 +257,19 @@ describe("the builder's entries", () => {
 	});
 });
 
+describe("a group's empty values", () => {
+	it("are hidden by a has-a-value condition on its field, and shown again without it", () => {
+		const grouped = b.addGroup(META, start(), "task.status");
+		const hidden = b.hideEmpty(META, grouped, { member: "task.status", hidden: true });
+		expect(hidden.query?.filters).toEqual({
+			id: "filters",
+			all: [{ id: "f1", member: "task.status", op: "set", values: [] }],
+		});
+		const shown = b.hideEmpty(META, hidden, { member: "task.status", hidden: false });
+		expect(shown.query?.filters).toBeUndefined();
+	});
+});
+
 describe("a figure typed for a display option", () => {
 	it("is offered for a number of one measure, and never touches a calc a person made", () => {
 		const one = b.setKind(META, start(), "number");

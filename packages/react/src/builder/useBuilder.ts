@@ -69,6 +69,7 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder) {
 		moveGroup: on(ops.moveGroup),
 		setTime: on(ops.setTime),
 		addFilter: on(ops.addFilter),
+		hideEmpty: on(ops.hideEmpty),
 		setFilterMode: on(ops.setFilterMode),
 		removeFilter: on(ops.removeFilter),
 		addCalc: on(calc.addCalc),
