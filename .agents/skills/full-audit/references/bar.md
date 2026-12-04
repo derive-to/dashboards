@@ -215,7 +215,12 @@ a blocker; a high costs its field at least half its weight.
 
 The eight questions of the [generality review](../../eng-audit/references/generality.md), as
 fields. Score against three unlike hosts (a SQL host, a query-provider host, and one more the
-scope suggests); a term from one host in kit code is a blocker.
+scope suggests); a term from one host in kit code is a blocker. The kit is for anyone: it must
+work with no knowledge of any one product. Two standing probes: sketch how a host builds its own
+variables (dashboard-level values used in filters and queries) and its own formulas through the
+existing seams (params, the filters slot, extras, calc formulas, the query provider, controls),
+with no new kit feature; score "A host extends it without a fork" and "Composition over a new
+path" on those sketches.
 
 | Field | Weight |
 | --- | --- |
