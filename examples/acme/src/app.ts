@@ -21,7 +21,8 @@ const acmeContextSchema: StandardSchemaV1<AcmeContext, AcmeContext> = {
 		vendor: "acme",
 		validate: (value) => {
 			if (value === undefined) return { value: {} };
-			const plan: unknown = typeof value === "object" && value !== null ? Reflect.get(value, "plan") : null;
+			const plan: unknown =
+				typeof value === "object" && value !== null ? Reflect.get(value, "plan") : null;
 			return plan === undefined || PLANS.some((p) => p === plan)
 				? { value: plan === undefined ? {} : { plan: plan as AcmeContext["plan"] } }
 				: { issues: [{ message: "Not a plan Acme offers.", path: ["plan"] }] };
@@ -114,7 +115,12 @@ export function acmeDashboards(db: PGlite, now?: () => Date, rendererKinds?: rea
 			required: ({ context }) =>
 				context.plan === undefined
 					? []
-					: [{ on: "invoice", filter: { member: "invoice.plan", op: "in", values: [context.plan] } }],
+					: [
+							{
+								on: "invoice",
+								filter: { member: "invoice.plan", op: "in", values: [context.plan] },
+							},
+						],
 		},
 		database: acmeStore(db),
 		queryLog: true,

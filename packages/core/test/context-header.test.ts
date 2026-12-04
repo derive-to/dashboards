@@ -31,8 +31,9 @@ describe("a host's context on the wire", () => {
 	it("refuses what JSON would change instead of coercing it", () => {
 		expect(refused(() => admitJson({ n: Number.NaN }))).toBe("CONTEXT_INVALID");
 		expect(refused(() => admitJson([1, undefined]))).toBe("CONTEXT_INVALID");
-		// oxlint-disable-next-line no-sparse-arrays -- a hole is the case under test
-		expect(refused(() => admitJson([1, , 3]))).toBe("CONTEXT_INVALID");
+		const holey: unknown[] = [1];
+		holey[2] = 3;
+		expect(refused(() => admitJson(holey))).toBe("CONTEXT_INVALID");
 		expect(refused(() => admitJson({ d: new Date(0) }))).toBe("CONTEXT_INVALID");
 		expect(refused(() => admitJson({ m: new Map() }))).toBe("CONTEXT_INVALID");
 		expect(refused(() => admitJson({ big: 1n }))).toBe("CONTEXT_INVALID");
