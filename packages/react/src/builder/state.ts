@@ -22,7 +22,7 @@ import {
 	startQuery,
 	withQuery,
 } from "./base";
-import { type Display, setOption, toggleEntry } from "./display";
+import { type Display, isTypedFigure, setOption, toggleEntry } from "./display";
 import { addCondition, type GroupMode, narrowed, removeNode, setMode, treeOf } from "./filter-tree";
 import { fieldIn, type Meta, sourceIn } from "./labels";
 
@@ -89,8 +89,11 @@ export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): Bui
 	if (measures.length === 0) return cleared(meta, state);
 	const calc = (query.calc ?? [])
 		.filter((c) => !refersTo(c.formula, id))
-		// A figure read beside the measure that goes is read beside the first one left.
-		.map((c) => (c.readsAs === id ? { ...c, readsAs: measures[0]?.id ?? id } : c));
+		// A typed figure read beside the measure that goes is read beside the first one left; a
+		// host's own calc keeps what it says (its entry gone, it reads as itself).
+		.map((c) =>
+			c.readsAs === id && isTypedFigure(c) ? { ...c, readsAs: measures[0]?.id ?? id } : c,
+		);
 	const dimensions = (query.dimensions ?? []).map(({ rankBy, ...d }) =>
 		rankBy === undefined || rankBy.by === id ? d : { ...d, rankBy },
 	);
@@ -150,7 +153,7 @@ export function removeGroup(meta: Meta, state: BuilderState, id: EntryId): Build
 	// A Total row comes back only where the group that goes was why there was none: a query
 	// written with no Total keeps it so. One that no longer groups keeps what it had.
 	const heldBack = gone !== undefined && fieldIn(meta, gone.member)?.total === false;
-	const asks = query.total === true || heldBack;
+	const asks = query.total === true || (heldBack && query.total !== false);
 	return withQuery(meta, state, asks && dimensions.length > 0 ? withTotal(meta, next) : next);
 }
 

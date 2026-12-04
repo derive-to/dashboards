@@ -7,7 +7,7 @@ import {
 	type StoredQuery,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { type Display, figureOption, isTypedFigure, keepsOthers, pruned } from "./display";
+import { type Display, isTypedFigure, keepsOthers, pruned } from "./display";
 import { timedFor } from "./kind-needs";
 import { fittingTitle, type Meta, sourceIn } from "./labels";
 
@@ -140,13 +140,8 @@ export function ownFigures(before: Display | undefined, state: BuilderState): Bu
 	const query = state.query;
 	const calcs = query?.calc ?? [];
 	const stray = calcs.filter((c) => {
-		const option = figureOption(c.id);
-		return (
-			isTypedFigure(c) &&
-			option !== undefined &&
-			before?.[option] === c.id &&
-			state.display?.[option] !== c.id
-		);
+		if (!isTypedFigure(c)) return false;
+		return before?.[c.typedFor] === c.id && state.display?.[c.typedFor] !== c.id;
 	});
 	if (query === undefined || stray.length === 0) return state;
 	return { ...state, query: { ...query, calc: calcs.filter((c) => !stray.includes(c)) } };

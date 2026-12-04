@@ -228,7 +228,11 @@ export type StoredQuery = {
 	} & DimensionCut<EntryId>)[];
 	time?: WireQuery["time"];
 	filters?: StoredFilter;
-	calc?: readonly CalcEntry<EntryId, StoredFormulaNode>[];
+	/**
+	 * `typedFor`: the display option a builder typed this calc's one number for (a number's
+	 * target). Only such a calc is the builder's to change or remove; it never reaches the wire.
+	 */
+	calc?: readonly (CalcEntry<EntryId, StoredFormulaNode> & { typedFor?: string })[];
 	order?: readonly { id: EntryId; by: EntryId; dir: "asc" | "desc" }[];
 	limit?: number;
 	other?: boolean;

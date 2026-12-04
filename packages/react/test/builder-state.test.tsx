@@ -286,6 +286,9 @@ describe("a Total row", () => {
 		const { total: _total, ...written } = must(two.query);
 		const authored = { ...two, query: written };
 		expect(b.removeGroup(META, authored, "status").query).not.toHaveProperty("total");
+		// Written off on purpose, it stays off whichever group goes.
+		const off = { ...two, query: { ...written, total: false } };
+		expect(b.removeGroup(META, off, "status").query?.total).toBe(false);
 	});
 });
 
@@ -398,6 +401,31 @@ describe("a figure typed for a display option", () => {
 		]);
 		const cleared = b.setFigure(META, typed, { option: "target", figure: undefined, label: "T" });
 		expect(calcsOf(cleared)).toEqual([authored]);
+	});
+
+	it("never takes a host's number read beside an entry for a typed figure", () => {
+		const one = b.setKind(META, start(), "number");
+		const n = String(measureIds(one)[0]);
+		const authored = { id: "target__figure", label: "Budget", formula: { lit: 17 }, readsAs: n };
+		const held = {
+			...one,
+			query: { ...one.query, calc: [authored] },
+			display: { target: "target__figure" },
+		} as unknown as typeof one;
+		const typed = b.setFigure(META, held, { option: "target", figure: -5, label: "Target" });
+		expect(calcsOf(typed).map((c) => [c.id, c.formula])).toEqual([
+			["target__figure", { lit: 17 }],
+			["target__figure_2", { lit: -5 }],
+		]);
+		expect(calcsOf(b.setKind(META, typed, "table")).map((c) => c.id)).toEqual(["target__figure"]);
+		// Its entry gone, a host's calc keeps what it says.
+		const two = b.addMeasure(META, held, "task.hours");
+		const hours = String(measureIds(two)[1]);
+		const beside = {
+			...two,
+			query: { ...two.query, calc: [{ ...authored, readsAs: hours }] },
+		} as unknown as typeof one;
+		expect(calcsOf(b.removeMeasure(META, beside, hours)).map((c) => c.readsAs)).toEqual([hours]);
 	});
 
 	it("keeps a host's formula under a figure's id when its option stops naming it", () => {

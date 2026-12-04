@@ -82,6 +82,7 @@ const storedQuery = strict({
 				label: z.string().min(1).max(200).exactOptional(),
 				better: z.enum(["higher", "lower"]).exactOptional(),
 				readsAs: name.exactOptional(),
+				typedFor: name.exactOptional(),
 				places: z.number().int().min(0).max(6).exactOptional(),
 				durationUnit: z.enum(["day", "hour", "minute", "second"]).exactOptional(),
 			}),

@@ -1,4 +1,10 @@
-import { type DisplayOptionName, entryAliases } from "@derive-to/dashboards-core";
+import {
+	type DisplayOptionName,
+	entryAliases,
+	type StoredQuery,
+	toWire,
+	type WireQuery,
+} from "@derive-to/dashboards-core";
 import { type ReactNode, useId } from "react";
 import { useDashboards } from "../context";
 import { figureOf } from "./calc";
@@ -7,7 +13,6 @@ import {
 	chosen,
 	type Display,
 	drawn,
-	isFigureOf,
 	type Offer,
 	offers,
 	TAKES_FIGURE,
@@ -92,10 +97,33 @@ function besideOf(b: Builder): { entry: string | undefined; scale: number | unde
 	return { entry, scale: scaleOf(b, wire) };
 }
 
-/** How a value is typed against how it is kept: 100 for a percent of one; unknown until drawn. */
+/**
+ * How a value is typed against how it is kept: 100 for a percent of one. Unknown until the
+ * preview has drawn that same value: an answer to another measure under its alias says nothing.
+ */
 function scaleOf(b: Builder, wire: string | undefined): number | undefined {
+	if (wire === undefined || !sameValue(b, wire)) return undefined;
 	const column = b.preview.answer?.columns.find((c) => c.id === wire);
 	return column === undefined ? undefined : column.fraction === true ? 100 : 1;
+}
+
+/** Whether the preview drawn answered the value under this alias as the query now asks it. */
+function sameValue(b: Builder, alias: string): boolean {
+	const asked = b.state.query === undefined ? undefined : wireQuery(b.state.query);
+	const entry = (query: WireQuery | undefined) =>
+		JSON.stringify(
+			query?.measures.find((m) => m.id === alias) ?? query?.calc?.find((c) => c.id === alias),
+		);
+	return asked !== undefined && entry(asked) === entry(b.preview.answered);
+}
+
+/** The query that runs, or none while a part of it does not resolve. */
+function wireQuery(query: StoredQuery): WireQuery | undefined {
+	try {
+		return toWire(query).wire;
+	} catch {
+		return undefined;
+	}
 }
 
 /** A kept figure as it is typed: 0.57 of one as 57, never 56.99999999999999. */
@@ -132,13 +160,13 @@ function FigureInput({ b, option, said }: { b: Builder; option: string; said: st
 /** The entry an option names, as the menu shows it: none while a typed figure stands in. */
 function pickedEntry(b: Builder, display: Display, offer: Offer): string {
 	const named = chosen(display, b.state.query, offer.name)[0] ?? "";
-	return isFigureOf(offer.name, named) && typedFigures(b.state.query).has(named) ? "" : named;
+	return typedFigures(b.state.query).get(named) === offer.name ? "" : named;
 }
 
 /** The entries of an option's menu: a figure typed for the option is not one to pick. */
 const menuOf = (b: Builder, offer: Offer) => {
 	const typed = typedFigures(b.state.query);
-	return offer.entries.filter((id) => !(isFigureOf(offer.name, id) && typed.has(id)));
+	return offer.entries.filter((id) => typed.get(id) !== offer.name);
 };
 
 /**

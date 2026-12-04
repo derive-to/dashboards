@@ -8,7 +8,7 @@ import {
 	shareOf,
 } from "@derive-to/dashboards-core";
 import { type BuilderState, freshId, ownFigures, refersTo, withQuery } from "./base";
-import { figureId, isFigureOf, isTypedFigure, setOption, typedFigures } from "./display";
+import { figureId, isTypedFigure, setOption, typedFigures } from "./display";
 import { labelOf, type Meta } from "./labels";
 
 /** Calculations the builder offers by name; each writes an ordinary formula. */
@@ -108,15 +108,11 @@ export function addFormula(
 	return withQuery(meta, state, { ...query, calc: [...(query.calc ?? []), next] });
 }
 
-/** The figure typed for a display option, when it has one (`figureId`). */
+/** The figure typed for a display option, when it names one (`typedFor`). */
 export const figureOf = (state: BuilderState, option: string): number | undefined => {
-	const id = state.display?.[option];
-	if (!isFigureOf(option, id)) return undefined;
-	const calc = state.query?.calc?.find((c) => c.id === id);
-	const formula = calc !== undefined && isTypedFigure(calc) ? calc.formula : undefined;
-	return formula !== undefined && "lit" in formula && typeof formula.lit === "number"
-		? formula.lit
-		: undefined;
+	const id = figureNamed(state, option);
+	const calc = id === undefined ? undefined : state.query?.calc?.find((c) => c.id === id);
+	return calc !== undefined && isTypedFigure(calc) ? calc.formula.lit : undefined;
 };
 
 /**
@@ -152,6 +148,7 @@ export function setFigure(
 		formula: { lit: change.figure },
 		label: change.label,
 		readsAs: readBeside(query, change.readsAs, id),
+		typedFor: change.option,
 	};
 	const others = (query.calc ?? []).filter((c) => c.id !== id);
 	const held = { ...query, calc: [...others, calc] };
@@ -172,7 +169,9 @@ const readBeside = (query: StoredQuery, given: EntryId | undefined, id: EntryId)
 /** The figure the builder typed that an option names, if it names one. */
 function figureNamed(state: BuilderState, option: string): EntryId | undefined {
 	const named = state.display?.[option];
-	return isFigureOf(option, named) && typedFigures(state.query).has(named) ? named : undefined;
+	return typeof named === "string" && typedFigures(state.query).get(named) === option
+		? named
+		: undefined;
 }
 
 /**

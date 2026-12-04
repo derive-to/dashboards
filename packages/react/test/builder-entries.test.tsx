@@ -261,12 +261,24 @@ describe("a number's target in the builder", () => {
 		fireEvent.change(figure, { target: { value: "90" } });
 		expect(at.query().calc).toEqual([
 			// Read in the terms of the value it is beside (its unit, its scale).
-			{ id: "target__figure", formula: { lit: 90 }, label: "Target", readsAs: "count" },
+			{
+				id: "target__figure",
+				formula: { lit: 90 },
+				label: "Target",
+				readsAs: "count",
+				typedFor: "target",
+			},
 		]);
 		expect(at.state().display?.target).toBe("target__figure");
 		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "95" } });
 		expect(at.query().calc).toEqual([
-			{ id: "target__figure", formula: { lit: 95 }, label: "Target", readsAs: "count" },
+			{
+				id: "target__figure",
+				formula: { lit: 95 },
+				label: "Target",
+				readsAs: "count",
+				typedFor: "target",
+			},
 		]);
 		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "" } });
 		expect(at.query().calc).toHaveLength(0);

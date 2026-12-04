@@ -886,7 +886,9 @@ dimension whose values have no total that adds up says `total: false` in its hin
 then asks no Total row when grouping by it. `copyJson={false}` hides
 Options' Copy as JSON. A figure typed for a target is a calc of that one number that reads as the
 tile's main value (`readsAs`): in its unit and, for a percent of one, typed as the percent (60)
-and kept as the fraction (0.6). A favorite this person may not change (`canToggle` returns false)
+and kept as the fraction (0.6), once the preview has drawn that value. It carries `typedFor` (the
+option it was typed for): only such a calc is the builder's to change or remove, so a host's own
+calc is never taken for one, whatever its id. A favorite this person may not change (`canToggle` returns false)
 shows a plain star. Under `places`, a change too small for them still says which way it went and a
 value that is not zero never reads as zero.
 
