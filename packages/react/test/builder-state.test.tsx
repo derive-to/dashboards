@@ -19,6 +19,9 @@ function must<T>(value: T | undefined): T {
 }
 
 const start = () => b.addMeasure(META, b.emptyBuilder(), "task.count");
+type Held = ReturnType<typeof start>;
+const measureIds = (state: Held) => (state.query?.measures ?? []).map((m) => m.id);
+const calcsOf = (state: Held) => state.query?.calc ?? [];
 
 describe("the builder's state", () => {
 	it("starts a query on the first measure's source, over its time field's last 7 days", () => {
@@ -374,7 +377,7 @@ describe("a figure typed for a display option", () => {
 
 	it("keeps a host's formula under a figure's id when its option stops naming it", () => {
 		const one = b.setKind(META, start(), "number");
-		const formula = { op: "*" as const, args: [{ ref: one.query?.measures[0]?.id ?? "" }, { lit: 2 }] };
+		const formula = { op: "*" as const, args: [{ ref: String(measureIds(one)[0]) }, { lit: 2 }] };
 		const authored = { id: "target__figure", label: "Twice", formula };
 		const held = {
 			...one,
@@ -382,23 +385,23 @@ describe("a figure typed for a display option", () => {
 			display: { target: "target__figure" },
 		} as typeof one;
 		const unnamed = b.setDisplay(META, held, "target", undefined);
-		expect(unnamed.query?.calc?.map((c) => c.id)).toEqual(["target__figure"]);
+		expect(calcsOf(unnamed).map((c) => c.id)).toEqual(["target__figure"]);
 	});
 
 	it("reads a figure as itself once the measure it was read beside is removed", () => {
 		const two = b.addMeasure(META, b.setKind(META, start(), "number"), "task.hours");
-		const [first, second] = two.query?.measures ?? [];
-		expect(second).toBeDefined();
+		const [first, second] = measureIds(two).map(String);
+		expect(measureIds(two)).toHaveLength(2);
 		const typed = b.setFigure(META, two, {
 			option: "target",
 			figure: 5,
 			label: "Target",
-			readsAs: second?.id,
+			readsAs: second,
 		});
-		expect(typed.query?.calc?.[0]?.readsAs).toBe(second?.id);
-		const left = b.removeMeasure(META, typed, second?.id ?? "");
-		expect(left.query?.measures.map((m) => m.id)).toEqual([first?.id]);
-		expect(left.query?.calc?.[0]?.readsAs).toBeUndefined();
+		expect(calcsOf(typed).map((c) => c.readsAs)).toEqual([second]);
+		const left = b.removeMeasure(META, typed, String(second));
+		expect(measureIds(left)).toEqual([first]);
+		expect(calcsOf(left).map((c) => c.readsAs)).toEqual([undefined]);
 	});
 
 	it("treats the same parameters in another order as the same ask", () => {
