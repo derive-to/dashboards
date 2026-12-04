@@ -316,8 +316,31 @@ function summariesOf(
 	};
 }
 
+/**
+ * Closes an open drill when the host's context changes: its sealed answers and path were drawn
+ * under the last one, and the server would refuse them as stale. Never re-read under the new one.
+ */
+function useClosedOnContextChange(
+	contextKey: string,
+	state: DrillState | undefined,
+	onStateChange: DrillChange,
+) {
+	const drawnUnder = useRef(contextKey);
+	const latest = useRef(onStateChange);
+	latest.current = onStateChange;
+	const open = state !== undefined;
+	useEffect(() => {
+		if (drawnUnder.current === contextKey) return;
+		drawnUnder.current = contextKey;
+		if (open) latest.current(undefined, "replace");
+	}, [contextKey, open]);
+}
+
 export function useDrill({ state, onStateChange, trendGlance }: DrillOptions) {
-	const { client, cacheScope } = useDashboards();
+	const { client, cacheScope: viewerScope, contextKey } = useDashboards();
+	// A drill's answers, pages and glances are kept per host context: one under another view is another drill.
+	const cacheScope = `${viewerScope}|${contextKey}`;
+	useClosedOnContextChange(contextKey, state, onStateChange);
 	const known = useRef(new Map<string, DrillSummary>());
 	const summaries = summariesOf(known.current, cacheScope, state);
 	const ask = useAsk(client, cacheScope, known.current);

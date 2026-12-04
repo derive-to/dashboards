@@ -170,7 +170,7 @@ export function useTiles(
 		onStale?: () => void;
 	} & TilePriority,
 ) {
-	const { client, served, servedDashboards, renderers } = useDashboards();
+	const { client, contextKey, served, servedDashboards, renderers } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical([dashboardId, a.source ?? null]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
@@ -185,9 +185,10 @@ export function useTiles(
 						picks,
 						source: a.source,
 						refreshKey: a.refreshKey,
+						contextKey,
 						drawsItself: (kind) => renderers[kind]?.drawsItself === true,
 					}),
-		[dashboardId, doc, tab, picks, sourceText, renderers, a.refreshKey],
+		[dashboardId, doc, tab, picks, sourceText, renderers, a.refreshKey, contextKey],
 	);
 	const [revision, redraw] = useReducer((n: number) => n + 1, 0);
 	const [store] = useState(() => createTileStore(redraw));
@@ -205,7 +206,10 @@ export function useTiles(
 				}),
 			sourceText,
 		);
-	const [queue] = useState(() => createTileQueue(store, client));
+	// The queue asks through the provider's client as it is now, so a new context is asked under.
+	const current = useRef(client);
+	current.current = client;
+	const [queue] = useState(() => createTileQueue(store, () => current.current));
 	const latest = useRef(a);
 	latest.current = a;
 	const priority = () => latest.current;

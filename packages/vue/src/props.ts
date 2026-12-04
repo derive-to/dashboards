@@ -75,6 +75,8 @@ export const listProps = {
 export const settingsProps = {
 	motion: prop<Value<Settings, "motion">>([String, Object]),
 	client: { ...prop<Value<Settings, "client">>(Object), required: true },
+	// Any JSON value: an object, a list, a string, a number, a boolean or null.
+	context: { type: null, default: undefined },
 	renderers: prop<Value<Settings, "renderers">>(Object),
 	locale: { type: String },
 	messages: prop<Value<Settings, "messages">>(Object),

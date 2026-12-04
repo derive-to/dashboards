@@ -61,12 +61,14 @@ export function useDashboard(
 	editable: boolean,
 	onClosed?: (closed: DraftClosed) => void,
 ) {
-	const { client } = useDashboards();
+	const { client, contextKey } = useDashboards();
 	const { mutate } = useSWRConfig();
 	// A viewer who is signed out stays so until they sign in again, so the read is not asked
-	// again on a timer; coming back to the page or online still asks.
-	const loaded = useSWR(dashboardKey(id), () => client.getDashboard(id), {
+	// again on a timer; coming back to the page or online still asks. Under a new context the
+	// dashboard read for the last one stays on screen until the new one is in.
+	const loaded = useSWR(dashboardKey(id, contextKey), () => client.getDashboard(id), {
 		shouldRetryOnError: (error) => !signedOut(error),
+		keepPreviousData: true,
 	});
 	const refresh = () => {
 		void loaded.mutate();

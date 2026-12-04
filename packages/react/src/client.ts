@@ -5,8 +5,13 @@ export { DashboardsError, type DashboardsErrorCode } from "./errors";
 
 import {
 	type ApiError,
+	admitJson,
+	CONTEXT_HEADER,
+	ContextShapeError,
 	type CoreContract,
+	contextKeyOf,
 	type DashEndpoint,
+	encodeContext,
 	type Note,
 	type NoteAt,
 	noteKey,
@@ -30,6 +35,10 @@ type BodyOf<P extends keyof CoreContract> = CoreContract[P]["body"];
 
 /** The library's endpoints as methods, each typed from `CoreContract`: what the components use. */
 export type DashboardsClient = {
+	/** The key of the host's context this client sends ("absent" for none): what answers are kept by. */
+	readonly contextKey: string;
+	/** This client, sending the host's context with every request: what `DashboardsProvider`'s `context` does. */
+	withContext(context: unknown): DashboardsClient;
 	meta(): Answer<"/meta">;
 	/** JSON Schemas of an edit command, a free query and filter picks, for an agent's tools. */
 	schemas(): Answer<"/meta/schemas">;
@@ -302,27 +311,85 @@ export type TypedCall<E> = <P extends JsonPaths<E>>(
  */
 export function createDashboardsClient<S extends DashboardsServer = DashboardsServer>(
 	options: ClientOptions = {},
-): DashboardsClient & { call: TypedCall<S["$Infer"]["Endpoints"]> } {
-	const base = options.baseURL ?? "/api/dashboards";
-	const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
-	const reader = readerOf(options.schemas);
-	const spell = signedOutOnce(options.onSignedOut);
-	const led: Led = new Map();
+): TypedClient<S> {
+	const shared = {
+		base: options.baseURL ?? "/api/dashboards",
+		doFetch: options.fetch ?? globalThis.fetch.bind(globalThis),
+		reader: readerOf(options.schemas),
+		spell: signedOutOnce(options.onSignedOut),
+		led: new Map() as Led,
+	};
+	return boundClient<S>(options, shared);
+}
+
+/** A client of the server `S`, its `call` typed from the server's endpoints. */
+export type TypedClient<S extends DashboardsServer = DashboardsServer> = DashboardsClient & {
+	call: TypedCall<S["$Infer"]["Endpoints"]>;
+	withContext(context: unknown): TypedClient<S>;
+};
+
+type Shared = {
+	base: string;
+	doFetch: typeof fetch;
+	reader: ReturnType<typeof readerOf>;
+	spell: ReturnType<typeof signedOutOnce>;
+	led: Led;
+};
+
+/** A host's context as its header, or the refusal a client throws before asking: too large, or not JSON. */
+function contextHeader(context: unknown): string {
+	try {
+		return encodeContext(context);
+	} catch (error) {
+		if (!(error instanceof ContextShapeError)) throw error;
+		throw new DashboardsError(400, { code: error.code, message: error.message });
+	}
+}
+
+/**
+ * A request carrying a context goes straight to its address and never follows a redirect: what
+ * a redirect leads to cannot be checked to keep the context, and an answer without it could be
+ * wider. A redirect reads as a viewer turned away.
+ */
+async function askDirect(doFetch: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+	const first = await doFetch(url, { ...init, redirect: "manual" });
+	if (unfollowed(first)) throw redirectedAway(url);
+	return first;
+}
+
+/** What a request is sent with: its method, the host's headers, its context, its body and signal. */
+function requestInit(
+	options: ClientOptions,
+	at: { body: unknown; signal: AbortSignal | undefined; header: string | undefined },
+): RequestInit {
+	return {
+		method: at.body === undefined ? "GET" : "POST",
+		credentials: "same-origin",
+		headers: {
+			"content-type": "application/json",
+			...options.headers?.(),
+			...(at.header === undefined ? {} : { [CONTEXT_HEADER]: at.header }),
+		},
+		...(at.body === undefined ? {} : { body: JSON.stringify(at.body) }),
+		...(at.signal === undefined ? {} : { signal: at.signal }),
+	};
+}
+
+/** The client, bound to a host's context (its header) or to none. */
+function boundClient<S extends DashboardsServer>(
+	options: ClientOptions,
+	shared: Shared,
+	context?: { header: string; key: string },
+): TypedClient<S> {
+	const { base, doFetch, reader, spell, led } = shared;
 	const request = async (path: string, body: unknown, signal?: AbortSignal) => {
 		const url = `${base}${path}`;
+		const init = requestInit(options, { body, signal, header: context?.header });
 		try {
-			const response = await ask(
-				doFetch,
-				url,
-				{
-					method: body === undefined ? "GET" : "POST",
-					credentials: "same-origin",
-					headers: { "content-type": "application/json", ...options.headers?.() },
-					...(body === undefined ? {} : { body: JSON.stringify(body) }),
-					...(signal === undefined ? {} : { signal }),
-				},
-				led,
-			);
+			const response =
+				context === undefined
+					? await ask(doFetch, url, init, led)
+					: await askDirect(doFetch, url, init);
 			checkContract(response, options.schemas, url);
 			// The handler's own 401 is its host's `viewer` finding no one: as signed out as a
 			// viewer a sign-in layer turned away. Any other answer of its own ends the spell.
@@ -358,7 +425,18 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 		return { conflict: notes.find((n) => noteKey(n.widgetId, n.at) === key) ?? null };
 	};
 	return {
-		call: typed,
+		call: typed as TypedCall<S["$Infer"]["Endpoints"]>,
+		contextKey: context?.key ?? contextKeyOf(),
+		withContext: (picks: unknown) => {
+			const admitted = picks === undefined ? undefined : admitJsonOrRefuse(picks);
+			return boundClient<S>(
+				options,
+				shared,
+				admitted === undefined
+					? undefined
+					: { header: contextHeader(admitted), key: contextKeyOf(admitted) },
+			);
+		},
 		tiles: (body, signal) => tileLines(request, reader, body, signal),
 		listNotes,
 		saveNote: async (dashboardId, note, signal) => {
@@ -383,6 +461,16 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 		},
 		...methods(core),
 	};
+}
+
+/** A context as JSON, or the client's refusal of it (never coerced). */
+function admitJsonOrRefuse(context: unknown) {
+	try {
+		return admitJson(context);
+	} catch (error) {
+		if (!(error instanceof ContextShapeError)) throw error;
+		throw new DashboardsError(400, { code: error.code, message: error.message });
+	}
 }
 
 /** One of the library's endpoints, by path, with its body from the contract. */

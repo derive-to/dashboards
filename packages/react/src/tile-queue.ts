@@ -34,7 +34,7 @@ function failedDemand(error: unknown): "access" | "version" | "remaining" | "fli
 }
 
 /** One stream at a time. Read the viewport again when admitting the next chunk. */
-export function createTileQueue(store: TileStore, client: DashboardsClient) {
+export function createTileQueue(store: TileStore, clientOf: () => DashboardsClient) {
 	let demand: Demand | undefined;
 	let active: Flight | undefined;
 
@@ -67,7 +67,7 @@ export function createTileQueue(store: TileStore, client: DashboardsClient) {
 	const consume = async (flight: Flight, body: Demand["body"]) => {
 		const tiles = flight.entries.map(([widgetId]) => ({ widgetId }));
 		const seen = new Set<number>();
-		for await (const line of client.tiles({ ...body, tiles }, flight.controller.signal)) {
+		for await (const line of clientOf().tiles({ ...body, tiles }, flight.controller.signal)) {
 			if (active !== flight) return;
 			if ("done" in line) break;
 			const entry = flight.entries[line.i];

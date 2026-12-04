@@ -1,7 +1,7 @@
 import type { Widget } from "@derive-to/dashboards-core";
 import { useRef, useState } from "react";
 import useSWR from "swr";
-import { useDashboards } from "../context";
+import { metaKey, useDashboards } from "../context";
 import type { BuilderState } from "./base";
 import * as base from "./base";
 import * as calc from "./calc";
@@ -30,8 +30,8 @@ export type HeldBuilder = {
  * It keeps its own state from `initial`, unless the host holds it (`held`).
  */
 export function useBuilder(initial?: Widget, held?: HeldBuilder) {
-	const { client } = useDashboards();
-	const metaSwr = useSWR("dd-meta", () => client.meta());
+	const { client, contextKey } = useDashboards();
+	const metaSwr = useSWR(metaKey(contextKey), () => client.meta());
 	const meta = metaSwr.data ?? NO_META;
 	const [own, setOwn] = useState<BuilderState>(() => held?.state ?? base.emptyBuilder(initial));
 	const state = held?.state ?? own;
