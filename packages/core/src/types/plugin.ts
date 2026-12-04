@@ -1,6 +1,5 @@
+import type { ContextOrigin } from "../context/types";
 import type { RawError } from "../error/codes";
-import type { ComposeCtx, ComposeDelta } from "../query/compose";
-import type { WireQuery } from "../query/types";
 import type { Awaitable } from "./primitives";
 import type { Principal, Resource, Verb } from "./viewer";
 
@@ -10,7 +9,13 @@ export type EndpointAccess =
 	| { kind: "signed_in" }
 	| { kind: "can"; verb: Verb; resource: (body: unknown) => Resource };
 
-export type EndpointContext<Body> = { body: Body; principal: Principal | null; request: Request };
+export type EndpointContext<Body> = {
+	body: Body;
+	principal: Principal | null;
+	request: Request;
+	/** The host's resolved context for this call (`DashOptions.context`); undefined without one. */
+	context?: unknown;
+};
 
 /**
  * `parse` and `handler` are method signatures on purpose: TypeScript compares methods
@@ -33,6 +38,11 @@ export type DashEndpoint<
 	respond?: "json" | "ndjson";
 	/** Checks and narrows the request body. Throws on a body it does not accept. */
 	parse(input: unknown): Body;
+	/**
+	 * What the call reads for, which the host's context is resolved against: a dashboard named
+	 * in the body, or (the default) nothing in particular.
+	 */
+	origin?(body: Body): ContextOrigin;
 	handler(ctx: EndpointContext<Body>): Awaitable<Output>;
 };
 
@@ -77,8 +87,8 @@ export type DocumentSlice = {
 };
 
 /**
- * A plugin is a plain object. It can add endpoints, hooks, AND filters (through `compose`),
- * error codes and a slice of the document; tables of its own are not supported yet.
+ * A plugin is a plain object. It can add endpoints, hooks, error codes and a slice of the
+ * document; tables of its own are not supported yet.
  * It never holds a lock, a required filter or a row policy, so it cannot remove one.
  */
 export type DashPlugin = {
@@ -86,8 +96,6 @@ export type DashPlugin = {
 	version: string;
 	endpoints?: Record<string, DashEndpoint>;
 	hooks?: { before?: readonly DashHook[]; after?: readonly DashHook[] };
-	/** May only return additions. The query it receives is read-only. */
-	compose?: (query: Readonly<WireQuery>, ctx: ComposeCtx) => ComposeDelta | undefined;
 	document?: DocumentSlice;
 	$ERROR_CODES?: Record<string, RawError>;
 };

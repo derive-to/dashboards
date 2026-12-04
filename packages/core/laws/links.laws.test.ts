@@ -111,7 +111,9 @@ describe("a view read back from a URL", () => {
 		"leaves out a pick named %s and names it, and no object's prototype changes",
 		(id) => {
 			const pick = encodeURIComponent(JSON.stringify({ op: "equals", values: ["x"] }));
-			const { view, dropped } = decodeView(new URLSearchParams(`dd.f.${id}=${pick}&dd.f.ok=1`));
+			const { view, dropped } = decodeView(
+				new URLSearchParams(`dd.f.${id}=${pick}&dd.f.ok=${pick}`),
+			);
 			expect(dropped).toEqual([id]);
 			expect(Object.keys(view.picks)).toEqual(["ok"]);
 			expect(Object.getPrototypeOf(view.picks)).toBe(Object.prototype);

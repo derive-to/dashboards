@@ -1,3 +1,24 @@
+export {
+	admitJson,
+	CONTEXT_HEADER,
+	CONTEXT_MOST_BYTES,
+	CONTEXT_MOST_DEPTH,
+	ContextShapeError,
+	contextKeyOf,
+	decodeContext,
+	encodeContext,
+	type Json,
+} from "./context/header";
+export {
+	type ContextInputOf,
+	type ContextOf,
+	type ContextOrigin,
+	defineContext,
+	type HostContext,
+	type ResolveAt,
+	type StandardSchemaResult,
+	type StandardSchemaV1,
+} from "./context/types";
 export * from "./document/index";
 export type {
 	CustomSource,
@@ -124,8 +145,6 @@ export type {
 	BoundPolicy,
 	BoundPolicyFilter,
 	ComposeCtx,
-	ComposeDelta,
-	ComposedQuery,
 	CompositionPolicy,
 	LockEntry,
 	RequiredEntry,
@@ -152,7 +171,6 @@ export {
 	type PositiveOp,
 	type StoredFilter,
 	type ValueLeaf,
-	type VariableLeaf,
 	type ViewerLeaf,
 	type ViewerRef,
 	type WireFilter,
@@ -217,6 +235,7 @@ export type {
 	DashOptions,
 	HostedDashboard,
 	HostedDashboards,
+	RequestAt,
 	SecondaryStorage,
 } from "./types/options";
 export {
@@ -263,7 +282,6 @@ export type {
 	RawResult,
 	RecordPage,
 	RunOptions,
-	SemanticProvider,
 } from "./types/provider";
 export type {
 	ColumnType,

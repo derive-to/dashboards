@@ -13,6 +13,6 @@ export function withNullOpValues(input: unknown): unknown {
 	const out: Record<string, unknown> = Object.fromEntries(
 		Object.entries(input).map(([key, value]) => [key, withNullOpValues(value)]),
 	);
-	const bare = isNullOp(out["op"]) && !("values" in out || "viewer" in out || "variable" in out);
+	const bare = isNullOp(out["op"]) && !("values" in out || "viewer" in out);
 	return bare ? { ...out, values: [] } : out;
 }

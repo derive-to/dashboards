@@ -13,10 +13,7 @@ export type { MeasureCols };
 
 export function bound(filter: WireFilter | undefined): BoundFilter | undefined {
 	if (filter === undefined || isBound(filter)) return filter;
-	throw new EngineError(
-		"FILTER_UNBOUND",
-		"Resolve viewer values and variables before running a query.",
-	);
+	throw new EngineError("FILTER_UNBOUND", "Resolve viewer values before running a query.");
 }
 
 function filterClause(

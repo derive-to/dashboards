@@ -15,29 +15,20 @@ export type AccessParts<F = BoundFilter> = {
 	required: readonly F[];
 	/** The query's own filter, with scope and picks applied, and its date range. */
 	query: F;
-	/** What plugins added. */
-	deltas: readonly F[];
 };
 
 /**
  * The filter that runs. It is always
  *
- *     tenant AND policy AND every lock AND every required filter AND the query AND plugin additions
+ *     tenant AND policy AND every lock AND every required filter AND the query
  *
- * so nothing a query or a plugin supplies can widen what the tenant, the policy and the locks
+ * so nothing a query supplies can widen what the tenant, the policy and the locks
  * allow. `specs/Access.tla` checks that for this exact shape, and a proof compares this
  * function with the spec case by case. The oracle decides every fact row through
  * it, and the engine must equal the oracle, so the engine's SQL is held to the same shape.
  */
 export function effectiveFilter<F = BoundFilter>(parts: AccessParts<F>): { all: F[] } {
 	return {
-		all: [
-			parts.tenant,
-			parts.policy,
-			...parts.locks,
-			...parts.required,
-			parts.query,
-			...parts.deltas,
-		],
+		all: [parts.tenant, parts.policy, ...parts.locks, ...parts.required, parts.query],
 	};
 }

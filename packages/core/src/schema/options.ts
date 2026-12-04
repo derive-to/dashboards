@@ -44,7 +44,7 @@ const time = strict({
 	weekStart: z
 		.union([
 			z.literal([0, 1, 6], { error: "A week starts on day 0, 1 or 6." }),
-			fn<() => 0 | 1 | 6>("A week start read per request"),
+			fn<(at: { context: unknown }) => 0 | 1 | 6>("A week start read per request"),
 		])
 		.exactOptional(),
 	fiscalYearStartMonth: whole(1, 12).exactOptional(),
@@ -94,6 +94,15 @@ export const dashOptionsSchema = strict({
 	model: given<DashOptions["model"]>(isObject, "`model` is an object."),
 	connections: given<DashOptions["connections"]>(isObject, "`connections` is an object."),
 	viewer: fn<DashOptions["viewer"]>("`viewer`"),
+	context: strict({
+		schema: given<NonNullable<Opt<"context">>["schema"]>(
+			(v) => isObject(v) && isObject(Reflect.get(v, "~standard")),
+			"`context.schema` is a Standard Schema (zod, valibot, arktype).",
+		),
+		resolve:
+			fn<NonNullable<NonNullable<Opt<"context">>["resolve"]>>("`context.resolve`").exactOptional(),
+		cacheable: z.boolean().exactOptional(),
+	} satisfies ShapeOf<NonNullable<Opt<"context">>>).exactOptional(),
 	secret: z
 		.string()
 		.refine((text) => bytes(text) >= MIN_SECRET_BYTES, {

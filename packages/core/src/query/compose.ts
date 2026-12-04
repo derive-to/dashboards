@@ -1,7 +1,7 @@
 import type { Column, JoinName, Primitive, SourceName, TenantKey } from "../types/primitives";
 import type { Channel, Principal } from "../types/viewer";
 import type { Op, StoredFilter, WireFilter } from "./filter";
-import type { Calendar, WireQuery } from "./types";
+import type { Calendar } from "./types";
 
 /**
  * A lock restricts what a viewer reaches through a dashboard or a link. This one shape is
@@ -18,42 +18,15 @@ export type StoredLockEntry = { id: string } & LockEntry<StoredFilter>;
 /** A filter the host always applies. */
 export type RequiredEntry = { on: SourceName; filter: WireFilter };
 
-/** What a plugin may add to a query: more AND filters, and values for variables. Nothing else. */
-export type ComposeDelta = {
-	plugin: string;
-	and?: readonly WireFilter[];
-	bind?: Record<string, readonly Primitive[]>;
-};
-
-/**
- * A query after composition. What plugins may touch and what they may not are different
- * fields: a plugin cannot remove a lock because it never holds one.
- */
-export type ComposedQuery = {
-	/** Every lock entry of the dashboard and of the link. Each applies on its own. Core-owned. */
-	readonly lock: readonly LockEntry[];
-	/** The host's required filters. Core-owned. */
-	readonly required: readonly RequiredEntry[];
-	/** The stored or free query with scope and picks applied. */
-	readonly query: WireQuery;
-	/** What each plugin added, in plugin order. */
-	readonly deltas: readonly ComposeDelta[];
-	/** Every source this query touches: the fact, joined sources and via parents. */
-	readonly manifest: readonly SourceName[];
-	/** Null for a free query. */
-	readonly ref: {
-		dashboardId: string;
-		version: number;
-		draftRevision?: number;
-		linkId?: string;
-	} | null;
-};
-
-export type ComposeCtx = {
+export type ComposeCtx<C = unknown> = {
 	principal: Principal;
 	calendar: Calendar;
 	/** Present when the query belongs to a dashboard. */
 	dashboardId?: string;
+	/** The request it runs for. */
+	request: Request;
+	/** The host's resolved context (`DashOptions.context`); undefined without one. */
+	context: C;
 };
 
 /** The rules of composition as data. A host overrides fields, not code. */
@@ -96,5 +69,4 @@ export type AssertionContext = {
 	/** The dashboard document's entries and the link row's, concatenated. */
 	expectedLocks: readonly LockEntry[];
 	expectedRequired: readonly RequiredEntry[];
-	variables: Record<string, readonly Primitive[]>;
 };

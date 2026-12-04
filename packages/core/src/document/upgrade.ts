@@ -3,6 +3,10 @@ import type { Issue } from "../types/primitives";
 import { repairLayout } from "./layout";
 import type { Doc } from "./types";
 
+/** Why a document with a variable leaf does not load: the library has no variables. */
+export const VARIABLE_LEAF_GONE =
+	"A filter uses a variable, which the library no longer has: a host's own values travel in its context (`DashOptions.context`).";
+
 /** The spec version this library writes. */
 export const SPEC_VERSION = 1;
 
@@ -19,6 +23,52 @@ export type Loaded = { ok: true; doc: Doc; upgraded: boolean } | { ok: false; is
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * A document without its `variable` controls. The library once took them and never did anything
+ * with them (no pick for one was ever accepted), so a document that has one reads as without it.
+ */
+function withoutVariableControls(doc: Record<string, unknown>): Record<string, unknown> {
+	const controls = doc["controls"];
+	if (!Array.isArray(controls)) return doc;
+	const kept = controls.filter((c) => !(isRecord(c) && c["kind"] === "variable"));
+	return kept.length === controls.length ? doc : { ...doc, controls: kept };
+}
+
+/** Where a filter leaf that names a variable is, if one is anywhere in the document. */
+function variableLeafPath(
+	value: unknown,
+	path: (string | number)[] = [],
+): (string | number)[] | undefined {
+	const entries: [string | number, unknown][] = Array.isArray(value)
+		? [...value.entries()]
+		: isRecord(value)
+			? Object.entries(value)
+			: [];
+	if (isRecord(value) && "member" in value && "op" in value && "variable" in value) return path;
+	for (const [key, item] of entries) {
+		const found = variableLeafPath(item, [...path, key]);
+		if (found !== undefined) return found;
+	}
+	return undefined;
+}
+
+/** A document refused for a variable leaf, or undefined when it has none. */
+function refusedForVariable(doc: Record<string, unknown>): Loaded | undefined {
+	const leaf = variableLeafPath(doc);
+	return leaf === undefined
+		? undefined
+		: {
+				ok: false,
+				issues: [{ code: "DOCUMENT_INVALID", message: VARIABLE_LEAF_GONE, path: leaf }],
+			};
+}
+
+/** A document at the current version, checked and its layout repaired. */
+function parsedAt(doc: Record<string, unknown>, upgraded: boolean): Loaded {
+	const parsed = parseDocument(withoutVariableControls(doc));
+	return parsed.ok ? { ok: true, doc: repairLayout(parsed.doc), upgraded } : parsed;
+}
 
 /**
  * A stored document as this version reads it: brought up to the current spec version one step
@@ -55,8 +105,5 @@ export function loadDocument(
 		doc = { ...step.up(doc), specVersion: step.from + 1 };
 		version = step.from + 1;
 	}
-	const parsed = parseDocument(doc);
-	return parsed.ok
-		? { ok: true, doc: repairLayout(parsed.doc), upgraded: version !== start }
-		: parsed;
+	return refusedForVariable(doc) ?? parsedAt(doc, version !== start);
 }

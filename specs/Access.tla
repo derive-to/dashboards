@@ -20,8 +20,8 @@ Not(f) == [k |-> "not", f |-> f]
 All(fs) == [k |-> "all", fs |-> fs]
 Any(fs) == [k |-> "any", fs |-> fs]
 
-\* c = [tenant, policy, locks, required, query, deltas]; locks, required and deltas are sequences.
-Parts(c) == <<c.tenant, c.policy>> \o c.locks \o c.required \o <<c.query>> \o c.deltas
+\* c = [tenant, policy, locks, required, query]; locks and required are sequences.
+Parts(c) == <<c.tenant, c.policy>> \o c.locks \o c.required \o <<c.query>>
 
 \* The filter that runs.
 Effective(c) == All(Parts(c))
@@ -40,16 +40,12 @@ DeMorgan(F, R) ==
         /\ Eval(row, Not(Any(<<f, g>>))) = Eval(row, All(<<Not(f), Not(g)>>))
 
 \* TENANCY, ROW POLICY, LOCKS, REQUIRED: a visible row passes every one of them,
-\* whatever the query and the plugins are (C spans the queries and plugin filters).
+\* whatever the query is (C spans the queries).
 NoRowEscapes(C, R) ==
     \A c \in C, row \in R : Visible(c, row) =>
         /\ Eval(row, c.tenant)
         /\ Eval(row, c.policy)
         /\ AllPass(row, c.locks)
         /\ AllPass(row, c.required)
-
-\* PLUGINS ONLY NARROW: a row visible with plugin additions is visible without them.
-PluginsOnlyNarrow(C, R) ==
-    \A c \in C, row \in R : Visible(c, row) => Visible([c EXCEPT !.deltas = <<>>], row)
 
 ====

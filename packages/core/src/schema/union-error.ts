@@ -45,7 +45,7 @@ function expected(all: readonly string[], own: readonly string[]): string {
 
 /**
  * How well an input's keys fit a shape: two for each of its keys the input has, and one for each
- * the input nearly has (`variablex` for `variable`), so a misspelling still points at its shape.
+ * the input nearly has (`viewerx` for `viewer`), so a misspelling still points at its shape.
  */
 function fit(keys: readonly string[], own: readonly string[]): number {
 	const exact = keys.filter((key) => own.includes(key)).length;

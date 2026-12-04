@@ -1,4 +1,4 @@
-import type { ValueLeaf, VariableLeaf, ViewerLeaf, WireFilter } from "../../query/filter";
+import type { ValueLeaf, ViewerLeaf, WireFilter } from "../../query/filter";
 import type { Issue } from "../../types/primitives";
 import type { Expr, ExprCondition, PolicyFilter } from "../types";
 import { byKey, type Check, fields, lacking, listOf } from "./fields";
@@ -18,7 +18,7 @@ export const fieldsOf =
 		list;
 
 /** A filter's leaf as a model writes it. `broad` is the engine's own mark on a query's filter, never a model's. */
-type ModelLeaf = Omit<ValueLeaf, "broad"> | ViewerLeaf | VariableLeaf;
+type ModelLeaf = Omit<ValueLeaf, "broad"> | ViewerLeaf;
 type Through = Extract<WireFilter, { some: unknown }>["some"];
 
 export function filter(value: unknown, path: Path): Issue[] {
@@ -37,11 +37,9 @@ const FILTER = byKey(
 		not: group("not", filter),
 		some: group("some", child),
 		none: group("none", child),
-		member: fields(
-			"a filter",
-			fieldsOf<ModelLeaf>()(["member", "op", "values", "viewer", "variable"]),
-			{ values: listOf("a filter's values") },
-		),
+		member: fields("a filter", fieldsOf<ModelLeaf>()(["member", "op", "values", "viewer"]), {
+			values: listOf("a filter's values"),
+		}),
 	},
 	lacking("A filter", FILTER_KEYS),
 );

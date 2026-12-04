@@ -259,6 +259,12 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
+	CONTEXT_INVALID:
+		"The host's context did not read: it is not JSON, it is nested too deep, or the host's schema or resolve refused it.",
+	CONTEXT_FORBIDDEN:
+		"The host's context asks for something this viewer may not see (the host's resolve refused it).",
+	CONTEXT_TOO_LARGE:
+		"The host's context is over the header's size limit (CONTEXT_MOST_BYTES, encoded).",
 	CANCELLED:
 		"The request was abandoned (the viewer left, or its deadline passed) before it was answered. Its statements were cancelled; nothing is logged.",
 	NO_HANDLER:
