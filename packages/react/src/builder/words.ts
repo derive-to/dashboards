@@ -16,6 +16,8 @@ export type BuilderMessages = {
 	figureName: (option: string) => string;
 	/** The label of an entry's own name, typed in place. */
 	entryName: string;
+	/** A search of fields alone (to group or filter by). */
+	searchOnlyFields: string;
 	/** A measure's decimal places, and the unit its durations are written in. */
 	places: string;
 	durationUnit: string;
@@ -194,6 +196,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	optionFigure: "or type a number",
 	figureName: (option) => option,
 	entryName: "Name",
+	searchOnlyFields: "Search fields",
 	places: "Decimals",
 	durationUnit: "Unit",
 	durationUnits: { day: "Days", hour: "Hours", minute: "Minutes", second: "Seconds" },

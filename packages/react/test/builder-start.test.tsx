@@ -74,8 +74,9 @@ describe("the builder's first screen", () => {
 		expect(empty?.textContent).toContain("Pick a measure to see a chart");
 		fireEvent.click(kind("Heatmap"));
 		expect(sketched()).toBe("heatmap");
-		expect(empty?.textContent).toContain(
-			"Heatmap Two fields crossed, each cell shaded by its value.",
+		// What the kind is, a pointer away: the empty chart says only what to do.
+		expect(empty?.querySelector("b")?.title).toBe(
+			"Two fields crossed, each cell shaded by its value.",
 		);
 		// Nothing is asked for while there is nothing to ask it of.
 		expect(needs()).toEqual({ said: "", offers: [] });

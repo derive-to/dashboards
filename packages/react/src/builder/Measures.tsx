@@ -44,7 +44,8 @@ const isDurationUnit = (value: string): value is DurationUnit =>
 function isDuration(b: Builder, measure: Measure): boolean {
 	const at = (b.state.query?.measures ?? []).indexOf(measure);
 	const column = b.preview.answer?.columns.find((c) => c.id === `m${String(at + 1)}`);
-	return column?.format === "duration";
+	// A unit already picked stays in sight while the preview reads again or is refused.
+	return column?.format === "duration" || measure.durationUnit !== undefined;
 }
 
 /** How a measure's values are written: its decimal places and, for a duration, its unit. */

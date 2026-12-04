@@ -251,7 +251,7 @@ function AddField(props: { b: Builder; onDone: () => void; onClose: () => void }
 				unhinted(fieldOptions(b.meta, b.state.query?.source ?? "", "group")),
 				favorites,
 			)}
-			placeholder={messages.searchFields}
+			placeholder={messages.searchOnlyFields}
 			autoFocus
 			onPick={(id) => {
 				b.addGroup(id);

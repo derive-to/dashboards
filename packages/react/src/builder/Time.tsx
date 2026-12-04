@@ -40,7 +40,7 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 				{picking ? (
 					<Picker
 						options={others}
-						placeholder={messages.searchFields}
+						placeholder={messages.searchOnlyFields}
 						autoFocus
 						onPick={(dimension) => {
 							b.setTime({ dimension });
@@ -140,6 +140,9 @@ const choiceOf = (compare: Time["compare"]) =>
 /** How far back a comparison reads: a count, and the unit it counts in. */
 function BackFields({ b, back }: { b: Builder; back: Back }) {
 	const { messages } = useDashboards();
+	// What is typed, kept while it is no count yet (cleared to type another): the query keeps
+	// the last whole count in range.
+	const [typed, setTyped] = useState(String(back.back));
 	return (
 		<>
 			<input
@@ -148,11 +151,15 @@ function BackFields({ b, back }: { b: Builder; back: Back }) {
 				aria-label={messages.compareBack}
 				min={1}
 				max={COMPARE_BACK_MOST}
-				value={back.back}
+				value={typed}
 				onChange={(e) => {
+					setTyped(e.target.value);
 					const n = Number(e.target.value);
 					const fits = Number.isInteger(n) && n >= 1 && n <= COMPARE_BACK_MOST;
-					if (fits) b.setTime({ compare: { ...back, back: n } });
+					if (e.target.value !== "" && fits) b.setTime({ compare: { ...back, back: n } });
+				}}
+				onBlur={() => {
+					setTyped(String(back.back));
 				}}
 			/>
 			<select

@@ -171,7 +171,9 @@ function exactText(text: string, formats: Formats, shape: NumberShape): string {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl formats exactly
 		const exact = text as `${number}`;
 		const style = { ...asked(shape.places), ...moneyOf(currency), ...signOf(shape) };
-		return writeStyled(formats, style, exact);
+		const written = writeStyled(formats, style, exact);
+		// An amount past what Intl holds is written as infinite: its own digits are the truth.
+		return written.includes("∞") ? ownDigits(text, shape) : written;
 	}
 	const cents = text.split(".")[1] ?? "";
 	// Whole amounts read without ".00" (1,168,000); anything with cents keeps its currency's places.

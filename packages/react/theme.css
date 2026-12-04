@@ -2296,8 +2296,9 @@
 		border-radius: var(--dd-radius-control);
 		padding: 5px 8px;
 	}
-	.dd-places {
-		inline-size: 12ch;
+	/* A count typed in a narrow box (decimals, how many back): room for "Automatic" too. */
+	:is(.dd-inline, .dd-builder) input.dd-places[type="number"] {
+		width: 12ch;
 	}
 	.dd-entry-lock {
 		flex: none;

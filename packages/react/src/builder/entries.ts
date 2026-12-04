@@ -43,11 +43,14 @@ export function writeMeasure(
 		if (m.id !== id) return m;
 		const { places: _places, durationUnit: _unit, ...plain } = m;
 		const next = { places: m.places, durationUnit: m.durationUnit, ...change };
-		const whole = next.places !== undefined && Number.isInteger(next.places);
-		const fits = whole && (next.places ?? -1) >= 0 && (next.places ?? 0) <= PLACES_MOST;
+		// A count past the ends is the nearest end: 9 places is the most, below none is none.
+		const places =
+			next.places === undefined || !Number.isFinite(next.places)
+				? undefined
+				: Math.min(PLACES_MOST, Math.max(0, Math.round(next.places)));
 		return {
 			...plain,
-			...(fits && next.places !== undefined ? { places: next.places } : {}),
+			...(places === undefined ? {} : { places }),
 			...(next.durationUnit === undefined ? {} : { durationUnit: next.durationUnit }),
 		};
 	});

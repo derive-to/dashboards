@@ -122,10 +122,10 @@ describe("the builder's state", () => {
 
 	it("lists measures by source and fields one join away, time fields apart", () => {
 		expect(measureOptions(META).map((o) => [o.group, o.label, o.hint])).toEqual([
-			["Task", "Tasks", "count"],
-			["Task", "Hours logged", "sum"],
-			["Person", "People", "count"],
-			["Invoice", "Revenue", "sum · USD"],
+			["Task", "Tasks", undefined],
+			["Task", "Hours logged", undefined],
+			["Person", "People", undefined],
+			["Invoice", "Revenue", "USD"],
 		]);
 		expect(fieldOptions(META, "task").map((o) => o.id)).toEqual([
 			"task.status",
@@ -258,7 +258,7 @@ describe("the builder's entries", () => {
 });
 
 describe("how a measure's values are written", () => {
-	it("keeps the places and unit asked for, and drops either when cleared or out of range", () => {
+	it("keeps the places and unit asked for, drops places when cleared, and keeps them in range", () => {
 		const id = "count";
 		const set = b.writeMeasure(META, start(), id, { places: 2, durationUnit: "hour" });
 		expect(set.query?.measures[0]).toMatchObject({ id, places: 2, durationUnit: "hour" });
@@ -266,9 +266,8 @@ describe("how a measure's values are written", () => {
 		const cleared = b.writeMeasure(META, set, id, { places: undefined });
 		expect(cleared.query?.measures[0]).toMatchObject({ durationUnit: "hour" });
 		expect(cleared.query?.measures[0]).not.toHaveProperty("places");
-		expect(b.writeMeasure(META, set, id, { places: 9 }).query?.measures[0]).not.toHaveProperty(
-			"places",
-		);
+		expect(b.writeMeasure(META, set, id, { places: 9 }).query?.measures[0]?.places).toBe(6);
+		expect(b.writeMeasure(META, set, id, { places: -1 }).query?.measures[0]?.places).toBe(0);
 	});
 });
 

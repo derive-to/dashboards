@@ -149,7 +149,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	groupRest: "Group as Other",
 	favorite: "Favorite",
 	comparedWith: (period) => {
-		if (typeof period === "object") return `vs ${String(period.back)} ${period.unit}s before`;
+		if (typeof period === "object")
+			return `vs ${String(period.back)} ${period.unit}${period.back === 1 ? "" : "s"} before`;
 		return period === "previous_year" ? "vs the same time last year" : "vs the previous period";
 	},
 	presets: {

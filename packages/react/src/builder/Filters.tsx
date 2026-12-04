@@ -84,34 +84,46 @@ function ConditionEntry({ b, c }: { b: Builder; c: Condition }) {
 	);
 }
 
+/** A group's head: how it matches its conditions, and removing it whole. */
+function GroupHead(props: { mode: GroupMode; pick: (m: GroupMode) => void; remove: () => void }) {
+	const { messages } = useDashboards();
+	return (
+		<div className="dd-range-row">
+			<ModeChips modes={["all", "any", "none"]} on={props.mode} pick={props.pick} />
+			<span className="dd-grow" />
+			<button
+				type="button"
+				className="dd-entry-remove"
+				aria-label={messages.removeGroup}
+				title={messages.removeGroup}
+				onClick={props.remove}
+			>
+				×
+			</button>
+		</div>
+	);
+}
+
 /** A group: how it matches, its conditions, and adding one more to it. */
 function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; onAdd: () => void }) {
 	const { messages } = useDashboards();
 	const scope = useContext(Scope);
 	const { b, child } = props;
+	// A group that holds a locked part keeps how it matches, and cannot go whole.
+	const fixed = useContext(KeptLocked) && !listed(b, child.conditions);
 	return (
 		<div className="dd-filter-group" data-mode={child.mode}>
-			<div className="dd-range-row">
-				<ModeChips
-					modes={["all", "any", "none"]}
-					on={child.mode}
+			{fixed ? null : (
+				<GroupHead
+					mode={child.mode}
 					pick={(mode) => {
 						b.setFilterMode({ mode, group: child.id, ...scope });
 					}}
-				/>
-				<span className="dd-grow" />
-				<button
-					type="button"
-					className="dd-entry-remove"
-					aria-label={messages.removeGroup}
-					title={messages.removeGroup}
-					onClick={() => {
+					remove={() => {
 						b.removeFilter(child.id, scope);
 					}}
-				>
-					×
-				</button>
-			</div>
+				/>
+			)}
 			{child.conditions.map((c) => (
 				<Part key={c.id} b={b} c={c} />
 			))}
@@ -252,7 +264,7 @@ function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => 
 		return (
 			<Picker
 				options={unhinted(fieldOptions(props.b.meta, source))}
-				placeholder={messages.searchFields}
+				placeholder={messages.searchOnlyFields}
 				autoFocus
 				onPick={setMember}
 				onClose={props.onDone}
