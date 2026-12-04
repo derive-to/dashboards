@@ -1,4 +1,4 @@
-import type { DisplayOptionName } from "@derive-to/dashboards-core";
+import { type DisplayOptionName, entryAliases } from "@derive-to/dashboards-core";
 import { type ReactNode, useId } from "react";
 import { useDashboards } from "../context";
 import { figureOf } from "./calc";
@@ -82,13 +82,16 @@ function Help({ id, text }: { id: string; text: string | undefined }) {
  * figure is typed as that value is written (60 for 60%), and kept in its terms (0.6 of one).
  */
 function besideOf(b: Builder): { entry: string | undefined; scale: number } {
-	const measures = b.state.query?.measures ?? [];
+	const query = b.state.query;
 	const named = b.state.display?.["value"];
-	const entry = typeof named === "string" && named !== "" ? named : measures[0]?.id;
-	const wire = `m${String(measures.findIndex((m) => m.id === entry) + 1)}`;
+	const entry = typeof named === "string" && named !== "" ? named : query?.measures[0]?.id;
+	const wire = query === undefined || entry === undefined ? undefined : entryAliases(query).get(entry);
 	const fraction = b.preview.answer?.columns.some((c) => c.id === wire && c.fraction === true);
 	return { entry, scale: fraction === true ? 100 : 1 };
 }
+
+/** A kept figure as it is typed: 0.57 of one as 57, never 56.99999999999999. */
+const asTyped = (kept: number, scale: number) => Number((kept * scale).toPrecision(12));
 
 function FigureInput({ b, option, said }: { b: Builder; option: string; said: string }) {
 	const { messages } = useDashboards();
@@ -100,7 +103,7 @@ function FigureInput({ b, option, said }: { b: Builder; option: string; said: st
 			<input
 				type="number"
 				className="dd-control"
-				value={kept === undefined ? "" : kept * beside.scale}
+				value={kept === undefined ? "" : asTyped(kept, beside.scale)}
 				onChange={(event) => {
 					const typed = event.target.value;
 					b.setFigure({

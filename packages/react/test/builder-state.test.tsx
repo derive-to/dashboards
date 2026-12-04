@@ -372,6 +372,35 @@ describe("a figure typed for a display option", () => {
 		expect(bar.query?.calc?.map((c) => c.id)).toEqual(["target__figure"]);
 	});
 
+	it("keeps a host's formula under a figure's id when its option stops naming it", () => {
+		const one = b.setKind(META, start(), "number");
+		const formula = { op: "*" as const, args: [{ ref: one.query?.measures[0]?.id ?? "" }, { lit: 2 }] };
+		const authored = { id: "target__figure", label: "Twice", formula };
+		const held = {
+			...one,
+			query: { ...one.query, calc: [authored] },
+			display: { target: "target__figure" },
+		} as typeof one;
+		const unnamed = b.setDisplay(META, held, "target", undefined);
+		expect(unnamed.query?.calc?.map((c) => c.id)).toEqual(["target__figure"]);
+	});
+
+	it("reads a figure as itself once the measure it was read beside is removed", () => {
+		const two = b.addMeasure(META, b.setKind(META, start(), "number"), "task.hours");
+		const [first, second] = two.query?.measures ?? [];
+		expect(second).toBeDefined();
+		const typed = b.setFigure(META, two, {
+			option: "target",
+			figure: 5,
+			label: "Target",
+			readsAs: second?.id,
+		});
+		expect(typed.query?.calc?.[0]?.readsAs).toBe(second?.id);
+		const left = b.removeMeasure(META, typed, second?.id ?? "");
+		expect(left.query?.measures.map((m) => m.id)).toEqual([first?.id]);
+		expect(left.query?.calc?.[0]?.readsAs).toBeUndefined();
+	});
+
 	it("treats the same parameters in another order as the same ask", () => {
 		const grouped = b.addGroup(META, start(), "task.custom", { params: { a: "1", b: "2" } });
 		const again = b.addGroup(META, grouped, "task.custom", { params: { b: "2", a: "1" } });

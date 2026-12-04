@@ -1,4 +1,4 @@
-import { defineModel } from "@derive-to/dashboards-core";
+import { defineModel, type HostRows } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards, queryProvider } from "../src/index";
 
@@ -24,7 +24,7 @@ const model = defineModel({
 const headers = new Headers();
 
 /** A server whose provider answers every read with these rows, and the filters it was asked. */
-function serving(rows: unknown[][]) {
+function serving(rows: HostRows) {
 	const asked: unknown[] = [];
 	const dash = deriveDashboards({
 		model,
@@ -36,7 +36,7 @@ function serving(rows: unknown[][]) {
 				},
 			}),
 		},
-		secret: "test-secret-0123456789abcdef0123456789abcdef",
+		secret: "s".repeat(32),
 		viewer: () => ({ id: "u1" }),
 		access: { can: () => true },
 	});

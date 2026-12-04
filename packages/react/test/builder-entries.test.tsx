@@ -17,8 +17,8 @@ afterEach(cleanup);
 // What a person changes on a query they already have: a measure's own name, the rows it alone
 // counts, the period it is compared with, the order and number of rows, and the description.
 
-function must<T>(value: T | undefined): T {
-	if (value === undefined) throw new Error("Expected a value.");
+function must<T>(value: T | null | undefined): T {
+	if (value === undefined || value === null) throw new Error("Expected a value.");
 	return value;
 }
 

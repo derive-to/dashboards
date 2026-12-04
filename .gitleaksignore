@@ -1,2 +1,5 @@
 # A made-up signing secret in a benchmark on the filters-ui branch, not a credential.
 9f6f6c89e6853cb2b528ddc79f7e7cddec7ef9f1:examples/acme/bench/capacity-setup.ts:generic-api-key:71
+# A made-up signing secret in a test on fix/kit-round8, since replaced; not a credential.
+77ec3cd9a8eb4747ae6596eafdb992ad96de5931:packages/derive-dashboards/test/values-numeric.test.ts:generic-api-key:39
+0979bad599a72b1320b72443ac6c65e9cc7a3d33:packages/derive-dashboards/test/values-numeric.test.ts:generic-api-key:48

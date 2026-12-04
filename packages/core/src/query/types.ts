@@ -85,7 +85,7 @@ export type WrittenAs = {
  * better. A calc's `better` is its own, never read from the measures it uses: a formula can turn
  * the sign around (previous minus current).
  */
-export type CalcEntry<Id extends string, F> = {
+export type CalcEntry<Id extends string, F, As extends string = Id> = {
 	id: Id;
 	formula: F;
 	format?: Format;
@@ -93,9 +93,10 @@ export type CalcEntry<Id extends string, F> = {
 	better?: Better;
 	/**
 	 * An entry this calc reads as (its unit, its percent of one, its duration), for a calc that
-	 * reads no entry itself: a figure typed beside a measure, read in that measure's terms.
+	 * reads no entry itself: a figure typed beside a measure, read in that measure's terms. It
+	 * names an entry before it, and a calc's own `format` comes first.
 	 */
-	readsAs?: string;
+	readsAs?: As;
 } & WrittenAs;
 
 /**
@@ -151,7 +152,7 @@ export type WireQuery = {
 		whole?: true;
 	};
 	filters?: WireFilter;
-	calc?: readonly CalcEntry<CalcAlias, FormulaNode>[];
+	calc?: readonly CalcEntry<CalcAlias, FormulaNode, MeasureAlias | CalcAlias>[];
 	/** With a limit and no order, the default is the first measure descending, then the keys. */
 	order?: readonly { by: MeasureAlias | CalcAlias | DimensionAlias; dir: "asc" | "desc" }[];
 	/** The top N groups of the non-time dimensions, ranked over the whole range. */

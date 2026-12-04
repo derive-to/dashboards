@@ -87,7 +87,9 @@ export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): Bui
 	if (query === undefined) return state;
 	const measures = query.measures.filter((m) => m.id !== id);
 	if (measures.length === 0) return cleared(meta, state);
-	const calc = (query.calc ?? []).filter((c) => !refersTo(c.formula, id));
+	const calc = (query.calc ?? [])
+		.filter((c) => !refersTo(c.formula, id))
+		.map(({ readsAs, ...c }) => (readsAs === undefined || readsAs === id ? c : { ...c, readsAs }));
 	const dimensions = (query.dimensions ?? []).map(({ rankBy, ...d }) =>
 		rankBy === undefined || rankBy.by === id ? d : { ...d, rankBy },
 	);

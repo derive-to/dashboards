@@ -141,7 +141,10 @@ export function ownFigures(before: Display | undefined, state: BuilderState): Bu
 	const calcs = query?.calc ?? [];
 	const stray = calcs.filter((c) => {
 		const option = figureOption(c.id);
-		return option !== undefined && before?.[option] === c.id && state.display?.[option] !== c.id;
+		const typed = "lit" in c.formula && typeof c.formula.lit === "number";
+		return (
+			typed && option !== undefined && before?.[option] === c.id && state.display?.[option] !== c.id
+		);
 	});
 	if (query === undefined || stray.length === 0) return state;
 	return { ...state, query: { ...query, calc: calcs.filter((c) => !stray.includes(c)) } };

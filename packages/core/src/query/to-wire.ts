@@ -45,6 +45,15 @@ function laterCalc(alias: Alias, calcIndex: number): boolean {
 	return kind === "calc" && index + 1 > calcIndex;
 }
 
+/** The value a calc reads as, on the wire: none where its entry is gone or is no value. */
+function readsAsOf(
+	entry: EntryId | undefined,
+	aliases: ReadonlyMap<EntryId, Alias>,
+): MeasureAlias | CalcAlias | undefined {
+	const alias = entry === undefined ? undefined : aliases.get(entry);
+	return isValueAlias(alias) ? alias : undefined;
+}
+
 /** A stored query's entries with their aliases, in stored order: m1.. for measures, d1.. for dimensions, c1.. for calcs. */
 const aliasPairs = (stored: StoredQuery): (readonly [EntryId, Alias])[] => [
 	...stored.measures.map((entry, i) => [entry.id, `m${i + 1}`] as const),
@@ -177,7 +186,7 @@ export function toWire(stored: StoredQuery): {
 				format: entry.format,
 				label: entry.label,
 				better: entry.better,
-				readsAs: entry.readsAs === undefined ? undefined : aliases.get(entry.readsAs),
+				readsAs: readsAsOf(entry.readsAs, aliases),
 				places: entry.places,
 				durationUnit: entry.durationUnit,
 			}),
