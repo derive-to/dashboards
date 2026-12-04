@@ -111,3 +111,25 @@ runs format, lint, purity, the build, typed lint, the dead-code check, types, te
 proofs: every step of CI's main job up to and including the tests, so a change that fails CI's
 type check fails here first. The package checks, the smoke tests, the sample app, the benchmark
 guard and the React 18 job run only in CI.
+
+<!-- BEGIN @tanstack/oracles -->
+
+## Oracle tests
+
+For generated checks of real code, use `@tanstack/oracles`. Probe the public API
+first. Use a documented rule or a maintainer's decision as the law. Check the
+unchanged code against an independent model before changing production. Bind
+each law to a calibration and exercise a failing history before fixing a bug.
+
+- Explore a new area with `node_modules/@tanstack/oracles/skills/oracles-explore/SKILL.md`.
+- Build or change an oracle with `node_modules/@tanstack/oracles/skills/oracles-design/SKILL.md`.
+- Review an oracle with `node_modules/@tanstack/oracles/skills/oracles-review/SKILL.md`.
+  Evaluate its findings with `node_modules/@tanstack/oracles/skills/oracles-evaluate-review/SKILL.md`.
+- Add a package or upgrade the framework with `node_modules/@tanstack/oracles/skills/oracles-setup/SKILL.md`.
+
+Run the drill oracle with `pnpm test:oracles:drill`. Use the gap check for oracle
+runs. Review each surviving mutation for missing histories, observations, or
+laws. Use `pnpm lint:oracles` for the framework's lint rules. The drill oracle
+lives at `packages/react/test/drill-pages.oracle.tsx`.
+
+<!-- END @tanstack/oracles -->

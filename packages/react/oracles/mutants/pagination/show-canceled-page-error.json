@@ -1,0 +1,8 @@
+{
+	"id": "show-canceled-page-error",
+	"source": "src/drill/pages.ts",
+	"find": "if (mayCommit())",
+	"replace": "if (current.current === cursor)",
+	"intent": "Treat a canceled page rejection as a load failure",
+	"author": "Codex"
+}

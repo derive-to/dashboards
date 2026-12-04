@@ -15,7 +15,7 @@ const state: DrillState = {
 };
 
 /** A server whose first page is sealed anew on each read: page cursors name their generation. */
-function server() {
+function server(holdOldPage = false) {
 	let generation = 0;
 	const release: (() => void)[] = [];
 	const page = (id: string, next?: string): DrillAnswer => ({
@@ -38,7 +38,7 @@ function server() {
 		}
 		const answer = page(`${after}-2`);
 		// The first generation's page two waits until the test lets it go.
-		if (after === "g1" && generation > 1)
+		if (after === "g1" && holdOldPage)
 			return new Promise((resolve) => {
 				release.push(() => {
 					resolve(answer);
@@ -94,7 +94,7 @@ describe("Show more after Refresh", () => {
 			});
 			return null;
 		}
-		const { client, release } = server();
+		const { client, release } = server(true);
 		render(
 			<DashboardsProvider client={client} locale="en-US">
 				<Probe />
@@ -104,22 +104,22 @@ describe("Show more after Refresh", () => {
 		await waitFor(() => {
 			expect(ids()).toEqual(["g1-1"]);
 		});
-		// The first read of page two is slow: Refresh lands before it does.
-		const slow = held.d?.items.more;
+		// Page two is in flight when Refresh starts. Its transport returns even after abort.
+		let late: Promise<void> | undefined;
+		act(() => {
+			late = held.d?.items.more();
+		});
+		expect(release).toHaveLength(1);
 		act(() => {
 			held.d?.retry();
 		});
 		await waitFor(() => {
 			expect(ids()).toEqual(["g2-1"]);
 		});
-		const late = act(() => slow?.());
-		await waitFor(() => {
-			expect(release).toHaveLength(1);
-		});
-		act(() => {
+		await act(async () => {
 			release[0]?.();
+			await late;
 		});
-		await late;
 		expect(ids()).toEqual(["g2-1"]);
 		expect(held.d?.items.loadingMore).toBe(false);
 		await act(() => held.d?.items.more());
