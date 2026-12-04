@@ -107,14 +107,38 @@ function scaleOf(b: Builder, wire: string | undefined): number | undefined {
 	return column === undefined ? undefined : column.fraction === true ? 100 : 1;
 }
 
-/** Whether the preview drawn answered the value under this alias as the query now asks it. */
+/**
+ * Whether the preview drawn answered the value under this alias as the query now asks it: the
+ * entry, and every entry it reads (a calc's refs and `readsAs`), each the same.
+ */
 function sameValue(b: Builder, alias: string): boolean {
 	const asked = b.state.query === undefined ? undefined : wireQuery(b.state.query);
-	const entry = (query: WireQuery | undefined) =>
-		JSON.stringify(
-			query?.measures.find((m) => m.id === alias) ?? query?.calc?.find((c) => c.id === alias),
-		);
-	return asked !== undefined && entry(asked) === entry(b.preview.answered);
+	const answered = b.preview.answered;
+	if (asked === undefined || answered === undefined) return false;
+	return (
+		JSON.stringify(readsOf(asked, alias, new Set())) ===
+		JSON.stringify(readsOf(answered, alias, new Set()))
+	);
+}
+
+/** A value's entry and the entries it reads, under their aliases, each once. */
+function readsOf(query: WireQuery, alias: string, seen: Set<string>): unknown[] {
+	if (seen.has(alias)) return [];
+	seen.add(alias);
+	const measure = query.measures.find((m) => m.id === alias);
+	if (measure !== undefined) return [measure];
+	const calc = query.calc?.find((c) => c.id === alias);
+	if (calc === undefined) return [alias];
+	const deps = [...refsIn(calc.formula), ...(calc.readsAs === undefined ? [] : [calc.readsAs])];
+	return [calc, ...deps.flatMap((dep) => readsOf(query, dep, seen))];
+}
+
+/** The aliases a formula refers to, anywhere in it. */
+function refsIn(node: unknown): string[] {
+	if (Array.isArray(node)) return node.flatMap((n) => refsIn(n));
+	if (typeof node !== "object" || node === null) return [];
+	const own = "ref" in node && typeof node.ref === "string" ? [node.ref] : [];
+	return [...own, ...Object.values(node).flatMap((v) => refsIn(v))];
 }
 
 /** The query that runs, or none while a part of it does not resolve. */
