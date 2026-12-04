@@ -11,6 +11,7 @@ import {
 	type OptionType,
 	refusedDisplayOptions,
 	SHARED_OPTIONS,
+	type StoredFormulaNode,
 	type StoredQuery,
 } from "@derive-to/dashboards-core";
 import { listParts } from "../renderers/list-parts";
@@ -125,7 +126,26 @@ export const figureOption = (id: string): string | undefined => {
 	return option !== undefined && TAKES_FIGURE.has(option) ? option : undefined;
 };
 /** Whether an entry is a typed figure's calc: the id of an option that takes one, nothing looser. */
-export const isFigure = (id: string) => figureOption(id) !== undefined;
+const isFigure = (id: string) => figureOption(id) !== undefined;
+/**
+ * Whether a calc is a figure the builder typed: a bare number under a figure's id, read beside
+ * an entry (`readsAs`). A host's own calc under such an id, with no entry to read beside, is
+ * never taken for one.
+ */
+export const isTypedFigure = (calc: {
+	id: string;
+	formula: StoredFormulaNode;
+	readsAs?: string | undefined;
+}): boolean =>
+	isFigure(calc.id) &&
+	"lit" in calc.formula &&
+	typeof calc.formula.lit === "number" &&
+	calc.readsAs !== undefined;
+
+/** The ids of the figures the builder typed in a query (`isTypedFigure`). */
+export const typedFigures = (query: StoredQuery | undefined): ReadonlySet<EntryId> =>
+	new Set((query?.calc ?? []).filter((c) => isTypedFigure(c)).map((c) => c.id));
+
 /** Whether an entry is a figure typed for this option. */
 export const isFigureOf = (option: string, id: unknown): id is EntryId =>
 	typeof id === "string" && figureOption(id) === option;
@@ -179,8 +199,9 @@ export function offers(kind: string, query: StoredQuery | undefined): Offer[] {
 		// A figure typed for an option is that option's alone: no other option names it, and it is
 		// no second value that gives another option a choice to make.
 		const all = entriesFor(rule.names, query);
-		const entries = all.filter((id) => !isFigure(id) || isFigureOf(name, id));
-		const picks = all.filter((id) => !isFigure(id)).length;
+		const typed = typedFigures(query);
+		const entries = all.filter((id) => !typed.has(id) || isFigureOf(name, id));
+		const picks = all.filter((id) => !typed.has(id)).length;
 		// An option that takes a typed figure is offered whatever the query holds: a target is
 		// typed for a number of one measure too.
 		const enough = picks >= (LEAST[name] ?? 1) || TAKES_FIGURE.has(name);

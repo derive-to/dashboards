@@ -23,6 +23,11 @@ describe("a number as text", () => {
 		expect(en.text(-0.04, { places: 1, signed: true })).toBe("−0.0");
 		expect(en.text(0.4, { places: 0 })).toBe("0.4");
 		expect(en.text({ v: "0.004" }, { places: 1 })).toBe("0.004");
+		// Read in decimal: a float would round this up to 0.5, then to nothing.
+		expect(en.text({ v: "0.4999999999999999999" }, { places: 0 })).not.toBe("0");
+		expect(en.text({ v: "0.5000000000000000001" }, { places: 0 })).toBe("1");
+		const share = { format: "percent" as const, fraction: true as const, places: 0 };
+		expect(en.text({ v: "0.004999999999999999999" }, share)).not.toBe("0%");
 		expect(en.text(12.34, { places: -1 })).toBe("12");
 		expect(en.text(12.34, { places: Number.NaN })).toBe("12");
 		// An axis steps in its own unit, whatever unit a value is written in.

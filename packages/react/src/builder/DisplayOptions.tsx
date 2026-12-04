@@ -11,6 +11,7 @@ import {
 	type Offer,
 	offers,
 	TAKES_FIGURE,
+	typedFigures,
 } from "./display";
 import type { Builder } from "./useBuilder";
 import { type BuilderMessages, ENGLISH_BUILDER } from "./words";
@@ -80,14 +81,21 @@ function Help({ id, text }: { id: string; text: string | undefined }) {
 /**
  * The value a typed figure is read beside: the tile's main value, else its first measure. A
  * figure is typed as that value is written (60 for 60%), and kept in its terms (0.6 of one).
+ * Its scale is known once the preview has drawn that value; until then nothing is typed.
  */
-function besideOf(b: Builder): { entry: string | undefined; scale: number } {
+function besideOf(b: Builder): { entry: string | undefined; scale: number | undefined } {
 	const query = b.state.query;
 	const named = b.state.display?.["value"];
 	const entry = typeof named === "string" && named !== "" ? named : query?.measures[0]?.id;
-	const wire = query === undefined || entry === undefined ? undefined : entryAliases(query).get(entry);
-	const fraction = b.preview.answer?.columns.some((c) => c.id === wire && c.fraction === true);
-	return { entry, scale: fraction === true ? 100 : 1 };
+	const wire =
+		query === undefined || entry === undefined ? undefined : entryAliases(query).get(entry);
+	return { entry, scale: scaleOf(b, wire) };
+}
+
+/** How a value is typed against how it is kept: 100 for a percent of one; unknown until drawn. */
+function scaleOf(b: Builder, wire: string | undefined): number | undefined {
+	const column = b.preview.answer?.columns.find((c) => c.id === wire);
+	return column === undefined ? undefined : column.fraction === true ? 100 : 1;
 }
 
 /** A kept figure as it is typed: 0.57 of one as 57, never 56.99999999999999. */
@@ -96,6 +104,7 @@ const asTyped = (kept: number, scale: number) => Number((kept * scale).toPrecisi
 function FigureInput({ b, option, said }: { b: Builder; option: string; said: string }) {
 	const { messages } = useDashboards();
 	const beside = besideOf(b);
+	const { scale } = beside;
 	const kept = figureOf(b.state, option);
 	return (
 		<label className="dd-row">
@@ -103,12 +112,14 @@ function FigureInput({ b, option, said }: { b: Builder; option: string; said: st
 			<input
 				type="number"
 				className="dd-control"
-				value={kept === undefined ? "" : asTyped(kept, beside.scale)}
+				disabled={scale === undefined}
+				value={kept === undefined || scale === undefined ? "" : asTyped(kept, scale)}
 				onChange={(event) => {
 					const typed = event.target.value;
+					if (scale === undefined) return;
 					b.setFigure({
 						option,
-						figure: typed === "" ? undefined : Number(typed) / beside.scale,
+						figure: typed === "" ? undefined : Number(typed) / scale,
 						label: messages.figureName(labelOf(messages, option)),
 						readsAs: beside.entry,
 					});
@@ -121,11 +132,14 @@ function FigureInput({ b, option, said }: { b: Builder; option: string; said: st
 /** The entry an option names, as the menu shows it: none while a typed figure stands in. */
 function pickedEntry(b: Builder, display: Display, offer: Offer): string {
 	const named = chosen(display, b.state.query, offer.name)[0] ?? "";
-	return isFigureOf(offer.name, named) ? "" : named;
+	return isFigureOf(offer.name, named) && typedFigures(b.state.query).has(named) ? "" : named;
 }
 
 /** The entries of an option's menu: a figure typed for the option is not one to pick. */
-const menuOf = (offer: Offer) => offer.entries.filter((id) => !isFigureOf(offer.name, id));
+const menuOf = (b: Builder, offer: Offer) => {
+	const typed = typedFigures(b.state.query);
+	return offer.entries.filter((id) => !(isFigureOf(offer.name, id) && typed.has(id)));
+};
 
 /**
  * An option that takes a typed figure, where the query has no second value to pick from: the
@@ -149,7 +163,7 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 	const unset = choosesItself(offer.name) ? messages.optionAutomatic : messages.optionNone;
 	const figures = TAKES_FIGURE.has(offer.name);
 	// The menu needs a value beside the tile's own to choose: with none, the figure stands alone.
-	if (figures && menuOf(offer).length < 2)
+	if (figures && menuOf(b, offer).length < 2)
 		return <FigureAlone b={b} offer={offer} display={display} />;
 	return (
 		<div className="dd-option" title={words.text}>
@@ -168,7 +182,7 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 				}}
 			>
 				<option value="">{unset}</option>
-				{menuOf(offer).map((id) => (
+				{menuOf(b, offer).map((id) => (
 					<option key={id} value={id}>
 						{b.entryLabel(id)}
 					</option>

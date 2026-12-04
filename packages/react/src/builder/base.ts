@@ -7,7 +7,7 @@ import {
 	type StoredQuery,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { type Display, figureOption, keepsOthers, pruned } from "./display";
+import { type Display, figureOption, isTypedFigure, keepsOthers, pruned } from "./display";
 import { timedFor } from "./kind-needs";
 import { fittingTitle, type Meta, sourceIn } from "./labels";
 
@@ -141,9 +141,11 @@ export function ownFigures(before: Display | undefined, state: BuilderState): Bu
 	const calcs = query?.calc ?? [];
 	const stray = calcs.filter((c) => {
 		const option = figureOption(c.id);
-		const typed = "lit" in c.formula && typeof c.formula.lit === "number";
 		return (
-			typed && option !== undefined && before?.[option] === c.id && state.display?.[option] !== c.id
+			isTypedFigure(c) &&
+			option !== undefined &&
+			before?.[option] === c.id &&
+			state.display?.[option] !== c.id
 		);
 	});
 	if (query === undefined || stray.length === 0) return state;

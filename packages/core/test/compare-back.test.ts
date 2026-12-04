@@ -56,6 +56,20 @@ describe("a comparison into a shorter month", () => {
 		expect(s).toEqual({ from: at("2026-02-28"), to: at("2026-03-01") });
 	});
 
+	it("keeps its length when ends with times clamp to the same month end", () => {
+		const hour = 3_600_000_000n;
+		const s = comparisonSpan(
+			{
+				dimension: "task.created_at",
+				range: { from: "2026-03-30T09:00:00Z", to: "2026-03-31T10:00:00Z" },
+				compare: { back: 1, unit: "month" },
+			},
+			{ from: at("2026-03-30") + 9n * hour, to: at("2026-03-31") + 10n * hour },
+			calendar,
+		);
+		expect(s).toEqual({ from: at("2026-02-28") + 9n * hour, to: at("2026-03-01") + 10n * hour });
+	});
+
 	it("moves both ends when they land on different days", () => {
 		const s = monthBack("2026-03-30", "2026-04-01");
 		expect(s).toEqual({ from: at("2026-02-28"), to: at("2026-03-01") });

@@ -130,7 +130,10 @@ export function KindNeeds({ b }: { b: Builder }) {
 	};
 	return (
 		<div ref={root} className="dd-builder-needs" data-need={need}>
-			<p role="status">{need === undefined ? null : messages.kindNeeds(b.state.kind, need)}</p>
+			{/* Said to a screen reader only: the offers under it name what is missing. */}
+			<p role="status" className="dd-sr-only">
+				{need === undefined ? null : messages.kindNeeds(b.state.kind, need)}
+			</p>
 			{need === undefined ? null : <Offers b={b} need={need} taken={taken} search={search} />}
 		</div>
 	);

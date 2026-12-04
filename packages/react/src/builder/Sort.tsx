@@ -1,6 +1,6 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
-import { isFigure } from "./display";
+import { typedFigures } from "./display";
 import { ROWS_MOST, type RowOrder, rowOrderOf } from "./entries";
 import { Chip, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
@@ -12,7 +12,7 @@ function OrderSelect({ b, by }: { b: Builder; by: string | undefined }) {
 	const ids = [
 		...(query?.measures ?? []).map((m) => m.id),
 		...(query?.dimensions ?? []).map((d) => d.id),
-		...(query?.calc ?? []).map((c) => c.id).filter((id) => !isFigure(id)),
+		...(query?.calc ?? []).map((c) => c.id).filter((id) => !typedFigures(query).has(id)),
 	];
 	return (
 		<select

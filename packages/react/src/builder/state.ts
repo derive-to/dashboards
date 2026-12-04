@@ -89,7 +89,8 @@ export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): Bui
 	if (measures.length === 0) return cleared(meta, state);
 	const calc = (query.calc ?? [])
 		.filter((c) => !refersTo(c.formula, id))
-		.map(({ readsAs, ...c }) => (readsAs === undefined || readsAs === id ? c : { ...c, readsAs }));
+		// A figure read beside the measure that goes is read beside the first one left.
+		.map((c) => (c.readsAs === id ? { ...c, readsAs: measures[0]?.id ?? id } : c));
 	const dimensions = (query.dimensions ?? []).map(({ rankBy, ...d }) =>
 		rankBy === undefined || rankBy.by === id ? d : { ...d, rankBy },
 	);
@@ -143,14 +144,14 @@ export function cutGroup(
 export function removeGroup(meta: Meta, state: BuilderState, id: EntryId): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
+	const gone = (query.dimensions ?? []).find((d) => d.id === id);
 	const dimensions = (query.dimensions ?? []).filter((d) => d.id !== id);
-	// A grouped widget asked a Total row; one that no longer groups keeps what it had.
 	const next = { ...query, dimensions };
-	return withQuery(
-		meta,
-		state,
-		query.total === true || dimensions.length > 0 ? withTotal(meta, next) : next,
-	);
+	// A Total row comes back only where the group that goes was why there was none: a query
+	// written with no Total keeps it so. One that no longer groups keeps what it had.
+	const heldBack = gone !== undefined && fieldIn(meta, gone.member)?.total === false;
+	const asks = query.total === true || heldBack;
+	return withQuery(meta, state, asks && dimensions.length > 0 ? withTotal(meta, next) : next);
 }
 
 /**

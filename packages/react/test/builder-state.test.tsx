@@ -280,6 +280,13 @@ describe("a Total row", () => {
 		const back = b.removeGroup(noTotal, both, "status");
 		expect(back.query?.total).toBe(true);
 	});
+
+	it("stays off where the query was written with none, whichever group goes", () => {
+		const two = b.addGroup(META, b.addGroup(META, start(), "task.status"), "task.assignee.name");
+		const { total: _total, ...written } = must(two.query);
+		const authored = { ...two, query: written };
+		expect(b.removeGroup(META, authored, "status").query).not.toHaveProperty("total");
+	});
 });
 
 describe("how a measure's values are written", () => {
@@ -375,6 +382,24 @@ describe("a figure typed for a display option", () => {
 		expect(bar.query?.calc?.map((c) => c.id)).toEqual(["target__figure"]);
 	});
 
+	it("never overwrites a host's number under a figure's id that the target already names", () => {
+		const one = b.setKind(META, start(), "number");
+		const authored = { id: "target__figure", label: "Authored budget", formula: { lit: 17 } };
+		const held = {
+			...one,
+			query: { ...one.query, calc: [authored] },
+			display: { target: "target__figure" },
+		} as unknown as typeof one;
+		expect(b.figureOf(held, "target")).toBeUndefined();
+		const typed = b.setFigure(META, held, { option: "target", figure: -5, label: "Target" });
+		expect(calcsOf(typed).map((c) => [c.id, c.formula])).toEqual([
+			["target__figure", { lit: 17 }],
+			["target__figure_2", { lit: -5 }],
+		]);
+		const cleared = b.setFigure(META, typed, { option: "target", figure: undefined, label: "T" });
+		expect(calcsOf(cleared)).toEqual([authored]);
+	});
+
 	it("keeps a host's formula under a figure's id when its option stops naming it", () => {
 		const one = b.setKind(META, start(), "number");
 		const formula = { op: "*" as const, args: [{ ref: String(measureIds(one)[0]) }, { lit: 2 }] };
@@ -383,12 +408,12 @@ describe("a figure typed for a display option", () => {
 			...one,
 			query: { ...one.query, calc: [authored] },
 			display: { target: "target__figure" },
-		} as typeof one;
+		} as unknown as typeof one;
 		const unnamed = b.setDisplay(META, held, "target", undefined);
 		expect(calcsOf(unnamed).map((c) => c.id)).toEqual(["target__figure"]);
 	});
 
-	it("reads a figure as itself once the measure it was read beside is removed", () => {
+	it("reads a figure beside the first measure left once its own is removed", () => {
 		const two = b.addMeasure(META, b.setKind(META, start(), "number"), "task.hours");
 		const [first, second] = measureIds(two).map(String);
 		expect(measureIds(two)).toHaveLength(2);
@@ -401,7 +426,7 @@ describe("a figure typed for a display option", () => {
 		expect(calcsOf(typed).map((c) => c.readsAs)).toEqual([second]);
 		const left = b.removeMeasure(META, typed, String(second));
 		expect(measureIds(left)).toEqual([first]);
-		expect(calcsOf(left).map((c) => c.readsAs)).toEqual([undefined]);
+		expect(calcsOf(left).map((c) => c.readsAs)).toEqual([first]);
 	});
 
 	it("treats the same parameters in another order as the same ask", () => {

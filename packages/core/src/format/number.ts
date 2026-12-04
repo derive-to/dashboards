@@ -85,7 +85,7 @@ function percentText(
 		style: "percent",
 		...(shape.places === undefined
 			? { ...percentDigits(weigh(cell), fraction ? 1 : 100), ...signOf(shape) }
-			: placed(points, shape.places, shape)),
+			: placed(points, shape.places, shape, tinyPercent(cell, shape.places, fraction))),
 	};
 	return writeStyled(formats, style, shifted(digits, fraction));
 }
@@ -148,10 +148,16 @@ function durationDigits(count: number, at: { shape: NumberShape; tick: boolean }
  * rules kept: a change too small for them still says which way it went ("−0.0"), and a number
  * that is not zero never reads as zero (0.4 at no places reads "0.4", not "0").
  */
-function placed(size: number, places: number, shape: NumberShape): Intl.NumberFormatOptions {
+function placed(
+	size: number,
+	places: number,
+	shape: NumberShape,
+	/** Whether it rounds to zero at its places though it is not zero, where a float cannot tell. */
+	tiny?: boolean,
+): Intl.NumberFormatOptions {
 	const at = placesOf(places);
 	if (slight(size, at, shape)) return slightDigits(at);
-	if (size !== 0 && size < 0.5 * 10 ** -at) return { ...fine(size), ...signOf(shape) };
+	if (tiny ?? (size !== 0 && size < 0.5 * 10 ** -at)) return { ...fine(size), ...signOf(shape) };
 	return { ...asked(at), ...signOf(shape) };
 }
 
@@ -188,13 +194,32 @@ function ownDigits(text: string, shape: NumberShape): string {
 }
 
 /** Decimal text in the reader's locale, exactly: Intl formats the digits, never a float. */
+/**
+ * Whether decimal text is not zero yet under half of its last place, so it rounds to zero there:
+ * read in decimal, as a float would round 0.4999999999999999999 up to 0.5.
+ */
+function underHalf(text: string, places: number): boolean | undefined {
+	const plain = plainDecimalText(text);
+	if (plain === undefined) return undefined;
+	const [whole = "", part = ""] = plain.replace(/^-/u, "").split(".");
+	if (/[1-9]/u.test(whole) || !/[1-9]/u.test(part)) return false;
+	const half = `${"0".repeat(places)}5`;
+	const width = Math.max(part.length, half.length);
+	return part.padEnd(width, "0") < half.padEnd(width, "0");
+}
+
+/** `underHalf` for a percent: an exact fraction of one holds two more places than it shows. */
+const tinyPercent = (cell: NumberValue, places: number, fraction: boolean) =>
+	typeof cell === "number" ? undefined : underHalf(cell.v, placesOf(places) + (fraction ? 2 : 0));
+
 function exactText(text: string, formats: Formats, shape: NumberShape): string {
 	const currency = currencyOf(shape.unit);
 	if (shape.places !== undefined) {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl formats exactly
 		const exact = text as `${number}`;
 		const size = Math.abs(weigh({ v: text }));
-		const style = { ...placed(size, shape.places, shape), ...moneyOf(currency) };
+		const tiny = underHalf(text, placesOf(shape.places));
+		const style = { ...placed(size, shape.places, shape, tiny), ...moneyOf(currency) };
 		const written = writeStyled(formats, style, exact);
 		// An amount past what Intl holds is written as infinite: its own digits are the truth.
 		return written.includes("∞") ? ownDigits(text, shape) : written;

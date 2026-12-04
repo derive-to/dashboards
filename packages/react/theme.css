@@ -1990,6 +1990,7 @@
 				calc(var(--dd-at-rows, 1) * (var(--dd-track) + var(--dd-between)) - var(--dd-between)),
 				70svh
 			);
+			min-height: 0;
 		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
 		.dd-cell[data-kind="number"],
