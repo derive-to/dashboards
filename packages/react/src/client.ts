@@ -324,7 +324,10 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 }
 
 /** A client of the server `S`, its `call` typed from the server's endpoints. */
-export type TypedClient<S extends DashboardsServer = DashboardsServer> = DashboardsClient & {
+export type TypedClient<S extends DashboardsServer = DashboardsServer> = Omit<
+	DashboardsClient,
+	"withContext"
+> & {
 	call: TypedCall<S["$Infer"]["Endpoints"]>;
 	/** Typed as the server's `context` schema takes it, where the server says. */
 	withContext(context: ContextFor<S>): TypedClient<S>;

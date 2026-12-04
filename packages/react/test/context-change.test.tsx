@@ -9,6 +9,7 @@ import {
 	createDashboardsClient,
 	Dashboard,
 	type DashboardsClient,
+	DashboardsError,
 	DashboardsProvider,
 } from "../src/index";
 import { doc, fakeClient } from "./fake";
@@ -73,6 +74,21 @@ function Open() {
 		},
 	});
 	return <span>{state ? "open" : "closed"}</span>;
+}
+
+/** A client per context whose dashboard read under a context with "no" in it is refused. */
+function refusing(key: string, asked: string[]): DashboardsClient {
+	const base = contextual(key, asked, []);
+	return {
+		...base,
+		withContext: (context) => refusing(JSON.stringify(context), asked),
+		getDashboard: (id) =>
+			key.includes("no")
+				? Promise.reject(
+						new DashboardsError(403, { code: "CONTEXT_FORBIDDEN", message: "Not for you." }),
+					)
+				: base.getDashboard(id),
+	};
 }
 
 /** A client per context, whose dashboard read under a context with "us" in it waits to be let go. */
@@ -191,6 +207,24 @@ describe("a new context", () => {
 		for (const read of readUs) read();
 		await waitFor(() => {
 			expect(asked).toContain('{"region":"us"}');
+		});
+	});
+
+	it("shows a refusal under it, never the last context's dashboard in its place", async () => {
+		const asked: string[] = [];
+		const client = refusing("absent", asked);
+		const ui = (context: unknown) => (
+			<DashboardsProvider client={client} context={context}>
+				<Dashboard id="d1" />
+			</DashboardsProvider>
+		);
+		const { rerender, container } = render(ui({ region: "eu" }));
+		await waitFor(() => {
+			expect(container.querySelectorAll(".dd-tile").length).toBeGreaterThan(0);
+		});
+		rerender(ui({ region: "no" }));
+		await waitFor(() => {
+			expect(container.querySelectorAll(".dd-tile")).toHaveLength(0);
 		});
 	});
 

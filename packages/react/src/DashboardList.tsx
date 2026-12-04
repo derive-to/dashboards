@@ -8,7 +8,7 @@ import { useWriteRetry } from "./write-retry";
 
 /** The SWR key of the dashboard list, refreshed whenever a dashboard is made, published or discarded. */
 /** The dashboard list's key, per host context: another context lists its own. */
-export const listKey = (contextKey: string) => ["dd-list", contextKey] as const;
+const listKey = (contextKey: string) => ["dd-list", contextKey] as const;
 /** Every context's list: what a write that changes the list reads again. */
 export const LIST_KEY = (key: unknown) => Array.isArray(key) && key[0] === "dd-list";
 

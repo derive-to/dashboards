@@ -56,6 +56,14 @@ function failureOf(loaded: { data?: unknown; error?: unknown }): DashboardsError
 }
 
 /**
+ * The read under the context now was refused (`CONTEXT_FORBIDDEN`, `FORBIDDEN`, a context too
+ * large): the last context's dashboard is not shown in its place, as if the server were only out
+ * of reach. A failure of the server itself (5xx) keeps it.
+ */
+const refusedNow = (loaded: { error?: unknown }, current: boolean) =>
+	!current && loaded.error instanceof DashboardsError && loaded.error.status < 500;
+
+/**
  * Whether the dashboard shown was read under this context, not the last one kept on screen
  * meanwhile: only then are its tiles asked for and its rights acted on.
  */
@@ -99,9 +107,10 @@ export function useDashboard(
 		tell(events, closed);
 	});
 	useOpenOnce(editable && loaded.data?.unpublished === true, edit.start);
+	const shown = refusedNow(loaded, current) ? { ...loaded, data: undefined } : loaded;
 	return {
-		...readState(loaded, current),
-		doc: edit.draft?.doc ?? loaded.data?.document,
+		...readState(shown, current),
+		doc: edit.draft?.doc ?? shown.data?.document,
 		...rights(current ? loaded.data : undefined, editable),
 		version: loaded.data?.version ?? 0,
 		edit,
