@@ -880,7 +880,9 @@ then writes it by. Compare with takes a count of units back (`time.compare: { ba
 "has a value" condition on its field), where the builder edits the filter. `keptLocked` locks
 the parts of a filter the builder cannot edit, for a host whose measures are defined by one;
 `onResult` is told each answer the preview draws. `favorites` (`{ members, heading, toggle? }`) lists a
-host's favorite fields first in the Group by search, each row with a star that calls `toggle`.
+host's favorite fields first in the Group by search, each row with a star that calls `toggle`. A
+dimension whose values have no total that adds up says `total: false` in its hints; the builder
+then asks no Total row when grouping by it.
 
 A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
 make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget

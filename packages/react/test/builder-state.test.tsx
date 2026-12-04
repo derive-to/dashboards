@@ -257,6 +257,23 @@ describe("the builder's entries", () => {
 	});
 });
 
+describe("a Total row", () => {
+	it("is asked when grouping, but not by a field whose values have no total", () => {
+		expect(b.addGroup(META, start(), "task.status").query?.total).toBe(true);
+		const task = must(META.sources[0]);
+		const status = { ...must(task.dimensions[0]), total: false as const };
+		const noTotal = {
+			...META,
+			sources: [
+				{ ...task, dimensions: [status, ...task.dimensions.slice(1)] },
+				...META.sources.slice(1),
+			],
+		};
+		const grouped = b.addGroup(noTotal, start(), "task.status");
+		expect(grouped.query).not.toHaveProperty("total");
+	});
+});
+
 describe("how a measure's values are written", () => {
 	it("keeps the places and unit asked for, drops places when cleared, and keeps them in range", () => {
 		const id = "count";

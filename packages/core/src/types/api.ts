@@ -30,6 +30,8 @@ export type MetaMember = {
 	 * a builder's Group by offers it neither. It still filters.
 	 */
 	drill?: false;
+	/** On a dimension whose values have no total that adds up (`total: false`): none is asked by it. */
+	total?: false;
 	/**
 	 * The parameters a query gives this member beside its id (the model's `params`): a builder
 	 * offers the member only where it can ask for them.
@@ -281,4 +283,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "3fc86b2db4b3a198";
+export const CONTRACT_VERSION = "f39d0bf72f498baf";

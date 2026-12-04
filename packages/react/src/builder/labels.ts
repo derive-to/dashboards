@@ -18,6 +18,11 @@ function memberIn(source: Source | undefined, id: string) {
 	return [...(source?.measures ?? []), ...(source?.dimensions ?? [])].find((m) => m.id === id);
 }
 
+/** A field of a source in the viewer's meta, its own (`task.status`); none one join away. */
+export function fieldIn(meta: Meta, source: string, member: string) {
+	return sourceIn(meta, source)?.dimensions.find((d) => d.id === member);
+}
+
 /** "Join › Field" for a field one join away, when the viewer's meta has both. */
 function joinedLabel(meta: Meta, own: Source | undefined, name: string, field: string) {
 	const join = own?.joins.find((j) => j.name === name);

@@ -24,7 +24,7 @@ import {
 } from "./base";
 import { type Display, setOption, toggleEntry } from "./display";
 import { addCondition, type GroupMode, narrowed, removeNode, setMode, treeOf } from "./filter-tree";
-import { type Meta, sourceIn } from "./labels";
+import { fieldIn, type Meta, sourceIn } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
@@ -118,7 +118,11 @@ export function addGroup(
 		other,
 	};
 	const before = (query.dimensions ?? []).map((d) => ({ ...d, other: false }));
-	return withQuery(meta, state, { ...query, total: true, dimensions: [...before, dimension] });
+	const dimensions = [...before, dimension];
+	// A Total row, unless a field grouped by has none that adds up.
+	const totals = dimensions.every((d) => fieldIn(meta, query.source, d.member)?.total !== false);
+	const { total: _was, ...rest } = query;
+	return withQuery(meta, state, { ...rest, ...(totals ? { total: true } : {}), dimensions });
 }
 
 /** Changes a group's top N, its ranking, or whether the rest show as Other: Other moves to it. */

@@ -60,6 +60,7 @@ function memberMeta(m: Member): MetaMember & { kind: Member["kind"] } {
 		...staticValues(m.def),
 		...hintsOf(m.def),
 		...(m.def.drill === false ? { drill: false as const } : {}),
+		...(m.def.total === false ? { total: false as const } : {}),
 	};
 }
 

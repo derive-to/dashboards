@@ -43,6 +43,7 @@ const metaMember = z.looseObject({
 	unit: z.string().exactOptional(),
 	labelled: z.literal(true).exactOptional(),
 	drill: z.literal(false).exactOptional(),
+	total: z.literal(false).exactOptional(),
 	params: z
 		.record(z.string(), z.enum(["string", "number", "boolean"]))
 		.readonly()
