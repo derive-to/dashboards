@@ -23,37 +23,41 @@ const model = defineModel({
 
 const headers = new Headers();
 
+/** A server whose provider answers every read with these rows, and the filters it was asked. */
+function serving(rows: unknown[][]) {
+	const asked: unknown[] = [];
+	const dash = deriveDashboards({
+		model,
+		connections: {
+			qp: queryProvider({
+				answer: (request) => {
+					asked.push(request.query.filters);
+					return Promise.resolve({ rows });
+				},
+			}),
+		},
+		secret: "test-secret-0123456789abcdef0123456789abcdef",
+		viewer: () => ({ id: "u1" }),
+		access: { can: () => true },
+	});
+	return { dash, asked };
+}
+
 describe("a field of numbers named by another", () => {
-	it("is named by key, and a number field's keys are asked as numbers", async () => {
-		const asked: unknown[] = [];
-		const dash = deriveDashboards({
-			model,
-			connections: {
-				qp: queryProvider({
-					answer: (request) => {
-						asked.push(request.query.filters);
-						// Names come with an id where the read groups by both; a number field alone.
-						const named = (request.query.dimensions ?? []).length === 2;
-						return Promise.resolve({
-							rows: named
-								? [
-										[101, "Ada", 5],
-										[102, "Grace", 3],
-									]
-								: [[5, 1]],
-						});
-					},
-				}),
-			},
-			secret: "test-secret-0123456789abcdef0123456789abcdef",
-			viewer: () => ({ id: "u1" }),
-			access: { can: () => true },
-		});
+	it("is named by key where the driver sends its ids as numbers", async () => {
+		const { dash } = serving([
+			[101, "Ada", 5],
+			[102, "Grace", 3],
+		]);
 		const page = await dash.api.memberValues({
 			headers,
 			body: { member: "items.owner", keys: ["101", "102"], limit: 10 },
 		});
 		expect(page).toMatchObject({ labels: { "101": "Ada", "102": "Grace" } });
+	});
+
+	it("asks a number field's keys as numbers, leaving out a key that is not one", async () => {
+		const { dash, asked } = serving([[5, 1]]);
 		await dash.api.memberValues({
 			headers,
 			body: { member: "items.points", keys: ["5", "x"], limit: 10 },
