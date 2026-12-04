@@ -55,3 +55,8 @@ is a candidate; read it with its callers.
 severity (critical, high, medium, low, info), file:line, what an attacker does, and the fix;
 then what was checked and found sound; then what was not covered. Fix high and critical before
 release, each with a law that fails first.
+
+## Fields
+
+Score every field of `security` in [the bar](../full-audit/references/bar.md) (8), one row each with
+an evidence line; the area score is their sum. A grade with a field missing is incomplete.

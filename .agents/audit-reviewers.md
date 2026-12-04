@@ -26,7 +26,8 @@ Give each reviewer its own scratch directory and report path. Those paths take p
 over default paths in checklists. Reviewers grade independently, without prior scores or
 each other's findings. They use the skill as a checklist and return evidence and findings
 without starting more reviewers, applying fixes, or publishing. Keep the repository's
-access and command rules. Allow about 15 minutes and up to 10 material findings per reviewer.
+access and command rules. Allow about 15 minutes per reviewer. Each covers every requested area
+and every field of it (the full audit's seven unless `--only`), and lists every real finding.
 
 If a reviewer is unavailable or fails to cover the scope, try another available model.
 If only one completes, continue and report the model, coverage, and reason for the gap.

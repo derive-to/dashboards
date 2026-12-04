@@ -57,3 +57,8 @@ fill the target block yourself. Your name is `dx`.
 
 Report the score, blockers, top 10 and the report path. Do not edit tracked files, do not
 publish anything, and delete nothing outside `.audit/dx/`.
+
+## Fields
+
+Score every field of `dx` in [the bar](../full-audit/references/bar.md) (8), one row each with
+an evidence line; the area score is their sum. A grade with a field missing is incomplete.

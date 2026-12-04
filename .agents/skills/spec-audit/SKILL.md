@@ -54,3 +54,8 @@ all count. Write the full list before testing anything.
 
 Report the score, PASS and FAIL counts, blockers, top 10 failures with file:line, and the
 report path.
+
+## Fields
+
+Score every field of `spec` in [the bar](../full-audit/references/bar.md) (6), one row each with
+an evidence line; the area score is their sum. A grade with a field missing is incomplete.

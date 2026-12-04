@@ -94,14 +94,24 @@ access only narrows, refuse rather than guess, standard libraries over hand-roll
 
 ## Rubrics
 
-Each review scores its weighted areas, then sums them. Start each area at its maximum and take
-off only what you can prove (file:line, repro, fix). An area with no evidence line scores at most
-80% of its maximum.
+Every area below has a table of fields (5 to 10). A review scores **every field of every area
+it grades**, one row each, then sums the fields to the area's score. Start each field at its
+weight and take off only what you can prove (file:line, repro, fix). A field with no evidence
+line scores at most 80% of its weight. A report with a field missing is incomplete: it gives no
+score for that area.
 
 ### Engineering (eng)
 
-The eng-audit rubric, unchanged: Checked 25, Untangled 20, Safe by construction 20, Standard and
-lean 15, Legible contract 20, plus up to 10 bonus for proofs.
+The eng-audit rubric, unchanged, as fields:
+
+| Field | Weight |
+| --- | --- |
+| Checked (every key rule pinned by a law, proof or hand-worked case; gates green) | 25 |
+| Untangled (one owner per rule, no second copy, clear module seams) | 20 |
+| Safe by construction (types and schemas make the wrong state unwritable) | 20 |
+| Standard and lean (platform and library first, nothing unused) | 15 |
+| Legible contract (names, docs and errors say what a host gets) | 20 |
+| Bonus: proofs (specs and laws past the key rules) | up to 10 |
 
 - **95**: every key rule pinned by a law or hand-worked case, one owner per rule, no blocker,
   every gate green, and the code reads like the best of the comparables' cores.
@@ -165,11 +175,56 @@ lean 15, Legible contract 20, plus up to 10 bonus for proofs.
 
 ### Build against spec (spec)
 
-Severity-weighted, not a pass ratio. Start at 100. Per claim that fails on hostile valid input:
-a wrong number or a leaked row costs 8 to 12; a claim that misleads a reader (a misleading
-picture, a lost name, a wrong caption) 4 to 8; a claim that holds except at an edge the spec
-does not exclude 2 to 4. A failure found by more than one probe counts once.
+Severity-weighted, not a pass ratio. Each claim belongs to one field; a field starts at its
+weight. Per claim that fails on hostile valid input: a wrong number or a leaked row costs 8 to
+12; a claim that misleads a reader (a misleading picture, a lost name, a wrong caption) 4 to 8;
+a claim that holds except at an edge the spec does not exclude 2 to 4. A field does not go below
+zero. A failure found by more than one probe counts once. Report the PASS and FAIL count per
+field.
+
+| Field | Weight |
+| --- | --- |
+| Numbers and rows (values, totals, comparisons, no row leaked or lost) | 30 |
+| Access and isolation (who sees what, locks, tenancy) | 15 |
+| Time and ranges (zones, calendars, comparisons, buckets) | 15 |
+| Names, labels and captions (what a reader is told) | 15 |
+| Refusals and errors (what is refused, and what it says) | 10 |
+| Docs and examples as written (every documented call runs and does what it says) | 15 |
 
 - **95**: every claim holds on every hostile valid input tried, and the probes are the hard ones.
 - **85**: the claims hold except at a few edges, none of them a wrong number.
 - **70**: a claim fails on ordinary data, or a wrong number reaches the screen.
+
+### Security (security)
+
+The [security-audit](../../security-audit/SKILL.md) boundaries, as fields. A critical finding is
+a blocker; a high costs its field at least half its weight.
+
+| Field | Weight |
+| --- | --- |
+| Access and tenancy (every endpoint asks `can`; tenant scope on every read path) | 25 |
+| Injection (values parameterized, identifiers quoted, nothing raw from a request) | 15 |
+| Output (SVG and HTML escaped, links checked, CSV neutralized) | 15 |
+| Requests (origin, content type, body size and depth, error text) | 10 |
+| Secrets and seals (keys, constant-time checks, binding, expiry) | 10 |
+| Denial of service (row caps, deadlines, bounded loops and regexes) | 10 |
+| Agents (no tool exceeds the viewer's grants or publishes without a person) | 10 |
+| Supply chain (`pnpm audit --prod`, exact pins) | 5 |
+
+### Generality (generality)
+
+The eight questions of the [generality review](../../eng-audit/references/generality.md), as
+fields. Score against three unlike hosts (a SQL host, a query-provider host, and one more the
+scope suggests); a term from one host in kit code is a blocker.
+
+| Field | Weight |
+| --- | --- |
+| Primitives, not named cases | 15 |
+| Every choice explicit | 10 |
+| One shape per concept | 15 |
+| No ambiguous values | 10 |
+| No one host's knowledge in the kit | 15 |
+| A host extends it without a fork | 15 |
+| Nothing declared and not honoured | 10 |
+| Composition over a new path | 10 |
+

@@ -80,3 +80,8 @@ size and case (for example, `h-dark-375-line-empty.png`), and close the tabs you
 ## Done
 
 Report the score, blockers, top 10 and the report path. Stop any server you started.
+
+## Fields
+
+Score every field of `ux` in [the bar](../full-audit/references/bar.md) (7), one row each with
+an evidence line; the area score is their sum. A grade with a field missing is incomplete.

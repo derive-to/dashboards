@@ -12,16 +12,20 @@ Commit:   <full SHA graded>
 Checkout: <absolute path> (deps installed, packages built)
 Diff:     git diff <base>...<sha>  (<files> files, +<added> -<deleted>)
 Spec:     <Derive artifact ids, PR body saved at .audit/pr.md, docs pages>
+Areas:    eng, dx, spec, ux, perf, security, generality (all seven) | --only <list>
 Mode:     grade only | fix round <n> of 3
 Bar:      .agents/skills/full-audit/references/bar.md at <bar.md blob SHA>
 ```
 
 ## Rules
 
+- **Grade every area you are given, every field of it.** The areas are in the target block
+  (all seven unless it says `--only`); the fields are the tables in [the bar](bar.md). Each
+  field gets a score and an evidence line, even when nothing in the diff touches it: say what
+  you checked. An area with a field missing is incomplete and is sent back.
 - **Move fast; don't be overzealous.** Grade what a host or viewer would hit, not every corner
-  you can construct. Stop probing an area once its score is clear. Report at most ten findings,
-  most important first, and skip anything that needs a contrived input, a historical zone, or a
-  test of the test. No mutation sweeps, no re-measuring what didn't change, no repeated runs of
+  you can construct. List every real finding, one line each, most important first, and skip
+  anything that needs a contrived input, a historical zone, or a test of the test. No mutation sweeps, no re-measuring what didn't change, no repeated runs of
   the same case to chase noise. Aim to finish in about 20 minutes.
 
 - **Grade only**, unless the mode says fix and you are the fixer. Reviewers never edit tracked
@@ -45,8 +49,8 @@ Bar:      .agents/skills/full-audit/references/bar.md at <bar.md blob SHA>
   wrong output.
 - **Every deduction** has: file:line, a repro (the script path and the command, or a screenshot
   path), what is wrong, and the fix. A deduction you cannot reproduce is a lead, not a deduction.
-- **Score out of 100 against [the bar](bar.md)** for your area: name the comparables, use the
-  area weights, and say what 95 would need. Nothing planned is credited. List blockers apart.
+- **Score each area out of 100 against [the bar](bar.md)** as the sum of its fields: name the
+  comparables, use the field weights, and say what 95 would need. Nothing planned is credited. List blockers apart.
 - **Name the strongest candidate you weighed** in each area, and say why it does or does not
   cost points.
 - **Credit what works**, briefly, with the evidence that it works. A regrade reads it to know
@@ -56,18 +60,29 @@ Bar:      .agents/skills/full-audit/references/bar.md at <bar.md blob SHA>
 
 `.audit/<your-name>.md`, in this order:
 
-1. Title with the area, scope and commit; one line saying grade only and where scratch is.
-2. `## Score: <n> / 100` with the comparables named, and the area table (area, weight, score, why).
-3. `## Blockers`, numbered, each with file:line, repro, fix.
-4. `## Findings`, numbered, grouped, each with file:line, repro, fix.
-5. What works and is credited.
-6. `## Evidence`: scripts, logs, screenshots, measurements, all as absolute paths.
-7. A fenced `json` block:
+1. Title with the scope and commit; one line saying grade only and where scratch is.
+2. `## Scores`: one row per area (area, score, band, blockers), and the overall (the mean).
+3. One `## <area>` section per area, each with the comparables named and **the field table**:
+
+   | Field | Weight | Score | Evidence | Deduction (file:line) |
+   | --- | ---: | ---: | --- | --- |
+
+   one row for every field of that area in the bar, in the bar's order; the area score is the sum.
+4. `## Blockers`, numbered, each with file:line, repro, fix.
+5. `## Findings`, numbered, grouped, each with file:line, repro, fix.
+6. What works and is credited.
+7. `## Evidence`: scripts, logs, screenshots, measurements, all as absolute paths.
+8. A fenced `json` block with every area and every field:
    ```json
-   { "review": "ux", "commit": "<sha>", "score": 74, "blockers": 3,
-     "areas": { "Data, numbers and labels": 17 },
+   { "review": "neon", "commit": "<sha>", "score": 84, "blockers": 1,
+     "areas": {
+       "ux": { "score": 81, "fields": { "Data, numbers and labels": 21, "Colour and contrast": 13,
+         "Interaction": 12, "Accessibility tree": 8, "Responsive": 9, "States": 8,
+         "Spec claims on screen": 10 } },
+       "eng": { "score": 88, "fields": { "...": 0 } }
+     },
      "top": ["packages/charts/src/marks/end-labels.ts:65 short names dropped"] }
    ```
 
-Then reply with: score, blockers, the top 10 findings one line each (file:line), and the report
-path. Nothing else.
+Then reply with: the areas table, blockers, every finding one line each (file:line), and the
+report path. Nothing else.
