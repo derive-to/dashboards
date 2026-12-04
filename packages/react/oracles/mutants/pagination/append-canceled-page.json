@@ -1,0 +1,8 @@
+{
+	"id": "append-canceled-page",
+	"source": "src/drill/pages.ts",
+	"find": "view.by === \"items\" && mayCommit()",
+	"replace": "view.by === \"items\" && current.current === cursor",
+	"intent": "Let a canceled success append to the old list while refresh waits",
+	"author": "Codex"
+}
