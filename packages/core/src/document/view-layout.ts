@@ -10,7 +10,8 @@ const SMALLEST: Readonly<Record<string, { w: number; h: number }>> = {
 	multiples: { w: 4, h: 3 },
 	heatmap: { w: 4, h: 3 },
 	funnel: { w: 4, h: 3 },
-	parts: { w: 4, h: 2 },
+	// A ring fits a quarter of the board, as a host's donut card does.
+	parts: { w: 3, h: 2 },
 	density: { w: 4, h: 3 },
 	scatter: { w: 4, h: 3 },
 	slope: { w: 4, h: 3 },

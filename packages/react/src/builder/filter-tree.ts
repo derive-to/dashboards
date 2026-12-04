@@ -54,6 +54,11 @@ export function treeOf(filter: StoredFilter | undefined): Tree {
 		return { mode: "all", children: filter.all.map((n) => childOf(n)) };
 	if ("any" in filter && filter.id === TOP)
 		return { mode: "any", children: filter.any.map((n) => childOf(n)) };
+	// A top written elsewhere (in code, by a host) that matches all or any of its parts is a top
+	// like the builder's own: it opens by its parts, never as a group of one inside a top.
+	const parts = groupParts(filter);
+	if (parts !== undefined && parts.mode !== "none")
+		return { mode: parts.mode, children: parts.list.map((n) => childOf(n)) };
 	return { mode: "all", children: [childOf(filter)] };
 }
 
@@ -117,6 +122,26 @@ export function addCondition(
 		c.kind === "group" && c.id === group ? { ...c, conditions: [...c.conditions, node] } : c,
 	);
 	return storedOf({ ...tree, children });
+}
+
+/**
+ * Adds a condition that every row must also pass, whatever the filter's parts match by: a top
+ * that matches any of its parts becomes one part of a top that matches all, beside the new
+ * condition, so the condition narrows the filter and never widens it.
+ */
+export function narrowed(
+	filter: StoredFilter | undefined,
+	condition: Omit<Condition, "id">,
+): StoredFilter | undefined {
+	const tree = treeOf(filter);
+	if (filter === undefined || tree.mode === "all" || tree.children.length < 2)
+		return addCondition(
+			filter === undefined ? undefined : storedOf({ ...tree, mode: "all" }),
+			condition,
+		);
+	const before = { ...filter, id: freeId(filter, "g") };
+	const node = { ...condition, id: freeId(filter, "f") };
+	return { id: TOP, all: [before, node] };
 }
 
 /** Removes a condition, a group or a kept part, wherever it is. */

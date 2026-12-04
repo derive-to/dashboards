@@ -268,7 +268,9 @@
 			padding-inline-start: 8px;
 			background: var(--dd-surface);
 		}
-		.dd-dashboard .dd-tile:not(:hover):not(:focus-within) .dd-tile-actions {
+		/* Keyboard focus shows them; focus a click or a closing panel hands back does not, so a
+		   title is not left covered once the pointer is gone. */
+		.dd-dashboard .dd-tile:not(:hover):not(:has(:focus-visible)) .dd-tile-actions {
 			opacity: 0;
 		}
 	}
@@ -700,6 +702,21 @@
 		 * (`arrange` writes them), so the tiles that make room move no row under the pointer:
 		 * every tile fills the rows it is in, and asks for no height of its own.
 		 */
+		/*
+		 * A dashboard that keeps its saved heights (`tileHeight="saved"`, `data-saved` on each
+		 * cell) holds every tile to the rows it was saved with: what it draws scrolls inside it.
+		 * A number still asks for its own lines, so its headline is never cut, and a tile with
+		 * notes under it (or a span being noted) grows by them as on any dashboard, its body
+		 * keeping its rows' height.
+		 */
+		.dd-dashboard
+			.dd-cell[data-saved]:not([data-kind="number"], :has(.dd-tile-notes .dd-note, .dd-note-span)) {
+			height: calc(
+				var(--dd-at-rows, 1) *
+				(var(--dd-track) + var(--dd-between)) -
+				var(--dd-between)
+			);
+		}
 		.dd-dashboard .dd-grid[data-arranging] .dd-cell {
 			min-height: 0;
 		}
@@ -717,7 +734,7 @@
 				[data-kind="list"],
 				:has(.dd-chart[data-rows]),
 				:has(.dd-tile-state:not([aria-busy]))
-			):not(:has(.dd-tile-state[aria-busy="true"])) {
+			):not(:has(.dd-tile-state[aria-busy="true"]), [data-saved]) {
 			contain: none;
 			min-height: 0;
 			--dd-chart-grow: 1;
@@ -752,6 +769,20 @@
 		gap: 4px 8px;
 		margin-bottom: 10px;
 	}
+	/* A line under the title says what the tile shows: muted, small, two lines at most. */
+	.dd-tile-header:has(+ .dd-tile-description) {
+		margin-bottom: 2px;
+	}
+	.dd-tile-description {
+		margin: 0 0 10px;
+		font-size: 12px;
+		line-height: 1.4;
+		color: var(--dd-muted);
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+	}
 	.dd-tile-rows,
 	.dd-records-more {
 		font: inherit;
@@ -771,6 +802,18 @@
 	.dd-records-scroll {
 		overflow: auto;
 		max-height: calc(100vh - 200px);
+	}
+	/* A tile that lists its records in place scrolls inside its card, which keeps its rows' height. */
+	.dd-records-in-place {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-height: 0;
+		height: 100%;
+		overflow: auto;
+	}
+	.dd-records-in-place .dd-records-scroll {
+		max-height: none;
 	}
 	.dd-records-more {
 		margin-top: 12px;
@@ -808,10 +851,12 @@
 	.dd-tile-body:has(.dd-chart) {
 		overflow: clip;
 	}
+	/* A host whose own metric cards title them in its ink sets `--dd-number-title-ink`, so its
+	   cards and the kit's read as one set. */
 	.dd-cell[data-kind="number"] .dd-tile-title {
 		font-size: 13px;
 		font-weight: 500;
-		color: var(--dd-muted);
+		color: var(--dd-number-title-ink, var(--dd-muted));
 		letter-spacing: 0;
 		white-space: normal;
 	}
@@ -1146,6 +1191,23 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* A host's icon for a value (a platform's logo) sits on the name's line, before it. An icon
+	   the host draws as nothing leaves no gap. */
+	.dd-value-icon {
+		display: inline-flex;
+		vertical-align: -0.2em;
+		margin-inline-end: 6px;
+		inline-size: 1em;
+		block-size: 1em;
+	}
+	.dd-value-icon:empty {
+		display: none;
+	}
+	.dd-value-icon > svg,
+	.dd-value-icon > img {
+		inline-size: 100%;
+		block-size: 100%;
 	}
 	/* The rest, as Other, is context: its name is muted. A total is set apart by weight and a full rule over it. */
 	.dd-table .dd-table-summary[data-mark="other"] > th {
@@ -1918,6 +1980,18 @@
 			min-height: var(--dd-cell-phone, calc(var(--dd-row) * 4));
 			--dd-chart-grow: 1;
 		}
+		/*
+		 * A dashboard that keeps its saved heights holds each tile to them here too, never past
+		 * most of the screen: a long table scrolls inside its tile, not down the page.
+		 */
+		.dd-dashboard
+			.dd-cell[data-saved]:not([data-kind="number"], :has(.dd-tile-notes .dd-note, .dd-note-span)) {
+			height: min(
+				calc(var(--dd-at-rows, 1) * (var(--dd-track) + var(--dd-between)) - var(--dd-between)),
+				70svh
+			);
+			min-height: 0;
+		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
 		.dd-cell[data-kind="number"],
 		.dd-cell:has(.dd-tile-state:not([aria-busy])) {
@@ -2086,9 +2160,30 @@
 		color: var(--dd-ink);
 		padding: 2px 0;
 	}
-	.dd-builder-title:hover,
-	.dd-builder-title:focus {
+	.dd-builder-description {
+		inline-size: 100%;
+		font: inherit;
+		font-size: 13px;
+		border: 0;
+		border-bottom: 1px dashed transparent;
+		background: none;
+		color: var(--dd-muted);
+		padding: 2px 0;
+	}
+	.dd-builder-description:hover {
 		border-bottom-color: var(--dd-line);
+		color: var(--dd-ink);
+	}
+	.dd-builder-description:focus {
+		color: var(--dd-ink);
+	}
+	.dd-builder-title:hover {
+		border-bottom-color: var(--dd-line);
+	}
+	/* A field with the cursor in it shows a solid line in the text's own ink (3:1 and more). */
+	.dd-builder-title:focus,
+	.dd-builder-description:focus {
+		border-bottom: 1px solid var(--dd-ink);
 		outline: none;
 	}
 	/* A button is as tall as a filter's chip (32px), so a row of both has one height. */
@@ -2212,6 +2307,14 @@
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius-control);
 		padding: 5px 8px;
+	}
+	/* A count typed in a narrow box (decimals, how many back): room for "Automatic" too. */
+	:is(.dd-inline, .dd-builder) input.dd-places[type="number"] {
+		width: 12ch;
+	}
+	.dd-entry-lock {
+		flex: none;
+		color: var(--dd-muted);
 	}
 	.dd-entry[data-open="true"] {
 		outline: 2px solid var(--dd-accent);
@@ -2439,12 +2542,57 @@
 	.dd-picker-group {
 		padding: 6px 10px 2px;
 	}
+	.dd-picker-row {
+		display: flex;
+		align-items: center;
+	}
+	.dd-picker-row > .dd-picker-option {
+		flex: 1;
+	}
 	.dd-picker-option {
 		display: flex;
 		justify-content: space-between;
 		gap: 8px;
 		padding: 6px 10px;
 		cursor: pointer;
+	}
+	/* A field's values to pick from: one row each, a few in view and the rest a scroll away. */
+	.dd-value-list {
+		max-height: 232px;
+		padding: 4px;
+	}
+	.dd-value-option {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		inline-size: 100%;
+		min-block-size: var(--dd-control-small);
+		padding: 0 6px;
+		border: 0;
+		border-radius: var(--dd-radius-mark);
+		background: transparent;
+		color: var(--dd-ink);
+		font: inherit;
+		font-size: 13px;
+		text-align: start;
+		cursor: pointer;
+	}
+	.dd-value-option:hover {
+		background: var(--dd-hover);
+	}
+	.dd-value-text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* A star that is on is drawn filled (★): its glyph says so. */
+	.dd-star {
+		border: 0;
+		background: transparent;
+		color: var(--dd-muted);
+		font: inherit;
+		cursor: pointer;
+		padding: 0 2px;
 	}
 	.dd-picker-option i {
 		font-style: normal;
@@ -2549,11 +2697,6 @@
 		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 		font-size: 12px;
 		color: var(--dd-muted);
-	}
-	.dd-picker-hint {
-		font-size: 12px;
-		color: var(--dd-muted);
-		margin-top: 6px;
 	}
 	.dd-builder-note {
 		font-size: 12px;
@@ -5779,11 +5922,16 @@
 	/* Notes: a tile's own and its spans' notes in quiet lines under it, a point's under its value
 	   in the drill. Written in place, never in an overlay. A writer's Add note shows on the
 	   tile's hover or focus, so a dashboard with no notes reads as one without them. */
+	/* Add note and Note a span share one line; a saved note and an open form take the whole width. */
 	.dd-tile-notes {
 		display: flex;
-		flex-direction: column;
-		gap: 4px;
+		flex-flow: row wrap;
+		align-items: center;
+		gap: 4px 16px;
 		margin-block-start: 6px;
+	}
+	.dd-tile-notes > :not(.dd-note-add) {
+		flex-basis: 100%;
 	}
 	.dd-drill-ontop-cell .dd-tile-notes {
 		display: none;
@@ -5916,9 +6064,10 @@
 		contain: none;
 		--dd-cell-height: auto;
 	}
-	/* Its card is exactly its rows' height: a chart drawn at its card's full height needs a height
-	   that is set. On a phone a chart's card is at least 320 px, so its axes fit; a one-row card
-	   (a KPI) keeps its row. */
+	/* Its card is exactly its rows' height, noted or not, as on a host's own grid: a chart drawn
+	   at its card's full height needs a height that is set, a long table scrolls inside its card,
+	   and the cards of a row end together. On a phone a chart's card is at least 320 px, so its
+	   axes fit; a one-row card (a KPI) keeps its row. */
 	.dd-tile[data-bare] .dd-bare-body {
 		--dd-bare-rows: calc(
 			var(--dd-at-rows, 2) *
@@ -5936,13 +6085,6 @@
 			);
 			height: var(--dd-bare-least);
 		}
-	}
-	/* With no note, the card fills its cell, as tall as its row's tallest tile, so the cards of a
-	   row end together; its tile fills the cell, so the card's height is still a set one. */
-	.dd-tile[data-bare]:not(:has(.dd-tile-notes .dd-note, .dd-note-span)) .dd-bare-body {
-		flex: 1 0 auto;
-		height: auto;
-		min-height: var(--dd-bare-least, var(--dd-bare-rows));
 	}
 	/* Where a pointer hovers, its Add note waits in the gap under the card, taking no room from
 	   it; on touch it stays under the card, in the cell. */

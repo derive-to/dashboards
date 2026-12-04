@@ -1,12 +1,14 @@
 import {
 	changeOf,
 	type EntryId,
+	entryAliases,
 	type Format,
 	type StoredFormulaNode,
 	type StoredQuery,
 	shareOf,
 } from "@derive-to/dashboards-core";
-import { type BuilderState, freshId, refersTo, withQuery } from "./base";
+import { type BuilderState, freshId, ownFigures, refersTo, withQuery } from "./base";
+import { figureId, isTypedFigure, setOption, typedFigures } from "./display";
 import { labelOf, type Meta } from "./labels";
 
 /** Calculations the builder offers by name; each writes an ordinary formula. */
@@ -63,7 +65,7 @@ export function addCalc(meta: Meta, state: BuilderState, preset: CalcPreset): Bu
 	const calc = {
 		id: freshId(query, preset),
 		formula: presetFormula(preset, first.id),
-		label: label(labelOf(meta, first.measure).toLowerCase()),
+		label: label((first.label ?? labelOf(meta, first.measure)).toLowerCase()),
 		format,
 	};
 	return withQuery(meta, state, {
@@ -104,4 +106,83 @@ export function addFormula(
 	const id = freshId(query, calc.label);
 	const next = { id, formula: calc.formula, label: calc.label };
 	return withQuery(meta, state, { ...query, calc: [...(query.calc ?? []), next] });
+}
+
+/** The figure typed for a display option, when it names one (`typedFor`). */
+export const figureOf = (state: BuilderState, option: string): number | undefined => {
+	const id = figureNamed(state, option);
+	const calc = id === undefined ? undefined : state.query?.calc?.find((c) => c.id === id);
+	return calc !== undefined && isTypedFigure(calc) ? calc.formula.lit : undefined;
+};
+
+/**
+ * A typed figure as the entry a display option names (a number's target): a calc of that one
+ * number under the option's own id (`figureId`), named `label`, made or changed in place. A calc
+ * a person made is never touched: one the option named before only stops being named. With no
+ * figure the option is cleared, and the figure's calc goes with it (`ownFigures`).
+ */
+export function setFigure(
+	meta: Meta,
+	state: BuilderState,
+	change: {
+		option: string;
+		figure: number | undefined;
+		label: string;
+		/** The entry the figure is read beside, whose unit and scale it is read in (`readsAs`). */
+		readsAs?: EntryId | undefined;
+	},
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	if (change.figure === undefined || !Number.isFinite(change.figure)) {
+		// Only a figure is cleared here: an entry picked in the menu is the menu's to change.
+		if (figureNamed(state, change.option) === undefined) return state;
+		return ownFigures(state.display, {
+			...state,
+			display: setOption(state.display ?? {}, change.option, undefined),
+		});
+	}
+	const id = figureIdFor(state, query, change.option);
+	const calc = {
+		id,
+		formula: { lit: change.figure },
+		label: change.label,
+		readsAs: readBeside(query, change.readsAs, id),
+		typedFor: change.option,
+	};
+	const others = (query.calc ?? []).filter((c) => c.id !== id);
+	const held = { ...query, calc: [...others, calc] };
+	// The query holds the figure before the option names it: an option is kept across a change
+	// only where it names an entry the query already had.
+	const next = {
+		...state,
+		query: held,
+		display: setOption(state.display ?? {}, change.option, id),
+	};
+	return withQuery(meta, next, held);
+}
+
+/** What a typed figure is read beside: always an entry, so it is known as the builder's own. */
+const readBeside = (query: StoredQuery, given: EntryId | undefined, id: EntryId): EntryId =>
+	given ?? query.measures[0]?.id ?? id;
+
+/** The figure the builder typed that an option names, if it names one. */
+function figureNamed(state: BuilderState, option: string): EntryId | undefined {
+	const named = state.display?.[option];
+	return typeof named === "string" && typedFigures(state.query).get(named) === option
+		? named
+		: undefined;
+}
+
+/**
+ * The id of an option's typed figure: the one it names, or else the first figure id no calc of
+ * the query holds (a host may hold the first).
+ */
+function figureIdFor(state: BuilderState, query: StoredQuery, option: string): EntryId {
+	const named = figureNamed(state, option);
+	if (named !== undefined) return named;
+	const taken = new Set(entryAliases(query).keys());
+	let n = 1;
+	while (taken.has(figureId(option, n))) n++;
+	return figureId(option, n);
 }

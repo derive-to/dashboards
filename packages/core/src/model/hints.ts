@@ -37,6 +37,11 @@ export type Tone = "positive" | "negative" | "warning" | "neutral";
 export type DimensionHints = {
 	/** `false` never offers the field in a drill's Breakdown, nor shows it in default Items. */
 	drill?: false;
+	/**
+	 * `false` where the field's values have no total that adds up (a row counts under several
+	 * values, or some rows are left out of its groups): a builder asks no Total row by it.
+	 */
+	total?: false;
 	format?: NumberFormat;
 	/** A number's bucket edges, ascending: Breakdown offers the number by these buckets. */
 	buckets?: readonly number[];

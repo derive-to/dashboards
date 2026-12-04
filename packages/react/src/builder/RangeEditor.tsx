@@ -118,11 +118,7 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 					}}
 				/>
 			</div>
-			{wrong ? (
-				<p className="dd-builder-error">{messages.endBeforeStart}</p>
-			) : (
-				<p className="dd-builder-note">{messages.bothDaysIncluded}</p>
-			)}
+			{wrong ? <p className="dd-builder-error">{messages.endBeforeStart}</p> : null}
 		</>
 	);
 }

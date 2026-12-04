@@ -18,6 +18,13 @@ export function shiftInstant(instant: Micros, unit: Grain, n: number, calendar: 
 	return microsOf(local.add({ days: n * (unit === "week" ? 7 : 1) }));
 }
 
+/** Whether two instants fall on one day in the calendar's zone. */
+function sameDay(a: Micros, b: Micros, calendar: Calendar): boolean {
+	return zonedAt(a, calendar.timezone)
+		.toPlainDate()
+		.equals(zonedAt(b, calendar.timezone).toPlainDate());
+}
+
 /** How many buckets of a grain a span touches, counting a partial first bucket. */
 function bucketsSpanned(span: Span, grain: Grain, calendar: Calendar): number {
 	let count = 0;
@@ -33,16 +40,23 @@ type Time = NonNullable<WireQuery["time"]>;
  * The span a comparison reads.
  *
  * - previous_year: both ends one calendar year back.
+ * - a count of units back: both ends back by that many.
+ * - a span whose ends clamp to one month end's day keeps its length from its clamped start.
  * - previous_period, relative range: both ends back by the range's own `last` units.
  * - previous_period, explicit range with a grain: both ends back by the buckets it spans.
  * - previous_period, explicit range with no grain: the same length, ending where it starts.
  */
 export function comparisonSpan(time: Time, span: Span, calendar: Calendar): Span {
-	const shift = (by: Grain, n: number): Span => ({
-		from: shiftInstant(span.from, by, -n, calendar),
-		to: shiftInstant(span.to, by, -n, calendar),
-	});
+	const shift = (by: Grain, n: number): Span => {
+		const from = shiftInstant(span.from, by, -n, calendar);
+		const to = shiftInstant(span.to, by, -n, calendar);
+		// Both ends can clamp to the same month end (March 30 to 31, back a month): the span then
+		// keeps its own length from where it starts, never reading less than it should.
+		const squeezed = sameDay(from, to, calendar) && !sameDay(span.from, span.to, calendar);
+		return to > from && !squeezed ? { from, to } : { from, to: from + (span.to - span.from) };
+	};
 	if (time.compare === "previous_year") return shift("year", 1);
+	if (typeof time.compare === "object") return shift(time.compare.unit, time.compare.back);
 	if ("last" in time.range) return shift(time.range.unit, time.range.last);
 	if (time.grain !== undefined)
 		return shift(time.grain, bucketsSpanned(span, time.grain, calendar));

@@ -15,6 +15,8 @@ export type Widget = {
 	/** The renderer that draws it: "line", "bar", "table", "number", or a plugin's kind. */
 	kind: string;
 	title: string;
+	/** A line under the title: what the tile shows, or how to read it. */
+	description?: string;
 	/** Named stored queries. The one a tile runs by default is "main". */
 	queries: Record<string, StoredQuery>;
 	display?: Display;
@@ -60,11 +62,15 @@ export type CommandBody =
 	| { type: "widget.add"; tab: TabId; id: WidgetId; widget: Widget; at: Omit<LayoutItem, "widget"> }
 	| { type: "widget.remove"; id: WidgetId }
 	| { type: "widget.setQuery"; id: WidgetId; name: string; query: StoredQuery }
-	/** A widget's title, kind or display; its queries change with `widget.setQuery`. */
+	/**
+	 * A widget's title, description, kind or display; its queries change with
+	 * `widget.setQuery`. An empty description removes it.
+	 */
 	| {
 			type: "widget.update";
 			id: WidgetId;
 			title?: string;
+			description?: string;
 			kind?: string;
 			display?: Display;
 	  }

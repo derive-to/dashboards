@@ -45,7 +45,17 @@ export function plotValue(cell: ResultCell): number | null {
 /** What formatting reads of a column: its type, and a time bucket's grain or a money unit. */
 export type Shape = Pick<
 	ResultColumn,
-	"id" | "role" | "type" | "grain" | "unit" | "format" | "signed" | "fraction" | "labels"
+	| "id"
+	| "role"
+	| "type"
+	| "grain"
+	| "unit"
+	| "format"
+	| "signed"
+	| "fraction"
+	| "labels"
+	| "places"
+	| "durationUnit"
 > &
 	Pick<NumberShape, "beside">;
 

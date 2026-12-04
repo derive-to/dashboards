@@ -4,16 +4,10 @@ import type { PickerOption } from "./Picker";
 
 type Measure = Meta["sources"][number]["measures"][number];
 
-/**
- * How a measure aggregates, and its unit: "sum · USD". A label that already says how ("Cycle
- * time, 90th percentile") is not told again.
- */
-export const measureHint = (m: Pick<Measure, "aggregate" | "unit"> & { label?: string }) => {
-	if (m.aggregate === undefined) return;
-	const said = m.label?.toLowerCase().includes(m.aggregate.toLowerCase()) === true;
-	const hint = [said ? "" : m.aggregate, m.unit].filter(Boolean).join(" · ");
-	return hint === "" ? undefined : hint;
-};
+/** A measure's unit (USD, hours), where it has one: how it aggregates its name already says. */
+export const measureHint = (m: Pick<Measure, "aggregate" | "unit"> & { label?: string }) =>
+	// The unit a measure is counted in (USD, hours) is worth a word; how it aggregates the name says.
+	m.unit === undefined || m.unit === "" ? undefined : m.unit;
 
 /**
  * Every measure the viewer may use, grouped by source, with how it aggregates. Once a widget
@@ -26,7 +20,7 @@ export function measureOptions(meta: Meta, current?: string, startsNew = ""): Pi
 		return b.measures.length - a.measures.length;
 	});
 	return sources.flatMap((s) =>
-		s.measures.map((m) => {
+		s.measures.filter(asksNothing).map((m) => {
 			const hint = measureHint(m);
 			const away = current !== undefined && s.name !== current;
 			return {
@@ -40,15 +34,27 @@ export function measureOptions(meta: Meta, current?: string, startsNew = ""): Pi
 }
 
 /**
- * The fields a query on `source` can group or filter by: its own, then each one-row join's
- * (`task.assignee.name`). Time fields only when asked for; they go in Over time.
+ * Whether a member is one a picker can offer as it is: it takes no parameter. One that does (the
+ * key of a field kept per tenant) needs a value the builder does not ask for yet.
  */
-export function fieldOptions(meta: Meta, source: string, time = false): PickerOption[] {
+const asksNothing = (m: { params?: object }) => m.params === undefined;
+
+/** What a field is picked for: to split by, to filter by, or as the dates in Over time. */
+export type FieldUse = "group" | "filter" | "time";
+
+/**
+ * The fields a query on `source` can use: its own, then each one-row join's
+ * (`task.assignee.name`). Time fields are for Over time alone. A field the model keeps out of
+ * Breakdown (`drill: false`) is no field to group by; it still filters.
+ */
+export function fieldOptions(meta: Meta, source: string, use: FieldUse = "filter"): PickerOption[] {
 	const own = meta.sources.find((s) => s.name === source);
 	if (own === undefined) return [];
-	const fits = (type: string) => (type === "time") === time;
+	const time = use === "time";
+	const fits = (d: Measure) =>
+		(d.type === "time") === time && asksNothing(d) && (use !== "group" || d.drill !== false);
 	const mine = own.dimensions
-		.filter((d) => fits(d.type))
+		.filter(fits)
 		.map((d) => ({ id: d.id, label: d.label, group: own.label, hint: d.type }));
 	const joined = time
 		? []
@@ -56,7 +62,7 @@ export function fieldOptions(meta: Meta, source: string, time = false): PickerOp
 				const target = meta.sources.find((s) => s.name === join.source);
 				return (target?.dimensions ?? []).flatMap((d) => {
 					const ref = parseMemberId(d.id);
-					if (!fits(d.type) || ref === undefined || ref.join !== undefined) return [];
+					if (!fits(d) || ref === undefined || ref.join !== undefined) return [];
 					const id = `${source}.${join.name}.${ref.name}`;
 					return [{ id, label: `${join.label} › ${d.label}`, group: join.label, hint: d.type }];
 				});

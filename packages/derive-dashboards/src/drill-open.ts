@@ -9,6 +9,7 @@ import {
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { keptPath } from "@derive-to/dashboards-core/internal";
 import { admitQuery, checkSensitive } from "./authorize";
+import { modelDrills } from "./drill-access";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
 import {
 	type DrillScope,
@@ -117,7 +118,7 @@ function settled<T>(result: PromiseSettledResult<T>): T {
 
 /** Refused unless a signed-in viewer drills a source the model lets drill. */
 function checkDrillable(a: Asked, x: Execution): void {
-	if (a.rt.options.model.sources[x.query.source]?.drill === false)
+	if (!modelDrills(a.rt.options.model, x.query))
 		throw new HttpError(403, "DRILL_DENIED", DRILL_REASONS.SOURCE_OFF);
 }
 

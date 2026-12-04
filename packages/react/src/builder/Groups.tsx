@@ -1,12 +1,30 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
-import { useContext, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useDashboards } from "../context";
+import { OwnFilter } from "./Filters";
+import { sourceIn } from "./labels";
 import { fieldOptions } from "./options";
-import { Picker } from "./Picker";
+import { Picker, type PickerOption, unhinted } from "./Picker";
 import { Chip, Entry, OpenSection, Section, type SectionProps } from "./Sections";
+import { hidesEmpty } from "./state";
 import type { Builder } from "./useBuilder";
 
 type Group = NonNullable<StoredQuery["dimensions"]>[number];
+
+/**
+ * A host's favorite fields to group by: listed first under `heading`, in this order. With
+ * `toggle`, each row of the field search has a star that adds or removes it.
+ */
+export type Favorites = {
+	members: readonly string[];
+	heading: string;
+	toggle?: (member: string) => void;
+	/** Whether this person may change a field's star; one they may not shows a plain star. */
+	canToggle?: (member: string) => boolean;
+};
+
+/** The favorites a host gave the builder, for its field search. */
+export const FavoriteFields = createContext<Favorites | undefined>(undefined);
 
 /** The keys that move a group, and by how much. */
 const STEPS: Record<string, number | undefined> = { ArrowUp: -1, ArrowDown: 1 };
@@ -31,7 +49,30 @@ function LimitInput({ b, group }: { b: Builder; group: Group }) {
 	);
 }
 
-/** A group's top N, what ranks it, and whether the rest show as Other; edited in place. */
+/** The longest name a group's column is given. */
+const NAME_MOST = 80;
+
+/** A group's own name on the tile; empty goes back to its field's. */
+function NameInput({ b, group }: { b: Builder; group: Group }) {
+	const { messages } = useDashboards();
+	return (
+		<label className="dd-row">
+			{messages.entryName}
+			<input
+				type="text"
+				className="dd-control dd-grow"
+				maxLength={NAME_MOST}
+				placeholder={b.labelOf(group.member)}
+				value={group.label ?? ""}
+				onChange={(event) => {
+					b.renameGroup(group.id, event.target.value);
+				}}
+			/>
+		</label>
+	);
+}
+
+/** A group's name, its top N, what ranks it, and whether the rest show as Other; edited in place. */
 function CutEditor({ b, group }: { b: Builder; group: Group }) {
 	const { messages } = useDashboards();
 	const measures = b.state.query?.measures ?? [];
@@ -39,6 +80,7 @@ function CutEditor({ b, group }: { b: Builder; group: Group }) {
 	const dir = group.rankBy?.dir ?? "desc";
 	return (
 		<div className="dd-inline">
+			<NameInput b={b} group={group} />
 			<LimitInput b={b} group={group} />
 			<div className="dd-chips">
 				{messages.rankBy}
@@ -46,7 +88,7 @@ function CutEditor({ b, group }: { b: Builder; group: Group }) {
 					<Chip
 						key={m.id}
 						on={by === m.id}
-						label={b.labelOf(m.measure)}
+						label={m.label ?? b.labelOf(m.measure)}
 						onClick={() => {
 							b.cutGroup(group.id, { rankBy: { by: m.id, dir } });
 						}}
@@ -67,17 +109,52 @@ function CutEditor({ b, group }: { b: Builder; group: Group }) {
 					}}
 				/>
 			</div>
-			<label className="dd-row">
-				<input
-					type="checkbox"
-					checked={group.other === true}
-					onChange={(event) => {
-						b.cutGroup(group.id, { other: event.target.checked });
-					}}
-				/>
-				{messages.groupRest}
-			</label>
+			<RestAsOther b={b} group={group} />
+			<HideEmpty b={b} group={group} />
 		</div>
+	);
+}
+
+/**
+ * Whether a group's empty values are left out: a "has a value" condition on its field in the
+ * query's own filter. Not offered where a host edits the filter itself, for a field asked with
+ * parameters (a condition names a field alone), or where the filter could not say it.
+ */
+function HideEmpty({ b, group }: { b: Builder; group: Group }) {
+	const { messages } = useDashboards();
+	const own = useContext(OwnFilter);
+	const query = b.state.query;
+	if (!own || group.params !== undefined || query === undefined) return null;
+	const hidden = hidesEmpty(query, group.member);
+	return (
+		<label className="dd-row">
+			<input
+				type="checkbox"
+				checked={hidden}
+				onChange={(event) => {
+					b.hideEmpty({ member: group.member, hidden: event.target.checked });
+				}}
+			/>
+			{messages.hideEmpty}
+		</label>
+	);
+}
+
+/** Whether the rest past a group's top values shows as Other, where its source answers one. */
+function RestAsOther({ b, group }: { b: Builder; group: Group }) {
+	const { messages } = useDashboards();
+	if (sourceIn(b.meta, b.state.query?.source ?? "")?.other === false) return null;
+	return (
+		<label className="dd-row">
+			<input
+				type="checkbox"
+				checked={group.other === true}
+				onChange={(event) => {
+					b.cutGroup(group.id, { other: event.target.checked });
+				}}
+			/>
+			{messages.groupRest}
+		</label>
 	);
 }
 
@@ -94,7 +171,9 @@ type RowProps = {
 /** One group, with its grip: drag it, or press the arrow keys on it, to reorder. */
 function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 	const { messages } = useDashboards();
-	const other = group.other === true ? ` · ${messages.other}` : "";
+	// A source that answers no Other shows none, whatever an opened widget asked for.
+	const answers = sourceIn(b.meta, b.state.query?.source ?? "")?.other !== false;
+	const other = group.other === true && answers ? ` · ${messages.other}` : "";
 	const detail =
 		group.limit === undefined ? undefined : `${messages.topValues(group.limit)}${other}`;
 	const grip = (
@@ -123,7 +202,7 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 			onDrop={onDrop}
 		>
 			<Entry
-				label={b.labelOf(group.member)}
+				label={group.label ?? b.labelOf(group.member)}
 				detail={detail}
 				open={open}
 				onOpen={onOpen}
@@ -137,14 +216,44 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 	);
 }
 
+/**
+ * A host's favorite fields first, under their own heading, in the host's order; each row with a
+ * star where the host lets a person change them.
+ */
+function starred(options: PickerOption[], favorites: Favorites | undefined): PickerOption[] {
+	if (favorites === undefined) return options;
+	const { members, toggle, heading, canToggle } = favorites;
+	const picked = new Set(members);
+	const byId = new Map(options.map((o) => [o.id, o]));
+	const withStar = (o: PickerOption): PickerOption => {
+		const on = picked.has(o.id);
+		if (toggle === undefined || canToggle?.(o.id) === false)
+			return on ? { ...o, star: { on, toggle: undefined } } : o;
+		const flip = () => {
+			toggle(o.id);
+		};
+		return { ...o, star: { on, toggle: flip } };
+	};
+	const first = [...picked].flatMap((id) => {
+		const found = byId.get(id);
+		return found === undefined ? [] : [{ ...withStar(found), group: heading }];
+	});
+	const rest = options.filter((o) => !picked.has(o.id));
+	return [...first, ...rest.map((o) => withStar(o))];
+}
+
 /** The search for a field to group by: `onDone` once one is picked, `onClose` when it is left with none. */
 function AddField(props: { b: Builder; onDone: () => void; onClose: () => void }) {
 	const { messages } = useDashboards();
+	const favorites = useContext(FavoriteFields);
 	const { b } = props;
 	return (
 		<Picker
-			options={fieldOptions(b.meta, b.state.query?.source ?? "")}
-			placeholder={messages.searchFields}
+			options={starred(
+				unhinted(fieldOptions(b.meta, b.state.query?.source ?? "", "group")),
+				favorites,
+			)}
+			placeholder={messages.searchOnlyFields}
 			autoFocus
 			onPick={(id) => {
 				b.addGroup(id);
@@ -160,7 +269,7 @@ function AddField(props: { b: Builder; onDone: () => void; onClose: () => void }
  * no field yet, or opened to search (`fold.search`), it is the search for one. Closing the
  * search of a section with no field folds it back to its line: there is nothing else there.
  */
-export function GroupSection({ b }: SectionProps) {
+export function GroupSection({ b, extra }: SectionProps) {
 	const { messages } = useDashboards();
 	const fold = useContext(OpenSection);
 	const [adding, setAdding] = useState(false);
@@ -180,7 +289,9 @@ export function GroupSection({ b }: SectionProps) {
 		<Section
 			title={messages.groupBy}
 			summary={
-				groups.length === 0 ? messages.noGroups : groups.map((g) => b.labelOf(g.member)).join(", ")
+				groups.length === 0
+					? messages.noGroups
+					: groups.map((g) => g.label ?? b.labelOf(g.member)).join(", ")
 			}
 			onAdd={() => {
 				setAdding(true);
@@ -216,6 +327,7 @@ export function GroupSection({ b }: SectionProps) {
 					}}
 				/>
 			) : null}
+			{extra}
 		</Section>
 	);
 }

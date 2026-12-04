@@ -1,4 +1,5 @@
 import {
+	displayOf,
 	isDateRange,
 	sharedDisplay,
 	type TileAnswer,
@@ -102,6 +103,13 @@ const isLineAt = (result: Extract<TileResult, { rows: unknown }>, i: number) => 
 	const column = result.columns[i];
 	return column !== undefined && isLine(column);
 };
+
+/**
+ * Whether a tile lists its records in place (`display.records` on a list): its body is the
+ * records, so it has no Rows to open and no CSV of the count it reads them through.
+ */
+const listsRecords = (widget: Widget) =>
+	widget.kind === "list" && displayOf("list", widget.display).records === true;
 
 /** The number tile's Rows button follows its headline when the answer has several lines. */
 function rowsEntry(widget: Widget, answer: TileResult | undefined) {
@@ -274,6 +282,7 @@ function RowsAndCsv(props: {
 }) {
 	const { messages } = useDashboards();
 	const { drill, widget, answer } = props;
+	if (listsRecords(widget)) return null;
 	return (
 		<>
 			{drill === undefined ? null : (
@@ -291,6 +300,33 @@ function RowsAndCsv(props: {
 				</button>
 			)}
 			<ExportButton title={widget.title} answer={answer} />
+		</>
+	);
+}
+
+/**
+ * A framed tile's title, its mark, its actions (its own, the page's, the host's menu) and the line
+ * under its title.
+ */
+function TileHeader(props: Props & { children: ReactNode }) {
+	const { TileMenu } = useDashboards().components;
+	const { widget } = props;
+	return (
+		<>
+			<header className="dd-tile-header">
+				<h3 className="dd-tile-title" title={widget.title} tabIndex={-1}>
+					{widget.title}
+				</h3>
+				{props.badge}
+				<span className="dd-tile-actions" data-roving-actions="">
+					{props.children}
+					{props.actions}
+					{TileMenu ? <TileMenu widgetId={props.widgetId} widget={widget} /> : null}
+				</span>
+			</header>
+			{(widget.description ?? "") === "" ? null : (
+				<p className="dd-tile-description">{widget.description}</p>
+			)}
 		</>
 	);
 }
@@ -323,18 +359,11 @@ function FramedTile(props: Props) {
 			data-widget={props.widgetId}
 			{...(notUpdated ? { "data-not-updated": "" } : {})}
 		>
-			<header className="dd-tile-header">
-				<h3 className="dd-tile-title" title={props.widget.title} tabIndex={-1}>
-					{props.widget.title}
-				</h3>
-				{props.badge}
-				<span className="dd-tile-actions" data-roving-actions="">
-					{opened === undefined ? null : (
-						<RowsAndCsv widget={props.widget} answer={opened} drill={drill} />
-					)}
-					{props.actions}
-				</span>
-			</header>
+			<TileHeader {...props}>
+				{opened === undefined ? null : (
+					<RowsAndCsv widget={props.widget} answer={opened} drill={drill} />
+				)}
+			</TileHeader>
 			<Span result={props.result} shared={props.sharedSpan} />
 			{notUpdated ? (
 				<p id={noteId} className="dd-tile-note dd-not-updated">

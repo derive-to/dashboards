@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TITLE_MOST } from "../document/layout";
+import { DESCRIPTION_MOST, TITLE_MOST } from "../document/layout";
 import type { Command, CommandBody } from "../document/types";
 import type { Issue } from "../types/primitives";
 import {
@@ -67,6 +67,7 @@ export const commandSchema = z.discriminatedUnion("type", [
 		type: z.literal("widget.update"),
 		id: nameSchema,
 		title: z.string().max(TITLE_MOST).exactOptional(),
+		description: z.string().max(DESCRIPTION_MOST).exactOptional(),
 		kind: nameSchema.exactOptional(),
 		display: displaySchema.exactOptional(),
 	}),

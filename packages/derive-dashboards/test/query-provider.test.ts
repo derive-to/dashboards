@@ -116,6 +116,64 @@ describe("a query provider", () => {
 		});
 	});
 
+	it("asks a provider without Other for a group's top values alone, its own Other left out", async () => {
+		const { dash, asked } = providerDash(
+			() => ({ rows: [["done", 2]], totals: [[3]] }),
+			undefined,
+			false,
+		);
+		const answer = await call(
+			"/query/run",
+			"admin",
+			{
+				query: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "m1", measure: "task.count" }],
+					dimensions: [{ id: "d1", member: "task.status", limit: 1, other: true }],
+					total: true,
+				},
+			},
+			{ handler: dash.handler },
+		);
+		expect(answer.status).toBe(200);
+		expect(asked[0]?.wants.other).toBe(false);
+		expect(asked[0]?.query.dimensions?.[0]).toMatchObject({ member: "task.status", limit: 1 });
+		expect(asked[0]?.query.dimensions?.[0]?.other).toBeUndefined();
+	});
+
+	it("says in the meta that a provider without Other answers none, and one with it says nothing", async () => {
+		const { dash } = providerDash(() => ({ rows: [] }), undefined, false);
+		const without = await call("/meta", "admin", undefined, { handler: dash.handler });
+		expect(without.body).toMatchObject({
+			sources: expect.arrayContaining([expect.objectContaining({ name: "task", other: false })]),
+		});
+		const { dash: able } = providerDash(() => ({ rows: [] }));
+		const withOther = await call("/meta", "admin", undefined, { handler: able.handler });
+		expect(withOther.status).toBe(200);
+		expect(JSON.stringify(withOther.body)).not.toContain('"other":false');
+	});
+
+	it("says a field has more values when the host's engine cut its list before the search", async () => {
+		const { dash } = providerDash(() => ({ rows: [], truncated: true }));
+		const cut = await call(
+			"/meta/values",
+			"admin",
+			{ member: "task.status", search: "rare" },
+			{ handler: dash.handler },
+		);
+		expect(cut.status).toBe(200);
+		expect(cut.body).toMatchObject({ values: [], more: true });
+		const { dash: whole } = providerDash(() => ({ rows: [] }));
+		const all = await call(
+			"/meta/values",
+			"admin",
+			{ member: "task.status", search: "rare" },
+			{ handler: whole.handler },
+		);
+		expect(all.body).toMatchObject({ values: [], more: false });
+	});
+
 	it("says in the receipt that the host's engine answered", async () => {
 		const { dash } = providerDash(() => ({ rows: [["done", 2]], totals: [[3]], other: [[1]] }));
 		const answer = await call(
@@ -189,6 +247,29 @@ describe("a query provider", () => {
 		expect(answer.status).toBe(200);
 		expect(answer.body.rows).toEqual([["done", { t: "int", v: "2" }]]);
 		expect(asked[0]?.query.dimensions?.[0]).toMatchObject({ limit: 1 });
+	});
+
+	it("never asks a provider without Other for a dimension's own, and shows its top values", async () => {
+		const { dash, asked } = providerDash(() => ({ rows: [["done", 2]] }), undefined, false);
+		const query = {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [{ id: "d1", member: "task.status", limit: 1, other: true }],
+		};
+		const answer = await call("/query/run", "admin", { query }, { handler: dash.handler });
+		expect(answer.status).toBe(200);
+		expect(answer.body.rows).toEqual([["done", { t: "int", v: "2" }]]);
+		expect(asked[0]?.query.dimensions?.[0]).toEqual({ id: "d1", member: "task.status", limit: 1 });
+	});
+
+	it("says in the meta that a source answers no Other, so a builder offers none", async () => {
+		const without = providerDash(() => ({ rows: [] }), undefined, false);
+		const meta = await call("/meta", "admin", undefined, { handler: without.dash.handler });
+		expect(JSON.stringify(meta.body.sources)).toContain('"other":false');
+		const usual = providerDash(() => ({ rows: [] }));
+		const plain = await call("/meta", "admin", undefined, { handler: usual.dash.handler });
+		expect(JSON.stringify(plain.body.sources)).not.toContain('"other"');
 	});
 
 	it("reads the rows behind an answer through the provider's records", async () => {

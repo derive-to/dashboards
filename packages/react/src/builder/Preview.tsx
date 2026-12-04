@@ -66,8 +66,8 @@ function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 }
 
 /**
- * In the chart's place before a measure is picked: a sketch of the kind picked, what to do,
- * and what that kind is in a line (for a kind with no line of its own, what a measure is).
+ * In the chart's place before a measure is picked: a sketch of the kind picked and what to do,
+ * the kind's line a pointer away.
  */
 function Empty({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
@@ -76,16 +76,14 @@ function Empty({ b }: { b: Builder }) {
 	return (
 		<div className="dd-builder-empty">
 			<KindSketch kind={kind} />
-			<b>{messages.pickMeasure}</b>
-			{says === undefined ? (
-				<span>{messages.pickMeasureHint}</span>
-			) : (
-				<span>
-					<i>{messages.kinds[kind] ?? kind}</i> {says}
-				</span>
-			)}
+			<b title={says}>{messages.pickMeasure}</b>
 		</div>
 	);
+}
+
+/** The line under the title, as a tile on a dashboard says it; nothing where there is none. */
+function Described({ text }: { text: string | undefined }) {
+	return text === undefined || text === "" ? null : <p className="dd-tile-description">{text}</p>;
 }
 
 /** The live chart, drawn by the same renderer a tile uses; with `data`, its rows under it. */
@@ -107,6 +105,7 @@ export function Preview({ b, data = false }: { b: Builder; data?: boolean }) {
 				<header className="dd-tile-header">
 					<h3 className="dd-tile-title">{b.state.title || messages.untitledWidget}</h3>
 				</header>
+				<Described text={b.state.description} />
 				<div className="dd-tile-body">
 					{/* A renderer that throws says why here, as on a tile, and the builder goes on. */}
 					<TileBoundary

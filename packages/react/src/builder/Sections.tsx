@@ -1,11 +1,13 @@
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { useDashboards } from "../context";
 import { keptAside } from "./base";
-import { measureOptions } from "./options";
-import { Picker } from "./Picker";
 import type { Builder } from "./useBuilder";
 
-export type SectionProps = { b: Builder };
+export type SectionProps = {
+	b: Builder;
+	/** A host's own controls for this section, drawn under the kit's while it is open. */
+	extra?: ReactNode;
+};
 
 /**
  * Which section of the panel is open: one at a time, the others folded to a line. A section
@@ -48,7 +50,7 @@ export function Section(props: {
 						}}
 					>
 						<h4>{props.title}</h4>
-						{open || props.summary === undefined ? null : (
+						{open || props.summary === undefined || props.summary === "" ? null : (
 							<span className="dd-section-summary">{props.summary}</span>
 						)}
 					</button>
@@ -74,30 +76,48 @@ export function Section(props: {
 type EntryProps = {
 	label: string;
 	detail?: string | undefined;
-	onRemove: () => void;
+	/** Removes the entry; an entry that cannot be removed leaves it out and shows no ×. */
+	onRemove?: (() => void) | undefined;
 	grip?: ReactNode;
 	open?: boolean;
 	onOpen?: () => void;
+	/** Said on hover, where the entry needs a word more. */
+	title?: string;
 };
 
 /** One entry: a grip when it can move, its label and a quiet detail, and remove. */
-export function Entry({ label, detail, onRemove, grip, open, onOpen }: EntryProps) {
+export function Entry({ label, detail, onRemove, grip, open, onOpen, title }: EntryProps) {
 	const { messages } = useDashboards();
 	return (
-		<div className="dd-entry" data-open={open === true}>
+		<div className="dd-entry" data-open={open === true} title={title}>
 			{grip}
-			<button type="button" className="dd-entry-label" onClick={onOpen}>
-				<b>{label}</b>
-				{detail === undefined ? null : <span>{detail}</span>}
-			</button>
-			<button
-				type="button"
-				className="dd-entry-remove"
-				aria-label={`${messages.remove} ${label}`}
-				onClick={onRemove}
-			>
-				×
-			</button>
+			{onOpen === undefined ? (
+				// An entry with nothing to open is its words alone, not a button that does nothing.
+				<span className="dd-entry-label">
+					<b>{label}</b>
+					{detail === undefined ? null : <span title={detail}>{detail}</span>}
+				</span>
+			) : (
+				<button
+					type="button"
+					className="dd-entry-label"
+					aria-expanded={open === true}
+					onClick={onOpen}
+				>
+					<b>{label}</b>
+					{detail === undefined ? null : <span title={detail}>{detail}</span>}
+				</button>
+			)}
+			{onRemove === undefined ? null : (
+				<button
+					type="button"
+					className="dd-entry-remove"
+					aria-label={`${messages.remove} ${label}`}
+					onClick={onRemove}
+				>
+					×
+				</button>
+			)}
 		</div>
 	);
 }
@@ -123,53 +143,6 @@ export function Chip(props: ChipProps) {
 		>
 			{props.label}
 		</button>
-	);
-}
-
-export function MeasureSection({ b }: SectionProps) {
-	const { messages } = useDashboards();
-	const [adding, setAdding] = useState(false);
-	const query = b.state.query;
-	const close = () => {
-		setAdding(false);
-	};
-	const add =
-		query === undefined
-			? {}
-			: {
-					onAdd: () => {
-						setAdding(true);
-					},
-				};
-	return (
-		<Section
-			title={messages.measure}
-			summary={(query?.measures ?? []).map((m) => b.labelOf(m.measure)).join(", ")}
-			{...add}
-		>
-			{(query?.measures ?? []).map((m) => (
-				<Entry
-					key={m.id}
-					label={b.labelOf(m.measure)}
-					detail={b.measureDetail(m.measure)}
-					onRemove={() => {
-						b.removeMeasure(m.id);
-					}}
-				/>
-			))}
-			{adding || query === undefined ? (
-				<Picker
-					options={measureOptions(b.meta, query?.source, messages.startsNew)}
-					placeholder={messages.searchFields}
-					autoFocus
-					onPick={(id) => {
-						b.addMeasure(id);
-						close();
-					}}
-					onClose={close}
-				/>
-			) : null}
-		</Section>
 	);
 }
 

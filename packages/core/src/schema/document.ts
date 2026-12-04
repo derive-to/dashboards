@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DESCRIPTION_MOST } from "../document/layout";
 import { type Doc, firstTab } from "../document/types";
 import type { StoredFilter } from "../query/filter";
 import type { Control, StoredFormulaNode, StoredQuery } from "../query/types";
@@ -51,6 +52,8 @@ const storedQuery = strict({
 				filter: storedFilter.exactOptional(),
 				label: name.exactOptional(),
 				params: params.exactOptional(),
+				places: z.number().int().min(0).max(6).exactOptional(),
+				durationUnit: z.enum(["day", "hour", "minute", "second"]).exactOptional(),
 			}),
 		)
 		.readonly(),
@@ -59,6 +62,7 @@ const storedQuery = strict({
 			strict({
 				id: name,
 				member: name,
+				label: name.exactOptional(),
 				params: params.exactOptional(),
 				limit: z.number().int().min(1).max(1000).exactOptional(),
 				other: z.boolean().exactOptional(),
@@ -77,6 +81,10 @@ const storedQuery = strict({
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 				label: z.string().min(1).max(200).exactOptional(),
 				better: z.enum(["higher", "lower"]).exactOptional(),
+				readsAs: name.exactOptional(),
+				typedFor: name.exactOptional(),
+				places: z.number().int().min(0).max(6).exactOptional(),
+				durationUnit: z.enum(["day", "hour", "minute", "second"]).exactOptional(),
 			}),
 		)
 		.readonly()
@@ -139,6 +147,7 @@ export const extEntrySchema = open({ v: z.number() });
 export const widgetSchema = strict({
 	kind: name,
 	title: z.string(),
+	description: z.string().max(DESCRIPTION_MOST).exactOptional(),
 	queries: map(storedQuery),
 	display: displaySchema.exactOptional(),
 });

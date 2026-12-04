@@ -3,12 +3,14 @@ import {
 	isMark,
 	type ResultCell,
 	type ResultColumn,
+	roleOf,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
 import type { CSSProperties, ReactNode } from "react";
 import { groupName } from "../bucket-name";
 import { betterMark, type Went, wentFor } from "../change-text";
 import { isNumeric, isValue } from "../columns";
+import { useHostComponents } from "../context";
 import type { DrillMarkProps } from "../drill/props";
 import { compareGroupLabel } from "../drill/words";
 import { formatCell, plotValue } from "../format";
@@ -393,10 +395,33 @@ function WordCell(props: {
 			{...semantics(at)}
 		>
 			<Marked mark={mark} label={<Label column={column} at={at} />}>
-				{none ? <NoValue text={text} /> : <span className="dd-table-text">{text}</span>}
+				{none ? <NoValue text={text} /> : <Words cell={cell} column={column} text={text} />}
 			</Marked>
 		</Tag>
 	);
+}
+
+/** A cell's words, after the host's icon for a group's value (a platform's logo), if any. */
+function Words(props: { cell: ResultCell; column: ResultColumn; text: string }) {
+	const { cell, column } = props;
+	return (
+		<span className="dd-table-text">
+			{typeof cell === "string" && roleOf(column) === "dimension" ? (
+				<ValueIcon dimension={column.member ?? column.id} value={cell} />
+			) : null}
+			{props.text}
+		</span>
+	);
+}
+
+/** The host's icon for a dimension's value, when it draws one (`components.ValueIcon`). */
+function ValueIcon(props: { dimension: string; value: string }) {
+	const Icon = useHostComponents().ValueIcon;
+	return Icon ? (
+		<span className="dd-value-icon" aria-hidden="true">
+			<Icon {...props} />
+		</span>
+	) : null;
 }
 
 /** No value, in a column that is not the row's name: a dash for the eye, the words ("No coupon") for a screen reader. */

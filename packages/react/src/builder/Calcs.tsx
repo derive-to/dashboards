@@ -1,6 +1,7 @@
 import type { Format, StoredQuery } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { isTypedFigure } from "./display";
 import { FormulaEditor } from "./Formula";
 import { formulaText } from "./labels";
 import { Chip, Entry, Section, type SectionProps } from "./Sections";
@@ -68,7 +69,8 @@ export function CalcSection({ b }: SectionProps) {
 	const { messages } = useDashboards();
 	const [open, setOpen] = useState<string>();
 	const [writing, setWriting] = useState(false);
-	const calcs = b.state.query?.calc ?? [];
+	// A figure typed for an option (a target) is that option's, set there: not a calculation here.
+	const calcs = (b.state.query?.calc ?? []).filter((c) => !isTypedFigure(c));
 	if (b.state.query === undefined) return null;
 	return (
 		<Section
@@ -77,7 +79,6 @@ export function CalcSection({ b }: SectionProps) {
 				calcs.length === 0 ? messages.noCalculations : calcs.map((c) => c.label ?? c.id).join(", ")
 			}
 		>
-			{calcs.length === 0 ? <p className="dd-muted">{messages.noCalculations}</p> : null}
 			{calcs.map((c) => (
 				<div key={c.id}>
 					<Entry

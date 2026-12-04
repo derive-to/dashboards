@@ -15,11 +15,14 @@ export function RecordRow(props: {
 		<>
 			<span className="dd-record-name">
 				<strong>{parts.title}</strong>
+				{/* The space stays outside the arrow: an inline block drops its own leading space. */}
 				{props.opens ? (
-					<span className="dd-direction" aria-hidden="true">
+					<>
 						{" "}
-						›
-					</span>
+						<span className="dd-direction" aria-hidden="true">
+							›
+						</span>
+					</>
 				) : null}
 				{parts.value === undefined ? null : (
 					<small>

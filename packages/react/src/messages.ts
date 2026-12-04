@@ -1,4 +1,4 @@
-import type { Grain, RelativeRange } from "@derive-to/dashboards-core";
+import type { Compare, Grain, RelativeRange } from "@derive-to/dashboards-core";
 import type { BuilderMessages } from "./builder/words";
 import type { DrillMessages } from "./drill/words";
 import type { FilterWords } from "./filters/words";
@@ -201,7 +201,9 @@ export type Messages = ReviewMessages &
 		rankMost: string;
 		rankFewest: string;
 		groupRest: string;
-		comparedWith: (period: "previous_period" | "previous_year") => string;
+		/** A field search row's star, that keeps the field among the favorites. */
+		favorite: string;
+		comparedWith: (period: Compare) => string;
 		presets: Record<"share" | "bucketShare" | "change" | "difference", string>;
 		is: string;
 		isNot: string;
@@ -348,6 +350,8 @@ export type Messages = ReviewMessages &
 		readFailed: string;
 		/** A field with no values this viewer can see (or none matching the search). */
 		noValues: string;
+		/** An empty page of a list its source cut: the value may exist past what was read. */
+		valuesCut: string;
 		/** Copy refused by the browser: the text is shown to copy by hand. */
 		copyByHand: string;
 		/** Said once a draft is discarded, as focus returns to Edit. */

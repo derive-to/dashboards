@@ -39,6 +39,7 @@ props:
 | `refreshKey` | Optional string or number. Change it to request the active tab's tile data again. |
 | `leadWidget` | Widget ID to start before other visible tiles. A focused tile or a tile named by a drill link takes priority. |
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
+| `tileHeight` | How tall a tile is when the dashboard is read: `"content"` (the default) as tall as what it holds, `"saved"` as tall as it was saved, with what it draws scrolling inside (on a phone, at most 70% of the screen). |
 | `filterBar` | Options for the dashboard's filter bar: `{ shortcuts: false }` on a page with keys of its own, `{ pinned: 6 }`, and the rest in [Filters](filters.md#options). |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. Its words are `messages.linkCopied` and `messages.shareCopyByHand`. |
@@ -856,6 +857,58 @@ colours go with a change to a kind that draws none, and a table's comparisons wi
 any other kind, or where the server would refuse them. So the widget it saves, copied as JSON
 into a dashboard in code, starts. A host's own `display` keys are kept as they are, and a
 host's own kind keeps every option but the ones the builder edits for other kinds.
+
+Beyond adding and removing, the builder edits what a query has. A measure opens on its own
+name (the tile's column and the title then say it), the rows it alone counts (a filter of its
+own, which leaves the other measures as they are), and a grip to move it among several. Over
+time compares with the period before or the same period a year before. Sort and rows, once the
+query groups by a field, puts the rows in order of one entry, either way, and keeps the first of
+them. The line under the title is the widget's description.
+
+A group opens on its own name too, which its column then says, beside its top values. A
+number's target is an entry of the query or a figure typed in its place (a calc of that one
+number under the option's own id, `target__figure`, which goes when the target names an entry
+again). A condition on a field the viewer's listing does not hold is kept as written. A host adds its own controls to a section with `extras`: `measures`, `groups` and
+`options` are each given the builder and drawn under the kit's controls, to add an entry the
+meta does not list (`b.addGroup(member, { params, label })` for a member that takes a parameter,
+with the name it should show) or to keep an option of the host's own.
+
+A measure opens on how its values are written too: `places` (0 to 6 decimals) and, for a
+duration, `durationUnit` (day, hour, minute or second), which every table, headline and label
+then writes it by. Compare with takes a count of units back (`time.compare: { back: 4, unit:
+"week" }`) beside the period before and the year before; a span whose ends both land on one
+short month's last day (March 30 to 31, back a month) keeps its length from there. A group can hide its empty values (a
+"has a value" condition on its field), where the builder edits the filter. `keptLocked` locks
+the parts of a filter the builder cannot edit, for a host whose measures are defined by one;
+`onResult` is told each answer the preview draws. `favorites` (`{ members, heading, toggle? }`) lists a
+host's favorite fields first in the Group by search, each row with a star that calls `toggle`. A
+dimension whose values have no total that adds up says `total: false` in its hints; the builder
+then asks no Total row when grouping by it. `copyJson={false}` hides
+Options' Copy as JSON. A figure typed for a target is a calc of that one number that reads as the
+tile's main value (`readsAs`): in its unit and, for a percent of one, typed as the percent (60)
+and kept as the fraction (0.6), once the preview has drawn that value. It carries `typedFor` (the
+option it was typed for): only such a calc is the builder's to change or remove, so a host's own
+calc is never taken for one, whatever its id. A favorite this person may not change (`canToggle` returns false)
+shows a plain star. Under `places`, a change too small for them still says which way it went and a
+value that is not zero never reads as zero.
+
+The provider's `components` take two parts a host draws: `TileMenu` (`{ widgetId, widget }`),
+drawn after a framed tile's own actions, and `ValueIcon` (`{ dimension, value }`), drawn before a
+dimension's value in a table's rows (a logo, an avatar). Either draws nothing where it returns
+null. A list tile with `display.records: true` lists its records in place, with no Rows or CSV.
+
+A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
+make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget
+(of none, an empty one) and `builtWidget(state)` is the widget it saves, undefined until it has
+a measure. A host that saves with a button of its own leaves `onSave` and `onCancel` out, and
+the header is the title alone. A host whose engine filters in its own words passes its editor
+as `filters`: it is drawn over the preview in place of the Filters section, and the host keeps
+what is picked in the query's `params`, so the preview reads with it and the widget carries it.
+
+```tsx
+const [state, setState] = useState(() => builderState(widget));
+<WidgetBuilder state={state} onStateChange={setState} filters={<MyFilters />} />;
+```
 
 An editor of your own reads the same rules, from `derive-dashboards/core`, so it never restates
 them:
@@ -2442,7 +2495,6 @@ The editor's tab strip and the widget builder's Options have words of their own,
 | `removeTabAsk(title, tiles)`, `removeTabYes`, `lastTab` | The question before a tab and its tiles are removed, what the Remove item reads while it asks ("Yes, remove"), and why the only tab cannot be. |
 | `optionNames`, `optionHelp` | A short name and a line of help for each display option the builder sets, by the option's name (`{ secondary: "Second figure" }`). Give only the ones you translate: the rest stay English. |
 | `optionAutomatic`, `optionNone` | A one-entry option's first choice: the tile picks for itself, or shows nothing there. |
-| `nothingToSet` | Said for a kind with no option of its own. |
 | `optionsCleared(names)` | Said beside the preview after a change cleared options the tile no longer takes, by their short names. |
 | `kindSays` | What each chart kind is, in a line, by kind (`{ line: "A value over time." }`): its chip's title, and under its sketch before a measure is picked. Give only the ones you translate; a kind of your own with no line says nothing. |
 | `kindNeeds(kind, need)` | Said over the preview while the picked kind lacks what it draws from. `need` is `time` (dates to run along), `whole` (the whole period, for a kind with no time axis), `split` (a field whose values it compares), `cross` (a second field) or `steps`. |

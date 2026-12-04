@@ -1,6 +1,9 @@
 import {
+	dimensionValueType,
 	isMark,
+	type Model,
 	parseMemberId,
+	resolveDimension,
 	shownAsMember,
 	type ValuesResponse,
 	type WireQuery,
@@ -10,6 +13,20 @@ import { listing, rowCount } from "../listing";
 import { calendarOf } from "../request";
 
 const DEFAULT_LIMIT = 100;
+
+/**
+ * Keys as the field's own values: a number field's keys are numbers, a boolean's true or false,
+ * so the filter compares like with like. A key that is no such value is left out.
+ */
+function typedKeys(model: Model, source: string, member: string, keys: readonly string[]) {
+	const def = resolveDimension(model, source, member)?.dimension;
+	const type = def === undefined ? "string" : dimensionValueType(def);
+	if (type === "number")
+		return keys.flatMap((k) => (k.trim() !== "" && Number.isFinite(Number(k)) ? [Number(k)] : []));
+	if (type === "boolean")
+		return keys.flatMap((k) => (k === "true" ? [true] : k === "false" ? [false] : []));
+	return [...keys];
+}
 
 /**
  * A query listing a member's distinct values in code-point order (by name, for one shown as
@@ -30,7 +47,9 @@ function valuesQuery(
 		...(search === undefined || search === ""
 			? []
 			: [{ member: shown ?? member, op: "contains" as const, values: [search] }]),
-		...(a.keys === undefined ? [] : [{ member, op: "in" as const, values: [...a.keys] }]),
+		...(a.keys === undefined
+			? []
+			: [{ member, op: "in" as const, values: typedKeys(model, source, member, a.keys) }]),
 	];
 	return {
 		kind: "aggregate",
@@ -65,8 +84,8 @@ export async function memberValues(
 		calendar: calendarOf(x.rt.options, undefined, x.request),
 	});
 	// The values query has no Other or total, so no row is marked. A value with two names is a row
-	// each: the page is the first `limit` rows, each value once, and there is more past it exactly
-	// when a row was left out.
+	// each: the page is the first `limit` rows, each value once, and there is more past it when a
+	// row was left out, or when the source answered a cut list (a query provider's `truncated`).
 	const rows = answer.rows.flatMap((row) => {
 		const cell = row[0] ?? null;
 		if (cell === null || typeof cell !== "object") return [cell];
@@ -77,7 +96,8 @@ export async function memberValues(
 	const labels = answer.columns[0]?.labels;
 	return {
 		values: page,
-		more: rows.length > limit,
+		// More follow the page, or the source said its own list was cut before the search.
+		more: rows.length > limit || answer.status === "truncated",
 		...(labels === undefined ? {} : { labels: labelsOf(page, labels) }),
 	};
 }
@@ -90,5 +110,7 @@ function labelsOf(
 	page: readonly unknown[],
 	labels: Readonly<Record<string, string>>,
 ): Record<string, string> {
-	return Object.fromEntries(Object.entries(labels).filter(([value]) => page.includes(value)));
+	// Labels are keyed by a value's text, so a page of numeric ids is matched by text too.
+	const own = new Set(page.map(String));
+	return Object.fromEntries(Object.entries(labels).filter(([value]) => own.has(value)));
 }

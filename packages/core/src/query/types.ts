@@ -55,17 +55,49 @@ export type FormulaNode = Formula<MeasureAlias | CalcAlias>;
 export type Format = "number" | "percent" | "currency" | "duration";
 
 /**
+ * The period a query is compared with: the one before it, the same one a year before, or the
+ * same span moved back by a count of units (four weeks back, two months back).
+ */
+/** The most units back a comparison reads. */
+export const COMPARE_BACK_MOST = 3660;
+
+export type Compare =
+	| "previous_period"
+	| "previous_year"
+	| { back: number; unit: Exclude<Grain, "hour"> };
+
+/** The unit a duration is written in, where a person picks one. */
+export type DurationUnit = "day" | "hour" | "minute" | "second";
+
+/**
+ * How a person asks an entry's values to be written, over what the library would choose: the
+ * decimal places they are written to, and the unit a duration is written in.
+ */
+export type WrittenAs = {
+	/** 0 to 6 decimal places, kept though a value comes to a whole one. */
+	places?: number;
+	/** The one unit a duration is written in, whatever its size. */
+	durationUnit?: DurationUnit;
+};
+
+/**
  * A calc: its formula, how its value reads, its label, and which way a change of it is for the
  * better. A calc's `better` is its own, never read from the measures it uses: a formula can turn
  * the sign around (previous minus current).
  */
-export type CalcEntry<Id extends string, F> = {
+export type CalcEntry<Id extends string, F, As extends string = Id> = {
 	id: Id;
 	formula: F;
 	format?: Format;
 	label?: string;
 	better?: Better;
-};
+	/**
+	 * An entry this calc reads as (its unit, its percent of one, its duration), for a calc that
+	 * reads no entry itself: a figure typed beside a measure, read in that measure's terms. It
+	 * names an entry before it, and a calc's own `format` comes first.
+	 */
+	readsAs?: As;
+} & WrittenAs;
 
 /**
  * A dimension's own top N (a chart's segments), ranked alone over the whole range by `rankBy`
@@ -90,20 +122,28 @@ export type WireQuery = {
 	kind: "aggregate";
 	source: SourceName;
 	/** 1 to 20, all own measures of `source`, as `source.measure`. */
-	measures: readonly {
+	measures: readonly ({
 		id: MeasureAlias;
 		measure: string;
 		filter?: WireFilter;
 		label?: string;
 		params?: Params;
-	}[];
-	/** 0 to 10: own (`source.dim`) or one hop away (`source.join.dim`). */
-	dimensions?: readonly ({ id: DimensionAlias; member: string; params?: Params } & DimensionCut)[];
+	} & WrittenAs)[];
+	/**
+	 * 0 to 10: own (`source.dim`) or one hop away (`source.join.dim`). A `label` names the
+	 * column in the person's words, as a measure's does; without one it is the field's own.
+	 */
+	dimensions?: readonly ({
+		id: DimensionAlias;
+		member: string;
+		label?: string;
+		params?: Params;
+	} & DimensionCut)[];
 	time?: {
 		dimension: string;
 		grain?: Grain;
 		range: DateRange;
-		compare?: "previous_period" | "previous_year";
+		compare?: Compare;
 		/**
 		 * With a grain: also answer the query without its grain, over the same range and in the
 		 * same read, beside the rows (`Result.whole`): each group over the whole range, as a
@@ -112,7 +152,7 @@ export type WireQuery = {
 		whole?: true;
 	};
 	filters?: WireFilter;
-	calc?: readonly CalcEntry<CalcAlias, FormulaNode>[];
+	calc?: readonly CalcEntry<CalcAlias, FormulaNode, MeasureAlias | CalcAlias>[];
 	/** With a limit and no order, the default is the first measure descending, then the keys. */
 	order?: readonly { by: MeasureAlias | CalcAlias | DimensionAlias; dir: "asc" | "desc" }[];
 	/** The top N groups of the non-time dimensions, ranked over the whole range. */
@@ -140,23 +180,24 @@ export type TypedQuery<M extends Model> = {
 		"source" | "measures" | "dimensions" | "time" | "filters"
 	> & {
 		source: S;
-		measures: readonly {
+		measures: readonly ({
 			id: MeasureAlias;
 			measure: MeasureId<M, S>;
 			filter?: TypedFilter<M, S>;
 			label?: string;
 			params?: Params;
-		}[];
+		} & WrittenAs)[];
 		dimensions?: readonly ({
 			id: DimensionAlias;
 			member: DimensionId<M, S>;
+			label?: string;
 			params?: Params;
 		} & DimensionCut)[];
 		time?: {
 			dimension: OwnDimensionId<M, S>;
 			grain?: Grain;
 			range: DateRange;
-			compare?: "previous_period" | "previous_year";
+			compare?: Compare;
 			whole?: true;
 		};
 		filters?: TypedFilter<M, S>;
@@ -172,21 +213,26 @@ export type EntryId = string;
 export type StoredQuery = {
 	kind: "aggregate";
 	source: SourceName;
-	measures: readonly {
+	measures: readonly ({
 		id: EntryId;
 		measure: string;
 		filter?: StoredFilter;
 		label?: string;
 		params?: Params;
-	}[];
+	} & WrittenAs)[];
 	dimensions?: readonly ({
 		id: EntryId;
 		member: string;
+		label?: string;
 		params?: Params;
 	} & DimensionCut<EntryId>)[];
 	time?: WireQuery["time"];
 	filters?: StoredFilter;
-	calc?: readonly CalcEntry<EntryId, StoredFormulaNode>[];
+	/**
+	 * `typedFor`: the display option a builder typed this calc's one number for (a number's
+	 * target). Only such a calc is the builder's to change or remove; it never reaches the wire.
+	 */
+	calc?: readonly (CalcEntry<EntryId, StoredFormulaNode> & { typedFor?: string })[];
 	order?: readonly { id: EntryId; by: EntryId; dir: "asc" | "desc" }[];
 	limit?: number;
 	other?: boolean;

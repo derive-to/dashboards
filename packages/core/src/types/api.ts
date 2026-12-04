@@ -25,6 +25,18 @@ export type MetaMember = {
 	buckets?: readonly number[];
 	/** On a dimension the model labels: values are ids, each shown by its label (`labels`). */
 	labelled?: true;
+	/**
+	 * On a dimension the model keeps out of Breakdown (`drill: false`): no field to split by, so
+	 * a builder's Group by offers it neither. It still filters.
+	 */
+	drill?: false;
+	/** On a dimension whose values have no total that adds up (`total: false`): none is asked by it. */
+	total?: false;
+	/**
+	 * The parameters a query gives this member beside its id (the model's `params`): a builder
+	 * offers the member only where it can ask for them.
+	 */
+	params?: Readonly<Record<string, "string" | "number" | "boolean">>;
 };
 
 /** A join a query can group by: `<source>.<join>.<dimension>` names a dimension of `source`. */
@@ -38,6 +50,8 @@ export type MetaResponse = {
 		dimensions: MetaMember[];
 		/** Joins to one row each (many to one), whose dimensions a query can group and filter by. */
 		joins: MetaJoin[];
+		/** False where the source answers no Other (the rest past a limit): none is offered on it. */
+		other?: false;
 	}[];
 };
 
@@ -169,7 +183,7 @@ export type CoreContract = {
 		};
 	};
 	"/meta/values": {
-		body: { member: string; search?: string; limit?: number };
+		body: { member: string; search?: string; keys?: readonly string[]; limit?: number };
 		answer: ValuesResponse;
 	};
 	"/dashboards/list": { body: undefined; answer: DashboardListResponse };
@@ -269,4 +283,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "c1a72338953187ab";
+export const CONTRACT_VERSION = "933e10da35c40b0a";

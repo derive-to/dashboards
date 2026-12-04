@@ -201,6 +201,11 @@ export type MeasureDef = MemberMeta & {
 	 * its own, never its numerator's.
 	 */
 	better?: Better;
+	/**
+	 * `false` when the host cannot read this measure's rows beside it (a figure summed from
+	 * rollups with no rows behind it): a tile of it offers no Rows and no drill.
+	 */
+	drill?: false;
 } & (
 		| { kind: "count"; distinct?: Column; where?: WireFilter }
 		| ({ kind: "sum" | "min" | "max"; numeric: Numeric; unit?: Unit } & OverColumn)

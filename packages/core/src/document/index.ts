@@ -28,6 +28,7 @@ export { documentDisplayIssues, editedDisplayIssues } from "./display-validation
 export {
 	closeGaps,
 	closeGapsCommands,
+	DESCRIPTION_MOST,
 	freeSpot,
 	type Gap,
 	GRID_COLUMNS,

@@ -54,3 +54,8 @@ its target block. Your name is `perf`. Harness recipes are in [bench.md](referen
 ## Done
 
 Report the score, blockers, top 10 and the report path. Delete nothing outside `.audit/perf/`.
+
+## Fields
+
+Score every field of `perf` in [the bar](../full-audit/references/bar.md) (6), one row each with
+an evidence line; the area score is their sum. A grade with a field missing is incomplete.

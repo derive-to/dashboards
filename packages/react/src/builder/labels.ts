@@ -18,6 +18,20 @@ function memberIn(source: Source | undefined, id: string) {
 	return [...(source?.measures ?? []), ...(source?.dimensions ?? [])].find((m) => m.id === id);
 }
 
+/** A member by the id its own source lists it under: `person.name` for `task.owner.name`. */
+function listedId(meta: Meta, member: string): string {
+	const [source, join, name] = member.split(".");
+	if (source === undefined || join === undefined || name === undefined) return member;
+	const target = sourceIn(meta, source)?.joins.find((j) => j.name === join);
+	return target === undefined ? member : `${target.source}.${name}`;
+}
+
+/** A field in the viewer's meta, its own (`task.status`) or one join away (`task.owner.name`). */
+export function fieldIn(meta: Meta, member: string) {
+	const id = listedId(meta, member);
+	return sourceIn(meta, id.slice(0, id.indexOf(".")))?.dimensions.find((d) => d.id === id);
+}
+
 /** "Join › Field" for a field one join away, when the viewer's meta has both. */
 function joinedLabel(meta: Meta, own: Source | undefined, name: string, field: string) {
 	const join = own?.joins.find((j) => j.name === name);
@@ -46,16 +60,16 @@ export function entryLabelOf(meta: Meta, query: StoredQuery | undefined, id: str
 	const measure = query.measures.find((m) => m.id === id);
 	if (measure !== undefined) return measure.label ?? labelOf(meta, measure.measure);
 	const group = (query.dimensions ?? []).find((d) => d.id === id);
-	if (group !== undefined) return labelOf(meta, group.member);
+	if (group !== undefined) return group.label ?? labelOf(meta, group.member);
 	return (query.calc ?? []).find((c) => c.id === id)?.label ?? id;
 }
 
 /** A title from what the widget shows: "Tasks by assignee name", "Hours logged per week". */
 export function fittingTitle(meta: Meta, query: StoredQuery | undefined): string {
 	if (query === undefined) return "";
-	const measures = query.measures.map((m) => labelOf(meta, m.measure)).join(", ");
+	const measures = query.measures.map((m) => m.label ?? labelOf(meta, m.measure)).join(", ");
 	const groups = (query.dimensions ?? []).map((d) =>
-		labelOf(meta, d.member).replace(" › ", " ").toLowerCase(),
+		(d.label ?? labelOf(meta, d.member)).replace(" › ", " ").toLowerCase(),
 	);
 	const by = groups.length === 0 ? "" : ` by ${groups.join(" and ")}`;
 	const grain = query.time?.grain;

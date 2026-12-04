@@ -10,6 +10,7 @@ import { memo, type ReactNode, useMemo, useRef } from "react";
 import { agoText } from "../ago";
 import { isValue } from "../columns";
 import type { LinkComponent } from "../context";
+import { RecordsInPlace } from "../drill/lazy";
 import { formatCell, rawCellText } from "../format";
 import { useNow } from "../now";
 import { RowBody } from "../RowBody";
@@ -158,7 +159,22 @@ function Anchor(props: { href: string; link: LinkComponent | undefined; children
  * app (`display.href`) or, without one, a drill like a table row. Summary rows are left out.
  * A long list draws its first rows, and more with each press of the button under them.
  */
+/**
+ * A list: each group a row (a title, its details, a figure), or with `records`, the tile's
+ * records themselves, listed in place as its drill lists them.
+ */
 export function ListTile(props: TileRendererProps) {
+	if (props.widget.display?.["records"] !== true) return <ListRows {...props} />;
+	const state = props.drill?.items();
+	return state === undefined ? (
+		<p className="dd-tile-state">{props.messages.drillNoItems}</p>
+	) : (
+		// A new answer is a new list: its records start again from its own first page.
+		<RecordsInPlace key={`${state.execution} ${JSON.stringify(state.origin)}`} state={state} />
+	);
+}
+
+function ListRows(props: TileRendererProps) {
 	const { answer } = props;
 	// Read once for an answer, so a row can tell that nothing it draws from has changed.
 	const shown = useMemo(

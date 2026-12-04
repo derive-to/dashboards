@@ -58,10 +58,13 @@ export {
 } from "./model/define";
 export type * from "./model/hints";
 export {
+	type DimensionValueType,
+	dimensionValueType,
 	type MemberRef,
 	parseMemberId,
 	type ResolvedDimension,
 	resolveDimension,
+	resolveMeasure,
 	shownAsMember,
 	sourceOf,
 } from "./model/member";
@@ -168,11 +171,13 @@ export type {
 	CalcEntry,
 	Calendar,
 	Cell,
+	Compare,
 	Control,
 	ControlId,
 	DateRange,
 	DimensionAlias,
 	DimensionCut,
+	DurationUnit,
 	EntryId,
 	ExplicitRange,
 	Format,
@@ -192,6 +197,7 @@ export type {
 	TypedQuery,
 	WireQuery,
 } from "./query/types";
+export { COMPARE_BACK_MOST } from "./query/types";
 export * from "./result/index";
 export * from "./store/index";
 export * from "./time/index";

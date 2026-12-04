@@ -20,7 +20,7 @@ type Offer = { b: Builder; taken: () => void; search: () => void };
 function freeFields(b: Builder) {
 	const query = b.state.query;
 	const taken = new Set((query?.dimensions ?? []).map((d) => d.member));
-	return fieldOptions(b.meta, query?.source ?? "").filter((field) => !taken.has(field.id));
+	return fieldOptions(b.meta, query?.source ?? "", "group").filter((field) => !taken.has(field.id));
 }
 
 /** The fields to group by, the first few as chips and the rest behind one that opens Group by. */
@@ -50,18 +50,23 @@ function Fields({ b, taken, search }: Offer) {
 	);
 }
 
-/** The widget's dates, where it has them and is not drawn over them yet: at the grain its range reads best at. */
+/**
+ * The widget's dates, where it has them and the kind is not drawn over them as it reads: at the
+ * grain its range reads best at, or by day for a calendar, which reads no other grain (so one
+ * drawn by week is offered its days too).
+ */
 function OverTime({ b, taken }: Offer) {
 	const { messages } = useDashboards();
 	const time = b.state.query?.time;
-	if (time === undefined || time.grain !== undefined) return null;
+	const daily = b.state.kind === "calendar";
+	if (time === undefined || (time.grain !== undefined && !daily)) return null;
 	return (
 		<Chip
 			add
 			on={false}
-			label={messages.overTime}
+			label={daily ? messages.byDay : messages.overTime}
 			onClick={() => {
-				b.setTime({ grain: grainFor(time.range) });
+				b.setTime({ grain: daily ? "day" : grainFor(time.range) });
 				taken();
 			}}
 		/>
@@ -125,7 +130,10 @@ export function KindNeeds({ b }: { b: Builder }) {
 	};
 	return (
 		<div ref={root} className="dd-builder-needs" data-need={need}>
-			<p role="status">{need === undefined ? null : messages.kindNeeds(b.state.kind, need)}</p>
+			{/* Said to a screen reader only: the offers under it name what is missing. */}
+			<p role="status" className="dd-sr-only">
+				{need === undefined ? null : messages.kindNeeds(b.state.kind, need)}
+			</p>
 			{need === undefined ? null : <Offers b={b} need={need} taken={taken} search={search} />}
 		</div>
 	);

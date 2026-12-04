@@ -53,13 +53,18 @@ export function usePreview(state: BuilderState) {
 	const { client, messages } = useDashboards();
 	const wire = wireOf(state);
 	const { query, sent } = useSettled(wire.query);
-	const answer = useSWR<QueryAnswer>(
+	const answer = useSWR<{ answer: QueryAnswer; query: WireQuery }>(
 		query === undefined ? null : ["dd-preview", sent],
-		() => (query === undefined ? Promise.reject(new Error("No query.")) : client.queryRun(query)),
+		() =>
+			query === undefined
+				? Promise.reject(new Error("No query."))
+				: client.queryRun(query).then((answered) => ({ answer: answered, query })),
 		{ keepPreviousData: true },
 	);
 	return {
-		answer: answer.data,
+		answer: answer.data?.answer,
+		/** The query the answer drawn is for: while the next loads, the one before. */
+		answered: answer.data?.query,
 		error:
 			(wire.problem === undefined ? undefined : messages.previewInvalid(wire.problem)) ??
 			previewProblem(answer.error, messages),

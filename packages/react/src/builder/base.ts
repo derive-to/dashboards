@@ -7,7 +7,7 @@ import {
 	type StoredQuery,
 	type Widget,
 } from "@derive-to/dashboards-core";
-import { type Display, keepsOthers, pruned } from "./display";
+import { type Display, isTypedFigure, keepsOthers, pruned } from "./display";
 import { timedFor } from "./kind-needs";
 import { fittingTitle, type Meta, sourceIn } from "./labels";
 
@@ -25,6 +25,8 @@ export type BuilderState = {
 	kindSet: boolean;
 	/** Undefined until the first measure: the measure decides the source. */
 	query: StoredQuery | undefined;
+	/** The line under the title that says what the tile shows; undefined when it has none. */
+	description?: string;
 	/**
 	 * How the tile looks (`display`): the opened widget's, with the options the builder edits set
 	 * or cleared here. Kept valid as the query and the kind change. Undefined until one is set.
@@ -57,13 +59,14 @@ export function emptyBuilder(widget?: Widget): BuilderState {
 		kind: widget.kind,
 		kindSet: true,
 		query,
+		...(widget.description === undefined ? {} : { description: widget.description }),
 		...(widget.display === undefined ? {} : { display: widget.display }),
 		base: widget,
 	};
 }
 
 /** The fields every widget has; anything else on one is a host's or a plugin's own. */
-const WIDGET_FIELDS = new Set(["kind", "title", "queries", "display"]);
+const WIDGET_FIELDS = new Set(["kind", "title", "description", "queries", "display"]);
 
 /** What the builder keeps but does not edit: display options it does not offer, other queries, host fields. */
 export function keptAside(state: BuilderState): Kept {
@@ -121,7 +124,27 @@ function fitDisplay(before: StoredQuery | undefined, given: BuilderState): Build
 	if (state.display === undefined) return state;
 	const display = pruned(state.display, { kind: state.kind, before, after: state.query });
 	const gone = Object.keys(state.display).filter((name) => !Object.hasOwn(display, name));
-	return { ...state, display, ...(gone.length === 0 ? {} : { dropped: gone }) };
+	return ownFigures(state.display, {
+		...state,
+		display,
+		...(gone.length === 0 ? {} : { dropped: gone }),
+	});
+}
+
+/**
+ * The state without a typed figure its option named `before` and no longer names: the option
+ * now names another entry or none, or the kind no longer takes it. A figure lives only as what
+ * its option shows, and a calc no option named (one a host wrote) is never taken for one.
+ */
+export function ownFigures(before: Display | undefined, state: BuilderState): BuilderState {
+	const query = state.query;
+	const calcs = query?.calc ?? [];
+	const stray = calcs.filter((c) => {
+		if (!isTypedFigure(c)) return false;
+		return before?.[c.typedFor] === c.id && state.display?.[c.typedFor] !== c.id;
+	});
+	if (query === undefined || stray.length === 0) return state;
+	return { ...state, query: { ...query, calc: calcs.filter((c) => !stray.includes(c)) } };
 }
 
 /**
@@ -162,9 +185,22 @@ function settle(meta: Meta, before: StoredQuery | undefined, state: BuilderState
 	return fitDisplay(before, touched ? fitWhole(next) : next);
 }
 
+/**
+ * The query without an order that names an entry it no longer has: a measure, a group or a calc
+ * removed takes the order of the rows by it away too, as a group's ranking by it goes.
+ */
+function liveOrder(query: StoredQuery): StoredQuery {
+	if (query.order === undefined) return query;
+	const has = ids(query);
+	const order = query.order.filter((o) => has.has(o.by));
+	if (order.length === query.order.length) return query;
+	const { order: _gone, ...rest } = query;
+	return order.length === 0 ? rest : { ...rest, order };
+}
+
 export function withQuery(meta: Meta, state: BuilderState, query: StoredQuery): BuilderState {
 	const { removed: _last, ...rest } = state;
-	return settle(meta, state.query, { ...rest, query });
+	return settle(meta, state.query, { ...rest, query: liveOrder(query) });
 }
 
 /** Back to no measure: the next one picks the source again. */
@@ -210,12 +246,13 @@ export function setTitle(meta: Meta, state: BuilderState, title: string): Builde
  */
 export function widgetOf(state: BuilderState): Widget | undefined {
 	if (state.query === undefined) return undefined;
-	const { display: _was, ...kept } = state.base ?? {};
+	const { display: _was, description: _said, ...kept } = state.base ?? {};
 	const display = state.display ?? {};
 	return {
 		...kept,
 		kind: state.kind,
 		title: state.title || "Untitled widget",
+		...(state.description === undefined ? {} : { description: state.description }),
 		queries: { ...state.base?.queries, main: state.query },
 		...(Object.keys(display).length === 0 ? {} : { display }),
 	};

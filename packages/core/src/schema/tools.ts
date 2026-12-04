@@ -73,7 +73,7 @@ const COMMAND_HELP: Record<string, string> = {
 		'Add a widget to a tab at a place (x, y, w, h on a 12-column grid). It needs a query named "main".',
 	"widget.remove": "Remove a widget from the dashboard.",
 	"widget.setQuery": "Replace one of a widget's named queries.",
-	"widget.update": "Change a widget's title, chart kind or display options.",
+	"widget.update": "Change a widget's title, description, chart kind or display options.",
 	"widget.move":
 		"Move or resize a widget, on its tab or onto another; what it lands on moves down.",
 	"tab.add": "Add an empty tab, at a position (the end by default).",

@@ -17,21 +17,53 @@ import {
 	fitWhole,
 	freshId,
 	lastPart,
+	ownFigures,
 	refersTo,
 	startQuery,
 	withQuery,
 } from "./base";
-import { type Display, setOption, toggleEntry } from "./display";
-import { addCondition, type GroupMode, removeNode, setMode } from "./filter-tree";
-import type { Meta } from "./labels";
+import { type Display, isTypedFigure, setOption, toggleEntry } from "./display";
+import { addCondition, type GroupMode, narrowed, removeNode, setMode, treeOf } from "./filter-tree";
+import { fieldIn, type Meta, sourceIn } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
 const GROUP_LIMIT = 10;
 const sourceOf = (member: string) => parseMemberId(member)?.source ?? member;
 
-/** Adds a measure. One from another source starts a new query on that source. */
-export function addMeasure(meta: Meta, state: BuilderState, measure: string): BuilderState {
+/**
+ * What an entry is added with beyond its member: the parameters a member that takes them is
+ * asked with, and a name of its own. A host that adds such an entry gives both, since the
+ * member's own label says nothing of which one it is.
+ */
+export type EntryExtra = { params?: Params; label?: string };
+
+/** The parameters an entry asks its member with. */
+type Params = NonNullable<StoredQuery["measures"][number]["params"]>;
+
+const extraOf = (extra: EntryExtra | undefined) => ({
+	...(extra?.params === undefined ? {} : { params: extra.params }),
+	...(extra?.label === undefined || extra.label === "" ? {} : { label: extra.label }),
+});
+
+/** Parameters as one text, whatever order their keys were written in. */
+const askKey = (params: Params | undefined) =>
+	JSON.stringify(Object.entries(params ?? {}).toSorted(([a], [b]) => a.localeCompare(b)));
+
+/** Whether two entries read the same thing: one member, asked with the same parameters. */
+const sameAsk = (a: { params?: Params }, b: EntryExtra | undefined) =>
+	askKey(a.params) === askKey(b?.params);
+
+/**
+ * Adds a measure. One from another source starts a new query on that source; one the query has
+ * already is added again, as a second slice of it.
+ */
+export function addMeasure(
+	meta: Meta,
+	state: BuilderState,
+	measure: string,
+	extra?: EntryExtra,
+): BuilderState {
 	const name = sourceOf(measure);
 	const current = state.query;
 	if (current === undefined || current.source !== name) {
@@ -39,13 +71,14 @@ export function addMeasure(meta: Meta, state: BuilderState, measure: string): Bu
 		return startQuery(meta, state, {
 			kind: "aggregate",
 			source: name,
-			measures: [{ id: freshId(undefined, lastPart(measure)), measure }],
+			measures: [{ id: freshId(undefined, lastPart(measure)), measure, ...extraOf(extra) }],
 			...(time === undefined ? {} : { time }),
 		});
 	}
-	if (current.measures.some((m) => m.measure === measure)) return state;
-	const id = freshId(current, lastPart(measure));
-	return withQuery(meta, state, { ...current, measures: [...current.measures, { id, measure }] });
+	// The same measure may be added again: each takes a name and a filter of its own, so two of
+	// one measure are two slices of it side by side.
+	const added = { id: freshId(current, lastPart(measure)), measure, ...extraOf(extra) };
+	return withQuery(meta, state, { ...current, measures: [...current.measures, added] });
 }
 
 /** Removes a measure, and every calc and ranking that read it. The last one empties the query. */
@@ -54,7 +87,13 @@ export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): Bui
 	if (query === undefined) return state;
 	const measures = query.measures.filter((m) => m.id !== id);
 	if (measures.length === 0) return cleared(meta, state);
-	const calc = (query.calc ?? []).filter((c) => !refersTo(c.formula, id));
+	const calc = (query.calc ?? [])
+		.filter((c) => !refersTo(c.formula, id))
+		// A typed figure read beside the measure that goes is read beside the first one left; a
+		// host's own calc keeps what it says (its entry gone, it reads as itself).
+		.map((c) =>
+			c.readsAs === id && isTypedFigure(c) ? { ...c, readsAs: measures[0]?.id ?? id } : c,
+		);
 	const dimensions = (query.dimensions ?? []).map(({ rankBy, ...d }) =>
 		rankBy === undefined || rankBy.by === id ? d : { ...d, rankBy },
 	);
@@ -66,18 +105,26 @@ export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): Bui
  * group, which splits the ones before it (a bar's segments); one field at most keeps it. A
  * grouped widget has a Total row.
  */
-export function addGroup(meta: Meta, state: BuilderState, member: string): BuilderState {
+export function addGroup(
+	meta: Meta,
+	state: BuilderState,
+	member: string,
+	extra?: EntryExtra,
+): BuilderState {
 	const query = state.query;
-	if (query === undefined || (query.dimensions ?? []).some((d) => d.member === member))
-		return state;
+	const has = (query?.dimensions ?? []).some((d) => d.member === member && sameAsk(d, extra));
+	if (query === undefined || has) return state;
+	// The rest shows as Other where the source answers one; where it cannot, the top values alone.
+	const other = sourceIn(meta, query.source)?.other !== false;
 	const dimension = {
 		id: freshId(query, lastPart(member)),
 		member,
+		...extraOf(extra),
 		limit: GROUP_LIMIT,
-		other: true,
+		other,
 	};
 	const before = (query.dimensions ?? []).map((d) => ({ ...d, other: false }));
-	return withQuery(meta, state, { ...query, total: true, dimensions: [...before, dimension] });
+	return withQuery(meta, state, withTotal(meta, { ...query, dimensions: [...before, dimension] }));
 }
 
 /** Changes a group's top N, its ranking, or whether the rest show as Other: Other moves to it. */
@@ -100,8 +147,26 @@ export function cutGroup(
 export function removeGroup(meta: Meta, state: BuilderState, id: EntryId): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
+	const gone = (query.dimensions ?? []).find((d) => d.id === id);
 	const dimensions = (query.dimensions ?? []).filter((d) => d.id !== id);
-	return withQuery(meta, state, { ...query, dimensions });
+	const next = { ...query, dimensions };
+	// A Total row comes back only where the group that goes was why there was none: a query
+	// written with no Total keeps it so. One that no longer groups keeps what it had.
+	const heldBack = gone !== undefined && fieldIn(meta, gone.member)?.total === false;
+	const asks = query.total === true || (heldBack && query.total !== false);
+	return withQuery(meta, state, asks && dimensions.length > 0 ? withTotal(meta, next) : next);
+}
+
+/**
+ * A grouped query with its Total row, unless a field it groups by has none that adds up
+ * (`total: false`, its own field or one a join away): a total then is not asked.
+ */
+function withTotal(meta: Meta, query: StoredQuery): StoredQuery {
+	const { total: _was, ...rest } = query;
+	const dimensions = query.dimensions ?? [];
+	const adds =
+		dimensions.length > 0 && dimensions.every((d) => fieldIn(meta, d.member)?.total !== false);
+	return adds ? { ...rest, total: true } : rest;
 }
 
 /** Moves a group to a position: the first group is the x axis, the next one splits it. */
@@ -166,14 +231,35 @@ export function setTime(meta: Meta, state: BuilderState, change: TimeChange): Bu
 	return gone.length === 0 ? next : { ...next, removed: gone.map((c) => c.label ?? c.id) };
 }
 
-/** The query with its filter replaced; none when the filter is gone. */
+/**
+ * Which filter a change is to: the query's own, or (with `measure`) the one a single measure
+ * counts by, which narrows that measure alone.
+ */
+export type FilterScope = { measure?: EntryId };
+
+/** The filter a scope names. */
+export const filterIn = (query: StoredQuery, scope: FilterScope): StoredFilter | undefined =>
+	scope.measure === undefined
+		? query.filters
+		: query.measures.find((m) => m.id === scope.measure)?.filter;
+
+/** The query with a scope's filter replaced; none when the filter is gone. */
 function withFilter(
 	meta: Meta,
 	state: BuilderState,
 	filter: StoredFilter | undefined,
+	scope: FilterScope,
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
+	if (scope.measure !== undefined) {
+		const measures = query.measures.map((m) => {
+			if (m.id !== scope.measure) return m;
+			const { filter: _old, ...without } = m;
+			return filter === undefined ? without : { ...without, filter };
+		});
+		return withQuery(meta, state, { ...query, measures });
+	}
 	const { filters: _old, ...without } = query;
 	return withQuery(meta, state, filter === undefined ? without : { ...without, filters: filter });
 }
@@ -182,30 +268,82 @@ function withFilter(
 export function addFilter(
 	meta: Meta,
 	state: BuilderState,
-	filter: { member: string; op: Op; values: readonly Primitive[]; group?: string },
+	filter: {
+		member: string;
+		op: Op;
+		values: readonly Primitive[];
+		group?: string;
+		/** The condition narrows the whole filter, whatever its parts match by (`narrowed`). */
+		around?: boolean;
+	} & FilterScope,
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	const { group, ...condition } = filter;
-	return withFilter(meta, state, addCondition(query.filters, condition, group));
+	const { group, measure, around, ...condition } = filter;
+	const scope = measure === undefined ? {} : { measure };
+	const before = filterIn(query, scope);
+	const after =
+		around === true ? narrowed(before, condition) : addCondition(before, condition, group);
+	return withFilter(meta, state, after, scope);
+}
+
+/**
+ * The condition that keeps only rows where a field has a value, when every row must pass it: a
+ * top condition of a filter that matches all its parts, or its one part. One among parts that
+ * match by any keeps nothing out.
+ */
+function hasValueOn(query: StoredQuery, member: string) {
+	const tree = treeOf(filterIn(query, {}));
+	const binds = tree.mode === "all" || tree.children.length === 1;
+	const found = tree.children.find(
+		(c) => c.kind === "condition" && c.node.member === member && c.node.op === "set",
+	);
+	return { id: binds && found?.kind === "condition" ? found.node.id : undefined };
+}
+
+/** Whether a field's empty values are hidden: a "has a value" on it that every row must pass. */
+export function hidesEmpty(query: StoredQuery, member: string): boolean {
+	return hasValueOn(query, member).id !== undefined;
+}
+
+/** Hides or shows a field's empty values: a "has a value" condition on it in the query's filter. */
+export function hideEmpty(
+	meta: Meta,
+	state: BuilderState,
+	change: { member: string; hidden: boolean },
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const { id } = hasValueOn(query, change.member);
+	if (change.hidden === (id !== undefined)) return state;
+	return id === undefined
+		? addFilter(meta, state, { member: change.member, op: "set", values: [], around: true })
+		: removeFilter(meta, state, id);
 }
 
 /** Removes a condition, a group, or a part the builder keeps as written. */
-export function removeFilter(meta: Meta, state: BuilderState, id: string): BuilderState {
+export function removeFilter(
+	meta: Meta,
+	state: BuilderState,
+	id: string,
+	scope: FilterScope = {},
+): BuilderState {
 	return state.query === undefined
 		? state
-		: withFilter(meta, state, removeNode(state.query.filters, id));
+		: withFilter(meta, state, removeNode(filterIn(state.query, scope), id), scope);
 }
 
 /** How the top matches its parts, or (with `group`) how a group matches its conditions. */
 export function setFilterMode(
 	meta: Meta,
 	state: BuilderState,
-	change: { mode: GroupMode; group?: string },
+	change: { mode: GroupMode; group?: string } & FilterScope,
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	return withFilter(meta, state, setMode(query.filters, change.mode, change.group));
+	const scope = change.measure === undefined ? {} : { measure: change.measure };
+	const next = setMode(filterIn(query, scope), change.mode, change.group);
+	return withFilter(meta, state, next, scope);
 }
 
 /** The state's display, or none yet. */
@@ -222,7 +360,8 @@ export function setDisplay(
 	value: unknown,
 ): BuilderState {
 	const { dropped: _last, ...rest } = state;
-	return { ...rest, display: setOption(displayIn(state), name, value) };
+	// A figure typed for this option goes when the option names something else.
+	return ownFigures(state.display, { ...rest, display: setOption(displayIn(state), name, value) });
 }
 
 /** Ticks or unticks one entry of an option that names several (a table's bars, a list's subtitle). */

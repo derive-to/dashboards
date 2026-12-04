@@ -18,7 +18,7 @@ import { type Drawn, lineSemantics, rowSelection } from "@derive-to/dashboards-c
 import { pinnedSchema, selectionSchema } from "@derive-to/dashboards-core/schema";
 import { type Asked, keptFromFields } from "./authorize";
 import { base64url, seal, unseal } from "./cursor-seal";
-import { recordsRefusal } from "./drill-access";
+import { modelDrills, recordsRefusal } from "./drill-access";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
 import { warnSecret } from "./drill-secret";
 import type { Answered, Runtime } from "./execute";
@@ -116,7 +116,7 @@ const randomId = () => base64url(crypto.getRandomValues(new Uint8Array(12)));
 const drillsHere = (scope: DrillScope, query: WireQuery) =>
 	scope.rt.options.drill !== false &&
 	scope.principal.channel === "user" &&
-	scope.rt.options.model.sources[query.source]?.drill !== false;
+	modelDrills(scope.rt.options.model, query);
 
 /** What the drill pins when the answer is drawn: its range, instant, calendar, version and who drew it. */
 async function pinnedFor(

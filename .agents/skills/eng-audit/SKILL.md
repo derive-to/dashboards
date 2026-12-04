@@ -94,3 +94,8 @@ independent regrade (developer experience, UX, M2 direction): read it with `form
 then publish `edits` with `base_version` that add a row to the audit log, set the latest
 scores and the `scores` fact, extend the trend, and update the open gaps. Note the commit
 graded. No em dashes; at most five tabs.
+
+## Fields
+
+Score every field of `eng` in [the bar](../full-audit/references/bar.md) (5 plus the bonus), one row each with
+an evidence line; the area score is their sum. A grade with a field missing is incomplete.

@@ -30,6 +30,9 @@ function namedOnly(opened: string[]): TileDrill {
 		openAll: () => {
 			// Not clicked here.
 		},
+		items: () => {
+			// No items here.
+		},
 		props: (_row, entry) =>
 			entry === undefined
 				? undefined

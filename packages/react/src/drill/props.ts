@@ -72,6 +72,8 @@ export type TileDrill = {
 	) => void;
 	/** The whole tile, as its Rows button opens it: on Items unless another view is named. */
 	openAll: (entry?: string, view?: DrillView) => void;
+	/** The whole tile's records, as a drill state to draw in place (a list of records). */
+	items: () => DrillState | undefined;
 	/** Open a time series over the full period by its splitKey. */
 	openSeries?: (key: string, entry: string) => void;
 };
@@ -260,6 +262,7 @@ export function tileDrill(a: {
 			const state = seriesState(answer, a.origin, key, entry);
 			if (state !== undefined) a.onDrill(state);
 		},
+		items: () => stateOf(undefined, single ? undefined : firstLine, ITEMS),
 		openAll: (entry, view) => {
 			const line = entry ?? firstLine;
 			const unavailable = line !== undefined && answer.drill?.withoutItems?.includes(line) === true;

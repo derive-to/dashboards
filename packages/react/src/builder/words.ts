@@ -1,5 +1,5 @@
 // The widget builder's words beyond the basics in messages.ts: custom ranges and typed filters.
-import type { DisplayOptionName, Grain, Op } from "@derive-to/dashboards-core";
+import type { DisplayOptionName, DurationUnit, Grain, Op } from "@derive-to/dashboards-core";
 import type { GroupMode } from "./filter-tree";
 import type { FormulaProblem } from "./formula-parse";
 import type { Need } from "./kind-needs";
@@ -8,6 +8,55 @@ import type { Need } from "./kind-needs";
 export type RangeUnit = Exclude<Grain, "hour">;
 
 export type BuilderMessages = {
+	/** The offer that draws a widget's dates by day, for a kind that reads no other grain. */
+	byDay: string;
+	/** Beside an option that names an entry: a figure typed in its place, such as a goal. */
+	optionFigure: string;
+	/** The name of the calc a typed figure becomes, by the option it is for. */
+	figureName: (option: string) => string;
+	/** The label of an entry's own name, typed in place. */
+	entryName: string;
+	/** A search of fields alone (to group or filter by). */
+	searchOnlyFields: string;
+	/** A measure's decimal places, and the unit its durations are written in. */
+	places: string;
+	durationUnit: string;
+	durationUnits: Readonly<Record<DurationUnit, string>>;
+	/** A group's checkbox that leaves its empty values out. */
+	hideEmpty: string;
+	/** The link that adds a condition to a measure's own filter. */
+	measureNarrow: string;
+	/** Beside a measure that has a filter of its own. */
+	measureFiltered: string;
+	/** The label of the period a query is compared with. */
+	compareWith: string;
+	/** No comparison, in the menu of periods to compare with. */
+	compareNone: string;
+	/** Each period a query can be compared with, in that menu. */
+	comparePeriods: Record<"previous_period" | "previous_year", string>;
+	/** The compare menu's last choice, a count of units back, and the name of its count. */
+	compareCustom: string;
+	compareBack: string;
+	/** The section that orders the rows and keeps the first of them. */
+	sortSection: string;
+	/** The label of the entry the rows are in order of. */
+	orderRowsBy: string;
+	/** No order of the builder's: the tile's own. */
+	sortOwn: string;
+	/** Which way the rows run, on its two chips. */
+	sortDirs: Record<"asc" | "desc", string>;
+	/** The label of how many rows are kept. */
+	rowLimit: string;
+	/** In the row limit's field when every row is kept. */
+	rowLimitAll: string;
+	/** The sort section in one line: "Tasks, highest first · first 10 rows". */
+	sortSummary: (
+		order: { label: string; dir: "asc" | "desc" } | undefined,
+		limit?: number,
+	) => string;
+	/** The line under the title that says what the tile shows, and its hint. */
+	description: string;
+	descriptionHint: string;
 	/** The chip that opens the custom range editor. */
 	customRange: string;
 	/** Label for the date field used to group and filter the query. */
@@ -32,7 +81,6 @@ export type BuilderMessages = {
 	/** The unit picker's name, for a screen reader. */
 	unit: string;
 	rangeTo: string;
-	bothDaysIncluded: string;
 	endBeforeStart: string;
 	/** Each operator as the filter editor offers it: "more than", "doesn't contain". */
 	ops: Record<Op, string>;
@@ -40,18 +88,15 @@ export type BuilderMessages = {
 	filterTest: (op: Op, values: readonly string[]) => string;
 	/** How a group or the whole filter matches: all, any or none of its parts. */
 	modes: Record<GroupMode, string>;
-	/** "Rows matching" … "all" … "of these:". */
+	/** Before the chips that say how a filter's parts match: "Match" … "all". */
 	matching: string;
-	ofThese: string;
 	addGroup: string;
 	addToGroup: string;
 	removeGroup: string;
-	/** A part set in code the builder cannot edit, kept as it is on Save. */
+	/** On hover over a part the builder cannot edit, and that part's short name. */
 	keptAsWritten: string;
 	keptNested: string;
 	value: string;
-	/** Under between: "Both ends included." */
-	bothEnds: string;
 	/** The chip that opens a formula of your own. */
 	formula: string;
 	/** Under a formula that reads: what it uses, and what a division by zero shows. */
@@ -69,8 +114,6 @@ export type BuilderMessages = {
 	optionAutomatic: string;
 	/** A one-entry option's first choice when the tile then shows nothing there: "None". */
 	optionNone: string;
-	/** Options, for a kind with no option of its own beyond the two every kind has. */
-	nothingToSet: string;
 	/** Said in Options after a change cleared display options that no longer fit, by their names. */
 	optionsCleared: (names: readonly string[]) => string;
 	/**
@@ -147,6 +190,40 @@ const ENGLISH_OPS: Record<Op, string> = {
 };
 
 export const ENGLISH_BUILDER: BuilderMessages = {
+	byDay: "By day",
+	optionFigure: "or type a number",
+	figureName: (option) => option,
+	entryName: "Name",
+	searchOnlyFields: "Search fields",
+	places: "Decimals",
+	durationUnit: "Unit",
+	durationUnits: { day: "Days", hour: "Hours", minute: "Minutes", second: "Seconds" },
+	hideEmpty: "Hide empty",
+	measureNarrow: "+ Filter",
+	measureFiltered: "filtered",
+	compareWith: "Compare with",
+	compareNone: "None",
+	comparePeriods: {
+		previous_period: "Previous period",
+		previous_year: "Previous year",
+	},
+	compareCustom: "Custom",
+	compareBack: "How many back",
+	sortSection: "Sort",
+	orderRowsBy: "Sort by",
+	sortOwn: "Default",
+	sortDirs: { desc: "Highest first", asc: "Lowest first" },
+	rowLimit: "Max rows",
+	rowLimitAll: "All",
+	sortSummary: (order, limit) => {
+		const by =
+			order === undefined
+				? "Default"
+				: `${order.label}, ${order.dir === "desc" ? "highest" : "lowest"} first`;
+		return limit === undefined ? by : `${by} · top ${String(limit)}`;
+	},
+	description: "Description",
+	descriptionHint: "Add a description",
 	customRange: "Custom",
 	timeField: "Field",
 	shortRange: (r) => `${String(r.last)}${r.unit.charAt(0).toUpperCase()}`,
@@ -161,7 +238,6 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	unit: "Unit",
 	units: { day: "days", week: "weeks", month: "months", quarter: "quarters", year: "years" },
 	rangeTo: "to",
-	bothDaysIncluded: "Both days included, in the dashboard's time zone.",
 	endBeforeStart: "The end is before the start.",
 	ops: ENGLISH_OPS,
 	filterTest: (op, values) => {
@@ -171,17 +247,15 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		return `${word} ${values.join(", ")}`;
 	},
 	modes: { all: "all", any: "any", none: "none" },
-	matching: "Rows matching",
-	ofThese: "of these:",
+	matching: "Match",
 	addGroup: "+ Group",
 	addToGroup: "+ Add to this group",
 	removeGroup: "Remove group",
-	keptAsWritten: "set in code, kept as is",
-	keptNested: "Conditions set in code, kept as written",
+	keptAsWritten: "Can't be edited here",
+	keptNested: "Built in",
 	value: "Value",
-	bothEnds: "Both ends included.",
 	formula: "Formula",
-	formulaUses: (names) => `Uses ${names.join(", ")}. A division by zero shows as empty.`,
+	formulaUses: (names) => `Uses ${names.join(", ")}`,
 	formulaProblem: (p) => {
 		if (p.kind === "empty") return "Write a formula, like Hours logged / Tasks.";
 		if (p.kind === "unknown")
@@ -193,106 +267,72 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	},
 	addCalculation: "Add calculation",
 	optionNames: {
-		value: "Main figure",
-		secondary: "Second figure",
+		value: "Main number",
+		secondary: "Second number",
 		target: "Target",
-		full: "Write amounts in full",
+		full: "Full numbers",
 		bars: "Bars",
-		heat: "Shade by value",
-		dots: "Dot against the total",
-		parts: "Part inside its whole",
-		trend: "Small chart over time",
-		change: "Change from the period before",
-		compact: "Closer rows",
-		title: "Row title",
-		subtitle: "Under the title",
+		heat: "Color by value",
+		dots: "Dots vs total",
+		parts: "Part of whole",
+		trend: "Sparkline",
+		change: "Change vs previous",
+		compact: "Compact rows",
+		title: "Title",
+		subtitle: "Subtitle",
 		avatar: "Avatar",
-		meta: "Number at the end",
+		meta: "End value",
 		href: "Link",
-		against: "Read against",
-		share: "Show as shares",
-		ownScales: "A scale for each chart",
-		goal: "Read as a goal",
-		around: "Read around",
-		namesInside: "Names inside the bars",
-		shade: "Shade columns by value",
+		against: "Compare to",
+		share: "Show as %",
+		ownScales: "Separate scales",
+		goal: "Treat as goal",
+		around: "Reference line",
+		namesInside: "Labels inside bars",
+		shade: "Color by value",
 		between: "Fill between",
 		columns: "Columns",
-		namesUnder: "Names under the bar",
-		fit: "Fit",
-		corners: "Corner names",
-		panels: "A plot for each group",
-		image: "Pictures",
-		across: "Level across",
-		up: "Level up",
-		low: "Low end",
-		high: "High end",
-		reference: "Line to judge by",
-		intervalLabel: "What the span is",
-		fromLabel: "Word over the left",
-		toLabel: "Word over the right",
-		keepDateRange: "Keep its own dates",
-		empty: "When there is no data",
+		namesUnder: "Labels below",
+		fit: "Trend line",
+		corners: "Corner labels",
+		panels: "One chart per group",
+		image: "Images",
+		across: "Vertical line",
+		up: "Horizontal line",
+		low: "Low",
+		high: "High",
+		reference: "Reference line",
+		intervalLabel: "Range label",
+		fromLabel: "Left label",
+		toLabel: "Right label",
+		keepDateRange: "Lock date range",
+		empty: "Empty message",
 	},
-	// Written for the person at the builder. Core's own lines (`DISPLAY_HELP`) are for an agent
-	// reading a tool's definition, and speak of query entries.
+	// One short line where the name alone is not enough; nothing where it is.
 	optionHelp: {
-		value:
-			"The figure shown large. Automatic picks a calculation when there is one, else the first value.",
-		secondary: "A second, smaller figure under the number, beside its name.",
-		target:
-			"A goal the number fills toward, such as a calculation of 500: a ring beside the number shows how much is reached, and a line under it says the share. Its name labels it. A value that is better lower reads it as a limit.",
-		full: "Write every amount in full. Without it, amounts of a thousand or more are rounded to whole units.",
-		bars: "Draw a bar beside each value, its length measured against the column's largest value.",
-		heat: "Shade each cell by its value, darker for more.",
-		dots: "Draw each value as a dot on a scale, with a tick where the total stands. For a rate or an average.",
-		parts: "Pick two values, one a part of the other: the part is drawn inside the whole's bar.",
-		change:
-			"Write how each value moved against the period before, after the value. The tile needs a period to compare with.",
-		trend:
-			"Draw how each row went over time, small, beside its value. The table then has one row for each group over the whole period.",
-		compact: "Draw the rows closer together.",
-		title: "What each row is titled by.",
-		subtitle: "What is written under the title.",
-		avatar: "Whose initials make the row's avatar.",
-		meta: "What ends each row: a number, or how long ago.",
-		href: "A link for each row. {entry} becomes that entry's value, as in /tasks/{id}.",
-		against: "A value each bar is read against (a goal, an average), drawn as a tick on the bar.",
-		share: "Draw each band as its share of the whole.",
-		ownScales:
-			"Give each small chart its own scale. Without it they share one, so their heights compare.",
-		goal: "Read the value each bar is read against as its goal: a band runs to it and the gap is written.",
-		around:
-			"A level the bars or the line are read around, such as a plan or the overall average. Its name labels the line.",
-		namesInside: "Write each name inside its bar, the rows closer together.",
-		shade: "Shade each column by how far it is from zero. For one series over time.",
-		between:
-			"Fill between two lines, or between one line and the period before. The tile needs a period to compare with for one.",
-		columns: "Draw each small chart as columns instead of a line.",
-		namesUnder:
-			"Name the parts under the bar instead of over it, for a bar right below a headline.",
-		fit: 'Draw a line through the points: "line" for a straight line, "smooth" for a curve that follows them.',
-		corners: "Names for the four corners, top left first, in reading order.",
-		panels: "Draw each group in a small plot of its own, all on the same two axes.",
-		image: "A field whose values are the addresses of pictures, drawn as the points' marks.",
-		across:
-			"A level on the first value, such as a target or the overall average, drawn as a line up the plot.",
-		up: "A level on the second value, drawn as a line across the plot. With a level across, it parts the plot in four.",
-		low: "The value that is the low end of each row's interval.",
-		high: "The value that is the high end of each row's interval.",
-		reference:
-			"A value that is the same on every row, such as no change at zero, drawn as a line. A row is coloured only when its whole interval is clear of it.",
-		intervalLabel: 'What the span is, such as "95% interval", said under the chart.',
-		fromLabel:
-			'The word over the side things came from, such as "Last year". Left empty, the first field\'s name.',
-		toLabel:
-			'The word over the side things went to, such as "This year". Left empty, the second field\'s name.',
-		keepDateRange: "Keep this tile's own dates, whatever period the dashboard or a viewer picks.",
-		empty: "What the tile says when there is nothing to show.",
+		value: "Automatic uses a calculation if there is one.",
+		target: "Shows progress toward this number.",
+		full: "12,345 instead of 12K.",
+		parts: "Pick two values: one is part of the other.",
+		change: "Needs a comparison period.",
+		trend: "One row per group, with its trend.",
+		href: "Use {entry} for a value, like /tasks/{id}.",
+		against: "A goal or average, shown as a tick.",
+		goal: "Shows the gap to the goal.",
+		around: "A plan or average, shown as a line.",
+		between: "Two lines, or one line and the previous period.",
+		fit: '"line" is straight, "smooth" is curved.',
+		corners: "Four labels, top left first.",
+		image: "A field of image URLs.",
+		reference: "The same value on every row, like 0.",
+		intervalLabel: 'Like "95% interval".',
+		fromLabel: "Defaults to the first field's name.",
+		toLabel: "Defaults to the second field's name.",
+		keepDateRange: "Ignores the dashboard's date range.",
+		empty: "Shown when there is no data.",
 	},
 	optionAutomatic: "Automatic",
 	optionNone: "None",
-	nothingToSet: "Nothing to set for this kind",
 	optionsCleared: (names) =>
 		`Cleared ${names.join(", ")}: ${names.length === 1 ? "it no longer fits" : "they no longer fit"} this tile.`,
 	kindSays: {

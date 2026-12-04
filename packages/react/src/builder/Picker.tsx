@@ -1,7 +1,14 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useDashboards } from "../context";
 
-export type PickerOption = { id: string; label: string; group: string; hint?: string };
+export type PickerOption = {
+	id: string;
+	label: string;
+	group: string;
+	hint?: string;
+	/** A row's star: whether it is on, and what a press on it does; none where it cannot change. */
+	star?: { on: boolean; toggle: (() => void) | undefined };
+};
 
 type Props = {
 	options: readonly PickerOption[];
@@ -52,30 +59,71 @@ function OptionList({ id, found, search, active, onHover, onPick }: ListProps) {
 					{found[i - 1]?.group === option.group ? null : (
 						<div className="dd-picker-group">{option.group}</div>
 					)}
-					<div
-						id={`${id}-${i}`}
-						role="option"
-						tabIndex={-1}
-						aria-selected={i === active}
-						className="dd-picker-option"
-						onMouseEnter={() => {
-							onHover(i);
-						}}
-						onMouseDown={(event) => {
-							event.preventDefault();
-							onPick(option);
-						}}
-					>
-						<span>
-							<Marked label={option.label} search={search} />
-						</span>
-						{option.hint === undefined ? null : <i>{option.hint}</i>}
+					{/* The star sits beside its option, never inside it: an option holds no control. */}
+					<div className="dd-picker-row">
+						<div
+							id={`${id}-${i}`}
+							role="option"
+							tabIndex={-1}
+							aria-selected={i === active}
+							className="dd-picker-option"
+							onMouseEnter={() => {
+								onHover(i);
+							}}
+							onMouseDown={(event) => {
+								event.preventDefault();
+								onPick(option);
+							}}
+						>
+							<span>
+								<Marked label={option.label} search={search} />
+							</span>
+							{option.hint === undefined ? null : <i>{option.hint}</i>}
+						</div>
+						{option.star === undefined ? null : <Star label={option.label} star={option.star} />}
 					</div>
 				</div>
 			))}
 		</div>
 	);
 }
+
+/** A row's star: filled while starred; a press toggles it and leaves the row unpicked. */
+function Star({ label, star }: { label: string; star: NonNullable<PickerOption["star"]> }) {
+	const { messages } = useDashboards();
+	const { toggle } = star;
+	// A star this person cannot change is a mark, not a control.
+	if (toggle === undefined)
+		return (
+			<span className="dd-star" title={messages.favorite} role="img" aria-label={messages.favorite}>
+				★
+			</span>
+		);
+	return (
+		<button
+			type="button"
+			className="dd-star"
+			aria-pressed={star.on}
+			aria-label={`${messages.favorite} ${label}`}
+			title={messages.favorite}
+			onMouseDown={(event) => {
+				// The row picks on mouse down: a press on its star is the star's alone.
+				event.preventDefault();
+				event.stopPropagation();
+			}}
+			onClick={(event) => {
+				event.stopPropagation();
+				toggle();
+			}}
+		>
+			{star.on ? "★" : "☆"}
+		</button>
+	);
+}
+
+/** Options with no hint: a field's type says nothing a person picks it by. */
+export const unhinted = (options: readonly PickerOption[]): PickerOption[] =>
+	options.map(({ hint: _type, ...option }) => option);
 
 /** A key handler that runs the action for a key and swallows it, and ignores other keys. */
 function keyHandler(actions: Record<string, (() => void) | undefined>) {
@@ -151,6 +199,7 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 				aria-controls={list}
 				aria-activedescendant={found[active] === undefined ? undefined : `${list}-${active}`}
 				placeholder={placeholder}
+				title={messages.pickerHint}
 				value={search}
 				// biome-ignore lint/a11y/noAutofocus: the person just asked to add, so the search takes focus.
 				autoFocus={autoFocus}
@@ -168,7 +217,6 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 				onHover={setActive}
 				onPick={pick}
 			/>
-			<p className="dd-picker-hint">{messages.pickerHint}</p>
 		</div>
 	);
 }

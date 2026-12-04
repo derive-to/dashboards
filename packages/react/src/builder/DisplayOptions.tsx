@@ -1,14 +1,22 @@
-import type { DisplayOptionName } from "@derive-to/dashboards-core";
+import {
+	type DisplayOptionName,
+	entryAliases,
+	type StoredQuery,
+	toWire,
+	type WireQuery,
+} from "@derive-to/dashboards-core";
 import { type ReactNode, useId } from "react";
 import { useDashboards } from "../context";
+import { figureOf } from "./calc";
 import {
 	choosesItself,
 	chosen,
 	type Display,
 	drawn,
-	hasOwnOptions,
 	type Offer,
 	offers,
+	TAKES_FIGURE,
+	typedFigures,
 } from "./display";
 import type { Builder } from "./useBuilder";
 import { type BuilderMessages, ENGLISH_BUILDER } from "./words";
@@ -61,23 +69,156 @@ export function ClearedOptions({ b }: { b: Builder }) {
 	);
 }
 
-/** The quiet line under an option's name; none when the words have no help for it. */
+/** An option's help, for a screen reader; sighted, the name says it. None when the words have none. */
 function Help({ id, text }: { id: string; text: string | undefined }) {
 	return text === undefined ? null : (
-		<span className="dd-option-help" id={id}>
+		<span className="dd-option-help dd-sr-only" id={id}>
 			{text}
 		</span>
 	);
 }
 
-/** One entry, or the tile's own choice. */
+/**
+ * A figure typed for an option that names an entry: it becomes a calc of that one number, named
+ * as the option is. `said` is what its field is called: the option's own name where it stands
+ * alone, else "or type a figure" beside the menu of entries.
+ */
+/**
+ * The value a typed figure is read beside: the tile's main value, else its first measure. A
+ * figure is typed as that value is written (60 for 60%), and kept in its terms (0.6 of one).
+ * Its scale is known once the preview has drawn that value; until then nothing is typed.
+ */
+function besideOf(b: Builder): { entry: string | undefined; scale: number | undefined } {
+	const query = b.state.query;
+	const named = b.state.display?.["value"];
+	const entry = typeof named === "string" && named !== "" ? named : query?.measures[0]?.id;
+	const wire =
+		query === undefined || entry === undefined ? undefined : entryAliases(query).get(entry);
+	return { entry, scale: scaleOf(b, wire) };
+}
+
+/**
+ * How a value is typed against how it is kept: 100 for a percent of one. Unknown until the
+ * preview has drawn that same value: an answer to another measure under its alias says nothing.
+ */
+function scaleOf(b: Builder, wire: string | undefined): number | undefined {
+	if (wire === undefined || !sameValue(b, wire)) return undefined;
+	const column = b.preview.answer?.columns.find((c) => c.id === wire);
+	return column === undefined ? undefined : column.fraction === true ? 100 : 1;
+}
+
+/**
+ * Whether the preview drawn answered the value under this alias as the query now asks it: the
+ * entry, and every entry it reads (a calc's refs and `readsAs`), each the same.
+ */
+function sameValue(b: Builder, alias: string): boolean {
+	const asked = b.state.query === undefined ? undefined : wireQuery(b.state.query);
+	const answered = b.preview.answered;
+	if (asked === undefined || answered === undefined) return false;
+	return (
+		JSON.stringify(readsOf(asked, alias, new Set())) ===
+		JSON.stringify(readsOf(answered, alias, new Set()))
+	);
+}
+
+/** A value's entry and the entries it reads, under their aliases, each once. */
+function readsOf(query: WireQuery, alias: string, seen: Set<string>): unknown[] {
+	if (seen.has(alias)) return [];
+	seen.add(alias);
+	const measure = query.measures.find((m) => m.id === alias);
+	if (measure !== undefined) return [measure];
+	const calc = query.calc?.find((c) => c.id === alias);
+	if (calc === undefined) return [alias];
+	const deps = [...refsIn(calc.formula), ...(calc.readsAs === undefined ? [] : [calc.readsAs])];
+	return [calc, ...deps.flatMap((dep) => readsOf(query, dep, seen))];
+}
+
+/** The aliases a formula refers to, anywhere in it. */
+function refsIn(node: unknown): string[] {
+	if (Array.isArray(node)) return node.flatMap((n) => refsIn(n));
+	if (typeof node !== "object" || node === null) return [];
+	const own = "ref" in node && typeof node.ref === "string" ? [node.ref] : [];
+	return [...own, ...Object.values(node).flatMap((v) => refsIn(v))];
+}
+
+/** The query that runs, or none while a part of it does not resolve. */
+function wireQuery(query: StoredQuery): WireQuery | undefined {
+	try {
+		return toWire(query).wire;
+	} catch {
+		return undefined;
+	}
+}
+
+/** A kept figure as it is typed: 0.57 of one as 57, never 56.99999999999999. */
+const asTyped = (kept: number, scale: number) => Number((kept * scale).toPrecision(12));
+
+function FigureInput({ b, option, said }: { b: Builder; option: string; said: string }) {
+	const { messages } = useDashboards();
+	const beside = besideOf(b);
+	const { scale } = beside;
+	const kept = figureOf(b.state, option);
+	return (
+		<label className="dd-row">
+			{said}
+			<input
+				type="number"
+				className="dd-control"
+				disabled={scale === undefined}
+				value={kept === undefined || scale === undefined ? "" : asTyped(kept, scale)}
+				onChange={(event) => {
+					const typed = event.target.value;
+					if (scale === undefined) return;
+					b.setFigure({
+						option,
+						figure: typed === "" ? undefined : Number(typed) / scale,
+						label: messages.figureName(labelOf(messages, option)),
+						readsAs: beside.entry,
+					});
+				}}
+			/>
+		</label>
+	);
+}
+
+/** The entry an option names, as the menu shows it: none while a typed figure stands in. */
+function pickedEntry(b: Builder, display: Display, offer: Offer): string {
+	const named = chosen(display, b.state.query, offer.name)[0] ?? "";
+	return typedFigures(b.state.query).get(named) === offer.name ? "" : named;
+}
+
+/** The entries of an option's menu: a figure typed for the option is not one to pick. */
+const menuOf = (b: Builder, offer: Offer) => {
+	const typed = typedFigures(b.state.query);
+	return offer.entries.filter((id) => typed.get(id) !== offer.name);
+};
+
+/**
+ * An option that takes a typed figure, where the query has no second value to pick from: the
+ * figure's field alone, under the option's own name (a target for a number of one measure).
+ */
+function FigureAlone({ b, offer }: OptionProps) {
+	const words = useWords(offer.name);
+	return (
+		<div className="dd-option" title={words.text}>
+			<FigureInput b={b} option={offer.name} said={words.label} />
+			<Help id={words.help} text={words.text} />
+		</div>
+	);
+}
+
+/** One entry, or the tile's own choice; and a figure typed in its place where the option takes one. */
 function EntrySelect({ b, offer, display }: OptionProps) {
 	const { messages } = useDashboards();
 	const words = useWords(offer.name);
 	const field = useId();
 	const unset = choosesItself(offer.name) ? messages.optionAutomatic : messages.optionNone;
+	const figures = TAKES_FIGURE.has(offer.name);
+	// The menu needs a value beside the tile's own to choose: with none, the figure stands alone.
+	if (figures && menuOf(b, offer).length < 2)
+		return <FigureAlone b={b} offer={offer} display={display} />;
 	return (
-		<div className="dd-option">
+		<div className="dd-option" title={words.text}>
 			<label className="dd-option-name" htmlFor={field}>
 				{words.label}
 			</label>
@@ -86,18 +227,20 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 				id={field}
 				className="dd-control"
 				aria-describedby={words.help}
-				value={chosen(display, b.state.query, offer.name)[0] ?? ""}
+				// A typed figure is no entry of the menu: the menu then reads as not set.
+				value={pickedEntry(b, display, offer)}
 				onChange={(event) => {
 					b.setDisplay(offer.name, event.target.value === "" ? undefined : event.target.value);
 				}}
 			>
 				<option value="">{unset}</option>
-				{offer.entries.map((id) => (
+				{menuOf(b, offer).map((id) => (
 					<option key={id} value={id}>
 						{b.entryLabel(id)}
 					</option>
 				))}
 			</select>
+			{figures ? <FigureInput b={b} option={offer.name} said={messages.optionFigure} /> : null}
 		</div>
 	);
 }
@@ -107,7 +250,7 @@ function EntryChecks({ b, offer, display }: OptionProps) {
 	const words = useWords(offer.name);
 	const on = drawn(display, b.state.query, offer.name);
 	return (
-		<fieldset className="dd-option" aria-describedby={words.help}>
+		<fieldset className="dd-option" aria-describedby={words.help} title={words.text}>
 			<legend className="dd-option-name">{words.label}</legend>
 			<Help id={words.help} text={words.text} />
 			{offer.entries.map((id) => (
@@ -130,7 +273,7 @@ function EntryChecks({ b, offer, display }: OptionProps) {
 function Toggle({ b, offer, display }: OptionProps) {
 	const words = useWords(offer.name);
 	return (
-		<div className="dd-option">
+		<div className="dd-option" title={words.text}>
 			<label className="dd-check dd-option-name">
 				<input
 					type="checkbox"
@@ -160,7 +303,7 @@ function TextField({ b, offer, display }: OptionProps) {
 		if (text.trim() !== saved) b.setDisplay(offer.name, text);
 	};
 	return (
-		<div className="dd-option">
+		<div className="dd-option" title={words.text}>
 			<label className="dd-option-name" htmlFor={field}>
 				{words.label}
 			</label>
@@ -191,18 +334,13 @@ const CONTROLS: Record<Offer["shape"], (props: OptionProps) => ReactNode> = {
 };
 
 /**
- * Every display option the builder offers for this kind and query, a control each. A kind with
- * none of its own says so, then offers the two every kind has.
+ * Every display option the builder offers for this kind and query, a control each.
  */
 export function DisplayOptions({ b }: { b: Builder }) {
-	const { messages } = useDashboards();
 	const offered = offers(b.state.kind, b.state.query);
 	const display = b.state.display ?? {};
 	return (
 		<div className="dd-options">
-			{hasOwnOptions(b.state.kind) ? null : (
-				<p className="dd-builder-note">{messages.nothingToSet}</p>
-			)}
 			{offered.map((offer) => {
 				const Control = CONTROLS[offer.shape];
 				return <Control key={offer.name} b={b} offer={offer} display={display} />;

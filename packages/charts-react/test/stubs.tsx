@@ -20,6 +20,9 @@ export function fakeDrill(
 		openAll: () => {
 			opened.push("all");
 		},
+		items: () => {
+			// No items here.
+		},
 		props: (row, entry) => ({
 			role: "button",
 			tabIndex: -1,

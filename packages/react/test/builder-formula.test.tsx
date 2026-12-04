@@ -64,7 +64,7 @@ describe("a formula in the builder", () => {
 		fireEvent.change(formula, { target: { value: "Tasks / (2" } });
 		expect(screen.getByText("The bracket at character 9 is never closed.")).toBeTruthy();
 		fireEvent.change(formula, { target: { value: "Tasks / 2" } });
-		expect(screen.getByText("Uses Tasks. A division by zero shows as empty.")).toBeTruthy();
+		expect(screen.getByText("Uses Tasks")).toBeTruthy();
 		const add = screen.getByRole<HTMLButtonElement>("button", { name: "Add calculation" });
 		expect(add.disabled).toBe(true);
 		fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Half" } });

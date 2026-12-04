@@ -62,14 +62,14 @@ describe("the builder's display options", () => {
 	it("sets a number's second figure, drawn under the number, without asking again", async () => {
 		const runs: WireQuery[] = [];
 		const { save } = await opened(widgetOf("number", TWO_MEASURES), runs);
-		const second = screen.getByRole("combobox", { name: "Second figure" });
+		const second = screen.getByRole("combobox", { name: "Second number" });
 		expect(second.getAttribute("aria-describedby")).toBeTruthy();
 		expect(
 			within(second)
 				.getAllByRole("option")
 				.map((o) => o.textContent),
 		).toEqual(["None", "Tasks", "Hours logged"]);
-		expect(screen.getByRole("combobox", { name: "Main figure" })).toBeTruthy();
+		expect(screen.getByRole("combobox", { name: "Main number" })).toBeTruthy();
 		const asked = runs.length;
 		fireEvent.change(second, { target: { value: "hours" } });
 		await expect
@@ -87,10 +87,10 @@ describe("the builder's display options", () => {
 		expect(preview().querySelector(".dd-table-bar")).toBeNull();
 		fireEvent.click(within(bars).getByRole("checkbox", { name: "Hours logged" }));
 		await expect.poll(() => preview().querySelector(".dd-table-bar")).not.toBeNull();
-		fireEvent.click(screen.getByRole("checkbox", { name: "Write amounts in full" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Full numbers" }));
 		expect(save()?.display).toEqual({ bars: ["hours"], full: true });
 		fireEvent.click(within(bars).getByRole("checkbox", { name: "Hours logged" }));
-		fireEvent.click(screen.getByRole("checkbox", { name: "Write amounts in full" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Full numbers" }));
 		expect(save()).not.toHaveProperty("display");
 	});
 
@@ -106,18 +106,18 @@ describe("the builder's display options", () => {
 		expect(within(bars).getByRole<HTMLInputElement>("checkbox", { name: "Tasks" }).checked).toBe(
 			true,
 		);
-		expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Closer rows" }).checked).toBe(
+		expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Compact rows" }).checked).toBe(
 			true,
 		);
-		expect(
-			screen.getByRole<HTMLInputElement>("textbox", { name: "When there is no data" }).value,
-		).toBe("No tasks yet");
+		expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Empty message" }).value).toBe(
+			"No tasks yet",
+		);
 		expect(save()).toEqual(made);
 	});
 
 	it("ticks what a list writes under its title by itself, and saves the line cleared", async () => {
 		const { save } = await opened(widgetOf("list", LISTED));
-		const under = screen.getByRole("group", { name: "Under the title" });
+		const under = screen.getByRole("group", { name: "Subtitle" });
 		const box = (name: string) => within(under).getByRole<HTMLInputElement>("checkbox", { name });
 		expect([box("Status").checked, box("Created").checked]).toEqual([false, true]);
 		fireEvent.click(box("Created"));
@@ -131,24 +131,24 @@ describe("the builder's display options", () => {
 		const kinds = screen.getByRole("group", { name: "Chart" });
 		fireEvent.click(within(kinds).getByRole("button", { name: "Number" }));
 		const said = await screen.findByText(
-			"Cleared Bars, Closer rows: they no longer fit this tile.",
+			"Cleared Bars, Compact rows: they no longer fit this tile.",
 		);
 		expect(said.closest('[role="status"]')).not.toBeNull();
-		fireEvent.click(screen.getByRole("checkbox", { name: "Keep its own dates" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Lock date range" }));
 		expect(screen.queryByText(/^Cleared/u)).toBeNull();
 	});
 
 	it("saves a text when it changes, trimmed", async () => {
 		const { save } = await opened(widgetOf("number", TWO_MEASURES));
-		const empty = screen.getByRole("textbox", { name: "When there is no data" });
+		const empty = screen.getByRole("textbox", { name: "Empty message" });
 		fireEvent.change(empty, { target: { value: "  Nothing yet " } });
 		fireEvent.blur(empty);
 		expect(save()?.display).toEqual({ empty: "Nothing yet" });
 	});
 
-	it("says when a kind has nothing of its own to set", async () => {
+	it("offers only the shared options where a kind has none of its own, with no words about it", async () => {
 		await opened(widgetOf("heatmap", TWO_MEASURES));
-		expect(screen.getByText("Nothing to set for this kind")).toBeTruthy();
-		expect(screen.getByRole("checkbox", { name: "Keep its own dates" })).toBeTruthy();
+		expect(screen.queryByText("No options")).toBeNull();
+		expect(screen.getByRole("checkbox", { name: "Lock date range" })).toBeTruthy();
 	});
 });

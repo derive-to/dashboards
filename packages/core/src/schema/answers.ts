@@ -42,6 +42,12 @@ const metaMember = z.looseObject({
 	aggregate: z.string().exactOptional(),
 	unit: z.string().exactOptional(),
 	labelled: z.literal(true).exactOptional(),
+	drill: z.literal(false).exactOptional(),
+	total: z.literal(false).exactOptional(),
+	params: z
+		.record(z.string(), z.enum(["string", "number", "boolean"]))
+		.readonly()
+		.exactOptional(),
 }) satisfies z.ZodType<MetaMember>;
 
 const meta = z.looseObject({
@@ -52,6 +58,7 @@ const meta = z.looseObject({
 			measures: z.array(metaMember),
 			dimensions: z.array(metaMember),
 			joins: z.array(z.looseObject({ name: z.string(), label: z.string(), source: z.string() })),
+			other: z.literal(false).exactOptional(),
 		}),
 	),
 }) satisfies z.ZodType<MetaResponse>;

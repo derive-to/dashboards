@@ -62,7 +62,15 @@ export const DISPLAY_OPTIONS = {
 		comparisons: "comparisons",
 		full: "boolean",
 	},
-	list: { ...SHARED, title: "text", subtitle: "texts", avatar: "text", meta: "text", href: "link" },
+	list: {
+		...SHARED,
+		title: "text",
+		subtitle: "texts",
+		avatar: "text",
+		meta: "text",
+		href: "link",
+		records: "boolean",
+	},
 	line: { ...CHART, around: "text", between: "texts" },
 	bar: {
 		...CHART,
@@ -117,6 +125,8 @@ export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	comparisons:
 		"For a value of the first grouping column, name the drill field for its comparison table and optionally the field to expand each group by.",
 	compact: "Draw a table's rows closer together.",
+	records:
+		"List the tile's records themselves, as its drill lists them, in place of its groups: the rows behind the answer, more on request, each opening as the host opens it.",
 	colors: "A colour per series, by the series' label: any CSS colour.",
 	against:
 		"The query entry each bar is read against (a goal, the average of all): drawn as a tick on the bar, not as a bar of its own.",

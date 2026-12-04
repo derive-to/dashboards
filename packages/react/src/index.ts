@@ -4,9 +4,16 @@ import type { DrillItem } from "@derive-to/dashboards-core";
 import type { ItemFor as ItemsOf } from "./drill/item-type";
 
 export { bucketName } from "./bucket-name";
+export {
+	type BuilderState,
+	emptyBuilder as builderState,
+	widgetOf as builtWidget,
+} from "./builder/base";
+export type { Favorites } from "./builder/Groups";
 export { WidgetPreview } from "./builder/Preview";
-export { type Builder, useBuilder } from "./builder/useBuilder";
-export type { WidgetBuilderProps } from "./builder/WidgetBuilder";
+export type { EntryExtra } from "./builder/state";
+export { type Builder, type HeldBuilder, useBuilder } from "./builder/useBuilder";
+export type { BuilderExtras, WidgetBuilderProps } from "./builder/WidgetBuilder";
 export {
 	type ClientOptions,
 	createDashboardsClient,
@@ -28,7 +35,9 @@ export {
 	type LinkComponent,
 	type LinkProps,
 	type ServedTiles,
+	type TileMenuProps,
 	useDashboards,
+	type ValueIconProps,
 } from "./context";
 export { Dashboard, type DashboardProps } from "./Dashboard";
 export { DashboardList, type DashboardListProps } from "./DashboardList";

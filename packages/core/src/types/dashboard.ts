@@ -12,6 +12,7 @@ import type {
 	ExplicitRange,
 	RelativeRange,
 	StoredQuery,
+	WrittenAs,
 } from "../query/types";
 import type { JoinName } from "./primitives";
 
@@ -89,13 +90,17 @@ type StoredQueryFor<M extends Model> = {
 		"source" | "measures" | "dimensions" | "time" | "filters"
 	> & {
 		source: S;
-		measures: readonly {
+		measures: readonly ({
 			id: EntryId;
 			measure: MeasureId<M, S>;
 			filter?: StoredFilterFor<M, S>;
 			label?: string;
-		}[];
-		dimensions?: readonly ({ id: EntryId; member: DimensionId<M, S> } & DimensionCut<EntryId>)[];
+		} & WrittenAs)[];
+		dimensions?: readonly ({
+			id: EntryId;
+			member: DimensionId<M, S>;
+			label?: string;
+		} & DimensionCut<EntryId>)[];
 		time?: Omit<NonNullable<StoredQuery["time"]>, "dimension" | "range"> & {
 			dimension: TimeDimensionId<M, S>;
 			range: RangeWritten;

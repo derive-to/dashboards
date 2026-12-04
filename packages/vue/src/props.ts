@@ -49,6 +49,7 @@ export const dashboardProps = {
 	linkDropped: prop<Value<Board, "linkDropped">>(Array),
 	linkFor: prop<Value<Board, "linkFor">>(Function),
 	tiles: prop<Value<Board, "tiles">>(String),
+	tileHeight: prop<Value<Board, "tileHeight">>(String),
 	filterBar: prop<Value<Board, "filterBar">>(Object),
 	onPublish: prop<Value<Board, "onPublish">>(Function),
 	onRemoved: prop<Value<Board, "onRemoved">>(Function),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { RESERVED_KEY } from "../model/validate/issues";
 import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "../query/filter";
-import type { FormulaNode, WireQuery } from "../query/types";
+import { COMPARE_BACK_MOST, type FormulaNode, type WireQuery } from "../query/types";
 import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
 import { checkPositions } from "./aliases";
@@ -99,7 +99,15 @@ export const time = strict({
 	dimension: name,
 	grain: grain.exactOptional(),
 	range,
-	compare: z.enum(["previous_period", "previous_year"]).exactOptional(),
+	compare: z
+		.union([
+			z.enum(["previous_period", "previous_year"]),
+			strict({
+				back: z.number().int().min(1).max(COMPARE_BACK_MOST),
+				unit: z.enum(["day", "week", "month", "quarter", "year"]),
+			}),
+		])
+		.exactOptional(),
 	whole: z.literal(true).exactOptional(),
 }).refine((t) => t.whole === undefined || t.grain !== undefined, {
 	error:
@@ -119,6 +127,8 @@ const wireQueryShape = strict({
 				filter: filter.exactOptional(),
 				label: name.exactOptional(),
 				params: params.exactOptional(),
+				places: z.number().int().min(0).max(6).exactOptional(),
+				durationUnit: z.enum(["day", "hour", "minute", "second"]).exactOptional(),
 			}),
 		)
 		.min(1)
@@ -129,6 +139,7 @@ const wireQueryShape = strict({
 			strict({
 				id: dimensionAlias,
 				member: name,
+				label: name.exactOptional(),
 				params: params.exactOptional(),
 				limit: z.number().int().min(1).max(1000).exactOptional(),
 				other: z.boolean().exactOptional(),
@@ -151,6 +162,9 @@ const wireQueryShape = strict({
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 				label: z.string().min(1).max(200).exactOptional(),
 				better: z.enum(["higher", "lower"]).exactOptional(),
+				readsAs: z.union([measureAlias, calcAlias]).exactOptional(),
+				places: z.number().int().min(0).max(6).exactOptional(),
+				durationUnit: z.enum(["day", "hour", "minute", "second"]).exactOptional(),
 			}),
 		)
 		.max(20)

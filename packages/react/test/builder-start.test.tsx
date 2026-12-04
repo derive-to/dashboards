@@ -24,6 +24,7 @@ const KINDS = {
 	bar: drawsNothing,
 	heatmap: drawsNothing,
 	funnel: drawsNothing,
+	calendar: drawsNothing,
 };
 
 /** A new widget's builder, with the kinds a chart kit adds; the queries its preview runs. */
@@ -73,8 +74,9 @@ describe("the builder's first screen", () => {
 		expect(empty?.textContent).toContain("Pick a measure to see a chart");
 		fireEvent.click(kind("Heatmap"));
 		expect(sketched()).toBe("heatmap");
-		expect(empty?.textContent).toContain(
-			"Heatmap Two fields crossed, each cell shaded by its value.",
+		// What the kind is, a pointer away: the empty chart says only what to do.
+		expect(empty?.querySelector("b")?.title).toBe(
+			"Two fields crossed, each cell shaded by its value.",
 		);
 		// Nothing is asked for while there is nothing to ask it of.
 		expect(needs()).toEqual({ said: "", offers: [] });
@@ -143,6 +145,19 @@ describe("a kind picked in the builder", () => {
 		await expect
 			.poll(() => [runs.at(-1)?.dimensions?.map((d) => d.member), runs.at(-1)?.time?.grain])
 			.toEqual([["task.status"], "day"]);
+	});
+
+	it("offers a calendar its days, where the widget is drawn by another grain", async () => {
+		const runs = open();
+		fireEvent.click(kind("Line"));
+		await pick("tasks");
+		fireEvent.click(screen.getByRole("button", { name: /^Over time/u }));
+		fireEvent.change(screen.getByLabelText("Group dates by"), { target: { value: "week" } });
+		fireEvent.click(kind("Calendar"));
+		expect(needs().offers).toEqual(["By day"]);
+		offer("By day");
+		expect(needs()).toEqual({ said: "", offers: [] });
+		await expect.poll(() => runs.at(-1)?.time?.grain).toBe("day");
 	});
 
 	it("offers the whole period to a funnel drawn over time, which has no time axis", async () => {

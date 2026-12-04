@@ -16,11 +16,14 @@ import { Tile } from "../tiles";
  */
 const PANELS: OverTime = {
 	panels: true,
-	picture: (props) => {
+	picture: (props, _drawn, _data, marks) => {
 		const display = displayOf("multiples", props.widget.display);
+		// Of the marked moments a panel shades only the spans: it has no room for their names.
+		const spans = marks.filter((mark) => mark.to !== undefined);
 		const options = {
 			shared: display.ownScales !== true,
 			...(display.columns === true ? { shape: "columns" as const } : {}),
+			...(spans.length === 0 ? {} : { events: spans }),
 		};
 		return { drew: "multiples", draw: (table, env) => multiplesChart(table, options, env) };
 	},

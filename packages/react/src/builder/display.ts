@@ -11,6 +11,7 @@ import {
 	type OptionType,
 	refusedDisplayOptions,
 	SHARED_OPTIONS,
+	type StoredFormulaNode,
 	type StoredQuery,
 } from "@derive-to/dashboards-core";
 import { listParts } from "../renderers/list-parts";
@@ -104,9 +105,34 @@ function editedRules(kind: string): [string, Rule][] {
 	});
 }
 
-/** Whether a kind takes an option the builder edits beyond the ones every kind has. */
-export const hasOwnOptions = (kind: string) =>
-	editedRules(kind).some(([name]) => !SHARED_OPTIONS.includes(name));
+/** The options whose entry may be a figure typed in place: a goal is a number, not a formula. */
+export const TAKES_FIGURE: ReadonlySet<string> = new Set(["target"]);
+
+// Two underscores: an id made from a name (`freshId`) never has two in a row, so no entry a
+// person names can take a figure's id.
+const FIGURE = "__figure";
+
+/**
+ * The ids a figure typed for a display option (a number's target) may take: the option's own
+ * first, then numbered ones, for a query that already holds a calc of that id it did not make.
+ */
+export const figureId = (option: string, n = 1): EntryId =>
+	n === 1 ? `${option}${FIGURE}` : `${option}${FIGURE}_${n}`;
+/**
+ * Whether a calc is a figure the builder typed: one number, marked with the option it was typed
+ * for (`typedFor`). A host's own calc, whatever its id, is never taken for one.
+ */
+export const isTypedFigure = (calc: {
+	formula: StoredFormulaNode;
+	typedFor?: string | undefined;
+}): calc is { formula: { lit: number }; typedFor: string } =>
+	calc.typedFor !== undefined && "lit" in calc.formula && typeof calc.formula.lit === "number";
+
+/** The figures the builder typed in a query: each calc's id, and the option it is for. */
+export const typedFigures = (query: StoredQuery | undefined): ReadonlyMap<EntryId, string> =>
+	new Map(
+		(query?.calc ?? []).flatMap((c) => (isTypedFigure(c) ? [[c.id, c.typedFor] as const] : [])),
+	);
 
 /** One option the builder offers: its name, how it is set, and the entries it may name in query order. */
 export type Offer = { name: string; shape: Shape; entries: readonly EntryId[] };
@@ -154,8 +180,16 @@ export function offers(kind: string, query: StoredQuery | undefined): Offer[] {
 	return editedRules(kind).flatMap(([name, rule]): Offer[] => {
 		if (!applies(name, query)) return [];
 		if (!("names" in rule)) return [{ name, shape: rule.shape, entries: [] }];
-		const entries = entriesFor(rule.names, query);
-		return entries.length < (LEAST[name] ?? 1) ? [] : [{ name, shape: rule.shape, entries }];
+		// A figure typed for an option is that option's alone: no other option names it, and it is
+		// no second value that gives another option a choice to make.
+		const all = entriesFor(rule.names, query);
+		const typed = typedFigures(query);
+		const entries = all.filter((id) => !typed.has(id) || typed.get(id) === name);
+		const picks = all.filter((id) => !typed.has(id)).length;
+		// An option that takes a typed figure is offered whatever the query holds: a target is
+		// typed for a number of one measure too.
+		const enough = picks >= (LEAST[name] ?? 1) || TAKES_FIGURE.has(name);
+		return enough ? [{ name, shape: rule.shape, entries }] : [];
 	});
 }
 

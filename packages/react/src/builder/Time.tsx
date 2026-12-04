@@ -1,4 +1,4 @@
-import type { Grain } from "@derive-to/dashboards-core";
+import { COMPARE_BACK_MOST, type Grain } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { rangeLabel } from "../filters/days";
@@ -6,7 +6,7 @@ import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { RangeEditor } from "./RangeEditor";
 import { RANGES } from "./ranges";
-import { Entry, Section, type SectionProps } from "./Sections";
+import { Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
 const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
@@ -21,7 +21,7 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 	const close = () => {
 		setPicking(false);
 	};
-	const others = fieldOptions(b.meta, source, true).filter((o) => o.id !== time.dimension);
+	const others = fieldOptions(b.meta, source, "time").filter((o) => o.id !== time.dimension);
 	if (others.length === 0) return null;
 	return (
 		<>
@@ -40,7 +40,7 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 				{picking ? (
 					<Picker
 						options={others}
-						placeholder={messages.searchFields}
+						placeholder={messages.searchOnlyFields}
 						autoFocus
 						onPick={(dimension) => {
 							b.setTime({ dimension });
@@ -129,6 +129,97 @@ function GrainSelect({ b, time }: { b: Builder; time: Time }) {
 	);
 }
 
+const PERIODS = ["previous_period", "previous_year"] as const;
+const BACK_UNITS = ["day", "week", "month", "quarter", "year"] as const;
+type Back = Extract<NonNullable<Time["compare"]>, object>;
+
+/** The compare menu's choice for a time: a count of units back reads as "back". */
+const choiceOf = (compare: Time["compare"]) =>
+	typeof compare === "object" ? "back" : (compare ?? "none");
+
+/** How far back a comparison reads: a count, and the unit it counts in. */
+function BackFields({ b, back }: { b: Builder; back: Back }) {
+	const { messages } = useDashboards();
+	// What is typed, kept while it is no count yet (cleared to type another): the query keeps
+	// the last whole count in range.
+	const [typed, setTyped] = useState(String(back.back));
+	// A count set from elsewhere (undo, a link, an agent) shows as typed, set while rendering.
+	const [shown, setShown] = useState(back.back);
+	if (shown !== back.back) {
+		setShown(back.back);
+		setTyped(String(back.back));
+	}
+	return (
+		<>
+			<input
+				type="number"
+				className="dd-control dd-places"
+				aria-label={messages.compareBack}
+				min={1}
+				max={COMPARE_BACK_MOST}
+				value={typed}
+				onChange={(e) => {
+					setTyped(e.target.value);
+					const n = Number(e.target.value);
+					const fits = Number.isInteger(n) && n >= 1 && n <= COMPARE_BACK_MOST;
+					if (e.target.value !== "" && fits) b.setTime({ compare: { ...back, back: n } });
+				}}
+				onBlur={() => {
+					setTyped(String(back.back));
+				}}
+			/>
+			<select
+				className="dd-control"
+				aria-label={messages.unit}
+				value={back.unit}
+				onChange={(e) => {
+					const unit = BACK_UNITS.find((u) => u === e.target.value);
+					if (unit !== undefined) b.setTime({ compare: { ...back, unit } });
+				}}
+			>
+				{BACK_UNITS.map((u) => (
+					<option key={u} value={u}>
+						{back.back === 1 ? messages.grains[u] : messages.units[u]}
+					</option>
+				))}
+			</select>
+		</>
+	);
+}
+
+/**
+ * The period the query is compared with: none, the one before, the same one a year before, or
+ * the same span a count of units back.
+ */
+function CompareSelect({ b, time }: { b: Builder; time: Time }) {
+	const { messages } = useDashboards();
+	const back = typeof time.compare === "object" ? time.compare : undefined;
+	return (
+		<>
+			<select
+				className="dd-control"
+				aria-label={messages.compareWith}
+				value={choiceOf(time.compare)}
+				onChange={(e) => {
+					const picked = e.target.value;
+					const compare = (["none", ...PERIODS] as const).find((p) => p === picked);
+					if (compare !== undefined) b.setTime({ compare });
+					else if (picked === "back") b.setTime({ compare: { back: 1, unit: "week" } });
+				}}
+			>
+				<option value="none">{messages.compareNone}</option>
+				{PERIODS.map((p) => (
+					<option key={p} value={p}>
+						{messages.comparePeriods[p]}
+					</option>
+				))}
+				<option value="back">{messages.compareCustom}</option>
+			</select>
+			{back === undefined ? null : <BackFields b={b} back={back} />}
+		</>
+	);
+}
+
 /** Over time: the time field, the whole period or a time grain, the range, and any comparison. */
 export function TimeSection({ b }: SectionProps) {
 	const { messages, locale } = useDashboards();
@@ -150,14 +241,10 @@ export function TimeSection({ b }: SectionProps) {
 			{b.state.removed === undefined ? null : (
 				<p className="dd-muted">{messages.removedCalcs(b.state.removed)}</p>
 			)}
-			{time.compare === undefined ? null : (
-				<Entry
-					label={messages.comparedWith(time.compare)}
-					onRemove={() => {
-						b.setTime({ compare: "none" });
-					}}
-				/>
-			)}
+			<div className="dd-form">
+				<span className="dd-form-label">{messages.compareWith}</span>
+				<CompareSelect b={b} time={time} />
+			</div>
 		</Section>
 	);
 }
