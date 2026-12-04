@@ -39,7 +39,11 @@ describe("a client typed from the server", () => {
 	it("names every method as the server names it: one name per endpoint", () => {
 		type Server = ReturnType<typeof acmeDashboards>;
 		// The notes methods name the `notes()` plugin's endpoints, which this server does not add.
-		type Named = Exclude<keyof typeof client, "call" | "listNotes" | "saveNote" | "deleteNote">;
+		// `contextKey` and `withContext` are the client's own, not endpoints.
+		type Named = Exclude<
+			keyof typeof client,
+			"call" | "contextKey" | "withContext" | "listNotes" | "saveNote" | "deleteNote"
+		>;
 		expectTypeOf<Named>().toExtend<keyof Server["api"]>();
 	});
 });

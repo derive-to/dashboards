@@ -43,12 +43,23 @@ export const scopeKeyOf = (principal: Principal): string =>
 		: NO_SCOPE.key;
 
 /**
+ * The resolved context as a host callback's `context`. The options type it `never` so each
+ * host's own type (`defineContext`) is the one its callbacks see; the value is the one `resolve`
+ * returned for the call, which is the host's own type.
+ */
+export const forHost = (context: unknown): never =>
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above: the host's own resolved value
+	context as never;
+
+/**
  * What a grant check gives the host's `can` and `sensitive`, found by the viewer they are asked
  * about: the call's request and resolved context. Undefined outside a call (a check at start).
  */
-export const callAtOf = (viewer: object): { request: Request; context: unknown } | undefined => {
+export const callAtOf = (viewer: object): { request: Request; context: never } | undefined => {
 	const call = byViewer.get(viewer);
-	return call === undefined ? undefined : { request: call.request, context: call.scope.context };
+	return call === undefined
+		? undefined
+		: { request: call.request, context: forHost(call.scope.context) };
 };
 
 /**

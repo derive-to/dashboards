@@ -44,7 +44,7 @@ const time = strict({
 	weekStart: z
 		.union([
 			z.literal([0, 1, 6], { error: "A week starts on day 0, 1 or 6." }),
-			fn<(at: { context: unknown }) => 0 | 1 | 6>("A week start read per request"),
+			fn<(at: { context: never }) => 0 | 1 | 6>("A week start read per request"),
 		])
 		.exactOptional(),
 	fiscalYearStartMonth: whole(1, 12).exactOptional(),

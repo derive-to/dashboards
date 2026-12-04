@@ -53,8 +53,8 @@ export type ResolveAt = {
  * It is the viewer's choices, never identity: `viewer` never sees it, and locks, tenant scope
  * and row policy apply whatever it says.
  */
-export type HostContext<Picks = unknown, Resolved = Picks> = {
-	schema: StandardSchemaV1<unknown, Picks>;
+export type HostContext<Picks = unknown, Resolved = Picks, Input = unknown> = {
+	schema: StandardSchemaV1<Input, Picks>;
 	resolve?(picks: Picks, at: ResolveAt): Awaitable<Resolved>;
 	cacheable?: boolean;
 };
@@ -63,13 +63,13 @@ export type HostContext<Picks = unknown, Resolved = Picks> = {
  * A host's context with its types worked out from the schema and `resolve`, so every callback's
  * `context` is typed: `context: defineContext({ schema, resolve })`.
  */
-export const defineContext = <Picks, Resolved = Picks>(
-	context: HostContext<Picks, Resolved>,
-): HostContext<Picks, Resolved> => context;
+export const defineContext = <Picks, Resolved = Picks, Input = Picks>(
+	context: HostContext<Picks, Resolved, Input>,
+): HostContext<Picks, Resolved, Input> => context;
 
 /** The resolved context's type for a host's options: `resolve`'s result, else the schema's output. */
 export type ContextOf<O> = O extends { context?: infer C }
-	? C extends HostContext<infer P, infer R>
+	? C extends HostContext<infer P, infer R, infer _I>
 		? unknown extends R
 			? P
 			: Awaited<R>
@@ -78,7 +78,7 @@ export type ContextOf<O> = O extends { context?: infer C }
 
 /** The context a client sends for a host's options: the schema's input. */
 export type ContextInputOf<O> = O extends { context?: infer C }
-	? C extends { schema: StandardSchemaV1<infer I, unknown> }
+	? C extends HostContext<unknown, unknown, infer I>
 		? I
 		: never
 	: never;

@@ -44,7 +44,9 @@ export function client(runs: WireQuery[]): DashboardsClient {
 			: [values];
 		return { columns, rows, status: "complete", receipt };
 	};
-	return {
+	const fake: DashboardsClient = {
+		contextKey: "absent",
+		withContext: () => fake,
 		meta: () => Promise.resolve(META),
 		schemas: () => Promise.reject(new Error("Not in this test.")),
 		queryRun: (query) => {
@@ -74,4 +76,5 @@ export function client(runs: WireQuery[]): DashboardsClient {
 		versions: () => Promise.resolve({ versions: [] }),
 		restore: () => Promise.reject(new Error("Not in this test.")),
 	};
+	return fake;
 }

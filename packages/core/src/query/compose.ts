@@ -37,7 +37,8 @@ export type CompositionPolicy = {
 	datePrecedence?: readonly ("widget_keep" | "viewer" | "scope" | "query")[];
 	/** What to do with a scope filter the widget's members cannot take. Default: refuse. */
 	unfit?: "refuse" | "drop_and_report";
-	required?: (ctx: ComposeCtx) => readonly RequiredEntry[];
+	/** Its `context` is the host's resolved context, typed by `deriveDashboards` from `defineContext`. */
+	required?: (ctx: ComposeCtx<never>) => readonly RequiredEntry[];
 };
 
 export const DEFAULT_COMPOSITION_POLICY = {

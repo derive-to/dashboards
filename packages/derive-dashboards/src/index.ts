@@ -23,6 +23,7 @@ import {
 	type Viewer,
 	type ViewerFor,
 	validateModel,
+	type WeekStart,
 	widgetKindIssues,
 } from "@derive-to/dashboards-core";
 import { drillModel } from "@derive-to/dashboards-core/internal";
@@ -220,8 +221,13 @@ export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEn
  * `$ERROR_CODES` from the plugins, and `api`: every endpoint, the library's by name and each
  * plugin's under its id, as a server-side call.
  */
-export function deriveDashboards<const O extends DashOptions>(
+export function deriveDashboards<
+	const O extends DashOptions,
+	// Inferred from `context` alone, so each callback's `context` is typed before the rest of O.
+	C extends NonNullable<DashOptions["context"]> | undefined = undefined,
+>(
 	options: O & {
+		context?: C;
 		plugins?: UniqueIds<O["plugins"]>;
 		/** Typed from the model: with tenant keys, the viewer must carry a value for each. */
 		viewer: (request: Request) => Awaitable<ViewerFor<O["model"]> | null>;
@@ -232,17 +238,20 @@ export function deriveDashboards<const O extends DashOptions>(
 		dashboards?: DashboardsFor<O>;
 		/** Typed from the host's context: each callback's `context` is what `resolve` returns. */
 		compose?: Omit<CompositionPolicy, "required"> & {
-			required?: (ctx: ComposeCtx<ContextOf<O>>) => readonly RequiredEntry[];
+			required?: (ctx: ComposeCtx<ContextOf<{ context: C }>>) => readonly RequiredEntry[];
 		};
-		hosted?: HostedDashboards<ContextOf<O>>;
+		hosted?: HostedDashboards<ContextOf<{ context: C }>>;
 		access: {
-			can: CanFn<ContextOf<O>>;
+			can: CanFn<ContextOf<{ context: C }>>;
 			sensitive?: (
 				viewer: Viewer,
 				member: string,
-				at?: { request: Request; context: ContextOf<O> },
+				at?: { request: Request; context: ContextOf<{ context: C }> },
 			) => boolean;
 			everyRead?: boolean;
+		};
+		time?: Omit<NonNullable<DashOptions["time"]>, "weekStart"> & {
+			weekStart?: WeekStart | ((at: { context: ContextOf<{ context: C }> }) => WeekStart);
 		};
 	} & NoOtherOptions<O>,
 ): DashServer<O> {

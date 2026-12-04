@@ -33,7 +33,7 @@ import { adapterFor } from "./dashboards";
 import { labelColumns } from "./labels";
 import { listing } from "./listing";
 import { type Engine, withEngine } from "./reading";
-import { scopeOf } from "./scope";
+import { forHost, scopeOf } from "./scope";
 import type { SharedReads } from "./shared-reads";
 import { logQuery } from "./store/log";
 
@@ -132,7 +132,7 @@ export async function bind(x: Execution) {
 			calendar: x.calendar,
 			...(x.dashboardId === undefined ? {} : { dashboardId: x.dashboardId }),
 			request: x.request,
-			context: scopeOf(x.request).context,
+			context: forHost(scopeOf(x.request).context),
 		}) ?? [],
 		"required filter",
 		x.principal,

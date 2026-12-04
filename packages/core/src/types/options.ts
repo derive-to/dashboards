@@ -66,7 +66,7 @@ export type DashOptions = {
 	 * them, runs their tiles, drills and notes, and the host edits them in its own editor. Asked
 	 * after the stored dashboards, before a 404. The document is checked as a stored one is.
 	 */
-	hosted?: HostedDashboards;
+	hosted?: HostedDashboards<never>;
 	/**
 	 * The kinds your own renderers draw, besides the library's (`LIBRARY_WIDGET_KINDS`): a code
 	 * dashboard's widget of any other kind is refused at start, naming the kinds there are.
@@ -111,11 +111,11 @@ export type DashOptions = {
 	 * on the dashboard alone, so everyone who may open a dashboard sees all of it.
 	 */
 	access: {
-		can: CanFn;
+		can: CanFn<never>;
 		sensitive?: (
 			viewer: Viewer,
 			member: string,
-			at?: { request: Request; context: unknown },
+			at?: { request: Request; context: never },
 		) => boolean;
 		everyRead?: boolean;
 	};
@@ -165,7 +165,7 @@ export type DashOptions = {
 		 * The first day of a week (0 Sunday, 1 Monday, 6 Saturday), or how to read it for the request
 		 * that asks: a host whose week start is each tenant's own setting reads it there.
 		 */
-		weekStart?: WeekStart | ((at: { context: unknown }) => WeekStart);
+		weekStart?: WeekStart | ((at: { context: never }) => WeekStart);
 		fiscalYearStartMonth?: number;
 	};
 	/** The request's now. Defaults to the system clock; tests and samples pin it. */

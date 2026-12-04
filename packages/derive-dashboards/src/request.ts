@@ -8,7 +8,7 @@ import type {
 } from "@derive-to/dashboards-core";
 import { ZONE_HEADER } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
-import { scopeOf } from "./scope";
+import { forHost, scopeOf } from "./scope";
 
 /** The signed-in viewer a request runs as; anything else is a 401. */
 export function userOf(principal: Principal | null): Principal & { viewer: Viewer } {
@@ -43,10 +43,11 @@ const switchedZone = (options: DashOptions, request?: Request) =>
 
 /** The week start the host gave, read for this request (with its context) when it gave how to read it; Monday else. */
 const weekStartOf = (
-	given: WeekStart | ((at: { context: unknown }) => WeekStart) | undefined,
+	given: WeekStart | ((at: { context: never }) => WeekStart) | undefined,
 	request?: Request,
 ): WeekStart =>
-	(typeof given === "function" ? given({ context: scopeOf(request).context }) : given) ?? 1;
+	(typeof given === "function" ? given({ context: forHost(scopeOf(request).context) }) : given) ??
+	1;
 
 /**
  * The request's calendar. The standard view is one zone for everyone who opens a dashboard: its

@@ -84,7 +84,12 @@ describe("a shared link", () => {
 			>
 				<Dashboard
 					id="default:acme"
-					view={{ picks: { priority: { op: "equals", values: ["high"] }, gone: 1 } }}
+					view={{
+						picks: {
+							priority: { op: "equals", values: ["high"] },
+							gone: { op: "equals", values: ["x"] },
+						},
+					}}
 					linkFor={(view) => `https://host/d?view=${JSON.stringify(view)}`}
 				/>
 			</DashboardsProvider>,

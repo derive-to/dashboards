@@ -480,7 +480,7 @@ type Core = <P extends keyof CoreContract>(
 ) => Promise<CoreContract[P]["answer"]>;
 
 /** The named methods, each one endpoint of the contract. */
-function methods(core: Core): Omit<DashboardsClient, "tiles"> {
+function methods(core: Core): Omit<DashboardsClient, "tiles" | "contextKey" | "withContext"> {
 	return {
 		meta: () => core("/meta"),
 		schemas: () => core("/meta/schemas"),

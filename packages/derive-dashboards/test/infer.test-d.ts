@@ -61,7 +61,7 @@ describe("a host's context types every callback that reads it", () => {
 	it("is the schema's output without resolve, and the client's context is its input", () => {
 		const dash = deriveDashboards({
 			...options,
-			context: { schema },
+			context: defineContext({ schema }),
 			hosted: {
 				get: (_id, { context }) => {
 					expectTypeOf(context).toEqualTypeOf<Picks>();
@@ -90,6 +90,7 @@ describe("deriveDashboards is typed from its options", () => {
 			headers?: HeadersLike;
 			request?: Request;
 			viewer?: Viewer;
+			context?: unknown;
 		}>();
 		expectTypeOf(dash.api.variables.set).returns.resolves.toEqualTypeOf<{ saved: string }>();
 		expectTypeOf(dash.api.getDashboard).returns.resolves.toHaveProperty("can");

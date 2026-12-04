@@ -12,7 +12,7 @@ import { builtInId, parseDashboardId } from "./dashboard-id";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import { requestDashboardRow } from "./request-rows";
-import { scopeOf } from "./scope";
+import { forHost, scopeOf } from "./scope";
 import { createReader, storedHead } from "./store/reader";
 import { documentOf } from "./store/rows";
 
@@ -110,7 +110,7 @@ async function hostedDashboard(
 	const found = await rt.options.hosted?.get(id, {
 		request,
 		tenant,
-		context: scopeOf(request).context,
+		context: forHost(scopeOf(request).context),
 	});
 	if (found === undefined || found === null) return undefined;
 	return { version: found.version, document: documentOf(found.document, `dashboard "${id}"`) };
