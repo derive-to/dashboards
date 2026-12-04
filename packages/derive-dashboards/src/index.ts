@@ -8,6 +8,7 @@ import {
 	type ContextOf,
 	type Dash,
 	type DashEndpoint,
+	type DashInput,
 	type DashOptions,
 	type DashPlugin,
 	type Doc,
@@ -167,7 +168,7 @@ function checkedOptions(options: DashOptions): {
 }
 
 /** The kinds `widgetKinds` names. */
-type KindsOf<O extends DashOptions> = O["widgetKinds"] extends readonly (infer K extends string)[]
+type KindsOf<O extends DashInput> = O["widgetKinds"] extends readonly (infer K extends string)[]
 	? K
 	: never;
 
@@ -177,7 +178,7 @@ type KindsOf<O extends DashOptions> = O["widgetKinds"] extends readonly (infer K
  * widgets in its layout. One
  * typed as the wide `Doc` passes here and is checked when the server starts.
  */
-type DashboardsFor<O extends DashOptions, L = NonNullable<O["dashboards"]>> = {
+type DashboardsFor<O extends DashInput, L = NonNullable<O["dashboards"]>> = {
 	readonly [I in keyof L]: L[I] extends { document: infer D }
 		? Doc extends D
 			? L[I]
@@ -210,7 +211,7 @@ async function callPath(
 }
 
 /** What `deriveDashboards` returns: `api` calls every endpoint; `$Infer.Endpoints` types a client. */
-export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEndpoints>>;
+export type DashServer<O extends DashInput> = Dash<O, ReturnType<typeof coreEndpoints>>;
 
 /**
  * Embedded dashboards for your product. Pass the model, how to read the viewer, who may see
@@ -222,7 +223,7 @@ export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEn
  * plugin's under its id, as a server-side call.
  */
 export function deriveDashboards<
-	const O extends DashOptions,
+	const O extends DashInput,
 	// Inferred from `context` alone, so each callback's `context` is typed before the rest of O.
 	C extends NonNullable<DashOptions["context"]> | undefined = undefined,
 >(

@@ -2,7 +2,7 @@ import type { ContextInputOf } from "../context/types";
 import type { BASE_ERROR_CODES } from "../error/codes";
 import type { MemberId } from "../model/define";
 import type { TypedQuery } from "../query/types";
-import type { DashOptions } from "./options";
+import type { DashInput } from "./options";
 import type { DashEndpoint, DashPlugin } from "./plugin";
 import type { Viewer } from "./viewer";
 
@@ -80,7 +80,7 @@ export type EndpointsByPath<E> = { [X in E as X extends DashEndpoint ? X["path"]
  * What the entry function returns. Everything is inferred from the options literal; `Core`
  * is the library's own endpoints by name, which the server package passes in.
  */
-export type Dash<O extends DashOptions, Core = undefined> = {
+export type Dash<O extends DashInput, Core = undefined> = {
 	/**
 	 * The fetch handler. A host whose route signed the viewer in already passes it (`{ viewer }`,
 	 * or `null` for none), and `viewer()` is not asked.

@@ -232,6 +232,7 @@ export type * from "./types/drill-api";
 export type * from "./types/infer";
 export type {
 	Connection,
+	DashInput,
 	DashOptions,
 	HostedDashboard,
 	HostedDashboards,

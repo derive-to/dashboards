@@ -185,3 +185,10 @@ export type DashOptions = {
 	 */
 	drill?: boolean;
 };
+/**
+ * What `deriveDashboards` infers its options against: `DashOptions` with `time.weekStart` left
+ * open, so the one callback that is also a value is typed only by the host's context.
+ */
+export type DashInput = Omit<DashOptions, "time"> & {
+	time?: Omit<NonNullable<DashOptions["time"]>, "weekStart"> & { weekStart?: unknown };
+};

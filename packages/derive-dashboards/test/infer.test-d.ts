@@ -55,6 +55,12 @@ describe("a host's context types every callback that reads it", () => {
 					return true;
 				},
 			},
+			time: {
+				weekStart: ({ context }) => {
+					expectTypeOf(context).toEqualTypeOf<{ region?: string; saved: number }>();
+					return 1;
+				},
+			},
 		});
 	});
 
