@@ -34,7 +34,7 @@ Returned by `validateModel`, and thrown by `defineModel` as a `ModelError` whose
 | `MEASURE_MERGE` | A measure has a merge its kind cannot take: a count or a sum takes "sum", a min "min", a max "max", an average or a distinct count none of them. Every kind takes "none". |
 | `MEMBER_NAME_CLASH` | Two members of a source share a name. |
 | `MODEL_FIELD_UNKNOWN` | The model holds a field the library does not know: a misspelling, or a field of another kind. |
-| `MODEL_FILTER_NOT_BOUND` | A filter in the model uses a viewer value or a variable. |
+| `MODEL_FILTER_NOT_BOUND` | A filter in the model uses a viewer value. |
 | `MODEL_SHAPE` | A member of the model has a kind, merge or storage that does not exist, or lacks a field its kind needs. |
 | `MODEL_VERSION` | The model version is not 1. |
 | `NAME_INVALID` | A name is not a letter followed by letters, digits or underscores, or is one the library keeps: a member's name never starts with dd_. |
@@ -100,13 +100,13 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | `CALENDAR_INVALID` | The week does not start on day 0, 1 or 6, or the fiscal year on month 1 to 12. |
 | `CURSOR_INVALID` | A records page names a cursor that is not the `next` an earlier page of the same view gave. |
 | `DRILL_UNSUPPORTED` | The drill asks for a view its line cannot show (a formula's items, a snapshot measure, a field it cannot be broken down by); the message says why. |
-| `FILTER_UNBOUND` | A filter still holds a viewer value or a variable. |
+| `FILTER_UNBOUND` | A filter still holds a viewer value. |
 | `GRAIN_INVALID` | An hour grain was asked of a date column. |
 | `JOIN_UNKNOWN` | A filter names a join that does not exist. |
 | `LOCK_NOT_APPLICABLE` | A lock on the dashboard cannot be applied to this tile. |
 | `MEASURE_UNKNOWN` | The query names a measure that does not exist. |
 | `MEMBER_UNKNOWN` | The query names a member that does not exist. |
-| `MODEL_FILTER_NOT_BOUND` | A source's where holds a viewer value or a variable (the model check refuses it first). |
+| `MODEL_FILTER_NOT_BOUND` | A source's where holds a viewer value (the model check refuses it first). |
 | `PARAMS_UNSUPPORTED` | The query gives parameters, which only a host's provider reads; this source reads through the built-in engine or a custom source. |
 | `PICK_INVALID` | A pick names a control the dashboard lacks, or an operator or value the control does not allow. |
 | `PROVIDER_FAILED` | The host's engine failed to answer this tile; the other tiles still answer. The host's own error is the cause. |

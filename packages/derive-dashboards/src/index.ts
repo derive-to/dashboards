@@ -5,8 +5,10 @@ import {
 	type CodeDashboard,
 	type ComposeCtx,
 	type CompositionPolicy,
+	type Connection,
 	type ContextOf,
 	type Dash,
+	type DashAdapter,
 	type DashEndpoint,
 	type DashInput,
 	type DashOptions,
@@ -15,6 +17,7 @@ import {
 	type HostedDashboards,
 	type ItemLinksFor,
 	linkTemplateIssues,
+	type RequestAt,
 	type RequiredEntry,
 	refuseStart,
 	type ServerCallInput,
@@ -187,8 +190,10 @@ type DashboardsFor<O extends DashInput, L = NonNullable<O["dashboards"]>> = {
 };
 
 /** A connection for each name the model's sources read (`in`): a misspelt `mian` does not compile. */
-type ConnectionsFor<M extends DashOptions["model"]> = {
-	readonly [C in M["sources"][keyof M["sources"]]["in"]]: DashOptions["connections"][C];
+type ConnectionsFor<M extends DashOptions["model"], X> = {
+	readonly [C in M["sources"][keyof M["sources"]]["in"]]:
+		| Connection
+		| ((request: Request, at: RequestAt<X>) => Connection);
 };
 
 /** An option `DashOptions` does not have: a misspelt `secrt` does not compile. */
@@ -232,7 +237,10 @@ export function deriveDashboards<
 		plugins?: UniqueIds<O["plugins"]>;
 		/** Typed from the model: with tenant keys, the viewer must carry a value for each. */
 		viewer: (request: Request) => Awaitable<ViewerFor<O["model"]> | null>;
-		connections: ConnectionsFor<O["model"]>;
+		connections: ConnectionsFor<O["model"], ContextOf<{ context: C }>>;
+		database?:
+			| DashAdapter
+			| ((request: Request, at: RequestAt<ContextOf<{ context: C }>>) => DashAdapter);
 		/** Typed from the model: a template per source, and no source the model lacks. */
 		itemLinks?: ItemLinksFor<O["model"], O["itemLinks"]>;
 		/** Typed from the model: each document's sources, members and widget kinds. */
@@ -252,7 +260,9 @@ export function deriveDashboards<
 			everyRead?: boolean;
 		};
 		time?: Omit<NonNullable<DashOptions["time"]>, "weekStart"> & {
-			weekStart?: WeekStart | ((at: { context: ContextOf<{ context: C }> }) => WeekStart);
+			weekStart?:
+				| WeekStart
+				| ((at: { request?: Request; context: ContextOf<{ context: C }> }) => WeekStart);
 		};
 	} & NoOtherOptions<O>,
 ): DashServer<O> {
@@ -298,6 +308,7 @@ export function deriveDashboards<
 	/* oxlint-enable typescript/no-unsafe-type-assertion */
 }
 
+export { defineContext } from "@derive-to/dashboards-core";
 export { type CustomSourceOptions, customSource } from "./custom-source";
 export { HttpError } from "./http";
 export { nodePostgres, type PgPool, type PgQueryable } from "./node-postgres";

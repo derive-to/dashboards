@@ -95,7 +95,7 @@ function boundEntries<E extends { filter: WireFilter }>(
 		if (!isBound(entry.filter)) {
 			throw new EngineError(
 				"FILTER_UNBOUND",
-				`A ${what} that uses a variable is not supported yet.`,
+				`A ${what} still holds a viewer value no viewer gave.`,
 			);
 		}
 		return { ...entry, filter: entry.filter };

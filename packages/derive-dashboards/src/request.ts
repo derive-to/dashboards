@@ -43,11 +43,15 @@ const switchedZone = (options: DashOptions, request?: Request) =>
 
 /** The week start the host gave, read for this request (with its context) when it gave how to read it; Monday else. */
 const weekStartOf = (
-	given: WeekStart | ((at: { context: never }) => WeekStart) | undefined,
+	given: WeekStart | ((at: { request?: Request; context: never }) => WeekStart) | undefined,
 	request?: Request,
 ): WeekStart =>
-	(typeof given === "function" ? given({ context: forHost(scopeOf(request).context) }) : given) ??
-	1;
+	(typeof given === "function"
+		? given({
+				...(request === undefined ? {} : { request }),
+				context: forHost(scopeOf(request).context),
+			})
+		: given) ?? 1;
 
 /**
  * The request's calendar. The standard view is one zone for everyone who opens a dashboard: its

@@ -168,6 +168,8 @@ export function useTiles(
 		refreshKey?: string | number | undefined;
 		/** Called when a tile was refused because the dashboard moved on to a newer version. */
 		onStale?: () => void;
+		/** The document is the one read under the last context: its tiles wait for this one's. */
+		hold?: boolean;
 	} & TilePriority,
 ) {
 	const { client, contextKey, served, servedDashboards, renderers } = useDashboards();
@@ -217,10 +219,11 @@ export function useTiles(
 	const again = () => {
 		queue.update({ keys, body: { dashboardId, picks, ...a.source }, priority, source: sourceText });
 	};
+	const hold = a.hold === true;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
 	useEffect(() => {
-		again();
-	}, [signature, sourceText, queue]);
+		if (!hold) again();
+	}, [signature, sourceText, queue, hold]);
 	useEffect(
 		() => () => {
 			queue.stop();

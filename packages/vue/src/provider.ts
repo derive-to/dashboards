@@ -1,3 +1,4 @@
+import { CONTEXT_MOST_DEPTH } from "@derive-to/dashboards-core";
 import type { MotionMode } from "@derive-to/dashboards-react";
 import {
 	defineComponent,
@@ -27,15 +28,17 @@ export function useProvided(): Provided {
 
 /**
  * A value copied through Vue's reactive proxy, every list and plain object of it, so reading it
- * tracks each field. What is not a list or a plain object is kept as it is: React's side refuses
- * what is not JSON, and nothing is coerced here.
+ * tracks each field. What is not a list or a plain object is kept as it is, and so is what lies
+ * deeper than a context may (one that holds itself, say): React's side refuses what is not JSON,
+ * and nothing is coerced here.
  */
-function copied(value: unknown): unknown {
-	if (Array.isArray(value)) return value.map((item) => copied(item));
+function copied(value: unknown, depth = 0): unknown {
+	if (depth > CONTEXT_MOST_DEPTH) return toRaw(value);
+	if (Array.isArray(value)) return value.map((item) => copied(item, depth + 1));
 	if (typeof value !== "object" || value === null) return value;
 	const proto: unknown = Object.getPrototypeOf(toRaw(value));
 	if (proto !== Object.prototype && proto !== null) return toRaw(value);
-	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copied(v)]));
+	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copied(v, depth + 1)]));
 }
 
 /**

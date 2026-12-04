@@ -317,30 +317,33 @@ function summariesOf(
 }
 
 /**
- * Closes an open drill when the host's context changes: its sealed answers and path were drawn
- * under the last one, and the server would refuse them as stale. Never re-read under the new one.
+ * The drill as it may be read under the host's context now. A step opened under another context
+ * is stale: its sealed answers and path were drawn under that one, and the server would refuse
+ * them. It is never read under the new one: it reads as closed at once, and the drill is asked
+ * to close. A step opened after the change (another click, a tile's new answer) is drawn under it.
  */
-function useClosedOnContextChange(
+function useLiveUnderContext(
 	contextKey: string,
 	state: DrillState | undefined,
 	onStateChange: DrillChange,
-) {
-	const drawnUnder = useRef(contextKey);
+): DrillState | undefined {
+	const step = state === undefined ? undefined : stepOf(state);
+	const drawn = useRef({ contextKey, step });
+	if (drawn.current.step !== step) drawn.current = { contextKey, step };
+	const stale = state !== undefined && drawn.current.contextKey !== contextKey;
 	const latest = useRef(onStateChange);
 	latest.current = onStateChange;
-	const open = state !== undefined;
 	useEffect(() => {
-		if (drawnUnder.current === contextKey) return;
-		drawnUnder.current = contextKey;
-		if (open) latest.current(undefined, "replace");
-	}, [contextKey, open]);
+		if (stale) latest.current(undefined, "replace");
+	}, [stale]);
+	return stale ? undefined : state;
 }
 
-export function useDrill({ state, onStateChange, trendGlance }: DrillOptions) {
+export function useDrill({ state: given, onStateChange, trendGlance }: DrillOptions) {
 	const { client, cacheScope: viewerScope, contextKey } = useDashboards();
 	// A drill's answers, pages and glances are kept per host context: one under another view is another drill.
 	const cacheScope = `${viewerScope}|${contextKey}`;
-	useClosedOnContextChange(contextKey, state, onStateChange);
+	const state = useLiveUnderContext(contextKey, given, onStateChange);
 	const known = useRef(new Map<string, DrillSummary>());
 	const summaries = summariesOf(known.current, cacheScope, state);
 	const ask = useAsk(client, cacheScope, known.current);

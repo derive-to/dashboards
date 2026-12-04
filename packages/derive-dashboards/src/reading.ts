@@ -18,7 +18,7 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
 import { boundedProvider, isQueryProvider } from "./query-provider";
-import { scopeOf } from "./scope";
+import { forHost, scopeOf } from "./scope";
 import type { SharedReads } from "./shared-reads";
 
 /** Whether a value is a connection the engine can read through. */
@@ -47,7 +47,7 @@ function connectionOf(at: ReadAt): Connection {
 	const entry = at.options.connections[connection];
 	const handle: unknown =
 		typeof entry === "function"
-			? entry(at.request, { context: scopeOf(at.request).context })
+			? entry(at.request, { context: forHost(scopeOf(at.request).context) })
 			: entry;
 	if (!isSource(handle))
 		throw new Error(

@@ -12,12 +12,12 @@ export type PanelName = "review" | "history" | undefined;
 
 /** The side panel, the version previewed from history, and the tile a review row points at. */
 export function usePanels(dashboardId: string, edit: DraftEditor, review: Review) {
-	const { client } = useDashboards();
+	const { client, contextKey } = useDashboards();
 	const [panel, setPanel] = useState<PanelName>();
 	const [previewing, setPreviewing] = useState<number>();
 	const [point, setPoint] = useState<string>();
 	const version = useSWR(
-		previewing === undefined ? null : ["dd-version", dashboardId, previewing],
+		previewing === undefined ? null : ["dd-version", dashboardId, previewing, contextKey],
 		() => client.version({ dashboardId, version: previewing ?? 0 }),
 	);
 	const close = () => {

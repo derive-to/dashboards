@@ -53,6 +53,22 @@ describe("starting the server", () => {
 		expect(start).toThrow(expect.objectContaining({ option }));
 	});
 
+	it("checks the layout of a dashboard written with a variable control, which reads without it", () => {
+		const { options } = fixtureOptions();
+		const [board] = options.dashboards;
+		const document = {
+			...board?.document,
+			controls: [{ id: "v", label: "Var", kind: "variable", variable: "status" }],
+			tabs: board?.document.tabs.map((tab) => ({
+				...tab,
+				layout: [...tab.layout, { widget: "gone", x: 0, y: 9, w: 1, h: 1 }],
+			})),
+		};
+		const start = () =>
+			deriveDashboards({ ...options, dashboards: [{ key: "tasks", document }] } as never);
+		expect(start).toThrow(/lays out widgets it does not have/u);
+	});
+
 	it("refuses a code-defined dashboard whose display option is of the wrong type, naming it", () => {
 		const { options } = fixtureOptions();
 		const [board] = options.dashboards;

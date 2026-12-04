@@ -48,4 +48,34 @@ describe("the Vue provider's context", () => {
 		expect(drawn.at(-1)?.context).toEqual({ region: "eu", picks: { team: "web" } });
 		app.unmount();
 	});
+
+	it("is none when it is left out, never false", async () => {
+		const { drawn, load } = recording();
+		const app = createApp({
+			render: () =>
+				h(providerWith(load), { client: fakeClient(nothingAsked()) }, () => [
+					h(DashboardList, { onOpen: () => {} }),
+				]),
+		});
+		app.mount(document.createElement("div"));
+		await settle();
+		expect(drawn.at(-1)?.context).toBeUndefined();
+		app.unmount();
+	});
+
+	it("hands a context that holds itself to React as it is, to be refused there", async () => {
+		const { drawn, load } = recording();
+		const looped: Record<string, unknown> = reactive({ region: "eu" });
+		looped["self"] = looped;
+		const app = createApp({
+			render: () =>
+				h(providerWith(load), { client: fakeClient(nothingAsked()), context: looped }, () => [
+					h(DashboardList, { onOpen: () => {} }),
+				]),
+		});
+		app.mount(document.createElement("div"));
+		await settle();
+		expect(drawn.at(-1)?.context).toBeDefined();
+		app.unmount();
+	});
 });

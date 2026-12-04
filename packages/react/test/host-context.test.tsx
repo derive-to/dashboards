@@ -48,20 +48,17 @@ describe("a client bound to a host's context", () => {
 			client.withContext({ b: 2, a: 1 }).contextKey,
 		);
 		expect(client.contextKey).not.toBe(client.withContext(null).contextKey);
+		expect(client.withContext({ s: "x".repeat(4000) }).contextKey.length).toBeLessThan(40);
 	});
 
-	it("refuses before asking what is not JSON or too large", async () => {
+	it("refuses each request before asking when the context is not JSON or too large", async () => {
 		const { fetch } = recording();
 		const client = createDashboardsClient({ fetch });
-		expect(
-			await failureOf(Promise.resolve().then(() => client.withContext({ n: Number.NaN }))),
-		).toMatchObject({
+		expect(await failureOf(client.withContext({ n: Number.NaN }).listDashboards())).toMatchObject({
 			code: "CONTEXT_INVALID",
 		});
 		expect(
-			await failureOf(
-				Promise.resolve().then(() => client.withContext({ s: "x".repeat(CONTEXT_MOST_BYTES) })),
-			),
+			await failureOf(client.withContext({ s: "x".repeat(CONTEXT_MOST_BYTES) }).listDashboards()),
 		).toMatchObject({ code: "CONTEXT_TOO_LARGE" });
 		expect(fetch).not.toHaveBeenCalled();
 	});

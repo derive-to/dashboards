@@ -1,4 +1,4 @@
-import type { Author, TileResult, Widget } from "@derive-to/dashboards-core";
+import { type Author, admitJson, type TileResult, type Widget } from "@derive-to/dashboards-core";
 import {
 	type ComponentType,
 	createContext,
@@ -9,7 +9,7 @@ import {
 	useState,
 } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
-import type { DashboardsClient } from "./client";
+import { contextKeyFor, type DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
 import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
@@ -155,9 +155,18 @@ function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"], conte
 }
 
 /** The provider's client bound to its context, made again only when the context's content changes. */
+/** A context's key, to bind once per context: one that cannot be sent is bound once as refused. */
+function keyOf(context: unknown): string {
+	if (context === undefined) return "absent";
+	try {
+		return contextKeyFor(admitJson(context));
+	} catch {
+		return "refused";
+	}
+}
+
 function useBoundClient(client: DashboardsClient, context: unknown): DashboardsClient {
-	const key =
-		context === undefined ? "absent" : (client.withContext(context).contextKey ?? "absent");
+	const key = keyOf(context);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the context is read by its key, so an equal one made again is the same.
 	return useMemo(
 		() => (context === undefined ? client : client.withContext(context)),

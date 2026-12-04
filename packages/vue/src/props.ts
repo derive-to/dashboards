@@ -75,8 +75,9 @@ export const listProps = {
 export const settingsProps = {
 	motion: prop<Value<Settings, "motion">>([String, Object]),
 	client: { ...prop<Value<Settings, "client">>(Object), required: true },
-	// Any JSON value (Vue lets null through a prop that is not required).
-	context: prop<Value<Settings, "context">>([Object, Array, String, Number, Boolean]),
+	// Any JSON value (Vue lets null through a prop that is not required). Not checked as a
+	// boolean: Vue would read a context left out as false.
+	context: prop<Value<Settings, "context">>([Object, Array, String, Number]),
 	renderers: prop<Value<Settings, "renderers">>(Object),
 	locale: { type: String },
 	messages: prop<Value<Settings, "messages">>(Object),

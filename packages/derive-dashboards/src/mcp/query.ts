@@ -22,11 +22,20 @@ export type Callable = Pick<DashServer<DashOptions>, "api" | "call" | "routes"> 
 export type QueryContext = {
 	dashboards: Callable;
 	viewer: Viewer;
+	/** The host's context the tool's calls run under, where the host gives one. */
+	context?: unknown;
 	/** Where each source's items open in the host's app, for a drill's rows. */
 	itemLinks?: ItemLinks | undefined;
 	/** The link to a dashboard in the host's app, added to what `open` answers. */
 	linkFor?: ((dashboardId: string) => string) | undefined;
 };
+
+/** Who a tool's call runs as, and under which context: what each server call is given. */
+export const callerOf = (c: {
+	viewer: Viewer;
+	context?: unknown;
+}): { viewer: Viewer; context?: unknown } =>
+	c.context === undefined ? { viewer: c.viewer } : { viewer: c.viewer, context: c.context };
 
 // Strict: a field this tool does not take (`dashboardId` for `dashboard`, say) is named, not dropped.
 export const queryInput = strict({
@@ -64,8 +73,8 @@ export const queryInput = strict({
 });
 export type QueryInput = z.infer<typeof queryInput>;
 
-const meta = (c: QueryContext) => c.dashboards.api.meta({ viewer: c.viewer });
-const listed = (c: QueryContext) => c.dashboards.api.listDashboards({ viewer: c.viewer });
+const meta = (c: QueryContext) => c.dashboards.api.meta({ ...callerOf(c) });
+const listed = (c: QueryContext) => c.dashboards.api.listDashboards({ ...callerOf(c) });
 
 async function describe(c: QueryContext, only?: string): Promise<ToolResult> {
 	const all = await meta(c);
@@ -150,7 +159,7 @@ function absentOf(missing: readonly Missing[], error: unknown): Missing | undefi
 
 async function ask(c: QueryContext, input: QueryInput): Promise<ToolResult> {
 	const answer = await put(c, input, (query) =>
-		c.dashboards.api.queryRun({ body: { query }, viewer: c.viewer }),
+		c.dashboards.api.queryRun({ body: { query }, ...callerOf(c) }),
 	);
 	return ok(answerText(answer), answer);
 }
@@ -160,7 +169,7 @@ async function rows(c: QueryContext, input: QueryInput): Promise<ToolResult> {
 	const page = await put(c, input, (query) =>
 		c.dashboards.api.queryRecords({
 			body: { query, limit: input.limit ?? 50 },
-			viewer: c.viewer,
+			...callerOf(c),
 		}),
 	);
 	const labels = page.columns.map((col) => col.label);
@@ -194,7 +203,7 @@ function tileText(title: string, line: TileLine | undefined): string {
 /** One dashboard read out: each tile's title and answer, in layout order, and its link. */
 async function open(c: QueryContext, input: QueryInput): Promise<ToolResult> {
 	const { id } = dashboardOf((await listed(c)).dashboards, input.dashboard ?? "");
-	const got = await c.dashboards.api.getDashboard({ body: { dashboardId: id }, viewer: c.viewer });
+	const got = await c.dashboards.api.getDashboard({ body: { dashboardId: id }, ...callerOf(c) });
 	const widgets = got.document.tabs
 		.flatMap((t) => t.layout.map((item) => item.widget))
 		.slice(0, 50);
@@ -207,7 +216,7 @@ async function open(c: QueryContext, input: QueryInput): Promise<ToolResult> {
 	const lines =
 		widgets.length === 0
 			? []
-			: await collect(await c.dashboards.api.tiles({ body, viewer: c.viewer }));
+			: await collect(await c.dashboards.api.tiles({ body, ...callerOf(c) }));
 	const tiles = widgets.map((widgetId, i) =>
 		tileText(
 			got.document.widgets[widgetId]?.title ?? widgetId,

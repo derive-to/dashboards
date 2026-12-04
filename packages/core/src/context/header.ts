@@ -76,14 +76,25 @@ function admitList(value: readonly unknown[], path: (string | number)[]): Json {
 function admitObject(value: object, path: (string | number)[]): Json {
 	const out: Record<string, Json> = {};
 	for (const [key, item] of Object.entries(value)) {
-		if (item !== undefined) out[key] = admitJson(item, [...path, key]);
+		// Defined, not assigned: a key named `__proto__` is a field like any other, never the prototype.
+		if (item !== undefined)
+			Object.defineProperty(out, key, {
+				value: admitJson(item, [...path, key]),
+				enumerable: true,
+				configurable: true,
+				writable: true,
+			});
 	}
 	return Object.freeze(out);
 }
 
+/** An object JSON writes as its own fields: a plain one, with no `toJSON` that writes something else. */
 function isPlain(value: object): boolean {
 	const proto: unknown = Object.getPrototypeOf(value);
-	return (proto === Object.prototype || proto === null) && !("toJSON" in value);
+	return (
+		(proto === Object.prototype || proto === null) &&
+		typeof Reflect.get(value, "toJSON") !== "function"
+	);
 }
 
 const toBase64Url = (bytes: Uint8Array): string => {

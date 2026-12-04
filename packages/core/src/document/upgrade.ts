@@ -19,7 +19,15 @@ export type Upgrade = {
 /** The core's steps, in order. Empty while the format is at its first version. */
 export const DOCUMENT_UPGRADES: readonly Upgrade[] = [];
 
-export type Loaded = { ok: true; doc: Doc; upgraded: boolean } | { ok: false; issues: Issue[] };
+export type Loaded =
+	| {
+			ok: true;
+			doc: Doc;
+			upgraded: boolean;
+			/** The document as written, before its layout was repaired: what a layout check reads. */
+			written: Doc;
+	  }
+	| { ok: false; issues: Issue[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
@@ -35,18 +43,26 @@ function withoutVariableControls(doc: Record<string, unknown>): Record<string, u
 	return kept.length === controls.length ? doc : { ...doc, controls: kept };
 }
 
-/** Where a filter leaf that names a variable is, if one is anywhere in the document. */
+/** What a plugin or a renderer keeps in a document: its own shape, never the library's filters. */
+const NOT_FILTERS = new Set(["ext", "display"]);
+
+/** The parts of a value a filter could be in: a list's items, an object's fields but its own. */
+function partsOf(value: unknown): [string | number, unknown][] {
+	if (Array.isArray(value)) return [...value.entries()];
+	if (!isRecord(value)) return [];
+	return Object.entries(value).filter(([key]) => !NOT_FILTERS.has(key));
+}
+
+const isVariableLeaf = (value: unknown) =>
+	isRecord(value) && "member" in value && "op" in value && "variable" in value;
+
+/** Where a filter leaf that names a variable is, if one is anywhere the document holds filters. */
 function variableLeafPath(
 	value: unknown,
 	path: (string | number)[] = [],
 ): (string | number)[] | undefined {
-	const entries: [string | number, unknown][] = Array.isArray(value)
-		? [...value.entries()]
-		: isRecord(value)
-			? Object.entries(value)
-			: [];
-	if (isRecord(value) && "member" in value && "op" in value && "variable" in value) return path;
-	for (const [key, item] of entries) {
+	if (isVariableLeaf(value)) return path;
+	for (const [key, item] of partsOf(value)) {
 		const found = variableLeafPath(item, [...path, key]);
 		if (found !== undefined) return found;
 	}
@@ -67,7 +83,9 @@ function refusedForVariable(doc: Record<string, unknown>): Loaded | undefined {
 /** A document at the current version, checked and its layout repaired. */
 function parsedAt(doc: Record<string, unknown>, upgraded: boolean): Loaded {
 	const parsed = parseDocument(withoutVariableControls(doc));
-	return parsed.ok ? { ok: true, doc: repairLayout(parsed.doc), upgraded } : parsed;
+	return parsed.ok
+		? { ok: true, doc: repairLayout(parsed.doc), upgraded, written: parsed.doc }
+		: parsed;
 }
 
 /**

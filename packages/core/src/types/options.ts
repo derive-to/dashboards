@@ -53,7 +53,7 @@ export type DashOptions = {
 	 * function giving one per request where the runtime needs it (Workers). Dashboards defined
 	 * in code need no database.
 	 */
-	database?: DashAdapter | ((request: Request, at: RequestAt) => DashAdapter);
+	database?: DashAdapter | ((request: Request, at: RequestAt<never>) => DashAdapter);
 	/** Off by default. Writes one `dd_query_log` row per answered query, for `check --perf`. */
 	queryLog?: boolean;
 	/**
@@ -80,7 +80,10 @@ export type DashOptions = {
 	 * database (`postgresConnection(...)`), a host's own data layer (`customSource(...)`), a
 	 * host's own query engine (`queryProvider(...)`), or a function giving one per request.
 	 */
-	connections: Record<ConnectionId, Connection | ((request: Request, at: RequestAt) => Connection)>;
+	connections: Record<
+		ConnectionId,
+		Connection | ((request: Request, at: RequestAt<never>) => Connection)
+	>;
 	/** Who signed in, from the host's own session. Identity only: it never sees the context. */
 	viewer: (request: Request) => Awaitable<Viewer | null>;
 	/**
@@ -165,7 +168,7 @@ export type DashOptions = {
 		 * The first day of a week (0 Sunday, 1 Monday, 6 Saturday), or how to read it for the request
 		 * that asks: a host whose week start is each tenant's own setting reads it there.
 		 */
-		weekStart?: WeekStart | ((at: { context: never }) => WeekStart);
+		weekStart?: WeekStart | ((at: { request?: Request; context: never }) => WeekStart);
 		fiscalYearStartMonth?: number;
 	};
 	/** The request's now. Defaults to the system clock; tests and samples pin it. */
@@ -186,9 +189,12 @@ export type DashOptions = {
 	drill?: boolean;
 };
 /**
- * What `deriveDashboards` infers its options against: `DashOptions` with `time.weekStart` left
- * open, so the one callback that is also a value is typed only by the host's context.
+ * What `deriveDashboards` infers its options against: `DashOptions` with the options that are a
+ * value or a function of the context (`time.weekStart`, `database`, each connection) left open,
+ * so each is typed only by the host's context.
  */
-export type DashInput = Omit<DashOptions, "time"> & {
+export type DashInput = Omit<DashOptions, "time" | "database" | "connections"> & {
 	time?: Omit<NonNullable<DashOptions["time"]>, "weekStart"> & { weekStart?: unknown };
+	database?: unknown;
+	connections: Record<ConnectionId, unknown>;
 };

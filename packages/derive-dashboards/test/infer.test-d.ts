@@ -55,6 +55,10 @@ describe("a host's context types every callback that reads it", () => {
 					return true;
 				},
 			},
+			database: (_request, { context }) => {
+				expectTypeOf(context).toEqualTypeOf<{ region?: string; saved: number }>();
+				return undefined as never;
+			},
 			time: {
 				weekStart: ({ context }) => {
 					expectTypeOf(context).toEqualTypeOf<{ region?: string; saved: number }>();
@@ -76,6 +80,9 @@ describe("a host's context types every callback that reads it", () => {
 			},
 		});
 		expectTypeOf<(typeof dash.$Infer)["Context"]>().toEqualTypeOf<Picks>();
+		expectTypeOf<NonNullable<Parameters<typeof dash.api.queryRun>[0]>["context"]>().toEqualTypeOf<
+			Picks | undefined
+		>();
 	});
 });
 
@@ -96,7 +103,8 @@ describe("deriveDashboards is typed from its options", () => {
 			headers?: HeadersLike;
 			request?: Request;
 			viewer?: Viewer;
-			context?: unknown;
+			// A server that takes no context takes none from a server call either.
+			context?: never;
 		}>();
 		expectTypeOf(dash.api.variables.set).returns.resolves.toEqualTypeOf<{ saved: string }>();
 		expectTypeOf(dash.api.getDashboard).returns.resolves.toHaveProperty("can");

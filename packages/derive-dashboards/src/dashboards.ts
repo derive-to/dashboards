@@ -47,7 +47,7 @@ async function allStored(adapter: DashAdapter, tenant: Record<string, string>) {
 export function adapterFor(options: DashOptions, request: Request): DashAdapter | undefined {
 	const { database } = options;
 	return typeof database === "function"
-		? database(request, { context: scopeOf(request).context })
+		? database(request, { context: forHost(scopeOf(request).context) })
 		: database;
 }
 

@@ -8,6 +8,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards, queryProvider, refuseContext } from "../src/index";
+import { dashboardTools } from "../src/mcp/index";
 
 // A host's context end to end on the server: read once per call, checked by the host's schema,
 // resolved after sign-in against what the call reads for, and given to the host's code.
@@ -151,6 +152,13 @@ describe("a host's context", () => {
 		expect(seen.answered).toEqual([{ region: "eu" }]);
 	});
 
+	it("given as none to a server call is none, whatever the request's header says", async () => {
+		const { dash, seen } = serving();
+		const request = new Request("http://app.test/x", { headers: as("u1", { region: "us" }) });
+		await dash.api.queryRun({ body: { query }, request, context: undefined });
+		expect(seen.answered).toEqual([{}]);
+	});
+
 	it("is a host bug when resolve returns what JSON cannot hold: 500 over HTTP, never the value", async () => {
 		const { dash } = serving(() => ({ when: new Date(0) }));
 		const told: unknown[] = [];
@@ -167,6 +175,29 @@ describe("a host's context", () => {
 		expect(response.status).toBe(500);
 		expect(await response.json()).toMatchObject({ error: { code: "INTERNAL" } });
 		expect(String(told[0])).toContain("context.resolve returned");
+	});
+
+	it("marks every answer of a server that takes one as varying by it, sent or not", async () => {
+		const { dash } = serving();
+		const response = await dash.handler(
+			new Request("http://app.test/api/dashboards/query/run", {
+				method: "POST",
+				headers: as("u1"),
+				body: JSON.stringify({ query }),
+			}),
+		);
+		expect(response.headers.get("vary")).toContain(CONTEXT_HEADER);
+	});
+
+	it("reaches the host's provider through an agent's tool, given by the host per call", async () => {
+		const { dash, seen } = serving();
+		const api = dashboardTools(dash).find((tool) => tool.name === "dashboards_api");
+		await api?.run(
+			{ path: "/query/run", body: { query } },
+			{ id: "u1" },
+			{ context: { region: "eu" } },
+		);
+		expect(seen.answered).toEqual([{ region: "eu" }]);
 	});
 
 	it("is refused by a server that takes none", async () => {

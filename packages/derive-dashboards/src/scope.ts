@@ -81,8 +81,9 @@ const shapeRefusal = (error: unknown): never => {
 /** The picks a call carries: given outright to a server call, else read from its header. */
 function picksOf(request: Request, given: { context?: unknown } | undefined): Json | undefined {
 	try {
-		if (given !== undefined && "context" in given && given.context !== undefined)
-			return admitJson(given.context);
+		// Given to a server call, even as undefined (none), it wins over the request's header.
+		if (given !== undefined && "context" in given)
+			return given.context === undefined ? undefined : admitJson(given.context);
 		const header = request.headers.get(CONTEXT_HEADER);
 		return header === null ? undefined : decodeContext(header);
 	} catch (error) {

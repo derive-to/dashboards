@@ -32,11 +32,12 @@ function signedIn(options: DashOptions, endpoint: DashEndpoint, principal: Princ
  * What a call reads for, which the host's context is resolved against: what the endpoint says,
  * else the dashboard its access names, else nothing in particular.
  */
-function originOf(endpoint: DashEndpoint, body: unknown): ContextOrigin {
-	const said = endpoint.origin?.(body);
+function originOf(endpoint: DashEndpoint, sent: { raw: unknown; body: unknown }): ContextOrigin {
+	// An endpoint says it from its parsed body; else its access names it, from the body as sent.
+	const said = endpoint.origin?.(sent.body);
 	if (said !== undefined) return said;
 	if (endpoint.access.kind !== "can") return { kind: "free" };
-	const named = endpoint.access.resource(body);
+	const named = endpoint.access.resource(sent.raw);
 	return named.kind === "dashboard" ? { kind: "dashboard", id: named.id } : { kind: "free" };
 }
 
@@ -110,7 +111,7 @@ async function answer(
 	const scope = await enterScope(rt.options, {
 		request,
 		principal,
-		origin: originOf(endpoint, raw),
+		origin: originOf(endpoint, { raw, body }),
 		given: "context" in call ? { context: call.context } : undefined,
 	});
 	await authorize(rt.options, endpoint, { body: raw, principal, request });
@@ -238,11 +239,12 @@ function notFound(
  * Every answer says which contract it keeps, so a client from another release can tell; the
  * header is exposed to cross-origin pages too (the app's CORS still decides who may read).
  */
-function stamped(response: Response, request: Request): Response {
+function stamped(response: Response, request: Request, takesContext: boolean): Response {
 	const { headers } = response;
 	headers.set("dd-contract", CONTRACT_VERSION);
-	// An answer that depends on a context is never one a shared cache keeps for another.
-	if (request.headers.has(CONTEXT_HEADER)) headers.append("vary", CONTEXT_HEADER);
+	// An answer that may depend on a context is never one a shared cache keeps for another,
+	// including the answer to a request that sent none.
+	if (takesContext || request.headers.has(CONTEXT_HEADER)) headers.append("vary", CONTEXT_HEADER);
 	const exposed = headers.get("access-control-expose-headers")?.trim() ?? "";
 	const names = new Set(exposed.toLowerCase().split(/\s*,\s*/u));
 	const next = exposed ? `${exposed}, dd-contract` : "dd-contract";
@@ -260,17 +262,18 @@ export function createHandler(
 	rt: Runtime,
 ): (request: Request, at?: { viewer?: Viewer | null }) => Promise<Response> {
 	const { router, hooks } = routes(rt);
+	const takes = rt.options.context !== undefined;
 	return async (request, at) => {
 		const { pathname } = new URL(request.url);
 		const match = findRoute(router, request.method, pathname);
 		if (match === undefined)
-			return stamped(errorResponse(notFound(rt, router, request.method, pathname)), request);
+			return stamped(errorResponse(notFound(rt, router, request.method, pathname)), request, takes);
 		try {
 			const call =
 				at !== undefined && "viewer" in at ? { request, viewer: at.viewer } : { request };
-			return stamped(await dispatch(rt, hooks, match.data, call), request);
+			return stamped(await dispatch(rt, hooks, match.data, call), request, takes);
 		} catch (error) {
-			return stamped(errorOf(rt, error, request), request);
+			return stamped(errorOf(rt, error, request), request, takes);
 		}
 	};
 }

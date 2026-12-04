@@ -57,6 +57,16 @@ describe("a host's context on the wire", () => {
 		expect(contextKeyOf()).not.toBe(contextKeyOf(null));
 	});
 
+	it("keeps every key JSON can name as its own field, __proto__ and toJSON among them", () => {
+		const sent = decodeContext(
+			encodeContext(JSON.parse('{"__proto__":{"admin":true},"toJSON":"x"}')),
+		);
+		expect(Object.getPrototypeOf(sent)).toBe(Object.prototype);
+		expect(Object.keys(sent as object)).toEqual(["__proto__", "toJSON"]);
+		expect(Reflect.get(sent as object, "admin")).toBeUndefined();
+		expect(contextKeyOf(sent)).not.toBe(contextKeyOf(admitJson({})));
+	});
+
 	it("freezes what it admits, so no one changes it after it is keyed", () => {
 		const admitted = admitJson({ a: { b: [1] } }) as { a: { b: number[] } };
 		expect(Object.isFrozen(admitted.a.b)).toBe(true);
@@ -74,6 +84,15 @@ describe("a document from before variables were removed", () => {
 				...(base["controls"] as unknown[]),
 				{ id: "v", label: "Var", kind: "variable", variable: "status" },
 			],
+		});
+		expect(loaded.ok).toBe(true);
+	});
+
+	it("reads what a plugin keeps in its own place, whatever its shape", async () => {
+		const { loadDocument } = await import("../src/schema/index");
+		const loaded = loadDocument({
+			...base,
+			ext: { mine: { v: 1, member: "s.status", op: "equals", variable: "status" } },
 		});
 		expect(loaded.ok).toBe(true);
 	});

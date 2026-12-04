@@ -1,6 +1,6 @@
 import type { DashboardResponse, PublishResponse } from "@derive-to/dashboards-core";
 import { useEffect, useRef } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import useSWR, { unstable_serialize, useSWRConfig } from "swr";
 import { dashboardKey, useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import { type DraftClosed, useDraft } from "./draft";
@@ -55,6 +55,23 @@ function failureOf(loaded: { data?: unknown; error?: unknown }): DashboardsError
 		: undefined;
 }
 
+/**
+ * Whether the dashboard shown was read under this context, not the last one kept on screen
+ * meanwhile: only then are its tiles asked for and its rights acted on.
+ */
+function readUnder(
+	loaded: { data?: unknown },
+	serialized: string,
+	at: {
+		cache: { get(key: string): { data?: unknown } | undefined };
+		fallback: Record<string, unknown>;
+	},
+): boolean {
+	const read =
+		at.cache.get(serialized)?.data !== undefined || at.fallback[serialized] !== undefined;
+	return loaded.data !== undefined && read;
+}
+
 export function useDashboard(
 	id: string,
 	events: DashboardEvents,
@@ -62,14 +79,16 @@ export function useDashboard(
 	onClosed?: (closed: DraftClosed) => void,
 ) {
 	const { client, contextKey } = useDashboards();
-	const { mutate } = useSWRConfig();
+	const { mutate, cache, fallback } = useSWRConfig();
 	// A viewer who is signed out stays so until they sign in again, so the read is not asked
 	// again on a timer; coming back to the page or online still asks. Under a new context the
 	// dashboard read for the last one stays on screen until the new one is in.
-	const loaded = useSWR(dashboardKey(id, contextKey), () => client.getDashboard(id), {
+	const key = dashboardKey(id, contextKey);
+	const loaded = useSWR(key, () => client.getDashboard(id), {
 		shouldRetryOnError: (error) => !signedOut(error),
 		keepPreviousData: true,
 	});
+	const current = readUnder(loaded, unstable_serialize(key), { cache, fallback });
 	const refresh = () => {
 		void loaded.mutate();
 		void mutate(LIST_KEY);
@@ -81,6 +100,21 @@ export function useDashboard(
 	});
 	useOpenOnce(editable && loaded.data?.unpublished === true, edit.start);
 	return {
+		...readState(loaded, current),
+		doc: edit.draft?.doc ?? loaded.data?.document,
+		...rights(current ? loaded.data : undefined, editable),
+		version: loaded.data?.version ?? 0,
+		edit,
+		refresh,
+	};
+}
+
+/** How the read of a dashboard stands: failed, out of reach, signed out, missing, or switching. */
+function readState(
+	loaded: { data?: unknown; error?: unknown; isValidating: boolean },
+	current: boolean,
+) {
+	return {
 		// Failed with nothing to show; with a dashboard already read, it stays and `unreachable` says so.
 		error: loaded.error !== undefined && loaded.data === undefined,
 		/** Why it failed, when the handler said: its code and message, for whoever can act on it. */
@@ -90,9 +124,12 @@ export function useDashboard(
 		signedOut: signedOut(loaded.error),
 		/** The dashboard is not there for this viewer: not published yet, removed, or not theirs. */
 		missing: loaded.error instanceof DashboardsError && loaded.error.code === "NOT_FOUND",
-		doc: edit.draft?.doc ?? loaded.data?.document,
-		...rights(loaded.data, editable),
-		edit,
-		refresh,
+		/** It was read under the provider's context now (`useTiles` waits for that). */
+		current,
+		/**
+		 * The one shown is the last context's, and this one's is on its way. A read equal to the
+		 * one shown changes no data: its end is what draws again, so this is always read.
+		 */
+		switching: !current && loaded.isValidating,
 	};
 }

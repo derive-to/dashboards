@@ -7,7 +7,10 @@ import { failureWords } from "./failure-words";
 import { useWriteRetry } from "./write-retry";
 
 /** The SWR key of the dashboard list, refreshed whenever a dashboard is made, published or discarded. */
-export const LIST_KEY = "dd-list";
+/** The dashboard list's key, per host context: another context lists its own. */
+export const listKey = (contextKey: string) => ["dd-list", contextKey] as const;
+/** Every context's list: what a write that changes the list reads again. */
+export const LIST_KEY = (key: unknown) => Array.isArray(key) && key[0] === "dd-list";
 
 /** Makes a new dashboard, once per click even if the request is retried, and opens it. */
 function useCreate(onOpen: (id: string) => void, refresh: () => Promise<void>) {
@@ -163,8 +166,8 @@ export type DashboardListProps = {
  * with `linkFor`, how to link to one: each row then has Copy link.
  */
 export function DashboardList({ current, onOpen, linkFor }: DashboardListProps) {
-	const { client, messages } = useDashboards();
-	const list = useSWR(LIST_KEY, () => client.listDashboards());
+	const { client, messages, contextKey } = useDashboards();
+	const list = useSWR(listKey(contextKey), () => client.listDashboards());
 	const [search, setSearch] = useState("");
 	const all = list.data?.dashboards ?? [];
 	const words = search.trim().toLocaleLowerCase();

@@ -12,7 +12,7 @@ import {
 	resolveDimension,
 	StartError,
 } from "@derive-to/dashboards-core";
-import { loadDocument, parseDocument } from "@derive-to/dashboards-core/schema";
+import { loadDocument } from "@derive-to/dashboards-core/schema";
 
 function declaredValues(
 	model: Model,
@@ -63,10 +63,6 @@ export class DashboardDocumentError extends StartError {
 }
 
 /** Each layout entry naming a widget the document lacks, read before a layout is repaired. */
-function missingWidgets(document: unknown): Issue[] {
-	const parsed = parseDocument(document);
-	return parsed.ok ? layoutWidgetIssues(parsed.doc) : [];
-}
 
 /**
  * Code-defined dashboards are checked when the handler is made, not when a viewer opens one: an
@@ -83,7 +79,7 @@ export function checkedDashboards(
 		const loaded = loadDocument(d.document);
 		if (!loaded.ok)
 			throw new DashboardDocumentError(d.key, "is not a valid document", loaded.issues);
-		const missing = missingWidgets(d.document);
+		const missing = layoutWidgetIssues(loaded.written);
 		if (missing.length > 0)
 			throw new DashboardDocumentError(d.key, "lays out widgets it does not have", missing);
 		// A code-defined dashboard is the host's own code: an option of the wrong type, or one that

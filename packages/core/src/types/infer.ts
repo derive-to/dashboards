@@ -25,29 +25,40 @@ export type HeadersLike = Headers | Record<string, string>;
  * An endpoint called from the host's server: its body in (none for a GET), run on the incoming
  * `request` (its URL and headers) or on `headers` alone, its answer out.
  */
-export type ServerCall<X> =
+/**
+ * A call checked by its input where it is made, and still a server's call wherever any server is
+ * taken (`addDashboardTools(dash)`): its input is read both ways, as a method's is.
+ */
+type Call<I, R> = { call(input: I): R }["call"];
+
+export type ServerCall<X, Ctx = unknown> =
 	X extends DashEndpoint<string, infer Body, infer Output, infer Method>
-		? (
-				input: Method extends "GET"
-					?
-							| { headers?: HeadersLike; request?: Request; viewer?: Viewer; context?: unknown }
-							| undefined
+		? Call<
+				Method extends "GET"
+					? { headers?: HeadersLike; request?: Request; viewer?: Viewer; context?: Ctx } | undefined
 					: {
 							body: Body;
 							headers?: HeadersLike;
 							request?: Request;
 							viewer?: Viewer;
-							context?: unknown;
+							context?: Ctx;
 						},
-			) => Promise<Awaited<Output>>
+				Promise<Awaited<Output>>
+			>
 		: never;
 
 /** A record of endpoints as server-side calls, by the same names. */
-export type ServerCalls<R> = { [K in keyof R]: ServerCall<R[K]> };
+export type ServerCalls<R, Ctx = unknown> = { [K in keyof R]: ServerCall<R[K], Ctx> };
 
 /** Each plugin's endpoints as server-side calls, under the plugin's id. */
-export type PluginEndpoints<P> = P extends readonly [infer Head extends DashPlugin, ...infer Rest]
-	? { [K in Head["id"]]: ServerCalls<NonNullable<Head["endpoints"]>> } & PluginEndpoints<Rest>
+export type PluginEndpoints<P, Ctx = unknown> = P extends readonly [
+	infer Head extends DashPlugin,
+	...infer Rest,
+]
+	? { [K in Head["id"]]: ServerCalls<NonNullable<Head["endpoints"]>, Ctx> } & PluginEndpoints<
+			Rest,
+			Ctx
+		>
 	: unknown;
 
 export type PluginErrorCodes<P> = P extends readonly [infer Head extends DashPlugin, ...infer Rest]
@@ -91,8 +102,8 @@ export type Dash<O extends DashInput, Core = undefined> = {
 	 * under its id, through the same access and hooks as over HTTP.
 	 */
 	api: CoreApi &
-		(Core extends object ? ServerCalls<Core> : unknown) &
-		PluginEndpoints<O["plugins"]>;
+		(Core extends object ? ServerCalls<Core, ContextInputOf<O>> : unknown) &
+		PluginEndpoints<O["plugins"], ContextInputOf<O>>;
 	$Infer: {
 		Member: MemberId<O["model"]>;
 		Query: TypedQuery<O["model"]>;

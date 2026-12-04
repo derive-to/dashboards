@@ -12,6 +12,7 @@ import {
 	contextKeyOf,
 	type DashEndpoint,
 	encodeContext,
+	type Json,
 	type Note,
 	type NoteAt,
 	noteKey,
@@ -325,8 +326,16 @@ export function createDashboardsClient<S extends DashboardsServer = DashboardsSe
 /** A client of the server `S`, its `call` typed from the server's endpoints. */
 export type TypedClient<S extends DashboardsServer = DashboardsServer> = DashboardsClient & {
 	call: TypedCall<S["$Infer"]["Endpoints"]>;
-	withContext(context: unknown): TypedClient<S>;
+	/** Typed as the server's `context` schema takes it, where the server says. */
+	withContext(context: ContextFor<S>): TypedClient<S>;
 };
+
+/** What a server's `context` schema takes; anything where the type does not say. */
+type ContextFor<S extends DashboardsServer> = S["$Infer"] extends { Context: infer C }
+	? [C] extends [never]
+		? unknown
+		: C
+	: unknown;
 
 type Shared = {
 	base: string;
@@ -375,16 +384,62 @@ function requestInit(
 	};
 }
 
+/**
+ * A client's context: its header, or the refusal of one that is not JSON or too large, which
+ * each request gives before asking (so a provider handed one draws its tiles' refusals, never
+ * a crash).
+ */
+type Bound = { key: string } & ({ header: string } | { refused: DashboardsError });
+
+/**
+ * Two independent 53-bit hashes of a text, as one short key: what every tile, list and drill key
+ * carries in place of the context itself.
+ */
+function shortHash(text: string): string {
+	let a = 0xde_ad_be_ef;
+	let b = 0x41_c6_ce_57;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.codePointAt(i) ?? 0;
+		a = Math.imul(a ^ c, 2_654_435_761);
+		b = Math.imul(b ^ c, 1_597_334_677);
+	}
+	a = Math.imul(a ^ (a >>> 16), 2_246_822_507) ^ Math.imul(b ^ (b >>> 13), 3_266_489_909);
+	b = Math.imul(b ^ (b >>> 16), 2_246_822_507) ^ Math.imul(a ^ (a >>> 13), 3_266_489_909);
+	const high = (4_294_967_296 * (2_097_151 & b) + (a >>> 0)).toString(36);
+	const low = (4_294_967_296 * (2_097_151 & a) + (b >>> 0)).toString(36);
+	return `${high}.${low}`;
+}
+
+/** The key a client keeps a context's answers by: equal content alike, short whatever its size. */
+export function contextKeyFor(admitted: Json): string {
+	const full = contextKeyOf(admitted);
+	return `${full.slice(0, full.indexOf(":"))}:${shortHash(full)}`;
+}
+
+/** The client bound to a context; the refusal of one it cannot send. */
+function bindingOf(picks: unknown): Bound | undefined {
+	if (picks === undefined) return undefined;
+	try {
+		const admitted = admitJsonOrRefuse(picks);
+		return { header: contextHeader(admitted), key: contextKeyFor(admitted) };
+	} catch (error) {
+		if (!(error instanceof DashboardsError)) throw error;
+		return { refused: error, key: `refused:${error.code}` };
+	}
+}
+
 /** The client, bound to a host's context (its header) or to none. */
 function boundClient<S extends DashboardsServer>(
 	options: ClientOptions,
 	shared: Shared,
-	context?: { header: string; key: string },
+	context?: Bound,
 ): TypedClient<S> {
 	const { base, doFetch, reader, spell, led } = shared;
+	const header = context !== undefined && "header" in context ? context.header : undefined;
 	const request = async (path: string, body: unknown, signal?: AbortSignal) => {
+		if (context !== undefined && "refused" in context) throw context.refused;
 		const url = `${base}${path}`;
-		const init = requestInit(options, { body, signal, header: context?.header });
+		const init = requestInit(options, { body, signal, header });
 		try {
 			const response =
 				context === undefined
@@ -427,16 +482,7 @@ function boundClient<S extends DashboardsServer>(
 	return {
 		call: typed,
 		contextKey: context?.key ?? contextKeyOf(),
-		withContext: (picks: unknown) => {
-			const admitted = picks === undefined ? undefined : admitJsonOrRefuse(picks);
-			return boundClient<S>(
-				options,
-				shared,
-				admitted === undefined
-					? undefined
-					: { header: contextHeader(admitted), key: contextKeyOf(admitted) },
-			);
-		},
+		withContext: (picks: unknown) => boundClient<S>(options, shared, bindingOf(picks)),
 		tiles: (body, signal) => tileLines(request, reader, body, signal),
 		listNotes,
 		saveNote: async (dashboardId, note, signal) => {
