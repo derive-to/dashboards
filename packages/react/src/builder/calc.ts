@@ -7,7 +7,7 @@ import {
 	shareOf,
 } from "@derive-to/dashboards-core";
 import { type BuilderState, freshId, ownFigures, refersTo, withQuery } from "./base";
-import { figureId, setOption } from "./display";
+import { figureId, isFigureOf, setOption } from "./display";
 import { labelOf, type Meta } from "./labels";
 
 /** Calculations the builder offers by name; each writes an ordinary formula. */
@@ -109,8 +109,8 @@ export function addFormula(
 
 /** The figure typed for a display option, when it has one (`figureId`). */
 export const figureOf = (state: BuilderState, option: string): number | undefined => {
-	const id = figureId(option);
-	if (state.display?.[option] !== id) return undefined;
+	const id = state.display?.[option];
+	if (!isFigureOf(option, id)) return undefined;
 	const formula = state.query?.calc?.find((c) => c.id === id)?.formula;
 	return formula !== undefined && "lit" in formula && typeof formula.lit === "number"
 		? formula.lit
@@ -136,15 +136,15 @@ export function setFigure(
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	const id = figureId(change.option);
 	if (change.figure === undefined || !Number.isFinite(change.figure)) {
 		// Only a figure is cleared here: an entry picked in the menu is the menu's to change.
-		if (state.display?.[change.option] !== id) return state;
-		return ownFigures({
+		if (!isFigureOf(change.option, state.display?.[change.option])) return state;
+		return ownFigures(state.display, {
 			...state,
 			display: setOption(state.display ?? {}, change.option, undefined),
 		});
 	}
+	const id = figureIdFor(state, query, change.option);
 	const calc = {
 		id,
 		formula: { lit: change.figure },
@@ -155,10 +155,23 @@ export function setFigure(
 	const held = { ...query, calc: [...others, calc] };
 	// The query holds the figure before the option names it: an option is kept across a change
 	// only where it names an entry the query already had.
-	const named = {
+	const next = {
 		...state,
 		query: held,
 		display: setOption(state.display ?? {}, change.option, id),
 	};
-	return withQuery(meta, named, held);
+	return withQuery(meta, next, held);
+}
+
+/**
+ * The id of an option's typed figure: the one it names, or else the first figure id no calc of
+ * the query holds (a host may hold the first).
+ */
+function figureIdFor(state: BuilderState, query: StoredQuery, option: string): EntryId {
+	const named = state.display?.[option];
+	if (isFigureOf(option, named)) return named;
+	const taken = new Set((query.calc ?? []).map((c) => c.id));
+	let n = 1;
+	while (taken.has(figureId(option, n))) n++;
+	return figureId(option, n);
 }

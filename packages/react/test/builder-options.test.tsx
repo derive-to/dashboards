@@ -146,9 +146,9 @@ describe("the builder's display options", () => {
 		expect(save()?.display).toEqual({ empty: "Nothing yet" });
 	});
 
-	it("says when a kind has nothing of its own to set", async () => {
+	it("offers only the shared options where a kind has none of its own, with no words about it", async () => {
 		await opened(widgetOf("heatmap", TWO_MEASURES));
-		expect(screen.getByText("No options")).toBeTruthy();
+		expect(screen.queryByText("No options")).toBeNull();
 		expect(screen.getByRole("checkbox", { name: "Lock date range" })).toBeTruthy();
 	});
 });

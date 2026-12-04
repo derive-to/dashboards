@@ -355,7 +355,7 @@ export function setDisplay(
 ): BuilderState {
 	const { dropped: _last, ...rest } = state;
 	// A figure typed for this option goes when the option names something else.
-	return ownFigures({ ...rest, display: setOption(displayIn(state), name, value) });
+	return ownFigures(state.display, { ...rest, display: setOption(displayIn(state), name, value) });
 }
 
 /** Ticks or unticks one entry of an option that names several (a table's bars, a list's subtitle). */

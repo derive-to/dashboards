@@ -19,7 +19,7 @@ function memberIn(source: Source | undefined, id: string) {
 }
 
 /** A member by the id its own source lists it under: `person.name` for `task.owner.name`. */
-export function listedId(meta: Meta, member: string): string {
+function listedId(meta: Meta, member: string): string {
 	const [source, join, name] = member.split(".");
 	if (source === undefined || join === undefined || name === undefined) return member;
 	const target = sourceIn(meta, source)?.joins.find((j) => j.name === join);

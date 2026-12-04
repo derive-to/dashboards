@@ -34,15 +34,19 @@ type Time = NonNullable<WireQuery["time"]>;
  *
  * - previous_year: both ends one calendar year back.
  * - a count of units back: both ends back by that many.
+ * - a span whose ends clamp to one month end keeps its length from its clamped start.
  * - previous_period, relative range: both ends back by the range's own `last` units.
  * - previous_period, explicit range with a grain: both ends back by the buckets it spans.
  * - previous_period, explicit range with no grain: the same length, ending where it starts.
  */
 export function comparisonSpan(time: Time, span: Span, calendar: Calendar): Span {
-	const shift = (by: Grain, n: number): Span => ({
-		from: shiftInstant(span.from, by, -n, calendar),
-		to: shiftInstant(span.to, by, -n, calendar),
-	});
+	const shift = (by: Grain, n: number): Span => {
+		const from = shiftInstant(span.from, by, -n, calendar);
+		const to = shiftInstant(span.to, by, -n, calendar);
+		// Both ends can clamp to the same month end (March 30 to 31, back a month): the span then
+		// keeps its own length from where it starts, never reading nothing.
+		return to > from ? { from, to } : { from, to: from + (span.to - span.from) };
+	};
 	if (time.compare === "previous_year") return shift("year", 1);
 	if (typeof time.compare === "object") return shift(time.compare.unit, time.compare.back);
 	if ("last" in time.range) return shift(time.range.unit, time.range.last);

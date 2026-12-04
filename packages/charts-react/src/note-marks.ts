@@ -54,7 +54,7 @@ function spanMark(
 	const last = buckets.at(-1);
 	if (first === undefined || last === undefined) return undefined;
 	const zone = at.props.answer.receipt.calendar.timezone;
-	const holding = (t: number) => buckets.find((b) => b.from <= t && t < b.to);
+	const holding = (t: number) => bucketHolding(buckets, t);
 	const start = dayStartIn(range.from, zone);
 	const end = dayStartIn(range.to, zone);
 	// A span that ends where it starts, or before, covers nothing: no band.
@@ -64,25 +64,67 @@ function spanMark(
 	return from < to ? { at: from, to, label } : undefined;
 }
 
+/** The bucket an instant falls in, by halving: a chart's buckets are in order and touch. */
+function bucketHolding<B extends { from: number; to: number }>(
+	buckets: readonly B[],
+	t: number,
+): B | undefined {
+	let low = 0;
+	let high = buckets.length - 1;
+	while (low <= high) {
+		const middle = (low + high) >> 1;
+		const bucket = buckets[middle];
+		if (bucket === undefined) return undefined;
+		if (t < bucket.from) high = middle - 1;
+		else if (t >= bucket.to) low = middle + 1;
+		else return bucket;
+	}
+	return undefined;
+}
+
 /**
  * When a span's end starts in the chart's zone: a day (`YYYY-MM-DD`) at its first instant there,
  * an instant as itself. A week or month chart has no bucket for most days. The day starts where the
- * zone's date last turns to it near its UTC midnight: after a gap at midnight, the gap's end; where
- * midnight comes twice, the later one (as the calendar's own `startOfDate`). Zone offsets are whole
- * quarter hours, so a quarter-hour scan finds every turn.
+ * zone's date last turns to it near its local midnight: after a gap at midnight, the gap's end;
+ * where midnight comes twice, the later one (as the calendar's own `startOfDate`). Zone offsets
+ * are whole quarter hours and move by at most a few hours at once, so a quarter-hour scan a few
+ * hours either side of midnight at the day's UTC offset finds every turn.
  */
 function dayStartIn(end: string, zone: string): number {
 	const utc = Date.parse(end);
 	if (!/^\d{4}-\d{2}-\d{2}$/u.test(end) || Number.isNaN(utc)) return utc;
-	let start = utc;
-	for (let at = utc - REACH; at <= utc + REACH; at += QUARTER)
+	const key = `${zone} ${end}`;
+	const known = dayStarts.get(key);
+	if (known !== undefined) return known;
+	const near = utc - offsetIn(utc, zone);
+	let start = near;
+	for (let at = near - NEAR; at <= near + NEAR; at += QUARTER)
 		if (dayIn(at - QUARTER, zone) < end && dayIn(at, zone) >= end) start = at;
+	if (dayStarts.size >= DAY_STARTS_KEPT) dayStarts.clear();
+	dayStarts.set(key, start);
 	return start;
 }
 
 const QUARTER = 900_000;
-/** Farther than any zone's midnight is from UTC midnight (UTC-12 to UTC+14). */
-const REACH = 15 * 3_600_000;
+/** Farther than a zone's clocks move at once, either side of its midnight. */
+const NEAR = 3 * 3_600_000;
+const DAY_STARTS_KEPT = 4096;
+const dayStarts = new Map<string, number>();
+
+const offsetFormats = new Map<string, Intl.DateTimeFormat>();
+/** How far a zone's clocks are ahead of UTC at an instant, in milliseconds. */
+function offsetIn(at: number, zone: string): number {
+	let format = offsetFormats.get(zone);
+	if (format === undefined) {
+		format = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" });
+		offsetFormats.set(zone, format);
+	}
+	const name = format.formatToParts(at).find((p) => p.type === "timeZoneName")?.value ?? "";
+	const match = /([+-])(\d{2}):?(\d{2})?/u.exec(name);
+	if (match === null) return 0;
+	const sign = match[1] === "-" ? -1 : 1;
+	return sign * (Number(match[2]) * 60 + Number(match[3] ?? 0)) * 60_000;
+}
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 /** The local date of an instant in a zone, as `YYYY-MM-DD`. */

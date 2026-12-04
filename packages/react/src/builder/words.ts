@@ -114,8 +114,6 @@ export type BuilderMessages = {
 	optionAutomatic: string;
 	/** A one-entry option's first choice when the tile then shows nothing there: "None". */
 	optionNone: string;
-	/** Options, for a kind with no option of its own beyond the two every kind has. */
-	nothingToSet: string;
 	/** Said in Options after a change cleared display options that no longer fit, by their names. */
 	optionsCleared: (names: readonly string[]) => string;
 	/**
@@ -335,7 +333,6 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	},
 	optionAutomatic: "Automatic",
 	optionNone: "None",
-	nothingToSet: "No options",
 	optionsCleared: (names) =>
 		`Cleared ${names.join(", ")}: ${names.length === 1 ? "it no longer fits" : "they no longer fit"} this tile.`,
 	kindSays: {

@@ -7,8 +7,7 @@ import {
 	chosen,
 	type Display,
 	drawn,
-	figureId,
-	hasOwnOptions,
+	isFigureOf,
 	type Offer,
 	offers,
 	TAKES_FIGURE,
@@ -119,11 +118,11 @@ function FigureInput({ b, option, said }: { b: Builder; option: string; said: st
 /** The entry an option names, as the menu shows it: none while a typed figure stands in. */
 function pickedEntry(b: Builder, display: Display, offer: Offer): string {
 	const named = chosen(display, b.state.query, offer.name)[0] ?? "";
-	return named === figureId(offer.name) ? "" : named;
+	return isFigureOf(offer.name, named) ? "" : named;
 }
 
 /** The entries of an option's menu: a figure typed for the option is not one to pick. */
-const menuOf = (offer: Offer) => offer.entries.filter((id) => id !== figureId(offer.name));
+const menuOf = (offer: Offer) => offer.entries.filter((id) => !isFigureOf(offer.name, id));
 
 /**
  * An option that takes a typed figure, where the query has no second value to pick from: the
@@ -266,18 +265,13 @@ const CONTROLS: Record<Offer["shape"], (props: OptionProps) => ReactNode> = {
 };
 
 /**
- * Every display option the builder offers for this kind and query, a control each. A kind with
- * none of its own says so, then offers the two every kind has.
+ * Every display option the builder offers for this kind and query, a control each.
  */
 export function DisplayOptions({ b }: { b: Builder }) {
-	const { messages } = useDashboards();
 	const offered = offers(b.state.kind, b.state.query);
 	const display = b.state.display ?? {};
 	return (
 		<div className="dd-options">
-			{hasOwnOptions(b.state.kind) ? null : (
-				<p className="dd-builder-note">{messages.nothingToSet}</p>
-			)}
 			{offered.map((offer) => {
 				const Control = CONTROLS[offer.shape];
 				return <Control key={offer.name} b={b} offer={offer} display={display} />;

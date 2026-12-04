@@ -39,7 +39,7 @@ props:
 | `refreshKey` | Optional string or number. Change it to request the active tab's tile data again. |
 | `leadWidget` | Widget ID to start before other visible tiles. A focused tile or a tile named by a drill link takes priority. |
 | `tiles` | How tiles sit when the dashboard is read: `"sheet"` (the default) joins them as one ruled sheet, `"cards"` keeps each a card with room between. |
-| `tileHeight` | How tall a tile is when the dashboard is read: `"content"` (the default) as tall as what it holds, `"saved"` as tall as it was saved, with what it draws scrolling inside. |
+| `tileHeight` | How tall a tile is when the dashboard is read: `"content"` (the default) as tall as what it holds, `"saved"` as tall as it was saved, with what it draws scrolling inside (on a phone, at most 70% of the screen). |
 | `filterBar` | Options for the dashboard's filter bar: `{ shortcuts: false }` on a page with keys of its own, `{ pinned: 6 }`, and the rest in [Filters](filters.md#options). |
 | `view`, `onViewChange` | The tab, filters and drill, when you keep them (in your URL, say). `onViewChange(view, { history })` says `push` for a step Back should undo. |
 | `linkFor` | The link Share copies for a view; by default this page's address with the view. Where the clipboard is refused (an iframe without `clipboard-write`, plain http), Share opens a small panel with the link selected in a field to copy by hand, its start in view; Escape, Close, a press outside, focus moving out of it, or Share again closes it. Its words are `messages.linkCopied` and `messages.shareCopyByHand`. |
@@ -876,7 +876,8 @@ with the name it should show) or to keep an option of the host's own.
 A measure opens on how its values are written too: `places` (0 to 6 decimals) and, for a
 duration, `durationUnit` (day, hour, minute or second), which every table, headline and label
 then writes it by. Compare with takes a count of units back (`time.compare: { back: 4, unit:
-"week" }`) beside the period before and the year before. A group can hide its empty values (a
+"week" }`) beside the period before and the year before; a span whose ends both land on one
+short month's last day (March 30 to 31, back a month) keeps its length from there. A group can hide its empty values (a
 "has a value" condition on its field), where the builder edits the filter. `keptLocked` locks
 the parts of a filter the builder cannot edit, for a host whose measures are defined by one;
 `onResult` is told each answer the preview draws. `favorites` (`{ members, heading, toggle? }`) lists a
@@ -2492,7 +2493,6 @@ The editor's tab strip and the widget builder's Options have words of their own,
 | `removeTabAsk(title, tiles)`, `removeTabYes`, `lastTab` | The question before a tab and its tiles are removed, what the Remove item reads while it asks ("Yes, remove"), and why the only tab cannot be. |
 | `optionNames`, `optionHelp` | A short name and a line of help for each display option the builder sets, by the option's name (`{ secondary: "Second figure" }`). Give only the ones you translate: the rest stay English. |
 | `optionAutomatic`, `optionNone` | A one-entry option's first choice: the tile picks for itself, or shows nothing there. |
-| `nothingToSet` | Said for a kind with no option of its own. |
 | `optionsCleared(names)` | Said beside the preview after a change cleared options the tile no longer takes, by their short names. |
 | `kindSays` | What each chart kind is, in a line, by kind (`{ line: "A value over time." }`): its chip's title, and under its sketch before a measure is picked. Give only the ones you translate; a kind of your own with no line says nothing. |
 | `kindNeeds(kind, need)` | Said over the preview while the picked kind lacks what it draws from. `need` is `time` (dates to run along), `whole` (the whole period, for a kind with no time axis), `split` (a field whose values it compares), `cross` (a second field) or `steps`. |

@@ -1980,6 +1980,17 @@
 			min-height: var(--dd-cell-phone, calc(var(--dd-row) * 4));
 			--dd-chart-grow: 1;
 		}
+		/*
+		 * A dashboard that keeps its saved heights holds each tile to them here too, never past
+		 * most of the screen: a long table scrolls inside its tile, not down the page.
+		 */
+		.dd-dashboard
+			.dd-cell[data-saved]:not([data-kind="number"], :has(.dd-tile-notes .dd-note, .dd-note-span)) {
+			height: min(
+				calc(var(--dd-at-rows, 1) * (var(--dd-track) + var(--dd-between)) - var(--dd-between)),
+				70svh
+			);
+		}
 		/* A number, and a short state (a refusal, no data), is as tall as its few lines. */
 		.dd-cell[data-kind="number"],
 		.dd-cell:has(.dd-tile-state:not([aria-busy])) {

@@ -104,10 +104,6 @@ function editedRules(kind: string): [string, Rule][] {
 	});
 }
 
-/** Whether a kind takes an option the builder edits beyond the ones every kind has. */
-export const hasOwnOptions = (kind: string) =>
-	editedRules(kind).some(([name]) => !SHARED_OPTIONS.includes(name));
-
 /** The options whose entry may be a figure typed in place: a goal is a number, not a formula. */
 export const TAKES_FIGURE: ReadonlySet<string> = new Set(["target"]);
 
@@ -115,15 +111,24 @@ export const TAKES_FIGURE: ReadonlySet<string> = new Set(["target"]);
 // person names can take a figure's id.
 const FIGURE = "__figure";
 
+const FIGURE_ID = /^(.+)__figure(?:_(\d+))?$/u;
+
 /**
- * The id of the calc that holds a figure typed for a display option (a number's target): the
- * option's own, so a calc a person made is never taken for one, changed or removed as one.
+ * The ids a figure typed for a display option (a number's target) may take: the option's own
+ * first, then numbered ones, for a query that already holds a calc of that id it did not make.
  */
-export const figureId = (option: string): EntryId => `${option}${FIGURE}`;
-/** The option a typed figure's calc is for. */
-export const figureOption = (id: string) => id.slice(0, -FIGURE.length);
+export const figureId = (option: string, n = 1): EntryId =>
+	n === 1 ? `${option}${FIGURE}` : `${option}${FIGURE}_${n}`;
+/** The option a typed figure's calc is for, when the id is one. */
+export const figureOption = (id: string): string | undefined => {
+	const option = FIGURE_ID.exec(id)?.[1];
+	return option !== undefined && TAKES_FIGURE.has(option) ? option : undefined;
+};
 /** Whether an entry is a typed figure's calc: the id of an option that takes one, nothing looser. */
-export const isFigure = (id: string) => id.endsWith(FIGURE) && TAKES_FIGURE.has(figureOption(id));
+export const isFigure = (id: string) => figureOption(id) !== undefined;
+/** Whether an entry is a figure typed for this option. */
+export const isFigureOf = (option: string, id: unknown): id is EntryId =>
+	typeof id === "string" && figureOption(id) === option;
 
 /** One option the builder offers: its name, how it is set, and the entries it may name in query order. */
 export type Offer = { name: string; shape: Shape; entries: readonly EntryId[] };
@@ -174,7 +179,7 @@ export function offers(kind: string, query: StoredQuery | undefined): Offer[] {
 		// A figure typed for an option is that option's alone: no other option names it, and it is
 		// no second value that gives another option a choice to make.
 		const all = entriesFor(rule.names, query);
-		const entries = all.filter((id) => !isFigure(id) || id === figureId(name));
+		const entries = all.filter((id) => !isFigure(id) || isFigureOf(name, id));
 		const picks = all.filter((id) => !isFigure(id)).length;
 		// An option that takes a typed figure is offered whatever the query holds: a target is
 		// typed for a number of one measure too.

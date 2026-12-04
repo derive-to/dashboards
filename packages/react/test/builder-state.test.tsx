@@ -355,6 +355,23 @@ describe("a figure typed for a display option", () => {
 		expect(cleared.query?.calc?.map((c) => c.id)).toEqual(["Target_figure"]);
 	});
 
+	it("never takes a host's calc of a figure's id for one: it types beside it and leaves it", () => {
+		const one = b.setKind(META, start(), "number");
+		const authored = { id: "target__figure", label: "Authored budget", formula: { lit: 17 } };
+		const held = { ...one, query: { ...one.query, calc: [authored] } } as typeof one;
+		expect(b.figureOf(held, "target")).toBeUndefined();
+		const typed = b.setFigure(META, held, { option: "target", figure: -5, label: "Target" });
+		expect(typed.query?.calc?.map((c) => [c.id, c.formula])).toEqual([
+			["target__figure", { lit: 17 }],
+			["target__figure_2", { lit: -5 }],
+		]);
+		expect(b.figureOf(typed, "target")).toBe(-5);
+		const cleared = b.setFigure(META, typed, { option: "target", figure: undefined, label: "T" });
+		expect(cleared.query?.calc).toEqual([authored]);
+		const bar = b.setKind(META, typed, "table");
+		expect(bar.query?.calc?.map((c) => c.id)).toEqual(["target__figure"]);
+	});
+
 	it("treats the same parameters in another order as the same ask", () => {
 		const grouped = b.addGroup(META, start(), "task.custom", { params: { a: "1", b: "2" } });
 		const again = b.addGroup(META, grouped, "task.custom", { params: { b: "2", a: "1" } });

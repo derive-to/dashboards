@@ -195,6 +195,42 @@ describe("the builder's value picker", () => {
 		});
 	});
 
+	it("takes no more conditions inside a locked group that matches by any", async () => {
+		const state = builderState({
+			kind: "number",
+			title: "Tasks",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "n", measure: "task.count" }],
+					filters: {
+						id: "own",
+						all: [
+							{
+								id: "g1",
+								any: [
+									{ id: "f1", member: "task.kept_out", op: "equals", values: ["raw-value"] },
+									{ id: "f2", member: "task.status", op: "in", values: ["done"] },
+								],
+							},
+							{ id: "f3", member: "task.status", op: "in", values: ["open"] },
+						],
+					},
+				},
+			},
+		});
+		render(
+			<DashboardsProvider client={client([])} locale="en-US">
+				<WidgetBuilder state={state} onStateChange={noop} keptLocked />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
+		expect(await screen.findByText("Built in")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "+ Add to this group" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Remove group" })).toBeNull();
+	});
+
 	it("keeps a chosen value in the list, checked and by its name, when a search no longer lists it", async () => {
 		const values = vi.fn<DashboardsClient["memberValues"]>().mockImplementation(namedPeople);
 		open({ ...client([]), memberValues: values });

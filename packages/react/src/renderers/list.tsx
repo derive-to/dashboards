@@ -169,7 +169,8 @@ export function ListTile(props: TileRendererProps) {
 	return state === undefined ? (
 		<p className="dd-tile-state">{props.messages.drillNoItems}</p>
 	) : (
-		<RecordsInPlace state={state} />
+		// A new answer is a new list: its records start again from its own first page.
+		<RecordsInPlace key={`${state.execution} ${JSON.stringify(state.origin)}`} state={state} />
 	);
 }
 
