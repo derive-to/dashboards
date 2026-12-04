@@ -202,6 +202,7 @@ Returned to a client by the request handler. Plugins add their own.
 | `CONTEXT_INVALID` | The host's context did not read: it is not JSON, it is nested too deep, or the host's schema or resolve refused it. |
 | `CONTEXT_TOO_LARGE` | The host's context is over the header's size limit (CONTEXT_MOST_BYTES, encoded). |
 | `CONTRACT_MISMATCH` | This page and the dashboards server are from different releases. Reload the page. |
+| `DOCUMENT_INVALID` | A stored dashboard's document does not read (a filter on a variable the library no longer has); the message names the field. |
 | `DRAFT_CLOSED` | The draft was published or discarded. Start a new edit. |
 | `DRAFT_CONFLICT` | The draft changed since this edit was made. Reload the draft and try again. |
 | `DRILL_DENIED` | No drill here: the server sets drill: false, the model keeps the source out, the viewer is on a public link, or the host keeps its records back. |

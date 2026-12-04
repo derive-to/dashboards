@@ -425,7 +425,7 @@ function boundClient<S extends DashboardsServer>(
 		return { conflict: notes.find((n) => noteKey(n.widgetId, n.at) === key) ?? null };
 	};
 	return {
-		call: typed as TypedCall<S["$Infer"]["Endpoints"]>,
+		call: typed,
 		contextKey: context?.key ?? contextKeyOf(),
 		withContext: (picks: unknown) => {
 			const admitted = picks === undefined ? undefined : admitJsonOrRefuse(picks);

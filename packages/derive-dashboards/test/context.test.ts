@@ -4,6 +4,7 @@ import {
 	defineModel,
 	encodeContext,
 	type StandardSchemaV1,
+	type WireQuery,
 } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards, queryProvider, refuseContext } from "../src/index";
@@ -36,7 +37,7 @@ const picksSchema: StandardSchemaV1<unknown, Picks> = {
 			const region: unknown = Reflect.get(v, "region");
 			if (region !== undefined && typeof region !== "string")
 				return { issues: [{ message: "a string", path: ["region"] }] };
-			return { value: v as Picks };
+			return { value: v };
 		},
 	},
 };
@@ -48,8 +49,8 @@ const forbidViewAs = (picks: Picks) =>
 /** The viewer a test request names. */
 const viewerOf = (request: Request) => ({ id: request.headers.get("x-viewer") ?? "" });
 
-const query = {
-	kind: "aggregate" as const,
+const query: WireQuery = {
+	kind: "aggregate",
 	source: "items",
 	measures: [{ id: "m1", measure: "items.count" }],
 };

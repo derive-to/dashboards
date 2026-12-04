@@ -259,6 +259,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
+	DOCUMENT_INVALID:
+		"A stored dashboard's document does not read (a filter on a variable the library no longer has); the message names the field.",
 	CONTEXT_INVALID:
 		"The host's context did not read: it is not JSON, it is nested too deep, or the host's schema or resolve refused it.",
 	CONTEXT_FORBIDDEN:

@@ -23,9 +23,11 @@ const acmeContextSchema: StandardSchemaV1<AcmeContext, AcmeContext> = {
 			if (value === undefined) return { value: {} };
 			const plan: unknown =
 				typeof value === "object" && value !== null ? Reflect.get(value, "plan") : null;
-			return plan === undefined || PLANS.some((p) => p === plan)
-				? { value: plan === undefined ? {} : { plan: plan as AcmeContext["plan"] } }
-				: { issues: [{ message: "Not a plan Acme offers.", path: ["plan"] }] };
+			if (plan === undefined) return { value: {} };
+			const known = PLANS.find((p) => p === plan);
+			return known === undefined
+				? { issues: [{ message: "Not a plan Acme offers.", path: ["plan"] }] }
+				: { value: { plan: known } };
 		},
 	},
 };

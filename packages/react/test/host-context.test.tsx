@@ -18,7 +18,7 @@ const listed = { dashboards: [], can: { create: false } };
 
 /** A fetch that answers every request with an empty list, and keeps each request's context. */
 function recording() {
-	const sent: (unknown | "none")[] = [];
+	const sent: unknown[] = [];
 	const fetch = vi.fn<typeof globalThis.fetch>((_url, init) => {
 		const header = new Headers(init?.headers).get(CONTEXT_HEADER);
 		sent.push(header === null ? "none" : decodeContext(header));

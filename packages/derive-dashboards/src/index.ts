@@ -20,6 +20,7 @@ import {
 	type SourceName,
 	type StartIssue,
 	type UniqueIds,
+	type Viewer,
 	type ViewerFor,
 	validateModel,
 	widgetKindIssues,
