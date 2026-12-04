@@ -59,24 +59,27 @@ function OptionList({ id, found, search, active, onHover, onPick }: ListProps) {
 					{found[i - 1]?.group === option.group ? null : (
 						<div className="dd-picker-group">{option.group}</div>
 					)}
-					<div
-						id={`${id}-${i}`}
-						role="option"
-						tabIndex={-1}
-						aria-selected={i === active}
-						className="dd-picker-option"
-						onMouseEnter={() => {
-							onHover(i);
-						}}
-						onMouseDown={(event) => {
-							event.preventDefault();
-							onPick(option);
-						}}
-					>
-						<span>
-							<Marked label={option.label} search={search} />
-						</span>
-						{option.hint === undefined ? null : <i>{option.hint}</i>}
+					{/* The star sits beside its option, never inside it: an option holds no control. */}
+					<div className="dd-picker-row">
+						<div
+							id={`${id}-${i}`}
+							role="option"
+							tabIndex={-1}
+							aria-selected={i === active}
+							className="dd-picker-option"
+							onMouseEnter={() => {
+								onHover(i);
+							}}
+							onMouseDown={(event) => {
+								event.preventDefault();
+								onPick(option);
+							}}
+						>
+							<span>
+								<Marked label={option.label} search={search} />
+							</span>
+							{option.hint === undefined ? null : <i>{option.hint}</i>}
+						</div>
 						{option.star === undefined ? null : <Star label={option.label} star={option.star} />}
 					</div>
 				</div>

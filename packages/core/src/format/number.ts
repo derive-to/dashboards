@@ -25,6 +25,13 @@ const asked = (places: number): Intl.NumberFormatOptions => ({
 	maximumFractionDigits: places,
 });
 
+/** The most places a person can ask for, and Intl writes. */
+const PLACES_MOST = 6;
+
+/** Places a person asked for, as a whole count Intl takes: 0 to 6. */
+const placesOf = (places: number): number =>
+	Number.isFinite(places) ? Math.min(PLACES_MOST, Math.max(0, Math.round(places))) : 0;
+
 /** A number to write: a float, or an exact amount's decimal text. */
 export type NumberValue = number | { v: string };
 
@@ -73,12 +80,12 @@ function percentText(
 	shape: NumberShape,
 ): string {
 	const fraction = shape.fraction === true;
+	const points = Math.abs(weigh(cell)) * (fraction ? 100 : 1);
 	const style: Intl.NumberFormatOptions = {
 		style: "percent",
 		...(shape.places === undefined
-			? percentDigits(weigh(cell), fraction ? 1 : 100)
-			: asked(shape.places)),
-		...signOf(shape),
+			? { ...percentDigits(weigh(cell), fraction ? 1 : 100), ...signOf(shape) }
+			: placed(points, shape.places, shape)),
 	};
 	return writeStyled(formats, style, shifted(digits, fraction));
 }
@@ -117,19 +124,35 @@ function durationText(
 ): string {
 	const seconds = value / perSecond(at.shape.unit);
 	const size = Math.abs((at.shape.beside ?? value) / perSecond(at.shape.unit));
-	// The unit a person picked, whatever the size; else the largest that keeps it at one or more.
-	const picked = DURATION_UNITS.find(([name]) => name === at.shape.durationUnit);
+	// The unit a person picked, whatever the size, for a value; an axis keeps the unit it steps in.
+	const picked = at.tick
+		? undefined
+		: DURATION_UNITS.find(([name]) => name === at.shape.durationUnit);
 	const [unit, length] = picked ?? DURATION_UNITS.find(([, n]) => size >= n) ?? ["second", 1];
 	const count = seconds / length;
 	const digits = durationDigits(count, at);
-	const style = { style: "unit" as const, unit, unitDisplay: "short" as const, ...digits };
-	return writeStyled(formats, { ...style, ...signOf(at.shape) }, count);
+	// The digits' own sign (a slight change keeps its direction) has the last word.
+	const style = { style: "unit" as const, unit, unitDisplay: "short" as const };
+	return writeStyled(formats, { ...style, ...signOf(at.shape), ...digits }, count);
 }
 
 /** A duration's digits: the places a person asked for in full, else a tick's or a value's own. */
 function durationDigits(count: number, at: { shape: NumberShape; tick: boolean }) {
-	if (!at.tick && at.shape.places !== undefined) return asked(at.shape.places);
+	if (!at.tick && at.shape.places !== undefined)
+		return placed(Math.abs(count), at.shape.places, at.shape);
 	return at.tick ? tickDigits(count, 1, false) : digitsFor(count, 1);
+}
+
+/**
+ * The digits of a number written to the places a person asked for, with the writer's own two
+ * rules kept: a change too small for them still says which way it went ("−0.0"), and a number
+ * that is not zero never reads as zero (0.4 at no places reads "0.4", not "0").
+ */
+function placed(size: number, places: number, shape: NumberShape): Intl.NumberFormatOptions {
+	const at = placesOf(places);
+	if (slight(size, at, shape)) return slightDigits(at);
+	if (size !== 0 && size < 0.5 * 10 ** -at) return { ...fine(size), ...signOf(shape) };
+	return { ...asked(at), ...signOf(shape) };
 }
 
 /**
@@ -170,7 +193,8 @@ function exactText(text: string, formats: Formats, shape: NumberShape): string {
 	if (shape.places !== undefined) {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decimal text, which Intl formats exactly
 		const exact = text as `${number}`;
-		const style = { ...asked(shape.places), ...moneyOf(currency), ...signOf(shape) };
+		const size = Math.abs(weigh({ v: text }));
+		const style = { ...placed(size, shape.places, shape), ...moneyOf(currency) };
 		const written = writeStyled(formats, style, exact);
 		// An amount past what Intl holds is written as infinite: its own digits are the truth.
 		return written.includes("∞") ? ownDigits(text, shape) : written;
@@ -211,7 +235,7 @@ export function textOf(value: NumberValue, shape: NumberShape, formats: Formats)
 	if (shape.places !== undefined)
 		return writeStyled(
 			formats,
-			{ ...asked(shape.places), ...moneyOf(currency), ...signOf(shape) },
+			{ ...placed(Math.abs(value), shape.places, shape), ...moneyOf(currency) },
 			value,
 		);
 	const places = formats.places(currency);

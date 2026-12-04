@@ -2530,6 +2530,13 @@
 	.dd-picker-group {
 		padding: 6px 10px 2px;
 	}
+	.dd-picker-row {
+		display: flex;
+		align-items: center;
+	}
+	.dd-picker-row > .dd-picker-option {
+		flex: 1;
+	}
 	.dd-picker-option {
 		display: flex;
 		justify-content: space-between;

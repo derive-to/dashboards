@@ -143,6 +143,12 @@ function BackFields({ b, back }: { b: Builder; back: Back }) {
 	// What is typed, kept while it is no count yet (cleared to type another): the query keeps
 	// the last whole count in range.
 	const [typed, setTyped] = useState(String(back.back));
+	// A count set from elsewhere (undo, a link, an agent) shows as typed, set while rendering.
+	const [shown, setShown] = useState(back.back);
+	if (shown !== back.back) {
+		setShown(back.back);
+		setTyped(String(back.back));
+	}
 	return (
 		<>
 			<input

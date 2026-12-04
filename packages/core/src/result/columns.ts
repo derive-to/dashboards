@@ -133,6 +133,10 @@ function calcReading(
 	read: ReadonlyMap<string, Reading>,
 ): Reading {
 	const { formula, format } = calc;
+	// A calc that reads no entry may read as one: a typed figure in its measure's terms.
+	const like = calc.readsAs === undefined ? undefined : read.get(calc.readsAs);
+	if (like !== undefined && formulaRefs(formula).length === 0)
+		return { ...readingOf(like), ...writtenOf(like), ...writtenOf(calc) };
 	const only = "ref" in formula;
 	if (only && format === undefined) {
 		const entry = read.get(formula.ref);

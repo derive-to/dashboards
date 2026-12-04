@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from "react";
 import { useDashboards } from "../context";
 import { FilterEditor } from "./FilterEditor";
 import { type Child, type Condition, type GroupMode, type Tree, treeOf } from "./filter-tree";
+import { fieldIn } from "./labels";
 import { fieldOptions } from "./options";
 import { Picker, unhinted } from "./Picker";
 import { Entry, Section, type SectionProps } from "./Sections";
@@ -127,9 +128,12 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
 			{child.conditions.map((c) => (
 				<Part key={c.id} b={b} c={c} />
 			))}
-			<button type="button" className="dd-link" onClick={props.onAdd}>
-				{messages.addToGroup}
-			</button>
+			{/* Beside a locked part, one more under "any" or "none" would let rows past it. */}
+			{fixed && child.mode !== "all" ? null : (
+				<button type="button" className="dd-link" onClick={props.onAdd}>
+					{messages.addToGroup}
+				</button>
+			)}
 		</div>
 	);
 }
@@ -141,16 +145,12 @@ function Group(props: { b: Builder; child: Extract<Child, { kind: "group" }>; on
  * the listing has loaded.
  */
 function listed(b: Builder, conditions: readonly Condition[]): boolean {
-	const fields = new Set(b.meta.sources.flatMap((s) => s.dimensions.map((d) => d.id)));
-	return conditions.every((c) => fields.has(fieldOf(b, c.member)));
+	return conditions.every((c) => knows(b, c.member));
 }
 
-/** A member by the id its own source lists it under: `person.name` for `task.owner.name`. */
-function fieldOf(b: Builder, member: string): string {
-	const [source, join, name] = member.split(".");
-	if (name === undefined) return member;
-	const target = b.meta.sources.find((s) => s.name === source)?.joins.find((j) => j.name === join);
-	return target === undefined ? member : `${target.source}.${name}`;
+/** Whether the viewer's listing holds a member's field (its own, or one a join away). */
+function knows(b: Builder, member: string): boolean {
+	return fieldIn(b.meta, member) !== undefined;
 }
 
 /**
@@ -216,7 +216,8 @@ function ChildView(props: { b: Builder; child: Child; onAddTo: (group: string) =
 			/>
 		);
 	const node = child.node;
-	const own = "member" in node;
+	// A kept leaf names its field where the listing holds it, never by a raw id.
+	const own = "member" in node && knows(b, node.member);
 	return (
 		<Entry
 			grip={<Lock />}
@@ -248,7 +249,9 @@ function summaryOf(
 			if (c.kind === "condition")
 				return listed(b, [c.node]) ? `${said(c.node)} ${test(c.node)}` : words.nested;
 			if (c.kind === "group") return `(${c.conditions.map(said).join(", ")})`;
-			return "member" in c.node ? b.labelOf(c.node.member) : words.nested;
+			return "member" in c.node && knows(b, c.node.member)
+				? b.labelOf(c.node.member)
+				: words.nested;
 		})
 		.join(", ");
 }

@@ -1,6 +1,7 @@
 import type { Primitive } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import useSWR from "swr";
+import type { DashboardsClient } from "../client";
 import { useDashboards } from "../context";
 import { useDebounced } from "../debounce";
 import { type Condition, type Tree, treeOf } from "./filter-tree";
@@ -78,6 +79,26 @@ function ValuesState(props: {
 	return props.empty ? <p className="dd-builder-note">{messages.noValues}</p> : null;
 }
 
+/** The most keys one names lookup takes (`/meta/values`): more are asked in turns of this many. */
+const KEYS_AT_ONCE = 200;
+
+/** The names of a field's values by key, asked in turns the endpoint takes. */
+async function namesOf(
+	client: DashboardsClient,
+	member: string,
+	keys: readonly string[],
+): Promise<Record<string, string>> {
+	const turns = Array.from({ length: Math.ceil(keys.length / KEYS_AT_ONCE) }, (_, i) =>
+		keys.slice(i * KEYS_AT_ONCE, (i + 1) * KEYS_AT_ONCE),
+	);
+	const pages = await Promise.all(
+		turns.map((turn) => client.memberValues({ member, keys: turn, limit: turn.length })),
+	);
+	const names: Record<string, string> = {};
+	for (const page of pages) Object.assign(names, page.labels);
+	return names;
+}
+
 /** A field's values to pick from: the ones this viewer can see, narrowed as they type. */
 export function ValuePicker(props: {
 	member: string;
@@ -98,7 +119,7 @@ export function ValuePicker(props: {
 	const keys = props.chosen.flatMap((v) => (v === null ? [] : [String(v)])).toSorted();
 	const named = useSWR(
 		keys.length === 0 ? null : ["dd-chosen-labels", props.member, keys],
-		() => client.memberValues({ member: props.member, keys, limit: keys.length }),
+		async () => ({ labels: await namesOf(client, props.member, keys) }),
 		{ keepPreviousData: true },
 	);
 	return (
@@ -158,8 +179,7 @@ export function useValueWords(b: Builder): (member: string, value: Primitive) =>
 	const names = useSWR(asked.length === 0 ? null : ["dd-filter-labels", asked], async () => {
 		const read = await Promise.all(
 			asked.map(async ([member, keys]) => {
-				const page = await client.memberValues({ member, keys, limit: keys.length });
-				return [member, page.labels ?? {}] as const;
+				return [member, await namesOf(client, member, keys)] as const;
 			}),
 		);
 		return new Map(read);

@@ -14,6 +14,11 @@ afterEach(cleanup);
 
 const usd = (v: string): ResultCell => ({ t: "decimal", v });
 
+function must<T>(value: T | undefined): T {
+	if (value === undefined) throw new Error("missing");
+	return value;
+}
+
 const columns: ResultColumn[] = [
 	{ id: "d1", role: "dimension", label: "Save type", type: "string" },
 	{ id: "m1", role: "measure", label: "Revenue", type: "decimal", unit: "USD" },
@@ -31,11 +36,15 @@ const rows: ResultCell[][] = [
 	[{ mark: "all" }, usd("1004857.77"), usd("297.94"), 69.1, usd("20085.75")],
 ];
 
-type Given = { rows?: ResultCell[][]; display?: Record<string, unknown> };
+type Given = {
+	rows?: ResultCell[][];
+	display?: Record<string, unknown>;
+	columns?: ResultColumn[];
+};
 
 const tile = (given: Given = {}) => (
 	<TableTile
-		answer={{ columns, rows: given.rows ?? rows } as never}
+		answer={{ columns: given.columns ?? columns, rows: given.rows ?? rows } as never}
 		widget={{ kind: "table", queries: {}, display: given.display ?? {} } as never}
 		messages={ENGLISH}
 		locale="en-US"
@@ -64,6 +73,17 @@ describe("a table's column of amounts", () => {
 			["$183,842", "$183,842.23"],
 			["$0", null],
 			["$1,004,858", "$1,004,857.77"],
+		]);
+	});
+
+	it("keeps the places a person set, however large every amount is", () => {
+		const [own, revenue, ...rest] = columns;
+		draw({ columns: [must(own), { ...must(revenue), places: 2 }, ...rest] });
+		expect(column(1).map(([text]) => text)).toEqual([
+			"$821,015.54",
+			"$183,842.23",
+			"$0",
+			"$1,004,857.77",
 		]);
 	});
 

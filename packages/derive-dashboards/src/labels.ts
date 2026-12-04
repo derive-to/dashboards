@@ -28,7 +28,9 @@ function namesIn(rows: Rows, key: number, name: number): Record<string, string> 
 	const labels: Record<string, string> = {};
 	for (const row of rows) {
 		const [k, n] = [row[key], row[name]];
-		if (typeof k === "string" && typeof n === "string" && !(k in labels)) labels[k] = n;
+		// A value that is a number names a label by its text, as `/meta/values` keys are written.
+		const at = typeof k === "string" || typeof k === "number" ? String(k) : undefined;
+		if (at !== undefined && typeof n === "string" && !(at in labels)) labels[at] = n;
 	}
 	return labels;
 }

@@ -91,6 +91,11 @@ export type CalcEntry<Id extends string, F> = {
 	format?: Format;
 	label?: string;
 	better?: Better;
+	/**
+	 * An entry this calc reads as (its unit, its percent of one, its duration), for a calc that
+	 * reads no entry itself: a figure typed beside a measure, read in that measure's terms.
+	 */
+	readsAs?: string;
 } & WrittenAs;
 
 /**
@@ -184,6 +189,7 @@ export type TypedQuery<M extends Model> = {
 		dimensions?: readonly ({
 			id: DimensionAlias;
 			member: DimensionId<M, S>;
+			label?: string;
 			params?: Params;
 		} & DimensionCut)[];
 		time?: {

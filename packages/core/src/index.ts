@@ -58,6 +58,8 @@ export {
 } from "./model/define";
 export type * from "./model/hints";
 export {
+	type DimensionValueType,
+	dimensionValueType,
 	type MemberRef,
 	parseMemberId,
 	type ResolvedDimension,

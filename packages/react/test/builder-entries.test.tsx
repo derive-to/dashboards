@@ -167,7 +167,9 @@ describe("favorite fields to group by", () => {
 		const [first] = await screen.findAllByRole("option");
 		expect(first?.textContent).toContain("Assignee");
 		expect(screen.getByText("Favorites")).toBeTruthy();
-		fireEvent.click(within(must(first)).getByRole("button", { name: /^Favorite/u }));
+		// The star sits beside its option, in the same row.
+		const row = must(must(first).parentElement);
+		fireEvent.click(within(row).getByRole("button", { name: /^Favorite/u }));
 		expect(toggle).toHaveBeenCalledWith("task.assignee.name");
 	});
 
@@ -180,8 +182,9 @@ describe("favorite fields to group by", () => {
 		});
 		fireEvent.click(within(section("Group by")).getByRole("button", { name: "+ Add" }));
 		const [first] = await screen.findAllByRole("option");
-		expect(within(must(first)).queryByRole("button", { name: /^Favorite/u })).toBeNull();
-		expect(within(must(first)).getByRole("img", { name: "Favorite" })).toBeTruthy();
+		const row = must(must(first).parentElement);
+		expect(within(row).queryByRole("button", { name: /^Favorite/u })).toBeNull();
+		expect(within(row).getByRole("img", { name: "Favorite" })).toBeTruthy();
 	});
 });
 
@@ -257,12 +260,13 @@ describe("a number's target in the builder", () => {
 		const figure = await screen.findByLabelText("or type a number");
 		fireEvent.change(figure, { target: { value: "90" } });
 		expect(at.query().calc).toEqual([
-			{ id: "target__figure", formula: { lit: 90 }, label: "Target" },
+			// Read in the terms of the value it is beside (its unit, its scale).
+			{ id: "target__figure", formula: { lit: 90 }, label: "Target", readsAs: "count" },
 		]);
 		expect(at.state().display?.target).toBe("target__figure");
 		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "95" } });
 		expect(at.query().calc).toEqual([
-			{ id: "target__figure", formula: { lit: 95 }, label: "Target" },
+			{ id: "target__figure", formula: { lit: 95 }, label: "Target", readsAs: "count" },
 		]);
 		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "" } });
 		expect(at.query().calc).toHaveLength(0);

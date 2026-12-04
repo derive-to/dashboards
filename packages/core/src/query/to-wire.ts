@@ -177,6 +177,7 @@ export function toWire(stored: StoredQuery): {
 				format: entry.format,
 				label: entry.label,
 				better: entry.better,
+				readsAs: entry.readsAs === undefined ? undefined : aliases.get(entry.readsAs),
 				places: entry.places,
 				durationUnit: entry.durationUnit,
 			}),

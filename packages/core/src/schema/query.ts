@@ -162,6 +162,7 @@ const wireQueryShape = strict({
 				format: z.enum(["number", "percent", "currency", "duration"]).exactOptional(),
 				label: z.string().min(1).max(200).exactOptional(),
 				better: z.enum(["higher", "lower"]).exactOptional(),
+				readsAs: z.union([measureAlias, calcAlias]).exactOptional(),
 				places: z.number().int().min(0).max(6).exactOptional(),
 				durationUnit: z.enum(["day", "hour", "minute", "second"]).exactOptional(),
 			}),

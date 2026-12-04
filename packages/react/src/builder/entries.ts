@@ -43,7 +43,7 @@ export function writeMeasure(
 		if (m.id !== id) return m;
 		const { places: _places, durationUnit: _unit, ...plain } = m;
 		const next = { places: m.places, durationUnit: m.durationUnit, ...change };
-		// A count past the ends is the nearest end: 9 places is the most, below none is none.
+		// A count past the ends is the nearest end: six places at most, and none below none.
 		const places =
 			next.places === undefined || !Number.isFinite(next.places)
 				? undefined

@@ -1,5 +1,6 @@
 import {
 	type Control,
+	DESCRIPTION_MOST,
 	type QueryAnswer,
 	type StoredQuery,
 	TITLE_MOST,
@@ -87,9 +88,6 @@ export type BuilderExtras = {
 
 /** Where a change goes in a builder whose host holds the state and takes no change. */
 const HELD_STILL = (): void => {};
-
-/** The longest description a tile holds: a line or two under its title. */
-const DESCRIPTION_MOST = 280;
 
 /** Escape in a builder with no Cancel of its own: the host's page keeps it. */
 const STAYS = (): void => {};

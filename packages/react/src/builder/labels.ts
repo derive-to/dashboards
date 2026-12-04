@@ -18,9 +18,18 @@ function memberIn(source: Source | undefined, id: string) {
 	return [...(source?.measures ?? []), ...(source?.dimensions ?? [])].find((m) => m.id === id);
 }
 
-/** A field of a source in the viewer's meta, its own (`task.status`); none one join away. */
-export function fieldIn(meta: Meta, source: string, member: string) {
-	return sourceIn(meta, source)?.dimensions.find((d) => d.id === member);
+/** A member by the id its own source lists it under: `person.name` for `task.owner.name`. */
+export function listedId(meta: Meta, member: string): string {
+	const [source, join, name] = member.split(".");
+	if (source === undefined || join === undefined || name === undefined) return member;
+	const target = sourceIn(meta, source)?.joins.find((j) => j.name === join);
+	return target === undefined ? member : `${target.source}.${name}`;
+}
+
+/** A field in the viewer's meta, its own (`task.status`) or one join away (`task.owner.name`). */
+export function fieldIn(meta: Meta, member: string) {
+	const id = listedId(meta, member);
+	return sourceIn(meta, id.slice(0, id.indexOf(".")))?.dimensions.find((d) => d.id === id);
 }
 
 /** "Join › Field" for a field one join away, when the viewer's meta has both. */

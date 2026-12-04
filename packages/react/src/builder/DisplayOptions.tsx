@@ -78,21 +78,37 @@ function Help({ id, text }: { id: string; text: string | undefined }) {
  * as the option is. `said` is what its field is called: the option's own name where it stands
  * alone, else "or type a figure" beside the menu of entries.
  */
+/**
+ * The value a typed figure is read beside: the tile's main value, else its first measure. A
+ * figure is typed as that value is written (60 for 60%), and kept in its terms (0.6 of one).
+ */
+function besideOf(b: Builder): { entry: string | undefined; scale: number } {
+	const measures = b.state.query?.measures ?? [];
+	const named = b.state.display?.["value"];
+	const entry = typeof named === "string" && named !== "" ? named : measures[0]?.id;
+	const wire = `m${String(measures.findIndex((m) => m.id === entry) + 1)}`;
+	const fraction = b.preview.answer?.columns.some((c) => c.id === wire && c.fraction === true);
+	return { entry, scale: fraction === true ? 100 : 1 };
+}
+
 function FigureInput({ b, option, said }: { b: Builder; option: string; said: string }) {
 	const { messages } = useDashboards();
+	const beside = besideOf(b);
+	const kept = figureOf(b.state, option);
 	return (
 		<label className="dd-row">
 			{said}
 			<input
 				type="number"
 				className="dd-control"
-				value={figureOf(b.state, option) ?? ""}
+				value={kept === undefined ? "" : kept * beside.scale}
 				onChange={(event) => {
 					const typed = event.target.value;
 					b.setFigure({
 						option,
-						figure: typed === "" ? undefined : Number(typed),
+						figure: typed === "" ? undefined : Number(typed) / beside.scale,
 						label: messages.figureName(labelOf(messages, option)),
+						readsAs: beside.entry,
 					});
 				}}
 			/>

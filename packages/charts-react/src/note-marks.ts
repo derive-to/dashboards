@@ -57,6 +57,8 @@ function spanMark(
 	const holding = (t: number) => buckets.find((b) => b.from <= t && t < b.to);
 	const start = dayStartIn(range.from, zone);
 	const end = dayStartIn(range.to, zone);
+	// A span that ends where it starts, or before, covers nothing: no band.
+	if (!(start < end)) return undefined;
 	const from = Math.max(holding(start)?.from ?? start, first.from);
 	const to = Math.min(holding(end - 1)?.to ?? end, last.to);
 	return from < to ? { at: from, to, label } : undefined;

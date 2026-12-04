@@ -126,7 +126,13 @@ export const figureOf = (state: BuilderState, option: string): number | undefine
 export function setFigure(
 	meta: Meta,
 	state: BuilderState,
-	change: { option: string; figure: number | undefined; label: string },
+	change: {
+		option: string;
+		figure: number | undefined;
+		label: string;
+		/** The entry the figure is read beside, whose unit and scale it is read in (`readsAs`). */
+		readsAs?: EntryId | undefined;
+	},
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
@@ -139,7 +145,12 @@ export function setFigure(
 			display: setOption(state.display ?? {}, change.option, undefined),
 		});
 	}
-	const calc = { id, formula: { lit: change.figure }, label: change.label };
+	const calc = {
+		id,
+		formula: { lit: change.figure },
+		label: change.label,
+		...(change.readsAs === undefined ? {} : { readsAs: change.readsAs }),
+	};
 	const others = (query.calc ?? []).filter((c) => c.id !== id);
 	const held = { ...query, calc: [...others, calc] };
 	// The query holds the figure before the option names it: an option is kept across a change

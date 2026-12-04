@@ -1,6 +1,9 @@
 import {
+	dimensionValueType,
 	isMark,
+	type Model,
 	parseMemberId,
+	resolveDimension,
 	shownAsMember,
 	type ValuesResponse,
 	type WireQuery,
@@ -10,6 +13,20 @@ import { listing, rowCount } from "../listing";
 import { calendarOf } from "../request";
 
 const DEFAULT_LIMIT = 100;
+
+/**
+ * Keys as the field's own values: a number field's keys are numbers, a boolean's true or false,
+ * so the filter compares like with like. A key that is no such value is left out.
+ */
+function typedKeys(model: Model, source: string, member: string, keys: readonly string[]) {
+	const def = resolveDimension(model, source, member)?.dimension;
+	const type = def === undefined ? "string" : dimensionValueType(def);
+	if (type === "number")
+		return keys.flatMap((k) => (k.trim() !== "" && Number.isFinite(Number(k)) ? [Number(k)] : []));
+	if (type === "boolean")
+		return keys.flatMap((k) => (k === "true" ? [true] : k === "false" ? [false] : []));
+	return [...keys];
+}
 
 /**
  * A query listing a member's distinct values in code-point order (by name, for one shown as
@@ -30,7 +47,9 @@ function valuesQuery(
 		...(search === undefined || search === ""
 			? []
 			: [{ member: shown ?? member, op: "contains" as const, values: [search] }]),
-		...(a.keys === undefined ? [] : [{ member, op: "in" as const, values: [...a.keys] }]),
+		...(a.keys === undefined
+			? []
+			: [{ member, op: "in" as const, values: typedKeys(model, source, member, a.keys) }]),
 	];
 	return {
 		kind: "aggregate",

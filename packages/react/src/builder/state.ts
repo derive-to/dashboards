@@ -118,11 +118,7 @@ export function addGroup(
 		other,
 	};
 	const before = (query.dimensions ?? []).map((d) => ({ ...d, other: false }));
-	const dimensions = [...before, dimension];
-	// A Total row, unless a field grouped by has none that adds up.
-	const totals = dimensions.every((d) => fieldIn(meta, query.source, d.member)?.total !== false);
-	const { total: _was, ...rest } = query;
-	return withQuery(meta, state, { ...rest, ...(totals ? { total: true } : {}), dimensions });
+	return withQuery(meta, state, withTotal(meta, { ...query, dimensions: [...before, dimension] }));
 }
 
 /** Changes a group's top N, its ranking, or whether the rest show as Other: Other moves to it. */
@@ -146,7 +142,25 @@ export function removeGroup(meta: Meta, state: BuilderState, id: EntryId): Build
 	const query = state.query;
 	if (query === undefined) return state;
 	const dimensions = (query.dimensions ?? []).filter((d) => d.id !== id);
-	return withQuery(meta, state, { ...query, dimensions });
+	// A grouped widget asked a Total row; one that no longer groups keeps what it had.
+	const next = { ...query, dimensions };
+	return withQuery(
+		meta,
+		state,
+		query.total === true || dimensions.length > 0 ? withTotal(meta, next) : next,
+	);
+}
+
+/**
+ * A grouped query with its Total row, unless a field it groups by has none that adds up
+ * (`total: false`, its own field or one a join away): a total then is not asked.
+ */
+function withTotal(meta: Meta, query: StoredQuery): StoredQuery {
+	const { total: _was, ...rest } = query;
+	const dimensions = query.dimensions ?? [];
+	const adds =
+		dimensions.length > 0 && dimensions.every((d) => fieldIn(meta, d.member)?.total !== false);
+	return adds ? { ...rest, total: true } : rest;
 }
 
 /** Moves a group to a position: the first group is the x axis, the next one splits it. */

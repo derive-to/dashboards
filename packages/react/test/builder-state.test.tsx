@@ -271,6 +271,11 @@ describe("a Total row", () => {
 		};
 		const grouped = b.addGroup(noTotal, start(), "task.status");
 		expect(grouped.query).not.toHaveProperty("total");
+		// A field one join away says so too; and with it gone, the Total row comes back.
+		const both = b.addGroup(noTotal, grouped, "task.assignee.name");
+		expect(both.query).not.toHaveProperty("total");
+		const back = b.removeGroup(noTotal, both, "status");
+		expect(back.query?.total).toBe(true);
 	});
 });
 

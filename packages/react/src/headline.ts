@@ -75,8 +75,12 @@ function rateText(cell: ResultCell, column: Partial<Shape>, writer: NumberWriter
 	return written.includes("∞") ? null : written;
 }
 
-/** Whether a column's numbers can be written in whole units at all: not a percent or a duration, nor a currency of three places. */
+/**
+ * Whether a column's numbers can be written in whole units at all: not a percent or a duration,
+ * nor a currency of three places, nor one a person set the places of (those places are kept).
+ */
 export const takesWhole = (column: Partial<Shape> | undefined, locale: string | undefined) =>
+	column?.places === undefined &&
 	column?.format !== "percent" &&
 	column?.format !== "duration" &&
 	// A currency written to three places keeps them: a thousandth of it is not a cent's part.

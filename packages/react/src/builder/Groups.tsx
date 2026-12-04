@@ -223,8 +223,10 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 function starred(options: PickerOption[], favorites: Favorites | undefined): PickerOption[] {
 	if (favorites === undefined) return options;
 	const { members, toggle, heading, canToggle } = favorites;
+	const picked = new Set(members);
+	const byId = new Map(options.map((o) => [o.id, o]));
 	const withStar = (o: PickerOption): PickerOption => {
-		const on = members.includes(o.id);
+		const on = picked.has(o.id);
 		if (toggle === undefined || canToggle?.(o.id) === false)
 			return on ? { ...o, star: { on, toggle: undefined } } : o;
 		const flip = () => {
@@ -232,11 +234,11 @@ function starred(options: PickerOption[], favorites: Favorites | undefined): Pic
 		};
 		return { ...o, star: { on, toggle: flip } };
 	};
-	const first = members.flatMap((id) => {
-		const found = options.find((o) => o.id === id);
+	const first = [...picked].flatMap((id) => {
+		const found = byId.get(id);
 		return found === undefined ? [] : [{ ...withStar(found), group: heading }];
 	});
-	const rest = options.filter((o) => !members.includes(o.id));
+	const rest = options.filter((o) => !picked.has(o.id));
 	return [...first, ...rest.map((o) => withStar(o))];
 }
 

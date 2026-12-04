@@ -882,7 +882,17 @@ the parts of a filter the builder cannot edit, for a host whose measures are def
 `onResult` is told each answer the preview draws. `favorites` (`{ members, heading, toggle? }`) lists a
 host's favorite fields first in the Group by search, each row with a star that calls `toggle`. A
 dimension whose values have no total that adds up says `total: false` in its hints; the builder
-then asks no Total row when grouping by it.
+then asks no Total row when grouping by it. `copyJson={false}` hides
+Options' Copy as JSON. A figure typed for a target is a calc of that one number that reads as the
+tile's main value (`readsAs`): in its unit and, for a percent of one, typed as the percent (60)
+and kept as the fraction (0.6). A favorite this person may not change (`canToggle` returns false)
+shows a plain star. Under `places`, a change too small for them still says which way it went and a
+value that is not zero never reads as zero.
+
+The provider's `components` take two parts a host draws: `TileMenu` (`{ widgetId, widget }`),
+drawn after a framed tile's own actions, and `ValueIcon` (`{ dimension, value }`), drawn before a
+dimension's value in a table's rows (a logo, an avatar). Either draws nothing where it returns
+null. A list tile with `display.records: true` lists its records in place, with no Rows or CSV.
 
 A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
 make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget
