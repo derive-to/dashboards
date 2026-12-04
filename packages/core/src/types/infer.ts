@@ -1,3 +1,4 @@
+import type { ContextInputOf } from "../context/types";
 import type { BASE_ERROR_CODES } from "../error/codes";
 import type { MemberId } from "../model/define";
 import type { TypedQuery } from "../query/types";
@@ -28,8 +29,16 @@ export type ServerCall<X> =
 	X extends DashEndpoint<string, infer Body, infer Output, infer Method>
 		? (
 				input: Method extends "GET"
-					? { headers?: HeadersLike; request?: Request; viewer?: Viewer } | undefined
-					: { body: Body; headers?: HeadersLike; request?: Request; viewer?: Viewer },
+					?
+							| { headers?: HeadersLike; request?: Request; viewer?: Viewer; context?: unknown }
+							| undefined
+					: {
+							body: Body;
+							headers?: HeadersLike;
+							request?: Request;
+							viewer?: Viewer;
+							context?: unknown;
+						},
 			) => Promise<Awaited<Output>>
 		: never;
 
@@ -72,7 +81,11 @@ export type EndpointsByPath<E> = { [X in E as X extends DashEndpoint ? X["path"]
  * is the library's own endpoints by name, which the server package passes in.
  */
 export type Dash<O extends DashOptions, Core = undefined> = {
-	handler: (request: Request) => Promise<Response>;
+	/**
+	 * The fetch handler. A host whose route signed the viewer in already passes it (`{ viewer }`,
+	 * or `null` for none), and `viewer()` is not asked.
+	 */
+	handler: (request: Request, at?: { viewer?: Viewer | null }) => Promise<Response>;
 	/**
 	 * Server-side calls: the cache, each of the library's endpoints by name, and each plugin's
 	 * under its id, through the same access and hooks as over HTTP.
@@ -83,6 +96,8 @@ export type Dash<O extends DashOptions, Core = undefined> = {
 	$Infer: {
 		Member: MemberId<O["model"]>;
 		Query: TypedQuery<O["model"]>;
+		/** The context a client sends (`DashboardsProvider`'s `context`): the schema's input. */
+		Context: ContextInputOf<O>;
 		/** Every endpoint by path, the library's and each plugin's: what a typed client calls. */
 		Endpoints: EndpointsByPath<
 			(Core extends object ? Core[keyof Core] : never) | PluginEndpointList<O["plugins"]>
@@ -105,4 +120,6 @@ export type ServerCallInput = {
 	headers?: HeadersLike;
 	request?: Request;
 	viewer?: Viewer;
+	/** The host's context for this call, checked and resolved as a request's; it wins over a header. */
+	context?: unknown;
 };

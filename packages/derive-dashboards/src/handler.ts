@@ -1,6 +1,8 @@
 import {
 	BASE_ERROR_CODES,
+	CONTEXT_HEADER,
 	CONTRACT_VERSION,
+	type ContextOrigin,
 	type DashEndpoint,
 	type DashHook,
 	type DashOptions,
@@ -17,17 +19,35 @@ import { errorResponse, HttpError, json, ndjson } from "./http";
 import { dashboardResource } from "./owner";
 import { checkTenant, principalOf } from "./principal";
 import { refusalBoundary, told } from "./refusal";
+import { enterScope } from "./scope";
 
+/** Who may call it at all: anyone for a public endpoint, else a signed-in viewer of a tenant. */
+function signedIn(options: DashOptions, endpoint: DashEndpoint, principal: Principal | null) {
+	if (endpoint.access.kind === "public") return;
+	if (principal?.channel !== "user") throw new HttpError(401, "UNAUTHORIZED", "Sign in first.");
+	checkTenant(options, principal);
+}
+
+/**
+ * What a call reads for, which the host's context is resolved against: what the endpoint says,
+ * else the dashboard its access names, else nothing in particular.
+ */
+function originOf(endpoint: DashEndpoint, body: unknown): ContextOrigin {
+	const said = endpoint.origin?.(body);
+	if (said !== undefined) return said;
+	if (endpoint.access.kind !== "can") return { kind: "free" };
+	const named = endpoint.access.resource(body);
+	return named.kind === "dashboard" ? { kind: "dashboard", id: named.id } : { kind: "free" };
+}
+
+/** Whether the host grants the call: its `can` on what the endpoint's access names. */
 async function authorize(
 	options: DashOptions,
 	endpoint: DashEndpoint,
 	ctx: { body: unknown; principal: Principal | null; request: Request },
 ) {
 	const { access } = endpoint;
-	if (access.kind === "public") return;
-	if (ctx.principal?.channel !== "user") throw new HttpError(401, "UNAUTHORIZED", "Sign in first.");
-	checkTenant(options, ctx.principal);
-	if (access.kind === "signed_in") return;
+	if (access.kind !== "can" || ctx.principal?.channel !== "user") return;
 	const named = access.resource(ctx.body);
 	const resource =
 		named.kind === "dashboard"
@@ -72,19 +92,29 @@ async function runHooks(hooks: readonly DashHook[], path: string, ctx: HookConte
 	}
 }
 
-/** One endpoint for one request: the viewer, access, the body, hooks, then the handler's answer. */
+/**
+ * One endpoint for one request: the viewer, the body, the host's context (checked and resolved
+ * once, against what the call reads for), access, hooks, then the handler's answer.
+ */
 async function answer(
 	rt: Runtime,
 	hooks: Hooks,
 	endpoint: DashEndpoint,
-	call: { request: Request; viewer?: Viewer | undefined },
+	call: { request: Request; viewer?: Viewer | null | undefined; context?: unknown },
 ) {
 	const { request } = call;
 	const principal = await principalOf(rt.options, request, call.viewer);
+	signedIn(rt.options, endpoint, principal);
 	const raw = await readBody(request);
-	await authorize(rt.options, endpoint, { body: raw, principal, request });
 	const body = endpoint.parse(raw);
-	const ctx = { body, principal, request };
+	const scope = await enterScope(rt.options, {
+		request,
+		principal,
+		origin: originOf(endpoint, raw),
+		given: "context" in call ? { context: call.context } : undefined,
+	});
+	await authorize(rt.options, endpoint, { body: raw, principal, request });
+	const ctx = { body, principal, request, context: scope.context };
 	await runHooks(hooks.before, endpoint.path, { ...ctx, path: endpoint.path });
 	const output = await endpoint.handler(ctx);
 	const answered =
@@ -102,10 +132,10 @@ async function dispatch(
 	rt: Runtime,
 	hooks: Hooks,
 	endpoint: DashEndpoint,
-	request: Request,
+	call: { request: Request; viewer?: Viewer | null | undefined },
 ): Promise<Response> {
-	checkOrigin(rt.options, endpoint, request);
-	const output = await run(rt, hooks, endpoint, { request });
+	checkOrigin(rt.options, endpoint, call.request);
+	const output = await run(rt, hooks, endpoint, call);
 	return endpoint.respond === "ndjson" ? ndjson(output) : json(200, output);
 }
 
@@ -123,7 +153,14 @@ export function serverCall(rt: Runtime, endpoint: DashEndpoint) {
 	const hooks = hooksOf(rt);
 	const base = rt.options.basePath ?? "/api/dashboards";
 	return (
-		input: { body?: unknown; headers?: HeadersLike; request?: Request; viewer?: Viewer } = {},
+		input: {
+			body?: unknown;
+			headers?: HeadersLike;
+			request?: Request;
+			viewer?: Viewer;
+			/** The host's context for this call: it wins over one an incoming `request` carries. */
+			context?: unknown;
+		} = {},
 	) => {
 		const headers = new Headers(input.request?.headers);
 		for (const [name, value] of new Headers(input.headers)) headers.set(name, value);
@@ -136,7 +173,11 @@ export function serverCall(rt: Runtime, endpoint: DashEndpoint) {
 			headers,
 			...(get ? {} : { body: JSON.stringify(input.body ?? {}) }),
 		});
-		return run(rt, hooks, endpoint, { request, viewer: input.viewer });
+		return run(rt, hooks, endpoint, {
+			request,
+			viewer: input.viewer,
+			...("context" in input ? { context: input.context } : {}),
+		});
 	};
 }
 
@@ -197,9 +238,11 @@ function notFound(
  * Every answer says which contract it keeps, so a client from another release can tell; the
  * header is exposed to cross-origin pages too (the app's CORS still decides who may read).
  */
-function stamped(response: Response): Response {
+function stamped(response: Response, request: Request): Response {
 	const { headers } = response;
 	headers.set("dd-contract", CONTRACT_VERSION);
+	// An answer that depends on a context is never one a shared cache keeps for another.
+	if (request.headers.has(CONTEXT_HEADER)) headers.append("vary", CONTEXT_HEADER);
 	const exposed = headers.get("access-control-expose-headers")?.trim() ?? "";
 	const names = new Set(exposed.toLowerCase().split(/\s*,\s*/u));
 	const next = exposed ? `${exposed}, dd-contract` : "dd-contract";
@@ -210,19 +253,24 @@ function stamped(response: Response): Response {
 
 /**
  * The fetch handler: mount it at `basePath` (default `/api/dashboards`) in any framework
- * that speaks Request and Response.
+ * that speaks Request and Response. A host whose route has already signed the viewer in passes
+ * it (`{ viewer }`, or `null` for none), and `viewer()` is not asked.
  */
-export function createHandler(rt: Runtime): (request: Request) => Promise<Response> {
+export function createHandler(
+	rt: Runtime,
+): (request: Request, at?: { viewer?: Viewer | null }) => Promise<Response> {
 	const { router, hooks } = routes(rt);
-	return async (request) => {
+	return async (request, at) => {
 		const { pathname } = new URL(request.url);
 		const match = findRoute(router, request.method, pathname);
 		if (match === undefined)
-			return stamped(errorResponse(notFound(rt, router, request.method, pathname)));
+			return stamped(errorResponse(notFound(rt, router, request.method, pathname)), request);
 		try {
-			return stamped(await dispatch(rt, hooks, match.data, request));
+			const call =
+				at !== undefined && "viewer" in at ? { request, viewer: at.viewer } : { request };
+			return stamped(await dispatch(rt, hooks, match.data, call), request);
 		} catch (error) {
-			return stamped(errorOf(rt, error, request));
+			return stamped(errorOf(rt, error, request), request);
 		}
 	};
 }

@@ -107,6 +107,7 @@ export const pinnedSchema = strict({
 	id: z.string().max(100),
 	by: z.string().max(100),
 	revision: z.string().max(100).exactOptional(),
+	context: z.string().max(100).exactOptional(),
 	range: strict({ from: z.string(), to: z.string() }).exactOptional(),
 	compare: strict({ from: z.string(), to: z.string() }).exactOptional(),
 	now: z.string().max(40).exactOptional(),

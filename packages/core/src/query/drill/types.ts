@@ -47,6 +47,8 @@ export type PinnedExecution = {
 	by: string;
 	/** A draft's content as drawn, so a draft that changed since is stale. */
 	revision?: string;
+	/** The host's context it was drawn under (its key), so a drill under another one is stale. */
+	context?: string;
 	range?: ResolvedRange;
 	/**
 	 * The instant the answer was drawn at: a relative range ("last 30 days") is read again at

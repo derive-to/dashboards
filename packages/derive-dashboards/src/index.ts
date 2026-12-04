@@ -1,14 +1,20 @@
 import {
 	type Awaitable,
 	BASE_ERROR_CODES,
+	type CanFn,
 	type CodeDashboard,
+	type ComposeCtx,
+	type CompositionPolicy,
+	type ContextOf,
 	type Dash,
 	type DashEndpoint,
 	type DashOptions,
 	type DashPlugin,
 	type Doc,
+	type HostedDashboards,
 	type ItemLinksFor,
 	linkTemplateIssues,
+	type RequiredEntry,
 	refuseStart,
 	type ServerCallInput,
 	type SourceName,
@@ -223,6 +229,20 @@ export function deriveDashboards<const O extends DashOptions>(
 		itemLinks?: ItemLinksFor<O["model"], O["itemLinks"]>;
 		/** Typed from the model: each document's sources, members and widget kinds. */
 		dashboards?: DashboardsFor<O>;
+		/** Typed from the host's context: each callback's `context` is what `resolve` returns. */
+		compose?: Omit<CompositionPolicy, "required"> & {
+			required?: (ctx: ComposeCtx<ContextOf<O>>) => readonly RequiredEntry[];
+		};
+		hosted?: HostedDashboards<ContextOf<O>>;
+		access: {
+			can: CanFn<ContextOf<O>>;
+			sensitive?: (
+				viewer: Viewer,
+				member: string,
+				at?: { request: Request; context: ContextOf<O> },
+			) => boolean;
+			everyRead?: boolean;
+		};
 	} & NoOtherOptions<O>,
 ): DashServer<O> {
 	const { dashboards, model } = checkedOptions(options);
@@ -285,6 +305,7 @@ export {
 } from "./postgres-connection";
 export { type PostgresStoreOptions, postgresStore, type RunRows } from "./postgres-store";
 export { type QueryProviderOptions, queryProvider } from "./query-provider";
+export { refuseContext } from "./scope";
 export { memoryStorage } from "./storage";
 export {
 	createTables,

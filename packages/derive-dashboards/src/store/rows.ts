@@ -9,7 +9,7 @@ import {
 	type Row,
 	type Tenant,
 } from "@derive-to/dashboards-core";
-import { loadDocument } from "@derive-to/dashboards-core/schema";
+import { loadDocument, VARIABLE_LEAF_GONE } from "@derive-to/dashboards-core/schema";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { sameTenant, tenantHash } from "./tenant";
@@ -22,6 +22,10 @@ export const now = () => new Date().toISOString();
 export function documentOf(spec: unknown, where: string): Doc {
 	const loaded = loadDocument(spec);
 	if (!loaded.ok) {
+		const gone = loaded.issues.find((i) => i.message === VARIABLE_LEAF_GONE);
+		// A variable never ran, so this document's tiles never could: the caller is told which field.
+		if (gone !== undefined)
+			throw new HttpError(400, "DOCUMENT_INVALID", `${gone.path.join(".")}: ${gone.message}`);
 		const reason = loaded.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
 		// Not retryable: the same stored document fails the same way until someone repairs it.
 		throw new HttpError(

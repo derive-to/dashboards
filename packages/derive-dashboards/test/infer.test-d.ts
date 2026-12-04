@@ -4,11 +4,13 @@ import {
 	createDashEndpoint,
 	type DashEndpoint,
 	type DashPlugin,
+	defineContext,
 	defineDashboard,
 	defineErrorCodes,
 	defineModel,
 	type HeadersLike,
 	type LibraryWidgetKind,
+	type StandardSchemaV1,
 	type Viewer,
 	type ViewerFor,
 } from "@derive-to/dashboards-core";
@@ -32,6 +34,44 @@ const variables = {
 } as const satisfies DashPlugin;
 
 const { options } = fixtureOptions();
+
+describe("a host's context types every callback that reads it", () => {
+	type Picks = { region?: string };
+	const schema = {} as StandardSchemaV1<Picks, Picks>;
+
+	it("is what resolve returns, through defineContext", () => {
+		deriveDashboards({
+			...options,
+			context: defineContext({ schema, resolve: (picks) => ({ ...picks, saved: 1 }) }),
+			compose: {
+				required: ({ context }) => {
+					expectTypeOf(context).toEqualTypeOf<{ region?: string; saved: number }>();
+					return [];
+				},
+			},
+			access: {
+				can: (_viewer, _verb, _resource, at) => {
+					expectTypeOf(at?.context).toEqualTypeOf<{ region?: string; saved: number } | undefined>();
+					return true;
+				},
+			},
+		});
+	});
+
+	it("is the schema's output without resolve, and the client's context is its input", () => {
+		const dash = deriveDashboards({
+			...options,
+			context: { schema },
+			hosted: {
+				get: (_id, { context }) => {
+					expectTypeOf(context).toEqualTypeOf<Picks>();
+					return null;
+				},
+			},
+		});
+		expectTypeOf<(typeof dash.$Infer)["Context"]>().toEqualTypeOf<Picks>();
+	});
+});
 
 describe("deriveDashboards is typed from its options", () => {
 	it("takes an item link template only for a source of the model", () => {

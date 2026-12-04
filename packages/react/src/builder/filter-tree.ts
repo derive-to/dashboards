@@ -3,7 +3,7 @@ import type { Op, Primitive, StoredFilter } from "@derive-to/dashboards-core";
 /**
  * A widget's filter as the builder edits it: rows matching all (or any) of the top's children.
  * A child is a condition, a group of conditions matching all, any or none of them, or a part the
- * builder cannot edit (a viewer value, a variable, deeper nesting), which it keeps as written.
+ * builder cannot edit (a viewer value, deeper nesting), which it keeps as written.
  */
 type Mode = "all" | "any";
 export type GroupMode = Mode | "none";

@@ -71,6 +71,31 @@ const BY_STATUS = {
 	dimensions: [{ id: "d1", member: "task.status" }],
 };
 
+describe("a drill under a host's context", () => {
+	it("is stale under another context, and opens under the one it was drawn under", async () => {
+		const state = await stateFor("a", "byStatus", "open", {}, { region: "eu" });
+		expect((await drill("a", state, undefined, { region: "eu" })).status).toBe(200);
+		const other = await drill("a", state, undefined, { region: "us" });
+		expect(other.status).toBe(409);
+		expect(other.body.error?.code).toBe("DRILL_STALE");
+		expect((await drill("a", state)).body.error?.code).toBe("DRILL_STALE");
+	});
+
+	it("pages its items only under the context and for the viewer that opened them", async () => {
+		const state = await stateFor("a", "byStatus", "open", {}, { region: "eu" });
+		const first = await drill("a", state, { limit: 1 }, { region: "eu" });
+		const after = first.body.view?.next;
+		expect(after).toBeTypeOf("string");
+		expect(
+			(await drill("a", state, { limit: 1, after }, { region: "eu" })).body.view?.items,
+		).toHaveLength(1);
+		const elsewhere = await drill("a", state, { limit: 1, after }, { region: "us" });
+		expect(elsewhere.body.error?.code).toBe("DRILL_STALE");
+		const someoneElse = await drill("a2", state, { limit: 1, after }, { region: "eu" });
+		expect(someoneElse.body.error?.code).toBe("CURSOR_INVALID");
+	});
+});
+
 describe("drill-in, on by default", () => {
 	it("drills with no option set, and is off for the whole server with drill: false", async () => {
 		const { drill: _on, ...options } = fixtureOptions().options;

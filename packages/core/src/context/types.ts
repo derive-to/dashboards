@@ -32,7 +32,12 @@ export type StandardSchemaResult<Output> =
 export type ContextOrigin = { kind: "dashboard"; id: string } | { kind: "free" };
 
 /** What `resolve` knows of the request: who signed in, the request, and what it reads for. */
-export type ResolveAt = { principal: Principal; request: Request; origin: ContextOrigin };
+export type ResolveAt = {
+	/** Who signed in; null on a public link, where nobody has. */
+	principal: Principal | null;
+	request: Request;
+	origin: ContextOrigin;
+};
 
 /**
  * A host's context: one JSON value its provider sets (`context`), sent with every request.

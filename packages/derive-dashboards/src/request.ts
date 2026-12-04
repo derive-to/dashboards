@@ -8,6 +8,7 @@ import type {
 } from "@derive-to/dashboards-core";
 import { ZONE_HEADER } from "@derive-to/dashboards-core";
 import { HttpError } from "./http";
+import { scopeOf } from "./scope";
 
 /** The signed-in viewer a request runs as; anything else is a 401. */
 export function userOf(principal: Principal | null): Principal & { viewer: Viewer } {
@@ -40,9 +41,12 @@ const switchedZone = (options: DashOptions, request?: Request) =>
 		? knownZone(request?.headers.get(ZONE_HEADER) ?? undefined)
 		: undefined;
 
-/** The week start the host gave, read for this request when it gave how to read it; Monday else. */
-const weekStartOf = (given: WeekStart | (() => WeekStart) | undefined): WeekStart =>
-	(typeof given === "function" ? given() : given) ?? 1;
+/** The week start the host gave, read for this request (with its context) when it gave how to read it; Monday else. */
+const weekStartOf = (
+	given: WeekStart | ((at: { context: unknown }) => WeekStart) | undefined,
+	request?: Request,
+): WeekStart =>
+	(typeof given === "function" ? given({ context: scopeOf(request).context }) : given) ?? 1;
 
 /**
  * The request's calendar. The standard view is one zone for everyone who opens a dashboard: its
@@ -53,7 +57,7 @@ export function calendarOf(options: DashOptions, doc?: Doc, request?: Request): 
 	const { time } = options;
 	return {
 		timezone: switchedZone(options, request) ?? doc?.scope.timezone ?? time?.timezone ?? "UTC",
-		weekStart: weekStartOf(time?.weekStart),
+		weekStart: weekStartOf(time?.weekStart, request),
 		fiscalYearStartMonth: time?.fiscalYearStartMonth ?? 1,
 	};
 }

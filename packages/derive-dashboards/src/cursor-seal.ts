@@ -1,5 +1,6 @@
 import { canonical, type Principal, principalTenant } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
+import { scopeKeyOf } from "./scope";
 
 /** The AES key WebCrypto gives, under any runtime's types. */
 type SealKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
@@ -95,8 +96,24 @@ export type Binding = {
 	on: unknown;
 };
 
+/**
+ * What a sealed text's binding says. A cursor is also bound to the host's context it was opened
+ * under and to who opened it: under another context, or for another viewer, it does not open.
+ */
 const boundTo = (b: Binding) =>
-	utf8.encode(canonical({ purpose: b.purpose, tenant: principalTenant(b.principal), on: b.on }));
+	utf8.encode(
+		canonical({
+			purpose: b.purpose,
+			tenant: principalTenant(b.principal),
+			on: b.on,
+			...(b.purpose === "cursor"
+				? {
+						context: scopeKeyOf(b.principal),
+						actor: b.principal.channel === "user" ? b.principal.viewer.id : null,
+					}
+				: {}),
+		}),
+	);
 
 /** Sealed texts are padded to a whole number of blocks: a token's length says little of what is in it. */
 const PAD_BLOCK = 256;
