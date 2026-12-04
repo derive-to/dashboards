@@ -1,9 +1,33 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { deriveDashboards, postgresConnection, postgresStore } from "derive-dashboards";
-import type { ViewerFor } from "derive-dashboards/core";
+import { defineContext, type StandardSchemaV1, type ViewerFor } from "derive-dashboards/core";
 import { parse } from "hono/utils/cookie";
 import { DASHBOARDS } from "./dashboards.ts";
 import { acmeModel } from "./model.ts";
+
+/** The plans an invoice is on: what Acme's own plan picker offers. */
+const PLANS = ["starter", "team", "business"] as const;
+
+/** Acme's context: the plan its header's picker chose, or none. */
+type AcmeContext = { plan?: (typeof PLANS)[number] };
+
+/**
+ * Acme's context checked as any Standard Schema library would (zod, valibot, arktype): an object
+ * with an optional plan from the list, or nothing.
+ */
+const acmeContextSchema: StandardSchemaV1<AcmeContext, AcmeContext> = {
+	"~standard": {
+		version: 1,
+		vendor: "acme",
+		validate: (value) => {
+			if (value === undefined) return { value: {} };
+			const plan: unknown = typeof value === "object" && value !== null ? Reflect.get(value, "plan") : null;
+			return plan === undefined || PLANS.some((p) => p === plan)
+				? { value: plan === undefined ? {} : { plan: plan as AcmeContext["plan"] } }
+				: { issues: [{ message: "Not a plan Acme offers.", path: ["plan"] }] };
+		},
+	},
+};
 
 /** Pretend accounts. A real host builds the viewer from its own session. */
 /** A viewer of Acme's model: its tenant key `org` is required, so a person without one does not compile. */
@@ -84,6 +108,14 @@ export function acmeDashboards(db: PGlite, now?: () => Date, rendererKinds?: rea
 					: viewer.roles?.includes("admin") === true,
 		},
 		connections: { main: acmeConnection(db) },
+		// Acme's own plan picker, built on the context: every invoice tile reads the plan picked.
+		context: defineContext({ schema: acmeContextSchema }),
+		compose: {
+			required: ({ context }) =>
+				context.plan === undefined
+					? []
+					: [{ on: "invoice", filter: { member: "invoice.plan", op: "in", values: [context.plan] } }],
+		},
 		database: acmeStore(db),
 		queryLog: true,
 		dashboards: DASHBOARDS,

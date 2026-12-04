@@ -71,6 +71,10 @@ by its id.
 ## Left to the host
 
 - Authenticating people and building the viewer from its own session.
+- Checking its context (`context.schema`, `context.resolve`): it is what the browser sent. It
+  must never decide identity or tenant, and `refuseContext` messages are shown to the viewer, so
+  they name no picks, saved contents or details of its checks. The library keys answers, drills
+  and cursors by it and sends it with `vary` and `no-store`; a cross-origin host allows its header.
 - Deciding the verbs (`access.can`), unless it uses the sharing plugin; and, where people in
   different roles open the same dashboards, setting `access.everyRead` so `can` is asked of
   whoever reads. Without it a dashboard's own tiles run under `view` on the dashboard.

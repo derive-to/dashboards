@@ -474,6 +474,10 @@ Each of these is the model author's to cover, by marking every field that shows 
   can still say something of one (one booking, and whether its email is set), which is the
   price of a count staying open. A count you mark `sensitive` yourself answers to its own mark.
 - **Filters the host adds.** A required filter (`compose.required`) is yours, bound for each
+- **The host's context.** One JSON value the host's provider sends (`context`), checked and resolved
+  on its server, and given to `compose.required` and every other callback as `context`. It is the
+  viewer's choices, never identity: it narrows, and locks, tenant scope and row policy apply
+  whatever it says.
   viewer, and is part of what decided an answer: it is in the answer's receipt
   (`receipt.filter`) with its values, beside the query's own filters and the lock's. Put no
   value in a required filter that its viewer must not see.

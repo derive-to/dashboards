@@ -1,0 +1,7 @@
+---
+"derive-dashboards": minor
+---
+
+**A host's own controls, through one context.** `DashboardsProvider` takes `context`: one JSON value sent with every request (one header, at most 6 KB, compared by value). On the server, `deriveDashboards({ context: defineContext({ schema, resolve }) })` checks it after sign-in with any Standard Schema and resolves it once per call against the viewer and what the call reads for, and every host callback gets it as `context`: `access.can` (fourth argument) and `sensitive`, `time.weekStart`, `compose.required`, `hosted.get`, connection and store factories, providers and custom sources, plugin endpoints and hooks. `viewer` never does. Refuse with `refuseContext`. When it changes, everything that depends on it reads again in place; an open drill closes, records start over, CSV waits. Drills and cursors are bound to it, and contextual answers skip the answer cache unless `context.cacheable` is set. `client.withContext`, `api.*({ context })`, `handler(request, { viewer })` and `$Infer.Context` complete it.
+
+**Breaking: variables are gone.** The `variable` control, the `{ member, op, variable }` filter leaf, single-value picks, plugin `compose` and its deltas were declared and never honoured (a variable pick was always refused, a variable leaf never ran, plugin `compose` was never called). A stored document drops its `variable` controls on load; one with a variable leaf is refused with `DOCUMENT_INVALID` naming it. A host's own values travel in its context.
