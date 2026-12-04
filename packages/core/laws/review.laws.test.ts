@@ -233,10 +233,10 @@ describe("a shared link", () => {
 		];
 		const read = decodeView(params);
 		expect(read).toEqual({
-			view: { tab: "gone", picks: { nope: 1 } },
-			dropped: ["p", "q"],
+			view: { tab: "gone", picks: {} },
+			dropped: ["nope", "p", "q"],
 		});
-		expect(viewFor(start, read.view)).toEqual({ view: { picks: {} }, dropped: ["gone", "nope"] });
+		expect(viewFor(start, read.view)).toEqual({ view: { picks: {} }, dropped: ["gone"] });
 		// A pick for a filter the dashboard has, but one the filter does not allow, is named too.
 		const misfit = { picks: { p: { op: "contains" as const, values: ["x"] } } };
 		expect(viewFor(start, misfit)).toEqual({ view: { picks: {} }, dropped: ["Priority"] });

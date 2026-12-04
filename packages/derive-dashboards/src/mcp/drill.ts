@@ -6,7 +6,7 @@ import {
 	itemLink,
 } from "@derive-to/dashboards-core";
 import { ok, type ToolResult, table } from "./format";
-import type { QueryContext } from "./query";
+import { callerOf, type QueryContext } from "./query";
 
 /** A value as text: a plain value as itself, an exact number by its digits. */
 const text = (cell: Cell | number): string =>
@@ -38,8 +38,8 @@ function ask(
 		page: { limit: page.limit ?? 50, ...(page.after === undefined ? {} : { after: page.after }) },
 	};
 	return drill.origin.kind === "dashboard"
-		? c.dashboards.api.drill({ body, viewer: c.viewer })
-		: c.dashboards.api.queryDrill({ body, viewer: c.viewer });
+		? c.dashboards.api.drill({ body, ...callerOf(c) })
+		: c.dashboards.api.queryDrill({ body, ...callerOf(c) });
 }
 
 /**

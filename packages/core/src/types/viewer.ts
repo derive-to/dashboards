@@ -54,7 +54,16 @@ export type Resource =
 	| { kind: "tenant" };
 
 /** Decides access. It must answer; there is no "undefined means allow". */
-export type CanFn = (viewer: Viewer, verb: Verb, resource: Resource) => Awaitable<boolean>;
+/**
+ * Whether a viewer may do this to that. `at` is the request it is asked for and the host's
+ * context, for a host whose answer depends on what the viewer chose (a "view as").
+ */
+export type CanFn<C = unknown> = (
+	viewer: Viewer,
+	verb: Verb,
+	resource: Resource,
+	at?: { request: Request; context: C },
+) => Awaitable<boolean>;
 
 export type Channel = "user" | "public_link" | "server";
 

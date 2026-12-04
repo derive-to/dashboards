@@ -15,7 +15,14 @@ import { useDrill } from "./useDrill";
 export function RecordsInPlace({ state }: { state: DrillState }) {
 	const { messages } = useDashboards();
 	const host = useContext(DrillHostContext);
-	const [current, setCurrent] = useState(state);
+	// The tile's new answer (another context, a refresh) lists its own records from the start;
+	// until it comes, the last list waits and is not read again.
+	const [held, setHeld] = useState({ from: state, current: state });
+	if (held.from !== state) setHeld({ from: state, current: state });
+	const current = held.from === state ? held.current : state;
+	const setCurrent = (next: DrillState) => {
+		setHeld({ from: state, current: next });
+	};
 	const d = useDrill({
 		state: current,
 		onStateChange: (next) => {

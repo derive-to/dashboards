@@ -33,6 +33,7 @@ import { adapterFor } from "./dashboards";
 import { labelColumns } from "./labels";
 import { listing } from "./listing";
 import { type Engine, withEngine } from "./reading";
+import { forHost, scopeOf } from "./scope";
 import type { SharedReads } from "./shared-reads";
 import { logQuery } from "./store/log";
 
@@ -94,7 +95,7 @@ function boundEntries<E extends { filter: WireFilter }>(
 		if (!isBound(entry.filter)) {
 			throw new EngineError(
 				"FILTER_UNBOUND",
-				`A ${what} that uses a variable is not supported yet.`,
+				`A ${what} still holds a viewer value no viewer gave.`,
 			);
 		}
 		return { ...entry, filter: entry.filter };
@@ -130,6 +131,8 @@ export async function bind(x: Execution) {
 			principal: x.principal,
 			calendar: x.calendar,
 			...(x.dashboardId === undefined ? {} : { dashboardId: x.dashboardId }),
+			request: x.request,
+			context: forHost(scopeOf(x.request).context),
 		}) ?? [],
 		"required filter",
 		x.principal,
@@ -219,7 +222,12 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		receipt: {
 			queryHash: await macHex(
 				await x.rt.macKey,
-				canonical({ query: bound.input.query, lock: bound.lock, required: bound.required }),
+				canonical({
+					query: bound.input.query,
+					lock: bound.lock,
+					required: bound.required,
+					context: scopeOf(x.request).key,
+				}),
 			),
 			// A custom source's or a provider's rows come from the host's own code, not the library's SQL.
 			provider: by,
@@ -281,13 +289,26 @@ function record(x: Execution, answer: Answered): void {
 	options.advanced?.backgroundTasks?.handler(task);
 }
 
+/** Who an answer was read for: the signed-in viewer's id, or the link or rule it ran under. */
+const actorOf = (principal: Principal): string =>
+	principal.channel === "user"
+		? `user:${principal.viewer.id}`
+		: principal.channel === "public_link"
+			? `link:${principal.linkId}`
+			: `server:${principal.rule}`;
+
 async function answered(x: Execution): Promise<Answered> {
 	const bound = await bind(x);
 	const { cache, options } = x.rt;
-	if (cache === undefined) return compute(x, bound);
+	// With a context, an answer is kept only where the host says its context and the viewer
+	// decide it (`context.cacheable`); then both key it.
+	const contextual = options.context !== undefined;
+	if (cache === undefined || (contextual && options.context?.cacheable !== true))
+		return compute(x, bound);
 	const on = [...bound.lock, ...bound.required].map((e) => e.on);
 	const key = {
 		principal: x.principal,
+		...(contextual ? { context: scopeOf(x.request).key, actor: actorOf(x.principal) } : {}),
 		query: bound.input.query,
 		lock: bound.lock,
 		required: bound.required,

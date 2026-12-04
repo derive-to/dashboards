@@ -2438,6 +2438,78 @@ and `exportRows(answer, messages)` the rows before they are joined. A cell that 
 number is written as the text it is, guarded as any text. An exact cell written with an
 exponent has it written out, up to a power of four hundred; past that it is written as it is.
 
+## Your own controls: the context
+
+Draw your own controls above a dashboard (a region, a saved search, a currency, "view as"), and
+every answer the kit draws follows them: tiles, drills, records, value lists and the builder's
+preview. The kit never reads what they are. You set one JSON value, `context`, on the provider;
+your server checks it and hands it to your own code.
+
+A region picker that narrows every tile, end to end:
+
+```tsx
+// 1. Your control, your state (or your own URL).
+const [region, setRegion] = useState<string>();
+
+// 2. The provider sends it with every request.
+<DashboardsProvider client={client} context={{ region }}>
+	<RegionPicker value={region} onChange={setRegion} />
+	<Dashboard id="ops" />
+</DashboardsProvider>
+```
+
+```ts
+import { defineContext, deriveDashboards } from "derive-dashboards";
+import { z } from "zod";
+
+// 3. Your server checks it (any Standard Schema: zod, valibot, arktype). A request with no
+//    context gives the schema `undefined`: a default makes that the empty pick.
+// 4. Your own code reads it: here, one required filter.
+const dashboards = deriveDashboards({
+	// ...model, viewer, access, connections
+	context: defineContext({ schema: z.object({ region: z.string().optional() }).default({}) }),
+	compose: {
+		required: ({ context }) =>
+			context.region === undefined
+				? []
+				: [{ on: "orders", filter: { member: "orders.region", op: "in", values: [context.region] } }],
+	},
+});
+```
+
+Four touch points, all typed: `defineContext` types every callback's `context`, and the
+schema's input types `client.withContext`, `dashboards.api.*({ context })` and
+`$Infer.Context`. A value your own query engine reads goes the same way: a `queryProvider`'s
+`answer(read, { context })` reads it instead of step 4.
+
+- **What changes when it changes.** The dashboard, its tiles, the preview, value lists, labels,
+  metadata, notes, the dashboard list and history read again in place, keyed by the context's
+  content (a new object with equal content changes nothing). Tiles wait for the dashboard read
+  under the new context. An open drill closes without reading again, records listed in place wait
+  for their tile's new answer, and a tile's CSV waits too. Nothing remounts.
+- **On the server.** `context.schema` checks it after sign-in; `context.resolve(picks, { principal,
+  request, origin })` (optional) turns it into what your callbacks read, once per call: load a
+  saved search, check a "view as". `origin` is the dashboard the call reads for, or `{ kind: "free" }`.
+  Refuse with `refuseContext("forbidden" | "invalid", message)`; the message is shown to the
+  viewer as written. Every callback that runs for the call gets it: `access.can` (fourth
+  argument), `access.sensitive`, `time.weekStart` (with the request), `compose.required`,
+  `hosted.get`, connection and store factories, providers and custom sources, plugin endpoints
+  and hooks. `viewer` is never given it (it reads the request as sent).
+- **Trust.** It is what the browser sent, checked by you. It may narrow and choose; identity and
+  tenant come only from `viewer`, and locks, tenant scope and row policy apply whatever it says.
+- **Caching and links.** A drill drawn under one context is stale under another; a records cursor
+  opens only for the context and viewer that opened it. Answers under a context are not kept in
+  the answer cache unless you set `context.cacheable: true` (your context and the viewer decide
+  every answer).
+- **Wire.** One header (`x-dashboards-context`), at most 6 KB encoded; a value that is not plain
+  JSON or is too large is refused by each request before it is sent (the dashboard still draws,
+  its tiles saying why). A request carrying it never follows a redirect (a trailing slash
+  included), and a cross-origin host allows the header in its CORS preflight. Outside React,
+  `client.withContext(picks)` gives a client bound to it; on the server,
+  `dashboards.api.*({ context })` (it wins over a request's header, `undefined` included) and
+  `dashboards.handler(request, { viewer })` for a route that signed the viewer in already. An
+  agent's tools take it per call: `addDashboardTools(server, dashboards, { viewer, context })`.
+
 ## Your own view
 
 `<Dashboard>` is made of hooks a view of your own can use as they are:

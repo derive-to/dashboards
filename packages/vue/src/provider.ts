@@ -1,5 +1,14 @@
+import { CONTEXT_MOST_DEPTH } from "@derive-to/dashboards-core";
 import type { MotionMode } from "@derive-to/dashboards-react";
-import { defineComponent, type InjectionKey, inject, onUnmounted, provide, watchEffect } from "vue";
+import {
+	defineComponent,
+	type InjectionKey,
+	inject,
+	onUnmounted,
+	provide,
+	toRaw,
+	watchEffect,
+} from "vue";
 import { createIsland, type Island } from "./island";
 import type { Load, Settings, Told } from "./parts";
 import { given, prop, settingsProps } from "./props";
@@ -15,6 +24,21 @@ export function useProvided(): Provided {
 	const provided = inject(PROVIDED, null);
 	if (provided === null) throw new Error('Wrap the dashboard in <DashboardsProvider :client="…">.');
 	return provided;
+}
+
+/**
+ * A value copied through Vue's reactive proxy, every list and plain object of it, so reading it
+ * tracks each field. What is not a list or a plain object is kept as it is, and so is what lies
+ * deeper than a context may (one that holds itself, say): React's side refuses what is not JSON,
+ * and nothing is coerced here.
+ */
+function copied(value: unknown, depth = 0): unknown {
+	if (depth > CONTEXT_MOST_DEPTH) return toRaw(value);
+	if (Array.isArray(value)) return value.map((item) => copied(item, depth + 1));
+	if (typeof value !== "object" || value === null) return value;
+	const proto: unknown = Object.getPrototypeOf(toRaw(value));
+	if (proto !== Object.prototype && proto !== null) return toRaw(value);
+	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copied(v, depth + 1)]));
 }
 
 /**
@@ -37,10 +61,16 @@ export function providerWith(load: Load) {
 		},
 		setup(props, { slots }) {
 			const read = (): Settings => {
-				const { onError: _told, ...settings } = given(props);
+				const { onError: _told, context: _context, ...settings } = given(props);
 				// Read the fields through Vue's proxy so changing a single timing redraws the island.
 				const motion = props.motion;
-				return typeof motion === "object" ? { ...settings, motion: { ...motion } } : settings;
+				const withMotion =
+					typeof motion === "object" ? { ...settings, motion: { ...motion } } : settings;
+				// The context is copied through the proxy, so a change deep inside a `reactive()` one
+				// is seen, and React compares the copy by value.
+				return props.context === undefined
+					? withMotion
+					: { ...withMotion, context: copied(props.context) };
 			};
 			let settings = read();
 			const island = createIsland({

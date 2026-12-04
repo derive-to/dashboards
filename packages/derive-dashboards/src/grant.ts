@@ -5,6 +5,7 @@ import {
 	type Verb,
 	type Viewer,
 } from "@derive-to/dashboards-core";
+import { callAtOf } from "./scope";
 
 /**
  * The one rule of access: a grant is the answer `true`, and nothing else. `"yes"`, `1`, an object
@@ -24,7 +25,7 @@ export async function allows(
 	resource: Resource,
 ): Promise<boolean> {
 	// Typed boolean, but a host's code answers what it answers: only `true` itself grants.
-	const answer: unknown = await access.can(viewer, verb, resource);
+	const answer: unknown = await access.can(viewer, verb, resource, callAtOf(viewer));
 	return answer === true;
 }
 
@@ -56,7 +57,7 @@ export async function allowsEach(
 
 /** Whether the host lets this viewer read a member the model marks sensitive: `sensitive` answered `true`. */
 export function allowsSensitive(access: Access, viewer: Viewer, member: string): boolean {
-	const answer: unknown = access.sensitive?.(viewer, member);
+	const answer: unknown = access.sensitive?.(viewer, member, callAtOf(viewer));
 	return answer === true;
 }
 

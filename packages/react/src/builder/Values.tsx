@@ -105,10 +105,10 @@ export function ValuePicker(props: {
 	chosen: readonly Primitive[];
 	onToggle: (value: Primitive) => void;
 }) {
-	const { client, messages } = useDashboards();
+	const { client, contextKey, messages } = useDashboards();
 	const [search, setSearch] = useState("");
 	const sent = useDebounced(search, 250);
-	const values = useSWR(["dd-member-values", props.member, sent], () =>
+	const values = useSWR(["dd-member-values", props.member, sent, contextKey], () =>
 		client.memberValues({
 			member: props.member,
 			limit: 50,
@@ -118,7 +118,7 @@ export function ValuePicker(props: {
 	// What is chosen reads by its name whatever the search lists: its names are read by key.
 	const keys = props.chosen.flatMap((v) => (v === null ? [] : [String(v)])).toSorted();
 	const named = useSWR(
-		keys.length === 0 ? null : ["dd-chosen-labels", props.member, keys],
+		keys.length === 0 ? null : ["dd-chosen-labels", props.member, keys, contextKey],
 		async () => ({ labels: await namesOf(client, props.member, keys) }),
 		{ keepPreviousData: true },
 	);
@@ -162,7 +162,7 @@ const conditionsIn = (tree: Tree): Condition[] =>
  * (`/meta/values` with `keys`), and again only when the filter's values change.
  */
 export function useValueWords(b: Builder): (member: string, value: Primitive) => string {
-	const { client, messages } = useDashboards();
+	const { client, contextKey, messages } = useDashboards();
 	const labelled = new Set(
 		b.meta.sources.flatMap((s) => s.dimensions.filter((d) => d.labelled === true).map((d) => d.id)),
 	);
@@ -176,14 +176,17 @@ export function useValueWords(b: Builder): (member: string, value: Primitive) =>
 		held.set(c.member, keys);
 	}
 	const asked = [...held].map(([member, keys]) => [member, [...keys].toSorted()] as const);
-	const names = useSWR(asked.length === 0 ? null : ["dd-filter-labels", asked], async () => {
-		const read = await Promise.all(
-			asked.map(async ([member, keys]) => {
-				return [member, await namesOf(client, member, keys)] as const;
-			}),
-		);
-		return new Map(read);
-	});
+	const names = useSWR(
+		asked.length === 0 ? null : ["dd-filter-labels", asked, contextKey],
+		async () => {
+			const read = await Promise.all(
+				asked.map(async ([member, keys]) => {
+					return [member, await namesOf(client, member, keys)] as const;
+				}),
+			);
+			return new Map(read);
+		},
+	);
 	return (member, value) =>
 		value === null ? messages.empty : (names.data?.get(member)?.[String(value)] ?? String(value));
 }

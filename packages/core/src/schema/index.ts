@@ -7,6 +7,7 @@ export {
 	loadDocument,
 	SPEC_VERSION,
 	type Upgrade,
+	VARIABLE_LEAF_GONE,
 } from "../document/upgrade";
 export { agentQuerySchema } from "./agent-query";
 export { type AnswerSchemas, answerSchemas, tileLineSchema } from "./answers";

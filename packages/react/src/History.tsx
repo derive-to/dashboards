@@ -49,16 +49,16 @@ function Entry(props: {
 
 /** The history a page at a time, newest first; each page names the version the next starts before. */
 function useHistory(dashboardId: string, current: number) {
-	const { client } = useDashboards();
+	const { client, contextKey } = useDashboards();
 	const history = useSWRInfinite(
 		(index, last: { next?: number } | null) =>
 			index === 0
-				? ["dd-history", dashboardId, current]
+				? ["dd-history", dashboardId, current, contextKey]
 				: last?.next === undefined
 					? null
-					: ["dd-history", dashboardId, current, last.next],
+					: ["dd-history", dashboardId, current, contextKey, last.next],
 		(key: readonly unknown[]) => {
-			const before = key[3];
+			const before = key[4];
 			return client.versions(dashboardId, typeof before === "number" ? before : undefined);
 		},
 	);

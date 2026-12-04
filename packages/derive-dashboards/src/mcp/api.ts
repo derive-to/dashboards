@@ -44,12 +44,14 @@ export async function runApi(
 	dashboards: ApiServer,
 	viewer: Viewer,
 	input: { path: string; body?: Record<string, unknown> | undefined },
+	context?: unknown,
 ): Promise<ToolResult> {
 	const route = dashboards.routes.find((r) => r.path === input.path);
 	const body = route?.method === "GET" ? undefined : (input.body ?? {});
 	const answer = await dashboards.call(input.path, {
 		...(body === undefined ? {} : { body }),
 		viewer,
+		...(context === undefined ? {} : { context }),
 	});
 	const text = JSON.stringify(answer ?? null, null, 1);
 	return ok(

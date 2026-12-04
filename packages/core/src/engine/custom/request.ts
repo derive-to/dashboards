@@ -187,7 +187,16 @@ export type RecordsRead = {
 };
 
 /** What every call is told besides the request: abort it, and when it must be done by. */
-export type ReadContext = { signal: AbortSignal; deadline: number };
+/**
+ * What a read is given besides its request: when to stop, and, on a read a request asked for,
+ * the request and the host's resolved context (`DashOptions.context`).
+ */
+export type ReadContext<C = unknown> = {
+	signal: AbortSignal;
+	deadline: number;
+	request?: Request;
+	context?: C;
+};
 
 /**
  * A cell as a host returns it. Counts are integers (a number, digit text or `{ t: "int" }`);

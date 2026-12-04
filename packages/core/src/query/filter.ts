@@ -60,19 +60,11 @@ export type ViewerLeaf<Member extends string = string> = {
 	op: Op;
 	viewer: ViewerRef;
 };
-export type VariableLeaf<Member extends string = string> = {
-	member: Member;
-	op: Op;
-	variable: string;
-};
-export type Leaf<Member extends string = string> =
-	| ValueLeaf<Member>
-	| ViewerLeaf<Member>
-	| VariableLeaf<Member>;
+export type Leaf<Member extends string = string> = ValueLeaf<Member> | ViewerLeaf<Member>;
 
 /**
  * One tree shape for every filter, with no ids. This is the form that runs: model filters,
- * locks, deltas, receipts and every query. `some` and `none` speak about one child row
+ * locks, receipts and every query. `some` and `none` speak about one child row
  * reached through a named one-to-many join.
  */
 export type WireFilter =
@@ -129,6 +121,5 @@ export function stripIds(filter: StoredFilter): WireFilter {
 		return { none: { join: filter.none.join, where: stripIds(filter.none.where) } };
 	}
 	if ("values" in filter) return { member: filter.member, op: filter.op, values: filter.values };
-	if ("viewer" in filter) return { member: filter.member, op: filter.op, viewer: filter.viewer };
-	return { member: filter.member, op: filter.op, variable: filter.variable };
+	return { member: filter.member, op: filter.op, viewer: filter.viewer };
 }

@@ -20,14 +20,15 @@ type DashboardNotesValue = {
 /** None outside a dashboard or with notes off. */
 const TileNotesContext = createContext<DashboardNotesValue | undefined>(undefined);
 
-/** The notes key a dashboard's notes are cached by. */
-export const notesKey = (dashboardId: string) => ["dd-notes", dashboardId] as const;
+/** The notes key a dashboard's notes are cached by: per host context, since its grant can depend on it. */
+export const notesKey = (dashboardId: string, contextKey = "absent") =>
+	["dd-notes", dashboardId, contextKey] as const;
 
 /** Reads one dashboard's notes once, when notes are on, and gives each tile its own. */
 export function DashboardNotes(props: { dashboardId: string; children: ReactNode }) {
-	const { client, notes } = useDashboards();
+	const { client, contextKey, notes } = useDashboards();
 	const on = notes && client.listNotes !== undefined;
-	const read = useSWR(on ? notesKey(props.dashboardId) : null, () =>
+	const read = useSWR(on ? notesKey(props.dashboardId, contextKey) : null, () =>
 		client.listNotes?.(props.dashboardId),
 	);
 	const value = useMemo(() => {

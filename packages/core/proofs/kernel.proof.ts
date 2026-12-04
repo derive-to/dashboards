@@ -41,9 +41,7 @@ const composed: AccessParts[] = pick.flatMap((tenant) =>
 	pick.flatMap((policy) =>
 		optional.flatMap((locks) =>
 			optional.flatMap((required) =>
-				queries.flatMap((query) =>
-					optional.map((deltas) => ({ tenant, policy, locks, required, query, deltas })),
-				),
+				queries.map((query) => ({ tenant, policy, locks, required, query })),
 			),
 		),
 	),
@@ -84,14 +82,14 @@ const { failed, printed } = runBridge({
 		Pick: seq(pick.map((x) => filter(x))),
 		Opt: seq(optional.map((fs) => seq(fs.map((x) => filter(x))))),
 		Queries: seq(queries.map((x) => filter(x))),
-		"Comp(t, p, l, rq, q, d)":
-			"[tenant |-> Pick[t], policy |-> Pick[p], locks |-> Opt[l], required |-> Opt[rq], query |-> Queries[q], deltas |-> Opt[d]]",
+		"Comp(t, p, l, rq, q)":
+			"[tenant |-> Pick[t], policy |-> Pick[p], locks |-> Opt[l], required |-> Opt[rq], query |-> Queries[q]]",
 		T: "{Trees[i] : i \\in 1..Len(Trees)}",
 		Leaves: `{${leaves.map((x) => filter(x)).join(", ")}}`,
 		R: "{Rows[i] : i \\in 1..Len(Rows)}",
 		P: "1..Len(Pick)",
 		O: "1..Len(Opt)",
-		C: "{Comp(t, p, l, rq, q, d) : t, p \\in P, l, rq, d \\in O, q \\in 1..Len(Queries)}",
+		C: "{Comp(t, p, l, rq, q) : t, p \\in P, l, rq \\in O, q \\in 1..Len(Queries)}",
 	},
 	theorems: {
 		NullMatchesNoPositive: "NullMatchesNoPositive(L)",
@@ -108,12 +106,11 @@ const { failed, printed } = runBridge({
 		DoubleNegation: "DoubleNegation(T, R)",
 		DeMorgan: "DeMorgan(Leaves, R)",
 		NoRowEscapes: "NoRowEscapes(C, R)",
-		PluginsOnlyNarrow: "PluginsOnlyNarrow(C, R)",
 	},
 	print: [
 		"[o \\in 1..Len(OpSeq) |-> [v \\in 1..Len(VSeq) |-> [x \\in 1..Len(LSeq) |-> Leaf(OpSeq[o], VSeq[v], LSeq[x])]]]",
 		"[t \\in 1..Len(Trees) |-> [r \\in 1..Len(Rows) |-> Eval(Rows[r], Trees[t])]]",
-		"[t \\in P |-> [p \\in P |-> [l \\in O |-> [rq \\in O |-> [q \\in 1..Len(Queries) |-> [d \\in O |-> [r \\in 1..Len(Rows) |-> Visible(Comp(t, p, l, rq, q, d), Rows[r])]]]]]]]",
+		"[t \\in P |-> [p \\in P |-> [l \\in O |-> [rq \\in O |-> [q \\in 1..Len(Queries) |-> [r \\in 1..Len(Rows) |-> Visible(Comp(t, p, l, rq, q), Rows[r])]]]]]]",
 	],
 });
 const [leafAnswers, treeAnswers, composedAnswers] = printed;
@@ -155,7 +152,7 @@ describe("the TypeScript and the model agree", () => {
 		);
 	});
 
-	it("on the filter that runs: tenant, policy, lock, required, query and plugin on 9 rows", () => {
+	it("on the filter that runs: tenant, policy, lock, required and query on 9 rows", () => {
 		const cases = composed.flatMap((c) => rows.map((r) => ({ c, r })));
 		expect(
 			compare(cases, bits(composedAnswers), ({ c, r }) =>

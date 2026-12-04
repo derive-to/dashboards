@@ -23,7 +23,6 @@ const storedFilter: z.ZodType<StoredFilter> = z.lazy(() =>
 		strict({ ...nodeId, not: storedFilter }),
 		strict({ ...nodeId, member: name, op, values: z.array(primitive).readonly() }),
 		strict({ ...nodeId, member: name, op, viewer: viewerRef }),
-		strict({ ...nodeId, member: name, op, variable: name }),
 		strict({ ...nodeId, some: strict({ join: name, where: storedFilter }) }),
 		strict({ ...nodeId, none: strict({ join: name, where: storedFilter }) }),
 	]),
@@ -127,7 +126,6 @@ const control: z.ZodType<Control> = z.discriminatedUnion("kind", [
 			)
 			.readonly(),
 	}),
-	strict({ id: name, label: z.string(), kind: z.literal("variable"), variable: name }),
 ]);
 
 const gridUnit = z.number().int().min(0).max(10_000);

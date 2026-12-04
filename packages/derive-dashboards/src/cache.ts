@@ -69,6 +69,9 @@ type Entry = { at: number; value: Answered };
 /** What decides an answer, besides the rows: everything that goes into its cache key. */
 type CacheKey = {
 	principal: Principal;
+	/** The host's context and who read under it, where the host keeps contextual answers. */
+	context?: string;
+	actor?: string | null;
 	query: WireQuery;
 	lock: unknown;
 	required: unknown;
@@ -135,6 +138,7 @@ class ResultCache implements Cache {
 			required: k.required,
 			calendar: k.calendar,
 			maxRows: k.maxRows,
+			...(k.context === undefined ? {} : { context: k.context, actor: k.actor }),
 			...(relative ? { now: k.now } : {}),
 			epochs: Object.fromEntries(k.sources.map((s, i) => [s, epochs[i]])),
 		};

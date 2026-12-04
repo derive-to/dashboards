@@ -110,6 +110,10 @@ export function fakeClient(calls: TilesRequest[], drills: DrillBody[] = []): Das
 		],
 	};
 	return {
+		contextKey: "absent",
+		withContext() {
+			return this;
+		},
 		meta: () => Promise.resolve({ sources: [], dashboards: [] }),
 		schemas: () => Promise.reject(new Error("Not in this test.")),
 		queryRun: () => Promise.reject(new Error("Not in this test.")),

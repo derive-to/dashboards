@@ -18,6 +18,7 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
 import { boundedProvider, isQueryProvider } from "./query-provider";
+import { forHost, scopeOf } from "./scope";
 import type { SharedReads } from "./shared-reads";
 
 /** Whether a value is a connection the engine can read through. */
@@ -44,7 +45,10 @@ export type ReadAt = {
 function connectionOf(at: ReadAt): Connection {
 	const connection = at.options.model.sources[at.source]?.in ?? "";
 	const entry = at.options.connections[connection];
-	const handle: unknown = typeof entry === "function" ? entry(at.request) : entry;
+	const handle: unknown =
+		typeof entry === "function"
+			? entry(at.request, { context: forHost(scopeOf(at.request).context) })
+			: entry;
 	if (!isSource(handle))
 		throw new Error(
 			`\`connections.${connection}\` gave no connection for this request. It must return postgresConnection({ run, transaction }), customSource({ answer }) or queryProvider({ answer }).`,
@@ -114,7 +118,14 @@ export async function withEngine<T>(
 ): Promise<Reading<T>> {
 	const source = connectionOf(at);
 	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
-	const run = { signal: at.request.signal, deadline, maxRows: at.maxRows };
+	// What the host's code reads with: when to stop, and the request and its context.
+	const run = {
+		signal: at.request.signal,
+		deadline,
+		maxRows: at.maxRows,
+		request: at.request,
+		context: scopeOf(at.request).context,
+	};
 	if (isQueryProvider(source)) {
 		const provider = boundedProvider(source);
 		const value = await fn({

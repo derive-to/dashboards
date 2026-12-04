@@ -263,13 +263,9 @@ export type Control = { id: ControlId; label: string } & (
 			multi: boolean;
 	  }
 	| { kind: "date_range"; min?: DateRange; max?: DateRange; presets: readonly RelativeRange[] }
-	| { kind: "variable"; variable: string }
 );
 
-export type Picks = Record<
-	ControlId,
-	{ op: Op; values: readonly Primitive[] } | DateRange | Primitive
->;
+export type Picks = Record<ControlId, { op: Op; values: readonly Primitive[] } | DateRange>;
 
 /** Names a stored query to run. The server reads the query from the document, never the client. */
 export type TileRef = {

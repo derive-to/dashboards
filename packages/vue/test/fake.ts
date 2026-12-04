@@ -43,6 +43,10 @@ export type Asked = { dashboards: string[]; lists: number };
  */
 export function fakeClient(asked: Asked, document: Doc = doc, edit = false): DashboardsClient {
 	return {
+		contextKey: "absent",
+		withContext() {
+			return this;
+		},
 		meta: () => Promise.resolve({ sources: [], dashboards: [] }),
 		schemas: refuse,
 		queryRun: refuse,

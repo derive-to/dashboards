@@ -94,6 +94,7 @@ function SingleTile(props: DashboardTileProps) {
 		picks,
 		source: { version: loaded.version },
 		onStale: loaded.refresh,
+		hold: !loaded.current,
 		refreshKey: props.refreshKey,
 	});
 	const [own, setOwn] = useState<DrillState>();

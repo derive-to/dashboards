@@ -1,21 +1,33 @@
 import {
 	type Awaitable,
 	BASE_ERROR_CODES,
+	type CanFn,
 	type CodeDashboard,
+	type ComposeCtx,
+	type CompositionPolicy,
+	type Connection,
+	type ContextOf,
 	type Dash,
+	type DashAdapter,
 	type DashEndpoint,
+	type DashInput,
 	type DashOptions,
 	type DashPlugin,
 	type Doc,
+	type HostedDashboards,
 	type ItemLinksFor,
 	linkTemplateIssues,
+	type RequestAt,
+	type RequiredEntry,
 	refuseStart,
 	type ServerCallInput,
 	type SourceName,
 	type StartIssue,
 	type UniqueIds,
+	type Viewer,
 	type ViewerFor,
 	validateModel,
+	type WeekStart,
 	widgetKindIssues,
 } from "@derive-to/dashboards-core";
 import { drillModel } from "@derive-to/dashboards-core/internal";
@@ -159,7 +171,7 @@ function checkedOptions(options: DashOptions): {
 }
 
 /** The kinds `widgetKinds` names. */
-type KindsOf<O extends DashOptions> = O["widgetKinds"] extends readonly (infer K extends string)[]
+type KindsOf<O extends DashInput> = O["widgetKinds"] extends readonly (infer K extends string)[]
 	? K
 	: never;
 
@@ -169,7 +181,7 @@ type KindsOf<O extends DashOptions> = O["widgetKinds"] extends readonly (infer K
  * widgets in its layout. One
  * typed as the wide `Doc` passes here and is checked when the server starts.
  */
-type DashboardsFor<O extends DashOptions, L = NonNullable<O["dashboards"]>> = {
+type DashboardsFor<O extends DashInput, L = NonNullable<O["dashboards"]>> = {
 	readonly [I in keyof L]: L[I] extends { document: infer D }
 		? Doc extends D
 			? L[I]
@@ -178,8 +190,10 @@ type DashboardsFor<O extends DashOptions, L = NonNullable<O["dashboards"]>> = {
 };
 
 /** A connection for each name the model's sources read (`in`): a misspelt `mian` does not compile. */
-type ConnectionsFor<M extends DashOptions["model"]> = {
-	readonly [C in M["sources"][keyof M["sources"]]["in"]]: DashOptions["connections"][C];
+type ConnectionsFor<M extends DashOptions["model"], X> = {
+	readonly [C in M["sources"][keyof M["sources"]]["in"]]:
+		| Connection
+		| ((request: Request, at: RequestAt<X>) => Connection);
 };
 
 /** An option `DashOptions` does not have: a misspelt `secrt` does not compile. */
@@ -202,7 +216,7 @@ async function callPath(
 }
 
 /** What `deriveDashboards` returns: `api` calls every endpoint; `$Infer.Endpoints` types a client. */
-export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEndpoints>>;
+export type DashServer<O extends DashInput> = Dash<O, ReturnType<typeof coreEndpoints>>;
 
 /**
  * Embedded dashboards for your product. Pass the model, how to read the viewer, who may see
@@ -213,16 +227,43 @@ export type DashServer<O extends DashOptions> = Dash<O, ReturnType<typeof coreEn
  * `$ERROR_CODES` from the plugins, and `api`: every endpoint, the library's by name and each
  * plugin's under its id, as a server-side call.
  */
-export function deriveDashboards<const O extends DashOptions>(
+export function deriveDashboards<
+	const O extends DashInput,
+	// Inferred from `context` alone, so each callback's `context` is typed before the rest of O.
+	C extends NonNullable<DashOptions["context"]> | undefined = undefined,
+>(
 	options: O & {
+		context?: C;
 		plugins?: UniqueIds<O["plugins"]>;
 		/** Typed from the model: with tenant keys, the viewer must carry a value for each. */
 		viewer: (request: Request) => Awaitable<ViewerFor<O["model"]> | null>;
-		connections: ConnectionsFor<O["model"]>;
+		connections: ConnectionsFor<O["model"], ContextOf<{ context: C }>>;
+		database?:
+			| DashAdapter
+			| ((request: Request, at: RequestAt<ContextOf<{ context: C }>>) => DashAdapter);
 		/** Typed from the model: a template per source, and no source the model lacks. */
 		itemLinks?: ItemLinksFor<O["model"], O["itemLinks"]>;
 		/** Typed from the model: each document's sources, members and widget kinds. */
 		dashboards?: DashboardsFor<O>;
+		/** Typed from the host's context: each callback's `context` is what `resolve` returns. */
+		compose?: Omit<CompositionPolicy, "required"> & {
+			required?: (ctx: ComposeCtx<ContextOf<{ context: C }>>) => readonly RequiredEntry[];
+		};
+		hosted?: HostedDashboards<ContextOf<{ context: C }>>;
+		access: {
+			can: CanFn<ContextOf<{ context: C }>>;
+			sensitive?: (
+				viewer: Viewer,
+				member: string,
+				at?: { request: Request; context: ContextOf<{ context: C }> },
+			) => boolean;
+			everyRead?: boolean;
+		};
+		time?: Omit<NonNullable<DashOptions["time"]>, "weekStart"> & {
+			weekStart?:
+				| WeekStart
+				| ((at: { request?: Request; context: ContextOf<{ context: C }> }) => WeekStart);
+		};
 	} & NoOtherOptions<O>,
 ): DashServer<O> {
 	const { dashboards, model } = checkedOptions(options);
@@ -267,6 +308,7 @@ export function deriveDashboards<const O extends DashOptions>(
 	/* oxlint-enable typescript/no-unsafe-type-assertion */
 }
 
+export { defineContext } from "@derive-to/dashboards-core";
 export { type CustomSourceOptions, customSource } from "./custom-source";
 export { HttpError } from "./http";
 export { nodePostgres, type PgPool, type PgQueryable } from "./node-postgres";
@@ -285,6 +327,7 @@ export {
 } from "./postgres-connection";
 export { type PostgresStoreOptions, postgresStore, type RunRows } from "./postgres-store";
 export { type QueryProviderOptions, queryProvider } from "./query-provider";
+export { refuseContext } from "./scope";
 export { memoryStorage } from "./storage";
 export {
 	createTables,

@@ -477,6 +477,10 @@ Each of these is the model author's to cover, by marking every field that shows 
   viewer, and is part of what decided an answer: it is in the answer's receipt
   (`receipt.filter`) with its values, beside the query's own filters and the lock's. Put no
   value in a required filter that its viewer must not see.
+- **The host's context.** One JSON value the host's provider sends (`context`), checked and resolved
+  on its server, and given to `compose.required` and every other callback as `context`. It is the
+  viewer's choices, never identity: it narrows, and locks, tenant scope and row policy apply
+  whatever it says.
 - **A dashboard's own words.** Its titles, the values written into a filter's own list or a
   widget's filter, and its lock travel with the document to whoever may view the dashboard; a
   lock's filter is also in each answer's receipt. A filter's own list is not *served* to a
@@ -837,9 +841,9 @@ A drill reads the tile's own rows, so the indexes a tile uses serve it. A few re
 ## Plugins
 
 A plugin is a plain object. It can add endpoints, hooks, a slice of the dashboard document
-under `ext.<key>`, error codes, and, through `compose`, extra AND filters and variable values.
-It can **never** remove a filter: it does not hold the lock, the required filters or the row
-policy. The spec `specs/Access.tla` checks this, and the code is compared with it case by case.
+under `ext.<key>`, and error codes. It adds no filter and can **never** remove one: it does not
+hold the lock, the required filters or the row policy. The spec `specs/Access.tla` checks this,
+and the code is compared with it case by case.
 
 ```ts
 import { createDashEndpoint, type DashPlugin } from "derive-dashboards/core";

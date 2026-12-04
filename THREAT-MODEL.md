@@ -27,7 +27,7 @@ part of it. This file lists what it defends against, how, and what it leaves to 
 | --- | --- | --- |
 | A row from another tenant | Every source must declare its tenant binding; the tenant filter is ANDed onto every reference | Spec: `NoRowEscapes` (specs/Access.tla); conformance: another workspace |
 | A row the policy forbids | No matching rule means no rows; "all" only from a rule that applies and says so | Spec: `NoMatchNoRows`, `AllNeedsARule` (specs/Policy.tla) |
-| A query or plugin widening the result | The filter that runs is tenant AND policy AND locks AND required AND query AND plugin additions | Spec: `NoRowEscapes`, `PluginsOnlyNarrow` (specs/Access.tla) |
+| A query, a plugin or a context widening the result | The filter that runs is tenant AND policy AND locks AND required AND query; a plugin adds none, and a context reaches it only through the host's own required filters | Spec: `NoRowEscapes` (specs/Access.tla) |
 | A lock escaped through a join | A lock on another source restricts facts through one named join; a hidden or missing target fails | Conformance: a lock on a joined source |
 | An editor removing a lock | Only lock commands change the lock; a lock change needs `manage` | Spec: `LockKept` (specs/Document.tla) |
 | A viewer value on a public link | A rule that needs a viewer value never matches a principal without one | Spec: `ViewerFilterNoRowsWithoutViewer` (specs/Policy.tla) |
@@ -71,6 +71,12 @@ by its id.
 ## Left to the host
 
 - Authenticating people and building the viewer from its own session.
+- Checking its context (`context.schema`, `context.resolve`): it is what the browser sent. It
+  must never decide identity or tenant, and `refuseContext` messages are shown to the viewer, so
+  they name no picks, saved contents or details of its checks. The library keys answers, drills
+  and cursors by it and sends it with `vary` and `no-store`; a cross-origin host allows its header.
+  `viewer` is never given the resolved context, but reads the request as sent, its context
+  header included: it must build the viewer from the session alone.
 - Deciding the verbs (`access.can`), unless it uses the sharing plugin; and, where people in
   different roles open the same dashboards, setting `access.everyRead` so `can` is asked of
   whoever reads. Without it a dashboard's own tiles run under `view` on the dashboard.

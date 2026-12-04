@@ -22,6 +22,7 @@ import { modelDrills, recordsRefusal } from "./drill-access";
 import { fingerprint, pathDigest, revisionOf } from "./drill-identity";
 import { warnSecret } from "./drill-secret";
 import type { Answered, Runtime } from "./execute";
+import { scopeKeyOf } from "./scope";
 
 // A drill's parts are made by the server from the answer it drew and sealed to the viewer's
 // tenant and the drill's origin: the execution (its pinned range, calendar, version, who drew
@@ -129,6 +130,7 @@ async function pinnedFor(
 		id: randomId(),
 		by: await fingerprint(scope.rt, scope.principal),
 		revision: await revisionOf(at.query),
+		context: scopeKeyOf(scope.principal),
 		...(answer.receipt.range === undefined ? {} : { range: answer.receipt.range }),
 		...(compare === undefined ? {} : { compare: compare.range }),
 		calendar: answer.receipt.calendar,

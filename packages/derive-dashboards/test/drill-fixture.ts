@@ -1,4 +1,9 @@
-import type { Resource, Viewer } from "@derive-to/dashboards-core";
+import {
+	CONTEXT_HEADER,
+	encodeContext,
+	type Resource,
+	type Viewer,
+} from "@derive-to/dashboards-core";
 import { foldFunctionSql } from "@derive-to/dashboards-core/engine";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll } from "vitest";
@@ -58,6 +63,12 @@ const dash = deriveDashboards({
 		}),
 	},
 	dashboards: [{ key: "tasks", document: doc }],
+	// Any JSON is a context here, so a test can draw a tile under one and drill under another.
+	context: {
+		schema: {
+			"~standard": { version: 1, vendor: "test", validate: (value: unknown) => ({ value }) },
+		},
+	},
 });
 
 type Body = Record<string, unknown> & {
@@ -83,23 +94,28 @@ type Body = Record<string, unknown> & {
 	};
 };
 
-export async function post(path: string, viewer: string, body: unknown) {
+export async function post(path: string, viewer: string, body: unknown, context?: unknown) {
 	const response = await dash.handler(
 		new Request(`http://app.test/api/dashboards${path}`, {
 			method: "POST",
-			headers: { "x-viewer": viewer },
+			headers: {
+				"x-viewer": viewer,
+				...(context === undefined ? {} : { [CONTEXT_HEADER]: encodeContext(context) }),
+			},
 			body: JSON.stringify(body),
 		}),
 	);
 	return { status: response.status, body: (await response.json()) as Body };
 }
 
-/** A tile's answer, with what a click on each row sends. */
-export async function tile(viewer: string, widgetId: string) {
-	const { body } = await post("/dashboards/tile", viewer, {
-		dashboardId: "default:tasks",
-		widgetId,
-	});
+/** A tile's answer, with what a click on each row sends; under a context when one is given. */
+export async function tile(viewer: string, widgetId: string, context?: unknown) {
+	const { body } = await post(
+		"/dashboards/tile",
+		viewer,
+		{ dashboardId: "default:tasks", widgetId },
+		context,
+	);
 	return body;
 }
 
@@ -123,8 +139,9 @@ export async function stateFor(
 	widgetId: string,
 	first: unknown,
 	more: object = {},
+	context?: unknown,
 ) {
-	const answer = await tile(viewer, widgetId);
+	const answer = await tile(viewer, widgetId, context);
 	const selection = ref(answer.drill, rowAt(answer, first));
 	return {
 		origin: { kind: "dashboard", dashboardId: "default:tasks", widgetId, picks: {} },
@@ -135,8 +152,8 @@ export async function stateFor(
 	};
 }
 
-export const drill = (viewer: string, state: unknown, page?: object) =>
-	post("/dashboards/drill", viewer, { state, ...(page === undefined ? {} : { page }) });
+export const drill = (viewer: string, state: unknown, page?: object, context?: unknown) =>
+	post("/dashboards/drill", viewer, { state, ...(page === undefined ? {} : { page }) }, context);
 
 /** The path one step deeper: this answer's path plus the selection of its first row. */
 export const deeperPath = (body: {

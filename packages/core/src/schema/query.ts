@@ -39,7 +39,6 @@ const filter: z.ZodType<WireFilter> = z.lazy(() =>
 		strict({ not: filter }),
 		strict({ member: name, op, values: z.array(primitive).max(1000).readonly() }),
 		strict({ member: name, op, viewer: viewerRef }),
-		strict({ member: name, op, variable: name }),
 		strict({ some: strict({ join: name, where: filter }) }),
 		strict({ none: strict({ join: name, where: filter }) }),
 	]),

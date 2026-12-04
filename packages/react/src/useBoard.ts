@@ -37,6 +37,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 		source: shown?.source ?? { version: loaded.version },
 		// A newer version on the server than the one shown: read it, and its tiles follow.
 		onStale: loaded.refresh,
+		hold: !loaded.current && edit.draft === undefined,
 		root,
 		linkedWidget: linkedWidget(id, view.drill),
 		leadWidget: props.leadWidget,

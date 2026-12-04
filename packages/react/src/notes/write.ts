@@ -44,13 +44,14 @@ const noteAt = (list: List, place: NotePlace) => {
  * has no `saveNote`, notes are off, or not read yet), so a viewer sees them and nothing more.
  */
 export function useNoteWriter(): NoteWriter | undefined {
-	const { client } = useDashboards();
+	const { client, contextKey } = useDashboards();
 	const dashboardId = useNotesDashboard();
 	const { mutate } = useSWRConfig();
 	const saveNote = client.saveNote?.bind(client);
 	const deleteNote = client.deleteNote?.bind(client);
 	if (dashboardId === undefined || saveNote === undefined) return undefined;
-	const key = notesKey(dashboardId);
+	// The context this write began under: its result lands there, whatever is picked meanwhile.
+	const key = notesKey(dashboardId, contextKey);
 	const put = (place: NotePlace, note: Note | null | undefined) =>
 		mutate<List>(key, (list) => withAt(list, place, note), { revalidate: false });
 	/** Runs a write with its change shown at once, putting back what was there if it fails. */

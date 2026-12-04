@@ -9,7 +9,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { useContext, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
-import { useDashboards } from "../context";
+import { metaKey, useDashboards } from "../context";
 import { signedOut } from "../failure-words";
 import { ScopeContext } from "../scope";
 
@@ -64,7 +64,7 @@ function useOwnValues(own: readonly Primitive[] | "lookup" | undefined, search: 
 
 /** A lookup control's values from the server, searched there; none for a control's own list. */
 function useLookup(control: Extract<Control, { kind: "filter" }>, search: string, limit: number) {
-	const { client } = useDashboards();
+	const { client, contextKey } = useDashboards();
 	const scope = useContext(ScopeContext);
 	// While editing, the values are the draft's: a control added there, or on a dashboard never
 	// published, has none in a published version.
@@ -72,7 +72,16 @@ function useLookup(control: Extract<Control, { kind: "filter" }>, search: string
 	const key =
 		typeof control.values === "object" || scope === null
 			? null
-			: ["dd-values", scope.dashboardId, control.id, control.member, draft, search, limit];
+			: [
+					"dd-values",
+					scope.dashboardId,
+					control.id,
+					control.member,
+					draft,
+					search,
+					limit,
+					contextKey,
+				];
 	return useSWR(
 		key,
 		() =>
@@ -131,8 +140,8 @@ export function fieldOf(meta: MetaResponse | undefined, member: string): MetaMem
 export function useFilterFields(
 	controls: readonly Control[],
 ): Readonly<Record<string, MetaMember | undefined>> {
-	const { client } = useDashboards();
-	const { data } = useSWR(["dd-meta"], () => client.meta());
+	const { client, contextKey } = useDashboards();
+	const { data } = useSWR(metaKey(contextKey), () => client.meta());
 	return Object.fromEntries(
 		controls.map((c) => [c.id, c.kind === "filter" ? fieldOf(data, c.member) : undefined]),
 	);
@@ -147,7 +156,7 @@ export function useChosenLabels(
 	picks: Picks,
 	fields: Readonly<Record<string, MetaMember | undefined>>,
 ): Readonly<Record<string, Readonly<Record<string, string>>>> {
-	const { client } = useDashboards();
+	const { client, contextKey } = useDashboards();
 	const scope = useContext(ScopeContext);
 	const wanted = controls.flatMap((c) => {
 		const pick = picks[c.id];
@@ -159,7 +168,7 @@ export function useChosenLabels(
 	const key =
 		scope === null || wanted.length === 0
 			? null
-			: ["dd-chosen-labels", scope.dashboardId, draft, JSON.stringify(wanted)];
+			: ["dd-chosen-labels", scope.dashboardId, draft, JSON.stringify(wanted), contextKey];
 	const { data } = useSWR(key, () =>
 		Promise.all(
 			wanted.map(async (w) => {

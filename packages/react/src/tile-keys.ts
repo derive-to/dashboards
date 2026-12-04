@@ -37,6 +37,8 @@ export function tileKeys(a: {
 	picks: Picks;
 	source: TileSource;
 	refreshKey?: string | number | undefined;
+	/** The host's context the answers are read under (its key). */
+	contextKey?: string;
 	/** Widget kinds whose renderer draws itself (`drawsItself`): never asked for. */
 	drawsItself?: (kind: string) => boolean;
 }): ReadonlyMap<string, string> {
@@ -44,6 +46,7 @@ export function tileKeys(a: {
 		dashboard: a.dashboardId,
 		picks: a.picks,
 		refresh: a.refreshKey ?? null,
+		context: a.contextKey ?? "absent",
 		source: a.source ?? null,
 		ext: a.doc.ext ?? null,
 	});

@@ -48,7 +48,7 @@ export const MODEL_ISSUES = {
 	MEMBER_NAME_CLASH: "Two members of a source share a name.",
 	MODEL_FIELD_UNKNOWN:
 		"The model holds a field the library does not know: a misspelling, or a field of another kind.",
-	MODEL_FILTER_NOT_BOUND: "A filter in the model uses a viewer value or a variable.",
+	MODEL_FILTER_NOT_BOUND: "A filter in the model uses a viewer value.",
 	MODEL_SHAPE:
 		"A member of the model has a kind, merge or storage that does not exist, or lacks a field its kind needs.",
 	MODEL_VERSION: "The model version is not 1.",
@@ -118,7 +118,7 @@ export const CATALOG_ISSUES = {
 export const QUERY_REFUSALS = {
 	CALENDAR_INVALID:
 		"The week does not start on day 0, 1 or 6, or the fiscal year on month 1 to 12.",
-	FILTER_UNBOUND: "A filter still holds a viewer value or a variable.",
+	FILTER_UNBOUND: "A filter still holds a viewer value.",
 	GRAIN_INVALID: "An hour grain was asked of a date column.",
 	JOIN_UNKNOWN: "A filter names a join that does not exist.",
 	LOCK_NOT_APPLICABLE: "A lock on the dashboard cannot be applied to this tile.",
@@ -129,7 +129,7 @@ export const QUERY_REFUSALS = {
 	SCOPE_UNFIT: "A dashboard filter names a member the tile's source cannot read.",
 	TILE_UNKNOWN: "The request names a widget or query the dashboard does not have.",
 	MODEL_FILTER_NOT_BOUND:
-		"A source's where holds a viewer value or a variable (the model check refuses it first).",
+		"A source's where holds a viewer value (the model check refuses it first).",
 	SELECTION_INVALID:
 		"A drill's selection, execution or path does not open, does not fit the tile, or is longer than a path holds.",
 	DRILL_UNSUPPORTED:
@@ -259,6 +259,14 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",
+	DOCUMENT_INVALID:
+		"A stored dashboard's document does not read (a filter on a variable the library no longer has); the message names the field.",
+	CONTEXT_INVALID:
+		"The host's context did not read: it is not JSON, it is nested too deep, or the host's schema or resolve refused it.",
+	CONTEXT_FORBIDDEN:
+		"The host's context asks for something this viewer may not see (the host's resolve refused it).",
+	CONTEXT_TOO_LARGE:
+		"The host's context is over the header's size limit (CONTEXT_MOST_BYTES, encoded).",
 	CANCELLED:
 		"The request was abandoned (the viewer left, or its deadline passed) before it was answered. Its statements were cancelled; nothing is logged.",
 	NO_HANDLER:

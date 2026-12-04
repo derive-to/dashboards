@@ -171,9 +171,29 @@ function Workspace({ viewer }: { viewer: string }) {
 	);
 }
 
+/** Acme's own control above the dashboards: which plan's invoices every tile reads (the context). */
+function PlanPicker(props: { plan: string; onPick: (plan: string) => void }) {
+	return (
+		<select
+			aria-label="Plan"
+			className="acme-plan"
+			value={props.plan}
+			onChange={(event) => {
+				props.onPick(event.target.value);
+			}}
+		>
+			<option value="">All plans</option>
+			<option value="starter">Starter</option>
+			<option value="team">Team</option>
+			<option value="business">Business</option>
+		</select>
+	);
+}
+
 function App() {
 	const [people, setPeople] = useState<Person[]>([]);
 	const [person, setPerson] = useState<string | null>(null);
+	const [plan, setPlan] = useState("");
 	useEffect(() => {
 		const load = async () => {
 			const s = await session();
@@ -189,6 +209,7 @@ function App() {
 		<div className="acme">
 			<header className="acme-bar">
 				<span className="acme-logo">Acme Tasks</span>
+				<PlanPicker plan={plan} onPick={setPlan} />
 				<Switcher
 					people={people}
 					current={person}
@@ -203,6 +224,7 @@ function App() {
 				) : (
 					<DashboardsProvider
 						client={client}
+						context={plan === "" ? undefined : { plan }}
 						renderers={renderers}
 						components={COMPONENTS}
 						locale="en-US"

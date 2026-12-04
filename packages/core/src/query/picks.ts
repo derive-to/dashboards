@@ -31,13 +31,11 @@ function filterFits(
  * Why a viewer's pick does not fit its control, or undefined when it does: the one rule the
  * tiles and a shared link both apply. A filter takes values with one of its operators, from
  * its own list when it has one, at least one value (none for set and notSet, which test null),
- * and only one unless it is multi; a date range control takes a range; any other control takes
- * no pick yet.
+ * and only one unless it is multi; a date range control takes a range.
  */
 export function pickProblem(control: Control, pick: Picks[string]): string | undefined {
 	if (control.kind === "date_range")
 		return isDateRange(pick) ? undefined : `The pick for "${control.id}" is not a date range.`;
-	if (control.kind !== "filter") return `The control "${control.id}" takes no pick yet.`;
 	if (typeof pick !== "object" || pick === null || !("op" in pick))
 		return `The pick for "${control.id}" is not a filter.`;
 	return filterFits(control, pick)

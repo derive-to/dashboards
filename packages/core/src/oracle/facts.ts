@@ -68,10 +68,7 @@ export function scopedRows(input: OracleInput, ranged: boolean): SourceRow[] {
 	checkRequest(input);
 	const filters = input.query.filters;
 	if (filters !== undefined && !isBound(filters)) {
-		throw new OracleError(
-			"FILTER_UNBOUND",
-			"Resolve viewer values and variables before asking the oracle.",
-		);
+		throw new OracleError("FILTER_UNBOUND", "Resolve viewer values before asking the oracle.");
 	}
 	const reader = readerFor(input);
 	const source = input.query.source;
@@ -92,7 +89,6 @@ export function scopedRows(input: OracleInput, ranged: boolean): SourceRow[] {
 		query: (row) =>
 			(filters === undefined || evaluateFilter(filters, row, reader)) &&
 			(!ranged || inRange(input, row)),
-		deltas: [],
 	};
 	const tests = effectiveFilter(parts).all;
 	const rows = (input.data[source] ?? []).map((data) => ({ source, data }));

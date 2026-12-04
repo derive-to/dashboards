@@ -23,6 +23,7 @@ import { tileContext } from "./endpoints/dashboards";
 import { freeExecution } from "./endpoints/query";
 import type { Execution, Runtime } from "./execute";
 import { HttpError } from "./http";
+import { NO_SCOPE, scopeKeyOf } from "./scope";
 import { tileExecution } from "./tiles";
 
 /** Whether a query's range is relative to now ("last 30 days"). */
@@ -223,6 +224,8 @@ export async function openDrill(a: Asked): Promise<Opened> {
 	checkDrillable(a, x);
 	const at = openedExecution(execution);
 	if (at.revision !== undefined && at.revision !== (await revisionOf(x.query))) throw stale();
+	// A drill drawn under another context (or before contexts) reads another view: it is stale.
+	if ((at.context ?? NO_SCOPE.key) !== scopeKeyOf(principal)) throw stale();
 	const all = await openPath(scope, a.state.path, at.id);
 	const foreign = at.by !== settled(by);
 	const mine = foreign ? all.map(({ clicked: _c, ...s }) => s) : all;

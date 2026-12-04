@@ -12,6 +12,7 @@ import { builtInId, parseDashboardId } from "./dashboard-id";
 import type { Runtime } from "./execute";
 import { HttpError } from "./http";
 import { requestDashboardRow } from "./request-rows";
+import { forHost, scopeOf } from "./scope";
 import { createReader, storedHead } from "./store/reader";
 import { documentOf } from "./store/rows";
 
@@ -45,7 +46,9 @@ async function allStored(adapter: DashAdapter, tenant: Record<string, string>) {
 /** The store adapter for this request, when the host gave one. */
 export function adapterFor(options: DashOptions, request: Request): DashAdapter | undefined {
 	const { database } = options;
-	return typeof database === "function" ? database(request) : database;
+	return typeof database === "function"
+		? database(request, { context: forHost(scopeOf(request).context) })
+		: database;
 }
 
 /**
@@ -104,7 +107,11 @@ async function hostedDashboard(
 	tenant: Tenant,
 	id: string,
 ): Promise<{ version: number; document: Doc } | undefined> {
-	const found = await rt.options.hosted?.get(id, { request, tenant });
+	const found = await rt.options.hosted?.get(id, {
+		request,
+		tenant,
+		context: forHost(scopeOf(request).context),
+	});
 	if (found === undefined || found === null) return undefined;
 	return { version: found.version, document: documentOf(found.document, `dashboard "${id}"`) };
 }

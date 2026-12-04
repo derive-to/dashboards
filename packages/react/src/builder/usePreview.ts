@@ -50,11 +50,11 @@ function useSettled(current: WireQuery | undefined) {
 
 /** The live answer to the query being built; the last one stays while the next loads. */
 export function usePreview(state: BuilderState) {
-	const { client, messages } = useDashboards();
+	const { client, contextKey, messages } = useDashboards();
 	const wire = wireOf(state);
 	const { query, sent } = useSettled(wire.query);
 	const answer = useSWR<{ answer: QueryAnswer; query: WireQuery }>(
-		query === undefined ? null : ["dd-preview", sent],
+		query === undefined ? null : ["dd-preview", sent, contextKey],
 		() =>
 			query === undefined
 				? Promise.reject(new Error("No query."))

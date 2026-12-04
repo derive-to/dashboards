@@ -9,7 +9,6 @@ const filterOfEveryKind = {
 	all: [
 		{ id: "f1", member: "job.status", op: "equals", values: ["done"] },
 		{ id: "f2", member: "job.owner", op: "equals", viewer: "id" },
-		{ id: "f3", member: "job.status", op: "equals", variable: "status" },
 		{ id: "f4", not: { id: "f5", member: "job.status", op: "notSet", values: [] } },
 		{ id: "f6", any: [{ id: "f7", member: "job.status", op: "in", values: ["a", "b"] }] },
 		{
@@ -80,7 +79,6 @@ const controls = [
 		max: { last: 30, unit: "day", includeCurrent: false },
 		presets: [{ last: 7, unit: "day", includeCurrent: true }],
 	},
-	{ id: "v", label: "Var", kind: "variable", variable: "status" },
 ];
 
 const lockEntry = {
@@ -139,7 +137,6 @@ export const fullQuery = {
 				all: [
 					{ member: "job.status", op: "equals", values: ["done"] },
 					{ member: "job.owner", op: "equals", viewer: "id" },
-					{ member: "job.status", op: "equals", variable: "status" },
 					{ not: { member: "job.status", op: "notSet", values: [] } },
 					{ any: [{ member: "job.status", op: "in", values: ["a"] }] },
 					{ some: { join: "team", where: { member: "team.name", op: "equals", values: ["x"] } } },
@@ -169,7 +166,6 @@ export const fullPicks = {
 	status: { op: "in", values: ["a"] },
 	when: { last: 7, unit: "day", includeCurrent: true },
 	span: { from: "2026-01-01", to: "2026-02-01" },
-	flag: true,
 };
 
 /** A drill from a dashboard tile, every optional part given. */

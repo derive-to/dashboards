@@ -31,7 +31,7 @@ export type DashboardTool = {
 	 * Runs the tool as `viewer`, checking its input against `inputSchema` first. A refusal comes
 	 * back as an error result saying why and what to do.
 	 */
-	run: (input: unknown, viewer: Viewer) => Promise<ToolResult>;
+	run: (input: unknown, viewer: Viewer, at?: { context?: unknown }) => Promise<ToolResult>;
 };
 
 export type DashboardToolsOptions = {
@@ -65,15 +65,15 @@ const HINT =
  */
 function guarded<S extends z.ZodObject>(
 	schema: S,
-	run: (input: z.infer<S>, viewer: Viewer) => Promise<ToolResult>,
+	run: (input: z.infer<S>, viewer: Viewer, context: unknown) => Promise<ToolResult>,
 	onError?: (error: unknown) => void,
 ): DashboardTool["run"] {
-	return async (raw, viewer) => {
+	return async (raw, viewer, at) => {
 		const parsed = schema.safeParse(raw);
 		if (!parsed.success)
 			return refused(new HttpError(400, "BODY_INVALID", z.prettifyError(parsed.error)), HINT);
 		try {
-			return await run(parsed.data, asAgent(viewer));
+			return await run(parsed.data, asAgent(viewer), at?.context);
 		} catch (error) {
 			return refused(error, HINT, onError);
 		}
@@ -95,11 +95,12 @@ export function dashboardTools(
 		annotations: { readOnlyHint: true, openWorldHint: false },
 		run: guarded(
 			queryInput,
-			(input, viewer) =>
+			(input, viewer, context) =>
 				runQuery(
 					{
 						dashboards,
 						viewer,
+						...(context === undefined ? {} : { context }),
 						linkFor: options.linkFor,
 						itemLinks: options.itemLinks ?? dashboards.options?.itemLinks,
 					},
@@ -116,7 +117,11 @@ export function dashboardTools(
 		description: apiDescription(dashboards.routes),
 		inputSchema: api,
 		annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-		run: guarded(api, (input, viewer) => runApi(dashboards, viewer, input), options.onError),
+		run: guarded(
+			api,
+			(input, viewer, context) => runApi(dashboards, viewer, input, context),
+			options.onError,
+		),
 	};
 	return [query, apiTool];
 }
@@ -156,6 +161,8 @@ export function addDashboardTools<S extends ApiServer>(
 		viewer: (
 			extra: McpCallExtra,
 		) => ViewerFor<ModelOf<S>> | null | Promise<ViewerFor<ModelOf<S>> | null>;
+		/** The host's context each call runs under, read from the call (its auth, its session). */
+		context?: (extra: McpCallExtra) => unknown;
 	},
 ): void {
 	for (const tool of dashboardTools(dashboards, options)) {
@@ -170,7 +177,8 @@ export function addDashboardTools<S extends ApiServer>(
 					content: [{ type: "text", text: "UNAUTHORIZED: sign in to use dashboards." }],
 					isError: true,
 				};
-			return tool.run(input, viewer);
+			const context = await options.context?.(extra);
+			return tool.run(input, viewer, context === undefined ? undefined : { context });
 		};
 		server.registerTool(name, { title, description, inputSchema, annotations }, callback);
 	}

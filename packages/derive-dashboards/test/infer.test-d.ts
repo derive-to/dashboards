@@ -4,11 +4,13 @@ import {
 	createDashEndpoint,
 	type DashEndpoint,
 	type DashPlugin,
+	defineContext,
 	defineDashboard,
 	defineErrorCodes,
 	defineModel,
 	type HeadersLike,
 	type LibraryWidgetKind,
+	type StandardSchemaV1,
 	type Viewer,
 	type ViewerFor,
 } from "@derive-to/dashboards-core";
@@ -33,6 +35,57 @@ const variables = {
 
 const { options } = fixtureOptions();
 
+describe("a host's context types every callback that reads it", () => {
+	type Picks = { region?: string };
+	const schema = {} as StandardSchemaV1<Picks, Picks>;
+
+	it("is what resolve returns, through defineContext", () => {
+		deriveDashboards({
+			...options,
+			context: defineContext({ schema, resolve: (picks) => ({ ...picks, saved: 1 }) }),
+			compose: {
+				required: ({ context }) => {
+					expectTypeOf(context).toEqualTypeOf<{ region?: string; saved: number }>();
+					return [];
+				},
+			},
+			access: {
+				can: (_viewer, _verb, _resource, at) => {
+					expectTypeOf(at?.context).toEqualTypeOf<{ region?: string; saved: number } | undefined>();
+					return true;
+				},
+			},
+			database: (_request, { context }) => {
+				expectTypeOf(context).toEqualTypeOf<{ region?: string; saved: number }>();
+				return undefined as never;
+			},
+			time: {
+				weekStart: ({ context }) => {
+					expectTypeOf(context).toEqualTypeOf<{ region?: string; saved: number }>();
+					return 1;
+				},
+			},
+		});
+	});
+
+	it("is the schema's output without resolve, and the client's context is its input", () => {
+		const dash = deriveDashboards({
+			...options,
+			context: defineContext({ schema }),
+			hosted: {
+				get: (_id, { context }) => {
+					expectTypeOf(context).toEqualTypeOf<Picks>();
+					return null;
+				},
+			},
+		});
+		expectTypeOf<(typeof dash.$Infer)["Context"]>().toEqualTypeOf<Picks>();
+		expectTypeOf<NonNullable<Parameters<typeof dash.api.queryRun>[0]>["context"]>().toEqualTypeOf<
+			Picks | undefined
+		>();
+	});
+});
+
 describe("deriveDashboards is typed from its options", () => {
 	it("takes an item link template only for a source of the model", () => {
 		expectTypeOf(
@@ -50,6 +103,8 @@ describe("deriveDashboards is typed from its options", () => {
 			headers?: HeadersLike;
 			request?: Request;
 			viewer?: Viewer;
+			// A server that takes no context takes none from a server call either.
+			context?: never;
 		}>();
 		expectTypeOf(dash.api.variables.set).returns.resolves.toEqualTypeOf<{ saved: string }>();
 		expectTypeOf(dash.api.getDashboard).returns.resolves.toHaveProperty("can");

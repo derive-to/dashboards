@@ -1,4 +1,4 @@
-import type { Author, TileResult, Widget } from "@derive-to/dashboards-core";
+import { type Author, admitJson, type TileResult, type Widget } from "@derive-to/dashboards-core";
 import {
 	type ComponentType,
 	createContext,
@@ -9,7 +9,7 @@ import {
 	useState,
 } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
-import type { DashboardsClient } from "./client";
+import { contextKeyFor, type DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
 import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
@@ -28,7 +28,10 @@ export type LinkProps = {
 export type LinkComponent = ComponentType<LinkProps>;
 
 type Value = {
+	/** The client, bound to the provider's `context`: what every request goes through. */
 	client: DashboardsClient;
+	/** The key of the provider's `context` ("absent" for none): every answer that depends on it is kept by it. */
+	contextKey: string;
 	components: Components;
 	link?: LinkComponent;
 	renderers: Record<string, TileRenderer>;
@@ -69,6 +72,12 @@ export type DashboardsProviderProps = {
 	/** Preset for kit motion, with optional drill timings. Defaults to normal. */
 	motion?: DashboardMotion;
 	client: DashboardsClient;
+	/**
+	 * The host's context: one JSON value sent with every request, which the host's server reads
+	 * (`deriveDashboards({ context })`). Compared by value; when it changes, everything that depends
+	 * on it reads again in place, an open drill closes and listed records start over.
+	 */
+	context?: unknown;
 	/** Renderers by widget kind, added to the built-in "number" and "table". */
 	renderers?: Record<string, TileRenderer>;
 	locale?: string;
@@ -127,18 +136,42 @@ export type DashboardsProviderProps = {
 /** A dashboard as `client.getDashboard` reads it. */
 export type DashboardRead = Awaited<ReturnType<DashboardsClient["getDashboard"]>>;
 
-/** The key a dashboard is cached by, which `useDashboard` reads it with. */
-export const dashboardKey = (id: string) => ["dd-dashboard", id] as const;
+/** The key the viewer's meta is cached by: per host context, one shape everywhere. */
+export const metaKey = (contextKey: string) => ["dd-meta", contextKey] as const;
+
+/** The key a dashboard is cached by, which `useDashboard` reads it with: per host context. */
+export const dashboardKey = (id: string, contextKey = "absent") =>
+	["dd-dashboard", id, contextKey] as const;
 
 /** The provider's cache settings: a cache of its own, and the dashboards given as already read. */
-function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"]) {
+function useCacheConfig(dashboards: DashboardsProviderProps["dashboards"], contextKey: string) {
 	return useMemo(() => {
 		const read = Object.entries(dashboards ?? {});
 		const fallback = Object.fromEntries(
-			read.map(([id, d]) => [unstable_serialize(dashboardKey(id)), d]),
+			read.map(([id, d]) => [unstable_serialize(dashboardKey(id, contextKey)), d]),
 		);
 		return { ...ownCache, fallback };
-	}, [dashboards]);
+	}, [dashboards, contextKey]);
+}
+
+/** The provider's client bound to its context, made again only when the context's content changes. */
+/** A context's key, to bind once per context: one that cannot be sent is bound once as refused. */
+function keyOf(context: unknown): string {
+	if (context === undefined) return "absent";
+	try {
+		return contextKeyFor(admitJson(context));
+	} catch {
+		return "refused";
+	}
+}
+
+function useBoundClient(client: DashboardsClient, context: unknown): DashboardsClient {
+	const key = keyOf(context);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the context is read by its key, so an equal one made again is the same.
+	return useMemo(
+		() => (context === undefined ? client : client.withContext(context)),
+		[client, key],
+	);
 }
 
 /** What a host's tile menu is drawn for: the tile's widget and its id on the dashboard. */
@@ -170,15 +203,19 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const csv = props.csv !== false;
 	const notes = props.notes === true;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
-	const preload = { scope: cacheScope, tiles: props.tiles, dashboards: props.dashboards };
+	const bound = useBoundClient(client, props.context);
+	const contextKey = bound.contextKey ?? "absent";
+	// Preloaded props belong to the viewer, client and context that hydrated this provider.
+	const preloadScope = `${cacheScope}:${contextKey}`;
+	const preload = { scope: preloadScope, tiles: props.tiles, dashboards: props.dashboards };
 	const [initial, setInitial] = useState<typeof preload | undefined>(preload);
-	// Preloaded props belong to the viewer and client that hydrated this provider.
-	if (initial !== undefined && initial.scope !== cacheScope) setInitial(undefined);
-	const served = initial?.scope === cacheScope ? initial : undefined;
-	const cache = useCacheConfig(served === undefined ? undefined : props.dashboards);
+	if (initial !== undefined && initial.scope !== preloadScope) setInitial(undefined);
+	const served = initial?.scope === preloadScope ? initial : undefined;
+	const cache = useCacheConfig(served === undefined ? undefined : props.dashboards, contextKey);
 	const value = useMemo(
 		() => ({
-			client,
+			client: bound,
+			contextKey,
 			cacheScope,
 			renderers: { ...BUILTIN_RENDERERS, ...renderers },
 			...(locale === undefined ? {} : { locale }),
@@ -193,7 +230,8 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			...(onError === undefined ? {} : { onError }),
 		}),
 		[
-			client,
+			bound,
+			contextKey,
 			cacheScope,
 			renderers,
 			locale,

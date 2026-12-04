@@ -1,3 +1,4 @@
+import type { HostContext } from "../context/types";
 import type { CustomSource } from "../engine/custom/request";
 import type { QueryProvider } from "../engine/provider/request";
 import type { Model } from "../model/types";
@@ -21,9 +22,15 @@ export type HostedDashboard = {
 };
 
 /** Where the host's own dashboards are found: one by id, or none for an id it does not keep. */
-export type HostedDashboards = {
-	get(id: string, at: { request: Request; tenant: Tenant }): Awaitable<HostedDashboard | null>;
+export type HostedDashboards<C = unknown> = {
+	get(
+		id: string,
+		at: { request: Request; tenant: Tenant; context: C },
+	): Awaitable<HostedDashboard | null>;
 };
+
+/** What a per-request connection or store is given besides the request: the host's context. */
+export type RequestAt<C = unknown> = { context: C };
 
 /**
  * A key-value store the host already runs (Redis, Workers KV), shared by every instance. The
@@ -46,7 +53,7 @@ export type DashOptions = {
 	 * function giving one per request where the runtime needs it (Workers). Dashboards defined
 	 * in code need no database.
 	 */
-	database?: DashAdapter | ((request: Request) => DashAdapter);
+	database?: DashAdapter | ((request: Request, at: RequestAt<never>) => DashAdapter);
 	/** Off by default. Writes one `dd_query_log` row per answered query, for `check --perf`. */
 	queryLog?: boolean;
 	/**
@@ -59,7 +66,7 @@ export type DashOptions = {
 	 * them, runs their tiles, drills and notes, and the host edits them in its own editor. Asked
 	 * after the stored dashboards, before a 404. The document is checked as a stored one is.
 	 */
-	hosted?: HostedDashboards;
+	hosted?: HostedDashboards<never>;
 	/**
 	 * The kinds your own renderers draw, besides the library's (`LIBRARY_WIDGET_KINDS`): a code
 	 * dashboard's widget of any other kind is refused at start, naming the kinds there are.
@@ -73,8 +80,18 @@ export type DashOptions = {
 	 * database (`postgresConnection(...)`), a host's own data layer (`customSource(...)`), a
 	 * host's own query engine (`queryProvider(...)`), or a function giving one per request.
 	 */
-	connections: Record<ConnectionId, Connection | ((request: Request) => Connection)>;
+	connections: Record<
+		ConnectionId,
+		Connection | ((request: Request, at: RequestAt<never>) => Connection)
+	>;
+	/** Who signed in, from the host's own session. Identity only: it never sees the context. */
 	viewer: (request: Request) => Awaitable<Viewer | null>;
+	/**
+	 * The host's context (`HostContext`): one JSON value the host's provider sets, checked and
+	 * resolved here once per request, and given to every callback below as `context`. Use
+	 * `defineContext({ schema, resolve })` so each callback's `context` is typed.
+	 */
+	context?: HostContext;
 	/**
 	 * The key for everything the server seals or signs: records and Items cursors, a drill's
 	 * execution, its sealed answers and selections, and hidden item ids. Optional: without it,
@@ -97,8 +114,12 @@ export type DashOptions = {
 	 * on the dashboard alone, so everyone who may open a dashboard sees all of it.
 	 */
 	access: {
-		can: CanFn;
-		sensitive?: (viewer: Viewer, member: string) => boolean;
+		can: CanFn<never>;
+		sensitive?: (
+			viewer: Viewer,
+			member: string,
+			at?: { request: Request; context: never },
+		) => boolean;
 		everyRead?: boolean;
 	};
 	plugins?: readonly DashPlugin[];
@@ -147,7 +168,7 @@ export type DashOptions = {
 		 * The first day of a week (0 Sunday, 1 Monday, 6 Saturday), or how to read it for the request
 		 * that asks: a host whose week start is each tenant's own setting reads it there.
 		 */
-		weekStart?: WeekStart | (() => WeekStart);
+		weekStart?: WeekStart | ((at: { request?: Request; context: never }) => WeekStart);
 		fiscalYearStartMonth?: number;
 	};
 	/** The request's now. Defaults to the system clock; tests and samples pin it. */
@@ -166,4 +187,14 @@ export type DashOptions = {
 	 * Rows. A source or field with `drill: false` in the model is kept out on its own.
 	 */
 	drill?: boolean;
+};
+/**
+ * What `deriveDashboards` infers its options against: `DashOptions` with the options that are a
+ * value or a function of the context (`time.weekStart`, `database`, each connection) left open,
+ * so each is typed only by the host's context.
+ */
+export type DashInput = Omit<DashOptions, "time" | "database" | "connections"> & {
+	time?: Omit<NonNullable<DashOptions["time"]>, "weekStart"> & { weekStart?: unknown };
+	database?: unknown;
+	connections: Record<ConnectionId, unknown>;
 };

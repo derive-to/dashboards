@@ -32,9 +32,10 @@ function checked(value: unknown): Viewer | null {
 export async function principalOf(
 	options: DashOptions,
 	request: Request,
-	given?: Viewer,
+	given?: Viewer | null,
 ): Promise<Principal | null> {
-	const viewer = checked(given ?? (await options.viewer(request)));
+	// A viewer the host gave (or `null`, none) is taken as it is; `viewer()` is asked otherwise.
+	const viewer = checked(given === undefined ? await options.viewer(request) : given);
 	if (viewer === null) return null;
 	const tenant = tenantValues(options.model, viewer.tenant ?? {});
 	return { channel: "user", viewer: { ...viewer, tenant } };

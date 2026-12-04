@@ -279,6 +279,8 @@ function RowsAndCsv(props: {
 	widget: Widget;
 	answer: Extract<TileResult, { rows: unknown }>;
 	drill: TileDrill | undefined;
+	/** Its next answer is being read (a new view): the one shown is not saved as a file meanwhile. */
+	reading: boolean;
 }) {
 	const { messages } = useDashboards();
 	const { drill, widget, answer } = props;
@@ -299,7 +301,7 @@ function RowsAndCsv(props: {
 					{messages.rows}
 				</button>
 			)}
-			<ExportButton title={widget.title} answer={answer} />
+			<ExportButton title={widget.title} answer={answer} disabled={props.reading} />
 		</>
 	);
 }
@@ -361,7 +363,7 @@ function FramedTile(props: Props) {
 		>
 			<TileHeader {...props}>
 				{opened === undefined ? null : (
-					<RowsAndCsv widget={props.widget} answer={opened} drill={drill} />
+					<RowsAndCsv widget={props.widget} answer={opened} drill={drill} reading={props.loading} />
 				)}
 			</TileHeader>
 			<Span result={props.result} shared={props.sharedSpan} />
