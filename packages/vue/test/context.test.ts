@@ -63,6 +63,20 @@ describe("the Vue provider's context", () => {
 		app.unmount();
 	});
 
+	it("hands a boolean context to React as it is", async () => {
+		const { drawn, load } = recording();
+		const app = createApp({
+			render: () =>
+				h(providerWith(load), { client: fakeClient(nothingAsked()), context: false }, () => [
+					h(DashboardList, { onOpen: () => {} }),
+				]),
+		});
+		app.mount(document.createElement("div"));
+		await settle();
+		expect(drawn.at(-1)?.context).toBe(false);
+		app.unmount();
+	});
+
 	it("hands a context that holds itself to React as it is, to be refused there", async () => {
 		const { drawn, load } = recording();
 		const looped: Record<string, unknown> = reactive({ region: "eu" });

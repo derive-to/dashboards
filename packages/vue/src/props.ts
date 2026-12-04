@@ -14,11 +14,14 @@ type Value<P, K extends keyof P> = Exclude<P[K], undefined>;
 
 /**
  * How one prop is declared. A boolean left out must stay undefined: Vue would read it as
- * false, and to React `editable` left out means it may be edited.
+ * false, and to React `editable` left out means it may be edited. So must a prop of any type
+ * (a context), which may be a boolean.
  */
 type Declared<T> = [T] extends [boolean]
 	? { type: PropType<T>; default: undefined }
-	: { type: PropType<T> };
+	: unknown extends T
+		? { type: PropType<T>; default: undefined }
+		: { type: PropType<T> };
 
 /** A Vue prop for every prop of a React component, required where React requires it. */
 type PropsOf<P> = {
@@ -72,12 +75,15 @@ export const listProps = {
 	linkFor: prop<Value<List, "linkFor">>(Function),
 } satisfies PropsOf<List>;
 
+/** What a context may be: any JSON value. */
+const CONTEXT_TYPES: PropType<unknown> = [Object, Array, String, Number, Boolean];
+
 export const settingsProps = {
 	motion: prop<Value<Settings, "motion">>([String, Object]),
 	client: { ...prop<Value<Settings, "client">>(Object), required: true },
-	// Any JSON value (Vue lets null through a prop that is not required). Not checked as a
-	// boolean: Vue would read a context left out as false.
-	context: prop<Value<Settings, "context">>([Object, Array, String, Number]),
+	// Any JSON value (Vue lets null through a prop that is not required). Left out, it stays
+	// undefined: Vue would read a boolean prop left out as false.
+	context: { type: CONTEXT_TYPES, default: undefined },
 	renderers: prop<Value<Settings, "renderers">>(Object),
 	locale: { type: String },
 	messages: prop<Value<Settings, "messages">>(Object),

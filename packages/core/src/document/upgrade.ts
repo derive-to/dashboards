@@ -43,14 +43,20 @@ function withoutVariableControls(doc: Record<string, unknown>): Record<string, u
 	return kept.length === controls.length ? doc : { ...doc, controls: kept };
 }
 
-/** What a plugin or a renderer keeps in a document: its own shape, never the library's filters. */
-const NOT_FILTERS = new Set(["ext", "display"]);
+/**
+ * Whether a field is what a plugin or a renderer keeps in a document, its own shape and never
+ * the library's filters: the document's `ext`, and a widget's `display`. A source, widget or
+ * query that happens to be named so is read like any other.
+ */
+const ownedElsewhere = (path: readonly (string | number)[], key: string) =>
+	(path.length === 0 && key === "ext") ||
+	(path.length === 2 && path[0] === "widgets" && key === "display");
 
-/** The parts of a value a filter could be in: a list's items, an object's fields but its own. */
-function partsOf(value: unknown): [string | number, unknown][] {
+/** The parts of a value a filter could be in: a list's items, an object's fields. */
+function partsOf(value: unknown, path: readonly (string | number)[]): [string | number, unknown][] {
 	if (Array.isArray(value)) return [...value.entries()];
 	if (!isRecord(value)) return [];
-	return Object.entries(value).filter(([key]) => !NOT_FILTERS.has(key));
+	return Object.entries(value).filter(([key]) => !ownedElsewhere(path, key));
 }
 
 const isVariableLeaf = (value: unknown) =>
@@ -62,7 +68,7 @@ function variableLeafPath(
 	path: (string | number)[] = [],
 ): (string | number)[] | undefined {
 	if (isVariableLeaf(value)) return path;
-	for (const [key, item] of partsOf(value)) {
+	for (const [key, item] of partsOf(value, path)) {
 		const found = variableLeafPath(item, [...path, key]);
 		if (found !== undefined) return found;
 	}

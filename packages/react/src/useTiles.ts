@@ -230,7 +230,12 @@ export function useTiles(
 		},
 		[queue],
 	);
-	useRetry(store, again);
+	const held = useRef(hold);
+	held.current = hold;
+	// A retry waits for the dashboard read under the context too.
+	useRetry(store, () => {
+		if (!held.current) again();
+	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a frame commit advances the store revision.
 	const { results, pending, notUpdated, updating } = useMemo(
 		() => collect(keys, store, sourceText),
