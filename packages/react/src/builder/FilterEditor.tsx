@@ -132,6 +132,8 @@ export function FilterEditor(props: {
 	group?: string;
 	/** The measure whose own filter the condition joins; none for the query's filter. */
 	measure?: string;
+	/** The condition narrows the whole filter (`narrowed`), wherever it was asked for. */
+	around?: boolean;
 	onDone: () => void;
 }) {
 	const { b, member } = props;
@@ -163,7 +165,8 @@ export function FilterEditor(props: {
 					if (values === undefined) return;
 					const group = props.group === undefined ? {} : { group: props.group };
 					const measure = props.measure === undefined ? {} : { measure: props.measure };
-					b.addFilter({ member, op, values, ...group, ...measure });
+					const around = props.around === true ? { around: true } : {};
+					b.addFilter({ member, op, values, ...group, ...measure, ...around });
 					props.onDone();
 				}}
 			/>

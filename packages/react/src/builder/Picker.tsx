@@ -6,8 +6,8 @@ export type PickerOption = {
 	label: string;
 	group: string;
 	hint?: string;
-	/** On a row a person can star: whether it is starred, and what a press on its star does. */
-	star?: { on: boolean; toggle: () => void };
+	/** A row's star: whether it is on, and what a press on it does; none where it cannot change. */
+	star?: { on: boolean; toggle: (() => void) | undefined };
 };
 
 type Props = {
@@ -88,6 +88,14 @@ function OptionList({ id, found, search, active, onHover, onPick }: ListProps) {
 /** A row's star: filled while starred; a press toggles it and leaves the row unpicked. */
 function Star({ label, star }: { label: string; star: NonNullable<PickerOption["star"]> }) {
 	const { messages } = useDashboards();
+	const { toggle } = star;
+	// A star this person cannot change is a mark, not a control.
+	if (toggle === undefined)
+		return (
+			<span className="dd-star" title={messages.favorite} role="img" aria-label={messages.favorite}>
+				★
+			</span>
+		);
 	return (
 		<button
 			type="button"
@@ -96,10 +104,13 @@ function Star({ label, star }: { label: string; star: NonNullable<PickerOption["
 			aria-label={`${messages.favorite} ${label}`}
 			title={messages.favorite}
 			onMouseDown={(event) => {
-				// The row picks on mouse down: the star's press is the star's alone.
+				// The row picks on mouse down: a press on its star is the star's alone.
 				event.preventDefault();
 				event.stopPropagation();
-				star.toggle();
+			}}
+			onClick={(event) => {
+				event.stopPropagation();
+				toggle();
 			}}
 		>
 			{star.on ? "★" : "☆"}
@@ -185,6 +196,7 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 				aria-controls={list}
 				aria-activedescendant={found[active] === undefined ? undefined : `${list}-${active}`}
 				placeholder={placeholder}
+				title={messages.pickerHint}
 				value={search}
 				// biome-ignore lint/a11y/noAutofocus: the person just asked to add, so the search takes focus.
 				autoFocus={autoFocus}
@@ -202,7 +214,6 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 				onHover={setActive}
 				onPick={pick}
 			/>
-			<p className="dd-picker-hint">{messages.pickerHint}</p>
 		</div>
 	);
 }

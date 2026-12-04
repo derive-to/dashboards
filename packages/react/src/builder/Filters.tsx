@@ -25,6 +25,12 @@ const Scope = createContext<FilterScope>(TOP);
  */
 export const KeptLocked = createContext(false);
 
+/**
+ * Whether a new condition narrows the whole filter: beside a locked part, where the parts match
+ * by any, one more would let rows past the locked part.
+ */
+const Narrows = createContext(false);
+
 /** Whether the builder edits the query's own filter: not where a host draws its own editor. */
 export const OwnFilter = createContext(true);
 
@@ -239,6 +245,7 @@ function summaryOf(
 function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => void }) {
 	const { messages } = useDashboards();
 	const scope = useContext(Scope);
+	const narrows = useContext(Narrows);
 	const [member, setMember] = useState<string>();
 	const source = props.b.state.query?.source ?? "";
 	if (member === undefined)
@@ -252,7 +259,14 @@ function Adding(props: { b: Builder; target: NonNullable<Target>; onDone: () => 
 			/>
 		);
 	return (
-		<FilterEditor b={props.b} member={member} {...props.target} {...scope} onDone={props.onDone} />
+		<FilterEditor
+			b={props.b}
+			member={member}
+			{...(narrows ? {} : props.target)}
+			{...scope}
+			around={narrows}
+			onDone={props.onDone}
+		/>
 	);
 }
 
@@ -306,21 +320,23 @@ export function FilterList(props: {
 	const fixed = locked && tree.children.some((child) => isKept(b, child));
 	return (
 		<Scope.Provider value={scope}>
-			{none && target === undefined && props.empty !== undefined && props.empty !== "" ? (
-				<p className="dd-muted">{props.empty}</p>
-			) : null}
-			{tree.children.length > 1 && !fixed ? <TopMode b={b} mode={tree.mode} /> : null}
-			{tree.children.map((child) => (
-				<ChildView
-					key={child.kind === "group" ? child.id : child.node.id}
-					b={b}
-					child={child}
-					onAddTo={(group) => {
-						setTarget({ group });
-					}}
-				/>
-			))}
-			<AddMore none={none} target={target} setTarget={setTarget} b={b} />
+			<Narrows.Provider value={fixed && tree.mode === "any"}>
+				{none && target === undefined && props.empty !== undefined && props.empty !== "" ? (
+					<p className="dd-muted">{props.empty}</p>
+				) : null}
+				{tree.children.length > 1 && !fixed ? <TopMode b={b} mode={tree.mode} /> : null}
+				{tree.children.map((child) => (
+					<ChildView
+						key={child.kind === "group" ? child.id : child.node.id}
+						b={b}
+						child={child}
+						onAddTo={(group) => {
+							setTarget({ group });
+						}}
+					/>
+				))}
+				<AddMore none={none} target={target} setTarget={setTarget} b={b} />
+			</Narrows.Provider>
 		</Scope.Provider>
 	);
 }

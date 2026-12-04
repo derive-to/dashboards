@@ -23,7 +23,7 @@ import {
 	withQuery,
 } from "./base";
 import { type Display, setOption, toggleEntry } from "./display";
-import { addCondition, type GroupMode, removeNode, setMode, treeOf } from "./filter-tree";
+import { addCondition, type GroupMode, narrowed, removeNode, setMode, treeOf } from "./filter-tree";
 import { type Meta, sourceIn } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
@@ -244,32 +244,42 @@ function withFilter(
 export function addFilter(
 	meta: Meta,
 	state: BuilderState,
-	filter: { member: string; op: Op; values: readonly Primitive[]; group?: string } & FilterScope,
+	filter: {
+		member: string;
+		op: Op;
+		values: readonly Primitive[];
+		group?: string;
+		/** The condition narrows the whole filter, whatever its parts match by (`narrowed`). */
+		around?: boolean;
+	} & FilterScope,
 ): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	const { group, measure, ...condition } = filter;
+	const { group, measure, around, ...condition } = filter;
 	const scope = measure === undefined ? {} : { measure };
-	return withFilter(meta, state, addCondition(filterIn(query, scope), condition, group), scope);
-}
-
-/** The top condition that keeps only rows where a field has a value, when the filter has one. */
-function hasValueOn(query: StoredQuery, member: string) {
-	const tree = treeOf(filterIn(query, {}));
-	const found = tree.children.find(
-		(c) => c.kind === "condition" && c.node.member === member && c.node.op === "set",
-	);
-	return { tree, id: found?.kind === "condition" ? found.node.id : undefined };
+	const before = filterIn(query, scope);
+	const after =
+		around === true ? narrowed(before, condition) : addCondition(before, condition, group);
+	return withFilter(meta, state, after, scope);
 }
 
 /**
- * Whether a field's empty values are hidden (a top condition "has a value" on it), or undefined
- * where the filter cannot say it: its parts match by any, so one more would widen it.
+ * The condition that keeps only rows where a field has a value, when every row must pass it: a
+ * top condition of a filter that matches all its parts, or its one part. One among parts that
+ * match by any keeps nothing out.
  */
-export function hidesEmpty(query: StoredQuery, member: string): boolean | undefined {
-	const { tree, id } = hasValueOn(query, member);
-	if (id !== undefined) return true;
-	return tree.mode === "all" || tree.children.length < 2 ? false : undefined;
+function hasValueOn(query: StoredQuery, member: string) {
+	const tree = treeOf(filterIn(query, {}));
+	const binds = tree.mode === "all" || tree.children.length === 1;
+	const found = tree.children.find(
+		(c) => c.kind === "condition" && c.node.member === member && c.node.op === "set",
+	);
+	return { id: binds && found?.kind === "condition" ? found.node.id : undefined };
+}
+
+/** Whether a field's empty values are hidden: a "has a value" on it that every row must pass. */
+export function hidesEmpty(query: StoredQuery, member: string): boolean {
+	return hasValueOn(query, member).id !== undefined;
 }
 
 /** Hides or shows a field's empty values: a "has a value" condition on it in the query's filter. */
@@ -283,7 +293,7 @@ export function hideEmpty(
 	const { id } = hasValueOn(query, change.member);
 	if (change.hidden === (id !== undefined)) return state;
 	return id === undefined
-		? addFilter(meta, state, { member: change.member, op: "set", values: [] })
+		? addFilter(meta, state, { member: change.member, op: "set", values: [], around: true })
 		: removeFilter(meta, state, id);
 }
 

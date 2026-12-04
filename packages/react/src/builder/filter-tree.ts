@@ -124,6 +124,26 @@ export function addCondition(
 	return storedOf({ ...tree, children });
 }
 
+/**
+ * Adds a condition that every row must also pass, whatever the filter's parts match by: a top
+ * that matches any of its parts becomes one part of a top that matches all, beside the new
+ * condition, so the condition narrows the filter and never widens it.
+ */
+export function narrowed(
+	filter: StoredFilter | undefined,
+	condition: Omit<Condition, "id">,
+): StoredFilter | undefined {
+	const tree = treeOf(filter);
+	if (filter === undefined || tree.mode === "all" || tree.children.length < 2)
+		return addCondition(
+			filter === undefined ? undefined : storedOf({ ...tree, mode: "all" }),
+			condition,
+		);
+	const before = { ...filter, id: freeId(filter, "g") };
+	const node = { ...condition, id: freeId(filter, "f") };
+	return { id: TOP, all: [before, node] };
+}
+
 /** Removes a condition, a group or a kept part, wherever it is. */
 export function removeNode(filter: StoredFilter | undefined, id: string): StoredFilter | undefined {
 	const tree = treeOf(filter);

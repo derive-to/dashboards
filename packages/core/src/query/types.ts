@@ -58,6 +58,9 @@ export type Format = "number" | "percent" | "currency" | "duration";
  * The period a query is compared with: the one before it, the same one a year before, or the
  * same span moved back by a count of units (four weeks back, two months back).
  */
+/** The most units back a comparison reads. */
+export const COMPARE_BACK_MOST = 3660;
+
 export type Compare =
 	| "previous_period"
 	| "previous_year"

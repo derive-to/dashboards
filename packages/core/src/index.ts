@@ -195,6 +195,7 @@ export type {
 	TypedQuery,
 	WireQuery,
 } from "./query/types";
+export { COMPARE_BACK_MOST } from "./query/types";
 export * from "./result/index";
 export * from "./store/index";
 export * from "./time/index";

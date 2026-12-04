@@ -19,6 +19,8 @@ export type Favorites = {
 	members: readonly string[];
 	heading: string;
 	toggle?: (member: string) => void;
+	/** Whether this person may change a field's star; one they may not shows a plain star. */
+	canToggle?: (member: string) => boolean;
 };
 
 /** The favorites a host gave the builder, for its field search. */
@@ -122,8 +124,8 @@ function HideEmpty({ b, group }: { b: Builder; group: Group }) {
 	const { messages } = useDashboards();
 	const own = useContext(OwnFilter);
 	const query = b.state.query;
-	const hidden = query === undefined ? undefined : hidesEmpty(query, group.member);
-	if (!own || group.params !== undefined || hidden === undefined) return null;
+	if (!own || group.params !== undefined || query === undefined) return null;
+	const hidden = hidesEmpty(query, group.member);
 	return (
 		<label className="dd-row">
 			<input
@@ -220,13 +222,15 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
  */
 function starred(options: PickerOption[], favorites: Favorites | undefined): PickerOption[] {
 	if (favorites === undefined) return options;
-	const { members, toggle, heading } = favorites;
+	const { members, toggle, heading, canToggle } = favorites;
 	const withStar = (o: PickerOption): PickerOption => {
-		if (toggle === undefined) return o;
+		const on = members.includes(o.id);
+		if (toggle === undefined || canToggle?.(o.id) === false)
+			return on ? { ...o, star: { on, toggle: undefined } } : o;
 		const flip = () => {
 			toggle(o.id);
 		};
-		return { ...o, star: { on: members.includes(o.id), toggle: flip } };
+		return { ...o, star: { on, toggle: flip } };
 	};
 	const first = members.flatMap((id) => {
 		const found = options.find((o) => o.id === id);

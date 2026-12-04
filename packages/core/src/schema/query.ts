@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { RESERVED_KEY } from "../model/validate/issues";
 import { NEGATIVE_OPS, NULL_OPS, POSITIVE_OPS, type WireFilter } from "../query/filter";
-import type { FormulaNode, WireQuery } from "../query/types";
+import { COMPARE_BACK_MOST, type FormulaNode, type WireQuery } from "../query/types";
 import { parseDate, parseTextTime } from "../time/instant";
 import type { Issue } from "../types/primitives";
 import { checkPositions } from "./aliases";
@@ -103,7 +103,7 @@ export const time = strict({
 		.union([
 			z.enum(["previous_period", "previous_year"]),
 			strict({
-				back: z.number().int().min(1).max(3660),
+				back: z.number().int().min(1).max(COMPARE_BACK_MOST),
 				unit: z.enum(["day", "week", "month", "quarter", "year"]),
 			}),
 		])

@@ -1,4 +1,4 @@
-import type { Grain } from "@derive-to/dashboards-core";
+import { COMPARE_BACK_MOST, type Grain } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { rangeLabel } from "../filters/days";
@@ -147,10 +147,12 @@ function BackFields({ b, back }: { b: Builder; back: Back }) {
 				className="dd-control dd-places"
 				aria-label={messages.compareBack}
 				min={1}
+				max={COMPARE_BACK_MOST}
 				value={back.back}
 				onChange={(e) => {
 					const n = Number(e.target.value);
-					if (Number.isInteger(n) && n >= 1) b.setTime({ compare: { ...back, back: n } });
+					const fits = Number.isInteger(n) && n >= 1 && n <= COMPARE_BACK_MOST;
+					if (fits) b.setTime({ compare: { ...back, back: n } });
 				}}
 			/>
 			<select
@@ -164,7 +166,7 @@ function BackFields({ b, back }: { b: Builder; back: Back }) {
 			>
 				{BACK_UNITS.map((u) => (
 					<option key={u} value={u}>
-						{messages.units[u]}
+						{back.back === 1 ? messages.grains[u] : messages.units[u]}
 					</option>
 				))}
 			</select>

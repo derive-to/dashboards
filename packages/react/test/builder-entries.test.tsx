@@ -167,8 +167,21 @@ describe("favorite fields to group by", () => {
 		const [first] = await screen.findAllByRole("option");
 		expect(first?.textContent).toContain("Assignee");
 		expect(screen.getByText("Favorites")).toBeTruthy();
-		fireEvent.mouseDown(within(must(first)).getByRole("button", { name: /^Favorite/u }));
+		fireEvent.click(within(must(first)).getByRole("button", { name: /^Favorite/u }));
 		expect(toggle).toHaveBeenCalledWith("task.assignee.name");
+	});
+
+	it("shows a plain star on a favorite this person cannot change", async () => {
+		await open({
+			members: ["task.assignee.name"],
+			heading: "Favorites",
+			toggle: vi.fn<(member: string) => void>(),
+			canToggle: () => false,
+		});
+		fireEvent.click(within(section("Group by")).getByRole("button", { name: "+ Add" }));
+		const [first] = await screen.findAllByRole("option");
+		expect(within(must(first)).queryByRole("button", { name: /^Favorite/u })).toBeNull();
+		expect(within(must(first)).getByRole("img", { name: "Favorite" })).toBeTruthy();
 	});
 });
 

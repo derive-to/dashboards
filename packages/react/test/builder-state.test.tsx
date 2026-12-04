@@ -283,6 +283,18 @@ describe("a group's empty values", () => {
 		const shown = b.hideEmpty(META, hidden, { member: "task.status", hidden: false });
 		expect(shown.query?.filters).toBeUndefined();
 	});
+
+	it("narrow a filter whose parts match by any, never widen it", () => {
+		const grouped = b.addGroup(META, start(), "task.status");
+		const one = b.addFilter(META, grouped, { member: "task.status", op: "in", values: ["done"] });
+		const two = b.addFilter(META, one, { member: "task.status", op: "in", values: ["open"] });
+		const either = b.setFilterMode(META, two, { mode: "any" });
+		const hidden = b.hideEmpty(META, either, { member: "task.status", hidden: true });
+		const top = hidden.query?.filters;
+		expect(top).toMatchObject({ id: "filters", all: [{ any: [{}, {}] }, { op: "set" }] });
+		expect(b.hidesEmpty(must(hidden.query), "task.status")).toBe(true);
+		expect(b.hidesEmpty(must(either.query), "task.status")).toBe(false);
+	});
 });
 
 describe("a figure typed for a display option", () => {

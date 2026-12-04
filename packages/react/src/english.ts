@@ -146,7 +146,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	rankBy: "Rank by",
 	rankMost: "most",
 	rankFewest: "fewest",
-	groupRest: "Group the rest as Other",
+	groupRest: "Group as Other",
 	favorite: "Favorite",
 	comparedWith: (period) => {
 		if (typeof period === "object") return `vs ${String(period.back)} ${period.unit}s before`;
