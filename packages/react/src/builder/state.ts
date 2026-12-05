@@ -227,8 +227,32 @@ export function setTime(meta: Meta, state: BuilderState, change: TimeChange): Bu
 	if (time === undefined) return state;
 	const gone = stale(query, time);
 	const calc = (query.calc ?? []).filter((c) => !gone.includes(c));
-	const next = withQuery(meta, state, { ...query, time, calc });
+	const next = drawnCompared(meta, withQuery(meta, state, { ...query, time, calc }), change);
 	return gone.length === 0 ? next : { ...next, removed: gone.map((c) => c.label ?? c.id) };
+}
+
+/**
+ * A line compared with a period is drawn with it: picking a comparison for one line fills to its
+ * period before, and dropping the comparison drops that fill. A line tile draws no period
+ * before unless a fill asks for it, so a comparison picked would otherwise draw nothing.
+ */
+function drawnCompared(meta: Meta, state: BuilderState, change: TimeChange): BuilderState {
+	if (state.kind !== "line" || change.compare === undefined || state.query === undefined)
+		return state;
+	const between = displayIn(state)["between"];
+	const named = Array.isArray(between) ? between.length : 0;
+	if (change.compare === "none")
+		return named === 1 ? setDisplay(meta, state, "between", []) : state;
+	const line = oneLineOverTime(state.query);
+	return named > 0 || line === undefined ? state : setDisplay(meta, state, "between", [line]);
+}
+
+/** The one value of a query drawn as one line over time, by its id; none for anything else. */
+function oneLineOverTime(query: StoredQuery): string | undefined {
+	const [only, ...more] = query.measures;
+	if (only === undefined || more.length > 0 || (query.calc ?? []).length > 0) return undefined;
+	const overTime = query.time?.grain !== undefined && (query.dimensions ?? []).length === 0;
+	return overTime ? only.id : undefined;
 }
 
 /**

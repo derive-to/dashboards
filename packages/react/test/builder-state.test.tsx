@@ -463,3 +463,26 @@ describe("a figure typed for a display option", () => {
 		expect(again.query?.dimensions).toHaveLength(1);
 	});
 });
+
+describe("a line compared with a period", () => {
+	const line = () => b.setKind(META, b.setTime(META, start(), { grain: "week" }), "line");
+	const between = (state: Held) => state.display?.["between"];
+
+	it("is drawn with it: picking a comparison fills the line to its period before", () => {
+		const compared = b.setTime(META, line(), { compare: "previous_period" });
+		expect(between(compared)).toEqual(["count"]);
+	});
+
+	it("drops that fill with the comparison", () => {
+		const compared = b.setTime(META, line(), { compare: "previous_period" });
+		expect(between(b.setTime(META, compared, { compare: "none" }))).toBeUndefined();
+	});
+
+	it("leaves split lines and other kinds as they are", () => {
+		const split = b.addGroup(META, line(), "task.assignee.name");
+		const splitKind = b.setKind(META, split, "line");
+		expect(between(b.setTime(META, splitKind, { compare: "previous_period" }))).toBeUndefined();
+		const bars = b.setKind(META, line(), "bar");
+		expect(between(b.setTime(META, bars, { compare: "previous_period" }))).toBeUndefined();
+	});
+});

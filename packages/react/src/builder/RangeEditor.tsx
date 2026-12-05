@@ -87,6 +87,14 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) {
 	const { messages } = useDashboards();
 	const [days, setDays] = useState<Days>(() => daysOf(props.range));
+	// A range set from outside (the dashboard's, an undo) shows its own days; the fields' own
+	// change comes back as the days already shown, and is left as typed.
+	const [seen, setSeen] = useState(props.range);
+	if (JSON.stringify(seen) !== JSON.stringify(props.range)) {
+		setSeen(props.range);
+		const given = daysOf(props.range);
+		if (given.from !== days.from || given.last !== days.last) setDays(given);
+	}
 	const wrong = days.from !== "" && days.last !== "" && days.last < days.from;
 	const set = (next: Days) => {
 		setDays(next);
