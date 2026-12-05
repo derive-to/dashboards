@@ -39,6 +39,7 @@ const metaMember = z.looseObject({
 	label: z.string(),
 	type: z.enum(["string", "number", "boolean", "time", "int", "decimal"]),
 	values: z.union([z.array(primitive).readonly(), z.literal("lookup")]).exactOptional(),
+	aliases: z.array(z.string()).readonly().exactOptional(),
 	aggregate: z.string().exactOptional(),
 	unit: z.string().exactOptional(),
 	labelled: z.literal(true).exactOptional(),

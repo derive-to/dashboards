@@ -43,6 +43,9 @@ function memberMeta(m: Member): MetaMember & { kind: Member["kind"] } {
 	const base = {
 		id: m.id,
 		label: memberLabel(m.id, m.def.label),
+		...(m.def.aliases === undefined || m.def.aliases.length === 0
+			? {}
+			: { aliases: m.def.aliases }),
 		...(m.def.params === undefined ? {} : { params: m.def.params }),
 	};
 	if (m.kind === "measure")

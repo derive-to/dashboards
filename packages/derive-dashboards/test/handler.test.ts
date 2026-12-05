@@ -55,13 +55,21 @@ describe("the handler", () => {
 		expect((await call("/nowhere", "admin")).status).toBe(404);
 	});
 
-	it("lists the members a viewer may use, with labels, types and value lists", async () => {
+	it("lists the members a viewer may use, with labels, aliases, types and value lists", async () => {
 		expect((await call("/meta", "member")).body).toEqual({
 			sources: [
 				{
 					name: "task",
 					label: "Task",
-					measures: [{ id: "task.count", label: "Tasks", type: "int", aggregate: "count" }],
+					measures: [
+						{
+							id: "task.count",
+							label: "Tasks",
+							aliases: ["Total tasks"],
+							type: "int",
+							aggregate: "count",
+						},
+					],
 					dimensions: [
 						{ id: "task.status", label: "Status", type: "string", values: "lookup" },
 						{ id: "task.createdAt", label: "Created at", type: "time" },

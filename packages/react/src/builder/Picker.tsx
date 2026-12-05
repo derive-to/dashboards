@@ -5,6 +5,8 @@ export type PickerOption = {
 	id: string;
 	label: string;
 	group: string;
+	/** Other names a search finds it by, never shown (the model's `aliases`). */
+	aliases?: readonly string[];
 	hint?: string;
 	/** A row's star: whether it is on, and what a press on it does; none where it cannot change. */
 	star?: { on: boolean; toggle: (() => void) | undefined };
@@ -19,30 +21,37 @@ type Props = {
 	onClose?: () => void;
 };
 
-/** How closely a label matches what was typed: the whole label, its start, or anywhere. */
-function closeness(label: string, typed: string): number {
-	const text = label.toLowerCase();
+/** How closely a name matches what was typed: the whole name, its start, or anywhere. */
+function closeness(name: string, typed: string): number {
+	const text = name.toLowerCase();
 	if (text === typed) return 0;
 	return text.startsWith(typed) ? 1 : 2;
 }
 
+/** An option's names: its label, then any alias it is also searched by. */
+const namesOf = (o: PickerOption): readonly string[] => [o.label, ...(o.aliases ?? [])];
+
+/** Whether every word typed is in the option's group with its label, or with one of its aliases. */
+const holdsEvery = (o: PickerOption, words: readonly string[]) =>
+	namesOf(o).some((name) => {
+		const text = `${o.group} ${name}`.toLowerCase();
+		return words.every((w) => text.includes(w));
+	});
+
 /**
- * The options whose group and label hold every word typed, in their groups' order, and in each
- * group the label typed in full first, then labels that start with it.
+ * The options whose group and label (or an alias) hold every word typed, in their groups'
+ * order, and in each group a name typed in full first, then names that start with it.
  */
 function matching(options: readonly PickerOption[], search: string): PickerOption[] {
 	const typed = search.trim().toLowerCase();
 	const words = typed.split(/\s+/u).filter(Boolean);
-	const found = options.filter((o) => {
-		const text = `${o.group} ${o.label}`.toLowerCase();
-		return words.every((w) => text.includes(w));
-	});
+	const found = options.filter((o) => holdsEvery(o, words));
 	if (typed === "") return found;
 	const groups = [...new Set(found.map((o) => o.group))];
 	return groups.flatMap((group) =>
 		found
 			.filter((o) => o.group === group)
-			.map((o, i) => ({ o, i, rank: closeness(o.label, typed) }))
+			.map((o, i) => ({ o, i, rank: Math.min(...namesOf(o).map((n) => closeness(n, typed))) }))
 			.toSorted((a, b) => a.rank - b.rank || a.i - b.i)
 			.map(({ o }) => o),
 	);

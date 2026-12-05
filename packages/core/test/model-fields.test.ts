@@ -43,7 +43,7 @@ describe("a field the library does not know", () => {
 	it("says what was likely meant and what the object does hold", () => {
 		const [wher] = validateModel(withAt([...project, "measures", "count", "wher"], {}));
 		expect(wher?.message).toBe(
-			'"wher" is not a field of a count measure. Did you mean "where"? Its fields are kind, merge, distinct, where, label, description, sensitive, hidden, params, better, drill.',
+			'"wher" is not a field of a count measure. Did you mean "where"? Its fields are kind, merge, distinct, where, label, description, aliases, sensitive, hidden, params, better, drill.',
 		);
 		const [far] = validateModel(withAt([...project, "noun", "plural"], "projects"));
 		expect(far?.message).toBe(

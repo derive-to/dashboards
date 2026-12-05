@@ -151,6 +151,11 @@ export type Better = "higher" | "lower";
 export type MemberMeta = {
 	label?: string;
 	description?: string;
+	/**
+	 * Other names a person may search for it by ("Total orders" for a count named "Orders"). A
+	 * builder's search finds it by these as by its label; they are never shown.
+	 */
+	aliases?: readonly string[];
 	/** Refused for everyone unless `access.sensitive` allows it. */
 	sensitive?: boolean;
 	hidden?: boolean;
