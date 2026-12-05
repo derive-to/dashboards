@@ -410,7 +410,7 @@ describe("a density chart of a duration", () => {
 	it("writes its numbered edges in one unit, so zero reads in days beside days", () => {
 		const points = scaled(UNGROUPED, DAY).map((point) => ({
 			...point,
-			value: Number(point.value) - DAY,
+			value: point.value - DAY,
 		}));
 		const scene = densityChart(points, { measure: wait }, env);
 		const edges = edgesOf(scene);

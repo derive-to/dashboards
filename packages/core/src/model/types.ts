@@ -129,6 +129,8 @@ export type SourceDef = SourceRelation & {
 	/** Always applied, for example `removed_at` is not set. Shown in the receipt. */
 	where?: WireFilter;
 	records?: RecordsHint;
+	/** What a person calls the source ("Form answers"); its name in words when unset. */
+	label?: string;
 	noun?: Noun;
 	joins?: Record<JoinName, JoinDef>;
 	measures: Record<MeasureName, MeasureDef>;

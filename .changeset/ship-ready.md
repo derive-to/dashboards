@@ -12,7 +12,7 @@ Reading fixes from a ship-readiness pass:
 - A change from zero reads "from none".
 - A heatmap draws rows in a dimension's declared `values` order.
 - A density chart of a duration writes every edge in one unit.
-- Field names with underscores read as words.
+- Field names with underscores read as words, and a source may name itself (`label`).
 - Enter on a chart where nothing opens says so.
 - A drill trend opens on the last bar with a value.
 - A record's heading uses its noun.
