@@ -1,5 +1,29 @@
 # derive-dashboards
 
+## 0.34.0
+
+### Minor Changes
+
+- 5cdc992: **Every single choice opens the kit's own menu.** The builder's grain, comparison, units, sort and display entries, and a drill's "More" fields, were native selects that each platform drew its own way. They are now one `ChoiceMenu`: a button that reads the chosen value and opens the same menu as a filter's operator, in the host's theme. Arrow keys move, a letter jumps to the next match, Enter picks, and Escape gives focus back. No prop, message or stored value changes. Host tests and style overrides that reached for the old elements must follow: each `select.dd-control` is now a `button.dd-control` with `aria-haspopup="menu"` whose choices are `[role="menuitemradio"]` items carrying `data-value`, and `.dd-drill-more select` is now `.dd-drill-more-button`.
+  
+  **A host can draw the kit's controls with its own.** `DashboardsProvider`'s `components` now also takes `Select`, `Input`, `Textarea`, `Checkbox` and `Popover`. Each one the host gives replaces the kit's control everywhere it appears: every single choice (a filter's "is / is not" too), text and number field, note box, tick box and filter panel. A host `Select` gets plain string ids and its pick is mapped back to the kit's own values; a host `Input` or `Textarea` gets the kit's ref (wrap it in `forwardRef` on React 18). A panel the kit opens inside a modal dialog (the drill's) is drawn in that dialog, so it takes pointer and focus, and its Escape closes the panel, not the dialog. See the host controls section of docs/react.md. Leave a slot out to keep the kit's control. The prop types (`SelectProps`, `InputProps`, `TextareaProps`, `CheckboxProps`, `PopoverProps`, `SelectItem`) are exported.
+- 7eaff0a: **A dashboard's drill opens in a panel of the host's own.** `<Dashboard drillIn={element}>` draws the dashboard's drill in that element, flush and full height, in place of its modal. It keeps what a `<DrillPanel>` placed apart lacks: notes on the point, the arrows along the marks beside it, its link, and the mark it opened from lit. Its state is the view's, as before.
+  
+  The drill and the charts read better:
+  
+  - A refusal that asking again gets again (a drill the source cannot sort, a request it cannot read) says why, with no Try again that cannot work.
+  - A drill of the whole tile no longer names the tile twice while its answer is on its way or has failed.
+  - Records after Breakdown, or any view of another kind, shows the loading state until it comes; the last view no longer stands under the new tab.
+  - The dashboard's tabs are named by its title for a screen reader.
+  - A legend names its series by their names alone: "Billing 3 so far" read as part of the name.
+  - A chart marks one point that stands out, the furthest out, in place of several labels stacked over it.
+  - "Not drawn here" lists what a chart leaves out, without advice a reader cannot act on.
+  - A Breakdown the reader did not pick that has no groups while its step has rows (every row unassigned, say) opens on the next field that has some, in place of "Nothing to show here".
+  - A legend with no room for every series names the largest and counts the rest, in place of the first in order.
+  - A scatter's trend line is a menu (None, Straight, Smooth), not a word to type. `fitNames` translates it.
+- 7eaff0a: **The statistics of one thing are one row in the measure picker.** A model with several statistics of one column (an Average, a Median and a P90 of "First response time") listed each as its own row, so a large model listed hundreds. A measure can now say what it is a statistic of: `quantity: { label: "First response time", statistic: "Median" }`. The builder lists that quantity once, by its `label`, and the row adds its first statistic. A search that names a statistic ("median first response") shows and adds that one. On the measure, a menu beside its name changes the statistic in place, and its name, filter and format stay. A quantity with one statistic is listed as that measure. `/meta` lists `quantity` on the measures that have one. This is additive: an older client ignores it, so the contract is unchanged. A model without `quantity` is listed as before.
+- b992f50: **Charts read cleanly at the edges.** A kind with no time axis (scatter, parts, funnel, chord) picked for a chart over time reads the whole period instead of asking for it. A stacked bar or area with more series than the palette draws the largest six and names the rest under it, instead of repeating colours as hollow marks. An empty heatmap cell in a grid that writes its values shows a muted dash, not an outlined box. An hourly axis over more than two days ticks by day. A tile's title is an `h2` on a board without a header and an `h3` under one. A tab strip that overflows fades at the side with more tabs and keeps the current tab in view. "Note a span" starts on the days the tile reads, with the note box focused, and keeps the words written while the days change.
+
 ## 0.33.0
 
 ### Minor Changes
