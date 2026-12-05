@@ -16,6 +16,12 @@
 		"rules": {
 			"preset": "recommended",
 			"suspicious": { "noExplicitAny": "error" },
+			"a11y": {
+				"noLabelWithoutControl": {
+					"level": "error",
+					"options": { "inputComponents": ["Input", "Textarea"] }
+				}
+			},
 			"style": { "useImportType": "error", "noNonNullAssertion": "error" }
 		}
 	},

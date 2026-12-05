@@ -1,7 +1,12 @@
 import type { Control, Picks } from "@derive-to/dashboards-core";
 import { render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { DashboardsProvider, FilterBar, type FilterBarOptions } from "../src/index";
+import {
+	type Components,
+	DashboardsProvider,
+	FilterBar,
+	type FilterBarOptions,
+} from "../src/index";
 import { fakeClient } from "./fake";
 
 export const list = (
@@ -58,10 +63,14 @@ function Bar({ seen, initial, ...options }: FilterBarOptions & { seen: Picks[]; 
 	);
 }
 
-export function draw(options: FilterBarOptions = {}, initial: Picks = {}) {
+export function draw(
+	options: FilterBarOptions = {},
+	initial: Picks = {},
+	components: Partial<Components> = {},
+) {
 	const seen: Picks[] = [];
 	render(
-		<DashboardsProvider client={fakeClient([])} locale="en-US">
+		<DashboardsProvider client={fakeClient([])} locale="en-US" components={components}>
 			<Bar seen={seen} initial={initial} {...options} />
 		</DashboardsProvider>,
 	);

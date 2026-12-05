@@ -7,6 +7,8 @@ import {
 } from "@derive-to/dashboards-core";
 import { type ReactNode, useId } from "react";
 import { useDashboards } from "../context";
+import { ChoiceMenu } from "../filters/choice-menu";
+import { Checkbox, Input } from "../primitives";
 import { figureOf } from "./calc";
 import {
 	choosesItself,
@@ -161,7 +163,7 @@ function FigureInput({ b, option, said }: { b: Builder; option: string; said: st
 	return (
 		<label className="dd-row">
 			{said}
-			<input
+			<Input
 				type="number"
 				className="dd-control"
 				disabled={scale === undefined}
@@ -223,23 +225,20 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 				{words.label}
 			</label>
 			<Help id={words.help} text={words.text} />
-			<select
+			<ChoiceMenu
 				id={field}
-				className="dd-control"
-				aria-describedby={words.help}
+				label={words.label}
+				describedBy={words.help}
+				items={[
+					{ id: "", label: unset },
+					...menuOf(b, offer).map((id) => ({ id, label: b.entryLabel(id) })),
+				]}
 				// A typed figure is no entry of the menu: the menu then reads as not set.
-				value={pickedEntry(b, display, offer)}
-				onChange={(event) => {
-					b.setDisplay(offer.name, event.target.value === "" ? undefined : event.target.value);
+				chosen={pickedEntry(b, display, offer)}
+				onPick={(id) => {
+					b.setDisplay(offer.name, id === "" ? undefined : id);
 				}}
-			>
-				<option value="">{unset}</option>
-				{menuOf(b, offer).map((id) => (
-					<option key={id} value={id}>
-						{b.entryLabel(id)}
-					</option>
-				))}
-			</select>
+			/>
 			{figures ? <FigureInput b={b} option={offer.name} said={messages.optionFigure} /> : null}
 		</div>
 	);
@@ -254,16 +253,15 @@ function EntryChecks({ b, offer, display }: OptionProps) {
 			<legend className="dd-option-name">{words.label}</legend>
 			<Help id={words.help} text={words.text} />
 			{offer.entries.map((id) => (
-				<label key={id} className="dd-check">
-					<input
-						type="checkbox"
-						checked={on.includes(id)}
-						onChange={(event) => {
-							b.toggleDisplay({ name: offer.name, entry: id, on: event.target.checked });
-						}}
-					/>
+				<Checkbox
+					key={id}
+					checked={on.includes(id)}
+					onChange={(checked) => {
+						b.toggleDisplay({ name: offer.name, entry: id, on: checked });
+					}}
+				>
 					{b.entryLabel(id)}
-				</label>
+				</Checkbox>
 			))}
 		</fieldset>
 	);
@@ -274,17 +272,16 @@ function Toggle({ b, offer, display }: OptionProps) {
 	const words = useWords(offer.name);
 	return (
 		<div className="dd-option" title={words.text}>
-			<label className="dd-check dd-option-name">
-				<input
-					type="checkbox"
-					aria-describedby={words.help}
-					checked={display[offer.name] === true}
-					onChange={(event) => {
-						b.setDisplay(offer.name, event.target.checked);
-					}}
-				/>
+			<Checkbox
+				className="dd-check dd-option-name"
+				describedBy={words.help}
+				checked={display[offer.name] === true}
+				onChange={(checked) => {
+					b.setDisplay(offer.name, checked);
+				}}
+			>
 				{words.label}
-			</label>
+			</Checkbox>
 			<Help id={words.help} text={words.text} />
 		</div>
 	);
@@ -308,7 +305,7 @@ function TextField({ b, offer, display }: OptionProps) {
 				{words.label}
 			</label>
 			<Help id={words.help} text={words.text} />
-			<input
+			<Input
 				key={saved}
 				id={field}
 				type="text"

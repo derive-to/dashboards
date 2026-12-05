@@ -4,6 +4,7 @@ import useSWR from "swr";
 import { useDashboards } from "./context";
 import { Row } from "./DashboardListRow";
 import { failureWords } from "./failure-words";
+import { Input } from "./primitives";
 import { useWriteRetry } from "./write-retry";
 
 /** The SWR key of the dashboard list, refreshed whenever a dashboard is made, published or discarded. */
@@ -67,7 +68,7 @@ function Search(props: {
 	return (
 		<>
 			{all.length > 6 ? (
-				<input
+				<Input
 					type="search"
 					className="dd-list-search"
 					aria-label={messages.searchDashboards}

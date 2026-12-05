@@ -4,6 +4,7 @@ import useSWR from "swr";
 import type { DashboardsClient } from "../client";
 import { useDashboards } from "../context";
 import { useDebounced } from "../debounce";
+import { Input } from "../primitives";
 import { type Condition, type Tree, treeOf } from "./filter-tree";
 import type { Builder } from "./useBuilder";
 
@@ -124,7 +125,7 @@ export function ValuePicker(props: {
 	);
 	return (
 		<>
-			<input
+			<Input
 				className="dd-search"
 				type="search"
 				placeholder={messages.searchValues}

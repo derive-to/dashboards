@@ -1,15 +1,9 @@
-import {
-	type ReactNode,
-	type RefObject,
-	useCallback,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useHostComponents } from "../context";
+import type { PopoverProps } from "../primitives";
 import { type Place, placeOf } from "./place";
-import { usePortalMotion } from "./portal-motion";
+import { useLayout, usePortalMotion } from "./portal-motion";
 
 type Anchor = RefObject<HTMLElement | null>;
 type Panel = RefObject<HTMLDivElement | null>;
@@ -39,7 +33,7 @@ function usePlace(open: boolean, anchor: Anchor, panel: Panel): Place | null {
 		const size = { width: p.offsetWidth, height: p.offsetHeight };
 		setPlace(placeOf(a, size, viewportOf()));
 	}, [anchor, panel]);
-	useLayoutEffect(() => {
+	useLayout(() => {
 		if (!open) {
 			setPlace(null);
 			return;
@@ -73,6 +67,8 @@ function useDismiss(open: boolean, anchor: Anchor, panel: Panel, onClose: () => 
 		};
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== "Escape" || !(lostFocus() || inside(document.activeElement))) return;
+			// Handled here: a modal dialog the panel sits in must not take it as its own cancel.
+			e.preventDefault();
 			e.stopPropagation();
 			onClose();
 		};
@@ -99,10 +95,12 @@ function useFocusBack(open: boolean, anchor: Anchor, panel: Panel) {
 			if (!lostFocus() && box?.contains(document.activeElement) !== true) return;
 			requestAnimationFrame(() => {
 				if (!lostFocus()) return;
+				// The anchor is itself the opener when a button opens its own menu.
+				const own = anchor.current?.matches("[aria-haspopup]") === true ? anchor.current : null;
 				const back =
 					opener?.isConnected === true
 						? opener
-						: anchor.current?.querySelector<HTMLElement>(".dd-fb-value, [aria-haspopup]");
+						: (own ?? anchor.current?.querySelector<HTMLElement>(".dd-fb-value, [aria-haspopup]"));
 				back?.focus({ preventScroll: true });
 			});
 		};
@@ -120,14 +118,20 @@ function useFocusFirst(open: boolean, placed: boolean, panel: Panel) {
 		if (!placed || focused.current) return;
 		focused.current = true;
 		if (panel.current?.contains(document.activeElement) === true) return;
-		// The chosen item of a menu, else the first field or button.
 		const box = panel.current;
-		const first =
-			box?.querySelector<HTMLElement>("[aria-checked=true]") ??
-			box?.querySelector<HTMLElement>("input, [role=option], button:not([disabled])");
+		if (box === null) return;
+		const first = firstIn(box);
 		first?.focus({ preventScroll: true });
+		// The page stays still, and a long menu scrolls itself to the one chosen.
+		if (first !== null)
+			box.scrollTop = Math.max(0, first.offsetTop + first.offsetHeight - box.clientHeight);
 	}, [open, placed, panel]);
 }
+
+/** The chosen item of a menu, else the first field or button. */
+const firstIn = (box: HTMLElement) =>
+	box.querySelector<HTMLElement>("[aria-checked=true]") ??
+	box.querySelector<HTMLElement>("input, [role=option], button:not([disabled])");
 
 /** The panel's side and position; hidden off screen until it is measured. */
 const placed = (place: Place | null) => ({
@@ -146,7 +150,7 @@ const placed = (place: Place | null) => ({
  * scrolling, closes on Escape or a press outside, and gives focus back on close.
  * The panel carries `dd-fb-pop`; style it like anything else.
  */
-export function Popover({
+function KitPopover({
 	anchor,
 	open,
 	onClose,
@@ -181,6 +185,19 @@ export function Popover({
 		>
 			{children}
 		</div>,
-		document.body,
+		layerOf(anchor),
 	);
+}
+
+/**
+ * Where the panel is drawn: in the open dialog that holds its anchor, since a modal dialog makes
+ * the rest of the page inert, else at the end of <body>.
+ */
+const layerOf = (anchor: Anchor): HTMLElement =>
+	anchor.current?.closest<HTMLElement>("dialog[open]") ?? document.body;
+
+/** Every panel the kit opens: the host's `Popover` where it gives one, else the kit's own. */
+export function Popover(props: PopoverProps) {
+	const Host = useHostComponents().Popover;
+	return Host === undefined ? <KitPopover {...props} /> : <Host {...props} />;
 }

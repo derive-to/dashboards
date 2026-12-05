@@ -4,6 +4,7 @@ import { agoText } from "../ago";
 import { ConfirmButton } from "../ConfirmButton";
 import type { NotePlace } from "../client";
 import { useDashboards } from "../context";
+import { Textarea } from "../primitives";
 import type { NoteWriter, WriteOutcome } from "./write";
 
 // One note at one place, in the flow of what it is under (a drill's value, a tile's foot): read,
@@ -151,7 +152,7 @@ function Conflict({ e, mode }: { e: Editor; mode: Extract<Mode, { kind: "conflic
 			</p>
 			{theirs === null ? null : <NoteText note={theirs} />}
 			{mine ? (
-				<textarea
+				<Textarea
 					className="dd-search dd-note-box"
 					aria-label={messages.noteYours}
 					maxLength={NOTE_MAX_LENGTH}
@@ -198,14 +199,13 @@ function Writing(props: {
 	return (
 		<div className="dd-note" data-writing="">
 			{props.before === undefined ? null : <p className="dd-note-text">{props.before}</p>}
-			<textarea
+			<Textarea
 				className="dd-search dd-note-box"
 				aria-label={messages.notePlaceholder}
 				placeholder={messages.notePlaceholder}
 				maxLength={NOTE_MAX_LENGTH}
 				rows={3}
 				value={mode.text}
-				// biome-ignore lint/a11y/noAutofocus: the box was opened by its own button, to be written in.
 				autoFocus
 				onChange={(event) => {
 					e.setMode({ kind: "write", text: event.target.value, base: mode.base });

@@ -1,7 +1,9 @@
 import { type DateRange, isDateOnly, type RelativeRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { ChoiceMenu } from "../filters/choice-menu";
 import { addDays, fromIsoDay, isoDay } from "../filters/days";
+import { Checkbox, Input } from "../primitives";
 import type { RangeUnit } from "./words";
 
 const UNITS: readonly RangeUnit[] = ["day", "week", "month", "quarter", "year"];
@@ -22,21 +24,12 @@ function daysOf(r: DateRange): Days {
 function UnitSelect(props: { unit: RangeUnit; onPick: (u: RangeUnit) => void }) {
 	const { messages } = useDashboards();
 	return (
-		<select
-			className="dd-control"
-			aria-label={messages.unit}
-			value={props.unit}
-			onChange={(e) => {
-				const unit = UNITS.find((u) => u === e.target.value);
-				if (unit !== undefined) props.onPick(unit);
-			}}
-		>
-			{UNITS.map((u) => (
-				<option key={u} value={u}>
-					{messages.units[u]}
-				</option>
-			))}
-		</select>
+		<ChoiceMenu
+			label={messages.unit}
+			items={UNITS.map((u) => ({ id: u, label: messages.units[u] }))}
+			chosen={props.unit}
+			onPick={props.onPick}
+		/>
 	);
 }
 
@@ -51,7 +44,7 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 		<>
 			<div className="dd-custom-row">
 				{messages.last}
-				<input
+				<Input
 					type="number"
 					className="dd-control"
 					min={1}
@@ -70,16 +63,14 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 					}}
 				/>
 			</div>
-			<label className="dd-check">
-				<input
-					type="checkbox"
-					checked={r.includeCurrent}
-					onChange={(e) => {
-						set({ includeCurrent: e.target.checked });
-					}}
-				/>
+			<Checkbox
+				checked={r.includeCurrent}
+				onChange={(checked) => {
+					set({ includeCurrent: checked });
+				}}
+			>
 				{messages.withCurrent(unit)}
-			</label>
+			</Checkbox>
 		</>
 	);
 }
@@ -105,7 +96,7 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 		<>
 			<div className="dd-custom-dates">
 				<span className="dd-form-label">{messages.fromDay}</span>
-				<input
+				<Input
 					type="date"
 					className="dd-control"
 					aria-label={messages.betweenDates}
@@ -115,7 +106,7 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 					}}
 				/>
 				<span className="dd-form-label">{messages.toDay}</span>
-				<input
+				<Input
 					type="date"
 					className="dd-control"
 					aria-label={messages.rangeTo}

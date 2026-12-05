@@ -1,8 +1,10 @@
 import type { Grain } from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
+import { ChoiceMenu } from "../filters/choice-menu";
 import { formatCell } from "../format";
 import { formatFull } from "../headline";
+import { Input } from "../primitives";
 import { useFit } from "./fit";
 import { TrendPeriod } from "./Notes";
 import type { DrillController } from "./useDrill";
@@ -24,23 +26,13 @@ function More<T extends string>(props: {
 	const held = props.options.some((option) => option.id === props.chosen);
 	return (
 		<span className="dd-drill-chip dd-drill-more" data-pressed={held || undefined}>
-			<select
-				aria-label={label}
-				value={held ? props.chosen : ""}
-				onChange={(event) => {
-					const picked = props.options.find((option) => option.id === event.target.value);
-					if (picked !== undefined) props.onPick(picked.id);
-				}}
-			>
-				<option value="" disabled hidden>
-					{label}
-				</option>
-				{props.options.map((option) => (
-					<option key={option.id} value={option.id}>
-						{option.label}
-					</option>
-				))}
-			</select>
+			<ChoiceMenu
+				label={label}
+				className="dd-drill-more-button"
+				items={props.options}
+				chosen={held ? props.chosen : undefined}
+				onPick={props.onPick}
+			/>
 		</span>
 	);
 }
@@ -210,7 +202,7 @@ function Search({ d, member, text }: { d: DrillController; member: string; text:
 			</button>
 		);
 	return (
-		<input
+		<Input
 			ref={s.field}
 			type="search"
 			className="dd-drill-search"

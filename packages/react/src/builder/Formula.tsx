@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { Input } from "../primitives";
 import { typedFigures } from "./display";
 import { Actions } from "./FilterEditor";
 import { parseFormula } from "./formula-parse";
@@ -49,7 +50,7 @@ export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void })
 		<div className="dd-inline">
 			<label className="dd-row">
 				{messages.name}
-				<input
+				<Input
 					className="dd-search"
 					value={label}
 					onChange={(e) => {
@@ -59,7 +60,7 @@ export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void })
 			</label>
 			<label className="dd-row">
 				=
-				<input
+				<Input
 					className="dd-search"
 					aria-label={messages.formula}
 					aria-invalid={!parsed.ok && text !== ""}

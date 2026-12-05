@@ -11,6 +11,7 @@ import {
 	WidgetBuilder,
 } from "../src/index";
 import { client } from "./builder-client";
+import { choose } from "./choose";
 
 afterEach(cleanup);
 
@@ -192,28 +193,26 @@ describe("a query's comparison, order and rows in the builder", () => {
 	it("compares with the period before, or the same period a year before", async () => {
 		const at = await open();
 		const time = section("Over time");
-		fireEvent.change(within(time).getByLabelText("Compare with"), {
-			target: { value: "previous_year" },
-		});
+		choose(within(time).getByLabelText("Compare with"), "previous_year");
 		expect(at.query().time?.compare).toBe("previous_year");
-		fireEvent.change(within(time).getByLabelText("Compare with"), { target: { value: "none" } });
+		choose(within(time).getByLabelText("Compare with"), "none");
 		expect(at.query().time?.compare).toBeUndefined();
 	});
 
 	it("compares with the same span a count of units back", async () => {
 		const at = await open();
 		const time = section("Over time");
-		fireEvent.change(within(time).getByLabelText("Compare with"), { target: { value: "back" } });
+		choose(within(time).getByLabelText("Compare with"), "back");
 		expect(at.query().time?.compare).toEqual({ back: 1, unit: "week" });
 		fireEvent.change(within(time).getByLabelText("How many back"), { target: { value: "4" } });
-		fireEvent.change(within(time).getByLabelText("Unit"), { target: { value: "month" } });
+		choose(within(time).getByLabelText("Unit"), "month");
 		expect(at.query().time?.compare).toEqual({ back: 4, unit: "month" });
 	});
 
 	it("drops the order of the rows with the entry it was by, so the query still reads", async () => {
 		const at = await open();
 		const sort = section("Sort");
-		fireEvent.change(within(sort).getByLabelText("Sort by"), { target: { value: "hours" } });
+		choose(within(sort).getByLabelText("Sort by"), "hours");
 		expect(at.query().order).toHaveLength(1);
 		const measures = section("Measure");
 		fireEvent.click(within(measures).getByRole("button", { name: "Remove Hours logged" }));
@@ -224,7 +223,7 @@ describe("a query's comparison, order and rows in the builder", () => {
 	it("orders the rows by an entry, either way, and keeps the first of them", async () => {
 		const at = await open();
 		const sort = section("Sort");
-		fireEvent.change(within(sort).getByLabelText("Sort by"), { target: { value: "hours" } });
+		choose(within(sort).getByLabelText("Sort by"), "hours");
 		expect(at.query().order).toEqual([{ id: "o1", by: "hours", dir: "desc" }]);
 		fireEvent.click(within(sort).getByRole("button", { name: "Lowest first" }));
 		expect(at.query().order).toEqual([{ id: "o1", by: "hours", dir: "asc" }]);
@@ -232,7 +231,7 @@ describe("a query's comparison, order and rows in the builder", () => {
 		expect(at.query().limit).toBe(5);
 		fireEvent.change(within(sort).getByRole("spinbutton"), { target: { value: "" } });
 		expect(at.query().limit).toBeUndefined();
-		fireEvent.change(within(sort).getByLabelText("Sort by"), { target: { value: "" } });
+		choose(within(sort).getByLabelText("Sort by"), "");
 		expect(at.query().order).toBeUndefined();
 	});
 });
@@ -289,7 +288,7 @@ describe("a number's target in the builder", () => {
 		const at = await open();
 		fireEvent.click(screen.getByRole("button", { name: "Number" }));
 		fireEvent.change(await screen.findByLabelText("or type a number"), { target: { value: "90" } });
-		fireEvent.change(screen.getByLabelText("Target"), { target: { value: "hours" } });
+		choose(screen.getByLabelText("Target"), "hours");
 		expect(at.state().display?.target).toBe("hours");
 		expect(at.query().calc).toHaveLength(0);
 		fireEvent.change(screen.getByLabelText("or type a number"), { target: { value: "40" } });

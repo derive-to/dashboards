@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useDashboards } from "../context";
 import { formatSpan } from "../format-time";
 import { useTileNotes } from "../notes";
+import { Input } from "../primitives";
 import { NoteEditor } from "./NoteEditor";
 import { type NoteWriter, useNoteWriter } from "./write";
 
@@ -58,7 +59,7 @@ function SpanAdder({
 		<div className="dd-note-span">
 			<label>
 				{messages.noteSpanFrom}
-				<input
+				<Input
 					type="date"
 					className="dd-search"
 					value={days.from}
@@ -69,7 +70,7 @@ function SpanAdder({
 			</label>
 			<label>
 				{messages.noteSpanTo}
-				<input
+				<Input
 					type="date"
 					className="dd-search"
 					value={days.to}

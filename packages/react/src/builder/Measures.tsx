@@ -1,6 +1,8 @@
 import type { DurationUnit, StoredQuery } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { ChoiceMenu } from "../filters/choice-menu";
+import { Input } from "../primitives";
 import { PLACES_MOST } from "./entries";
 import { FilterList, type Target } from "./Filters";
 import { measureOptions } from "./options";
@@ -21,7 +23,7 @@ function NameInput({ b, measure }: { b: Builder; measure: Measure }) {
 	const { messages } = useDashboards();
 	return (
 		<label className="dd-row">
-			<input
+			<Input
 				type="text"
 				className="dd-control dd-grow"
 				aria-label={messages.entryName}
@@ -37,8 +39,6 @@ function NameInput({ b, measure }: { b: Builder; measure: Measure }) {
 }
 
 const DURATION_UNITS: readonly DurationUnit[] = ["day", "hour", "minute", "second"];
-const isDurationUnit = (value: string): value is DurationUnit =>
-	DURATION_UNITS.some((unit) => unit === value);
 
 /** Whether the preview reads a measure as a duration: its column there says so. */
 function isDuration(b: Builder, measure: Measure): boolean {
@@ -55,7 +55,7 @@ function Written({ b, measure }: { b: Builder; measure: Measure }) {
 		<div className="dd-row">
 			<label className="dd-row">
 				{messages.places}
-				<input
+				<Input
 					type="number"
 					className="dd-control dd-places"
 					min={0}
@@ -69,24 +69,17 @@ function Written({ b, measure }: { b: Builder; measure: Measure }) {
 				/>
 			</label>
 			{isDuration(b, measure) ? (
-				<select
-					className="dd-control"
-					aria-label={messages.durationUnit}
-					value={measure.durationUnit ?? ""}
-					onChange={(event) => {
-						const picked = event.target.value;
-						b.writeMeasure(measure.id, {
-							durationUnit: isDurationUnit(picked) ? picked : undefined,
-						});
+				<ChoiceMenu
+					label={messages.durationUnit}
+					items={[
+						{ id: "", label: messages.optionAutomatic },
+						...DURATION_UNITS.map((unit) => ({ id: unit, label: messages.durationUnits[unit] })),
+					]}
+					chosen={measure.durationUnit ?? ""}
+					onPick={(picked) => {
+						b.writeMeasure(measure.id, { durationUnit: picked === "" ? undefined : picked });
 					}}
-				>
-					<option value="">{messages.optionAutomatic}</option>
-					{DURATION_UNITS.map((unit) => (
-						<option key={unit} value={unit}>
-							{messages.durationUnits[unit]}
-						</option>
-					))}
-				</select>
+				/>
 			) : null}
 		</div>
 	);

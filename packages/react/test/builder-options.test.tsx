@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardsProvider, WidgetBuilder } from "../src/index";
 import { client } from "./builder-client";
+import { choicesOf, choose } from "./choose";
 
 afterEach(cleanup);
 const noop = (): void => {};
@@ -62,21 +63,17 @@ describe("the builder's display options", () => {
 	it("sets a number's second figure, drawn under the number, without asking again", async () => {
 		const runs: WireQuery[] = [];
 		const { save } = await opened(widgetOf("number", TWO_MEASURES), runs);
-		const second = screen.getByRole("combobox", { name: "Second number" });
+		const second = screen.getByRole("button", { name: "Second number" });
 		expect(second.getAttribute("aria-describedby")).toBeTruthy();
-		expect(
-			within(second)
-				.getAllByRole("option")
-				.map((o) => o.textContent),
-		).toEqual(["None", "Tasks", "Hours logged"]);
-		expect(screen.getByRole("combobox", { name: "Main number" })).toBeTruthy();
+		expect(choicesOf(second)).toEqual(["None", "Tasks", "Hours logged"]);
+		expect(screen.getByRole("button", { name: "Main number" })).toBeTruthy();
 		const asked = runs.length;
-		fireEvent.change(second, { target: { value: "hours" } });
+		choose(second, "hours");
 		await expect
 			.poll(() => preview().querySelector(".dd-number-secondary")?.textContent)
 			.toContain("task.hours");
 		expect(save()?.display).toEqual({ secondary: "hours" });
-		fireEvent.change(second, { target: { value: "" } });
+		choose(second, "");
 		expect(save()).not.toHaveProperty("display");
 		expect(runs.length).toBe(asked);
 	});

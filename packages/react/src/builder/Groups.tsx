@@ -1,6 +1,7 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
 import { createContext, useContext, useState } from "react";
 import { useDashboards } from "../context";
+import { Checkbox, Input } from "../primitives";
 import { OwnFilter } from "./Filters";
 import { sourceIn } from "./labels";
 import { fieldOptions } from "./options";
@@ -35,7 +36,7 @@ function LimitInput({ b, group }: { b: Builder; group: Group }) {
 	return (
 		<label className="dd-row">
 			{messages.keepTop}
-			<input
+			<Input
 				type="number"
 				min={1}
 				max={1000}
@@ -58,7 +59,7 @@ function NameInput({ b, group }: { b: Builder; group: Group }) {
 	return (
 		<label className="dd-row">
 			{messages.entryName}
-			<input
+			<Input
 				type="text"
 				className="dd-control dd-grow"
 				maxLength={NAME_MOST}
@@ -127,16 +128,15 @@ function HideEmpty({ b, group }: { b: Builder; group: Group }) {
 	if (!own || group.params !== undefined || query === undefined) return null;
 	const hidden = hidesEmpty(query, group.member);
 	return (
-		<label className="dd-row">
-			<input
-				type="checkbox"
-				checked={hidden}
-				onChange={(event) => {
-					b.hideEmpty({ member: group.member, hidden: event.target.checked });
-				}}
-			/>
+		<Checkbox
+			className="dd-row"
+			checked={hidden}
+			onChange={(checked) => {
+				b.hideEmpty({ member: group.member, hidden: checked });
+			}}
+		>
 			{messages.hideEmpty}
-		</label>
+		</Checkbox>
 	);
 }
 
@@ -145,16 +145,15 @@ function RestAsOther({ b, group }: { b: Builder; group: Group }) {
 	const { messages } = useDashboards();
 	if (sourceIn(b.meta, b.state.query?.source ?? "")?.other === false) return null;
 	return (
-		<label className="dd-row">
-			<input
-				type="checkbox"
-				checked={group.other === true}
-				onChange={(event) => {
-					b.cutGroup(group.id, { other: event.target.checked });
-				}}
-			/>
+		<Checkbox
+			className="dd-row"
+			checked={group.other === true}
+			onChange={(checked) => {
+				b.cutGroup(group.id, { other: checked });
+			}}
+		>
 			{messages.groupRest}
-		</label>
+		</Checkbox>
 	);
 }
 

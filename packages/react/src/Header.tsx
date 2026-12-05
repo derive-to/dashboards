@@ -6,6 +6,7 @@ import { LIST_KEY } from "./DashboardList";
 import { useDebounced } from "./debounce";
 import type { DraftEditor } from "./draft";
 import { EditButton } from "./Editing";
+import { Input } from "./primitives";
 import { ShareButton } from "./Share";
 
 /** How long typing in the title pauses before the name is saved. */
@@ -52,7 +53,7 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 	};
 	saveNow.current = save;
 	return (
-		<input
+		<Input
 			ref={field}
 			className="dd-title dd-title-input"
 			aria-label={messages.dashboardTitle}

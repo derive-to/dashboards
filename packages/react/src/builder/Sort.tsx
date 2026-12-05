@@ -1,5 +1,7 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
+import { ChoiceMenu } from "../filters/choice-menu";
+import { Input } from "../primitives";
 import { typedFigures } from "./display";
 import { ROWS_MOST, type RowOrder, rowOrderOf } from "./entries";
 import { Chip, Section, type SectionProps } from "./Sections";
@@ -15,22 +17,17 @@ function OrderSelect({ b, by }: { b: Builder; by: string | undefined }) {
 		...(query?.calc ?? []).map((c) => c.id).filter((id) => !typedFigures(query).has(id)),
 	];
 	return (
-		<select
-			className="dd-control"
-			aria-label={messages.orderRowsBy}
-			value={by ?? ""}
-			onChange={(event) => {
-				const id = ids.find((entry) => entry === event.target.value);
-				b.setOrder(id === undefined ? undefined : { by: id, dir: "desc" });
+		<ChoiceMenu
+			label={messages.orderRowsBy}
+			items={[
+				{ id: "", label: messages.sortOwn },
+				...ids.map((id) => ({ id, label: b.entryLabel(id) })),
+			]}
+			chosen={by ?? ""}
+			onPick={(id) => {
+				b.setOrder(id === "" ? undefined : { by: id, dir: "desc" });
 			}}
-		>
-			<option value="">{messages.sortOwn}</option>
-			{ids.map((id) => (
-				<option key={id} value={id}>
-					{b.entryLabel(id)}
-				</option>
-			))}
-		</select>
+		/>
 	);
 }
 
@@ -40,7 +37,7 @@ function RowLimit({ b, limit }: { b: Builder; limit: number | undefined }) {
 	return (
 		<label className="dd-row">
 			{messages.rowLimit}
-			<input
+			<Input
 				type="number"
 				min={1}
 				max={ROWS_MOST}

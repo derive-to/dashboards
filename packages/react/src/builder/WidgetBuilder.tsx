@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { useDashboardMotion } from "../motion";
+import { Input, Textarea } from "../primitives";
 import type { BuilderState } from "./base";
 import { CalcSection } from "./Calcs";
 import { ClearedOptions, DisplayOptions } from "./DisplayOptions";
@@ -164,7 +165,7 @@ function Header({ b, ...actions }: HeaderProps) {
 	}, [editing]);
 	return (
 		<header className="dd-builder-header">
-			<input
+			<Input
 				ref={title}
 				className="dd-builder-title"
 				aria-label={messages.widgetTitle}
@@ -187,7 +188,7 @@ function Description({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
 	if (b.state.query === undefined) return null;
 	return (
-		<input
+		<Input
 			className="dd-builder-description"
 			aria-label={messages.description}
 			placeholder={messages.descriptionHint}
@@ -264,7 +265,7 @@ function CopyJson({ widget }: { widget: Widget }) {
 					<p className="dd-builder-note" role="status">
 						{messages.copyByHand}
 					</p>
-					<textarea
+					<Textarea
 						className="dd-builder-json"
 						readOnly
 						value={json}

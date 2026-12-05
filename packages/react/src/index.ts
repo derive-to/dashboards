@@ -94,6 +94,14 @@ export {
 } from "./motion";
 export { ChangeList, Panel } from "./Panel";
 export { EditBar, HistoryPanel, ReviewPanel, VersionBar } from "./Parts";
+export type {
+	CheckboxProps,
+	InputProps,
+	PopoverProps,
+	SelectItem,
+	SelectProps,
+	TextareaProps,
+} from "./primitives";
 export type { ClientSchemas } from "./read";
 export { answerIds } from "./renderers/entries";
 export {
