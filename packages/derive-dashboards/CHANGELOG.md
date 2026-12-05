@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.32.0
+
+### Minor Changes
+
+- bd404c9: **A measure or field can be found by other names.** `aliases` on a member of the model ("Total orders" for a count named "Orders") is listed by `/meta` and searched by the builder's picker as its label is, and never shown. An alias typed in full ranks first, as a label typed in full does.
+
 ## 0.31.1
 
 ### Patch Changes
