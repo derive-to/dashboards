@@ -155,6 +155,22 @@ describe("a number tile with a target", () => {
 		expect(over()).toBeUndefined();
 	});
 
+	it("marks a goal the measure is better higher as missed when the number is short of it", () => {
+		const score = {
+			...RESPONSE,
+			label: "Score",
+			format: undefined,
+			unit: undefined,
+			better: "higher" as const,
+		};
+		const goal = { ...TARGET, label: "Goal", format: undefined, unit: undefined };
+		render(<NumberTile {...props(of(score, goal, [4.01, 4.5]), TARGETED)} />);
+		expect(over()).toBe("true");
+		cleanup();
+		render(<NumberTile {...props(of(score, goal, [4.7, 4.5]), TARGETED)} />);
+		expect(over()).toBeUndefined();
+	});
+
 	it("says a share against a goal as a share of it: a share fills up", () => {
 		expect(line(of(RATE, RATE_GOAL, [0.18, 0.25]))).toBe("72% of Goal 25%");
 	});

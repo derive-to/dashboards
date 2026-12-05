@@ -3,7 +3,7 @@ import { aroundHeight, contentBox, LEAST_PLOT } from "../layout/frame";
 import type { Box } from "../scene/types";
 import { MARK } from "../theme";
 import type { PartNames, Slice, Whole } from "./parts-data";
-import { CLEAR, type Leader, leadersMeet, leadersOf } from "./parts-leaders";
+import { CLEAR, type Leader, leadersCrossText, leadersMeet, leadersOf } from "./parts-leaders";
 import {
 	columnsFor,
 	cut,
@@ -148,9 +148,12 @@ export function layoutOf(
 /** Where a bar and its labels go, by the first plan that fits the box. */
 function barOf(from: From, header: Header): PartsLayout {
 	const { whole, segments, box } = from;
-	// A plan whose leaders would touch is never drawn: the chart falls back to the next, as
-	// when labels do not fit.
-	const plans = plansOf(from).filter((plan) => !leadersMeet(placesOf(plan, from).leaders));
+	// A plan whose leaders would touch, or run through another label's text, is never drawn: the
+	// chart falls back to the next, as when labels do not fit.
+	const plans = plansOf(from).filter((plan) => {
+		const { leaders, texts } = placesOf(plan, from);
+		return !leadersMeet(leaders) && !leadersCrossText(leaders, texts);
+	});
 	const height = (plan: Plan) => heightOf(plan, wantsIn(from, plan.form));
 	const best = plans[0];
 	const chosen =
@@ -192,11 +195,23 @@ function placesOf(plan: Plan, from: From) {
 	const reach = side.away * (LABEL_REACH + CLEAR);
 	const foot = (line: 0 | 1) => centre(line) - reach;
 	const band = (line: 0 | 1) => (line === 0 ? edge : centre(0) + reach);
+	const texts = plan.spots.map((spot, i) => {
+		const want = wants[i];
+		if (want === undefined || spot === undefined) return null;
+		const y = centre(spot.line);
+		return {
+			left: spot.centre - want.width / 2,
+			right: spot.centre + want.width / 2,
+			top: y - LABEL_LINE / 2,
+			bottom: y + LABEL_LINE / 2,
+		};
+	});
 	return {
 		top,
 		centre,
 		below: top + THICK + side.labels,
 		leaders: leadersOf(wants, plan.spots, { edge, foot, band }),
+		texts,
 	};
 }
 

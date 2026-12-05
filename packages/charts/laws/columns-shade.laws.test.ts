@@ -32,7 +32,7 @@ import { adding, asShares } from "./time-shares";
 /** The house's numbers a shaded column and its key are judged by, stated here apart from `src`. */
 const LEAST_STRENGTH = 0.3;
 const DEEPEST = 1;
-const PARTIAL = 0.55;
+const PARTIAL = 0.72;
 /**
  * The key's ramp is the heatmap's: read off the heatmap's own, so a change to one that the other
  * does not follow fails here.

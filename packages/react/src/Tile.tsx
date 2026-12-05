@@ -89,15 +89,17 @@ const drawable = (
 
 /**
  * Whether an answer's rows are worth opening: any rows, and a value among its lines to stand
- * behind (a number with no value, or a chart with none in its range, has nothing to list or to
- * save). An answer with no lines (a list of values) opens on its rows alone.
+ * behind (a number with no value, or a chart with none or only zeros in its range, has nothing
+ * to list or to save). An answer with no lines (a list of values) opens on its rows alone.
  */
 const opensRows = (
 	result: TileResult | undefined,
 ): result is Extract<TileResult, { rows: unknown }> =>
 	drawable(result) &&
 	(!result.columns.some(isLine) ||
-		result.rows.some((row) => row.some((cell, i) => cell !== null && isLineAt(result, i))));
+		result.rows.some((row) =>
+			row.some((cell, i) => cell !== null && cell !== 0 && isLineAt(result, i)),
+		));
 
 const isLineAt = (result: Extract<TileResult, { rows: unknown }>, i: number) => {
 	const column = result.columns[i];
@@ -290,7 +292,7 @@ function RowsAndCsv(props: {
 			{drill === undefined ? null : (
 				<button
 					type="button"
-					className="dd-tile-rows"
+					className="dd-tile-rows dd-tile-open-rows"
 					data-roving=""
 					tabIndex={-1}
 					aria-label={messages.rowsBehind(widget.title)}
@@ -311,7 +313,7 @@ function RowsAndCsv(props: {
  * under its title.
  */
 function TileHeader(props: Props & { children: ReactNode }) {
-	const { TileMenu } = useDashboards().components;
+	const { TileMenu, TileMark } = useDashboards().components;
 	const { widget } = props;
 	// Under the board's own title a tile's is the third level; under the host's page title, the second.
 	const Title = useContext(BoardHeadedContext) ? "h3" : "h2";
@@ -322,6 +324,7 @@ function TileHeader(props: Props & { children: ReactNode }) {
 					{widget.title}
 				</Title>
 				{props.badge}
+				{TileMark ? <TileMark widgetId={props.widgetId} widget={widget} /> : null}
 				<span className="dd-tile-actions" data-roving-actions="">
 					{props.children}
 					{props.actions}

@@ -89,6 +89,12 @@ function Whole({ b, taken }: Offer) {
 	);
 }
 
+/** A second measure, from the Measure section's own search. */
+function Values({ add }: { add: () => void }) {
+	const { messages } = useDashboards();
+	return <Chip add on={false} label={messages.measure} onClick={add} />;
+}
+
 /** The needs a field answers. */
 const BY_FIELD: ReadonlySet<Need> = new Set(["split", "cross", "steps"]);
 
@@ -96,9 +102,10 @@ const BY_FIELD: ReadonlySet<Need> = new Set(["split", "cross", "steps"]);
 const BY_DATES: ReadonlySet<Need> = new Set(["time", "split", "cross"]);
 
 /** What would answer a need: fields, the widget's dates, or the whole period. */
-function Offers({ need, ...offer }: Offer & { need: Need }) {
+function Offers({ need, add, ...offer }: Offer & { need: Need; add: () => void }) {
 	return (
 		<div className="dd-chips">
+			{need === "values" ? <Values add={add} /> : null}
 			{BY_FIELD.has(need) ? <Fields {...offer} /> : null}
 			{BY_DATES.has(need) ? <OverTime {...offer} /> : null}
 			{need === "whole" ? <Whole {...offer} /> : null}
@@ -128,13 +135,21 @@ export function KindNeeds({ b }: { b: Builder }) {
 		fold?.setOpen(messages.groupBy, true);
 		requestAnimationFrame(() => within(".dd-builder-panel .dd-picker .dd-search")?.focus());
 	};
+	// A second measure is added from the Measure section's search, opened as its own Add opens it.
+	const add = () => {
+		within(
+			`.dd-builder-section[data-section="${CSS.escape(messages.measure)}"] > header .dd-link`,
+		)?.click();
+	};
 	return (
 		<div ref={root} className="dd-builder-needs" data-need={need}>
 			{/* Said to a screen reader only: the offers under it name what is missing. */}
 			<p role="status" className="dd-sr-only">
 				{need === undefined ? null : messages.kindNeeds(b.state.kind, need)}
 			</p>
-			{need === undefined ? null : <Offers b={b} need={need} taken={taken} search={search} />}
+			{need === undefined ? null : (
+				<Offers b={b} need={need} taken={taken} search={search} add={add} />
+			)}
 		</div>
 	);
 }

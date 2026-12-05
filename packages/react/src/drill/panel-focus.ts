@@ -1,5 +1,6 @@
 import { type RefObject, useContext, useEffect, useRef, useState } from "react";
 
+import { InHostPanel } from "./host";
 import { DrillColumn } from "./modal-context";
 import { cellOf, dashboardOf } from "./modal-tile";
 import { onPhone } from "./phone";
@@ -65,10 +66,12 @@ export function useFocusReturn(
 
 /**
  * On a phone, a tap first shows the value and a button to see the rows (Rules: no hover there),
- * then the full page. Elsewhere the panel opens whole.
+ * then the full page. Elsewhere, and in a host's own panel (it has the screen already), the
+ * panel opens whole.
  */
 export function usePeek(wide: boolean, explicitRecords: boolean): [boolean, () => void] {
-	const startFull = wide || explicitRecords;
+	const hosted = useContext(InHostPanel);
+	const startFull = wide || explicitRecords || hosted;
 	const [peek, setPeek] = useState(() => !startFull && onPhone());
 	return [
 		peek && !startFull,

@@ -45,3 +45,14 @@ describe("the name at a line's end", () => {
 		expect(of(scene, "leader", "path")).toHaveLength(1);
 	});
 });
+
+describe("a span note", () => {
+	it("from the chart's first bucket is shaded and named: it starts at the plot's edge", () => {
+		const months = table([[10, 20, 30, 40, 50, 60]]);
+		const start = first(months.x.buckets).from;
+		const end = first(months.x.buckets.slice(2)).to;
+		const scene = lineChart(months, { events: [{ at: start, to: end, label: "Launch" }] }, env);
+		expect(of(scene, "event", "rect")).toHaveLength(1);
+		expect(texts(scene, "event")).toEqual(["Launch"]);
+	});
+});

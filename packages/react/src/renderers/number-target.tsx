@@ -25,7 +25,9 @@ type Stands = "over" | "under" | "at";
 /**
  * A number and its target as a number tile reads them. `fills` is whether a ring has something
  * to fill (the value adds up or is a share, the target is above zero, the value not below it),
- * and `share` the value over the target then; `over` is whether the number is past a limit.
+ * and `share` the value over the target then; `over` is whether the number is past a limit,
+ * and `missed` whether it is on the wrong side of its target (past a limit, or short of a goal
+ * whose measure is better higher).
  */
 export type Target = {
 	value: Figure;
@@ -34,6 +36,7 @@ export type Target = {
 	fills: boolean;
 	share: number | undefined;
 	over: boolean;
+	missed: boolean;
 };
 
 /** A share and its percent as every percent is written: 0.72 reads 72%. */
@@ -66,6 +69,11 @@ function standsOf(value: Figure, target: Figure, order: number): Stands {
 	return order > 0 ? "over" : "under";
 }
 
+/** Whether a number is on the wrong side of its target: past a limit, or short of a goal better higher. */
+const missedOf = (value: Figure, stands: Stands) =>
+	(value.column.better === "lower" && stands === "over") ||
+	(value.column.better === "higher" && stands === "under");
+
 /**
  * A number and its target read: where it stands, whether a ring fills and how far, and whether
  * a limit is passed. None where either has no value, so nothing is said of it.
@@ -80,7 +88,7 @@ export function readTarget(value: Figure, target: Figure): Target | undefined {
 	const fills = fillsUp(value.column) && t > 0 && v >= 0;
 	const share = fills && Number.isFinite(pair.quotient) ? pair.quotient : undefined;
 	const over = value.column.better === "lower" && stands === "over";
-	return { value, target, stands, fills, share, over };
+	return { value, target, stands, fills, share, over, missed: missedOf(value, stands) };
 }
 
 /**
@@ -112,7 +120,7 @@ export function TargetLine(props: TileRendererProps & { target: Target | undefin
 					over: target.over,
 				});
 	return (
-		<span className="dd-number-target" {...(target.over ? { "data-over": "true" } : {})}>
+		<span className="dd-number-target" {...(target.missed ? { "data-over": "true" } : {})}>
 			{said}
 		</span>
 	);

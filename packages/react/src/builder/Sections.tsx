@@ -36,7 +36,7 @@ export function Section(props: {
 	const open = fold === undefined || fold.open === props.title;
 	const { onAdd } = props;
 	return (
-		<section className="dd-builder-section" data-open={open}>
+		<section className="dd-builder-section" data-open={open} data-section={props.title}>
 			<header>
 				{fold === undefined ? (
 					<h4>{props.title}</h4>

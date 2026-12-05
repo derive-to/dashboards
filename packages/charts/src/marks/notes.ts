@@ -206,11 +206,16 @@ export function eventNotes(
 	at: { x: (ms: number) => number },
 	room: NoteRoom,
 ): Note[] {
-	return events.flatMap((event) =>
-		upright({ x: at.x(event.at), words: { name: event.label }, part: "event" }, room).map((note) =>
-			event.to === undefined ? note : { ...note, span: at.x(event.to) },
-		),
-	);
+	const { plot } = room;
+	// A span is kept to the plot: on a chart whose first bucket is drawn at its middle, a span
+	// from that bucket's start would begin left of the plot and draw nothing.
+	const kept = (x: number) => Math.min(Math.max(x, plot.x), plot.x + plot.width);
+	return events.flatMap((event) => {
+		const x = event.to === undefined ? at.x(event.at) : kept(at.x(event.at));
+		return upright({ x, words: { name: event.label }, part: "event" }, room).map((note) =>
+			event.to === undefined ? note : { ...note, span: kept(at.x(event.to)) },
+		);
+	});
 }
 
 /** The shade of a marked span, under the series, across the plot's height. */

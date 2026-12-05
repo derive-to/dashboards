@@ -151,6 +151,7 @@ const ENGLISH_NEEDS: Readonly<Record<string, string>> = {
 	"scatter.split":
 		"A scatter draws a dot for each record: group by the field each record is, such as an account.",
 	"scatter.whole": "A scatter has no time axis: it places the whole period's records.",
+	"scatter.values": "A scatter places each record by two values: add a second measure.",
 	"slope.split": "A slope chart ranks the values of a field, then and now.",
 	"slope.whole":
 		"A slope chart has no time axis: compare the whole period with the one before, or pick two values.",
@@ -174,6 +175,7 @@ const ENGLISH_NEED: Readonly<Record<Need, string>> = {
 	split: "This kind compares the values of a field.",
 	cross: "A heatmap crosses two fields: one down, one across.",
 	steps: "A funnel draws steps: add another measure, or group by a field.",
+	values: "This kind draws two values: add a second measure.",
 };
 
 const ENGLISH_OPS: Record<Op, string> = {

@@ -193,3 +193,31 @@ export function leadersMeet(leaders: readonly (Leader | undefined)[]): boolean {
 			),
 	);
 }
+
+/** The box a label's text takes. */
+export type TextBox = { left: number; right: number; top: number; bottom: number };
+
+/**
+ * Whether a leader runs through another label's text: a leader turning across a name reads as
+ * part of it ("Open" turning into "Closed"), so a plan that would draw it is not drawn.
+ */
+export function leadersCrossText(
+	leaders: readonly (Leader | undefined)[],
+	texts: readonly (TextBox | null)[],
+): boolean {
+	return leaders.some((leader, i) =>
+		leader === undefined
+			? false
+			: piecesOf(leader).some((p) =>
+					texts.some(
+						(t, j) =>
+							t !== null &&
+							j !== i &&
+							p.left < t.right &&
+							t.left < p.right &&
+							p.top < t.bottom &&
+							t.top < p.bottom,
+					),
+				),
+	);
+}

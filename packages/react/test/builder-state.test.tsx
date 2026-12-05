@@ -183,6 +183,20 @@ describe("the builder's state", () => {
 	});
 });
 
+describe("a measure of another source", () => {
+	it("starts its own query over the dates and grain the widget read; the old source's fields go", () => {
+		const range = { preset: "last_30_days" } as const;
+		const before = b.setTime(META, b.addGroup(META, start(), "task.status"), {
+			grain: "week",
+			range,
+		});
+		const after = b.addMeasure(META, before, "invoice.revenue");
+		expect(after.query?.source).toBe("invoice");
+		expect(after.query?.time).toEqual({ dimension: "invoice.issuedOn", range, grain: "week" });
+		expect(after.query).not.toHaveProperty("dimensions.0");
+	});
+});
+
 describe("a kind with no time axis", () => {
 	const weeklyBars = () => b.setTime(META, b.setKind(META, start(), "bar"), { grain: "week" });
 

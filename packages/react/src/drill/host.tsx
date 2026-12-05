@@ -22,6 +22,9 @@ export type DrillHost = {
 /** The dashboard's drill host; absent where drilling is off. */
 export const DrillHostContext = createContext<DrillHost | null>(null);
 
+/** The drill is in a host's own panel (`drillIn`), which already has the whole screen on a phone. */
+export const InHostPanel = createContext(false);
+
 /**
  * The mark the drill now open started from, and its tile; absent when none is open or none is
  * known. A click's mark is kept with its drill; a drill no click here opened (a link) is of

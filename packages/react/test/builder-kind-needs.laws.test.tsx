@@ -85,9 +85,24 @@ const freeField = (state: BuilderState) =>
 			!(state.query?.dimensions ?? []).some((d) => d.member === field),
 	) ?? "";
 
-/** What the builder offers for a need, applied: dates for `time`, the whole period for `whole`, a field for the others. */
+/** A measure of the widget's source it does not show yet. */
+const freeMeasure = (state: BuilderState) =>
+	META.sources
+		.find((s) => s.name === state.query?.source)
+		?.measures.find((m) => !(state.query?.measures ?? []).some((q) => q.measure === m.id))?.id ??
+	"";
+
+/** A case the builder can answer: any but a scatter over a source with one measure. */
+const hasSecondValue = (c: { kind: string; state: BuilderState }) =>
+	c.kind !== "scatter" || freeMeasure(c.state) !== "";
+
+/**
+ * What the builder offers for a need, applied: dates for `time`, the whole period for `whole`, a
+ * second measure for `values`, a field for the others.
+ */
 function answered(state: BuilderState, need: Need): BuilderState {
 	if (need === "whole") return ops.setTime(META, state, { grain: "total" });
+	if (need === "values") return ops.addMeasure(META, state, freeMeasure(state));
 	if (need !== "time") return ops.addGroup(META, state, freeField(state));
 	const range = state.query?.time?.range;
 	return range === undefined ? state : ops.setTime(META, state, { grain: grainFor(range) });
@@ -166,14 +181,17 @@ describe("law: the kind and the measure, in either order", () => {
 });
 
 /**
- * The most steps a kind's needs take: two, and three for a kind of two fields with no time axis
- * (a chord, a loom), which one value over time asks for the whole period and two fields.
+ * The most steps a kind's needs take: two, and three for a kind of two fields or two values with
+ * no time axis (a chord, a loom, a scatter), which one value over time asks for the whole period
+ * and both.
  */
-const mostSteps = (kind: string) => (["chord", "loom"].includes(kind) ? 3 : 2);
+const mostSteps = (kind: string) => (["chord", "loom", "scatter"].includes(kind) ? 3 : 2);
 
 describe("law: what a kind still asks for", () => {
-	it("is answered by what the builder offers for it, in two steps at most (three for two fields and no time axis)", () => {
-		for (const { kind, state } of CASES)
+	it("is answered by what the builder offers for it, in two steps at most (three for two fields or values and no time axis)", () => {
+		// A source with one measure has no second value to give a scatter: only a formula can.
+		const answerable = CASES.filter((c) => hasSecondValue(c));
+		for (const { kind, state } of answerable)
 			expect(needsUntilMet(state).length).toBeLessThanOrEqual(mostSteps(kind));
 	});
 
@@ -222,10 +240,12 @@ describe("law: what a kind still asks for", () => {
 		["density", "by a field", []],
 		["density", "one value over time", ["whole", "split"]],
 		["density", "by a field over time", ["whole"]],
-		["scatter", "one value", ["split"]],
-		["scatter", "by a field", []],
-		["scatter", "one value over time", ["whole", "split"]],
-		["scatter", "by a field over time", ["whole"]],
+		// A scatter places each record by two values, one across and one up.
+		["scatter", "one value", ["split", "values"]],
+		["scatter", "by a field", ["values"]],
+		["scatter", "two values", ["split"]],
+		["scatter", "one value over time", ["whole", "split", "values"]],
+		["scatter", "by a field over time", ["whole", "values"]],
 		// A slope ranks a field's values then and now, and an interval has a row for each: neither
 		// has a time axis.
 		["slope", "one value", ["split"]],

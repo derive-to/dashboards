@@ -64,7 +64,15 @@ export function lineMarks(a: {
 	order?: readonly OpenedMark[] | undefined;
 }): readonly OpenedMark[] {
 	const all = a.order ?? unordered(a.answer, a);
-	return all.filter((one) => ofLine(one, a.entry));
+	// A renderer may read one mark twice (a bar's segment and its legend row): each place counts once.
+	const seen = new Set<string>();
+	return all.filter((one) => {
+		if (!ofLine(one, a.entry)) return false;
+		const key = JSON.stringify([one.row, a.entry === undefined ? one.entry : undefined]);
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
 }
 
 /**
