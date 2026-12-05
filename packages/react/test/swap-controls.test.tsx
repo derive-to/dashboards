@@ -18,6 +18,13 @@ import { draw, option } from "./filter-fixtures";
 
 afterEach(cleanup);
 
+const OwnPopover = (props: PopoverProps) =>
+	props.open ? (
+		<div data-own="popover" role="dialog" aria-label={props.label}>
+			{props.children}
+		</div>
+	) : null;
+
 /** A host's own controls, each marked so a test can tell it from the kit's. */
 const own: Partial<Components> = {
 	Select: (props: SelectProps) => (
@@ -55,12 +62,7 @@ const own: Partial<Components> = {
 			{props.children}
 		</button>
 	),
-	Popover: (props: PopoverProps) =>
-		props.open ? (
-			<div data-own="popover" role="dialog" aria-label={props.label}>
-				{props.children}
-			</div>
-		) : null,
+	Popover: OwnPopover,
 };
 
 function host(node: ReactNode, components: Partial<Components> = {}) {
@@ -207,9 +209,7 @@ it("focuses the chosen item of the kit's menu inside the host's Popover", () => 
 			chosen="week"
 			onPick={vi.fn<(id: string) => void>()}
 		/>,
-		{
-			Popover: own.Popover,
-		},
+		{ Popover: OwnPopover },
 	);
 	fireEvent.click(screen.getByRole("button", { name: "Grain" }));
 	expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Week" }));
