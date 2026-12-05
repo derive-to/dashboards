@@ -64,12 +64,21 @@ export function entryLabelOf(meta: Meta, query: StoredQuery | undefined, id: str
 	return (query.calc ?? []).find((c) => c.id === id)?.label ?? id;
 }
 
+/**
+ * A label as it reads inside a sentence: a word written as a name ("Assignee") lower-cased, an
+ * acronym or a word with its own capitals (CSAT, iOS) kept as written.
+ */
+export const inSentence = (label: string) =>
+	label.replaceAll(/\p{L}+/gu, (word) =>
+		/^\p{Lu}\p{Ll}*$/u.test(word) ? word.toLowerCase() : word,
+	);
+
 /** A title from what the widget shows: "Tasks by assignee name", "Hours logged per week". */
 export function fittingTitle(meta: Meta, query: StoredQuery | undefined): string {
 	if (query === undefined) return "";
 	const measures = query.measures.map((m) => m.label ?? labelOf(meta, m.measure)).join(", ");
 	const groups = (query.dimensions ?? []).map((d) =>
-		(d.label ?? labelOf(meta, d.member)).replace(" › ", " ").toLowerCase(),
+		inSentence((d.label ?? labelOf(meta, d.member)).replace(" › ", " ")),
 	);
 	const by = groups.length === 0 ? "" : ` by ${groups.join(" and ")}`;
 	const grain = query.time?.grain;

@@ -83,6 +83,27 @@ describe("a tile's notes", () => {
 		expect(listNotes).toHaveBeenCalledTimes(1);
 	});
 
+	it("are not read again when the host's context changes, as a filter pick does", async () => {
+		const listNotes = vi.fn<NonNullable<DashboardsClient["listNotes"]>>(() =>
+			Promise.resolve({ notes: [note("Kept across picks")] }),
+		);
+		const client = { ...fakeClient([]), listNotes };
+		const page = (status: string) => (
+			<DashboardsProvider client={client} locale="en-US" notes context={{ status }}>
+				<DashboardNotes dashboardId="d">
+					<section className="dd-tile">
+						<TileNotes widgetId="w" timeZone="UTC" spans={false} />
+					</section>
+				</DashboardNotes>
+			</DashboardsProvider>
+		);
+		const { rerender } = render(page("open"));
+		expect(await screen.findByText("Kept across picks")).toBeTruthy();
+		rerender(page("done"));
+		expect(screen.getByText("Kept across picks")).toBeTruthy();
+		expect(listNotes).toHaveBeenCalledTimes(1);
+	});
+
 	it("can be read but not written by a client without saveNote", async () => {
 		draw({ listNotes: () => Promise.resolve({ notes: [note("Read only")] }) });
 		expect(await screen.findByText("Read only")).toBeTruthy();

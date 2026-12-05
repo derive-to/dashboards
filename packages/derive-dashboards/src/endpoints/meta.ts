@@ -177,7 +177,7 @@ async function sourceMeta(at: Listing, name: string, source: SourceDef) {
 	const meta = members.filter((_m, i) => allowed[i] === true).map((m) => memberMeta(m));
 	return {
 		name,
-		label: memberLabel(name),
+		label: source.label ?? memberLabel(name),
 		measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
 		dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
 		joins: oneRowJoins(source),

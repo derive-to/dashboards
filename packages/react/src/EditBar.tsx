@@ -1,6 +1,6 @@
 import { type CommandBody, commandWidget, type Doc, placementOf } from "@derive-to/dashboards-core";
 import { useDashboards } from "./context";
-import { DiscardButton } from "./Discard";
+import { DeleteIfAllowed, DiscardButton } from "./Discard";
 import type { DraftEditor } from "./draft";
 import { arranged, isShifted } from "./marks";
 
@@ -113,6 +113,8 @@ export function EditBar(props: {
 	firstPublish: boolean;
 	/** Never published: Discard deletes the dashboard, and says so. */
 	unpublished?: boolean;
+	/** Published, and the viewer may delete it for everyone: Delete, asked once in the bar. */
+	deletable?: boolean;
 	onReview: () => void;
 }) {
 	const { messages } = useDashboards();
@@ -146,6 +148,7 @@ export function EditBar(props: {
 					{messages.retrySave}
 				</button>
 			) : null}
+			<DeleteIfAllowed edit={edit} allowed={props.deletable === true} />
 			<DiscardButton edit={edit} isNew={props.unpublished === true} />
 			<ReviewButton
 				// A first publish needs something to show: an empty new dashboard waits for a widget.

@@ -51,6 +51,8 @@ function writeAddress(id: string, next: ViewState, step: ViewChange["history"] =
 }
 
 const people = ref<Person[]>([]);
+/** Acme's own control above the dashboards: which plan's invoices every tile reads (the context). */
+const plan = ref("");
 const person = ref<string | null>(null);
 const start = readAddress();
 const open = ref(start.open);
@@ -96,6 +98,12 @@ onBeforeUnmount(() => {
 	<div class="acme">
 		<header class="acme-bar">
 			<span class="acme-logo">Acme Tasks, in Vue</span>
+			<select v-model="plan" aria-label="Plan" class="acme-plan">
+				<option value="">All plans</option>
+				<option value="starter">Starter</option>
+				<option value="team">Team</option>
+				<option value="business">Business</option>
+			</select>
 			<nav class="acme-people" aria-label="Signed in as">
 				<button
 					v-for="p in people"
@@ -115,6 +123,7 @@ onBeforeUnmount(() => {
 				v-else
 				:client="client"
 				locale="en-US"
+				:context="plan === '' ? undefined : { plan }"
 				:viewer-key="person"
 				:author-name="authorName"
 			>

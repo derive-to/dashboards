@@ -1,14 +1,14 @@
 import { createDashEndpoint } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
 import { checkDocument, versionDoc } from "../checks";
-import { servedAs } from "../dashboard-id";
+import { parseDashboardId, servedAs } from "../dashboard-id";
 import { editorOf, storedId, storeFor } from "../editing";
 import type { Runtime } from "../execute";
 import { allows } from "../grant";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
-import { editDashboard, viewDashboard } from "./access";
+import { editDashboard, manageDashboard, viewDashboard } from "./access";
 
 /**
  * Bringing an old version back as the next one: checked as an edit would be, every query in
@@ -68,7 +68,29 @@ function versionEndpoint(rt: Runtime) {
 	});
 }
 
-/** A dashboard's history: its published versions, and bringing an old one back. */
+/**
+ * Deleting a dashboard for everyone, with `manage`: its row is archived, its versions kept. A
+ * built-in, customized or not, is refused: its code document would come back in its place.
+ */
+function archiveEndpoint(rt: Runtime) {
+	return createDashEndpoint("/dashboards/archive", {
+		method: "POST",
+		access: manageDashboard,
+		parse: (input) => parseWith(bodies.archive, input),
+		handler: async ({ body, principal, request }) => {
+			const user = userOf(principal);
+			if (!("id" in parseDashboardId(body.dashboardId)))
+				throw new HttpError(400, "ARCHIVE_REFUSED", "A built-in dashboard cannot be deleted.");
+			const id = await storedId(rt, request, user, body.dashboardId);
+			if (id === null)
+				throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${body.dashboardId}".`);
+			await storeFor(rt, request).archive({ tenant: editorOf(user).tenant, id });
+			return { archived: true as const };
+		},
+	});
+}
+
+/** A dashboard's history: its published versions, bringing an old one back, and deleting it. */
 export function versionEndpoints(rt: Runtime) {
 	return {
 		versions: createDashEndpoint("/dashboards/versions", {
@@ -101,5 +123,6 @@ export function versionEndpoints(rt: Runtime) {
 		}),
 		version: versionEndpoint(rt),
 		restore: restoreEndpoint(rt),
+		archive: archiveEndpoint(rt),
 	};
 }

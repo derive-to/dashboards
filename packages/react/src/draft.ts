@@ -105,7 +105,7 @@ function useRun(dashboardId: string, setDraft: (draft: DraftResponse) => void) {
 	return { status, attempt, run, retain, retry, retrying: pending.value !== null };
 }
 
-/** How a draft closed: published (with the new version), or discarded (and whether the dashboard went with it). */
+/** How a draft closed: published (with the new version), or discarded or deleted (and whether the dashboard went with it). */
 export type DraftClosed =
 	| { published: PublishResponse; removed: false; changes: number }
 	| { published?: undefined; removed: boolean };
@@ -180,7 +180,7 @@ function useSteps(
 	};
 }
 
-/** Publishing or discarding the draft, which closes it. */
+/** Publishing, discarding or deleting the dashboard, which closes the draft. */
 function useClose(
 	dashboardId: string,
 	draft: Latest<DraftResponse | undefined>,
@@ -222,6 +222,15 @@ function useClose(
 						...(now.guardedDraftWrites === true ? { expectedGeneration: now.generation } : {}),
 					});
 					work.close({ removed });
+				})
+			).ok,
+		/** Deletes the dashboard for everyone (`manage`), which closes the draft with it. */
+		archive: async () =>
+			(
+				await work.attempt(async () => {
+					if (client.archive === undefined) return;
+					await client.archive(dashboardId);
+					work.close({ removed: true });
 				})
 			).ok,
 	};

@@ -1,10 +1,11 @@
-import type {
-	Env,
-	HoverItem,
-	HoverStop,
-	Scene,
-	TextMeasurer,
-	Words,
+import {
+	ENGLISH,
+	type Env,
+	type HoverItem,
+	type HoverStop,
+	type Scene,
+	type TextMeasurer,
+	type Words,
 } from "@derive-to/dashboards-charts";
 import { useDashboardMotion } from "@derive-to/dashboards-react";
 import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
@@ -214,12 +215,16 @@ function useSceneTold(scene: Scene | undefined, onScene: ChartProps["onScene"]) 
 /** Whether a finger lit the stop: its tooltip's hint is then the way in, a button. */
 const byFinger = (lit: { via: string } | undefined) => lit?.via === "touch";
 
+/** What is said aloud, and that Enter found nothing to open where it did. */
+const withNothing = (said: string, nothing: boolean, words: Partial<Words> | undefined) =>
+	nothing ? [said, words?.nothingToOpen ?? ENGLISH.nothingToOpen].join(" ") : said;
+
 export function Chart(props: ChartProps) {
 	const { mode } = useDashboardMotion();
 	const stage = useRef<HTMLDivElement>(null);
 	const { scene, said, asked } = useScenes(props, stage);
 	useSceneTold(scene, props.onScene);
-	const { lit, stop, handlers } = useChartEvents(scene, props, stage);
+	const { lit, stop, nothing, handlers } = useChartEvents(scene, props, stage);
 	const held = useHeld(scene, props.held);
 	const open = offers(props, lit, stop);
 	const spoken = spokenOf(props, lit, stop);
@@ -263,7 +268,13 @@ export function Chart(props: ChartProps) {
 					pages={props.tablePages}
 				/>
 			)}
-			<Live said={liveText(lit, stop, { said: spoken, noValue: spokenNone(props), scene })} />
+			<Live
+				said={withNothing(
+					liveText(lit, stop, { said: spoken, noValue: spokenNone(props), scene }),
+					nothing,
+					props.words,
+				)}
+			/>
 			{described === undefined ? null : (
 				<div id={described} className="dd-sr-only" style={readerStyle}>
 					{props.instruction}

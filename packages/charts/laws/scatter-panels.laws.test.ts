@@ -52,16 +52,21 @@ const dotsIn = (panel: GroupNode) =>
 		node.kind === "circle" && node.part === "dot" && node.key !== undefined ? [node] : [],
 	);
 
-/** Whether pairs of a value and a place all lie on one straight line. */
+/**
+ * Whether pairs of a value and a place all lie on one straight line. Each value is read as its
+ * share of the way from the least to the greatest, never through a slope: over a span as small
+ * as a subnormal number, a slope overflows where a share stays between 0 and 1.
+ */
 function onOneLine(pairs: readonly { value: number; place: number }[]): boolean {
 	const sorted = pairs.toSorted((a, b) => a.value - b.value);
 	const first = sorted[0];
 	const last = sorted.at(-1);
 	if (first === undefined || last === undefined) return true;
-	const slope =
-		last.value === first.value ? 0 : (last.place - first.place) / (last.value - first.value);
+	const span = last.value - first.value;
+	const share = (value: number) => (span === 0 ? 0 : (value - first.value) / span);
 	return sorted.every(
-		(pair) => Math.abs(first.place + (pair.value - first.value) * slope - pair.place) <= HAIR,
+		(pair) =>
+			Math.abs(first.place + share(pair.value) * (last.place - first.place) - pair.place) <= HAIR,
 	);
 }
 

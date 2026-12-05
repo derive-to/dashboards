@@ -15,7 +15,7 @@ import { signedOut } from "./failure-words";
 export type DashboardEvents = {
 	/** A draft was published: the new version, for the host to log or announce. */
 	onPublish?: ((published: PublishResponse) => void) | undefined;
-	/** A dashboard never published was discarded with its draft, so the host can open another. */
+	/** The dashboard went: never published and discarded with its draft, or deleted. The host can open another. */
 	onRemoved?: (() => void) | undefined;
 	/** A version was copied into a new dashboard, which the host can open by its id. */
 	onCopied?: ((dashboardId: string) => void) | undefined;
@@ -45,6 +45,8 @@ function rights(data: DashboardResponse | undefined, editable: boolean) {
 		waiting: editable && data?.hasDraft === true,
 		/** Made by this viewer and never published: discarding its draft deletes it. */
 		unpublished: data?.unpublished === true,
+		/** May delete it for everyone: `manage`, and the client can ask. */
+		canManage: editable && data?.can.manage === true,
 	};
 }
 

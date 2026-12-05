@@ -674,10 +674,13 @@ async function history(s: Session, stored: string) {
 		dashboardId: stored,
 		expectedRevision: numberAt(rebased.json, "revision") || draft.revision,
 	});
-	await s.call("/dashboards/new", "a copy of version 1", {
+	const copy = await s.call("/dashboards/new", "a copy of version 1", {
 		title: "Copy",
 		requestId: `copy-${s.who}`,
 		from: { dashboardId: stored, version: 1 },
+	});
+	await s.call("/dashboards/archive", "delete the copy", {
+		dashboardId: textAt(copy.json, "dashboardId") ?? "",
 	});
 	await s.call("/dashboards/restore", "restore version 1", {
 		dashboardId: stored,

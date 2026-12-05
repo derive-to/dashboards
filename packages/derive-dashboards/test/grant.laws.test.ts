@@ -104,6 +104,7 @@ const REFUSED: Record<string, unknown> = {
 	"/dashboards/versions": { dashboardId: D },
 	"/dashboards/version": { dashboardId: D, version: 1 },
 	"/dashboards/restore": { dashboardId: D, version: 1, requestId: "r" },
+	"/dashboards/archive": { dashboardId: D },
 	"/query/run": { query },
 	"/query/batch": { queries: [query] },
 	"/query/records": { query },

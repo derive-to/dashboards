@@ -142,7 +142,13 @@ export type DrillMessages = {
 	 * (`days`, its length). A whole sentence, so a language can put its parts in its own order;
 	 * the size is set apart wherever the sentence puts it.
 	 */
-	changeSeen: (moved: { size: string; was: string; days: number | undefined }) => string;
+	/** `none` when it moved from nothing: "1,500 from none in the 90 days before". */
+	changeSeen: (moved: {
+		size: string;
+		was: string;
+		days: number | undefined;
+		none?: true;
+	}) => string;
 	/**
 	 * The same line in words alone, for a screen reader: which way it went too, the exact
 	 * change (`exact`, "+462") when the size is not it already, and whether that was for the
@@ -154,6 +160,7 @@ export type DrillMessages = {
 		exact: string | undefined;
 		was: string;
 		days: number | undefined;
+		none?: true;
 		better?: "better" | "worse";
 	}) => string;
 	/** The line when the number did not move. */
@@ -301,9 +308,9 @@ export const ENGLISH_DRILL: DrillMessages = {
 	changeWorse: "worse",
 	changePoints: (size) => `${size} ${/^[+\u2212-]?1$/u.test(size) ? "pt" : "pts"}`,
 	changeUnder: (least) => `less than ${least}`,
-	changeSeen: ({ size, was, days }) => `${size} ${fromBefore(was, days)}`,
-	changeSaid: ({ way, size, exact, was, days, better }) =>
-		`${way} ${size}${aside(exact, better)} ${fromBefore(was, days)}`,
+	changeSeen: ({ size, was, days, none }) => `${size} ${fromBefore(none ? "none" : was, days)}`,
+	changeSaid: ({ way, size, exact, was, days, none, better }) =>
+		`${way} ${size}${aside(exact, better)} ${fromBefore(none ? "none" : was, days)}`,
 	changeNone: ({ was, days }) => `No change ${fromBefore(was, days)}`,
 	drillPeriodBefore: "The period before",
 	drillItem: "Item",

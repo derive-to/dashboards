@@ -94,6 +94,34 @@ export type Command = CommandBody & { commandId: CommandId };
 /** A document's first tab, empty: what a new document has, and a document written with no tabs. */
 export const firstTab = (): Tab => ({ id: "main", title: "Overview", layout: [] });
 
+/** The period a new dashboard reads: the last 30 whole days. */
+const NEW_PERIOD = { last: 30, unit: "day", includeCurrent: false } as const;
+
+/**
+ * A dashboard a person starts: empty, reading the last 30 days, with a Period a viewer picks
+ * from. Each widget added to it follows that period, so its tiles read the dates around them.
+ */
+export function newDoc(title: string): Doc {
+	const doc = emptyDoc(title);
+	return {
+		...doc,
+		controls: [
+			{
+				id: "period",
+				label: "Period",
+				kind: "date_range",
+				presets: [
+					{ last: 7, unit: "day", includeCurrent: false },
+					NEW_PERIOD,
+					{ last: 90, unit: "day", includeCurrent: false },
+					{ last: 12, unit: "month", includeCurrent: true },
+				],
+			},
+		],
+		scope: { ...doc.scope, dateRange: NEW_PERIOD },
+	};
+}
+
 export function emptyDoc(title: string): Doc {
 	return {
 		specVersion: 1,

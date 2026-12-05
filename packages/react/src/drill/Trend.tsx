@@ -133,7 +133,12 @@ function usePeriods(bars: Period[], held: number | undefined) {
 	const [focus, setFocus] = useState<number>();
 	const [entry, setEntry] = useState<number>();
 	const last = bars.length - 1;
-	const complete = useMemo(() => bars.findLastIndex(({ bar }) => bar.note === undefined), [bars]);
+	// Without a column held, the readout starts on the last whole period with a value: a period
+	// still running, or an empty last day, is not what a reader opened Over time to see.
+	const complete = useMemo(() => {
+		const whole = bars.findLastIndex(({ bar }) => bar.note === undefined && bar.width > 0);
+		return whole < 0 ? bars.findLastIndex(({ bar }) => bar.note === undefined) : whole;
+	}, [bars]);
 	const initial = held ?? (complete < 0 ? last : complete);
 	const at = Math.min(focus ?? initial, last);
 	return {

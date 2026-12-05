@@ -227,10 +227,11 @@ function exactText(text: string, formats: Formats, shape: NumberShape): string {
 	const cents = text.split(".")[1] ?? "";
 	// Whole amounts read without ".00" (1,168,000); anything with cents keeps its currency's places.
 	const most = formats.places(currency);
+	// A plain number keeps only the places it needs: 277.50 reads 277.5 beside 157 and 103.
 	const places = /^0*$/u.test(cents)
 		? 0
 		: currency === undefined
-			? Math.min(cents.length, most)
+			? Math.min(cents.replace(/0+$/u, "").length, most)
 			: most;
 	// The float only chooses how many digits are kept; the digits written are the text's own.
 	const size = Math.abs(weigh({ v: text }));

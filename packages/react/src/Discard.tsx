@@ -79,25 +79,22 @@ function useEscape(onEscape: () => void) {
 	}, []);
 }
 
-/** The question Discard asks in the bar: how many changes go, Keep editing, and the step itself. */
-function DiscardAsk(props: {
-	edit: DraftEditor;
-	isNew: boolean;
+/** A question asked in the bar: what goes, Keep editing, and the step itself. */
+function BarAsk(props: {
+	question: string;
+	confirm: string;
+	busy: boolean;
 	keep: Held<HTMLButtonElement>;
 	onKeep: () => void;
+	onConfirm: () => void;
 }) {
 	const { messages } = useDashboards();
-	const { edit, isNew, onKeep } = props;
-	useEscape(onKeep);
+	useEscape(props.onKeep);
 	const question = useId();
 	return (
 		<span className="dd-row">
 			{/* The question is read with the button that has focus, not left unspoken. */}
-			<span id={question}>
-				{isNew
-					? messages.deleteNewAsk
-					: messages.discardAsk(edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0)}
-			</span>
+			<span id={question}>{props.question}</span>
 			<button
 				ref={props.keep}
 				type="button"
@@ -110,20 +107,100 @@ function DiscardAsk(props: {
 			<button
 				type="button"
 				className="dd-button dd-danger"
-				disabled={edit.busy || edit.retrying}
-				onClick={() => {
-					const discard = async () => {
-						if (!(await edit.discard())) {
-							onKeep();
-							return;
-						}
-						if (!isNew) saidAndBack(messages.changesDiscarded);
-					};
-					void discard();
-				}}
+				disabled={props.busy}
+				onClick={props.onConfirm}
 			>
-				{isNew ? messages.deleteNewConfirm : messages.discardConfirm}
+				{props.confirm}
 			</button>
 		</span>
+	);
+}
+
+/** The question Discard asks in the bar: how many changes go, Keep editing, and the step itself. */
+function DiscardAsk(props: {
+	edit: DraftEditor;
+	isNew: boolean;
+	keep: Held<HTMLButtonElement>;
+	onKeep: () => void;
+}) {
+	const { messages } = useDashboards();
+	const { edit, isNew, onKeep } = props;
+	return (
+		<BarAsk
+			question={
+				isNew
+					? messages.deleteNewAsk
+					: messages.discardAsk(edit.draft?.changes.filter((c) => !isShifted(c)).length ?? 0)
+			}
+			confirm={isNew ? messages.deleteNewConfirm : messages.discardConfirm}
+			busy={edit.busy || edit.retrying}
+			keep={props.keep}
+			onKeep={onKeep}
+			onConfirm={() => {
+				const discard = async () => {
+					if (!(await edit.discard())) {
+						onKeep();
+						return;
+					}
+					if (!isNew) saidAndBack(messages.changesDiscarded);
+				};
+				void discard();
+			}}
+		/>
+	);
+}
+
+/** Delete, where the viewer may delete this dashboard for everyone; nothing where not. */
+export const DeleteIfAllowed = (props: { edit: DraftEditor; allowed: boolean }) =>
+	props.allowed ? <DeleteButton edit={props.edit} /> : null;
+
+/**
+ * Delete, for a published dashboard the viewer may manage: asked once in the bar, since it goes
+ * for everyone. Its versions are kept on the server; the host's `onRemoved` opens another.
+ */
+function DeleteButton({ edit }: { edit: DraftEditor }) {
+	const { messages } = useDashboards();
+	const [asking, setAsking] = useState(false);
+	const button = useRef<HTMLButtonElement>(null);
+	const keep = useRef<HTMLButtonElement>(null);
+	const answered = useRef(false);
+	useEffect(() => {
+		if (asking) keep.current?.focus();
+		else if (answered.current) button.current?.focus();
+	}, [asking]);
+	const ask = (on: boolean) => {
+		answered.current = !on;
+		setAsking(on);
+	};
+	if (!asking)
+		return (
+			<button
+				ref={button}
+				type="button"
+				className="dd-button dd-quiet"
+				aria-disabled={edit.busy || edit.retrying}
+				onClick={() => {
+					if (!(edit.busy || edit.retrying)) ask(true);
+				}}
+			>
+				{messages.deleteDashboard}
+			</button>
+		);
+	return (
+		<BarAsk
+			question={messages.deleteAsk}
+			confirm={messages.deleteNewConfirm}
+			busy={edit.busy || edit.retrying}
+			keep={keep}
+			onKeep={() => {
+				ask(false);
+			}}
+			onConfirm={() => {
+				const run = async () => {
+					if (!(await edit.archive())) ask(false);
+				};
+				void run();
+			}}
+		/>
 	);
 }

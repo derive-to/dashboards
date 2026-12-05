@@ -139,6 +139,7 @@ export const bodies = {
 		requestId: z.string().min(1).max(200),
 	}),
 	discardDraft: strict({ dashboardId: id, ...draftVersion }),
+	archive: strict({ dashboardId: id }),
 };
 
 /** Every endpoint that takes a body, by path, and the body it takes; a test holds it complete. */
@@ -161,6 +162,7 @@ const BODIES_BY_PATH = {
 	"/dashboards/versions": bodies.versions,
 	"/dashboards/version": bodies.version,
 	"/dashboards/restore": bodies.restore,
+	"/dashboards/archive": bodies.archive,
 	"/query/run": bodies.query,
 	"/query/validate": bodies.query,
 	"/query/batch": bodies.queryBatch,

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Picker } from "../src/builder/Picker";
 import { createDashboardsClient, DashboardsProvider } from "../src/index";
 
@@ -52,5 +52,45 @@ describe("searching the picker", () => {
 			"Actions",
 			"Actions with Likes",
 		]);
+	});
+
+	it("puts the group with the best match first", () => {
+		const client = createDashboardsClient({ fetch: () => Promise.reject(new Error("unused")) });
+		const grouped = [
+			{ id: "o", label: "Open tasks with a plan", group: "Open tasks" },
+			{ id: "p", label: "Plan", group: "Projects" },
+		];
+		const { getByRole, getAllByRole } = render(
+			<DashboardsProvider client={client}>
+				<Picker options={grouped} placeholder="Search" onPick={() => {}} autoFocus />
+			</DashboardsProvider>,
+		);
+		fireEvent.change(getByRole("combobox"), { target: { value: "plan" } });
+		expect(getAllByRole("option").map((o) => o.textContent)).toEqual([
+			"Plan",
+			"Open tasks with a plan",
+		]);
+	});
+
+	it("clears the text on the first Escape and closes on the second", () => {
+		const client = createDashboardsClient({ fetch: () => Promise.reject(new Error("unused")) });
+		const onClose = vi.fn<() => void>();
+		const { getByRole } = render(
+			<DashboardsProvider client={client}>
+				<Picker
+					options={options}
+					placeholder="Search"
+					onPick={() => {}}
+					onClose={onClose}
+					autoFocus
+				/>
+			</DashboardsProvider>,
+		);
+		const box = getByRole("combobox");
+		fireEvent.change(box, { target: { value: "total" } });
+		fireEvent.keyDown(box, { key: "Escape" });
+		expect([(box as HTMLInputElement).value, onClose.mock.calls.length]).toEqual(["", 0]);
+		fireEvent.keyDown(box, { key: "Escape" });
+		expect(onClose).toHaveBeenCalledOnce();
 	});
 });

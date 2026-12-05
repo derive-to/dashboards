@@ -85,6 +85,8 @@ export type DashboardsClient = {
 	version(request: BodyOf<"/dashboards/version">): Answer<"/dashboards/version">;
 	/** Publishes an old version as the next one, for everyone. */
 	restore(request: BodyOf<"/dashboards/restore">): Answer<"/dashboards/restore">;
+	/** Deletes a dashboard for everyone; needs `manage`. A client without it offers no delete. */
+	archive?(dashboardId: string): Answer<"/dashboards/archive">;
 	/**
 	 * Notes on a dashboard's tiles, when the server has the notes plugin: every note of one
 	 * dashboard in one read. The dashboard asks only when the provider's `notes` is on.
@@ -555,5 +557,6 @@ function methods(core: Core): Omit<DashboardsClient, "tiles" | "contextKey" | "w
 			core("/dashboards/versions", { dashboardId, ...(before === undefined ? {} : { before }) }),
 		version: (body) => core("/dashboards/version", body),
 		restore: (body) => core("/dashboards/restore", body),
+		archive: (dashboardId) => core("/dashboards/archive", { dashboardId }),
 	};
 }

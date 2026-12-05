@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { defineModel, resultColumns, roleOf, shareOf } from "../src/index";
+import {
+	defineModel,
+	type FormulaNode,
+	type MeasureAlias,
+	memberLabel,
+	resultColumns,
+	roleOf,
+	shareOf,
+} from "../src/index";
 
 const model = defineModel({
 	version: 1,
@@ -34,6 +42,13 @@ const model = defineModel({
 			measures: {
 				count: { kind: "count", merge: "sum" },
 				hours: { kind: "sum", of: "hours", numeric: { scale: 2, stored: "decimal" }, merge: "sum" },
+				seats: { kind: "sum", of: "seats", numeric: { scale: 0, stored: "decimal" }, merge: "sum" },
+				avgSeats: {
+					kind: "avg",
+					of: "seats",
+					numeric: { scale: 0, stored: "decimal" },
+					merge: "none",
+				},
 				p90: { kind: "percentile", of: "hours", p: 90, merge: "none" },
 				wait: { kind: "percentile", of: "wait_seconds", p: 50, merge: "none", format: "duration" },
 				cycle: {
@@ -256,5 +271,57 @@ describe("result columns", () => {
 			{ ...calc, id: "c2", label: "Calc 2", format: "currency", unit: "USD", additive: false },
 			{ ...calc, id: "c3", label: "Calc 3", additive: true },
 		]);
+	});
+
+	it("read a typed formula with no format by its shape: a ratio of like entries is a percent", () => {
+		const ratio = (a: MeasureAlias, b: MeasureAlias): FormulaNode => ({
+			op: "/",
+			args: [{ ref: a }, { ref: b }],
+		});
+		const columns = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [
+				{ id: "m1", measure: "task.count" },
+				{ id: "m2", measure: "task.count" },
+				{ id: "m3", measure: "task.spend" },
+				{ id: "m4", measure: "task.wait" },
+			],
+			calc: [
+				{ id: "c1", formula: ratio("m1", "m2") },
+				{ id: "c2", formula: { op: "*", args: [ratio("m1", "m2"), { lit: 100 }] } },
+				{ id: "c3", formula: ratio("m3", "m1") },
+				{ id: "c4", formula: { op: "-", args: [{ ref: "m4" }, { ref: "m4", of: "previous" }] } },
+			],
+		});
+		const read = (id: string) => {
+			const c = columns.find((col) => col.id === id);
+			return [c?.format, c?.fraction, c?.signed];
+		};
+		expect(["c1", "c2", "c3", "c4"].map((id) => read(id))).toEqual([
+			["percent", true, undefined],
+			["percent", undefined, undefined],
+			[undefined, undefined, undefined],
+			["duration", undefined, true],
+		]);
+	});
+
+	it("type a sum of whole numbers as whole, and their average as a decimal", () => {
+		const columns = resultColumns(model, {
+			kind: "aggregate",
+			source: "task",
+			measures: [
+				{ id: "m1", measure: "task.seats" },
+				{ id: "m2", measure: "task.avgSeats" },
+				{ id: "m3", measure: "task.hours" },
+			],
+		});
+		expect(columns.map((c) => c.type)).toEqual(["int", "decimal", "decimal"]);
+	});
+
+	it("name a member with no label in words: camel case and underscores alike", () => {
+		expect(
+			["task.createdAt", "form_answers", "moderation__patterns"].map((id) => memberLabel(id)),
+		).toEqual(["Created at", "Form answers", "Moderation patterns"]);
 	});
 });

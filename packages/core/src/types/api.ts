@@ -277,6 +277,11 @@ export type CoreContract = {
 		body: { dashboardId: string; version: number; requestId: string };
 		answer: PublishResponse;
 	};
+	/** Deletes a dashboard for everyone: it leaves every list, and open drafts of it close. Needs `manage`. */
+	"/dashboards/archive": {
+		body: { dashboardId: string };
+		answer: { archived: true };
+	};
 };
 
 /**
@@ -285,4 +290,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "e181ac03943c4b02";
+export const CONTRACT_VERSION = "b392d13afca77954";

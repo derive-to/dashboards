@@ -3,9 +3,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
+import { useDebounced } from "./debounce";
 import type { DraftEditor } from "./draft";
 import { EditButton } from "./Editing";
 import { ShareButton } from "./Share";
+
+/** How long typing in the title pauses before the name is saved. */
+const TITLE_PAUSE_MS = 800;
 
 /** The title: words to read, or while editing a field to rename the dashboard in place. */
 function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boolean }) {
@@ -18,6 +22,13 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 	useEffect(() => {
 		if (isNew && editing) field.current?.select();
 	}, [isNew, editing]);
+	// A pause in typing saves the name too, so Review and publish counts it without leaving the field.
+	const settled = useDebounced(typed, TITLE_PAUSE_MS);
+	const saveNow = useRef<() => void>(() => {});
+	useEffect(() => {
+		// Only a settled value saves; typing on restarts the wait.
+		if (settled !== undefined && settled === typed) saveNow.current();
+	}, [settled, typed]);
 	// Its own tooltip: a name longer than the page ends in an ellipsis.
 	if (!editing)
 		return (
@@ -39,6 +50,7 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 			});
 		});
 	};
+	saveNow.current = save;
 	return (
 		<input
 			ref={field}

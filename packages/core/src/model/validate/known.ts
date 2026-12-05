@@ -64,6 +64,7 @@ const SOURCE = fields(
 		"acknowledgeOpenPolicy",
 		"where",
 		"records",
+		"label",
 		"noun",
 		"joins",
 		"measures",

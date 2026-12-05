@@ -196,6 +196,7 @@ Returned to a client by the request handler. Plugins add their own.
 | Code | Cause |
 | --- | --- |
 | `ANSWER_INVALID` | A custom source or a database driver answered a value that breaks the contract, a bug in the host; the message names the column. |
+| `ARCHIVE_REFUSED` | A built-in dashboard cannot be deleted: its code document would come back. |
 | `BODY_INVALID` | The request body is not well formed; the message says where and why. |
 | `CANCELLED` | The request was abandoned (the viewer left, or its deadline passed) before it was answered. Its statements were cancelled; nothing is logged. |
 | `CONTEXT_FORBIDDEN` | The host's context asks for something this viewer may not see (the host's resolve refused it). |

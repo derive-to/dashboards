@@ -47,14 +47,18 @@ function matching(options: readonly PickerOption[], search: string): PickerOptio
 	const words = typed.split(/\s+/u).filter(Boolean);
 	const found = options.filter((o) => holdsEvery(o, words));
 	if (typed === "") return found;
-	const groups = [...new Set(found.map((o) => o.group))];
-	return groups.flatMap((group) =>
-		found
+	// Ranked inside each group, and the groups by their best match, so a name that starts with
+	// the text leads whatever group it is in; ties keep the model's order.
+	const groups = [...new Set(found.map((o) => o.group))].map((group, g) => {
+		const ranked = found
 			.filter((o) => o.group === group)
 			.map((o, i) => ({ o, i, rank: Math.min(...namesOf(o).map((n) => closeness(n, typed))) }))
-			.toSorted((a, b) => a.rank - b.rank || a.i - b.i)
-			.map(({ o }) => o),
-	);
+			.toSorted((a, b) => a.rank - b.rank || a.i - b.i);
+		return { g, ranked, best: ranked[0]?.rank ?? Number.POSITIVE_INFINITY };
+	});
+	return groups
+		.toSorted((a, b) => a.best - b.best || a.g - b.g)
+		.flatMap(({ ranked }) => ranked.map(({ o }) => o));
 }
 
 /** A label with the typed text in bold, so the match is easy to see. */
@@ -198,7 +202,7 @@ function useFocusBackOnClose() {
 }
 
 /**
- * Search-first picking: type to narrow, arrows to move, Enter to pick, Escape to close. Never
+ * Search-first picking: type to narrow, arrows to move, Enter to pick, Escape to clear, then close. Never
  * a dropdown: what was picked shows as an entry elsewhere, not inside this box.
  */
 export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Props) {
@@ -216,7 +220,14 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 		Enter: () => {
 			pick(found[active]);
 		},
-		Escape: () => onClose?.(),
+		// Escape clears what was typed first, then closes where the picker can close.
+		Escape:
+			search === ""
+				? onClose
+				: () => {
+						setSearch("");
+						setActive(0);
+					},
 	});
 	return (
 		<div ref={root} className="dd-picker">

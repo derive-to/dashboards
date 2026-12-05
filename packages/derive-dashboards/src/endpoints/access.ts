@@ -26,6 +26,13 @@ export const viewDashboard: EndpointAccess = { kind: "can", verb: "view", resour
 /** `edit` on the dashboard the body names: drafts, and tiles run against one. */
 export const editDashboard: EndpointAccess = { kind: "can", verb: "edit", resource: dashboardIn };
 
+/** `manage` on the dashboard the body names: deleting it. */
+export const manageDashboard: EndpointAccess = {
+	kind: "can",
+	verb: "manage",
+	resource: dashboardIn,
+};
+
 /** `edit` on the tenant: making a new dashboard. */
 export const editTenant: EndpointAccess = {
 	kind: "can",

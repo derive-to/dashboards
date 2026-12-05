@@ -35,7 +35,7 @@ const held = (cell: ResultCell | undefined): number =>
  * A cell as a number to compare, for the change against the period before. None for what is no
  * amount: no value, words, and a float that is not a number or has no end (NaN, an infinity).
  */
-const numberOf = (cell: ResultCell | undefined): number | undefined => {
+export const numberOf = (cell: ResultCell | undefined): number | undefined => {
 	const value = typeof cell === "number" ? cell : held(cell);
 	return Number.isFinite(value) ? value : undefined;
 };

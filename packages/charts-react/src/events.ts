@@ -1,5 +1,5 @@
 import type { Hover, Scene } from "@derive-to/dashboards-charts";
-import type { FocusEvent, KeyboardEvent } from "react";
+import { type FocusEvent, type KeyboardEvent, useState } from "react";
 import { stepHover, stepValue } from "./keys";
 import { type Callbacks, chosenOf, opens } from "./opens";
 import { type Boxed, usePointer } from "./pointer";
@@ -49,8 +49,16 @@ function selectKey(
 	return true;
 }
 
-/** What a key does: clear, select the chosen item, step to another stop, or choose another item. */
-function keyHandler(scene: Scene | undefined, callbacks: Callbacks, at: Stopped) {
+/**
+ * What a key does: clear, select the chosen item, step to another stop, or choose another item.
+ * Enter or Space on a lit stop with nothing to open (a gap) says so, rather than nothing.
+ */
+function keyHandler(
+	scene: Scene | undefined,
+	callbacks: Callbacks,
+	at: Stopped,
+	onNothing: (index: number) => void,
+) {
 	return (event: KeyboardEvent<HTMLDivElement>) => {
 		const hover = scene?.hover;
 		if (hover === undefined) return;
@@ -61,6 +69,11 @@ function keyHandler(scene: Scene | undefined, callbacks: Callbacks, at: Stopped)
 		const was = at.current();
 		const chosen = chosenOf(hover.stops, was);
 		if (selectKey(event, scene, callbacks, chosen)) return;
+		if (isSelect(event.key) && was !== undefined && callbacks.onSelect !== undefined) {
+			event.preventDefault();
+			onNothing(was.index);
+			return;
+		}
 		const move = moveOf(event.key, hover, was, chosen);
 		if (move === undefined) return;
 		event.preventDefault();
@@ -77,7 +90,9 @@ export function useChartEvents(
 ) {
 	const stopped = useStop(scene, callbacks.onHover);
 	const pointer = usePointer({ scene, callbacks, stage, stopped });
-	const onKeyDown = keyHandler(scene, callbacks, stopped);
+	// The stop where Enter last found nothing to open, said until another stop is lit.
+	const [nothingAt, setNothingAt] = useState<number>();
+	const onKeyDown = keyHandler(scene, callbacks, stopped, setNothingAt);
 	// Focus that leaves the chart clears what is lit. Focus that moves within it does not: a
 	// finger on the tooltip's own way in takes focus from the chart, and clearing then took the
 	// tooltip away under the finger, before its tap was a click.
@@ -87,6 +102,7 @@ export function useChartEvents(
 	return {
 		lit: stopped.lit,
 		stop: stopped.stop,
+		nothing: nothingAt !== undefined && nothingAt === stopped.lit?.index,
 		handlers: { ...pointer, onKeyDown, onBlur },
 	};
 }

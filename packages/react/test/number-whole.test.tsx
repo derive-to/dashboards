@@ -115,6 +115,8 @@ describe("a number over time", () => {
 		const { container, text } = draw(WEEKLY, { display: { value: "m2" } });
 		expect(text(".dd-number-whole")).toBe("$1,487,340");
 		expect(text(".dd-number-full")).toBe("$1,487,340.03");
+		// Read once, as the headline's description, not again as text of its own.
+		expect(container.querySelector(".dd-number-full")?.getAttribute("aria-hidden")).toBe("true");
 		expect(text(".dd-number-compact")).toBe("$1.49M");
 		expect(container.querySelector(".dd-number-value")?.getAttribute("title")).toBe(
 			"$1,487,340.03",

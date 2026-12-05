@@ -87,7 +87,7 @@ describe("standalone chart input", () => {
 			series: { signups: amount },
 		});
 		expect(made.series).toEqual([
-			expect.objectContaining({ values: [31_900.5, null], texts: ["31,900.50", undefined] }),
+			expect.objectContaining({ values: [31_900.5, null], texts: ["31,900.5", undefined] }),
 		]);
 	});
 	it("identifies a locale that is not one", () => {

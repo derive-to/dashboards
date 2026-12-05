@@ -229,6 +229,7 @@ export function TimeSection({ b }: SectionProps) {
 		b.labelOf(time.dimension),
 		time.grain === undefined ? messages.allTime : messages.grains[time.grain],
 		rangeLabel(time.range, locale),
+		...(time.compare === undefined ? [] : [messages.comparedWith(time.compare)]),
 	].join(" · ");
 	return (
 		<Section title={messages.overTime} summary={summary}>

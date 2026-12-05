@@ -1,5 +1,6 @@
 import {
 	type Control,
+	type DateRange,
 	DESCRIPTION_MOST,
 	type QueryAnswer,
 	type StoredQuery,
@@ -38,6 +39,12 @@ export type WidgetBuilderProps = {
 	saveLabel?: string;
 	/** The dashboard's controls, to say under the chart which of its filters the widget follows. */
 	controls?: readonly Control[];
+	/**
+	 * The dates a new query starts on: the dashboard's, so the widget reads what the tiles
+	 * around it read. The last 7 days where none is given. A host that holds the state sets it
+	 * there (`builderState(widget, range)`).
+	 */
+	startRange?: DateRange;
 	/** While the host saves: Save waits. */
 	saving?: boolean;
 	/** Retry the previous save with its original inputs. */
@@ -330,6 +337,7 @@ export function WidgetBuilder({
 	initial,
 	backLabel,
 	controls,
+	startRange,
 	error,
 	state,
 	onStateChange,
@@ -342,7 +350,7 @@ export function WidgetBuilder({
 	...actions
 }: WidgetBuilderProps) {
 	const { mode } = useDashboardMotion();
-	const b = useBuilder(initial, heldOf(state, onStateChange));
+	const b = useBuilder(initial, heldOf(state, onStateChange), startRange);
 	// A state given with nowhere for a change to go: the widget is shown, and nothing edits it.
 	const still = state !== undefined && onStateChange === undefined;
 	const { messages } = useDashboards();

@@ -1,6 +1,7 @@
 import type { DrillItemsView, ItemColumn } from "@derive-to/dashboards-core";
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
+import { headOf } from "./counts";
 import type { recordParts } from "./item-parts";
 
 export function RecordRow(props: {
@@ -51,10 +52,10 @@ export function RecordHeading(props: {
 	noun?: string | undefined;
 	field?: ItemColumn | undefined;
 }) {
-	const { messages } = useDashboards();
+	const { messages, locale } = useDashboards();
 	const name =
 		props.view.columns.find((c) => c.member === props.view.title)?.label ??
-		props.noun ??
+		headOf(props.noun, locale) ??
 		messages.drillItem;
 	return (
 		<div className="dd-record-heading" aria-hidden="true">

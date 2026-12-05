@@ -67,7 +67,7 @@ export function addMeasure(
 	const name = sourceOf(measure);
 	const current = state.query;
 	if (current === undefined || current.source !== name) {
-		const time = defaultTime(meta, name);
+		const time = defaultTime(meta, name, state.startRange);
 		return startQuery(meta, state, {
 			kind: "aggregate",
 			source: name,
@@ -223,7 +223,10 @@ function stale(query: StoredQuery, time: Time): NonNullable<StoredQuery["calc"]>
 export function setTime(meta: Meta, state: BuilderState, change: TimeChange): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;
-	const time = timeOf(query.time ?? defaultTime(meta, query.source) ?? {}, change);
+	const time = timeOf(
+		query.time ?? defaultTime(meta, query.source, state.startRange) ?? {},
+		change,
+	);
 	if (time === undefined) return state;
 	const gone = stale(query, time);
 	const calc = (query.calc ?? []).filter((c) => !gone.includes(c));
