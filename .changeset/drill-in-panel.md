@@ -15,3 +15,4 @@ The drill and the charts read better:
 - "Not drawn here" lists what a chart leaves out, without advice a reader cannot act on.
 - A Breakdown the reader did not pick that has no groups while its step has rows (every row unassigned, say) opens on the next field that has some, in place of "Nothing to show here".
 - A legend with no room for every series names the largest and counts the rest, in place of the first in order.
+- A scatter's trend line is a menu (None, Straight, Smooth), not a word to type. `fitNames` translates it.

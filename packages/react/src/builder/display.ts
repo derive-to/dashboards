@@ -26,13 +26,13 @@ import { listParts } from "../renderers/list-parts";
 export type Display = Readonly<Record<string, unknown>>;
 
 /** How an option is set: one entry, several entries, on or off, or a line of text. */
-type Shape = "entry" | "entries" | "boolean" | "text";
+type Shape = "entry" | "entries" | "boolean" | "text" | "fit";
 
 /** The entries an option may name: the query's values (measures and calcs), its fields, or any entry. */
 type Names = "values" | "fields" | "any";
 
 /** How the builder edits an option: its shape and, for one that names entries, which. */
-type Rule = { shape: "boolean" | "text" } | { shape: "entry" | "entries"; names: Names };
+type Rule = { shape: "boolean" | "text" | "fit" } | { shape: "entry" | "entries"; names: Names };
 
 /**
  * The parts of a list row that name an entry of the query, any entry. The server does not check
@@ -87,7 +87,9 @@ function namesOf(kind: string, name: string): Names | undefined {
 function ruleOf(kind: string, name: string, type: OptionType): Rule | undefined {
 	if (type === "boolean") return { shape: "boolean" };
 	// A link is written as text; core refuses one that goes off-site or runs script.
-	if (type === "link" || type === "fit") return { shape: "text" };
+	if (type === "link") return { shape: "text" };
+	// A trend line is one of a few: a menu, not a word to type.
+	if (type === "fit") return { shape: "fit" };
 	if (type !== "text" && type !== "texts") return undefined;
 	const names = namesOf(kind, name);
 	if (names !== undefined) return { shape: type === "text" ? "entry" : "entries", names };
