@@ -26,7 +26,9 @@ const model = defineModel({
 					{ allow: { column: "owner", op: "equals", viewer: "id" } },
 				],
 			},
-			measures: { count: { kind: "count", merge: "sum", label: "Tasks" } },
+			measures: {
+				count: { kind: "count", merge: "sum", label: "Tasks", aliases: ["Total tasks"] },
+			},
 			dimensions: {
 				status: { kind: "string", column: "status", collation: "binary", values: "lookup" },
 				createdAt: { kind: "time", column: "created_at", storage: "timestamptz" },

@@ -9,7 +9,7 @@ type Measure<K extends MeasureDef["kind"]> = Extract<MeasureDef, { kind: K }>;
 type Dimension<K extends DimensionDef["kind"]> = Extract<DimensionDef, { kind: K }>;
 type Stored<K extends string> = Extract<TimeStorage, Record<K, unknown>>[K];
 
-const META = ["label", "description", "sensitive", "hidden", "params"] as const;
+const META = ["label", "description", "aliases", "sensitive", "hidden", "params"] as const;
 // A measure says which way is better; a dimension does not, so its fields stay `META`.
 const MEASURE_META = [...META, "better", "drill"] as const;
 const HINTS = ["drill", "format", "buckets", "tones", "total"] as const;

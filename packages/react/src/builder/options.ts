@@ -26,6 +26,7 @@ export function measureOptions(meta: Meta, current?: string, startsNew = ""): Pi
 			return {
 				id: m.id,
 				label: m.label,
+				...(m.aliases === undefined ? {} : { aliases: m.aliases }),
 				group: away ? `${s.label} · ${startsNew}` : s.label,
 				...(hint === undefined ? {} : { hint }),
 			};
@@ -53,9 +54,13 @@ export function fieldOptions(meta: Meta, source: string, use: FieldUse = "filter
 	const time = use === "time";
 	const fits = (d: Measure) =>
 		(d.type === "time") === time && asksNothing(d) && (use !== "group" || d.drill !== false);
-	const mine = own.dimensions
-		.filter(fits)
-		.map((d) => ({ id: d.id, label: d.label, group: own.label, hint: d.type }));
+	const mine = own.dimensions.filter(fits).map((d) => ({
+		id: d.id,
+		label: d.label,
+		...(d.aliases === undefined ? {} : { aliases: d.aliases }),
+		group: own.label,
+		hint: d.type,
+	}));
 	const joined = time
 		? []
 		: own.joins.flatMap((join) => {

@@ -31,4 +31,26 @@ describe("searching the picker", () => {
 		expect(listed.slice(0, 2)).toEqual(["Total Actions", "Total Actions Closed"]);
 		expect(listed.at(-1)).toBe("Total Actions");
 	});
+
+	it("finds a measure by an alias it never shows, and ranks an alias typed in full first", () => {
+		const client = createDashboardsClient({ fetch: () => Promise.reject(new Error("unused")) });
+		const named = [
+			{ id: "x", label: "Actions with Likes", group: "Actions" },
+			{ id: "y", label: "Actions", group: "Actions", aliases: ["Total Actions", "Count"] },
+		];
+		const { getByRole, getAllByRole } = render(
+			<DashboardsProvider client={client}>
+				<Picker options={named} placeholder="Search" onPick={() => {}} autoFocus />
+			</DashboardsProvider>,
+		);
+		fireEvent.change(getByRole("combobox"), { target: { value: "total actions" } });
+		expect(getAllByRole("option").map((o) => o.textContent)).toEqual(["Actions"]);
+		fireEvent.change(getByRole("combobox"), { target: { value: "count" } });
+		expect(getAllByRole("option").map((o) => o.textContent)).toEqual(["Actions"]);
+		fireEvent.change(getByRole("combobox"), { target: { value: "actions" } });
+		expect(getAllByRole("option").map((o) => o.textContent)).toEqual([
+			"Actions",
+			"Actions with Likes",
+		]);
+	});
 });

@@ -13,6 +13,8 @@ export type ApiError = { code: string; message: string };
 export type MetaMember = {
 	id: string;
 	label: string;
+	/** Other names a builder's search finds it by (the model's `aliases`); never shown. */
+	aliases?: readonly string[];
 	type: "string" | "number" | "boolean" | "time" | "int" | "decimal";
 	/** A static list of values, or "lookup" when `/meta/values` lists them. */
 	values?: readonly Primitive[] | "lookup";
@@ -283,4 +285,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "ad0141c760c3e54c";
+export const CONTRACT_VERSION = "e181ac03943c4b02";
