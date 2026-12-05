@@ -19,13 +19,33 @@ type Props = {
 	onClose?: () => void;
 };
 
-/** The options whose group and label hold every word typed, in their groups' order. */
+/** How closely a label matches what was typed: the whole label, its start, or anywhere. */
+function closeness(label: string, typed: string): number {
+	const text = label.toLowerCase();
+	if (text === typed) return 0;
+	return text.startsWith(typed) ? 1 : 2;
+}
+
+/**
+ * The options whose group and label hold every word typed, in their groups' order, and in each
+ * group the label typed in full first, then labels that start with it.
+ */
 function matching(options: readonly PickerOption[], search: string): PickerOption[] {
-	const words = search.toLowerCase().split(/\s+/u).filter(Boolean);
-	return options.filter((o) => {
+	const typed = search.trim().toLowerCase();
+	const words = typed.split(/\s+/u).filter(Boolean);
+	const found = options.filter((o) => {
 		const text = `${o.group} ${o.label}`.toLowerCase();
 		return words.every((w) => text.includes(w));
 	});
+	if (typed === "") return found;
+	const groups = [...new Set(found.map((o) => o.group))];
+	return groups.flatMap((group) =>
+		found
+			.filter((o) => o.group === group)
+			.map((o, i) => ({ o, i, rank: closeness(o.label, typed) }))
+			.toSorted((a, b) => a.rank - b.rank || a.i - b.i)
+			.map(({ o }) => o),
+	);
 }
 
 /** A label with the typed text in bold, so the match is easy to see. */

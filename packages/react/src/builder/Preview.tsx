@@ -1,6 +1,7 @@
 import type { TileAnswer, Widget } from "@derive-to/dashboards-core";
 import type { ReactNode } from "react";
 import { useDashboards } from "../context";
+import { isTotal } from "../format";
 import { useDashboardMotion } from "../motion";
 import { TableTile } from "../renderers/index";
 import { Loading, Refused, rendererOf, Unrendered } from "../TileState";
@@ -43,13 +44,15 @@ const DATA_ROWS = 5;
 /** The first rows under the chart, as a table, so the numbers can be read exactly. */
 function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 	const { locale, messages } = useDashboards();
+	// A total row stands for every group: it is no row of data of its own.
+	const counted = tile.rows.filter((row) => !row.some((cell) => isTotal(cell))).length;
 	const more = tile.rows.length - DATA_ROWS;
 	const first = { ...tile, rows: tile.rows.slice(0, DATA_ROWS) };
 	return (
 		<div className="dd-tile dd-builder-data">
 			<div className="dd-row">
 				<b>{messages.data}</b>
-				<span className="dd-muted">{messages.rowCount(tile.rows.length)}</span>
+				<span className="dd-muted">{messages.rowCount(counted)}</span>
 			</div>
 			<div className="dd-tile-body">
 				<TableTile
