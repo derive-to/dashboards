@@ -13,3 +13,5 @@ The drill and the charts read better:
 - A legend names its series by their names alone: "Billing 3 so far" read as part of the name.
 - A chart marks one point that stands out, the furthest out, in place of several labels stacked over it.
 - "Not drawn here" lists what a chart leaves out, without advice a reader cannot act on.
+- A Breakdown the reader did not pick that has no groups while its step has rows (every row unassigned, say) opens on the next field that has some, in place of "Nothing to show here".
+- A legend with no room for every series names the largest and counts the rest, in place of the first in order.

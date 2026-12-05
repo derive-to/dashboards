@@ -2,6 +2,7 @@ import { Bars } from "./Bars";
 import { Comparison } from "./Comparison";
 import { FieldPicker, Operands } from "./Controls";
 import type { PanelOptions } from "./DrillPanel";
+import { useFilledField } from "./filled-field";
 import { ItemsBody } from "./ItemsBody";
 import { ItemsFoot } from "./ItemsFoot";
 import { Failed } from "./PanelStates";
@@ -44,6 +45,7 @@ export function Main({
 	props: PanelOptions;
 	close: () => void;
 }) {
+	useFilledField(d);
 	if (d.status === "error") return <Failed d={d} close={close} />;
 	const Loading = props.components?.Loading;
 	if (d.status === "loading" || ofAnotherKind(d))

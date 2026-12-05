@@ -59,11 +59,26 @@ function legendOf(plan: TimePlan, env: Env, rows: number): Legend | undefined {
 				label: series.label,
 				color: paintAt(plan.paints, i),
 				...(plan.swatch === undefined ? {} : { shape: plan.swatch }),
+				total: totalOf(series.values),
 			},
 		];
 	});
-	return cappedLegend(items, { ...underHeader(plan.header, env), rows, env });
+	const at = { ...underHeader(plan.header, env), rows, env };
+	const all = cappedLegend(items, at);
+	if (all === undefined || all.named === items.length) return all;
+	// Not all fit: the largest are named, and the smallest are counted in "N more".
+	return cappedLegend(
+		items.toSorted((a, b) => b.total - a.total),
+		at,
+	);
 }
+
+/** A series' size, to rank it in a legend that names only some: its values added up. */
+const totalOf = (values: readonly unknown[]) =>
+	values.reduce<number>(
+		(sum, v) => (typeof v === "number" && Number.isFinite(v) ? sum + Math.abs(v) : sum),
+		0,
+	);
 
 /**
  * The most of the width the names at the marks' ends take. Names that do not fit whole in it
