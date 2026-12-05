@@ -182,8 +182,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 		`Removed ${names.join(", ")}. To use these calculations, choose Whole period and a period before to read.`,
 	noMainQuery: (title) =>
 		`${title} has no main query, so the builder cannot edit it. Change it where it was made (in code, or by its plugin).`,
-	notDrawn: (labels) =>
-		`Not drawn here: ${labels.join(", ")}. Show it as a table to see ${labels.length === 1 ? "it" : "them"}.`,
+	notDrawn: (labels) => `Not drawn here: ${labels.join(", ")}.`,
 	chartTooSmall: "Enlarge the tile to see the chart.",
 	chartTable: ({ title, kind, points }) =>
 		`${title}, ${CHART_NAMES[kind]} of ${String(points)} ${points === 1 ? "point" : "points"}`,

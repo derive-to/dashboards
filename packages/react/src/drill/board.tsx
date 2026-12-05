@@ -8,6 +8,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { useDashboards } from "../context";
 import { sharedSpan } from "../dates-shown";
 import { useControlLabels } from "../Grid";
@@ -44,6 +45,12 @@ export type DashboardDrillProps = ItemOptions & {
 	drill?: false;
 	/** A drill is opening; call `preventDefault` to open it in a page or drawer of your own. */
 	onDrill?: (event: DrillEvent) => void;
+	/**
+	 * A panel of the host's, beside the dashboard, where its drill opens in place of the modal:
+	 * the same drill, its state the view's, with its notes, the marks beside it and its link.
+	 * `null` while the element is not mounted: the drill waits for it.
+	 */
+	drillIn?: HTMLElement | null;
 };
 
 /** Tells the dashboard its panel moved the drill, so the mark it opened from stays with it. */
@@ -184,48 +191,56 @@ export function DrillSide({
 	if (board.tiles.drillRefused(widgetId)) return null;
 	const widget = board.shown?.doc.widgets[widgetId];
 	const title = widget?.title ?? messages.drillTitle;
+	const { drillIn, ...options } = props;
+	const panel = (leave: () => void) => (
+		<DrillLink.Provider value={link}>
+			<DrillPanel
+				{...options}
+				state={drill}
+				title={title}
+				onClose={leave}
+				onStateChange={(next, history) => {
+					if (next === undefined) leave();
+					else {
+						follow(drill, next);
+						board.view.setDrill(next, history);
+					}
+				}}
+			/>
+		</DrillLink.Provider>
+	);
+	const close = () => {
+		board.view.setDrill(undefined, "push");
+	};
+	// The host's panel: the drill draws there, inside this dashboard's own contexts.
+	if (drillIn !== undefined) return <Hosted into={drillIn}>{panel(close)}</Hosted>;
+	const origin = originOf(board, widgetId, above);
 	return (
-		<DrillModal
-			key={widgetId}
-			widgetId={widgetId}
-			title={title}
-			origin={
-				widget === undefined || !onTab(board, widgetId)
-					? undefined
-					: {
-							kind: widget.kind,
-							tile: <OriginTile board={board} widgetId={widgetId} />,
-							chart: chartOfKind(widget.kind),
-							marks:
-								above === undefined ? undefined : (
-									<MarksAbove answer={above.answer} above={above.above} onGo={above.go} />
-								),
-						}
-			}
-			onClose={() => {
-				board.view.setDrill(undefined, "push");
-			}}
-		>
-			{(leave) => (
-				<DrillLink.Provider value={link}>
-					<DrillPanel
-						{...props}
-						state={drill}
-						title={title}
-						onClose={leave}
-						onStateChange={(next, history) => {
-							if (next === undefined) {
-								leave();
-								return;
-							}
-							follow(drill, next);
-							board.view.setDrill(next, history);
-						}}
-					/>
-				</DrillLink.Provider>
-			)}
+		<DrillModal key={widgetId} widgetId={widgetId} title={title} origin={origin} onClose={close}>
+			{panel}
 		</DrillModal>
 	);
+}
+
+/** The tile the modal grows from and draws over its details: none for a tile not on the tab shown. */
+function originOf(board: Board, widgetId: string, above: Above | undefined) {
+	const widget = board.shown?.doc.widgets[widgetId];
+	if (widget === undefined || !onTab(board, widgetId)) return;
+	return {
+		kind: widget.kind,
+		tile: <OriginTile board={board} widgetId={widgetId} />,
+		chart: chartOfKind(widget.kind),
+		marks:
+			above === undefined ? undefined : (
+				<MarksAbove answer={above.answer} above={above.above} onGo={above.go} />
+			),
+	};
+}
+
+/** The drill in a host's element (`drillIn`), flush in it; nothing while the element is not there. */
+function Hosted({ into, children }: { into: HTMLElement | null; children: ReactNode }) {
+	if (into === null) return null;
+	return createPortal(<div className="dd-drill-hosted">{children}</div>, into);
 }
 
 /** A drill's first step as its answer names it, kept by the step's own writing. */

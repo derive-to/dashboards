@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useDashboards } from "../context";
 import { DashboardsError } from "../errors";
-import { forSetup, tellSetup, turnedAway } from "../failure-words";
+import { forSetup, mayPass, tellSetup, turnedAway } from "../failure-words";
+import type { Messages } from "../messages";
 import { countText } from "./counts";
 import type { DrillController } from "./useDrill";
 
@@ -16,6 +17,21 @@ function Why(props: { error: unknown; stale: boolean; advice: string | undefined
 	return <span className="dd-drill-why">{error.message} </span>;
 }
 
+/**
+ * A refusal that asking again gets again (a drill the source does not serve, a request it
+ * cannot read): it says only why, with no Try again that cannot work.
+ */
+function refusedAgain(refusal: DashboardsError, saidOtherwise: boolean) {
+	if (refusal.code === "DRILL_UNSUPPORTED") return true;
+	return !saidOtherwise && refusal.code !== "INTERNAL" && !mayPass(refusal);
+}
+
+/** What a failed read says first: out of date, signed out, or could not load. */
+function failedWords(error: unknown, stale: boolean, messages: Messages) {
+	if (stale) return messages.drillStale;
+	return turnedAway(error) ? messages.dashboardSignedOut : messages.drillFailed;
+}
+
 /** A failed read in words a person can act on: out of date (close it), or could not load (try again). */
 export function Failed({ d, close }: { d: DrillController; close: () => void }) {
 	const { messages } = useDashboards();
@@ -27,16 +43,15 @@ export function Failed({ d, close }: { d: DrillController; close: () => void }) 
 	useEffect(() => {
 		if (advice !== undefined) tellSetup(advice);
 	}, [advice]);
-	if (refusal?.code === "DRILL_UNSUPPORTED")
+	if (refusal !== undefined && refusedAgain(refusal, stale || advice !== undefined))
 		return (
 			<p className="dd-tile-error" role="alert">
 				{refusal.message}
 			</p>
 		);
-	const failed = turnedAway(d.error) ? messages.dashboardSignedOut : messages.drillFailed;
 	return (
 		<p className="dd-tile-error" role="alert">
-			{stale ? messages.drillStale : failed} <Why error={d.error} stale={stale} advice={advice} />
+			{failedWords(d.error, stale, messages)} <Why error={d.error} stale={stale} advice={advice} />
 			<button type="button" className="dd-button dd-quiet" onClick={stale ? close : d.retry}>
 				{stale ? messages.drillStaleClose : messages.drillRetry}
 			</button>

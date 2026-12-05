@@ -27,6 +27,13 @@ function Body({ d, props }: { d: DrillController; props: PanelOptions }) {
 	);
 }
 
+/**
+ * Whether the view on its way is of another kind than the one shown (Records after Breakdown):
+ * the last view is not left standing under the new tab, as another field of one kind is.
+ */
+const ofAnotherKind = (d: DrillController) =>
+	d.updating && d.view !== undefined && d.shown !== undefined && d.view.by !== d.shown.by;
+
 /** A failed read, or the panel loading, or its body. */
 export function Main({
 	d,
@@ -39,7 +46,7 @@ export function Main({
 }) {
 	if (d.status === "error") return <Failed d={d} close={close} />;
 	const Loading = props.components?.Loading;
-	if (d.status === "loading")
+	if (d.status === "loading" || ofAnotherKind(d))
 		return Loading === undefined ? (
 			<ul className="dd-drill-skeleton" aria-busy="true">
 				{[0, 1, 2, 3].map((i) => (

@@ -476,6 +476,13 @@ inside them.
 `onDrill` runs before the drill opens. Call `event.preventDefault()` in the handler itself, not
 after an `await` or in a timeout: once the handler returns, the dashboard opens its own panel.
 
+To open the dashboard's own drill in a panel of your page, in place of its modal, give it the
+panel's element: `<Dashboard id="sales" drillIn={panelElement} />`. It is the same drill, its
+state the view's, with its notes, the arrows along the marks beside it, its link and the mark it
+opened from lit, drawn flush and full height in the element. Pass `null` while the element is not
+mounted. A `<DrillPanel>` placed apart from the dashboard has none of those: they are the
+dashboard's.
+
 A drill's state (`DrillState`, from `derive-dashboards/core`) is plain JSON with its own origin,
 so it opens anywhere: in your drawer, on a page of your own, from a link.
 
