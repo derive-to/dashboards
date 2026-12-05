@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { type DashboardsClient, DashboardsProvider, WidgetBuilder } from "../src/index";
 import { client } from "./builder-client";
+import { choicesOf, choose } from "./choose";
 import { META } from "./fixtures";
 
 afterEach(cleanup);
@@ -44,17 +45,15 @@ describe("the builder's time", () => {
 		const runs: WireQuery[] = [];
 		await started(runs);
 		openSection(/^Over time/u);
-		expect(screen.getByRole("option", { name: "Whole period", selected: true })).toBeTruthy();
-		for (const g of ["hour", "quarter", "year"])
-			expect(screen.getByRole("option", { name: new RegExp(`^${g}$`, "iu") })).toBeTruthy();
-		fireEvent.change(screen.getByRole("combobox", { name: "Group dates by" }), {
-			target: { value: "quarter" },
-		});
+		const grain = screen.getByRole("button", { name: "Group dates by" });
+		expect(grain.textContent).toBe("Whole period");
+		expect(choicesOf(grain).map((text) => text.toLowerCase())).toEqual(
+			expect.arrayContaining(["hour", "quarter", "year"]),
+		);
+		choose(grain, "quarter");
 		await expect.poll(() => runs.at(-1)?.time?.grain).toBe("quarter");
 		fireEvent.click(screen.getByRole("button", { name: "Custom" }));
-		fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), {
-			target: { value: "week" },
-		});
+		choose(screen.getByRole("button", { name: "Unit" }), "week");
 		fireEvent.change(screen.getByRole("spinbutton", { name: "Last" }), { target: { value: "12" } });
 		fireEvent.click(screen.getByRole("checkbox", { name: "Including this week so far" }));
 		await expect
@@ -66,9 +65,7 @@ describe("the builder's time", () => {
 		const runs: WireQuery[] = [];
 		await started(runs);
 		openSection(/^Over time/u);
-		fireEvent.change(screen.getByRole("combobox", { name: "Group dates by" }), {
-			target: { value: "day" },
-		});
+		choose(screen.getByRole("button", { name: "Group dates by" }), "day");
 		fireEvent.click(screen.getByRole("button", { name: "Last 12 months" }));
 		await expect.poll(() => runs.at(-1)?.time?.grain).toBe("month");
 		expect(runs.at(-1)?.time?.range).toEqual({ last: 12, unit: "month", includeCurrent: true });

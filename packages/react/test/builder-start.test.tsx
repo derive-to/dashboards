@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it } from "vitest";
 import { DashboardsProvider, WidgetBuilder } from "../src/index";
 import { client } from "./builder-client";
+import { choose } from "./choose";
 import { META } from "./fixtures";
 import { rule } from "./stylesheet";
 
@@ -152,7 +153,7 @@ describe("a kind picked in the builder", () => {
 		fireEvent.click(kind("Line"));
 		await pick("tasks");
 		fireEvent.click(screen.getByRole("button", { name: /^Over time/u }));
-		fireEvent.change(screen.getByLabelText("Group dates by"), { target: { value: "week" } });
+		choose(screen.getByLabelText("Group dates by"), "week");
 		fireEvent.click(kind("Calendar"));
 		expect(needs().offers).toEqual(["By day"]);
 		offer("By day");

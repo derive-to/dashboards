@@ -1,58 +1,10 @@
-import { type KeyboardEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { RadioMenu } from "./choice-menu";
 import { useOpText, useWords } from "./context";
 import { canFlip, type FilterControl, isNegative, type ValuePick } from "./logic";
 import { Popover } from "./popover";
 
 const CHOICES = [false, true] as const;
-
-/** Arrow keys, Home and End move between a menu's items, as the ARIA menu pattern asks. */
-function moveInMenu(e: KeyboardEvent<HTMLDivElement>) {
-	const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
-	const at = items.findIndex((i) => i === document.activeElement);
-	const last = items.length - 1;
-	const to: Record<string, number> = {
-		ArrowDown: at >= last ? 0 : at + 1,
-		ArrowUp: at <= 0 ? last : at - 1,
-		Home: 0,
-		End: last,
-	};
-	const next = to[e.key];
-	if (next === undefined) return;
-	e.preventDefault();
-	items[next]?.focus();
-}
-
-function Choices({
-	label,
-	pick,
-	onChange,
-}: {
-	label: string;
-	pick: ValuePick;
-	onChange: (negative: boolean) => void;
-}) {
-	const opText = useOpText();
-	const negative = isNegative(pick.op);
-	return (
-		<div role="menu" aria-label={label} className="dd-fb-menu" onKeyDown={moveInMenu}>
-			{CHOICES.map((neg) => (
-				<button
-					key={String(neg)}
-					type="button"
-					role="menuitemradio"
-					aria-checked={neg === negative}
-					tabIndex={neg === negative ? 0 : -1}
-					className="dd-fb-preset"
-					onClick={() => {
-						onChange(neg);
-					}}
-				>
-					{opText(pick, neg)}
-				</button>
-			))}
-		</div>
-	);
-}
 
 /**
  * The operator as its own small menu: what it is now, and the other choice beside it. Where the
@@ -96,11 +48,12 @@ export function OperatorMenu({
 				label={control.label}
 				role="none"
 			>
-				<Choices
+				<RadioMenu
 					label={control.label}
-					pick={pick}
-					onChange={(neg) => {
-						onChange(neg);
+					items={CHOICES.map((neg) => ({ id: neg ? "not" : "is", label: opText(pick, neg) }))}
+					chosen={isNegative(pick.op) ? "not" : "is"}
+					onPick={(id) => {
+						onChange(id === "not");
 						setOpen(false);
 					}}
 				/>

@@ -2452,8 +2452,22 @@
 		background-repeat: no-repeat;
 		background-position: right 9px center;
 	}
-	.dd-custom-row select.dd-control {
+	.dd-custom-row :is(select, button).dd-control {
 		width: auto;
+	}
+	.dd-choice-value {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* A menu of choices is as wide as its longest, and no narrower than a short field. */
+	.dd-fb-pop.dd-choice-pop {
+		min-width: 9rem;
+	}
+	.dd-choice-pop .dd-fb-preset {
+		gap: 16px;
+		white-space: nowrap;
 	}
 	input.dd-control[type="number"] {
 		width: 64px;
@@ -4351,7 +4365,7 @@
 		background: var(--dd-ink);
 		color: var(--dd-surface);
 	}
-	.dd-drill-more select {
+	.dd-drill-more-button {
 		appearance: none;
 		/* As wide as what it reads, where a browser can size a menu so; else as its longest field. */
 		field-sizing: content;
@@ -4368,10 +4382,6 @@
 		font: inherit;
 		text-overflow: ellipsis;
 		cursor: pointer;
-	}
-	.dd-drill-more option {
-		background: Canvas;
-		color: CanvasText;
 	}
 	.dd-drill-more::after {
 		content: "";
@@ -4990,7 +5000,7 @@
 		.dd-drill-tabs button,
 		.dd-record-pager button,
 		.dd-records-switch,
-		.dd-drill-more select,
+		.dd-drill-more-button,
 		.dd-drill-chip,
 		.dd-drill-steps button,
 		.dd-item,
@@ -5002,7 +5012,7 @@
 			min-inline-size: 44px;
 		}
 		.dd-drill-search,
-		.dd-drill-more select {
+		.dd-drill-more-button {
 			font-size: 16px;
 		}
 	}

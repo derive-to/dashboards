@@ -1,6 +1,7 @@
 import { COMPARE_BACK_MOST, type Grain } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { ChoiceMenu } from "../filters/choice-menu";
 import { rangeLabel } from "../filters/days";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
@@ -111,21 +112,17 @@ function GrainSelect({ b, time }: { b: Builder; time: Time }) {
 	// The grains are words for sentences ("per week"); a menu starts each with a capital.
 	const title = (w: string) => w.charAt(0).toLocaleUpperCase(locale) + w.slice(1);
 	return (
-		<select
-			className="dd-control"
-			aria-label={messages.breakdown}
-			value={time.grain ?? "total"}
-			onChange={(e) => {
-				const grain = (["total", ...GRAINS] as const).find((g) => g === e.target.value);
-				if (grain !== undefined) b.setTime({ grain });
+		<ChoiceMenu
+			label={messages.breakdown}
+			items={(["total", ...GRAINS] as const).map((g) => ({
+				id: g,
+				label: title(g === "total" ? messages.allTime : messages.grains[g]),
+			}))}
+			chosen={time.grain ?? "total"}
+			onPick={(grain) => {
+				b.setTime({ grain });
 			}}
-		>
-			{(["total", ...GRAINS] as const).map((g) => (
-				<option key={g} value={g}>
-					{title(g === "total" ? messages.allTime : messages.grains[g])}
-				</option>
-			))}
-		</select>
+		/>
 	);
 }
 
@@ -168,21 +165,17 @@ function BackFields({ b, back }: { b: Builder; back: Back }) {
 					setTyped(String(back.back));
 				}}
 			/>
-			<select
-				className="dd-control"
-				aria-label={messages.unit}
-				value={back.unit}
-				onChange={(e) => {
-					const unit = BACK_UNITS.find((u) => u === e.target.value);
-					if (unit !== undefined) b.setTime({ compare: { ...back, unit } });
+			<ChoiceMenu
+				label={messages.unit}
+				items={BACK_UNITS.map((u) => ({
+					id: u,
+					label: back.back === 1 ? messages.grains[u] : messages.units[u],
+				}))}
+				chosen={back.unit}
+				onPick={(unit) => {
+					b.setTime({ compare: { ...back, unit } });
 				}}
-			>
-				{BACK_UNITS.map((u) => (
-					<option key={u} value={u}>
-						{back.back === 1 ? messages.grains[u] : messages.units[u]}
-					</option>
-				))}
-			</select>
+			/>
 		</>
 	);
 }
@@ -196,25 +189,18 @@ function CompareSelect({ b, time }: { b: Builder; time: Time }) {
 	const back = typeof time.compare === "object" ? time.compare : undefined;
 	return (
 		<>
-			<select
-				className="dd-control"
-				aria-label={messages.compareWith}
-				value={choiceOf(time.compare)}
-				onChange={(e) => {
-					const picked = e.target.value;
-					const compare = (["none", ...PERIODS] as const).find((p) => p === picked);
-					if (compare !== undefined) b.setTime({ compare });
-					else if (picked === "back") b.setTime({ compare: { back: 1, unit: "week" } });
+			<ChoiceMenu
+				label={messages.compareWith}
+				items={[
+					{ id: "none", label: messages.compareNone },
+					...PERIODS.map((p) => ({ id: p, label: messages.comparePeriods[p] })),
+					{ id: "back", label: messages.compareCustom },
+				]}
+				chosen={choiceOf(time.compare)}
+				onPick={(picked) => {
+					b.setTime({ compare: picked === "back" ? { back: 1, unit: "week" } : picked });
 				}}
-			>
-				<option value="none">{messages.compareNone}</option>
-				{PERIODS.map((p) => (
-					<option key={p} value={p}>
-						{messages.comparePeriods[p]}
-					</option>
-				))}
-				<option value="back">{messages.compareCustom}</option>
-			</select>
+			/>
 			{back === undefined ? null : <BackFields b={b} back={back} />}
 		</>
 	);

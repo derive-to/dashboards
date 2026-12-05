@@ -1,6 +1,7 @@
 import { type DateRange, isDateOnly, type RelativeRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { ChoiceMenu } from "../filters/choice-menu";
 import { addDays, fromIsoDay, isoDay } from "../filters/days";
 import type { RangeUnit } from "./words";
 
@@ -22,21 +23,12 @@ function daysOf(r: DateRange): Days {
 function UnitSelect(props: { unit: RangeUnit; onPick: (u: RangeUnit) => void }) {
 	const { messages } = useDashboards();
 	return (
-		<select
-			className="dd-control"
-			aria-label={messages.unit}
-			value={props.unit}
-			onChange={(e) => {
-				const unit = UNITS.find((u) => u === e.target.value);
-				if (unit !== undefined) props.onPick(unit);
-			}}
-		>
-			{UNITS.map((u) => (
-				<option key={u} value={u}>
-					{messages.units[u]}
-				</option>
-			))}
-		</select>
+		<ChoiceMenu
+			label={messages.unit}
+			items={UNITS.map((u) => ({ id: u, label: messages.units[u] }))}
+			chosen={props.unit}
+			onPick={props.onPick}
+		/>
 	);
 }
 

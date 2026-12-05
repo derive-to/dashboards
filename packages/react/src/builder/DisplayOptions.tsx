@@ -7,6 +7,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { type ReactNode, useId } from "react";
 import { useDashboards } from "../context";
+import { ChoiceMenu } from "../filters/choice-menu";
 import { figureOf } from "./calc";
 import {
 	choosesItself,
@@ -223,23 +224,20 @@ function EntrySelect({ b, offer, display }: OptionProps) {
 				{words.label}
 			</label>
 			<Help id={words.help} text={words.text} />
-			<select
+			<ChoiceMenu
 				id={field}
-				className="dd-control"
-				aria-describedby={words.help}
+				label={words.label}
+				describedBy={words.help}
+				items={[
+					{ id: "", label: unset },
+					...menuOf(b, offer).map((id) => ({ id, label: b.entryLabel(id) })),
+				]}
 				// A typed figure is no entry of the menu: the menu then reads as not set.
-				value={pickedEntry(b, display, offer)}
-				onChange={(event) => {
-					b.setDisplay(offer.name, event.target.value === "" ? undefined : event.target.value);
+				chosen={pickedEntry(b, display, offer)}
+				onPick={(id) => {
+					b.setDisplay(offer.name, id === "" ? undefined : id);
 				}}
-			>
-				<option value="">{unset}</option>
-				{menuOf(b, offer).map((id) => (
-					<option key={id} value={id}>
-						{b.entryLabel(id)}
-					</option>
-				))}
-			</select>
+			/>
 			{figures ? <FigureInput b={b} option={offer.name} said={messages.optionFigure} /> : null}
 		</div>
 	);

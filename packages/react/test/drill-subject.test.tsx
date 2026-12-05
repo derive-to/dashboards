@@ -8,6 +8,7 @@ import type {
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type DashboardsClient, DashboardsProvider, DrillPanel } from "../src/index";
+import { choicesOf, choose } from "./choose";
 import { fakeClient, receipt } from "./fake";
 
 afterEach(() => {
@@ -381,12 +382,10 @@ describe("a Breakdown's rows", () => {
 			within(fields)
 				.getAllByRole("button")
 				.map((b) => b.textContent),
-		).toEqual(["Team"]);
-		const more = within(fields).getByRole<HTMLSelectElement>("combobox", { name: "More" });
-		expect([...more.options].filter((o) => !o.disabled).map((o) => o.textContent)).toEqual([
-			"Priority",
-		]);
-		fireEvent.change(more, { target: { value: "task.priority" } });
+		).toEqual(["Team", "More"]);
+		const more = within(fields).getByRole("button", { name: "More" });
+		expect(choicesOf(more)).toEqual(["Priority"]);
+		choose(more, "task.priority");
 		expect(asked.at(-1)?.view).toEqual({ by: "breakdown", member: "task.priority" });
 	});
 });
