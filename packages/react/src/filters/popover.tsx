@@ -124,17 +124,20 @@ function useFocusFirst(open: boolean, placed: boolean, panel: Panel) {
 		if (!placed || focused.current) return;
 		focused.current = true;
 		if (panel.current?.contains(document.activeElement) === true) return;
-		// The chosen item of a menu, else the first field or button.
 		const box = panel.current;
-		const first =
-			box?.querySelector<HTMLElement>("[aria-checked=true]") ??
-			box?.querySelector<HTMLElement>("input, [role=option], button:not([disabled])");
+		if (box === null) return;
+		const first = firstIn(box);
 		first?.focus({ preventScroll: true });
 		// The page stays still, and a long menu scrolls itself to the one chosen.
-		if (box !== null && first !== null && first !== undefined)
+		if (first !== null)
 			box.scrollTop = Math.max(0, first.offsetTop + first.offsetHeight - box.clientHeight);
 	}, [open, placed, panel]);
 }
+
+/** The chosen item of a menu, else the first field or button. */
+const firstIn = (box: HTMLElement) =>
+	box.querySelector<HTMLElement>("[aria-checked=true]") ??
+	box.querySelector<HTMLElement>("input, [role=option], button:not([disabled])");
 
 /** The panel's side and position; hidden off screen until it is measured. */
 const placed = (place: Place | null) => ({

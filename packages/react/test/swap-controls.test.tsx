@@ -42,7 +42,9 @@ const own: Partial<Components> = {
 			type="button"
 			data-own="checkbox"
 			aria-pressed={props.checked}
-			onClick={() => props.onChange(!props.checked)}
+			onClick={() => {
+				props.onChange(!props.checked);
+			}}
 		>
 			{props.children}
 		</button>
@@ -69,13 +71,10 @@ const grains = [
 ] as const;
 
 it("draws the host's Select, and reads its pick back to the kit's own ids", () => {
-	const onPick = vi.fn();
-	const { container } = host(
-		<ChoiceMenu label="Grain" items={grains} chosen="week" onPick={onPick} />,
-		own,
-	);
-	const select = container.querySelector("[data-own=select]");
-	if (!(select instanceof HTMLSelectElement)) throw new Error("No host select.");
+	const onPick = vi.fn<(id: "day" | "week") => void>();
+	host(<ChoiceMenu label="Grain" items={grains} chosen="week" onPick={onPick} />, own);
+	const select = screen.getByRole("combobox", { name: "Grain" });
+	expect(select.dataset["own"]).toBe("select");
 	fireEvent.change(select, { target: { value: "day" } });
 	expect(onPick).toHaveBeenCalledExactlyOnceWith("day");
 	fireEvent.change(select, { target: { value: "week" } });
@@ -83,7 +82,14 @@ it("draws the host's Select, and reads its pick back to the kit's own ids", () =
 });
 
 it("draws the kit's own menu where the host gives no Select", () => {
-	host(<ChoiceMenu label="Grain" items={grains} chosen="week" onPick={vi.fn()} />);
+	host(
+		<ChoiceMenu
+			label="Grain"
+			items={grains}
+			chosen="week"
+			onPick={vi.fn<(id: string) => void>()}
+		/>,
+	);
 	expect(screen.getByRole("button", { name: "Grain" }).getAttribute("aria-haspopup")).toBe("menu");
 });
 
@@ -112,7 +118,7 @@ it("draws the host's Input and Textarea, and hands them the kit's ref", () => {
 });
 
 it("draws the host's Checkbox and hands it the new state", () => {
-	const onChange = vi.fn();
+	const onChange = vi.fn<(checked: boolean) => void>();
 	host(
 		<Checkbox checked={false} onChange={onChange}>
 			Hide empty
@@ -124,7 +130,7 @@ it("draws the host's Checkbox and hands it the new state", () => {
 });
 
 it("draws the kit's own checkbox and label where the host gives none", () => {
-	const onChange = vi.fn();
+	const onChange = vi.fn<(checked: boolean) => void>();
 	host(
 		<Checkbox checked onChange={onChange}>
 			Hide empty
@@ -142,7 +148,7 @@ it("draws the host's Popover for every panel the kit opens", () => {
 				<button type="button" ref={anchor}>
 					Open
 				</button>
-				<Popover anchor={anchor} open onClose={vi.fn()} label="Filter">
+				<Popover anchor={anchor} open onClose={vi.fn<() => void>()} label="Filter">
 					Inside
 				</Popover>
 			</>

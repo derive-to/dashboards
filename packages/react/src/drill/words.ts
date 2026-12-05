@@ -225,7 +225,7 @@ export const TABLE_WORDS = {
 		`${String(shown)} groups shown. The total includes the remaining groups.`,
 };
 
-export const ENGLISH_DRILL: DrillMessages = {
+export const ENGLISH_DRILL: Required<DrillMessages> = {
 	drillTitle: "Analysis",
 	drillViews: {
 		breakdown: "Breakdown",

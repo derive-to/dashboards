@@ -14,7 +14,9 @@ function typedTo(items: readonly HTMLElement[], at: number, key: string): number
 	if (key.length !== 1 || key === " ") return undefined;
 	const letter = key.toLocaleLowerCase();
 	const after = [...items.keys()].map((i) => (at + 1 + i) % items.length);
-	return after.find((i) => items[i]?.textContent.trim().toLocaleLowerCase().startsWith(letter));
+	return after.find(
+		(i) => items[i]?.textContent.trim().toLocaleLowerCase().startsWith(letter) === true,
+	);
 }
 
 /** Arrow keys, Home and End move between a menu's items, as the ARIA menu pattern asks; a letter goes to the next item that starts with it. */
