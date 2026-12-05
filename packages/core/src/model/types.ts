@@ -198,6 +198,9 @@ type OverColumn = {
 	partitionBy?: DimensionName;
 };
 
+/** The thing a measure is a statistic of, and which statistic it is (`MeasureDef.quantity`). */
+export type Quantity = { label: string; statistic: string };
+
 /** One aggregate per measure, so each has one result type and one merge rule. */
 export type MeasureDef = MemberMeta & {
 	/** How partial results combine. `none` means they cannot be combined. */
@@ -213,6 +216,13 @@ export type MeasureDef = MemberMeta & {
 	 * rollups with no rows behind it): a tile of it offers no Rows and no drill.
 	 */
 	drill?: false;
+	/**
+	 * What this measure is a statistic of, where the model has several statistics of one thing
+	 * ("First response time" as an Average, a Median, a P90): `label` names the thing, the same
+	 * on each, and `statistic` this one ("Median"). A builder lists the thing once, and offers
+	 * its statistics as one choice.
+	 */
+	quantity?: Quantity;
 } & (
 		| { kind: "count"; distinct?: Column; where?: WireFilter }
 		| ({ kind: "sum" | "min" | "max"; numeric: Numeric; unit?: Unit } & OverColumn)

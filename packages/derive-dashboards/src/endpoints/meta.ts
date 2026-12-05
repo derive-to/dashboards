@@ -55,6 +55,7 @@ function memberMeta(m: Member): MetaMember & { kind: Member["kind"] } {
 			type: measureType(m.def),
 			aggregate: m.def.kind,
 			...unitOf(m.def),
+			...(m.def.quantity === undefined ? {} : { quantity: m.def.quantity }),
 		};
 	return {
 		kind: "dimension",

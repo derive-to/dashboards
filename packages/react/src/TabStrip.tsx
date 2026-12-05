@@ -6,7 +6,7 @@ import { onTabKey } from "./tabs/keys";
 function ReadTabs({ doc, current, onSelect }: Pick<StripProps, "doc" | "current" | "onSelect">) {
 	if (doc.tabs.length < 2) return null;
 	return (
-		<div className="dd-tabs" role="tablist" onKeyDown={onTabKey}>
+		<div className="dd-tabs" role="tablist" aria-label={doc.meta.title} onKeyDown={onTabKey}>
 			{doc.tabs.map((t) => (
 				<button
 					key={t.id}

@@ -11,7 +11,15 @@ export type PickerOption = {
 	hint?: string;
 	/** A row's star: whether it is on, and what a press on it does; none where it cannot change. */
 	star?: { on: boolean; toggle: (() => void) | undefined };
+	/**
+	 * The options this one row stands for (each statistic of one quantity). The row picks its own
+	 * id; a search that names one of them ("median") shows that one and picks it.
+	 */
+	variants?: readonly PickerVariant[];
 };
+
+/** One of the options a row stands for: its id, and the names it shows and is searched by. */
+export type PickerVariant = Pick<PickerOption, "id" | "label" | "aliases">;
 
 type Props = {
 	options: readonly PickerOption[];
@@ -30,14 +38,27 @@ function closeness(name: string, typed: string): number {
 }
 
 /** An option's names: its label, then any alias it is also searched by. */
-const namesOf = (o: PickerOption): readonly string[] => [o.label, ...(o.aliases ?? [])];
+const namesOf = (o: PickerVariant): readonly string[] => [o.label, ...(o.aliases ?? [])];
 
-/** Whether every word typed is in the option's group with its label, or with one of its aliases. */
-const holdsEvery = (o: PickerOption, words: readonly string[]) =>
+/** Whether every word typed is in the group with the option's label, or with one of its aliases. */
+const holdsEvery = (group: string, o: PickerVariant, words: readonly string[]) =>
 	namesOf(o).some((name) => {
-		const text = `${o.group} ${name}`.toLowerCase();
+		const text = `${group} ${name}`.toLowerCase();
 		return words.every((w) => text.includes(w));
 	});
+
+/**
+ * The row as the search shows it: itself where every word typed is in its own names, else the
+ * first of its variants that holds them all ("median first response" shows the median). None
+ * where neither matches.
+ */
+function shown(o: PickerOption, words: readonly string[]): PickerOption | undefined {
+	if (holdsEvery(o.group, o, words)) return o;
+	const variant = o.variants?.find((v) => holdsEvery(o.group, v, words));
+	if (variant === undefined) return undefined;
+	const { variants: _all, aliases: _own, ...row } = o;
+	return { ...row, ...variant };
+}
 
 /**
  * The options whose group and label (or an alias) hold every word typed, in their groups'
@@ -46,7 +67,7 @@ const holdsEvery = (o: PickerOption, words: readonly string[]) =>
 function matching(options: readonly PickerOption[], search: string): PickerOption[] {
 	const typed = search.trim().toLowerCase();
 	const words = typed.split(/\s+/u).filter(Boolean);
-	const found = options.filter((o) => holdsEvery(o, words));
+	const found = options.flatMap((o) => shown(o, words) ?? []);
 	if (typed === "") return found;
 	// Ranked inside each group, and the groups by their best match, so a name that starts with
 	// the text leads whatever group it is in; ties keep the model's order.

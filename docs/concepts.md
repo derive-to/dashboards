@@ -106,6 +106,11 @@ measures: {
   ratio's `better` is its own, never its numerator's. A query's calc takes the same `better`,
   read from the calc alone, since a formula can turn the sign around; a query's measure entry
   does not, its measure's is the model's. Any other value is refused (`MODEL_SHAPE`).
+- **Statistics of one thing** say so with `quantity`. An average, a median and a P90 of one
+  column each take `quantity: { label: "First response time", statistic: "Median" }`, with the
+  same `label`. The builder lists the quantity once and adds its first statistic. A search that
+  names a statistic adds that one, and a menu on the measure changes it in place. A quantity
+  with one statistic is listed as that measure.
 
 ### Exact numbers
 

@@ -11,7 +11,7 @@ type Stored<K extends string> = Extract<TimeStorage, Record<K, unknown>>[K];
 
 const META = ["label", "description", "aliases", "sensitive", "hidden", "params"] as const;
 // A measure says which way is better; a dimension does not, so its fields stay `META`.
-const MEASURE_META = [...META, "better", "drill"] as const;
+const MEASURE_META = [...META, "better", "drill", "quantity"] as const;
 const HINTS = ["drill", "format", "buckets", "tones", "total"] as const;
 const OVER = ["of", "where", "format", "partitionBy"] as const;
 
@@ -19,7 +19,12 @@ const NUMERIC = fields(
 	"an exact number",
 	fieldsOf<Exclude<Numeric, "float">>()(["scale", "stored"]),
 );
-const over = { of: orWord(expr), where: filter, numeric: orWord(NUMERIC) };
+const QUANTITY = fields(
+	"a quantity",
+	fieldsOf<NonNullable<MeasureDef["quantity"]>>()(["label", "statistic"]),
+);
+const measureMeta = { quantity: QUANTITY };
+const over = { of: orWord(expr), where: filter, numeric: orWord(NUMERIC), ...measureMeta };
 const SUMMED = fields(
 	"a sum, min or max measure",
 	fieldsOf<Measure<"sum" | "min" | "max">>()([
@@ -36,7 +41,7 @@ export const MEASURE = byKind("a measure", {
 	count: fields(
 		"a count measure",
 		fieldsOf<Measure<"count">>()(["kind", "merge", "distinct", "where", ...MEASURE_META]),
-		{ where: filter },
+		{ where: filter, ...measureMeta },
 	),
 	sum: SUMMED,
 	min: SUMMED,
@@ -61,6 +66,7 @@ export const MEASURE = byKind("a measure", {
 			"format",
 			...MEASURE_META,
 		]),
+		measureMeta,
 	),
 });
 

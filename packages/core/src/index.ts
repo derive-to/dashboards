@@ -113,6 +113,7 @@ export type {
 	PolicyBinding,
 	PolicyFilter,
 	PolicyRule,
+	Quantity,
 	Relationship,
 	RowPolicy,
 	SourceDef,

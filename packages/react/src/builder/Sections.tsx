@@ -83,10 +83,12 @@ type EntryProps = {
 	onOpen?: () => void;
 	/** Said on hover, where the entry needs a word more. */
 	title?: string;
+	/** A choice the entry shows beside its label, as a measure's statistic. */
+	control?: ReactNode;
 };
 
 /** One entry: a grip when it can move, its label and a quiet detail, and remove. */
-export function Entry({ label, detail, onRemove, grip, open, onOpen, title }: EntryProps) {
+export function Entry({ label, detail, onRemove, grip, open, onOpen, title, control }: EntryProps) {
 	const { messages } = useDashboards();
 	return (
 		<div className="dd-entry" data-open={open === true} title={title}>
@@ -108,6 +110,7 @@ export function Entry({ label, detail, onRemove, grip, open, onOpen, title }: En
 					{detail === undefined ? null : <span title={detail}>{detail}</span>}
 				</button>
 			)}
+			{control}
 			{onRemove === undefined ? null : (
 				<button
 					type="button"

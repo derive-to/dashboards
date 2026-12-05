@@ -80,7 +80,7 @@ describe("what the builder offers for each kind", () => {
 		[
 			"scatter",
 			[
-				["fit", "text", []],
+				["fit", "fit", []],
 				["panels", "boolean", []],
 				["across", "entry", VALUES],
 				["up", "entry", VALUES],

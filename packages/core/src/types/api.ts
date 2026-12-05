@@ -21,6 +21,11 @@ export type MetaMember = {
 	/** On a measure: how it aggregates ("count", "sum", "ratio" and so on) and its unit. */
 	aggregate?: string;
 	unit?: string;
+	/**
+	 * On a measure the model gives one: the thing it is a statistic of, and which statistic
+	 * (`MeasureDef.quantity`). A builder lists the measures of one thing as one, with a choice.
+	 */
+	quantity?: { label: string; statistic: string };
 	/** On a dimension: the tone of each value, from the model's hints. */
 	tones?: Readonly<Record<string, "positive" | "negative" | "warning" | "neutral">>;
 	/** On a number dimension: its bucket edges, ascending, from the model's hints. */

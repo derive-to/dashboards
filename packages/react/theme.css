@@ -2341,6 +2341,12 @@
 		color: var(--dd-muted);
 		font-size: 12px;
 	}
+	/* A measure's statistic (Average, Median), a quiet menu beside its name. */
+	.dd-statistic {
+		flex: none;
+		padding: 1px 6px;
+		font-size: 12px;
+	}
 	.dd-entry-remove {
 		font: inherit;
 		background: none;
@@ -3544,6 +3550,22 @@
 	.dd-drill-detail > .dd-drill {
 		position: static;
 		box-sizing: border-box;
+		max-block-size: none;
+		overflow: visible;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	/* In a host's own panel (`drillIn`): flush, its full height, the panel's edges its own. */
+	.dd-drill-hosted {
+		box-sizing: border-box;
+		min-block-size: 100%;
+		display: flex;
+		flex-direction: column;
+	}
+	.dd-drill-hosted > .dd-drill {
+		position: static;
+		flex: 1;
 		max-block-size: none;
 		overflow: visible;
 		border: 0;

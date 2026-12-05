@@ -323,11 +323,43 @@ function TextField({ b, offer, display }: OptionProps) {
 	);
 }
 
+/** The trend lines a scatter draws: none, straight or smooth, one menu. */
+function FitMenu({ b, offer, display }: OptionProps) {
+	const words = useWords(offer.name);
+	const { messages } = useDashboards();
+	const names = messages.fitNames ?? ENGLISH_FITS;
+	const field = useId();
+	const value = display[offer.name];
+	return (
+		<div className="dd-option">
+			<label className="dd-option-name" htmlFor={field}>
+				{words.label}
+			</label>
+			<ChoiceMenu
+				id={field}
+				label={words.label}
+				items={[
+					{ id: "", label: names.off },
+					{ id: "line", label: names.line },
+					{ id: "smooth", label: names.smooth },
+				]}
+				chosen={value === "line" || value === "smooth" ? value : ""}
+				onPick={(id) => {
+					b.setDisplay(offer.name, id === "" ? undefined : id);
+				}}
+			/>
+		</div>
+	);
+}
+
+const ENGLISH_FITS = { off: "None", line: "Straight", smooth: "Smooth" };
+
 const CONTROLS: Record<Offer["shape"], (props: OptionProps) => ReactNode> = {
 	entry: EntrySelect,
 	entries: EntryChecks,
 	boolean: Toggle,
 	text: TextField,
+	fit: FitMenu,
 };
 
 /**

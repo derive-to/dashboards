@@ -162,7 +162,12 @@ export function noteMarks(
 		const middle = middleOf(data, u.index);
 		return middle !== undefined && !noted.has(middle);
 	});
-	return [...marks, ...runsOf(free).flatMap((run) => unusualMark(run, data, props))];
+	// One mark, on the run that holds the point furthest out: several stacked over a small chart,
+	// each said the same way, read as noise.
+	const [furthest] = free;
+	if (furthest === undefined) return marks;
+	const run = runsOf(free).find((r) => r.includes(furthest)) ?? [furthest];
+	return [...marks, ...unusualMark(run, data, props)];
 }
 
 type Unusual = ReturnType<typeof unusualPoints>[number];

@@ -208,8 +208,10 @@ function PanelHead({
 	wide: boolean;
 }) {
 	const share = useContext(DrillLink);
-	const head = useHeadWords(d, title);
+	const said = useHeadWords(d, title);
 	const step = useStep(d, title);
+	// The heading names the tile itself (no answer has named a step): the head does not say it again.
+	const head = step.name === said.source ? { ...said, source: undefined } : said;
 	// In the dashboard's modal the arrows along the marks sit in the top row, where nothing
 	// moves them; elsewhere beside the field's label.
 	const above = useContext(DrillColumn)?.marksAbove === true;

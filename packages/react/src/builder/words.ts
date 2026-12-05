@@ -12,6 +12,8 @@ export type BuilderMessages = {
 	byDay: string;
 	/** Beside an option that names an entry: a figure typed in its place, such as a goal. */
 	optionFigure: string;
+	/** A scatter's trend line, as its menu offers it; one left out keeps its English. */
+	fitNames?: { off: string; line: string; smooth: string };
 	/** The name of the calc a typed figure becomes, by the option it is for. */
 	figureName: (option: string) => string;
 	/** The label of an entry's own name, typed in place. */
@@ -28,6 +30,8 @@ export type BuilderMessages = {
 	measureNarrow: string;
 	/** Beside a measure that has a filter of its own. */
 	measureFiltered: string;
+	/** The menu of a measure's statistics (Average, Median, P90) where it has several. */
+	statistic: string;
 	/** The label of the period a query is compared with. */
 	compareWith: string;
 	/** No comparison, in the menu of periods to compare with. */
@@ -201,6 +205,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	hideEmpty: "Hide empty",
 	measureNarrow: "+ Filter",
 	measureFiltered: "filtered",
+	statistic: "Statistic",
 	compareWith: "Compare with",
 	compareNone: "None",
 	comparePeriods: {
@@ -321,7 +326,6 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		goal: "Shows the gap to the goal.",
 		around: "A plan or average, shown as a line.",
 		between: "Two lines, or one line and the previous period.",
-		fit: '"line" is straight, "smooth" is curved.',
 		corners: "Four labels, top left first.",
 		image: "A field of image URLs.",
 		reference: "The same value on every row, like 0.",
