@@ -65,6 +65,8 @@ export const dashboardProps = {
 	drill: { ...prop<Value<Board, "drill">>(Boolean), default: undefined },
 	header: { type: Boolean, default: undefined },
 	onDrill: prop<Value<Board, "onDrill">>(Function),
+	// An element is an object to Vue's check; `null` passes a prop that is not required.
+	drillIn: prop<Value<Board, "drillIn">>(Object),
 } satisfies PropsOf<Board>;
 
 type List = DashboardListProps;
