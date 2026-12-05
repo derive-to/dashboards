@@ -160,7 +160,7 @@ const NO_CONTROLS: NonNullable<Board["shown"]>["doc"]["controls"] = [];
  */
 const NO_CHART = new Set(["number", "table", "list"]);
 const FILLS = new Set(["line", "area", "bar"]);
-const chartOfKind = (kind: string) =>
+const chartOfKind = (kind: string): "fills" | "own" | "none" =>
 	NO_CHART.has(kind) ? "none" : FILLS.has(kind) ? "fills" : "own";
 
 /** Whether a widget's tile is on the tab shown: only then is there a tile for the modal to open from. */
