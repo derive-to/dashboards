@@ -22,7 +22,7 @@ import { ScopeContext, SeriesSlotsContext } from "./scope";
 import { seriesSlots } from "./series-slots";
 import { rendererOf, TileState, Unrendered } from "./TileState";
 import { TileBoundary } from "./tile-boundary";
-import { BoardZoneContext, NotUpdatedContext } from "./useTiles";
+import { BoardHeadedContext, BoardZoneContext, NotUpdatedContext } from "./useTiles";
 
 type Props = {
 	widgetId: string;
@@ -313,12 +313,14 @@ function RowsAndCsv(props: {
 function TileHeader(props: Props & { children: ReactNode }) {
 	const { TileMenu } = useDashboards().components;
 	const { widget } = props;
+	// Under the board's own title a tile's is the third level; under the host's page title, the second.
+	const Title = useContext(BoardHeadedContext) ? "h3" : "h2";
 	return (
 		<>
 			<header className="dd-tile-header">
-				<h3 className="dd-tile-title" title={widget.title} tabIndex={-1}>
+				<Title className="dd-tile-title" title={widget.title} tabIndex={-1}>
 					{widget.title}
-				</h3>
+				</Title>
 				{props.badge}
 				<span className="dd-tile-actions" data-roving-actions="">
 					{props.children}
@@ -387,7 +389,12 @@ function FramedTile(props: Props) {
 				spans={overTime(props.widget)}
 				{...(props.result === undefined || "error" in props.result
 					? {}
-					: { timeZone: props.result.receipt.calendar.timezone })}
+					: {
+							timeZone: props.result.receipt.calendar.timezone,
+							...(props.result.receipt.range === undefined
+								? {}
+								: { range: props.result.receipt.range }),
+						})}
 			/>
 		</section>
 	);

@@ -22,6 +22,7 @@ const anyLoss = (data: TimeTable) =>
  * none of which is a loss: a share of a whole with a loss in it is no share.
  */
 const AREA: OverTime = {
+	filled: true,
 	picture: (props, drawn, data, marks) => {
 		const events = marks.length === 0 ? {} : { events: marks };
 		if (!drawn.split && data.series.length > 1)

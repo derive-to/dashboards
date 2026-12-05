@@ -340,6 +340,23 @@
 		gap: 8px;
 		border-bottom: 1px solid var(--dd-line);
 	}
+	/*
+	 * A strip wider than its room fades at the edge that has more tabs past it, so a tab is never
+	 * read as cut in half. The fades follow the strip's own scroll; a strip that fits has none.
+	 */
+	@supports (animation-timeline: scroll()) {
+		.dd-tabs {
+			mask-image: linear-gradient(
+				to right,
+				transparent,
+				#000 var(--dd-tabs-fade-start),
+				#000 calc(100% - var(--dd-tabs-fade-end)),
+				transparent
+			);
+			animation: dd-tabs-fade linear both;
+			animation-timeline: scroll(self inline);
+		}
+	}
 	.dd-tabs button {
 		background: none;
 		border: 0;
@@ -6166,5 +6183,30 @@
 		border: 0;
 		background: transparent;
 		box-shadow: none;
+	}
+	@property --dd-tabs-fade-start {
+		syntax: "<length>";
+		inherits: false;
+		initial-value: 0px;
+	}
+	@property --dd-tabs-fade-end {
+		syntax: "<length>";
+		inherits: false;
+		initial-value: 0px;
+	}
+	@keyframes dd-tabs-fade {
+		0% {
+			--dd-tabs-fade-start: 0px;
+			--dd-tabs-fade-end: 32px;
+		}
+		8%,
+		92% {
+			--dd-tabs-fade-start: 32px;
+			--dd-tabs-fade-end: 32px;
+		}
+		100% {
+			--dd-tabs-fade-start: 32px;
+			--dd-tabs-fade-end: 0px;
+		}
 	}
 }

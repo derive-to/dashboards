@@ -52,14 +52,23 @@ function later<T>() {
 	};
 }
 
-function draw(notes: Partial<DashboardsClient>, widgets: readonly string[] = ["w"], spans = false) {
+function draw(
+	notes: Partial<DashboardsClient>,
+	widgets: readonly string[] = ["w"],
+	spans = false,
+	range?: { from: string; to: string },
+) {
 	const client = { ...fakeClient([]), ...notes };
 	render(
 		<DashboardsProvider client={client} locale="en-US" notes>
 			<DashboardNotes dashboardId="d">
 				{widgets.map((id) => (
 					<section className="dd-tile" key={id}>
-						<TileNotes widgetId={id} timeZone="UTC" spans={spans} />
+						{range === undefined ? (
+							<TileNotes widgetId={id} timeZone="UTC" spans={spans} />
+						) : (
+							<TileNotes widgetId={id} timeZone="America/New_York" spans={spans} range={range} />
+						)}
 					</section>
 				))}
 			</DashboardNotes>
@@ -139,6 +148,40 @@ describe("a tile's notes", () => {
 		fireEvent.change(from, { target: { value: "2026-11-02" } });
 		fireEvent.change(to, { target: { value: "2026-11-04" } });
 		expect(screen.getByDisplayValue("Migration")).toBeTruthy();
+	});
+
+	it("starts a span on the days the tile reads, in its time zone, the note box focused; its words kept as the days change", async () => {
+		draw(
+			{
+				listNotes: () => Promise.resolve({ notes: [] }),
+				saveNote: vi.fn<NonNullable<DashboardsClient["saveNote"]>>(),
+			},
+			["w"],
+			true,
+			{ from: "2026-11-01T04:00:00Z", to: "2026-11-08T05:00:00Z" },
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Note a span" }));
+		const from = screen.getByLabelText<HTMLInputElement>(ENGLISH.noteSpanFrom);
+		const to = screen.getByLabelText<HTMLInputElement>(ENGLISH.noteSpanTo);
+		expect([from.value, to.value]).toEqual(["2026-11-01", "2026-11-07"]);
+		const box = screen.getByRole("textbox", { name: "Write a note" });
+		expect(document.activeElement).toBe(box);
+		fireEvent.change(box, { target: { value: "Launch week" } });
+		fireEvent.change(to, { target: { value: "2026-11-05" } });
+		expect(screen.getByDisplayValue("Launch week")).toBeTruthy();
+	});
+
+	it("asks for the first day first when the tile reads no span", async () => {
+		draw(
+			{
+				listNotes: () => Promise.resolve({ notes: [] }),
+				saveNote: vi.fn<NonNullable<DashboardsClient["saveNote"]>>(),
+			},
+			["w"],
+			true,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Note a span" }));
+		expect(document.activeElement).toBe(screen.getByLabelText(ENGLISH.noteSpanFrom));
 	});
 
 	it("adds a note: Cmd+Enter saves, and it shows before the server answers", async () => {

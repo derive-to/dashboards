@@ -19,11 +19,13 @@ import {
 	lastPart,
 	ownFigures,
 	refersTo,
+	setKind,
 	startQuery,
 	withQuery,
 } from "./base";
 import { type Display, isTypedFigure, setOption, toggleEntry } from "./display";
 import { addCondition, type GroupMode, narrowed, removeNode, setMode, treeOf } from "./filter-tree";
+import { needOf } from "./kind-needs";
 import { fieldIn, type Meta, sourceIn } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
@@ -220,6 +222,17 @@ function stale(query: StoredQuery, time: Time): NonNullable<StoredQuery["calc"]>
  * the whole range against the previous one; a grain or a dropped comparison removes it, and
  * the state says which, so the builder can say so in one line instead of failing.
  */
+/**
+ * Picks the kind (`setKind`). A kind with no time axis (a scatter, parts, a funnel) picked for a
+ * widget drawn over time reads its whole period at once, as a line picked for a lone value is
+ * given its dates: the preview draws the kind picked, never the chart it would fall back to.
+ */
+export function pickKind(meta: Meta, state: BuilderState, kind: string): BuilderState {
+	const next = setKind(meta, state, kind);
+	if (kind === state.kind || needOf(kind, next.query) !== "whole") return next;
+	return setTime(meta, next, { grain: "total" });
+}
+
 export function setTime(meta: Meta, state: BuilderState, change: TimeChange): BuilderState {
 	const query = state.query;
 	if (query === undefined) return state;

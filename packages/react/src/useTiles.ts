@@ -26,6 +26,12 @@ export const NotUpdatedContext = createContext<ReadonlyMap<string, Stale>>(new M
 /** The zone the dashboard's dates are read in, for what a tile draws without an answer of its own. */
 export const BoardZoneContext = createContext<string | undefined>(undefined);
 
+/**
+ * Whether the board draws its own header, whose title is the page's heading above the tiles. A
+ * host that leaves it out heads the page itself (an `h1`), so a tile's title is the next level.
+ */
+export const BoardHeadedContext = createContext(true);
+
 /** No tile is stale: one map for every render. */
 const NOTHING_STALE: ReadonlyMap<string, Stale> = new Map();
 

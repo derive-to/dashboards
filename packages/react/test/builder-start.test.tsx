@@ -161,16 +161,11 @@ describe("a kind picked in the builder", () => {
 		await expect.poll(() => runs.at(-1)?.time?.grain).toBe("day");
 	});
 
-	it("offers the whole period to a funnel drawn over time, which has no time axis", async () => {
+	it("reads the whole period when a funnel is picked for a line, which has no time axis", async () => {
 		open();
 		fireEvent.click(kind("Line"));
 		await pick("tasks");
 		fireEvent.click(kind("Funnel"));
-		expect(needs()).toEqual({
-			said: "A funnel has no time axis: it draws the whole period.",
-			offers: ["Whole period"],
-		});
-		offer("Whole period");
 		// Its dates are not offered back: they are what it just gave up.
 		expect(needs()).toEqual({
 			said: "A funnel draws steps: add another measure, or group by a field.",

@@ -8,7 +8,7 @@ import {
 	type Scene,
 	type TimeX,
 } from "../src/index";
-import { INK, LINE, RULE, SURFACE, TEXT } from "../src/theme";
+import { INK, LINE, MUTED, RULE, SURFACE, TEXT } from "../src/theme";
 import { count, env, first, of, sized, stopsOf, table, texts, usd } from "./helpers";
 
 // One case for each rule a grid keeps that a law over all data cannot say: what its summary
@@ -542,11 +542,15 @@ const marked = (scene: Scene) => ({
 });
 
 describe("what a grid marks", () => {
-	it("draws a cell with no value in the hairline's colour, not the words'", () => {
+	it("draws a cell with no value as a muted dash where numbers are written, else in the hairline's colour", () => {
 		const scene = gridChart(sparse, { measure: usd }, env);
-		const empty = of(scene, "grid", "rect");
-		expect(empty).toHaveLength(3);
-		expect(empty.map((cell) => cell.stroke)).toEqual([RULE, RULE, RULE]);
+		const written = [...of(scene, "grid", "text"), ...of(scene, "grid", "rect")];
+		expect(written).toHaveLength(3);
+		const dashes = of(scene, "grid", "text");
+		expect(dashes.map((dash) => [dash.text, dash.fill])).toEqual(dashes.map(() => ["–", MUTED]));
+		expect(of(scene, "grid", "rect").map((cell) => cell.stroke)).toEqual(
+			of(scene, "grid", "rect").map(() => RULE),
+		);
 	});
 
 	it("outlines its best cell and says so in its legend, where the legend has the room", () => {
