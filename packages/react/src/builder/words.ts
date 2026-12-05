@@ -28,6 +28,8 @@ export type BuilderMessages = {
 	measureNarrow: string;
 	/** Beside a measure that has a filter of its own. */
 	measureFiltered: string;
+	/** The menu of a measure's statistics (Average, Median, P90) where it has several. */
+	statistic: string;
 	/** The label of the period a query is compared with. */
 	compareWith: string;
 	/** No comparison, in the menu of periods to compare with. */
@@ -201,6 +203,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 	hideEmpty: "Hide empty",
 	measureNarrow: "+ Filter",
 	measureFiltered: "filtered",
+	statistic: "Statistic",
 	compareWith: "Compare with",
 	compareNone: "None",
 	comparePeriods: {

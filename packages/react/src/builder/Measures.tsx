@@ -5,7 +5,8 @@ import { ChoiceMenu } from "../filters/choice-menu";
 import { Input } from "../primitives";
 import { PLACES_MOST } from "./entries";
 import { FilterList, type Target } from "./Filters";
-import { measureOptions } from "./options";
+import { sourceIn } from "./labels";
+import { measureOptions, statisticsOf } from "./options";
 import { Picker } from "./Picker";
 import { Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
@@ -121,6 +122,37 @@ type RowProps = {
 	onDrop: () => void;
 };
 
+/**
+ * A measure's statistic, where its quantity has several (Average, Median, P90), as one menu
+ * beside its name. A measure of one statistic shows none.
+ */
+function StatisticMenu({ b, measure }: { b: Builder; measure: Measure }) {
+	const { messages } = useDashboards();
+	const source = sourceIn(b.meta, b.state.query?.source ?? "");
+	const statistics = source === undefined ? [] : statisticsOf(source, measure.measure);
+	if (statistics.length < 2) return null;
+	return (
+		<ChoiceMenu
+			label={messages.statistic}
+			className="dd-control dd-statistic"
+			items={statistics.map((s) => ({ id: s.id, label: s.quantity?.statistic ?? s.label }))}
+			chosen={measure.measure}
+			onPick={(member) => {
+				b.setStatistic(measure.id, member);
+			}}
+		/>
+	);
+}
+
+/** A measure's name: the person's own, else its quantity's where a menu says the statistic. */
+function measureName(b: Builder, measure: Measure): string {
+	if (measure.label !== undefined) return measure.label;
+	const source = sourceIn(b.meta, b.state.query?.source ?? "");
+	const statistics = source === undefined ? [] : statisticsOf(source, measure.measure);
+	const quantity = statistics.length < 2 ? undefined : statistics[0]?.quantity?.label;
+	return quantity ?? b.labelOf(measure.measure);
+}
+
 /** One measure: its name, a grip to move it among several, and its editor when open. */
 function MeasureRow({ b, measure, index, moves, open, onOpen, onDrag, onDrop }: RowProps) {
 	const { messages } = useDashboards();
@@ -150,7 +182,8 @@ function MeasureRow({ b, measure, index, moves, open, onOpen, onDrag, onDrop }: 
 			onDrop={onDrop}
 		>
 			<Entry
-				label={measure.label ?? b.labelOf(measure.measure)}
+				label={measureName(b, measure)}
+				control={<StatisticMenu b={b} measure={measure} />}
 				detail={
 					measure.filter === undefined ? b.measureDetail(measure.measure) : messages.measureFiltered
 				}

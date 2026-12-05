@@ -2341,6 +2341,12 @@
 		color: var(--dd-muted);
 		font-size: 12px;
 	}
+	/* A measure's statistic (Average, Median), a quiet menu beside its name. */
+	.dd-statistic {
+		flex: none;
+		padding: 1px 6px;
+		font-size: 12px;
+	}
 	.dd-entry-remove {
 		font: inherit;
 		background: none;

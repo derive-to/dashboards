@@ -42,6 +42,7 @@ const metaMember = z.looseObject({
 	aliases: z.array(z.string()).readonly().exactOptional(),
 	aggregate: z.string().exactOptional(),
 	unit: z.string().exactOptional(),
+	quantity: z.looseObject({ label: z.string(), statistic: z.string() }).exactOptional(),
 	labelled: z.literal(true).exactOptional(),
 	drill: z.literal(false).exactOptional(),
 	total: z.literal(false).exactOptional(),

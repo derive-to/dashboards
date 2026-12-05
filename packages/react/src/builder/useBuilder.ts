@@ -82,6 +82,7 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 		setFigure: on(calc.setFigure),
 		renameMeasure: on(entries.renameMeasure),
 		writeMeasure: on(entries.writeMeasure),
+		setStatistic: on(entries.setStatistic),
 		renameGroup: on(entries.renameGroup),
 		moveMeasure: on(entries.moveMeasure),
 		setOrder: on(entries.setOrder),

@@ -1,6 +1,7 @@
 import type { DurationUnit, EntryId, StoredQuery } from "@derive-to/dashboards-core";
 import { type BuilderState, withQuery } from "./base";
 import type { Meta } from "./labels";
+import { statisticsOf } from "./options";
 
 /**
  * The builder's changes to what a query already has: a measure's own name and place, the order
@@ -20,6 +21,27 @@ export function renameMeasure(
 		if (m.id !== id) return m;
 		const { label: _was, ...plain } = m;
 		return label.trim() === "" ? plain : { ...plain, label };
+	});
+	return withQuery(meta, state, { ...query, measures });
+}
+
+/**
+ * Makes a measure another statistic of its quantity (the median for the average): its name,
+ * filter and format stay. Only a statistic of the same quantity in the same source is taken.
+ */
+export function setStatistic(
+	meta: Meta,
+	state: BuilderState,
+	id: EntryId,
+	member: string,
+): BuilderState {
+	const query = state.query;
+	const source = meta.sources.find((s) => s.name === query?.source);
+	if (query === undefined || source === undefined) return state;
+	const measures = query.measures.map((m) => {
+		if (m.id !== id) return m;
+		const same = statisticsOf(source, m.measure).some((s) => s.id === member);
+		return same ? { ...m, measure: member } : m;
 	});
 	return withQuery(meta, state, { ...query, measures });
 }

@@ -1,6 +1,6 @@
 import { parseMemberId } from "@derive-to/dashboards-core";
 import type { Meta } from "./labels";
-import type { PickerOption } from "./Picker";
+import type { PickerOption, PickerVariant } from "./Picker";
 
 type Measure = Meta["sources"][number]["measures"][number];
 
@@ -10,9 +10,45 @@ export const measureHint = (m: Pick<Measure, "aggregate" | "unit"> & { label?: s
 	m.unit === undefined || m.unit === "" ? undefined : m.unit;
 
 /**
- * Every measure the viewer may use, grouped by source, with how it aggregates. Once a widget
- * has a source, its measures come first; another source's are marked as starting over, since
- * one widget reads one source. With none yet, the source with the most measures leads.
+ * The measures of one thing: each statistic of a quantity the model names (`quantity`), in the
+ * model's order, or the measure alone. A quantity the source has one statistic of is that one.
+ */
+export function statisticsOf(source: Meta["sources"][number], member: string): Measure[] {
+	const measure = source.measures.find((m) => m.id === member);
+	const label = measure?.quantity?.label;
+	if (measure === undefined || label === undefined) return measure === undefined ? [] : [measure];
+	return source.measures.filter((m) => m.quantity?.label === label && asksNothing(m));
+}
+
+/** A measure as a search finds it: its id, its label and any alias. */
+const variantOf = (m: Measure): PickerVariant => ({
+	id: m.id,
+	label: m.label,
+	...(m.aliases === undefined ? {} : { aliases: m.aliases }),
+});
+
+/**
+ * A source's measures as rows: one per quantity, named for it, that picks its first statistic and
+ * stands for the rest; any other measure is a row of its own.
+ */
+function rowsOf(source: Meta["sources"][number]): { row: PickerVariant; of: Measure[] }[] {
+	const listed = source.measures.filter(asksNothing);
+	const seen = new Set<string>();
+	return listed.flatMap((m) => {
+		const statistics = statisticsOf(source, m.id);
+		const label = m.quantity?.label;
+		if (label === undefined || statistics.length < 2) return [{ row: variantOf(m), of: [m] }];
+		if (seen.has(label)) return [];
+		seen.add(label);
+		return [{ row: { id: m.id, label }, of: statistics }];
+	});
+}
+
+/**
+ * Every measure the viewer may use, grouped by source, with its unit. The statistics of one
+ * quantity are one row; a search that names one picks it. Once a widget has a source, its
+ * measures come first; another source's are marked as starting over, since one widget reads one
+ * source. With none yet, the source with the most measures leads.
  */
 export function measureOptions(meta: Meta, current?: string, startsNew = ""): PickerOption[] {
 	const sources = meta.sources.toSorted((a, b) => {
@@ -20,15 +56,15 @@ export function measureOptions(meta: Meta, current?: string, startsNew = ""): Pi
 		return b.measures.length - a.measures.length;
 	});
 	return sources.flatMap((s) =>
-		s.measures.filter(asksNothing).map((m) => {
-			const hint = measureHint(m);
+		rowsOf(s).map(({ row, of }) => {
+			const first = of[0];
+			const hint = first === undefined ? undefined : measureHint(first);
 			const away = current !== undefined && s.name !== current;
 			return {
-				id: m.id,
-				label: m.label,
-				...(m.aliases === undefined ? {} : { aliases: m.aliases }),
+				...row,
 				group: away ? `${s.label} · ${startsNew}` : s.label,
 				...(hint === undefined ? {} : { hint }),
+				...(of.length < 2 ? {} : { variants: of.map((m) => variantOf(m)) }),
 			};
 		}),
 	);
