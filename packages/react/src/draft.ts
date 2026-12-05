@@ -228,8 +228,8 @@ function useClose(
 		archive: async () =>
 			(
 				await work.attempt(async () => {
-					if (client.archiveDashboard === undefined) return;
-					await client.archiveDashboard(dashboardId);
+					if (client.archive === undefined) return;
+					await client.archive(dashboardId);
 					work.close({ removed: true });
 				})
 			).ok,

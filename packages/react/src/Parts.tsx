@@ -55,7 +55,7 @@ export function Bars({ board, props }: { board: Board; props: DashboardProps }) 
 		board.canManage &&
 		board.version > 0 &&
 		!props.id.startsWith("default:") &&
-		client.archiveDashboard !== undefined;
+		client.archive !== undefined;
 	return (
 		<>
 			<Published board={board} props={props} />

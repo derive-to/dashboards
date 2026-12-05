@@ -16,7 +16,7 @@ async function editing(manage: boolean) {
 			...(await fake.client.getDashboard(id)),
 			can: { edit: true, manage },
 		}),
-		archiveDashboard: (id: string) => {
+		archive: (id: string) => {
 			archived.push(id);
 			return Promise.resolve({ archived: true as const });
 		},
