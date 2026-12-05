@@ -2469,6 +2469,12 @@
 		gap: 16px;
 		white-space: nowrap;
 	}
+	/* A long name ends in an ellipsis, so the tick stays in view. */
+	.dd-choice-text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 	input.dd-control[type="number"] {
 		width: 64px;
 	}
@@ -4367,8 +4373,6 @@
 	}
 	.dd-drill-more-button {
 		appearance: none;
-		/* As wide as what it reads, where a browser can size a menu so; else as its longest field. */
-		field-sizing: content;
 		max-inline-size: 16ch;
 		min-block-size: 28px;
 		margin: 0;
@@ -5001,6 +5005,7 @@
 		.dd-record-pager button,
 		.dd-records-switch,
 		.dd-drill-more-button,
+		.dd-choice-pop .dd-fb-preset,
 		.dd-drill-chip,
 		.dd-drill-steps button,
 		.dd-item,

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Popover } from "./popover";
 
 /** One thing to choose: its id, and the words it shows and is typed to by. */
@@ -43,9 +43,24 @@ export function RadioMenu<T extends string>(props: {
 	items: readonly ChoiceItem<T>[];
 	chosen: T | undefined;
 	onPick: (id: T) => void;
+	/** Tab leaves a menu, as it leaves a select: the owner closes it and takes focus back. */
+	onLeave?: () => void;
 }) {
+	const none = !props.items.some((item) => item.id === props.chosen);
 	return (
-		<div role="menu" aria-label={props.label} className="dd-fb-menu" onKeyDown={moveInMenu}>
+		<div
+			role="menu"
+			aria-label={props.label}
+			className="dd-fb-menu"
+			onKeyDown={(e) => {
+				if (e.key !== "Tab" || props.onLeave === undefined) {
+					moveInMenu(e);
+					return;
+				}
+				e.preventDefault();
+				props.onLeave();
+			}}
+		>
 			{props.items.map((item, i) => {
 				const checked = item.id === props.chosen;
 				return (
@@ -54,14 +69,14 @@ export function RadioMenu<T extends string>(props: {
 						type="button"
 						role="menuitemradio"
 						aria-checked={checked}
-						tabIndex={checked || (props.chosen === undefined && i === 0) ? 0 : -1}
+						tabIndex={checked || (none && i === 0) ? 0 : -1}
 						className="dd-fb-preset"
 						data-value={item.id}
 						onClick={() => {
 							props.onPick(item.id);
 						}}
 					>
-						{item.label}
+						<span className="dd-choice-text">{item.label}</span>
 					</button>
 				);
 			})}
@@ -80,8 +95,6 @@ type ChoiceMenuProps<T extends string> = {
 	/** For a `<label for>` that names the button. */
 	id?: string;
 	describedBy?: string;
-	/** What the button reads while nothing is chosen. Defaults to `label`. */
-	children?: ReactNode;
 };
 
 const OPENS = new Set(["ArrowDown", "ArrowUp"]);
@@ -97,7 +110,10 @@ export function ChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
 	const chosen = props.items.find((item) => item.id === props.chosen);
 	// The button is named for what it chooses and described by the one chosen, as a select is.
 	const value = useId();
-	const described = [value, props.describedBy].filter(Boolean).join(" ");
+	// With nothing chosen the button reads its own name, so only the caller's words describe it.
+	const described = [chosen === undefined ? undefined : value, props.describedBy]
+		.filter(Boolean)
+		.join(" ");
 	return (
 		<>
 			<button
@@ -108,7 +124,7 @@ export function ChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
 				aria-haspopup="menu"
 				aria-expanded={open}
 				aria-label={props.id === undefined ? props.label : undefined}
-				aria-describedby={described}
+				aria-describedby={described === "" ? undefined : described}
 				data-value={props.chosen}
 				onClick={() => {
 					setOpen(!open);
@@ -120,7 +136,7 @@ export function ChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
 				}}
 			>
 				<span id={value} className="dd-choice-value">
-					{chosen?.label ?? props.children ?? props.label}
+					{chosen?.label ?? props.label}
 				</span>
 			</button>
 			<Popover
@@ -137,6 +153,9 @@ export function ChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
 					label={props.label}
 					items={props.items}
 					chosen={props.chosen}
+					onLeave={() => {
+						setOpen(false);
+					}}
 					onPick={(id) => {
 						setOpen(false);
 						if (id !== props.chosen) props.onPick(id);

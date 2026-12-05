@@ -99,10 +99,12 @@ function useFocusBack(open: boolean, anchor: Anchor, panel: Panel) {
 			if (!lostFocus() && box?.contains(document.activeElement) !== true) return;
 			requestAnimationFrame(() => {
 				if (!lostFocus()) return;
+				// The anchor is itself the opener when a button opens its own menu.
+				const own = anchor.current?.matches("[aria-haspopup]") === true ? anchor.current : null;
 				const back =
 					opener?.isConnected === true
 						? opener
-						: anchor.current?.querySelector<HTMLElement>(".dd-fb-value, [aria-haspopup]");
+						: (own ?? anchor.current?.querySelector<HTMLElement>(".dd-fb-value, [aria-haspopup]"));
 				back?.focus({ preventScroll: true });
 			});
 		};
@@ -126,6 +128,9 @@ function useFocusFirst(open: boolean, placed: boolean, panel: Panel) {
 			box?.querySelector<HTMLElement>("[aria-checked=true]") ??
 			box?.querySelector<HTMLElement>("input, [role=option], button:not([disabled])");
 		first?.focus({ preventScroll: true });
+		// The page stays still, and a long menu scrolls itself to the one chosen.
+		if (box !== null && first !== null && first !== undefined)
+			box.scrollTop = Math.max(0, first.offsetTop + first.offsetHeight - box.clientHeight);
 	}, [open, placed, panel]);
 }
 
