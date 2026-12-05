@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { RadioMenu } from "./choice-menu";
+import { useHostComponents } from "../context";
+import { ChoiceMenu, RadioMenu } from "./choice-menu";
 import { useOpText, useWords } from "./context";
 import { canFlip, type FilterControl, isNegative, type ValuePick } from "./logic";
 import { Popover } from "./popover";
@@ -23,7 +24,23 @@ export function OperatorMenu({
 	const opText = useOpText();
 	const [open, setOpen] = useState(false);
 	const button = useRef<HTMLButtonElement>(null);
+	const hostSelect = useHostComponents().Select !== undefined;
 	if (!canFlip(control, pick)) return <span className="dd-fb-seg dd-fb-op">{opText(pick)}</span>;
+	const items = CHOICES.map((neg) => ({ id: neg ? "not" : "is", label: opText(pick, neg) }));
+	const chosen = isNegative(pick.op) ? "not" : "is";
+	// A host that draws its own selects draws this one too.
+	if (hostSelect)
+		return (
+			<ChoiceMenu
+				label={words.operator(control.label, opText(pick))}
+				className="dd-fb-seg dd-fb-op"
+				items={items}
+				chosen={chosen}
+				onPick={(id) => {
+					onChange(id === "not");
+				}}
+			/>
+		);
 	return (
 		<>
 			<button
@@ -50,8 +67,8 @@ export function OperatorMenu({
 			>
 				<RadioMenu
 					label={control.label}
-					items={CHOICES.map((neg) => ({ id: neg ? "not" : "is", label: opText(pick, neg) }))}
-					chosen={isNegative(pick.op) ? "not" : "is"}
+					items={items}
+					chosen={chosen}
 					onPick={(id) => {
 						onChange(id === "not");
 						setOpen(false);

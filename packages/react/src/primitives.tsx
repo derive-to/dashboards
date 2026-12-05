@@ -33,16 +33,22 @@ export type CheckboxProps = {
 	describedBy?: string;
 };
 
-/** What a host's `Input` is drawn with: an input's own props, its ref included. */
+/**
+ * What a host's `Input` is drawn with: an input's own props, its ref included. The kit focuses and
+ * selects through that ref, so the host's input must take it: with `forwardRef` on React 18, or as a
+ * plain prop on React 19.
+ */
 export type InputProps = InputHTMLAttributes<HTMLInputElement> & RefAttributes<HTMLInputElement>;
 
-/** What a host's `Textarea` is drawn with: a textarea's own props, its ref included. */
+/** What a host's `Textarea` is drawn with: a textarea's own props and ref, taken as `Input` takes its. */
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> &
 	RefAttributes<HTMLTextAreaElement>;
 
 /**
  * What a host's `Popover` is drawn with: a panel for `anchor`, shown while `open`. It closes on
- * Escape and on a press outside by calling `onClose`, and gives focus back to the anchor.
+ * Escape and on a press outside by calling `onClose`, and gives focus back to the anchor. Inside an
+ * open modal `<dialog>`, draw it within that dialog: the rest of the page is inert. A kit menu in
+ * it focuses its own chosen item.
  */
 export type PopoverProps = {
 	anchor: RefObject<HTMLElement | null>;

@@ -1,7 +1,8 @@
 import { type RefObject, useEffect, useLayoutEffect } from "react";
 import { useDashboardMotion } from "../motion";
 
-const useLayout = typeof document === "undefined" ? useEffect : useLayoutEffect;
+/** A layout effect in the browser; a plain effect on the server, where React warns of the other. */
+export const useLayout = typeof document === "undefined" ? useEffect : useLayoutEffect;
 const scales = ["--dd-motion-normal-scale", "--dd-motion-fast-scale"] as const;
 
 /** Body portals inherit page-wide CSS. Carry the opener's local preset overrides across the portal. */

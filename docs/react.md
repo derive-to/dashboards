@@ -892,10 +892,67 @@ calc is never taken for one, whatever its id. A favorite this person may not cha
 shows a plain star. Under `places`, a change too small for them still says which way it went and a
 value that is not zero never reads as zero.
 
-The provider's `components` take two parts a host draws: `TileMenu` (`{ widgetId, widget }`),
-drawn after a framed tile's own actions, and `ValueIcon` (`{ dimension, value }`), drawn before a
-dimension's value in a table's rows (a logo, an avatar). Either draws nothing where it returns
-null. A list tile with `display.records: true` lists its records in place, with no Rows or CSV.
+The provider's `components` take parts a host draws. `TileMenu` (`{ widgetId, widget }`) is
+drawn after a framed tile's own actions, and `ValueIcon` (`{ dimension, value }`) before a
+dimension's value in a table's rows (a logo, an avatar); either draws nothing where it returns
+null. `FilterBar` replaces the whole filter bar (see [Filters](filters.md)).
+
+The kit's own controls can be a host's too, so the builder, the drill, notes and the filter bar
+look like the rest of the app. Each one given replaces the kit's control everywhere it appears;
+leave one out to keep the kit's.
+
+| Slot | Props | Replaces |
+| --- | --- | --- |
+| `Select` | `SelectProps`: `label`, `items` (`{ id, label }`), `chosen`, `onPick(id)`, `className?`, `id?`, `describedBy?` | Every single choice: the builder's grain, comparison, units, sort and display entries, a drill's "More" fields, a filter's "is / is not" |
+| `Input` | `InputProps`: an `<input>`'s props and its ref | Every text, number, date and search field |
+| `Textarea` | `TextareaProps`: a `<textarea>`'s props and its ref | Every note and formula box |
+| `Checkbox` | `CheckboxProps`: `checked`, `onChange(checked)`, `children` (its words), `className?`, `describedBy?` | Every tick box in the builder |
+| `Popover` | `PopoverProps`: `anchor`, `open`, `onClose`, `label`, `role?`, `className?`, `children` | Every panel the kit opens under a button: filter panels and menus |
+
+What a host's control must keep:
+
+- `Select` gets plain string ids. Call `onPick` with one of the `items`' ids; the kit reads it back
+  to its own value and ignores an id it did not give.
+- `Input` and `Textarea` take the kit's ref: the kit focuses and selects through it. On React 18
+  wrap the component in `forwardRef`; on React 19 a plain `ref` prop works.
+- `Popover` closes on Escape and a press outside by calling `onClose`, and gives focus back to
+  `anchor`. When the anchor is inside an open modal `<dialog>` (the drill), draw the panel inside
+  that dialog: the rest of the page is inert under it. A kit menu in it focuses its own chosen
+  item.
+
+```tsx
+import * as Ui from "@/components/ui";
+import type { Components } from "derive-dashboards";
+
+const components: Partial<Components> = {
+	Select: ({ label, items, chosen, onPick }) => (
+		<Ui.Select value={chosen} onValueChange={onPick}>
+			<Ui.SelectTrigger aria-label={label}>
+				<Ui.SelectValue placeholder={label} />
+			</Ui.SelectTrigger>
+			<Ui.SelectContent>
+				{items.map((item) => (
+					<Ui.SelectItem key={item.id} value={item.id}>
+						{item.label}
+					</Ui.SelectItem>
+				))}
+			</Ui.SelectContent>
+		</Ui.Select>
+	),
+	Input: Ui.Input,
+	Textarea: Ui.Textarea,
+	Checkbox: ({ checked, onChange, children }) => (
+		<label className="flex items-center gap-2">
+			<Ui.Checkbox checked={checked} onCheckedChange={(on) => onChange(on === true)} />
+			{children}
+		</label>
+	),
+};
+
+<DashboardsProvider client={client} components={components}>
+	{children}
+</DashboardsProvider>;
+``` A list tile with `display.records: true` lists its records in place, with no Rows or CSV.
 
 A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
 make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { type ReactNode, useRef } from "react";
+import { forwardRef, type ReactNode, useRef } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
 	type CheckboxProps,
@@ -14,6 +14,7 @@ import { ChoiceMenu } from "../src/filters/choice-menu";
 import { Popover } from "../src/filters/popover";
 import { Checkbox, Input, Textarea } from "../src/primitives";
 import { fakeClient } from "./fake";
+import { draw, option } from "./filter-fixtures";
 
 afterEach(cleanup);
 
@@ -35,8 +36,13 @@ const own: Partial<Components> = {
 			))}
 		</select>
 	),
-	Input: (props: InputProps) => <input data-own="input" {...props} />,
-	Textarea: (props: TextareaProps) => <textarea data-own="textarea" {...props} />,
+	// forwardRef, so the kit's ref reaches them on React 18 as on 19.
+	Input: forwardRef<HTMLInputElement, InputProps>(function OwnInput(props, ref) {
+		return <input data-own="input" ref={ref} {...props} />;
+	}),
+	Textarea: forwardRef<HTMLTextAreaElement, TextareaProps>(function OwnTextarea(props, ref) {
+		return <textarea data-own="textarea" ref={ref} {...props} />;
+	}),
 	Checkbox: (props: CheckboxProps) => (
 		<button
 			type="button"
@@ -156,4 +162,55 @@ it("draws the host's Popover for every panel the kit opens", () => {
 	};
 	const { container } = host(<Panel />, own);
 	expect(container.querySelector("[data-own=popover]")?.textContent).toBe("Inside");
+});
+
+it("draws a filter's is / is not with the host's Select too", async () => {
+	const seen = draw({}, {}, own);
+	fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));
+	fireEvent.click(await option("review"));
+	const operator = screen.getByRole("combobox", { name: /Status operator/u });
+	expect(operator.dataset["own"]).toBe("select");
+	fireEvent.change(operator, { target: { value: "not" } });
+	expect(seen.at(-1)).toEqual({ status: { op: "notEquals", values: ["review"] } });
+});
+
+it("draws the kit's panel inside the open dialog that holds its anchor", () => {
+	const onClose = vi.fn<() => void>();
+	const Panel = () => {
+		const anchor = useRef<HTMLButtonElement>(null);
+		return (
+			<dialog open aria-label="Drill">
+				<button type="button" ref={anchor}>
+					More
+				</button>
+				<Popover anchor={anchor} open onClose={onClose} label="More fields">
+					<button type="button">Owner</button>
+				</Popover>
+			</dialog>
+		);
+	};
+	host(<Panel />);
+	const panel = screen.getByRole("dialog", { name: "More fields" });
+	expect(panel.parentElement).toBe(screen.getByRole("dialog", { name: "Drill" }));
+	const owner = screen.getByRole("button", { name: "Owner" });
+	owner.focus();
+	// Escape closes the panel and is not also the dialog's own cancel.
+	expect(fireEvent.keyDown(owner, { key: "Escape" })).toBe(false);
+	expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("focuses the chosen item of the kit's menu inside the host's Popover", () => {
+	host(
+		<ChoiceMenu
+			label="Grain"
+			items={grains}
+			chosen="week"
+			onPick={vi.fn<(id: string) => void>()}
+		/>,
+		{
+			Popover: own.Popover,
+		},
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Grain" }));
+	expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Week" }));
 });

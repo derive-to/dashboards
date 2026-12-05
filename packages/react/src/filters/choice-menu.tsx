@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useHostComponents } from "../context";
 import { Popover } from "./popover";
 
@@ -50,8 +50,16 @@ export function RadioMenu<T extends string>(props: {
 	onLeave?: () => void;
 }) {
 	const none = !props.items.some((item) => item.id === props.chosen);
+	const menu = useRef<HTMLDivElement>(null);
+	// The menu owns its first focus, so it holds in a host's popover as in the kit's.
+	useEffect(() => {
+		const box = menu.current;
+		if (box === null || box.contains(document.activeElement)) return;
+		box.querySelector<HTMLElement>("[tabindex='0']")?.focus({ preventScroll: true });
+	}, []);
 	return (
 		<div
+			ref={menu}
 			role="menu"
 			aria-label={props.label}
 			className="dd-fb-menu"
