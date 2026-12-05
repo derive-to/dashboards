@@ -335,6 +335,15 @@ function TileHeader(props: Props & { children: ReactNode }) {
 	);
 }
 
+/** The zone an answer was read in and the span it read: where a tile's span notes start. */
+function answerTimes(result: TileResult | undefined) {
+	if (result === undefined || "error" in result) return {};
+	const { calendar, range } = result.receipt;
+	return range === undefined
+		? { timeZone: calendar.timezone }
+		: { timeZone: calendar.timezone, range };
+}
+
 function FramedTile(props: Props) {
 	const { mode } = useDashboardMotion();
 	const { messages } = useDashboards();
@@ -387,14 +396,7 @@ function FramedTile(props: Props) {
 			<TileNotes
 				widgetId={props.widgetId}
 				spans={overTime(props.widget)}
-				{...(props.result === undefined || "error" in props.result
-					? {}
-					: {
-							timeZone: props.result.receipt.calendar.timezone,
-							...(props.result.receipt.range === undefined
-								? {}
-								: { range: props.result.receipt.range }),
-						})}
+				{...answerTimes(props.result)}
 			/>
 		</section>
 	);

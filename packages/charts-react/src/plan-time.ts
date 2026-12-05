@@ -73,7 +73,10 @@ export const hasTimeAxis = (props: TileRendererProps) =>
 
 /** How much a series holds over the chart: its values' size, added up. */
 const sizeOf = (values: readonly (number | null)[]) =>
-	values.reduce<number>((sum, v) => (v === null || !Number.isFinite(v) ? sum : sum + Math.abs(v)), 0);
+	values.reduce<number>(
+		(sum, v) => (v === null || !Number.isFinite(v) ? sum : sum + Math.abs(v)),
+		0,
+	);
 
 /**
  * The series a chart over time draws: all of them, or, past the palette, the largest few and
@@ -82,7 +85,7 @@ const sizeOf = (values: readonly (number | null)[]) =>
  */
 function fewest(series: readonly { key: string; other?: boolean }[], data: TimeTable) {
 	const own = series.filter((s) => s.other !== true);
-	if (own.length <= PALETTE) return undefined;
+	if (own.length <= PALETTE) return;
 	const size = new Map(data.series.map((s) => [s.key, sizeOf(s.values)]));
 	const kept = new Set(
 		own
@@ -115,7 +118,7 @@ export function overTime(
 	if (whole === undefined) return undefined;
 	// A line told apart by its dashes still reads; a filled mark told apart so reads as broken.
 	const keep = how.filled === true ? fewest(axis, whole.data) : undefined;
-	const series = keep === undefined ? axis : axis.filter(keep);
+	const series = keep === undefined ? axis : axis.filter((s) => keep(s));
 	const timed = keep === undefined ? whole : tableOf(series);
 	if (timed === undefined) return undefined;
 	const marks = noteMarks(props, timed.data, timed.pointOf);
