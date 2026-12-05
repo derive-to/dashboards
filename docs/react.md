@@ -916,30 +916,50 @@ What a host's control must keep:
 - `Input` and `Textarea` take the kit's ref: the kit focuses and selects through it. On React 18
   wrap the component in `forwardRef`; on React 19 a plain `ref` prop works.
 - `Popover` closes on Escape and a press outside by calling `onClose`, and gives focus back to
-  `anchor`. When the anchor is inside an open modal `<dialog>` (the drill), draw the panel inside
-  that dialog: the rest of the page is inert under it. A kit menu in it focuses its own chosen
-  item.
+  `anchor`. A kit menu in it focuses its own chosen item.
+- The drill is a modal `<dialog>`: the rest of the page is inert while it is open. Any host
+  control that draws in a portal (a `Popover`, a `Select`'s list) must portal into the open
+  `<dialog>` that holds it, else into `<body>`.
+- An item's id may be the empty string (an "Automatic" choice). Map ids to values your select
+  accepts, and back, as below.
 
 ```tsx
+import * as Select from "@radix-ui/react-select";
+import { useRef } from "react";
+import type { Components, SelectProps } from "derive-dashboards/react";
 import * as Ui from "@/components/ui";
-import type { Components } from "derive-dashboards";
+
+function HostSelect({ label, items, chosen, onPick }: SelectProps) {
+	const trigger = useRef<HTMLButtonElement>(null);
+	// Radix takes no empty value: prefix each kit id, and take the prefix off a pick.
+	const value = (id: string) => `v:${id}`;
+	return (
+		<Select.Root
+			value={chosen === undefined ? undefined : value(chosen)}
+			onValueChange={(picked) => onPick(picked.slice(2))}
+		>
+			<Select.Trigger ref={trigger} aria-label={label}>
+				<Select.Value placeholder={label} />
+			</Select.Trigger>
+			{/* Inside the drill's dialog, the list is drawn in it. */}
+			<Select.Portal container={trigger.current?.closest("dialog[open]") ?? undefined}>
+				<Select.Content position="popper">
+					<Select.Viewport>
+						{items.map((item) => (
+							<Select.Item key={item.id} value={value(item.id)}>
+								<Select.ItemText>{item.label}</Select.ItemText>
+							</Select.Item>
+						))}
+					</Select.Viewport>
+				</Select.Content>
+			</Select.Portal>
+		</Select.Root>
+	);
+}
 
 const components: Partial<Components> = {
-	Select: ({ label, items, chosen, onPick }) => (
-		<Ui.Select value={chosen} onValueChange={onPick}>
-			<Ui.SelectTrigger aria-label={label}>
-				<Ui.SelectValue placeholder={label} />
-			</Ui.SelectTrigger>
-			<Ui.SelectContent>
-				{items.map((item) => (
-					<Ui.SelectItem key={item.id} value={item.id}>
-						{item.label}
-					</Ui.SelectItem>
-				))}
-			</Ui.SelectContent>
-		</Ui.Select>
-	),
-	Input: Ui.Input,
+	Select: HostSelect,
+	Input: Ui.Input, // forwardRef on React 18
 	Textarea: Ui.Textarea,
 	Checkbox: ({ checked, onChange, children }) => (
 		<label className="flex items-center gap-2">
@@ -952,7 +972,9 @@ const components: Partial<Components> = {
 <DashboardsProvider client={client} components={components}>
 	{children}
 </DashboardsProvider>;
-``` A list tile with `display.records: true` lists its records in place, with no Rows or CSV.
+```
+
+A list tile with `display.records: true` lists its records in place, with no Rows or CSV.
 
 A host can hold the builder's state, to keep it in an address, undo a change, or let an agent
 make one: pass `state` and `onStateChange`. `builderState(widget)` makes the state of a widget
