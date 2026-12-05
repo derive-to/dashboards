@@ -331,6 +331,9 @@ export type Messages = ReviewMessages &
 		/** Discard on a dashboard never published, which goes with its draft. */
 		deleteNewAsk: string;
 		deleteNewConfirm: string;
+		/** Delete on a published dashboard: it goes for everyone. */
+		deleteDashboard: string;
+		deleteAsk: string;
 		keepEditing: string;
 		/** An edit that never reached the server: offline, or the server is down. */
 		unreachable: string;

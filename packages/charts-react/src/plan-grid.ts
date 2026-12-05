@@ -87,9 +87,17 @@ function rawText(cell: ResultCell | undefined): string | undefined {
 
 const NUMBERS = new Set(["number", "int", "decimal", "float"]);
 
-/** How a field's values are put in order, where they have one of their own: numbers by size, times by when. None for names. */
+/**
+ * How a field's values are put in order, where they have one of their own: the order the model
+ * declares for them (weekdays Monday first), numbers by size, times by when. None for names.
+ */
 function orderOf(column: ResultColumn | undefined): ((text: string) => number) | undefined {
 	if (column === undefined) return undefined;
+	const declared = column.values;
+	if (declared !== undefined && declared.length > 0) {
+		const place = new Map(declared.map((value, i) => [value, i]));
+		return (text) => place.get(text) ?? Number.NaN;
+	}
 	if (column.type === "time" || roleOf(column) === "time") return (text) => Date.parse(text);
 	return NUMBERS.has(column.type) ? Number : undefined;
 }
@@ -123,10 +131,31 @@ function inOrder(series: Series[], drawn: Drawn, from: From): Series[] {
 	return series.toSorted((a, b) => (placed.get(a) ?? 0) - (placed.get(b) ?? 0));
 }
 
+/**
+ * The rows down a grid in their field's declared order, where the model declares one; else as
+ * the answer has them. A value the order does not name stays after those it does.
+ */
+function rowsInOrder<P extends { i: number }>(
+	keyed: readonly P[],
+	drawn: Drawn,
+	from: From,
+): readonly P[] {
+	const [first] = keysOf(from.answer);
+	const declared = first?.column.values;
+	if (first === undefined || declared === undefined || declared.length === 0) return keyed;
+	const order = orderOf(first.column);
+	if (order === undefined) return keyed;
+	const placeOf = (p: P) => {
+		const at = order(rawText(drawn.xAt(p.i)) ?? "");
+		return Number.isFinite(at) ? at : Number.POSITIVE_INFINITY;
+	};
+	return keyed.toSorted((a, b) => placeOf(a) - placeOf(b));
+}
+
 /** The first field's values down, the second's (or the one measure) across. */
 function byRows(drawn: Drawn, from: From): Grid {
 	const series = inOrder(drawnSeries(drawn), drawn, from);
-	const keyed = keyedPoints(drawn);
+	const keyed = rowsInOrder(keyedPoints(drawn), drawn, from);
 	const rows = keyed.map(({ point, key }) => ({ label: point.x, key }));
 	const columns = series.map((s) => ({ label: s.label, key: s.key }));
 	const cells = new Map(

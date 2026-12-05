@@ -9,7 +9,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { type BuilderState, freshId, ownFigures, refersTo, withQuery } from "./base";
 import { figureId, isTypedFigure, setOption, typedFigures } from "./display";
-import { labelOf, type Meta } from "./labels";
+import { inSentence, labelOf, type Meta } from "./labels";
 
 /** Calculations the builder offers by name; each writes an ordinary formula. */
 export type CalcPreset = "share" | "bucketShare" | "change" | "difference";
@@ -65,7 +65,7 @@ export function addCalc(meta: Meta, state: BuilderState, preset: CalcPreset): Bu
 	const calc = {
 		id: freshId(query, preset),
 		formula: presetFormula(preset, first.id),
-		label: label((first.label ?? labelOf(meta, first.measure)).toLowerCase()),
+		label: label(inSentence(first.label ?? labelOf(meta, first.measure))),
 		format,
 	};
 	return withQuery(meta, state, {

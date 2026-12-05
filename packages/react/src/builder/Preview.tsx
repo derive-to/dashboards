@@ -44,15 +44,17 @@ const DATA_ROWS = 5;
 /** The first rows under the chart, as a table, so the numbers can be read exactly. */
 function Data({ tile, widget }: { tile: TileAnswer; widget: Widget }) {
 	const { locale, messages } = useDashboards();
-	// A total row stands for every group: it is no row of data of its own.
-	const counted = tile.rows.filter((row) => !row.some((cell) => isTotal(cell))).length;
-	const more = tile.rows.length - DATA_ROWS;
-	const first = { ...tile, rows: tile.rows.slice(0, DATA_ROWS) };
+	// A total row stands for every group: it is no row of data of its own. The first rows of
+	// data are shown, the total under them, and what is left is counted the same way.
+	const data = tile.rows.filter((row) => !row.some((cell) => isTotal(cell)));
+	const totals = tile.rows.filter((row) => row.some((cell) => isTotal(cell)));
+	const more = data.length - DATA_ROWS;
+	const first = { ...tile, rows: [...data.slice(0, DATA_ROWS), ...totals] };
 	return (
 		<div className="dd-tile dd-builder-data">
 			<div className="dd-row">
 				<b>{messages.data}</b>
-				<span className="dd-muted">{messages.rowCount(counted)}</span>
+				<span className="dd-muted">{messages.rowCount(data.length)}</span>
 			</div>
 			<div className="dd-tile-body">
 				<TableTile

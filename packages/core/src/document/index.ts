@@ -47,6 +47,7 @@ export {
 	type Doc,
 	emptyDoc,
 	type LayoutItem,
+	newDoc,
 	type Scope,
 	type Tab,
 	type TabId,

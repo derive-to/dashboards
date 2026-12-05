@@ -153,12 +153,13 @@ function headlineMarks(
 
 /**
  * The value in full when the headline rounds it: in the page, not only in a `title` that touch
- * and keyboard never reach. It describes the headline to a screen reader, and the theme shows
- * it under the headline while the headline has focus.
+ * and keyboard never reach. It describes the headline to a screen reader (a description reads a
+ * hidden element too), and the theme shows it under the headline while the headline has focus.
  */
 function Full({ id, full, shown }: { id: string; full: string; shown: string }) {
 	return full === shown ? null : (
-		<span className="dd-number-full" id={id}>
+		// Read once, as the headline's description: hidden from the tree so it is not read again.
+		<span className="dd-number-full" id={id} aria-hidden="true">
 			{full}
 		</span>
 	);

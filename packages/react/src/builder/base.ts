@@ -28,6 +28,11 @@ export type BuilderState = {
 	/** The line under the title that says what the tile shows; undefined when it has none. */
 	description?: string;
 	/**
+	 * The dates a query starts on when its source has a time field: the dashboard's, so a new
+	 * widget reads what the tiles around it read. The last 7 days where none is given.
+	 */
+	startRange?: DateRange;
+	/**
 	 * How the tile looks (`display`): the opened widget's, with the options the builder edits set
 	 * or cleared here. Kept valid as the query and the kind change. Undefined until one is set.
 	 */
@@ -49,10 +54,18 @@ export type BuilderState = {
 /** A new widget's range: the last 7 days, today included. */
 export const DEFAULT_RANGE: DateRange = { last: 7, unit: "day", includeCurrent: true };
 
-export function emptyBuilder(widget?: Widget): BuilderState {
+export function emptyBuilder(widget?: Widget, startRange?: DateRange): BuilderState {
 	const query = widget?.queries.main;
+	const start = startRange === undefined ? {} : { startRange };
 	if (widget === undefined || query === undefined)
-		return { title: "", titleSet: false, kind: "number", kindSet: false, query: undefined };
+		return {
+			title: "",
+			titleSet: false,
+			kind: "number",
+			kindSet: false,
+			query: undefined,
+			...start,
+		};
 	return {
 		title: widget.title,
 		titleSet: true,
@@ -62,6 +75,7 @@ export function emptyBuilder(widget?: Widget): BuilderState {
 		...(widget.description === undefined ? {} : { description: widget.description }),
 		...(widget.display === undefined ? {} : { display: widget.display }),
 		base: widget,
+		...start,
 	};
 }
 
@@ -208,10 +222,14 @@ export function cleared(meta: Meta, state: BuilderState): BuilderState {
 	return settle(meta, state.query, { ...state, query: undefined });
 }
 
-/** The source's first time field over the last 30 days, the usual starting range. */
-export function defaultTime(meta: Meta, name: string): StoredQuery["time"] {
+/** The source's first time field over the builder's starting range (`startRange`). */
+export function defaultTime(
+	meta: Meta,
+	name: string,
+	range: DateRange = DEFAULT_RANGE,
+): StoredQuery["time"] {
 	const time = sourceIn(meta, name)?.dimensions.find((d) => d.type === "time");
-	return time === undefined ? undefined : { dimension: time.id, range: DEFAULT_RANGE };
+	return time === undefined ? undefined : { dimension: time.id, range };
 }
 
 /**

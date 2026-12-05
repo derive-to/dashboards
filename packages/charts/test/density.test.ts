@@ -391,3 +391,30 @@ describe("a density chart refuses", () => {
 		);
 	});
 });
+
+const DAY = 86_400;
+/** A duration measure whose ticks name the unit they are written in. */
+const wait = {
+	...measure("Wait", { whole: true }),
+	units: [DAY, 3600, 60, 1],
+	tick: (value: number, unit?: number) =>
+		unit === DAY ? `${String(value / DAY)} days` : `${String(value)} sec`,
+};
+/** The numbered edges a scene writes, in days or seconds. */
+const edgesOf = (scene: Scene) =>
+	scene.nodes.flatMap((node) =>
+		node.kind === "text" && /^[\d.]+ (days|sec)$/u.test(node.text) ? [node.text] : [],
+	);
+
+describe("a density chart of a duration", () => {
+	it("writes its numbered edges in one unit, so zero reads in days beside days", () => {
+		const points = scaled(UNGROUPED, DAY).map((point) => ({
+			...point,
+			value: Number(point.value) - DAY,
+		}));
+		const scene = densityChart(points, { measure: wait }, env);
+		const edges = edgesOf(scene);
+		expect(edges.length).toBeGreaterThan(1);
+		expect(edges.every((text) => text.endsWith(" days"))).toBe(true);
+	});
+});

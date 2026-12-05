@@ -48,7 +48,14 @@ function Published({ board, props }: { board: Board; props: DashboardProps }) {
 
 /** The bars over the canvas: the publish notice, the edit bar, an earlier version's bar. */
 export function Bars({ board, props }: { board: Board; props: DashboardProps }) {
+	const { client } = useDashboards();
 	const { edit, panels } = board;
+	// A built-in's code document would come back, so only a dashboard made here can be deleted.
+	const deletable =
+		board.canManage &&
+		board.version > 0 &&
+		!props.id.startsWith("default:") &&
+		client.archiveDashboard !== undefined;
 	return (
 		<>
 			<Published board={board} props={props} />
@@ -58,6 +65,7 @@ export function Bars({ board, props }: { board: Board; props: DashboardProps }) 
 					doc={board.shown?.doc ?? edit.draft.doc}
 					firstPublish={board.version === 0}
 					unpublished={board.unpublished}
+					deletable={deletable}
 					onReview={panels.openReview}
 				/>
 			)}

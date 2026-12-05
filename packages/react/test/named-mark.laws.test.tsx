@@ -138,4 +138,29 @@ describe("the row a drill's first step names", () => {
 			undefined,
 		]);
 	});
+
+	it("names the row of a value the tile shows by its name, and none where two share it", () => {
+		const byOwner: Answer = {
+			columns: [
+				{
+					id: "d1",
+					role: "dimension",
+					label: "Owner",
+					type: "string",
+					labels: { u1: "Ada", u2: "Grace", u3: "Grace" },
+				},
+				{ id: "m1", role: "measure", label: "Tasks", type: "int" },
+			],
+			rows: [
+				["u1", { t: "int", v: "3" }],
+				["u2", { t: "int", v: "5" }],
+				["u3", { t: "int", v: "1" }],
+			],
+		};
+		expect([
+			rowNamed(byOwner, group("Owner", "Ada")),
+			rowNamed(byOwner, group("Owner", "u1")),
+			rowNamed(byOwner, group("Owner", "Grace")),
+		]).toEqual([0, 0, undefined]);
+	});
 });

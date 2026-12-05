@@ -1,7 +1,7 @@
 import type { ResultCell, ResultColumn, TileAnswer } from "@derive-to/dashboards-core";
 import { betterMark, type Went } from "../change-text";
 import { headlineWriterOf } from "../headline";
-import { difference, type Moved, movedOf, readOf } from "./moved";
+import { difference, type Moved, movedOf, numberOf, readOf } from "./moved";
 import { daysBefore } from "./number-period";
 import type { TileRendererProps } from "./props";
 
@@ -17,7 +17,8 @@ const wentWord = (went: Went, props: TileRendererProps) =>
 	went === "better" ? props.messages.changeBetter : props.messages.changeWorse;
 
 /** What the line is said from: what the value was, and the period before's length when it is the one just before. */
-type From = { was: string; days: number | undefined };
+/** What the number moved from: its text, the period before in days, and whether it was nothing at all. */
+type From = { was: string; days: number | undefined; none?: true };
 
 /** Every place a part is written in a sentence. */
 function placesOf(sentence: string, part: string): number[] {
@@ -126,7 +127,12 @@ function lineOf(props: TileRendererProps, before: Was, index: number) {
 		return { seen: only, spoken: only, moved: false };
 	}
 	const moved = movedOf(delta, was, { column, props, now });
-	const from: From = { was: wasText, days: daysBefore(props.answer) };
+	// From nothing, a move is said as from none: "up 1,500 from 0" reads as a slip.
+	const from: From = {
+		was: wasText,
+		days: daysBefore(props.answer),
+		...(numberOf(was) === 0 ? { none: true as const } : {}),
+	};
 	const seen =
 		moved === undefined ? (
 			props.messages.changeNone(from)

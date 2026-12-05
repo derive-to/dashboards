@@ -11,7 +11,7 @@ import { rawCellText } from "../format";
 // Back to another row's) was not clicked here, so no mark was kept for it; but its answer names
 // its first step, each field with its value, and a tile's row is its fields' values. Where
 // exactly one row has those values in those fields, that row is the mark. Anything less sure
-// (a step of Other or a search, a value the tile shows under another name, two rows alike)
+// (a step of Other or a search, two rows alike)
 // names no row: no mark is better than the wrong one.
 
 type Answer = Pick<TileAnswer, "columns" | "rows" | "time">;
@@ -54,7 +54,10 @@ function agrees(
 	if (part.kind === "time")
 		return startOf(answer, at.cell) === Date.parse(rawCellText(part.value) ?? "");
 	const text = groupText(at.cell);
-	return text !== undefined && text === groupText(part.value);
+	if (text === undefined) return false;
+	const wanted = groupText(part.value);
+	// The step names a value shown as another (an id by its name) by that name, as the tile shows it.
+	return text === wanted || (wanted !== undefined && at.column.labels?.[text] === wanted);
 }
 
 /**

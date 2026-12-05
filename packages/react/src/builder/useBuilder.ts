@@ -1,4 +1,4 @@
-import type { Widget } from "@derive-to/dashboards-core";
+import type { DateRange, Widget } from "@derive-to/dashboards-core";
 import { useRef, useState } from "react";
 import useSWR from "swr";
 import { metaKey, useDashboards } from "../context";
@@ -27,13 +27,16 @@ export type HeldBuilder = {
 /**
  * The widget builder without its look: the widget being built, the viewer's meta, the live
  * preview, and every change as a function. `<WidgetBuilder>` draws it; a host can draw its own.
- * It keeps its own state from `initial`, unless the host holds it (`held`).
+ * It keeps its own state from `initial`, unless the host holds it (`held`). A new query starts
+ * on `startRange`, the dashboard's dates, where one is given.
  */
-export function useBuilder(initial?: Widget, held?: HeldBuilder) {
+export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: DateRange) {
 	const { client, contextKey } = useDashboards();
 	const metaSwr = useSWR(metaKey(contextKey), () => client.meta());
 	const meta = metaSwr.data ?? NO_META;
-	const [own, setOwn] = useState<BuilderState>(() => held?.state ?? base.emptyBuilder(initial));
+	const [own, setOwn] = useState<BuilderState>(
+		() => held?.state ?? base.emptyBuilder(initial, startRange),
+	);
 	const state = held?.state ?? own;
 	// Two changes in one event each build on the one before, as a state setter's would. Once the
 	// event is over the next change builds on what the host holds: a change the host declined

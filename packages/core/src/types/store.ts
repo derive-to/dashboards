@@ -261,4 +261,9 @@ export interface DashboardStore extends DashboardReader {
 	restore(
 		a: ByAuthor & { version: number; requestId: string; expectedHead: number },
 	): Promise<Published>;
+	/**
+	 * Deletes a dashboard for everyone: it leaves every list and read, and open drafts of it
+	 * close. Its versions stay. A built-in's copy is refused (`ARCHIVE_REFUSED`).
+	 */
+	archive(a: Ref): Promise<void>;
 }

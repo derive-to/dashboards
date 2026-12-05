@@ -36,6 +36,12 @@ function neverPlan(): never {
 /** The words a scene writes, in the order it draws them. */
 const wordsOf = (scene: Scene) =>
 	scene.nodes.flatMap((node) => (node.kind === "text" ? [node.text] : []));
+/** The words a scene writes from a list, top to bottom. */
+const downOf = (scene: Scene, among: readonly string[]) =>
+	scene.nodes
+		.flatMap((node) => (node.kind === "text" && among.includes(node.text) ? [node] : []))
+		.toSorted((a, b) => a.y - b.y)
+		.map((node) => node.text);
 /** The words over the two fields, which are written among the columns' names. */
 const TITLES = new Set([LENGTH.label, DISCOUNT.label, PLAN.label]);
 /** The names over a grid's columns, left to right. */
@@ -62,6 +68,37 @@ describe("a heatmap tile's columns", () => {
 		];
 		const scene = drawn([LENGTH, PLAN, RATE], rows);
 		expect(columnsOf(scene)).toEqual(["Plus", "Core", "Annual"]);
+	});
+
+	it("follow the order a field declares for its values, across and down", () => {
+		const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+		const DAY: ResultColumn = { ...PLAN, label: "Weekday", values: DAYS };
+		const HOUR_DAY: ResultColumn = {
+			...LENGTH,
+			id: "d1",
+			label: "Day",
+			type: "string",
+			values: DAYS,
+		};
+		const across = drawn(
+			[LENGTH, DAY, RATE],
+			[
+				[1, "Sat", 4],
+				[1, "Fri", 9],
+				[1, "Mon", 2],
+				[1, "Sun", 3],
+			],
+		);
+		expect(columnsOf(across).filter((t) => t !== "Weekday")).toEqual(["Mon", "Fri", "Sat", "Sun"]);
+		const down = drawn(
+			[HOUR_DAY, PLAN, RATE],
+			[
+				["Sun", "Core", 1],
+				["Mon", "Core", 2],
+				["Wed", "Core", 3],
+			],
+		);
+		expect(downOf(down, DAYS)).toEqual(["Mon", "Wed", "Sun"]);
 	});
 });
 

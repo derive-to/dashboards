@@ -277,6 +277,11 @@ export type CoreContract = {
 		body: { dashboardId: string; version: number; requestId: string };
 		answer: PublishResponse;
 	};
+	/** Deletes a dashboard for everyone: it leaves every list, and open drafts of it close. Needs `manage`. */
+	"/dashboards/archive": {
+		body: { dashboardId: string };
+		answer: { archived: true };
+	};
 };
 
 /**

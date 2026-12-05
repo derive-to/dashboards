@@ -1,4 +1,4 @@
-import { createDashEndpoint, type Doc, emptyDoc } from "@derive-to/dashboards-core";
+import { createDashEndpoint, type Doc, newDoc } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
 import { checkCommands, checkCommitted, checkDocument, versionDoc } from "../checks";
 import { servedAs, servedDraft } from "../dashboard-id";
@@ -22,7 +22,7 @@ async function firstDoc(
 	user: ReturnType<typeof userOf>,
 	body: { title: string; from?: { dashboardId: string; version: number } },
 ): Promise<Doc> {
-	if (body.from === undefined) return emptyDoc(body.title);
+	if (body.from === undefined) return newDoc(body.title);
 	const old = await versionDoc(rt, request, user, body.from);
 	await checkDocument(
 		rt,

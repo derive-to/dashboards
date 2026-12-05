@@ -256,6 +256,7 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	HEAD_MOVED:
 		"Someone published while you were reviewing. Review the result on top of their version, then publish.",
 	NOTHING_TO_UNDO: "The draft has no edits left to undo.",
+	ARCHIVE_REFUSED: "A built-in dashboard cannot be deleted: its code document would come back.",
 	QUERY_TIMEOUT: "The query ran past its deadline.",
 	RETRYABLE: "The request could not complete. Try again.",
 	INTERNAL: "Something went wrong on the server. Its cause is in the host's logs.",

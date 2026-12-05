@@ -165,6 +165,8 @@ export type Words = {
 	 * noValue>` says it another way. English when left out.
 	 */
 	unvalued?: string;
+	/** Said when Enter or Space selects a point that has nothing to open: a gap, or one that does not drill. */
+	nothingToOpen?: string;
 	/**
 	 * Under a flow, names the nodes the host lists that no link has, so not drawn (a stage with no
 	 * rows this period, or a misspelt key): the first few by name and the rest counted, written as
@@ -494,6 +496,7 @@ export const ENGLISH: AllWords = {
 	noValues: (named, more) =>
 		`No value: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	unvalued: "no value",
+	nothingToOpen: "Nothing to open here.",
 	noPaths: (named, more) =>
 		`No paths: ${[...named, ...(more > 0 ? [`${String(more)} more`] : [])].join(", ")}`,
 	pathless: "no paths",

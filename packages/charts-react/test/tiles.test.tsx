@@ -105,7 +105,9 @@ describe("the tiles", () => {
 		keys("ArrowDown", "Enter");
 		expect(rowNames()[0]).toBe("done");
 		expect(tip(container)).not.toContain(ENGLISH.drillHint);
-		expect(group().querySelector("[aria-live]")?.textContent).toBe("done. Tasks 9");
+		expect(group().querySelector("[aria-live]")?.textContent).toBe(
+			"done. Tasks 9 Nothing to open here.",
+		);
 		expect(group().dataset.opens).toBe("false");
 		expect(props.drill.opened).toEqual([]);
 	});
@@ -335,7 +337,7 @@ describe("an exact value", () => {
 	it("reads with every digit as the sum of a split, in the picture, its tooltip and the table", () => {
 		const { container } = render(<BarTile {...tileProps(exactSplit, "bar")} />);
 		keys("ArrowDown");
-		const sum = "12,345,678,901,234,567.90";
+		const sum = "12,345,678,901,234,567.9";
 		expect(
 			[summary(), picture(container), tip(container), cells()].map((text) => text?.includes(sum)),
 		).toEqual([true, true, true, true]);

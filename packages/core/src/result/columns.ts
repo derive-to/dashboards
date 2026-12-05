@@ -15,12 +15,12 @@ import type { ColumnRole, RecordColumn, ResultColumn } from "./types";
 
 type ColumnType = ResultColumn["type"];
 
-/** "createdAt" reads "Created at". */
+/** "createdAt" reads "Created at", and "form_answers" reads "Form answers". */
 const words = (name: string) => {
-	const spaced = name.replaceAll(
-		/([a-z0-9])([A-Z])/gu,
-		(_, a: string, b: string) => `${a} ${b.toLowerCase()}`,
-	);
+	const spaced = name
+		.replaceAll(/_+/gu, " ")
+		.trim()
+		.replaceAll(/([a-z0-9])([A-Z])/gu, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);
 	return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 };
 
@@ -75,7 +75,11 @@ function measureType(model: Model, source: string, def: MeasureDef): ColumnType 
 		);
 		return float ? "float" : "decimal";
 	}
-	return def.numeric === "float" ? "float" : "decimal";
+	if (def.numeric === "float") return "float";
+	// A sum, least or most of whole numbers is a whole number (its cells are ints): a count
+	// kept in a column steps in whole numbers on an axis, never 0.75 of a task.
+	const whole = def.kind !== "avg" && def.numeric.scale === 0;
+	return whole ? "int" : "decimal";
 }
 
 /** A dimension column's type: the value type its dimension holds (`dimensionValueType`). */
@@ -117,6 +121,77 @@ function sharedUnit(node: FormulaNode, read: ReadonlyMap<string, Reading>): stri
 	return found.size === 1 ? [...found][0] : undefined;
 }
 
+/** What a formula's value is in, read from its shape: a figure, an entry's terms, or not known. */
+type Shape = "figure" | Reading | undefined;
+
+/** Two readings in the same terms: the same format, unit and fraction. */
+const sameTerms = (a: Reading, b: Reading) =>
+	a.format === b.format && a.unit === b.unit && a.fraction === b.fraction;
+
+/**
+ * How a typed formula with no format reads, by its shape. A ratio of entries in the same terms
+ * is a share of one, and that times 100 a percent; a sum or difference of like entries, or an
+ * entry scaled by a figure, reads as the entry does. Anything else reads as a plain number.
+ */
+function shapeOf(node: FormulaNode, read: ReadonlyMap<string, Reading>): Shape {
+	if ("lit" in node) return "figure";
+	if ("ref" in node) return termsOf(read.get(node.ref));
+	if (node.op === "abs") return shapeOf(node.args[0], read);
+	const [a, b] = node.args.map((arg) => shapeOf(arg, read));
+	if (a === undefined || b === undefined) return undefined;
+	if (a === "figure" || b === "figure") return scaledShape(node, a, b);
+	return pairShape(node.op, a, b);
+}
+
+/** The terms an entry reads in: its format, unit and fraction, without its sign or places. */
+function termsOf(entry: Reading | undefined): Reading {
+	const { format, unit, fraction } = readingOf(entry);
+	return {
+		...(format === undefined ? {} : { format }),
+		...(unit === undefined ? {} : { unit }),
+		...(fraction === undefined ? {} : { fraction }),
+	};
+}
+
+type Binary = Extract<FormulaNode, { args: readonly [FormulaNode, FormulaNode] }>;
+
+/** An entry and a figure: scaled, the entry's terms; a share of one times 100, a percent. */
+function scaledShape(node: Binary, a: "figure" | Reading, b: "figure" | Reading): Shape {
+	const entry = a === "figure" ? b : a;
+	if (entry === "figure") return "figure";
+	const hundred = node.args.some((n) => "lit" in n && n.lit === 100);
+	if (node.op === "*" && hundred && entry.fraction === true) return { format: "percent" };
+	// A figure over an entry is in no terms the entry has.
+	return node.op === "/" && a === "figure" ? undefined : entry;
+}
+
+/** Two entries: in like terms, a ratio is a share of one and a sum or difference keeps them. */
+function pairShape(op: Binary["op"], a: Reading, b: Reading): Shape {
+	if (!sameTerms(a, b)) return undefined;
+	if (op === "/") return { format: "percent", fraction: true };
+	return op === "*" ? undefined : a;
+}
+
+/** A typed formula's reading from its shape, where its shape says more than a plain number. */
+function shapeReading(node: FormulaNode, read: ReadonlyMap<string, Reading>): Reading {
+	const shape = shapeOf(node, read);
+	return shape === undefined || shape === "figure" ? {} : shape;
+}
+
+/**
+ * The entry a calc with no format reads as, where it reads as one: the entry it is a reference
+ * to, or, where it reads no entry, the one it was typed in the terms of (`readsAs`).
+ */
+function readsAsEntry(
+	calc: NonNullable<WireQuery["calc"]>[number],
+	read: ReadonlyMap<string, Reading>,
+): { entry: Reading | undefined } | undefined {
+	if (calc.format !== undefined) return undefined;
+	if ("ref" in calc.formula) return { entry: read.get(calc.formula.ref) };
+	const like = calc.readsAs === undefined ? undefined : read.get(calc.readsAs);
+	return like !== undefined && formulaRefs(calc.formula).length === 0 ? { entry: like } : undefined;
+}
+
 /**
  * How a calc's values read, from how the entries before it do (`read`).
  *
@@ -133,18 +208,16 @@ function calcReading(
 	read: ReadonlyMap<string, Reading>,
 ): Reading {
 	const { formula, format } = calc;
-	// A calc that reads no entry may read as one: a typed figure in its measure's terms.
-	const like = calc.readsAs === undefined ? undefined : read.get(calc.readsAs);
-	if (like !== undefined && format === undefined && formulaRefs(formula).length === 0)
-		return { ...readingOf(like), ...writtenOf(like), ...writtenOf(calc) };
-	const only = "ref" in formula;
-	if (only && format === undefined) {
-		const entry = read.get(formula.ref);
-		return { ...readingOf(entry), ...writtenOf(entry), ...writtenOf(calc) };
-	}
+	const same = readsAsEntry(calc, read);
+	if (same !== undefined)
+		return { ...readingOf(same.entry), ...writtenOf(same.entry), ...writtenOf(calc) };
+	const change = !("ref" in formula) && formulaRefs(formula).some((r) => r.of === "previous");
+	const signed = change ? (true as const) : undefined;
+	// A formula a person typed with no format reads in the terms its shape implies.
+	if (format === undefined)
+		return { ...shapeReading(formula, read), ...readingOf({ signed }), ...writtenOf(calc) };
 	const unit = format === "currency" ? sharedUnit(formula, read) : undefined;
-	const change = !only && formulaRefs(formula).some((r) => r.of === "previous");
-	return { ...readingOf({ format, unit, signed: change ? true : undefined }), ...writtenOf(calc) };
+	return { ...readingOf({ format, unit, signed }), ...writtenOf(calc) };
 }
 
 /**

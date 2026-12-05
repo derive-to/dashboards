@@ -92,10 +92,25 @@ function namedEdges(spread: Spread, room: number): number[] {
 	return round.find((some) => some.length >= 2 && some.length <= room) ?? [first, last];
 }
 
-/** The run across some bands with their numbered edges, for a width. */
-function axisOf(spread: Spread, levels: readonly number[], width: number): ValueAxis {
+/**
+ * The one unit a duration's numbered edges are written in: the largest their largest holds, so
+ * the zero beside "2 days" reads "0 days", never "0 sec". None for a measure of one unit.
+ */
+function unitOf(ticks: readonly number[], units: readonly number[] | undefined) {
+	const top = Math.max(0, ...ticks.map((tick) => Math.abs(tick)));
+	return units?.find((unit) => top >= unit) ?? units?.at(-1);
+}
+
+/** The run across some bands with their numbered edges, for a width, in one unit where it has several. */
+function axisOf(
+	spread: Spread,
+	levels: readonly number[],
+	at: { width: number; units: readonly number[] | undefined },
+): ValueAxis {
 	const span = spanAcross(spread.bands, { point: spread.point, levels });
-	return { ...span, ticks: namedEdges(spread, ticksAcross(width) + 1) };
+	const ticks = namedEdges(spread, ticksAcross(at.width) + 1);
+	const unit = unitOf(ticks, at.units);
+	return { ...span, ticks, ...(unit === undefined ? {} : { unit }) };
 }
 
 /**
@@ -205,10 +220,13 @@ export function layoutOf(read: Read, rule: DensityRule, at: LayoutAt): DensityLa
 			)
 		: undefined;
 	const top = (legend?.height ?? 0) + lane;
-	const sides = sidesOf(axisOf(wide, levels, env.width), { measure: rule.measure, env });
+	const sides = sidesOf(axisOf(wide, levels, { width: env.width, units: rule.measure.units }), {
+		measure: rule.measure,
+		env,
+	});
 	const plot = plotFor(rule, env, { top, ...sides });
 	const spread = spreadOf(read, { ...banding, width: plot.width });
-	const axis = axisOf(spread, levels, plot.width);
+	const axis = axisOf(spread, levels, { width: plot.width, units: rule.measure.units });
 	const foot = plot.y + plot.height;
 	return {
 		spread,

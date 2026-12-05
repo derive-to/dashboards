@@ -96,7 +96,7 @@ describe("the change against the period before", () => {
 	});
 
 	it("says the amount where a share says nothing: from nothing, or too small a share to write", () => {
-		expect(said(REVENUE, decimal("17"), { was: decimal("0") }).text).toBe("↑ up 17 from 0");
+		expect(said(REVENUE, decimal("17"), { was: decimal("0") }).text).toBe("↑ up 17 from none");
 		cleanup();
 		// Exact for amounts past what a float holds: it moved by 1, which is no percent to speak of.
 		const huge = said(REVENUE, decimal("9007199254740993.00"), {

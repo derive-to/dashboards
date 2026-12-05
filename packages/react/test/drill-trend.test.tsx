@@ -139,3 +139,17 @@ it("follows the most recent keyboard or pointer interaction when they inspect di
 	fireEvent.keyDown(screen.getByRole("button", { name: "Mar, 2" }), { key: "End" });
 	expect(caption()).toBe("Mar 2");
 });
+
+it("opens on the last period with a value, not an empty last day", () => {
+	const { container } = render(
+		<Columns
+			bars={[
+				{ bar: { name: "Dec 3", text: "4", width: 40, negative: false } },
+				{ bar: { name: "Dec 4", text: "9", width: 90, negative: false } },
+				{ bar: { name: "Dec 5", text: "0", width: 0, negative: false } },
+			]}
+			onOpen={() => {}}
+		/>,
+	);
+	expect(container.querySelector("figcaption")?.textContent).toMatch(/Dec 4.*9/u);
+});

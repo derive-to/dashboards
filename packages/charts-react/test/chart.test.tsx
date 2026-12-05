@@ -192,7 +192,9 @@ describe("a chart", () => {
 		expect(chart().dataset.drillable).toBe("true");
 		fireEvent.click(chart(), { clientX: 100, clientY: 50 });
 		keys("Home", "ArrowRight", "Enter");
-		expect(container.querySelector("[aria-live]")?.textContent).toBe("Feb. Signups 140");
+		expect(container.querySelector("[aria-live]")?.textContent).toBe(
+			"Feb. Signups 140 Nothing to open here.",
+		);
 		expect(onSelect).not.toHaveBeenCalled();
 	});
 
@@ -285,6 +287,11 @@ describe("a chart", () => {
 		expect(texts("tbody tr")).toEqual(["Jan120", "FebNo value", "Mar90"]);
 		keys("Enter");
 		expect(onSelect).not.toHaveBeenCalled();
+		expect(container.querySelector("[aria-live]")?.textContent).toBe(
+			"Feb. Signups No value Nothing to open here.",
+		);
+		keys("ArrowRight");
+		expect(container.querySelector("[aria-live]")?.textContent).not.toContain("Nothing to open");
 	});
 
 	it("names each picture's ids apart, so two charts never share a gradient", () => {

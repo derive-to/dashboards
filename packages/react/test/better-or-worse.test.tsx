@@ -90,7 +90,7 @@ describe("a number tile's change", () => {
 		expect(moved?.dataset["better"]).toBe("false");
 		expect(way?.getAttribute("title")).toBe("worse");
 		expect(before?.getAttribute("aria-label")).toBe(
-			"Churned up 17 (worse) from 0. Open what is behind it.",
+			"Churned up 17 (worse) from none. Open what is behind it.",
 		);
 	});
 
@@ -114,7 +114,7 @@ describe("a number tile's change", () => {
 	it("says nothing of better or worse where the number did not move", () => {
 		const { before } = line(SALES, decimal("12.5"), decimal("12.50"));
 		expect(before?.querySelector("[data-better]")).toBeNull();
-		expect(before?.textContent).toBe("No change from 12.50");
+		expect(before?.textContent).toBe("No change from 12.5");
 	});
 });
 

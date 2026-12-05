@@ -1,5 +1,6 @@
 import {
 	type CommandBody,
+	type DateRange,
 	type Doc,
 	freeSpot,
 	type Tab,
@@ -176,6 +177,26 @@ function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): Com
 }
 
 /**
+ * The dates a new widget on this tab starts on: the dashboard's own range, else the one most
+ * of the tab's widgets read, so a new tile reads what the tiles around it read. None on an
+ * empty tab of a dashboard with no range: the builder then starts on its own.
+ */
+export function startRangeOf(doc: Doc, tab: Tab): DateRange | undefined {
+	if (doc.scope.dateRange !== undefined) return doc.scope.dateRange;
+	const seen = new Map<string, { range: DateRange; count: number }>();
+	for (const item of tab.layout) {
+		const range = doc.widgets[item.widget]?.queries["main"]?.time?.range;
+		if (range === undefined) continue;
+		const key = JSON.stringify(range);
+		seen.set(key, { range, count: (seen.get(key)?.count ?? 0) + 1 });
+	}
+	return [...seen.values()].toSorted((a, b) => b.count - a.count)[0]?.range;
+}
+
+const withRange = (range: DateRange | undefined) =>
+	range === undefined ? {} : { startRange: range };
+
+/**
  * The widget builder in the dashboard's place: a new widget, or one of the draft's. It stays
  * open until the draft has the widget, so a refused save keeps what was built and says why.
  */
@@ -216,6 +237,7 @@ export function BuildPage({
 			{...(initial === undefined ? {} : { initial })}
 			backLabel={doc.meta.title}
 			controls={doc.controls}
+			{...(initial === undefined ? withRange(startRangeOf(doc, tab)) : {})}
 			saveLabel={widgetId === undefined ? messages.addToDashboard : messages.save}
 			saving={edit.busy}
 			{...(edit.retrying ? { retrySave: () => void edit.retryApply() } : {})}
