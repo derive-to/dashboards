@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { defineModel, memberLabel, resultColumns, roleOf, shareOf } from "../src/index";
+import {
+	defineModel,
+	type FormulaNode,
+	type MeasureAlias,
+	memberLabel,
+	resultColumns,
+	roleOf,
+	shareOf,
+} from "../src/index";
 
 const model = defineModel({
 	version: 1,
@@ -266,9 +274,9 @@ describe("result columns", () => {
 	});
 
 	it("read a typed formula with no format by its shape: a ratio of like entries is a percent", () => {
-		const ratio = (a: string, b: string) => ({
-			op: "/" as const,
-			args: [{ ref: a }, { ref: b }] as const,
+		const ratio = (a: MeasureAlias, b: MeasureAlias): FormulaNode => ({
+			op: "/",
+			args: [{ ref: a }, { ref: b }],
 		});
 		const columns = resultColumns(model, {
 			kind: "aggregate",

@@ -126,7 +126,8 @@ type Editing =
 	| "/dashboards/draft/discard"
 	| "/dashboards/versions"
 	| "/dashboards/version"
-	| "/dashboards/restore";
+	| "/dashboards/restore"
+	| "/dashboards/archive";
 
 export const editingAnswers = {
 	"/dashboards/draft/start": draft,
@@ -143,4 +144,5 @@ export const editingAnswers = {
 	}),
 	"/dashboards/version": z.looseObject({ version: z.number(), document: documentSchema }),
 	"/dashboards/restore": published,
+	"/dashboards/archive": z.looseObject({ archived: z.literal(true) }),
 } satisfies { [P in Editing]: z.ZodType<CoreContract[P]["answer"]> };
