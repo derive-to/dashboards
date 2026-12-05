@@ -4,7 +4,7 @@ import { tintOf } from "../marks/shade";
 import { pathRound } from "../scene/markup";
 import type { Box, Paint, Part, SceneNode } from "../scene/types";
 import { fitOrNone, fitted, keepsLetters, wholeOf } from "../text/measure";
-import { INK, LINE, MARK, RULE, SPACE, SURFACE, TEXT } from "../theme";
+import { INK, LINE, MARK, MUTED, RULE, SPACE, SURFACE, TEXT } from "../theme";
 import type { GridOptions } from "./grid";
 import type { GridData } from "./grid-data";
 import { CELL_TEXT, type Cell, type GridLayout, SIZE_ROOM } from "./grid-layout";
@@ -192,26 +192,46 @@ export function sides(options: GridOptions, at: GridAt): SceneNode[] {
 }
 
 /**
- * The cells with no value: each an outline in the hairline's colour on the bare surface. The
- * palest shade is close to the surface, so an empty cell is drawn as empty, and never left to
- * be told from a low value by its shade alone. The hairline's colour, not the words': a grid
- * with a column of empty cells drew thirty dark boxes, each as strong as the outline of the
- * best cell, and the one mark that says "look here" was lost among them.
+ * The cells with no value. Where the cells' numbers are written, an empty cell is the bare
+ * surface with a muted dash where its number would be: an outlined box among numbers reads as a
+ * field to fill in. Where they are not, it is an outline in the hairline's colour: the palest
+ * shade is close to the surface, so an empty cell is never left to be told from a low value by
+ * its shade alone, and the hairline's colour, not the words', keeps a column of empty cells
+ * from outshining the outline of the best cell.
  */
 export const emptyNodes = (layout: GridLayout): SceneNode[] =>
-	layout.empty.map(({ key, box }) => ({
-		kind: "rect",
-		part: "grid",
-		key,
-		x: box.x + MARK.hair / 2,
-		y: box.y + MARK.hair / 2,
-		width: Math.max(0, box.width - MARK.hair),
-		height: Math.max(0, box.height - MARK.hair),
-		radius: layout.radius,
-		fill: SURFACE,
-		stroke: RULE,
-		strokeWidth: MARK.hair,
-	}));
+	layout.empty.flatMap(({ key, box }): SceneNode[] =>
+		layout.write === undefined
+			? [
+					{
+						kind: "rect",
+						part: "grid",
+						key,
+						x: box.x + MARK.hair / 2,
+						y: box.y + MARK.hair / 2,
+						width: Math.max(0, box.width - MARK.hair),
+						height: Math.max(0, box.height - MARK.hair),
+						radius: layout.radius,
+						fill: SURFACE,
+						stroke: RULE,
+						strokeWidth: MARK.hair,
+					},
+				]
+			: [
+					{
+						kind: "text",
+						part: "grid",
+						key,
+						x: box.x + box.width / 2,
+						y: box.y + box.height / 2,
+						text: "–",
+						...CELL_TEXT,
+						fill: MUTED,
+						anchor: "middle",
+						baseline: "middle",
+					},
+				],
+	);
 
 /** A cell's colour: the grid's one hue, whatever its value. What its stop's swatch wears too. */
 export const colorOf = (

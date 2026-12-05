@@ -20,7 +20,14 @@ type TickPick = (parts: Parts, before: Parts | undefined) => boolean;
 type Level = { kind: TickKind; pick: TickPick };
 
 const every: TickPick = () => true;
-const dayStart: TickPick = (p) => p.hour === 0;
+/** A day's number since 1970: two buckets a day or more apart differ in it. */
+const dayNumber = (p: Parts) => Date.UTC(p.year, p.month - 1, p.day) / 86_400_000;
+/**
+ * The first bucket of a day: its midnight, or, where hours with no data are left out (a count
+ * by hour over a month), the first hour the day has.
+ */
+const dayStart: TickPick = (p, b) =>
+	p.hour === 0 || (b !== undefined && dayNumber(b) !== dayNumber(p));
 const monthStart: TickPick = (p, b) =>
 	dayStart(p, b) &&
 	(p.day === 1 || (b !== undefined && (b.month !== p.month || b.year !== p.year)));
@@ -38,7 +45,12 @@ const hourIn =
 	(step: number): TickPick =>
 	(p) =>
 		p.hour % step === 0;
-const monday: TickPick = (p, b) => dayStart(p, b) && p.weekday === 1;
+/** A day's place in its week, Monday first. */
+const inWeek = (p: Parts) => (p.weekday + 6) % 7;
+/** The first bucket of a week: its Monday, or the first day after it the buckets have. */
+const monday: TickPick = (p, b) =>
+	dayStart(p, b) &&
+	(b === undefined ? p.weekday === 1 : dayNumber(p) - dayNumber(b) >= 7 || inWeek(p) < inWeek(b));
 
 const YEARS: readonly Level[] = [1, 2, 5, 10, 20, 50, 100].map((step) => ({
 	kind: "year",
@@ -81,14 +93,35 @@ export function timeTicks(x: TimeX, room: TickRoom): TimeTick[] {
 	const parts = partsOf(x);
 	const write = dateWriter(room.locale);
 	const most = Math.max(2, Math.floor((room.max - room.min) / PER_TICK));
-	for (const level of LEVELS[x.grain]) {
+	for (const level of levelsOf(x.grain, parts)) {
 		const picked = parts.flatMap((p, i) => (level.pick(p, parts[i - 1]) ? [i] : []));
 		// A level with too many ticks for the room is not worth naming to find that out.
 		if (picked.length < 2 || picked.length > most) continue;
 		const ticks = labelled(picked, parts, { kind: level.kind, room, write });
 		if (fits(ticks, room)) return ticks;
 	}
-	return ends(parts, { kind: LEVELS[x.grain][0]?.kind ?? "day", room, write });
+	return ends(parts, { kind: endKind(x.grain, parts), room, write });
+}
+
+/** The days hours may run over and still be named by the hour: past them, a tick every few hours reads "12 PM" again and again. */
+const HOURS_FOR = 2;
+
+/** The levels an axis may name its ticks at: by days, not hours, where its hours run over many days. */
+function levelsOf(grain: Grain, parts: readonly Parts[]): readonly Level[] {
+	const first = parts[0];
+	const last = parts.at(-1);
+	const days = first === undefined || last === undefined ? 0 : dayNumber(last) - dayNumber(first);
+	return grain === "hour" && days > HOURS_FOR
+		? LEVELS.hour.filter((level) => level.kind !== "hour")
+		: LEVELS[grain];
+}
+
+/** How an axis's two ends are named: as its ticks are, but by date where its hours run over days. */
+function endKind(grain: Grain, parts: readonly Parts[]): TickKind {
+	const first = parts[0];
+	const last = parts.at(-1);
+	const days = first !== undefined && last !== undefined && dayNumber(first) !== dayNumber(last);
+	return grain === "hour" && days ? "day" : (LEVELS[grain][0]?.kind ?? "day");
 }
 
 /** How ticks are named: how fine their labels are, the room they have, and what writes them. */

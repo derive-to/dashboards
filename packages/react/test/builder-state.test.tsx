@@ -183,6 +183,23 @@ describe("the builder's state", () => {
 	});
 });
 
+describe("a kind with no time axis", () => {
+	const weeklyBars = () => b.setTime(META, b.setKind(META, start(), "bar"), { grain: "week" });
+
+	it("reads the whole period when it is picked for a widget over time", () => {
+		for (const kind of ["scatter", "parts", "funnel", "chord"]) {
+			const picked = b.pickKind(META, weeklyBars(), kind);
+			expect([kind, picked.query?.time?.grain]).toEqual([kind, undefined]);
+			expect(picked.query?.time?.range).toEqual(weeklyBars().query?.time?.range);
+		}
+	});
+
+	it("leaves the dates of a kind drawn over them", () => {
+		expect(b.pickKind(META, weeklyBars(), "line").query?.time?.grain).toBe("week");
+		expect(b.pickKind(META, weeklyBars(), "bar").query?.time?.grain).toBe("week");
+	});
+});
+
 describe("a number over time asks for its whole", () => {
 	const weeklyNumber = () => b.setTime(META, b.setKind(META, start(), "number"), { grain: "week" });
 

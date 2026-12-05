@@ -1,17 +1,55 @@
+import { type RefObject, useLayoutEffect, useRef } from "react";
 import { lazyPart } from "./lazy";
 import type { StripProps } from "./tabs/actions";
 import { onTabKey } from "./tabs/keys";
 
+/**
+ * Keeps the picked tab in sight in a strip wider than its room: scrolled along the strip alone,
+ * never the page, when the tab changes or the strip's room does (a side panel opening).
+ */
+function useTabInSight(strip: RefObject<HTMLDivElement | null>, current: string) {
+	useLayoutEffect(() => {
+		const box = strip.current;
+		if (box === null) return;
+		const show = () => {
+			const tab = [...box.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+				(each) => each.dataset["tab"] === current,
+			);
+			if (tab === undefined) return;
+			const start = tab.offsetLeft - box.offsetLeft;
+			const end = start + tab.offsetWidth;
+			if (start < box.scrollLeft) box.scrollLeft = start;
+			else if (end > box.scrollLeft + box.clientWidth) box.scrollLeft = end - box.clientWidth;
+		};
+		show();
+		if (typeof ResizeObserver === "undefined") return;
+		const watch = new ResizeObserver(show);
+		watch.observe(box);
+		return () => {
+			watch.disconnect();
+		};
+	}, [strip, current]);
+}
+
 /** The tabs as a reader sees them: hidden when there is only one. */
 function ReadTabs({ doc, current, onSelect }: Pick<StripProps, "doc" | "current" | "onSelect">) {
+	const strip = useRef<HTMLDivElement>(null);
+	useTabInSight(strip, current.id);
 	if (doc.tabs.length < 2) return null;
 	return (
-		<div className="dd-tabs" role="tablist" aria-label={doc.meta.title} onKeyDown={onTabKey}>
+		<div
+			ref={strip}
+			className="dd-tabs"
+			role="tablist"
+			aria-label={doc.meta.title}
+			onKeyDown={onTabKey}
+		>
 			{doc.tabs.map((t) => (
 				<button
 					key={t.id}
 					type="button"
 					role="tab"
+					data-tab={t.id}
 					aria-selected={t.id === current.id}
 					tabIndex={t.id === current.id ? 0 : -1}
 					onClick={() => {

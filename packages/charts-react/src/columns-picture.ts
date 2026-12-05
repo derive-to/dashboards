@@ -30,6 +30,7 @@ function shadeOf(props: TileRendererProps, table: TimeTable) {
  * value when it asks.
  */
 export const COLUMNS: OverTime = {
+	filled: true,
 	picture: (props, drawn, data, marks) => {
 		const { shade, notes } = shadeOf(props, data);
 		const options = {

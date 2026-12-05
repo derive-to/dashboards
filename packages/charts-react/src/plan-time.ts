@@ -1,6 +1,7 @@
 import {
 	type Env,
 	type EventMark,
+	PALETTE,
 	pairKey,
 	type Scene,
 	type TimeTable,
@@ -35,7 +36,13 @@ type PictureOf = (
  * chart's), and the series that carry their values in the comparison period (`previous`, by
  * series key: what a line is filled to). No other series carries them.
  */
-export type OverTime = { picture: PictureOf; panels?: boolean; previous?: readonly string[] };
+export type OverTime = {
+	picture: PictureOf;
+	panels?: boolean;
+	previous?: readonly string[];
+	/** Its marks are filled (columns, a stacked area): it keeps to the palette's colours (`fewest`). */
+	filled?: boolean;
+};
 
 /** The series read on the first unit's axis: the ones a chart over time may draw. */
 export const firstAxis = (drawn: Drawn) => drawn.series.filter((s) => s.axis === "left");
@@ -64,6 +71,31 @@ export const instead = (plan: Plan | undefined, why: string): Plan | undefined =
 export const hasTimeAxis = (props: TileRendererProps) =>
 	props.answer.columns.some((column) => roleOf(column) === "time");
 
+/** How much a series holds over the chart: its values' size, added up. */
+const sizeOf = (values: readonly (number | null)[]) =>
+	values.reduce<number>(
+		(sum, v) => (v === null || !Number.isFinite(v) ? sum : sum + Math.abs(v)),
+		0,
+	);
+
+/**
+ * The series a chart over time draws: all of them, or, past the palette, the largest few and
+ * Other. A colour worn twice is told apart by a dashed or hollow mark, which on two dozen
+ * stacked series reads as a broken chart; the series left out are named under it instead.
+ */
+function fewest(series: readonly { key: string; other?: boolean }[], data: TimeTable) {
+	const own = series.filter((s) => s.other !== true);
+	if (own.length <= PALETTE) return;
+	const size = new Map(data.series.map((s) => [s.key, sizeOf(s.values)]));
+	const kept = new Set(
+		own
+			.toSorted((a, b) => (size.get(b.key) ?? 0) - (size.get(a.key) ?? 0))
+			.slice(0, PALETTE)
+			.map((s) => s.key),
+	);
+	return (s: { key: string; other?: boolean }) => s.other === true || kept.has(s.key);
+}
+
 /**
  * A chart over time, when the answer has a time axis with a bucket for some point. A point with
  * no bucket is named under the chart, never silently dropped.
@@ -74,13 +106,20 @@ export function overTime(
 	how: OverTime,
 	from: From,
 ): Plan | undefined {
-	const series = firstAxis(drawn);
-	const timed = timeTableOf(drawn, {
-		...from,
-		zone: props.answer.receipt.calendar.timezone,
-		series,
-		previous: how.previous,
-	});
+	const axis = firstAxis(drawn);
+	const tableOf = (series: typeof axis) =>
+		timeTableOf(drawn, {
+			...from,
+			zone: props.answer.receipt.calendar.timezone,
+			series,
+			previous: how.previous,
+		});
+	const whole = tableOf(axis);
+	if (whole === undefined) return undefined;
+	// A line told apart by its dashes still reads; a filled mark told apart so reads as broken.
+	const keep = how.filled === true ? fewest(axis, whole.data) : undefined;
+	const series = keep === undefined ? axis : axis.filter((s) => keep(s));
+	const timed = keep === undefined ? whole : tableOf(series);
 	if (timed === undefined) return undefined;
 	const marks = noteMarks(props, timed.data, timed.pointOf);
 	const picture = how.picture(props, drawn, timed.data, marks);

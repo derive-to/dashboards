@@ -124,7 +124,10 @@ export function outlinesOff(scene: Scene, data: GridData<Value>): string[] {
 			settled(data.values[r]?.[c] ?? null) === null ? [pairKey(keyOf(row), keyOf(column))] : [],
 		),
 	);
-	const drawn = of(scene, "grid", "rect").map((outline) => outline.key ?? "");
+	// An empty cell is an outline, or a dash where the cells' numbers are written.
+	const drawn = [...of(scene, "grid", "rect"), ...of(scene, "grid", "text")].map(
+		(mark) => mark.key ?? "",
+	);
 	return JSON.stringify(drawn.toSorted()) === JSON.stringify(empty.toSorted())
 		? []
 		: [`outlines ${JSON.stringify(drawn)} for empty cells ${JSON.stringify(empty)}`];

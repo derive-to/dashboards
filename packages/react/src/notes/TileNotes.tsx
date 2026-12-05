@@ -1,4 +1,4 @@
-import { type Note, noteKey } from "@derive-to/dashboards-core";
+import { type Note, noteKey, type ResolvedRange } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { formatSpan } from "../format-time";
@@ -22,15 +22,36 @@ const DAY_MS = 86_400_000;
 const dayAfter = (day: string) =>
 	new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
 
+/** The day (YYYY-MM-DD) an instant falls on in a time zone. */
+const dayIn = (at: number, timeZone: string | undefined) => {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).formatToParts(at);
+	const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+	return `${part("year")}-${part("month")}-${part("day")}`;
+};
+
+/** The days a tile's answer reads, first and last: where a new span note starts. */
+const daysOf = (range: ResolvedRange, timeZone: string | undefined) => ({
+	from: dayIn(Date.parse(range.from), timeZone),
+	to: dayIn(Date.parse(range.to) - 1, timeZone),
+});
+
 /** Picks the first and last day of a new span note, then writes it like any other note. */
 function SpanAdder({
 	widgetId,
 	writer,
 	ranges,
+	start,
 }: {
 	widgetId: string;
 	writer: NoteWriter;
 	ranges: readonly RangeNote[];
+	/** The days the tile reads now, picked to start with. */
+	start: { from: string; to: string } | undefined;
 }) {
 	const { messages } = useDashboards();
 	const [days, setDays] = useState<{ from: string; to: string }>();
@@ -40,7 +61,7 @@ function SpanAdder({
 				type="button"
 				className="dd-button dd-quiet dd-note-add"
 				onClick={() => {
-					setDays({ from: "", to: "" });
+					setDays(start ?? { from: "", to: "" });
 				}}
 			>
 				{messages.noteSpan}
@@ -62,6 +83,8 @@ function SpanAdder({
 				<Input
 					type="date"
 					className="dd-search"
+					// Nothing picked yet: the first day is the first thing asked.
+					autoFocus={start === undefined}
 					value={days.from}
 					onChange={(event) => {
 						setDays({ ...days, from: event.target.value });
@@ -98,7 +121,8 @@ function SpanAdder({
 				</>
 			) : (
 				<NoteEditor
-					key={`${days.from}/${days.to}`}
+					// Kept while its days change, the words written so far kept with it.
+					key={existing?.id ?? ""}
 					place={{ widgetId, at: { range } }}
 					note={existing}
 					writer={writer}
@@ -113,7 +137,13 @@ function SpanAdder({
 }
 
 /** A tile's note and its range notes, read and, where the client can, written in place. */
-export function TileNotes(props: { widgetId: string; timeZone?: string; spans?: boolean }) {
+export function TileNotes(props: {
+	widgetId: string;
+	timeZone?: string;
+	spans?: boolean;
+	/** The span the tile's answer reads, which a new span note starts on. */
+	range?: ResolvedRange;
+}) {
 	const { widgetId } = props;
 	const notes = useTileNotes(widgetId);
 	const writer = useNoteWriter();
@@ -128,7 +158,12 @@ export function TileNotes(props: { widgetId: string; timeZone?: string; spans?: 
 			<NoteEditor place={{ widgetId, at: TILE }} note={own} writer={writer} />
 			{/* Beside Add note, so the two stay on one line above the saved spans. */}
 			{props.spans === true && writer !== undefined ? (
-				<SpanAdder widgetId={widgetId} writer={writer} ranges={ranges} />
+				<SpanAdder
+					widgetId={widgetId}
+					writer={writer}
+					ranges={ranges}
+					start={props.range === undefined ? undefined : daysOf(props.range, props.timeZone)}
+				/>
 			) : null}
 			{ranges.map((note) => (
 				<NoteEditor
