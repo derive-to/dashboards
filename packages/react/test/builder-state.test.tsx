@@ -185,7 +185,7 @@ describe("the builder's state", () => {
 
 describe("a measure of another source", () => {
 	it("starts its own query over the dates and grain the widget read; the old source's fields go", () => {
-		const range = { preset: "last_30_days" } as const;
+		const range = { last: 30, unit: "day", includeCurrent: true } as const;
 		const before = b.setTime(META, b.addGroup(META, start(), "task.status"), {
 			grain: "week",
 			range,

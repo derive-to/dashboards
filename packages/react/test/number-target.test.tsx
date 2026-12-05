@@ -156,14 +156,15 @@ describe("a number tile with a target", () => {
 	});
 
 	it("marks a goal the measure is better higher as missed when the number is short of it", () => {
-		const score = {
-			...RESPONSE,
+		const score: ResultColumn = {
+			id: "m1",
+			role: "measure",
 			label: "Score",
-			format: undefined,
-			unit: undefined,
-			better: "higher" as const,
+			type: "float",
+			additive: false,
+			better: "higher",
 		};
-		const goal = { ...TARGET, label: "Goal", format: undefined, unit: undefined };
+		const goal: ResultColumn = { id: "c1", role: "calc", label: "Goal", type: "float" };
 		render(<NumberTile {...props(of(score, goal, [4.01, 4.5]), TARGETED)} />);
 		expect(over()).toBe("true");
 		cleanup();
