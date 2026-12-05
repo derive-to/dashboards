@@ -150,15 +150,15 @@ function DiscardAsk(props: {
 	);
 }
 
-/**
- * Delete, for a published dashboard the viewer may manage: asked once in the bar, since it goes
- * for everyone. Its versions are kept on the server; the host's `onRemoved` opens another.
- */
 /** Delete, where the viewer may delete this dashboard for everyone; nothing where not. */
 export const DeleteIfAllowed = (props: { edit: DraftEditor; allowed: boolean }) =>
 	props.allowed ? <DeleteButton edit={props.edit} /> : null;
 
-export function DeleteButton({ edit }: { edit: DraftEditor }) {
+/**
+ * Delete, for a published dashboard the viewer may manage: asked once in the bar, since it goes
+ * for everyone. Its versions are kept on the server; the host's `onRemoved` opens another.
+ */
+function DeleteButton({ edit }: { edit: DraftEditor }) {
 	const { messages } = useDashboards();
 	const [asking, setAsking] = useState(false);
 	const button = useRef<HTMLButtonElement>(null);
