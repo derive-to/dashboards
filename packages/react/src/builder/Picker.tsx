@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useDashboards } from "../context";
+import { Input } from "../primitives";
 
 export type PickerOption = {
 	id: string;
@@ -220,7 +221,7 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 	});
 	return (
 		<div ref={root} className="dd-picker">
-			<input
+			<Input
 				className="dd-search"
 				type="search"
 				role="combobox"
@@ -230,7 +231,6 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 				placeholder={placeholder}
 				title={messages.pickerHint}
 				value={search}
-				// biome-ignore lint/a11y/noAutofocus: the person just asked to add, so the search takes focus.
 				autoFocus={autoFocus}
 				onChange={(event) => {
 					setSearch(event.target.value);

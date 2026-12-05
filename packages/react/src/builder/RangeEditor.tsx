@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useDashboards } from "../context";
 import { ChoiceMenu } from "../filters/choice-menu";
 import { addDays, fromIsoDay, isoDay } from "../filters/days";
+import { Checkbox, Input } from "../primitives";
 import type { RangeUnit } from "./words";
 
 const UNITS: readonly RangeUnit[] = ["day", "week", "month", "quarter", "year"];
@@ -43,7 +44,7 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 		<>
 			<div className="dd-custom-row">
 				{messages.last}
-				<input
+				<Input
 					type="number"
 					className="dd-control"
 					min={1}
@@ -62,16 +63,14 @@ function Rolling(props: { range: RelativeRange; onChange: (r: DateRange) => void
 					}}
 				/>
 			</div>
-			<label className="dd-check">
-				<input
-					type="checkbox"
-					checked={r.includeCurrent}
-					onChange={(e) => {
-						set({ includeCurrent: e.target.checked });
-					}}
-				/>
+			<Checkbox
+				checked={r.includeCurrent}
+				onChange={(checked) => {
+					set({ includeCurrent: checked });
+				}}
+			>
 				{messages.withCurrent(unit)}
-			</label>
+			</Checkbox>
 		</>
 	);
 }
@@ -97,7 +96,7 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 		<>
 			<div className="dd-custom-dates">
 				<span className="dd-form-label">{messages.fromDay}</span>
-				<input
+				<Input
 					type="date"
 					className="dd-control"
 					aria-label={messages.betweenDates}
@@ -107,7 +106,7 @@ function Between(props: { range: DateRange; onChange: (r: DateRange) => void }) 
 					}}
 				/>
 				<span className="dd-form-label">{messages.toDay}</span>
-				<input
+				<Input
 					type="date"
 					className="dd-control"
 					aria-label={messages.rangeTo}

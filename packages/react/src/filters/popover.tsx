@@ -8,6 +8,8 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useHostComponents } from "../context";
+import type { PopoverProps } from "../primitives";
 import { type Place, placeOf } from "./place";
 import { usePortalMotion } from "./portal-motion";
 
@@ -151,7 +153,7 @@ const placed = (place: Place | null) => ({
  * scrolling, closes on Escape or a press outside, and gives focus back on close.
  * The panel carries `dd-fb-pop`; style it like anything else.
  */
-export function Popover({
+function KitPopover({
 	anchor,
 	open,
 	onClose,
@@ -188,4 +190,10 @@ export function Popover({
 		</div>,
 		document.body,
 	);
+}
+
+/** Every panel the kit opens: the host's `Popover` where it gives one, else the kit's own. */
+export function Popover(props: PopoverProps) {
+	const Host = useHostComponents().Popover;
+	return Host === undefined ? <KitPopover {...props} /> : <Host {...props} />;
 }

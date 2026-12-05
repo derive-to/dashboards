@@ -1,6 +1,7 @@
 import { TITLE_MOST } from "@derive-to/dashboards-core";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { useDashboards } from "../context";
+import { Input } from "../primitives";
 import type { NameProblem } from "./commands";
 
 /** Takes focus with the whole name selected, so typing replaces it. Once, as it is drawn. */
@@ -53,7 +54,7 @@ export function NameField(props: {
 	};
 	return (
 		<span className="dd-tab-name">
-			<input
+			<Input
 				ref={selectAll}
 				type="text"
 				className="dd-tab-input"

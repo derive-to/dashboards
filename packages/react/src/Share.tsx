@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useDashboards } from "./context";
+import { Input } from "./primitives";
 
 /**
  * Selects the whole link from its end back to its start, so one copy takes it and the field
@@ -64,7 +65,7 @@ function CopyByHand({
 			<p id={said} className="dd-share-line">
 				{messages.shareCopyByHand}
 			</p>
-			<input
+			<Input
 				ref={field}
 				className="dd-share-link"
 				readOnly

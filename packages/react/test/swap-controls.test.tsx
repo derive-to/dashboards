@@ -1,0 +1,153 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { type ReactNode, useRef } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+	type CheckboxProps,
+	type Components,
+	DashboardsProvider,
+	type InputProps,
+	type PopoverProps,
+	type SelectProps,
+	type TextareaProps,
+} from "../src";
+import { ChoiceMenu } from "../src/filters/choice-menu";
+import { Popover } from "../src/filters/popover";
+import { Checkbox, Input, Textarea } from "../src/primitives";
+import { fakeClient } from "./fake";
+
+afterEach(cleanup);
+
+/** A host's own controls, each marked so a test can tell it from the kit's. */
+const own: Partial<Components> = {
+	Select: (props: SelectProps) => (
+		<select
+			data-own="select"
+			aria-label={props.label}
+			value={props.chosen ?? ""}
+			onChange={(e) => {
+				props.onPick(e.target.value);
+			}}
+		>
+			{props.items.map((item) => (
+				<option key={item.id} value={item.id}>
+					{item.label}
+				</option>
+			))}
+		</select>
+	),
+	Input: (props: InputProps) => <input data-own="input" {...props} />,
+	Textarea: (props: TextareaProps) => <textarea data-own="textarea" {...props} />,
+	Checkbox: (props: CheckboxProps) => (
+		<button
+			type="button"
+			data-own="checkbox"
+			aria-pressed={props.checked}
+			onClick={() => props.onChange(!props.checked)}
+		>
+			{props.children}
+		</button>
+	),
+	Popover: (props: PopoverProps) =>
+		props.open ? (
+			<div data-own="popover" role="dialog" aria-label={props.label}>
+				{props.children}
+			</div>
+		) : null,
+};
+
+function host(node: ReactNode, components: Partial<Components> = {}) {
+	return render(
+		<DashboardsProvider client={fakeClient([])} locale="en-US" components={components}>
+			{node}
+		</DashboardsProvider>,
+	);
+}
+
+const grains = [
+	{ id: "day", label: "Day" },
+	{ id: "week", label: "Week" },
+] as const;
+
+it("draws the host's Select, and reads its pick back to the kit's own ids", () => {
+	const onPick = vi.fn();
+	const { container } = host(
+		<ChoiceMenu label="Grain" items={grains} chosen="week" onPick={onPick} />,
+		own,
+	);
+	const select = container.querySelector("[data-own=select]");
+	if (!(select instanceof HTMLSelectElement)) throw new Error("No host select.");
+	fireEvent.change(select, { target: { value: "day" } });
+	expect(onPick).toHaveBeenCalledExactlyOnceWith("day");
+	fireEvent.change(select, { target: { value: "week" } });
+	expect(onPick).toHaveBeenCalledOnce();
+});
+
+it("draws the kit's own menu where the host gives no Select", () => {
+	host(<ChoiceMenu label="Grain" items={grains} chosen="week" onPick={vi.fn()} />);
+	expect(screen.getByRole("button", { name: "Grain" }).getAttribute("aria-haspopup")).toBe("menu");
+});
+
+it("draws the host's Input and Textarea, and hands them the kit's ref", () => {
+	const Field = () => {
+		const ref = useRef<HTMLInputElement>(null);
+		return (
+			<>
+				<Input ref={ref} aria-label="Name" defaultValue="Ada" />
+				<button type="button" onClick={() => ref.current?.focus()}>
+					Focus name
+				</button>
+				<Textarea aria-label="Note" />
+			</>
+		);
+	};
+	const { container } = host(<Field />, own);
+	expect(container.querySelector("[data-own=input]")).toBe(
+		screen.getByRole("textbox", { name: "Name" }),
+	);
+	expect(container.querySelector("[data-own=textarea]")).toBe(
+		screen.getByRole("textbox", { name: "Note" }),
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Focus name" }));
+	expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" }));
+});
+
+it("draws the host's Checkbox and hands it the new state", () => {
+	const onChange = vi.fn();
+	host(
+		<Checkbox checked={false} onChange={onChange}>
+			Hide empty
+		</Checkbox>,
+		own,
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Hide empty" }));
+	expect(onChange).toHaveBeenCalledExactlyOnceWith(true);
+});
+
+it("draws the kit's own checkbox and label where the host gives none", () => {
+	const onChange = vi.fn();
+	host(
+		<Checkbox checked onChange={onChange}>
+			Hide empty
+		</Checkbox>,
+	);
+	fireEvent.click(screen.getByRole("checkbox", { name: "Hide empty" }));
+	expect(onChange).toHaveBeenCalledExactlyOnceWith(false);
+});
+
+it("draws the host's Popover for every panel the kit opens", () => {
+	const Panel = () => {
+		const anchor = useRef<HTMLButtonElement>(null);
+		return (
+			<>
+				<button type="button" ref={anchor}>
+					Open
+				</button>
+				<Popover anchor={anchor} open onClose={vi.fn()} label="Filter">
+					Inside
+				</Popover>
+			</>
+		);
+	};
+	const { container } = host(<Panel />, own);
+	expect(container.querySelector("[data-own=popover]")?.textContent).toBe("Inside");
+});

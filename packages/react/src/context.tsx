@@ -13,6 +13,13 @@ import { contextKeyFor, type DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
 import { ENGLISH, type Messages } from "./messages";
 import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
+import type {
+	CheckboxProps,
+	InputProps,
+	PopoverProps,
+	SelectProps,
+	TextareaProps,
+} from "./primitives";
 import { BUILTIN_RENDERERS, type TileRenderer } from "./renderers/index";
 import type { TileError } from "./tile-boundary";
 
@@ -191,6 +198,17 @@ export type Components = {
 	FilterBar: ComponentType<FilterBarProps & FilterBarOptions>;
 	TileMenu?: ComponentType<TileMenuProps>;
 	ValueIcon?: ComponentType<ValueIconProps>;
+	/**
+	 * The controls the kit draws everywhere else, each the kit's own unless given: `Select` for
+	 * one value from a few (the builder's grain, comparison, sort and display entries, a drill's
+	 * fields), `Input`, `Textarea` and `Checkbox` for every field and box, and `Popover` for every
+	 * panel the filter bar, menus and tabs open. Each is drawn with the props its type names.
+	 */
+	Select?: ComponentType<SelectProps>;
+	Input?: ComponentType<InputProps>;
+	Textarea?: ComponentType<TextareaProps>;
+	Checkbox?: ComponentType<CheckboxProps>;
+	Popover?: ComponentType<PopoverProps>;
 };
 
 /** A cache of the provider's own, so answers never mix with the host's or another viewer's. */

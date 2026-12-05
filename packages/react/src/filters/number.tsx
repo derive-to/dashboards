@@ -1,5 +1,6 @@
 import type { Op } from "@derive-to/dashboards-core";
 import { useId, useState } from "react";
+import { Input } from "../primitives";
 import { useBar, useWords } from "./context";
 import type { FilterControl, ValuePick } from "./logic";
 import {
@@ -69,7 +70,7 @@ function Bound({
 	problemId: string | undefined;
 }) {
 	return (
-		<input
+		<Input
 			className="dd-fb-input"
 			inputMode="decimal"
 			aria-label={label}

@@ -1,6 +1,7 @@
 import type { StoredQuery } from "@derive-to/dashboards-core";
 import { useDashboards } from "../context";
 import { ChoiceMenu } from "../filters/choice-menu";
+import { Input } from "../primitives";
 import { typedFigures } from "./display";
 import { ROWS_MOST, type RowOrder, rowOrderOf } from "./entries";
 import { Chip, Section, type SectionProps } from "./Sections";
@@ -36,7 +37,7 @@ function RowLimit({ b, limit }: { b: Builder; limit: number | undefined }) {
 	return (
 		<label className="dd-row">
 			{messages.rowLimit}
-			<input
+			<Input
 				type="number"
 				min={1}
 				max={ROWS_MOST}

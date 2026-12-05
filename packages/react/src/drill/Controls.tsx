@@ -4,6 +4,7 @@ import { useDashboards } from "../context";
 import { ChoiceMenu } from "../filters/choice-menu";
 import { formatCell } from "../format";
 import { formatFull } from "../headline";
+import { Input } from "../primitives";
 import { useFit } from "./fit";
 import { TrendPeriod } from "./Notes";
 import type { DrillController } from "./useDrill";
@@ -201,7 +202,7 @@ function Search({ d, member, text }: { d: DrillController; member: string; text:
 			</button>
 		);
 	return (
-		<input
+		<Input
 			ref={s.field}
 			type="search"
 			className="dd-drill-search"

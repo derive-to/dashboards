@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { useHostComponents } from "../context";
 import { Popover } from "./popover";
 
 /** One thing to choose: its id, and the words it shows and is typed to by. */
@@ -104,7 +105,7 @@ const OPENS = new Set(["ArrowDown", "ArrowUp"]);
  * own menu of the rest. It stands where a native select stood, so it looks and moves the same on
  * every platform, takes the host's theme, and is one pattern with the filter bar's menus.
  */
-export function ChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
+function KitChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
 	const [open, setOpen] = useState(false);
 	const button = useRef<HTMLButtonElement>(null);
 	const chosen = props.items.find((item) => item.id === props.chosen);
@@ -163,5 +164,23 @@ export function ChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
 				/>
 			</Popover>
 		</>
+	);
+}
+
+/**
+ * One value from a few: the host's `Select` where it gives one, else the kit's own menu. The
+ * host's is handed plain string ids, and its pick is read back to this menu's own ids.
+ */
+export function ChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
+	const Host = useHostComponents().Select;
+	if (Host === undefined) return <KitChoiceMenu {...props} />;
+	return (
+		<Host
+			{...props}
+			onPick={(id) => {
+				const item = props.items.find((entry) => entry.id === id);
+				if (item !== undefined && item.id !== props.chosen) props.onPick(item.id);
+			}}
+		/>
 	);
 }

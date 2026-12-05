@@ -2,6 +2,7 @@ import type { DurationUnit, StoredQuery } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { ChoiceMenu } from "../filters/choice-menu";
+import { Input } from "../primitives";
 import { PLACES_MOST } from "./entries";
 import { FilterList, type Target } from "./Filters";
 import { measureOptions } from "./options";
@@ -22,7 +23,7 @@ function NameInput({ b, measure }: { b: Builder; measure: Measure }) {
 	const { messages } = useDashboards();
 	return (
 		<label className="dd-row">
-			<input
+			<Input
 				type="text"
 				className="dd-control dd-grow"
 				aria-label={messages.entryName}
@@ -54,7 +55,7 @@ function Written({ b, measure }: { b: Builder; measure: Measure }) {
 		<div className="dd-row">
 			<label className="dd-row">
 				{messages.places}
-				<input
+				<Input
 					type="number"
 					className="dd-control dd-places"
 					min={0}

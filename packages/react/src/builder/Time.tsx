@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useDashboards } from "../context";
 import { ChoiceMenu } from "../filters/choice-menu";
 import { rangeLabel } from "../filters/days";
+import { Input } from "../primitives";
 import { fieldOptions } from "./options";
 import { Picker } from "./Picker";
 import { RangeEditor } from "./RangeEditor";
@@ -148,7 +149,7 @@ function BackFields({ b, back }: { b: Builder; back: Back }) {
 	}
 	return (
 		<>
-			<input
+			<Input
 				type="number"
 				className="dd-control dd-places"
 				aria-label={messages.compareBack}

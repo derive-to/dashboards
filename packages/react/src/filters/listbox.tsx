@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { Input } from "../primitives";
 
 /** One row of a listbox: what it shows, whether it is chosen, and what picking it does. */
 export type Option = {
@@ -154,7 +155,7 @@ export function Combobox(props: ComboboxProps) {
 	return (
 		<div className="dd-fb-combobox">
 			{props.before}
-			<input
+			<Input
 				className="dd-fb-search"
 				role="combobox"
 				aria-expanded

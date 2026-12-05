@@ -2,6 +2,7 @@ import type { Op, Primitive } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
+import { Input } from "../primitives";
 import { fieldOptions } from "./options";
 import { Chip } from "./Sections";
 import type { Builder } from "./useBuilder";
@@ -63,7 +64,7 @@ function Inputs(props: {
 		return <ValuePicker member={props.member} chosen={props.picked} onToggle={props.onToggle} />;
 	if (op === "set" || op === "notSet") return null;
 	const box = (i: number, type: "text" | "number") => (
-		<input
+		<Input
 			type={type}
 			aria-label={i === 0 ? messages.value : messages.rangeTo}
 			value={props.typed[i] ?? ""}

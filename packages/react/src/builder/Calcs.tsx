@@ -1,6 +1,7 @@
 import type { Format, StoredQuery } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
+import { Input } from "../primitives";
 import { isTypedFigure } from "./display";
 import { FormulaEditor } from "./Formula";
 import { formulaText } from "./labels";
@@ -18,7 +19,7 @@ function CalcEditor({ b, calc }: { b: Builder; calc: Calc }) {
 			<div className="dd-formula">{formulaText(calc.formula, b.entryLabel, messages.refOf)}</div>
 			<label className="dd-row">
 				{messages.name}
-				<input
+				<Input
 					className="dd-search"
 					value={calc.label ?? ""}
 					onChange={(event) => {

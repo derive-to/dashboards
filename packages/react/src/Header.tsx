@@ -5,6 +5,7 @@ import { useDashboards } from "./context";
 import { LIST_KEY } from "./DashboardList";
 import type { DraftEditor } from "./draft";
 import { EditButton } from "./Editing";
+import { Input } from "./primitives";
 import { ShareButton } from "./Share";
 
 /** The title: words to read, or while editing a field to rename the dashboard in place. */
@@ -40,7 +41,7 @@ function Title({ doc, edit, isNew }: { doc: Doc; edit: DraftEditor; isNew: boole
 		});
 	};
 	return (
-		<input
+		<Input
 			ref={field}
 			className="dd-title dd-title-input"
 			aria-label={messages.dashboardTitle}
