@@ -113,9 +113,42 @@ export function durationUnits(shape: NumberShape): readonly number[] | undefined
 }
 
 /**
+ * A duration as it is read, in its two largest units: 471 seconds is "7m 51s", 5,700 is
+ * "1h 35m", a whole minute "1m". Rounded to the smaller unit, so 59.6 seconds is "1m". None
+ * under a second but zero, which keeps its decimal ("0.4 sec").
+ */
+function partsText(formats: Formats, seconds: number): string | undefined {
+	const size = Math.abs(seconds);
+	if (size > 0 && size < 1) return undefined;
+	// Rounded to the unit below the largest, which can carry up (59.6 seconds is a minute).
+	const step = DURATION_UNITS[largestUnit(size) + 1]?.[1] ?? 1;
+	const whole = Math.round(size / step) * step;
+	const at = largestUnit(whole);
+	const [unit, length] = DURATION_UNITS[at] ?? ["second", 1];
+	const [rest, restLength] = DURATION_UNITS[at + 1] ?? [unit, length];
+	const count = Math.floor(whole / length);
+	const left = Math.round((whole - count * length) / restLength);
+	const part = (n: number, name: string) =>
+		writeStyled(
+			formats,
+			{ style: "unit", unit: name, unitDisplay: "narrow", maximumFractionDigits: 0 },
+			n,
+		);
+	const text = left === 0 ? part(count, unit) : `${part(count, unit)} ${part(left, rest)}`;
+	return seconds < 0 ? `${MINUS}${text}` : text;
+}
+
+/** The place in DURATION_UNITS of the largest unit a size holds once: seconds under a second. */
+const largestUnit = (size: number) => {
+	const at = DURATION_UNITS.findIndex(([, n]) => size >= n);
+	return at === -1 ? DURATION_UNITS.length - 1 : at;
+};
+
+/**
  * A duration in the largest unit that keeps it, or the value it is written beside, at one or
  * more: 90 seconds is "1.5 min". A tick keeps three figures (75 seconds is "1.25 min"). A
- * change has its sign (`signOf`).
+ * change has its sign (`signOf`). A value with no unit picked, no places asked and no sign is
+ * written in its two largest units instead (`partsText`), as a time is read.
  */
 function durationText(
 	formats: Formats,
@@ -123,6 +156,8 @@ function durationText(
 	at: { shape: NumberShape; tick: boolean },
 ): string {
 	const seconds = value / perSecond(at.shape.unit);
+	const parts = readsPlain(at) ? partsText(formats, seconds) : undefined;
+	if (parts !== undefined) return parts;
 	const size = Math.abs((at.shape.beside ?? value) / perSecond(at.shape.unit));
 	// The unit a person picked, whatever the size, for a value; an axis keeps the unit it steps in.
 	const picked = at.tick
@@ -135,6 +170,14 @@ function durationText(
 	const style = { style: "unit" as const, unit, unitDisplay: "short" as const };
 	return writeStyled(formats, { ...style, ...signOf(at.shape), ...digits }, count);
 }
+
+/** A value with no unit picked, no places asked, no sign and nothing it is written beside. */
+const readsPlain = (at: { shape: NumberShape; tick: boolean }) =>
+	!at.tick &&
+	at.shape.durationUnit === undefined &&
+	at.shape.places === undefined &&
+	at.shape.signed !== true &&
+	at.shape.beside === undefined;
 
 /** A duration's digits: the places a person asked for in full, else a tick's or a value's own. */
 function durationDigits(count: number, at: { shape: NumberShape; tick: boolean }) {

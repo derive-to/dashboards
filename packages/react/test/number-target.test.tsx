@@ -177,9 +177,9 @@ describe("a number tile with a target", () => {
 	});
 
 	it.each([
-		["over", 16_200, "Over Target 4 hr"],
-		["under", 12_600, "Under Target 4 hr"],
-		["at", 14_400, "At Target 4 hr"],
+		["over", 16_200, "Over Target 4h"],
+		["under", 12_600, "Under Target 4h"],
+		["at", 14_400, "At Target 4h"],
 	])("says a value that fills toward nothing is %s its target, in words", (_n, value, said) => {
 		expect(line(of(RESPONSE, TARGET, [value, 14_400]))).toBe(said);
 	});
