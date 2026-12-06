@@ -131,7 +131,7 @@ const VALUES = Array.from({ length: 120 }, (_v, i) => {
 
 /** A locale's formats that read a currency's places from Intl at every value, as every value once did. */
 function readEveryTime(locale: string): Formats {
-	const { of } = formatsIn(locale);
+	const { of, units } = formatsIn(locale);
 	const places = (currency: string | undefined) =>
 		currency === undefined
 			? 2
@@ -139,7 +139,7 @@ function readEveryTime(locale: string): Formats {
 					2,
 					of({ style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2,
 				);
-	return { of, places };
+	return { of, places, units };
 }
 
 describe("a currency's places", () => {
