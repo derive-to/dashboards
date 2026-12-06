@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.35.1
+
+### Patch Changes
+
+- a2dbff2: A query provider no longer gets an order that names a calculation, such as a Breakdown's size of change. The library asks for every group, ranks them by the calculation it works out, and keeps the top ones. A dimension's own top values ranked by a calculation are refused on a provider.
+
 ## 0.35.0
 
 ### Minor Changes
