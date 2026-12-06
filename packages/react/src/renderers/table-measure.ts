@@ -284,8 +284,11 @@ export function measuredOf(asked: Asked): ReadonlyMap<string, Measured> {
 	return measured.length === 0 ? NO_MEASURES : new Map(measured);
 }
 
-/** The rows of a table drawn at first, and the rows each press of its button draws more of. */
-export const ROWS_DRAWN = 500;
+/**
+ * The rows of a table drawn at first, and the rows each press of its button draws more of: more
+ * than a tile that scrolls shows, few enough that a tile of a thousand rows opens at once.
+ */
+export const ROWS_DRAWN = 100;
 
 /**
  * The rows drawn at first by a table or a list that is as tall as what it holds (`fit`): enough

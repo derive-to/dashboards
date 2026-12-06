@@ -145,9 +145,9 @@ describe("a table's rows", () => {
 		render(tile({ rows: long(2 * ROWS_DRAWN + 100) }));
 		expect(read()).toHaveLength(ROWS_DRAWN + 2);
 		expect(read().slice(-2)).toEqual(["Other1", "Total2"]);
-		fireEvent.click(screen.getByRole("button", { name: "Show 500 more of 1,100 rows" }));
+		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 300 rows" }));
 		expect(read()).toHaveLength(2 * ROWS_DRAWN + 2);
-		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 1,100 rows" }));
+		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 300 rows" }));
 		expect(read()).toHaveLength(2 * ROWS_DRAWN + 102);
 		expect(screen.queryByRole("button", { name: /more of/u })).toBeNull();
 	});
@@ -155,7 +155,7 @@ describe("a table's rows", () => {
 	it("give the first row just drawn the focus the button held, when the last press draws the last rows", () => {
 		// Not the table's top: a keyboard goes on from where the rows stopped.
 		render(tile({ rows: long(ROWS_DRAWN + 100) }));
-		const more = screen.getByRole("button", { name: "Show 100 more of 600 rows" });
+		const more = screen.getByRole("button", { name: "Show 100 more of 200 rows" });
 		more.focus();
 		fireEvent.click(more);
 		const first = screen.getByRole("table").querySelectorAll("tbody tr")[ROWS_DRAWN];
@@ -166,19 +166,19 @@ describe("a table's rows", () => {
 	it("are the first of the viewer's order, not of the answer's, when a long table is sorted", () => {
 		render(tile({ rows: long(ROWS_DRAWN + 100) }));
 		const [largest] = afterClicks("Amount", 1);
-		expect(largest?.[0]).toBe("Row 599599");
+		expect(largest?.[0]).toBe(`Row ${String(ROWS_DRAWN + 99)}${String(ROWS_DRAWN + 99)}`);
 	});
 
 	it("draw a bar for a row a sort brings into sight, with its value written", () => {
 		render(tile({ rows: long(ROWS_DRAWN + 100), display: { bars: ["m1"] } }));
 		afterClicks("Amount", 1);
 		const first = screen.getByRole("table").querySelector("tbody tr");
-		expect(first?.querySelector(".dd-table-bar-value")?.textContent).toBe("599");
+		expect(first?.querySelector(".dd-table-bar-value")?.textContent).toBe(String(ROWS_DRAWN + 99));
 	});
 
 	it("are drawn from the first again for another answer", () => {
 		const view = render(tile({ rows: long(ROWS_DRAWN + 100) }));
-		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 600 rows" }));
+		fireEvent.click(screen.getByRole("button", { name: "Show 100 more of 200 rows" }));
 		view.rerender(tile({ rows: long(ROWS_DRAWN + 200) }));
 		expect(read()).toHaveLength(ROWS_DRAWN + 2);
 	});

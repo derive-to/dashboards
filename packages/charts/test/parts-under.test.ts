@@ -183,7 +183,14 @@ describe("a parts chart with its names under the bar", () => {
 			table: 0,
 		},
 		// Its far line's leaders would turn across over the names next to the bar.
-		{ rung: "rows past many parts", rows: SOURCES, at: sized(420, 300), lines: 0, form: "none", table: 7 },
+		{
+			rung: "rows past many parts",
+			rows: SOURCES,
+			at: sized(420, 300),
+			lines: 0,
+			form: "none",
+			table: 7,
+		},
 		{ rung: "rows", rows: REASONS, at: sized(280, 240), lines: 0, form: "none", table: 5 },
 	])(
 		"steps its names down as over the bar, to $rung in a box of $at.width by $at.height",

@@ -266,8 +266,12 @@
 			top: 50%;
 			transform: translateY(-50%);
 			max-inline-size: 100%;
-			padding-inline-start: 8px;
-			background: var(--dd-surface);
+			/* The title fades under the buttons rather than being cut at their edge. */
+			padding-inline-start: 24px;
+			background: linear-gradient(to right, transparent, var(--dd-surface) 20px);
+		}
+		[dir="rtl"] .dd-dashboard .dd-tile-actions {
+			background: linear-gradient(to left, transparent, var(--dd-surface) 20px);
 		}
 		/* Keyboard focus shows them; focus a click or a closing panel hands back does not, so a
 		   title is not left covered once the pointer is gone. */
