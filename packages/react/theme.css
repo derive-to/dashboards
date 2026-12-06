@@ -4944,7 +4944,7 @@
 		direction: ltr;
 		unicode-bidi: isolate;
 	}
-	:is(button, .dd-record-name):dir(rtl) > .dd-direction {
+	:is(button, a, .dd-record-name):dir(rtl) > .dd-direction {
 		scale: -1 1;
 	}
 	.dd-comparison header p {

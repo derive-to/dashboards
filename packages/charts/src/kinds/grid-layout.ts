@@ -48,7 +48,12 @@ const partingOf = (rowHeight: number, step: number) => {
 };
 
 /** The outlined square that keys the best cell in the legend, and the room before it. */
-export const BEST_KEY = { size: 9, lead: 14 };
+/**
+ * The key of the outlined cell in a legend: as tall as a line of its words, a grid's as wide as a
+ * cell is drawn (a calendar's day is square), with corners small enough that it reads as the
+ * cell's outline and not as a ring.
+ */
+export const BEST_KEY = { size: 9, wide: 14, lead: 14, round: 1.5 };
 /** The room the legend takes under the rows: the gap over it, and its line. */
 const LEGEND = SPACE.under + LINE.tick;
 
@@ -211,7 +216,7 @@ export function legendFit(
 	const key =
 		word === undefined
 			? 0
-			: BEST_KEY.lead + BEST_KEY.size + SPACE.value + env.measure(word, TEXT.tick);
+			: BEST_KEY.lead + BEST_KEY.wide + SPACE.value + env.measure(word, TEXT.tick);
 	// Under the cells where the rest fits beside the row names, else from the picture's own edge.
 	// The key is written only beside the row names, after the rest as placed: it never moves the
 	// legend, and a narrower picture, whose legend may have moved to the edge, never shows a key
