@@ -6,7 +6,7 @@ import { besideOf, lineMarks } from "../src/drill/siblings";
 // Laws of the marks beside a drill's own, in any order a renderer says: a renderer may read a
 // mark twice (a bar's segment and its legend row) and may mix lines.
 
-const ANSWER = { rows: [], drill: undefined };
+const ANSWER = { rows: [] };
 
 const markArb: fc.Arbitrary<OpenedMark> = fc.record({
 	row: fc.oneof(
