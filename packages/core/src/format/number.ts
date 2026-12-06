@@ -113,13 +113,27 @@ export function durationUnits(shape: NumberShape): readonly number[] | undefined
 }
 
 /**
- * A duration as it is read, in its two largest units: 471 seconds is "7m 51s", 5,700 is
- * "1h 35m", a whole minute "1m". Rounded to the smaller unit, so 59.6 seconds is "1m". None
- * under a second but zero, which keeps its decimal ("0.4 sec").
+ * A duration as it is read, in its two largest units joined as the locale joins them: 471
+ * seconds is "7m 51s", 5,700 is "1h 35m", a whole minute "1m". Rounded to the smaller unit, so
+ * 59.6 seconds is "1m". Under a second it keeps two figures in the same style ("0.4s"), so one
+ * column never mixes "0.4 sec" with "1s".
  */
-function partsText(formats: Formats, seconds: number): string | undefined {
+function partsText(formats: Formats, seconds: number): string {
 	const size = Math.abs(seconds);
-	if (size > 0 && size < 1) return undefined;
+	const part = (n: number, name: string) =>
+		writeStyled(
+			formats,
+			{ style: "unit", unit: name, unitDisplay: "narrow", maximumFractionDigits: 0 },
+			n,
+		);
+	if (size > 0 && size < 0.5) {
+		const tiny = writeStyled(
+			formats,
+			{ style: "unit", unit: "second", unitDisplay: "narrow", maximumSignificantDigits: 2 },
+			size,
+		);
+		return seconds < 0 ? `${MINUS}${tiny}` : tiny;
+	}
 	// Rounded to the unit below the largest, which can carry up (59.6 seconds is a minute).
 	const step = DURATION_UNITS[largestUnit(size) + 1]?.[1] ?? 1;
 	const whole = Math.round(size / step) * step;
@@ -128,13 +142,8 @@ function partsText(formats: Formats, seconds: number): string | undefined {
 	const [rest, restLength] = DURATION_UNITS[at + 1] ?? [unit, length];
 	const count = Math.floor(whole / length);
 	const left = Math.round((whole - count * length) / restLength);
-	const part = (n: number, name: string) =>
-		writeStyled(
-			formats,
-			{ style: "unit", unit: name, unitDisplay: "narrow", maximumFractionDigits: 0 },
-			n,
-		);
-	const text = left === 0 ? part(count, unit) : `${part(count, unit)} ${part(left, rest)}`;
+	const text =
+		left === 0 ? part(count, unit) : formats.units([part(count, unit), part(left, rest)]);
 	return seconds < 0 ? `${MINUS}${text}` : text;
 }
 

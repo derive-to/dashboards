@@ -19,6 +19,8 @@ export type Formats = {
 	 * has more, as a dinar has three. A thousandth of a dinar is not rounded away as a cent's part.
 	 */
 	places: (currency: string | undefined) => number;
+	/** Parts of one amount, largest first, joined as the locale joins units ("7m 51s", "7分51秒"). */
+	units: (parts: readonly string[]) => string;
 };
 
 /** Every number's sign rule, and a tie rounded half away from zero, as exact values are (`exact/decimal.ts`). */
@@ -44,7 +46,8 @@ export function formatsIn(locale: string | undefined): Formats {
 		read.set(currency, known);
 		return known;
 	};
-	return { of, places };
+	const list = new Intl.ListFormat(locale, { type: "unit", style: "narrow" });
+	return { of, places, units: (parts) => list.format(parts) };
 }
 
 /** A currency's places as Intl writes its amounts, two at the least: read from the format's options. */

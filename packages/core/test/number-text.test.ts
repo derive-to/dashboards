@@ -142,7 +142,7 @@ describe("a number as text", () => {
 		expect(en.text({ v: "0.0004" })).toBe("0.0004");
 		expect(en.text(0.02, { format: "percent" })).toBe("0.02%");
 		expect(en.text(0.0002, { format: "percent", fraction: true })).toBe("0.02%");
-		expect(en.text(0.004, { format: "duration" })).toBe("0.004 sec");
+		expect(en.text(0.004, { format: "duration" })).toBe("0.004s");
 	});
 
 	it("writes a number under a millionth by its first figures and its power of ten, never as a row of zeros", () => {

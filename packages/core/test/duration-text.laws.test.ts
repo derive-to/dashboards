@@ -77,6 +77,23 @@ describe("a duration in its two largest units", () => {
 		);
 	});
 
+	it("writes every size in one style, a second and under alike", () => {
+		expect([0.04, 0.4, 0.999, 1, 1.4].map((seconds) => en.text(seconds, DURATION))).toEqual([
+			"0.04s",
+			"0.4s",
+			"1s",
+			"1s",
+			"1s",
+		]);
+		expect(en.text(0, DURATION)).toBe("0s");
+	});
+
+	it("joins its two units as the language joins them", () => {
+		const ja = numberWriters()("ja-JP");
+		expect(ja.text(471, DURATION)).not.toContain(" ");
+		expect(en.text(471, DURATION)).toBe("7m 51s");
+	});
+
 	it("writes a negative as its size with a minus", () => {
 		fc.assert(
 			fc.property(secondsArb, (seconds) => {

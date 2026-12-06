@@ -90,19 +90,20 @@ function shadedLayout(data: Given, options: GridOptions, env: Env) {
 	return { colors, layout: { ...layout, legend } };
 }
 
-/** The rows' places, the rows with the largest totals first and each part in the order given. */
+/** The rows' places: the `keep` with the largest totals, in the order given, then the rest largest first. */
 function largestFirst(data: Given, keep: number): readonly number[] {
 	const totals = data.values.map((row) =>
 		row.reduce<number>((sum, value) => sum + Math.abs(value ?? 0), 0),
 	);
-	const ranked = totals
+	const order = totals
 		.map((total, i) => ({ total, i }))
 		.toSorted((a, b) => b.total - a.total || a.i - b.i)
-		.slice(0, keep)
 		.map((row) => row.i);
-	const kept = new Set(ranked);
 	const places = data.rows.map((_row, i) => i);
-	return [...places.filter((i) => kept.has(i)), ...places.filter((i) => !kept.has(i))];
+	const ranked = order.slice(0, keep);
+	const kept = new Set(ranked);
+	// The rest follow largest first, so a row a narrower name column makes room for is the next.
+	return [...places.filter((i) => kept.has(i)), ...order.filter((i) => !kept.has(i))];
 }
 
 /** The grid's rows, and what is given a row (its size), in the places given. */
@@ -130,8 +131,16 @@ function rowsDrawn(data: Given, options: GridOptions, env: Env) {
 	const shown = shaded.layout.kept.length;
 	if (options.keepLargest !== true || shown === 0 || shown >= data.rows.length)
 		return { data, options, ...shaded };
-	const next = reordered(data, options, largestFirst(data, shown));
-	return { ...next, ...shadedLayout(next.data, next.options, env) };
+	// The rows kept set the name column's width, which can change how many fit: rank again with
+	// the count drawn until it holds, so the rows drawn are always the largest.
+	let count = shown;
+	for (let pass = 0; pass < 3; pass += 1) {
+		const next = reordered(data, options, largestFirst(data, count));
+		const drawn = shadedLayout(next.data, next.options, env);
+		if (drawn.layout.kept.length === count || pass === 2) return { ...next, ...drawn };
+		count = drawn.layout.kept.length;
+	}
+	return { data, options, ...shaded };
 }
 
 /** A heatmap of one measure by two fields. */
