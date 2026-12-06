@@ -68,11 +68,11 @@ describe("a span note, over any months", () => {
 					const months = table([values]);
 					const buckets = months.x.buckets;
 					const events = picks.map(([a, b], i) => {
-						const from = buckets[a % buckets.length];
-						const to = buckets[Math.max(a, b) % buckets.length];
+						const from = first(buckets.slice(a % buckets.length));
+						const to = first(buckets.slice(Math.max(a, b) % buckets.length));
 						return {
-							at: first([from]).from,
-							to: Math.max(first([from]).to, first([to]).to),
+							at: from.from,
+							to: Math.max(from.to, to.to),
 							label: `S${String(i)}`,
 						};
 					});
