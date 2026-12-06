@@ -30,7 +30,9 @@ export type ProviderWants = {
  * The one request a provider answers: `query` on its `source`, for `principal`.
  *
  * `query` is bound: no viewer reference is left in it, its members are the model's ids, and
- * its filters, order, limit and Other are the provider's to apply. `lock` and `required` are
+ * its filters, order, limit and Other are the provider's to apply. An order that names a
+ * calculation never reaches it: the library asks for every group then, and ranks and cuts them
+ * itself, as it works out the calculations. `lock` and `required` are
  * filters the viewer cannot remove; every one applies on its own, on the source it names.
  * The tenant and the row rules of `principal` are the provider's to apply too: on this path
  * the host owns safety, as it does with a custom source.

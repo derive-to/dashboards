@@ -13,7 +13,7 @@ import { readable } from "../context";
 import { tenantOf } from "../custom/ask";
 import type { ReadContext } from "../custom/request";
 import type { Answer, EngineInput, Ran } from "../types";
-import { answerOf } from "./answer";
+import { answerOf, rankAnswer } from "./answer";
 import { readAnswer } from "./decode";
 import type { ProviderRead, ProviderWants, QueryProvider } from "./request";
 
@@ -25,6 +25,17 @@ import type { ProviderRead, ProviderWants, QueryProvider } from "./request";
  * dimension's either: its top values are shown without it (`withoutOther`).
  */
 function refuseUnsupported(query: WireQuery, provider: QueryProvider): void {
+	const calcs = calcIds(query);
+	if ((query.dimensions ?? []).some((d) => d.rankBy !== undefined && calcs.has(d.rankBy.by)))
+		throw new EngineError(
+			"PROVIDER_UNSUPPORTED",
+			`"${query.source}" is answered by a provider, which does not rank a dimension's own top values by a calculation yet.`,
+		);
+	if (ranksByCalc(query) && query.limit !== undefined && query.time?.grain !== undefined)
+		throw new EngineError(
+			"PROVIDER_UNSUPPORTED",
+			`"${query.source}" is answered by a provider, which does not keep the top groups of a calculation over time yet.`,
+		);
 	if (provider.other === false) return;
 	if ((query.dimensions ?? []).some((d) => d.limit !== undefined && d.other === true))
 		throw new EngineError(
@@ -174,12 +185,37 @@ function withoutOther(asked: WireQuery): { query: WireQuery; limit?: number } {
 	return { query: { ...rest, limit: query.limit + 1 }, limit: query.limit };
 }
 
+const calcIds = (query: WireQuery) => new Set((query.calc ?? []).map((c) => c.id));
+
+/** Whether the query's order names a calculation (a Breakdown's size of change). */
+const ranksByCalc = (query: WireQuery) => {
+	const calcs = calcIds(query);
+	return (query.order ?? []).some((entry) => calcs.has(entry.by));
+};
+
+/**
+ * A query ranked by a calculation. A provider orders by what it reads, and the library works
+ * out the calculations after it answers, so the provider is asked for every group, unordered,
+ * and the library ranks them by the query's order and keeps its top ones. Other is not asked:
+ * the groups left out are known only after the ranking, so the answer says it is cut.
+ */
+async function rankedByCalc(
+	asked: EngineInput,
+	provider: QueryProvider,
+	context: ReadContext,
+): Promise<Ran> {
+	const { order: _order, limit: _limit, other: _other, ...every } = withoutOwnOther(asked.query);
+	const ran = await provideAsked({ ...asked, query: every }, provider, context);
+	return { ...ran, answer: rankAnswer(asked.query, ran.answer) };
+}
+
 /** One request to the provider, for a query with no whole to answer apart. */
 async function provideOnce(
 	asked: EngineInput,
 	provider: QueryProvider,
 	context: ReadContext,
 ): Promise<Ran> {
+	if (ranksByCalc(asked.query)) return rankedByCalc(asked, provider, context);
 	if (provider.other !== false) return provideAsked(asked, provider, context);
 	const { query, limit } = withoutOther(asked.query);
 	const ran = await provideAsked({ ...asked, query }, provider, context);

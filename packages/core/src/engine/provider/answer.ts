@@ -3,7 +3,7 @@ import { type CalcRefs, valueRow } from "../../result/calc";
 import type { Key } from "../../result/order";
 import type { Primitive } from "../../types/primitives";
 import { canonical } from "../../value/canonical";
-import { type FillCtx, fill } from "../shape";
+import { type FillCtx, fill, rank, sortSplit } from "../shape";
 import type { Answer } from "../types";
 import type { Levels, Read, Row } from "./decode";
 
@@ -115,6 +115,39 @@ function cutTo(query: WireQuery, rows: Cell[][], kept: readonly Cell[][]): Cell[
 	const dims = (row: readonly Cell[]) => canonical(row.slice(lead, lead + width));
 	const keys = new Set(kept.map((row) => dims(row)));
 	return rows.filter((row) => keys.has(dims(row)));
+}
+
+/** A key cell as its value: an exact number's text. */
+const primitiveOf = (cell: Cell): Primitive =>
+	cell !== null && typeof cell === "object" ? cell.v : cell;
+
+/**
+ * An answer of every group ranked by the query's order and cut to its limit: the order a
+ * provider cannot apply, as it names a calculation the library works out. Groups rank within
+ * each bucket with a grain, ties by key; the comparison period keeps the groups kept.
+ */
+export function rankAnswer(query: WireQuery, answer: Answer): Answer {
+	if (answer.unreadable === true) return answer;
+	const lead = grained(query) ? 1 : 0;
+	const width = lead + (query.dimensions ?? []).length;
+	const groups = answer.rows.map((row) => ({
+		key: row.slice(0, width).map((cell) => primitiveOf(cell)),
+		value: row.slice(width),
+		row,
+	}));
+	const ranked = lead === 1 ? sortSplit(query, groups) : rank(query, groups);
+	const limit = query.limit ?? ranked.length;
+	const rows = ranked.slice(0, limit).map((g) => g.row);
+	const cut = ranked.length > limit ? { truncated: true as const } : {};
+	const { compare } = answer;
+	return {
+		...answer,
+		rows,
+		...cut,
+		...(compare === undefined
+			? {}
+			: { compare: { ...compare, rows: cutTo(query, compare.rows, rows) } }),
+	};
 }
 
 /**
