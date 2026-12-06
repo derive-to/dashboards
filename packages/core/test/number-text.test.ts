@@ -113,11 +113,11 @@ describe("a number as text", () => {
 		expect(en.text({ v: "0" }, rate)).toBe("0%");
 	});
 
-	it("reads a duration calc in seconds, in the largest unit at one or more", () => {
+	it("reads a duration calc in seconds, in its two largest units", () => {
 		const duration = { format: "duration" as const };
-		expect(en.text({ v: "45" }, duration)).toBe("45 sec");
-		expect(en.text({ v: "90" }, duration)).toBe("1.5 min");
-		expect(en.text({ v: "7200" }, duration)).toBe("2 hr");
+		expect(en.text({ v: "45" }, duration)).toBe("45s");
+		expect(en.text({ v: "90" }, duration)).toBe("1m 30s");
+		expect(en.text({ v: "7200" }, duration)).toBe("2h");
 	});
 
 	it("reads a duration in the unit of the value it is written beside, and an elapsed's microseconds as seconds", () => {
@@ -128,8 +128,8 @@ describe("a number as text", () => {
 		expect(en.tick(days(2), { ...duration, beside: days(14) })).toBe("2 days");
 		expect(en.tick(0, { ...duration, beside: 3600 })).toBe("0 hr");
 		const elapsed = { ...duration, unit: "microsecond" };
-		expect(en.text(90_000_000, elapsed)).toBe("1.5 min");
-		expect(en.text({ v: "7200000000" }, elapsed)).toBe("2 hr");
+		expect(en.text(90_000_000, elapsed)).toBe("1m 30s");
+		expect(en.text({ v: "7200000000" }, elapsed)).toBe("2h");
 		expect(durationUnits(elapsed)).toEqual([86_400e6, 3600e6, 60e6, 1e6]);
 		expect(durationUnits(duration)).toEqual([86_400, 3600, 60, 1]);
 		expect(durationUnits({})).toBeUndefined();
@@ -142,7 +142,7 @@ describe("a number as text", () => {
 		expect(en.text({ v: "0.0004" })).toBe("0.0004");
 		expect(en.text(0.02, { format: "percent" })).toBe("0.02%");
 		expect(en.text(0.0002, { format: "percent", fraction: true })).toBe("0.02%");
-		expect(en.text(0.004, { format: "duration" })).toBe("0.004 sec");
+		expect(en.text(0.004, { format: "duration" })).toBe("0.004s");
 	});
 
 	it("writes a number under a millionth by its first figures and its power of ten, never as a row of zeros", () => {

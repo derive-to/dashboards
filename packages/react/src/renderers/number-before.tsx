@@ -87,7 +87,7 @@ function MovedLine({ moved, from, props }: { moved: Moved; from: From; props: Ti
 function spokenOf(moved: Moved | undefined, from: From, props: TileRendererProps): string {
 	if (moved === undefined) return props.messages.changeNone(from);
 	// The exact change is said only where the size is not it already.
-	const exact = moved.size === moved.exact.slice(1) ? undefined : moved.exact;
+	const exact = moved.size === moved.said.slice(1) ? undefined : moved.said;
 	const said = { way: moved.way, size: moved.size, exact, ...from };
 	return props.messages.changeSaid(
 		moved.went === undefined ? said : { ...said, better: moved.went },

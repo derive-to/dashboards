@@ -197,6 +197,8 @@ export type ValueIconProps = { dimension: string; value: string };
 export type Components = {
 	FilterBar: ComponentType<FilterBarProps & FilterBarOptions>;
 	TileMenu?: ComponentType<TileMenuProps>;
+	/** Drawn beside a framed tile's title, always shown: what scopes the tile (its own filter). */
+	TileMark?: ComponentType<TileMenuProps>;
 	ValueIcon?: ComponentType<ValueIconProps>;
 	/**
 	 * The controls the kit draws everywhere else, each the kit's own unless given: `Select` for

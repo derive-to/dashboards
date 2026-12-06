@@ -159,6 +159,15 @@ function reviewOrPublish(onReview: () => void) {
 	else publish.click();
 }
 
+/**
+ * An Escape the board closes a panel for. Escape in a field is the field's own: it puts back
+ * what was there, nothing else. An Escape a layer over the board took (a record opened from a
+ * drill) is that layer's.
+ */
+function boardEscape(event: KeyboardEvent, typing: boolean): boolean {
+	return event.key === "Escape" && !typing && !event.defaultPrevented;
+}
+
 /** The keys a draft listens for: Undo, Redo, Review and publish, and Escape to close a panel. */
 export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEscape: () => void }) {
 	const latest = useRef(a);
@@ -167,8 +176,7 @@ export function useShortcuts(a: { edit: DraftEditor; onReview: () => void; onEsc
 		const onKey = (event: KeyboardEvent) => {
 			const { edit, onReview, onEscape } = latest.current;
 			const typing = isTyping(event);
-			// Escape in a field is the field's own: it puts back what was there, nothing else.
-			if (event.key === "Escape" && !typing) onEscape();
+			if (boardEscape(event, typing)) onEscape();
 			if (edit.draft === undefined || typing || !(event.metaKey || event.ctrlKey)) return;
 			if (event.key.toLowerCase() === "z") {
 				event.preventDefault();

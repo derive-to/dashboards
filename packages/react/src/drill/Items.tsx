@@ -12,7 +12,7 @@ import { useDashboards } from "../context";
 import { formatCell } from "../format";
 import { headOf } from "./counts";
 import { DrillHostContext } from "./host";
-import { hrefOf, Opener, openerOf } from "./ItemLink";
+import { hrefOf, Opener, openerOf, opens } from "./ItemLink";
 import {
 	columnShape,
 	type ItemParts,
@@ -88,6 +88,15 @@ function Table(props: PageProps) {
 							<th scope="row">
 								<Opener item={item} options={props.options} className="dd-item-cell">
 									{itemTitle(named, item, { n: props.start + i + 1, noun: props.noun }, cell)}
+									{/* The same cue the list's rows give that the name opens the item. */}
+									{opens(props.options, item) ? (
+										<>
+											{" "}
+											<span className="dd-direction" aria-hidden="true">
+												›
+											</span>
+										</>
+									) : null}
 								</Opener>
 							</th>
 							{rest.map((c) => (
@@ -167,14 +176,13 @@ function List(props: PageProps) {
 			{props.items.map((item, i) => {
 				const render = options.renderItem;
 				const row = { n: props.start + i + 1, noun: props.noun };
-				const opens = hrefOf(options, item) !== undefined || openerOf(options, item) !== undefined;
 				return (
 					<li key={item.id} tabIndex={-1}>
 						{render === undefined ? (
 							<Opener item={item} options={options} className="dd-item">
 								<RecordRow
 									parts={recordParts(view, item, { ...row, date: sorted?.member }, cell)}
-									opens={opens}
+									opens={opens(options, item)}
 									date={sorted?.label}
 									field={field}
 									value={

@@ -130,6 +130,35 @@ function entriesOf(
 	items: readonly LegendItem[],
 	at: { x: number; y: number; width: number; measure: TextMeasurer },
 ): Entry[] {
+	return widened(items, cutEntriesOf(items, at), at);
+}
+
+/**
+ * A name alone on its row shares it with none: it takes the whole row before it is cut. The
+ * rows stay as they were, so no other entry moves.
+ */
+function widened(
+	items: readonly LegendItem[],
+	laid: readonly Entry[],
+	at: { width: number; measure: TextMeasurer },
+): Entry[] {
+	const perRow = new Map<number, number>();
+	for (const entry of laid) perRow.set(entry.row, (perRow.get(entry.row) ?? 0) + 1);
+	return laid.map((entry, i) => {
+		const item = items[i];
+		if (item === undefined || perRow.get(entry.row) !== 1 || entry.name.full === undefined)
+			return entry;
+		const { text, full } = fitted(item.label, at.width - SWATCH_ROOM, TEXT.name, at.measure);
+		const { full: _cut, ...name } = entry.name;
+		return { ...entry, name: { ...name, text, ...(full === undefined ? {} : { full }) } };
+	});
+}
+
+/** The entries in rows, each name cut to `NAME_MOST` so names share a row. */
+function cutEntriesOf(
+	items: readonly LegendItem[],
+	at: { x: number; y: number; width: number; measure: TextMeasurer },
+): Entry[] {
 	let left = 0;
 	let row = 0;
 	const repeats = repeatsOf(items.map((item) => item.color));
@@ -209,7 +238,11 @@ function restAfter(
  */
 export function cappedLegend(items: readonly LegendItem[], at: CappedAt): Legend | undefined {
 	const most = at.rows * LEGEND_LINE + UNDER;
-	const entries = entriesOf(items, { ...at, measure: at.env.measure });
+	const measured = { ...at, measure: at.env.measure };
+	const entries = cutEntriesOf(items, measured);
+	// All of them fit: each name alone on its row is written whole. Past the rows, the names stay
+	// cut, so the count of the rest has its room after the last one.
+	if (heightOf(entries, entries.length) <= most) return legendOf(widened(items, entries, measured));
 	for (let count = entries.length; count > 0; count--) {
 		if (heightOf(entries, count) > most) continue;
 		const more = count === entries.length ? [] : restAfter(entries, count, at);

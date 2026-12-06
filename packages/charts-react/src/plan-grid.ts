@@ -183,6 +183,15 @@ function titlesOf(props: TileRendererProps, timed: boolean) {
 	};
 }
 
+/**
+ * Whether the grid's rows are names, in no order of their own: the field down the grid (the
+ * split over time, else the first field) is not a number, a time or a field the model orders.
+ */
+function rowsUnordered(from: From, timed: boolean): boolean {
+	const [first, second] = keysOf(from.answer);
+	return orderOf((timed ? second : first)?.column) === undefined;
+}
+
 /** A heatmap of the answer's first value by its two fields. None for an answer with no value. */
 export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
 	const [first] = drawn.series;
@@ -205,6 +214,8 @@ export function gridPlan(props: TileRendererProps, drawn: Drawn, from: From): Pl
 					measure,
 					diverging: true,
 					...(grid.time === undefined ? {} : { time: grid.time }),
+					// Rows that are names and do not all fit: the busiest are drawn, not the first.
+					...(rowsUnordered(from, timed !== undefined) ? { keepLargest: true } : {}),
 					...titles,
 					...slot,
 					// A cell a reader opened is the one marked: the best cell's outline gives way to it.

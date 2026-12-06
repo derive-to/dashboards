@@ -9,7 +9,7 @@ import {
 import { COLUMNS } from "./columns-picture";
 import { type From, measureOf } from "./from-answer";
 import { leftOut, noValue, type Plan } from "./plan-parts";
-import { overTime } from "./plan-time";
+import { instead, overTime } from "./plan-time";
 import { keyedPoints } from "./point-keys";
 
 // A funnel: steps in order, each read against the first and the one before it. An answer says
@@ -81,7 +81,9 @@ const ungrouped = (props: TileRendererProps, drawn: Drawn) =>
  * A funnel of the answer's steps. None for an answer with no value. An answer over time is
  * columns over time: a funnel has no time axis. Steps one of which is below zero are bars in
  * the steps' order: fewer than none cannot have gone on, and a funnel would have no bar and no
- * number for it, where the bars keep the number in sight.
+ * number for it, where the bars keep the number in sight. Steps of a value that does not add up
+ * (a median, an average, a rate) are no cohort narrowing step by step: they are bars, said so,
+ * never a funnel of shares "of all".
  */
 export function funnelPlan(props: TileRendererProps, drawn: Drawn, from: From): Plan | undefined {
 	const [first] = drawn.series;
@@ -96,14 +98,15 @@ export function funnelPlan(props: TileRendererProps, drawn: Drawn, from: From): 
 	const measure = steps.drew.length > 1 ? { ...own, label: props.widget.title } : own;
 	const others = drawn.series.filter((s) => !steps.drew.includes(s)).map((s) => s.label);
 	const slot = first.slot === undefined ? {} : { slot: first.slot };
-	const bars = needsBars(steps.steps);
-	return {
+	const cohort = own.additive !== false;
+	const bars = !cohort || needsBars(steps.steps);
+	const plan: Plan = {
 		drawn,
 		drew: bars ? "bar" : "funnel",
 		lying: true,
 		draw: (env) =>
 			bars
-				? barChart(steps.steps, { measure, sort: "given", ...slot }, env)
+				? barChart(steps.steps, { measure, ...(cohort ? { sort: "given" } : {}), ...slot }, env)
 				: funnelChart(steps.steps, { measure, ...slot }, env),
 		pointOf: (stop) => steps.at.get(stop.key)?.point,
 		seriesOf: (_item, stop) => steps.at.get(stop.key)?.series,
@@ -111,4 +114,10 @@ export function funnelPlan(props: TileRendererProps, drawn: Drawn, from: From): 
 		points: steps.steps.length,
 		empty: steps.steps.every((step) => noValue(step.value)),
 	};
+	return cohort
+		? plan
+		: instead(
+				plan,
+				"A funnel needs counts that narrow step by step: these values are compared as bars",
+			);
 }

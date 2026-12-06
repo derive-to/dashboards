@@ -94,6 +94,15 @@ describe("a number tile's change", () => {
 		);
 	});
 
+	it("says a float's change aloud as the headline writes it, and keeps it exact a pointer away", () => {
+		const CSAT: ResultColumn = { ...SALES, label: "CSAT", type: "float" };
+		const { moved, before } = line(CSAT, 4.043873079693, 3.87);
+		expect(before?.getAttribute("aria-label")).toBe(
+			"CSAT up 4.5% (+0.17, better) from 3.87. Open what is behind it.",
+		);
+		expect(moved?.getAttribute("title")).toBe("+0.173873079693");
+	});
+
 	it("is marked better where it fell and lower is better", () => {
 		const { way, before } = line(CHURN, 12, 20);
 		expect(way?.dataset["better"]).toBe("true");

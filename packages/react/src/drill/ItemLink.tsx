@@ -21,6 +21,10 @@ export const hrefOf = (options: ItemOptions, item: DrillItem): string | undefine
 export const openerOf = (options: ItemOptions, item: DrillItem) =>
 	options.canOpen === undefined || options.canOpen(asItem(item)) ? options.onItem : undefined;
 
+/** Whether an item opens at all: by its link or by the host. */
+export const opens = (options: ItemOptions, item: DrillItem): boolean =>
+	hrefOf(options, item) !== undefined || openerOf(options, item) !== undefined;
+
 /** How an item opens: as a link, a button, or not at all. */
 export function Opener(props: {
 	item: DrillItem;

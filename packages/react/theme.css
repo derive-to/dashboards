@@ -265,13 +265,29 @@
 			inset-inline-end: 0;
 			top: 50%;
 			transform: translateY(-50%);
-			padding-inline-start: 8px;
-			background: var(--dd-surface);
+			max-inline-size: 100%;
+			/* The title fades under the buttons rather than being cut at their edge. */
+			padding-inline-start: 24px;
+			background: linear-gradient(to right, transparent, var(--dd-surface) 20px);
+		}
+		[dir="rtl"] .dd-dashboard .dd-tile-actions {
+			background: linear-gradient(to left, transparent, var(--dd-surface) 20px);
 		}
 		/* Keyboard focus shows them; focus a click or a closing panel hands back does not, so a
 		   title is not left covered once the pointer is gone. */
 		.dd-dashboard .dd-tile:not(:hover):not(:has(:focus-visible)) .dd-tile-actions {
 			opacity: 0;
+		}
+		/* A narrow tile's title has no room to fade under them: they keep a line of their own
+		   under it, so hovering covers no word and moves nothing. */
+		@container dd-tile-head (max-width: 240px) {
+			.dd-dashboard .dd-tile-actions,
+			[dir="rtl"] .dd-dashboard .dd-tile-actions {
+				position: static;
+				transform: none;
+				padding-inline-start: 0;
+				background: none;
+			}
 		}
 	}
 	/* Remove takes a tile away, so it does not look like the Edit beside it: a word with no
@@ -786,6 +802,15 @@
 		gap: 4px 8px;
 		margin-bottom: 10px;
 	}
+	/* A narrow tile keeps its title readable: its marks open what is behind them, so Rows goes. */
+	.dd-dashboard .dd-tile-header {
+		container: dd-tile-head / inline-size;
+	}
+	@container dd-tile-head (max-width: 260px) {
+		.dd-tile-open-rows {
+			display: none;
+		}
+	}
 	/* A line under the title says what the tile shows: muted, small, two lines at most. */
 	.dd-tile-header:has(+ .dd-tile-description) {
 		margin-bottom: 2px;
@@ -799,6 +824,21 @@
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		overflow: hidden;
+	}
+	/* A number tile writes that line under its number, not over it: the numbers of a row of
+	   tiles then stand at one height, whatever each one's line says or whether it has one. */
+	.dd-tile:has(> .dd-tile-body > .dd-number) {
+		& > .dd-tile-body {
+			flex: 0 1 auto;
+		}
+		& > .dd-tile-description {
+			order: 1;
+			margin: 8px 0 0;
+		}
+		& > .dd-tile-notes {
+			order: 2;
+			margin-block-start: auto;
+		}
 	}
 	.dd-tile-rows,
 	.dd-records-more {
@@ -1119,6 +1159,10 @@
 	}
 	.dd-number-target[data-over="true"] {
 		color: var(--dd-danger);
+	}
+	/* Met where the measure says which way is better: in the good colour, as a table's cell is. */
+	.dd-number-target[data-met="true"] {
+		color: var(--dd-good);
 	}
 	/*
 	 * A table. Its header is compact and muted, so it reads as a label and the
@@ -2358,10 +2402,14 @@
 		color: var(--dd-muted);
 		font-size: 12px;
 	}
-	/* A measure's statistic (Average, Median), a quiet menu beside its name. */
-	.dd-statistic {
+	/* A measure's statistic (Average, Median), a quiet menu beside its name: as wide as its words,
+	   so the name keeps the rest of the row. */
+	button.dd-control.dd-statistic {
 		flex: none;
-		padding: 1px 6px;
+		width: auto;
+		height: auto;
+		padding-block: 1px;
+		padding-inline-start: 6px;
 		font-size: 12px;
 	}
 	.dd-entry-remove {
@@ -3590,7 +3638,9 @@
 		box-shadow: none;
 	}
 	.dd-drill-detail > .dd-drill .dd-items,
-	.dd-drill-detail > .dd-drill .dd-records-scroll {
+	.dd-drill-detail > .dd-drill .dd-records-scroll,
+	.dd-drill-hosted > .dd-drill .dd-items,
+	.dd-drill-hosted > .dd-drill .dd-records-scroll {
 		max-block-size: none;
 		overflow: visible;
 	}
@@ -4924,7 +4974,7 @@
 		direction: ltr;
 		unicode-bidi: isolate;
 	}
-	:is(button, .dd-record-name):dir(rtl) > .dd-direction {
+	:is(button, a, .dd-record-name):dir(rtl) > .dd-direction {
 		scale: -1 1;
 	}
 	.dd-comparison header p {
@@ -5987,6 +6037,10 @@
 	.dd-tile-notes > :not(.dd-note-add) {
 		flex-basis: 100%;
 	}
+	/* While a span is being picked, the form is the one thing asked: Add note waits. */
+	.dd-tile-notes:has(> .dd-note-span) > .dd-note-add {
+		display: none;
+	}
 	.dd-drill-ontop-cell .dd-tile-notes {
 		display: none;
 	}
@@ -6193,6 +6247,32 @@
 		syntax: "<length>";
 		inherits: false;
 		initial-value: 0px;
+	}
+	@property --dd-body-fade-end {
+		syntax: "<length>";
+		inherits: false;
+		initial-value: 0px;
+	}
+	/* A tile body that scrolls fades at its foot until its end, so no row reads as cut in half. */
+	@keyframes dd-body-fade {
+		0%,
+		96% {
+			--dd-body-fade-end: 24px;
+		}
+		100% {
+			--dd-body-fade-end: 0px;
+		}
+	}
+	@supports (animation-timeline: scroll()) {
+		.dd-tile-body {
+			mask-image: linear-gradient(
+				to bottom,
+				#000 calc(100% - var(--dd-body-fade-end)),
+				transparent
+			);
+			animation: dd-body-fade linear both;
+			animation-timeline: scroll(self block);
+		}
 	}
 	@keyframes dd-tabs-fade {
 		0% {

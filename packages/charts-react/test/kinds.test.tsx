@@ -185,6 +185,22 @@ describe("a funnel tile", () => {
 			"Other",
 		]);
 	});
+
+	it("draws a value that does not add up as bars by size, said so, never a funnel of shares", () => {
+		const rates = answer(
+			[STATUS, DONE],
+			[
+				["open", 0.2],
+				["done", 0.9],
+				["blocked", 0.5],
+			],
+		);
+		const plan = planOf(tileProps(rates, "funnel"), "funnel");
+		const scene = plan?.draw(ENV);
+		expect(plan?.drew).toBe("bar");
+		expect(scene?.hover?.stops.map((stop) => stop.title)).toEqual(["done", "blocked", "open"]);
+		expect(scene?.footnote).toContain("A funnel needs counts that narrow step by step");
+	});
 });
 
 describe("a bar tile that names what its bars are read against", () => {

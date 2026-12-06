@@ -45,6 +45,13 @@ describe("the marks beside a drill's own", () => {
 		expect(beside?.list.map((mark) => mark.row)).toEqual([1, 0, 2]);
 	});
 
+	it("count a mark the renderer reads twice once: a segment and its legend row", () => {
+		const order = [{ row: 0 }, { row: 1 }, { row: 0 }, { row: 1 }, { row: 2 }];
+		const beside = besideOf({ answer, mark: { row: 1 }, order });
+		expect(beside?.list.map((mark) => mark.row)).toEqual([0, 1, 2]);
+		expect(beside?.at).toBe(1);
+	});
+
 	it("are of the drill's own line, where a tile has several", () => {
 		const order = [
 			{ row: 0, entry: "m1" },

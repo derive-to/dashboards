@@ -1,6 +1,6 @@
 import { RAMP, shadeKey } from "../marks/shade";
 import type { SceneNode } from "../scene/types";
-import { INK, LINE, MARK, SPACE, TEXT } from "../theme";
+import { INK, LINE, SPACE, TEXT } from "../theme";
 import { BEST_KEY } from "./grid-layout";
 import { fillOf, type GridAt, OUTLINE, roundedPath } from "./grid-marks";
 
@@ -8,7 +8,7 @@ import { fillOf, type GridAt, OUTLINE, roundedPath } from "./grid-marks";
 // the shade runs between, a ramp of steps from it to the most, each filled as a cell holding its
 // value is, the most value, and the measure's name: "14% ▬▬▬▬ 49% accepted". It is drawn whether
 // or not the cells write their numbers, so a grid can be read either way. After the name, the
-// key of the one cell the grid outlines: a small outlined square and "Highest" (or "Lowest").
+// key of the one cell the grid outlines: a small outlined cell and "Highest" (or "Lowest").
 
 /**
  * The legend under the rows, the top of its room at `y`; nothing when there is none, or when the
@@ -53,21 +53,21 @@ export function legendNodes(at: GridAt, y: number): SceneNode[] {
 	];
 }
 
-/** The key of the outlined cell, after the legend's name: a small outlined square, then its word. */
+/** The key of the outlined cell, after the legend's name: a small outlined cell, then its word. */
 function bestKey(
 	word: string,
 	at: { x: number; middle: number; text: (words: string, x: number) => SceneNode },
 ): SceneNode[] {
 	const x = at.x + BEST_KEY.lead;
-	const box = { x, y: at.middle - BEST_KEY.size / 2, width: BEST_KEY.size, height: BEST_KEY.size };
+	const box = { x, y: at.middle - BEST_KEY.size / 2, width: BEST_KEY.wide, height: BEST_KEY.size };
 	return [
 		{
 			kind: "path",
 			part: "legend",
-			d: roundedPath(box, MARK.round),
+			d: roundedPath(box, BEST_KEY.round),
 			stroke: INK,
 			strokeWidth: OUTLINE,
 		},
-		at.text(word, x + BEST_KEY.size + SPACE.value),
+		at.text(word, x + BEST_KEY.wide + SPACE.value),
 	];
 }

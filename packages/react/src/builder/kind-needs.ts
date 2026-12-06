@@ -9,10 +9,11 @@ import { grainFor } from "./ranges";
 /**
  * What a kind still asks of a query before it draws what its name says: dates to run along
  * (`time`), the whole period where it has no time axis (`whole`), a field whose values it
- * compares (`split`), a second field to cross the first with (`cross`), or steps (`steps`: a
- * second value, or a field whose values are the steps).
+ * compares (`split`), a second field to cross the first with (`cross`), steps (`steps`: a
+ * second value, or a field whose values are the steps), or a second value (`values`: a scatter
+ * places each record by one value across and one up).
  */
-export type Need = "time" | "whole" | "split" | "cross" | "steps";
+export type Need = "time" | "whole" | "split" | "cross" | "steps" | "values";
 
 /** The kinds that draw a value over time. */
 const OVER_TIME: ReadonlySet<string> = new Set(["line", "area", "multiples"]);
@@ -63,6 +64,10 @@ function wholeFieldNeed(shape: Shape): Need | undefined {
 	return shape.groups === 0 ? "split" : undefined;
 }
 
+/** What a scatter asks for: as a kind of a field's values over the whole period, then a second value. */
+const scatterNeed: Rule = (shape) =>
+	wholeFieldNeed(shape) ?? (shape.values < 2 ? "values" : undefined);
+
 /** What a funnel asks for: the whole period, since it has no time axis, then steps. */
 function funnelNeed(shape: Shape): Need | undefined {
 	if (shape.timed) return "whole";
@@ -95,7 +100,7 @@ const NEEDS: ReadonlyMap<string, Rule> = new Map([
 	["heatmap", crossNeed],
 	["parts", wholeFieldNeed],
 	["density", wholeFieldNeed],
-	["scatter", wholeFieldNeed],
+	["scatter", scatterNeed],
 	["slope", wholeFieldNeed],
 	["interval", wholeFieldNeed],
 	["funnel", funnelNeed],

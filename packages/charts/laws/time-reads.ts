@@ -104,13 +104,20 @@ export function unnamedColours(scene: Scene): boolean {
 const LEGEND_CAP = 140;
 const ROUNDING = 0.01;
 
-/** Every name a legend writes wider than the legend's cap, as it is drawn: its words and its width. */
+/**
+ * Every name a legend writes wider than the legend's cap beside another name in its row, as it
+ * is drawn: its words and its width. A name alone on its row shares it with none, so it may take
+ * the row; a name past the scene's width is never right.
+ */
 export function wideLegendNames(scene: Scene, measure: TextMeasurer): string[] {
-	return textBoxes(scene, measure)
-		.filter((text) => text.part === "legend")
-		.flatMap(({ text, box }) =>
-			box.right - box.left <= LEGEND_CAP + ROUNDING
-				? []
-				: [`"${text}" is ${String(box.right - box.left)} wide`],
-		);
+	const names = textBoxes(scene, measure).filter((text) => text.part === "legend");
+	const rowOf = (box: { top: number; bottom: number }) => Math.round((box.top + box.bottom) / 2);
+	const perRow = new Map<number, number>();
+	for (const { box } of names) perRow.set(rowOf(box), (perRow.get(rowOf(box)) ?? 0) + 1);
+	return names.flatMap(({ text, box }) => {
+		const wide = box.right - box.left;
+		const alone = perRow.get(rowOf(box)) === 1;
+		const most = alone ? scene.width : LEGEND_CAP;
+		return wide <= most + ROUNDING ? [] : [`"${text}" is ${String(wide)} wide`];
+	});
 }

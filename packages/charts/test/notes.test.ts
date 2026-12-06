@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { lineChart } from "../src/index";
 import { env, first, of, table, texts } from "./helpers";
@@ -43,5 +44,48 @@ describe("the name at a line's end", () => {
 		const scene = lineChart(early, {}, env);
 		expect(of(scene, "end-label", "text").map((label) => label.key)).toEqual(["s0", "s1"]);
 		expect(of(scene, "leader", "path")).toHaveLength(1);
+	});
+});
+
+describe("a span note", () => {
+	it("from the chart's first bucket is shaded and named: it starts at the plot's edge", () => {
+		const months = table([[10, 20, 30, 40, 50, 60]]);
+		const start = first(months.x.buckets).from;
+		const end = first(months.x.buckets.slice(2)).to;
+		const scene = lineChart(months, { events: [{ at: start, to: end, label: "Launch" }] }, env);
+		expect(of(scene, "event", "rect")).toHaveLength(1);
+		expect(texts(scene, "event")).toEqual(["Launch"]);
+	});
+});
+
+describe("a span note, over any months", () => {
+	it("is shaded inside the picture, never empty, one shade for each span", () => {
+		fc.assert(
+			fc.property(
+				fc.array(fc.integer({ min: 0, max: 90 }), { minLength: 2, maxLength: 12 }),
+				fc.array(fc.tuple(fc.nat(), fc.nat()), { minLength: 1, maxLength: 3 }),
+				(values, picks) => {
+					const months = table([values]);
+					const buckets = months.x.buckets;
+					const events = picks.map(([a, b], i) => {
+						const from = first(buckets.slice(a % buckets.length));
+						const to = first(buckets.slice(Math.max(a, b) % buckets.length));
+						return {
+							at: from.from,
+							to: Math.max(from.to, to.to),
+							label: `S${String(i)}`,
+						};
+					});
+					const scene = lineChart(months, { events }, env);
+					const shades = of(scene, "event", "rect");
+					expect(shades).toHaveLength(events.length);
+					for (const shade of shades) {
+						expect(shade.width).toBeGreaterThan(0);
+						expect(shade.x).toBeGreaterThanOrEqual(0);
+						expect(shade.x + shade.width).toBeLessThanOrEqual(env.width);
+					}
+				},
+			),
+		);
 	});
 });

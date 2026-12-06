@@ -1,4 +1,10 @@
-import { cellDigits, MINUS, type ResultCell, type ResultColumn } from "@derive-to/dashboards-core";
+import {
+	cellDigits,
+	currencyOf,
+	MINUS,
+	type ResultCell,
+	type ResultColumn,
+} from "@derive-to/dashboards-core";
 import { amountExact, pointsExact, pointsText, type Went, wentFor } from "../change-text";
 import { formatCell, numberSent } from "../format";
 import { headlineWriterOf } from "../headline";
@@ -160,6 +166,11 @@ export type Moved = {
 	/** How far, as a reader takes it in ("14.5%"), and as the exact amount with its sign ("+462"). */
 	size: string;
 	exact: string;
+	/**
+	 * The exact amount as it is said aloud: the exact one, but a float's change, whose every
+	 * figure is noise to a listener, as the headline writes it ("+0.17", not "+0.173873079693").
+	 */
+	said: string;
 	/** For the better or the worse, where the column says which way is better. */
 	went?: Went;
 };
@@ -178,6 +189,21 @@ function exactText(delta: Difference, column: ResultColumn, props: MovedFormat) 
 		: pointsExact(size, column, { ...props, float });
 }
 
+/**
+ * The size of a change of floats with figures past what a reader takes in, in no currency and
+ * of no rate or length of time; none for any other change, which is said exact.
+ */
+function floatAmount(delta: Difference, column: ResultColumn): number | undefined {
+	const { size } = delta;
+	if (typeof size !== "number" || Number.isInteger(size)) return undefined;
+	const plain = rateSize(delta, column) === undefined && column.format !== "duration";
+	return plain && currencyOf(column.unit) === undefined ? size : undefined;
+}
+
+/** The change said aloud: a float's as the headline writes it, with the exact one's sign; else the exact one. */
+const saidOf = (float: number | undefined, exact: string, at: MovedAt) =>
+	float === undefined ? exact : `${exact.slice(0, 1)}${amountMoved(float, at)}`;
+
 /** How the number moved from what it was, or undefined when it did not. */
 export function movedOf(delta: Difference, was: ResultCell, at: MovedAt): Moved | undefined {
 	if (delta.sign === 0) return undefined;
@@ -187,10 +213,13 @@ export function movedOf(delta: Difference, was: ResultCell, at: MovedAt): Moved 
 	const { signed: _signed, ...plain } = at.column;
 	const way = up ? "up" : "down";
 	const went = wentFor(at.column, way);
+	const sign = up ? "+" : MINUS;
+	const exact = `${sign}${exactText(delta, plain, at.props)}`;
 	return {
 		way,
 		size: movedText(delta, was, { ...at, column: plain }),
-		exact: `${up ? "+" : MINUS}${exactText(delta, plain, at.props)}`,
+		exact,
+		said: saidOf(floatAmount(delta, plain), exact, { ...at, column: plain }),
 		...(went === undefined ? {} : { went }),
 	};
 }

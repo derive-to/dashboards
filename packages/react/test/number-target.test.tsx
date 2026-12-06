@@ -108,6 +108,9 @@ const line = (given: TileAnswer, display: Record<string, unknown> = TARGETED) =>
 /** Whether the line under the number says it is past a limit, as the theme reads it. */
 const over = () => document.querySelector<HTMLElement>(".dd-number-target")?.dataset["over"];
 
+/** Whether the line says the target is met on its better side, as the theme reads it. */
+const met = () => document.querySelector<HTMLElement>(".dd-number-target")?.dataset["met"];
+
 /** A host's own words for the line, in French. */
 const FRENCH: Messages = {
 	...ENGLISH,
@@ -155,14 +158,38 @@ describe("a number tile with a target", () => {
 		expect(over()).toBeUndefined();
 	});
 
+	it("marks a goal the measure is better higher as missed when the number is short of it", () => {
+		const score: ResultColumn = {
+			id: "m1",
+			role: "measure",
+			label: "Score",
+			type: "float",
+			additive: false,
+			better: "higher",
+		};
+		const goal: ResultColumn = { id: "c1", role: "calc", label: "Goal", type: "float" };
+		render(<NumberTile {...props(of(score, goal, [4.01, 4.5]), TARGETED)} />);
+		expect(over()).toBe("true");
+		cleanup();
+		render(<NumberTile {...props(of(score, goal, [4.7, 4.5]), TARGETED)} />);
+		expect(over()).toBeUndefined();
+		// Met, where the measure says which way is better: the good colour, as a table's cell.
+		expect(met()).toBe("true");
+	});
+
+	it("marks nothing met where the measure does not say which way is better", () => {
+		render(<NumberTile {...props(of(SIGNUPS, GOAL, [560, 500]), TARGETED)} />);
+		expect(met()).toBeUndefined();
+	});
+
 	it("says a share against a goal as a share of it: a share fills up", () => {
 		expect(line(of(RATE, RATE_GOAL, [0.18, 0.25]))).toBe("72% of Goal 25%");
 	});
 
 	it.each([
-		["over", 16_200, "Over Target 4 hr"],
-		["under", 12_600, "Under Target 4 hr"],
-		["at", 14_400, "At Target 4 hr"],
+		["over", 16_200, "Over Target 4h"],
+		["under", 12_600, "Under Target 4h"],
+		["at", 14_400, "At Target 4h"],
 	])("says a value that fills toward nothing is %s its target, in words", (_n, value, said) => {
 		expect(line(of(RESPONSE, TARGET, [value, 14_400]))).toBe(said);
 	});

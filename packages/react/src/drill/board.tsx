@@ -17,7 +17,7 @@ import { Tile } from "../Tile";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
 import { DrillModal } from "./DrillModal";
-import { type DrillHost, DrillHostContext, OpenedMarkContext } from "./host";
+import { type DrillHost, DrillHostContext, InHostPanel, OpenedMarkContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
 import { MarksAbove } from "./MarksAbove";
@@ -240,7 +240,12 @@ function originOf(board: Board, widgetId: string, above: Above | undefined) {
 /** The drill in a host's element (`drillIn`), flush in it; nothing while the element is not there. */
 function Hosted({ into, children }: { into: HTMLElement | null; children: ReactNode }) {
 	if (into === null) return null;
-	return createPortal(<div className="dd-drill-hosted">{children}</div>, into);
+	return createPortal(
+		<div className="dd-drill-hosted">
+			<InHostPanel.Provider value={true}>{children}</InHostPanel.Provider>
+		</div>,
+		into,
+	);
 }
 
 /** A drill's first step as its answer names it, kept by the step's own writing. */

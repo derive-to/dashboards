@@ -73,7 +73,7 @@ export const MARK = {
 	areaFill: 0.3,
 	grid: 0.6,
 	palest: 0.08,
-	partialFill: 0.55,
+	partialFill: 0.72,
 	wash: 0.2,
 	dash: "4 4",
 	moment: "2 3",

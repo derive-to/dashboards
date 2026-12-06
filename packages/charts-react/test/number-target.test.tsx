@@ -133,7 +133,7 @@ describe("a number tile with a target", () => {
 	});
 
 	it.each([
-		["a value that fills toward nothing", RESPONSE, TARGET, [16_200, 14_400], "Over Target 4 hr"],
+		["a value that fills toward nothing", RESPONSE, TARGET, [16_200, 14_400], "Over Target 4h"],
 		["a target of zero", SIGNUPS, GOAL, [362, 0], "Over Goal 0"],
 		["a target below zero", SIGNUPS, GOAL, [362, -10], "Over Goal −10"],
 		["no target", SIGNUPS, GOAL, [362, null], undefined],

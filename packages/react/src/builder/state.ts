@@ -57,8 +57,10 @@ const sameAsk = (a: { params?: Params }, b: EntryExtra | undefined) =>
 	askKey(a.params) === askKey(b?.params);
 
 /**
- * Adds a measure. One from another source starts a new query on that source; one the query has
- * already is added again, as a second slice of it.
+ * Adds a measure. One from another source starts a new query on that source, over the dates the
+ * widget read and by the same grain: its fields and filters are the old source's, so they go,
+ * but the period a person picked is no source's. One the query has already is added again, as a
+ * second slice of it.
  */
 export function addMeasure(
 	meta: Meta,
@@ -69,7 +71,10 @@ export function addMeasure(
 	const name = sourceOf(measure);
 	const current = state.query;
 	if (current === undefined || current.source !== name) {
-		const time = defaultTime(meta, name, state.startRange);
+		const kept = current?.time;
+		const fresh = defaultTime(meta, name, kept?.range ?? state.startRange);
+		const time =
+			fresh === undefined || kept?.grain === undefined ? fresh : { ...fresh, grain: kept.grain };
 		return startQuery(meta, state, {
 			kind: "aggregate",
 			source: name,

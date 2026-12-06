@@ -490,9 +490,9 @@ describe("the change line's words", () => {
 			unit: "microsecond",
 		};
 		// A share says how far it moved; what it was is a length of time as the headline is.
-		expect(said(median, 4.8 * day, { was: 4 * day }).text).toBe("↑ up 20% from 4 days");
+		expect(said(median, 4.8 * day, { was: 4 * day }).text).toBe("↑ up 20% from 4d");
 		cleanup();
 		// From next to nothing, the amount says it, in days as the headline is: never "+115 hr".
-		expect(said(median, 4.8 * day, { was: 0.001 * day }).text).toBe("↑ up 4.8 days from 1.4 min");
+		expect(said(median, 4.8 * day, { was: 0.001 * day }).text).toBe("↑ up 4.8 days from 1m 26s");
 	});
 });
