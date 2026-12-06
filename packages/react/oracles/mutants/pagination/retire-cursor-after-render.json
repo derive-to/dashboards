@@ -1,0 +1,8 @@
+{
+	"id": "retire-cursor-after-render",
+	"source": "src/drill/pages.ts",
+	"find": "current.current = undefined;",
+	"replace": "// Let React retire the cursor.",
+	"intent": "Let an already resolved cursor remain live until React renders",
+	"author": "Codex"
+}

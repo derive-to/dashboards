@@ -1,0 +1,8 @@
+{
+	"id": "leave-old-page-running",
+	"source": "src/drill/useDrill.ts",
+	"find": "paging.current?.abort();\n\t\tif (page === undefined)",
+	"replace": "if (page === undefined)",
+	"intent": "Refresh starts without signaling its pending page",
+	"author": "Codex"
+}

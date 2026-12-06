@@ -1,0 +1,8 @@
+{
+	"id": "let-old-chain-start",
+	"source": "src/drill/pages.ts",
+	"find": "JSON.stringify([chain, next])",
+	"replace": "JSON.stringify([next])",
+	"intent": "Drop the chain from the cursor identity",
+	"author": "Codex"
+}
