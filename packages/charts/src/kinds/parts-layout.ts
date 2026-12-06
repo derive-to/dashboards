@@ -3,7 +3,14 @@ import { aroundHeight, contentBox, LEAST_PLOT } from "../layout/frame";
 import type { Box } from "../scene/types";
 import { MARK } from "../theme";
 import type { PartNames, Slice, Whole } from "./parts-data";
-import { CLEAR, type Leader, leadersCrossText, leadersMeet, leadersOf } from "./parts-leaders";
+import {
+	CLEAR,
+	type Leader,
+	leadersCrossText,
+	leadersMeet,
+	leadersOf,
+	leadersTurnOverNames,
+} from "./parts-leaders";
 import {
 	columnsFor,
 	cut,
@@ -148,11 +155,17 @@ export function layoutOf(
 /** Where a bar and its labels go, by the first plan that fits the box. */
 function barOf(from: From, header: Header): PartsLayout {
 	const { whole, segments, box } = from;
-	// A plan whose leaders would touch, or run through another label's text, is never drawn: the
-	// chart falls back to the next, as when labels do not fit.
+	// A plan whose leaders would touch, run through another label's text, or turn across over a
+	// name next to the bar, is never drawn: the chart falls back to the next, as when labels do
+	// not fit.
 	const plans = plansOf(from).filter((plan) => {
 		const { leaders, texts } = placesOf(plan, from);
-		return !leadersMeet(leaders) && !leadersCrossText(leaders, texts);
+		const lines = plan.spots.map((spot) => spot?.line);
+		return (
+			!leadersMeet(leaders) &&
+			!leadersCrossText(leaders, texts) &&
+			!leadersTurnOverNames(leaders, lines, texts)
+		);
 	});
 	const height = (plan: Plan) => heightOf(plan, wantsIn(from, plan.form));
 	const best = plans[0];

@@ -49,6 +49,11 @@ const SOURCES: PartRow[] = [
 	{ label: "Events", value: 120 },
 ];
 
+/** Six near-even regions: on two lines each label stands over its own segment. */
+const REGIONS: PartRow[] = ["North", "South", "East", "West", "Central", "Islands"].map(
+	(label, i) => ({ label, value: 300 - i * 10 }),
+);
+
 type Names = NonNullable<PartsOptions["names"]>;
 
 const chart = (rows: readonly PartRow[], names: Names | undefined, at: Env = env) =>
@@ -167,16 +172,18 @@ describe("a parts chart with its names under the bar", () => {
 
 	it.each([
 		{ rung: "one line", rows: REASONS, at: sized(640, 320), lines: 1, form: "full", table: 0 },
-		{ rung: "two lines", rows: REASONS, at: sized(420, 300), lines: 2, form: "full", table: 0 },
+		{ rung: "two lines", rows: REGIONS, at: sized(360, 300), lines: 2, form: "full", table: 0 },
 		{ rung: "short names", rows: PLANS, at: sized(420, 100), lines: 1, form: "short", table: 0 },
 		{
 			rung: "short names on two lines",
-			rows: SOURCES,
+			rows: REASONS,
 			at: sized(420, 300),
 			lines: 2,
 			form: "short",
 			table: 0,
 		},
+		// Its far line's leaders would turn across over the names next to the bar.
+		{ rung: "rows past many parts", rows: SOURCES, at: sized(420, 300), lines: 0, form: "none", table: 7 },
 		{ rung: "rows", rows: REASONS, at: sized(280, 240), lines: 0, form: "none", table: 5 },
 	])(
 		"steps its names down as over the bar, to $rung in a box of $at.width by $at.height",

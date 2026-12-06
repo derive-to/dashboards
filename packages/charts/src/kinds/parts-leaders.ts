@@ -221,3 +221,23 @@ export function leadersCrossText(
 				),
 	);
 }
+
+/**
+ * Whether a leader from the line past the bar turns across over a name on the line next to it.
+ * It turns in the few pixels between the two lines, so over a name it reads as part of it
+ * ("Open" turning into "Closed"), and a plan that would draw it is not drawn.
+ */
+export function leadersTurnOverNames(
+	leaders: readonly (Leader | undefined)[],
+	lines: readonly (0 | 1 | undefined)[],
+	texts: readonly (TextBox | null)[],
+): boolean {
+	return leaders.some((leader, i) => {
+		const across = leader?.[2];
+		const turn = leader?.[1];
+		if (lines[i] !== 1 || leader === undefined || !turns(leader) || !across || !turn) return false;
+		const left = Math.min(turn[0], across[0]);
+		const right = Math.max(turn[0], across[0]);
+		return texts.some((t, j) => t !== null && lines[j] === 0 && left < t.right && t.left < right);
+	});
+}
