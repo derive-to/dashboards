@@ -278,6 +278,17 @@
 		.dd-dashboard .dd-tile:not(:hover):not(:has(:focus-visible)) .dd-tile-actions {
 			opacity: 0;
 		}
+		/* A narrow tile's title has no room to fade under them: they keep a line of their own
+		   under it, so hovering covers no word and moves nothing. */
+		@container dd-tile-head (max-width: 240px) {
+			.dd-dashboard .dd-tile-actions,
+			[dir="rtl"] .dd-dashboard .dd-tile-actions {
+				position: static;
+				transform: none;
+				padding-inline-start: 0;
+				background: none;
+			}
+		}
 	}
 	/* Remove takes a tile away, so it does not look like the Edit beside it: a word with no
 	   box until the pointer is on it, then the colour of what it does. */
