@@ -75,7 +75,7 @@ function movedAt(
 		days: daysBefore(asked.over ?? asked.answer),
 	};
 	// The exact change is said only where the size is not it already.
-	const exact = moved.size === moved.exact.slice(1) ? undefined : moved.exact;
+	const exact = moved.size === moved.said.slice(1) ? undefined : moved.said;
 	const said = asked.messages.changeSaid({
 		...rest,
 		exact,
