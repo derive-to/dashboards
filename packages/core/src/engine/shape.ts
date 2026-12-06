@@ -86,7 +86,7 @@ export function rank<G extends Group<Cell[]>>(query: WireQuery, groups: readonly
 }
 
 /** Rows split by bucket: bucket order, then the query's order within it, then the key. */
-export function sortSplit(query: WireQuery, groups: readonly Group<Cell[]>[]): Group<Cell[]>[] {
+export function sortSplit<G extends Group<Cell[]>>(query: WireQuery, groups: readonly G[]): G[] {
 	const byTime = comparator(query, 1);
 	return groups.toSorted(
 		(a, b) =>

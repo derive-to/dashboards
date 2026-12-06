@@ -142,6 +142,83 @@ describe("a query provider", () => {
 		expect(asked[0]?.query.dimensions?.[0]?.other).toBeUndefined();
 	});
 
+	it("ranks the groups by a calculation itself, the provider asked for every group", async () => {
+		// A Breakdown's size of change: "open" went 1 to 100 (99), "done" 1,000 to 200 (800).
+		const { dash, asked } = providerDash(
+			() => ({
+				rows: [
+					["open", 100],
+					["done", 200],
+					["late", 5],
+				],
+				compare: {
+					rows: [
+						["open", 1],
+						["done", 1000],
+						["late", 4],
+					],
+				},
+			}),
+			undefined,
+			false,
+		);
+		const query = {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [{ id: "d1", member: "task.status" }],
+			time: {
+				dimension: "task.createdAt",
+				range: { from: "2026-11-01T00:00:00Z", to: "2026-11-04T00:00:00Z" },
+				compare: "previous_period",
+			},
+			calc: [
+				{
+					id: "c1",
+					formula: {
+						op: "abs",
+						args: [{ op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] }],
+					},
+				},
+			],
+			order: [{ by: "c1", dir: "desc" }],
+			limit: 2,
+			other: true,
+		};
+		const answer = await call("/query/run", "admin", { query }, { handler: dash.handler });
+		expect(answer.status).toBe(200);
+		expect(asked).toHaveLength(1);
+		expect(asked[0]?.query.order).toBeUndefined();
+		expect(asked[0]?.query.limit).toBeUndefined();
+		expect(asked[0]?.wants.other).toBe(false);
+		expect(answer.body).toMatchObject({ status: "truncated" });
+		const rows = JSON.stringify(answer.body.rows);
+		expect(rows.indexOf('"done"')).toBeLessThan(rows.indexOf('"open"'));
+		expect(rows).not.toContain('"late"');
+	});
+
+	it("refuses to rank a dimension's own top values by a calculation, never ranking them by another", async () => {
+		const { dash, asked } = providerDash(() => ({ rows: [] }));
+		const answer = await call(
+			"/query/run",
+			"admin",
+			{
+				query: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "m1", measure: "task.count" }],
+					dimensions: [
+						{ id: "d1", member: "task.status", limit: 1, rankBy: { by: "c1", dir: "desc" } },
+					],
+					calc: [{ id: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1" }] } }],
+				},
+			},
+			{ handler: dash.handler },
+		);
+		expect(answer.body).toMatchObject({ error: { code: "PROVIDER_UNSUPPORTED" } });
+		expect(asked).toHaveLength(0);
+	});
+
 	it("says in the meta that a provider without Other answers none, and one with it says nothing", async () => {
 		const { dash } = providerDash(() => ({ rows: [] }), undefined, false);
 		const without = await call("/meta", "admin", undefined, { handler: dash.handler });
