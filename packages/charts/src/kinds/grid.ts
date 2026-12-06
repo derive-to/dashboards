@@ -42,6 +42,13 @@ export type GridOptions = Header & {
 	 * cell with a strong mark.
 	 */
 	best?: boolean;
+	/**
+	 * The rows have no order of their own (names, as a host lists them): where they do not all
+	 * fit, the rows drawn are those with the most in them (the largest total of their cells), in
+	 * the order given, and the rest are named under them. Without it the first rows are drawn,
+	 * which suits rows in an order that means something (cohorts, weekdays).
+	 */
+	keepLargest?: boolean;
 };
 
 /** The keys gridChart takes: any other is refused, with the one it most likely meant. */
@@ -57,6 +64,7 @@ const KEYS = keysOf<GridOptions>({
 	range: true,
 	slot: true,
 	best: true,
+	keepLargest: true,
 });
 
 /**
@@ -82,19 +90,64 @@ function shadedLayout(data: Given, options: GridOptions, env: Env) {
 	return { colors, layout: { ...layout, legend } };
 }
 
+/** The rows' places, the rows with the largest totals first and each part in the order given. */
+function largestFirst(data: Given, keep: number): readonly number[] {
+	const totals = data.values.map((row) =>
+		row.reduce<number>((sum, value) => sum + Math.abs(value ?? 0), 0),
+	);
+	const ranked = totals
+		.map((total, i) => ({ total, i }))
+		.toSorted((a, b) => b.total - a.total || a.i - b.i)
+		.slice(0, keep)
+		.map((row) => row.i);
+	const kept = new Set(ranked);
+	const places = data.rows.map((_row, i) => i);
+	return [...places.filter((i) => kept.has(i)), ...places.filter((i) => !kept.has(i))];
+}
+
+/** The grid's rows, and what is given a row (its size), in the places given. */
+function reordered(data: Given, options: GridOptions, places: readonly number[]) {
+	const pick = <T>(list: readonly T[]) => places.flatMap((i) => list.slice(i, i + 1));
+	const { texts } = data;
+	const { sizes } = options;
+	return {
+		data: {
+			...data,
+			rows: pick(data.rows),
+			values: pick(data.values),
+			...(texts === undefined ? {} : { texts: pick(texts) }),
+		},
+		options: sizes === undefined ? options : { ...options, sizes: pick(sizes) },
+	};
+}
+
+/**
+ * The grid's rows as drawn: as given, or, for rows of no order of their own that do not all fit,
+ * those with the most in them first (`keepLargest`).
+ */
+function rowsDrawn(data: Given, options: GridOptions, env: Env) {
+	const shaded = shadedLayout(data, options, env);
+	const shown = shaded.layout.kept.length;
+	if (options.keepLargest !== true || shown === 0 || shown >= data.rows.length)
+		return { data, options, ...shaded };
+	const next = reordered(data, options, largestFirst(data, shown));
+	return { ...next, ...shadedLayout(next.data, next.options, env) };
+}
+
 /** A heatmap of one measure by two fields. */
-export function gridChart(given: GridData, options: GridOptions, env: Env): Scene {
-	checkInput({ what: "grid", data: given }, options, env, { known: KEYS, needs: ["measure"] });
-	const clean = cleaned(given, options.measure);
-	const data = options.time === undefined ? clean : fitTimeGrid(clean, options.time, env);
+export function gridChart(given: GridData, asked: GridOptions, env: Env): Scene {
+	checkInput({ what: "grid", data: given }, asked, env, { known: KEYS, needs: ["measure"] });
+	const clean = cleaned(given, asked.measure);
+	const timed = asked.time === undefined ? clean : fitTimeGrid(clean, asked.time, env);
 	if (env.sizing === true) {
 		// The rows it would draw are those its columns leave cells for, so it is asked of the
 		// columns it would draw: a grid over time merges them to fit its width.
-		const drawn = data.values.some((row) => row.some((value) => value !== null));
-		return sizingOf(env, rowRule(options, data, env), { count: data.rows.length, drawn });
+		const drawn = timed.values.some((row) => row.some((value) => value !== null));
+		return sizingOf(env, rowRule(asked, timed, env), { count: timed.rows.length, drawn });
 	}
-	// The range the shade runs between, for the cells' colours and the legend's ends.
-	const { colors, layout } = shadedLayout(data, options, env);
+	// The rows drawn, and the range the shade runs between, for the cells' colours and the
+	// legend's ends.
+	const { data, options, colors, layout } = rowsDrawn(timed, asked, env);
 	const { measure } = options;
 	const { frame, plot } = layout;
 	// With no cell to draw, or no room for a row of them, the grid is its header alone, and
