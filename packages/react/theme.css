@@ -814,6 +814,21 @@
 		-webkit-line-clamp: 2;
 		overflow: hidden;
 	}
+	/* A number tile writes that line under its number, not over it: the numbers of a row of
+	   tiles then stand at one height, whatever each one's line says or whether it has one. */
+	.dd-tile:has(> .dd-tile-body > .dd-number) {
+		& > .dd-tile-body {
+			flex: 0 1 auto;
+		}
+		& > .dd-tile-description {
+			order: 1;
+			margin: 8px 0 0;
+		}
+		& > .dd-tile-notes {
+			order: 2;
+			margin-block-start: auto;
+		}
+	}
 	.dd-tile-rows,
 	.dd-records-more {
 		font: inherit;
@@ -1133,6 +1148,10 @@
 	}
 	.dd-number-target[data-over="true"] {
 		color: var(--dd-danger);
+	}
+	/* Met where the measure says which way is better: in the good colour, as a table's cell is. */
+	.dd-number-target[data-met="true"] {
+		color: var(--dd-good);
 	}
 	/*
 	 * A table. Its header is compact and muted, so it reads as a label and the

@@ -104,6 +104,15 @@ function shareText(share: number, props: TileRendererProps): string {
 	return writerIn(props.locale).styled(tenth, Math.floor(share * 1000) / 1000);
 }
 
+/**
+ * How the theme colours the line: missed in the danger colour, met in the good one where the
+ * measure says which way is better (as a table's cell is), else quiet.
+ */
+function targetMark(target: Target) {
+	if (target.missed) return { "data-over": "true" };
+	return target.value.column.better === undefined ? {} : { "data-met": "true" };
+}
+
 /** The line under the number: how much of the target is reached, or where it stands. */
 export function TargetLine(props: TileRendererProps & { target: Target | undefined }) {
 	const { target, messages } = props;
@@ -120,7 +129,7 @@ export function TargetLine(props: TileRendererProps & { target: Target | undefin
 					over: target.over,
 				});
 	return (
-		<span className="dd-number-target" {...(target.missed ? { "data-over": "true" } : {})}>
+		<span className="dd-number-target" {...targetMark(target)}>
 			{said}
 		</span>
 	);

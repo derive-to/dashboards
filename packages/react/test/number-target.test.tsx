@@ -108,6 +108,9 @@ const line = (given: TileAnswer, display: Record<string, unknown> = TARGETED) =>
 /** Whether the line under the number says it is past a limit, as the theme reads it. */
 const over = () => document.querySelector<HTMLElement>(".dd-number-target")?.dataset["over"];
 
+/** Whether the line says the target is met on its better side, as the theme reads it. */
+const met = () => document.querySelector<HTMLElement>(".dd-number-target")?.dataset["met"];
+
 /** A host's own words for the line, in French. */
 const FRENCH: Messages = {
 	...ENGLISH,
@@ -170,6 +173,13 @@ describe("a number tile with a target", () => {
 		cleanup();
 		render(<NumberTile {...props(of(score, goal, [4.7, 4.5]), TARGETED)} />);
 		expect(over()).toBeUndefined();
+		// Met, where the measure says which way is better: the good colour, as a table's cell.
+		expect(met()).toBe("true");
+	});
+
+	it("marks nothing met where the measure does not say which way is better", () => {
+		render(<NumberTile {...props(of(SIGNUPS, GOAL, [560, 500]), TARGETED)} />);
+		expect(met()).toBeUndefined();
 	});
 
 	it("says a share against a goal as a share of it: a share fills up", () => {
