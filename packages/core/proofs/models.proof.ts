@@ -96,6 +96,47 @@ describe("publishing under retries, lost replies and other authors (specs/Publis
 	});
 });
 
+describe("one draft under tabs, retries, undo, discard and reopening (specs/Drafts.tla)", () => {
+	it("keeps the draft its commands replayed, each once, and every answer true", () => {
+		expect(passes("Drafts")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("fails without the lookup of the commands a retry already applied", () => {
+		expect(breaks("Drafts", "Drafts", [["ELSE IF known THEN", "ELSE IF FALSE THEN"]])).toEqual({
+			status: "invariant",
+			name: "AnswerIsTrue",
+		});
+	});
+
+	it("fails without the generation check", () => {
+		expect(breaks("Drafts", "Drafts", [["IF ~open \\/ g /= gen THEN", "IF ~open THEN"]])).toEqual({
+			status: "invariant",
+			name: "NoEditFromAnEarlierDraft",
+		});
+	});
+
+	it("fails without the revision check", () => {
+		expect(breaks("Drafts", "Drafts", [["ELSE IF rev /= r THEN", "ELSE IF FALSE THEN"]])).toEqual({
+			status: "invariant",
+			name: "BuiltOnWhatItSaw",
+		});
+	});
+
+	it("fails when undo keeps the commands it stepped back", () => {
+		expect(breaks("Drafts", "Drafts", [["/\\ kept' = remaining", "/\\ kept' = kept"]])).toEqual({
+			status: "invariant",
+			name: "DocIsReplay",
+		});
+	});
+
+	it("fails when discard keeps the draft's commands", () => {
+		expect(breaks("Drafts", "Drafts", [["/\\ kept' = <<>>", "/\\ kept' = kept"]])).toEqual({
+			status: "invariant",
+			name: "DocIsReplay",
+		});
+	});
+});
+
 describe.runIf(HEAVY)("publishing at heavy bounds (specs/Publish.tla)", () => {
 	it("keeps every promise with two edits per draft, two drafts and two tries a transaction", () => {
 		expect(passes("Publish", "PublishHeavy")).toEqual({ status: "ok", explored: true });
@@ -103,5 +144,9 @@ describe.runIf(HEAVY)("publishing at heavy bounds (specs/Publish.tla)", () => {
 
 	it("keeps every promise when two authors race and one request is in flight twice", () => {
 		expect(passes("Publish", "PublishOverlapHeavy")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("keeps the draft honest with four commands, three generations and five revisions", () => {
+		expect(passes("Drafts", "DraftsHeavy")).toEqual({ status: "ok", explored: true });
 	});
 });
