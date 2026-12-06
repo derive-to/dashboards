@@ -185,7 +185,7 @@ function withoutOther(asked: WireQuery): { query: WireQuery; limit?: number } {
 	return { query: { ...rest, limit: query.limit + 1 }, limit: query.limit };
 }
 
-const calcIds = (query: WireQuery) => new Set((query.calc ?? []).map((c) => c.id));
+const calcIds = (query: WireQuery) => new Set<string>((query.calc ?? []).map((c) => c.id));
 
 /** Whether the query's order names a calculation (a Breakdown's size of change). */
 const ranksByCalc = (query: WireQuery) => {
