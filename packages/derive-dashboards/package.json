@@ -203,6 +203,8 @@
 		"@types/big.js": "catalog:",
 		"@derive-to/dashboards-core": "workspace:*",
 		"@electric-sql/pglite": "catalog:",
+		"everystate": "catalog:",
+		"fast-check": "catalog:",
 		"vitest": "catalog:",
 		"@modelcontextprotocol/sdk": "catalog:"
 	},

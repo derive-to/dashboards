@@ -96,6 +96,12 @@
 			}
 		},
 		{
+			"files": ["eslint.config.mjs"],
+			"rules": {
+				"typescript/no-unsafe-member-access": "off"
+			}
+		},
+		{
 			"files": ["**/proofs/**"],
 			"rules": {
 				"unicorn/no-array-sort": "off"

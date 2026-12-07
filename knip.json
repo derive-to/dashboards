@@ -38,6 +38,7 @@
 				"canonicalize",
 				"d3-array",
 				"d3-shape",
+				"everystate",
 				"jiti",
 				"parse5",
 				"swr",
@@ -47,6 +48,7 @@
 			]
 		},
 		"packages/react": {
+			"entry": ["test/**/*.oracle.tsx", "vitest.oracle.config.ts"],
 			"project": ["src/**/*.{ts,tsx}", "test/**/*.tsx"]
 		},
 		"packages/vue": {

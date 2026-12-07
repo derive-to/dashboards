@@ -1,0 +1,8 @@
+{
+	"id": "allow-duplicate-more",
+	"source": "src/drill/pages.ts",
+	"find": "pending.current?.chain !== chain",
+	"replace": "true",
+	"intent": "Allow the same cursor to start a second request in one turn",
+	"author": "Codex"
+}

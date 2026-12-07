@@ -51,16 +51,25 @@ Use the strongest tool that fits. Reach for an example test last.
      (tenancy, row policy, locks, "plugins can only narrow"), policy binding and the command
      reducer. A proof builds a small world from the TypeScript, checks the spec's theorems on
      every case of it, and compares the TypeScript's answer with the spec's on every case.
-   - **State machines** (`Document`, `Publish`, `Levels`): every reachable state of the spec,
-     at the bounds in its `.cfg`, keeps every invariant. `Publish` covers retries, lost
-     replies, edits from another tab and two authors at once.
+   - **State machines** (`Document`, `Publish`, `Drafts`, `Levels`): every reachable state of
+     the spec, at the bounds in its `.cfg`, keeps every invariant. `Publish` covers retries,
+     lost replies, edits from another tab and two authors at once; `Drafts` covers one
+     author's draft under stale tabs, retried batches, undo, discard and reopening.
+   - **Conformance** (`packages/derive-dashboards/test/*-conform.test.ts`): the real endpoints,
+     driven in random orders on PGlite, recorded step by step and checked with
+     `everystate conform` against the spec (`DraftsConform.cfg`, `PublishConform.cfg`, without
+     the bounds). `drafts-conform` drives one author's draft; `publish-conform` drives two
+     authors editing and publishing the built-in, with stale heads and lost replies (a publish
+     is one request, so the spec's Send and Read are unlogged steps). A step the store takes
+     that the spec forbids fails the test with the step named. The runs are sequential:
+     concurrent commits are the model check's job.
    Light bounds run in `pnpm test` (about a second); `test:specs:heavy` in `packages/core`
-   runs larger ones (about 10 s, 3 GB), in a CI job that reports without blocking.
+   runs larger ones (about 15 s, 3 GB), in a CI job that reports without blocking.
    Each state machine has mutants in `proofs/models.proof.ts`: a guard the code relies on,
    taken out. A mutant must fail with the promise it breaks. When you change a rule, change
    its spec in the same pull request; when you add a guard to a race, add its mutant.
-   A pass covers the spec at its bounds, not the code: the bridges and the mutants are what
-   tie the two together.
+   A pass covers the spec at its bounds, not the code: the bridges, the conformance runs and
+   the mutants are what tie the two together.
 3. **Laws** (`laws/*.laws.test.ts`). A law is an equation that must hold for all inputs. Check
    it on every combination of a small world of values, or on generated inputs. A law names the
    rule it protects.
@@ -111,3 +120,25 @@ runs format, lint, purity, the build, typed lint, the dead-code check, types, te
 proofs: every step of CI's main job up to and including the tests, so a change that fails CI's
 type check fails here first. The package checks, the smoke tests, the sample app, the benchmark
 guard and the React 18 job run only in CI.
+
+<!-- BEGIN @tanstack/oracles -->
+
+## Oracle tests
+
+For generated checks of real code, use `@tanstack/oracles`. Probe the public API
+first. Use a documented rule or a maintainer's decision as the law. Check the
+unchanged code against an independent model before changing production. Bind
+each law to a calibration and exercise a failing history before fixing a bug.
+
+- Explore a new area with `node_modules/@tanstack/oracles/skills/oracles-explore/SKILL.md`.
+- Build or change an oracle with `node_modules/@tanstack/oracles/skills/oracles-design/SKILL.md`.
+- Review an oracle with `node_modules/@tanstack/oracles/skills/oracles-review/SKILL.md`.
+  Evaluate its findings with `node_modules/@tanstack/oracles/skills/oracles-evaluate-review/SKILL.md`.
+- Add a package or upgrade the framework with `node_modules/@tanstack/oracles/skills/oracles-setup/SKILL.md`.
+
+Run the drill oracle with `pnpm test:oracles:drill`. Use the gap check for oracle
+runs. Review each surviving mutation for missing histories, observations, or
+laws. Use `pnpm lint:oracles` for the framework's lint rules. The drill oracle
+lives at `packages/react/test/drill-pages.oracle.tsx`.
+
+<!-- END @tanstack/oracles -->
