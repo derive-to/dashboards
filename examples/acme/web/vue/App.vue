@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { encodeView, type ViewState } from "derive-dashboards/core";
-import { decodeView } from "derive-dashboards/core/schema";
+import { encodeExplore, encodeView, type ViewState, type Widget } from "derive-dashboards/core";
+import { decodeExplore, decodeView } from "derive-dashboards/core/schema";
 import {
 	createDashboardsClient,
 	Dashboard,
 	DashboardList,
 	DashboardsProvider,
+	Explore,
+	type ExploredFrom,
 	type ViewChange,
 } from "derive-dashboards/vue";
-import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import type { acmeDashboards } from "../../src/app.ts";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
@@ -63,10 +65,42 @@ async function pick(id: string) {
 	person.value = (await session(id)).person;
 }
 
-function go(id: string) {
+// Explore (`?explore`, the chart in the fragment): from the nav, a link, or a tile's Explore.
+// Add to dashboard and Save to tile come back to the dashboard in edit mode, the tile in view.
+const explore = shallowRef<{ from?: ExploredFrom } | undefined>(
+	new URLSearchParams(globalThis.location.search).has("explore") ? {} : undefined,
+);
+const linked = shallowRef(decodeExplore(globalThis.location.hash.slice(1)));
+const landed = ref<string>();
+const exploreAddress = (chart: Widget | undefined) =>
+	`?explore${chart === undefined ? "" : `#${encodeExplore(chart)}`}`;
+
+function go(id: string, at?: { widgetId: string }) {
+	explore.value = undefined;
+	landed.value = at?.widgetId;
 	open.value = id;
 	view.value = { picks: {} };
-	writeAddress(id, view.value);
+	writeAddress(id, view.value, at === undefined ? "replace" : "push");
+}
+
+function toExplore(chart?: Widget, from?: ExploredFrom) {
+	linked.value = chart;
+	explore.value = from === undefined ? {} : { from };
+	globalThis.history.pushState(null, "", exploreAddress(chart));
+}
+
+/** What Explore opens with: the link's chart, and the tile it came from. */
+const exploreWith = computed(() => ({
+	...(linked.value === undefined ? {} : { chart: linked.value }),
+	...(explore.value?.from === undefined ? {} : { from: explore.value.from }),
+}));
+/** A dashboard opened from Explore opens in edit mode, the new tile in view. */
+const landing = computed(() =>
+	landed.value === undefined ? {} : { startEditing: true, inView: landed.value },
+);
+
+function onExploreChange(_: unknown, made: Widget | undefined) {
+	globalThis.history.replaceState(null, "", exploreAddress(made));
 }
 
 function onViewChange(next: ViewState, change: ViewChange) {
@@ -128,14 +162,39 @@ onBeforeUnmount(() => {
 				:author-name="authorName"
 			>
 				<div class="acme-workspace">
-					<DashboardList class="acme-list" :current="open" :link-for="listLink" @open="go" />
+					<div class="acme-list">
+						<button
+							type="button"
+							class="dd-button acme-explore"
+							:aria-current="explore === undefined ? undefined : 'page'"
+							@click="toExplore()"
+						>
+							Explore
+						</button>
+						<DashboardList
+							:current="explore === undefined ? open : ''"
+							:link-for="listLink"
+							@open="(id: string) => go(id)"
+						/>
+					</div>
+					<Explore
+						v-if="explore !== undefined"
+						:key="explore.from?.widgetId ?? ''"
+						v-bind="exploreWith"
+						@state-change="onExploreChange"
+						@open-dashboard="go"
+					/>
 					<Dashboard
+						v-else
+						:key="`${open}:${landed ?? ''}`"
 						:id="open"
+						v-bind="landing"
 						:view="view"
 						:link-dropped="open === start.open ? start.dropped : []"
 						@view-change="onViewChange"
 						@removed="go(HOME)"
 						@copied="go"
+						@explore="toExplore"
 					/>
 				</div>
 			</DashboardsProvider>
