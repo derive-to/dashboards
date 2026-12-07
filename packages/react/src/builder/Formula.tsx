@@ -4,6 +4,7 @@ import { Input } from "../primitives";
 import { typedFigures } from "./display";
 import { Actions } from "./FilterEditor";
 import { parseFormula } from "./formula-parse";
+import { Inline } from "./inline";
 import type { Builder } from "./useBuilder";
 
 /** The names a formula can use: the widget's measures and calcs, by their labels. */
@@ -52,7 +53,7 @@ export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void })
 	const parsed = parseFormula(text, names);
 	const ready = parsed.ok && label.trim() !== "";
 	return (
-		<div className="dd-inline">
+		<Inline onClose={onDone}>
 			<label className="dd-row">
 				{messages.name}
 				<Input
@@ -87,6 +88,6 @@ export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void })
 					onDone();
 				}}
 			/>
-		</div>
+		</Inline>
 	);
 }

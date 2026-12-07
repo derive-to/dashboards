@@ -3,6 +3,7 @@ import { createContext, useContext, useState } from "react";
 import { useDashboards } from "../context";
 import { Checkbox, Input } from "../primitives";
 import { OwnFilter } from "./Filters";
+import { Inline } from "./inline";
 import { sourceIn } from "./labels";
 import { fieldOptions } from "./options";
 import { Picker, type PickerOption, unhinted } from "./Picker";
@@ -74,13 +75,13 @@ function NameInput({ b, group }: { b: Builder; group: Group }) {
 }
 
 /** A group's name, its top N, what ranks it, and whether the rest show as Other; edited in place. */
-function CutEditor({ b, group }: { b: Builder; group: Group }) {
+function CutEditor({ b, group, onClose }: { b: Builder; group: Group; onClose: () => void }) {
 	const { messages } = useDashboards();
 	const measures = b.state.query?.measures ?? [];
 	const by = group.rankBy?.by ?? measures[0]?.id ?? "";
 	const dir = group.rankBy?.dir ?? "desc";
 	return (
-		<div className="dd-inline">
+		<Inline onClose={onClose}>
 			<NameInput b={b} group={group} />
 			<LimitInput b={b} group={group} />
 			<div className="dd-chips">
@@ -112,7 +113,7 @@ function CutEditor({ b, group }: { b: Builder; group: Group }) {
 			</div>
 			<RestAsOther b={b} group={group} />
 			<HideEmpty b={b} group={group} />
-		</div>
+		</Inline>
 	);
 }
 
@@ -210,7 +211,7 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 				}}
 				grip={grip}
 			/>
-			{open ? <CutEditor b={b} group={group} /> : null}
+			{open ? <CutEditor b={b} group={group} onClose={onOpen} /> : null}
 		</div>
 	);
 }
