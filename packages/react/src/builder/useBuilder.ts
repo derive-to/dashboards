@@ -1,12 +1,12 @@
 import type { DateRange, Widget } from "@derive-to/dashboards-core";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { metaKey, useDashboards } from "../context";
 import type { BuilderState } from "./base";
 import * as base from "./base";
 import * as calc from "./calc";
 import * as entries from "./entries";
-import { entryLabelOf, labelOf, type Meta } from "./labels";
+import { type BuilderMeta, entryLabelOf, labelOf, type Meta } from "./labels";
 import { measureHint } from "./options";
 import * as ops from "./state";
 import { usePreview } from "./usePreview";
@@ -31,9 +31,14 @@ export type HeldBuilder = {
  * on `startRange`, the dashboard's dates, where one is given.
  */
 export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: DateRange) {
-	const { client, contextKey } = useDashboards();
+	const { client, contextKey, messages } = useDashboards();
 	const metaSwr = useSWR(metaKey(contextKey), () => client.meta());
-	const meta = metaSwr.data ?? NO_META;
+	// The title that follows the widget is written in the host's words where it gives them.
+	const titleOf = messages.fittingTitle;
+	const meta = useMemo<BuilderMeta>(
+		() => ({ ...(metaSwr.data ?? NO_META), ...(titleOf === undefined ? {} : { titleOf }) }),
+		[metaSwr.data, titleOf],
+	);
 	const [own, setOwn] = useState<BuilderState>(
 		() => held?.state ?? base.emptyBuilder(initial, startRange),
 	);

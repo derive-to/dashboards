@@ -2603,8 +2603,10 @@
 		padding: 0;
 		min-width: 0;
 	}
+	/* Each keeps its words on one line (カスタム, Personnalisé): it grows, and never shrinks under them. */
 	.dd-seg-fill > button {
-		flex: 1;
+		flex: 1 0 auto;
+		white-space: nowrap;
 		height: calc(var(--dd-control) - 2px);
 		font-size: 13px;
 	}

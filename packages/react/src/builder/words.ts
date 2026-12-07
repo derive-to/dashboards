@@ -7,7 +7,19 @@ import type { Need } from "./kind-needs";
 /** The units a rolling range counts in. */
 export type RangeUnit = Exclude<Grain, "hour">;
 
+/** What a title that follows the widget is made of: its measures, its groups and its grain. */
+export type TitleParts = { measures: readonly string[]; groups: readonly string[]; grain?: Grain };
+
+/** A title that follows the widget, in English: "Tasks by assignee name", "Hours logged per week". */
+export const englishTitle = ({ measures, groups, grain }: TitleParts) =>
+	`${measures.join(", ")}${groups.length === 0 ? "" : ` by ${groups.join(" and ")}`}${grain === undefined ? "" : ` per ${grain}`}`;
+
 export type BuilderMessages = {
+	/**
+	 * The title a widget takes until one is typed, from its measures' labels, its groups' (as
+	 * they read in a sentence) and its grain. Left out, it is English (`englishTitle`).
+	 */
+	fittingTitle?: (parts: TitleParts) => string;
 	/** The offer that draws a widget's dates by day, for a kind that reads no other grain. */
 	byDay: string;
 	/** Beside an option that names an entry: a figure typed in its place, such as a goal. */

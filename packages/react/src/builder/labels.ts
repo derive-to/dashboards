@@ -5,6 +5,7 @@ import {
 	type StoredFormulaNode,
 	type StoredQuery,
 } from "@derive-to/dashboards-core";
+import { englishTitle, type TitleParts } from "./words";
 
 export type Meta = MetaResponse;
 type Source = Meta["sources"][number];
@@ -73,16 +74,22 @@ export const inSentence = (label: string) =>
 		/^\p{Lu}\p{Ll}*$/u.test(word) ? word.toLowerCase() : word,
 	);
 
-/** A title from what the widget shows: "Tasks by assignee name", "Hours logged per week". */
-export function fittingTitle(meta: Meta, query: StoredQuery | undefined): string {
+/** The viewer's meta as the builder reads it, with the host's words for a title that follows the widget. */
+export type BuilderMeta = Meta & { titleOf?: (parts: TitleParts) => string };
+
+/** A title from what the widget shows, in the host's words: "Tasks by assignee name". */
+export function fittingTitle(meta: BuilderMeta, query: StoredQuery | undefined): string {
 	if (query === undefined) return "";
-	const measures = query.measures.map((m) => m.label ?? labelOf(meta, m.measure)).join(", ");
+	const measures = query.measures.map((m) => m.label ?? labelOf(meta, m.measure));
 	const groups = (query.dimensions ?? []).map((d) =>
 		inSentence((d.label ?? labelOf(meta, d.member)).replace(" › ", " ")),
 	);
-	const by = groups.length === 0 ? "" : ` by ${groups.join(" and ")}`;
 	const grain = query.time?.grain;
-	return `${measures}${by}${grain === undefined ? "" : ` per ${grain}`}`;
+	return (meta.titleOf ?? englishTitle)({
+		measures,
+		groups,
+		...(grain === undefined ? {} : { grain }),
+	});
 }
 
 const OPS = { "+": "+", "-": "−", "*": "×", "/": "÷" } as const;

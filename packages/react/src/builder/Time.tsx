@@ -2,10 +2,10 @@ import { COMPARE_BACK_MOST, type Grain } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "../context";
 import { ChoiceMenu } from "../filters/choice-menu";
-import { rangeLabel } from "../filters/days";
+import { useRangeText } from "../filters/context";
 import { Input } from "../primitives";
 import { fieldOptions } from "./options";
-import { Picker } from "./Picker";
+import { Picker, unhinted } from "./Picker";
 import { RangeEditor } from "./RangeEditor";
 import { RANGES } from "./ranges";
 import { Section, type SectionProps } from "./Sections";
@@ -23,7 +23,10 @@ function TimeField({ b, time }: { b: Builder; time: Time }) {
 	const close = () => {
 		setPicking(false);
 	};
-	const others = fieldOptions(b.meta, source, "time").filter((o) => o.id !== time.dimension);
+	// Every one is a time field: its type tells them apart no more than in English, so none is shown.
+	const others = unhinted(fieldOptions(b.meta, source, "time")).filter(
+		(o) => o.id !== time.dimension,
+	);
 	if (others.length === 0) return null;
 	return (
 		<>
@@ -209,13 +212,15 @@ function CompareSelect({ b, time }: { b: Builder; time: Time }) {
 
 /** Over time: the time field, the whole period or a time grain, the range, and any comparison. */
 export function TimeSection({ b }: SectionProps) {
-	const { messages, locale } = useDashboards();
+	const { messages } = useDashboards();
+	// A preset in the host's words, as the quick ranges name it; days and times as dates.
+	const rangeText = useRangeText();
 	const time = b.state.query?.time;
 	if (time === undefined) return null;
 	const summary = [
 		b.labelOf(time.dimension),
 		time.grain === undefined ? messages.allTime : messages.grains[time.grain],
-		rangeLabel(time.range, locale),
+		rangeText(time.range),
 		...(time.compare === undefined ? [] : [messages.comparedWith(time.compare)]),
 	].join(" · ");
 	return (
