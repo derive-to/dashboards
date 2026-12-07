@@ -1,5 +1,5 @@
 import { NOTE_MAX_LENGTH, type Note } from "@derive-to/dashboards-core";
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { agoText } from "../ago";
 import { ConfirmButton } from "../ConfirmButton";
 import type { NotePlace } from "../client";
@@ -236,8 +236,31 @@ function Writing(props: {
 	);
 }
 
+/**
+ * Where focus goes when the box a note is written in closes (Escape, Cancel, Save) and nothing
+ * else took it: back to what the box opened from, Add note or the note's own first button.
+ */
+function useFocusBack(kind: Mode["kind"]): (element: HTMLElement | null) => void {
+	const at = useRef<HTMLElement | null>(null);
+	const was = useRef(kind);
+	useEffect(() => {
+		const before = was.current;
+		was.current = kind;
+		if (before === "read" || kind !== "read") return;
+		const now = document.activeElement;
+		if (now !== null && now !== document.body) return;
+		const shown = at.current;
+		(shown instanceof HTMLButtonElement ? shown : shown?.querySelector("button"))?.focus();
+	}, [kind]);
+	return useCallback((element: HTMLElement | null) => {
+		at.current = element;
+	}, []);
+}
+
 /** A note as it reads, with Edit and Delete where it can be written. */
 function Reading(props: {
+	/** Where focus goes back to once the box closes. */
+	at: (element: HTMLElement | null) => void;
 	e: Editor;
 	note: Note;
 	writes: boolean;
@@ -247,7 +270,7 @@ function Reading(props: {
 	const { messages } = useDashboards();
 	const { e, note } = props;
 	return (
-		<div className="dd-note">
+		<div className="dd-note" ref={props.at}>
 			<NoteText note={note} before={props.before} />
 			{props.failed ? (
 				<p className="dd-tile-note" role="alert">
@@ -302,11 +325,13 @@ export function NoteEditor(props: {
 		props.note,
 	);
 	const { mode } = e;
+	const back = useFocusBack(mode.kind);
 	if (mode.kind === "conflict") return <Conflict e={e} mode={mode} />;
 	if (mode.kind === "write") return <Writing e={e} mode={mode} note={note} before={props.before} />;
 	if (note !== undefined)
 		return (
 			<Reading
+				at={back}
 				e={e}
 				note={note}
 				writes={writer !== undefined}
@@ -317,6 +342,7 @@ export function NoteEditor(props: {
 	if (writer === undefined || props.adds === false) return null;
 	return (
 		<button
+			ref={back}
 			type="button"
 			className="dd-button dd-quiet dd-note-add"
 			onClick={() => {
