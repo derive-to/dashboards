@@ -81,7 +81,7 @@ export type Showing = {
 	arrangeable: boolean;
 };
 
-type Shown = Showing & { tab: Tab | undefined };
+export type Shown = Showing & { tab: Tab | undefined };
 
 const tabIn = (doc: Doc, tabId: string | undefined) =>
 	doc.tabs.find((t) => t.id === tabId) ?? doc.tabs[0];

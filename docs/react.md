@@ -391,7 +391,10 @@ Explore pressed again in your nav, or Back to an entry without one.
 
 `builder` takes what `<WidgetBuilder>` takes for a host's own parts: `filters` and `extras`
 ([Your own edit UI](#your-own-edit-ui)), `startRange`, `copyJson`, `keptLocked`, `favorites`
-and `onResult`.
+and `onResult`. A new question, and the page after Start over, starts on `startRange`.
+
+On the server `<Explore>` renders nothing: the builder loads in the browser. Draw the page
+around it (its heading, a placeholder of your own) so the first paint is not empty.
 
 `onOpenDashboard` opens the dashboard in edit mode with the new tile in view:
 
@@ -400,7 +403,7 @@ and `onResult`.
 ```
 
 `startEditing` opens the viewer's draft once the dashboard is read, where they may edit;
-`inView` scrolls to that tile and, in edit mode, focuses its Edit. Key the dashboard by the
+`inView` opens the tab that tile is on, scrolls to it and, in edit mode, focuses its Edit. Key the dashboard by the
 tile (`key={`${id}:${widgetId}`}`) so another tile added later opens it again.
 
 ### Keep the chart in your URL
@@ -416,8 +419,25 @@ their own access allows. Copy link copies `location` with the chart as the fragm
 import { encodeExplore, type Widget } from "derive-dashboards/core";
 import { decodeExplore } from "derive-dashboards/core/schema";
 
+/** The chart in the address's fragment, read again on Back, Forward and a link to this page. */
+function useChartInAddress() {
+	const [chart, setChart] = useState<Widget>();
+	useEffect(() => {
+		// The fragment never reaches a server: read it once the page is in the browser.
+		const read = () => setChart(decodeExplore(location.hash.slice(1)));
+		read();
+		addEventListener("popstate", read);
+		addEventListener("hashchange", read);
+		return () => {
+			removeEventListener("popstate", read);
+			removeEventListener("hashchange", read);
+		};
+	}, []);
+	return chart;
+}
+
 function ExplorePage() {
-	const [chart] = useState(() => decodeExplore(location.hash.slice(1)));
+	const chart = useChartInAddress();
 	return (
 		<Explore
 			{...(chart === undefined ? {} : { chart })}
@@ -430,6 +450,11 @@ function ExplorePage() {
 }
 ```
 
+Read the address again when it changes, as above, not once when the page mounts: a link to
+Explore from Explore, and Back to an entry with another chart or none, then open what the
+address says. Writing the address with `replaceState` raises neither event, so a change made
+in Explore is not read back.
+
 #### Next App Router
 
 ```tsx
@@ -439,9 +464,7 @@ import { usePathname, useRouter } from "next/navigation";
 function ExplorePage() {
 	const router = useRouter();
 	const pathname = usePathname();
-	// The fragment never reaches the server: read it once the page is in the browser.
-	const [chart, setChart] = useState<Widget>();
-	useEffect(() => setChart(decodeExplore(location.hash.slice(1))), []);
+	const chart = useChartInAddress(); // above: read in the browser, and again when it changes
 	return (
 		<Explore
 			{...(chart === undefined ? {} : { chart })}
@@ -464,7 +487,8 @@ import { useLocation, useNavigate } from "react-router";
 function ExplorePage() {
 	const navigate = useNavigate();
 	const { hash } = useLocation();
-	const [chart] = useState(() => decodeExplore(hash.slice(1)));
+	// Read from the router's own location, so a link or Back to another chart opens it.
+	const chart = useMemo(() => decodeExplore(hash.slice(1)), [hash]);
 	return (
 		<Explore
 			{...(chart === undefined ? {} : { chart })}
@@ -509,6 +533,13 @@ changed, to their draft, then `onOpenDashboard(id, { widgetId })`. The filters c
 dashboard are known by their ids and are not written into the tile (it takes them from the
 dashboard already), and the tile keeps its own dates unless they were changed in Explore. A
 chart explored and saved with only its kind changed leaves the stored query as it was.
+
+The dashboard's filters go on narrowing the chart whatever its own filter matches by. Where
+the person sets Match to any, their own conditions become one group that matches any of them,
+beside the dashboard's, which every row still passes (`carriedApart`). So the chart in Explore
+reads what the tile will read once saved, and none of the dashboard's filters is written into
+it. A display option the chart no longer has (a bar's, once it is a table) is taken off the
+tile too.
 `from` is not in the link: Save to tile is offered until the page is reloaded.
 
 ## Drill-in

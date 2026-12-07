@@ -1,4 +1,10 @@
-import { type DateRange, encodeExplore, type Left, type Widget } from "@derive-to/dashboards-core";
+import {
+	carriedApart,
+	type DateRange,
+	encodeExplore,
+	type Left,
+	type Widget,
+} from "@derive-to/dashboards-core";
 import { useRef, useState } from "react";
 import { type BuilderState, emptyBuilder, widgetOf } from "../builder/base";
 import { WidgetBuilder, type WidgetBuilderProps } from "../builder/WidgetBuilder";
@@ -74,22 +80,37 @@ const textOf = (chart: Widget | undefined) => (chart === undefined ? "" : encode
  * is being built and is not a chart yet is given to the host as none, and is kept when the
  * host gives none back. And how a change goes, to the host and to Explore's own.
  */
-function useHeld({ state, chart, onStateChange }: ExploreProps) {
+function useHeld({ state, chart, onStateChange, builder }: ExploreProps) {
 	const text = textOf(chart);
-	const [own, setOwn] = useState(() => ({ state: emptyBuilder(chart), seen: text, gave: text }));
+	// A new question starts on the host's dates (`builder.startRange`), as a dashboard's does.
+	const fresh = (from?: Widget) => emptyBuilder(from, builder?.startRange);
+	const [own, setOwn] = useState(() => ({ state: fresh(chart), seen: text, gave: text }));
 	if (text !== own.seen)
 		setOwn({
-			state: text === own.gave ? own.state : emptyBuilder(chart),
+			state: text === own.gave ? own.state : fresh(chart),
 			seen: text,
 			gave: own.gave,
 		});
 	const shown = state ?? own.state;
-	const change = (next: BuilderState) => {
+	const change = (changed: BuilderState) => {
+		const next = apart(changed);
 		const made = widgetOf(next);
 		setOwn({ state: next, seen: own.seen, gave: textOf(made) });
 		onStateChange?.(next, made);
 	};
-	return { shown, change };
+	return { shown, change, fresh };
+}
+
+/**
+ * A state whose filter keeps what came from a dashboard narrowing it, whatever the person's own
+ * parts match by (`carriedApart`): matching any of the parts never widens the chart past the
+ * dashboard's filters, so it goes on reading what its tile will read once saved.
+ */
+function apart(state: BuilderState): BuilderState {
+	const query = state.query;
+	if (query?.filters === undefined) return state;
+	const filters = carriedApart(query.filters);
+	return filters === query.filters ? state : { ...state, query: { ...query, filters } };
 }
 
 /**
@@ -233,7 +254,7 @@ export function Explore(props: ExploreProps) {
 						link={link ?? hereWith}
 						onStartOver={() => {
 							arrival.letGo();
-							held.change(emptyBuilder());
+							held.change(held.fresh());
 						}}
 					/>
 				}

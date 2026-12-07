@@ -6,10 +6,12 @@ import {
 	type DraftResponse,
 	encodeExplore,
 	reduceAll,
+	type StoredQuery,
 	type Widget,
 } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BuilderState } from "../src/builder/base";
 import {
 	builderState,
 	createDashboardsClient,
@@ -68,9 +70,9 @@ type Answers = {
 	apply?: (commands: readonly Command[]) => Promise<void>;
 };
 
-/** A client with the builder's answers, a list of dashboards and real drafts of `target`. */
-function server(answers: Answers = {}) {
-	let now: Doc = target;
+/** A client with the builder's answers, a list of dashboards and real drafts of `target` (or `start`). */
+function server(answers: Answers = {}, start: Doc = target) {
+	let now: Doc = start;
 	let revision = 0;
 	const applied: Command[][] = [];
 	const starts: string[] = [];
@@ -395,6 +397,51 @@ describe("Explore's Save to tile", () => {
 		expect(s.doc().widgets["old"]?.queries).toEqual(chart.queries);
 	});
 
+	it("takes an option the chart no longer has off the tile", async () => {
+		const stacked: Doc = { ...target, widgets: { old: { ...chart, display: { stacked: true } } } };
+		const s = server({}, stacked);
+		const opened = show(s.client, {
+			state: builderState({ ...chart, kind: "table" }),
+			from: { dashboardId: "ops", widgetId: "old" },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+		await waitFor(() => {
+			expect(opened).toHaveBeenCalledWith("ops", { widgetId: "old" });
+		});
+		expect(s.doc().widgets["old"]).toMatchObject({ kind: "table" });
+		expect(s.doc().widgets["old"]).not.toHaveProperty("display.stacked");
+	});
+
+	it("keeps the dashboard's filters narrowing the chart when the person matches any of the parts", async () => {
+		const part = (id: string, value: string) => ({
+			id,
+			member: "task.status",
+			op: "equals" as const,
+			values: [value],
+		});
+		const [f1, f2, picked] = [part("f1", "done"), part("f2", "open"), part("from:pick:s", "doing")];
+		const query: StoredQuery = {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "count", measure: "task.count" }],
+			filters: { id: "filters", all: [f1, f2, picked] },
+		};
+		const changes: BuilderState[] = [];
+		show(server().client, {
+			state: builderState({ ...chart, queries: { main: query } }),
+			onStateChange: (next) => {
+				changes.push(next);
+			},
+		});
+		// The filter's parts are in its folded section.
+		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
+		fireEvent.click(await screen.findByRole("button", { name: "any" }));
+		expect(changes.at(-1)?.query?.filters).toEqual({
+			id: "filters",
+			all: [{ id: "own", any: [f1, f2] }, picked],
+		});
+	});
+
 	it("says a tile no longer on the dashboard is gone, under the button", async () => {
 		const s = server();
 		const opened = show(s.client, { from: { dashboardId: "ops", widgetId: "gone" } });
@@ -614,6 +661,25 @@ describe("Explore kept as a chart", () => {
 		expect(h.changes.at(-1)).toBeUndefined();
 		h.again();
 		expect(titleField().value).toBe("Half made");
+	});
+
+	it("starts a new question on the host's dates, and again after Start over", () => {
+		const ninety = { last: 90, unit: "day", includeCurrent: true } as const;
+		const states: BuilderState[] = [];
+		render(
+			<DashboardsProvider client={server().client} locale="en-US">
+				<Explore
+					builder={{ startRange: ninety }}
+					onStateChange={(next) => {
+						states.push(next);
+					}}
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.change(titleField(), { target: { value: "New" } });
+		expect(states.at(-1)?.startRange).toEqual(ninety);
+		fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+		expect(states.at(-1)?.startRange).toEqual(ninety);
 	});
 
 	it("draws the host's own parts of the builder", async () => {

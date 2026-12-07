@@ -163,6 +163,7 @@ export * from "./query/drill/index";
 export { type AccessParts, effectiveFilter } from "./query/effective";
 export {
 	adopted,
+	carriedApart,
 	type Explored,
 	exploreFrom,
 	type Left,

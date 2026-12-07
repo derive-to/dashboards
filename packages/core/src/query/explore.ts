@@ -23,6 +23,7 @@ export type Left =
 	| { kind: "zone"; zone: IanaZone };
 
 type LeftLock = Extract<Left, { kind: "lock" }>;
+type LeftPick = Extract<Left, { kind: "pick" }>;
 
 /** A tile as a free query: its widget with the dashboard's filters in it, and what did not come. */
 export type Explored = { widget: Widget; left: Left[] };
@@ -63,7 +64,7 @@ function joined(own: StoredFilter | undefined, carried: readonly StoredFilter[])
 	return { id: TOP, all: [{ ...own, id: OWN }, ...carried] };
 }
 
-type Carry<L extends Left = Left> = {
+type Carry<L extends Left = LeftPick> = {
 	carried: StoredFilter[];
 	left: L[];
 	range?: DateRange | undefined;
@@ -124,7 +125,7 @@ function carryLock(
 }
 
 /** One of a tile's queries as a free query, and what of the dashboard it could not take. */
-type Carried = { query: StoredQuery; picks: Left[]; locks: LeftLock[] };
+type Carried = { query: StoredQuery; picks: LeftPick[]; locks: LeftLock[] };
 
 /**
  * One query of a tile as a free query: its filter ANDed with the dashboard's filter for its
@@ -164,9 +165,9 @@ function carriedQuery(
  * filter pick of `view` on the first of its control's fields the source reads (`pickField`, the
  * rule tiles are composed by), and each lock entry on its source; its range the one the tile
  * reads (`rangeFor`), unless it keeps its own. Every carried part's ids start with `from:`, so
- * what came from the dashboard is known by identity (`savedQuery`). `left` names what could not
- * come: a pick the main query's source has no field for, a lock on another source than a
- * query's, and the dashboard's own time zone.
+ * what came from the dashboard is known by identity (`savedQuery`), and a tile's own filter
+ * uses no such id. `left` names what could not come: a pick one of its queries' sources has no
+ * field for, a lock on another source than a query's, and the dashboard's own time zone.
  *
  * Known gap: the dates are chosen in the library's own order (`rangeFor`'s default). A host
  * that sets `compose.datePrecedence` composes its tiles in another, which a client is not told,
@@ -182,13 +183,14 @@ export function exploreFrom(
 	const each = Object.entries(widget.queries).map(
 		([name, stored]) => [name, carriedQuery(doc, widget, stored, { view, reads })] as const,
 	);
-	const main = each.find(([name]) => name === "main")?.[1];
+	// Named once each: a pick or a lock that any one of the widget's queries could not take.
+	const picks = new Map(each.flatMap(([, c]) => c.picks).map((p) => [p.id, p]));
 	const locks = new Map(each.flatMap(([, c]) => c.locks).map((l) => [l.id, l]));
 	const zone = doc.scope.timezone;
 	return {
 		widget: { ...widget, queries: Object.fromEntries(each.map(([name, c]) => [name, c.query])) },
 		left: [
-			...(main?.picks ?? []),
+			...picks.values(),
 			...locks.values(),
 			...(zone === undefined ? [] : [{ kind: "zone" as const, zone }]),
 		],
@@ -211,20 +213,50 @@ function withoutCarried(filter: StoredFilter | undefined) {
 }
 
 /**
+ * A filter whose top matches any of its parts, with parts carried from a dashboard among them,
+ * as the dashboard composes a tile: every row passes each carried part, and any of the others.
+ * A dashboard's filters narrow its tiles whatever a tile's own filter matches by, so a chart
+ * explored from one keeps them so when the person matches any of the parts: it reads what the
+ * tile reads once saved, and what is the dashboard's stays known from what is the tile's.
+ * Any other filter is given back as it is.
+ */
+export function carriedApart(filter: StoredFilter): StoredFilter {
+	if (!("any" in filter)) return filter;
+	const carried = filter.any.filter((node) => node.id.startsWith(CARRIED));
+	if (carried.length === 0) return filter;
+	const own = filter.any.filter((node) => !node.id.startsWith(CARRIED));
+	const [only, ...more] = own;
+	// One part of the person's own matches any of itself: it stands as it is, in no group.
+	const theirs = only === undefined ? [] : more.length === 0 ? [only] : [{ id: OWN, any: own }];
+	return { id: TOP, all: [...theirs, ...carried] };
+}
+
+/** A top that holds only the group of the person's own parts is that group: nothing stands beside it now. */
+function unwrapped(filter: StoredFilter | undefined): StoredFilter | undefined {
+	if (filter === undefined || !("all" in filter) || filter.all.length !== 1) return filter;
+	const [only] = filter.all;
+	const group = only !== undefined && only.id === OWN && ("all" in only || "any" in only);
+	return group ? { ...only, id: TOP } : filter;
+}
+
+/**
  * The query to write back over a tile from a chart explored from it (`exploreFrom`): the parts
  * of its filter that came from the dashboard are left out, by their ids, since the tile takes
  * them from the dashboard again and would apply them twice; where what is left is the tile's own
  * filter as it came, the tile's filter is kept exactly. A part the person changed was taken out
- * and added again under a new id, so it is theirs and is written. Its range is the tile's own
- * unless the person changed it from `arrived`, the range it came with.
+ * and added again under a new id, so it is theirs and is written. A filter that matches any of
+ * its parts is first read with the carried parts apart (`carriedApart`), so none of them is
+ * ever written. Its range is the tile's own unless the person changed it from `arrived`, the
+ * range it came with.
  */
 export function savedQuery(
 	explored: StoredQuery,
 	stored: StoredQuery,
 	arrived?: DateRange,
 ): StoredQuery {
-	const left = withoutCarried(explored.filters);
-	const kept = sameButTop(left, wrapped(stored.filters)) ? stored.filters : left;
+	const apart = explored.filters === undefined ? undefined : carriedApart(explored.filters);
+	const left = withoutCarried(apart);
+	const kept = sameButTop(left, wrapped(stored.filters)) ? stored.filters : unwrapped(left);
 	const { filters: _was, time, ...rest } = explored;
 	const range =
 		time !== undefined && stored.time !== undefined && sameJson(time.range, arrived)

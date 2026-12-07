@@ -164,7 +164,8 @@ export const placeFor = (tab: Tab, widget: Widget) =>
 /**
  * The edits that write a built widget over one a dashboard has: its title, description, kind
  * and display, and each query it changed. A description left out is said as empty, which
- * removes one the widget had.
+ * removes one the widget had; so are display options left out where the widget had some, or an
+ * option of the kind it was (a bar's, on what is now a table) would stay on it.
  */
 export function updateCommands(before: Widget, widget: Widget, widgetId: string): CommandBody[] {
 	const changed = Object.entries(widget.queries).filter(
@@ -177,7 +178,9 @@ export function updateCommands(before: Widget, widget: Widget, widgetId: string)
 			title: widget.title,
 			description: widget.description ?? "",
 			kind: widget.kind,
-			...(widget.display === undefined ? {} : { display: widget.display }),
+			...(widget.display === undefined && before.display === undefined
+				? {}
+				: { display: widget.display ?? {} }),
 		},
 		...changed.map(([name, query]) => ({
 			type: "widget.setQuery" as const,

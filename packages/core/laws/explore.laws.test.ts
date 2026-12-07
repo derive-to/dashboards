@@ -4,6 +4,7 @@ import { DERIVE_ROWS } from "../conformance/derive-rows";
 import { OWNER } from "../conformance/helpers";
 import {
 	adopted,
+	carriedApart,
 	composeTile,
 	type Doc,
 	encodeExplore,
@@ -30,7 +31,9 @@ import { calendar } from "./engine-queries";
  * another source, and the dashboard's own time zone (the tile is read in it, the free query in
  * the host's). Every query of the widget is carried so, not its main one alone. Written back
  * over the tile untouched, each is the tile's own query again: what came from the dashboard is
- * not written into it.
+ * not written into it. And where the person matches any of the filter's parts, the dashboard's
+ * parts still narrow it: saved, the tile reads under the same picks what Explore showed, and
+ * nothing of the dashboard's is written into it.
  */
 
 const NOW = new Date(Date.UTC(2026, 10, 11));
@@ -218,6 +221,12 @@ const run = (
 		calendar: c,
 	}).rows;
 
+/** The builder's Match any, pressed: the top's parts under a top that matches any of them. */
+function matchedAny(filter: StoredFilter): StoredFilter {
+	if ("all" in filter) return { id: "filters", any: filter.all };
+	return "any" in filter ? { ...filter, id: "filters" } : { id: "filters", any: [filter] };
+}
+
 describe("explore from a tile", () => {
 	it("reads the rows the tile reads whenever it leaves nothing out", () => {
 		let compared = 0;
@@ -276,6 +285,36 @@ describe("explore from a tile", () => {
 			}),
 			{ numRuns: 300 },
 		);
+	});
+
+	it("keeps the dashboard's parts narrowing when the person matches any of the parts, so the tile saved reads what Explore showed", () => {
+		let compared = 0;
+		fc.assert(
+			fc.property(tile, dashboard, picks, calendar, (t, d, picked, c) => {
+				const doc = docOf(t, d);
+				const explored = exploreFrom(doc, "jobs", { picks: picked }, reads);
+				const main = explored.widget.queries["main"];
+				if (main?.filters === undefined) return;
+				const any = { ...main, filters: carriedApart(matchedAny(main.filters)) };
+				const saved = savedQuery(any, queryOf(t), any.time?.range);
+				// Nothing of the dashboard's is written into the tile.
+				expect(JSON.stringify(saved.filters ?? null)).not.toContain('"from:');
+				if (explored.left.length > 0) return;
+				const jobs = { ...explored.widget, queries: { main: saved } };
+				const after: Doc = { ...doc, widgets: { jobs } };
+				const composed = composeTile({
+					model: deriveModel,
+					doc: after,
+					widgetId: "jobs",
+					picks: picked,
+				});
+				const rows = run(toWire(any).wire, [], c);
+				if (rows.length > 0) compared += 1;
+				expect(rows).toEqual(run(composed.query, composed.lock, c));
+			}),
+			{ numRuns: 1000 },
+		);
+		expect(compared).toBeGreaterThan(15);
 	});
 
 	it("adds to a dashboard as a widget whose carried filters are its own, read as they were", () => {
