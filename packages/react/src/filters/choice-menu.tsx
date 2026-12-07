@@ -103,7 +103,7 @@ type ChoiceMenuProps<T extends string> = {
 	onPick: (id: T) => void;
 	/** The button's class; `dd-control` draws it as a field. */
 	className?: string;
-	/** For a `<label for>` that names the button. */
+	/** For a `<label for>` beside it; the button keeps `label` as its own name too, so it is named either way. */
 	id?: string;
 	describedBy?: string;
 };
@@ -134,7 +134,7 @@ function KitChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
 				className={props.className ?? "dd-control"}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				aria-label={props.id === undefined ? props.label : undefined}
+				aria-label={props.label}
 				aria-describedby={described === "" ? undefined : described}
 				data-value={props.chosen}
 				onClick={() => {

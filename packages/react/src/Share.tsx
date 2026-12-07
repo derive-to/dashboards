@@ -54,7 +54,7 @@ function CopyByHand({
 				if (event.relatedTarget !== null && !inside(event.relatedTarget)) onClose(false);
 			}}
 			onKeyDown={(event) => {
-				if (event.key !== "Escape") return;
+				if (event.key !== "Escape" || event.defaultPrevented) return;
 				// The dashboard's own Escape closes panels and drills; this closes only the link. In the
 				// drill's modal the browser's own Escape would close the dialog too, unless it is refused.
 				event.preventDefault();

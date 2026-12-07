@@ -165,7 +165,8 @@ function Header({ b, ...actions }: HeaderProps) {
 	}, [editing]);
 	return (
 		<header className="dd-builder-header">
-			<Input
+			{/* A heading typed in place, the kit's own: never the host's boxed field. */}
+			<input
 				ref={title}
 				className="dd-builder-title"
 				aria-label={messages.widgetTitle}

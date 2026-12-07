@@ -61,9 +61,12 @@ function OwnController(
 	return <Panel {...props} d={d} />;
 }
 
-/** Escape closes the drill; the dashboard's own Escape would close it again, so it stops here. */
+/**
+ * Escape closes the drill; the dashboard's own Escape would close it again, so it stops here. An
+ * Escape a control inside already took (a host's open list, portaled but bubbling here) is its own.
+ */
 function closeOnEscape(event: KeyboardEvent, close: () => void) {
-	if (event.key !== "Escape") return;
+	if (event.key !== "Escape" || event.defaultPrevented) return;
 	event.preventDefault();
 	event.stopPropagation();
 	close();

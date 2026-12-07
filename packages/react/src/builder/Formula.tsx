@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { Input } from "../primitives";
 import { typedFigures } from "./display";
@@ -43,6 +43,11 @@ export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void })
 	const { messages } = useDashboards();
 	const [label, setLabel] = useState("");
 	const [text, setText] = useState("");
+	// Opened from "+ Formula": the name is the first thing to write.
+	const name = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		name.current?.focus();
+	}, []);
 	const names = namesOf(b);
 	const parsed = parseFormula(text, names);
 	const ready = parsed.ok && label.trim() !== "";
@@ -51,6 +56,7 @@ export function FormulaEditor({ b, onDone }: { b: Builder; onDone: () => void })
 			<label className="dd-row">
 				{messages.name}
 				<Input
+					ref={name}
 					className="dd-search"
 					value={label}
 					onChange={(e) => {
