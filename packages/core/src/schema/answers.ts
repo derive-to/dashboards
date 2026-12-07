@@ -60,6 +60,7 @@ const meta = z.looseObject({
 			measures: z.array(metaMember),
 			dimensions: z.array(metaMember),
 			joins: z.array(z.looseObject({ name: z.string(), label: z.string(), source: z.string() })),
+			// No longer sent: kept, so a client and a server of one contract still read each other.
 			other: z.literal(false).exactOptional(),
 		}),
 	),

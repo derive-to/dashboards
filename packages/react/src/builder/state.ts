@@ -26,7 +26,7 @@ import {
 import { type Display, isTypedFigure, setOption, toggleEntry } from "./display";
 import { addCondition, type GroupMode, narrowed, removeNode, setMode, treeOf } from "./filter-tree";
 import { needOf } from "./kind-needs";
-import { fieldIn, type Meta, sourceIn } from "./labels";
+import { fieldIn, type Meta } from "./labels";
 
 /** The builder's changes to measures, groups, time and filters. Calcs are in `calc.ts`. */
 
@@ -110,9 +110,7 @@ export function removeMeasure(meta: Meta, state: BuilderState, id: EntryId): Bui
 /**
  * Groups by a field, keeping its top values with the rest as Other. Other is on the newest
  * group, which splits the ones before it (a bar's segments); one field at most keeps it. A
- * source that answers no Other reads every value: a top ten there would drop the rest unseen,
- * from a parts bar's total, a heatmap's hours and a density's records; the chart folds what it
- * cannot draw itself. A grouped widget has a Total row.
+ * grouped widget has a Total row.
  */
 export function addGroup(
 	meta: Meta,
@@ -123,12 +121,12 @@ export function addGroup(
 	const query = state.query;
 	const has = (query?.dimensions ?? []).some((d) => d.member === member && sameAsk(d, extra));
 	if (query === undefined || has) return state;
-	const other = sourceIn(meta, query.source)?.other !== false;
 	const dimension = {
 		id: freshId(query, lastPart(member)),
 		member,
 		...extraOf(extra),
-		...(other ? { limit: GROUP_LIMIT, other } : {}),
+		limit: GROUP_LIMIT,
+		other: true,
 	};
 	const before = (query.dimensions ?? []).map((d) => ({ ...d, other: false }));
 	return withQuery(meta, state, withTotal(meta, { ...query, dimensions: [...before, dimension] }));

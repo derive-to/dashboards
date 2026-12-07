@@ -4,7 +4,6 @@ import { useDashboards } from "../context";
 import { Checkbox, Input } from "../primitives";
 import { OwnFilter } from "./Filters";
 import { Inline } from "./inline";
-import { sourceIn } from "./labels";
 import { fieldOptions } from "./options";
 import { Picker, type PickerOption, unhinted } from "./Picker";
 import { Chip, Entry, OpenSection, Section, type SectionProps } from "./Sections";
@@ -141,10 +140,9 @@ function HideEmpty({ b, group }: { b: Builder; group: Group }) {
 	);
 }
 
-/** Whether the rest past a group's top values shows as Other, where its source answers one. */
+/** Whether the rest past a group's top values shows as Other. */
 function RestAsOther({ b, group }: { b: Builder; group: Group }) {
 	const { messages } = useDashboards();
-	if (sourceIn(b.meta, b.state.query?.source ?? "")?.other === false) return null;
 	return (
 		<Checkbox
 			className="dd-row"
@@ -171,9 +169,7 @@ type RowProps = {
 /** One group, with its grip: drag it, or press the arrow keys on it, to reorder. */
 function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
 	const { messages } = useDashboards();
-	// A source that answers no Other shows none, whatever an opened widget asked for.
-	const answers = sourceIn(b.meta, b.state.query?.source ?? "")?.other !== false;
-	const other = group.other === true && answers ? ` · ${messages.other}` : "";
+	const other = group.other === true ? ` · ${messages.other}` : "";
 	const detail =
 		group.limit === undefined ? undefined : `${messages.topValues(group.limit)}${other}`;
 	const grip = (
