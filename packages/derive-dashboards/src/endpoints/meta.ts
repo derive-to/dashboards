@@ -18,7 +18,6 @@ import {
 } from "../authorize";
 import { bodies, bodySchemas, parseWith } from "../body";
 import type { Runtime } from "../execute";
-import { answersOther } from "../reading";
 import { told } from "../refusal";
 import { nowOf, userOf } from "../request";
 import { memberValues } from "./values";
@@ -155,20 +154,6 @@ const usable = (at: Listing, id: string) =>
 const readable = (at: Listing, id: string) =>
 	granted(at, () => mayView(at.rt.options, at.viewer, { kind: "source", id }, at.asked));
 
-/**
- * Whether a source's connection answers Other. The host's connection is looked up here, and one
- * that throws is told and read as answering it: the listing never fails whole for one source.
- */
-function answers(at: Listing, source: string): boolean {
-	try {
-		return answersOther({ options: at.rt.options, request: at.request, source });
-	} catch (error) {
-		if (!at.failures.has(error)) told(at.rt.options, error, at.request);
-		at.failures.add(error);
-		return true;
-	}
-}
-
 /** One source as the viewer's meta lists it, or none when the host does not let them read it. */
 async function sourceMeta(at: Listing, name: string, source: SourceDef) {
 	// The source first: the host is asked nothing about the members of one the viewer may not read.
@@ -182,8 +167,6 @@ async function sourceMeta(at: Listing, name: string, source: SourceDef) {
 		measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
 		dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
 		joins: oneRowJoins(source),
-		// Said only where it cannot: a builder then offers no Other on a group of this source.
-		...(answers(at, name) ? {} : { other: false as const }),
 	};
 }
 
