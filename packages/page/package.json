@@ -1,0 +1,60 @@
+{
+	"name": "@derive-to/dashboards-page",
+	"version": "0.0.0",
+	"description": "Data pages for Derive Dashboards: <dd-chart> and <dd-value> drawn from answers stored in the page, and the functions that check and fill a page.",
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/derive-to/dashboards.git",
+		"directory": "packages/page"
+	},
+	"sideEffects": false,
+	"scripts": {
+		"build": "tsdown && node scripts/build-global.ts",
+		"lint:package": "publint run --strict --pack false",
+		"typecheck": "tsc --project tsconfig.json",
+		"test": "vitest run",
+		"lint:types-package": "attw --profile esm-only --pack ."
+	},
+	"files": [
+		"dist",
+		"src"
+	],
+	"main": "./dist/index.mjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"exports": {
+		".": {
+			"dev-source": "./src/index.ts",
+			"types": "./dist/index.d.mts",
+			"default": "./dist/index.mjs"
+		},
+		"./fill": {
+			"dev-source": "./src/fill/index.ts",
+			"types": "./dist/fill/index.d.mts",
+			"default": "./dist/fill/index.mjs"
+		}
+	},
+	"dependencies": {
+		"@derive-to/dashboards-charts-react": "workspace:*",
+		"@derive-to/dashboards-core": "workspace:*",
+		"@derive-to/dashboards-react": "workspace:*",
+		"derive-dashboards": "workspace:*",
+		"parse5": "catalog:"
+	},
+	"peerDependencies": {
+		"react": "^18.3.0 || ^19.0.0",
+		"react-dom": "^18.3.0 || ^19.0.0"
+	},
+	"devDependencies": {
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"esbuild": "catalog:",
+		"fast-check": "catalog:",
+		"happy-dom": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"private": true
+}

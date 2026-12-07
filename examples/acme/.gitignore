@@ -1,2 +1,4 @@
 .data/
 dist/
+# A filled page is made by `pnpm page:fill`; the unfilled page is the source.
+pages/*.filled.html

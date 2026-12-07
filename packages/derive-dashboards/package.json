@@ -67,6 +67,12 @@
 			"charts-react": [
 				"./dist/charts-react/index.d.mts"
 			],
+			"page": [
+				"./dist/page/index.d.mts"
+			],
+			"page/fill": [
+				"./dist/page/fill/index.d.mts"
+			],
 			"cli": [
 				"./dist/cli/index.d.mts"
 			]
@@ -159,6 +165,15 @@
 			"types": "./dist/charts-react/chart-unlayered.css.d.ts",
 			"default": "./dist/charts-react/chart-unlayered.css"
 		},
+		"./page": {
+			"types": "./dist/page/index.d.mts",
+			"default": "./dist/page/index.mjs"
+		},
+		"./page/fill": {
+			"types": "./dist/page/fill/index.d.mts",
+			"default": "./dist/page/fill/index.mjs"
+		},
+		"./page/page.global.js": "./dist/page/page.global.js",
 		"./cli": {
 			"types": "./dist/cli/index.d.mts",
 			"default": "./dist/cli/index.mjs"
@@ -173,6 +188,7 @@
 		"d3-shape": "catalog:",
 		"jiti": "catalog:",
 		"kysely": "catalog:",
+		"parse5": "catalog:",
 		"rou3": "catalog:",
 		"swr": "catalog:",
 		"temporal-polyfill": "catalog:",
@@ -299,6 +315,15 @@
 				"types": "./dist/charts-react/chart-unlayered.css.d.ts",
 				"default": "./dist/charts-react/chart-unlayered.css"
 			},
+			"./page": {
+				"types": "./dist/page/index.d.mts",
+				"default": "./dist/page/index.mjs"
+			},
+			"./page/fill": {
+				"types": "./dist/page/fill/index.d.mts",
+				"default": "./dist/page/fill/index.mjs"
+			},
+			"./page/page.global.js": "./dist/page/page.global.js",
 			"./cli": {
 				"types": "./dist/cli/index.d.mts",
 				"default": "./dist/cli/index.mjs"

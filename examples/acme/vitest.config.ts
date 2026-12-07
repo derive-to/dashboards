@@ -10,14 +10,14 @@ export default defineConfig({
 		conditions: ["dev-source"],
 		alias: [
 			{
-				find: /^derive-dashboards\/(core|react|cli)(\/[a-z]+)?$/u,
+				find: /^derive-dashboards\/(core|react|cli|page|charts-react)(\/[a-z]+)?$/u,
 				replacement: "@derive-to/dashboards-$1$2",
 			},
 		],
 	},
 	ssr: { resolve: { conditions: ["dev-source"] } },
 	test: {
-		include: ["test/**/*.test.ts"],
+		include: ["test/**/*.test.{ts,tsx}"],
 		server: { deps: { inline: [/@derive-to\//u, /derive-dashboards/u] } },
 	},
 });

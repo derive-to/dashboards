@@ -1,0 +1,158 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { checkPage } from "../src/fill/check";
+import { issueLine } from "../src/fill/issues";
+import { BAR, chart, fakeAsk, fill, NUMBER, pageOf, value, widgetScript } from "./fixture";
+
+const codes = async (body: string, ask = fakeAsk()) =>
+	(await checkPage(pageOf(body), ask)).map((i) => [i.id, i.code, i.path.join(".")]);
+
+describe("checkPage: one case per rule", () => {
+	it.each([
+		[
+			"an element with no id",
+			`<dd-chart>${widgetScript(BAR)}</dd-chart>`,
+			[["dd-chart on line 9", "ID_MISSING", ""]],
+		],
+		[
+			"an id with a space",
+			`<dd-chart id="a b">${widgetScript(BAR)}</dd-chart>`,
+			[["a b", "ID_INVALID", ""]],
+		],
+		["an id used twice", `${chart("a")}<p id="a">x</p>`, [["a", "ID_DUPLICATE", ""]]],
+		["no widget", `<dd-chart id="a"></dd-chart>`, [["a", "WIDGET_MISSING", ""]]],
+		[
+			"two widgets",
+			`<dd-chart id="a">${widgetScript(BAR)}${widgetScript(BAR)}</dd-chart>`,
+			[["a", "WIDGET_MISSING", ""]],
+		],
+		[
+			"a widget that is not JSON",
+			`<dd-chart id="a"><script type="application/json" data-dd="widget">{ kind: </script></dd-chart>`,
+			[["a", "WIDGET_JSON", ""]],
+		],
+		["a value whose widget is no number", value("v", BAR), [["v", "VALUE_NOT_NUMBER", "kind"]]],
+		[
+			"a value with a later version's attribute",
+			`<p><dd-value id="v" of="chart">${widgetScript(NUMBER)}</dd-value></p>`,
+			[["v", "VALUE_ATTRIBUTE", ""]],
+		],
+		[
+			"a working block that is none of its three",
+			`<dd-chart id="a" working="shut">${widgetScript(BAR)}</dd-chart>`,
+			[["a", "WORKING_INVALID", ""]],
+		],
+	])("%s", async (_name, body, expected) => {
+		expect(await codes(body)).toEqual(expected);
+	});
+
+	it("a widget the schema refuses, by its path", async () => {
+		const measures = [{ id: "n", measur: "task.count" }];
+		const widget = { ...BAR, queries: { main: { ...BAR.queries.main, measures } } };
+		const found = await codes(`<dd-chart id="a">${widgetScript(widget)}</dd-chart>`);
+		expect(found.length).toBeGreaterThan(0);
+		expect(found.map(([, code, path]) => [code, path?.slice(0, 23)])).toEqual(
+			found.map(() => ["DOCUMENT_INVALID", "queries.main.measures.0"]),
+		);
+	});
+
+	it("names what the endpoint refuses by the query's path, in the endpoint's words", async () => {
+		const ask = fakeAsk({
+			issues: () => [
+				{
+					code: "QUERY_REFERENCE",
+					message: 'There is no measure "task.cuont". Did you mean "task.count"?',
+					path: ["measures", 0, "measure"],
+				},
+			],
+		});
+		const issues = await checkPage(pageOf(chart("a")), ask);
+		expect(issues.map((i) => issueLine(i))).toEqual([
+			'a queries.main.measures.0.measure: QUERY_REFERENCE There is no measure "task.cuont". Did you mean "task.count"?',
+		]);
+	});
+
+	it("says what a failed call said, with its code, and runs nothing", async () => {
+		const asked: string[] = [];
+		const refused = Object.assign(new Error("Sign in first."), { code: "UNAUTHORIZED" });
+		const ask = (path: string) => {
+			asked.push(path);
+			return Promise.reject(refused);
+		};
+		expect(await codes(chart("a"), ask)).toEqual([["a", "UNAUTHORIZED", "queries.main"]]);
+		expect(asked).toEqual(["/query/validate"]);
+	});
+
+	it("passes a right page with no issue", async () => {
+		expect(await codes(`${chart("a")}${value("b")}`)).toEqual([]);
+	});
+});
+
+/** An endpoint whose batch answers the first query with nothing an answer is, and refuses the second. */
+const failingBatch = (path: string, body: unknown) =>
+	path === "/query/batch"
+		? Promise.resolve([
+				{ i: 0, ok: true, result: {} },
+				{ i: 1, ok: false, error: { code: "QUERY_TIMEOUT", message: "Too slow." } },
+				{ done: true },
+			])
+		: fakeAsk()(path, body);
+
+describe("fillPage refuses a page whole", () => {
+	it("gives back the page as it was when a check fails", async () => {
+		const html = pageOf(`${chart("a")}${value("b", BAR)}`);
+		const filled = await fill(html);
+		expect(filled.html).toBe(html);
+		expect([filled.charts, filled.values]).toEqual([0, 0]);
+	});
+
+	it("gives back the page as it was when a query fails to run", async () => {
+		const html = pageOf(`${chart("a")}${chart("b")}`);
+		const filled = await fill(html, failingBatch);
+		expect(filled.html).toBe(html);
+		expect(filled.issues.map((i) => [i.id, i.code])).toEqual([
+			["a", "ANSWER_INVALID"],
+			["b", "QUERY_TIMEOUT"],
+		]);
+	});
+});
+
+describe("fillPage writes", () => {
+	it("each value's headline, each chart's fallback and the runtime tag, from the endpoint's origin", async () => {
+		const filled = await fill(pageOf(`${value("v")}${chart("c")}`));
+		expect([filled.charts, filled.values]).toEqual([1, 1]);
+		expect(filled.html).toContain('<dd-value id="v">');
+		expect(filled.html).toMatch(/<\/script>3<\/dd-value>/u);
+		expect(filled.html).toContain("<figcaption>Tasks by status</figcaption>");
+		expect(filled.html).toContain("<tr><td>open</td><td>3</td></tr>");
+		expect(filled.html).toContain('"endpoint":"https://app.example.com"');
+		expect(filled.html).toContain(
+			'<script src="https://cdn.jsdelivr.net/npm/derive-dashboards@9.9.9/dist/page/page.global.js" defer></script></head>',
+		);
+	});
+
+	it("moves a CDN tag to its own version and keeps its other attributes", async () => {
+		const tag =
+			'<script async data-x="1" src="https://unpkg.com/derive-dashboards@0.1.0/dist/page/page.global.js"></script>';
+		const filled = await fill(pageOf(`${tag}${chart("c")}`));
+		expect(filled.html).toContain(
+			'<script async data-x="1" src="https://unpkg.com/derive-dashboards@9.9.9/dist/page/page.global.js"></script>',
+		);
+	});
+
+	it("writes the page script into the page, whole, when asked", async () => {
+		const filled = await fill(pageOf(chart("c")), fakeAsk(), "inline");
+		const data = Buffer.from("/* the page script */").toString("base64");
+		expect(filled.html).toContain(
+			`<script data-dd="runtime" src="data:text/javascript;base64,${data}" defer></script>`,
+		);
+	});
+
+	it("lists the first 50 rows and counts the rest", async () => {
+		const { answerOf } = await import("./fixture");
+		const rows = Array.from({ length: 53 }, (_v, i) => [`r${String(i)}`, i] as const);
+		const filled = await fill(pageOf(chart("c")), fakeAsk({ answer: () => answerOf(rows) }));
+		expect(filled.html.match(/<tr><td>/gu)).toHaveLength(50);
+		expect(filled.html).toContain("<p>and 3 more</p>");
+	});
+});

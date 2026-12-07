@@ -45,6 +45,9 @@ export async function loadConfig(
 	return config;
 }
 
+/** The commands that read no config. */
+const NO_CONFIG = new Set(["add", "doctor", "page"]);
+
 /**
  * The config a command reads: none for generating files or checking a custom source; for an
  * import, the config when there is one (its connection gives exact storage), else none.
@@ -55,8 +58,7 @@ export function configFor(
 	cwd: string,
 ): Promise<CliConfig> {
 	if (
-		command === "add" ||
-		command === "doctor" ||
+		NO_CONFIG.has(command ?? "") ||
 		(command === "generate" && flags.diff !== true) ||
 		flags.conformance !== undefined
 	)

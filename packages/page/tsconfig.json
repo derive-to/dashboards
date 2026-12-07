@@ -1,0 +1,10 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"jsx": "react-jsx",
+		"lib": ["esnext", "dom", "dom.iterable"],
+		"types": ["node"],
+		"allowImportingTsExtensions": true
+	},
+	"include": ["src", "test", "laws", "scripts", "tsdown.config.ts", "vitest.config.ts"]
+}

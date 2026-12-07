@@ -1,0 +1,153 @@
+import { type DefaultTreeAdapterTypes, parse } from "parse5";
+import { CHART, PART, VALUE } from "../format";
+
+// Where a page's data elements and its runtime script are, by their place in the source: the
+// filling step splices there and nowhere else, so every other byte of the file is kept as it
+// was. The one owner of the HTML parser (parse5, which reports each node's source position).
+
+type Node = DefaultTreeAdapterTypes.Node;
+type Element = DefaultTreeAdapterTypes.Element;
+
+/** A stretch of the source, by offsets: from `start` up to, not including, `end`. */
+export type Span = { start: number; end: number };
+
+/** A script part of an element: where it is, and the text inside it as written. */
+type ScriptPart = { span: Span; text: string };
+
+/** A `<dd-chart>` or `<dd-value>` and where each of its parts is. */
+export type DataElement = {
+	tag: typeof CHART | typeof VALUE;
+	/** Its id attribute, as written; none when it has none. */
+	id: string | undefined;
+	attributes: Readonly<Record<string, string>>;
+	/** The line it starts on, for an issue to point at. */
+	line: number;
+	/** Between its start tag and its end tag; none when it has no end tag. */
+	inner: Span | undefined;
+	/** Each widget script it holds directly (one, when it is right). */
+	widgets: readonly ScriptPart[];
+	answer: ScriptPart | undefined;
+	fallback: Span | undefined;
+};
+
+/** The script that draws the page: where it is, and its `src` attribute's place and value. */
+export type Runtime = { span: Span; src: { span: Span; value: string } | undefined };
+
+export type PageMap = {
+	elements: readonly DataElement[];
+	runtime: Runtime | undefined;
+	/** Where a new runtime script goes: before `</head>`, else `</body>`, else the end. */
+	runtimeAt: number;
+	/** Every id on the page, data element or not, as many times as it is there. */
+	ids: readonly string[];
+	/** `<html lang>`: how numbers and dates are written. */
+	lang: string | undefined;
+};
+
+/** A version-pinned runtime script on a CDN: `.../derive-dashboards@X.Y.Z/dist/page/page.global.js`. */
+export const RUNTIME_SRC = /\/derive-dashboards@[^/]+\/dist\/page\/page\.global\.js(?:[?#].*)?$/u;
+
+const isElement = (node: Node): node is Element => "tagName" in node;
+
+const attributesOf = (element: Element): Record<string, string> =>
+	Object.fromEntries(element.attrs.map((a) => [a.name, a.value]));
+
+/** The outer span of an element as the source has it. */
+function spanOf(element: Element): Span | undefined {
+	const at = element.sourceCodeLocation;
+	return at === null || at === undefined ? undefined : { start: at.startOffset, end: at.endOffset };
+}
+
+/** A script element's text, as written (a script's content is never decoded). */
+function scriptText(element: Element): string {
+	return element.childNodes.map((n) => ("value" in n ? n.value : "")).join("");
+}
+
+/** Whether an element is the part of a data element named `part`. */
+const isPart = (element: Element, tag: string, part: string) =>
+	element.tagName === tag && attributesOf(element)["data-dd"] === part;
+
+function scriptPart(element: Element): ScriptPart[] {
+	const span = spanOf(element);
+	return span === undefined ? [] : [{ span, text: scriptText(element) }];
+}
+
+/** A data element and its parts: only its direct children are its parts. */
+function dataElement(element: Element, tag: DataElement["tag"]): DataElement {
+	const at = element.sourceCodeLocation;
+	const children = element.childNodes.filter((n) => isElement(n));
+	const scripts = (part: string) =>
+		children.filter((c) => isPart(c, "script", part)).flatMap((c) => scriptPart(c));
+	const fallback = children.find((c) => isPart(c, "figure", PART.fallback));
+	const attributes = attributesOf(element);
+	const { startTag, endTag } = at ?? {};
+	return {
+		tag,
+		id: attributes["id"],
+		attributes,
+		line: at?.startLine ?? 0,
+		inner:
+			startTag === undefined || endTag === undefined
+				? undefined
+				: { start: startTag.endOffset, end: endTag.startOffset },
+		widgets: scripts(PART.widget),
+		answer: scripts(PART.answer)[0],
+		fallback: fallback === undefined ? undefined : spanOf(fallback),
+	};
+}
+
+/** The runtime script, when an element is it: marked as the page's runtime, or the CDN's. */
+function runtimeOf(element: Element): Runtime | undefined {
+	if (element.tagName !== "script") return undefined;
+	const attributes = attributesOf(element);
+	const src = attributes["src"];
+	const marked = attributes["data-dd"] === PART.runtime;
+	if (!marked && (src === undefined || !RUNTIME_SRC.test(src))) return undefined;
+	const span = spanOf(element);
+	if (span === undefined) return undefined;
+	const at = element.sourceCodeLocation?.attrs?.["src"];
+	return {
+		span,
+		src:
+			src === undefined || at === undefined
+				? undefined
+				: { span: { start: at.startOffset, end: at.endOffset }, value: src },
+	};
+}
+
+/** Every element of a tree in document order, not inside a data element or a template's content. */
+function* walk(node: Node): Generator<Element> {
+	if (!("childNodes" in node)) return;
+	for (const child of node.childNodes) {
+		if (!isElement(child)) continue;
+		yield child;
+		if (child.tagName !== CHART && child.tagName !== VALUE) yield* walk(child);
+	}
+}
+
+/** Where a new runtime script goes: before the head's end tag, else the body's, else the end. */
+function runtimeAt(elements: readonly Element[], length: number): number {
+	const before = (tag: string) =>
+		elements.find((e) => e.tagName === tag)?.sourceCodeLocation?.endTag?.startOffset;
+	return before("head") ?? before("body") ?? length;
+}
+
+/** Where everything the filling step reads and writes is in a page. */
+export function readPage(html: string): PageMap {
+	const all = [...walk(parse(html, { sourceCodeLocationInfo: true }))];
+	const tagged = (tag: DataElement["tag"]) => (e: Element) =>
+		e.tagName === tag ? [dataElement(e, tag)] : [];
+	const elements = all.flatMap((e) => [...tagged(CHART)(e), ...tagged(VALUE)(e)]);
+	// The data elements' own ids are theirs; ids inside them (a fallback's) are the filling step's.
+	const ids = all.flatMap((e) => {
+		const id = attributesOf(e)["id"];
+		return id === undefined ? [] : [id];
+	});
+	return {
+		elements,
+		runtime: all.map((e) => runtimeOf(e)).find((r) => r !== undefined),
+		runtimeAt: runtimeAt(all, html.length),
+		ids,
+		lang: all.find((e) => e.tagName === "html")?.attrs.find((a) => a.name === "lang")?.value,
+	};
+}

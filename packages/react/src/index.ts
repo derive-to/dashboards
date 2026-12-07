@@ -110,6 +110,7 @@ export {
 	drawsItself,
 	fitted,
 	headlineColumn,
+	headlineText,
 	NumberTile,
 	numberTarget,
 	TableTile,

@@ -105,6 +105,9 @@ catalogs:
     oxlint-tsgolint:
       specifier: ^7.0.2006
       version: 7.0.2006
+    parse5:
+      specifier: ^8.1.1
+      version: 8.1.1
     pg:
       specifier: 8.16.3
       version: 8.16.3
@@ -200,9 +203,15 @@ importers:
 
   examples/acme:
     dependencies:
+      '@derive-to/dashboards-charts-react':
+        specifier: workspace:*
+        version: link:../../packages/charts-react
       '@derive-to/dashboards-core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@derive-to/dashboards-page':
+        specifier: workspace:*
+        version: link:../../packages/page
       '@derive-to/dashboards-react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -270,6 +279,9 @@ importers:
       '@vitejs/plugin-vue':
         specifier: 'catalog:'
         version: 6.0.10(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
       pg:
         specifier: 'catalog:'
         version: 8.16.3
@@ -359,6 +371,9 @@ importers:
       '@derive-to/dashboards-core':
         specifier: workspace:*
         version: link:../core
+      '@derive-to/dashboards-page':
+        specifier: workspace:*
+        version: link:../page
       derive-dashboards:
         specifier: workspace:*
         version: link:../derive-dashboards
@@ -436,6 +451,9 @@ importers:
       kysely:
         specifier: 'catalog:'
         version: 0.29.7
+      parse5:
+        specifier: 'catalog:'
+        version: 8.1.1
       react:
         specifier: ^18.2.0 || ^19.0.0
         version: 19.3.1
@@ -479,6 +497,46 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/page:
+    dependencies:
+      '@derive-to/dashboards-charts-react':
+        specifier: workspace:*
+        version: link:../charts-react
+      '@derive-to/dashboards-core':
+        specifier: workspace:*
+        version: link:../core
+      '@derive-to/dashboards-react':
+        specifier: workspace:*
+        version: link:../react
+      derive-dashboards:
+        specifier: workspace:*
+        version: link:../derive-dashboards
+      parse5:
+        specifier: 'catalog:'
+        version: 8.1.1
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
 
   packages/react:
     dependencies:
@@ -3067,6 +3125,10 @@ packages:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
 
+  entities@9.0.0:
+    resolution: {integrity: sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==}
+    engines: {node: '>=20.19.0'}
+
   environment@1.1.0:
     resolution: {integrity: sha512-xUtoPkMggbz0MPyPiIWr1Kp4aeWJjDZ6SMvURhimjdZgsRuDplF5/s9hcgGhyXMhs+6vpnuoiZ2kFiu3FMnS8Q==}
     engines: {node: '>=18'}
@@ -3607,6 +3669,9 @@ packages:
 
   parse5@6.0.1:
     resolution: {integrity: sha512-Ofn/CTFzRGTTxwpNEs9PP93gXShHcTq255nzRYSKe8AkVpZY7e1fpmTfOyoIvjP5HG7Z2ZM7VS9PPhQGW2pOpw==}
+
+  parse5@8.1.1:
+    resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
 
   parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
@@ -6531,6 +6596,8 @@ snapshots:
 
   entities@7.0.1: {}
 
+  entities@9.0.0: {}
+
   environment@1.1.0: {}
 
   es-define-property@1.0.1: {}
@@ -7087,6 +7154,10 @@ snapshots:
   parse5@5.1.1: {}
 
   parse5@6.0.1: {}
+
+  parse5@8.1.1:
+    dependencies:
+      entities: 9.0.0
 
   parseurl@1.3.3: {}
 

@@ -1,0 +1,94 @@
+// A data page's own rules, beside the kit's theme and the charts' sheet. In the kit's layer,
+// so a page's own unlayered rules win over every one of them, as a host's do.
+export const PAGE_CSS = `@layer derive-dashboards {
+	html {
+		background: var(--dd-bg);
+		color: var(--dd-ink);
+	}
+	dd-chart {
+		display: block;
+		margin: 1.5rem 0;
+	}
+	dd-value {
+		font-variant-numeric: tabular-nums;
+	}
+	/* As tall as what it holds, by the dashboards' rule: a table, a list, a number or a chart of
+	   rows lying down sizes itself. A chart over time has no height of its own (on a dashboard it
+	   keeps its rows), so on a page it gets one. */
+	.dd-page-chart:not([data-height])
+		> .dd-tile:not(:has([data-fit="content"], .dd-number, .dd-tile-state, .dd-page-empty)) {
+		height: var(--dd-page-chart-height, 320px);
+	}
+	.dd-page-chart[data-height] {
+		display: flex;
+		flex-direction: column;
+	}
+	.dd-page-chart[data-height] > .dd-tile {
+		flex: 1;
+		min-height: 0;
+	}
+	.dd-page-empty {
+		margin: 0;
+		padding: 1rem;
+		border: 1px dashed var(--dd-line);
+		border-radius: var(--dd-radius, 8px);
+		background: var(--dd-surface);
+		color: var(--dd-muted);
+	}
+	.dd-page-working {
+		margin-top: 0.5rem;
+		font-size: 0.8125rem;
+		color: var(--dd-muted);
+	}
+	.dd-page-working > summary {
+		cursor: pointer;
+		width: fit-content;
+	}
+	.dd-page-working dl {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: 0.25rem 1rem;
+		margin: 0.5rem 0;
+	}
+	.dd-page-working dd {
+		margin: 0;
+		color: var(--dd-ink);
+	}
+	.dd-page-working ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.dd-page-working p {
+		margin: 0.5rem 0 0.25rem;
+	}
+	.dd-page-working pre {
+		overflow: auto;
+		max-height: 20rem;
+		margin: 0;
+		padding: 0.5rem;
+		border: 1px solid var(--dd-line);
+		border-radius: 6px;
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font-size: 0.75rem;
+	}
+	@media print {
+		dd-chart {
+			width: 100%;
+			break-inside: avoid;
+		}
+		dd-chart .dd-tile-actions {
+			display: none;
+		}
+		.dd-page-working pre {
+			max-height: none;
+			white-space: pre-wrap;
+		}
+		.dd-page-working::details-content {
+			content-visibility: visible;
+			display: block;
+		}
+	}
+}
+`;

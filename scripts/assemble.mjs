@@ -11,10 +11,10 @@ import { transform } from "esbuild";
 
 const root = new URL("..", import.meta.url).pathname;
 const target = join(root, "packages/derive-dashboards/dist");
-const PARTS = ["core", "react", "vue", "recharts", "charts", "charts-react", "cli"];
+const PARTS = ["core", "react", "vue", "recharts", "charts", "charts-react", "cli", "page"];
 // The longer name first: `charts-react` is not `charts` with something after it.
 const INTERNAL =
-	/(["'])@derive-to\/dashboards-(core|react|vue|recharts|charts-react|charts|cli)((?:\/[a-z]+)?)\1/gu;
+	/(["'])@derive-to\/dashboards-(core|react|vue|recharts|charts-react|charts|cli|page)((?:\/[a-z]+)?)\1/gu;
 // Subpaths one part reads of another that no host may: each is in the package's `imports`.
 const PRIVATE = new Set(["core/internal", "react/client"]);
 // Where a declaration reads a private subpath's types from instead, when a public entry has
@@ -104,6 +104,7 @@ await cp(
 	join(root, "skills/derive-dashboards/SKILL.md"),
 	join(target, "skills/derive-dashboards/SKILL.md"),
 );
+await cp(join(root, "skills/data-page/SKILL.md"), join(target, "skills/data-page/SKILL.md"));
 // The shadcn registry items ship inside the package, so an app installs one with no hosting:
 // npx shadcn@latest add ./node_modules/derive-dashboards/dist/registry/filter-bar.json
 /** @typedef {{ items: ({ name: string; files: { path: string }[] } & Record<string, unknown>)[] }} Registry */

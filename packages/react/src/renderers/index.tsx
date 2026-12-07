@@ -138,6 +138,20 @@ function headlineOf(props: TileRendererProps, index: number) {
 }
 
 /**
+ * A number tile's large number as text, as the tile writes it: for a number outside a tile
+ * (a bound value in a page's sentence). None when the answer has no figure to show.
+ */
+export function headlineText(
+	props: Pick<TileRendererProps, "answer" | "widget" | "locale" | "messages" | "timeZone">,
+): string | undefined {
+	const answer = figuresAnswer(props.answer);
+	const { index } = figuresOf({ widget: props.widget, answer });
+	const column = answer.columns[index];
+	if (column === undefined) return undefined;
+	return headlineWriterOf(props.widget)(rowOf(answer)?.[index] ?? null, column, props);
+}
+
+/**
  * What opens the rows behind the headline, named by its measure and the number as it is
  * written large: what is seen is what a screen reader says, with what it is a number of
  * ("Revenue $1,487,340").
