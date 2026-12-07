@@ -4,10 +4,10 @@ import { Explore, type ExploredFrom } from "derive-dashboards/react";
 import { useEffect, useState } from "react";
 
 /** Explore is open (`?explore`), with the chart in the address's fragment. */
-export const exploring = () => new URLSearchParams(globalThis.location.search).has("explore");
+const exploring = () => new URLSearchParams(globalThis.location.search).has("explore");
 
 /** The address of Explore on a chart: `?explore#<chart>`, keeping Acme's own switches. */
-export function exploreAddress(chart: Widget | undefined): string {
+function exploreAddress(chart: Widget | undefined): string {
 	const current = new URLSearchParams(globalThis.location.search);
 	const kept = [...current].filter(([key]) => key === "bar" || key === "suggest");
 	const query = new URLSearchParams([["explore", ""], ...kept])

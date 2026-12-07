@@ -5,7 +5,7 @@ import { Popover } from "../filters/popover";
 import { Input } from "../primitives";
 
 /** The most a chart's text may be for a link: past it, browsers and chat apps cut addresses. */
-export const LINK_MOST = 8000;
+const LINK_MOST = 8000;
 
 /** What Copy link has to say: the link copied, the link to copy by hand, or that it is too large. */
 type Said = { copied: true } | { byHand: string } | { tooLarge: true } | undefined;
