@@ -37,11 +37,16 @@ afterAll(() => {
 const WIDGET = `<script type="application/json" data-dd="widget">${JSON.stringify({ kind: "bar", title: "Tasks", queries: { main: { kind: "aggregate", source: "task", measures: [] } } })}</script>`;
 const FALLBACK = `<figure data-dd="fallback"><figcaption>Tasks</figcaption><p>3 open</p></figure>`;
 
-/** The page's body put in the document, then the elements defined, as the script tag does. */
-async function load(body: string) {
+/** A page's body, filled: what is between its body tags once every answer is written in. */
+async function filledBody(body: string) {
 	const filled = await fill(pageOf(body));
 	expect(filled.issues).toEqual([]);
-	const inner = /<body>([\s\S]*)<\/body>/u.exec(filled.html)?.[1] ?? "";
+	return /<body>([\s\S]*)<\/body>/u.exec(filled.html)?.[1] ?? "";
+}
+
+/** The page's body put in the document, then the elements defined, as the script tag does. */
+async function load(body: string) {
+	const inner = await filledBody(body);
 	document.documentElement.lang = "en-US";
 	document.body.innerHTML = inner;
 	defineDataPage();
@@ -118,12 +123,9 @@ describe("a filled page in a frame that allows nothing", () => {
 	});
 
 	it("writes in the reader's own language where the page's lang is no language tag", async () => {
-		const filled = await fill(pageOf(`${value("odd-v")}${chart("odd")}`));
+		const inner = await filledBody(`${value("odd-v")}${chart("odd")}`);
 		document.documentElement.lang = "en_US";
-		document.body.insertAdjacentHTML(
-			"beforeend",
-			/<body>([\s\S]*)<\/body>/u.exec(filled.html)?.[1] ?? "",
-		);
+		document.body.insertAdjacentHTML("beforeend", inner);
 		document.documentElement.lang = "en-US";
 		expect(document.querySelector("#odd [data-dd=drawn] .dd-tile-title")?.textContent).toBe(
 			"Tasks by status",

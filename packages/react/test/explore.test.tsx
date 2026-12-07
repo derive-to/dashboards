@@ -563,7 +563,8 @@ describe("Explore kept as a chart", () => {
 		const { rerender } = render(draw(first));
 		return {
 			changes,
-			again: (shown: Widget | undefined) => {
+			/** The host draws again with the chart it holds now: none where it holds none. */
+			again: (shown?: Widget) => {
 				rerender(draw(shown));
 			},
 		};
@@ -595,7 +596,7 @@ describe("Explore kept as a chart", () => {
 		await waitFor(() => {
 			expect(titleField().value).toBe("Tasks by status");
 		});
-		h.again(undefined);
+		h.again();
 		await waitFor(() => {
 			expect(titleField().value).toBe("");
 		});
@@ -606,10 +607,13 @@ describe("Explore kept as a chart", () => {
 		await waitFor(() => {
 			expect(titleField().value).toBe("Tasks by status");
 		});
-		fireEvent.change(titleField(), { target: { value: "" } });
-		const made = h.changes.at(-1);
-		h.again(made);
-		expect(titleField().value).toBe(made === undefined ? "" : made.title);
+		// Start over, then a title: a state with no question yet, which makes no chart.
+		fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+		h.again();
+		fireEvent.change(titleField(), { target: { value: "Half made" } });
+		expect(h.changes.at(-1)).toBeUndefined();
+		h.again();
+		expect(titleField().value).toBe("Half made");
 	});
 
 	it("draws the host's own parts of the builder", async () => {
