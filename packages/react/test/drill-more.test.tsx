@@ -184,6 +184,22 @@ describe("the panel's controls", () => {
 		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Search" }));
 	});
 
+	it("leaves Escape to a control inside that took it (a host's open list), then closes on the next", async () => {
+		show({ by: "breakdown", member: "deal.owner" });
+		await screen.findByText("Ada");
+		const search = screen.getByRole("button", { name: "Search" });
+		// A host's list takes Escape before it bubbles: Radix and the like prevent it.
+		const takes = (event: Event) => {
+			event.preventDefault();
+		};
+		search.addEventListener("keydown", takes);
+		fireEvent.keyDown(search, { key: "Escape" });
+		expect(screen.getByRole("button", { name: "Search" })).toBe(search);
+		search.removeEventListener("keydown", takes);
+		fireEvent.keyDown(search, { key: "Escape" });
+		expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+	});
+
 	it("marks a ratio's rows its numerator counts, and lists only those on request", async () => {
 		const asked = show({ by: "items" });
 		expect(await screen.findByText("Won")).toBeTruthy();

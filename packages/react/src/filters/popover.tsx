@@ -196,8 +196,16 @@ function KitPopover({
 const layerOf = (anchor: Anchor): HTMLElement =>
 	anchor.current?.closest<HTMLElement>("dialog[open]") ?? document.body;
 
-/** Every panel the kit opens: the host's `Popover` where it gives one, else the kit's own. */
+/**
+ * Every panel the kit opens: the host's `Popover` where it gives one, else the kit's own. The
+ * kit's content in a host's panel keeps the kit's type and sizes (`dd-fb`), as in its own.
+ */
 export function Popover(props: PopoverProps) {
 	const Host = useHostComponents().Popover;
-	return Host === undefined ? <KitPopover {...props} /> : <Host {...props} />;
+	if (Host === undefined) return <KitPopover {...props} />;
+	return (
+		<Host {...props}>
+			<div className="dd-fb">{props.children}</div>
+		</Host>
+	);
 }

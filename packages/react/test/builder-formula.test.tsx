@@ -61,6 +61,8 @@ describe("a formula in the builder", () => {
 		fireEvent.click(screen.getByRole("button", { name: /^Calculations/u, expanded: false }));
 		fireEvent.click(screen.getByRole("button", { name: "Formula" }));
 		const formula = screen.getByRole("textbox", { name: "Formula" });
+		// It opens on its name, the first thing to write.
+		expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" }));
 		fireEvent.change(formula, { target: { value: "Tasks / (2" } });
 		expect(screen.getByText("The bracket at character 9 is never closed.")).toBeTruthy();
 		fireEvent.change(formula, { target: { value: "Tasks / 2" } });

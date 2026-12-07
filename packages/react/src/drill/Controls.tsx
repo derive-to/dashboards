@@ -1,7 +1,7 @@
 import type { Grain } from "@derive-to/dashboards-core";
 import { useEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
-import { ChoiceMenu } from "../filters/choice-menu";
+import { KitChoiceMenu } from "../filters/choice-menu";
 import { formatCell } from "../format";
 import { formatFull } from "../headline";
 import { Input } from "../primitives";
@@ -14,7 +14,8 @@ type Option<T extends string> = { id: T; label: string; single?: true };
 
 /**
  * The choices a row had no room for, in a menu at its end, drawn as one more button. It reads
- * as the one chosen when that one is among them, and as pressed.
+ * as the one chosen when that one is among them, and as pressed. A chip of the row, it is always
+ * the kit's own: a host's `Select` is a form field, not a chip (its menu is in the host's panel).
  */
 function More<T extends string>(props: {
 	options: readonly Option<T>[];
@@ -26,7 +27,7 @@ function More<T extends string>(props: {
 	const held = props.options.some((option) => option.id === props.chosen);
 	return (
 		<span className="dd-drill-chip dd-drill-more" data-pressed={held || undefined}>
-			<ChoiceMenu
+			<KitChoiceMenu
 				label={label}
 				className="dd-drill-more-button"
 				items={props.options}

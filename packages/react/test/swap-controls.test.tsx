@@ -163,7 +163,10 @@ it("draws the host's Popover for every panel the kit opens", () => {
 		);
 	};
 	const { container } = host(<Panel />, own);
-	expect(container.querySelector("[data-own=popover]")?.textContent).toBe("Inside");
+	const panel = container.querySelector("[data-own=popover]");
+	expect(panel?.textContent).toBe("Inside");
+	// The kit's content keeps the kit's type and sizes inside the host's panel.
+	expect(panel?.firstElementChild?.className).toBe("dd-fb");
 });
 
 it("draws a filter's is / is not with the host's Select too", async () => {
@@ -213,4 +216,20 @@ it("focuses the chosen item of the kit's menu inside the host's Popover", () => 
 	);
 	fireEvent.click(screen.getByRole("button", { name: "Grain" }));
 	expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Week" }));
+});
+
+it("names the kit's menu by its label, with or without a label element for it", () => {
+	host(
+		<>
+			<span>Title</span>
+			<ChoiceMenu
+				id="title-field"
+				label="Title"
+				items={grains}
+				chosen="week"
+				onPick={vi.fn<(id: string) => void>()}
+			/>
+		</>,
+	);
+	expect(screen.getByRole("button", { name: "Title" }).id).toBe("title-field");
 });

@@ -54,8 +54,10 @@ function useModal(
 		const restore = inertBehind(panel.current?.closest(".dd-fb-sheet-layer"));
 		panel.current?.querySelector<HTMLElement>("button")?.focus();
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") close.current();
-			else if (e.key === "Tab") trapTab(e, panel.current);
+			// An Escape a control in the sheet already took (a host's open list) leaves the sheet open.
+			if (e.key === "Escape") {
+				if (!e.defaultPrevented) close.current();
+			} else if (e.key === "Tab") trapTab(e, panel.current);
 		};
 		document.addEventListener("keydown", onKey);
 		return () => {
