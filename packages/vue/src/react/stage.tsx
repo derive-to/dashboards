@@ -3,6 +3,7 @@ import {
 	Dashboard,
 	DashboardList,
 	DashboardsProvider,
+	Explore,
 	type LinkComponent,
 	type LinkProps,
 	type TileError,
@@ -111,6 +112,7 @@ function Drawn({ part }: { part: Part }) {
 		onDrawn();
 	}, [onDrawn]);
 	if (part.kind === "list") return <DashboardList {...part.props} />;
+	if (part.kind === "explore") return <Explore {...part.props} />;
 	return <Dashboard key={part.props.id} {...part.props} />;
 }
 

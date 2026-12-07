@@ -8,6 +8,7 @@ describe("the words Vue shows before React has loaded", () => {
 			loading: ENGLISH.loading,
 			dashboardFailed: ENGLISH.dashboardFailed,
 			listFailed: ENGLISH.listFailed,
+			exploreFailed: ENGLISH.exploreFailed,
 			drillRetry: ENGLISH.drillRetry,
 		});
 	});

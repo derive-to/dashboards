@@ -10,7 +10,7 @@ import {
 	watchEffect,
 } from "vue";
 import type { Shown } from "./parts";
-import { dashboardProps, given, listProps } from "./props";
+import { dashboardProps, exploreProps, given, listProps } from "./props";
 import { useProvided } from "./provider";
 import type { Words } from "./words";
 
@@ -120,7 +120,7 @@ function usePart(a: {
 /**
  * A dashboard by id, as the React `<Dashboard>` draws it, with the same props. A callback is
  * a listener in a template: `@view-change`, `@publish`, `@removed`, `@copied`, `@drill`,
- * `@item`. Keep the view in a `shallowRef` and set it whole from `@view-change`: a prop is
+ * `@item`, `@explore`. Keep the view in a `shallowRef` and set it whole from `@view-change`: a prop is
  * drawn again when it is another object, not when the one it holds is changed in place.
  */
 export const Dashboard = defineComponent({
@@ -152,6 +152,26 @@ export const DashboardList = defineComponent({
 			slots,
 			loading: () => null,
 			failed: (words) => words.listFailed,
+		});
+	},
+});
+
+/**
+ * Explore, as the React `<Explore>` draws it: the widget builder as a page of its own, to ask
+ * a new question and keep it (Add to dashboard, Copy link, Save to tile). Keep its state in a
+ * `shallowRef`, set whole from `@state-change`, and the tile it came from (`from`, what
+ * `<Dashboard @explore>` hands over); `@open-dashboard` opens a dashboard in edit mode.
+ */
+export const Explore = defineComponent({
+	name: "DeriveExplore",
+	props: exploreProps,
+	slots: SLOTS,
+	setup(props, { slots }) {
+		return usePart({
+			shown: () => ({ kind: "explore", props: given(props) }),
+			slots,
+			loading: () => null,
+			failed: (words) => words.exploreFailed,
 		});
 	},
 });
