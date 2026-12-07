@@ -81,6 +81,17 @@ export const PAGE_CSS = `@layer derive-dashboards {
 		dd-chart .dd-tile-actions {
 			display: none;
 		}
+		/* A picture is drawn for the width it had on screen, and nothing draws it again for the
+		   paper. Where the paper is narrower it is scaled down whole, so no bar or label is cut. */
+		dd-chart .dd-chart-picture > svg {
+			max-width: 100%;
+			height: auto;
+		}
+		/* A heading, and the sentence over a chart, stay on the chart's page. */
+		:is(h1, h2, h3, h4, h5, h6),
+		p:has(+ dd-chart) {
+			break-after: avoid;
+		}
 		/* On paper a chart says what was read, under which filters, over which dates and when. The
 		   question as JSON is for a reader who can copy it, and would give each chart a page. */
 		.dd-page-working pre,

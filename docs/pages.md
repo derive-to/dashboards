@@ -152,7 +152,8 @@ tiles, every chart kind and both stylesheets in one file.
   nothing it draws reads storage, so it works in a sandboxed frame with no same origin.
 - It has no filter bar, no drill and no Rows: a chart is read, not explored. Each tile keeps its
   CSV download, from the stored answer.
-- Printed, every chart is full width and every "How this was worked out" is open, without the
-  query's JSON: what was read, the filters, the dates and when it was fetched.
+- Printed, every "How this was worked out" is open, without the query's JSON: what was read,
+  the filters, the dates and when it was fetched. A chart wider than the paper is scaled down
+  whole, so no bar or label is cut, and a heading stays on the page of the chart under it.
 - A refresh that only updates numbers needs no model: `page fill` again and publish the file to
   the same place.
