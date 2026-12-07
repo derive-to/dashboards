@@ -216,3 +216,37 @@ describe("a number tile", () => {
 		expect(figures({ value: "gone", secondary: "m1" })).toEqual(["29.9%", "5,838 Sessions"]);
 	});
 });
+
+it("opens the rows behind the second figure as it opens the large number's, each by its own entry", () => {
+	const opened: unknown[] = [];
+	const { container } = render(
+		<NumberTile
+			answer={answer}
+			widget={{
+				kind: "number",
+				title: "Sessions",
+				queries: {},
+				display: { value: "m1", secondary: "m2" },
+			}}
+			locale="en-US"
+			messages={ENGLISH}
+			drill={
+				{
+					props: (_row: unknown, entry: string, written: string) => ({
+						"data-drill": "",
+						"aria-label": written,
+						onClick: () => {
+							opened.push(entry);
+						},
+					}),
+				} as never
+			}
+		/>,
+	);
+	const second = container.querySelector<HTMLElement>(".dd-number-secondary-value");
+	// Named by what it is a figure of and as it is written, as the large number is.
+	expect(second?.getAttribute("aria-label")).toMatch(/^Boosted revenue \$132,137\.75/u);
+	second?.click();
+	container.querySelector<HTMLElement>(".dd-number-value")?.click();
+	expect(opened).toEqual(["m2", "m1"]);
+});
