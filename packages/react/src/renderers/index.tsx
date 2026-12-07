@@ -90,17 +90,20 @@ export function figuresOf({ answer, widget }: Pick<TileRendererProps, "answer" |
 
 /**
  * A second, smaller figure under the number, beside its column's label ("30% Save rate"): the
- * entry the widget names, when the answer has it and it is not the number itself.
+ * entry the widget names, when the answer has it and it is not the number itself. It opens the
+ * rows behind it as the large number does.
  */
 function Secondary(
 	props: TileRendererProps & { row: readonly ResultCell[] | undefined; at: number; shown: number },
 ) {
 	const column = props.answer.columns[props.at];
 	if (column === undefined || props.at === props.shown) return null;
+	const written = formatCell(props.row?.[props.at] ?? null, column, props);
+	const marks = headlineMarks(props, props.row, column, written);
 	return (
 		<span className="dd-number-secondary">
-			<span className="dd-number-secondary-value">
-				{formatCell(props.row?.[props.at] ?? null, column, props)}
+			<span className="dd-number-secondary-value" {...marks}>
+				{written}
 			</span>{" "}
 			{column.label}
 		</span>

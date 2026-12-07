@@ -220,6 +220,18 @@ describe("a tile's notes", () => {
 		fireEvent.keyDown(box, { key: "Escape" });
 		expect(saveNote).not.toHaveBeenCalled();
 		expect(screen.getByText("Kept")).toBeTruthy();
+		// Focus is back on what the box opened from, never lost to the page.
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" }));
+	});
+
+	it("puts focus back on Add note when Escape closes a new note's box", async () => {
+		draw({
+			listNotes: () => Promise.resolve({ notes: [] }),
+			saveNote: vi.fn<NonNullable<DashboardsClient["saveNote"]>>(),
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Add note" }));
+		fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add note" }));
 	});
 
 	it("puts the note back and says so when the save fails", async () => {

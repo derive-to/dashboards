@@ -68,6 +68,18 @@ describe("a drill into a bar", () => {
 		]);
 	});
 
+	it("keeps a Breakdown's search in the state it answers with", async () => {
+		// A client caches an answer under the state it answers with: a state without its search
+		// would hold the searched rows under the unsearched view, so clearing the search would
+		// show them again and never ask.
+		const view = { by: "breakdown", member: "task.team.name", search: "co" };
+		const searched = await drill("a", await stateFor("a", "byStatus", "open", { view }));
+		expect(searched.body.state?.["view"]).toEqual(view);
+		const { search: _search, ...plain } = view;
+		const cleared = await drill("a", await stateFor("a", "byStatus", "open", { view: plain }));
+		expect(cleared.body.state?.["view"]).toEqual(plain);
+	});
+
 	it("drills Other as the rows outside the exact groups kept, and a day as its window", async () => {
 		const other = await drill("a", await stateFor("a", "top", { mark: "other" }));
 		expect(keys(other.body)?.toSorted()).toEqual(["t3", "t4"]);

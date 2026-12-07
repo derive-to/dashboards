@@ -2603,8 +2603,10 @@
 		padding: 0;
 		min-width: 0;
 	}
+	/* Each keeps its words on one line (カスタム, Personnalisé): it grows, and never shrinks under them. */
 	.dd-seg-fill > button {
-		flex: 1;
+		flex: 1 0 auto;
+		white-space: nowrap;
 		height: calc(var(--dd-control) - 2px);
 		font-size: 13px;
 	}
@@ -4003,7 +4005,8 @@
 		color: var(--dd-danger);
 	}
 	.dd-number-value[data-drill],
-	.dd-number-before[data-drill] {
+	.dd-number-before[data-drill],
+	.dd-number-secondary-value[data-drill] {
 		cursor: pointer;
 	}
 	/*
@@ -4017,6 +4020,7 @@
 	@media (hover: hover) {
 		.dd-number-value[data-drill]:hover > :is(.dd-number-whole, .dd-number-compact),
 		.dd-number-before[data-drill]:hover,
+		.dd-number-secondary-value[data-drill]:hover,
 		.dd-cell-mark:hover :is(.dd-table-value, .dd-table-bar-value, .dd-table-text) {
 			text-decoration-line: underline;
 			text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
