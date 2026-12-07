@@ -1,5 +1,6 @@
 import { ENGLISH_BUILDER } from "./builder/words";
 import { ENGLISH_DRILL } from "./drill/words";
+import { ENGLISH_EXPLORE } from "./explore/words";
 import { relativeLabel } from "./filters/days";
 import { ENGLISH_CELL } from "./format";
 import type { ChartKind, Messages } from "./messages";
@@ -28,6 +29,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,
+	...ENGLISH_EXPLORE,
 	...ENGLISH_CELL,
 	sortBy: (column) => `Sort by ${column}`,
 	showMoreRows: (more, of) => `Show ${more} more of ${of} rows`,

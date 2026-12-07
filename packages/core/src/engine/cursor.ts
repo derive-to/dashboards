@@ -1,5 +1,6 @@
 import { EngineError } from "../error/refusal";
 import type { Primitive } from "../types/primitives";
+import { fromBase64Url, toBase64Url } from "../value/base64url";
 
 /**
  * A records page's cursor: where its last row is in the records order, its value of each order
@@ -7,9 +8,7 @@ import type { Primitive } from "../types/primitives";
  * back as it got it: base64url of the JSON list.
  */
 export function encodeCursor(at: readonly Primitive[]): string {
-	const bytes = new TextEncoder().encode(JSON.stringify(at));
-	const binary = Array.from(bytes, (b) => String.fromCodePoint(b)).join("");
-	return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
+	return toBase64Url(JSON.stringify(at));
 }
 
 const isPrimitive = (v: unknown): v is Primitive =>
@@ -23,9 +22,7 @@ const refused = () =>
 
 function parsed(cursor: string): unknown {
 	try {
-		const binary = atob(cursor.replaceAll("-", "+").replaceAll("_", "/"));
-		const bytes = Uint8Array.from(binary, (c) => c.codePointAt(0) ?? 0);
-		return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+		return JSON.parse(fromBase64Url(cursor));
 	} catch {
 		throw refused();
 	}

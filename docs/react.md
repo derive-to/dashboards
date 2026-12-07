@@ -352,6 +352,153 @@ the drill opens without the clicked value, at the deepest step they may read, an
 this link was left out" when it cut anything. Drill links also need the server's `secret`, the
 same on every instance ([Concepts](concepts.md#secret)).
 
+## Explore
+
+`<Explore>` is the widget builder as a page of its own: pick a number, split it, filter it,
+look, and keep what was worth keeping. Its header has the chart's title and its actions:
+
+- **Add to dashboard** lists the dashboards the viewer can open, with a search, and **New
+  dashboard** first where they may make one. A pick adds the chart to their draft of that
+  dashboard (one `widget.add` on its first tab, where edit mode's Add widget would put it) and
+  calls `onOpenDashboard(id, { widgetId })`. A refusal is said beside the dashboard picked,
+  with the panel still open: they may not edit it, it was removed, or their draft changed
+  elsewhere (read again and tried once more first). A viewer found signed out runs the
+  client's `onSignedOut`.
+- **Copy link** copies the page's address with the chart in it. A chart over 8,000
+  characters as text is too large for a link: the panel says so, and to add it to a
+  dashboard to share it.
+- **Start over** empties the page.
+- **Save to tile**, for a chart opened from a tile of a dashboard the viewer may edit (below).
+
+Without `onOpenDashboard`, Add to dashboard and Save to tile are not offered.
+
+```tsx
+import { Explore } from "derive-dashboards/react";
+
+<Explore
+	chart={startingChart} // a link's, or none
+	onStateChange={(state, chart) => keep(chart)}
+	onOpenDashboard={(id, { widgetId }) => openForEditing(id, widgetId)}
+/>
+```
+
+Keep the builder's whole state with `state` and `onStateChange` (as in
+[Your own edit UI](#your-own-edit-ui)), or only the chart: `chart` opens a chart, and
+`onStateChange` gives the chart each change makes as its second argument (none while it is
+not a chart yet). Explore opens `chart` again only when you give it another one, so passing
+back the chart it gave you changes nothing.
+
+`onOpenDashboard` opens the dashboard in edit mode with the new tile in view:
+
+```tsx
+<Dashboard id={id} startEditing inView={widgetId} />
+```
+
+`startEditing` opens the viewer's draft once the dashboard is read, where they may edit;
+`inView` scrolls to that tile and, in edit mode, focuses its Edit. Key the dashboard by the
+tile (`key={`${id}:${widgetId}`}`) so another tile added later opens it again.
+
+### Keep the chart in your URL
+
+Explore never writes the address. `encodeExplore(chart)` is the chart as text for a link (a
+fragment or one query value), and `decodeExplore(text)` reads it back: checked by the same
+schema as a draft's `widget.add`, never trusted, and none for text it cannot read or a format
+version it does not know. A link carries a chart, never access: whoever opens it reads what
+their own access allows. Copy link copies `location` with the chart as the fragment; give
+`link={(text) => url}` for another address.
+
+```tsx
+import { encodeExplore, type Widget } from "derive-dashboards/core";
+import { decodeExplore } from "derive-dashboards/core/schema";
+
+function ExplorePage() {
+	const [chart] = useState(() => decodeExplore(location.hash.slice(1)));
+	return (
+		<Explore
+			{...(chart === undefined ? {} : { chart })}
+			onStateChange={(_, made) => {
+				history.replaceState(null, "", made === undefined ? location.pathname : `#${encodeExplore(made)}`);
+			}}
+			onOpenDashboard={(id, { widgetId }) => openForEditing(id, widgetId)}
+		/>
+	);
+}
+```
+
+#### Next App Router
+
+```tsx
+"use client";
+import { usePathname, useRouter } from "next/navigation";
+
+function ExplorePage() {
+	const router = useRouter();
+	const pathname = usePathname();
+	// The fragment never reaches the server: read it once the page is in the browser.
+	const [chart, setChart] = useState<Widget>();
+	useEffect(() => setChart(decodeExplore(location.hash.slice(1))), []);
+	return (
+		<Explore
+			{...(chart === undefined ? {} : { chart })}
+			onStateChange={(_, made) => {
+				history.replaceState(history.state, "", made === undefined ? pathname : `#${encodeExplore(made)}`);
+			}}
+			onOpenDashboard={(id, { widgetId }) => router.push(`/dashboards/${id}?edit=${widgetId}`)}
+		/>
+	);
+}
+```
+
+Next keeps its own entries in `history.state`: pass it back, as above, when you replace.
+
+#### React Router
+
+```tsx
+import { useLocation, useNavigate } from "react-router";
+
+function ExplorePage() {
+	const navigate = useNavigate();
+	const { hash } = useLocation();
+	const [chart] = useState(() => decodeExplore(hash.slice(1)));
+	return (
+		<Explore
+			{...(chart === undefined ? {} : { chart })}
+			onStateChange={(_, made) => {
+				navigate({ hash: made === undefined ? "" : encodeExplore(made) }, { replace: true, preventScrollReset: true });
+			}}
+			onOpenDashboard={(id, { widgetId }) => navigate(`/dashboards/${id}?edit=${widgetId}`)}
+		/>
+	);
+}
+```
+
+`examples/acme/web/explore.tsx` is the plain-history recipe in a running app.
+
+### Explore from a tile
+
+```tsx
+<Dashboard id="default:sales" onExplore={(chart, from) => openExplore(chart, from)} />
+```
+
+With `onExplore`, each tile gets **Explore** after Rows and CSV (and is hidden with them on a
+tile too narrow for them, and while editing). It is offered only where the viewer may ask free
+questions of the tile's source, that is where the source is in their `/meta`: `view` on a
+dashboard is not a grant to run any query ([Endpoints](endpoints.md)).
+
+`chart` is the tile as a free query that reads the same numbers the tile showed: the
+dashboard's filter for that source, its locks on that source, the viewer's filter picks and
+dates, all as the chart's own filters and range (`exploreFrom` in `derive-dashboards/core`).
+A pick or a lock that does not reach the tile's source as a free query is not carried, and
+`from.left` names each one; Explore shows them as "Not carried over: …" over the preview.
+
+Hand `from` to `<Explore from={from}>`. Where the viewer may edit that dashboard, the header
+gains **Save to tile**: one apply of `widget.update`, and a `setQuery` for each query that
+changed, to their draft, then `onOpenDashboard(id, { widgetId })`. The filters carried from the
+dashboard are known by their ids and are not written into the tile (it takes them from the
+dashboard already), and the tile keeps its own dates unless they were changed in Explore. A
+chart explored and saved with only its kind changed leaves the stored query as it was.
+`from` is not in the link: Save to tile is offered until the page is reloaded.
+
 ## Drill-in
 
 A click on a bar, a point, a table row or a number opens what is behind it: broken down by

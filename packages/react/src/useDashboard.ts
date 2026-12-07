@@ -22,7 +22,7 @@ export type DashboardEvents = {
 };
 
 /** Starts the draft once, when `should` first holds: the viewer's own unpublished dashboard. */
-function useOpenOnce(should: boolean, start: () => Promise<boolean>) {
+export function useOpenOnce(should: boolean, start: () => Promise<boolean>) {
 	const opened = useRef(false);
 	useEffect(() => {
 		if (!should || opened.current) return;

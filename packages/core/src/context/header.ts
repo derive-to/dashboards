@@ -1,3 +1,4 @@
+import { fromBase64Url, toBase64Url } from "../value/base64url";
 import { canonical } from "../value/canonical";
 
 // A host's context: one JSON value a host sets on its provider, sent with every request in one
@@ -97,21 +98,10 @@ function isPlain(value: object): boolean {
 	);
 }
 
-const toBase64Url = (bytes: Uint8Array): string => {
-	let binary = "";
-	for (const byte of bytes) binary += String.fromCodePoint(byte);
-	return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
-};
-
-const fromBase64Url = (text: string): Uint8Array => {
-	const binary = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-	return Uint8Array.from(binary, (c) => c.codePointAt(0) ?? 0);
-};
-
 /** A context as its header carries it: base64url of its JSON. Refused when it is not JSON or too large. */
 export function encodeContext(value: unknown): string {
 	const json = JSON.stringify(admitJson(value));
-	const encoded = toBase64Url(new TextEncoder().encode(json));
+	const encoded = toBase64Url(json);
 	if (encoded.length > CONTEXT_MOST_BYTES)
 		throw new ContextShapeError(
 			"CONTEXT_TOO_LARGE",
@@ -132,7 +122,7 @@ export function decodeContext(header: string): Json {
 		);
 	let parsed: unknown;
 	try {
-		parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(fromBase64Url(header)));
+		parsed = JSON.parse(fromBase64Url(header));
 	} catch {
 		throw new ContextShapeError("CONTEXT_INVALID", "The context header does not read as JSON.");
 	}

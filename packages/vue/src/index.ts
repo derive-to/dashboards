@@ -8,10 +8,14 @@ export type {
 	DashboardMotion,
 	DashboardProps,
 	DrillEvent,
+	ExploredFrom,
+	ExploreProps,
 	Item,
 	Messages,
 	MotionMode,
 	MotionSettings,
+	OnExplore,
+	OpenDashboard,
 	ViewChange,
 } from "@derive-to/dashboards-react";
 export {
@@ -23,6 +27,6 @@ export {
 	type DashboardsServer,
 	type TypedCall,
 } from "@derive-to/dashboards-react/client";
-export { Dashboard, DashboardList } from "./components";
+export { Dashboard, DashboardList, Explore } from "./components";
 export type { Settings as DashboardsProviderProps, TileAt, Told } from "./parts";
 export { DashboardsProvider } from "./provider";

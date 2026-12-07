@@ -162,6 +162,15 @@ export {
 export * from "./query/drill/index";
 export { type AccessParts, effectiveFilter } from "./query/effective";
 export {
+	adopted,
+	type Explored,
+	exploreFrom,
+	type Left,
+	metaReads,
+	type Reads,
+	savedQuery,
+} from "./query/explore";
+export {
 	type BoundFilter,
 	isBound,
 	type Leaf,
