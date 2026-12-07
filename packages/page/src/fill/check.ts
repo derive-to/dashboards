@@ -1,4 +1,5 @@
 import {
+	displayOf,
 	documentDisplayIssues,
 	emptyDoc,
 	type Issue,
@@ -135,6 +136,15 @@ function kindIssues(e: DataElement, widget: Widget): PageIssue[] {
 			error(id, "VALUE_NOT_NUMBER", `A dd-value's widget is a number, not a ${widget.kind}.`, [
 				"kind",
 			]),
+		];
+	if (widget.kind === "list" && displayOf("list", widget.display).records === true)
+		return [
+			error(
+				id,
+				"RECORDS_ON_PAGE",
+				"A list of its records reads them as the page opens, and a data page reads nothing. Group the list (a dimension) or make it a table.",
+				["display", "records"],
+			),
 		];
 	if (KINDS.includes(widget.kind)) return [];
 	return [

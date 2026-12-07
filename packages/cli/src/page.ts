@@ -31,8 +31,17 @@ class EndpointRefused extends Error {
 	}
 }
 
-/** The endpoint's own error in a refusal's body, else its HTTP status. */
-function refusalOf(status: number, text: string): EndpointRefused {
+/** What a response says its body is: its content type, without its parameters. */
+const typeOf = (response: Response) =>
+	response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+
+/** What is said of a body that is not JSON: something in front of the handler wrote it. */
+const notJson = (type: string) =>
+	`${type === "" ? "no content type" : type}, not JSON. Something in front of it answered, often a sign-in page: check --endpoint and the headers.`;
+
+/** The endpoint's own error in a refusal's body, else its HTTP status and what answered. */
+function refusalOf(response: Response, text: string): EndpointRefused {
+	const status = String(response.status);
 	try {
 		const body: unknown = JSON.parse(text);
 		const error =
@@ -40,9 +49,13 @@ function refusalOf(status: number, text: string): EndpointRefused {
 		if (typeof error === "object" && error !== null && "code" in error && "message" in error)
 			return new EndpointRefused(String(error.code), String(error.message));
 	} catch {
-		// Not JSON: something in front of the handler answered; its status says what.
+		// Not JSON: something in front of the handler answered; its status and type say what.
+		return new EndpointRefused(
+			`HTTP_${status}`,
+			`The endpoint answered ${status} with ${notJson(typeOf(response))}`,
+		);
 	}
-	return new EndpointRefused(`HTTP_${String(status)}`, `The endpoint answered ${String(status)}.`);
+	return new EndpointRefused(`HTTP_${status}`, `The endpoint answered ${status}.`);
 }
 
 /** Each line of a streamed answer, as `dashboards.call` gives them. */
@@ -58,19 +71,22 @@ const linesOf = (text: string): unknown[] =>
  * is refused by what it said it was, not by where a parser stopped reading it.
  */
 function bodyOf(response: Response, text: string): unknown {
-	const type = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+	const type = typeOf(response);
 	try {
 		return type.includes("ndjson") ? linesOf(text) : (JSON.parse(text) as unknown);
 	} catch {
-		throw new EndpointRefused(
-			"ENDPOINT_NOT_JSON",
-			`The endpoint answered with ${type === "" ? "no content type" : type}, not JSON. Something in front of it answered, often a sign-in page: check --endpoint and the headers.`,
-		);
+		throw new EndpointRefused("ENDPOINT_NOT_JSON", `The endpoint answered with ${notJson(type)}`);
 	}
 }
 
 /** What is sent with every call: the page's headers, and how long a call may take. */
 type Calling = { headers: Readonly<Record<string, string>>; seconds: number };
+
+/** Where a redirect points, read against the address asked; one that cannot be read is not said. */
+function sentTo(response: Response, url: string): string {
+	const to = response.headers.get("location");
+	return to !== null && URL.canParse(to, url) ? new URL(to, url).href : "another address";
+}
 
 /**
  * A call's answer as text, read to its end within the deadline. A call sent on to another
@@ -81,11 +97,10 @@ async function answered(url: string, sent: RequestInit, seconds: number) {
 	try {
 		const signal = AbortSignal.timeout(seconds * 1000);
 		const response = await fetch(url, { ...sent, redirect: "manual", signal });
-		const to = response.headers.get("location");
 		if (response.status >= 300 && response.status < 400)
 			throw new EndpointRefused(
 				"ENDPOINT_REDIRECTED",
-				`The endpoint sent this call on to ${to === null ? "another address" : new URL(to, url).href}. Give the address it answers at as --endpoint: a page's headers go to no other.`,
+				`The endpoint sent this call on to ${sentTo(response, url)}. Give the address it answers at as --endpoint: a page's headers go to no other.`,
 			);
 		return { response, text: await response.text() };
 	} catch (problem) {
@@ -114,7 +129,7 @@ function httpAsk(endpoint: string, { headers, seconds }: Calling) {
 						body: JSON.stringify(body),
 					};
 		const { response, text } = await answered(`${base}${path}`, sent, seconds);
-		if (!response.ok) throw refusalOf(response.status, text);
+		if (!response.ok) throw refusalOf(response, text);
 		return bodyOf(response, text);
 	};
 }
@@ -136,7 +151,7 @@ function headersOf(given: readonly string[] | undefined): Record<string, string>
 	const parsed = envObject(env);
 	if (parsed === undefined)
 		throw new Error("DERIVE_DASHBOARDS_HEADERS is a JSON object of header names and values.");
-	return Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, String(v)]));
+	return joined(Object.entries(parsed).map(([k, v]) => [k.trim().toLowerCase(), String(v)]));
 }
 
 /** One `--header "name: value"`. One that cannot be read is never said back: it may hold a secret. */

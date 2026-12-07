@@ -30,14 +30,23 @@ export type FillResult = {
 	values: number;
 };
 
-/** What a page says it read from: a URL's origin, or the name it was given. */
+/** An address's origin, where it has one: an http or https URL's. */
+function originOf(address: string): string | undefined {
+	if (!URL.canParse(address)) return undefined;
+	const { origin } = new URL(address);
+	return origin === "null" ? undefined : origin;
+}
+
+/**
+ * What a page says it read from: a URL's origin, or the name it was given. An address written
+ * without its scheme is still an address: its host is said, never its path or what follows it,
+ * which may hold a key.
+ */
 function shownEndpoint(endpoint: string | undefined): string {
-	if (endpoint === undefined || endpoint.trim() === "") return "this server";
-	try {
-		return new URL(endpoint).origin;
-	} catch {
-		return endpoint.trim();
-	}
+	const name = endpoint?.trim() ?? "";
+	if (name === "") return "this server";
+	const bare = /\s/u.test(name) ? undefined : originOf(`https://${name}`);
+	return originOf(name) ?? bare?.slice("https://".length) ?? name;
 }
 
 /** The edits that put a chart's answer script and fallback in, where any were before. */

@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest";
 import type { Ask } from "../src/fill/ask";
 import { checkPage } from "../src/fill/check";
 import { issueLine } from "../src/fill/issues";
-import { BAR, chart, fakeAsk, fill, NUMBER, pageOf, value, widgetScript } from "./fixture";
+import {
+	BAR,
+	chart,
+	fakeAsk,
+	fill,
+	fillFrom,
+	NUMBER,
+	pageOf,
+	value,
+	widgetScript,
+} from "./fixture";
 
 const codes = async (body: string, ask = fakeAsk()) =>
 	(await checkPage(pageOf(body), ask)).map((i) => [i.id, i.code, i.path.join(".")]);
@@ -47,6 +57,11 @@ describe("checkPage: one case per rule", () => {
 			"a kind the page script does not draw",
 			chart("a", { ...BAR, kind: "barr" }),
 			[["a", "KIND_UNKNOWN", "kind"]],
+		],
+		[
+			"a list of its records in place: they are read as the page opens, which a page never does",
+			chart("a", { ...BAR, kind: "list", display: { records: true } }),
+			[["a", "RECORDS_ON_PAGE", "display.records"]],
 		],
 		[
 			"an option that names no value of the query",
@@ -181,6 +196,18 @@ describe("fillPage writes", () => {
 		expect(filled.html).toContain(
 			'<script src="https://cdn.jsdelivr.net/npm/derive-dashboards@9.9.9/dist/page/page.global.js" defer></script></head>',
 		);
+	});
+
+	it.each([
+		["https://user:key@app.example.com/api?token=secret", "https://app.example.com"],
+		["app.example.com/api/dashboards?token=secret", "app.example.com"],
+		["localhost:4317/api/dashboards", "localhost:4317"],
+		["the staging server", "the staging server"],
+		["  ", "this server"],
+	])("names where it read from by %s as no more than its origin", async (endpoint, shown) => {
+		const filled = await fillFrom(pageOf(chart("c")), endpoint);
+		expect(filled.html).toContain(`"endpoint":${JSON.stringify(shown)}`);
+		expect(filled.html).not.toContain("secret");
 	});
 
 	it("moves a CDN tag to its own version and keeps its other attributes", async () => {

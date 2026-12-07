@@ -46,9 +46,14 @@ export const PAGE_CSS = `@layer derive-dashboards {
 	}
 	.dd-page-working dl {
 		display: grid;
-		grid-template-columns: max-content 1fr;
+		grid-template-columns: fit-content(40%) minmax(0, 1fr);
 		gap: 0.25rem 1rem;
 		margin: 0.5rem 0;
+	}
+	.dd-page-working dt,
+	.dd-page-working dd {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.dd-page-working dd {
 		margin: 0;
@@ -61,6 +66,7 @@ export const PAGE_CSS = `@layer derive-dashboards {
 	}
 	.dd-page-working p {
 		margin: 0.5rem 0 0.25rem;
+		overflow-wrap: anywhere;
 	}
 	.dd-page-working pre {
 		overflow: auto;

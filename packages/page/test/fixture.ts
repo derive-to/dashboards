@@ -98,6 +98,10 @@ export const fill = (html: string, ask: Ask = fakeAsk(), runtime: "cdn" | "inlin
 		TEST_LIBRARY,
 	);
 
+/** A page filled from an endpoint named another way: what it then says it read from. */
+export const fillFrom = (html: string, endpoint: string) =>
+	fillWith(html, fakeAsk(), { now: NOW, endpoint }, TEST_LIBRARY);
+
 /** A widget script for a page. */
 export const widgetScript = (widget: unknown) =>
 	`<script type="application/json" data-dd="widget">${JSON.stringify(widget)}</script>`;

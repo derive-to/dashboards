@@ -5,7 +5,8 @@ endpoint, stored in the page. You write the page once, with each chart as a widg
 asks your endpoint and writes the answers in; a small script draws them with the library's own
 tiles. The filled page is one file: it opens anywhere, inside a sandboxed frame, printed, or
 with scripts off, and it asks your endpoint nothing when read. Its one request is for the page
-script, from a CDN; `--runtime inline` writes the script into the page, and then it makes none.
+script, from a CDN; `--runtime inline` writes the script into the page, and then it makes none
+of its own (a scatter of pictures still loads its pictures: see the end of this page).
 
 ```text
 weekly-ops.html  ──  derive-dashboards page fill  ──▶  weekly-ops.filled.html  ──▶  publish
@@ -105,12 +106,12 @@ derive-dashboards page fill  weekly-ops.html --endpoint http://localhost:4317/ap
 with the endpoint's own words:
 
 ```text
-opened-by-priority queries.main.measures.0.measure: QUERY_REFERENCE There is no measure "task.cuont". Did you mean "task.count"?
+opened-by-priority queries.main.measures.0.measure: QUERY_INVALID "task.cuont" is not a measure of "task". Did you mean "task.count"?
 ```
 
 An answer that is not JSON is named by what it said it was (`ENDPOINT_NOT_JSON`: "answered with
-text/html"). It is nearly always a sign-in page in front of the endpoint: check the address and
-the headers.
+text/html"), and so is a refusal that is not JSON (`HTTP_401`: "answered 401 with text/html").
+It is nearly always a sign-in page in front of the endpoint: check the address and the headers.
 
 `fill` checks, runs every query (`/query/batch`, 50 at a time) and writes the answers. If
 anything is refused it writes nothing and exits 1 with the issues: a page is never half filled.
@@ -140,6 +141,10 @@ const { html: filled, issues, charts, values } = await fillPage(html, ask, {
 	endpoint: "https://app.example.com", // what "Fetched ... from" names; its origin only
 });
 ```
+
+`endpoint` may be a URL or a name in words ("the staging server"). Of an address the page keeps
+the origin, or the host where it has no scheme: never a path, a query string or a user and
+password, which may hold a key.
 
 `Ask` is `(path, body?) => Promise<unknown>`: the answer, a streamed answer as its lines, a
 refusal thrown with its `code` and `message`. `dashboards.call` is that already. An `ask` that
@@ -173,7 +178,11 @@ is in the page.
 - It asks the endpoint nothing when read: the script's client refuses every call before it leaves, and
   nothing it draws reads storage, so it works in a sandboxed frame with no same origin.
 - It has no filter bar, no drill and no Rows: a chart is read, not explored. Each tile keeps its
-  CSV download, from the stored answer.
+  CSV download, from the stored answer. A list of its records in place (`display.records`) reads
+  them as it opens, so `check` refuses it (`RECORDS_ON_PAGE`): group the list, or use a table.
+- A chart that draws pictures from addresses (a scatter's `image` field) still loads them from
+  those addresses when the page is read. `--runtime inline` takes away the
+  page's own request, not theirs: for a page that must make none, leave pictures out.
 - Printed, every "How this was worked out" is open, without the query's JSON: what was read,
   the filters, the dates and when it was fetched. A chart wider than the paper is scaled down
   whole, so no bar or label is cut, and a heading stays on the page of the chart under it.

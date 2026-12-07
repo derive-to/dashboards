@@ -49,19 +49,29 @@ const signIn = createServer((_request, response) => {
 		.writeHead(200, { "content-type": "text/html; charset=utf-8" })
 		.end("<!doctype html><title>Sign in</title>");
 });
+const signedOut = createServer((_request, response) => {
+	response
+		.writeHead(401, { "content-type": "text/html; charset=utf-8" })
+		.end("<!doctype html><title>Sign in</title>");
+});
+const lost = createServer((_request, response) => {
+	response.writeHead(302, { location: "http://[nowhere" }).end();
+});
 let folder = "";
-const urls = { redirecting: "", silent: "", signIn: "" };
+const urls = { redirecting: "", silent: "", signIn: "", signedOut: "", lost: "" };
 
 beforeAll(async () => {
 	other = await listening(elsewhere);
 	urls.redirecting = await listening(redirecting);
 	urls.silent = await listening(silent);
 	urls.signIn = await listening(signIn);
+	urls.signedOut = await listening(signedOut);
+	urls.lost = await listening(lost);
 	folder = await mkdtemp(join(tmpdir(), "dd-page-"));
 	await writeFile(join(folder, "page.html"), PAGE);
 });
 afterAll(() => {
-	for (const server of [elsewhere, redirecting, silent, signIn]) {
+	for (const server of [elsewhere, redirecting, silent, signIn, signedOut, lost]) {
 		server.closeAllConnections();
 		server.close();
 	}
@@ -100,6 +110,32 @@ describe("page check over HTTP", () => {
 		expect(code).toBe(1);
 		expect(lines).toEqual([
 			"a queries.main: ENDPOINT_NOT_JSON The endpoint answered with text/html, not JSON. Something in front of it answered, often a sign-in page: check --endpoint and the headers.",
+		]);
+	});
+
+	it("names a refusal that is not JSON the same way: a sign-in page that answers 401", async () => {
+		const { code, lines } = await check(`${urls.signedOut}/api/dashboards`);
+		expect(code).toBe(1);
+		expect(lines).toEqual([
+			"a queries.main: HTTP_401 The endpoint answered 401 with text/html, not JSON. Something in front of it answered, often a sign-in page: check --endpoint and the headers.",
+		]);
+	});
+
+	it("refuses a call sent on to an address that cannot be read, in the same words", async () => {
+		const { code, lines } = await check(`${urls.lost}/api/dashboards`);
+		expect(code).toBe(1);
+		expect(lines).toEqual([
+			"a queries.main: ENDPOINT_REDIRECTED The endpoint sent this call on to another address. Give the address it answers at as --endpoint: a page's headers go to no other.",
+		]);
+	});
+
+	it("reads DERIVE_DASHBOARDS_HEADERS names in any case, as --header's are", async () => {
+		vi.stubEnv("DERIVE_DASHBOARDS_HEADERS", '{"Content-Type":"text/plain","X-Team":"ops"}');
+		await checked(["--endpoint", `${other}/api/dashboards`]);
+		vi.unstubAllEnvs();
+		expect([seen.at(-1)?.["content-type"], seen.at(-1)?.["x-team"]]).toEqual([
+			"application/json",
+			"ops",
 		]);
 	});
 
