@@ -1,5 +1,12 @@
 import { NOTE_MAX_LENGTH, type Note } from "@derive-to/dashboards-core";
-import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+	type KeyboardEvent,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { agoText } from "../ago";
 import { ConfirmButton } from "../ConfirmButton";
 import type { NotePlace } from "../client";
