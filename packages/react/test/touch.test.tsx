@@ -5,7 +5,7 @@ import { DashboardList, DashboardsProvider, ENGLISH } from "../src/index";
 import { placeOf } from "../src/place";
 import { ghostPlaces } from "../src/Spaces";
 import { fakeClient } from "./fake";
-import { media, rule, theme } from "./stylesheet";
+import { board, media, rule, theme } from "./stylesheet";
 
 afterEach(cleanup);
 
@@ -56,8 +56,21 @@ describe("the theme", () => {
 			"--dd-at-rows": "2",
 		});
 		expect(theme).toContain("grid-column: var(--dd-at-column, auto);");
-		const phone = theme.slice(theme.indexOf("@media (max-width: 720px)"));
-		expect(phone).toMatch(/\.dd-cell \{\s+grid-column: 1 \/ -1;/u);
+		const narrow = board("(max-width: 720px)").join("");
+		expect(narrow).toMatch(/\.dd-cell \{\s+grid-column: 1 \/ -1;/u);
+	});
+
+	it("stacks tiles by the board's own width, so a board a host squeezes on a wide screen stacks too", () => {
+		expect(rule(".dd-dashboard")).toContain("container: dd-board / inline-size;");
+		expect(board("(max-width: 720px)").join("")).toMatch(
+			/\.dd-grid \{\s+grid-template-columns: minmax\(0, 1fr\);/u,
+		);
+		// No rule that places a tile follows the screen's width: a 450px board at 1440px would
+		// keep twelve columns.
+		for (const block of [...media("(max-width: 720px)"), ...media("(min-width: 721px)")])
+			expect(block.slice(0, block.indexOf("\n\t}"))).not.toMatch(
+				/\.dd-grid \{|\.dd-cell \{|\.dd-dashboard \.dd-cell/u,
+			);
 	});
 });
 

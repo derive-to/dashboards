@@ -118,7 +118,14 @@
 		--dd-series-6: #d5dcf7;
 		--dd-other: #7b818d;
 	}
+	/*
+	 * A dashboard lays its tiles out by its own width, not the screen's (`dd-board`): a board a
+	 * host squeezes (a chat rail and a side panel beside it on a wide screen) stacks its tiles
+	 * as a phone does, rather than cutting a row of four to slivers. What sits on the screen
+	 * itself (a pinned bar, a sheet over the page) still follows the screen.
+	 */
 	.dd-dashboard {
+		container: dd-board / inline-size;
 		background: var(--dd-bg);
 		font-family: var(--dd-font);
 		color: var(--dd-ink);
@@ -696,7 +703,7 @@
 	}
 	/* Where tiles sit side by side, a row keeps about the height it has as a card with room
 	   under it, so a dashboard is as tall on a sheet as in cards. */
-	@media (min-width: 721px) {
+	@container dd-board (min-width: 721px) {
 		.dd-dashboard[data-tiles="sheet"] .dd-grid {
 			--dd-track: calc(var(--dd-row) + var(--dd-gap) - 4px);
 			--dd-between: 1px;
@@ -716,7 +723,7 @@
 	 * own (`--dd-cell-height: auto`): the drill's modal, drawing a tile again at another width
 	 * than the page's, gives it the page's height unless its cell says so.
 	 */
-	@media (min-width: 721px) {
+	@container dd-board (min-width: 721px) {
 		.dd-dashboard .dd-cell {
 			contain: size;
 			min-height: calc(
@@ -2000,7 +2007,12 @@
 	.dd-phone-only {
 		display: none;
 	}
-	@media (max-width: 720px) {
+	/*
+	 * A narrow board (a phone, or a wide screen whose host gives the dashboard little room) puts
+	 * its tiles one to a row: a row of four numbers at a quarter of 450px cuts their names and
+	 * values.
+	 */
+	@container dd-board (max-width: 720px) {
 		.dd-grid {
 			grid-template-columns: minmax(0, 1fr);
 		}
@@ -2009,19 +2021,6 @@
 			flex-shrink: 1;
 			white-space: normal;
 			overflow-wrap: anywhere;
-		}
-		/* So does a tile's, beside its Rows and CSV buttons, to two lines: tiles are one to a row
-		   here, so a taller header moves no neighbour's. */
-		.dd-tile-title {
-			white-space: normal;
-			overflow-wrap: anywhere;
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-		}
-		/* A phone has no width to give to a tile's margins: a chart keeps it. */
-		.dd-tile {
-			padding: 14px 16px 16px;
 		}
 		.dd-phone-only {
 			display: inline-flex;
@@ -2073,6 +2072,22 @@
 		/* A self-drawn tile is as tall as its host made it, and its notes under it. */
 		.dd-cell:has(> .dd-tile[data-bare]) {
 			min-height: 0;
+		}
+	}
+	/* On a phone a tile keeps its width for what it draws, wherever it is drawn. */
+	@media (max-width: 720px) {
+		/* A tile's name wraps beside its Rows and CSV buttons, to two lines: tiles are one to a row
+		   on a phone, so a taller header moves no neighbour's. */
+		.dd-tile-title {
+			white-space: normal;
+			overflow-wrap: anywhere;
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+		}
+		/* A phone has no width to give to a tile's margins: a chart keeps it. */
+		.dd-tile {
+			padding: 14px 16px 16px;
 		}
 		.dd-number {
 			flex-flow: row wrap;
@@ -3505,7 +3520,7 @@
 		color: var(--dd-ink);
 		font: inherit;
 	}
-	@media (max-width: 720px) {
+	@container dd-board (max-width: 720px) {
 		.dd-header-row {
 			flex-wrap: wrap;
 		}
@@ -6201,7 +6216,7 @@
 		flex: none;
 		height: var(--dd-bare-rows);
 	}
-	@media (max-width: 720px) {
+	@container dd-board (max-width: 720px) {
 		.dd-tile[data-bare] .dd-bare-body {
 			--dd-bare-least: max(
 				var(--dd-bare-rows),

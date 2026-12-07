@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { media, rule, theme } from "./stylesheet";
+import { board, media, rule, theme } from "./stylesheet";
 
 // How a dashboard is drawn, as the stylesheet says it: the sheet, a row's height, a number's
 // size, a chart's tile and the header's controls. An editor arranges the page a reader gets, so
@@ -28,7 +28,7 @@ describe("a dashboard", () => {
 });
 
 describe("a row's height", () => {
-	const wide = media("(min-width: 721px)").join("");
+	const wide = board("(min-width: 721px)").join("");
 
 	it("comes from its tiles: each asks for the rows it was given, whatever is in it", () => {
 		expect(rule(".dd-grid")).toContain("grid-auto-rows: auto;");
