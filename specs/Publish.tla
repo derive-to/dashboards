@@ -109,10 +109,17 @@ Again(s) ==
 
 NewVersion(s) == [n |-> s.h + 1, a |-> s.a, r |-> s.r, on |-> s.h, gen |-> s.d.gen, rev |-> s.d.rev]
 
+\* The endpoint reviews an open draft before the store publishes it (reviewedForPublish in
+\* packages/derive-dashboards/src/endpoints/drafts.ts): the generation and revision its author
+\* asked on, then the head. A closed draft goes to the store as it is.
 Commit(s) ==
     /\ s.st = "read"
     /\ LET d == s.d IN
-       CASE s.mine /= {} ->                                \* a retry of a publish that was made
+       CASE d.state = "open" /\ (d.gen /= s.r[2] \/ d.rev /= s.expRev) ->   \* expectDraftGeneration, expectDraftRevision
+              Answer(s, "conflict", 0) /\ UNCHANGED <<head, versions, draft, asked>>
+         [] d.state = "open" /\ s.h /= s.expHead ->        \* expectHead, before the store reads
+              Answer(s, "review", 0) /\ UNCHANGED <<head, versions, draft, asked>>
+         [] s.mine /= {} ->                                \* a retry of a publish that was made
               /\ IF d.state = "open" THEN Answer(s, "reused", 0)
                  ELSE Answer(s, "ok", (CHOOSE v \in s.mine : TRUE).n)
               /\ UNCHANGED <<head, versions, draft, asked>>

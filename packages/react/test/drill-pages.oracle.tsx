@@ -52,7 +52,13 @@ function mount(honorsAbort: boolean) {
 			return new Promise((resolve, reject) => {
 				requests.push({ body, signal, reply: resolve, fail: reject });
 				if (honorsAbort) {
-					signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+					signal?.addEventListener(
+						"abort",
+						() => {
+							reject(signal.reason as Error);
+						},
+						{ once: true },
+					);
 				}
 			});
 		},
@@ -97,7 +103,9 @@ type Harness = ReturnType<typeof mount>;
 
 async function reply(request: Request | undefined, ids: string[], next?: string) {
 	if (request === undefined) throw new Error("The drill did not request a page");
-	await invoke(() => request.reply(page(request, ids, next)));
+	await invoke(() => {
+		request.reply(page(request, ids, next));
+	});
 }
 
 async function invoke(action: () => void) {
@@ -315,7 +323,9 @@ async function startRefresh(h: Harness, history: RefreshHistory, observe: Observ
 	await invoke(() => void oldMore());
 	const old = h.requests[oldIndex];
 	const refreshIndex = h.requests.length;
-	await invoke(() => h.read().retry());
+	await invoke(() => {
+		h.read().retry();
+	});
 	observe("aborted old request", old?.signal?.aborted);
 	if (old?.signal?.aborted === true && history.oldReply === "abort")
 		observe("reach", "old request signaled");
@@ -358,7 +368,9 @@ async function readRefreshedPages(h: Harness, history: RefreshHistory, observe: 
 		observe("reach", "old reply after fresh page");
 	}
 	if (history.oldReply === "late error" && old !== undefined) {
-		await invoke(() => old.fail(new Error("late error")));
+		await invoke(() => {
+			old.fail(new Error("late error"));
+		});
 		observe("reach", "old error after fresh page");
 	}
 	observe("rows after replies", rowsOf(h));
@@ -523,7 +535,9 @@ oracleProperty({
 					const failure = history.textFailure
 						? "service unavailable"
 						: new Error("service unavailable");
-					await invoke(() => req.fail(failure));
+					await invoke(() => {
+						req.fail(failure);
+					});
 					const { loadingMore, moreError } = h.read().items;
 					failed.push({
 						cursor: cursorOf(req),
