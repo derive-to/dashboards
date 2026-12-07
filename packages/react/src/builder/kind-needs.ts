@@ -10,8 +10,9 @@ import { grainFor } from "./ranges";
  * What a kind still asks of a query before it draws what its name says: dates to run along
  * (`time`), the whole period where it has no time axis (`whole`), a field whose values it
  * compares (`split`), a second field to cross the first with (`cross`), steps (`steps`: a
- * second value, or a field whose values are the steps), or a second value (`values`: a scatter
- * places each record by one value across and one up).
+ * second value, or a field whose values are the steps), or more values (`values`: a scatter
+ * places each record by one value across and one up; an interval draws an estimate between a
+ * low and a high).
  */
 export type Need = "time" | "whole" | "split" | "cross" | "steps" | "values";
 
@@ -68,6 +69,13 @@ function wholeFieldNeed(shape: Shape): Need | undefined {
 const scatterNeed: Rule = (shape) =>
 	wholeFieldNeed(shape) ?? (shape.values < 2 ? "values" : undefined);
 
+/**
+ * What an interval chart asks for: as a kind of a field's values over the whole period, then
+ * three values: the estimate, and the low and high it is drawn between, which the options name.
+ */
+const intervalNeed: Rule = (shape) =>
+	wholeFieldNeed(shape) ?? (shape.values < 3 ? "values" : undefined);
+
 /** What a funnel asks for: the whole period, since it has no time axis, then steps. */
 function funnelNeed(shape: Shape): Need | undefined {
 	if (shape.timed) return "whole";
@@ -102,7 +110,7 @@ const NEEDS: ReadonlyMap<string, Rule> = new Map([
 	["density", wholeFieldNeed],
 	["scatter", scatterNeed],
 	["slope", wholeFieldNeed],
-	["interval", wholeFieldNeed],
+	["interval", intervalNeed],
 	["funnel", funnelNeed],
 	["chord", linksNeed],
 	["loom", linksNeed],
