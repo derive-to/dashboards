@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DERIVE_ROWS } from "../conformance/derive-rows";
 import { OWNER } from "../conformance/helpers";
 import {
+	adopted,
 	composeTile,
 	type Doc,
 	encodeExplore,
@@ -262,6 +263,23 @@ describe("explore from a tile", () => {
 				expect(savedQuery(main, queryOf(t), main.time?.range)).toEqual(queryOf(t));
 			}),
 			{ numRuns: 300 },
+		);
+	});
+
+	it("adds to a dashboard as a widget whose carried filters are its own, read as they were", () => {
+		fc.assert(
+			fc.property(tile, dashboard, picks, (t, d, picked) => {
+				const { widget } = exploreFrom(docOf(t, d), "jobs", { picks: picked as Picks }, reads);
+				const own = adopted(widget);
+				const query = own.queries["main"];
+				const before = widget.queries["main"];
+				if (query === undefined || before === undefined) throw new Error("No main query.");
+				// Saved back over a tile with no filter, every part is kept: none is the dashboard's now.
+				const { filters: _none, ...bare } = query;
+				expect(savedQuery(query, bare).filters).toEqual(query.filters);
+				expect(toWire(query).wire).toEqual(toWire(before).wire);
+			}),
+			{ numRuns: 100 },
 		);
 	});
 

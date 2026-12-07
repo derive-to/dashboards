@@ -173,7 +173,7 @@ function withoutCarried(filter: StoredFilter | undefined) {
 export function savedQuery(
 	explored: StoredQuery,
 	stored: StoredQuery,
-	arrived: DateRange | undefined,
+	arrived?: DateRange,
 ): StoredQuery {
 	const left = withoutCarried(explored.filters);
 	const kept = sameButTop(left, wrapped(stored.filters)) ? stored.filters : left;
@@ -209,4 +209,34 @@ export function metaReads(meta: MetaResponse): Reads {
 		const target = meta.sources.find((s) => s.name === join?.source);
 		return target?.dimensions.some((d) => d.id === `${target.name}.${ref.name}`) === true;
 	};
+}
+
+/** A filter whose carried parts are its own: each id that marked one as the dashboard's, unmarked. */
+function owned(filter: StoredFilter): StoredFilter {
+	const id = filter.id.startsWith(CARRIED)
+		? `${OWN}:${filter.id.slice(CARRIED.length)}`
+		: filter.id;
+	if ("all" in filter) return { id, all: filter.all.map(owned) };
+	if ("any" in filter) return { id, any: filter.any.map(owned) };
+	if ("not" in filter) return { id, not: owned(filter.not) };
+	if ("some" in filter)
+		return { id, some: { join: filter.some.join, where: owned(filter.some.where) } };
+	if ("none" in filter)
+		return { id, none: { join: filter.none.join, where: owned(filter.none.where) } };
+	return { ...filter, id };
+}
+
+/**
+ * A chart explored from a tile, made a widget of its own (added to a dashboard, not saved back
+ * over the tile): the filters it carried from the dashboard are now its own, so exploring the
+ * new tile later and saving it back keeps them.
+ */
+export function adopted(widget: Widget): Widget {
+	const queries = Object.fromEntries(
+		Object.entries(widget.queries).map(([name, query]) => [
+			name,
+			query.filters === undefined ? query : { ...query, filters: owned(query.filters) },
+		]),
+	);
+	return { ...widget, queries };
 }
