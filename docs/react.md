@@ -386,7 +386,12 @@ Keep the builder's whole state with `state` and `onStateChange` (as in
 [Your own edit UI](#your-own-edit-ui)), or only the chart: `chart` opens a chart, and
 `onStateChange` gives the chart each change makes as its second argument (none while it is
 not a chart yet). Explore opens `chart` again only when you give it another one, so passing
-back the chart it gave you changes nothing.
+back the chart it gave you changes nothing. No chart, after one, starts the page afresh:
+Explore pressed again in your nav, or Back to an entry without one.
+
+`builder` takes what `<WidgetBuilder>` takes for a host's own parts: `filters` and `extras`
+([Your own edit UI](#your-own-edit-ui)), `startRange`, `copyJson`, `keptLocked`, `favorites`
+and `onResult`.
 
 `onOpenDashboard` opens the dashboard in edit mode with the new tile in view:
 
@@ -487,9 +492,16 @@ dashboard is not a grant to run any query ([Endpoints](endpoints.md)).
 
 `chart` is the tile as a free query that reads the same numbers the tile showed: the
 dashboard's filter for that source, its locks on that source, the viewer's filter picks and
-dates, all as the chart's own filters and range (`exploreFrom` in `derive-dashboards/core`).
-A pick or a lock that does not reach the tile's source as a free query is not carried, and
-`from.left` names each one; Explore shows them as "Not carried over: …" over the preview.
+dates, all as the chart's own filters and range (`exploreFrom` in `derive-dashboards/core`),
+in each query of the widget where a kind of your own has more than one. A pick or a lock that
+does not reach the tile's source as a free query is not carried, nor is a time zone of the
+dashboard's own (a free query is read in the host's zone); `from.left` names each one, and
+Explore shows them as "Not carried over: …" over the preview.
+
+One known gap: Explore chooses the dates in the library's own order (the widget keeping its
+own, the viewer's pick, the dashboard's, the query's). A server that sets
+`compose.datePrecedence` composes its tiles in another order, which the page is not told, so
+there a tile and the chart explored from it can read different dates.
 
 Hand `from` to `<Explore from={from}>`. Where the viewer may edit that dashboard, the header
 gains **Save to tile**: one apply of `widget.update`, and a `setQuery` for each query that

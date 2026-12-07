@@ -183,7 +183,7 @@ function Workspace({ viewer }: { viewer: string }) {
 				/>
 			) : (
 				<ExplorePage
-					key={exploring.explore.from?.widgetId ?? ""}
+					key={exploring.explore.entry}
 					from={exploring.explore.from}
 					onOpenDashboard={go}
 				/>

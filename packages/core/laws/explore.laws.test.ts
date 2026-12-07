@@ -27,8 +27,10 @@ import { calendar } from "./engine-queries";
  * `exploreFrom` leaves nothing out, the oracle's rows for the free query it makes, run with no
  * lock, are the rows of the tile, composed by the server's rule and run under its lock. And it
  * leaves out exactly what it cannot carry: a pick no field of the tile's source takes, a lock on
- * another source. Written back over the tile untouched, it is the tile's own query again: what
- * came from the dashboard is not written into it.
+ * another source, and the dashboard's own time zone (the tile is read in it, the free query in
+ * the host's). Every query of the widget is carried so, not its main one alone. Written back
+ * over the tile untouched, each is the tile's own query again: what came from the dashboard is
+ * not written into it.
  */
 
 const NOW = new Date(Date.UTC(2026, 10, 11));
@@ -85,6 +87,10 @@ const dashboard = fc.record({
 	scope: fc.option(leaf("s1"), { nil: undefined }),
 	dateRange: fc.option(range, { nil: undefined }),
 	lock: fc.constantFrom(undefined, "job" as const, "agent" as const),
+	/** A time zone of the dashboard's own, which its tiles read in whatever the host's is. */
+	zone: fc.constantFrom(undefined, "Pacific/Auckland" as const),
+	/** A second query on the widget, as a host's own kind may have. */
+	second: fc.boolean(),
 });
 
 const picks = fc.record(
@@ -99,6 +105,8 @@ const picks = fc.record(
 		}),
 		artifact: fc.record({ op: fc.constant("in" as const), values: fc.constant(["note"]) }),
 		dates: range,
+		// A second date control: where both are picked, the tile reads the later pick's.
+		until: range,
 	},
 	{ requiredKeys: [] },
 );
@@ -147,7 +155,7 @@ function docOf(t: Tile, d: Dash): Doc {
 			jobs: {
 				kind: "bar",
 				title: "Jobs",
-				queries: { main: queryOf(t) },
+				queries: { main: queryOf(t), ...(d.second ? { beside: queryOf(t) } : {}) },
 				...(t.keeps ? { display: { keepDateRange: true } } : {}),
 			},
 		},
@@ -181,11 +189,13 @@ function docOf(t: Tile, d: Dash): Doc {
 				multi: true,
 			},
 			{ id: "dates", label: "Dates", kind: "date_range", presets: [] },
+			{ id: "until", label: "Until", kind: "date_range", presets: [] },
 		],
 		scope: {
 			bySource: d.scope === undefined ? {} : { job: d.scope },
 			...(d.dateRange === undefined ? {} : { dateRange: d.dateRange }),
 			...(d.lock === undefined ? {} : { lock: [LOCKS[d.lock]] }),
+			...(d.zone === undefined ? {} : { timezone: d.zone }),
 		},
 	};
 }
@@ -217,17 +227,20 @@ describe("explore from a tile", () => {
 				const view = { picks: picked };
 				const explored = exploreFrom(doc, "jobs", view, reads);
 				if (explored.left.length > 0) return;
-				const composed = composeTile({
-					model: deriveModel,
-					doc,
-					widgetId: "jobs",
-					picks: view.picks,
-				});
+				const asked = { model: deriveModel, doc, widgetId: "jobs", picks: view.picks };
+				const composed = composeTile(asked);
 				const main = explored.widget.queries["main"];
 				if (main === undefined) throw new Error("The explored widget has no main query.");
 				const rows = run(toWire(main).wire, [], c);
 				if (rows.length > 0) compared += 1;
-				expect(rows).toEqual(run(composed.query, composed.lock, c));
+				// A tile is read in its dashboard's zone where it has one; a free query in the host's.
+				const tileCalendar = { ...c, timezone: doc.scope.timezone ?? c.timezone };
+				expect(rows).toEqual(run(composed.query, composed.lock, tileCalendar));
+				// Each query of the widget reads what the tile's reads: none is left as stored.
+				for (const [name, stored] of Object.entries(explored.widget.queries)) {
+					const beside = composeTile({ ...asked, queryName: name });
+					expect(run(toWire(stored).wire, [], c)).toEqual(run(beside.query, beside.lock, c));
+				}
 			}),
 			{ numRuns: 1500 },
 		);
@@ -235,7 +248,7 @@ describe("explore from a tile", () => {
 		expect(compared).toBeGreaterThan(15);
 	});
 
-	it("leaves out exactly a pick on another source's field and a lock on another source", () => {
+	it("leaves out exactly a pick on another source's field, a lock on another source and the dashboard's own zone", () => {
 		fc.assert(
 			fc.property(tile, dashboard, picks, (t, d, picked) => {
 				const { left } = exploreFrom(docOf(t, d), "jobs", { picks: picked }, reads);
@@ -244,6 +257,7 @@ describe("explore from a tile", () => {
 						? [{ kind: "pick", id: "artifact", label: "Artifact kind" }]
 						: []),
 					...(d.lock === "agent" ? [{ kind: "lock", id: "l1", on: "agent", label: "agent" }] : []),
+					...(d.zone === undefined ? [] : [{ kind: "zone", zone: d.zone }]),
 				];
 				expect(left).toEqual(expected);
 			}),
@@ -255,9 +269,10 @@ describe("explore from a tile", () => {
 		fc.assert(
 			fc.property(tile, dashboard, picks, (t, d, picked) => {
 				const doc = docOf(t, d);
-				const main = exploreFrom(doc, "jobs", { picks: picked }, reads).widget.queries["main"];
-				if (main === undefined) throw new Error("The explored widget has no main query.");
-				expect(savedQuery(main, queryOf(t), main.time?.range)).toEqual(queryOf(t));
+				const { queries } = exploreFrom(doc, "jobs", { picks: picked }, reads).widget;
+				expect(Object.keys(queries)).toEqual(d.second ? ["main", "beside"] : ["main"]);
+				for (const query of Object.values(queries))
+					expect(savedQuery(query, queryOf(t), query.time?.range)).toEqual(queryOf(t));
 			}),
 			{ numRuns: 300 },
 		);

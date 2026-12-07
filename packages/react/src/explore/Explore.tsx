@@ -1,7 +1,7 @@
 import { type DateRange, encodeExplore, type Left, type Widget } from "@derive-to/dashboards-core";
 import { useRef, useState } from "react";
 import { type BuilderState, emptyBuilder, widgetOf } from "../builder/base";
-import { WidgetBuilder } from "../builder/WidgetBuilder";
+import { WidgetBuilder, type WidgetBuilderProps } from "../builder/WidgetBuilder";
 import { useDashboards } from "../context";
 import type { Messages } from "../messages";
 import { AddPanel } from "./AddPanel";
@@ -34,17 +34,31 @@ export type ExploreProps = {
 	onOpenDashboard?: OpenDashboard;
 	/** The link Copy link copies, given the chart as text (`encodeExplore`); this page's address with it as the fragment by default. */
 	link?: (encoded: string) => string;
+	/**
+	 * The host's own parts of the builder, as `<WidgetBuilder>` takes them: its filter editor
+	 * and its controls in the panel's sections, for an engine that asks in its own words, the
+	 * dates a new chart starts on, and what else a host sets on every builder it draws.
+	 */
+	builder?: Pick<
+		WidgetBuilderProps,
+		"filters" | "extras" | "startRange" | "copyJson" | "keptLocked" | "favorites" | "onResult"
+	>;
 };
 
 /** This page's address with the chart as its fragment. */
 const hereWith = (encoded: string) =>
 	`${globalThis.location.origin}${globalThis.location.pathname}${globalThis.location.search}#${encoded}`;
 
+/** The name of one thing that did not come from the dashboard, as a person knows it. */
+function leftName(left: Left, messages: Messages): string {
+	if (left.kind === "pick") return messages.notCarriedPick(left.label);
+	if (left.kind === "lock") return messages.notCarriedLock(left.label);
+	return messages.notCarriedZone(left.zone);
+}
+
 /** The names of what did not come from the dashboard, as a person knows each. */
 const leftNames = (left: readonly Left[], messages: Messages) =>
-	left.map((l) =>
-		l.kind === "pick" ? messages.notCarriedPick(l.label) : messages.notCarriedLock(l.label),
-	);
+	left.map((l) => leftName(l, messages));
 
 /** The key a tile is remembered by: a chart opened from another tile starts afresh. */
 const fromKey = (from: ExploreFrom | undefined) =>
@@ -55,15 +69,17 @@ const textOf = (chart: Widget | undefined) => (chart === undefined ? "" : encode
 
 /**
  * The state shown: the host's where it keeps one, else Explore's own, opened on the host's
- * chart, and again when the host gives another (not the one Explore just gave it back); and
- * how a change goes, to the host and to Explore's own.
+ * chart, and again when the host gives another (not the one Explore just gave it back): no
+ * chart after one starts the page afresh, as Explore pressed again in a host's nav does. What
+ * is being built and is not a chart yet is given to the host as none, and is kept when the
+ * host gives none back. And how a change goes, to the host and to Explore's own.
  */
 function useHeld({ state, chart, onStateChange }: ExploreProps) {
 	const text = textOf(chart);
 	const [own, setOwn] = useState(() => ({ state: emptyBuilder(chart), seen: text, gave: text }));
 	if (text !== own.seen)
 		setOwn({
-			state: chart === undefined || text === own.gave ? own.state : emptyBuilder(chart),
+			state: text === own.gave ? own.state : emptyBuilder(chart),
 			seen: text,
 			gave: own.gave,
 		});
@@ -206,6 +222,7 @@ export function Explore(props: ExploreProps) {
 	return (
 		<section className="dd-explore" aria-label={messages.explorePage}>
 			<WidgetBuilder
+				{...props.builder}
 				state={held.shown}
 				onStateChange={held.change}
 				actions={

@@ -41,21 +41,29 @@ export function ExplorePage(props: {
 	);
 }
 
+/** Explore as it is open: the tile it was opened from, and which entry of the history it is. */
+type Exploring = { from?: ExploredFrom; entry: number };
+
+/** The entry after this one: a page of its own, which reads its chart from the address again. */
+const nextEntry = (was: Exploring | undefined) => (was?.entry ?? 0) + 1;
+
 /**
  * Whether Explore is open, and the tile it was opened from; and the tile a dashboard opened
  * from Explore brings into view, in edit mode (`landing`). `open` goes to Explore on a chart
  * (none from the nav), a new entry in the history; `leave` comes back, and says how the
- * dashboard's address is written: a new entry where Explore added or saved a tile.
+ * dashboard's address is written: a new entry where Explore added or saved a tile. Each entry
+ * is a page of its own (`entry` is its key), so Explore pressed again, Back and Forward each
+ * show the chart their address has, and never the last one under another address.
  */
 export function useExploring() {
-	const [explore, setExplore] = useState<{ from?: ExploredFrom } | undefined>(() =>
-		exploring() ? {} : undefined,
+	const [explore, setExplore] = useState<Exploring | undefined>(() =>
+		exploring() ? { entry: 0 } : undefined,
 	);
 	const [landed, setLanded] = useState<string>();
 	// Back and Forward go between Explore and the dashboard as the address says.
 	useEffect(() => {
 		const onPop = () => {
-			setExplore((was) => (exploring() ? (was ?? {}) : undefined));
+			setExplore((was) => (exploring() ? { ...was, entry: nextEntry(was) } : undefined));
 		};
 		globalThis.addEventListener("popstate", onPop);
 		return () => {
@@ -67,8 +75,9 @@ export function useExploring() {
 		landing: landed === undefined ? {} : { startEditing: true, inView: landed },
 		landedKey: landed ?? "",
 		open: (chart?: Widget, from?: ExploredFrom) => {
-			setExplore(from === undefined ? {} : { from });
+			// The address first: the new entry's page reads its chart from it.
 			globalThis.history.pushState(null, "", exploreAddress(chart));
+			setExplore((was) => ({ ...(from === undefined ? {} : { from }), entry: nextEntry(was) }));
 		},
 		leave: (at?: { widgetId: string }): "push" | "replace" => {
 			setExplore(undefined);

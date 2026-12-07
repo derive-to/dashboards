@@ -237,7 +237,10 @@ function onOpenDashboard(id: string, at: { widgetId: string }) {
 ```
 
 `@state-change` gives the builder's state and the chart it makes; Explore opens `chart`
-again only when it is another chart than the one it gave you. `examples/acme/web/vue/App.vue`
+again only when it is another chart than the one it gave you; no chart, after one, starts the
+page afresh (Explore pressed again in your nav). `:builder` takes the builder's own options
+(`startRange`, `copyJson`, `keptLocked`, `favorites`, `onResult`); its `filters` and
+`extras` are React nodes, for a host that draws them in React. `examples/acme/web/vue/App.vue`
 is this with a nav and the browser's own history.
 
 ## While it loads, and when it cannot

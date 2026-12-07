@@ -18,6 +18,8 @@ export type ExploreMessages = {
 	notCarriedPick: (label: string) => string;
 	/** A lock on another source in that line: "the lock on invoices". */
 	notCarriedLock: (source: string) => string;
+	/** The dashboard's own time zone in that line: "the dashboard's time zone (Pacific/Auckland)". */
+	notCarriedZone: (zone: string) => string;
 	/** Copy link. */
 	exploreLinkCopied: string;
 	exploreCopyByHand: string;
@@ -56,6 +58,7 @@ export const ENGLISH_EXPLORE: ExploreMessages = {
 	notCarried: (names) => `Not carried over: ${names.join(", ")}.`,
 	notCarriedPick: (label) => `${label} filter`,
 	notCarriedLock: (source) => `the lock on ${source}`,
+	notCarriedZone: (zone) => `the dashboard's time zone (${zone})`,
 	exploreLinkCopied: "Link copied",
 	exploreCopyByHand: "Copy this link:",
 	exploreTooLarge: "This chart is too large for a link. Add it to a dashboard to share it.",

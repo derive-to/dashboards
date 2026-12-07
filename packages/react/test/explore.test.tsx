@@ -424,13 +424,19 @@ describe("Explore's Save to tile", () => {
 			from: {
 				dashboardId: "ops",
 				widgetId: "old",
-				left: [{ kind: "pick", id: "region", label: "Region" }],
+				left: [
+					{ kind: "pick", id: "region", label: "Region" },
+					{ kind: "lock", id: "l1", on: "invoice", label: "invoice" },
+					{ kind: "zone", zone: "Pacific/Auckland" },
+				],
 			},
 		});
-		expect(await screen.findByText("Not carried over: Region filter.")).toBeTruthy();
+		const said =
+			"Not carried over: Region filter, the lock on invoice, the dashboard's time zone (Pacific/Auckland).";
+		expect(await screen.findByText(said)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Start over" }));
 		await waitFor(() => {
-			expect(screen.queryByText("Not carried over: Region filter.")).toBeNull();
+			expect(screen.queryByText(said)).toBeNull();
 		});
 		expect(screen.queryByRole("button", { name: "Save to tile" })).toBeNull();
 	});
@@ -582,6 +588,38 @@ describe("Explore kept as a chart", () => {
 		expect(titleField().value).toBe("Done tasks");
 		h.again(h.changes.at(-1));
 		expect(titleField().value).toBe("Done tasks");
+	});
+
+	it("starts afresh when the host takes the chart away (Explore pressed again, Back to an empty page)", async () => {
+		const h = host(chart);
+		await waitFor(() => {
+			expect(titleField().value).toBe("Tasks by status");
+		});
+		h.again(undefined);
+		await waitFor(() => {
+			expect(titleField().value).toBe("");
+		});
+	});
+
+	it("keeps what is being built while it is not yet a chart, which the host holds as none", async () => {
+		const h = host(chart);
+		await waitFor(() => {
+			expect(titleField().value).toBe("Tasks by status");
+		});
+		fireEvent.change(titleField(), { target: { value: "" } });
+		const made = h.changes.at(-1);
+		h.again(made);
+		expect(titleField().value).toBe(made === undefined ? "" : made.title);
+	});
+
+	it("draws the host's own parts of the builder", async () => {
+		const s = server();
+		render(
+			<DashboardsProvider client={s.client} locale="en-US">
+				<Explore chart={chart} builder={{ filters: <p>Region, in the host's words</p> }} />
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByText("Region, in the host's words")).toBeTruthy();
 	});
 
 	it("opens another chart the host gives (a link followed in the same page)", async () => {

@@ -18,14 +18,18 @@ import { NotApplied, type Press, pressOf, refusalWords, writeToDraft } from "./w
 export type ExploreFrom = { dashboardId: string; widgetId: string };
 
 /**
- * The widget to write over the tile: what was built, its main query without what came from the
- * dashboard (`savedQuery`), so the tile does not take the dashboard's filters twice.
+ * The widget to write over the tile: what was built, each query without what came from the
+ * dashboard (`savedQuery`), so the tile does not take the dashboard's filters twice. The main
+ * query's dates are the tile's own unless the person changed them from `arrived`; another
+ * query's, which the builder does not edit, are the tile's own.
  */
 function written(widget: Widget, before: Widget, arrived: DateRange | undefined): Widget {
-	const main = widget.queries["main"];
-	const was = before.queries["main"];
-	if (main === undefined || was === undefined) return widget;
-	return { ...widget, queries: { ...widget.queries, main: savedQuery(main, was, arrived) } };
+	const queries = Object.entries(widget.queries).map(([name, query]) => {
+		const was = before.queries[name];
+		if (was === undefined) return [name, query] as const;
+		return [name, savedQuery(query, was, name === "main" ? arrived : query.time?.range)] as const;
+	});
+	return { ...widget, queries: Object.fromEntries(queries) };
 }
 
 /** The edits that write the chart back over the tile in a draft, refused where the tile is gone. */

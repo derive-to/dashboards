@@ -71,6 +71,9 @@ const explore = shallowRef<{ from?: ExploredFrom } | undefined>(
 	new URLSearchParams(globalThis.location.search).has("explore") ? {} : undefined,
 );
 const linked = shallowRef(decodeExplore(globalThis.location.hash.slice(1)));
+// Each entry of the history is a page of its own (its key), so Explore pressed again, Back and
+// Forward each show the chart their address has.
+const entry = ref(0);
 const landed = ref<string>();
 const exploreAddress = (chart: Widget | undefined) =>
 	`?explore${chart === undefined ? "" : `#${encodeExplore(chart)}`}`;
@@ -85,6 +88,7 @@ function go(id: string, at?: { widgetId: string }) {
 
 function toExplore(chart?: Widget, from?: ExploredFrom) {
 	linked.value = chart;
+	entry.value += 1;
 	explore.value = from === undefined ? {} : { from };
 	globalThis.history.pushState(null, "", exploreAddress(chart));
 }
@@ -108,8 +112,12 @@ function onViewChange(next: ViewState, change: ViewChange) {
 	writeAddress(open.value, next, change.history);
 }
 
-/** Back and Forward show the view the address holds. */
+/** Back and Forward show what the address holds: Explore on its chart, or the dashboard's view. */
 function onPop() {
+	const exploring = new URLSearchParams(globalThis.location.search).has("explore");
+	explore.value = exploring ? (explore.value ?? {}) : undefined;
+	linked.value = decodeExplore(globalThis.location.hash.slice(1));
+	entry.value += 1;
 	view.value = readAddress().view;
 }
 
@@ -179,7 +187,7 @@ onBeforeUnmount(() => {
 					</div>
 					<Explore
 						v-if="explore !== undefined"
-						:key="explore.from?.widgetId ?? ''"
+						:key="entry"
 						v-bind="exploreWith"
 						@state-change="onExploreChange"
 						@open-dashboard="go"

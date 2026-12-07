@@ -2,7 +2,7 @@ import type { Doc, Widget } from "../document/types";
 import type { ViewState } from "../document/view";
 import { parseMemberId } from "../model/member";
 import type { MetaResponse } from "../types/api";
-import type { SourceName } from "../types/primitives";
+import type { IanaZone, SourceName } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import type { StoredLockEntry } from "./compose";
 import { controlFields, pickField, rangeFor, tileOf } from "./compose-tile";
@@ -12,13 +12,17 @@ import type { Control, ControlId, DateRange, StoredQuery } from "./types";
 
 /**
  * What `exploreFrom` could not carry from a dashboard to a free query, so a person is told:
- * a filter pick with no field on the tile's source, or a lock entry on another source than
- * the tile's (it reaches the tile through a join, which a query's own filter cannot say).
+ * a filter pick with no field on the tile's source, a lock entry on another source than
+ * the tile's (it reaches the tile through a join, which a query's own filter cannot say), or
+ * the dashboard's own time zone (a free query is read in the host's, or the viewer's own).
  * `label` is what a person knows it by: the filter's label, or the source the lock is on.
  */
 export type Left =
 	| { kind: "pick"; id: ControlId; label: string }
-	| { kind: "lock"; id: string; on: SourceName; label: string };
+	| { kind: "lock"; id: string; on: SourceName; label: string }
+	| { kind: "zone"; zone: IanaZone };
+
+type LeftLock = Extract<Left, { kind: "lock" }>;
 
 /** A tile as a free query: its widget with the dashboard's filters in it, and what did not come. */
 export type Explored = { widget: Widget; left: Left[] };
@@ -59,7 +63,11 @@ function joined(own: StoredFilter | undefined, carried: readonly StoredFilter[])
 	return { id: TOP, all: [{ ...own, id: OWN }, ...carried] };
 }
 
-type Carry = { carried: StoredFilter[]; left: Left[]; range?: DateRange | undefined };
+type Carry<L extends Left = Left> = {
+	carried: StoredFilter[];
+	left: L[];
+	range?: DateRange | undefined;
+};
 
 /** A pick that carries nothing and leaves nothing: one for a control the dashboard no longer has. */
 const NOTHING: Carry = { carried: [], left: [] };
@@ -81,7 +89,11 @@ function carryPick(
 	return { carried: [{ id, member, op: pick.op, values: pick.values }], left: [] };
 }
 
-/** The viewer's picks: each filter pick on the tile's source, and the date range picked. */
+/**
+ * The viewer's picks: each filter pick on the tile's source, and the date range picked. Where
+ * a dashboard has two date controls and both are picked, the later pick's, as a tile reads
+ * (`composeTile`).
+ */
 function carryPicks(
 	doc: Doc,
 	view: Pick<ViewState, "picks">,
@@ -97,34 +109,36 @@ function carryPicks(
 	return {
 		carried: read.flatMap((r) => r.carried),
 		left: read.flatMap((r) => r.left),
-		range: read.find((r) => r.range !== undefined)?.range,
+		range: read.flatMap((r) => (r.range === undefined ? [] : [r.range])).at(-1),
 	};
 }
 
 /** A lock entry: on the tile's own source, a part of its filter; on another, left. */
-function carryLock(entry: StoredLockEntry, source: SourceName): Pick<Carry, "carried" | "left"> {
+function carryLock(
+	entry: StoredLockEntry,
+	source: SourceName,
+): Pick<Carry<LeftLock>, "carried" | "left"> {
 	if (entry.on === source)
 		return { carried: [prefixed(entry.filter, `${CARRIED}lock:${entry.id}:`)], left: [] };
 	return { carried: [], left: [{ kind: "lock", id: entry.id, on: entry.on, label: entry.on }] };
 }
 
+/** One of a tile's queries as a free query, and what of the dashboard it could not take. */
+type Carried = { query: StoredQuery; picks: Left[]; locks: LeftLock[] };
+
 /**
- * A dashboard's tile as a free query that reads the same rows: the stored widget, its main
- * query's filter ANDed with the dashboard's filter for its source (`scope.bySource`), each filter
- * pick of `view` on the first of its control's fields the source reads (`pickField`, the rule
- * tiles are composed by), and each lock entry on its source; its range the one the tile reads
- * (`rangeFor`), unless it keeps its own. Every carried part's ids start with `from:`, so what
- * came from the dashboard is known by identity (`savedQuery`). `left` names what could not come.
+ * One query of a tile as a free query: its filter ANDed with the dashboard's filter for its
+ * source, each pick its source reads and each lock entry on its source; its range the one the
+ * tile reads.
  */
-export function exploreFrom(
+function carriedQuery(
 	doc: Doc,
-	widgetId: string,
-	view: Pick<ViewState, "picks">,
-	reads: Reads,
-): Explored {
-	const { widget, stored } = tileOf(doc, widgetId, "main");
+	widget: Widget,
+	stored: StoredQuery,
+	at: { view: Pick<ViewState, "picks">; reads: Reads },
+): Carried {
 	const source = stored.source;
-	const picked = carryPicks(doc, view, { source, reads });
+	const picked = carryPicks(doc, at.view, { source, reads: at.reads });
 	const scoped = doc.scope.bySource[source];
 	const locks = (doc.scope.lock ?? []).map((entry) => carryLock(entry, source));
 	const carried = [
@@ -141,9 +155,43 @@ export function exploreFrom(
 			? {}
 			: { time: { ...stored.time, range } }),
 	};
+	return { query, picks: picked.left, locks: locks.flatMap((l) => l.left) };
+}
+
+/**
+ * A dashboard's tile as a free query that reads the same rows: the stored widget, each of its
+ * queries' filter ANDed with the dashboard's filter for its source (`scope.bySource`), each
+ * filter pick of `view` on the first of its control's fields the source reads (`pickField`, the
+ * rule tiles are composed by), and each lock entry on its source; its range the one the tile
+ * reads (`rangeFor`), unless it keeps its own. Every carried part's ids start with `from:`, so
+ * what came from the dashboard is known by identity (`savedQuery`). `left` names what could not
+ * come: a pick the main query's source has no field for, a lock on another source than a
+ * query's, and the dashboard's own time zone.
+ *
+ * Known gap: the dates are chosen in the library's own order (`rangeFor`'s default). A host
+ * that sets `compose.datePrecedence` composes its tiles in another, which a client is not told,
+ * so there a tile and the chart explored from it can read different dates.
+ */
+export function exploreFrom(
+	doc: Doc,
+	widgetId: string,
+	view: Pick<ViewState, "picks">,
+	reads: Reads,
+): Explored {
+	const { widget } = tileOf(doc, widgetId, "main");
+	const each = Object.entries(widget.queries).map(
+		([name, stored]) => [name, carriedQuery(doc, widget, stored, { view, reads })] as const,
+	);
+	const main = each.find(([name]) => name === "main")?.[1];
+	const locks = new Map(each.flatMap(([, c]) => c.locks).map((l) => [l.id, l]));
+	const zone = doc.scope.timezone;
 	return {
-		widget: { ...widget, queries: { ...widget.queries, main: query } },
-		left: [...picked.left, ...locks.flatMap((l) => l.left)],
+		widget: { ...widget, queries: Object.fromEntries(each.map(([name, c]) => [name, c.query])) },
+		left: [
+			...(main?.picks ?? []),
+			...locks.values(),
+			...(zone === undefined ? [] : [{ kind: "zone" as const, zone }]),
+		],
 	};
 }
 
