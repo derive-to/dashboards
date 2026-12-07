@@ -97,9 +97,11 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 		setDisplay: on(ops.setDisplay),
 		toggleDisplay: on(ops.toggleDisplay),
 		setKind: on(ops.pickKind),
-		labelOf: (member: string) => labelOf(meta, member),
+		/** A member's label; none while the viewer's meta loads, so no id shows in its place. */
+		labelOf: (member: string) => (metaSwr.data === undefined ? "" : labelOf(meta, member)),
 		/** An entry of the query by its id: a measure's label, a group's field, or a calc's name. */
-		entryLabel: (id: string) => entryLabelOf(meta, state.query, id),
+		entryLabel: (id: string) =>
+			metaSwr.data === undefined ? "" : entryLabelOf(meta, state.query, id),
 		/** How a measure aggregates and its unit, as the picker showed it. */
 		measureDetail: (member: string) => {
 			const found = meta.sources.flatMap((s) => s.measures).find((m) => m.id === member);
