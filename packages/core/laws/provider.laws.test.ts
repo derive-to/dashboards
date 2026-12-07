@@ -13,6 +13,7 @@ import { EngineError } from "../src/error/refusal";
 import type { Cell, WireQuery } from "../src/index";
 import { evaluate } from "../src/oracle/segmented";
 import { withoutGrain } from "../src/query/fold";
+import { shareOf } from "../src/query/formulas";
 
 // The provider seam's law: a provider that answers each level as the oracle does, with the
 // measures alone, gives the oracle's whole answer through `provideQuery`. So the calcs the
@@ -75,7 +76,9 @@ function compareOf(input: EngineInput, request: ProviderRead, got: { rows: Rows;
 	if (request.compare === undefined || query.time === undefined) return {};
 	const { other: _other, ...levels } = levelsOf(query, got);
 	const before = periodBefore(query, query.time, request.compare);
-	return { compare: { ...levels, whole: wholeOf(input, before) } };
+	return {
+		compare: { ...levels, ...(request.wants.whole ? { whole: wholeOf(input, before) } : {}) },
+	};
 }
 
 /** A provider that reads every level from the oracle's answer to the request's query. */
@@ -123,8 +126,35 @@ function providerCases(): Case[] {
 			},
 		];
 	});
-	return [...kit, ...limited, ...wholes];
+	const cut = kit.filter((c) => ownOther(c.query) && c.query.source === "job");
+	const shared = cut.map((c) => ({
+		...c,
+		name: `${c.name} (a share of the total)`,
+		query: { ...c.query, total: true, calc: [SHARE] },
+	}));
+	// In UTC: a whole against the previous period in a zone whose clocks change in that period
+	// reads a different hour on the provider path than the engine's, cut or not (a known gap).
+	const compared = cut
+		.filter((c) => c.calendar.timezone === "UTC")
+		.map((c) => ({
+			...c,
+			name: `${c.name} (per day against the previous period, with its whole)`,
+			query: { ...c.query, total: true, calc: [SHARE], time: COMPARED },
+		}));
+	return [...kit, ...limited, ...wholes, ...shared, ...compared];
 }
+
+/** A share of the total: it reads the uncut totals, now and in the comparison period. */
+const SHARE = { id: "c1" as const, formula: shareOf("m1"), format: "percent" as const };
+
+/** Two days against the two before, each with rows, with the whole range read too. */
+const COMPARED = {
+	dimension: "job.createdAt",
+	grain: "day" as const,
+	range: { from: "2026-11-03T00:00:00Z", to: "2026-11-05T00:00:00Z" },
+	compare: "previous_period" as const,
+	whole: true as const,
+};
 
 describe("a provider that answers each level as the oracle does", () => {
 	const cases = providerCases();

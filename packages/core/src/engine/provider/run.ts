@@ -21,7 +21,7 @@ import { planAccess } from "../access";
 import { check, spanOf } from "../checks";
 import { readable } from "../context";
 import { tenantOf } from "../custom/ask";
-import type { ReadContext } from "../custom/request";
+import type { HostRows, ReadContext } from "../custom/request";
 import type { Answer, EngineInput, Ran } from "../types";
 import { answerOf, rankAnswer } from "./answer";
 import { readAnswer } from "./decode";
@@ -120,9 +120,9 @@ function missing(request: ProviderRead, answered: ProviderAnswer) {
 }
 
 /**
- * Answers a query through a host's provider, in one call: the host computes every level in
- * its own engine, and the library works out the calcs, fills empty buckets and shapes the
- * answer as the engine's. The request is checked as the engine checks it, and a viewer who can
+ * Answers a query through a host's provider: the host computes every level in its own engine,
+ * in one call (a few for a group's own Other, `provideSegmented`), and the library works out
+ * the calcs, fills empty buckets and shapes the answer as the engine's. The request is checked as the engine checks it, and a viewer who can
  * read no row of the source is told so without the provider being asked.
  */
 export async function provideQuery(
@@ -136,11 +136,50 @@ export async function provideQuery(
 	try {
 		return await provideSegmented(input, provider, context);
 	} catch (error) {
-		// A provider that cannot filter by the field (a part of the calendar, say) answers its
-		// every value: more than asked, never a value dropped unseen.
-		if (!(error instanceof EngineError) || error.code !== "PROVIDER_UNSUPPORTED") throw error;
+		// A provider that cannot read a cut's filters (a part of the calendar, say) answers the
+		// field's every value: more than asked, never a value dropped unseen.
+		if (!(error instanceof CutUnread)) throw error;
 		return providePlain({ ...input, query: everyValue(input.query) }, provider, context);
 	}
+}
+
+/**
+ * A request that carries a cut's filters (the kept values, or the rest) the provider could not
+ * answer. A refusal of the engine's own, so `failsAlone` passes it through.
+ */
+class CutUnread extends EngineError {
+	constructor(cause: unknown) {
+		super("PROVIDER_UNSUPPORTED", "The provider could not read a group's cut.", { cause });
+	}
+}
+
+/**
+ * The provider as a cut asks it: each request asked once (the uncut totals are the same for the
+ * kept values and the rest), and one that carries the cut's filters, which `uncut` does not,
+ * refused or failed as `CutUnread`. One the viewer stopped stays as it was.
+ */
+function cutting(provider: QueryProvider, uncut: WireQuery): QueryProvider {
+	const plain = JSON.stringify(uncut.filters === undefined ? null : plainFilter(uncut.filters));
+	const asked = new Map<string, Promise<ProviderAnswer>>();
+	const answer: QueryProvider["answer"] = async (request, at) => {
+		try {
+			return await provider.answer(request, at);
+		} catch (error) {
+			if (at.signal.aborted || JSON.stringify(request.query.filters ?? null) === plain) throw error;
+			throw new CutUnread(error);
+		}
+	};
+	return {
+		...provider,
+		answer: (request, at) => {
+			const key = JSON.stringify(request);
+			const known = asked.get(key);
+			if (known !== undefined) return known;
+			const made = answer(request, at);
+			asked.set(key, made);
+			return made;
+		},
+	};
 }
 
 /** Whether a dimension keeps its own Other: the values its limit leaves out, as one more row. */
@@ -170,15 +209,12 @@ async function providePlain(
 ): Promise<Ran> {
 	const { query } = input;
 	if (!answersWhole(query))
-		return withCuts(query, await provideOnce(input, provider, context, totalsOf));
+		return withCuts(query, await provideOnce(input, provider, context, { totalsOf }));
 	const [own, fold] = await Promise.all([
-		provideOnce(input, provider, context, totalsOf),
-		provideOnce(
-			{ ...input, query: withoutGrain(query) },
-			provider,
-			context,
-			totalsOf && withoutGrain(totalsOf),
-		),
+		provideOnce(input, provider, context, { totalsOf }),
+		provideOnce({ ...input, query: withoutGrain(query) }, provider, context, {
+			totalsOf: totalsOf && withoutGrain(totalsOf),
+		}),
 	]);
 	return withCuts(query, { ...own, answer: withWholeOf(own.answer, fold.answer) });
 }
@@ -207,13 +243,14 @@ async function provideSegmented(
 	);
 	const whole = uncutQuery(query);
 	const other = segmentOtherQuery(query, kept);
+	const cut = cutting(provider, whole);
 	const [main, folded] = await Promise.all([
-		providePlain({ ...input, query: keptQuery(query, kept) }, provider, context, whole),
-		other && providePlain({ ...input, query: other }, provider, context, whole),
+		providePlain({ ...input, query: keptQuery(query, kept) }, cut, context, whole),
+		other && providePlain({ ...input, query: other }, cut, context, whole),
 	]);
 	const answer = withSegmentOthers(query, main.answer, folded?.answer);
-	const cut = ranks.some((r) => r.answer.truncated === true) ? { truncated: true as const } : {};
-	return { ...main, answer: { ...answer, ...cut }, cuts: segmentCuts(query, kept) };
+	const short = ranks.some((r) => r.answer.truncated === true) ? { truncated: true as const } : {};
+	return { ...main, answer: { ...answer, ...short }, cuts: segmentCuts(query, kept) };
 }
 
 /** The answer with the fold's rows, Other and totals as its whole, and the comparison's whole. */
@@ -284,10 +321,10 @@ async function rankedByCalc(
 	asked: EngineInput,
 	provider: QueryProvider,
 	context: ReadContext,
-	totalsOf: WireQuery | undefined,
+	around: Around,
 ): Promise<Ran> {
 	const { order: _order, limit: _limit, other: _other, ...every } = asked.query;
-	const ran = await provideAsked({ ...asked, query: every }, provider, context, totalsOf);
+	const ran = await provideAsked({ ...asked, query: every }, provider, context, around);
 	return { ...ran, answer: rankAnswer(asked.query, ran.answer) };
 }
 
@@ -296,12 +333,12 @@ async function provideOnce(
 	asked: EngineInput,
 	provider: QueryProvider,
 	context: ReadContext,
-	totalsOf?: WireQuery,
+	around: Around = {},
 ): Promise<Ran> {
-	if (ranksByCalc(asked.query)) return rankedByCalc(asked, provider, context, totalsOf);
-	if (provider.other !== false) return provideAsked(asked, provider, context, totalsOf);
+	if (ranksByCalc(asked.query)) return rankedByCalc(asked, provider, context, around);
+	if (provider.other !== false) return provideAsked(asked, provider, context, around);
 	const { query, limit } = withoutOther(asked.query);
-	const ran = await provideAsked({ ...asked, query }, provider, context, totalsOf);
+	const ran = await provideAsked({ ...asked, query }, provider, context, around);
 	if (limit === undefined || ran.answer.rows.length <= limit) return ran;
 	return {
 		...ran,
@@ -317,14 +354,21 @@ function totalsQuery(query: WireQuery): WireQuery {
 
 /** An answer with its totals and whole, now and in the comparison period, from `flat`'s. */
 function withTotalsOf(own: ProviderAnswer, flat: ProviderAnswer, wants: ProviderWants) {
-	const before = flat.compare?.totals;
+	const { totals: _totals, whole: _whole, compare, ...rows } = own;
 	return {
-		...own,
+		...rows,
+		...levelsOf(flat, wants),
+		...(compare === undefined
+			? {}
+			: { compare: { rows: compare.rows, ...levelsOf(flat.compare ?? {}, wants) } }),
+	};
+}
+
+/** The totals and the whole a request wants, of a period's answer to `totalsQuery`. */
+function levelsOf(flat: { totals?: HostRows; whole?: HostRows }, wants: ProviderWants) {
+	return {
 		...(wants.totals && flat.totals !== undefined ? { totals: flat.totals } : {}),
 		...(wants.whole && flat.whole !== undefined ? { whole: flat.whole } : {}),
-		...(own.compare === undefined || !wants.totals || before === undefined
-			? {}
-			: { compare: { ...own.compare, totals: before } }),
 	};
 }
 
@@ -360,12 +404,15 @@ function requestsOf(
 	return { request, flat: readOf({ ...input, query: totalsQuery(totalsOf) }, span, compare) };
 }
 
+/** What a request is read around: `totalsOf`, the query its totals and whole are read from (`uncutQuery`). */
+type Around = { totalsOf?: WireQuery | undefined };
+
 /** One request to the provider, its answer read as the engine's. */
 async function provideAsked(
 	input: EngineInput,
 	provider: QueryProvider,
 	context: ReadContext,
-	totalsOf?: WireQuery,
+	around: Around,
 ): Promise<Ran> {
 	const { query, model, principal } = input;
 	const access = { model, principal, locks: input.locks ?? [], required: input.required ?? [] };
@@ -373,7 +420,7 @@ async function provideAsked(
 		return { answer: { rows: [], unreadable: true }, sources: [query.source] };
 	const span = spanOf(input, query);
 	const second = span === undefined ? undefined : comparisonQuery(query, span, input.calendar);
-	const { request, flat } = requestsOf(input, span, second?.range, totalsOf);
+	const { request, flat } = requestsOf(input, span, second?.range, around.totalsOf);
 	const given = await answerTo({ provider, context }, request, flat);
 	const lacks = missing(request, given);
 	if (lacks.length > 0)

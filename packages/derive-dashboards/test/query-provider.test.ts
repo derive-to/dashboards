@@ -151,7 +151,7 @@ describe("a query provider", () => {
 			{ handler: dash.handler },
 		);
 		expect(answer.status).toBe(200);
-		expect(asked.every((r) => r.wants.other === false)).toBe(true);
+		expect(asked.every((r) => !r.wants.other)).toBe(true);
 		expect(JSON.stringify(asked.map((r) => r.query.filters))).not.toContain("broad");
 		expect(answer.body.rows).toEqual(
 			expect.arrayContaining([
