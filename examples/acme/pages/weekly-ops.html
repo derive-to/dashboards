@@ -67,15 +67,21 @@ is drawn as part of a week.</p>
 </dd-chart>
 
 <h2>What came in</h2>
-<p>New tasks by priority, against the 30 days before.</p>
+<p>New tasks in the last 30 days against the 30 days before, then the same tasks by priority.</p>
+<dd-chart id="opened-vs-before"><script type="application/json" data-dd="widget">
+{ "kind": "number", "title": "Tasks opened",
+  "queries": { "main": { "kind": "aggregate", "source": "task",
+    "measures": [{ "id": "n", "measure": "task.count" }],
+    "time": { "dimension": "task.createdAt", "range": { "last": 30, "unit": "day" },
+      "compare": "previous_period" } } } }
+</script>
+</dd-chart>
 <dd-chart id="opened-by-priority"><script type="application/json" data-dd="widget">
 { "kind": "bar", "title": "Tasks opened by priority",
-  "description": "The last 30 days, beside the 30 days before.",
   "queries": { "main": { "kind": "aggregate", "source": "task",
     "measures": [{ "id": "n", "measure": "task.count" }],
     "dimensions": [{ "id": "p", "member": "task.priority" }],
-    "time": { "dimension": "task.createdAt", "range": { "last": 30, "unit": "day" },
-      "compare": "previous_period" } } } }
+    "time": { "dimension": "task.createdAt", "range": { "last": 30, "unit": "day" } } } } }
 </script>
 </dd-chart>
 

@@ -104,8 +104,9 @@ anything is refused it writes nothing and exits 1 with the issues: a page is nev
 Exit code 0 when the page passes; warnings (a `working` value it does not know, `/meta` not
 answering) are printed and do not stop it.
 
-`page fill` writes every number with the React kit's own writers, so it needs `react` and
-`react-dom` installed, as the dashboards do.
+Neither command needs React installed: `npx derive-dashboards page fill` runs in an empty
+folder. Each number is still written by the tiles' own writers, which the filling step reads
+without the components.
 
 ## The two functions
 
@@ -151,6 +152,7 @@ tiles, every chart kind and both stylesheets in one file.
   nothing it draws reads storage, so it works in a sandboxed frame with no same origin.
 - It has no filter bar, no drill and no Rows: a chart is read, not explored. Each tile keeps its
   CSV download, from the stored answer.
-- Printed, every chart is full width and every "How this was worked out" is open.
+- Printed, every chart is full width and every "How this was worked out" is open, without the
+  query's JSON: what was read, the filters, the dates and when it was fetched.
 - A refresh that only updates numbers needs no model: `page fill` again and publish the file to
   the same place.

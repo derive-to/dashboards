@@ -16,11 +16,14 @@ const PARTS = ["core", "react", "vue", "recharts", "charts", "charts-react", "cl
 const INTERNAL =
 	/(["'])@derive-to\/dashboards-(core|react|vue|recharts|charts-react|charts|cli|page)((?:\/[a-z]+)?)\1/gu;
 // Subpaths one part reads of another that no host may: each is in the package's `imports`.
-const PRIVATE = new Set(["core/internal", "react/client"]);
+const PRIVATE = new Set(["core/internal", "react/client", "react/write"]);
 // Where a declaration reads a private subpath's types from instead, when a public entry has
 // them too: TypeScript's oldest resolution (`node10`, which `typesVersions` is here for) cannot
 // follow `imports`, and would type what the Vue entry re-exports of the client as `any`.
-const TYPES_FROM = new Map([["react/client", "derive-dashboards/react"]]);
+const TYPES_FROM = new Map([
+	["react/client", "derive-dashboards/react"],
+	["react/write", "derive-dashboards/react"],
+]);
 
 /**
  * A package manifest's exports, by subpath.
@@ -34,6 +37,17 @@ function exportsOf(manifest) {
 	if (typeof exports !== "object" || exports === null)
 		throw new Error("The package manifest's exports are not an object.");
 	return Object.fromEntries(Object.entries(exports));
+}
+
+/**
+ * The names of a package manifest's private subpaths (its `imports`).
+ * @param {unknown} manifest
+ * @returns {string[]}
+ */
+function importsOf(manifest) {
+	if (typeof manifest !== "object" || manifest === null || !("imports" in manifest)) return [];
+	const { imports } = manifest;
+	return typeof imports === "object" && imports !== null ? Object.keys(imports) : [];
 }
 
 /**
@@ -52,7 +66,8 @@ async function builtFiles(dir) {
  * internals and the Vue components' import of the client alone (the React part without its
  * components, so a Vue page loads no React until a dashboard is shown) go to the package's
  * private `#core/internal` and `#react/client` (its `imports`, which no host can reach), so
- * they are no public contract; says whether any internal name is left.
+ * they are no public contract; says whether any internal name is left, and which private
+ * subpaths the file reads.
  * @param {string} file
  */
 async function rewrite(file) {
@@ -65,7 +80,11 @@ async function rewrite(file) {
 		return PRIVATE.has(path) ? `${q}#${path}${q}` : `${q}derive-dashboards/${path}${q}`;
 	});
 	if (next !== text) await writeFile(file, next);
-	return next.includes("@derive-to/dashboards-") ? [file] : [];
+	// Read from the file as it now is, so assembling again over files already rewritten agrees.
+	const read = [...PRIVATE]
+		.map((path) => `#${path}`)
+		.filter((name) => next.includes(`"${name}"`) || next.includes(`'${name}'`));
+	return { left: next.includes("@derive-to/dashboards-") ? [file] : [], read };
 }
 
 await Promise.all(
@@ -148,13 +167,27 @@ await writeFile(
 		"](https://github.com/derive-to/dashboards/blob/main/$1)",
 	),
 );
-const left = (await Promise.all((await builtFiles(target)).map((f) => rewrite(f)))).flat();
+const rewritten = await Promise.all((await builtFiles(target)).map((f) => rewrite(f)));
+const left = rewritten.flatMap((r) => r.left);
 if (left.length > 0) throw new Error(`Internal package names left in:\n${left.join("\n")}`);
 // Every part is a published subpath: a part added here without its export fails the build.
-const exported = exportsOf(
-	JSON.parse(await readFile(join(root, "packages/derive-dashboards/package.json"), "utf8")),
+/** @type {unknown} */
+const manifest = JSON.parse(
+	await readFile(join(root, "packages/derive-dashboards/package.json"), "utf8"),
 );
+const exported = exportsOf(manifest);
 const unexported = PARTS.filter((part) => exported[`./${part}`] === undefined);
 if (unexported.length > 0)
 	throw new Error(`Parts with no export in package.json: ${unexported.join(", ")}`);
+// Every private subpath is in the package's `imports`, and every one there is read by a built
+// file. The dead-code check cannot say either: the names exist only in what is built here.
+const declared = new Set(importsOf(manifest));
+const read = new Set(rewritten.flatMap((r) => r.read));
+const unwired = [...new Set([...declared, ...read])].filter(
+	(name) => !declared.has(name) || !read.has(name),
+);
+if (unwired.length > 0)
+	throw new Error(
+		`Private subpaths not both in package.json's imports and read by a built file: ${unwired.join(", ")}`,
+	);
 console.log(`Assembled derive-dashboards with ${PARTS.join(", ")}.`);

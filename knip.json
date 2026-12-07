@@ -80,5 +80,8 @@
 		"types": "error",
 		"duplicates": "error"
 	},
-	"ignore": ["registry/**", "examples/acme/web/components/ui/**"]
+	"ignore": ["registry/**", "examples/acme/web/components/ui/**"],
+	"ignoreIssues": {
+		"packages/derive-dashboards/package.json": ["subpaths"]
+	}
 }

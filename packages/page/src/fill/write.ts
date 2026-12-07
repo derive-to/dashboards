@@ -1,11 +1,12 @@
 import type { QueryAnswer, ResultColumn, ResultRows, Widget } from "@derive-to/dashboards-core";
-import { ENGLISH, formatCell, headlineText } from "@derive-to/dashboards-react";
+import { ENGLISH, formatCell, headlineText } from "@derive-to/dashboards-react/write";
 import { isRefused, PART, type StoredAnswer, type StoredAnswers, scriptJson } from "../format";
 import { ENGLISH_PAGE } from "../words";
 
 // What the filling step writes inside an element: the answer script, the fallback (a figure a
 // reader with scripts off, a search index, a PDF and a diff all see) and a value's text. Every
-// number is written by the kit's own writers, as the tile writes it.
+// number is written by the kit's own writers, as the tile writes it; they are read without the
+// kit's components, so filling a page needs no React installed.
 
 /** The rows a fallback lists before it counts the rest. */
 const FALLBACK_ROWS = 50;

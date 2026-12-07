@@ -86,6 +86,10 @@
 		"#react/client": {
 			"types": "./dist/react/client.d.mts",
 			"default": "./dist/react/client.mjs"
+		},
+		"#react/write": {
+			"types": "./dist/react/write.d.mts",
+			"default": "./dist/react/write.mjs"
 		}
 	},
 	"exports": {

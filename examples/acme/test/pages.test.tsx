@@ -72,10 +72,10 @@ const bodyOf = (element: Element | null) =>
 	);
 
 describe("the example page on Acme's model", () => {
-	it("checks and fills: four charts, three values, every value written as a headline", async () => {
+	it("checks and fills: five charts, three values, every value written as a headline", async () => {
 		const filled = await fillPage(page, ask, { now: NOW, endpoint: "acme (in process)" });
 		expect(filled.issues).toEqual([]);
-		expect([filled.charts, filled.values]).toEqual([4, 3]);
+		expect([filled.charts, filled.values]).toEqual([5, 3]);
 		const values = [...filled.html.matchAll(/<\/script>([^<]*)<\/dd-value>/gu)].map((m) => m[1]);
 		expect(values).toEqual(["601", "68.4%", "$24,282"]);
 	});

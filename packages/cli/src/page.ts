@@ -127,8 +127,8 @@ function runtimeOf(runtime = "cdn"): Parts["runtime"] {
 /** `page check` and `page fill`: 0 when the page passes (warnings said), 1 with its issues. */
 export async function pageCommand(flags: PageFlags, io: Io): Promise<number> {
 	const parts = partsOf(flags);
-	// Loaded only here: it writes numbers with the React kit's own writers, so only this
-	// command needs React installed.
+	// Loaded only here, so no other command reads it. It needs no React installed: of the React
+	// kit it reads the number writers alone.
 	const fill = await import("@derive-to/dashboards-page/fill");
 	const ask = httpAsk(parts.endpoint, headersOf(flags.header));
 	const html = await readFile(resolve(io.cwd, parts.file), "utf8");

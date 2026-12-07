@@ -81,9 +81,11 @@ export const PAGE_CSS = `@layer derive-dashboards {
 		dd-chart .dd-tile-actions {
 			display: none;
 		}
-		.dd-page-working pre {
-			max-height: none;
-			white-space: pre-wrap;
+		/* On paper a chart says what was read, under which filters, over which dates and when. The
+		   question as JSON is for a reader who can copy it, and would give each chart a page. */
+		.dd-page-working pre,
+		.dd-page-question-label {
+			display: none;
 		}
 		.dd-page-working::details-content {
 			content-visibility: visible;
