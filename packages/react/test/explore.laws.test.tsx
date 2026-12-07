@@ -212,10 +212,10 @@ describe("law: Save to tile writes only what the person changed", () => {
 				(query, kind, scoped, locked, picked) => {
 					const tile: Widget = { kind: "bar", title: "Tasks", queries: { main: query } };
 					const doc = docOf(tile, scoped, locked);
-					const saved = exploredAndSaved(doc, picked as Picks, (s) => ops.pickKind(META, s, kind));
+					const saved = exploredAndSaved(doc, picked, (s) => ops.pickKind(META, s, kind));
 					// A kind over time picks its grain for the dates on screen: the tile alone is read
 					// over the dates it was explored at, and keeps its own range.
-					const range = exploredRange(doc, picked as Picks, query);
+					const range = exploredRange(doc, picked, query);
 					const seen = { ...tile, queries: { main: withRange(query, range) } };
 					const alone = widgetOf(ops.pickKind(META, emptyBuilder(seen), kind))?.queries["main"];
 					expect(saved).toEqual(maybeWithRange(alone, query.time?.range));
@@ -231,7 +231,7 @@ describe("law: Save to tile writes only what the person changed", () => {
 				const tile: Widget = { kind: "bar", title: "Tasks", queries: { main: query } };
 				const doc = docOf(tile, scoped, locked);
 				// A table reads what a bar reads: the kind changes, the query does not.
-				const saved = exploredAndSaved(doc, picked as Picks, (s) => ops.pickKind(META, s, "table"));
+				const saved = exploredAndSaved(doc, picked, (s) => ops.pickKind(META, s, "table"));
 				expect(saved).toEqual(query);
 			}),
 			{ numRuns: 300 },

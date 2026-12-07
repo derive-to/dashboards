@@ -8,7 +8,6 @@ import {
 	type Doc,
 	encodeExplore,
 	exploreFrom,
-	type Picks,
 	resolveDimension,
 	type StoredFilter,
 	type StoredQuery,
@@ -215,7 +214,7 @@ describe("explore from a tile", () => {
 		fc.assert(
 			fc.property(tile, dashboard, picks, calendar, (t, d, picked, c) => {
 				const doc = docOf(t, d);
-				const view = { picks: picked as Picks };
+				const view = { picks: picked };
 				const explored = exploreFrom(doc, "jobs", view, reads);
 				if (explored.left.length > 0) return;
 				const composed = composeTile({
@@ -239,7 +238,7 @@ describe("explore from a tile", () => {
 	it("leaves out exactly a pick on another source's field and a lock on another source", () => {
 		fc.assert(
 			fc.property(tile, dashboard, picks, (t, d, picked) => {
-				const { left } = exploreFrom(docOf(t, d), "jobs", { picks: picked as Picks }, reads);
+				const { left } = exploreFrom(docOf(t, d), "jobs", { picks: picked }, reads);
 				const expected = [
 					...("artifact" in picked
 						? [{ kind: "pick", id: "artifact", label: "Artifact kind" }]
@@ -256,9 +255,7 @@ describe("explore from a tile", () => {
 		fc.assert(
 			fc.property(tile, dashboard, picks, (t, d, picked) => {
 				const doc = docOf(t, d);
-				const main = exploreFrom(doc, "jobs", { picks: picked as Picks }, reads).widget.queries[
-					"main"
-				];
+				const main = exploreFrom(doc, "jobs", { picks: picked }, reads).widget.queries["main"];
 				if (main === undefined) throw new Error("The explored widget has no main query.");
 				expect(savedQuery(main, queryOf(t), main.time?.range)).toEqual(queryOf(t));
 			}),
@@ -269,7 +266,7 @@ describe("explore from a tile", () => {
 	it("adds to a dashboard as a widget whose carried filters are its own, read as they were", () => {
 		fc.assert(
 			fc.property(tile, dashboard, picks, (t, d, picked) => {
-				const { widget } = exploreFrom(docOf(t, d), "jobs", { picks: picked as Picks }, reads);
+				const { widget } = exploreFrom(docOf(t, d), "jobs", { picks: picked }, reads);
 				const own = adopted(widget);
 				const query = own.queries["main"];
 				const before = widget.queries["main"];
@@ -286,7 +283,7 @@ describe("explore from a tile", () => {
 	it("makes a widget the server would add, which a link carries whole", () => {
 		fc.assert(
 			fc.property(tile, dashboard, picks, (t, d, picked) => {
-				const { widget } = exploreFrom(docOf(t, d), "jobs", { picks: picked as Picks }, reads);
+				const { widget } = exploreFrom(docOf(t, d), "jobs", { picks: picked }, reads);
 				expect(decodeExplore(encodeExplore(widget))).toEqual(widget);
 			}),
 			{ numRuns: 100 },

@@ -60,7 +60,7 @@ const listed: DashboardListResponse = {
 };
 
 const refusal = (status: number, code: string) =>
-	new DashboardsError(status, { code, message: `Refused: ${code}.` } as never);
+	new DashboardsError(status, { code, message: `Refused: ${code}.` });
 
 type Answers = {
 	list?: () => Promise<DashboardListResponse>;
@@ -125,7 +125,7 @@ const addedId = (command: Command | undefined) =>
 	command?.type === "widget.add" ? command.id : "";
 
 /** An answer that fails the first `times` times with `failure`, then is `then`. */
-function failingFirst<T>(times: number, failure: unknown, then: () => Promise<T>) {
+function failingFirst<T>(times: number, failure: Error, then: () => Promise<T>) {
 	let tries = 0;
 	return () => {
 		tries += 1;
@@ -489,7 +489,8 @@ describe("a tile's Explore", () => {
 
 	async function shown(onExplore?: (widget: Widget, from: unknown) => void) {
 		const { client } = draftClient(board);
-		const withMeta: DashboardsClient = { ...client, meta: builderClient([]).meta };
+		const meta = builderClient([]);
+		const withMeta: DashboardsClient = { ...client, meta: () => meta.meta() };
 		render(
 			<DashboardsProvider client={withMeta} locale="en-US">
 				<Dashboard
@@ -523,7 +524,7 @@ describe("a tile's Explore", () => {
 	});
 
 	it("is offered only on a tile whose source the viewer may ask free questions of", async () => {
-		await shown(vi.fn());
+		await shown(vi.fn<(widget: Widget, from: unknown) => void>());
 		expect(await screen.findByRole("button", { name: "Explore Tasks by status" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Explore Billed" })).toBeNull();
 	});
@@ -554,19 +555,28 @@ describe("Explore kept as a chart", () => {
 			</DashboardsProvider>
 		);
 		const { rerender } = render(draw(first));
-		return { changes, again: (shown: Widget | undefined) => rerender(draw(shown)) };
+		return {
+			changes,
+			again: (shown: Widget | undefined) => {
+				rerender(draw(shown));
+			},
+		};
 	}
 
 	it("opens on the host's chart and gives back each change as a chart", async () => {
 		const h = host(chart);
-		await waitFor(() => expect(titleField().value).toBe("Tasks by status"));
+		await waitFor(() => {
+			expect(titleField().value).toBe("Tasks by status");
+		});
 		fireEvent.change(titleField(), { target: { value: "Done tasks" } });
 		expect(h.changes.at(-1)?.title).toBe("Done tasks");
 	});
 
 	it("keeps the person's changes where the host gives the same chart again, or the one it was given back", async () => {
 		const h = host(chart);
-		await waitFor(() => expect(titleField().value).toBe("Tasks by status"));
+		await waitFor(() => {
+			expect(titleField().value).toBe("Tasks by status");
+		});
 		fireEvent.change(titleField(), { target: { value: "Done tasks" } });
 		h.again(chart);
 		expect(titleField().value).toBe("Done tasks");
@@ -576,8 +586,12 @@ describe("Explore kept as a chart", () => {
 
 	it("opens another chart the host gives (a link followed in the same page)", async () => {
 		const h = host(chart);
-		await waitFor(() => expect(titleField().value).toBe("Tasks by status"));
+		await waitFor(() => {
+			expect(titleField().value).toBe("Tasks by status");
+		});
 		h.again(other);
-		await waitFor(() => expect(titleField().value).toBe("Other tasks"));
+		await waitFor(() => {
+			expect(titleField().value).toBe("Other tasks");
+		});
 	});
 });
