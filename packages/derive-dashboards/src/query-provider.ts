@@ -24,9 +24,11 @@ export type QueryProviderOptions = {
 	 */
 	records?: (request: ProviderRecordsRead, context: ReadContext) => Promise<ProviderRecords>;
 	/**
-	 * `false` when the host cannot add up the groups a limit leaves out (its groups overlap, or
-	 * its measures do not add up). It is then never asked for Other: the top groups are answered
-	 * without it, and an answer with more groups than its limit says `truncated`.
+	 * `false` when the host cannot add up the groups the query's own limit leaves out (its groups
+	 * overlap, or its measures do not add up). It is then never asked for that Other: the top
+	 * groups are answered without it, and an answer with more groups than its limit says
+	 * `truncated`. A group's own Other needs nothing of the host: the library asks it as plain
+	 * filtered queries, so it is answered either way.
 	 */
 	other?: false;
 };
@@ -38,8 +40,11 @@ export type QueryProviderOptions = {
  * agents, formulas and filling empty buckets. The model still names every measure and
  * dimension of the source; a provider reads them by id and ignores their columns.
  *
- * A query's parameters (`ParamDefs`) reach only a provider: it reads them in `query`. Not
- * answered yet (a known gap): a dimension's own Other.
+ * A query's parameters (`ParamDefs`) reach only a provider: it reads them in `query`. A
+ * dimension's own Other is asked as plain queries: its values ranked alone, the query kept to
+ * the top ones, and the rest as one more query with a `not` filter on them. A provider that
+ * cannot filter so refuses with `PROVIDER_UNSUPPORTED`, and the dimension is answered with
+ * every value.
  */
 export function queryProvider(options: QueryProviderOptions): QueryProvider {
 	const { answer, records, other } = options;

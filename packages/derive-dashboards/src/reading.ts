@@ -57,15 +57,6 @@ function connectionOf(at: ReadAt): Connection {
 }
 
 /**
- * Whether a source's connection answers Other, the rest past a limit: a database does; a host's
- * query engine does unless it says it cannot (`other: false`).
- */
-export function answersOther(at: Omit<ReadAt, "maxRows">): boolean {
-	const handle = connectionOf({ ...at, maxRows: 0 });
-	return !(isQueryProvider(handle) && handle.other === false);
-}
-
-/**
  * Whether a source's connection serves the rows behind an answer: a database does, a host's
  * data layer or query engine when it gives `records`.
  */

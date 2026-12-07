@@ -1,6 +1,16 @@
 import { EngineError } from "../../error/refusal";
+import type { WireFilter } from "../../query/filter";
 import { answersWhole, withoutGrain } from "../../query/fold";
-import { limitedDimensions, segmentCuts } from "../../query/segments";
+import {
+	type Kept,
+	keptQuery,
+	limitedDimensions,
+	rankQuery,
+	segmentCuts,
+	segmentOtherQuery,
+	uncutQuery,
+	withSegmentOthers,
+} from "../../query/segments";
 import type { Cell, WireQuery } from "../../query/types";
 import { readsTotal } from "../../result/calc";
 import { comparisonQuery } from "../../time/compare";
@@ -15,16 +25,16 @@ import type { ReadContext } from "../custom/request";
 import type { Answer, EngineInput, Ran } from "../types";
 import { answerOf, rankAnswer } from "./answer";
 import { readAnswer } from "./decode";
-import type { ProviderRead, ProviderWants, QueryProvider } from "./request";
+import type { ProviderAnswer, ProviderRead, ProviderWants, QueryProvider } from "./request";
 
 /**
- * The query shapes a provider is not asked yet (a known gap): a dimension's own Other, which
- * would be one more level per limited dimension. A dimension's own limit is the provider's to
- * apply, as the query's limit is: it keeps the dimension's top values by its ranking, each with
- * all its rows. A provider that answers no Other at all (`other: false`) is never asked for a
- * dimension's either: its top values are shown without it (`withoutOther`).
+ * The query shapes a provider is not asked yet (a known gap): a dimension's own top values
+ * ranked by a calculation, and the top groups of a calculation over time. A dimension's own
+ * limit without Other is the provider's to apply, as the query's limit is: it keeps the
+ * dimension's top values by its ranking, each with all its rows. A dimension's own Other is
+ * the library's (`provideSegmented`).
  */
-function refuseUnsupported(query: WireQuery, provider: QueryProvider): void {
+function refuseUnsupported(query: WireQuery): void {
 	const calcs = calcIds(query);
 	if ((query.dimensions ?? []).some((d) => d.rankBy !== undefined && calcs.has(d.rankBy.by)))
 		throw new EngineError(
@@ -35,12 +45,6 @@ function refuseUnsupported(query: WireQuery, provider: QueryProvider): void {
 		throw new EngineError(
 			"PROVIDER_UNSUPPORTED",
 			`"${query.source}" is answered by a provider, which does not keep the top groups of a calculation over time yet.`,
-		);
-	if (provider.other === false) return;
-	if ((query.dimensions ?? []).some((d) => d.limit !== undefined && d.other === true))
-		throw new EngineError(
-			"PROVIDER_UNSUPPORTED",
-			`"${query.source}" is answered by a provider, which does not answer a dimension's own Other yet.`,
 		);
 }
 
@@ -54,6 +58,18 @@ export function providerWants(query: WireQuery): ProviderWants {
 	};
 }
 
+/** A filter as the wire says it: without the engine's own `broad` mark, which a provider never reads. */
+function plainFilter(filter: WireFilter): WireFilter {
+	if ("all" in filter) return { all: filter.all.map(plainFilter) };
+	if ("any" in filter) return { any: filter.any.map(plainFilter) };
+	if ("not" in filter) return { not: plainFilter(filter.not) };
+	if ("some" in filter) return { some: { ...filter.some, where: plainFilter(filter.some.where) } };
+	if ("none" in filter) return { none: { ...filter.none, where: plainFilter(filter.none.where) } };
+	if (!("broad" in filter)) return filter;
+	const { broad: _broad, ...leaf } = filter;
+	return leaf;
+}
+
 const rangeOf = (span: Span) => ({ from: formatTextTime(span.from), to: formatTextTime(span.to) });
 
 /** The request a provider is sent for one engine input. */
@@ -64,7 +80,7 @@ function readOf(input: EngineInput, span: Span | undefined, compare: ProviderRea
 		tenant: tenantOf({ input }),
 		principal: input.principal,
 		calendar: input.calendar,
-		query,
+		query: query.filters === undefined ? query : { ...query, filters: plainFilter(query.filters) },
 		...(span === undefined ? {} : { range: rangeOf(span) }),
 		...(compare === undefined ? {} : { compare }),
 		lock: input.locks ?? [],
@@ -75,7 +91,6 @@ function readOf(input: EngineInput, span: Span | undefined, compare: ProviderRea
 	return request;
 }
 
-/** The levels the request asked for and the answer lacks, by name. */
 /**
  * A provider's call, whose failure refuses this tile alone: a refusal it threw itself passes
  * through, and any other error becomes `PROVIDER_FAILED`, with the host's error as its cause.
@@ -93,7 +108,8 @@ export async function failsAlone<T>(source: string, run: () => Promise<T>): Prom
 	}
 }
 
-function missing(request: ProviderRead, answered: Awaited<ReturnType<QueryProvider["answer"]>>) {
+/** The levels the request asked for and the answer lacks, by name. */
+function missing(request: ProviderRead, answered: ProviderAnswer) {
 	const asked = [
 		["totals", request.wants.totals, answered.totals],
 		["whole", request.wants.whole, answered.whole],
@@ -115,15 +131,89 @@ export async function provideQuery(
 	context: ReadContext,
 ): Promise<Ran> {
 	check(input);
-	refuseUnsupported(input.query, provider);
+	refuseUnsupported(input.query);
+	if (!keepsOwnOther(input.query)) return providePlain(input, provider, context);
+	try {
+		return await provideSegmented(input, provider, context);
+	} catch (error) {
+		// A provider that cannot filter by the field (a part of the calendar, say) answers its
+		// every value: more than asked, never a value dropped unseen.
+		if (!(error instanceof EngineError) || error.code !== "PROVIDER_UNSUPPORTED") throw error;
+		return providePlain({ ...input, query: everyValue(input.query) }, provider, context);
+	}
+}
+
+/** Whether a dimension keeps its own Other: the values its limit leaves out, as one more row. */
+const keepsOwnOther = (query: WireQuery) =>
+	(query.dimensions ?? []).some((d) => d.limit !== undefined && d.other === true);
+
+/** The query with no cut on the dimension that keeps Other: every value of it, each its own row. */
+function everyValue(query: WireQuery): WireQuery {
+	const dimensions = (query.dimensions ?? []).map((d) => {
+		if (d.other !== true) return d;
+		const { limit: _limit, other: _other, rankBy: _rankBy, ...every } = d;
+		return every;
+	});
+	return { ...query, dimensions };
+}
+
+/**
+ * A query with no dimension of its own Other: one request, and with the whole one more, the
+ * query without its grain, as the engine reads it apart. With `totalsOf`, the totals and the
+ * whole are that query's (`uncutQuery`), so a dimension's cut never changes a total.
+ */
+async function providePlain(
+	input: EngineInput,
+	provider: QueryProvider,
+	context: ReadContext,
+	totalsOf?: WireQuery,
+): Promise<Ran> {
 	const { query } = input;
-	if (!answersWhole(query)) return withCuts(query, await provideOnce(input, provider, context));
-	// The whole is the query without its grain: one more request, as the engine reads it apart.
+	if (!answersWhole(query))
+		return withCuts(query, await provideOnce(input, provider, context, totalsOf));
 	const [own, fold] = await Promise.all([
-		provideOnce(input, provider, context),
-		provideOnce({ ...input, query: withoutGrain(query) }, provider, context),
+		provideOnce(input, provider, context, totalsOf),
+		provideOnce(
+			{ ...input, query: withoutGrain(query) },
+			provider,
+			context,
+			totalsOf && withoutGrain(totalsOf),
+		),
 	]);
 	return withCuts(query, { ...own, answer: withWholeOf(own.answer, fold.answer) });
+}
+
+/**
+ * A dimension's own Other, as queries any provider answers (`query/segments`), so it is exact
+ * for every measure, medians and distinct counts included, and asks nothing new of a provider
+ * but its filters: each limited dimension ranked alone, the query kept to their top values, and
+ * the values the one with Other left out as one more query without it. The totals read every
+ * value, as the engine's do.
+ */
+async function provideSegmented(
+	input: EngineInput,
+	provider: QueryProvider,
+	context: ReadContext,
+): Promise<Ran> {
+	const { query } = input;
+	const indexes = limitedDimensions(query);
+	const ranks = await Promise.all(
+		indexes.map((i) => providePlain({ ...input, query: rankQuery(query, i) }, provider, context)),
+	);
+	const shut = ranks.find((r) => r.answer.unreadable === true);
+	if (shut !== undefined) return shut;
+	const kept: Kept = new Map(
+		indexes.map((i, j) => [i, ranks[j]?.answer.rows.map((row) => row[0] ?? null) ?? []]),
+	);
+	const whole = uncutQuery(query);
+	const other = segmentOtherQuery(query, kept);
+	const [main, folded] = await Promise.all([
+		providePlain({ ...input, query: keptQuery(query, kept) }, provider, context, whole),
+		other && providePlain({ ...input, query: other }, provider, context, whole),
+	]);
+	const answer = withSegmentOthers(query, main.answer, folded?.answer);
+	const cut = ranks.some((r) => r.answer.truncated === true) ? { truncated: true as const } : {};
+	return { ...main, answer: { ...answer, ...cut }, cuts: segmentCuts(query, kept) };
 }
 
 /** The answer with the fold's rows, Other and totals as its whole, and the comparison's whole. */
@@ -165,20 +255,11 @@ function withCuts(query: WireQuery, ran: Ran): Ran {
 	return { ...ran, cuts: segmentCuts(query, kept) };
 }
 
-/** The query with no dimension asking for its own Other: each keeps its top values alone. */
-function withoutOwnOther(query: WireQuery): WireQuery {
-	const dimensions = query.dimensions;
-	if (dimensions === undefined || !dimensions.some((d) => d.other === true)) return query;
-	return { ...query, dimensions: dimensions.map(({ other: _other, ...d }) => d) };
-}
-
 /**
- * A query with Other, for a provider that does not answer it: the top groups without Other
- * (the query's, and each dimension's own), one more read past an ungrained limit to tell whether
- * a group was left out.
+ * A query with Other, for a provider that does not answer the query's own: the top groups
+ * without it, one more read past an ungrained limit to tell whether a group was left out.
  */
-function withoutOther(asked: WireQuery): { query: WireQuery; limit?: number } {
-	const query = withoutOwnOther(asked);
+function withoutOther(query: WireQuery): { query: WireQuery; limit?: number } {
 	if (query.other !== true || query.limit === undefined) return { query };
 	const { other: _other, ...rest } = query;
 	if (query.time?.grain !== undefined) return { query: rest };
@@ -203,9 +284,10 @@ async function rankedByCalc(
 	asked: EngineInput,
 	provider: QueryProvider,
 	context: ReadContext,
+	totalsOf: WireQuery | undefined,
 ): Promise<Ran> {
-	const { order: _order, limit: _limit, other: _other, ...every } = withoutOwnOther(asked.query);
-	const ran = await provideAsked({ ...asked, query: every }, provider, context);
+	const { order: _order, limit: _limit, other: _other, ...every } = asked.query;
+	const ran = await provideAsked({ ...asked, query: every }, provider, context, totalsOf);
 	return { ...ran, answer: rankAnswer(asked.query, ran.answer) };
 }
 
@@ -214,11 +296,12 @@ async function provideOnce(
 	asked: EngineInput,
 	provider: QueryProvider,
 	context: ReadContext,
+	totalsOf?: WireQuery,
 ): Promise<Ran> {
-	if (ranksByCalc(asked.query)) return rankedByCalc(asked, provider, context);
-	if (provider.other !== false) return provideAsked(asked, provider, context);
+	if (ranksByCalc(asked.query)) return rankedByCalc(asked, provider, context, totalsOf);
+	if (provider.other !== false) return provideAsked(asked, provider, context, totalsOf);
 	const { query, limit } = withoutOther(asked.query);
-	const ran = await provideAsked({ ...asked, query }, provider, context);
+	const ran = await provideAsked({ ...asked, query }, provider, context, totalsOf);
 	if (limit === undefined || ran.answer.rows.length <= limit) return ran;
 	return {
 		...ran,
@@ -226,10 +309,63 @@ async function provideOnce(
 	};
 }
 
+/** The query whose totals are another's: no groups, order or cut, with its totals asked. */
+function totalsQuery(query: WireQuery): WireQuery {
+	const { dimensions: _d, order: _o, limit: _l, other: _x, ...flat } = query;
+	return { ...flat, total: true };
+}
+
+/** An answer with its totals and whole, now and in the comparison period, from `flat`'s. */
+function withTotalsOf(own: ProviderAnswer, flat: ProviderAnswer, wants: ProviderWants) {
+	const before = flat.compare?.totals;
+	return {
+		...own,
+		...(wants.totals && flat.totals !== undefined ? { totals: flat.totals } : {}),
+		...(wants.whole && flat.whole !== undefined ? { whole: flat.whole } : {}),
+		...(own.compare === undefined || !wants.totals || before === undefined
+			? {}
+			: { compare: { ...own.compare, totals: before } }),
+	};
+}
+
+/**
+ * The provider's answer to `request`. With `flat` (`totalsQuery`), the totals and the whole are
+ * that request's, asked at the same time: the rows of every group.
+ */
+async function answerTo(
+	at: { provider: QueryProvider; context: ReadContext },
+	request: ProviderRead,
+	flat: ProviderRead | undefined,
+): Promise<ProviderAnswer> {
+	const ask = (r: ProviderRead) =>
+		failsAlone(request.source, () => at.provider.answer(r, at.context));
+	const { wants } = request;
+	if (flat === undefined || !(wants.totals || wants.whole)) return ask(request);
+	const [mine, theirs] = await Promise.all([
+		ask({ ...request, wants: { ...wants, totals: false, whole: false } }),
+		ask(flat),
+	]);
+	return withTotalsOf(mine, theirs, wants);
+}
+
+/** The request for a query and, with `totalsOf`, the one its totals and whole are read from. */
+function requestsOf(
+	input: EngineInput,
+	span: Span | undefined,
+	compare: ProviderRead["compare"],
+	totalsOf: WireQuery | undefined,
+) {
+	const request = readOf(input, span, compare);
+	if (totalsOf === undefined) return { request, flat: undefined };
+	return { request, flat: readOf({ ...input, query: totalsQuery(totalsOf) }, span, compare) };
+}
+
+/** One request to the provider, its answer read as the engine's. */
 async function provideAsked(
 	input: EngineInput,
 	provider: QueryProvider,
 	context: ReadContext,
+	totalsOf?: WireQuery,
 ): Promise<Ran> {
 	const { query, model, principal } = input;
 	const access = { model, principal, locks: input.locks ?? [], required: input.required ?? [] };
@@ -237,20 +373,20 @@ async function provideAsked(
 		return { answer: { rows: [], unreadable: true }, sources: [query.source] };
 	const span = spanOf(input, query);
 	const second = span === undefined ? undefined : comparisonQuery(query, span, input.calendar);
-	const request = readOf(input, span, second?.range);
-	const answered = await failsAlone(query.source, () => provider.answer(request, context));
-	const lacks = missing(request, answered);
+	const { request, flat } = requestsOf(input, span, second?.range, totalsOf);
+	const given = await answerTo({ provider, context }, request, flat);
+	const lacks = missing(request, given);
 	if (lacks.length > 0)
 		throw new EngineError(
 			"ANSWER_INVALID",
 			`The provider's answer to a query of "${query.source}" lacks ${lacks.join(", ")}, which the request asked for.`,
 		);
-	const read = readAnswer(model, query, answered);
+	const read = readAnswer(model, query, given);
 	const ctx = { model, query, span, calendar: input.calendar, maxRows: request.maxRows };
 	const before = second && { range: second.range, span: spanOf(input, second.query) };
 	const answer = answerOf(ctx, read, before);
 	return {
-		answer: answered.truncated === true ? { ...answer, truncated: true } : answer,
+		answer: given.truncated === true ? { ...answer, truncated: true } : answer,
 		sources: [query.source],
 		...(span === undefined ? {} : { range: rangeOf(span) }),
 	};

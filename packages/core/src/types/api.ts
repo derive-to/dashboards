@@ -57,8 +57,6 @@ export type MetaResponse = {
 		dimensions: MetaMember[];
 		/** Joins to one row each (many to one), whose dimensions a query can group and filter by. */
 		joins: MetaJoin[];
-		/** False where the source answers no Other (the rest past a limit): none is offered on it. */
-		other?: false;
 	}[];
 };
 

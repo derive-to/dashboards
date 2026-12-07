@@ -60,7 +60,6 @@ const meta = z.looseObject({
 			measures: z.array(metaMember),
 			dimensions: z.array(metaMember),
 			joins: z.array(z.looseObject({ name: z.string(), label: z.string(), source: z.string() })),
-			other: z.literal(false).exactOptional(),
 		}),
 	),
 }) satisfies z.ZodType<MetaResponse>;

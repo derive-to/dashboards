@@ -9,6 +9,7 @@ import {
 	provideQuery,
 	type QueryProvider,
 } from "../src/engine/index";
+import { EngineError } from "../src/error/refusal";
 import type { Cell, WireQuery } from "../src/index";
 import { evaluate } from "../src/oracle/segmented";
 import { withoutGrain } from "../src/query/fold";
@@ -93,8 +94,8 @@ function oracleProvider(input: EngineInput): QueryProvider {
 	return { kind: "provider", answer: (request) => Promise.resolve(answer(request)) };
 }
 
-/** A dimension's own Other: the one shape a provider is not asked yet. */
-const refused = (query: WireQuery) =>
+/** A dimension's own Other: answered by the library as queries the provider answers. */
+const ownOther = (query: WireQuery) =>
 	(query.dimensions ?? []).some((d) => d.limit !== undefined && d.other === true);
 
 type Case = ReturnType<typeof kitCases>[number];
@@ -131,7 +132,7 @@ describe("a provider that answers each level as the oracle does", () => {
 	it("gives the oracle's whole answer, on every case a provider is asked", async () => {
 		const wrong: string[] = [];
 		let asked = 0;
-		for (const c of cases.filter((k) => !refused(k.query))) {
+		for (const c of cases) {
 			const input = inputOf(c, DATASET.now);
 			// oxlint-disable-next-line no-await-in-loop -- one case at a time
 			const expected = await settled(() => {
@@ -153,19 +154,68 @@ describe("a provider that answers each level as the oracle does", () => {
 			if (!same(expected, got)) wrong.push(c.name);
 		}
 		expect(asked).toBeGreaterThan(400);
+		expect(cases.filter((k) => ownOther(k.query)).length).toBeGreaterThan(0);
 		expect(wrong).toEqual([]);
 	});
 
-	it("refuses the shapes a provider is not asked yet, by name", async () => {
-		const shapes = cases.filter((k) => refused(k.query)).slice(0, 20);
-		expect(shapes.length).toBeGreaterThan(0);
+	it("gives a dimension's own Other where the provider answers no Other of the query's", async () => {
+		const wrong: string[] = [];
+		const shapes = cases.filter((k) => ownOther(k.query) && k.query.other !== true);
 		for (const c of shapes) {
 			const input = inputOf(c, DATASET.now);
+			const provider = { ...oracleProvider(input), other: false as const };
 			// oxlint-disable-next-line no-await-in-loop -- one case at a time
-			const got = await settled(() => provideQuery(input, oracleProvider(input), context));
-			expect([{ error: "PROVIDER_UNSUPPORTED" }, { rows: [], unreadable: true }]).toContainEqual(
-				typeof got === "object" && got !== null && "answer" in got ? got.answer : got,
-			);
+			const expected = await settled(() => answerOf(evaluate({ ...input, data: DATASET.rows })));
+			// oxlint-disable-next-line no-await-in-loop -- one case at a time
+			const got = await settled(async () => (await provideQuery(input, provider, context)).answer);
+			if (!same(expected, got)) wrong.push(c.name);
 		}
+		expect(shapes.length).toBeGreaterThan(0);
+		expect(wrong).toEqual([]);
+	});
+
+	it("answers every value of the field where the provider cannot filter by it", async () => {
+		const wrong: string[] = [];
+		const shapes = cases.filter((k) => ownOther(k.query)).slice(0, 40);
+		for (const c of shapes) {
+			const input = inputOf(c, DATASET.now);
+			const provider = unfiltering(oracleProvider(input));
+			const every = { ...input, query: everyValueOf(input.query), data: DATASET.rows };
+			// oxlint-disable-next-line no-await-in-loop -- one case at a time
+			const expected = await settled(() => answerOf(evaluate(every)));
+			// oxlint-disable-next-line no-await-in-loop -- one case at a time
+			const got = await settled(async () => (await provideQuery(input, provider, context)).answer);
+			if (!same(expected, got)) wrong.push(c.name);
+		}
+		expect(shapes.length).toBeGreaterThan(0);
+		expect(wrong).toEqual([]);
 	});
 });
+
+/** The oracle's answer as `provideQuery` gives it: without its columns or what did not read. */
+function answerOf(result: ReturnType<typeof evaluate>) {
+	const { columns: _columns, unread: _unread, ...rest } = result;
+	return rest;
+}
+
+/** A provider that refuses any query whose filter has a `not`: one that cannot filter a field so. */
+function unfiltering(provider: QueryProvider): QueryProvider {
+	const negates = (filter: unknown): boolean => JSON.stringify(filter ?? null).includes('"not":');
+	return {
+		...provider,
+		answer: (request, at) =>
+			negates(request.query.filters)
+				? Promise.reject(new EngineError("PROVIDER_UNSUPPORTED", "No such filter here."))
+				: provider.answer(request, at),
+	};
+}
+
+/** The query with no cut on the dimension that keeps Other. */
+function everyValueOf(query: WireQuery): WireQuery {
+	const dimensions = (query.dimensions ?? []).map((d) => {
+		if (d.other !== true) return d;
+		const { limit: _limit, other: _other, rankBy: _rankBy, ...every } = d;
+		return every;
+	});
+	return { ...query, dimensions };
+}
