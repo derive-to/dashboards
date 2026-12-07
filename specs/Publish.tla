@@ -12,6 +12,9 @@
 (* violation runs the transaction again, up to Attempts times             *)
 (* (inTransaction). Any reply may be lost, and a client resends the same  *)
 (* request id until it hears "ok".                                        *)
+(* Runs of the real endpoints are checked against it with                 *)
+(* PublishConform.cfg, in                                                 *)
+(* packages/derive-dashboards/test/publish-conform.test.ts.               *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
