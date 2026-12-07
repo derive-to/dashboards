@@ -48,12 +48,10 @@ describe("the builder's state", () => {
 		expect([state.title, state.kind]).toEqual(["Weekly tasks", "bar"]);
 	});
 
-	it("adds a group with no Other where its source answers none", () => {
+	it("reads every value of a group where its source answers no Other, so none is dropped unseen", () => {
 		const meta = { sources: META.sources.map((s) => ({ ...s, other: false as const })) };
 		const state = b.addGroup(meta, start(), "task.status");
-		expect(state.query?.dimensions).toEqual([
-			{ id: "status", member: "task.status", limit: 10, other: false },
-		]);
+		expect(state.query?.dimensions).toEqual([{ id: "status", member: "task.status" }]);
 	});
 
 	it("keeps Other on one group: the newest, which splits the others, unless moved", () => {

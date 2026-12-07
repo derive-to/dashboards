@@ -1,10 +1,11 @@
+import type { MetaResponse } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import type { BuilderState } from "../src/builder/base";
 import * as base from "../src/builder/base";
 import { type Need, needOf } from "../src/builder/kind-needs";
 import { grainFor, RANGES } from "../src/builder/ranges";
 import * as ops from "../src/builder/state";
-import { META } from "./fixtures";
+import { META as FIXTURE } from "./fixtures";
 
 // A kind draws what its name says, or the builder says what it still asks for. A line picked
 // for one value was one bar, and a heatmap of one field one row: each looked like a chart that
@@ -32,6 +33,21 @@ const KINDS = [
 	"loom",
 ];
 const OVER_TIME = ["line", "area", "multiples"];
+
+/** The fixture's sources, tasks with a third measure: an interval draws three values. */
+const META: MetaResponse = {
+	sources: FIXTURE.sources.map((s) =>
+		s.name === "task"
+			? {
+					...s,
+					measures: [
+						...s.measures,
+						{ id: "task.points", label: "Points", type: "decimal", aggregate: "sum" },
+					],
+				}
+			: s,
+	),
+};
 
 const empty = () => base.emptyBuilder();
 const tasks = () => ops.addMeasure(META, empty(), "task.count");
@@ -92,9 +108,13 @@ const freeMeasure = (state: BuilderState) =>
 		?.measures.find((m) => !(state.query?.measures ?? []).some((q) => q.measure === m.id))?.id ??
 	"";
 
-/** A case the builder can answer: any but a scatter over a source with one measure. */
+/** The values a kind draws, where it draws more than one: a scatter's two, an interval's three. */
+const VALUES: Readonly<Record<string, number>> = { scatter: 2, interval: 3 };
+
+/** A case the builder can answer: any but a kind of more values than its source has measures. */
 const hasSecondValue = (c: { kind: string; state: BuilderState }) =>
-	c.kind !== "scatter" || freeMeasure(c.state) !== "";
+	(META.sources.find((s) => s.name === c.state.query?.source)?.measures.length ?? 0) >=
+	(VALUES[c.kind] ?? 0);
 
 /**
  * What the builder offers for a need, applied: dates for `time`, the whole period for `whole`, a
@@ -112,7 +132,7 @@ function answered(state: BuilderState, need: Need): BuilderState {
 function needsUntilMet(given: BuilderState): Need[] {
 	const needs: Need[] = [];
 	let state = given;
-	for (let step = 0; step < 4; step += 1) {
+	for (let step = 0; step < 5; step += 1) {
 		const need = needOf(state.kind, state.query);
 		if (need === undefined) return needs;
 		needs.push(need);
@@ -181,15 +201,18 @@ describe("law: the kind and the measure, in either order", () => {
 });
 
 /**
- * The most steps a kind's needs take: two, and three for a kind of two fields or two values with
- * no time axis (a chord, a loom, a scatter), which one value over time asks for the whole period
- * and both.
+ * The most steps a kind's needs take: two, three for a kind of two fields or two values with no
+ * time axis (a chord, a loom, a scatter), which one value over time asks for the whole period
+ * and both, and four for an interval's field and two more values.
  */
-const mostSteps = (kind: string) => (["chord", "loom", "scatter"].includes(kind) ? 3 : 2);
+const mostSteps = (kind: string) => {
+	if (kind === "interval") return 4;
+	return ["chord", "loom", "scatter"].includes(kind) ? 3 : 2;
+};
 
 describe("law: what a kind still asks for", () => {
-	it("is answered by what the builder offers for it, in two steps at most (three for two fields or values and no time axis)", () => {
-		// A source with one measure has no second value to give a scatter: only a formula can.
+	it("is answered by what the builder offers for it, in two steps at most (three for two fields or values and no time axis, four for an interval)", () => {
+		// A source with fewer measures than a kind draws (a scatter two, an interval three) has none to give: only a formula can.
 		const answerable = CASES.filter((c) => hasSecondValue(c));
 		for (const { kind, state } of answerable)
 			expect(needsUntilMet(state).length).toBeLessThanOrEqual(mostSteps(kind));
@@ -252,10 +275,12 @@ describe("law: what a kind still asks for", () => {
 		["slope", "by a field", []],
 		["slope", "one value over time", ["whole", "split"]],
 		["slope", "by a field over time", ["whole"]],
-		["interval", "one value", ["split"]],
-		["interval", "by a field", []],
-		["interval", "one value over time", ["whole", "split"]],
-		["interval", "by a field over time", ["whole"]],
+		// An interval draws an estimate between a low and a high: three values.
+		["interval", "one value", ["split", "values", "values"]],
+		["interval", "by a field", ["values", "values"]],
+		["interval", "two values", ["split", "values"]],
+		["interval", "one value over time", ["whole", "split", "values", "values"]],
+		["interval", "by a field over time", ["whole", "values", "values"]],
 		// A chord and a loom draw what moved from one field's values to another's, over the
 		// whole period: two fields, no time axis.
 		["chord", "one value", ["cross", "cross"]],

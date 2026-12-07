@@ -170,6 +170,8 @@ const ENGLISH_NEEDS: Readonly<Record<string, string>> = {
 	"interval.split": "An interval chart has a row for each value of a field.",
 	"interval.whole":
 		"An interval chart has no time axis: it reads each estimate over the whole period.",
+	"interval.values":
+		"An interval chart draws an estimate between a low and a high: add three measures, then pick the low and the high in the options.",
 	"chord.whole": "A chord diagram has no time axis: it shows what moved over the whole period.",
 	"chord.cross":
 		"A chord diagram links two fields: group by where each amount came from, then by where it went.",
