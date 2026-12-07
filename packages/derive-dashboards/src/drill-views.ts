@@ -140,8 +140,17 @@ async function firstTelling(
 	if (member === undefined) return unsupported("There is no field to break this down by.");
 	const shown = await breakdownView(o, { ...ask, member });
 	const groups = shown.answer.rows.filter((r) => !r.some((c) => isMark(c) && c.mark === "all"));
+	// The view keeps its search: a client keeps each answer under the view it answers, and a
+	// searched answer kept under the plain view would stand in for it once the search is cleared.
 	if (groups.length !== 1 || shown.search !== undefined || shown.answer.status !== "complete")
-		return { shown, view: { by: "breakdown", member } };
+		return {
+			shown,
+			view: {
+				by: "breakdown",
+				member,
+				...(shown.search === undefined ? {} : { search: shown.search }),
+			},
+		};
 	const offered = ask.offered.map((field) =>
 		field.id === member ? { ...field, single: true as const } : field,
 	);
