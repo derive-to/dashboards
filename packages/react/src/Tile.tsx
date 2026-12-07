@@ -11,6 +11,7 @@ import { useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
 import { useTileDrill } from "./drill/host";
 import { describedBy, isLine, type TileDrill } from "./drill/props";
+import { ExploreButton } from "./explore-action";
 import { ExportButton } from "./export/ExportButton";
 import { formatPeriod } from "./format-time";
 import { useDashboardMotion } from "./motion";
@@ -379,6 +380,7 @@ function FramedTile(props: Props) {
 				{opened === undefined ? null : (
 					<RowsAndCsv widget={props.widget} answer={opened} drill={drill} reading={props.loading} />
 				)}
+				<ExploreButton widgetId={props.widgetId} widget={props.widget} />
 			</TileHeader>
 			<Span result={props.result} shared={props.sharedSpan} />
 			{notUpdated ? (

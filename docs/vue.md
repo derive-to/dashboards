@@ -57,9 +57,10 @@ writes them in kebab case, and a callback as a listener:
 | React | Vue |
 | --- | --- |
 | `<DashboardsProvider client context viewerKey locale messages motion authorName csv renderers components dashboards tiles>` | `<DashboardsProvider :client :context viewer-key locale :messages :motion :author-name :csv ...>` |
-| `<Dashboard id editable leadWidget refreshKey tiles filterBar view linkDropped linkFor itemLinks itemHref drill>` | `<Dashboard id :editable lead-widget :refresh-key tiles :filter-bar :view :link-dropped :link-for :item-links :item-href :drill>` |
-| `onViewChange`, `onPublish`, `onRemoved`, `onCopied`, `onDrill`, `onItem` | `@view-change`, `@publish`, `@removed`, `@copied`, `@drill`, `@item` |
+| `<Dashboard id editable leadWidget refreshKey tiles filterBar view linkDropped linkFor itemLinks itemHref drill startEditing inView>` | `<Dashboard id :editable lead-widget :refresh-key tiles :filter-bar :view :link-dropped :link-for :item-links :item-href :drill :start-editing :in-view>` |
+| `onViewChange`, `onPublish`, `onRemoved`, `onCopied`, `onDrill`, `onItem`, `onExplore` | `@view-change`, `@publish`, `@removed`, `@copied`, `@drill`, `@item`, `@explore` |
 | `<DashboardList current linkFor onOpen>` | `<DashboardList current :link-for @open>` |
+| `<Explore state chart from link onStateChange onOpenDashboard>` | `<Explore :state :chart :from :link @state-change @open-dashboard>` |
 
 To refresh tile data, pass a string or number to `:refresh-key`. For example, use
 `const refresh = ref(0)` in setup, `<button @click="refresh++">Refresh data</button>`,
@@ -182,6 +183,65 @@ your router in place of a page load:
 ```
 
 A click with Cmd, Ctrl, Shift or Alt, and a link to another origin, are left to the browser.
+
+## Explore
+
+`<Explore>` is the widget builder as a page of its own, with Add to dashboard, Copy link,
+Start over and, for a chart opened from a tile, Save to tile. [React](react.md#explore) says
+what each does. Keep the chart in the address's fragment, and open a dashboard in edit mode
+with the new tile in view when Explore asks:
+
+```vue
+<script setup lang="ts">
+import { encodeExplore, type Widget } from "derive-dashboards/core";
+import { decodeExplore } from "derive-dashboards/core/schema";
+import { Dashboard, Explore, type ExploredFrom } from "derive-dashboards/vue";
+import { computed, ref, shallowRef } from "vue";
+
+const exploring = ref(true);
+const chart = shallowRef(decodeExplore(location.hash.slice(1))); // a link's, or none
+const from = shallowRef<ExploredFrom>(); // the tile it came from
+const opened = ref<{ id: string; widgetId: string }>();
+
+// Left out where there is none: a Vue prop given `undefined` is still given.
+const exploreWith = computed(() => ({
+	...(chart.value === undefined ? {} : { chart: chart.value }),
+	...(from.value === undefined ? {} : { from: from.value }),
+}));
+
+function onStateChange(_: unknown, made: Widget | undefined) {
+	history.replaceState(null, "", made === undefined ? location.pathname : `#${encodeExplore(made)}`);
+}
+function onExplore(tile: Widget, at: ExploredFrom) {
+	chart.value = tile;
+	from.value = at;
+	exploring.value = true;
+}
+function onOpenDashboard(id: string, at: { widgetId: string }) {
+	opened.value = { id, widgetId: at.widgetId };
+	exploring.value = false;
+}
+</script>
+
+<template>
+	<Explore v-if="exploring" v-bind="exploreWith" @state-change="onStateChange" @open-dashboard="onOpenDashboard" />
+	<Dashboard
+		v-else-if="opened"
+		:key="`${opened.id}:${opened.widgetId}`"
+		:id="opened.id"
+		start-editing
+		:in-view="opened.widgetId"
+		@explore="onExplore"
+	/>
+</template>
+```
+
+`@state-change` gives the builder's state and the chart it makes; Explore opens `chart`
+again only when it is another chart than the one it gave you; no chart, after one, starts the
+page afresh (Explore pressed again in your nav). `:builder` takes the builder's own options
+(`startRange`, `copyJson`, `keptLocked`, `favorites`, `onResult`); its `filters` and
+`extras` are React nodes, for a host that draws them in React. `examples/acme/web/vue/App.vue`
+is this with a nav and the browser's own history.
 
 ## While it loads, and when it cannot
 

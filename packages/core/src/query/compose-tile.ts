@@ -63,49 +63,89 @@ function filterPick(
 	if (problem !== undefined || typeof pick !== "object" || pick === null || !("op" in pick))
 		return refuse("PICK_INVALID", problem ?? `The pick for "${control.id}" is not a filter.`);
 	const { op, values } = pick;
-	return { id: control.id, op, values, fields: [control.member, ...(control.also ?? [])] };
+	return { id: control.id, op, values, fields: controlFields(control) };
+}
+
+/** The fields a filter control may narrow: its own (`member`) first, then the same field on other sources (`also`). */
+export function controlFields(control: Extract<Control, { kind: "filter" }>): readonly string[] {
+	return [control.member, ...(control.also ?? [])];
+}
+
+/**
+ * The field a filter pick narrows a tile on `source` by: the first of the control's fields that
+ * is on that source and that the source reads (`reads`: through the model on the server, the
+ * viewer's meta in a client). None when the source reads none of them, and the pick is dropped
+ * there. A field of another source is passed over by its name alone, so a control over many
+ * sources costs a tile one lookup, not one for each.
+ */
+export function pickField(
+	fields: readonly string[],
+	source: string,
+	reads: (member: string) => boolean,
+): string | undefined {
+	return fields.find((id) => isOnSource(id, source) && reads(id));
 }
 
 /** The viewer's picks as read: a date range, and each filter pick with the fields it may narrow. */
 type Picked = { range?: DateRange; filters: FilterPick[] };
 
+/**
+ * The date range the viewer picked: a pick for a date control of the document that is a range
+ * the control takes. Where a dashboard has more than one date control and more than one is
+ * picked, the last pick's, in the order the picks are written. A pick that fits no control is
+ * passed over here: whether it is refused is the caller's (a tile refuses it; Explore, which
+ * opens what it can of a view, does not).
+ */
+export function pickedRange(doc: Doc, picks: Picks): DateRange | undefined {
+	const ranges = Object.entries(picks).flatMap(([id, pick]) => {
+		const control = doc.controls.find((c) => c.id === id);
+		const fits =
+			control?.kind === "date_range" &&
+			isDateRange(pick) &&
+			pickProblem(control, pick) === undefined;
+		return fits ? [pick] : [];
+	});
+	return ranges.at(-1);
+}
+
 /** Every pick checked against the document's controls; an unknown control is refused. */
 function readPicks(doc: Doc, picks: Picks): Picked {
-	const out: Picked = { filters: [] };
-	for (const [id, pick] of Object.entries(picks)) {
+	const filters = Object.entries(picks).flatMap(([id, pick]) => {
 		const control =
 			doc.controls.find((c) => c.id === id) ??
 			refuse("PICK_INVALID", `There is no control "${id}".`);
 		const problem = pickProblem(control, pick);
 		if (problem !== undefined) refuse("PICK_INVALID", problem);
-		if (control.kind === "date_range" && isDateRange(pick)) out.range = pick;
-		else if (control.kind === "filter") out.filters.push(filterPick(control, pick));
-	}
-	return out;
+		return control.kind === "filter" ? [filterPick(control, pick)] : [];
+	});
+	const range = pickedRange(doc, picks);
+	return { filters, ...(range === undefined ? {} : { range }) };
 }
 
-/**
- * The filter a pick adds to a tile on `source`: on the first of its fields the source reads.
- * None when the source reads none of them. A field of another source is passed over by its
- * name alone, so a control over many sources costs a tile one lookup, not one for each.
- */
+/** The filter a pick adds to a tile on `source` (`pickField`), or none where it is dropped. */
 function pickFilter(model: Model, source: string, pick: FilterPick): WireFilter | undefined {
-	const member = pick.fields.find(
-		(id) => isOnSource(id, source) && resolveDimension(model, source, id) !== undefined,
+	const member = pickField(
+		pick.fields,
+		source,
+		(id) => resolveDimension(model, source, id) !== undefined,
 	);
 	return member === undefined ? undefined : { member, op: pick.op, values: pick.values };
 }
 
-function rangeFor(
+/**
+ * The range a tile reads: the first present of the widget keeping its own (its query's), the
+ * viewer's pick (`picked`), the dashboard's, the query's; in the order the policy gives.
+ */
+export function rangeFor(
 	widget: Widget,
 	doc: Doc,
-	picked: Picked,
-	policy: CompositionPolicy,
+	picked: DateRange | undefined,
+	policy: CompositionPolicy = {},
 ): DateRange | undefined {
 	const order = policy.datePrecedence ?? DEFAULT_COMPOSITION_POLICY.datePrecedence;
 	const candidates = {
 		widget_keep: widget.display?.keepDateRange === true ? null : undefined,
-		viewer: picked.range,
+		viewer: picked,
 		scope: doc.scope.dateRange,
 		query: null,
 	};
@@ -144,7 +184,8 @@ function withParts(
 	return { ...wire, ...filters, ...time };
 }
 
-function tileOf(
+/** A dashboard's widget and its stored query by name, refused (TILE_UNKNOWN) when it has neither. */
+export function tileOf(
 	doc: Doc,
 	widgetId: string,
 	queryName: string,
@@ -212,7 +253,7 @@ export function composeTile(input: TileInput): ComposedTile {
 		...fits.map((p) => p.filter),
 	];
 	const range =
-		wire.time === undefined ? undefined : rangeFor(widget, doc, picked, input.policy ?? {});
+		wire.time === undefined ? undefined : rangeFor(widget, doc, picked.range, input.policy ?? {});
 	const lock = documentLock(doc);
 	const dropped = picked.filters.filter((p) => !applied.has(p.id)).map((p) => p.id);
 	return {

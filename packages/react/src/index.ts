@@ -59,7 +59,11 @@ export type { DrillMarkProps, TileDrill } from "./drill/props";
 export { type DrillChange, type DrillHistory, drillFrom } from "./drill/state";
 export { type DrillController, type DrillOptions, useDrill } from "./drill/useDrill";
 export { type DrillMessages, ENGLISH_DRILL } from "./drill/words";
-export { WidgetBuilder } from "./Editing";
+export { Explore, WidgetBuilder } from "./Editing";
+export type { ExploredFrom, ExploreProps } from "./explore/Explore";
+export type { OpenDashboard } from "./explore/useAdd";
+export { ENGLISH_EXPLORE, type ExploreMessages } from "./explore/words";
+export type { OnExplore } from "./explore-action";
 export { csvOf, exportRows } from "./export/csv";
 export { downloadCsv } from "./export/download";
 export {
@@ -110,6 +114,7 @@ export {
 	drawsItself,
 	fitted,
 	headlineColumn,
+	headlineText,
 	NumberTile,
 	numberTarget,
 	TableTile,

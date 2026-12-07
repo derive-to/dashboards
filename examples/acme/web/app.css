@@ -62,6 +62,15 @@ body {
 	position: sticky;
 	top: 24px;
 }
+/* Explore, above the list of dashboards: the page for a new question. */
+.acme-explore {
+	inline-size: 100%;
+	margin-block-end: 12px;
+	text-align: start;
+}
+.acme-explore[aria-current="page"] {
+	border-color: var(--dd-ink);
+}
 @media (max-width: 760px) {
 	.acme-workspace {
 		grid-template-columns: minmax(0, 1fr);

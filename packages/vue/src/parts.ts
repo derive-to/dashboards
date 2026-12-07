@@ -2,6 +2,7 @@ import type {
 	DashboardListProps,
 	DashboardProps,
 	DashboardsProviderProps,
+	ExploreProps,
 	TileError,
 } from "@derive-to/dashboards-react";
 
@@ -50,7 +51,8 @@ type Placed = {
 /** What a Vue component asks React to draw, with the props React takes for it. */
 export type Shown =
 	| { kind: "dashboard"; props: DashboardProps }
-	| { kind: "list"; props: DashboardListProps };
+	| { kind: "list"; props: DashboardListProps }
+	| { kind: "explore"; props: ExploreProps };
 
 /** One Vue component's part of the island: what React draws, and where. */
 export type Part = Placed & Shown;

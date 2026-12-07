@@ -37,6 +37,25 @@ estimated at with a best and a worst case (estimates against hours logged, and o
 capacity), and a picture of each person (a scatter of people drawn as their faces). Nothing here is specific to dashboards except
 the model: the tables are what any app would have.
 
+### Explore
+
+**Explore**, above the list of dashboards, opens the widget builder as a page of its own
+(`web/explore.tsx`; in Vue, `web/vue/App.vue`). To try the loop, sign in as Ada:
+
+1. Press **Explore** and build a chart: a measure, a split, a filter. The address keeps it
+   after `?explore#`, so reload, Back and a pasted link come back to the same chart.
+2. **Add to dashboard** lists the dashboards with a search, **New dashboard** first. Pick
+   one: the chart is added to your draft of it, and the dashboard opens in edit mode with the
+   new tile in view. Place it and publish as usual.
+3. On any dashboard, pick a filter, then press a tile's **Explore** (after Rows and CSV). The
+   chart opens on the same numbers, the dashboard's dates and picks as its own filters; any
+   pick that cannot come along is named over the preview.
+4. Change it (another kind, say) and press **Save to tile**: it is written over that tile in
+   your draft, and the dashboard opens in edit mode on it.
+
+Grace may not edit: her **Add to dashboard** says so beside the dashboard she picks, and she
+gets no Save to tile.
+
 ### Optional dashboard suggestions
 
 Start the server with `ACME_SUGGESTIONS=1` and open the React example with `?suggest=1`.

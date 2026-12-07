@@ -67,7 +67,8 @@ jobs:
   # Tests read each package's source (the dev-source condition), so they need no build. Each
   # large suite gets an 8-core runner of its own, and the cli runs alone (beside three other
   # suites at once, a CLI test timed out); the small suites share one job, and the charts, their
-  # React package and the Vue components another; together the jobs run every test file.
+  # React package, the Vue components and the data pages another; together the jobs run every
+  # test file.
   test:
     name: Tests, laws and proofs (${{ matrix.name }})
     runs-on: ubicloud-standard-8 # one 8-core job per suite costs less than shards, each billing its own minutes
@@ -80,7 +81,7 @@ jobs:
           - { name: server, filter: derive-dashboards }
           - { name: cli, filter: "@derive-to/dashboards-cli" }
           - { name: react, filter: "@derive-to/dashboards-react", also: "@derive-to/dashboards-recharts example-acme" }
-          - { name: charts, filter: "@derive-to/dashboards-charts", also: "@derive-to/dashboards-charts-react @derive-to/dashboards-vue" }
+          - { name: charts, filter: "@derive-to/dashboards-charts", also: "@derive-to/dashboards-charts-react @derive-to/dashboards-vue @derive-to/dashboards-page" }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -211,16 +212,19 @@ jobs:
         run: >-
           pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
           --filter @derive-to/dashboards-charts-react --filter @derive-to/dashboards-vue
+          --filter @derive-to/dashboards-page
           add -D react@18.2.0 react-dom@18.2.0 @types/react@18.2.79 @types/react-dom@18.2.25
       - run: pnpm build
       - name: The components and charts compile against React 18's types
         run: >-
           pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
-          --filter @derive-to/dashboards-charts-react --filter @derive-to/dashboards-vue run typecheck
+          --filter @derive-to/dashboards-charts-react --filter @derive-to/dashboards-vue
+          --filter @derive-to/dashboards-page run typecheck
       - name: Their tests pass on React 18
         run: >-
           pnpm --filter @derive-to/dashboards-react --filter @derive-to/dashboards-recharts
-          --filter @derive-to/dashboards-charts-react --filter @derive-to/dashboards-vue test
+          --filter @derive-to/dashboards-charts-react --filter @derive-to/dashboards-vue
+          --filter @derive-to/dashboards-page test
 
   # The one check branch protection and the release workflow know by name; it passes only when
   # every job above passed or was skipped by its conditions.

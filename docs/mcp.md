@@ -131,3 +131,7 @@ runModelCode({ dashboards: ask, routes: dashboards.routes });
 ```
 
 `dashboards.api.<endpoint>({ body, viewer })` is the same call by name, for host code.
+
+The same `ask` fills a [data page](pages.md): `fillPage(html, ask)` checks a report's charts,
+runs their queries as that viewer and writes the answers into the page, so an agent's report
+can be refreshed by a job with no model.

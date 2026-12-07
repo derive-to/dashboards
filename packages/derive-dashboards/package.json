@@ -17,7 +17,7 @@
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
-		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css ./llms.txt --ignore-rules internal-resolution-error cjs-resolves-to-esm"
+		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css ./page/page.global.js ./llms.txt --ignore-rules internal-resolution-error cjs-resolves-to-esm"
 	},
 	"files": [
 		"dist",
@@ -67,6 +67,12 @@
 			"charts-react": [
 				"./dist/charts-react/index.d.mts"
 			],
+			"page": [
+				"./dist/page/index.d.mts"
+			],
+			"page/fill": [
+				"./dist/page/fill/index.d.mts"
+			],
 			"cli": [
 				"./dist/cli/index.d.mts"
 			]
@@ -80,6 +86,10 @@
 		"#react/client": {
 			"types": "./dist/react/client.d.mts",
 			"default": "./dist/react/client.mjs"
+		},
+		"#react/write": {
+			"types": "./dist/react/write.d.mts",
+			"default": "./dist/react/write.mjs"
 		}
 	},
 	"exports": {
@@ -159,6 +169,15 @@
 			"types": "./dist/charts-react/chart-unlayered.css.d.ts",
 			"default": "./dist/charts-react/chart-unlayered.css"
 		},
+		"./page": {
+			"types": "./dist/page/index.d.mts",
+			"default": "./dist/page/index.mjs"
+		},
+		"./page/fill": {
+			"types": "./dist/page/fill/index.d.mts",
+			"default": "./dist/page/fill/index.mjs"
+		},
+		"./page/page.global.js": "./dist/page/page.global.js",
 		"./cli": {
 			"types": "./dist/cli/index.d.mts",
 			"default": "./dist/cli/index.mjs"
@@ -173,6 +192,7 @@
 		"d3-shape": "catalog:",
 		"jiti": "catalog:",
 		"kysely": "catalog:",
+		"parse5": "catalog:",
 		"rou3": "catalog:",
 		"swr": "catalog:",
 		"temporal-polyfill": "catalog:",
@@ -301,6 +321,15 @@
 				"types": "./dist/charts-react/chart-unlayered.css.d.ts",
 				"default": "./dist/charts-react/chart-unlayered.css"
 			},
+			"./page": {
+				"types": "./dist/page/index.d.mts",
+				"default": "./dist/page/index.mjs"
+			},
+			"./page/fill": {
+				"types": "./dist/page/fill/index.d.mts",
+				"default": "./dist/page/fill/index.mjs"
+			},
+			"./page/page.global.js": "./dist/page/page.global.js",
 			"./cli": {
 				"types": "./dist/cli/index.d.mts",
 				"default": "./dist/cli/index.mjs"

@@ -39,6 +39,11 @@
 			"types": "./dist/client.d.mts",
 			"default": "./dist/client.mjs"
 		},
+		"./write": {
+			"dev-source": "./src/write.ts",
+			"types": "./dist/write.d.mts",
+			"default": "./dist/write.mjs"
+		},
 		"./theme.css": "./theme.css"
 	},
 	"dependencies": {

@@ -831,7 +831,8 @@
 		container: dd-tile-head / inline-size;
 	}
 	@container dd-tile-head (max-width: 260px) {
-		.dd-tile-open-rows {
+		.dd-tile-open-rows,
+		.dd-tile-explore {
 			display: none;
 		}
 	}
@@ -3394,6 +3395,157 @@
 		}
 		.dd-share-panel button {
 			min-block-size: 44px;
+		}
+	}
+	/* Explore: the builder as a page. Its actions follow Cancel and Save in the header, in one
+	   row that wraps; what refused a press is said under it in the danger ink. The panels (Add
+	   to dashboard, a link to copy by hand) are the filters' popover: a search, then rows. */
+	.dd-explore-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.dd-explore-save {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 4px;
+	}
+	.dd-explore-refused {
+		margin: 0;
+		font-size: 12px;
+		color: var(--dd-danger);
+	}
+	.dd-explore-left {
+		margin: 0;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-fb-pop.dd-explore-panel {
+		--dd-fb-pop-width: 300px;
+		display: flex;
+		flex-direction: column;
+		color: var(--dd-ink);
+		font-size: 13px;
+	}
+	.dd-explore-panel-title,
+	.dd-explore-panel-line {
+		margin: 0;
+		padding: 10px 12px 6px;
+		font-weight: 500;
+	}
+	.dd-explore-panel-line {
+		font-weight: 400;
+		padding-block-end: 10px;
+	}
+	.dd-explore-link .dd-share-link {
+		margin: 0 12px 12px;
+	}
+	.dd-explore-search {
+		margin: 0 12px 8px;
+		inline-size: auto;
+	}
+	.dd-explore-rows {
+		list-style: none;
+		margin: 0;
+		padding: 0 4px 4px;
+		max-height: 320px;
+		overflow: auto;
+	}
+	.dd-explore-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		inline-size: 100%;
+		min-height: var(--dd-control);
+		padding: 0 8px;
+		border: 0;
+		border-radius: var(--dd-radius-small);
+		background: none;
+		color: var(--dd-ink);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.dd-explore-row:hover:not([aria-disabled="true"]) {
+		background: var(--dd-hover);
+	}
+	.dd-explore-row:focus-visible {
+		outline: 2px solid var(--dd-ink);
+		outline-offset: -2px;
+	}
+	.dd-explore-row[aria-disabled="true"] {
+		cursor: default;
+	}
+	.dd-explore-new {
+		font-weight: 500;
+	}
+	.dd-explore-row-title {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.dd-explore-row-note,
+	.dd-explore-said,
+	.dd-explore-panel-note {
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-explore-panel-note {
+		margin: 0;
+		padding: 6px 12px 10px;
+	}
+	.dd-explore-rows .dd-explore-said,
+	.dd-explore-rows .dd-explore-refused {
+		display: block;
+		padding: 0 8px 6px;
+	}
+	.dd-explore-naming {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px 8px;
+		align-items: center;
+		padding: 6px 8px 8px;
+	}
+	.dd-explore-naming label {
+		grid-column: 1 / -1;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-explore-naming .dd-explore-said,
+	.dd-explore-naming .dd-explore-refused {
+		grid-column: 1 / -1;
+		padding: 0;
+	}
+	.dd-explore-state {
+		padding: 8px;
+		color: var(--dd-muted);
+	}
+	/* On a phone the actions take a line of their own under the title, and the panels sit at
+	   the foot of the screen inside the gutter; a field under 16px would zoom the page, and a
+	   finger needs 44px to press a row. */
+	@media (max-width: 720px) {
+		.dd-explore-actions {
+			flex-basis: 100%;
+		}
+		.dd-fb-pop.dd-explore-panel {
+			position: fixed !important;
+			inset: auto 16px 16px !important;
+			width: auto;
+			min-width: 0;
+			max-width: none;
+			max-height: 70vh;
+		}
+		.dd-explore-search,
+		.dd-explore-naming input,
+		.dd-explore-link .dd-share-link {
+			font-size: 16px;
+		}
+		.dd-explore-row {
+			min-height: 44px;
 		}
 	}
 	/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */

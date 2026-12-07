@@ -1,5 +1,6 @@
 import {
 	type CommandBody,
+	canonical,
 	type DateRange,
 	type Doc,
 	freeSpot,
@@ -18,6 +19,12 @@ import { lazyPart } from "./lazy";
 export const WidgetBuilder = lazyPart(
 	async () => (await import("./builder/WidgetBuilder")).WidgetBuilder,
 );
+
+/**
+ * Explore, the builder as a page of its own, loaded when it is first shown: a viewer who only
+ * reads dashboards never downloads it. It draws nothing on the server or until its code arrives.
+ */
+export const Explore = lazyPart(async () => (await import("./explore/Explore")).Explore);
 
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
 function editAction(
@@ -151,29 +158,45 @@ export function TileActions(props: {
 }
 
 /** A new widget's size: a number is small; a chart is half the grid. It goes in the first free spot. */
-const placeFor = (tab: Tab, widget: Widget) =>
+export const placeFor = (tab: Tab, widget: Widget) =>
 	freeSpot(tab.layout, widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 });
 
-/** The edits that save a built widget: add it to the tab, or change the one being edited. */
-function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): CommandBody[] {
-	if (!(widgetId in doc.widgets))
-		return [{ type: "widget.add", tab: tab.id, id: widgetId, widget, at: placeFor(tab, widget) }];
-	const before = doc.widgets[widgetId];
-	const query = widget.queries.main;
+/**
+ * The edits that write a built widget over one a dashboard has: its title, description, kind
+ * and display, and each query it changed. A description left out is said as empty, which
+ * removes one the widget had; so are display options left out where the widget had some, or an
+ * option of the kind it was (a bar's, on what is now a table) would stay on it.
+ */
+export function updateCommands(before: Widget, widget: Widget, widgetId: string): CommandBody[] {
+	const changed = Object.entries(widget.queries).filter(
+		([name, query]) => canonical(before.queries[name] ?? null) !== canonical(query),
+	);
 	return [
 		{
 			type: "widget.update",
 			id: widgetId,
 			title: widget.title,
-			// Said either way: an empty one removes a description the widget had.
 			description: widget.description ?? "",
 			kind: widget.kind,
-			...(widget.display === undefined ? {} : { display: widget.display }),
+			...(widget.display === undefined && before.display === undefined
+				? {}
+				: { display: widget.display ?? {} }),
 		},
-		...(query === undefined || before?.queries.main === query
-			? []
-			: [{ type: "widget.setQuery" as const, id: widgetId, name: "main", query }]),
+		...changed.map(([name, query]) => ({
+			type: "widget.setQuery" as const,
+			id: widgetId,
+			name,
+			query,
+		})),
 	];
+}
+
+/** The edits that save a built widget: add it to the tab, or change the one being edited. */
+function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): CommandBody[] {
+	const before = doc.widgets[widgetId];
+	if (before === undefined)
+		return [{ type: "widget.add", tab: tab.id, id: widgetId, widget, at: placeFor(tab, widget) }];
+	return updateCommands(before, widget, widgetId);
 }
 
 /**

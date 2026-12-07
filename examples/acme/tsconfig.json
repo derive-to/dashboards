@@ -9,7 +9,9 @@
 			"derive-dashboards/core": ["../../packages/core/src/index.ts"],
 			"derive-dashboards/core/*": ["../../packages/core/src/*/index.ts"],
 			"derive-dashboards/react": ["../../packages/react/src/index.ts"],
-			"derive-dashboards/cli": ["../../packages/cli/src/index.ts"]
+			"derive-dashboards/cli": ["../../packages/cli/src/index.ts"],
+			"derive-dashboards/page": ["../../packages/page/src/index.ts"],
+			"derive-dashboards/page/fill": ["../../packages/page/src/fill/index.ts"]
 		}
 	},
 	"include": [

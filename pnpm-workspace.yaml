@@ -34,6 +34,7 @@ catalog:
   '@arethetypeswrong/cli': ^0.18.5
   '@changesets/cli': ^3.0.3
   esbuild: ^0.28.2
+  parse5: ^8.1.1
   jiti: ^2.7.0
   yaml: ^2.9.1
   '@types/node': ^22.18.0

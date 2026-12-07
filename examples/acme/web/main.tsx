@@ -14,6 +14,7 @@ import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { acmeDashboards } from "../src/app.ts";
 import { AcmeFilterBar } from "./acme-filter-bar";
+import { ExploreLink, ExplorePage, useExploring } from "./explore";
 import { renderers } from "./renderers.ts";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
@@ -126,17 +127,27 @@ function Workspace({ viewer }: { viewer: string }) {
 			globalThis.removeEventListener("popstate", onPop);
 		};
 	}, []);
-	const go = (id: string) => {
+	const exploring = useExploring();
+	const go = (id: string, at?: { widgetId: string }) => {
+		const history = exploring.leave(at);
 		setOpen(id);
 		setView({ picks: {} });
-		writeAddress(id, { picks: {} });
+		writeAddress(id, { picks: {} }, history);
 	};
 	return (
 		<div className="acme-workspace">
 			<div className="acme-dashboards">
+				<ExploreLink
+					current={exploring.explore !== undefined}
+					onPress={() => {
+						exploring.open();
+					}}
+				/>
 				<DashboardList
-					current={open}
-					onOpen={go}
+					current={exploring.explore === undefined ? open : ""}
+					onOpen={(id) => {
+						go(id);
+					}}
 					linkFor={(id) => `${globalThis.location.origin}/?d=${encodeURIComponent(id)}`}
 				/>
 				{new URLSearchParams(globalThis.location.search).get("suggest") === "1" ? (
@@ -153,20 +164,30 @@ function Workspace({ viewer }: { viewer: string }) {
 					</Suspense>
 				) : null}
 			</div>
-			<Dashboard
-				key={open}
-				id={open}
-				view={view}
-				{...(open === start.open ? { linkDropped: start.dropped } : {})}
-				onViewChange={(next, { history }) => {
-					setView(next);
-					writeAddress(open, next, history);
-				}}
-				onRemoved={() => {
-					go(HOME);
-				}}
-				onCopied={go}
-			/>
+			{exploring.explore === undefined ? (
+				<Dashboard
+					key={`${open}:${exploring.landedKey}`}
+					id={open}
+					{...exploring.landing}
+					onExplore={exploring.open}
+					view={view}
+					{...(open === start.open ? { linkDropped: start.dropped } : {})}
+					onViewChange={(next, { history }) => {
+						setView(next);
+						writeAddress(open, next, history);
+					}}
+					onRemoved={() => {
+						go(HOME);
+					}}
+					onCopied={go}
+				/>
+			) : (
+				<ExplorePage
+					key={exploring.explore.entry}
+					from={exploring.explore.from}
+					onOpenDashboard={go}
+				/>
+			)}
 		</div>
 	);
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { defineComponent, h, reactive } from "vue";
-import { dashboardProps, given, listProps, settingsProps } from "../src/props";
+import { dashboardProps, exploreProps, given, listProps, settingsProps } from "../src/props";
 import { mount } from "./mounted";
 
 const open: (() => void)[] = [];
@@ -50,7 +50,7 @@ describe("the props a host gave, as React takes them", () => {
 
 describe("how the props are declared", () => {
 	it("gives every boolean an undefined default, so Vue does not read one left out as false", () => {
-		const all = { ...dashboardProps, ...listProps, ...settingsProps };
+		const all = { ...dashboardProps, ...listProps, ...exploreProps, ...settingsProps };
 		const booleans = Object.entries(all).filter(([, prop]) => prop.type === Boolean);
 		expect(booleans.map(([name]) => name).toSorted()).toEqual([
 			"csv",
@@ -58,6 +58,7 @@ describe("how the props are declared", () => {
 			"editable",
 			"header",
 			"notes",
+			"startEditing",
 		]);
 		expect(booleans.filter(([, prop]) => !Object.hasOwn(prop, "default"))).toEqual([]);
 	});

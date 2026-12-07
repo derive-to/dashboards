@@ -9,7 +9,8 @@ import { useWriteRetry } from "./write-retry";
 
 /** The SWR key of the dashboard list, refreshed whenever a dashboard is made, published or discarded. */
 /** The dashboard list's key, per host context: another context lists its own. */
-const listKey = (contextKey: string) => ["dd-list", contextKey] as const;
+/** The key the list of dashboards is cached by, per host context: every list on the page shares it. */
+export const listKey = (contextKey: string) => ["dd-list", contextKey] as const;
 /** Every context's list: what a write that changes the list reads again. */
 export const LIST_KEY = (key: unknown) => Array.isArray(key) && key[0] === "dd-list";
 
@@ -150,6 +151,16 @@ function Groups(props: ItemsProps) {
 	);
 }
 
+/** The dashboards whose title or description holds what was typed, in any case; all for nothing typed. */
+export function matching<D extends { title: string; description?: string }>(
+	all: readonly D[],
+	search: string,
+): D[] {
+	const words = search.trim().toLocaleLowerCase();
+	if (words === "") return [...all];
+	return all.filter((d) => `${d.title} ${d.description ?? ""}`.toLocaleLowerCase().includes(words));
+}
+
 /** What `<DashboardList>` takes. */
 export type DashboardListProps = {
 	/** The dashboard open now, marked in the list. */
@@ -171,11 +182,7 @@ export function DashboardList({ current, onOpen, linkFor }: DashboardListProps) 
 	const list = useSWR(listKey(contextKey), () => client.listDashboards());
 	const [search, setSearch] = useState("");
 	const all = list.data?.dashboards ?? [];
-	const words = search.trim().toLocaleLowerCase();
-	const shown =
-		words === ""
-			? all
-			: all.filter((d) => `${d.title} ${d.description ?? ""}`.toLocaleLowerCase().includes(words));
+	const shown = matching(all, search);
 	const { busy, error, retry, retryWrite, create } = useCreate(onOpen, async () => {
 		await list.mutate();
 	});

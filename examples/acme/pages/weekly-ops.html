@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme weekly operations</title>
+<style>
+	:root {
+		--dd-radius: 10px;
+	}
+	body {
+		max-width: 46rem;
+		margin: 0 auto;
+		padding: 2.5rem 1rem 4rem;
+		font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	}
+	h1 {
+		font-size: 1.875rem;
+		line-height: 1.2;
+		margin: 0 0 0.5rem;
+		text-wrap: balance;
+	}
+	h2 {
+		font-size: 1.25rem;
+		margin: 2.5rem 0 0.5rem;
+	}
+	.summary {
+		font-size: 1.125rem;
+		color: var(--dd-muted);
+	}
+	dd-value {
+		font-weight: 600;
+		color: var(--dd-ink);
+	}
+</style>
+</head>
+<body>
+<h1>Acme weekly operations</h1>
+<p class="summary">Acme opened <dd-value id="opened-30d"><script type="application/json" data-dd="widget">
+{ "kind": "number", "title": "Tasks opened in the last 30 days",
+  "queries": { "main": { "kind": "aggregate", "source": "task",
+    "measures": [{ "id": "n", "measure": "task.count" }],
+    "time": { "dimension": "task.createdAt", "range": { "last": 30, "unit": "day" } } } } }
+</script></dd-value> tasks in the last 30 days, and <dd-value id="done-rate"><script type="application/json" data-dd="widget">
+{ "kind": "number", "title": "Share of those tasks done",
+  "queries": { "main": { "kind": "aggregate", "source": "task",
+    "measures": [{ "id": "rate", "measure": "task.doneRate" }],
+    "time": { "dimension": "task.createdAt", "range": { "last": 30, "unit": "day" } } } } }
+</script></dd-value> of them are done. Invoices in the same 30 days came to <dd-value id="revenue-30d"><script type="application/json" data-dd="widget">
+{ "kind": "number", "title": "Revenue invoiced in the last 30 days",
+  "queries": { "main": { "kind": "aggregate", "source": "invoice",
+    "measures": [{ "id": "r", "measure": "invoice.revenue" }],
+    "time": { "dimension": "invoice.issuedOn", "range": { "last": 30, "unit": "day" } } } } }
+</script></dd-value>.</p>
+
+<h2>Work closed</h2>
+<p>Each week's closed tasks, with the twelve weeks' total as the headline. The week still running
+is drawn as part of a week.</p>
+<dd-chart id="closed-weekly"><script type="application/json" data-dd="widget">
+{ "kind": "number", "title": "Tasks closed in the last 12 weeks",
+  "queries": { "main": { "kind": "aggregate", "source": "task",
+    "measures": [{ "id": "n", "measure": "task.done" }],
+    "time": { "dimension": "task.closedAt", "grain": "week",
+      "range": { "last": 12, "unit": "week", "includeCurrent": true }, "whole": true },
+    "fill": "zero" } } }
+</script>
+</dd-chart>
+
+<h2>What came in</h2>
+<p>New tasks in the last 30 days against the 30 days before, then the same tasks by priority.</p>
+<dd-chart id="opened-vs-before"><script type="application/json" data-dd="widget">
+{ "kind": "number", "title": "Tasks opened",
+  "queries": { "main": { "kind": "aggregate", "source": "task",
+    "measures": [{ "id": "n", "measure": "task.count" }],
+    "time": { "dimension": "task.createdAt", "range": { "last": 30, "unit": "day" },
+      "compare": "previous_period" } } } }
+</script>
+</dd-chart>
+<dd-chart id="opened-by-priority"><script type="application/json" data-dd="widget">
+{ "kind": "bar", "title": "Tasks opened by priority",
+  "queries": { "main": { "kind": "aggregate", "source": "task",
+    "measures": [{ "id": "n", "measure": "task.count" }],
+    "dimensions": [{ "id": "p", "member": "task.priority" }],
+    "time": { "dimension": "task.createdAt", "range": { "last": 30, "unit": "day" } } } } }
+</script>
+</dd-chart>
+
+<h2>Opened and done, week by week</h2>
+<p>Tasks opened each week, and how many of those are done now.</p>
+<dd-chart id="opened-and-done" working="open"><script type="application/json" data-dd="widget">
+{ "kind": "line", "title": "New tasks each week, and how many are done",
+  "queries": { "main": { "kind": "aggregate", "source": "task",
+    "measures": [{ "id": "opened", "measure": "task.count", "label": "Opened" },
+      { "id": "done", "measure": "task.done", "label": "Done" }],
+    "time": { "dimension": "task.createdAt", "grain": "week",
+      "range": { "last": 12, "unit": "week", "includeCurrent": true } },
+    "fill": "zero" } } }
+</script>
+</dd-chart>
+
+<h2>Where the open work is</h2>
+<p>The projects with the most tasks still open, of those opened in the last 90 days.</p>
+<dd-chart id="open-by-project"><script type="application/json" data-dd="widget">
+{ "kind": "table", "title": "Projects with the most open tasks",
+  "queries": { "main": { "kind": "aggregate", "source": "task",
+    "measures": [{ "id": "open", "measure": "task.open" }, { "id": "all", "measure": "task.count" }],
+    "dimensions": [{ "id": "project", "member": "task.project.name" },
+      { "id": "team", "member": "task.project.team" }],
+    "time": { "dimension": "task.createdAt", "range": { "last": 90, "unit": "day" } },
+    "order": [{ "id": "o", "by": "open", "dir": "desc" }],
+    "limit": 8 } } }
+</script>
+</dd-chart>
+
+<p>Every number on this page was read when the page was filled; each chart's "How this was
+worked out" says from where, under which filters and over which dates.</p>
+</body>
+</html>

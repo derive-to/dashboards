@@ -7,6 +7,7 @@ import { checkHost } from "./conformance";
 import { doctor } from "./doctor";
 import { type InitFlags, init, writeNew } from "./init";
 import type { Io } from "./io";
+import { type PageFlags, pageCommand } from "./page";
 import {
 	type GenerateDialect,
 	renderDrizzle,
@@ -42,21 +43,31 @@ const USAGE = `Usage: derive-dashboards <command> [options]
   add filter-bar [--cwd <folder>] [--overwrite] [--dry-run]
       Copy the filter bar into a shadcn app as your own code (dashboards already draw the
       built-in one). Prints the one line left to change. --overwrite replaces your copy.
+  page check <file> --endpoint <url> [--header "name: value"]... [--timeout <seconds>] [--json]
+      Check a data page's <dd-chart> and <dd-value> questions against a dashboards endpoint
+      (its handler's base); runs nothing. DERIVE_DASHBOARDS_ENDPOINT and
+      DERIVE_DASHBOARDS_HEADERS (JSON) are read when the flags are absent. A call not answered
+      within --timeout seconds (120) is ended; one sent on to another address is refused.
+  page fill <file> [-o <out>] --endpoint <url> [--header ...] [--runtime cdn|inline]
+      [--timeout <seconds>] [--json]
+      Check, run every question and write the answers into a copy of the page
+      (<name>.filled.html beside it unless -o): never half filled, never over its input.
 
   --config <file>   defaults to derive-dashboards.config.ts
   -h, --help        this text`;
 
-type Flags = InitFlags & {
-	help?: boolean;
-	config?: string;
-	orm?: string;
-	dialect?: string;
-	diff?: boolean;
-	conformance?: string;
-	"dry-run"?: boolean;
-	cwd?: string;
-	overwrite?: boolean;
-};
+type Flags = InitFlags &
+	PageFlags & {
+		help?: boolean;
+		config?: string;
+		orm?: string;
+		dialect?: string;
+		diff?: boolean;
+		conformance?: string;
+		"dry-run"?: boolean;
+		cwd?: string;
+		overwrite?: boolean;
+	};
 
 /** The schema file for a host's own tool. */
 function generated(orm: string | undefined, dialect: GenerateDialect): string {
@@ -78,6 +89,7 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 	init,
 	add: (_config, flags, io) => Promise.resolve(addCommand(flags, io)),
 	doctor: (_config, flags, io) => doctor(io, flags),
+	page: (_config, flags, io) => pageCommand(flags, io),
 	check(config, flags, io) {
 		if (flags.conformance !== undefined) return checkHost(io, flags.conformance);
 		return checkModel(config, need(config.model, "model"), io);
@@ -111,7 +123,7 @@ const COMMANDS: Record<string, (config: CliConfig, flags: Flags, io: Io) => Prom
 const OPTIONS = {
 	config: { type: "string" },
 	tenant: { type: "string", multiple: true },
-	out: { type: "string" },
+	out: { type: "string", short: "o" },
 	force: { type: "boolean" },
 	from: { type: "string" },
 	orm: { type: "string" },
@@ -121,6 +133,11 @@ const OPTIONS = {
 	"dry-run": { type: "boolean" },
 	cwd: { type: "string" },
 	overwrite: { type: "boolean" },
+	endpoint: { type: "string" },
+	header: { type: "string", multiple: true },
+	runtime: { type: "string" },
+	timeout: { type: "string" },
+	json: { type: "boolean" },
 	help: { type: "boolean", short: "h" },
 } as const;
 

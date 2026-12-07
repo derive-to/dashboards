@@ -1,4 +1,4 @@
-import type { DashboardListProps, DashboardProps } from "@derive-to/dashboards-react";
+import type { DashboardListProps, DashboardProps, ExploreProps } from "@derive-to/dashboards-react";
 import { type PropType, toRaw } from "vue";
 import type { Settings } from "./parts";
 
@@ -67,6 +67,9 @@ export const dashboardProps = {
 	onDrill: prop<Value<Board, "onDrill">>(Function),
 	// An element is an object to Vue's check; `null` passes a prop that is not required.
 	drillIn: prop<Value<Board, "drillIn">>(Object),
+	startEditing: { type: Boolean, default: undefined },
+	inView: { type: String },
+	onExplore: prop<Value<Board, "onExplore">>(Function),
 } satisfies PropsOf<Board>;
 
 type List = DashboardListProps;
@@ -76,6 +79,18 @@ export const listProps = {
 	onOpen: { ...prop<Value<List, "onOpen">>(Function), required: true },
 	linkFor: prop<Value<List, "linkFor">>(Function),
 } satisfies PropsOf<List>;
+
+type Exploring = ExploreProps;
+
+export const exploreProps = {
+	state: prop<Value<Exploring, "state">>(Object),
+	chart: prop<Value<Exploring, "chart">>(Object),
+	onStateChange: prop<Value<Exploring, "onStateChange">>(Function),
+	from: prop<Value<Exploring, "from">>(Object),
+	onOpenDashboard: prop<Value<Exploring, "onOpenDashboard">>(Function),
+	link: prop<Value<Exploring, "link">>(Function),
+	builder: prop<Value<Exploring, "builder">>(Object),
+} satisfies PropsOf<Exploring>;
 
 /** What a context may be: any JSON value. */
 const CONTEXT_TYPES: PropType<unknown> = [Object, Array, String, Number, Boolean];

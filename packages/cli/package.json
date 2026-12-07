@@ -40,6 +40,7 @@
 	},
 	"dependencies": {
 		"@derive-to/dashboards-core": "workspace:*",
+		"@derive-to/dashboards-page": "workspace:*",
 		"derive-dashboards": "workspace:*",
 		"jiti": "catalog:",
 		"yaml": "catalog:",
