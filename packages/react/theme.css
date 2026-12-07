@@ -48,6 +48,8 @@
 		--dd-chosen: color-mix(in srgb, var(--dd-primary, var(--dd-ink)) 10%, transparent);
 		--dd-table-pad-x: 12px;
 		--dd-table-pad-y: 11px;
+		/* A table's text: a host whose own tables are set smaller sets it, and its tables read as its own. */
+		--dd-table-font: 14px;
 	}
 	/* Each kit root starts a scope, including portals and nested providers. Only kit effects
 	   consume this number. Hosts can tune either preset or use the scale in their own CSS. */
@@ -1204,7 +1206,7 @@
 		width: 100%;
 		border-collapse: separate;
 		border-spacing: 0;
-		font-size: 14px;
+		font-size: var(--dd-table-font);
 		font-variant-numeric: tabular-nums;
 		--dd-ch: 1ch;
 	}
