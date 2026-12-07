@@ -38,6 +38,7 @@
 			]
 		},
 		"packages/react": {
+			"entry": ["test/**/*.oracle.tsx", "vitest.oracle.config.ts"],
 			"project": ["src/**/*.{ts,tsx}", "test/**/*.tsx"]
 		},
 		"packages/vue": {

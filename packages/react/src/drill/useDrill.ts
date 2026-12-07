@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import type { DashboardsClient } from "../client";
 import { useDashboards } from "../context";
-import { useMorePages } from "./pages";
+import { type PageRead, useMorePages } from "./pages";
 import {
 	type DrillChange,
 	type DrillHistory,
@@ -50,8 +50,8 @@ function useAsk(client: DashboardsClient, scope: string, known: Map<string, Dril
 	}, []);
 	// A new step or view stops both the read it replaces and any page still loading for it; a
 	// page stops the page before it.
-	const begin = (page: unknown) => {
-		const stop = new AbortController();
+	const begin = (page: PageRead | undefined) => {
+		const stop = page?.stop ?? new AbortController();
 		paging.current?.abort();
 		if (page === undefined) {
 			running.current?.abort();
@@ -59,15 +59,19 @@ function useAsk(client: DashboardsClient, scope: string, known: Map<string, Dril
 		} else paging.current = stop;
 		return stop;
 	};
-	return async (state: DrillState, page?: { after: string }): Promise<DrillAnswer> => {
+	return async (state: DrillState, page?: PageRead): Promise<DrillAnswer> => {
 		const stop = begin(page);
 		const have = known.get(`${scope}|${pathKey(state)}`);
 		const skip = have !== undefined && (page !== undefined || !needsSummary(state.view));
 		const answer = await client.drill(
-			{ state, ...(page === undefined ? {} : { page }), ...(skip ? { summary: false } : {}) },
+			{
+				state,
+				...(page === undefined ? {} : { page: { after: page.after } }),
+				...(skip ? { summary: false } : {}),
+			},
 			stop.signal,
 		);
-		if (answer.summary !== undefined)
+		if (!stop.signal.aborted && answer.summary !== undefined)
 			known.set(`${scope}|${pathKey(answer.state)}`, answer.summary);
 		return answer.summary === undefined && have !== undefined
 			? { ...answer, summary: have }
