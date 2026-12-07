@@ -56,7 +56,7 @@ export function useSaveToTile(
 	);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string>();
-	const press = useRef<Press>(undefined);
+	const press = useRef<Press | undefined>(undefined);
 	const save = async (widget: Widget) => {
 		if (from === undefined || busy) return;
 		const ids =
