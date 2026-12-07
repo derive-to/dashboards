@@ -5,6 +5,7 @@ import { ChoiceMenu } from "../filters/choice-menu";
 import { Input } from "../primitives";
 import { PLACES_MOST } from "./entries";
 import { FilterList, type Target } from "./Filters";
+import { Inline } from "./inline";
 import { sourceIn } from "./labels";
 import { measureOptions, statisticsOf } from "./options";
 import { Picker } from "./Picker";
@@ -87,11 +88,19 @@ function Written({ b, measure }: { b: Builder; measure: Measure }) {
 }
 
 /** A measure's name and the rows it alone counts, edited in place under its entry. */
-function MeasureEditor({ b, measure }: { b: Builder; measure: Measure }) {
+function MeasureEditor({
+	b,
+	measure,
+	onClose,
+}: {
+	b: Builder;
+	measure: Measure;
+	onClose: () => void;
+}) {
 	const { messages } = useDashboards();
 	const [target, setTarget] = useState<Target>();
 	return (
-		<div className="dd-inline">
+		<Inline onClose={onClose}>
 			<NameInput b={b} measure={measure} />
 			<Written b={b} measure={measure} />
 			<FilterList b={b} scope={{ measure: measure.id }} target={target} setTarget={setTarget} />
@@ -106,7 +115,7 @@ function MeasureEditor({ b, measure }: { b: Builder; measure: Measure }) {
 					{messages.measureNarrow}
 				</button>
 			) : null}
-		</div>
+		</Inline>
 	);
 }
 
@@ -194,7 +203,7 @@ function MeasureRow({ b, measure, index, moves, open, onOpen, onDrag, onDrop }: 
 				}}
 				grip={grip}
 			/>
-			{open ? <MeasureEditor b={b} measure={measure} /> : null}
+			{open ? <MeasureEditor b={b} measure={measure} onClose={onOpen} /> : null}
 		</div>
 	);
 }

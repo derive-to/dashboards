@@ -1,6 +1,7 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { useDashboards } from "../context";
 import { Input } from "../primitives";
+import { useFocusBack } from "./inline";
 
 export type PickerOption = {
 	id: string;
@@ -185,7 +186,9 @@ function keyHandler(actions: Record<string, (() => void) | undefined>) {
 	return (event: KeyboardEvent<HTMLInputElement>) => {
 		const act = actions[event.key];
 		if (act === undefined) return;
+		// The picker's key, and no one else's: an editor around it, the builder, a host's dialog.
 		event.preventDefault();
+		event.stopPropagation();
 		act();
 	};
 }
@@ -205,25 +208,6 @@ function useSearch(options: readonly PickerOption[], onPick: (id: string) => voi
 }
 
 /**
- * When the picker goes (picked or closed), focus goes to its section's add link, or the
- * section's first button, rather than to the page.
- */
-function useFocusBackOnClose() {
-	const root = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const section = root.current?.closest(".dd-builder-section");
-		return () => {
-			// Only when focus fell to the page with the picker; a click elsewhere keeps its own.
-			requestAnimationFrame(() => {
-				if (document.activeElement !== null && document.activeElement !== document.body) return;
-				section?.querySelector<HTMLElement>(".dd-link, button")?.focus();
-			});
-		};
-	}, []);
-	return root;
-}
-
-/**
  * Search-first picking: type to narrow, arrows to move, Enter to pick, Escape to clear, then close. Never
  * a dropdown: what was picked shows as an entry elsewhere, not inside this box.
  */
@@ -231,7 +215,7 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 	const { messages } = useDashboards();
 	const { search, setSearch, active, setActive, found, pick } = useSearch(options, onPick);
 	const list = useId();
-	const root = useFocusBackOnClose();
+	const root = useFocusBack<HTMLDivElement>();
 	const onKey = keyHandler({
 		ArrowDown: () => {
 			setActive((a) => Math.min(a + 1, found.length - 1));
@@ -252,7 +236,7 @@ export function Picker({ options, placeholder, onPick, autoFocus, onClose }: Pro
 					},
 	});
 	return (
-		<div ref={root} className="dd-picker">
+		<div ref={root} className="dd-picker" data-dd-editor="">
 			<Input
 				className="dd-search"
 				type="search"

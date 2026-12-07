@@ -19,6 +19,13 @@ export const media = (query: string) =>
 		.slice(1)
 		.map((block) => block.slice(0, block.indexOf("\n}")));
 
+/** The text of every `@container dd-board` block with this query: what follows the board's width. */
+export const board = (query: string) =>
+	theme
+		.split(`@container dd-board ${query} {`)
+		.slice(1)
+		.map((block) => block.slice(0, block.indexOf("\n\t}")));
+
 /** One declaration of a stylesheet, with the selector of the rule it is in. */
 export type Declared = { selector: string; property: string; value: string };
 

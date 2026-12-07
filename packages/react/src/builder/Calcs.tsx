@@ -4,6 +4,7 @@ import { useDashboards } from "../context";
 import { Input } from "../primitives";
 import { isTypedFigure } from "./display";
 import { FormulaEditor } from "./Formula";
+import { Inline } from "./inline";
 import { formulaText } from "./labels";
 import { Chip, Entry, Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
@@ -12,10 +13,10 @@ const FORMATS: readonly Format[] = ["percent", "number", "currency", "duration"]
 type Calc = NonNullable<StoredQuery["calc"]>[number];
 
 /** A calc's name and how its values read, edited in place under it. */
-function CalcEditor({ b, calc }: { b: Builder; calc: Calc }) {
+function CalcEditor({ b, calc, onClose }: { b: Builder; calc: Calc; onClose: () => void }) {
 	const { messages } = useDashboards();
 	return (
-		<div className="dd-inline">
+		<Inline onClose={onClose}>
 			<div className="dd-formula">{formulaText(calc.formula, b.entryLabel, messages.refOf)}</div>
 			<label className="dd-row">
 				{messages.name}
@@ -40,7 +41,7 @@ function CalcEditor({ b, calc }: { b: Builder; calc: Calc }) {
 					/>
 				))}
 			</div>
-		</div>
+		</Inline>
 	);
 }
 
@@ -93,7 +94,15 @@ export function CalcSection({ b }: SectionProps) {
 							b.removeCalc(c.id);
 						}}
 					/>
-					{open === c.id ? <CalcEditor b={b} calc={c} /> : null}
+					{open === c.id ? (
+						<CalcEditor
+							b={b}
+							calc={c}
+							onClose={() => {
+								setOpen(undefined);
+							}}
+						/>
+					) : null}
 				</div>
 			))}
 			<AddChips

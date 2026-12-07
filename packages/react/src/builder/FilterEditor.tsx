@@ -3,6 +3,7 @@ import { useState } from "react";
 import { isNumberType } from "../columns";
 import { useDashboards } from "../context";
 import { Input } from "../primitives";
+import { Inline } from "./inline";
 import { fieldOptions } from "./options";
 import { Chip } from "./Sections";
 import type { Builder } from "./useBuilder";
@@ -144,7 +145,7 @@ export function FilterEditor(props: {
 	const [typed, setTyped] = useState<readonly string[]>([]);
 	const values = valuesFor(op, picked, typed);
 	return (
-		<div className="dd-inline">
+		<Inline onClose={props.onDone}>
 			<b>{b.labelOf(member)}</b>
 			<OpChips ops={ops} on={op} pick={setOp} />
 			<Inputs
@@ -171,6 +172,6 @@ export function FilterEditor(props: {
 					props.onDone();
 				}}
 			/>
-		</div>
+		</Inline>
 	);
 }
