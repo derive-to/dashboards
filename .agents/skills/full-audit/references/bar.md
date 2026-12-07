@@ -140,6 +140,14 @@ The eng-audit rubric, unchanged, as fields:
 
 ### UX (ux)
 
+Check whether a viewer can read the result, see the active filter scope, and find the next
+action without a walkthrough. Flag repeated tile titles, helper text that narrates controls,
+decorative badges and wrappers, and motion or color without a data or interaction purpose.
+Keep units, period, partial data or freshness, and meaningful legends where the viewer needs
+them. Put optional metric detail near the relevant number. Score each issue within Data, numbers
+and labels, Interaction, or the existing field that best fits its root cause.
+Adapted from [LLM UI Smells & How to Avoid Them](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb).
+
 | Area | Weight |
 | --- | --- |
 | Data, numbers and labels (formats, precision, units, names, honest scales) | 25 |

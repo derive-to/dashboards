@@ -1,0 +1,8 @@
+{
+	"id": "reuse-spent-cursor",
+	"source": "src/drill/pages.ts",
+	"find": "JSON.stringify([chain, next])",
+	"replace": "JSON.stringify([chain])",
+	"intent": "Drop the next cursor from the identity",
+	"author": "Codex"
+}

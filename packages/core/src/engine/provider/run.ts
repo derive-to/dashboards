@@ -199,7 +199,11 @@ function everyValue(query: WireQuery): WireQuery {
 /**
  * A query with no dimension of its own Other: one request, and with the whole one more, the
  * query without its grain, as the engine reads it apart. With `totalsOf`, the totals and the
- * whole are that query's (`uncutQuery`), so a dimension's cut never changes a total.
+ * whole are that query's (`uncutQuery`), so a dimension's cut never changes a total. The whole
+ * compares over the query's own comparison period, as the engine folds that period's rows: the
+ * query without its grain would read another (the same length right before, not the buckets the
+ * range spans moved back on the calendar, which differ where the range starts inside a bucket or
+ * the clocks change).
  */
 async function providePlain(
 	input: EngineInput,
@@ -210,10 +214,13 @@ async function providePlain(
 	const { query } = input;
 	if (!answersWhole(query))
 		return withCuts(query, await provideOnce(input, provider, context, { totalsOf }));
+	const span = spanOf(input, query);
+	const period = span && comparisonQuery(query, span, input.calendar)?.range;
 	const [own, fold] = await Promise.all([
 		provideOnce(input, provider, context, { totalsOf }),
 		provideOnce({ ...input, query: withoutGrain(query) }, provider, context, {
 			totalsOf: totalsOf && withoutGrain(totalsOf),
+			period,
 		}),
 	]);
 	return withCuts(query, { ...own, answer: withWholeOf(own.answer, fold.answer) });
@@ -404,8 +411,21 @@ function requestsOf(
 	return { request, flat: readOf({ ...input, query: totalsQuery(totalsOf) }, span, compare) };
 }
 
-/** What a request is read around: `totalsOf`, the query its totals and whole are read from (`uncutQuery`). */
-type Around = { totalsOf?: WireQuery | undefined };
+/**
+ * What a request is read around: `totalsOf`, the query its totals and whole are read from
+ * (`uncutQuery`), and `period`, the comparison period of the grained query a fold is the whole
+ * of, which the fold compares over instead of its own.
+ */
+type Around = { totalsOf?: WireQuery | undefined; period?: Range | undefined };
+
+type Range = { from: string; to: string };
+
+/** The query's comparison, over `period` when a fold reads its grained query's. */
+function comparisonOf(input: EngineInput, span: Span, period: Range | undefined) {
+	const own = comparisonQuery(input.query, span, input.calendar);
+	if (own === undefined || period === undefined || own.query.time === undefined) return own;
+	return { query: { ...own.query, time: { ...own.query.time, range: period } }, range: period };
+}
 
 /** One request to the provider, its answer read as the engine's. */
 async function provideAsked(
@@ -419,7 +439,7 @@ async function provideAsked(
 	if (!readable(planAccess(access, query.source), query.source))
 		return { answer: { rows: [], unreadable: true }, sources: [query.source] };
 	const span = spanOf(input, query);
-	const second = span === undefined ? undefined : comparisonQuery(query, span, input.calendar);
+	const second = span === undefined ? undefined : comparisonOf(input, span, around.period);
 	const { request, flat } = requestsOf(input, span, second?.range, around.totalsOf);
 	const given = await answerTo({ provider, context }, request, flat);
 	const lacks = missing(request, given);

@@ -70,12 +70,17 @@ function levelsOf(query: WireQuery, got: { rows: Rows; totals?: Rows; other?: Ro
 	};
 }
 
-/** The comparison period's levels, when the request asks for it. */
-function compareOf(input: EngineInput, request: ProviderRead, got: { rows: Rows; totals?: Rows }) {
+/**
+ * The comparison period's levels, when the request asks for it: the query over the range the
+ * request names, every group of it, with no limit or Other, as the oracle compares.
+ */
+function compareOf(input: EngineInput, request: ProviderRead, asked: WireQuery) {
 	const { query } = request;
-	if (request.compare === undefined || query.time === undefined) return {};
+	if (request.compare === undefined || asked.time === undefined) return {};
+	const { limit: _limit, other: _x, ...open } = asked;
+	const before = periodBefore(open, asked.time, request.compare);
+	const got = evaluate({ ...input, query: before, data: DATASET.rows });
 	const { other: _other, ...levels } = levelsOf(query, got);
-	const before = periodBefore(query, query.time, request.compare);
 	return {
 		compare: { ...levels, ...(request.wants.whole ? { whole: wholeOf(input, before) } : {}) },
 	};
@@ -91,7 +96,7 @@ function oracleProvider(input: EngineInput): QueryProvider {
 		return {
 			...levelsOf(query, got),
 			...(wants.whole ? { whole: wholeOf(input, query) } : {}),
-			...(got.compare === undefined ? {} : compareOf(input, request, got.compare)),
+			...compareOf(input, request, asked),
 		};
 	};
 	return { kind: "provider", answer: (request) => Promise.resolve(answer(request)) };
@@ -132,10 +137,8 @@ function providerCases(): Case[] {
 		name: `${c.name} (a share of the total)`,
 		query: { ...c.query, total: true, calc: [SHARE] },
 	}));
-	// In UTC: a whole against the previous period in a zone whose clocks change in that period
-	// reads a different hour on the provider path than the engine's, cut or not (a known gap).
 	const compared = cut
-		.filter((c) => c.calendar.timezone === "UTC")
+		.filter((c) => COMPARED_ZONES.has(c.calendar.timezone))
 		.map((c) => ({
 			...c,
 			name: `${c.name} (per day against the previous period, with its whole)`,
@@ -143,6 +146,9 @@ function providerCases(): Case[] {
 		}));
 	return [...kit, ...limited, ...wholes, ...shared, ...compared];
 }
+
+/** UTC, and a zone whose clocks change inside the compared period (Nov 1 in New York). */
+const COMPARED_ZONES = new Set(["UTC", "America/New_York"]);
 
 /** A share of the total: it reads the uncut totals, now and in the comparison period. */
 const SHARE = { id: "c1" as const, formula: shareOf("m1"), format: "percent" as const };
