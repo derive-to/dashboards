@@ -90,9 +90,15 @@ CDN.
 
 ## 5. Publish
 
-Publish `report.filled.html` to Derive, private unless told otherwise: the `derive` CLI or Derive's
-MCP `publish`. To refresh, fill again and publish to the same page: it becomes the next version,
-with what changed shown and comments kept on their charts.
+Publish `report.filled.html` to Derive, private unless told otherwise: Derive's MCP `publish`, or
+the `derive` CLI (`derive accounts` first, to see where it lands):
+
+```bash
+derive publish report.filled.html --title "Weekly operations" --workspace-access none --link-role none --json
+```
+
+Keep the page's short id. To refresh, fill again and publish with `--id <short_id>`: it becomes the
+next version, with what changed shown and comments kept on their charts.
 
 ## 6. Refresh without a model
 
@@ -100,7 +106,7 @@ A refresh that only updates numbers needs no agent. For a cron job or a schedule
 
 ```bash
 npx derive-dashboards page fill report.html -o report.filled.html
-derive publish report.filled.html --to <page>   # the same page each time: its next version
+derive publish report.filled.html --id <short_id>   # the same page each time: its next version
 ```
 
 ## 7. What a filled page is

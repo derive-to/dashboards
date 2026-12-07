@@ -18,6 +18,7 @@ const ENTRIES = [
 	"derive-dashboards/react",
 	"derive-dashboards/charts-react",
 	"derive-dashboards/charts",
+	"derive-dashboards/page",
 ];
 const LIBRARIES = [/[\\/]temporal-polyfill[\\/]/u, /[\\/]big\.js[\\/]/u];
 

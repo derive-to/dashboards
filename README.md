@@ -49,7 +49,8 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | `derive-dashboards/charts-react` | The package's own charts as tiles (`CHARTS_RENDERERS`): line, bar, area, small multiples, heatmap and funnel, each with a tooltip, keyboard steps, a table for screen readers and drill, and `Chart` to draw one yourself (`answerRows`, `answerStack`, `answerFlow`, `answerSwarm` and `measureOf` read a tile's answer for a parts chart, a treemap, a stack, a flow or a swarm of your own). Include `chart.css`. |
 | `derive-dashboards/charts` | The charts as plain functions, with no React: data in, a picture out as SVG (`lineChart`, `barChart`, `areaChart`, `gridChart`, `funnelChart`, `partsChart`, `stackChart`, `treemapChart`, `flowChart`, `swarmChart` and more, and `renderSvg`). |
 | `derive-dashboards/mcp` | Two tools for the MCP server you already run (`addDashboardTools`): `dashboards_query` to ask and read, `dashboards_api` for everything else. See [MCP](docs/mcp.md). |
-| `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `doctor`, `check`, `generate`, `create-tables`. |
+| `derive-dashboards/page` | Data pages: `<dd-chart>` and `<dd-value>` in a plain HTML report, drawn from answers stored in the page with no request (`page.global.js` is the whole script in one file). `derive-dashboards/page/fill` has `checkPage` and `fillPage`, which ask your endpoint and write the answers in. See [Data pages](docs/pages.md). |
+| `derive-dashboards/cli` | `defineConfig` for `derive-dashboards.config.ts`; the `derive-dashboards` command runs `init`, `doctor`, `check`, `generate`, `create-tables` and `page check` / `page fill`. |
 
 Tenancy and row policy are opt-in. An app of one tenant leaves them out; once the model has
 tenant keys, every source must say how it is tied to them. A viewer who can read no row of a
@@ -57,7 +58,8 @@ tile's source gets "no access", never zeros.
 
 Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md),
 [filters](docs/filters.md) (the built-in filter bar, how to theme it, and `npx derive-dashboards add filter-bar` to own its code),
-[endpoints](docs/endpoints.md), [the store](docs/store.md) and [the CLI](docs/cli.md). To run
+[endpoints](docs/endpoints.md), [the store](docs/store.md), [the CLI](docs/cli.md) and
+[data pages](docs/pages.md) (reports whose charts are real answers, filled by a command). To run
 your own data layer (ClickHouse, an API, your own SQL), see
 [a custom data layer](docs/custom-data-layer.md). The
 [behaviour inventory](docs/behaviour-inventory.md) lists every behaviour the first release
