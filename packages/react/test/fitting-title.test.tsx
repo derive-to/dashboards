@@ -16,6 +16,6 @@ it("reads in English where the host gives no words", () => {
 
 it("reads in the host's words where it gives them", () => {
 	const titleOf = (p: { measures: readonly string[]; groups: readonly string[]; grain?: string }) =>
-		`${p.groups.join("・")}別の${p.measures.join("・")}（${p.grain ?? ""}）`;
+		`${p.groups.join("・")}別の${p.measures.join("・")}（${String(p.grain)}）`;
 	expect(fittingTitle({ sources: [], titleOf }, query as never)).toBe("channel別のActions（week）");
 });

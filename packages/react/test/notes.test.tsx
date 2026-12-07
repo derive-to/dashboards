@@ -225,7 +225,7 @@ describe("a tile's notes", () => {
 	});
 
 	it("puts focus back on Add note when Escape closes a new note's box", async () => {
-		draw({ listNotes: () => Promise.resolve({ notes: [] }), saveNote: vi.fn() });
+		draw({ listNotes: () => Promise.resolve({ notes: [] }), saveNote: vi.fn<NonNullable<DashboardsClient["saveNote"]>>() });
 		fireEvent.click(await screen.findByRole("button", { name: "Add note" }));
 		fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
 		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add note" }));
