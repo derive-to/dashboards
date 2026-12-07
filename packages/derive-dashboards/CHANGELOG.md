@@ -1,5 +1,23 @@
 # derive-dashboards
 
+## 0.35.3
+
+### Patch Changes
+
+- f8c5b47: A dashboard lays its tiles out by its own width, not the screen's. A board that a host squeezes on a wide screen (a chat rail and a side panel beside it) now puts its tiles one to a row, as a phone does, instead of cutting a row of four numbers to slivers. Pinned bars and sheets still follow the screen.
+  
+  New theme variables: `--dd-table-font` (14px), a table's text size, and `--dd-table-compact-pad-x` and `--dd-table-compact-pad-y` (8px, 4px), a compact table's cell padding, which was fixed before. A host whose own tables are denser or looser sets them.
+- a8c1c43: A drill's Breakdown answers with its search in its state. Clearing a search reads the Breakdown again: before, the searched rows were kept under the plain view and stayed on screen, and no request was made.
+- b779f68: An Escape that a control inside a drill, a filter sheet or a share panel already took (a host's open list) no longer also closes that drill, sheet or panel. The kit's content in a host's `Popover` keeps the kit's type and sizes. A menu keeps its own name when a label element also names it. The widget builder's title is always the kit's own in-place heading, never the host's boxed `Input`. A new formula opens with focus on its name.
+  
+  A drill's More stays the kit's own chip menu with a host's `Select`: the host's form field drew a second chevron and hid that More was chosen.
+- a8c1c43: The widget builder's Over time summary names a preset range in the host's words (`messages.range`), as its quick ranges do. The title a widget takes until one is typed is written in the host's words where it gives them (`messages.fittingTitle`); English stays the default. The time-field picker no longer tags every field "time". The quick-range chips keep their words on one line in every language.
+  Closing a note's editor with Escape (or Cancel) puts focus back on the note's Add note or Edit button, so a keyboard user keeps their place.
+  While the viewer's field list loads, the widget builder shows no field ids (`messages.messages__count`) where their names go.
+- f8c5b47: Escape in a part of the widget builder edited in place (Formula, a calculation, a measure, a group's cut, a filter condition) closes that part alone, and focus goes back to what opened it. When a search in a section closes, focus goes back to that section's Add, not to its name. Such an editor, and a picker, say `data-dd-editor`: a host whose own dialog closes on Escape can keep it open when the key's target is inside one.
+- f8c5b47: A parts bar's leader from the far line of labels keeps clear of a name on the near line, so a leader that ended where a name starts is no longer drawn a hair over it.
+- a8c1c43: A number tile's second figure opens the rows behind it, as the large number does: named for a screen reader by what it is a figure of, and underlined under the pointer.
+
 ## 0.35.2
 
 ### Patch Changes
