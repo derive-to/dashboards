@@ -21,7 +21,7 @@ const commandId = nameSchema;
  * A widget a client adds: it runs a query named "main", has at most 20 queries, and a title no
  * longer than a title it could be renamed to.
  */
-const newWidget = widgetSchema
+export const newWidgetSchema = widgetSchema
 	.refine((w) => w.title.length <= TITLE_MOST, {
 		error: `A title has at most ${String(TITLE_MOST)} characters.`,
 		path: ["title"],
@@ -51,7 +51,7 @@ export const commandSchema = z.discriminatedUnion("type", [
 		type: z.literal("widget.add"),
 		tab: nameSchema,
 		id: idSchema,
-		widget: newWidget,
+		widget: newWidgetSchema,
 		at: placeSchema,
 	}),
 	strict({ commandId, type: z.literal("widget.remove"), id: nameSchema }),
