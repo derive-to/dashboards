@@ -137,6 +137,8 @@ export function AddPanel(props: {
 	adding: Adding;
 	/** The chart's title: a new dashboard's to start with. */
 	title: string;
+	/** Whether the tile will read its dashboard's dates: the chart does not keep its own. */
+	followsDates: boolean;
 }) {
 	const { messages } = useDashboards();
 	const [search, setSearch] = useState("");
@@ -166,6 +168,9 @@ export function AddPanel(props: {
 				) : null}
 				<Rows adding={adding} search={search} />
 			</ul>
+			{props.followsDates ? (
+				<p className="dd-explore-panel-note">{messages.exploreFollowsDates}</p>
+			) : null}
 		</Popover>
 	);
 }

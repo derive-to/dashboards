@@ -52,15 +52,16 @@ export function useExploreAction(
 
 /**
  * Explore on a tile, after Rows and CSV: offered only where the viewer may ask free questions
- * of the tile's source (a dashboard's `view` is not that grant), and not while editing. A
- * narrow tile hides it as it hides Rows.
+ * of every source the tile reads (a dashboard's `view` is not that grant; each of its queries
+ * goes to Explore), and not while editing. A narrow tile hides it as it hides Rows.
  */
 export function ExploreButton({ widgetId, widget }: { widgetId: string; widget: Widget }) {
 	const action = useContext(ExploreContext);
 	const editing = useContext(ScopeContext)?.draft === true;
 	const { messages } = useDashboards();
-	const source = widget.queries["main"]?.source;
-	if (action === undefined || editing || source === undefined || !action.reads(source)) return null;
+	const sources = Object.values(widget.queries).map((query) => query.source);
+	if (action === undefined || editing || sources.length === 0) return null;
+	if (!sources.every((source) => action.reads(source))) return null;
 	return (
 		<button
 			type="button"

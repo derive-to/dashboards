@@ -2,6 +2,7 @@ import { encodeExplore, type Widget } from "derive-dashboards/core";
 import { decodeExplore } from "derive-dashboards/core/schema";
 import { Explore, type ExploredFrom } from "derive-dashboards/react";
 import { useEffect, useState } from "react";
+import { fromEntry } from "./explore-entry";
 
 /** Explore is open (`?explore`), with the chart in the address's fragment. */
 const exploring = () => new URLSearchParams(globalThis.location.search).has("explore");
@@ -22,7 +23,7 @@ const linked = () => decodeExplore(globalThis.location.hash.slice(1));
 /**
  * Acme's Explore page. The chart lives in the address's fragment, written on every change, so
  * reload and Back keep it and Copy link copies it. `from` is the tile it was opened from, kept
- * in memory: Save to tile is offered until the page is reloaded.
+ * in the entry's state (`fromEntry`): Save to tile is offered wherever that entry is shown.
  */
 export function ExplorePage(props: {
 	from: ExploredFrom | undefined;
@@ -57,13 +58,13 @@ const nextEntry = (was: Exploring | undefined) => (was?.entry ?? 0) + 1;
  */
 export function useExploring() {
 	const [explore, setExplore] = useState<Exploring | undefined>(() =>
-		exploring() ? { entry: 0 } : undefined,
+		exploring() ? { ...fromEntry(), entry: 0 } : undefined,
 	);
 	const [landed, setLanded] = useState<string>();
 	// Back and Forward go between Explore and the dashboard as the address says.
 	useEffect(() => {
 		const onPop = () => {
-			setExplore((was) => (exploring() ? { ...was, entry: nextEntry(was) } : undefined));
+			setExplore((was) => (exploring() ? { ...fromEntry(), entry: nextEntry(was) } : undefined));
 		};
 		globalThis.addEventListener("popstate", onPop);
 		return () => {
@@ -75,8 +76,10 @@ export function useExploring() {
 		landing: landed === undefined ? {} : { startEditing: true, inView: landed },
 		landedKey: landed ?? "",
 		open: (chart?: Widget, from?: ExploredFrom) => {
-			// The address first: the new entry's page reads its chart from it.
-			globalThis.history.pushState(null, "", exploreAddress(chart));
+			// The address first: the new entry's page reads its chart from it. The tile goes in
+			// the entry's state, so coming back to this entry brings Save to tile back.
+			const state = from === undefined ? null : { from };
+			globalThis.history.pushState(state, "", exploreAddress(chart));
 			setExplore((was) => ({ ...(from === undefined ? {} : { from }), entry: nextEntry(was) }));
 		},
 		leave: (at?: { widgetId: string }): "push" | "replace" => {

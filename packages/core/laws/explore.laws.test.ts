@@ -57,11 +57,15 @@ const leaf = (id: string) =>
 		})
 		.map(({ member, op, at }) => ({ id, member, op, values: [VALUES[member][at] ?? ""] }));
 
-/** A tile's own filter: one condition, or a top matching all or any of two. */
+/**
+ * A tile's own filter: one condition, or a top matching all or any of two. One has a part whose
+ * id a host wrote to start as a carried part's does (`from:`): it is the tile's own all the same.
+ */
 const ownFilter: fc.Arbitrary<StoredFilter | undefined> = fc.option(
 	fc.oneof(
 		leaf("f1"),
 		fc.record({ id: fc.constant("filters"), all: fc.tuple(leaf("f1"), leaf("f2")) }),
+		fc.record({ id: fc.constant("filters"), all: fc.tuple(leaf("f1"), leaf("from:mine")) }),
 		fc.record({ id: fc.constant("filters"), any: fc.tuple(leaf("f1"), leaf("f2")) }),
 	),
 	{ nil: undefined },
@@ -297,8 +301,8 @@ describe("explore from a tile", () => {
 				if (main?.filters === undefined) return;
 				const any = { ...main, filters: carriedApart(matchedAny(main.filters)) };
 				const saved = savedQuery(any, queryOf(t), any.time?.range);
-				// Nothing of the dashboard's is written into the tile.
-				expect(JSON.stringify(saved.filters ?? null)).not.toContain('"from:');
+				// Nothing of the dashboard's is written into the tile: only an id the tile had.
+				expect(JSON.stringify(saved.filters ?? null)).not.toMatch(/"from:(?!mine")/u);
 				if (explored.left.length > 0) return;
 				const jobs = { ...explored.widget, queries: { main: saved } };
 				const after: Doc = { ...doc, widgets: { jobs } };
@@ -312,7 +316,7 @@ describe("explore from a tile", () => {
 				if (rows.length > 0) compared += 1;
 				expect(rows).toEqual(run(composed.query, composed.lock, c));
 			}),
-			{ numRuns: 1000 },
+			{ numRuns: 3000 },
 		);
 		expect(compared).toBeGreaterThan(15);
 	});

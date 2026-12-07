@@ -89,19 +89,37 @@ export function pickField(
 /** The viewer's picks as read: a date range, and each filter pick with the fields it may narrow. */
 type Picked = { range?: DateRange; filters: FilterPick[] };
 
+/**
+ * The date range the viewer picked: a pick for a date control of the document that is a range
+ * the control takes. Where a dashboard has more than one date control and more than one is
+ * picked, the last pick's, in the order the picks are written. A pick that fits no control is
+ * passed over here: whether it is refused is the caller's (a tile refuses it; Explore, which
+ * opens what it can of a view, does not).
+ */
+export function pickedRange(doc: Doc, picks: Picks): DateRange | undefined {
+	const ranges = Object.entries(picks).flatMap(([id, pick]) => {
+		const control = doc.controls.find((c) => c.id === id);
+		const fits =
+			control?.kind === "date_range" &&
+			isDateRange(pick) &&
+			pickProblem(control, pick) === undefined;
+		return fits ? [pick] : [];
+	});
+	return ranges.at(-1);
+}
+
 /** Every pick checked against the document's controls; an unknown control is refused. */
 function readPicks(doc: Doc, picks: Picks): Picked {
-	const out: Picked = { filters: [] };
-	for (const [id, pick] of Object.entries(picks)) {
+	const filters = Object.entries(picks).flatMap(([id, pick]) => {
 		const control =
 			doc.controls.find((c) => c.id === id) ??
 			refuse("PICK_INVALID", `There is no control "${id}".`);
 		const problem = pickProblem(control, pick);
 		if (problem !== undefined) refuse("PICK_INVALID", problem);
-		if (control.kind === "date_range" && isDateRange(pick)) out.range = pick;
-		else if (control.kind === "filter") out.filters.push(filterPick(control, pick));
-	}
-	return out;
+		return control.kind === "filter" ? [filterPick(control, pick)] : [];
+	});
+	const range = pickedRange(doc, picks);
+	return { filters, ...(range === undefined ? {} : { range }) };
 }
 
 /** The filter a pick adds to a tile on `source` (`pickField`), or none where it is dropped. */

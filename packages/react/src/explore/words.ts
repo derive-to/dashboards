@@ -35,6 +35,8 @@ export type ExploreMessages = {
 	exploreListFailed: string;
 	exploreTryAgain: string;
 	exploreAdding: string;
+	/** Under the list: a tile reads its dashboard's dates, which may not be the chart's. */
+	exploreFollowsDates: string;
 	/** Why a pick was refused, beside its row. */
 	exploreCannotEdit: string;
 	exploreRemoved: string;
@@ -72,10 +74,12 @@ export const ENGLISH_EXPLORE: ExploreMessages = {
 	exploreListFailed: "The dashboards could not be loaded.",
 	exploreTryAgain: "Try again",
 	exploreAdding: "Adding…",
+	exploreFollowsDates:
+		"A chart on a dashboard reads the dashboard's dates. To keep its own, turn on Lock date range when you edit it.",
 	exploreCannotEdit: "You can't edit this dashboard.",
 	exploreRemoved: "This dashboard was removed.",
 	exploreOutOfDate:
-		"Your draft of this dashboard changed elsewhere and the chart could not be added. Try again.",
+		"Your draft of this dashboard changed elsewhere, so nothing was written. Try again.",
 	exploreTileGone: "That tile is no longer on the dashboard.",
 	exploreNoStore: "This dashboard can't be changed here.",
 	exploreFailed: "Explore could not be loaded.",

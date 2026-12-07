@@ -190,6 +190,7 @@ function AddToDashboard({ widget, onOpen }: { widget: Widget | undefined; onOpen
 				}}
 				adding={adding}
 				title={widget?.title ?? ""}
+				followsDates={widget?.display?.keepDateRange !== true}
 			/>
 		</>
 	);

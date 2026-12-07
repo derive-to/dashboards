@@ -3489,9 +3489,14 @@
 		white-space: nowrap;
 	}
 	.dd-explore-row-note,
-	.dd-explore-said {
+	.dd-explore-said,
+	.dd-explore-panel-note {
 		font-size: 12px;
 		color: var(--dd-muted);
+	}
+	.dd-explore-panel-note {
+		margin: 0;
+		padding: 6px 12px 10px;
 	}
 	.dd-explore-rows .dd-explore-said,
 	.dd-explore-rows .dd-explore-refused {

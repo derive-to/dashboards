@@ -12,6 +12,7 @@ import {
 } from "derive-dashboards/vue";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import type { acmeDashboards } from "../../src/app.ts";
+import { fromEntry } from "../explore-entry.ts";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
 type Session = { person: string | null; people?: Person[] };
@@ -67,8 +68,10 @@ async function pick(id: string) {
 
 // Explore (`?explore`, the chart in the fragment): from the nav, a link, or a tile's Explore.
 // Add to dashboard and Save to tile come back to the dashboard in edit mode, the tile in view.
+// The tile it was opened from is kept in the history entry's own state (`fromEntry`), so Back,
+// Forward and a reload show Save to tile where their entry had it.
 const explore = shallowRef<{ from?: ExploredFrom } | undefined>(
-	new URLSearchParams(globalThis.location.search).has("explore") ? {} : undefined,
+	new URLSearchParams(globalThis.location.search).has("explore") ? fromEntry() : undefined,
 );
 const linked = shallowRef(decodeExplore(globalThis.location.hash.slice(1)));
 // Each entry of the history is a page of its own (its key), so Explore pressed again, Back and
@@ -90,7 +93,7 @@ function toExplore(chart?: Widget, from?: ExploredFrom) {
 	linked.value = chart;
 	entry.value += 1;
 	explore.value = from === undefined ? {} : { from };
-	globalThis.history.pushState(null, "", exploreAddress(chart));
+	globalThis.history.pushState(from === undefined ? null : { from }, "", exploreAddress(chart));
 }
 
 /** What Explore opens with: the link's chart, and the tile it came from. */
@@ -104,7 +107,7 @@ const landing = computed(() =>
 );
 
 function onExploreChange(_: unknown, made: Widget | undefined) {
-	globalThis.history.replaceState(null, "", exploreAddress(made));
+	globalThis.history.replaceState(globalThis.history.state, "", exploreAddress(made));
 }
 
 function onViewChange(next: ViewState, change: ViewChange) {
@@ -115,7 +118,7 @@ function onViewChange(next: ViewState, change: ViewChange) {
 /** Back and Forward show what the address holds: Explore on its chart, or the dashboard's view. */
 function onPop() {
 	const exploring = new URLSearchParams(globalThis.location.search).has("explore");
-	explore.value = exploring ? (explore.value ?? {}) : undefined;
+	explore.value = exploring ? fromEntry() : undefined;
 	linked.value = decodeExplore(globalThis.location.hash.slice(1));
 	entry.value += 1;
 	view.value = readAddress().view;

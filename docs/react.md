@@ -363,7 +363,9 @@ look, and keep what was worth keeping. Its header has the chart's title and its 
   calls `onOpenDashboard(id, { widgetId })`. A refusal is said beside the dashboard picked,
   with the panel still open: they may not edit it, it was removed, or their draft changed
   elsewhere (read again and tried once more first). A viewer found signed out runs the
-  client's `onSignedOut`.
+  client's `onSignedOut`. A tile reads its dashboard's dates, which may not be the ones the
+  chart was explored on, so the panel says so before a pick; a chart that keeps its own
+  (`display.keepDateRange`, Lock date range in the builder) is not told.
 - **Copy link** copies the page's address with the chart in it. A chart over 8,000
   characters as text is too large for a link: the panel says so, and to add it to a
   dashboard to share it.
@@ -511,7 +513,7 @@ function ExplorePage() {
 
 With `onExplore`, each tile gets **Explore** after Rows and CSV (and is hidden with them on a
 tile too narrow for them, and while editing). It is offered only where the viewer may ask free
-questions of the tile's source, that is where the source is in their `/meta`: `view` on a
+questions of every source the tile reads, that is where each is in their `/meta`: `view` on a
 dashboard is not a grant to run any query ([Endpoints](endpoints.md)).
 
 `chart` is the tile as a free query that reads the same numbers the tile showed: the
@@ -540,7 +542,10 @@ beside the dashboard's, which every row still passes (`carriedApart`). So the ch
 reads what the tile will read once saved, and none of the dashboard's filters is written into
 it. A display option the chart no longer has (a bar's, once it is a table) is taken off the
 tile too.
-`from` is not in the link: Save to tile is offered until the page is reloaded.
+`from` is not in the link. Keep it with the entry of the history it belongs to (the state
+given to `history.pushState` when Explore opens, read back on `popstate` and on load), so
+Back, Forward and a reload show Save to tile where that entry had it; the Acme example does
+(`examples/acme/web/explore-entry.ts`).
 
 ## Drill-in
 

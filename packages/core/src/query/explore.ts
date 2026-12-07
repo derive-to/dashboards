@@ -5,7 +5,7 @@ import type { MetaResponse } from "../types/api";
 import type { IanaZone, SourceName } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import type { StoredLockEntry } from "./compose";
-import { controlFields, pickField, rangeFor, tileOf } from "./compose-tile";
+import { controlFields, pickedRange, pickField, rangeFor, tileOf } from "./compose-tile";
 import type { StoredFilter } from "./filter";
 import { isDateRange, pickProblem } from "./picks";
 import type { Control, ControlId, DateRange, StoredQuery } from "./types";
@@ -91,9 +91,8 @@ function carryPick(
 }
 
 /**
- * The viewer's picks: each filter pick on the tile's source, and the date range picked. Where
- * a dashboard has two date controls and both are picked, the later pick's, as a tile reads
- * (`composeTile`).
+ * The viewer's picks: each filter pick on the tile's source, and the date range picked, which
+ * is the one a tile reads (`pickedRange`, the tiles' own rule).
  */
 function carryPicks(
 	doc: Doc,
@@ -102,15 +101,12 @@ function carryPicks(
 ): Carry {
 	const read = Object.entries(view.picks).map(([id, pick]): Carry => {
 		const control = doc.controls.find((c) => c.id === id);
-		if (control?.kind !== "date_range")
-			return control === undefined ? NOTHING : carryPick(control, pick, at);
-		const fits = isDateRange(pick) && pickProblem(control, pick) === undefined;
-		return { ...NOTHING, range: fits ? pick : undefined };
+		return control?.kind === "filter" ? carryPick(control, pick, at) : NOTHING;
 	});
 	return {
 		carried: read.flatMap((r) => r.carried),
 		left: read.flatMap((r) => r.left),
-		range: read.flatMap((r) => (r.range === undefined ? [] : [r.range])).at(-1),
+		range: pickedRange(doc, view.picks),
 	};
 }
 
@@ -205,10 +201,18 @@ function sameButTop(a: StoredFilter | undefined, b: StoredFilter | undefined) {
 	return sameJson({ ...a, id: TOP }, { ...b, id: TOP });
 }
 
-/** The filter without the parts that came from the dashboard: they are the dashboard's, not the tile's. */
-function withoutCarried(filter: StoredFilter | undefined) {
+/** The ids of a tile's own filter's parts, as `joined` puts them beside the carried ones. */
+function ownIds(stored: StoredFilter | undefined): ReadonlySet<string> {
+	return new Set(stored !== undefined && "all" in stored ? stored.all.map((node) => node.id) : []);
+}
+
+/**
+ * The filter without the parts that came from the dashboard: they are the dashboard's, not the
+ * tile's. A part the tile had under such an id (`own`: a host wrote it so) is the tile's, and stays.
+ */
+function withoutCarried(filter: StoredFilter | undefined, own: ReadonlySet<string>) {
 	if (filter === undefined || !("all" in filter)) return filter;
-	const kept = filter.all.filter((node) => !node.id.startsWith(CARRIED));
+	const kept = filter.all.filter((node) => !node.id.startsWith(CARRIED) || own.has(node.id));
 	return kept.length === 0 ? undefined : { ...filter, all: kept };
 }
 
@@ -255,7 +259,7 @@ export function savedQuery(
 	arrived?: DateRange,
 ): StoredQuery {
 	const apart = explored.filters === undefined ? undefined : carriedApart(explored.filters);
-	const left = withoutCarried(apart);
+	const left = withoutCarried(apart, ownIds(stored.filters));
 	const kept = sameButTop(left, wrapped(stored.filters)) ? stored.filters : unwrapped(left);
 	const { filters: _was, time, ...rest } = explored;
 	const range =

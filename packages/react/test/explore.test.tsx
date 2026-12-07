@@ -197,6 +197,12 @@ describe("Explore's Add to dashboard", () => {
 		expect(opened.mock.calls[0]?.[0]).toBe("mine");
 	});
 
+	it("says before a press that the chart will read the dashboard's dates", async () => {
+		show(server().client);
+		const panel = await openPanel();
+		expect(within(panel).getByText(/reads the dashboard's dates/u)).toBeTruthy();
+	});
+
 	it("offers no new dashboard to a viewer who may not make one", async () => {
 		const s = server({ list: () => Promise.resolve({ ...listed, can: { create: false } }) });
 		show(s.client);
@@ -500,6 +506,7 @@ describe("a tile's Explore", () => {
 				layout: [
 					{ widget: "tasks", x: 0, y: 0, w: 6, h: 4 },
 					{ widget: "money", x: 6, y: 0, w: 6, h: 4 },
+					{ widget: "mixed", x: 0, y: 4, w: 6, h: 4 },
 				],
 			},
 		],
@@ -510,6 +517,23 @@ describe("a tile's Explore", () => {
 				title: "Billed",
 				queries: {
 					main: {
+						kind: "aggregate",
+						source: "ledger",
+						measures: [{ id: "n", measure: "ledger.total" }],
+					},
+				},
+			},
+			// Its second query reads a source the viewer may not ask free questions of.
+			mixed: {
+				kind: "number",
+				title: "Tasks against billed",
+				queries: {
+					main: {
+						kind: "aggregate",
+						source: "task",
+						measures: [{ id: "count", measure: "task.count" }],
+					},
+					billed: {
 						kind: "aggregate",
 						source: "ledger",
 						measures: [{ id: "n", measure: "ledger.total" }],
@@ -580,6 +604,9 @@ describe("a tile's Explore", () => {
 		await shown(vi.fn<(widget: Widget, from: unknown) => void>());
 		expect(await screen.findByRole("button", { name: "Explore Tasks by status" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Explore Billed" })).toBeNull();
+		// Every query of the tile goes to Explore, so each one's source has to be askable.
+		await screen.findByRole("heading", { name: "Tasks against billed" });
+		expect(screen.queryByRole("button", { name: "Explore Tasks against billed" })).toBeNull();
 	});
 
 	it("is not offered where the host gave no onExplore", async () => {
