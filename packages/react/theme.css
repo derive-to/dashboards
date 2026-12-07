@@ -731,6 +731,18 @@
 			--dd-cell-height: auto;
 		}
 		/*
+		 * A number on a dashboard that keeps its saved heights is as tall as it was saved, as any
+		 * tile there: its rows, not the least height its lines are likely to need. Its lines still
+		 * grow it where they need more, so its headline is never cut.
+		 */
+		.dd-dashboard .dd-cell[data-kind="number"][data-saved] {
+			min-height: calc(
+				var(--dd-at-rows, 1) *
+				(var(--dd-track) + var(--dd-between)) -
+				var(--dd-between)
+			);
+		}
+		/*
 		 * While a tile is dragged the grid holds its rows at the heights they were drawn at
 		 * (`arrange` writes them), so the tiles that make room move no row under the pointer:
 		 * every tile fills the rows it is in, and asks for no height of its own.

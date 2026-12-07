@@ -114,9 +114,10 @@ export function durationUnits(shape: NumberShape): readonly number[] | undefined
 
 /**
  * A duration as it is read, in its two largest units joined as the locale joins them: 471
- * seconds is "7m 51s", 5,700 is "1h 35m", a whole minute "1m". Rounded to the smaller unit, so
- * 59.6 seconds is "1m". Under a second it keeps two figures in the same style ("0.4s"), so one
- * column never mixes "0.4 sec" with "1s".
+ * seconds is "7m 51s", 5,700 is "1h 35m", a whole minute "1m". To the nearest second, then cut
+ * to its two largest units, as a clock reads: 1 day 13 hours 40 minutes is "1d 13h", never "1d
+ * 14h", and 59.6 seconds is "1m". Under a second it keeps two figures in the same style ("0.4s"),
+ * so one column never mixes "0.4 sec" with "1s".
  */
 function partsText(formats: Formats, seconds: number): string {
 	const size = Math.abs(seconds);
@@ -134,14 +135,15 @@ function partsText(formats: Formats, seconds: number): string {
 		);
 		return seconds < 0 ? `${MINUS}${tiny}` : tiny;
 	}
-	// Rounded to the unit below the largest, which can carry up (59.6 seconds is a minute).
-	const step = DURATION_UNITS[largestUnit(size) + 1]?.[1] ?? 1;
-	const whole = Math.round(size / step) * step;
+	// To the nearest second, which can carry up (59.6 seconds is a minute); the units under the
+	// second one are cut, not rounded.
+	const whole = Math.round(size);
 	const at = largestUnit(whole);
 	const [unit, length] = DURATION_UNITS[at] ?? ["second", 1];
-	const [rest, restLength] = DURATION_UNITS[at + 1] ?? [unit, length];
+	const next = DURATION_UNITS[at + 1];
 	const count = Math.floor(whole / length);
-	const left = Math.round((whole - count * length) / restLength);
+	const left = next === undefined ? 0 : Math.floor((whole - count * length) / next[1]);
+	const rest = next?.[0] ?? unit;
 	const text =
 		left === 0 ? part(count, unit) : formats.units([part(count, unit), part(left, rest)]);
 	return seconds < 0 ? `${MINUS}${text}` : text;
