@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { defineDataPage } from "../src/elements";
 import { chart, fill, pageOf, value } from "./fixture";
 
@@ -122,6 +122,23 @@ describe("a filled page in a frame that allows nothing", () => {
 		expect(cut?.querySelector<HTMLElement>("figure[data-dd=fallback]")?.hidden).toBe(false);
 	});
 
+	it("says an answer a tile cannot draw could not be read, and keeps the fallback in view", () => {
+		// It has what the page reads of a receipt, and none of what a tile reads of one.
+		const receipt = { sources: ["task"], calendar: { timezone: "UTC" } };
+		const half = {
+			main: { rows: [], columns: [], receipt, filledAt: "2026-11-01T12:00:00Z", endpoint: "x" },
+		};
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			`<dd-chart id="half">${WIDGET}<script type="application/json" data-dd="answer">${JSON.stringify(half)}</script>${FALLBACK}</dd-chart>`,
+		);
+		const drawn = document.querySelector("#half");
+		expect(drawn?.querySelector("[data-dd=drawn]")?.textContent).toBe(
+			"This chart's question or answer could not be read.",
+		);
+		expect(drawn?.querySelector<HTMLElement>("figure[data-dd=fallback]")?.hidden).toBe(false);
+	});
+
 	it("writes in the reader's own language where the page's lang is no language tag", async () => {
 		const inner = await filledBody(`${value("odd-v")}${chart("odd")}`);
 		document.documentElement.lang = "en_US";
@@ -131,6 +148,25 @@ describe("a filled page in a frame that allows nothing", () => {
 			"Tasks by status",
 		);
 		expect(document.querySelector("#odd-v")?.getAttribute("title")).toContain("Fetched");
+	});
+
+	it("draws a chart put in the page first and given its question and answer after", async () => {
+		const holder = document.createElement("div");
+		holder.innerHTML = await filledBody(chart("made-apart"));
+		const parts = [...holder.querySelectorAll("dd-chart > *")];
+		const staged = document.createElement("dd-chart");
+		staged.id = "staged";
+		document.body.append(staged);
+		expect(staged.querySelector("[data-dd=drawn]")?.textContent).toBe(
+			"This chart's question or answer could not be read.",
+		);
+		staged.append(...parts);
+		await vi.waitFor(() => {
+			expect(staged.querySelector("[data-dd=drawn] .dd-tile-title")?.textContent).toBe(
+				"Tasks by status",
+			);
+		});
+		expect(staged.querySelector<HTMLElement>("figure[data-dd=fallback]")?.hidden).toBe(true);
 	});
 
 	it("opens every working block to print, and closes them after", () => {

@@ -95,7 +95,7 @@ derive-dashboards page fill  weekly-ops.html --endpoint http://localhost:4317/ap
 | Flag | Does |
 | --- | --- |
 | `--endpoint <url>` | The dashboards handler's base. `DERIVE_DASHBOARDS_ENDPOINT` when absent. |
-| `--header "name: value"` | Sent with every call, as the viewer the page is filled for. Repeat it for more than one. `DERIVE_DASHBOARDS_HEADERS` (a JSON object) when absent, so a secret never has to be on a command line. They go to the endpoint named and to no other address: a call the endpoint redirects is refused, not followed. |
+| `--header "name: value"` | Sent with every call, as the viewer the page is filled for. Repeat it for more than one; a name given twice sends both values. `DERIVE_DASHBOARDS_HEADERS` (a JSON object) when absent, so a secret never has to be on a command line. They go to the endpoint named and to no other address: a call the endpoint redirects is refused, not followed. |
 | `--timeout <seconds>` | How long one call may take before it is ended (120 by default). |
 | `-o, --out <file>` | Where `fill` writes. By default `<name>.filled.html` beside the page. It never writes over its input: the unfilled page is the source you edit. |
 | `--runtime cdn\|inline` | `cdn` (the default) loads the page script from jsDelivr. `inline` writes it into the page (about 880 kB; 286 kB gzipped), for a page that must open with no network at all, or before the version is on npm. |
@@ -142,7 +142,9 @@ const { html: filled, issues, charts, values } = await fillPage(html, ask, {
 ```
 
 `Ask` is `(path, body?) => Promise<unknown>`: the answer, a streamed answer as its lines, a
-refusal thrown with its `code` and `message`. `dashboards.call` is that already. `unfillPage`
+refusal thrown with its `code` and `message`. `dashboards.call` is that already. An `ask` that
+answers `/query/validate` with anything but a list of issues does not pass the page: each
+query gets a `VALIDATE_INVALID` issue, since something other than the handler answered. `unfillPage`
 takes the answers, fallbacks, value text and the page script out again. It gives back the
 source of a page written as this one says (no text in a `<dd-value>`, no script tag of its
 own); text or a tag the author wrote there is taken out with the rest.
@@ -158,6 +160,10 @@ with no data elements comes back unchanged, and that no title, label or value (`
 `derive-dashboards/page` exports `defineDataPage({ css, words })`, which defines the two
 elements, for a page that bundles its own scripts. `page.global.js` is that, with React, the
 tiles, every chart kind and both stylesheets in one file.
+
+A `<dd-chart>` a script puts in the page draws from the parts it has, and again whenever its
+widget or its answer script is added or replaced, so an element may be given its parts after it
+is in the page.
 
 ## What a filled page is, and is not
 

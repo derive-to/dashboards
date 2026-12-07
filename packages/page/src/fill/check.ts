@@ -38,14 +38,22 @@ const labelOf = (e: DataElement) =>
 const error = (id: string, code: string, message: string, path: PageIssue["path"] = []) =>
 	({ id, path, code, message, severity: "error" }) satisfies PageIssue;
 
-/** What is wrong with an element's shape: its id, its end tag, its one widget script. */
-function shapeIssues(e: DataElement, ids: readonly string[]): PageIssue[] {
+/** The ids more than one element of a page has. */
+function repeated(ids: readonly string[]): ReadonlySet<string> {
+	const seen = new Set<string>();
+	const twice = new Set<string>();
+	for (const id of ids) (seen.has(id) ? twice : seen).add(id);
+	return twice;
+}
+
+/** What is wrong with an element's shape: its id (`twice`: the ids the page repeats), its end tag, its one widget script. */
+function shapeIssues(e: DataElement, twice: ReadonlySet<string>): PageIssue[] {
 	const id = labelOf(e);
 	const issues: PageIssue[] = [];
 	if (e.id === undefined || e.id.trim() === "")
 		issues.push(error(id, "ID_MISSING", `A ${e.tag} needs an id that never changes.`));
 	else if (/\s/u.test(e.id)) issues.push(error(id, "ID_INVALID", "An id has no spaces in it."));
-	else if (ids.filter((other) => other === e.id).length > 1)
+	else if (twice.has(e.id))
 		issues.push(error(id, "ID_DUPLICATE", `The id "${e.id}" is on more than one element.`));
 	if (e.inner === undefined)
 		issues.push(error(id, "END_TAG_MISSING", `The ${e.tag} has no </${e.tag}>.`));
@@ -165,6 +173,12 @@ function wiresOf(label: string, widget: Widget) {
 	return { queries, issues };
 }
 
+/** What is said of an answer to `/query/validate` that is no list of issues. */
+const NO_ISSUES = [
+	"VALIDATE_INVALID",
+	"/query/validate did not answer with a list of issues. Check that the call reaches the dashboards handler.",
+] as const;
+
 const isIssues = (value: unknown): value is { issues: readonly Issue[] } =>
 	isRecord(value) && Array.isArray(value["issues"]);
 
@@ -174,8 +188,9 @@ async function validated(ask: Ask, checked: Checked): Promise<PageIssue[]> {
 		checked.queries.map(async ({ name, wire }) => {
 			try {
 				const answer = await ask("/query/validate", { query: wire });
-				const issues = isIssues(answer) ? answer.issues : [];
-				return issues.map((i) =>
+				// An answer of another shape is no pass: something else answered the call.
+				if (!isIssues(answer)) return [error(checked.label, ...NO_ISSUES, ["queries", name])];
+				return answer.issues.map((i) =>
 					error(checked.label, i.code, i.message, ["queries", name, ...i.path]),
 				);
 			} catch (refused) {
@@ -188,9 +203,9 @@ async function validated(ask: Ask, checked: Checked): Promise<PageIssue[]> {
 }
 
 /** One element checked on its own: its shape, its attributes, its widget and its queries' form. */
-function checkElement(e: DataElement, ids: readonly string[]) {
+function checkElement(e: DataElement, twice: ReadonlySet<string>) {
 	const label = labelOf(e);
-	const own = [...shapeIssues(e, ids), ...attributeIssues(e)];
+	const own = [...shapeIssues(e, twice), ...attributeIssues(e)];
 	const script = e.widgets[0];
 	if (e.widgets.length !== 1 || script === undefined) return { issues: own };
 	const { widget, issues } = widgetOf(e, script.text);
@@ -214,7 +229,8 @@ function langIssues(lang: string | undefined): PageIssue[] {
 
 /** A page's issues, and the elements that passed with what each runs: runs nothing. */
 export async function checkMap(map: PageMap, ask: Ask) {
-	const each = map.elements.map((e) => checkElement(e, map.ids));
+	const twice = repeated(map.ids);
+	const each = map.elements.map((e) => checkElement(e, twice));
 	const checked = each.flatMap((c) => (c.checked === undefined ? [] : [c.checked]));
 	const asked: PageIssue[][] = [];
 	for (let i = 0; i < checked.length; i += AT_ONCE)

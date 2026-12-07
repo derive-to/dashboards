@@ -2,6 +2,7 @@ import type { DashboardsClient } from "@derive-to/dashboards-react";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
+import { DrawnBoundary } from "./drawn-boundary";
 import { isStoredAnswers, isWidget, localeOf, PART, type StoredAnswers, workingOf } from "./format";
 import { PageChart, Unreadable } from "./PageChart";
 import type { PageWords } from "./words";
@@ -59,15 +60,37 @@ function chartView(element: HTMLElement, page: Page): { view: ReactNode; drawn: 
 	return { view, drawn: answers?.["main"] !== undefined };
 }
 
-/** `<dd-chart>`: draws its widget from its stored answer, beside the fallback it then hides. */
+/** Whether a change to an element's children gave it, or took from it, its widget or its answer. */
+const partsChanged = (records: readonly MutationRecord[]) =>
+	records.some((record) =>
+		[...record.addedNodes, ...record.removedNodes].some(
+			(node) =>
+				node instanceof HTMLElement &&
+				(node.dataset["dd"] === PART.widget || node.dataset["dd"] === PART.answer),
+		),
+	);
+
+/**
+ * `<dd-chart>`: draws its widget from its stored answer, beside the fallback it then hides. A
+ * page built by script may put the element in first and give it its widget and its answer
+ * after, or give it a newer answer: it draws again whenever either part changes.
+ */
 export function chartElement(page: Page) {
 	return class DataChart extends HTMLElement {
 		#root: Root | undefined;
 		#host: HTMLElement | undefined;
+		#parts: MutationObserver | undefined;
+		/** How many times it has drawn: each drawing is a new one, so one that threw is not kept. */
+		#draws = 0;
 
 		connectedCallback() {
 			whenParsed(() => {
+				if (!this.isConnected) return;
 				this.#draw();
+				this.#parts ??= new MutationObserver((records) => {
+					if (partsChanged(records)) this.#draw();
+				});
+				this.#parts.observe(this, { childList: true });
 			});
 		}
 
@@ -75,8 +98,10 @@ export function chartElement(page: Page) {
 			// Moved, not removed, when it is back in the page by the next microtask.
 			queueMicrotask(() => {
 				if (this.isConnected) return;
+				this.#parts?.disconnect();
 				this.#root?.unmount();
 				this.#host?.remove();
+				this.#parts = undefined;
 				this.#root = undefined;
 				this.#host = undefined;
 			});
@@ -92,9 +117,30 @@ export function chartElement(page: Page) {
 			}
 			const root = this.#root ?? createRoot(this.#host);
 			this.#root = root;
+			this.#draws += 1;
+			// A chart that throws while it draws (an answer edited by hand into something a tile
+			// cannot read) says it could not be read, and its fallback stays in view.
+			let threw = false;
+			const shown = (
+				<DrawnBoundary
+					key={this.#draws}
+					instead={<Unreadable words={page.words} />}
+					onThrow={() => {
+						threw = true;
+						this.#show(false);
+					}}
+				>
+					{view}
+				</DrawnBoundary>
+			);
 			flushSync(() => {
-				root.render(view);
+				root.render(shown);
 			});
+			this.#show(drawn && !threw);
+		}
+
+		/** The fallback is hidden while the chart is drawn in its place, and in view otherwise. */
+		#show(drawn: boolean) {
 			const fallback = partOf(this, PART.fallback);
 			if (fallback !== undefined) fallback.hidden = drawn;
 		}

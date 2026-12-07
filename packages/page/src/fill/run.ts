@@ -54,6 +54,14 @@ async function batch(ask: Ask, jobs: readonly Job[]): Promise<Result[]> {
 	}
 }
 
+/** Each element's answers by query name, read off the results once. */
+function byElement(elements: number, results: readonly Result[]): Answers {
+	const answers = Array.from({ length: elements }, () => new Map<string, QueryAnswer>());
+	for (const { job, answer } of results)
+		if (answer !== undefined) answers[job.at]?.set(job.name, answer);
+	return answers;
+}
+
 /** Runs every query of every checked element, `BATCH` at a time, one batch after another. */
 export async function runAll(ask: Ask, checked: readonly Checked[]) {
 	const jobs = checked.flatMap((c, at) =>
@@ -63,15 +71,10 @@ export async function runAll(ask: Ask, checked: readonly Checked[]) {
 	for (let i = 0; i < jobs.length; i += BATCH)
 		// oxlint-disable-next-line eslint/no-await-in-loop -- one batch after another, as the endpoint caps each
 		results.push(...(await batch(ask, jobs.slice(i, i + BATCH))));
-	const answers: Answers = checked.map(
-		(_c, at) =>
-			new Map(
-				results.flatMap((r) =>
-					r.job.at === at && r.answer !== undefined ? [[r.job.name, r.answer] as const] : [],
-				),
-			),
-	);
-	return { answers, issues: results.flatMap((r) => (r.issue === undefined ? [] : [r.issue])) };
+	return {
+		answers: byElement(checked.length, results),
+		issues: results.flatMap((r) => (r.issue === undefined ? [] : [r.issue])),
+	};
 }
 
 /** Every name the viewer knows a source, field or join by, from `/meta`, by id. */

@@ -104,6 +104,13 @@ describe("checkPage: one case per rule", () => {
 		expect(asked).toEqual(["/query/validate"]);
 	});
 
+	it("does not pass a page when the answer about a query is no list of issues", async () => {
+		const ask: Ask = () => Promise.resolve({ signedIn: false });
+		expect((await checkPage(pageOf(chart("a")), ask)).map((i) => issueLine(i))).toEqual([
+			"a queries.main: VALIDATE_INVALID /query/validate did not answer with a list of issues. Check that the call reaches the dashboards handler.",
+		]);
+	});
+
 	it("asks about a long page's queries a few at a time", async () => {
 		let now = 0;
 		let most = 0;

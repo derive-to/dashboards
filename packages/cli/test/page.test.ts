@@ -113,6 +113,22 @@ describe("page check over HTTP", () => {
 		]);
 	});
 
+	it("sends every value of a header given more than once", async () => {
+		const flags = ["--header", "cookie: a=1", "--header", "cookie: b=2", "--header", "x-team: ops"];
+		await checked(["--endpoint", `${other}/api/dashboards`, ...flags]);
+		expect([seen.at(-1)?.cookie, seen.at(-1)?.["x-team"]]).toEqual(["a=1; b=2", "ops"]);
+	});
+
+	it("never repeats a header it cannot read: it may be a secret", async () => {
+		const { code, lines } = await checked([
+			"--endpoint",
+			`${other}/api/dashboards`,
+			"--header",
+			"secret-token-with-no-name",
+		]);
+		expect([code, lines]).toEqual([2, ['--header is "name: value".']]);
+	});
+
 	it("says what --timeout takes", async () => {
 		const { code, lines } = await check(`${urls.silent}/api/dashboards`, ["--timeout", "soon"]);
 		expect([code, lines]).toEqual([2, ["--timeout is a number of seconds above 0."]]);

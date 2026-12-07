@@ -68,7 +68,8 @@ shape with ids `m1`, `d1`.
 </html>
 ```
 
-Optional on `<dd-chart>`: `height="320px"` (else as tall as its content) and
+Optional on `<dd-chart>`: `height="480px"` (else a chart over time or categories is 320px tall,
+and a number, a table or a list is as tall as its content) and
 `working="open|closed|none"` for the "How this was worked out" block under it (closed by default).
 `<html data-theme="light|dark">` pins a theme; otherwise the page follows the reader's. Set the look
 with the library's `--dd-*` variables on `:root`.

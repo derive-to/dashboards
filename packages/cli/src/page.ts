@@ -130,20 +130,31 @@ function secondsOf(given: string | undefined): number {
 
 /** The headers to send: each `--header "name: value"`, else DERIVE_DASHBOARDS_HEADERS (a JSON object). */
 function headersOf(given: readonly string[] | undefined): Record<string, string> {
-	if (given !== undefined && given.length > 0)
-		return Object.fromEntries(
-			given.map((h) => {
-				const at = h.indexOf(":");
-				if (at < 1) throw new Error(`--header is "name: value", not "${h}".`);
-				return [h.slice(0, at).trim(), h.slice(at + 1).trim()];
-			}),
-		);
+	if (given !== undefined && given.length > 0) return joined(given.map((h) => pairOf(h)));
 	const env = process.env["DERIVE_DASHBOARDS_HEADERS"];
 	if (env === undefined || env.trim() === "") return {};
 	const parsed = envObject(env);
 	if (parsed === undefined)
 		throw new Error("DERIVE_DASHBOARDS_HEADERS is a JSON object of header names and values.");
 	return Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, String(v)]));
+}
+
+/** One `--header "name: value"`. One that cannot be read is never said back: it may hold a secret. */
+function pairOf(header: string): readonly [string, string] {
+	const at = header.indexOf(":");
+	if (at < 1) throw new Error('--header is "name: value".');
+	return [header.slice(0, at).trim().toLowerCase(), header.slice(at + 1).trim()];
+}
+
+/** A header given more than once sends every value, joined as HTTP joins them: cookies with "; ", the rest with ", ". */
+function joined(pairs: readonly (readonly [string, string])[]): Record<string, string> {
+	const names = [...new Set(pairs.map(([name]) => name))];
+	return Object.fromEntries(
+		names.map((name) => {
+			const values = pairs.filter(([n]) => n === name).map(([, value]) => value);
+			return [name, values.join(name === "cookie" ? "; " : ", ")];
+		}),
+	);
 }
 
 /** A variable's text as a JSON object, or none where it is not one. Its text is never said: it holds a secret. */
