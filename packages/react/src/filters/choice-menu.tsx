@@ -115,7 +115,7 @@ const OPENS = new Set(["ArrowDown", "ArrowUp"]);
  * own menu of the rest. It stands where a native select stood, so it looks and moves the same on
  * every platform, takes the host's theme, and is one pattern with the filter bar's menus.
  */
-function KitChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
+export function KitChoiceMenu<T extends string>(props: ChoiceMenuProps<T>) {
 	const [open, setOpen] = useState(false);
 	const button = useRef<HTMLButtonElement>(null);
 	const chosen = props.items.find((item) => item.id === props.chosen);

@@ -202,9 +202,10 @@ export type Components = {
 	ValueIcon?: ComponentType<ValueIconProps>;
 	/**
 	 * The controls the kit draws everywhere else, each the kit's own unless given: `Select` for
-	 * one value from a few (the builder's grain, comparison, sort and display entries, a drill's
-	 * fields), `Input`, `Textarea` and `Checkbox` for every field and box, and `Popover` for every
-	 * panel the filter bar, menus and tabs open. Each is drawn with the props its type names.
+	 * one value from a few as a form field (the builder's grain, comparison, sort and display
+	 * entries; a chip in a row, such as a drill's More, stays the kit's own), `Input`, `Textarea`
+	 * and `Checkbox` for every field and box, and `Popover` for every panel the filter bar, menus
+	 * and tabs open. Each is drawn with the props its type names.
 	 */
 	Select?: ComponentType<SelectProps>;
 	Input?: ComponentType<InputProps>;
