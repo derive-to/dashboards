@@ -1,5 +1,12 @@
 # derive-dashboards
 
+## 0.36.1
+
+### Patch Changes
+
+- 769fdff: A drill's "load more" now sends one request per cursor, and a request that a refresh or a newer page canceled can no longer add rows, report a page error or clear the loading state of a newer one.
+- 769fdff: A query provider's whole now compares over the query's own comparison period, as the engine does. Before, the whole of a grained query against the previous period read another period (the same length right before) where the range starts inside a bucket or the clocks change in that period, such as day buckets in New York over November 1.
+
 ## 0.36.0
 
 ### Minor Changes
