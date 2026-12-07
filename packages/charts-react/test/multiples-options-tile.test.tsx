@@ -2,7 +2,7 @@ import { multiplesChart } from "@derive-to/dashboards-charts";
 import type { TileAnswer } from "@derive-to/dashboards-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { planOf, tileEnv, tileProps } from "./answer-parts";
-import { tasksAndHoursByStatus, weeklyByStatus } from "./answers";
+import { tasksAndHoursByStatus, weeklyByStatus, weeklyTwoUnits } from "./answers";
 
 // The multiples tile's columns: each small chart drawn as columns standing on zero. One case for
 // the option reaching the chart, one for the tile without it, and one by category, where the
@@ -47,6 +47,21 @@ describe("a multiples tile drawn as columns", () => {
 
 	it("draws lines without it, as it always has", () => {
 		expect(askedOf(weeklyByStatus, {}).options).toEqual({ shared: true });
+	});
+
+	it("draws a second unit in a panel of its own scale, never names it as not drawn", () => {
+		const { plan } = askedOf(weeklyTwoUnits, { ownScales: true });
+		const drawn = vi.mocked(multiplesChart).mock.lastCall?.[0];
+		expect(drawn?.series.map((s) => s.label)).toEqual(["Tasks", "Revenue"]);
+		expect(plan?.notDrawn).toEqual([]);
+	});
+
+	it("leaves a second unit to the table on one shared scale, and names it", () => {
+		const { plan } = askedOf(weeklyTwoUnits, {});
+		expect(vi.mocked(multiplesChart).mock.lastCall?.[0]?.series.map((s) => s.label)).toEqual([
+			"Tasks",
+		]);
+		expect(plan?.notDrawn).toEqual(["Revenue"]);
 	});
 
 	it("draws bars by category, where there are no panels to draw as columns", () => {

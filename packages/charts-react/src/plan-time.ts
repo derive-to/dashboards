@@ -13,7 +13,8 @@ import { noteMarks } from "./note-marks";
 import { byKey, type Kind, leftOut, nothingOverTime, type Plan } from "./plan-parts";
 
 // A chart over time: lines, columns, a stacked area or a small chart per series, each of the
-// series read on the first unit's axis: a second unit would be read on the wrong scale. What
+// series read on the first unit's axis: a second unit would be read on the wrong scale. Small
+// charts with a scale each (`ownScales`) draw every unit, each on its own axis. What
 // picture is drawn is the kind's own (`kinds/*.ts`), handed in: this file imports no kind of
 // chart, so a tile of one kind bundles that kind alone.
 
@@ -42,6 +43,11 @@ export type OverTime = {
 	previous?: readonly string[];
 	/** Its marks are filled (columns, a stacked area): it keeps to the palette's colours (`fewest`). */
 	filled?: boolean;
+	/**
+	 * Each series is read on a scale of its own (small charts, each with its own axis): a second
+	 * unit has its own axis too, so it is drawn, never left to the table.
+	 */
+	ownScales?: boolean;
 };
 
 /** The series read on the first unit's axis: the ones a chart over time may draw. */
@@ -106,7 +112,7 @@ export function overTime(
 	how: OverTime,
 	from: From,
 ): Plan | undefined {
-	const axis = firstAxis(drawn);
+	const axis = how.ownScales === true ? drawn.series : firstAxis(drawn);
 	const tableOf = (series: typeof axis) =>
 		timeTableOf(drawn, {
 			...from,

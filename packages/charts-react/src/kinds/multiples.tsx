@@ -31,7 +31,8 @@ const PANELS: OverTime = {
 
 /** What a multiples tile draws of its answer. */
 export const multiplesPlan = planner("multiples", (props, drawn, from) => {
-	const plan = overTime(props, drawn, PANELS, from);
+	const own = displayOf("multiples", props.widget.display).ownScales === true;
+	const plan = overTime(props, drawn, { ...PANELS, ownScales: own }, from);
 	return plan === undefined
 		? byCategory(props, drawn, "multiples", from)
 		: { ...plan, panels: true as const };

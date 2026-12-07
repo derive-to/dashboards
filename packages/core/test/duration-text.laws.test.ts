@@ -20,8 +20,8 @@ const partsOf = (text: string): Part[] =>
 const lengthAt = (at: number) => LENGTHS[Math.min(Math.max(at, 0), LENGTHS.length - 1)] as number;
 const secondsOf = (parts: Part[]) =>
 	parts.reduce((sum, part) => sum + part.count * lengthAt(part.at), 0);
-/** Half the unit below the first part's, or half a second: how far rounding may move it. */
-const slackOf = (parts: Part[]) => lengthAt((parts[0]?.at ?? 3) + 1) / 2 + 1e-6;
+/** The unit below the first part's, or a second: how much a cut may leave off. */
+const cutOf = (parts: Part[]) => lengthAt((parts[0]?.at ?? 3) + 1);
 /** Each part's length, against the length of the unit above it (a day has none above). */
 const fits = (parts: Part[]) =>
 	parts.map((part) => ({
@@ -47,13 +47,21 @@ const secondsArb = fc.oneof(
 const BOUNDARIES: [number][] = [[59.6], [3599.7], [86_399.9], [86_370]];
 
 describe("a duration in its two largest units", () => {
-	it("reads back within half its smaller unit", () => {
+	it("reads back cut, as a clock reads: never past its nearest second, short by under its smaller unit", () => {
 		fc.assert(
 			fc.property(secondsArb, (seconds) => {
 				const parts = partsOf(en.text(seconds, DURATION));
-				expect(Math.abs(secondsOf(parts) - seconds)).toBeLessThanOrEqual(slackOf(parts));
+				const short = Math.round(seconds) - secondsOf(parts);
+				expect(short).toBeGreaterThanOrEqual(0);
+				expect(short).toBeLessThan(cutOf(parts));
 			}),
 		);
+	});
+
+	it("cuts the units under its second one, never rounds them up", () => {
+		expect(en.text(86_400 + 13 * 3600 + 40 * 60, DURATION)).toBe("1d 13h");
+		expect(en.text(3600 + 29 * 60 + 59, DURATION)).toBe("1h 29m");
+		expect(en.text(59.6, DURATION)).toBe("1m");
 	});
 
 	it("has one or two parts, largest first, in units next to each other", () => {
