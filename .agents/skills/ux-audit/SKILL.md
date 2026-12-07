@@ -63,14 +63,12 @@ size and case (for example, `h-dark-375-line-empty.png`), and close the tabs you
 5. **Touch.** Emulate a 375 px touch viewport; tap, scrub and long-press. A tap must preview
    before it commits; a horizontal scrub must not scroll the page.
 6. **States.** Empty, error, loading, no access, partial: each says what happened in words.
-7. **Fewer words.** The UI shows words only where a person needs them. Read every visible
-   string and ask "would the screen work without this?". If yes, it is a finding. Each of these
-   is one: a description under a control whose name already says it; a sentence that explains a
-   control instead of the control being clear; an empty-state sentence beside a button that
-   already says what to add; a label longer than three words; a phrase the team made up that a
-   customer would never say ("kept as written", "set in code", "the tile's own order"); the same
-   thing said twice. Help that is still wanted goes in a tooltip or the docs, not on the
-   screen. A screen with paragraphs of helper text scores at most 70 for UX.
+7. **First use and clarity.** Without a walkthrough, try the main task in the scope, such as
+   interpreting a tile, changing its scope, or opening the records behind a mark. Record the
+   first hesitation or wrong click. Use the UX rubric's clarity guidance. Recommend a clearer
+   label, placement, or control when helper prose explains the interaction. Capture the screen
+   or task step and the smallest fix. Cap UX at 70 when paragraphs of helper text carry the
+   main interaction.
 8. **Overlays.** Tooltips, menus and sheets stay inside their box and the viewport, at every size.
 9. **Spec claims on screen.** Take every claim from the spec (PR body in `.audit/pr.md`, the named
    Derive artifact, captions) and point to the screenshot that shows it holds or fails.
