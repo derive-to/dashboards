@@ -223,9 +223,11 @@ export function leadersCrossText(
 }
 
 /**
- * Whether a leader from the line past the bar turns across over a name on the line next to it.
- * It turns in the few pixels between the two lines, so over a name it reads as part of it
- * ("Open" turning into "Closed"), and a plan that would draw it is not drawn.
+ * Whether a leader from the line past the bar turns across over a name on the line next to it,
+ * or ends its run within `CLEAR` of one: it turns in the few pixels between the two lines, so
+ * over a name it reads as part of it ("Open" turning into "Closed"), and a plan that would draw
+ * it is not drawn. The room also covers the tenth of a pixel a drawn path is rounded to, so a
+ * run that ends where a name starts is not drawn a hair over it.
  */
 export function leadersTurnOverNames(
 	leaders: readonly (Leader | undefined)[],
@@ -238,6 +240,8 @@ export function leadersTurnOverNames(
 		if (lines[i] !== 1 || leader === undefined || !turns(leader) || !across || !turn) return false;
 		const left = Math.min(turn[0], across[0]);
 		const right = Math.max(turn[0], across[0]);
-		return texts.some((t, j) => t !== null && lines[j] === 0 && left < t.right && t.left < right);
+		return texts.some(
+			(t, j) => t !== null && lines[j] === 0 && left < t.right + CLEAR && t.left - CLEAR < right,
+		);
 	});
 }

@@ -108,6 +108,15 @@ describe("the leaders beside a parts bar", () => {
 							names: "over",
 						},
 					],
+					// A run across that ended where a name started, drawn a tenth of a pixel over it.
+					[
+						{
+							values: [10_640, 7971, 13_414, 10_319, 1232, 13_275],
+							width: 325,
+							height: 120,
+							names: "over",
+						},
+					],
 				],
 			},
 		);
