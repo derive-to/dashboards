@@ -34,6 +34,9 @@ afterAll(() => {
 	document.body.innerHTML = "";
 });
 
+const WIDGET = `<script type="application/json" data-dd="widget">${JSON.stringify({ kind: "bar", title: "Tasks", queries: { main: { kind: "aggregate", source: "task", measures: [] } } })}</script>`;
+const FALLBACK = `<figure data-dd="fallback"><figcaption>Tasks</figcaption><p>3 open</p></figure>`;
+
 /** The page's body put in the document, then the elements defined, as the script tag does. */
 async function load(body: string) {
 	const filled = await fill(pageOf(body));
@@ -85,6 +88,47 @@ describe("a filled page in a frame that allows nothing", () => {
 		const tile = document.querySelector("#refused .dd-tile");
 		expect(tile?.textContent).toContain("You may not read tasks.");
 		expect(document.querySelector("#refused details")).toBeNull();
+	});
+
+	it("keeps the fallback in view where the answer script holds no answer for the chart", () => {
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			`<dd-chart id="hollow">${WIDGET}<script type="application/json" data-dd="answer">{}</script>${FALLBACK}</dd-chart>`,
+		);
+		const hollow = document.querySelector("#hollow");
+		expect(hollow?.querySelector("[data-dd=drawn]")?.textContent).toBe(
+			"No data yet. Run derive-dashboards page fill.",
+		);
+		expect(hollow?.querySelector<HTMLElement>("figure[data-dd=fallback]")?.hidden).toBe(false);
+	});
+
+	it("says an answer cut short could not be read, and keeps the fallback in view", () => {
+		const short = {
+			main: { rows: [], columns: [], receipt: {}, filledAt: "2026-11-01T12:00:00Z", endpoint: "x" },
+		};
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			`<dd-chart id="short">${WIDGET}<script type="application/json" data-dd="answer">${JSON.stringify(short)}</script>${FALLBACK}</dd-chart>`,
+		);
+		const cut = document.querySelector("#short");
+		expect(cut?.querySelector("[data-dd=drawn]")?.textContent).toBe(
+			"This chart's question or answer could not be read.",
+		);
+		expect(cut?.querySelector<HTMLElement>("figure[data-dd=fallback]")?.hidden).toBe(false);
+	});
+
+	it("writes in the reader's own language where the page's lang is no language tag", async () => {
+		const filled = await fill(pageOf(`${value("odd-v")}${chart("odd")}`));
+		document.documentElement.lang = "en_US";
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			/<body>([\s\S]*)<\/body>/u.exec(filled.html)?.[1] ?? "",
+		);
+		document.documentElement.lang = "en-US";
+		expect(document.querySelector("#odd [data-dd=drawn] .dd-tile-title")?.textContent).toBe(
+			"Tasks by status",
+		);
+		expect(document.querySelector("#odd-v")?.getAttribute("title")).toContain("Fetched");
 	});
 
 	it("opens every working block to print, and closes them after", () => {

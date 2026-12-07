@@ -4,7 +4,8 @@ A data page is an HTML report whose charts and numbers are real answers from you
 endpoint, stored in the page. You write the page once, with each chart as a widget; a command
 asks your endpoint and writes the answers in; a small script draws them with the library's own
 tiles. The filled page is one file: it opens anywhere, inside a sandboxed frame, printed, or
-with scripts off, and it makes no request when read.
+with scripts off, and it asks your endpoint nothing when read. Its one request is for the page
+script, from a CDN; `--runtime inline` writes the script into the page, and then it makes none.
 
 ```text
 weekly-ops.html  ──  derive-dashboards page fill  ──▶  weekly-ops.filled.html  ──▶  publish
@@ -35,7 +36,10 @@ Two elements carry data. Everything else on the page is ordinary HTML, yours to 
 - `id` is required, unique on the page, and never changes between refreshes: a comment pinned
   to a chart stays on it through the id.
 - The widget is a dashboard document's `Widget`, the same JSON as a builder's Copy as JSON. It is
-  checked by the schema a draft's `widget.add` uses.
+  checked by the schema a draft's `widget.add` uses, and as a code dashboard's is at start: its
+  `kind` is one the library draws (a kind of your own has no renderer on a page), and each
+  option of its `display` is one its kind takes, of the right type, naming a value its query
+  has. Its script's `type` is `application/json`, so a browser never runs it.
 - `height` (a CSS length) sets the chart's height. Without it, a chart over time or over
   categories is `--dd-page-chart-height` tall (320px), and a number or a table is as tall as what
   it shows.
@@ -65,16 +69,20 @@ out of a chart (`of`, `entry`, `row`) is refused, not ignored.
 
 ### The page
 
-- `<html lang>` decides how numbers and dates are written. `data-theme="light"` or `"dark"` on
-  `<html>` pins a theme; without it the page follows the reader's system.
+- `<html lang>` decides how numbers and dates are written. It is a language tag (`en-US`, not
+  `en_US`): `check` refuses one that is not. `data-theme="light"` or `"dark"` on `<html>` pins a
+  theme; without it the page follows the reader's system.
 - Set the look with the library's `--dd-*` variables on `:root`, as a host does.
 - Filling adds the page script before `</head>`:
   `<script src="https://cdn.jsdelivr.net/npm/derive-dashboards@X.Y.Z/dist/page/page.global.js" defer></script>`,
   pinned to the version that filled the page, so the charts and the answers always come from one
-  version. A tag already there keeps its attributes and gets the new version.
+  version. A tag already there keeps its attributes and gets the new version. A tag with an
+  `integrity` hash is left as it is, with a warning: the hash is of one version's bytes, so
+  change its version and its hash together.
 - A chart with no answer draws a box that says "No data yet. Run `derive-dashboards page fill`."
   A chart whose answer was refused says the refusal; one the viewer could not read says so, as a
-  dashboard tile does.
+  dashboard tile does. An answer script edited by hand into something that is no answer says it
+  could not be read, and the fallback stays in view.
 
 ## The commands
 
@@ -87,7 +95,8 @@ derive-dashboards page fill  weekly-ops.html --endpoint http://localhost:4317/ap
 | Flag | Does |
 | --- | --- |
 | `--endpoint <url>` | The dashboards handler's base. `DERIVE_DASHBOARDS_ENDPOINT` when absent. |
-| `--header "name: value"` | Sent with every call, as the viewer the page is filled for. Repeat it for more than one. `DERIVE_DASHBOARDS_HEADERS` (a JSON object) when absent, so a secret never has to be on a command line. |
+| `--header "name: value"` | Sent with every call, as the viewer the page is filled for. Repeat it for more than one. `DERIVE_DASHBOARDS_HEADERS` (a JSON object) when absent, so a secret never has to be on a command line. They go to the endpoint named and to no other address: a call the endpoint redirects is refused, not followed. |
+| `--timeout <seconds>` | How long one call may take before it is ended (120 by default). |
 | `-o, --out <file>` | Where `fill` writes. By default `<name>.filled.html` beside the page. It never writes over its input: the unfilled page is the source you edit. |
 | `--runtime cdn\|inline` | `cdn` (the default) loads the page script from jsDelivr. `inline` writes it into the page (about 880 kB; 286 kB gzipped), for a page that must open with no network at all, or before the version is on npm. |
 | `--json` | Prints the issues as JSON, for an agent. |
@@ -99,10 +108,15 @@ with the endpoint's own words:
 opened-by-priority queries.main.measures.0.measure: QUERY_REFERENCE There is no measure "task.cuont". Did you mean "task.count"?
 ```
 
+An answer that is not JSON is named by what it said it was (`ENDPOINT_NOT_JSON`: "answered with
+text/html"). It is nearly always a sign-in page in front of the endpoint: check the address and
+the headers.
+
 `fill` checks, runs every query (`/query/batch`, 50 at a time) and writes the answers. If
 anything is refused it writes nothing and exits 1 with the issues: a page is never half filled.
 Exit code 0 when the page passes; warnings (a `working` value it does not know, `/meta` not
-answering) are printed and do not stop it.
+answering, a script tag kept at its own version) are printed and do not stop it. `check` asks
+about eight elements' queries at a time, so a long page does not send every query at once.
 
 Neither command needs React installed: `npx derive-dashboards page fill` runs in an empty
 folder. Each number is still written by the tiles' own writers, which the filling step reads
@@ -129,11 +143,13 @@ const { html: filled, issues, charts, values } = await fillPage(html, ask, {
 
 `Ask` is `(path, body?) => Promise<unknown>`: the answer, a streamed answer as its lines, a
 refusal thrown with its `code` and `message`. `dashboards.call` is that already. `unfillPage`
-takes the answers, fallbacks, value text and the page script out again.
+takes the answers, fallbacks, value text and the page script out again. It gives back the
+source of a page written as this one says (no text in a `<dd-value>`, no script tag of its
+own); text or a tag the author wrote there is taken out with the rest.
 
 Filling changes nothing outside the data elements and the one script tag: the page is parsed
 with parse5 for positions and spliced, every other byte kept. Laws check that filling twice
-with the same answers gives the same bytes, that unfilling gives back the page, that a page
+with the same answers gives the same bytes, that unfilling gives back such a page, that a page
 with no data elements comes back unchanged, and that no title, label or value (`</script>`,
 `<!--` included) can end an answer's script or add an element.
 
@@ -148,7 +164,7 @@ tiles, every chart kind and both stylesheets in one file.
 - It is a snapshot. Its numbers are what the endpoint answered for the viewer whose headers
   filled it, at the time it was filled. Everyone who can open the file sees them, in every
   version, for good. Do not put in a page what its whole audience may not see.
-- It makes no request when read: the script's client refuses every call before it leaves, and
+- It asks the endpoint nothing when read: the script's client refuses every call before it leaves, and
   nothing it draws reads storage, so it works in a sandboxed frame with no same origin.
 - It has no filter bar, no drill and no Rows: a chart is read, not explored. Each tile keeps its
   CSV download, from the stored answer.

@@ -8,7 +8,7 @@ description: Write a data page, an HTML page of words and the library's own char
 A data page is ordinary HTML: paragraphs, and between them `<dd-chart>` elements, each holding one
 question in the library's own words (a dashboard widget). `derive-dashboards page fill` runs the
 questions and writes the answers into a copy of the page; the page script draws them as the
-library's own tiles, with no request when the page is read. Full format: `docs/pages.md`.
+library's own tiles, with no request to your endpoint when the page is read. Full format: `docs/pages.md`.
 
 ## 1. Find what can be asked
 

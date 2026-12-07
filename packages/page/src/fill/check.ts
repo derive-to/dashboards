@@ -1,6 +1,14 @@
-import { type Issue, toWire, type Widget, type WireQuery } from "@derive-to/dashboards-core";
+import {
+	documentDisplayIssues,
+	emptyDoc,
+	type Issue,
+	LIBRARY_WIDGET_KINDS,
+	toWire,
+	type Widget,
+	type WireQuery,
+} from "@derive-to/dashboards-core";
 import { parseCommands } from "@derive-to/dashboards-core/schema";
-import { CHART, isRecord, VALUE } from "../format";
+import { CHART, isRecord, localeOf, VALUE } from "../format";
 import { type Ask, refusalOf } from "./ask";
 import { type DataElement, type PageMap, readPage } from "./html";
 import type { PageIssue } from "./issues";
@@ -15,6 +23,12 @@ export type Checked = {
 };
 
 const WORKING = new Set(["closed", "open", "none"]);
+/** The most elements whose queries are asked about at once (`/query/validate`). */
+const AT_ONCE = 8;
+/** The kinds the page script draws: the library's own. A host's own kind has no renderer on a page. */
+const KINDS: readonly string[] = LIBRARY_WIDGET_KINDS;
+/** The type that makes a script data: a browser does not run it. */
+const JSON_TYPE = "application/json";
 /** What a later version of `<dd-value>` will read, which this one refuses rather than ignores. */
 const LATER_VALUE = ["of", "entry", "row"];
 
@@ -41,6 +55,14 @@ function shapeIssues(e: DataElement, ids: readonly string[]): PageIssue[] {
 				id,
 				"WIDGET_MISSING",
 				`A ${e.tag} holds exactly one <script type="application/json" data-dd="widget">; it has ${String(e.widgets.length)}.`,
+			),
+		);
+	if (e.widgets.some((script) => script.type?.trim().toLowerCase() !== JSON_TYPE))
+		issues.push(
+			error(
+				id,
+				"WIDGET_TYPE",
+				`The widget script needs type="${JSON_TYPE}": without it a browser runs it as a program.`,
 			),
 		);
 	return issues;
@@ -90,15 +112,42 @@ function widgetOf(e: DataElement, text: string): { widget?: Widget; issues: Page
 		};
 	const added = parsed.commands[0];
 	const widget = added?.type === "widget.add" ? added.widget : undefined;
-	if (widget !== undefined && e.tag === VALUE && widget.kind !== "number")
-		return {
-			issues: [
-				error(id, "VALUE_NOT_NUMBER", `A dd-value's widget is a number, not a ${widget.kind}.`, [
-					"kind",
-				]),
-			],
-		};
-	return widget === undefined ? { issues: [] } : { widget, issues: [] };
+	if (widget === undefined) return { issues: [] };
+	const kind = kindIssues(e, widget);
+	const issues =
+		kind.length > 0 ? kind : displayIssues(widget).map((i) => error(id, i.code, i.message, i.path));
+	return issues.length > 0 ? { issues } : { widget, issues: [] };
+}
+
+/** What is wrong with a widget's kind: a value's is a number, and any is one the page script draws. */
+function kindIssues(e: DataElement, widget: Widget): PageIssue[] {
+	const id = labelOf(e);
+	if (e.tag === VALUE && widget.kind !== "number")
+		return [
+			error(id, "VALUE_NOT_NUMBER", `A dd-value's widget is a number, not a ${widget.kind}.`, [
+				"kind",
+			]),
+		];
+	if (KINDS.includes(widget.kind)) return [];
+	return [
+		error(
+			id,
+			"KIND_UNKNOWN",
+			`The page script draws no "${widget.kind}". Its kinds are: ${KINDS.join(", ")}.`,
+			["kind"],
+		),
+	];
+}
+
+/**
+ * What is wrong with a widget's options, by the check a code dashboard's get at start: an
+ * option of the wrong type, one its kind does not take, and one that names a value its query
+ * does not have. A tile ignores each of those and draws something else, which a page would
+ * print as the answer.
+ */
+function displayIssues(widget: Widget): Issue[] {
+	const alone = { ...emptyDoc(""), widgets: { page: widget } };
+	return documentDisplayIssues(alone).map((i) => ({ ...i, path: i.path.slice(2) }));
 }
 
 /** Each named query of a widget in the form that runs, or why one does not resolve. */
@@ -151,19 +200,39 @@ function checkElement(e: DataElement, ids: readonly string[]) {
 	return { checked, issues: [...own, ...issues, ...wires.issues] };
 }
 
+/** What is wrong with the page's own `lang`: the filling step writes every number and date in it. */
+function langIssues(lang: string | undefined): PageIssue[] {
+	if (lang === undefined || lang.trim() === "" || localeOf(lang) !== undefined) return [];
+	return [
+		error(
+			"page",
+			"LANG_INVALID",
+			`The page's lang "${lang}" is not a language tag, such as en-US: numbers and dates are written in it.`,
+		),
+	];
+}
+
 /** A page's issues, and the elements that passed with what each runs: runs nothing. */
 export async function checkMap(map: PageMap, ask: Ask) {
 	const each = map.elements.map((e) => checkElement(e, map.ids));
 	const checked = each.flatMap((c) => (c.checked === undefined ? [] : [c.checked]));
-	const asked = await Promise.all(checked.map((c) => validated(ask, c)));
-	return { checked, issues: [...each.flatMap((c) => c.issues), ...asked.flat()] };
+	const asked: PageIssue[][] = [];
+	for (let i = 0; i < checked.length; i += AT_ONCE)
+		asked.push(
+			// oxlint-disable-next-line eslint/no-await-in-loop -- a few at a time, so a long page does not send the endpoint every query at once
+			...(await Promise.all(checked.slice(i, i + AT_ONCE).map((c) => validated(ask, c)))),
+		);
+	const issues = [...langIssues(map.lang), ...each.flatMap((c) => c.issues), ...asked.flat()];
+	return { checked, issues };
 }
 
 /**
- * Every `<dd-chart>` and `<dd-value>` of a page, checked: each has an id, unique on the page;
- * each holds one widget, which passes the schema a draft's `widget.add` uses; a value's is a
- * number; each query passes the endpoint's `/query/validate`, which names each reference that
- * does not resolve and what it most likely meant. It runs no query.
+ * A page checked: its `lang`, where it has one, is a language tag. And every `<dd-chart>` and
+ * `<dd-value>` of it: each has an id, unique on the page;
+ * each holds one widget, in a script a browser does not run, which passes the schema a draft's
+ * `widget.add` uses; its kind is one the page script draws and its options are ones its kind
+ * takes; a value's is a number; each query passes the endpoint's `/query/validate`, which names
+ * each reference that does not resolve and what it most likely meant. It runs no query.
  */
 export async function checkPage(html: string, ask: Ask): Promise<PageIssue[]> {
 	return (await checkMap(readPage(html), ask)).issues;

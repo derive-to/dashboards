@@ -5,7 +5,7 @@ import { type Checked, checkMap } from "./check";
 import { type DataElement, readPage } from "./html";
 import { type PageIssue, refuses } from "./issues";
 import { type Answers, labelsFor, readLabels, runAll } from "./run";
-import { LIBRARY, type Library, type RuntimeMode, runtimeEdit } from "./runtime";
+import { LIBRARY, type Library, type RuntimeMode, runtimeEdits, runtimeKept } from "./runtime";
 import { type Edit, splice } from "./splice";
 import { answerScript, fallback, valueText, type Writing } from "./write";
 
@@ -129,10 +129,15 @@ export async function fillWith(
 		...editsOf(checked, ran.answers, (a) => storedOf(a, filled, named.labels), {
 			locale: map.lang,
 		}),
-		runtimeEdit(map.runtime, map.runtimeAt, wanted),
+		...runtimeEdits(map.runtime, map.runtimeAt, wanted),
 	];
 	const charts = checked.filter((c) => c.element.tag === CHART).length;
-	return { html: splice(html, edits), issues: all, charts, values: checked.length - charts };
+	return {
+		html: splice(html, edits),
+		issues: [...all, ...runtimeKept(map.runtime, wanted)],
+		charts,
+		values: checked.length - charts,
+	};
 }
 
 /**

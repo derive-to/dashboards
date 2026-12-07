@@ -15,7 +15,11 @@ export type PageFlags = {
 	runtime?: string;
 	json?: boolean;
 	out?: string;
+	timeout?: string;
 };
+
+/** How long one call to the endpoint may take, in seconds, where no `--timeout` says. */
+const DEADLINE_SECONDS = 120;
 
 /** What an endpoint refused, with its code, as `ask` throws it. */
 class EndpointRefused extends Error {
@@ -49,10 +53,56 @@ const linesOf = (text: string): unknown[] =>
 		.map((line): unknown => JSON.parse(line));
 
 /**
+ * An answer's body as the handler writes it: JSON, or its lines where it streams. Anything
+ * else came from something in front of the handler (a sign-in page, a proxy's own page), and
+ * is refused by what it said it was, not by where a parser stopped reading it.
+ */
+function bodyOf(response: Response, text: string): unknown {
+	const type = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+	try {
+		return type.includes("ndjson") ? linesOf(text) : (JSON.parse(text) as unknown);
+	} catch {
+		throw new EndpointRefused(
+			"ENDPOINT_NOT_JSON",
+			`The endpoint answered with ${type === "" ? "no content type" : type}, not JSON. Something in front of it answered, often a sign-in page: check --endpoint and the headers.`,
+		);
+	}
+}
+
+/** What is sent with every call: the page's headers, and how long a call may take. */
+type Calling = { headers: Readonly<Record<string, string>>; seconds: number };
+
+/**
+ * A call's answer as text, read to its end within the deadline. A call sent on to another
+ * address is refused and not followed: the headers hold what signs the viewer in, and they go
+ * to the endpoint named and to no other.
+ */
+async function answered(url: string, sent: RequestInit, seconds: number) {
+	try {
+		const signal = AbortSignal.timeout(seconds * 1000);
+		const response = await fetch(url, { ...sent, redirect: "manual", signal });
+		const to = response.headers.get("location");
+		if (response.status >= 300 && response.status < 400)
+			throw new EndpointRefused(
+				"ENDPOINT_REDIRECTED",
+				`The endpoint sent this call on to ${to === null ? "another address" : new URL(to, url).href}. Give the address it answers at as --endpoint: a page's headers go to no other.`,
+			);
+		return { response, text: await response.text() };
+	} catch (problem) {
+		if (problem instanceof Error && problem.name === "TimeoutError")
+			throw new EndpointRefused(
+				"ENDPOINT_TIMEOUT",
+				`The endpoint did not answer within ${String(seconds)} seconds (--timeout).`,
+			);
+		throw problem;
+	}
+}
+
+/**
  * One call to the endpoint over HTTP: a GET without a body, a POST with one; a streamed answer
  * read to its end as its lines, as `dashboards.call` gives it.
  */
-function httpAsk(endpoint: string, headers: Readonly<Record<string, string>>) {
+function httpAsk(endpoint: string, { headers, seconds }: Calling) {
 	const base = endpoint.replace(/\/+$/u, "");
 	return async (path: string, body: unknown): Promise<unknown> => {
 		const sent =
@@ -63,12 +113,19 @@ function httpAsk(endpoint: string, headers: Readonly<Record<string, string>>) {
 						headers: { ...headers, "content-type": "application/json" },
 						body: JSON.stringify(body),
 					};
-		const response = await fetch(`${base}${path}`, sent);
-		const text = await response.text();
+		const { response, text } = await answered(`${base}${path}`, sent, seconds);
 		if (!response.ok) throw refusalOf(response.status, text);
-		const streamed = response.headers.get("content-type")?.includes("ndjson") === true;
-		return streamed ? linesOf(text) : (JSON.parse(text) as unknown);
+		return bodyOf(response, text);
 	};
+}
+
+/** How long a call may take: `--timeout` in seconds, else two minutes. */
+function secondsOf(given: string | undefined): number {
+	if (given === undefined) return DEADLINE_SECONDS;
+	const seconds = Number(given);
+	if (!Number.isFinite(seconds) || seconds <= 0)
+		throw new Error("--timeout is a number of seconds above 0.");
+	return seconds;
 }
 
 /** The headers to send: each `--header "name: value"`, else DERIVE_DASHBOARDS_HEADERS (a JSON object). */
@@ -83,10 +140,22 @@ function headersOf(given: readonly string[] | undefined): Record<string, string>
 		);
 	const env = process.env["DERIVE_DASHBOARDS_HEADERS"];
 	if (env === undefined || env.trim() === "") return {};
-	const parsed: unknown = JSON.parse(env);
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+	const parsed = envObject(env);
+	if (parsed === undefined)
 		throw new Error("DERIVE_DASHBOARDS_HEADERS is a JSON object of header names and values.");
 	return Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, String(v)]));
+}
+
+/** A variable's text as a JSON object, or none where it is not one. Its text is never said: it holds a secret. */
+function envObject(text: string): object | undefined {
+	try {
+		const parsed: unknown = JSON.parse(text);
+		return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+			? parsed
+			: undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 /** Where a filled page goes: `-o`, else `<name>.filled.html` beside the page. Never the page itself. */
@@ -130,7 +199,10 @@ export async function pageCommand(flags: PageFlags, io: Io): Promise<number> {
 	// Loaded only here, so no other command reads it. It needs no React installed: of the React
 	// kit it reads the number writers alone.
 	const fill = await import("@derive-to/dashboards-page/fill");
-	const ask = httpAsk(parts.endpoint, headersOf(flags.header));
+	const ask = httpAsk(parts.endpoint, {
+		headers: headersOf(flags.header),
+		seconds: secondsOf(flags.timeout),
+	});
 	const html = await readFile(resolve(io.cwd, parts.file), "utf8");
 	const tell = (issues: readonly PageIssue[]) => {
 		for (const issue of issues) io.err(fill.issueLine(issue));

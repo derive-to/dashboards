@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { PART } from "../format";
 import { RUNTIME_SRC, type Runtime } from "./html";
+import type { PageIssue } from "./issues";
 import type { Edit } from "./splice";
 import { escapeAttribute } from "./write";
 
@@ -23,25 +24,60 @@ function tagOf(mode: RuntimeMode, version: string, script: string): string {
 	return `<script data-dd="${PART.runtime}" src="${data}" defer></script>`;
 }
 
+/** The version a pinned runtime address names: `derive-dashboards@X.Y.Z`. */
+const PINNED = /derive-dashboards@([^/]+)/u;
+
 /**
- * The one edit to the page's runtime script: none there, a new tag where `PageMap.runtimeAt`
- * says; a CDN tag kept with its attributes and only its version changed, so the page draws its
- * answers with the version that read them; any other, replaced by the tag asked for.
+ * The page's runtime script as it stands, where the filling step leaves it alone: a tag with
+ * an `integrity` hash at another version than the one filling. The hash is of that version's
+ * bytes, so moving the tag would have a browser refuse the script, and writing another tag
+ * would drop a check its author asked for. It is kept, and said.
  */
-export function runtimeEdit(
+export function runtimeKept(
+	runtime: Runtime | undefined,
+	wanted: { mode: RuntimeMode; version: string },
+): PageIssue[] {
+	const has = pinnedAt(runtime);
+	if (wanted.mode !== "cdn" || has === undefined || has === wanted.version) return [];
+	return [
+		{
+			id: "page",
+			path: [],
+			code: "RUNTIME_PINNED",
+			message: `The page script tag has an integrity hash, so it stays at ${has}; the answers were read by ${wanted.version}. To move it, change its version and its hash together.`,
+			severity: "warning",
+		},
+	];
+}
+
+/** The version a runtime tag with an `integrity` hash is at; none for a tag without one. */
+function pinnedAt(runtime: Runtime | undefined): string | undefined {
+	const src = runtime?.src?.value;
+	if (runtime?.integrity !== true || src === undefined || !RUNTIME_SRC.test(src)) return undefined;
+	return PINNED.exec(src)?.[1];
+}
+
+/**
+ * The edits to the page's runtime script, one or none: none there, a new tag where
+ * `PageMap.runtimeAt` says; a CDN tag kept with its attributes and only its version changed, so
+ * the page draws its answers with the version that read them; one kept as it stands
+ * (`runtimeKept`), no edit; any other, replaced by the tag asked for.
+ */
+export function runtimeEdits(
 	runtime: Runtime | undefined,
 	at: number,
 	wanted: { mode: RuntimeMode; version: string; script: string },
-): Edit {
+): Edit[] {
 	const { mode, version, script } = wanted;
 	if (runtime === undefined)
-		return { span: { start: at, end: at }, text: tagOf(mode, version, script) };
+		return [{ span: { start: at, end: at }, text: tagOf(mode, version, script) }];
+	if (runtimeKept(runtime, wanted).length > 0) return [];
 	const src = runtime.src;
 	if (mode === "cdn" && src !== undefined && RUNTIME_SRC.test(src.value)) {
-		const next = src.value.replace(/derive-dashboards@[^/]+/u, `derive-dashboards@${version}`);
-		return { span: src.span, text: `src="${escapeAttribute(next)}"` };
+		const next = src.value.replace(PINNED, `derive-dashboards@${version}`);
+		return [{ span: src.span, text: `src="${escapeAttribute(next)}"` }];
 	}
-	return { span: runtime.span, text: tagOf(mode, version, script) };
+	return [{ span: runtime.span, text: tagOf(mode, version, script) }];
 }
 
 const resolved = (specifier: string) => fileURLToPath(import.meta.resolve(specifier));

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import type { Ask } from "../src/fill/ask";
 import { checkPage } from "../src/fill/check";
 import { issueLine } from "../src/fill/issues";
 import { BAR, chart, fakeAsk, fill, NUMBER, pageOf, value, widgetScript } from "./fixture";
@@ -36,6 +37,26 @@ describe("checkPage: one case per rule", () => {
 			"a value with a later version's attribute",
 			`<p><dd-value id="v" of="chart">${widgetScript(NUMBER)}</dd-value></p>`,
 			[["v", "VALUE_ATTRIBUTE", ""]],
+		],
+		[
+			"a widget script a browser would run: no JSON type",
+			`<dd-chart id="a"><script data-dd="widget">${JSON.stringify(BAR)}</script></dd-chart>`,
+			[["a", "WIDGET_TYPE", ""]],
+		],
+		[
+			"a kind the page script does not draw",
+			chart("a", { ...BAR, kind: "barr" }),
+			[["a", "KIND_UNKNOWN", "kind"]],
+		],
+		[
+			"an option that names no value of the query",
+			value("v", { ...NUMBER, display: { value: "m" } }),
+			[["v", "DISPLAY_INVALID", "display.value"]],
+		],
+		[
+			"an option its kind does not take",
+			chart("a", { ...BAR, display: { stakced: true } }),
+			[["a", "DISPLAY_INVALID", "display.stakced"]],
 		],
 		[
 			"a working block that is none of its three",
@@ -81,6 +102,30 @@ describe("checkPage: one case per rule", () => {
 		};
 		expect(await codes(chart("a"), ask)).toEqual([["a", "UNAUTHORIZED", "queries.main"]]);
 		expect(asked).toEqual(["/query/validate"]);
+	});
+
+	it("asks about a long page's queries a few at a time", async () => {
+		let now = 0;
+		let most = 0;
+		const ask: Ask = async () => {
+			now += 1;
+			most = Math.max(most, now);
+			await new Promise<void>((done) => {
+				setTimeout(done, 1);
+			});
+			now -= 1;
+			return { issues: [] };
+		};
+		const body = Array.from({ length: 30 }, (_, i) => chart(`c${String(i)}`)).join("\n");
+		expect(await checkPage(pageOf(body), ask)).toEqual([]);
+		expect(most).toBe(8);
+	});
+
+	it("refuses a page whose lang is no language tag: its numbers are written in it", async () => {
+		const page = pageOf(chart("a")).replace('lang="en-US"', 'lang="en_US"');
+		expect((await checkPage(page, fakeAsk())).map((i) => issueLine(i))).toEqual([
+			'page: LANG_INVALID The page\'s lang "en_US" is not a language tag, such as en-US: numbers and dates are written in it.',
+		]);
 	});
 
 	it("passes a right page with no issue", async () => {
@@ -138,6 +183,20 @@ describe("fillPage writes", () => {
 		expect(filled.html).toContain(
 			'<script async data-x="1" src="https://unpkg.com/derive-dashboards@9.9.9/dist/page/page.global.js"></script>',
 		);
+	});
+
+	it("leaves a tag with an integrity hash at the version it has, and says so", async () => {
+		const tag = (version: string) =>
+			`<script src="/vendor/derive-dashboards@${version}/dist/page/page.global.js" integrity="sha384-x" defer></script>`;
+		const [old, same] = await Promise.all([
+			fill(pageOf(`${tag("0.1.0")}${chart("c")}`)),
+			fill(pageOf(`${tag("9.9.9")}${chart("c")}`)),
+		]);
+		expect(old.html).toContain(tag("0.1.0"));
+		expect(old.issues.map((i) => issueLine(i))).toEqual([
+			"page: warning RUNTIME_PINNED The page script tag has an integrity hash, so it stays at 0.1.0; the answers were read by 9.9.9. To move it, change its version and its hash together.",
+		]);
+		expect([same.html.includes(tag("9.9.9")), same.issues]).toEqual([true, []]);
 	});
 
 	it("writes the page script into the page, whole, when asked", async () => {

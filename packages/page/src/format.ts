@@ -41,10 +41,18 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const isRefused = (stored: StoredAnswer): stored is { error: ApiError } & Filled =>
 	"error" in stored;
 
+/** Whether a receipt has what the page itself reads of it: its sources and its calendar's zone. */
+function isReceipt(value: unknown): boolean {
+	if (!isRecord(value) || !Array.isArray(value["sources"])) return false;
+	const calendar = value["calendar"];
+	return isRecord(calendar) && typeof calendar["timezone"] === "string";
+}
+
 /**
  * Whether a value has the shape a stored answer has: an answer's rows, columns and receipt, or
  * an error's code and message; and when it was filled. The page wrote it, so this is a guard
- * against a hand edit, not a schema: the bundle carries no schema library.
+ * against a hand edit, not a schema: the bundle carries no schema library. What a tile then
+ * cannot draw, the tile says in its own error state.
  */
 function isStoredAnswer(value: unknown): value is StoredAnswer {
 	if (!isRecord(value) || typeof value["filledAt"] !== "string") return false;
@@ -52,7 +60,7 @@ function isStoredAnswer(value: unknown): value is StoredAnswer {
 	if (isRecord(error))
 		return typeof error["code"] === "string" && typeof error["message"] === "string";
 	return (
-		Array.isArray(value["rows"]) && Array.isArray(value["columns"]) && isRecord(value["receipt"])
+		Array.isArray(value["rows"]) && Array.isArray(value["columns"]) && isReceipt(value["receipt"])
 	);
 }
 
@@ -73,6 +81,21 @@ export function isWidget(value: unknown): value is Widget {
 		typeof value["title"] === "string" &&
 		isRecord(value["queries"])
 	);
+}
+
+/**
+ * A page's `lang` as the language its numbers and dates are written in: none where the page
+ * has none, or has one that is no language tag (`en_US`), which no number can be written in.
+ * The reader's own language is used then.
+ */
+export function localeOf(lang: string | null | undefined): string | undefined {
+	if (lang === undefined || lang === null || lang.trim() === "") return undefined;
+	try {
+		Intl.getCanonicalLocales(lang);
+		return lang;
+	} catch {
+		return undefined;
+	}
 }
 
 /** The `working` attribute as one of its three values; closed when absent or unknown. */

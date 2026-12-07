@@ -11,8 +11,8 @@ type Element = DefaultTreeAdapterTypes.Element;
 /** A stretch of the source, by offsets: from `start` up to, not including, `end`. */
 export type Span = { start: number; end: number };
 
-/** A script part of an element: where it is, and the text inside it as written. */
-type ScriptPart = { span: Span; text: string };
+/** A script part of an element: where it is, its `type` as written, and the text inside it as written. */
+type ScriptPart = { span: Span; type: string | undefined; text: string };
 
 /** A `<dd-chart>` or `<dd-value>` and where each of its parts is. */
 export type DataElement = {
@@ -30,8 +30,15 @@ export type DataElement = {
 	fallback: Span | undefined;
 };
 
-/** The script that draws the page: where it is, and its `src` attribute's place and value. */
-export type Runtime = { span: Span; src: { span: Span; value: string } | undefined };
+/**
+ * The script that draws the page: where it is, its `src` attribute's place and value, and
+ * whether it carries an `integrity` hash (of one version's bytes, and of no other's).
+ */
+export type Runtime = {
+	span: Span;
+	src: { span: Span; value: string } | undefined;
+	integrity: boolean;
+};
 
 export type PageMap = {
 	elements: readonly DataElement[];
@@ -69,7 +76,9 @@ const isPart = (element: Element, tag: string, part: string) =>
 
 function scriptPart(element: Element): ScriptPart[] {
 	const span = spanOf(element);
-	return span === undefined ? [] : [{ span, text: scriptText(element) }];
+	return span === undefined
+		? []
+		: [{ span, type: attributesOf(element)["type"], text: scriptText(element) }];
 }
 
 /** A data element and its parts: only its direct children are its parts. */
@@ -112,6 +121,7 @@ function runtimeOf(element: Element): Runtime | undefined {
 			src === undefined || at === undefined
 				? undefined
 				: { span: { start: at.startOffset, end: at.endOffset }, value: src },
+		integrity: attributes["integrity"] !== undefined,
 	};
 }
 

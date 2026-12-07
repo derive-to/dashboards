@@ -43,11 +43,13 @@ const USAGE = `Usage: derive-dashboards <command> [options]
   add filter-bar [--cwd <folder>] [--overwrite] [--dry-run]
       Copy the filter bar into a shadcn app as your own code (dashboards already draw the
       built-in one). Prints the one line left to change. --overwrite replaces your copy.
-  page check <file> --endpoint <url> [--header "name: value"]... [--json]
+  page check <file> --endpoint <url> [--header "name: value"]... [--timeout <seconds>] [--json]
       Check a data page's <dd-chart> and <dd-value> questions against a dashboards endpoint
       (its handler's base); runs nothing. DERIVE_DASHBOARDS_ENDPOINT and
-      DERIVE_DASHBOARDS_HEADERS (JSON) are read when the flags are absent.
-  page fill <file> [-o <out>] --endpoint <url> [--header ...] [--runtime cdn|inline] [--json]
+      DERIVE_DASHBOARDS_HEADERS (JSON) are read when the flags are absent. A call not answered
+      within --timeout seconds (120) is ended; one sent on to another address is refused.
+  page fill <file> [-o <out>] --endpoint <url> [--header ...] [--runtime cdn|inline]
+      [--timeout <seconds>] [--json]
       Check, run every question and write the answers into a copy of the page
       (<name>.filled.html beside it unless -o): never half filled, never over its input.
 
@@ -134,6 +136,7 @@ const OPTIONS = {
 	endpoint: { type: "string" },
 	header: { type: "string", multiple: true },
 	runtime: { type: "string" },
+	timeout: { type: "string" },
 	json: { type: "boolean" },
 	help: { type: "boolean", short: "h" },
 } as const;

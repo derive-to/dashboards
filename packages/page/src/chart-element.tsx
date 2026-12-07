@@ -2,7 +2,7 @@ import type { DashboardsClient } from "@derive-to/dashboards-react";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { isStoredAnswers, isWidget, PART, type StoredAnswers, workingOf } from "./format";
+import { isStoredAnswers, isWidget, localeOf, PART, type StoredAnswers, workingOf } from "./format";
 import { PageChart, Unreadable } from "./PageChart";
 import type { PageWords } from "./words";
 
@@ -50,12 +50,13 @@ function chartView(element: HTMLElement, page: Page): { view: ReactNode; drawn: 
 			stored={answers}
 			working={workingOf(element.getAttribute("working"))}
 			height={height === null || height === "" ? undefined : height}
-			locale={document.documentElement.lang || undefined}
+			locale={localeOf(document.documentElement.lang)}
 			words={page.words}
 			client={page.client}
 		/>
 	);
-	return { view, drawn: answers !== undefined };
+	// An answer script with no answer for the chart draws nothing: the fallback stays in view.
+	return { view, drawn: answers?.["main"] !== undefined };
 }
 
 /** `<dd-chart>`: draws its widget from its stored answer, beside the fallback it then hides. */

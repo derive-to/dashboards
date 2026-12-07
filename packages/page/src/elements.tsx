@@ -1,6 +1,6 @@
 import { createDashboardsClient, type DashboardsClient } from "@derive-to/dashboards-react";
 import { chartElement, jsonOf, type Page, partOf, whenParsed } from "./chart-element";
-import { CHART, isStoredAnswers, PART, VALUE } from "./format";
+import { CHART, isStoredAnswers, localeOf, PART, VALUE } from "./format";
 import { PAGE_CSS } from "./styles";
 import { valueTitle } from "./value-title";
 import { ENGLISH_PAGE, type PageWords } from "./words";
@@ -30,7 +30,7 @@ function valueElement(page: Page) {
 			whenParsed(() => {
 				const stored = jsonOf(partOf(this, PART.answer));
 				const main = isStoredAnswers(stored) ? stored["main"] : undefined;
-				const lang = document.documentElement.lang || undefined;
+				const lang = localeOf(document.documentElement.lang);
 				const title = main === undefined ? undefined : valueTitle(main, lang, page.words);
 				if (title !== undefined) this.title = title;
 			});
