@@ -2680,6 +2680,7 @@ a `dd-*` class.
 | `--dd-font`, `--dd-font-display` | Every word and number; and, when you set the second, the face of the dashboard's name, a tile's title and a number tile's large value. |
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
 | `--dd-table-font` | A table's text size (14px): a host whose own tables are smaller sets it. |
+| `--dd-table-compact-pad-x`, `--dd-table-compact-pad-y` | A compact table's cell padding (8px, 4px): the closer rows a tile with `display.compact` asks for. |
 
 Each kind of thing is drawn one way, whatever part of the library it is in, so a skin changes
 all of them together and none is left behind:

@@ -50,6 +50,9 @@
 		--dd-table-pad-y: 11px;
 		/* A table's text: a host whose own tables are set smaller sets it, and its tables read as its own. */
 		--dd-table-font: 14px;
+		/* A compact table's padding (`display.compact`), the closer rows a tile asks for. */
+		--dd-table-compact-pad-x: 8px;
+		--dd-table-compact-pad-y: 4px;
 	}
 	/* Each kit root starts a scope, including portals and nested providers. Only kit effects
 	   consume this number. Hosts can tune either preset or use the scale in their own CSS. */
@@ -986,7 +989,7 @@
 		margin-inline: calc(-1 * var(--dd-table-pad-x));
 	}
 	.dd-tile-body:has(> .dd-table[data-density="compact"]:not([data-layout="cards"])) {
-		margin-inline: -8px;
+		margin-inline: calc(-1 * var(--dd-table-compact-pad-x));
 	}
 	/* A list's rows too: two pixels in from the title, they were neither on its edge nor off it. */
 	.dd-tile-body:has(> .dd-lines) {
@@ -1304,8 +1307,8 @@
 		border-bottom-color: var(--dd-line);
 	}
 	.dd-table[data-density="compact"] {
-		--dd-table-pad-y: 4px;
-		--dd-table-pad-x: 8px;
+		--dd-table-pad-y: var(--dd-table-compact-pad-y);
+		--dd-table-pad-x: var(--dd-table-compact-pad-x);
 	}
 	/* A header that sorts its column: the header's own look, with an arrow for the way it is sorted. */
 	.dd-table-sort {
