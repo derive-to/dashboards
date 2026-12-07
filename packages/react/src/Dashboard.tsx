@@ -5,6 +5,7 @@ import { SavedHeightsContext } from "./Cell";
 import { useDashboards } from "./context";
 import { type DashboardDrillProps, DrillScope, type ViewChange } from "./drill/board";
 import { BuildPage } from "./Editing";
+import { ExploreProvider, type OnExplore, useExploreAction } from "./explore-action";
 import type { FilterBarOptions } from "./FilterBar";
 import { LoadFailed } from "./LoadFailed";
 import { DashboardNotes } from "./notes";
@@ -69,6 +70,20 @@ export type DashboardProps = {
 	 * under the tabs: for a host page that draws its own around the board.
 	 */
 	header?: boolean;
+	/**
+	 * Opens the viewer's draft as the dashboard loads, where they may edit it: for a page that
+	 * opens a dashboard to edit, as Explore's Add to dashboard and Save to tile do.
+	 */
+	startEditing?: boolean;
+	/** A tile to bring into view as the dashboard opens, its Edit focused once editing: one just added. */
+	inView?: string;
+	/**
+	 * Gives every tile an Explore action, after Rows and CSV, where the viewer may ask free
+	 * questions of its source: the tile as a free query that reads the same numbers under the
+	 * dashboard's filters and the viewer's picks (`exploreFrom`), and where it came from, to hand
+	 * to `<Explore>`.
+	 */
+	onExplore?: OnExplore;
 } & DashboardEvents &
 	DashboardDrillProps;
 
@@ -105,8 +120,9 @@ function Board(props: DashboardProps) {
 	const root = useRef<HTMLDivElement>(null);
 	const board = useBoard(props, root);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
-	const [fresh, setFresh] = useState<string>();
+	const [fresh, setFresh] = useState<string | undefined>(props.inView);
 	const { error, edit, shown, view } = board;
+	const explore = useExploreAction(props.id, props.onExplore, { doc: shown?.doc, view });
 	const editing = edit.draft !== undefined;
 	const scope = useMemo(
 		() => ({
@@ -143,13 +159,15 @@ function Board(props: DashboardProps) {
 					<Bars board={board} props={props} />
 					<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
 						<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
-							<Canvas
-								board={board}
-								shown={{ ...shown, tab }}
-								fresh={fresh}
-								onBuild={setBuilding}
-								dashboard={props}
-							/>
+							<ExploreProvider value={explore}>
+								<Canvas
+									board={board}
+									shown={{ ...shown, tab }}
+									fresh={fresh}
+									onBuild={setBuilding}
+									dashboard={props}
+								/>
+							</ExploreProvider>
 						</SavedHeightsContext.Provider>
 					</NotUpdatedContext.Provider>
 					<TileRequestStatus

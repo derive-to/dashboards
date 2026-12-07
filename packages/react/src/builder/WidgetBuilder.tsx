@@ -85,6 +85,13 @@ export type WidgetBuilderProps = {
 	favorites?: Favorites;
 	/** Each answer the preview draws, as it arrives: for a host that counts or records results. */
 	onResult?: (answer: QueryAnswer) => void;
+	/**
+	 * A host's own actions in the header, after the title (and Cancel and Save, where given):
+	 * what a page built around the builder does with the widget, such as Explore's.
+	 */
+	actions?: ReactNode;
+	/** One line of the host's over the preview, such as what Explore could not carry from a tile. */
+	note?: ReactNode;
 };
 
 /** A host's own controls for the sections that take them, each made from the builder. */
@@ -114,11 +121,19 @@ function kindsOf(renderers: Record<string, unknown>): string[] {
 
 type HeaderProps = { b: Builder } & Pick<
 	WidgetBuilderProps,
-	"onSave" | "onCancel" | "saveLabel" | "saving" | "retrySave"
+	"onSave" | "onCancel" | "saveLabel" | "saving" | "retrySave" | "actions"
 >;
 
 /** Cancel and Save, each only where the host gave one. */
-function HeaderActions({ b, onSave, onCancel, saveLabel, saving, retrySave }: HeaderProps) {
+function HeaderActions({
+	b,
+	onSave,
+	onCancel,
+	saveLabel,
+	saving,
+	retrySave,
+	actions,
+}: HeaderProps) {
 	const { messages } = useDashboards();
 	const widget = b.widget;
 	return (
@@ -149,6 +164,7 @@ function HeaderActions({ b, onSave, onCancel, saveLabel, saving, retrySave }: He
 					{retrySave === undefined ? (saveLabel ?? messages.save) : messages.retrySave}
 				</button>
 			)}
+			{actions}
 		</>
 	);
 }
@@ -325,6 +341,11 @@ function useResult(answer: QueryAnswer | undefined, told: WidgetBuilderProps["on
 	}, [answer]);
 }
 
+/** The host's own line over the preview, where it gave one. */
+function HostNote({ note }: { note: ReactNode }) {
+	return note === undefined ? null : <div className="dd-builder-host-note">{note}</div>;
+}
+
 /** The host's own filter editor over the preview, where it gave one. */
 function HostFilters({ filters }: { filters: ReactNode }) {
 	return filters === undefined ? null : <div className="dd-builder-filters">{filters}</div>;
@@ -349,6 +370,7 @@ export function WidgetBuilder({
 	keptLocked,
 	onResult,
 	favorites,
+	note,
 	...actions
 }: WidgetBuilderProps) {
 	const { mode } = useDashboardMotion();
@@ -416,6 +438,7 @@ export function WidgetBuilder({
 						<DashboardNote b={b} controls={controls} />
 						<KeptNote b={b} />
 						<ClearedOptions b={b} />
+						<HostNote note={note} />
 						<Preview b={b} data />
 					</div>
 				</OpenSection.Provider>

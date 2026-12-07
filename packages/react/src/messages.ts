@@ -1,6 +1,7 @@
 import type { Compare, Grain, RelativeRange } from "@derive-to/dashboards-core";
 import type { BuilderMessages } from "./builder/words";
 import type { DrillMessages } from "./drill/words";
+import type { ExploreMessages } from "./explore/words";
 import type { FilterWords } from "./filters/words";
 import type { ReviewMessages } from "./review-words";
 
@@ -27,7 +28,8 @@ export type ChartKind =
  */
 export type Messages = ReviewMessages &
 	DrillMessages &
-	BuilderMessages & {
+	BuilderMessages &
+	ExploreMessages & {
 		/** A dimension cell for the values a limit left out. */
 		other: string;
 		/** A dimension cell for every value: a total row. */

@@ -4,7 +4,7 @@ import { showing, usePanels, useShortcuts } from "./board";
 import type { DashboardProps } from "./Dashboard";
 import type { JustPublished } from "./Notice";
 import { useReview } from "./review";
-import { useDashboard } from "./useDashboard";
+import { useDashboard, useOpenOnce } from "./useDashboard";
 import { useTiles } from "./useTiles";
 import { useView } from "./view";
 
@@ -22,6 +22,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 			setNotice({ version: closed.published.version, changes: closed.changes });
 	});
 	const { edit } = loaded;
+	useOpenOnce(props.startEditing === true && loaded.canEdit, edit.start);
 	const review = useReview(id, edit);
 	const panels = usePanels(id, edit, review);
 	const view = useView(loaded.doc, props.view, props.onViewChange, props.linkDropped);
