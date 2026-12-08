@@ -1,13 +1,12 @@
 import type { Widget } from "@derive-to/dashboards-core";
 import { type BuilderState, emptyBuilder } from "../builder/base";
-import { fittingTitle, type Meta } from "../builder/labels";
 
 /**
- * A chart the host offers to start from, opened as a question: as a link opens it, with its title
- * following the question where the chart's title is the one the question gives.
+ * A chart the host offers to start from, opened as a question: as a link opens it, but its title
+ * follows the question. It reads as the host named it until the question changes, then as the
+ * question does: a start is where a question begins, not a chart with a name to keep.
  */
-export function startFrom(meta: Meta, widget: Widget, startRange?: BuilderState["startRange"]) {
+export function startFrom(widget: Widget, startRange?: BuilderState["startRange"]): BuilderState {
 	const state = emptyBuilder(widget, startRange);
-	const follows = state.query !== undefined && fittingTitle(meta, state.query) === widget.title;
-	return follows ? { ...state, titleSet: false } : state;
+	return state.query === undefined ? state : { ...state, titleSet: false };
 }

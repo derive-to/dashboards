@@ -11,7 +11,7 @@ import { downloadCsv } from "../export/download";
 import { useDashboardMotion } from "../motion";
 import { Segmented } from "../segmented";
 import { TileBoundary } from "../tile-boundary";
-import { type Breakdown, breakdownsFor } from "./breakdowns";
+import { type Breakdown, breakdownsFor, takeBreakdown } from "./breakdowns";
 import { isOneNumber, kindsFor, segmentsOf } from "./kinds";
 import { Menu } from "./Menu";
 import { Pick } from "./Pick";
@@ -128,8 +128,7 @@ function Foot(props: { b: Builder; first: readonly string[]; options: ReactNode 
 							type="button"
 							className="dd-chip"
 							onClick={() => {
-								if (s.kind === "grain") props.b.setTime({ grain: s.grain });
-								else props.b.addGroup(s.member);
+								props.b.change((meta, state) => takeBreakdown(meta, state, s));
 							}}
 						>
 							{text(s)}
@@ -219,7 +218,7 @@ export function Result(props: {
 				<div className="dd-explore-bar">
 					{b.state.kind === "table" ? null : <Kinds b={b} kinds={kinds} />}
 					<span className="dd-grow" />
-					<ShownAs b={b} chart={chart} />
+					{kinds.length === 0 ? null : <ShownAs b={b} chart={chart} />}
 					<Csv b={b} title={widget.title} />
 					{props.options}
 				</div>

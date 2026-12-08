@@ -68,7 +68,7 @@ export function Pick(props: PickProps) {
 				type="button"
 				className={["dd-explore-pick", props.className].filter(Boolean).join(" ")}
 				data-empty={props.empty === true}
-				aria-haspopup={props.opens}
+				aria-haspopup={props.popRole === "dialog" ? "dialog" : props.opens}
 				aria-expanded={open}
 				aria-label={props.name ?? messages.explorePick(props.role, props.text)}
 				onClick={() => {

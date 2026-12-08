@@ -4,8 +4,9 @@ import { needOf } from "../builder/kind-needs";
 import type { Meta } from "../builder/labels";
 
 // The kinds Explore offers to draw a question as: only those that draw it without asking for
-// anything more (`needOf` is nothing), the usual ones for its shape first. A question with no
-// grain and no group is one number, and is drawn as one.
+// anything more (`needOf` is nothing), the usual ones for its shape first. A question of one
+// measure with no grain and no group is one number, and is drawn as one. Several measures with
+// neither are several numbers: a table says each with its name, where a number tile draws one.
 
 /** The usual kinds first, for each shape of question. */
 function usual(query: StoredQuery): readonly string[] {
@@ -16,9 +17,12 @@ function usual(query: StoredQuery): readonly string[] {
 	return ["bar", "parts", "list"];
 }
 
-/** Whether a question is one number: no grain to run along, no field to split by. */
-export const isOneNumber = (query: StoredQuery) =>
+/** Whether a question is in total: no grain to run along, no field to split by. */
+const inTotal = (query: StoredQuery) =>
 	query.time?.grain === undefined && (query.dimensions ?? []).length === 0;
+
+/** Whether a question is one number: one measure, in total. */
+export const isOneNumber = (query: StoredQuery) => query.measures.length === 1 && inTotal(query);
 
 /**
  * The kinds offered for a question, of `kinds`, the kinds the provider draws: `["number"]` for
@@ -56,7 +60,9 @@ export function segmentsOf(
 /**
  * The state after a change made through the page (`next`, from `before`): where the kind drawn
  * no longer fits the question, the first kind that does, and the kind follows the question again
- * (`kindSet` false). A table, and a kind that still fits, are kept.
+ * (`kindSet` false). A kind that still fits is kept, and so is a table, but for one number: a
+ * table of one cell says no more than the number, and has no way back to a chart. Several
+ * numbers in total, and a question no kind fits, are a table.
  */
 export function fitDrawn(
 	meta: Meta,
@@ -64,9 +70,11 @@ export function fitDrawn(
 	next: BuilderState,
 	kinds: readonly string[],
 ): BuilderState {
-	if (next === before || next.query === undefined || next.kind === "table") return next;
-	const offered = kindsFor(next.query, kinds);
-	const first = offered[0];
-	if (offered.includes(next.kind) || first === undefined) return next;
+	const query = next.query;
+	if (next === before || query === undefined) return next;
+	const offered = kindsFor(query, kinds);
+	const kept = next.kind === "table" ? !isOneNumber(query) : offered.includes(next.kind);
+	if (kept) return next;
+	const first = inTotal(query) && !isOneNumber(query) ? "table" : (offered[0] ?? "table");
 	return { ...setKind(meta, next, first), kindSet: false };
 }

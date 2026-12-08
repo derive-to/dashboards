@@ -838,6 +838,15 @@ describe("Explore before a question", () => {
 		expect(last()?.query?.dimensions?.map((d) => d.member)).toEqual(["task.status"]);
 	});
 
+	it("opens a start under the host's name for it, and the title follows the question from then on", async () => {
+		const { last } = page(undefined, { starts: [{ ...weekly, title: "Weekly load" }] });
+		fireEvent.click(await screen.findByRole("button", { name: "Weekly load" }));
+		expect(last()?.title).toBe("Weekly load");
+		fireEvent.click(await screen.findByRole("button", { name: "Time: by week" }));
+		fireEvent.click(await screen.findByRole("menuitemradio", { name: "By month" }));
+		expect(last()?.title).toBe("Tasks per month");
+	});
+
 	it("draws no starts without the host's", async () => {
 		page();
 		await screen.findByRole("region", { name: "Numbers" });
@@ -949,6 +958,50 @@ describe("Explore on one number", () => {
 	});
 });
 
+describe("Explore's answer while the question waits to be asked", () => {
+	it("is marked busy, with no CSV to take, until the answer drawn is the question's", async () => {
+		page(weekly);
+		const csv = await screen.findByRole("button", { name: /CSV/u });
+		await waitFor(() => {
+			expect(csv).toHaveProperty("disabled", false);
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Time: by week" }));
+		fireEvent.click(await screen.findByRole("menuitemradio", { name: "By month" }));
+		// The rows drawn are still the weeks: nothing takes them as the months.
+		expect(screen.getByRole("button", { name: /CSV/u })).toHaveProperty("disabled", true);
+		expect(document.querySelector(".dd-explore-answer")?.getAttribute("aria-busy")).toBe("true");
+		await waitFor(() => {
+			expect(screen.getByRole("button", { name: /CSV/u })).toHaveProperty("disabled", false);
+		});
+	});
+});
+
+describe("Explore on several numbers in total", () => {
+	it("draws them as a table, each with its name, with CSV and no Chart to go to; one again is the number", async () => {
+		const { last } = page(lone);
+		fireEvent.click(await screen.findByRole("button", { name: "Number: Tasks" }));
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Add another number" }));
+		const adding = await screen.findByRole("menu");
+		fireEvent.click(within(adding).getByRole("menuitemradio", { name: /^Hours logged/u }));
+		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["task.count", "task.hours"]);
+		expect(last()?.kind).toBe("table");
+		expect(await screen.findByRole("button", { name: /CSV/u })).toBeTruthy();
+		expect(screen.queryByRole("group", { name: "Shown as" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Number: Hours logged" }));
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+		expect(last()?.kind).toBe("number");
+	});
+
+	it("draws a table that becomes one number as the number", async () => {
+		const { last } = page(weekly);
+		fireEvent.click(await screen.findByRole("button", { name: "Table" }));
+		expect(last()?.kind).toBe("table");
+		fireEvent.click(screen.getByRole("button", { name: "Time: by week" }));
+		fireEvent.click(await screen.findByRole("menuitemradio", { name: "In total" }));
+		expect(last()?.kind).toBe("number");
+	});
+});
+
 describe("Explore's menus, by keyboard", () => {
 	/** Opens a pick's menu as a key press would, and the item that took focus. */
 	async function opened(name: string) {
@@ -1026,7 +1079,47 @@ describe("Explore's menus, by keyboard", () => {
 		expect(last()?.query?.time?.range).toEqual({ last: 90, unit: "day", includeCurrent: true });
 		const custom = await opened("Dates: last 90 days");
 		fireEvent.click(within(custom.menu).getByRole("menuitemradio", { name: "Custom…" }));
-		expect(await screen.findByRole("dialog", { name: "Dates" })).toBeTruthy();
+		const editor = await screen.findByRole("dialog", { name: "Dates" });
+		// The menu's row went with the menu: focus is in the editor that took its place.
+		await waitFor(() => {
+			expect(editor.contains(document.activeElement)).toBe(true);
+		});
+	});
+
+	it("leaves Home and End to the caret in a menu's search field", async () => {
+		page(chart);
+		const { menu } = await opened("Split: status");
+		const search = within(menu).getByRole("searchbox");
+		search.focus();
+		fireEvent.keyDown(search, { key: "Home" });
+		expect(document.activeElement).toBe(search);
+		fireEvent.keyDown(search, { key: "End" });
+		expect(document.activeElement).toBe(search);
+		fireEvent.keyDown(search, { key: "ArrowDown" });
+		expect(document.activeElement).not.toBe(search);
+	});
+
+	it("keeps focus on a pick whose number is replaced", async () => {
+		const { last } = page(lone);
+		const { menu } = await opened("Number: Tasks");
+		fireEvent.click(within(menu).getByRole("menuitemradio", { name: /^Hours logged/u }));
+		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["task.hours"]);
+		const pick = await screen.findByRole("button", { name: "Number: Hours logged" });
+		await waitFor(() => {
+			expect(document.activeElement).toBe(pick);
+		});
+	});
+
+	it("does not offer a second split the field the first holds", async () => {
+		const { last } = page(chart);
+		const { menu } = await opened("Split: status");
+		fireEvent.click(within(menu).getByRole("menuitem", { name: "Split by a second field" }));
+		const adding = await screen.findByRole("menu");
+		expect(within(adding).queryByRole("menuitemradio", { name: "Status" })).toBeNull();
+		fireEvent.click(within(adding).getByRole("menuitemradio", { name: "Assignee › Name" }));
+		const first = await opened("Split: status");
+		expect(within(first.menu).queryByRole("menuitemradio", { name: "Assignee › Name" })).toBeNull();
+		expect(last()?.query?.dimensions).toHaveLength(2);
 	});
 
 	it("splits by another field, by nothing, and by a second field", async () => {

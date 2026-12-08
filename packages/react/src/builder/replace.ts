@@ -32,7 +32,10 @@ function inPlace(meta: Meta, added: BuilderState, id: string, at: number): Build
 	return fresh === undefined ? removed : moveMeasure(meta, removed, fresh, at);
 }
 
-/** The split `id` replaced by a split by `member`, where it stood. */
+/**
+ * The split `id` replaced by a split by `member`, where it stood. Nothing changes where a split
+ * already holds that field.
+ */
 export function replaceGroup(
 	meta: Meta,
 	state: BuilderState,
@@ -42,7 +45,8 @@ export function replaceGroup(
 	const groups = state.query?.dimensions ?? [];
 	const at = groups.findIndex((d) => d.id === id);
 	if (at === -1) return addGroup(meta, state, member);
-	if (groups[at]?.member === member) return state;
+	// A field a split already holds, this one or another: two splits by one field are one split.
+	if (groups.some((d) => d.member === member)) return state;
 	const removed = removeGroup(meta, state, id);
 	const added = addGroup(meta, removed, member);
 	const fresh = added.query?.dimensions?.at(-1)?.id;

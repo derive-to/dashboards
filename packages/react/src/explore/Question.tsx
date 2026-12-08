@@ -102,7 +102,14 @@ export function Question({ b, parts }: { b: Builder; parts: readonly Part[] }) {
 	const { messages } = useDashboards();
 	const [adding, setAdding] = useState<Adding>();
 	const shown = withAdded(parts, adding, messages.exploreAnd);
-	let splits = 0;
+	// A pick is keyed by its place among the picks of its role, not by what it holds: a number
+	// replaced is the same pick, so the button under the reader's focus stays.
+	const places = new Map<string, number>();
+	const placeOf = (role: string) => {
+		const place = places.get(role) ?? 0;
+		places.set(role, place + 1);
+		return place;
+	};
 	return (
 		<p className="dd-explore-question dd-explore-line">
 			{spaced(
@@ -113,10 +120,10 @@ export function Question({ b, parts }: { b: Builder; parts: readonly Part[] }) {
 								{part.text}
 							</span>
 						);
-					const index = part.role === "split" ? splits++ : 0;
+					const index = placeOf(part.role);
 					return (
 						<QuestionPick
-							key={`${part.role}${part.of ?? (part.text === "" ? "new" : String(i))}`}
+							key={`${part.role}${String(index)}`}
 							b={b}
 							part={part}
 							index={index}

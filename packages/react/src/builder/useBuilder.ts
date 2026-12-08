@@ -101,6 +101,10 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 		setDisplay: on(ops.setDisplay),
 		toggleDisplay: on(ops.toggleDisplay),
 		setKind: on(ops.pickKind),
+		/** A change made of the builder's own, as one step: `make` gives the state after it. */
+		change: on((m: Meta, s: BuilderState, make: (m: Meta, s: BuilderState) => BuilderState) =>
+			make(m, s),
+		),
 		/** A member's label; none while the viewer's meta loads, so no id shows in its place. */
 		labelOf: (member: string) => (metaSwr.data === undefined ? "" : labelOf(meta, member)),
 		/** An entry of the query by its id: a measure's label, a group's field, or a calc's name. */

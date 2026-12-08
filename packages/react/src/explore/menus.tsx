@@ -1,5 +1,5 @@
 import type { Grain, StoredQuery } from "@derive-to/dashboards-core";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { FavoriteFields, starred } from "../builder/Groups";
 import { fieldOptions, measureOptions } from "../builder/options";
 import { unhinted } from "../builder/Picker";
@@ -138,9 +138,14 @@ function RangeChoices({ b, time, close }: { b: Builder; time: Time; close: () =>
 	const { messages } = useDashboards();
 	const preset = RANGES.findIndex((r) => same(time.range, r.range));
 	const [custom, setCustom] = useState(false);
+	const editor = useRef<HTMLDivElement>(null);
+	// The menu's row under focus goes with the menu: focus moves into the editor in its place.
+	useEffect(() => {
+		if (custom) editor.current?.querySelector<HTMLElement>("select, input, button")?.focus();
+	}, [custom]);
 	if (custom)
 		return (
-			<div className="dd-explore-range">
+			<div className="dd-explore-range" ref={editor}>
 				<p className="dd-explore-menu-heading">{messages.exploreDates}</p>
 				<RangeEditor
 					range={time.range}
@@ -202,8 +207,13 @@ export function SplitPick(props: PickProps & { index: number; onSplitAgain: () =
 	const { b, part, index } = props;
 	const query = b.state.query;
 	const groups = query?.dimensions ?? [];
-	const fields = starred(unhinted(fieldOptions(b.meta, query?.source ?? "", "group")), favorites);
 	const current = groups.find((d) => d.id === part.of)?.member;
+	// A field another split holds is not offered: two splits by one field are one split.
+	const taken = new Set(groups.filter((d) => d.id !== part.of).map((d) => d.member));
+	const fields = starred(
+		unhinted(fieldOptions(b.meta, query?.source ?? "", "group")),
+		favorites,
+	).filter((f) => !taken.has(f.id));
 	const options = [{ id: "", label: messages.exploreNothingItem, group: "" }, ...fields];
 	const again = groups.length === 1 && part.of !== undefined && fields.length > 1;
 	return (

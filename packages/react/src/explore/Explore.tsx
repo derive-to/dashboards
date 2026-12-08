@@ -465,7 +465,7 @@ function Page(
 					b={b}
 					starts={props.starts ?? []}
 					onStart={(w) => {
-						held.change(startFrom(b.meta, w, builder.startRange));
+						held.change(startFrom(w, builder.startRange));
 					}}
 				/>
 			) : (

@@ -1,12 +1,13 @@
-import type { Grain, MetaResponse } from "@derive-to/dashboards-core";
+import type { Grain, MetaResponse, StoredQuery } from "@derive-to/dashboards-core";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type BuilderState, emptyBuilder, setTitle } from "../src/builder/base";
 import { needOf } from "../src/builder/kind-needs";
 import { inSentence, labelOf } from "../src/builder/labels";
+import { replaceGroup } from "../src/builder/replace";
 import * as ops from "../src/builder/state";
 import { breakdownsFor, takeBreakdown } from "../src/explore/breakdowns";
-import { fitDrawn, kindsFor, segmentsOf } from "../src/explore/kinds";
+import { fitDrawn, isOneNumber, kindsFor, segmentsOf } from "../src/explore/kinds";
 import { narrowedTo } from "../src/explore/narrowed";
 import { type Part, type SentenceWords, sentenceOf } from "../src/explore/sentence";
 import { META as FIXTURE } from "./fixtures";
@@ -174,24 +175,38 @@ function factsLeftOut(state: BuilderState): string[] {
 	return facts.filter((f) => !said.includes(f));
 }
 
+/**
+ * Whether the kinds offered are the right shape for a question: the number alone for one number;
+ * else charts only, at least one, but for several numbers in total, which may have no chart that
+ * draws them and are then a table.
+ */
+function rightShape(query: StoredQuery, offered: readonly string[]): boolean {
+	if (isOneNumber(query)) return offered.join() === "number";
+	const total = query.time?.grain === undefined && (query.dimensions ?? []).length === 0;
+	const charts = !offered.includes("number") && !offered.includes("table");
+	return charts && (total || offered.length > 0);
+}
+
+/** The id of a state's measure or split at a place, or none. */
+const measureAt = (state: BuilderState, at: number) => state.query?.measures[at]?.id ?? "";
+const groupAt = (state: BuilderState, at: number) => state.query?.dimensions?.[at]?.id ?? "";
+
 /** The kinds offered for a state that would not draw it: a need unmet, or the wrong kinds for one number. */
 function offeredWrongly(state: BuilderState): string[] {
 	const query = state.query;
 	const offered = kindsFor(query, KINDS);
 	if (query === undefined) return offered.length === 0 ? [] : ["offered before a question"];
-	const one = query.time?.grain === undefined && (query.dimensions ?? []).length === 0;
-	const shape = one
-		? offered.join() === "number"
-		: offered.length > 0 && !offered.includes("number") && !offered.includes("table");
 	return [
-		...(shape ? [] : [`offered ${offered.join()}`]),
+		...(rightShape(query, offered) ? [] : [`offered ${offered.join()}`]),
 		...offered.filter((k) => needOf(k, query) !== undefined),
 	];
 }
 
-/** Whether the kind drawn is a table or one offered for the question. */
+/** Whether the kind drawn is one offered for the question, or a table of more than one number. */
 const drawsOffered = (state: BuilderState) =>
-	state.kind === "table" || kindsFor(state.query, KINDS).includes(state.kind);
+	state.kind === "table"
+		? state.query === undefined || !isOneNumber(state.query)
+		: kindsFor(state.query, KINDS).includes(state.kind);
 
 /** The steps of Break it down that lead to a question nothing draws, and too many steps. */
 function stepsWrong(state: BuilderState): string[] {
@@ -317,6 +332,44 @@ describe("law 4.2: every kind offered draws without asking for more", () => {
 		const split = fitDrawn(META, area, ops.addGroup(META, area, "task.status"), KINDS);
 		expect(split.kind).toBe("area");
 		expect(split.kindSet).toBe(true);
+	});
+});
+
+describe("4.2: what is drawn in total", () => {
+	const tasks = fitDrawn(
+		META,
+		emptyBuilder(),
+		ops.addMeasure(META, emptyBuilder(), "task.count"),
+		KINDS,
+	);
+
+	it("draws several numbers in total as a table, each with its name, and one again as the number", () => {
+		expect(tasks.kind).toBe("number");
+		const two = fitDrawn(META, tasks, ops.addMeasure(META, tasks, "task.hours"), KINDS);
+		expect(two.query?.measures).toHaveLength(2);
+		expect(two.kind).toBe("table");
+		expect(two.kindSet).toBe(false);
+		const one = fitDrawn(META, two, ops.removeMeasure(META, two, measureAt(two, 1)), KINDS);
+		expect(one.kind).toBe("number");
+	});
+
+	it("draws a table that becomes one number as the number: one cell has no way back to a chart", () => {
+		const weekly = fitDrawn(META, tasks, ops.setTime(META, tasks, { grain: "week" }), KINDS);
+		const table = ops.pickKind(META, weekly, "table");
+		expect(fitDrawn(META, weekly, table, KINDS).kind).toBe("table");
+		const total = fitDrawn(META, table, ops.setTime(META, table, { grain: "total" }), KINDS);
+		expect(total.kind).toBe("number");
+		expect(total.kindSet).toBe(false);
+	});
+});
+
+describe("a split replaced from its pick", () => {
+	it("changes nothing where a split already holds the field: two splits by one field are one", () => {
+		let s = ops.addMeasure(META, emptyBuilder(), "task.count");
+		s = ops.addGroup(META, s, "task.status");
+		s = ops.addGroup(META, s, "task.assignee.name");
+		expect(replaceGroup(META, s, groupAt(s, 0), "task.assignee.name")).toBe(s);
+		expect(replaceGroup(META, s, groupAt(s, 1), "task.status")).toBe(s);
 	});
 });
 

@@ -39,6 +39,8 @@ function moved(key: string, at: number, last: number): number | undefined {
 
 /** Arrows, Home and End between the rows, from wherever focus is in the menu. */
 function moveIn(e: KeyboardEvent<HTMLDivElement>): boolean {
+	// In the search field Home and End move the caret, as in any field.
+	if (e.target instanceof HTMLInputElement && (e.key === "Home" || e.key === "End")) return false;
 	const rows = [...e.currentTarget.querySelectorAll<HTMLElement>(ROWS)];
 	const at = rows.findIndex((r) => r === document.activeElement);
 	const next = moved(e.key, at, rows.length - 1);

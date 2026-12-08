@@ -367,15 +367,18 @@ sentence by the same renderers a tile uses, with only the kinds that fit the que
 ("Line | Area | Bar"), **Chart | Table**, **CSV**, **Options** (the time field and a comparison,
 sort, calculations, how it looks, a description), and a row of steps to break it down
 ("By week", "By status"). A question with no grain and no split is one number: it is drawn
-large, with no kinds, no Table and no CSV. Before a question the page lists every number the
+large, with no kinds, no Table and no CSV. Several numbers with neither are a table, each under
+its name. Before a question the page lists every number the
 viewer may ask about, a column per source, with a search, and the charts you give in `starts`.
 A source the model describes (`description`, one sentence) says so under its name.
 
 The order of the sentence's parts is fixed in this version: a host translates its words
 (`messages.exploreShow`, `exploreSplitBy`, `exploreRangeLead` and the rest), not their order.
 
-The title follows the question ("Tasks by week") until the person types one; emptied, it
-follows the question again. The head's actions:
+The title follows the question ("Tasks by status per week", the builder's own title) until the
+person types one; emptied, it follows the question again. A chart opened from `starts` reads
+under the title you gave it until the question changes, then follows the question. The head's
+actions:
 
 - **Add to dashboard** lists the dashboards the viewer can open, with a search, and **New
   dashboard** first where they may make one. A pick adds the chart to their draft of that
