@@ -330,18 +330,27 @@ describe("law 4.3: every step of Break it down leads to a question something dra
 		);
 	});
 
-	it("offers the grain the range reads best at, then the fields to split by", () => {
+	it("offers the grain the range reads best at, then the fields the model lists values of", () => {
 		const tasks = ops.addMeasure(META, emptyBuilder(), "task.count");
+		// The assignee's name has no list of values: it may be an id, one bar for every row.
 		expect(breakdownsFor(tasks, META)).toEqual([
 			{ kind: "grain", grain: "day" },
 			{ kind: "split", member: "task.status" },
-			{ kind: "split", member: "task.assignee.name" },
 		]);
 		const weekly = ops.setTime(META, tasks, { grain: "week" });
-		expect(breakdownsFor(weekly, META).map((b) => b.kind)).toEqual(["split", "split"]);
+		expect(breakdownsFor(weekly, META).map((b) => b.kind)).toEqual(["split"]);
 		const split = ops.addGroup(META, weekly, "task.status");
 		expect(breakdownsFor(split, META)).toEqual([]);
 		expect(breakdownsFor(ops.addMeasure(META, emptyBuilder(), "plain.total"), META)).toEqual([]);
+	});
+
+	it("offers a field the host names a favourite, first, whatever the model says of it", () => {
+		const tasks = ops.addMeasure(META, emptyBuilder(), "task.count");
+		expect(breakdownsFor(tasks, META, ["task.assignee.name", "task.nowhere"])).toEqual([
+			{ kind: "grain", grain: "day" },
+			{ kind: "split", member: "task.assignee.name" },
+			{ kind: "split", member: "task.status" },
+		]);
 	});
 
 	it("takes a step as the matching menu entry does", () => {
@@ -357,7 +366,8 @@ describe("law 4.3: every step of Break it down leads to a question something dra
 
 describe("4.4: the line under the title", () => {
 	const words = {
-		value: (_: string, v: unknown) => `<${String(v)}>`,
+		condition: (c: { member: string; values: readonly unknown[] }) =>
+			`<${c.member} is ${String(c.values[0])}>`,
 		period: (r: { from: string; to: string }) => `${r.from}..${r.to}`,
 		between: " · ",
 	};
@@ -371,14 +381,16 @@ describe("4.4: the line under the title", () => {
 		},
 	} as unknown as Parameters<typeof narrowedTo>[1];
 
-	it("names up to two values kept with is, then the dates the answer covers", () => {
+	it("names up to two conditions kept with is, whole, then the dates the answer covers", () => {
 		let s = ops.addMeasure(META, emptyBuilder(), "task.count");
 		s = ops.addFilter(META, s, { member: "task.status", op: "in", values: ["done"] });
 		s = ops.addFilter(META, s, { member: "task.status", op: "notIn", values: ["x"] });
 		s = ops.addFilter(META, s, { member: "task.assignee.name", op: "in", values: ["Ada"] });
 		s = ops.addFilter(META, s, { member: "task.status", op: "in", values: ["a", "b"] });
 		s = ops.addFilter(META, s, { member: "task.status", op: "in", values: ["c"] });
-		expect(narrowedTo(s, answer, words)).toBe("<done> · <Ada> · 2026-09-08..2026-12-07");
+		expect(narrowedTo(s, answer, words)).toBe(
+			"<task.status is done> · <task.assignee.name is Ada> · 2026-09-08..2026-12-07",
+		);
 	});
 
 	it("says nothing of values the parts match by any, nor of dates a question without time does not read", () => {

@@ -1,40 +1,40 @@
-import type { Primitive, QueryAnswer, ResolvedRange } from "@derive-to/dashboards-core";
+import type { QueryAnswer, ResolvedRange } from "@derive-to/dashboards-core";
 import type { BuilderState } from "../builder/base";
-import { treeOf } from "../builder/filter-tree";
+import { type Condition, treeOf } from "../builder/filter-tree";
 
 // The quiet line under Explore's title: what the answer is narrowed to and the dates it covers,
-// "Gable Orchard · Sep 8 to Dec 6". It says the facts a reader of the chart needs that the
-// title leaves out.
+// "Priority is high · Sep 8 to Dec 6". It says the facts a reader of the chart needs that the
+// title leaves out. A condition is written whole, as its pick in the sentence writes it: a value
+// alone ("high") does not say what it is a value of.
 
-/** How the line writes a value and a span: the host's labels for values, a tile's span line. */
+/** How the line writes a condition and a span: the sentence's own words, a tile's span line. */
 export type NarrowedWords = {
-	/** A filter's value by its name where the answer or the value list has one. */
-	value: (member: string, value: Primitive) => string;
+	/** A condition as its pick in the sentence writes it: "Priority is high". */
+	condition: (c: Condition) => string;
 	/** The dates an answer covers, as a tile's own span line writes them. */
 	period: (range: ResolvedRange, timeZone: string) => string;
 	/** Between two facts: " · ". */
 	between: string;
 };
 
-/** The most values the line names. */
+/** The most conditions the line names. */
 const MOST = 2;
 
-/** The one value of each top condition that keeps one value ("is"), where every row must pass it. */
+/** Each top condition that keeps one value ("is"), where every row must pass it. */
 function oneValues(state: BuilderState, words: NarrowedWords): string[] {
 	const tree = treeOf(state.query?.filters);
 	if (tree.mode === "any" && tree.children.length > 1) return [];
 	return tree.children.flatMap((child) => {
 		if (child.kind !== "condition") return [];
-		const { member, op, values } = child.node;
-		const [only, ...more] = values;
-		const is = (op === "in" || op === "equals") && only !== undefined && more.length === 0;
-		return is ? [words.value(member, only)] : [];
+		const { op, values } = child.node;
+		const is = (op === "in" || op === "equals") && values.length === 1;
+		return is ? [words.condition(child.node)] : [];
 	});
 }
 
 /**
- * The line under the title: the values of the top conditions that hold one value with "is"
- * (two at most), then the dates the answer covers. Empty when there is nothing to say; the page
+ * The line under the title: the top conditions that hold one value with "is" (two at most),
+ * then the dates the answer covers. Empty when there is nothing to say; the page
  * keeps its height so the head does not jump.
  */
 export function narrowedTo(

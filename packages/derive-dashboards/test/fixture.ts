@@ -18,6 +18,7 @@ const model = defineModel({
 			table: "task",
 			in: "main",
 			key: ["id"],
+			description: "Work to do, one row for each task.",
 			time: "createdAt",
 			tenant: { columns: { org: "org_id" } },
 			policy: {

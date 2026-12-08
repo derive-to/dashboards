@@ -31,7 +31,7 @@ export function NumberPick(props: PickProps & { onAddAnother: () => void }) {
 	const { messages } = useDashboards();
 	const { b, part } = props;
 	const query = b.state.query;
-	const options = measureOptions(b.meta, query?.source, messages.startsNew);
+	const options = measureOptions(b.meta, query?.source, messages.exploreStartsNew);
 	const current = query?.measures.find((m) => m.id === part.of)?.measure;
 	const many = (query?.measures.length ?? 0) > 1;
 	return (

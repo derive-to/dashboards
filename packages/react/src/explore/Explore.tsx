@@ -9,11 +9,10 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type BuilderState, emptyBuilder, widgetOf } from "../builder/base";
 import { ClearedOptions } from "../builder/DisplayOptions";
-import { KeptLocked, OwnFilter } from "../builder/Filters";
+import { KeptLocked, OwnFilter, useTest } from "../builder/Filters";
 import { FavoriteFields } from "../builder/Groups";
 import { KeptNote } from "../builder/Sections";
 import { type Builder, useBuilder } from "../builder/useBuilder";
-import { useValueWords } from "../builder/Values";
 import type { WidgetBuilderProps } from "../builder/WidgetBuilder";
 import { useDashboards } from "../context";
 import { formatPeriod } from "../format-time";
@@ -273,9 +272,9 @@ function Crumb({ from }: { from: ExploredFrom | undefined }) {
 /** The line under the title: what the answer is narrowed to and the dates it covers. */
 function Narrowed({ b }: { b: Builder }) {
 	const format = useDashboards();
-	const value = useValueWords(b);
+	const test = useTest(b);
 	const said = narrowedTo(b.state, b.preview.answer, {
-		value,
+		condition: (c) => `${b.labelOf(c.member)} ${test(c)}`,
 		period: (range, zone) => formatPeriod(range, format, zone),
 		between: format.messages.exploreBetween,
 	});

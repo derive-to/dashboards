@@ -150,10 +150,14 @@ function orderShape(order: unknown, path: Path): Issue[] {
 	);
 }
 
-/** A source's `records` (its lists) and `noun` (its two words), shaped so later checks can read them. */
+/**
+ * A source's `records` (its lists), `noun` (its two words) and `description` (a sentence), shaped
+ * so later checks, and the page that lists the source, can read them.
+ */
 function hintShape(source: Loose, path: Path): Issue[] {
 	const records = source["records"];
 	const noun = source["noun"];
+	const description = source["description"];
 	const list = (key: string) =>
 		isObject(records) && records[key] !== undefined && !Array.isArray(records[key])
 			? [shape([...path, "records", key], `records.${key} is a list.`)]
@@ -170,5 +174,8 @@ function hintShape(source: Loose, path: Path): Issue[] {
 		...(noun === undefined || words
 			? []
 			: [shape([...path, "noun"], 'noun is { one: "order", other: "orders" }.')]),
+		...(description === undefined || typeof description === "string"
+			? []
+			: [shape([...path, "description"], "description is a sentence, as text.")]),
 	];
 }

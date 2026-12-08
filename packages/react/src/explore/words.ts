@@ -99,9 +99,13 @@ export type ExploreMessages = {
 	exploreNothingItem: string;
 	exploreSplitSecond: string;
 	exploreAddNumber: string;
+	/** Beside another source's name in the number menu: picking one of its numbers asks anew. */
+	exploreStartsNew: string;
 	exploreRemove: string;
 	/** In a condition's popover: the whole filter, with how its parts match. */
 	exploreAllFilters: string;
+	/** The button that keeps a condition's changed test: "Update filter". */
+	exploreUpdateFilter: string;
 	/** The result's bar and foot. */
 	exploreDrawnAs: string;
 	exploreShownAs: string;
@@ -203,8 +207,10 @@ export const ENGLISH_EXPLORE: ExploreMessages = {
 	exploreNothingItem: "Nothing",
 	exploreSplitSecond: "Split by a second field",
 	exploreAddNumber: "Add another number",
+	exploreStartsNew: "starts a new question",
 	exploreRemove: "Remove",
 	exploreAllFilters: "All filters",
+	exploreUpdateFilter: "Update filter",
 	exploreDrawnAs: "Drawn as",
 	exploreShownAs: "Shown as",
 	exploreChart: "Chart",

@@ -815,6 +815,11 @@ describe("Explore before a question", () => {
 		await within(browse).findByRole("button", { name: /^Revenue/u });
 		const columns = () => [...browse.querySelectorAll("h3")].map((h) => h.textContent);
 		expect(columns()).toEqual(["Task", "Person", "Invoice"]);
+		// What a source holds, under its name, where the model says; nothing where it does not.
+		const abouts = [...browse.querySelectorAll(".dd-explore-browse-column")].map(
+			(c) => c.querySelector(".dd-explore-about")?.textContent,
+		);
+		expect(abouts).toEqual(["Work to do, one row for each task.", undefined, undefined]);
 		expect(within(browse).getByRole("button", { name: /^Revenue/u }).textContent).toContain("USD");
 		const search = within(browse).getByRole("searchbox", { name: "Search numbers" });
 		fireEvent.change(search, { target: { value: "rev" } });
@@ -925,7 +930,8 @@ describe("Explore with a question", () => {
 		const steps = within(foot)
 			.getAllByRole("button")
 			.map((b) => b.textContent);
-		expect(steps).toEqual(["By day", "By status", "By assignee name"]);
+		// The assignee's name has no list of values in the model, so it is no step here.
+		expect(steps).toEqual(["By day", "By status"]);
 		fireEvent.click(within(foot).getByRole("button", { name: "By status" }));
 		expect(last()?.query?.dimensions?.map((d) => d.member)).toEqual(["task.status"]);
 	});
@@ -1055,6 +1061,35 @@ describe("Explore's menus, by keyboard", () => {
 			all: [{ member: "task.status", op: "in", values: ["done"] }],
 		});
 		expect(await screen.findByRole("button", { name: /^Filter: Status/u })).toBeTruthy();
+	});
+});
+
+describe("Explore's filter line", () => {
+	const done = { id: "f1", member: "task.status", op: "in" as const, values: ["done"] };
+	const ada = { id: "f2", member: "task.assignee.name", op: "in" as const, values: ["Ada"] };
+	const filtered: Widget = {
+		...chart,
+		queries: { main: { ...chart.queries.main, filters: { id: "filters", all: [done, ada] } } },
+	} as Widget;
+
+	it("changes a condition's test where it stands: its place and its id stay", async () => {
+		const { last } = page(filtered);
+		fireEvent.click(await screen.findByRole("button", { name: /^Filter: Status/u }));
+		const editor = await screen.findByRole("dialog");
+		fireEvent.click(await within(editor).findByRole("button", { name: "open" }));
+		fireEvent.click(within(editor).getByRole("button", { name: "Update filter" }));
+		expect(last()?.query?.filters).toEqual({
+			id: "filters",
+			all: [{ ...done, values: ["done", "open"] }, ada],
+		});
+	});
+
+	it("says each condition whole in the line under the title, not its value alone", async () => {
+		page(filtered);
+		await screen.findByRole("button", { name: /^Filter: Status/u });
+		expect(document.querySelector(".dd-explore-narrowed")?.textContent).toBe(
+			"Status is done · Assignee › Name is Ada",
+		);
 	});
 });
 

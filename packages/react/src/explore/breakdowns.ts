@@ -1,6 +1,6 @@
 import type { Grain } from "@derive-to/dashboards-core";
 import type { BuilderState } from "../builder/base";
-import type { Meta } from "../builder/labels";
+import { fieldIn, type Meta } from "../builder/labels";
 import { fieldOptions } from "../builder/options";
 import { grainFor } from "../builder/ranges";
 import { addGroup, setTime } from "../builder/state";
@@ -18,9 +18,23 @@ const MOST = 5;
 const FIELDS = 4;
 
 /**
+ * Whether the model says a field is a category: it lists the field's values or names them,
+ * tones them, buckets a number, or the field is yes or no. A field it says nothing of may be
+ * an id, one bar for every row: the split menu offers it, a step here does not.
+ */
+function category(meta: Meta, member: string): boolean {
+	const field = fieldIn(meta, member);
+	if (field === undefined) return false;
+	const listed = field.values !== undefined || field.labelled === true;
+	const shaped = field.tones !== undefined || field.buckets !== undefined;
+	return listed || shaped || field.type === "boolean";
+}
+
+/**
  * The steps a question can take: with no grain and dates, by the grain its range reads best
- * at (`grainFor`); with no split, by each of the first four fields the builder offers to group
- * by, the host's favourites (`first`) leading. At most five.
+ * at (`grainFor`); with no split, by each of the first four fields worth a step: the host's
+ * favourites (`first`), then the fields the model says are categories (`category`), of those
+ * the builder offers to group by. At most five.
  */
 export function breakdownsFor(
 	state: BuilderState,
@@ -38,7 +52,7 @@ export function breakdownsFor(
 	const fields = fieldOptions(meta, query.source, "group").map((o) => o.id);
 	const ordered = [
 		...first.filter((m) => fields.includes(m)),
-		...fields.filter((m) => !first.includes(m)),
+		...fields.filter((m) => !first.includes(m) && category(meta, m)),
 	];
 	const splits = ordered.slice(0, FIELDS).map((member): Breakdown => ({ kind: "split", member }));
 	return [...grain, ...splits].slice(0, MOST);

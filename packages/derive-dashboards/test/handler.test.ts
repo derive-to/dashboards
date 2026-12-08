@@ -61,6 +61,7 @@ describe("the handler", () => {
 				{
 					name: "task",
 					label: "Task",
+					description: "Work to do, one row for each task.",
 					measures: [
 						{
 							id: "task.count",

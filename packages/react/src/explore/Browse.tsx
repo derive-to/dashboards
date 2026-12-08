@@ -32,18 +32,46 @@ function NumberRow({ option, onPick }: { option: PickerOption; onPick: () => voi
 	);
 }
 
+/** One source: its name, what it holds where the model says, and its numbers. */
+function Column(props: {
+	name: string;
+	about: string | undefined;
+	rows: readonly PickerOption[];
+	onPick: (id: string) => void;
+}) {
+	return (
+		<div className="dd-explore-browse-column">
+			<h3>{props.name}</h3>
+			{props.about === undefined ? null : <p className="dd-explore-about">{props.about}</p>}
+			<ul>
+				{props.rows.map((o) => (
+					<NumberRow
+						key={o.id}
+						option={o}
+						onPick={() => {
+							props.onPick(o.id);
+						}}
+					/>
+				))}
+			</ul>
+		</div>
+	);
+}
+
 /** Every number by source, and a search over them. */
 function Numbers({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
 	const [search, setSearch] = useState("");
 	const found = matching(measureOptions(b.meta), search);
 	const columns = columnsOf(found);
+	// A column is named by its source's label, so that is how its source is found again.
+	const about = (label: string) => b.meta.sources.find((s) => s.label === label)?.description;
 	return (
 		<section className="dd-explore-browse" aria-label={messages.exploreNumbers}>
 			<header className="dd-explore-browse-head">
 				<Input
 					type="search"
-					className="dd-explore-browse-search"
+					className="dd-search dd-explore-browse-search"
 					aria-label={messages.exploreSearchNumbers}
 					placeholder={messages.exploreSearchNumbers}
 					value={search}
@@ -57,20 +85,13 @@ function Numbers({ b }: { b: Builder }) {
 			) : (
 				<div className="dd-explore-browse-columns">
 					{columns.map((c) => (
-						<div key={c.group} className="dd-explore-browse-column">
-							<h3>{c.group}</h3>
-							<ul>
-								{c.rows.map((o) => (
-									<NumberRow
-										key={o.id}
-										option={o}
-										onPick={() => {
-											b.addMeasure(o.id);
-										}}
-									/>
-								))}
-							</ul>
-						</div>
+						<Column
+							key={c.group}
+							name={c.group}
+							about={about(c.group)}
+							rows={c.rows}
+							onPick={b.addMeasure}
+						/>
 					))}
 				</div>
 			)}

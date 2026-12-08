@@ -369,6 +369,7 @@ sort, calculations, how it looks, a description), and a row of steps to break it
 ("By week", "By status"). A question with no grain and no split is one number: it is drawn
 large, with no kinds, no Table and no CSV. Before a question the page lists every number the
 viewer may ask about, a column per source, with a search, and the charts you give in `starts`.
+A source the model describes (`description`, one sentence) says so under its name.
 
 The order of the sentence's parts is fixed in this version: a host translates its words
 (`messages.exploreShow`, `exploreSplitBy`, `exploreRangeLead` and the rest), not their order.
@@ -419,6 +420,13 @@ filter line in place of the filter's picks) and `extras` (`extras.options` is dr
 Options; [Your own edit UI](#your-own-edit-ui)), `startRange`, `copyJson`, `keptLocked`,
 `favorites` (listed first when splitting, and in the steps to break it down) and `onResult`.
 A new question, and the page after Start over, starts on `startRange`.
+
+The steps to break it down offer a split by your `favorites`, then by the fields the model says
+are categories: one with `values`, `tones` or `buckets`, one shown as another (`shownAs`), or a
+yes or no. A field the model says nothing of may be an id, one bar for every row, so it is in
+the split menu and not among the steps. The line under the title says each condition that keeps
+one value, whole ("Priority is high"), then the dates the answer covers. A condition edited
+from the sentence keeps its place in the filter.
 
 On the server `<Explore>` renders nothing: the builder loads in the browser. Draw the page
 around it (its heading, a placeholder of your own) so the first paint is not empty.

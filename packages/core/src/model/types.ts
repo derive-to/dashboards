@@ -131,6 +131,11 @@ export type SourceDef = SourceRelation & {
 	records?: RecordsHint;
 	/** What a person calls the source ("Form answers"); its name in words when unset. */
 	label?: string;
+	/**
+	 * What the source holds, in a sentence for whoever picks a number from it ("Cancel sessions
+	 * that were shown an offer."). Listed with the source's label to every viewer who may read it.
+	 */
+	description?: string;
 	noun?: Noun;
 	joins?: Record<JoinName, JoinDef>;
 	measures: Record<MeasureName, MeasureDef>;

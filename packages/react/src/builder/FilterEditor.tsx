@@ -160,13 +160,14 @@ export function FilterEditor(props: {
 	/** The condition narrows the whole filter (`narrowed`), wherever it was asked for. */
 	around?: boolean;
 	/**
-	 * A condition already in the filter, edited: the editor opens on its test, and adding removes
-	 * it (by its id) and adds the new one at the top, as Explore edits a condition of its sentence.
+	 * A condition already in the filter, edited: the editor opens on its test, and saving changes
+	 * that test where the condition stands, as Explore edits a condition of its sentence.
 	 */
 	editing?: Editing;
 	onDone: () => void;
 }) {
 	const { b, member, editing } = props;
+	const { messages } = useDashboards();
 	const ops = OPS[typeOf(b, member)] ?? OPS.string ?? [];
 	const [start] = useState(() => startOf(ops, editing));
 	const [op, setOp] = useState<Op>(start.op);
@@ -191,11 +192,13 @@ export function FilterEditor(props: {
 			/>
 			<Actions
 				ready={values !== undefined}
+				{...(editing === undefined ? {} : { label: messages.exploreUpdateFilter })}
 				onCancel={props.onDone}
 				onAdd={() => {
 					if (values === undefined) return;
-					if (editing !== undefined) b.removeFilter(editing.id);
-					b.addFilter({ member, op, values, ...whereOf(props) });
+					const scope = props.measure === undefined ? {} : { measure: props.measure };
+					if (editing === undefined) b.addFilter({ member, op, values, ...whereOf(props) });
+					else b.replaceFilter({ id: editing.id, member, op, values, ...scope });
 					props.onDone();
 				}}
 			/>

@@ -83,6 +83,7 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 		hideEmpty: on(ops.hideEmpty),
 		setFilterMode: on(ops.setFilterMode),
 		removeFilter: on(ops.removeFilter),
+		replaceFilter: on(ops.replaceFilter),
 		addCalc: on(calc.addCalc),
 		addFormula: on(calc.addFormula),
 		updateCalc: on(calc.updateCalc),
