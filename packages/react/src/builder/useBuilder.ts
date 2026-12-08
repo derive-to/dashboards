@@ -8,6 +8,7 @@ import * as calc from "./calc";
 import * as entries from "./entries";
 import { type BuilderMeta, entryLabelOf, labelOf, type Meta } from "./labels";
 import { measureHint } from "./options";
+import * as replace from "./replace";
 import * as ops from "./state";
 import { usePreview } from "./usePreview";
 
@@ -72,6 +73,8 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 		addMeasure: on(ops.addMeasure),
 		removeMeasure: on(ops.removeMeasure),
 		addGroup: on(ops.addGroup),
+		replaceMeasure: on(replace.replaceMeasure),
+		replaceGroup: on(replace.replaceGroup),
 		cutGroup: on(ops.cutGroup),
 		removeGroup: on(ops.removeGroup),
 		moveGroup: on(ops.moveGroup),

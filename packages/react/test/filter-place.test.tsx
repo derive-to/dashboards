@@ -26,6 +26,15 @@ describe("a filter's panel", () => {
 		expect(place.left + 664).toBeLessThanOrEqual(viewport.width - 8);
 	});
 
+	it("lines up with the anchor's right edge when asked to, as a menu on the right half of the page is", () => {
+		const place = placeOf(rect(900, 100, 120, 32), { width: 260, height: 240 }, viewport, "end");
+		expect(place.left).toBe(1020 - 260);
+		// Kept inside the viewport where the right edge would take it off the left.
+		expect(placeOf(rect(10, 100, 40, 32), { width: 260, height: 240 }, viewport, "end").left).toBe(
+			8,
+		);
+	});
+
 	it("stays inside the viewport when it fits neither way", () => {
 		const narrow = { width: 390, height: 800 };
 		expect(placeOf(rect(300, 100, 80, 32), { width: 386, height: 300 }, narrow).left).toBe(8);

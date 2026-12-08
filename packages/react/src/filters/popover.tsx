@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useStat
 import { createPortal } from "react-dom";
 import { useHostComponents } from "../context";
 import type { PopoverProps } from "../primitives";
-import { type Place, placeOf } from "./place";
+import { type Align, type Place, placeOf } from "./place";
 import { useLayout, usePortalMotion } from "./portal-motion";
 
 type Anchor = RefObject<HTMLElement | null>;
@@ -23,7 +23,7 @@ function viewportOf(): { width: number; height: number } {
 }
 
 /** The panel's place while open, kept up to date as it resizes and the page scrolls. */
-function usePlace(open: boolean, anchor: Anchor, panel: Panel): Place | null {
+function usePlace(open: boolean, anchor: Anchor, panel: Panel, align: Align): Place | null {
 	const [place, setPlace] = useState<Place | null>(null);
 	const measure = useCallback(() => {
 		const a = anchor.current?.getBoundingClientRect();
@@ -31,8 +31,8 @@ function usePlace(open: boolean, anchor: Anchor, panel: Panel): Place | null {
 		if (a === undefined || p === null) return;
 		// Its layout size: its drawn box is smaller while it scales in.
 		const size = { width: p.offsetWidth, height: p.offsetHeight };
-		setPlace(placeOf(a, size, viewportOf()));
-	}, [anchor, panel]);
+		setPlace(placeOf(a, size, viewportOf(), align));
+	}, [anchor, panel, align]);
 	useLayout(() => {
 		if (!open) {
 			setPlace(null);
@@ -157,6 +157,7 @@ function KitPopover({
 	label,
 	className,
 	role = "dialog",
+	align = "start",
 	children,
 }: {
 	anchor: Anchor;
@@ -166,11 +167,13 @@ function KitPopover({
 	className?: string;
 	/** "dialog" (the default) labels the panel; "none" when its content carries the role, as a menu does. */
 	role?: "dialog" | "none";
+	/** Which edge of the anchor the panel lines up with; its left by default. */
+	align?: Align;
 	children: ReactNode;
 }) {
 	const panel = useRef<HTMLDivElement>(null);
 	const mode = usePortalMotion(open, anchor, panel);
-	const place = usePlace(open, anchor, panel);
+	const place = usePlace(open, anchor, panel, align);
 	useDismiss(open, anchor, panel, onClose);
 	useFocusBack(open, anchor, panel);
 	useFocusFirst(open, place !== null, panel);

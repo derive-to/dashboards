@@ -216,7 +216,7 @@ function GroupRow({ b, group, index, open, onOpen, onDrag, onDrop }: RowProps) {
  * A host's favorite fields first, under their own heading, in the host's order; each row with a
  * star where the host lets a person change them.
  */
-function starred(options: PickerOption[], favorites: Favorites | undefined): PickerOption[] {
+export function starred(options: PickerOption[], favorites: Favorites | undefined): PickerOption[] {
 	if (favorites === undefined) return options;
 	const { members, toggle, heading, canToggle } = favorites;
 	const picked = new Set(members);

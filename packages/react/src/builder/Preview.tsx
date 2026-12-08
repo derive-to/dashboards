@@ -10,8 +10,8 @@ import { KindSketch } from "./KindSketch";
 import { type Builder, useBuilder } from "./useBuilder";
 import { kindLine } from "./words";
 
-/** What the preview's tile shows: the chart, or why there is none. */
-function Body({
+/** What the preview's tile shows: the chart, or why there is none. Explore draws it too. */
+export function Body({
 	b,
 	tile,
 	widget,

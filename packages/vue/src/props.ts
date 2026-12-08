@@ -89,6 +89,7 @@ export const exploreProps = {
 	from: prop<Value<Exploring, "from">>(Object),
 	onOpenDashboard: prop<Value<Exploring, "onOpenDashboard">>(Function),
 	link: prop<Value<Exploring, "link">>(Function),
+	starts: prop<Value<Exploring, "starts">>(Array),
 	builder: prop<Value<Exploring, "builder">>(Object),
 } satisfies PropsOf<Exploring>;
 

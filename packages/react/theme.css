@@ -3397,15 +3397,469 @@
 			min-block-size: 44px;
 		}
 	}
-	/* Explore: the builder as a page. Its actions follow Cancel and Save in the header, in one
-	   row that wraps; what refused a press is said under it in the danger ink. The panels (Add
-	   to dashboard, a link to copy by hand) are the filters' popover: a search, then rows. */
+	/* Explore: a question asked as one sentence over its answer, in one centred column inside
+	   whatever the host gives it (it never sets the page's ground). The head: where the page is,
+	   the title typed in place, a quiet line of what the answer is narrowed to, and the actions at
+	   the right. Then two cards: the sentence, and the answer. */
+	.dd-explore {
+		box-sizing: border-box;
+		inline-size: 100%;
+		max-width: 1160px;
+		margin-inline: auto;
+		color: var(--dd-ink);
+		font-family: var(--dd-font);
+		font-size: 14px;
+		line-height: 1.45;
+	}
+	.dd-explore-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 12px 24px;
+		margin-block-end: 20px;
+	}
+	.dd-explore-heading {
+		flex: 1 1 320px;
+		min-width: 0;
+	}
+	.dd-explore-crumb {
+		margin: 0 0 4px;
+		font-size: 13px;
+		color: var(--dd-muted);
+	}
+	.dd-explore-crumb b {
+		font-weight: 500;
+		color: var(--dd-ink);
+	}
+	.dd-explore-title {
+		margin: 0;
+		font-family: var(--dd-font-display, var(--dd-font));
+		font-size: 26px;
+		line-height: 1.2;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+	}
+	/* A heading typed in place: no box until it is pointed at or typed in. */
+	.dd-explore-title-input {
+		box-sizing: border-box;
+		inline-size: 100%;
+		margin-inline-start: -6px;
+		padding: 0 6px;
+		border: 0;
+		border-radius: var(--dd-radius-control);
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-overflow: ellipsis;
+	}
+	.dd-explore-title-input:hover {
+		background: var(--dd-hover);
+	}
+	.dd-explore-title-input:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 0;
+	}
+	/* Kept at one line's height when it has nothing to say, so the head does not jump. */
+	.dd-explore-narrowed {
+		min-height: 20px;
+		margin: 6px 0 0;
+		color: var(--dd-muted);
+	}
 	.dd-explore-actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
 	}
+	.dd-explore-actions .dd-button {
+		min-block-size: var(--dd-control);
+	}
+	.dd-explore-sentence,
+	.dd-explore-result,
+	.dd-explore-browse {
+		background: var(--dd-surface);
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius);
+	}
+	/* The sentence: two lines with a rule between, plain words quiet, each pick a button. */
+	.dd-explore-sentence {
+		padding: 4px 20px;
+	}
+	.dd-explore-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin: 0;
+		padding: 12px 0;
+		font-size: 17px;
+	}
+	.dd-explore-line + .dd-explore-line {
+		border-block-start: 1px solid var(--dd-line);
+	}
+	.dd-explore-word {
+		color: var(--dd-muted);
+	}
+	.dd-explore-pick {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		box-sizing: border-box;
+		min-block-size: var(--dd-control);
+		max-inline-size: 100%;
+		padding: 6px 12px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-control);
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font: inherit;
+		font-weight: 600;
+		text-align: start;
+		cursor: pointer;
+	}
+	.dd-explore-pick:hover,
+	.dd-explore-pick[aria-expanded="true"] {
+		background: var(--dd-hover);
+	}
+	.dd-explore-pick[aria-expanded="true"] {
+		border-color: var(--dd-ink);
+	}
+	.dd-explore-pick:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
+	}
+	.dd-explore-chevron {
+		flex: none;
+		color: var(--dd-muted);
+	}
+	/* An empty slot ("a number", "nothing") and + Filter are dashed and quiet. */
+	.dd-explore-pick[data-empty="true"],
+	.dd-explore-add-filter {
+		border-style: dashed;
+		font-weight: 500;
+		color: var(--dd-muted);
+	}
+	.dd-explore-add-filter:hover {
+		color: var(--dd-ink);
+	}
+	.dd-explore-filters:not(.dd-explore-line) {
+		padding: 12px 0;
+		border-block-start: 1px solid var(--dd-line);
+	}
+	/* The menus of the sentence: the kit's popover and list, a heading, a unit at a row's right. */
+	.dd-fb-pop.dd-explore-pop {
+		--dd-fb-pop-width: 220px;
+		color: var(--dd-ink);
+		font-size: 14px;
+	}
+	.dd-explore-menu-heading {
+		margin: 0;
+		padding: 6px 10px 4px;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-explore-menu .dd-search {
+		margin: 2px 2px 6px;
+	}
+	.dd-explore-row-item {
+		gap: 16px;
+		border: 0;
+		background: none;
+		color: var(--dd-ink);
+		font: inherit;
+		cursor: pointer;
+	}
+	.dd-explore-row-item:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: -2px;
+	}
+	.dd-explore-unit {
+		margin-inline-start: auto;
+		font-size: 12px;
+		color: var(--dd-muted);
+	}
+	.dd-explore-menu-none {
+		margin: 0;
+		padding: 8px 10px;
+		color: var(--dd-muted);
+	}
+	.dd-explore-menu-foot {
+		display: flex;
+		flex-direction: column;
+		margin-block-start: 4px;
+		padding-block-start: 4px;
+		border-block-start: 1px solid var(--dd-line);
+	}
+	.dd-explore-menu-foot .dd-fb-preset {
+		color: var(--dd-muted);
+	}
+	.dd-explore-menu-foot .dd-fb-preset:hover {
+		color: var(--dd-ink);
+	}
+	.dd-explore-range,
+	.dd-explore-filter,
+	.dd-explore-filter-all {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 10px 12px;
+	}
+	.dd-explore-filter-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.dd-fb-pop.dd-explore-pop:has(.dd-explore-filter, .dd-explore-filter-all, .dd-explore-range) {
+		--dd-fb-pop-width: 320px;
+	}
+	/* The answer: a bar of how it is drawn, the chart as a tile draws it without the tile's own
+	   head, and a foot of steps to break it down. */
+	.dd-explore-result {
+		margin-block-start: 12px;
+	}
+	.dd-explore-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		padding: 10px 16px;
+		border-block-end: 1px solid var(--dd-line);
+	}
+	fieldset.dd-seg-bar {
+		min-inline-size: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dd-seg.dd-seg-bar > button,
+	.dd-seg.dd-seg-bar > .dd-explore-pick {
+		min-block-size: var(--dd-control-small);
+		line-height: 1.2;
+		padding: 0 10px;
+		font-size: 13px;
+		font-weight: 500;
+	}
+	.dd-seg.dd-seg-bar > button + button {
+		border-inline-start: 1px solid var(--dd-line);
+	}
+	.dd-seg.dd-seg-bar > .dd-explore-pick {
+		border: 0;
+		border-inline-start: 1px solid var(--dd-line);
+		border-radius: 0;
+		color: var(--dd-muted);
+	}
+	.dd-explore-answer.dd-tile {
+		box-sizing: border-box;
+		padding: 20px 20px 16px;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+	}
+	.dd-explore-answer[data-shape="time"] {
+		height: 400px;
+	}
+	/* A chart fills the height it is given, as on a tile, so a split one is given its own. */
+	.dd-explore-answer[data-shape="split"] {
+		height: 360px;
+	}
+	/* Bars and a list grow with their rows, as far as the split's height; parts is one bar. */
+	.dd-explore-answer[data-shape="split"]:is([data-kind="bar"], [data-kind="list"]) {
+		height: clamp(160px, calc(var(--dd-rows, 8) * 36px + 56px), 360px);
+	}
+	.dd-explore-answer[data-shape="split"][data-kind="parts"] {
+		height: 160px;
+	}
+	.dd-explore-answer[data-shape="table"] {
+		max-height: 640px;
+		padding: 0 8px;
+		overflow: auto;
+	}
+	.dd-explore-answer[data-shape="number"] {
+		padding: 28px 24px 24px;
+	}
+	.dd-explore-answer[data-shape="number"] .dd-number-value {
+		font-size: clamp(14px, min(16cqi, calc(100cqi / (var(--dd-chars, 8) * 0.6))), 56px);
+		line-height: 1.05;
+	}
+	/* While the next answer loads the last stays drawn, a little dimmed: the card never empties. */
+	.dd-explore-answer[aria-busy="true"] .dd-tile-body {
+		opacity: 0.6;
+		transition: opacity calc(160ms * var(--dd-motion-scale, 1)) ease-out;
+	}
+	.dd-explore-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		padding: 12px 16px;
+		border-block-start: 1px solid var(--dd-line);
+		color: var(--dd-muted);
+		font-size: 13px;
+	}
+	.dd-explore-steps {
+		min-inline-size: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.dd-explore-foot > .dd-button:last-child {
+		margin-inline-start: auto;
+	}
+	/* Before a question: every number by source, a search over them, then the host's starts. */
+	.dd-explore-browse {
+		margin-block-start: 12px;
+		padding: 20px;
+	}
+	.dd-explore-browse-search {
+		inline-size: min(100%, 420px);
+		min-block-size: 36px;
+	}
+	.dd-explore-browse-columns {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+		gap: 8px 32px;
+		margin-block-start: 20px;
+	}
+	.dd-explore-browse-column h3,
+	.dd-explore-starts h3 {
+		margin: 0 0 6px;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.dd-explore-browse-column ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.dd-explore-browse-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		box-sizing: border-box;
+		inline-size: calc(100% + 16px);
+		margin-inline: -8px;
+		padding: 7px 8px;
+		border: 0;
+		border-radius: var(--dd-radius-control);
+		background: none;
+		color: var(--dd-ink);
+		font: inherit;
+		font-weight: 500;
+		text-align: start;
+		cursor: pointer;
+	}
+	.dd-explore-browse-row:hover {
+		background: var(--dd-hover);
+	}
+	.dd-explore-browse-row:focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: -2px;
+	}
+	.dd-explore-browse .dd-muted {
+		margin: 16px 0 0;
+	}
+	.dd-explore-starts {
+		margin-block-start: 24px;
+	}
+	.dd-explore-starts .dd-chips {
+		gap: 8px;
+		margin-block-start: 10px;
+	}
+	/* Options: a panel from the right, over the page, the whole screen on a phone. */
+	.dd-explore-options {
+		box-sizing: border-box;
+		inset: 0 0 0 auto;
+		inline-size: min(420px, 100vw);
+		max-inline-size: 100vw;
+		block-size: 100dvh;
+		max-block-size: 100dvh;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-inline-start: 1px solid var(--dd-line);
+		background: var(--dd-surface);
+		color: var(--dd-ink);
+		font-family: var(--dd-font);
+		font-size: 14px;
+		box-shadow: var(--dd-pop-shadow);
+	}
+	.dd-explore-options::backdrop {
+		background: color-mix(in srgb, var(--dd-ink) 24%, transparent);
+	}
+	.dd-explore-options-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		padding: 16px 20px 32px;
+	}
+	.dd-explore-options-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.dd-explore-options-head h3 {
+		margin: 0;
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.dd-explore-options .dd-builder-section h4 {
+		margin: 0 0 8px;
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--dd-muted);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.dd-explore-options[open] {
+			animation: dd-explore-in calc(160ms * var(--dd-motion-scale, 1)) ease-out;
+		}
+	}
+	@keyframes dd-explore-in {
+		from {
+			transform: translateX(24px);
+			opacity: 0;
+		}
+	}
+	/* A narrow page: the actions take a line under the title, the sentence wraps as text does,
+	   the bar wraps from the left, the browse columns stack, and nothing scrolls sideways. */
+	@media (max-width: 720px) {
+		.dd-explore-title {
+			font-size: 22px;
+		}
+		.dd-explore-actions {
+			flex-basis: 100%;
+		}
+		.dd-explore-sentence {
+			padding-inline: 14px;
+		}
+		.dd-explore-answer[data-shape="time"] {
+			height: 360px;
+		}
+		.dd-explore-answer.dd-tile {
+			padding-inline: 12px;
+		}
+		.dd-explore-bar > .dd-grow {
+			display: none;
+		}
+		.dd-explore-browse {
+			padding: 16px;
+		}
+		.dd-explore-browse-search {
+			font-size: 16px;
+		}
+		.dd-explore-options {
+			inline-size: 100vw;
+			border: 0;
+		}
+	}
+	/* Save to tile, with what refused a press under it in the danger ink. The panels (Add to
+	   dashboard, a link to copy by hand) are the filters' popover: a search, then rows. */
 	.dd-explore-save {
 		display: inline-flex;
 		flex-direction: column;

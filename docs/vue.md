@@ -186,10 +186,13 @@ A click with Cmd, Ctrl, Shift or Alt, and a link to another origin, are left to 
 
 ## Explore
 
-`<Explore>` is the widget builder as a page of its own, with Add to dashboard, Copy link,
-Start over and, for a chart opened from a tile, Save to tile. [React](react.md#explore) says
-what each does. Keep the chart in the address's fragment, and open a dashboard in edit mode
-with the new tile in view when Explore asks:
+`<Explore>` is a page to ask a new question on and keep the chart: the question is one
+sentence over its answer ("Show **[Tasks]** **[by week]** over the **[last 90 days]** split by
+**[status]**"), each part a menu, with Add to dashboard, Copy link, Start over and, for a chart
+opened from a tile, Save to tile. `:starts` takes charts to offer before a question. The order
+of the sentence's parts is fixed in this version: `messages` translates its words, not their
+order. [React](react.md#explore) says what each part does. Keep the chart in the address's
+fragment, and open a dashboard in edit mode with the new tile in view when Explore asks:
 
 ```vue
 <script setup lang="ts">
@@ -204,7 +207,9 @@ const from = shallowRef<ExploredFrom>(); // the tile it came from
 const opened = ref<{ id: string; widgetId: string }>();
 
 // Left out where there is none: a Vue prop given `undefined` is still given.
+const starts: Widget[] = []; // charts to start from, before a question
 const exploreWith = computed(() => ({
+	starts,
 	...(chart.value === undefined ? {} : { chart: chart.value }),
 	...(from.value === undefined ? {} : { from: from.value }),
 }));
@@ -239,8 +244,9 @@ function onOpenDashboard(id: string, at: { widgetId: string }) {
 `@state-change` gives the builder's state and the chart it makes; Explore opens `chart`
 again only when it is another chart than the one it gave you; no chart, after one, starts the
 page afresh (Explore pressed again in your nav). `:builder` takes the builder's own options
-(`startRange`, `copyJson`, `keptLocked`, `favorites`, `onResult`); its `filters` and
-`extras` are React nodes, for a host that draws them in React. `examples/acme/web/vue/App.vue`
+(`startRange`, `copyJson`, `keptLocked`, `favorites`, `onResult`); its `filters` (drawn on the
+filter line) and `extras` (drawn in Options) are React nodes, for a host that draws them in
+React. `examples/acme/web/vue/App.vue`
 is this with a nav and the browser's own history.
 
 ## While it loads, and when it cannot

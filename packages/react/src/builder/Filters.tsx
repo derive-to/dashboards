@@ -36,7 +36,7 @@ const Narrows = createContext(false);
 export const OwnFilter = createContext(true);
 
 /** A condition's test in the viewer's words, a value that is an id by its name. */
-function useTest(b: Builder) {
+export function useTest(b: Builder) {
 	const { messages } = useDashboards();
 	const said = useValueWords(b);
 	return (c: Condition) =>

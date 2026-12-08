@@ -439,8 +439,10 @@ describe("Explore's Save to tile", () => {
 				changes.push(next);
 			},
 		});
-		// The filter's parts are in its folded section.
-		fireEvent.click(await screen.findByRole("button", { name: /^Filters/u }));
+		// Each part is a pick on the filter line; one opens, and from it the whole filter.
+		const [first] = await screen.findAllByRole("button", { name: /^Filter: /u });
+		fireEvent.click(first as HTMLElement);
+		fireEvent.click(await screen.findByRole("button", { name: "All filters" }));
 		fireEvent.click(await screen.findByRole("button", { name: "any" }));
 		expect(changes.at(-1)?.query?.filters).toEqual({
 			id: "filters",
@@ -471,7 +473,7 @@ describe("Explore's Save to tile", () => {
 		expect(screen.queryByRole("button", { name: "Save to tile" })).toBeNull();
 	});
 
-	it("says what it could not carry from the tile over the preview, and lets it go on Start over", async () => {
+	it("says what it could not carry from the tile under the head, and lets it go on Start over", async () => {
 		const s = server();
 		show(s.client, {
 			from: {
@@ -596,6 +598,8 @@ describe("a tile's Explore", () => {
 		expect(onExplore.mock.calls.at(0)?.[1]).toEqual({
 			dashboardId: "default:acme",
 			widgetId: "tasks",
+			dashboardTitle: "Tasks",
+			widgetTitle: "Tasks by status",
 			left: [{ kind: "pick", id: "region", label: "Region" }],
 		});
 	});
@@ -619,7 +623,7 @@ describe("a tile's Explore", () => {
 
 describe("Explore kept as a chart", () => {
 	const other: Widget = { ...chart, title: "Other tasks" };
-	const titleField = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Widget title" });
+	const titleField = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
 
 	function host(first: Widget) {
 		const s = server();
@@ -671,26 +675,10 @@ describe("Explore kept as a chart", () => {
 			expect(titleField().value).toBe("Tasks by status");
 		});
 		h.again();
-		await waitFor(() => {
-			expect(titleField().value).toBe("");
-		});
+		expect(await screen.findByRole("heading", { name: "What do you want to know?" })).toBeTruthy();
 	});
 
-	it("keeps what is being built while it is not yet a chart, which the host holds as none", async () => {
-		const h = host(chart);
-		await waitFor(() => {
-			expect(titleField().value).toBe("Tasks by status");
-		});
-		// Start over, then a title: a state with no question yet, which makes no chart.
-		fireEvent.click(screen.getByRole("button", { name: "Start over" }));
-		h.again();
-		fireEvent.change(titleField(), { target: { value: "Half made" } });
-		expect(h.changes.at(-1)).toBeUndefined();
-		h.again();
-		expect(titleField().value).toBe("Half made");
-	});
-
-	it("starts a new question on the host's dates, and again after Start over", () => {
+	it("starts a new question on the host's dates, and again after Start over", async () => {
 		const ninety = { last: 90, unit: "day", includeCurrent: true } as const;
 		const states: BuilderState[] = [];
 		render(
@@ -703,20 +691,23 @@ describe("Explore kept as a chart", () => {
 				/>
 			</DashboardsProvider>,
 		);
-		fireEvent.change(titleField(), { target: { value: "New" } });
-		expect(states.at(-1)?.startRange).toEqual(ninety);
+		fireEvent.click(await screen.findByRole("button", { name: "Tasks" }));
+		expect(states.at(-1)?.query?.time?.range).toEqual(ninety);
 		fireEvent.click(screen.getByRole("button", { name: "Start over" }));
 		expect(states.at(-1)?.startRange).toEqual(ninety);
+		expect(states.at(-1)?.query).toBeUndefined();
 	});
 
-	it("draws the host's own parts of the builder", async () => {
+	it("draws the host's own filter editor on the filter line, in place of the picks", async () => {
 		const s = server();
 		render(
 			<DashboardsProvider client={s.client} locale="en-US">
 				<Explore chart={chart} builder={{ filters: <p>Region, in the host's words</p> }} />
 			</DashboardsProvider>,
 		);
-		expect(await screen.findByText("Region, in the host's words")).toBeTruthy();
+		const own = await screen.findByText("Region, in the host's words");
+		expect(own.closest(".dd-explore-filters")).not.toBeNull();
+		expect(screen.queryByRole("button", { name: "Add a filter" })).toBeNull();
 	});
 
 	it("opens another chart the host gives (a link followed in the same page)", async () => {
@@ -728,5 +719,398 @@ describe("Explore kept as a chart", () => {
 		await waitFor(() => {
 			expect(titleField().value).toBe("Other tasks");
 		});
+	});
+});
+
+// The page itself (spec "Explore as one sentence", section 3): before a question, with one, and
+// one number; the result's bar; each menu of the sentence by keyboard.
+
+/** A chart drawn as a word: these tests read the page around it, not the chart. */
+const drawnAs = (kind: string) => () => <p>{kind} chart</p>;
+const CHARTS = Object.fromEntries(
+	["line", "area", "bar", "multiples", "parts"].map((kind) => [kind, drawnAs(kind)]),
+);
+
+/** Explore holding its own state, from `first` (none for an empty page), with every change seen. */
+function page(first?: Widget, props: Partial<ExploreProps> = {}) {
+	const states: BuilderState[] = [];
+	render(
+		<DashboardsProvider client={server().client} locale="en-US" renderers={CHARTS}>
+			<Explore
+				{...(first === undefined ? {} : { chart: first })}
+				onStateChange={(next) => {
+					states.push(next);
+				}}
+				onOpenDashboard={() => {}}
+				{...props}
+			/>
+		</DashboardsProvider>,
+	);
+	return { states, last: () => states.at(-1) };
+}
+
+const weekly: Widget = {
+	kind: "line",
+	title: "Tasks by week",
+	queries: {
+		main: {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "count", measure: "task.count" }],
+			time: {
+				dimension: "task.createdAt",
+				range: { last: 90, unit: "day", includeCurrent: true },
+				grain: "week",
+			},
+		},
+	},
+};
+
+/** Tasks by status over the last 7 days, in total. */
+const timed: Widget = {
+	...chart,
+	queries: {
+		main: {
+			...(chart.queries["main"] as StoredQuery),
+			time: { dimension: "task.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
+		},
+	},
+};
+
+/** Tasks over the last 7 days: one number. */
+const lone: Widget = {
+	kind: "number",
+	title: "Tasks",
+	queries: {
+		main: {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "count", measure: "task.count" }],
+			time: { dimension: "task.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
+		},
+	},
+};
+
+/** The words of the sentence's first line, picks and plain words alike, as a reader reads them. */
+const sentence = () =>
+	(document.querySelector(".dd-explore-question")?.textContent ?? "")
+		.replaceAll(/\s+/gu, " ")
+		.trim();
+
+describe("Explore before a question", () => {
+	it("asks what the person wants to know, with no actions, and Show and an empty slot", async () => {
+		page();
+		expect(await screen.findByRole("heading", { name: "What do you want to know?" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Add to dashboard" })).toBeNull();
+		const slot = screen.getByRole("button", { name: "Number: a number" });
+		expect(slot.getAttribute("aria-haspopup")).toBe("menu");
+		expect(sentence()).toBe("Show a number");
+	});
+
+	it("lists every number by source to browse, narrowed by a search, and asks for the one pressed", async () => {
+		const { last } = page();
+		const browse = await screen.findByRole("region", { name: "Numbers" });
+		await within(browse).findByRole("button", { name: /^Revenue/u });
+		const columns = () => [...browse.querySelectorAll("h3")].map((h) => h.textContent);
+		expect(columns()).toEqual(["Task", "Person", "Invoice"]);
+		expect(within(browse).getByRole("button", { name: /^Revenue/u }).textContent).toContain("USD");
+		const search = within(browse).getByRole("searchbox", { name: "Search numbers" });
+		fireEvent.change(search, { target: { value: "rev" } });
+		expect(columns()).toEqual(["Invoice"]);
+		fireEvent.change(search, { target: { value: "zzz" } });
+		expect(browse.textContent).toContain("No number is called that.");
+		fireEvent.change(search, { target: { value: "" } });
+		fireEvent.click(within(browse).getByRole("button", { name: /^Hours logged/u }));
+		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["task.hours"]);
+	});
+
+	it("offers the host's charts to start from, and opens the one pressed", async () => {
+		const { last } = page(undefined, { starts: [weekly, chart] });
+		expect(await screen.findByRole("heading", { name: "Or start from a question" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Tasks by status" }));
+		expect(last()?.query?.dimensions?.map((d) => d.member)).toEqual(["task.status"]);
+	});
+
+	it("draws no starts without the host's", async () => {
+		page();
+		await screen.findByRole("region", { name: "Numbers" });
+		expect(screen.queryByRole("heading", { name: "Or start from a question" })).toBeNull();
+	});
+});
+
+describe("Explore with a question", () => {
+	it("titles it after the question, says it as a sentence, and offers its actions in order", async () => {
+		page(timed);
+		const title = await screen.findByRole<HTMLInputElement>("textbox", { name: "Title" });
+		expect(title.value).toBe("Tasks by status");
+		expect(sentence()).toBe("Show Tasks in total over the last 7 days split by status");
+		const actions = [...document.querySelectorAll(".dd-explore-actions button")].map(
+			(b) => b.textContent,
+		);
+		expect(actions).toEqual(["Start over", "Copy link", "Add to dashboard"]);
+		const add = screen.getByRole("button", { name: "Add to dashboard" });
+		expect(add.className).toContain("dd-primary");
+		for (const name of ["Number: Tasks", "Time: in total", "Dates: last 7 days", "Split: status"]) {
+			const pick = screen.getByRole("button", { name });
+			expect(pick.getAttribute("aria-expanded")).toBe("false");
+		}
+	});
+
+	it("follows the question again when the title is emptied", async () => {
+		const { last } = page(chart);
+		const title = await screen.findByRole<HTMLInputElement>("textbox", { name: "Title" });
+		fireEvent.change(title, { target: { value: "Mine" } });
+		expect(last()?.title).toBe("Mine");
+		fireEvent.change(title, { target: { value: "" } });
+		expect(last()?.titleSet).toBe(false);
+		expect(last()?.title).toBe("Tasks by status");
+	});
+
+	it("offers only the kinds that fit, then Chart and Table, CSV and Options", async () => {
+		const { last } = page(weekly);
+		const drawn = await screen.findByRole("group", { name: "Drawn as" });
+		const kinds = within(drawn)
+			.getAllByRole("button")
+			.map((b) => b.textContent);
+		expect(kinds.slice(0, 3)).toEqual(["Line", "Area", "Bar"]);
+		expect(within(drawn).getByRole("button", { name: "Line" }).getAttribute("aria-pressed")).toBe(
+			"true",
+		);
+		fireEvent.click(within(drawn).getByRole("button", { name: "Area" }));
+		expect(last()?.kind).toBe("area");
+		expect(screen.getByRole("group", { name: "Shown as" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: /CSV/u })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Options" })).toBeTruthy();
+	});
+
+	it("shows the answer as a table and goes back to the chart drawn before", async () => {
+		const { last } = page(weekly);
+		const shown = await screen.findByRole("group", { name: "Shown as" });
+		fireEvent.click(
+			within(await screen.findByRole("group", { name: "Drawn as" })).getByRole("button", {
+				name: "Area",
+			}),
+		);
+		fireEvent.click(within(shown).getByRole("button", { name: "Table" }));
+		expect(last()?.kind).toBe("table");
+		await waitFor(() => {
+			expect(screen.queryByRole("group", { name: "Drawn as" })).toBeNull();
+		});
+		fireEvent.click(
+			within(screen.getByRole("group", { name: "Shown as" })).getByRole("button", {
+				name: "Chart",
+			}),
+		);
+		expect(last()?.kind).toBe("area");
+	});
+
+	it("draws the first kind that fits, and follows the question again, when the kind drawn stops fitting", async () => {
+		const { last } = page(weekly);
+		fireEvent.click(
+			within(await screen.findByRole("group", { name: "Drawn as" })).getByRole("button", {
+				name: "Area",
+			}),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Time: by week" }));
+		fireEvent.click(await screen.findByRole("menuitemradio", { name: "In total" }));
+		expect(last()?.kind).toBe("number");
+		expect(last()?.kindSet).toBe(false);
+	});
+
+	it("offers steps to break it down, each a press away", async () => {
+		const { last } = page(lone);
+		const foot = await screen.findByRole("group", { name: "Break it down" });
+		const steps = within(foot)
+			.getAllByRole("button")
+			.map((b) => b.textContent);
+		expect(steps).toEqual(["By day", "By status", "By assignee name"]);
+		fireEvent.click(within(foot).getByRole("button", { name: "By status" }));
+		expect(last()?.query?.dimensions?.map((d) => d.member)).toEqual(["task.status"]);
+	});
+});
+
+describe("Explore on one number", () => {
+	it("draws the number alone, with no kinds, no Chart and Table and no CSV, and Options in its foot", async () => {
+		page(lone);
+		const foot = await screen.findByRole("group", { name: "Break it down" });
+		expect(screen.queryByRole("group", { name: "Drawn as" })).toBeNull();
+		expect(screen.queryByRole("group", { name: "Shown as" })).toBeNull();
+		expect(screen.queryByRole("button", { name: /CSV/u })).toBeNull();
+		const options = screen.getByRole("button", { name: "Options" });
+		expect(options.closest(".dd-explore-foot")).toBe(foot.closest(".dd-explore-foot"));
+	});
+});
+
+describe("Explore's menus, by keyboard", () => {
+	/** Opens a pick's menu as a key press would, and the item that took focus. */
+	async function opened(name: string) {
+		const pick = await screen.findByRole("button", { name });
+		pick.focus();
+		fireEvent.click(pick);
+		await waitFor(() => {
+			expect(pick.getAttribute("aria-expanded")).toBe("true");
+		});
+		const menu = await screen.findByRole("menu");
+		return { pick, menu };
+	}
+
+	/** Escape closes the menu and gives focus back to its pick. */
+	async function escaped(pick: HTMLElement, menu: HTMLElement) {
+		fireEvent.keyDown(menu, { key: "Escape" });
+		await waitFor(() => {
+			expect(screen.queryByRole("menu")).toBeNull();
+		});
+		await waitFor(() => {
+			expect(document.activeElement).toBe(pick);
+		});
+	}
+
+	it("moves through the number menu with the arrows, marks the current one, and replaces it", async () => {
+		const { last } = page(chart);
+		const { pick, menu } = await opened("Number: Tasks");
+		const current = within(menu).getByRole("menuitemradio", { name: /Tasks/u });
+		expect(current.getAttribute("aria-checked")).toBe("true");
+		await waitFor(() => {
+			expect(document.activeElement).toBe(current);
+		});
+		fireEvent.keyDown(menu, { key: "ArrowDown" });
+		const next = within(menu).getByRole("menuitemradio", { name: /Hours logged/u });
+		expect(document.activeElement).toBe(next);
+		await escaped(pick, menu);
+		const again = await opened("Number: Tasks");
+		fireEvent.click(within(again.menu).getByRole("menuitemradio", { name: /Hours logged/u }));
+		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["task.hours"]);
+		expect(last()?.query?.dimensions?.map((d) => d.member)).toEqual(["task.status"]);
+	});
+
+	it("adds another number, and removes one where there are two", async () => {
+		const { last } = page(chart);
+		const { menu } = await opened("Number: Tasks");
+		fireEvent.click(within(menu).getByRole("menuitem", { name: "Add another number" }));
+		const second = await screen.findByRole("menu");
+		fireEvent.click(within(second).getByRole("menuitemradio", { name: /Hours logged/u }));
+		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["task.count", "task.hours"]);
+		const two = await opened("Number: Hours logged");
+		fireEvent.click(within(two.menu).getByRole("menuitem", { name: "Remove" }));
+		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["task.count"]);
+	});
+
+	it("picks a grain from the grain menu", async () => {
+		const { last } = page(timed);
+		const { pick, menu } = await opened("Time: in total");
+		expect(
+			within(menu).getByRole("menuitemradio", { name: "In total" }).getAttribute("aria-checked"),
+		).toBe("true");
+		fireEvent.keyDown(menu, { key: "ArrowDown" });
+		expect(document.activeElement?.textContent).toBe("By hour");
+		await escaped(pick, menu);
+		const again = await opened("Time: in total");
+		fireEvent.click(within(again.menu).getByRole("menuitemradio", { name: "By month" }));
+		expect(last()?.query?.time?.grain).toBe("month");
+	});
+
+	it("picks a quick range, or a range of its own under Custom", async () => {
+		const { last } = page(timed);
+		const { pick, menu } = await opened("Dates: last 7 days");
+		await escaped(pick, menu);
+		const again = await opened("Dates: last 7 days");
+		fireEvent.click(within(again.menu).getByRole("menuitemradio", { name: "Last 90 days" }));
+		expect(last()?.query?.time?.range).toEqual({ last: 90, unit: "day", includeCurrent: true });
+		const custom = await opened("Dates: last 90 days");
+		fireEvent.click(within(custom.menu).getByRole("menuitemradio", { name: "Custom…" }));
+		expect(await screen.findByRole("dialog", { name: "Dates" })).toBeTruthy();
+	});
+
+	it("splits by another field, by nothing, and by a second field", async () => {
+		const { last } = page(chart);
+		const { pick, menu } = await opened("Split: status");
+		expect(
+			within(menu).getByRole("menuitemradio", { name: "Status" }).getAttribute("aria-checked"),
+		).toBe("true");
+		await escaped(pick, menu);
+		const second = await opened("Split: status");
+		fireEvent.click(within(second.menu).getByRole("menuitem", { name: "Split by a second field" }));
+		const adding = await screen.findByRole("menu");
+		fireEvent.click(within(adding).getByRole("menuitemradio", { name: "Assignee › Name" }));
+		expect(last()?.query?.dimensions?.map((d) => d.member)).toEqual([
+			"task.status",
+			"task.assignee.name",
+		]);
+		const nothing = await opened("Split: status");
+		fireEvent.click(within(nothing.menu).getByRole("menuitemradio", { name: "Nothing" }));
+		expect(last()?.query?.dimensions?.map((d) => d.member)).toEqual(["task.assignee.name"]);
+	});
+
+	it("adds a filter: a field, then its condition", async () => {
+		const { last } = page(chart);
+		fireEvent.click(await screen.findByRole("button", { name: "Add a filter" }));
+		const fields = await screen.findByRole("dialog", { name: "Add a filter" });
+		const search = within(fields).getByRole("combobox");
+		fireEvent.keyDown(search, { key: "Enter" });
+		fireEvent.click(await within(fields).findByRole("button", { name: "done" }));
+		fireEvent.click(within(fields).getByRole("button", { name: "Add filter" }));
+		expect(last()?.query?.filters).toMatchObject({
+			all: [{ member: "task.status", op: "in", values: ["done"] }],
+		});
+		expect(await screen.findByRole("button", { name: /^Filter: Status/u })).toBeTruthy();
+	});
+});
+
+describe("Explore opened from a tile", () => {
+	it("says where it came from by name, offers Save to tile as the main action, and Add to dashboard as plain", async () => {
+		show(server().client, {
+			from: { dashboardId: "ops", widgetId: "old", dashboardTitle: "Ops", widgetTitle: "Old" },
+		});
+		const crumb = await screen.findByText(/the Old tile/u);
+		expect(crumb.closest(".dd-explore-crumb")?.textContent).toBe("From Ops · the Old tile");
+		const save = await screen.findByRole("button", { name: "Save to tile" });
+		expect(save.className).toContain("dd-primary");
+		expect(screen.getByRole("button", { name: "Add to dashboard" }).className).not.toContain(
+			"dd-primary",
+		);
+	});
+
+	it("says it came from a dashboard tile where it has no names", async () => {
+		show(server().client, { from: { dashboardId: "ops", widgetId: "old" } });
+		expect((await screen.findByText("From a dashboard tile")).className).toContain(
+			"dd-explore-crumb",
+		);
+	});
+});
+
+describe("Explore's Options", () => {
+	it("opens a panel of the builder's sections in order, and closes on Escape with focus back", async () => {
+		page(weekly);
+		const button = await screen.findByRole("button", { name: "Options" });
+		fireEvent.click(button);
+		const panel = await screen.findByRole("dialog", { name: "Options" });
+		const sections = [...panel.querySelectorAll(".dd-builder-section h4")].map(
+			(h) => h.textContent,
+		);
+		expect(sections).toEqual(["Dates", "Sort", "Calculations", "How it looks", "Description"]);
+		fireEvent.keyDown(panel, { key: "Escape" });
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog", { name: "Options" })).toBeNull();
+		});
+		expect(document.activeElement).toBe(button);
+	});
+
+	it("closes on a press of the backdrop with focus back, but not on a drag out of the panel", async () => {
+		page(weekly);
+		const button = await screen.findByRole("button", { name: "Options" });
+		fireEvent.click(button);
+		const panel = await screen.findByRole("dialog", { name: "Options" });
+		const inside = screen.getByRole("heading", { name: "Options" });
+		fireEvent.pointerDown(inside);
+		fireEvent.click(panel);
+		expect(screen.getByRole("dialog", { name: "Options" })).toBe(panel);
+		fireEvent.pointerDown(panel);
+		fireEvent.click(panel);
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog", { name: "Options" })).toBeNull();
+		});
+		expect(document.activeElement).toBe(button);
 	});
 });

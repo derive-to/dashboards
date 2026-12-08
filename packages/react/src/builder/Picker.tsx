@@ -65,7 +65,7 @@ function shown(o: PickerOption, words: readonly string[]): PickerOption | undefi
  * The options whose group and label (or an alias) hold every word typed, in their groups'
  * order, and in each group a name typed in full first, then names that start with it.
  */
-function matching(options: readonly PickerOption[], search: string): PickerOption[] {
+export function matching(options: readonly PickerOption[], search: string): PickerOption[] {
 	const typed = search.trim().toLowerCase();
 	const words = typed.split(/\s+/u).filter(Boolean);
 	const found = options.flatMap((o) => shown(o, words) ?? []);

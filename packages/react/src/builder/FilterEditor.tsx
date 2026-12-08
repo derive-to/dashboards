@@ -127,6 +127,29 @@ function OpChips(props: { ops: readonly Op[]; on: Op; pick: (op: Op) => void }) 
 	);
 }
 
+type Editing = { id: string; op: Op; values: readonly Primitive[] };
+
+/** What the editor opens on: a condition's own test where it edits one the field can take, else "is" and nothing. */
+function startOf(ops: readonly Op[], editing: Editing | undefined) {
+	if (editing === undefined || !ops.includes(editing.op))
+		return { op: "in" as Op, picked: [], typed: [] };
+	const picks = PICKS.has(editing.op);
+	return {
+		op: editing.op,
+		picked: picks ? editing.values : [],
+		typed: picks ? [] : editing.values.map(String),
+	};
+}
+
+/** Where a new condition goes: a group, a measure's own filter, around the whole filter. */
+function whereOf(props: { group?: string; measure?: string; around?: boolean }) {
+	return {
+		...(props.group === undefined ? {} : { group: props.group }),
+		...(props.measure === undefined ? {} : { measure: props.measure }),
+		...(props.around === true ? { around: true } : {}),
+	};
+}
+
 /** A new condition on `member`: the operators its type has, and what each one reads. */
 export function FilterEditor(props: {
 	b: Builder;
@@ -136,13 +159,19 @@ export function FilterEditor(props: {
 	measure?: string;
 	/** The condition narrows the whole filter (`narrowed`), wherever it was asked for. */
 	around?: boolean;
+	/**
+	 * A condition already in the filter, edited: the editor opens on its test, and adding removes
+	 * it (by its id) and adds the new one at the top, as Explore edits a condition of its sentence.
+	 */
+	editing?: Editing;
 	onDone: () => void;
 }) {
-	const { b, member } = props;
+	const { b, member, editing } = props;
 	const ops = OPS[typeOf(b, member)] ?? OPS.string ?? [];
-	const [op, setOp] = useState<Op>("in");
-	const [picked, setPicked] = useState<readonly Primitive[]>([]);
-	const [typed, setTyped] = useState<readonly string[]>([]);
+	const [start] = useState(() => startOf(ops, editing));
+	const [op, setOp] = useState<Op>(start.op);
+	const [picked, setPicked] = useState<readonly Primitive[]>(start.picked);
+	const [typed, setTyped] = useState<readonly string[]>(start.typed);
 	const values = valuesFor(op, picked, typed);
 	return (
 		<Inline onClose={props.onDone}>
@@ -165,10 +194,8 @@ export function FilterEditor(props: {
 				onCancel={props.onDone}
 				onAdd={() => {
 					if (values === undefined) return;
-					const group = props.group === undefined ? {} : { group: props.group };
-					const measure = props.measure === undefined ? {} : { measure: props.measure };
-					const around = props.around === true ? { around: true } : {};
-					b.addFilter({ member, op, values, ...group, ...measure, ...around });
+					if (editing !== undefined) b.removeFilter(editing.id);
+					b.addFilter({ member, op, values, ...whereOf(props) });
 					props.onDone();
 				}}
 			/>
