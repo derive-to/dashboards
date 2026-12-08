@@ -30,9 +30,10 @@ function unanswered(message: string, tag: AskedElement["tag"]): PageAnswer {
 const said = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem));
 
 /**
- * Every element that asks in the same turn is asked for in one call: a page's elements all
- * connect as it is parsed, so a page is one call. An element is never left waiting: a call
- * that fails, or an answer that is not one, comes back as that element's refusal.
+ * Every element that asks in the same task is asked for in one call, sent when the task is
+ * over: a page's elements all ask as it finishes being parsed, each from its own listener and
+ * so a microtask apart, and a page is one call. An element is never left waiting: a call that
+ * fails, or an answer that is not one, comes back as that element's refusal.
  */
 export function liveOf(answer: Answerer, noAnswer: string): Live {
 	type Waiting = { element: AskedElement; settle: (answer: PageAnswer) => void };
@@ -61,7 +62,7 @@ export function liveOf(answer: Answerer, noAnswer: string): Live {
 		ask: (element) =>
 			new Promise((settle) => {
 				waiting.push({ element, settle });
-				if (waiting.length === 1) queueMicrotask(() => void send());
+				if (waiting.length === 1) setTimeout(() => void send(), 0);
 			}),
 	};
 }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineDataPage } from "../src/elements";
 import { answerPage } from "../src/fill/answer";
 import type { AnswerPage, PageQuestions } from "../src/format";
+import { liveOf } from "../src/live";
 import { BAR, chart, fakeAsk, fill, NUMBER, pageOf, value } from "./fixture";
 
 // A live page: its elements hold no answers, and ask the host for them as the page opens.
@@ -55,6 +56,26 @@ const halfAnswering: AnswerPage = async (questions) => {
 		...(answers["d"] === undefined ? {} : { d: answers["d"] }),
 	};
 };
+
+describe("what a live page asks through", () => {
+	// A page whose script comes before its elements has each of them ask from its own listener
+	// for the page being parsed: the same task, a microtask apart.
+	it("asks once for elements that ask a microtask apart", async () => {
+		const asked: PageQuestions[] = [];
+		const live = liveOf((questions) => {
+			asked.push(questions);
+			return {};
+		}, "No answer came for this.");
+		const first = live.ask({ id: "a", tag: "dd-chart", widget: BAR });
+		await Promise.resolve();
+		await Promise.resolve();
+		const second = live.ask({ id: "b", tag: "dd-value", widget: NUMBER });
+		await Promise.all([first, second]);
+		expect(asked.map((questions) => questions.elements.map((element) => element.id))).toEqual([
+			["a", "b"],
+		]);
+	});
+});
 
 describe("a live page", () => {
 	it("asks for every element in one call, and draws each from what comes back", async () => {
