@@ -11,12 +11,12 @@ import { RANGES } from "./ranges";
 import { Section, type SectionProps } from "./Sections";
 import type { Builder } from "./useBuilder";
 
-const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
+export const GRAINS: readonly Grain[] = ["hour", "day", "week", "month", "quarter", "year"];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 type Time = NonNullable<NonNullable<Builder["state"]["query"]>["time"]>;
 
 /** The time field, changed by searching the source's other time fields. */
-function TimeField({ b, time }: { b: Builder; time: Time }) {
+export function TimeField({ b, time }: { b: Builder; time: Time }) {
 	const { messages } = useDashboards();
 	const [picking, setPicking] = useState(false);
 	const source = b.state.query?.source ?? "";
@@ -188,7 +188,7 @@ function BackFields({ b, back }: { b: Builder; back: Back }) {
  * The period the query is compared with: none, the one before, the same one a year before, or
  * the same span a count of units back.
  */
-function CompareSelect({ b, time }: { b: Builder; time: Time }) {
+export function CompareSelect({ b, time }: { b: Builder; time: Time }) {
 	const { messages } = useDashboards();
 	const back = typeof time.compare === "object" ? time.compare : undefined;
 	return (

@@ -1,4 +1,11 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type KeyboardEvent,
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 
 /** The element focus was on as an editor opened: what opened it, where focus goes back when it closes. */
 const openerNow = () => {
@@ -52,8 +59,21 @@ function escapeCloses<T extends HTMLElement>(onClose: (() => void) | undefined) 
  * whose own dialog closes on Escape keeps it open when the key's target is inside one, and the
  * kit closes that editor alone.
  */
-export function Inline({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function Inline(props: {
+	onClose: () => void;
+	children: ReactNode;
+	/**
+	 * Drawn in place of what held focus (a field picked from a search, then its test): focus goes
+	 * to its first control, where it would else fall to the page with what went.
+	 */
+	takesFocus?: boolean;
+}) {
+	const { onClose, children, takesFocus } = props;
 	const root = useFocusBack<HTMLDivElement>();
+	useLayoutEffect(() => {
+		if (takesFocus !== true) return;
+		root.current?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+	}, [takesFocus, root]);
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own box, which a host's base styles reset unlike the kit's; the group is one editor's controls, and Escape closes them.
 		<div

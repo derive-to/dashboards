@@ -71,6 +71,16 @@ export function measureOptions(meta: Meta, current?: string, startsNew = ""): Pi
 }
 
 /**
+ * The same rows with every statistic a row of its own, under its own name ("Median wait"): for
+ * a list with no menu on the measure to choose one from, as Explore's sentence has none.
+ */
+export const everyStatistic = (options: readonly PickerOption[]): PickerOption[] =>
+	options.flatMap((o) => {
+		const { variants, ...row } = o;
+		return variants === undefined ? [o] : variants.map((v) => ({ ...row, ...v }));
+	});
+
+/**
  * Whether a member is one a picker can offer as it is: it takes no parameter. One that does (the
  * key of a field kept per tenant) needs a value the builder does not ask for yet.
  */

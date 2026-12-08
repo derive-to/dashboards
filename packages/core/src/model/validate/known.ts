@@ -65,6 +65,7 @@ const SOURCE = fields(
 		"where",
 		"records",
 		"label",
+		"description",
 		"noun",
 		"joins",
 		"measures",

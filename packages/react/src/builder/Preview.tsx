@@ -10,8 +10,8 @@ import { KindSketch } from "./KindSketch";
 import { type Builder, useBuilder } from "./useBuilder";
 import { kindLine } from "./words";
 
-/** What the preview's tile shows: the chart, or why there is none. */
-function Body({
+/** What the preview's tile shows: the chart, or why there is none. Explore draws it too. */
+export function Body({
 	b,
 	tile,
 	widget,
@@ -26,8 +26,8 @@ function Body({
 	if (tile === undefined) return <Loading />;
 	if (tile.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
 	if (tile.rows.length === 0) return <div className="dd-tile-state">{messages.noData}</div>;
-	const Renderer = rendererOf(renderers, b.state.kind);
-	if (Renderer === undefined) return <Unrendered kind={b.state.kind} />;
+	const Renderer = rendererOf(renderers, widget.kind);
+	if (Renderer === undefined) return <Unrendered kind={widget.kind} />;
 	return (
 		<Renderer
 			answer={tile}

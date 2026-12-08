@@ -24,7 +24,15 @@ import {
 	withQuery,
 } from "./base";
 import { type Display, isTypedFigure, setOption, toggleEntry } from "./display";
-import { addCondition, type GroupMode, narrowed, removeNode, setMode, treeOf } from "./filter-tree";
+import {
+	addCondition,
+	type GroupMode,
+	narrowed,
+	removeNode,
+	replaceCondition,
+	setMode,
+	treeOf,
+} from "./filter-tree";
 import { needOf } from "./kind-needs";
 import { fieldIn, type Meta } from "./labels";
 
@@ -374,6 +382,22 @@ export function removeFilter(
 	return state.query === undefined
 		? state
 		: withFilter(meta, state, removeNode(filterIn(state.query, scope), id), scope);
+}
+
+/**
+ * A condition's test changed where it stands (`replaceCondition`): its place among the filter's
+ * parts stays, as Explore edits a pick of its sentence, and it is the person's own from then on.
+ */
+export function replaceFilter(
+	meta: Meta,
+	state: BuilderState,
+	change: { id: string; member: string; op: Op; values: readonly Primitive[] } & FilterScope,
+): BuilderState {
+	const query = state.query;
+	if (query === undefined) return state;
+	const { id, measure, ...condition } = change;
+	const scope = measure === undefined ? {} : { measure };
+	return withFilter(meta, state, replaceCondition(filterIn(query, scope), id, condition), scope);
 }
 
 /** How the top matches its parts, or (with `group`) how a group matches its conditions. */

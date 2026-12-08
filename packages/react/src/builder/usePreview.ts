@@ -45,14 +45,19 @@ function useSettled(current: WireQuery | undefined) {
 		for (const key of queries.current.keys()) if (key !== sent) queries.current.delete(key);
 		queries.current.set(text, current);
 	}
-	return { sent, query: sent === undefined ? undefined : queries.current.get(sent) };
+	return {
+		sent,
+		query: sent === undefined ? undefined : queries.current.get(sent),
+		/** The query on screen is not yet the one asked for: the pause before it is sent. */
+		waiting: text !== sent,
+	};
 }
 
 /** The live answer to the query being built; the last one stays while the next loads. */
 export function usePreview(state: BuilderState) {
 	const { client, contextKey, messages } = useDashboards();
 	const wire = wireOf(state);
-	const { query, sent } = useSettled(wire.query);
+	const { query, sent, waiting } = useSettled(wire.query);
 	const answer = useSWR<{ answer: QueryAnswer; query: WireQuery }>(
 		query === undefined ? null : ["dd-preview", sent, contextKey],
 		() =>
@@ -68,6 +73,7 @@ export function usePreview(state: BuilderState) {
 		error:
 			(wire.problem === undefined ? undefined : messages.previewInvalid(wire.problem)) ??
 			previewProblem(answer.error, messages),
-		loading: answer.isLoading || answer.isValidating,
+		/** The answer drawn is not yet the one to the query on screen: waiting to ask, or asking. */
+		loading: waiting || answer.isLoading || answer.isValidating,
 	};
 }

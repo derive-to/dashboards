@@ -39,17 +39,21 @@ the model: the tables are what any app would have.
 
 ### Explore
 
-**Explore**, above the list of dashboards, opens the widget builder as a page of its own
-(`web/explore.tsx`; in Vue, `web/vue/App.vue`). To try the loop, sign in as Ada:
+**Explore**, above the list of dashboards, opens a page to ask a question as one sentence
+over its answer (`web/explore.tsx`; in Vue, `web/vue/App.vue`), with four questions to start
+from (`web/explore-starts.ts`). To try the loop, sign in as Ada:
 
-1. Press **Explore** and build a chart: a measure, a split, a filter. The address keeps it
-   after `?explore#`, so reload, Back and a pasted link come back to the same chart.
+1. Press **Explore** and pick a number, or one of the questions to start from. Change any
+   part of the sentence ("Show [Tasks] [by week] over the [last 90 days] split by [nothing]"):
+   another number, a grain, the dates, a split, a filter. The address keeps it after
+   `?explore#`, so reload, Back and a pasted link come back to the same chart.
 2. **Add to dashboard** lists the dashboards with a search, **New dashboard** first. Pick
    one: the chart is added to your draft of it, and the dashboard opens in edit mode with the
    new tile in view. Place it and publish as usual.
 3. On any dashboard, pick a filter, then press a tile's **Explore** (after Rows and CSV). The
    chart opens on the same numbers, the dashboard's dates and picks as its own filters; any
-   pick that cannot come along is named over the preview.
+   pick that cannot come along is named under the head, which says the dashboard and the tile
+   it came from.
 4. Change it (another kind, say) and press **Save to tile**: it is written over that tile in
    your draft, and the dashboard opens in edit mode on it.
 

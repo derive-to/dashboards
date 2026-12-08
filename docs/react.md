@@ -354,8 +354,43 @@ same on every instance ([Concepts](concepts.md#secret)).
 
 ## Explore
 
-`<Explore>` is the widget builder as a page of its own: pick a number, split it, filter it,
-look, and keep what was worth keeping. Its header has the chart's title and its actions:
+`<Explore>` is a page to ask a new question on and keep the chart. The question is one
+sentence over its answer:
+
+> Show **[Tasks]** **[by week]** over the **[last 90 days]** split by **[status]**
+> Only **[Priority is High]** **[+ Filter]**
+
+Each bold part is a button that opens a menu under it: the number (and another, or none),
+in total or by a grain, the dates (the quick ranges, or Custom), what to split by (and a
+second field), each condition of the filter, and + Filter. One unit of time reads with no
+word before it ("by day this month", "by hour yesterday"). A number with a filter of its own
+says so ("Tasks (filtered)"), and keeps that filter when another number of the same source is
+picked in its place. A split picked in place of another takes its top N, its ranking and its
+Other; the other splits stay as they were. The answer is drawn under the
+sentence by the same renderers a tile uses, with only the kinds that fit the question
+("Line | Area | Bar"; no chooser where fewer than two fit), **Chart | Table**, **CSV**, **Options** (the time field and a comparison,
+sort, calculations, how it looks, a description: a panel of the builder's sections, one open at
+a time, the others a line each, with a host's own controls and Copy JSON under them), and a
+row of steps to break it down
+("By week", "By status"). A question with no grain and no split is one number: it is drawn
+large, with no kinds, no Table and no CSV. Several numbers with neither are a table, each under
+its name. Before a question the page lists every number the
+viewer may ask about, a column per source, with a search, and the charts you give in `starts`.
+A source the model describes (`description`, one sentence) says so under its name. Each
+statistic of a quantity (`quantity` in the model) is a number of its own here and in the
+sentence's menu, under its own name ("Median wait"). Where the viewer's listing could not be
+read the card says so, with Try again; where it holds no number, it says that.
+
+A condition on a field the viewer's listing does not hold reads "Built in" on the filter line,
+as it does in the builder, never as its id and value; the line under the title leaves it out.
+
+The order of the sentence's parts is fixed in this version: a host translates its words
+(`messages.exploreShow`, `exploreSplitBy`, `exploreRangeLead` and the rest), not their order.
+
+The title follows the question ("Tasks by status per week", the builder's own title) until the
+person types one; emptied, it follows the question again. A chart opened from `starts` reads
+under the title you gave it until the question changes, then follows the question. The head's
+actions:
 
 - **Add to dashboard** lists the dashboards the viewer can open, with a search, and **New
   dashboard** first where they may make one. A pick adds the chart to their draft of that
@@ -371,6 +406,7 @@ look, and keep what was worth keeping. Its header has the chart's title and its 
   dashboard to share it.
 - **Start over** empties the page.
 - **Save to tile**, for a chart opened from a tile of a dashboard the viewer may edit (below).
+  It is then the main action, and Add to dashboard a plain one.
 
 Without `onOpenDashboard`, Add to dashboard and Save to tile are not offered.
 
@@ -379,10 +415,13 @@ import { Explore } from "derive-dashboards/react";
 
 <Explore
 	chart={startingChart} // a link's, or none
+	starts={[weeklyTasks, tasksByStatus]} // charts to start from, before a question
 	onStateChange={(state, chart) => keep(chart)}
 	onOpenDashboard={(id, { widgetId }) => openForEditing(id, widgetId)}
 />
 ```
+
+`starts` is optional: without it the page offers only the numbers to browse.
 
 Keep the builder's whole state with `state` and `onStateChange` (as in
 [Your own edit UI](#your-own-edit-ui)), or only the chart: `chart` opens a chart, and
@@ -391,9 +430,20 @@ not a chart yet). Explore opens `chart` again only when you give it another one,
 back the chart it gave you changes nothing. No chart, after one, starts the page afresh:
 Explore pressed again in your nav, or Back to an entry without one.
 
-`builder` takes what `<WidgetBuilder>` takes for a host's own parts: `filters` and `extras`
-([Your own edit UI](#your-own-edit-ui)), `startRange`, `copyJson`, `keptLocked`, `favorites`
-and `onResult`. A new question, and the page after Start over, starts on `startRange`.
+`builder` takes what `<WidgetBuilder>` takes for a host's own parts: `filters` (drawn on the
+filter line in place of the filter's picks) and `extras` (`extras.options` alone: it is drawn
+at the foot of Options, under the sections, with Copy JSON after it. The page has no sections
+for `extras.measures` and `extras.groups`, so it does not take them;
+[Your own edit UI](#your-own-edit-ui)), `startRange`, `copyJson`, `keptLocked`,
+`favorites` (listed first when splitting, and in the steps to break it down) and `onResult`.
+A new question, and the page after Start over, starts on `startRange`.
+
+The steps to break it down offer a split by your `favorites`, then by the fields the model says
+are categories: one with `values`, `tones` or `buckets`, one shown as another (`shownAs`), or a
+yes or no. A field the model says nothing of may be an id, one bar for every row, so it is in
+the split menu and not among the steps. The line under the title says each condition that keeps
+one value, whole ("Priority is high"), then the dates the answer covers. A condition edited
+from the sentence keeps its place in the filter.
 
 On the server `<Explore>` renders nothing: the builder loads in the browser. Draw the page
 around it (its heading, a placeholder of your own) so the first paint is not empty.
@@ -522,14 +572,16 @@ dates, all as the chart's own filters and range (`exploreFrom` in `derive-dashbo
 in each query of the widget where a kind of your own has more than one. A pick or a lock that
 does not reach the tile's source as a free query is not carried, nor is a time zone of the
 dashboard's own (a free query is read in the host's zone); `from.left` names each one, and
-Explore shows them as "Not carried over: …" over the preview.
+Explore shows them as "Not carried over: …" under its head. `from.dashboardTitle` and
+`from.widgetTitle` name where it came from ("From Sales · the Revenue tile"); without them the
+page says "From a dashboard tile".
 
 One known gap: Explore chooses the dates in the library's own order (the widget keeping its
 own, the viewer's pick, the dashboard's, the query's). A server that sets
 `compose.datePrecedence` composes its tiles in another order, which the page is not told, so
 there a tile and the chart explored from it can read different dates.
 
-Hand `from` to `<Explore from={from}>`. Where the viewer may edit that dashboard, the header
+Hand `from` to `<Explore from={from}>`. Where the viewer may edit that dashboard, the head
 gains **Save to tile**: one apply of `widget.update`, and a `setQuery` for each query that
 changed, to their draft, then `onOpenDashboard(id, { widgetId })`. The filters carried from the
 dashboard are known by their ids and are not written into the tile (it takes them from the

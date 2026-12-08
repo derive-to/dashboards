@@ -164,6 +164,7 @@ async function sourceMeta(at: Listing, name: string, source: SourceDef) {
 	return {
 		name,
 		label: source.label ?? memberLabel(name),
+		...(source.description === undefined ? {} : { description: source.description }),
 		measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
 		dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
 		joins: oneRowJoins(source),

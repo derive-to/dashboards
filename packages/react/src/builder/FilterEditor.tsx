@@ -127,6 +127,33 @@ function OpChips(props: { ops: readonly Op[]; on: Op; pick: (op: Op) => void }) 
 	);
 }
 
+type Editing = { id: string; op: Op; values: readonly Primitive[] };
+
+/** The operator the editor offers for one it does not: "equals" is "is" with one value. */
+const OFFERED: Partial<Record<Op, Op>> = { equals: "in", notEquals: "notIn" };
+
+/** What the editor opens on: a condition's own test where it edits one the field can take, else "is" and nothing. */
+function startOf(ops: readonly Op[], editing: Editing | undefined) {
+	const op = editing === undefined ? undefined : (OFFERED[editing.op] ?? editing.op);
+	if (editing === undefined || op === undefined || !ops.includes(op))
+		return { op: "in" as Op, picked: [], typed: [] };
+	const picks = PICKS.has(op);
+	return {
+		op,
+		picked: picks ? editing.values : [],
+		typed: picks ? [] : editing.values.map(String),
+	};
+}
+
+/** Where a new condition goes: a group, a measure's own filter, around the whole filter. */
+function whereOf(props: { group?: string; measure?: string; around?: boolean }) {
+	return {
+		...(props.group === undefined ? {} : { group: props.group }),
+		...(props.measure === undefined ? {} : { measure: props.measure }),
+		...(props.around === true ? { around: true } : {}),
+	};
+}
+
 /** A new condition on `member`: the operators its type has, and what each one reads. */
 export function FilterEditor(props: {
 	b: Builder;
@@ -136,16 +163,25 @@ export function FilterEditor(props: {
 	measure?: string;
 	/** The condition narrows the whole filter (`narrowed`), wherever it was asked for. */
 	around?: boolean;
+	/**
+	 * A condition already in the filter, edited: the editor opens on its test, and saving changes
+	 * that test where the condition stands, as Explore edits a condition of its sentence.
+	 */
+	editing?: Editing;
+	/** Drawn in place of the search its field was picked from: focus goes to its first control. */
+	takesFocus?: boolean;
 	onDone: () => void;
 }) {
-	const { b, member } = props;
+	const { b, member, editing } = props;
+	const { messages } = useDashboards();
 	const ops = OPS[typeOf(b, member)] ?? OPS.string ?? [];
-	const [op, setOp] = useState<Op>("in");
-	const [picked, setPicked] = useState<readonly Primitive[]>([]);
-	const [typed, setTyped] = useState<readonly string[]>([]);
+	const [start] = useState(() => startOf(ops, editing));
+	const [op, setOp] = useState<Op>(start.op);
+	const [picked, setPicked] = useState<readonly Primitive[]>(start.picked);
+	const [typed, setTyped] = useState<readonly string[]>(start.typed);
 	const values = valuesFor(op, picked, typed);
 	return (
-		<Inline onClose={props.onDone}>
+		<Inline onClose={props.onDone} takesFocus={props.takesFocus === true}>
 			<b>{b.labelOf(member)}</b>
 			<OpChips ops={ops} on={op} pick={setOp} />
 			<Inputs
@@ -162,13 +198,13 @@ export function FilterEditor(props: {
 			/>
 			<Actions
 				ready={values !== undefined}
+				{...(editing === undefined ? {} : { label: messages.exploreUpdateFilter })}
 				onCancel={props.onDone}
 				onAdd={() => {
 					if (values === undefined) return;
-					const group = props.group === undefined ? {} : { group: props.group };
-					const measure = props.measure === undefined ? {} : { measure: props.measure };
-					const around = props.around === true ? { around: true } : {};
-					b.addFilter({ member, op, values, ...group, ...measure, ...around });
+					const scope = props.measure === undefined ? {} : { measure: props.measure };
+					if (editing === undefined) b.addFilter({ member, op, values, ...whereOf(props) });
+					else b.replaceFilter({ id: editing.id, member, op, values, ...scope });
 					props.onDone();
 				}}
 			/>

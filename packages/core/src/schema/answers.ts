@@ -57,6 +57,7 @@ const meta = z.looseObject({
 		z.looseObject({
 			name: z.string(),
 			label: z.string(),
+			description: z.string().exactOptional(),
 			measures: z.array(metaMember),
 			dimensions: z.array(metaMember),
 			joins: z.array(z.looseObject({ name: z.string(), label: z.string(), source: z.string() })),

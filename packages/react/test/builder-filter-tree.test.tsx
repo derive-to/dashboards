@@ -1,6 +1,13 @@
 import type { StoredFilter } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import { addCondition, removeNode, setMode, storedOf, treeOf } from "../src/builder/filter-tree";
+import {
+	addCondition,
+	removeNode,
+	replaceCondition,
+	setMode,
+	storedOf,
+	treeOf,
+} from "../src/builder/filter-tree";
 
 const status = { member: "task.status", op: "in" as const, values: ["done"] };
 const hours = { member: "task.hours", op: "gt" as const, values: [8] };
@@ -38,6 +45,30 @@ describe("the builder's filter tree", () => {
 			],
 		});
 		expect(treeOf(f).children[1]).toMatchObject({ kind: "group", mode: "none" });
+	});
+
+	it("changes a condition's test where it stands, at the top or in a group, under a new id of its own", () => {
+		let f = addCondition(undefined, status);
+		f = addCondition(f, high, "new");
+		f = addCondition(f, hours);
+		const top = replaceCondition(f, "f1", { ...status, values: ["todo"] });
+		expect(top).toEqual({
+			id: "filters",
+			all: [
+				{ id: "f4", ...status, values: ["todo"] },
+				{ id: "g1", any: [{ id: "f2", ...high }] },
+				{ id: "f3", ...hours },
+			],
+		});
+		const grouped = replaceCondition(f, "f2", { ...high, op: "notIn" });
+		expect(treeOf(grouped).children[1]).toEqual({
+			kind: "group",
+			id: "g1",
+			mode: "any",
+			conditions: [{ id: "f4", ...high, op: "notIn" }],
+		});
+		// A filter without that condition is the same filter.
+		expect(replaceCondition(f, "nowhere", hours)).toBe(f);
 	});
 
 	it("drops a group with its last condition, and the filter with its last part", () => {

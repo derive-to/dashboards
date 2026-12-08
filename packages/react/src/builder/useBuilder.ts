@@ -8,10 +8,17 @@ import * as calc from "./calc";
 import * as entries from "./entries";
 import { type BuilderMeta, entryLabelOf, labelOf, type Meta } from "./labels";
 import { measureHint } from "./options";
+import * as replace from "./replace";
 import * as ops from "./state";
 import { usePreview } from "./usePreview";
 
 const NO_META: Meta = { sources: [] };
+
+/** Where the listing stands: read once it has come, whatever a later read of it did. */
+function listingState(read: boolean, failed: boolean): "loading" | "read" | "failed" {
+	if (read) return "read";
+	return failed ? "failed" : "loading";
+}
 
 type Change<A extends unknown[]> = (meta: Meta, state: BuilderState, ...args: A) => BuilderState;
 
@@ -66,12 +73,24 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 	return {
 		state,
 		meta,
+		/**
+		 * The viewer's listing as it stands: still loading, read, or not read (`again` asks once
+		 * more). Until it is read `meta` holds no source.
+		 */
+		listing: {
+			state: listingState(metaSwr.data !== undefined, metaSwr.error !== undefined),
+			again: () => {
+				void metaSwr.mutate();
+			},
+		},
 		widget: base.widgetOf(state),
 		presets: calc.presetsFor(state.query),
 		preview: usePreview(state),
 		addMeasure: on(ops.addMeasure),
 		removeMeasure: on(ops.removeMeasure),
 		addGroup: on(ops.addGroup),
+		replaceMeasure: on(replace.replaceMeasure),
+		replaceGroup: on(replace.replaceGroup),
 		cutGroup: on(ops.cutGroup),
 		removeGroup: on(ops.removeGroup),
 		moveGroup: on(ops.moveGroup),
@@ -80,6 +99,7 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 		hideEmpty: on(ops.hideEmpty),
 		setFilterMode: on(ops.setFilterMode),
 		removeFilter: on(ops.removeFilter),
+		replaceFilter: on(ops.replaceFilter),
 		addCalc: on(calc.addCalc),
 		addFormula: on(calc.addFormula),
 		updateCalc: on(calc.updateCalc),
@@ -97,6 +117,10 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 		setDisplay: on(ops.setDisplay),
 		toggleDisplay: on(ops.toggleDisplay),
 		setKind: on(ops.pickKind),
+		/** A change made of the builder's own, as one step: `make` gives the state after it. */
+		change: on((m: Meta, s: BuilderState, make: (m: Meta, s: BuilderState) => BuilderState) =>
+			make(m, s),
+		),
 		/** A member's label; none while the viewer's meta loads, so no id shows in its place. */
 		labelOf: (member: string) => (metaSwr.data === undefined ? "" : labelOf(meta, member)),
 		/** An entry of the query by its id: a measure's label, a group's field, or a calc's name. */

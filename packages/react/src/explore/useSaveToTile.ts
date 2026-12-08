@@ -15,7 +15,13 @@ import type { OpenDashboard } from "./useAdd";
 import { NotApplied, type Press, pressOf, refusalWords, writeToDraft } from "./write";
 
 /** The tile a chart was explored from. */
-export type ExploreFrom = { dashboardId: string; widgetId: string };
+export type ExploreFrom = {
+	dashboardId: string;
+	widgetId: string;
+	/** The dashboard's title and the tile's, to say where the chart came from; left out, it says "a dashboard tile". */
+	dashboardTitle?: string;
+	widgetTitle?: string;
+};
 
 /**
  * The widget to write over the tile: what was built, each query without what came from the

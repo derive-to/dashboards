@@ -25,7 +25,8 @@ function fingerprint(): string {
 	const queryDrill = answerSchemas["/query/run"].shape.drill.unwrap();
 	const summary = answerSchemas["/dashboards/drill"].shape.summary.unwrap();
 	const field = summary.shape.offered.element;
-	const member = answerSchemas["/meta"].shape.sources.element.shape.measures.element;
+	const source = answerSchemas["/meta"].shape.sources.element;
+	const member = source.shape.measures.element;
 	// These additions are optional on the precise loose object that an older reader parses.
 	const options: z.core.ToJSONSchemaParams = {
 		unrepresentable: "any",
@@ -39,6 +40,7 @@ function fingerprint(): string {
 			if (zodSchema === summary) delete fields.followingRange;
 			if (zodSchema === field) delete fields.single;
 			if (zodSchema === member) delete fields.quantity;
+			if (zodSchema === source) delete fields.description;
 		},
 	};
 	const shapes = {
@@ -73,6 +75,12 @@ describe("the contract fingerprint", () => {
 		};
 		expect(start.safeParse(legacyDraft).success).toBe(true);
 		expect(start.safeParse({ ...legacyDraft, guardedDraftWrites: true }).success).toBe(true);
+		// A source's description: a reader takes a source with one, without one, never one that is not text.
+		const meta = answerSchemas["/meta"];
+		const task = { name: "task", label: "Task", measures: [], dimensions: [], joins: [] };
+		expect(meta.safeParse({ sources: [task] }).success).toBe(true);
+		expect(meta.safeParse({ sources: [{ ...task, description: "Work." }] }).success).toBe(true);
+		expect(meta.safeParse({ sources: [{ ...task, description: 5 }] }).success).toBe(false);
 	});
 
 	it("is the hash of the compatible answer schemas", () => {

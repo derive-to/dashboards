@@ -58,6 +58,8 @@ export type PopoverProps = {
 	className?: string;
 	/** "dialog" labels the panel; "none" when its content carries the role, as a menu does. */
 	role?: "dialog" | "none";
+	/** Which edge of the anchor the panel lines up with: its left ("start", the default) or its right. */
+	align?: "start" | "end";
 	children: ReactNode;
 };
 

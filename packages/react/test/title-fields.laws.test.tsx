@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 // Law: a field a title is typed in takes no more than a title may hold, and reads that from
 // its one owner, core's `TITLE_MOST`: no module of the React kit writes a `maxLength` of its
-// own number, and the three fields that take a title (the dashboard's, a widget's, a tab's)
+// own number, and the fields that take a title (the dashboard's, a widget's in the builder and
+// in Explore, a tab's)
 // each stop at the limit.
 
 const SRC = new URL("../src/", import.meta.url).pathname;
@@ -27,6 +28,7 @@ describe("law: one limit for a title", () => {
 		expect(stops.toSorted()).toEqual([
 			"Header.tsx",
 			"builder/WidgetBuilder.tsx",
+			"explore/Explore.tsx",
 			"tabs/NameField.tsx",
 		]);
 	});

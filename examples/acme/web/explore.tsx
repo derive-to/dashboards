@@ -3,6 +3,7 @@ import { decodeExplore } from "derive-dashboards/core/schema";
 import { Explore, type ExploredFrom } from "derive-dashboards/react";
 import { useEffect, useState } from "react";
 import { fromEntry } from "./explore-entry";
+import { STARTS } from "./explore-starts";
 
 /** Explore is open (`?explore`), with the chart in the address's fragment. */
 const exploring = () => new URLSearchParams(globalThis.location.search).has("explore");
@@ -38,6 +39,7 @@ export function ExplorePage(props: {
 				globalThis.history.replaceState(globalThis.history.state, "", exploreAddress(made));
 			}}
 			onOpenDashboard={props.onOpenDashboard}
+			starts={STARTS}
 		/>
 	);
 }

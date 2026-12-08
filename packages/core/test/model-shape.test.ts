@@ -102,6 +102,10 @@ describe("a model with a wrong shape", () => {
 			["MODEL_SHAPE", "sources.task.records.order"],
 		]);
 		expect(shaped(hinted({ noun: "task" }))).toEqual([["MODEL_SHAPE", "sources.task.noun"]]);
+		expect(shaped(hinted({ description: ["Work to do."] }))).toEqual([
+			["MODEL_SHAPE", "sources.task.description"],
+		]);
+		expect(shaped(hinted({ description: "Work to do." }))).toEqual([]);
 		expect(shaped(hinted({ records: { order: [["status", "sideways"]] } }))).toEqual([
 			["MODEL_SHAPE", "sources.task.records.order.0"],
 		]);

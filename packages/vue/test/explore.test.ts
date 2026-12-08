@@ -32,11 +32,29 @@ describe("<Explore> in a Vue app", () => {
 		open.push(mounted.unmount);
 		const { el } = mounted;
 		await expect.poll(() => el.querySelector(".dd-explore") !== null).toBe(true);
-		expect(found(el, ".dd-builder-title")).toHaveProperty("value", "Open tasks");
+		expect(found(el, ".dd-explore-title-input")).toHaveProperty("value", "Open tasks");
+		expect(found(el, ".dd-explore-question").textContent).toContain("Show");
 		const actions = found(el, ".dd-explore-actions").textContent;
 		expect(actions).toContain("Add to dashboard");
 		expect(actions).toContain("Copy link");
 		expect(actions).toContain("Start over");
 		expect(found(el, "[data-dd-island]").dataset.ddIsland).toBe("drawn");
+	});
+
+	it("offers the host's charts to start from, and opens the one pressed", async () => {
+		const mounted = mount(() =>
+			h(DashboardsProvider, { client: fakeClient(nothingAsked()), locale: "en-US" }, () =>
+				h(Explore, { starts: [chart], onOpenDashboard: () => {} }),
+			),
+		);
+		open.push(mounted.unmount);
+		const { el } = mounted;
+		await expect.poll(() => el.querySelector(".dd-explore-starts") !== null).toBe(true);
+		const start = [...el.querySelectorAll<HTMLButtonElement>(".dd-explore-starts button")];
+		expect(start.map((b) => b.textContent)).toEqual(["Open tasks"]);
+		start[0]?.click();
+		await expect
+			.poll(() => el.querySelector<HTMLInputElement>(".dd-explore-title-input")?.value)
+			.toBe("Open tasks");
 	});
 });

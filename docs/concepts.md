@@ -770,11 +770,12 @@ handed out; dashboards and filters in links are not sealed and keep working.
 ### Model hints
 
 All optional, all data: nothing here changes which rows anyone reads or what a number is. A
-drill and its Records use them. `validateModel` checks each one resolves.
+drill and its Records use them, and Explore the description. `validateModel` checks each one resolves.
 
 | Hint | On | What it does |
 | --- | --- | --- |
 | `noun: { one, other }` | Source | What one row is called: "14 deals", "Showing 50 of 212 deals". |
+| `description` | Source | What the source holds, in a sentence: "Deals the sales team opened." Explore shows it under the source's name, where a person picks a number. `/meta` lists it to every viewer who may read the source, so write nothing a viewer should not read. |
 | `records.columns` | Source | The fields Records show, in order. Without `records`, up to 12 safe fields. |
 | `records.order` | Source | How Records sort: `[["closedAt", "desc"]]`. Then the key, ascending. |
 | `records.title` | Source | The field that names an item in a list. Never hidden, sensitive, or one that reads a sensitive field's column (`HINT_INVALID`). |

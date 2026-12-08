@@ -13,6 +13,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import type { acmeDashboards } from "../../src/app.ts";
 import { fromEntry } from "../explore-entry.ts";
+import { STARTS } from "../explore-starts";
 
 type Person = { id: string; name: string; about: string; viewerId: string };
 type Session = { person: string | null; people?: Person[] };
@@ -98,6 +99,7 @@ function toExplore(chart?: Widget, from?: ExploredFrom) {
 
 /** What Explore opens with: the link's chart, and the tile it came from. */
 const exploreWith = computed(() => ({
+	starts: STARTS,
 	...(linked.value === undefined ? {} : { chart: linked.value }),
 	...(explore.value?.from === undefined ? {} : { from: explore.value.from }),
 }));

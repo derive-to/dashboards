@@ -6,6 +6,7 @@ export const META: MetaResponse = {
 		{
 			name: "task",
 			label: "Task",
+			description: "Work to do, one row for each task.",
 			measures: [
 				{ id: "task.count", label: "Tasks", type: "int", aggregate: "count" },
 				{ id: "task.hours", label: "Hours logged", type: "decimal", aggregate: "sum" },
