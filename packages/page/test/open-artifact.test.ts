@@ -143,11 +143,11 @@ describe("data pages in open-artifact", () => {
 		const made = await server.create(await filledPage(`${chart("c", named)}${own}${value("v")}`));
 		const served = await server.served(made.id);
 		expect(served).toContain(
-			'<dd-chart id="c" data-anchor="c" role="figure" aria-label="Tasks &quot;open&quot; &amp; &lt;done&gt;">',
+			'<dd-chart data-anchor="c" role="figure" aria-label="Tasks &quot;open&quot; &amp; &lt;done&gt;" id="c">',
 		);
 		// A name is read out with a role: the author's name is kept, and the chart is a figure.
 		expect(served).toContain(
-			'<dd-chart id="mine" data-anchor="own" aria-label="Mine" role="figure">',
+			'<dd-chart role="figure" id="mine" data-anchor="own" aria-label="Mine">',
 		);
 		expect(served).toContain('<dd-value id="v">');
 	});

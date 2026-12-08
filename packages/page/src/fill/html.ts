@@ -22,6 +22,8 @@ export type DataElement = {
 	attributes: Readonly<Record<string, string>>;
 	/** The line it starts on, for an issue to point at. */
 	line: number;
+	/** Where its start tag begins; none where the source has no place for it. */
+	open: number | undefined;
 	/** Between its start tag and its end tag; none when it has no end tag. */
 	inner: Span | undefined;
 	/** Each widget script it holds directly (one, when it is right). */
@@ -99,6 +101,7 @@ function dataElement(element: Element, tag: DataElement["tag"]): DataElement {
 		id: attributes["id"],
 		attributes,
 		line: at?.startLine ?? 0,
+		open: startTag?.startOffset,
 		inner:
 			startTag === undefined || endTag === undefined
 				? undefined

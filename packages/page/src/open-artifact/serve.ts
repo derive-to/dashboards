@@ -3,8 +3,8 @@ import { type Edit, splice } from "../fill/splice";
 import { escapeAttribute } from "../fill/write";
 import { CHART, PART } from "../format";
 
-/** Whether a page may hold what serving changes: a data element, or a page script tag of its own. */
-const MAY_CHANGE = /<dd-(?:chart|value)|page\.global\.js|data-dd\s*=/iu;
+/** Whether a page may hold a data element: the only page serving changes. */
+const MAY_DRAW = /<dd-(?:chart|value)/iu;
 
 /** A chart's widget title, where its widget reads and has one. */
 function titleOf(element: DataElement): string | undefined {
@@ -37,14 +37,16 @@ function gained(element: DataElement, id: string): string {
 	return `${anchor}${role}${label}`;
 }
 
-/** The edit that marks a chart, where it has an id to be marked by and anything to gain. */
-function marks(element: DataElement, html: string): Edit[] {
-	const { id, inner } = element;
-	if (inner === undefined || id === undefined || id.trim() === "") return [];
+/**
+ * The edit that marks a chart, where it has an id to be marked by and anything to gain:
+ * straight after its tag's name, before whatever its author wrote, so nothing written there
+ * (a slash, an attribute with no quotes round it) can take the marks into itself.
+ */
+function marks(element: DataElement): Edit[] {
+	const { id, open } = element;
+	if (open === undefined || id === undefined || id.trim() === "") return [];
 	const added = gained(element, id);
-	// Just inside the start tag's end: `inner` starts after its `>`, which a tag written as
-	// self-closing has a slash before.
-	const at = html[inner.start - 2] === "/" ? inner.start - 2 : inner.start - 1;
+	const at = open + "<".length + element.tag.length;
 	return added === "" ? [] : [{ span: { start: at, end: at }, text: added }];
 }
 
@@ -53,12 +55,11 @@ const inline = (code: string) =>
 	`<script data-dd="${PART.runtime}">${code.replaceAll(/<\/(script)/giu, "<\\/$1")}</script>`;
 
 /**
- * The page's script, where it has a data element to draw: the plugin's scripts in place of a
- * tag of the page's own (a frame's content policy would refuse the CDN's), else where its head
- * ends. A page with no data element loads no script, and loses a tag it has.
+ * The script of a page that has a data element to draw: the plugin's scripts in place of a tag
+ * of the page's own (a frame's content policy would refuse the CDN's), else where its head ends.
  */
 function loaded(map: PageMap, scripts: readonly string[]): Edit[] {
-	const text = map.elements.length === 0 ? "" : scripts.map((code) => inline(code)).join("");
+	const text = scripts.map((code) => inline(code)).join("");
 	if (map.runtime !== undefined) return [{ span: map.runtime.span, text }];
 	const at = { start: map.runtimeAt, end: map.runtimeAt };
 	return text === "" ? [] : [{ span: at, text }];
@@ -68,12 +69,13 @@ function loaded(map: PageMap, scripts: readonly string[]): Edit[] {
  * A data page as open-artifact serves it, never as it is stored: with the page script written
  * into it (`scripts`, in order) in place of its own tag, and with each chart marked to take
  * comments. Every other byte is the stored page's, and a page that holds no data element is
- * the stored page whole: only a page that draws carries the script.
+ * the stored page whole, a script tag of its own included: only a page that draws is changed.
  */
 export function servedPage(html: string, scripts: readonly string[] = []): string {
-	if (!MAY_CHANGE.test(html)) return html;
+	if (!MAY_DRAW.test(html)) return html;
 	const map = readPage(html);
-	const charts = map.elements.filter((e) => e.tag === CHART).flatMap((e) => marks(e, html));
+	if (map.elements.length === 0) return html;
+	const charts = map.elements.filter((e) => e.tag === CHART).flatMap((e) => marks(e));
 	const edits = [...loaded(map, scripts), ...charts];
 	return edits.length === 0 ? html : splice(html, edits);
 }

@@ -83,8 +83,8 @@ out of a chart (`of`, `entry`, `row`) is refused, not ignored.
   `<script src="https://cdn.jsdelivr.net/npm/derive-dashboards@X.Y.Z/dist/page/page.global.js" defer></script>`,
   pinned to the version that filled the page, so the charts and the answers always come from one
   version. A tag already there keeps its attributes and gets the new version. A tag with an
-  `integrity` hash is left as it is, with a warning: the hash is of one version's bytes, so
-  change its version and its hash together.
+  `integrity` hash is left as it is, with a warning, whether or not its address names a
+  version: the hash is of one version's bytes, so change its version and its hash together.
 - A chart with no answer draws a box that says "No data yet. Run `derive-dashboards page fill`."
   On a [live page](#a-live-page) it asks for its answer instead. A chart whose answer was refused says the refusal; one the viewer could not read says so, as a
   dashboard tile does. An answer script edited by hand into something that is no answer says it
@@ -226,9 +226,15 @@ app.post("/reports/answers", async (c) => {
 - While a page waits, a chart is a tile loading and a value has `aria-busy` and shows an
   ellipsis. A call that fails says why in every element that asked: a chart in its tile, and a
   value as the mark for no number (–) with the reason a pointer away and read out by a screen
-  reader.
-- An id is answered once. A second element of the page with the same id is told so in place of
-  an answer.
+  reader; where no pointer can be held over it (a phone) the reason is in view beside the mark.
+  A value its reader may not see says so the same way, in the words a chart's tile uses. An
+  answer with no `main` part is no answer.
+- A widget replaced while its answer is on its way is asked about again, and only the answer to
+  the last question is drawn.
+- An id is answered once in a call. A second element with the same id, as the page opens, is
+  told so in place of an answer. `page check`, and the publish check of the open-artifact
+  plugin, refuse a page whose source has an id twice; an element a script adds later under an
+  id already answered is asked about as any other.
 - A live page is no record. Nothing in the file says what its numbers were, it has no fallback
   tables, and with scripts off it shows no numbers. Fill a page that must be kept, cited or
   printed later.
@@ -273,7 +279,8 @@ What the plugin does:
 - **The page script.** It is written into each page that holds a data element as the page is
   served, so a page kept there needs no script tag: fill it with `--runtime none`. A tag a page
   does have is taken out as it is served, since the frame's content policy would refuse the
-  CDN's. An artifact with no data element is served as it is stored, with no script of ours.
+  CDN's. An artifact with no data element is served as it is stored, byte for byte, with no
+  script of ours.
 - **A check at publish.** A version's data elements are checked against the endpoint as its
   publisher (`checkPage`). A version that does not pass is refused, with each problem in the
   line `page check` prints. An agent publishing over the kit's MCP tools reads the refusal and
@@ -312,8 +319,10 @@ import { hostLook } from "derive-dashboards/page";
 
 It carries every `--dd-*` token that has a value on the element you name (the document's root
 by default), as the value it computes to, and the MCP Apps style names the frame's base rules
-read. It finds the tokens your stylesheets declare, adopted ones too, and those set on the
-element itself or one around it, as a theme picker sets them. Call it again when the look
+read. It finds the tokens your stylesheets declare, adopted and imported ones too, and those
+set on the element itself or one around it, as a theme picker sets them. A stylesheet from
+another origin cannot be read: its tokens are found where the browser lists them in the
+element's computed style, as Chrome does. Call it again when the look
 changes. Where there is no document (a component drawn on a server) it is the theme alone. The tokens travel as one `:root` rule in the host
 context's `styles.css.fonts`, the one stylesheet that protocol lets a host hand a page. They
 cannot travel as its variables: a host context with a variable name outside the protocol's own

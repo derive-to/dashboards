@@ -70,6 +70,7 @@ function asElement(asked: AskedElement): DataElement {
 		id: asked.id,
 		attributes: {},
 		line: 0,
+		open: 0,
 		inner: nowhere,
 		widgets: [{ span: nowhere, type: "application/json", text }],
 		answer: undefined,

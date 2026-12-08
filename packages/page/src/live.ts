@@ -37,6 +37,10 @@ const said = (problem: unknown) => (problem instanceof Error ? problem.message :
 const ownOf = (answers: unknown, id: string): unknown =>
 	isRecord(answers) && Object.hasOwn(answers, id) ? answers[id] : undefined;
 
+/** Whether what a host sent for an element is its answer: one with the main part every element draws. */
+const isAnswer = (own: unknown): own is PageAnswer =>
+	isPageAnswer(own) && own.answers["main"] !== undefined;
+
 /**
  * Every element that asks in the same task is asked for in one call, sent when the task is
  * over: a page's elements all ask as it finishes being parsed, each from its own listener and
@@ -64,7 +68,7 @@ export function liveOf(answer: Answerer, words: Pick<PageWords, "noAnswer" | "sh
 		const none = { code: "ASK_FAILED", message: failed ?? words.noAnswer };
 		for (const { element, settle } of asked) {
 			const own = ownOf(answers, element.id);
-			settle(isPageAnswer(own) ? own : unanswered(none, element.tag));
+			settle(isAnswer(own) ? own : unanswered(none, element.tag));
 		}
 	};
 	return {

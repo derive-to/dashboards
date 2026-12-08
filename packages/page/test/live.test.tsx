@@ -57,14 +57,54 @@ async function answerScript(): Promise<HTMLScriptElement> {
 	script.textContent = JSON.stringify(answers["v"]?.answers);
 	return script;
 }
+/** A widget as a page's own script writes one into an element. */
+function widgetPart(widget: unknown): HTMLScriptElement {
+	const script = document.createElement("script");
+	script.type = "application/json";
+	script.dataset["dd"] = "widget";
+	script.textContent = JSON.stringify(widget);
+	return script;
+}
+/** A host that answers each call when told to, with the number of the call as each value's text. */
+function numbering() {
+	const go: (() => void)[] = [];
+	const answerer: AnswerPage = async (questions) => {
+		const text = String(go.length + 1);
+		await new Promise<void>((answer) => {
+			go.push(answer);
+		});
+		const answers = await answering(questions);
+		return Object.fromEntries(Object.entries(answers).map(([id, a]) => [id, { ...a, text }]));
+	};
+	return { answerer, go };
+}
+/** A host whose reader may not see the number asked for: its answer holds no values, and says so. */
+const hiding: AnswerPage = async (questions) => {
+	const answers = await answering(questions);
+	return Object.fromEntries(
+		Object.entries(answers).map(([id, { answers: stored }]) => [
+			id,
+			{
+				answers: Object.fromEntries(
+					Object.entries(stored).map(([name, a]) => [name, { ...a, unreadable: true }]),
+				),
+				text: "–",
+			},
+		]),
+	);
+};
 /** What is between a filled page's body tags. */
 const bodyOf = (html: string) => /<body>([\s\S]*)<\/body>/u.exec(html)?.[1] ?? "";
-/** A host that answers `d` as it should, `c` with something that is no answer, and nothing else. */
+/**
+ * A host that answers `d` as it should, `c` with something that is no answer, `f` with an
+ * answer that holds no part, and nothing else.
+ */
 const halfAnswering: AnswerPage = async (questions) => {
 	const answers = await answering(questions);
 	return {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what a host that answers wrongly sends
 		c: { rows: 3 } as never,
+		f: { answers: {} },
 		...(answers["d"] === undefined ? {} : { d: answers["d"] }),
 	};
 };
@@ -230,14 +270,57 @@ describe("a live page", () => {
 		expect(said("v")).toMatchObject({ text: undefined, busy: null });
 	});
 
+	it("writes only the answer to a value's last question, whichever answer comes last", async () => {
+		const { answerer, go } = numbering();
+		host = answerer;
+		document.body.innerHTML = value("v");
+		await vi.waitFor(() => {
+			expect(calls).toHaveLength(1);
+		});
+		const other = { ...NUMBER, title: "Another question" };
+		document.querySelector("#v script")?.replaceWith(widgetPart(other));
+		await vi.waitFor(() => {
+			expect(calls).toHaveLength(2);
+		});
+		// Its first widget again: the same question, asked a third time.
+		document.querySelector("#v script")?.replaceWith(widgetPart(NUMBER));
+		await vi.waitFor(() => {
+			expect(calls).toHaveLength(3);
+		});
+		go[2]?.();
+		await vi.waitFor(() => {
+			expect(said("v").text).toBe("3");
+		});
+		go[0]?.();
+		go[1]?.();
+		await new Promise((later) => {
+			setTimeout(later, 20);
+		});
+		expect(said("v")).toMatchObject({ text: "3", busy: null });
+	});
+
+	it("says a value its reader may not see is one they have no access to", async () => {
+		host = hiding;
+		document.body.innerHTML = `<p>Open tasks: ${value("v")}</p>`;
+		await vi.waitFor(() => {
+			expect(said("v").text).toBe("–");
+		});
+		expect(said("v")).toMatchObject({
+			text: "–",
+			title: "You don't have access to this data",
+			why: " (You don't have access to this data)",
+		});
+	});
+
 	it("says no answer came for an element its host left out, or answered with something else", async () => {
 		host = halfAnswering;
-		document.body.innerHTML = `${chart("c")}${chart("d")}${chart("e")}`;
+		document.body.innerHTML = `${chart("c")}${chart("d")}${chart("e")}${chart("f")}`;
 		await vi.waitFor(() => {
 			expect(worked("d")).toBe(true);
 		});
 		expect(drawn("c")?.textContent).toContain("No answer came for this.");
 		expect(drawn("e")?.textContent).toContain("No answer came for this.");
+		expect(drawn("f")?.textContent).toContain("No answer came for this.");
 	});
 
 	it("asks again for a chart given another widget, and never draws the answer to the one before", async () => {

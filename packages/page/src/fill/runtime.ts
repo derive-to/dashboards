@@ -36,9 +36,9 @@ const PINNED = /derive-dashboards(?:@([^/]+))?(?=\/dist\/page\/)/u;
 
 /**
  * The page's runtime script as it stands, where the filling step leaves it alone: a tag with
- * an `integrity` hash at another version than the one filling. The hash is of that version's
- * bytes, so moving the tag would have a browser refuse the script, and writing another tag
- * would drop a check its author asked for. It is kept, and said.
+ * an `integrity` hash at another version than the one filling, or at none by name. The hash
+ * is of one version's bytes, so moving the tag would have a browser refuse the script, and
+ * writing another tag would drop a check its author asked for. It is kept, and said.
  */
 export function runtimeKept(
 	runtime: Runtime | undefined,
@@ -46,22 +46,26 @@ export function runtimeKept(
 ): PageIssue[] {
 	const has = pinnedAt(runtime);
 	if (wanted.mode !== "cdn" || has === undefined || has === wanted.version) return [];
+	const stays = has === "" ? "as written, naming no version" : `at ${has}`;
 	return [
 		{
 			id: "page",
 			path: [],
 			code: "RUNTIME_PINNED",
-			message: `The page script tag has an integrity hash, so it stays at ${has}; the answers were read by ${wanted.version}. To move it, change its version and its hash together.`,
+			message: `The page script tag has an integrity hash, so it stays ${stays}; the answers were read by ${wanted.version}. To move it, change its version and its hash together.`,
 			severity: "warning",
 		},
 	];
 }
 
-/** The version a runtime tag with an `integrity` hash is at; none for a tag without one. */
+/**
+ * The version a runtime tag with an `integrity` hash is at, `""` where its address names none;
+ * none for a tag without a hash.
+ */
 function pinnedAt(runtime: Runtime | undefined): string | undefined {
 	const src = runtime?.src?.value;
 	if (runtime?.integrity !== true || src === undefined || !RUNTIME_SRC.test(src)) return undefined;
-	return PINNED.exec(src)?.[1];
+	return PINNED.exec(src)?.[1] ?? "";
 }
 
 /**

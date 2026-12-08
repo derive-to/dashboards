@@ -60,21 +60,28 @@ function* named(style: CSSStyleDeclaration | undefined): Generator<string> {
 	}
 }
 
-/** Every kit token a list of rules declares, in rules inside rules too. */
-function* declared(rules: CSSRuleList): Generator<string> {
-	for (const rule of rules) {
-		yield* named(styleOf(rule));
-		const inner = innerOf(rule);
-		if (inner !== undefined) yield* declared(inner);
+/** The stylesheet a rule brings in, where it brings one: an `@import`'s, once it has loaded. */
+const importedOf = (rule: CSSRule): CSSStyleSheet | undefined =>
+	"styleSheet" in rule && typeof rule.styleSheet === "object" && rule.styleSheet !== null
+		? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as `style` above
+			(rule.styleSheet as CSSStyleSheet)
+		: undefined;
+
+/** A stylesheet's rules; none for one from another origin, which a page may not read. */
+function rulesOf(sheet: CSSStyleSheet | undefined): CSSRuleList | undefined {
+	try {
+		return sheet?.cssRules;
+	} catch {
+		return undefined;
 	}
 }
 
-/** A stylesheet's rules; none for one from another origin, which a page may not read. */
-function rulesOf(sheet: CSSStyleSheet): CSSRuleList | undefined {
-	try {
-		return sheet.cssRules;
-	} catch {
-		return undefined;
+/** Every kit token a list of rules declares: in rules inside rules, and in sheets they import. */
+function* declared(rules: CSSRuleList): Generator<string> {
+	for (const rule of rules) {
+		yield* named(styleOf(rule));
+		for (const inner of [innerOf(rule), rulesOf(importedOf(rule))])
+			if (inner !== undefined) yield* declared(inner);
 	}
 }
 
@@ -95,11 +102,13 @@ const ownStyle = (element: Element): CSSStyleDeclaration | undefined =>
 	element instanceof HTMLElement ? element.style : undefined;
 
 /**
- * Every kit token an element could wear: each one the document's stylesheets declare anywhere,
- * and each one set on the element itself or on one around it, as a theme picker sets them.
+ * Every kit token an element could wear: each one its computed style lists, where a browser
+ * lists them (the only way to learn of one declared in a stylesheet from another origin); each
+ * one the document's stylesheets declare anywhere; and each one set on the element itself or
+ * on one around it, as a theme picker sets them.
  */
-function tokensOf(from: Element): Set<string> {
-	const names = new Set<string>();
+function tokensOf(from: Element, computed: CSSStyleDeclaration): Set<string> {
+	const names = new Set(named(computed));
 	for (const sheet of sheetsOf(from.ownerDocument)) {
 		const rules = rulesOf(sheet);
 		if (rules !== undefined) for (const name of declared(rules)) names.add(name);
@@ -138,7 +147,7 @@ export function hostLook(theme: "light" | "dark", from?: Element): HostLook {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a key of CARRIED, which Object.entries widens to string
 		if (carried(value)) variables[name as Carried] = value;
 	}
-	const own = [...tokensOf(element)]
+	const own = [...tokensOf(element, computed)]
 		.toSorted()
 		.flatMap((name) => (carried(worn(name)) ? [`${name}:${worn(name)}`] : []));
 	return { theme, styles: { variables, css: { fonts: `:root{${own.join(";")}}` } } };

@@ -13,7 +13,7 @@ import {
 } from "./format";
 import { type Live, liveOf, NO_VALUE } from "./live";
 import { PAGE_CSS } from "./styles";
-import { valueTitle } from "./value-title";
+import { unsaid, valueTitle } from "./value-title";
 import { ENGLISH_PAGE, type PageWords } from "./words";
 
 export type DataPageOptions = {
@@ -54,6 +54,8 @@ function valueElement(page: Page) {
 		#parts: MutationObserver | undefined;
 		/** The widget, as written, that its host was last asked about. */
 		#askedFor: string | undefined;
+		/** How many times its question has changed: an answer to an earlier one is never written. */
+		#turn = 0;
 
 		connectedCallback() {
 			whenParsed(() => {
@@ -93,6 +95,7 @@ function valueElement(page: Page) {
 		/** Waits for no answer from its host: what was asked, if anything, is no longer its question. */
 		#settle() {
 			this.#askedFor = undefined;
+			this.#turn += 1;
 			this.removeAttribute("aria-busy");
 		}
 
@@ -106,8 +109,9 @@ function valueElement(page: Page) {
 
 		/**
 		 * Asks its host for the answer to the widget it holds, once for that widget, and writes
-		 * what comes back if that widget is still the value's question. A widget that does not
-		 * read asks nothing, and ends the wait for the one before it.
+		 * what comes back if nothing has changed its question since: a widget given back after
+		 * another is asked about again, and only that last answer is written. A widget that does
+		 * not read asks nothing, and ends the wait for the one before it.
 		 */
 		async #ask(live: Live) {
 			const part = partOf(this, PART.widget);
@@ -119,15 +123,18 @@ function valueElement(page: Page) {
 			const written = part.textContent;
 			if (this.#askedFor === written) return;
 			this.#askedFor = written;
+			this.#turn += 1;
+			const turn = this.#turn;
 			this.setAttribute("aria-busy", "true");
 			const answer = await live.ask({ id: this.id, tag: VALUE, widget });
-			if (this.#askedFor === written) this.#write(part, answer);
+			if (this.#turn === turn) this.#write(part, answer);
 		}
 
 		/**
 		 * The text that came back, where the filling step would have written it: after the
-		 * widget, in place of what was there. A refusal leaves the mark for no number, and says
-		 * why a pointer away and, for a reader who has no pointer, in words kept out of sight.
+		 * widget, in place of what was there. A refusal, or an answer its reader may not see,
+		 * leaves the mark for no number, and says why a pointer away and, for a reader who has no
+		 * pointer, in words kept out of sight.
 		 */
 		#write(part: HTMLElement, { answers, text }: PageAnswer) {
 			this.removeAttribute("aria-busy");
@@ -135,14 +142,15 @@ function valueElement(page: Page) {
 			for (const node of others) node.remove();
 			this.append(text ?? NO_VALUE);
 			const main = answers["main"];
-			if (main === undefined || !("error" in main)) {
+			const reason = main === undefined ? undefined : unsaid(main);
+			if (reason === undefined) {
 				this.#say(answers);
 				return;
 			}
-			this.title = main.error.message;
+			this.title = reason;
 			const why = document.createElement("span");
 			why.dataset["dd"] = "why";
-			why.textContent = ` (${main.error.message})`;
+			why.textContent = ` (${reason})`;
 			this.append(why);
 		}
 	};

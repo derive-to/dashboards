@@ -109,6 +109,8 @@ export function chartElement(page: Page) {
 		/** The widget, as written, that its host was last asked about, and what came back. */
 		#askedFor: string | undefined;
 		#answered: StoredAnswers | undefined;
+		/** How many questions it has asked: an answer to an earlier one is never drawn. */
+		#turn = 0;
 
 		connectedCallback() {
 			whenParsed(() => {
@@ -147,15 +149,16 @@ export function chartElement(page: Page) {
 			if (this.#askedFor !== written) {
 				this.#askedFor = written;
 				this.#answered = undefined;
-				void this.#ask(page.live, written, widget);
+				this.#turn += 1;
+				void this.#ask(page.live, this.#turn, widget);
 			}
 			return { answers: this.#answered, asking: this.#answered === undefined };
 		}
 
-		/** Asks its host about a widget, and draws the answer if that widget is still the chart's. */
-		async #ask(live: Live, written: string, widget: unknown) {
+		/** Asks its host about a widget, and draws the answer if no later question has been asked. */
+		async #ask(live: Live, turn: number, widget: unknown) {
 			const { answers } = await live.ask({ id: this.id, tag: CHART, widget });
-			if (this.#askedFor !== written) return;
+			if (this.#turn !== turn) return;
 			this.#answered = answers;
 			this.#draw();
 		}

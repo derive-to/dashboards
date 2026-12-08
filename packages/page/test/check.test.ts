@@ -243,6 +243,17 @@ describe("fillPage writes", () => {
 		expect([same.html.includes(tag("9.9.9")), same.issues]).toEqual([true, []]);
 	});
 
+	it("leaves a tag with an integrity hash that names no version as written, and says so", async () => {
+		const tag =
+			'<script src="https://cdn.jsdelivr.net/npm/derive-dashboards/dist/page/page.global.js" integrity="sha384-x" crossorigin="anonymous" defer></script>';
+		const filled = await fill(pageOf(`${tag}${chart("c")}`));
+		expect(filled.html).toContain(tag);
+		expect(filled.html.split("page.global.js")).toHaveLength(2);
+		expect(filled.issues.map((i) => issueLine(i))).toEqual([
+			"page: warning RUNTIME_PINNED The page script tag has an integrity hash, so it stays as written, naming no version; the answers were read by 9.9.9. To move it, change its version and its hash together.",
+		]);
+	});
+
 	it("writes the page script into the page, whole, when asked", async () => {
 		const filled = await fill(pageOf(chart("c")), fakeAsk(), "inline");
 		const data = Buffer.from("/* the page script */").toString("base64");

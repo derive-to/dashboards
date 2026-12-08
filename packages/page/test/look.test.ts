@@ -15,8 +15,16 @@ const computing = (worn: ReadonlyMap<string, string>) => () => ({
 	getPropertyValue: (name: string) => worn.get(name) ?? "",
 });
 
+/** The same, and one that lists each property in its computed style, as a browser lists them. */
+const listing = (worn: ReadonlyMap<string, string>) => () => ({
+	...computing(worn)(),
+	length: worn.size,
+	item: (i: number) => [...worn.keys()][i] ?? "",
+});
+
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	for (const style of document.head.querySelectorAll("style")) style.remove();
 	document.documentElement.removeAttribute("style");
 });
@@ -58,6 +66,38 @@ describe("hostLook", () => {
 		document.adoptedStyleSheets = [adopted];
 		expect(hostLook("light").styles.css.fonts).toBe(":root{--dd-good:#0a0}");
 		document.adoptedStyleSheets = [];
+	});
+
+	it("carries a token declared in a stylesheet another one imports", () => {
+		// A DOM that loads no `@import`: the rule and its sheet are as a browser has them.
+		const tokens = { length: 1, item: () => "--dd-imported" };
+		const imported = { cssRules: [{ style: tokens }] };
+		vi.spyOn(document, "styleSheets", "get").mockReturnValue(
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stylesheet whose one rule is an import, as far as the look reads one
+			[{ cssRules: [{ styleSheet: imported }] }] as unknown as StyleSheetList,
+		);
+		vi.stubGlobal("getComputedStyle", computing(new Map([["--dd-imported", "teal"]])));
+		expect(hostLook("light").styles.css.fonts).toBe(":root{--dd-imported:teal}");
+	});
+
+	it("carries a token its stylesheet does not let a page read, where the computed style lists it", () => {
+		// A stylesheet from another origin: its rules throw, and a browser still lists what applies.
+		const closed = {
+			get cssRules(): never {
+				throw new DOMException("Not allowed", "SecurityError");
+			},
+		};
+		vi.spyOn(document, "styleSheets", "get").mockReturnValue(
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stylesheet that may not be read, as far as the look reads one
+			[closed] as unknown as StyleSheetList,
+		);
+		const worn = new Map([
+			["--dd-bg", "#101014"],
+			["--dd-series-1", "#f0f"],
+			["--other", "1px"],
+		]);
+		vi.stubGlobal("getComputedStyle", listing(worn));
+		expect(hostLook("dark").styles.css.fonts).toBe(":root{--dd-bg:#101014;--dd-series-1:#f0f}");
 	});
 
 	it("leaves out a value that would end the rule it is carried in", () => {
