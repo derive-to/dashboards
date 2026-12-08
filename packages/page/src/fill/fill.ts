@@ -12,7 +12,10 @@ import { answerScript, fallback, valueText, type Writing } from "./write";
 export type FillOptions = {
 	/** When the answers were read; now by default. */
 	now?: Date;
-	/** Where the page loads its script from: the CDN (the default) or written into the page. */
+	/**
+	 * Where the page loads its script from: the CDN (the default), written into the page, or
+	 * `none`, for a page whose host loads the script itself and which carries no tag of its own.
+	 */
 	runtime?: RuntimeMode;
 	/**
 	 * Where the answers are read from, as the page says it: an endpoint's URL (only its origin
@@ -42,7 +45,7 @@ function originOf(address: string): string | undefined {
  * without its scheme is still an address: its host is said, never its path or what follows it,
  * which may hold a key.
  */
-function shownEndpoint(endpoint: string | undefined): string {
+export function shownEndpoint(endpoint: string | undefined): string {
 	const name = endpoint?.trim() ?? "";
 	if (name === "") return "this server";
 	const bare = /\s/u.test(name) ? undefined : originOf(`https://${name}`);

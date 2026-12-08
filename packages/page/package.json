@@ -34,6 +34,11 @@
 			"dev-source": "./src/fill/index.ts",
 			"types": "./dist/fill/index.d.mts",
 			"default": "./dist/fill/index.mjs"
+		},
+		"./open-artifact": {
+			"dev-source": "./src/open-artifact/index.ts",
+			"types": "./dist/open-artifact/index.d.mts",
+			"default": "./dist/open-artifact/index.mjs"
 		}
 	},
 	"dependencies": {
@@ -48,6 +53,7 @@
 		"react-dom": "^18.3.0 || ^19.0.0"
 	},
 	"devDependencies": {
+		"@aniraga/open-artifact-server": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"esbuild": "catalog:",

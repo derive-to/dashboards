@@ -219,6 +219,16 @@ describe("fillPage writes", () => {
 		);
 	});
 
+	it("gives a CDN tag that names no version the version that filled the page, and adds no second tag", async () => {
+		const tag =
+			'<script defer src="https://cdn.jsdelivr.net/npm/derive-dashboards/dist/page/page.global.js"></script>';
+		const filled = await fill(pageOf(`${tag}${chart("c")}`));
+		expect(filled.html).toContain(
+			'<script defer src="https://cdn.jsdelivr.net/npm/derive-dashboards@9.9.9/dist/page/page.global.js"></script>',
+		);
+		expect(filled.html.split("page.global.js")).toHaveLength(2);
+	});
+
 	it("leaves a tag with an integrity hash at the version it has, and says so", async () => {
 		const tag = (version: string) =>
 			`<script src="/vendor/derive-dashboards@${version}/dist/page/page.global.js" integrity="sha384-x" defer></script>`;
@@ -233,12 +243,38 @@ describe("fillPage writes", () => {
 		expect([same.html.includes(tag("9.9.9")), same.issues]).toEqual([true, []]);
 	});
 
+	it("leaves a tag with an integrity hash that names no version as written, and says so", async () => {
+		const tag =
+			'<script src="https://cdn.jsdelivr.net/npm/derive-dashboards/dist/page/page.global.js" integrity="sha384-x" crossorigin="anonymous" defer></script>';
+		const filled = await fill(pageOf(`${tag}${chart("c")}`));
+		expect(filled.html).toContain(tag);
+		expect(filled.html.split("page.global.js")).toHaveLength(2);
+		expect(filled.issues.map((i) => issueLine(i))).toEqual([
+			"page: warning RUNTIME_PINNED The page script tag has an integrity hash, so it stays as written, naming no version; the answers were read by 9.9.9. To move it, change its version and its hash together.",
+		]);
+	});
+
 	it("writes the page script into the page, whole, when asked", async () => {
 		const filled = await fill(pageOf(chart("c")), fakeAsk(), "inline");
 		const data = Buffer.from("/* the page script */").toString("base64");
 		expect(filled.html).toContain(
 			`<script data-dd="runtime" src="data:text/javascript;base64,${data}" defer></script>`,
 		);
+	});
+
+	it("leaves the page with no script tag when its host loads the script, and takes out one that is there", async () => {
+		const tag =
+			'<script src="https://cdn.jsdelivr.net/npm/derive-dashboards@0.1.0/dist/page/page.global.js" defer></script>';
+		const [bare, tagged] = await Promise.all([
+			fill(pageOf(chart("c")), fakeAsk(), "none"),
+			fill(pageOf(`${tag}${chart("c")}`), fakeAsk(), "none"),
+		]);
+		expect([bare.html.includes("page.global.js"), tagged.html.includes("page.global.js")]).toEqual([
+			false,
+			false,
+		]);
+		expect(bare.html).toContain('data-dd="answer"');
+		expect([bare.issues, tagged.issues]).toEqual([[], []]);
 	});
 
 	it("lists the first 50 rows and counts the rest", async () => {

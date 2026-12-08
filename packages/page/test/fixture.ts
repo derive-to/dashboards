@@ -90,7 +90,11 @@ const TEST_LIBRARY = {
 const NOW = new Date("2026-11-01T12:00:00Z");
 
 /** `fillPage` with a fake endpoint and the test library, at `NOW`. */
-export const fill = (html: string, ask: Ask = fakeAsk(), runtime: "cdn" | "inline" = "cdn") =>
+export const fill = (
+	html: string,
+	ask: Ask = fakeAsk(),
+	runtime: "cdn" | "inline" | "none" = "cdn",
+) =>
 	fillWith(
 		html,
 		ask,

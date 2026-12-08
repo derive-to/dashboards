@@ -13,6 +13,8 @@ export const PART = {
 	answer: "answer",
 	fallback: "fallback",
 	runtime: "runtime",
+	/** Why a value has no number, in words beside its mark. */
+	why: "why",
 } as const;
 
 /** What the filling step adds beside each answer: when, and the endpoint's origin. */
@@ -30,6 +32,30 @@ export type StoredAnswer = (QueryAnswer | { error: ApiError }) & Filled;
 
 /** An element's answer script: one stored answer per named query of its widget. */
 export type StoredAnswers = Readonly<Record<string, StoredAnswer>>;
+
+/**
+ * One element of a live page: a `<dd-chart>` or `<dd-value>` that holds no answer, which the
+ * page asks its host for as it opens. Its widget is as the page has it, not yet checked.
+ */
+export type AskedElement = { id: string; tag: typeof CHART | typeof VALUE; widget: unknown };
+
+/** What a live page asks: every element with no answer of its own, and the page's `lang`. */
+export type PageQuestions = { lang?: string; elements: readonly AskedElement[] };
+
+/**
+ * One element's answer: what the filling step would have stored for it (a refusal as an
+ * `error`, never thrown), and a value's text, written as the filling step writes it.
+ */
+export type PageAnswer = { answers: StoredAnswers; text?: string };
+
+/** Each asked element's answer, by its id. */
+export type PageAnswers = Readonly<Record<string, PageAnswer>>;
+
+/**
+ * How a live page asks its host: every element at once. The host answers as whoever is
+ * reading (`answerPage` from `derive-dashboards/page/fill` does, from an `ask`).
+ */
+export type AnswerPage = (questions: PageQuestions) => Promise<PageAnswers>;
 
 /** The `working` attribute: the "How this was worked out" block closed, open, or left out. */
 export type Working = "closed" | "open" | "none";
@@ -67,6 +93,12 @@ function isStoredAnswer(value: unknown): value is StoredAnswer {
 /** Whether a value is an answer script's content: a stored answer for each name. */
 export function isStoredAnswers(value: unknown): value is StoredAnswers {
 	return isRecord(value) && Object.values(value).every((v) => isStoredAnswer(v));
+}
+
+/** Whether a value is one element's live answer: stored answers, and text where it has any. */
+export function isPageAnswer(value: unknown): value is PageAnswer {
+	if (!isRecord(value) || !isStoredAnswers(value["answers"])) return false;
+	return value["text"] === undefined || typeof value["text"] === "string";
 }
 
 /**

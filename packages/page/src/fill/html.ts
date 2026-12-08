@@ -22,6 +22,8 @@ export type DataElement = {
 	attributes: Readonly<Record<string, string>>;
 	/** The line it starts on, for an issue to point at. */
 	line: number;
+	/** Where its start tag begins; none where the source has no place for it. */
+	open: number | undefined;
 	/** Between its start tag and its end tag; none when it has no end tag. */
 	inner: Span | undefined;
 	/** Each widget script it holds directly (one, when it is right). */
@@ -51,8 +53,12 @@ export type PageMap = {
 	lang: string | undefined;
 };
 
-/** A version-pinned runtime script on a CDN: `.../derive-dashboards@X.Y.Z/dist/page/page.global.js`. */
-export const RUNTIME_SRC = /\/derive-dashboards@[^/]+\/dist\/page\/page\.global\.js(?:[?#].*)?$/u;
+/**
+ * The runtime script on a CDN: `.../derive-dashboards@X.Y.Z/dist/page/page.global.js`, or the
+ * same with no version, as a tag written by hand may have it.
+ */
+export const RUNTIME_SRC =
+	/\/derive-dashboards(?:@[^/]+)?\/dist\/page\/page\.global\.js(?:[?#].*)?$/u;
 
 const isElement = (node: Node): node is Element => "tagName" in node;
 
@@ -95,6 +101,7 @@ function dataElement(element: Element, tag: DataElement["tag"]): DataElement {
 		id: attributes["id"],
 		attributes,
 		line: at?.startLine ?? 0,
+		open: startTag?.startOffset,
 		inner:
 			startTag === undefined || endTag === undefined
 				? undefined
