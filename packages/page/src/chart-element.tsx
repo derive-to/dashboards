@@ -3,12 +3,29 @@ import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { DrawnBoundary } from "./drawn-boundary";
-import { isStoredAnswers, isWidget, localeOf, PART, type StoredAnswers, workingOf } from "./format";
+import {
+	CHART,
+	isStoredAnswers,
+	isWidget,
+	localeOf,
+	PART,
+	type StoredAnswers,
+	workingOf,
+} from "./format";
+import type { Live } from "./live";
 import { PageChart, Unreadable } from "./PageChart";
 import type { PageWords } from "./words";
 
-/** What every element of one page shares: its words, and the client that is never asked. */
-export type Page = { words: PageWords; client: DashboardsClient };
+/**
+ * What every element of one page shares: its words, the client that is never asked, and, on a
+ * live page, how an element with no answer of its own asks its host for one.
+ */
+export type Page = { words: PageWords; client: DashboardsClient; live?: Live };
+
+/** A live chart's answer so far: what its host answered, or that it is still asked for. */
+type Asked = { answers: StoredAnswers | undefined; asking: boolean };
+
+const NOT_ASKED: Asked = { answers: undefined, asking: false };
 
 /** An element's own part by its `data-dd`: its widget, answer or fallback. */
 export function partOf(element: Element, part: string): HTMLElement | undefined {
@@ -35,7 +52,11 @@ export function whenParsed(run: () => void): void {
 }
 
 /** What a chart element draws, and whether that hides its fallback (a chart drawn from an answer). */
-function chartView(element: HTMLElement, page: Page): { view: ReactNode; drawn: boolean } {
+function chartView(
+	element: HTMLElement,
+	page: Page,
+	asked: Asked,
+): { view: ReactNode; drawn: boolean } {
 	const widget = jsonOf(partOf(element, PART.widget));
 	const answer = partOf(element, PART.answer);
 	const stored = jsonOf(answer);
@@ -43,12 +64,13 @@ function chartView(element: HTMLElement, page: Page): { view: ReactNode; drawn: 
 		return { view: <Unreadable words={page.words} />, drawn: false };
 	const height = element.getAttribute("height");
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read just above by isStoredAnswers
-	const answers = stored as StoredAnswers | undefined;
+	const answers = (stored as StoredAnswers | undefined) ?? asked.answers;
 	const view = (
 		<PageChart
 			id={element.id}
 			widget={widget}
 			stored={answers}
+			asking={asked.asking}
 			working={workingOf(element.getAttribute("working"))}
 			height={height === null || height === "" ? undefined : height}
 			locale={localeOf(document.documentElement.lang)}
@@ -61,7 +83,7 @@ function chartView(element: HTMLElement, page: Page): { view: ReactNode; drawn: 
 }
 
 /** Whether a change to an element's children gave it, or took from it, its widget or its answer. */
-const partsChanged = (records: readonly MutationRecord[]) =>
+export const partsChanged = (records: readonly MutationRecord[]) =>
 	records.some((record) =>
 		[...record.addedNodes, ...record.removedNodes].some(
 			(node) =>
@@ -73,7 +95,9 @@ const partsChanged = (records: readonly MutationRecord[]) =>
 /**
  * `<dd-chart>`: draws its widget from its stored answer, beside the fallback it then hides. A
  * page built by script may put the element in first and give it its widget and its answer
- * after, or give it a newer answer: it draws again whenever either part changes.
+ * after, or give it a newer answer: it draws again whenever either part changes. On a live
+ * page, one with a widget and no answer asks its host for the answer, once for that widget,
+ * and draws a tile loading until it comes.
  */
 export function chartElement(page: Page) {
 	return class DataChart extends HTMLElement {
@@ -82,6 +106,9 @@ export function chartElement(page: Page) {
 		#parts: MutationObserver | undefined;
 		/** How many times it has drawn: each drawing is a new one, so one that threw is not kept. */
 		#draws = 0;
+		/** The widget, as written, that its host was last asked about, and what came back. */
+		#askedFor: string | undefined;
+		#answered: StoredAnswers | undefined;
 
 		connectedCallback() {
 			whenParsed(() => {
@@ -107,9 +134,35 @@ export function chartElement(page: Page) {
 			});
 		}
 
+		/**
+		 * On a live page, what its host answered for the widget it holds now; asked for once,
+		 * when it is first drawn with that widget and no answer of its own.
+		 */
+		#asked(): Asked {
+			const part = partOf(this, PART.widget);
+			const widget = jsonOf(part);
+			if (page.live === undefined || partOf(this, PART.answer) !== undefined || !isWidget(widget))
+				return NOT_ASKED;
+			const written = part?.textContent ?? "";
+			if (this.#askedFor !== written) {
+				this.#askedFor = written;
+				this.#answered = undefined;
+				void this.#ask(page.live, written, widget);
+			}
+			return { answers: this.#answered, asking: this.#answered === undefined };
+		}
+
+		/** Asks its host about a widget, and draws the answer if that widget is still the chart's. */
+		async #ask(live: Live, written: string, widget: unknown) {
+			const { answers } = await live.ask({ id: this.id, tag: CHART, widget });
+			if (this.#askedFor !== written) return;
+			this.#answered = answers;
+			this.#draw();
+		}
+
 		#draw() {
 			if (!this.isConnected) return;
-			const { view, drawn } = chartView(this, page);
+			const { view, drawn } = chartView(this, page, this.#asked());
 			if (this.#host === undefined) {
 				this.#host = document.createElement("div");
 				this.#host.dataset["dd"] = "drawn";

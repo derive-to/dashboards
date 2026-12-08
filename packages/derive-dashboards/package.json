@@ -73,6 +73,9 @@
 			"page/fill": [
 				"./dist/page/fill/index.d.mts"
 			],
+			"page/open-artifact": [
+				"./dist/page/open-artifact/index.d.mts"
+			],
 			"cli": [
 				"./dist/cli/index.d.mts"
 			]
@@ -176,6 +179,10 @@
 		"./page/fill": {
 			"types": "./dist/page/fill/index.d.mts",
 			"default": "./dist/page/fill/index.mjs"
+		},
+		"./page/open-artifact": {
+			"types": "./dist/page/open-artifact/index.d.mts",
+			"default": "./dist/page/open-artifact/index.mjs"
 		},
 		"./page/page.global.js": "./dist/page/page.global.js",
 		"./cli": {
@@ -328,6 +335,10 @@
 			"./page/fill": {
 				"types": "./dist/page/fill/index.d.mts",
 				"default": "./dist/page/fill/index.mjs"
+			},
+			"./page/open-artifact": {
+				"types": "./dist/page/open-artifact/index.d.mts",
+				"default": "./dist/page/open-artifact/index.mjs"
 			},
 			"./page/page.global.js": "./dist/page/page.global.js",
 			"./cli": {

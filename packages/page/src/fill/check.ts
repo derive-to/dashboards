@@ -213,7 +213,7 @@ async function validated(ask: Ask, checked: Checked): Promise<PageIssue[]> {
 }
 
 /** One element checked on its own: its shape, its attributes, its widget and its queries' form. */
-function checkElement(e: DataElement, twice: ReadonlySet<string>) {
+export function checkElement(e: DataElement, twice: ReadonlySet<string>) {
 	const label = labelOf(e);
 	const own = [...shapeIssues(e, twice), ...attributeIssues(e)];
 	const script = e.widgets[0];

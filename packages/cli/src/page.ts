@@ -197,7 +197,12 @@ function outOf(file: string, out: string | undefined, cwd: string): string {
 	return target;
 }
 
-type Parts = { sub: "check" | "fill"; file: string; endpoint: string; runtime: "cdn" | "inline" };
+type Parts = {
+	sub: "check" | "fill";
+	file: string;
+	endpoint: string;
+	runtime: "cdn" | "inline" | "none";
+};
 
 /** The subcommand, the file and the endpoint, or a usage error that says what is missing. */
 function partsOf(flags: PageFlags): Parts {
@@ -215,7 +220,8 @@ function partsOf(flags: PageFlags): Parts {
 
 /** Where a filled page loads its script from: the CDN by default, or written into the page. */
 function runtimeOf(runtime = "cdn"): Parts["runtime"] {
-	if (runtime !== "cdn" && runtime !== "inline") throw new Error("--runtime is cdn or inline.");
+	if (runtime !== "cdn" && runtime !== "inline" && runtime !== "none")
+		throw new Error("--runtime is cdn, inline or none.");
 	return runtime;
 }
 

@@ -1,6 +1,17 @@
 import { createDashboardsClient, type DashboardsClient } from "@derive-to/dashboards-react";
-import { chartElement, jsonOf, type Page, partOf, whenParsed } from "./chart-element";
-import { CHART, isStoredAnswers, localeOf, PART, VALUE } from "./format";
+import { chartElement, jsonOf, type Page, partOf, partsChanged, whenParsed } from "./chart-element";
+import {
+	type AnswerPage,
+	CHART,
+	isStoredAnswers,
+	isWidget,
+	localeOf,
+	PART,
+	type PageAnswer,
+	type StoredAnswers,
+	VALUE,
+} from "./format";
+import { type Live, liveOf } from "./live";
 import { PAGE_CSS } from "./styles";
 import { valueTitle } from "./value-title";
 import { ENGLISH_PAGE, type PageWords } from "./words";
@@ -10,12 +21,21 @@ export type DataPageOptions = {
 	css?: readonly string[];
 	/** Words to use instead of the page's English ones; any subset. */
 	words?: Partial<PageWords>;
+	/**
+	 * Makes the page live: an element that holds a widget and no answer asks for its answer
+	 * through this, as the page opens, and draws what comes back. Every element that asks is in
+	 * one call. Whatever serves the page answers as whoever is reading it (`answerPage` from
+	 * `derive-dashboards/page/fill`). Without it, such an element says it has no data yet. An
+	 * element that holds its answer never asks.
+	 */
+	live?: AnswerPage;
 };
 
 /**
  * A client whose every request is refused before it leaves: a data page draws from the answers
  * stored in it and makes no request, ever. Nothing a page draws asks; were something to, it
- * would say so in its tile rather than reach the network.
+ * would say so in its tile rather than reach the network. A live page's answers come through
+ * the one function its host gave it (`live`), never through this.
  */
 const noRequests = (): DashboardsClient =>
 	createDashboardsClient({
@@ -23,17 +43,82 @@ const noRequests = (): DashboardsClient =>
 			Promise.reject(new Error("A data page makes no requests: its answers are stored in it.")),
 	});
 
-/** `<dd-value>`: keeps the text the filling step wrote, and says its dates and when it was fetched. */
+/**
+ * `<dd-value>`: keeps the text the filling step wrote, and says its dates and when it was
+ * fetched. On a live page, one with a widget and no answer asks its host for the answer, once
+ * for that widget. A page built by script may give the element its parts after it is in the
+ * page: it reads them again whenever its widget or its answer is added or replaced.
+ */
 function valueElement(page: Page) {
 	return class DataValue extends HTMLElement {
+		#parts: MutationObserver | undefined;
+		/** The widget, as written, that its host was last asked about. */
+		#askedFor: string | undefined;
+
 		connectedCallback() {
 			whenParsed(() => {
-				const stored = jsonOf(partOf(this, PART.answer));
-				const main = isStoredAnswers(stored) ? stored["main"] : undefined;
-				const lang = localeOf(document.documentElement.lang);
-				const title = main === undefined ? undefined : valueTitle(main, lang, page.words);
-				if (title !== undefined) this.title = title;
+				if (!this.isConnected) return;
+				this.#read();
+				this.#parts ??= new MutationObserver((records) => {
+					if (partsChanged(records)) this.#read();
+				});
+				this.#parts.observe(this, { childList: true });
 			});
+		}
+
+		disconnectedCallback() {
+			// Moved, not removed, when it is back in the page by the next microtask.
+			queueMicrotask(() => {
+				if (this.isConnected) return;
+				this.#parts?.disconnect();
+				this.#parts = undefined;
+			});
+		}
+
+		/** Its stored answer said, where it holds one; asked for, on a live page, where it holds none. */
+		#read() {
+			const answer = partOf(this, PART.answer);
+			const stored = jsonOf(answer);
+			if (isStoredAnswers(stored)) this.#say(stored);
+			else if (answer === undefined && page.live !== undefined) void this.#ask(page.live);
+		}
+
+		/** Says, a pointer away, the dates its number covers and when it was fetched. */
+		#say(stored: StoredAnswers) {
+			const main = stored["main"];
+			const lang = localeOf(document.documentElement.lang);
+			const title = main === undefined ? undefined : valueTitle(main, lang, page.words);
+			if (title !== undefined) this.title = title;
+		}
+
+		/**
+		 * Asks its host for the answer to the widget it holds, once for that widget, and writes
+		 * what comes back if that widget is still the value's.
+		 */
+		async #ask(live: Live) {
+			const part = partOf(this, PART.widget);
+			const widget = jsonOf(part);
+			const written = part?.textContent ?? "";
+			if (part === undefined || !isWidget(widget) || this.#askedFor === written) return;
+			this.#askedFor = written;
+			this.setAttribute("aria-busy", "true");
+			const answer = await live.ask({ id: this.id, tag: VALUE, widget });
+			if (this.#askedFor === written) this.#write(part, answer);
+		}
+
+		/**
+		 * The text that came back, where the filling step would have written it: after the
+		 * widget, in place of what was there. A refusal leaves the value without a number, and
+		 * says why a pointer away.
+		 */
+		#write(part: HTMLElement, { answers, text }: PageAnswer) {
+			this.removeAttribute("aria-busy");
+			const others = [...this.childNodes].filter((node) => node !== part);
+			for (const node of others) node.remove();
+			this.append(text ?? "");
+			const main = answers["main"];
+			if (main !== undefined && "error" in main) this.title = main.error.message;
+			else this.#say(answers);
 		}
 	};
 }
@@ -77,7 +162,12 @@ function openForPrint(): void {
  */
 export function defineDataPage(options: DataPageOptions = {}): void {
 	if (customElements.get(CHART) !== undefined) return;
-	const page: Page = { words: { ...ENGLISH_PAGE, ...options.words }, client: noRequests() };
+	const words = { ...ENGLISH_PAGE, ...options.words };
+	const page: Page = {
+		words,
+		client: noRequests(),
+		...(options.live === undefined ? {} : { live: liveOf(options.live, words.noAnswer) }),
+	};
 	addStyles([...(options.css ?? []), PAGE_CSS]);
 	followSystem(document.documentElement);
 	openForPrint();

@@ -48,7 +48,7 @@ const USAGE = `Usage: derive-dashboards <command> [options]
       (its handler's base); runs nothing. DERIVE_DASHBOARDS_ENDPOINT and
       DERIVE_DASHBOARDS_HEADERS (JSON) are read when the flags are absent. A call not answered
       within --timeout seconds (120) is ended; one sent on to another address is refused.
-  page fill <file> [-o <out>] --endpoint <url> [--header ...] [--runtime cdn|inline]
+  page fill <file> [-o <out>] --endpoint <url> [--header ...] [--runtime cdn|inline|none]
       [--timeout <seconds>] [--json]
       Check, run every question and write the answers into a copy of the page
       (<name>.filled.html beside it unless -o): never half filled, never over its input.

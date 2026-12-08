@@ -19,9 +19,15 @@ vi.mock("react-dom/client", () => {
 it("checks and fills a page with no React loaded", async () => {
 	const fill = await import("../src/fill/index");
 	expect(Object.keys(fill).toSorted()).toEqual([
+		"answerPage",
 		"checkPage",
 		"fillPage",
 		"issueLine",
 		"unfillPage",
 	]);
+});
+
+it("builds the open-artifact plugin with no React loaded", async () => {
+	const plugin = await import("../src/open-artifact/index");
+	expect(Object.keys(plugin)).toEqual(["dataPages"]);
 });

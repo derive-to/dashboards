@@ -13,6 +13,8 @@ export type PageWords = {
 	warnings: string;
 	question: string;
 	noData: string;
+	/** On a live page, when its host gave an element no answer and no reason. */
+	noAnswer: string;
 	unreadable: string;
 	valueTitle: (period: string, fetched: string) => string;
 	op: Record<Op, string>;
@@ -39,6 +41,7 @@ export const ENGLISH_PAGE: PageWords = {
 	warnings: "Notes",
 	question: "The question",
 	noData: "No data yet. Run `derive-dashboards page fill`.",
+	noAnswer: "No answer came for this.",
 	unreadable: "This chart's question or answer could not be read.",
 	valueTitle: (period, fetched) => `${period}. ${fetched}`,
 	op: {

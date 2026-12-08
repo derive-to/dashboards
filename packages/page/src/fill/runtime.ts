@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { PART } from "../format";
@@ -6,18 +7,24 @@ import type { PageIssue } from "./issues";
 import type { Edit } from "./splice";
 import { escapeAttribute } from "./write";
 
-/** Where a page loads its script from: a CDN, by the exact version that filled it, or inline. */
-export type RuntimeMode = "cdn" | "inline";
+/**
+ * Where a page loads its script from: a CDN, by the exact version that filled it; inline; or
+ * `none`, where whatever serves the page loads the script (an open-artifact component pack).
+ */
+export type RuntimeMode = "cdn" | "inline" | "none";
 
 /** What the filling step reads of the library itself: its version, and the page script. */
 export type Library = { version: () => Promise<string>; script: () => Promise<string> };
+
+/** The page script's file in this package, as built. */
+const SCRIPT = "derive-dashboards/page/page.global.js";
 
 /** The CDN's address of the page script, pinned to one version. */
 const cdnSrc = (version: string) =>
 	`https://cdn.jsdelivr.net/npm/derive-dashboards@${version}/dist/page/page.global.js`;
 
 /** The page script as a tag: from the CDN, or the whole script inside the page. */
-function tagOf(mode: RuntimeMode, version: string, script: string): string {
+function tagOf(mode: "cdn" | "inline", version: string, script: string): string {
 	if (mode === "cdn") return `<script src="${escapeAttribute(cdnSrc(version))}" defer></script>`;
 	// A data URL keeps the script whole: no `</script>` or `<!--` in it can end the element.
 	const data = `data:text/javascript;base64,${Buffer.from(script).toString("base64")}`;
@@ -61,7 +68,8 @@ function pinnedAt(runtime: Runtime | undefined): string | undefined {
  * The edits to the page's runtime script, one or none: none there, a new tag where
  * `PageMap.runtimeAt` says; a CDN tag kept with its attributes and only its version changed, so
  * the page draws its answers with the version that read them; one kept as it stands
- * (`runtimeKept`), no edit; any other, replaced by the tag asked for.
+ * (`runtimeKept`), no edit; any other, replaced by the tag asked for. Asked for none, the page
+ * is left with no tag: one that is there is taken out.
  */
 export function runtimeEdits(
 	runtime: Runtime | undefined,
@@ -69,6 +77,7 @@ export function runtimeEdits(
 	wanted: { mode: RuntimeMode; version: string; script: string },
 ): Edit[] {
 	const { mode, version, script } = wanted;
+	if (mode === "none") return runtime === undefined ? [] : [{ span: runtime.span, text: "" }];
 	if (runtime === undefined)
 		return [{ span: { start: at, end: at }, text: tagOf(mode, version, script) }];
 	if (runtimeKept(runtime, wanted).length > 0) return [];
@@ -95,5 +104,8 @@ export const LIBRARY: Library = {
 		if (typeof version !== "string") throw new TypeError("derive-dashboards has no version.");
 		return version;
 	},
-	script: () => readFile(resolved("derive-dashboards/page/page.global.js"), "utf8"),
+	script: () => readFile(resolved(SCRIPT), "utf8"),
 };
+
+/** The page script, read at once: for a server's set-up, which is not a place to wait. */
+export const pageScript = (): string => readFileSync(resolved(SCRIPT), "utf8");

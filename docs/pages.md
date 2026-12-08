@@ -8,6 +8,11 @@ with scripts off, and it asks your endpoint nothing when read. Its one request i
 script, from a CDN; `--runtime inline` writes the script into the page, and then it makes none
 of its own (a scatter of pictures still loads its pictures: see the end of this page).
 
+Two things build on that, each in its own section below. A [live page](#a-live-page) holds no
+answers and asks for them as it opens, so each reader sees what they may read. And a page can be
+[kept in your own admin with open-artifact](#in-your-admin-with-open-artifact), with comments,
+versions and access by role.
+
 ```text
 weekly-ops.html  ──  derive-dashboards page fill  ──▶  weekly-ops.filled.html  ──▶  publish
 (the source: words + widgets)   (asks the endpoint)    (words + widgets + answers)
@@ -81,7 +86,7 @@ out of a chart (`of`, `entry`, `row`) is refused, not ignored.
   `integrity` hash is left as it is, with a warning: the hash is of one version's bytes, so
   change its version and its hash together.
 - A chart with no answer draws a box that says "No data yet. Run `derive-dashboards page fill`."
-  A chart whose answer was refused says the refusal; one the viewer could not read says so, as a
+  On a [live page](#a-live-page) it asks for its answer instead. A chart whose answer was refused says the refusal; one the viewer could not read says so, as a
   dashboard tile does. An answer script edited by hand into something that is no answer says it
   could not be read, and the fallback stays in view.
 
@@ -90,7 +95,7 @@ out of a chart (`of`, `entry`, `row`) is refused, not ignored.
 ```bash
 derive-dashboards page check weekly-ops.html --endpoint http://localhost:4317/api/dashboards
 derive-dashboards page fill  weekly-ops.html --endpoint http://localhost:4317/api/dashboards \
-  --header "cookie: session=..." [-o weekly-ops.filled.html] [--runtime cdn|inline] [--json]
+  --header "cookie: session=..." [-o weekly-ops.filled.html] [--runtime cdn|inline|none] [--json]
 ```
 
 | Flag | Does |
@@ -99,7 +104,7 @@ derive-dashboards page fill  weekly-ops.html --endpoint http://localhost:4317/ap
 | `--header "name: value"` | Sent with every call, as the viewer the page is filled for. Repeat it for more than one; a name given twice sends both values. `DERIVE_DASHBOARDS_HEADERS` (a JSON object) when absent, so a secret never has to be on a command line. They go to the endpoint named and to no other address: a call the endpoint redirects is refused, not followed. |
 | `--timeout <seconds>` | How long one call may take before it is ended (120 by default). |
 | `-o, --out <file>` | Where `fill` writes. By default `<name>.filled.html` beside the page. It never writes over its input: the unfilled page is the source you edit. |
-| `--runtime cdn\|inline` | `cdn` (the default) loads the page script from jsDelivr. `inline` writes it into the page (about 880 kB; 286 kB gzipped), for a page that must open with no network at all, or before the version is on npm. |
+| `--runtime cdn\|inline\|none` | `cdn` (the default) loads the page script from jsDelivr. `inline` writes it into the page (about 880 kB; 286 kB gzipped), for a page that must open with no network at all, or before the version is on npm. `none` writes no script tag and takes out one that is there, for a page whose host loads the script itself (the open-artifact plugin does). |
 | `--json` | Prints the issues as JSON, for an agent. |
 
 `check` runs nothing. It names each problem by the element's id and the path inside its widget,
@@ -137,7 +142,7 @@ const ask = (path: string, body?: unknown) => dashboards.call(path, { body, view
 const issues = await checkPage(html, ask);
 const { html: filled, issues, charts, values } = await fillPage(html, ask, {
 	now: new Date(), // the filledAt each answer carries
-	runtime: "cdn", // or "inline"
+	runtime: "cdn", // or "inline", or "none"
 	endpoint: "https://app.example.com", // what "Fetched ... from" names; its origin only
 });
 ```
@@ -162,13 +167,164 @@ with no data elements comes back unchanged, and that no title, label or value (`
 
 ## Drawing on a page of your own
 
-`derive-dashboards/page` exports `defineDataPage({ css, words })`, which defines the two
+`derive-dashboards/page` exports `defineDataPage({ css, words, live })`, which defines the two
 elements, for a page that bundles its own scripts. `page.global.js` is that, with React, the
 tiles, every chart kind and both stylesheets in one file.
 
 A `<dd-chart>` a script puts in the page draws from the parts it has, and again whenever its
 widget or its answer script is added or replaced, so an element may be given its parts after it
 is in the page.
+
+## A live page
+
+A page may hold no answers and ask for them as it opens. Each reader then sees what they may
+read, read at that moment. Whatever serves the page says how it asks:
+
+```ts
+import { defineDataPage } from "derive-dashboards/page";
+
+defineDataPage({
+	css: [themeCss, chartCss],
+	// Every element that asks, in one call. Send it where you answer as the reader.
+	live: (questions) =>
+		fetch("/reports/answers", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(questions),
+		}).then((answer) => answer.json()),
+});
+```
+
+A page that loads `page.global.js` says the same before that script runs:
+`globalThis.deriveDataPage = { live }`.
+
+On the server, `answerPage` answers with the reader's own `ask`:
+
+```ts
+import { answerPage } from "derive-dashboards/page/fill";
+
+app.post("/reports/answers", async (c) => {
+	const viewer = await viewerOf(c);
+	const ask = (path: string, body?: unknown) => dashboards.call(path, { body, viewer });
+	return c.json(await answerPage(await c.req.json(), ask, { endpoint: "the admin" }));
+});
+```
+
+- An element asks when it holds a widget and no answer. One that holds its answer never asks, so
+  a page can be part filled and part live.
+- A page is one call: `{ lang, elements: [{ id, tag, widget }] }`. Back comes
+  `{ [id]: { answers, text? } }`: `answers` is what `fillPage` would have stored for the element,
+  and `text` is a value's words in the page's `lang`.
+- `answerPage` reads what a page sends as untrusted. Each widget gets the check a page's widgets
+  get. A widget that fails it, and a query the endpoint refuses, comes back as that element's
+  `error`, and its tile says it: one element's failure is never another's. It runs the queries
+  with `/query/batch`, 50 at a time, reads `/meta` once for the names, answers at most 200
+  elements a call, and throws for a question of another shape.
+- While a page waits, a chart is a tile loading and a value has `aria-busy`. A call that fails
+  says why in every element that asked.
+- A live page is no record. Nothing in the file says what its numbers were, it has no fallback
+  tables, and with scripts off it shows no numbers. Fill a page that must be kept, cited or
+  printed later.
+- The questions run as the reader. Whoever may change the page decides what its readers' access
+  is used to ask, and a script in the page can pass an answer on. Let only people you would show
+  those answers to change a live page.
+
+## In your admin, with open-artifact
+
+[open-artifact](https://www.npmjs.com/package/@aniraga/open-artifact-server) keeps HTML pages
+inside your own app: each in a sandboxed frame, with comments, versions, who else is reading, and
+access by your own roles. `derive-dashboards/page/open-artifact` is a plugin for its server (Node):
+
+```ts
+import * as kit from "@aniraga/open-artifact-server";
+import { dataPages } from "derive-dashboards/page/open-artifact";
+
+const artifacts = kit.createArtifactServer({
+	...backend,
+	assets,
+	sandboxOrigin,
+	host,
+	plugins: [
+		...kit.starterKit(),
+		dataPages(kit, {
+			// One call to the dashboards endpoint as whoever acts on the artifact.
+			ask: (actor) => (path, body) => dashboards.call(path, { body, viewer: viewerOf(actor) }),
+			live: true, // off by default
+			endpoint: "the admin", // what a live page says it read from
+		}),
+	],
+});
+```
+
+You pass the kit's own module in. The plugin imports nothing of open-artifact, so the library
+gains no dependency, and the plugin's one tool is built with the kit's schema library, never a
+second copy. It was written against open-artifact 0.5.3, and a test in this repository runs it
+on a real open-artifact server.
+
+What the plugin does:
+
+- **The page script.** It is loaded into every artifact, so a page kept there needs no script
+  tag: fill it with `--runtime none`. A tag a page does have is left out as the page is served,
+  since the frame's content policy would refuse the CDN's.
+- **A check at publish.** A version's data elements are checked against the endpoint as its
+  publisher (`checkPage`). A version that does not pass is refused, with each problem in the
+  line `page check` prints. An agent publishing over the kit's MCP tools reads the refusal and
+  fixes what it names.
+- **Comments on a chart.** Each `<dd-chart>` is served with `data-anchor` (its id), which is
+  open-artifact's mark for an element that takes comments, and with `role="figure"` and its
+  widget's title as `aria-label`, so a comment on a chart is named by the chart. What the author
+  wrote of those is kept. Only the served page gains them: the stored page is as published.
+- **Live pages**, where `live` is on. A page with no answers asks through the frame's own
+  `artifact.call`; the plugin's `artifact_dd_answers` tool answers with `answerPage`, as whoever
+  is reading, for anyone who may view the artifact. A live version is refused for export: a
+  saved copy would hold no numbers.
+- **Words for agents.** How to write a data page, in the kit's MCP instructions.
+
+`ask` is called with the actor open-artifact names: `{ id }`, or `null` for a reader who is not
+signed in. Throw for someone your endpoint has no viewer for, and they are told what you threw.
+
+A filled page shows what its filler could read to everyone who may open the artifact. To update
+its numbers, fill the source again and publish it as the next version: the versions then keep
+what the numbers were, and a comment on a chart stays on it through the chart's id.
+
+### The look
+
+The frame shares no stylesheet with the app around it. `hostLook`, in the browser, reads the
+look off your page for open-artifact's reader to hand over:
+
+```tsx
+import { hostLook } from "derive-dashboards/page";
+
+<ArtifactProvider hostContext={hostLook(dark ? "dark" : "light") as HostContext} ... />
+```
+
+It carries every `--dd-*` token that has a value on the element you name (the document's root
+by default), as the value it computes to, and the MCP Apps style names the frame's base rules
+read. Call it again when the look changes. The tokens travel as one `:root` rule in the host
+context's `styles.css.fonts`, the one stylesheet that protocol lets a host hand a page. They
+cannot travel as its variables: a host context with a variable name outside the protocol's own
+list is refused whole, and the page then never connects. The protocol's type lists every one of
+its names, which is why TypeScript wants the cast.
+
+open-artifact's own parts (the comment rail, the version list) read the same protocol names
+from your page. Map them onto your tokens where those parts are mounted:
+
+```css
+.reports {
+	--color-background-primary: var(--dd-surface);
+	--color-background-secondary: var(--dd-bg);
+	--color-text-primary: var(--dd-ink);
+	--color-text-secondary: var(--dd-muted);
+	--color-border-primary: var(--dd-line);
+	--color-ring-primary: var(--dd-primary);
+	--font-sans: var(--dd-font);
+	--border-radius-md: var(--dd-radius);
+}
+```
+
+One cost to know: open-artifact 0.5 writes its own runtime and every plugin's script into each
+page it serves, so every open of an artifact carries the page script again (about 880 kB; 286 kB
+gzipped), where a page on its own caches it from the CDN.
 
 ## What a filled page is, and is not
 

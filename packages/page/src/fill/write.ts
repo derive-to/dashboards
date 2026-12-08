@@ -71,10 +71,12 @@ export function fallback(widget: Widget, stored: StoredAnswer, writing: Writing)
 	return `<figure data-dd="${PART.fallback}">\n${caption}\n${content}\n</figure>`;
 }
 
-/** A value's text: the number tile's headline, written by the tile's own writer; a dash for none. */
-export function valueText(widget: Widget, stored: StoredAnswer, writing: Writing): string {
-	const none = formatCell(null);
-	if (isRefused(stored) || stored.unreadable === true) return none;
+/** What a value says when it has no number: the tile's dash. */
+export const NO_VALUE = formatCell(null);
+
+/** A value's words: the number tile's headline, written by the tile's own writer; a dash for none. */
+export function valueWords(widget: Widget, stored: StoredAnswer, writing: Writing): string {
+	if (isRefused(stored) || stored.unreadable === true) return NO_VALUE;
 	const answer = { ...stored, widgetId: "value" };
 	const written = headlineText({
 		answer,
@@ -83,5 +85,9 @@ export function valueText(widget: Widget, stored: StoredAnswer, writing: Writing
 		timeZone: stored.receipt.calendar.timezone,
 		...(writing.locale === undefined ? {} : { locale: writing.locale }),
 	});
-	return escapeText(written ?? none);
+	return written ?? NO_VALUE;
 }
+
+/** A value's text as the filling step writes it into the page: its words, with nothing that reads as markup. */
+export const valueText = (widget: Widget, stored: StoredAnswer, writing: Writing): string =>
+	escapeText(valueWords(widget, stored, writing));

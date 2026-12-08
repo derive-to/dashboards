@@ -12,6 +12,8 @@ export type PageChartProps = {
 	widget: Widget;
 	/** The answer script's content; none on a page not yet filled. */
 	stored: StoredAnswers | undefined;
+	/** Whether the chart is waiting on its host for an answer: a live page's, as it opens. */
+	asking?: boolean;
 	working: Shown;
 	/** A CSS length the chart is drawn at; none for as tall as what it holds. */
 	height: string | undefined;
@@ -45,10 +47,28 @@ function Said({ text }: { text: string }) {
 }
 
 /**
+ * The chart itself: its tile, drawn from its answer; a tile loading while its host is asked
+ * for one; and words in its place where it has neither.
+ */
+function Drawn(props: PageChartProps) {
+	const main = props.stored?.["main"];
+	if (main === undefined && props.asking !== true) return <Said text={props.words.noData} />;
+	return (
+		<Tile
+			widgetId={props.id}
+			widget={props.widget}
+			result={main === undefined ? undefined : resultOf(props.id, main)}
+			loading={main === undefined}
+			fit={props.height === undefined}
+		/>
+	);
+}
+
+/**
  * A page's chart: the widget's tile, framed with its title, description and CSV as on a
  * dashboard, drawn from the stored answer by the tile renderers a dashboard uses; no Rows, no
  * drill, no notes, no edit. Under it, how it was worked out. A chart with no answer yet says so,
- * and never draws as a zero.
+ * and never draws as a zero; one still asking its host for its answer is a tile loading.
  */
 export function PageChart(props: PageChartProps) {
 	const main = props.stored?.["main"];
@@ -65,17 +85,7 @@ export function PageChart(props: PageChartProps) {
 				style={sized}
 				{...(props.height === undefined ? {} : { "data-height": "" })}
 			>
-				{main === undefined ? (
-					<Said text={props.words.noData} />
-				) : (
-					<Tile
-						widgetId={props.id}
-						widget={props.widget}
-						result={resultOf(props.id, main)}
-						loading={false}
-						fit={props.height === undefined}
-					/>
-				)}
+				<Drawn {...props} />
 			</div>
 			{main === undefined || isRefused(main) || props.working === "none" ? null : (
 				<Working widget={props.widget} answer={main} shown={props.working} words={props.words} />

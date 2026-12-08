@@ -241,6 +241,21 @@ describe("fillPage writes", () => {
 		);
 	});
 
+	it("leaves the page with no script tag when its host loads the script, and takes out one that is there", async () => {
+		const tag =
+			'<script src="https://cdn.jsdelivr.net/npm/derive-dashboards@0.1.0/dist/page/page.global.js" defer></script>';
+		const [bare, tagged] = await Promise.all([
+			fill(pageOf(chart("c")), fakeAsk(), "none"),
+			fill(pageOf(`${tag}${chart("c")}`), fakeAsk(), "none"),
+		]);
+		expect([bare.html.includes("page.global.js"), tagged.html.includes("page.global.js")]).toEqual([
+			false,
+			false,
+		]);
+		expect(bare.html).toContain('data-dd="answer"');
+		expect([bare.issues, tagged.issues]).toEqual([[], []]);
+	});
+
 	it("lists the first 50 rows and counts the rest", async () => {
 		const { answerOf } = await import("./fixture");
 		const rows = Array.from({ length: 53 }, (_v, i) => [`r${String(i)}`, i] as const);
