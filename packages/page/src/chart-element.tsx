@@ -143,8 +143,15 @@ export function chartElement(page: Page) {
 		#asked(): Asked {
 			const part = partOf(this, PART.widget);
 			const widget = jsonOf(part);
-			if (page.live === undefined || partOf(this, PART.answer) !== undefined || !isWidget(widget))
+			if (page.live === undefined) return NOT_ASKED;
+			if (partOf(this, PART.answer) !== undefined || !isWidget(widget)) {
+				// Its host's answer is waited for no longer, and one it gave is forgotten: taken
+				// away again, the chart's own answer leaves a question to ask anew.
+				this.#askedFor = undefined;
+				this.#answered = undefined;
+				this.#turn += 1;
 				return NOT_ASKED;
+			}
 			const written = part?.textContent ?? "";
 			if (this.#askedFor !== written) {
 				this.#askedFor = written;
@@ -157,7 +164,7 @@ export function chartElement(page: Page) {
 
 		/** Asks its host about a widget, and draws the answer if no later question has been asked. */
 		async #ask(live: Live, turn: number, widget: unknown) {
-			const { answers } = await live.ask({ id: this.id, tag: CHART, widget });
+			const { answers } = await live.ask({ id: this.id, tag: CHART, widget }, this);
 			if (this.#turn !== turn) return;
 			this.#answered = answers;
 			this.#draw();

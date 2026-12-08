@@ -99,17 +99,33 @@ function valueElement(page: Page) {
 			this.removeAttribute("aria-busy");
 		}
 
-		/** Says, a pointer away, the dates its number covers and when it was fetched. */
+		/**
+		 * Says, a pointer away, the dates its number covers and when it was fetched. For a number
+		 * that did not come (refused, or not its reader's to see) it says why instead: a pointer
+		 * away, and in words after the mark, which are read out, and in view where no pointer can
+		 * be held over it. A filled value and a live one say it the same way.
+		 */
 		#say(stored: StoredAnswers) {
+			partOf(this, PART.why)?.remove();
 			const main = stored["main"];
+			if (main === undefined) return;
+			const reason = unsaid(main);
 			const lang = localeOf(document.documentElement.lang);
-			const title = main === undefined ? undefined : valueTitle(main, lang, page.words);
+			const title = reason ?? valueTitle(main, lang, page.words);
 			if (title !== undefined) this.title = title;
+			if (reason === undefined) return;
+			const why = document.createElement("span");
+			why.dataset["dd"] = PART.why;
+			why.textContent = ` (${reason})`;
+			this.append(why);
 		}
 
 		/**
 		 * Asks its host for the answer to the widget it holds, once for that widget, and writes
-		 * what comes back if nothing has changed its question since: a widget given back after
+		 * what comes back if nothing has changed its question since. While it waits it shows no
+		 * number: what it held, an answer to the question before or its author's own text, is
+		 * taken out, and its place in the sentence is kept by the page's mark for waiting.
+		 * Its question can change: a widget given back after
 		 * another is asked about again, and only that last answer is written. A widget that does
 		 * not read asks nothing, and ends the wait for the one before it.
 		 */
@@ -125,33 +141,29 @@ function valueElement(page: Page) {
 			this.#askedFor = written;
 			this.#turn += 1;
 			const turn = this.#turn;
+			this.#clear(part);
 			this.setAttribute("aria-busy", "true");
-			const answer = await live.ask({ id: this.id, tag: VALUE, widget });
+			const answer = await live.ask({ id: this.id, tag: VALUE, widget }, this);
 			if (this.#turn === turn) this.#write(part, answer);
+		}
+
+		/** Takes out all it holds but its widget, and what it said a pointer away. */
+		#clear(part: HTMLElement) {
+			const others = [...this.childNodes].filter((node) => node !== part);
+			for (const node of others) node.remove();
+			this.removeAttribute("title");
 		}
 
 		/**
 		 * The text that came back, where the filling step would have written it: after the
 		 * widget, in place of what was there. A refusal, or an answer its reader may not see,
-		 * leaves the mark for no number, and says why a pointer away and, for a reader who has no
-		 * pointer, in words kept out of sight.
+		 * leaves the mark for no number, and says why (`#say`).
 		 */
 		#write(part: HTMLElement, { answers, text }: PageAnswer) {
 			this.removeAttribute("aria-busy");
-			const others = [...this.childNodes].filter((node) => node !== part);
-			for (const node of others) node.remove();
+			this.#clear(part);
 			this.append(text ?? NO_VALUE);
-			const main = answers["main"];
-			const reason = main === undefined ? undefined : unsaid(main);
-			if (reason === undefined) {
-				this.#say(answers);
-				return;
-			}
-			this.title = reason;
-			const why = document.createElement("span");
-			why.dataset["dd"] = "why";
-			why.textContent = ` (${reason})`;
-			this.append(why);
+			this.#say(answers);
 		}
 	};
 }

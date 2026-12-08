@@ -13,6 +13,8 @@ export const PART = {
 	answer: "answer",
 	fallback: "fallback",
 	runtime: "runtime",
+	/** Why a value has no number, in words beside its mark. */
+	why: "why",
 } as const;
 
 /** What the filling step adds beside each answer: when, and the endpoint's origin. */

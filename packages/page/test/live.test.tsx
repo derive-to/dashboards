@@ -48,9 +48,13 @@ function said(id: string) {
 		sentence: element?.parentElement?.textContent,
 	};
 }
-/** An answer script as a page's own script adds one: the stored answers for the fixture's number. */
-async function answerScript(): Promise<HTMLScriptElement> {
-	const answers = await answering({ elements: [{ id: "v", tag: "dd-value", widget: NUMBER }] });
+/** An answer script as a page's own script adds one: what a host answers for one element. */
+async function answerScript(
+	tag: "dd-value" | "dd-chart" = "dd-value",
+	widget: unknown = NUMBER,
+	from: AnswerPage = answering,
+): Promise<HTMLScriptElement> {
+	const answers = await from({ elements: [{ id: "v", tag, widget }] });
 	const script = document.createElement("script");
 	script.type = "application/json";
 	script.dataset["dd"] = "answer";
@@ -118,13 +122,45 @@ describe("what a live page asks through", () => {
 			asked.push(questions);
 			return {};
 		}, ENGLISH_PAGE);
-		const first = live.ask({ id: "a", tag: "dd-chart", widget: BAR });
+		const first = live.ask({ id: "a", tag: "dd-chart", widget: BAR }, {});
 		await Promise.resolve();
 		await Promise.resolve();
-		const second = live.ask({ id: "b", tag: "dd-value", widget: NUMBER });
+		const second = live.ask({ id: "b", tag: "dd-value", widget: NUMBER }, {});
 		await Promise.all([first, second]);
 		expect(asked.map((questions) => questions.elements.map((element) => element.id))).toEqual([
 			["a", "b"],
+		]);
+	});
+
+	// A script that gives an element a widget and then another, before the call is sent.
+	it("carries an element's last question when it asks again before the call is sent", async () => {
+		const asked: PageQuestions[] = [];
+		const live = liveOf((questions) => {
+			asked.push(questions);
+			return answering(questions);
+		}, ENGLISH_PAGE);
+		const element = {};
+		const other = { ...NUMBER, title: "Another question" };
+		const [first, second] = await Promise.all([
+			live.ask({ id: "a", tag: "dd-value", widget: NUMBER }, element),
+			live.ask({ id: "a", tag: "dd-value", widget: other }, element),
+		]);
+		expect(asked.map((questions) => questions.elements)).toEqual([
+			[{ id: "a", tag: "dd-value", widget: other }],
+		]);
+		expect(second.answers["main"]).not.toHaveProperty("error");
+		expect(first).toEqual(second);
+	});
+
+	it("tells two elements with no id that each needs one, not that they share one", async () => {
+		const live = liveOf(answering, ENGLISH_PAGE);
+		const answers = await Promise.all([
+			live.ask({ id: "", tag: "dd-value", widget: NUMBER }, {}),
+			live.ask({ id: "", tag: "dd-value", widget: NUMBER }, {}),
+		]);
+		expect(answers.map((a) => a.answers["main"])).toMatchObject([
+			{ error: { message: "A dd-value needs an id that never changes." } },
+			{ error: { message: "A dd-value needs an id that never changes." } },
 		]);
 	});
 });
@@ -137,8 +173,8 @@ describe("an id two elements of a live page share", () => {
 			return answering(questions);
 		}, ENGLISH_PAGE);
 		const [first, second] = await Promise.all([
-			live.ask({ id: "a", tag: "dd-chart", widget: BAR }),
-			live.ask({ id: "a", tag: "dd-value", widget: NUMBER }),
+			live.ask({ id: "a", tag: "dd-chart", widget: BAR }, {}),
+			live.ask({ id: "a", tag: "dd-value", widget: NUMBER }, {}),
 		]);
 		expect(asked.map((questions) => questions.elements.map((element) => element.tag))).toEqual([
 			["dd-chart"],
@@ -299,6 +335,29 @@ describe("a live page", () => {
 		expect(said("v")).toMatchObject({ text: "3", busy: null });
 	});
 
+	it("shows no number, and says nothing a pointer away, while a value waits on another question", async () => {
+		const { answerer, go } = numbering();
+		host = answerer;
+		document.body.innerHTML = value("v");
+		await vi.waitFor(() => {
+			expect(calls).toHaveLength(1);
+		});
+		go[0]?.();
+		await vi.waitFor(() => {
+			expect(said("v").text).toBe("1");
+		});
+		expect(said("v").title).toContain("Fetched");
+		document.querySelector("#v script")?.replaceWith(widgetPart({ ...NUMBER, title: "Another" }));
+		await vi.waitFor(() => {
+			expect(calls).toHaveLength(2);
+		});
+		expect(said("v")).toMatchObject({ text: undefined, title: null, busy: "true" });
+		go[1]?.();
+		await vi.waitFor(() => {
+			expect(said("v").text).toBe("2");
+		});
+	});
+
 	it("says a value its reader may not see is one they have no access to", async () => {
 		host = hiding;
 		document.body.innerHTML = `<p>Open tasks: ${value("v")}</p>`;
@@ -310,6 +369,45 @@ describe("a live page", () => {
 			title: "You don't have access to this data",
 			why: " (You don't have access to this data)",
 		});
+	});
+
+	it("says why a filled value has no number as a live one does, and stops when a number comes", async () => {
+		const filled = document.createElement("dd-value");
+		filled.id = "v";
+		filled.append(widgetPart(NUMBER), await answerScript("dd-value", NUMBER, hiding), "–");
+		document.body.append(filled);
+		await vi.waitFor(() => {
+			expect(said("v").why).toBe(" (You don't have access to this data)");
+		});
+		expect(said("v")).toMatchObject({ text: "–", title: "You don't have access to this data" });
+		document.querySelector("#v script[data-dd=answer]")?.replaceWith(await answerScript());
+		await vi.waitFor(() => {
+			expect(said("v").why).toBeUndefined();
+		});
+		expect(said("v").title).toContain("Fetched");
+		expect(calls).toHaveLength(0);
+	});
+
+	it("asks again for a chart whose own answer is taken away, and forgets what came while it had one", async () => {
+		const { answerer, go } = numbering();
+		host = answerer;
+		document.body.innerHTML = chart("v");
+		await vi.waitFor(() => {
+			expect(calls).toHaveLength(1);
+		});
+		document.querySelector("#v")?.append(await answerScript("dd-chart", BAR));
+		await vi.waitFor(() => {
+			expect(worked("v")).toBe(true);
+		});
+		go[0]?.();
+		await new Promise((later) => {
+			setTimeout(later, 20);
+		});
+		document.querySelector("#v script[data-dd=answer]")?.remove();
+		await vi.waitFor(() => {
+			expect(calls).toHaveLength(2);
+		});
+		expect(busy("v")).toBe("true");
 	});
 
 	it("says no answer came for an element its host left out, or answered with something else", async () => {

@@ -83,8 +83,10 @@ out of a chart (`of`, `entry`, `row`) is refused, not ignored.
   `<script src="https://cdn.jsdelivr.net/npm/derive-dashboards@X.Y.Z/dist/page/page.global.js" defer></script>`,
   pinned to the version that filled the page, so the charts and the answers always come from one
   version. A tag already there keeps its attributes and gets the new version. A tag with an
-  `integrity` hash is left as it is, with a warning, whether or not its address names a
-  version: the hash is of one version's bytes, so change its version and its hash together.
+  `integrity` hash at another version, or at none by name, is left as it is, with a warning:
+  the hash is of one version's bytes, so change its version and its hash together. (One already
+  at the filling version needs no change and no warning. `--runtime inline` and `--runtime none`
+  do to any tag what they say.)
 - A chart with no answer draws a box that says "No data yet. Run `derive-dashboards page fill`."
   On a [live page](#a-live-page) it asks for its answer instead. A chart whose answer was refused says the refusal; one the viewer could not read says so, as a
   dashboard tile does. An answer script edited by hand into something that is no answer says it
@@ -173,7 +175,8 @@ tiles, every chart kind and both stylesheets in one file.
 
 A `<dd-chart>` a script puts in the page draws from the parts it has, and again whenever its
 widget or its answer script is added or replaced, so an element may be given its parts after it
-is in the page.
+is in the page. To change a widget, replace its script: text edited inside the script that is
+there is not seen.
 
 ## A live page
 
@@ -182,6 +185,9 @@ read, read at that moment. Whatever serves the page says how it asks:
 
 ```ts
 import { defineDataPage } from "derive-dashboards/page";
+// The two stylesheets as text, however your bundler reads a file's text (Vite: `?inline`).
+import chartCss from "derive-dashboards/charts-react/chart.css?inline";
+import themeCss from "derive-dashboards/react/theme.css?inline";
 
 defineDataPage({
 	css: [themeCss, chartCss],
@@ -224,11 +230,11 @@ app.post("/reports/answers", async (c) => {
   asks the endpoint anything, for a question of another shape, for more than 200 elements in a
   call, and for more than 400 queries over them all.
 - While a page waits, a chart is a tile loading and a value has `aria-busy` and shows an
-  ellipsis. A call that fails says why in every element that asked: a chart in its tile, and a
-  value as the mark for no number (–) with the reason a pointer away and read out by a screen
-  reader; where no pointer can be held over it (a phone) the reason is in view beside the mark.
-  A value its reader may not see says so the same way, in the words a chart's tile uses. An
-  answer with no `main` part is no answer.
+  ellipsis in place of whatever it held, an earlier answer included. A call that fails says why
+  in every element that asked: a chart in its tile, and a value as the mark for no number (–)
+  with the reason in view beside it, and a pointer away. A value its reader may not see says so
+  the same way, in the words a chart's tile uses, on a filled page too. An answer with no
+  `main` part is no answer.
 - A widget replaced while its answer is on its way is asked about again, and only the answer to
   the last question is drawn.
 - An id is answered once in a call. A second element with the same id, as the page opens, is
@@ -288,7 +294,8 @@ What the plugin does:
 - **Comments on a chart.** Each `<dd-chart>` is served with `data-anchor` (its id), which is
   open-artifact's mark for an element that takes comments, and with `role="figure"` and its
   widget's title as `aria-label`, so a comment on a chart is named by the chart. What the author
-  wrote of those is kept. Only the served page gains them: the stored page is as published.
+  wrote of those is kept; a chart named with `aria-labelledby` keeps that name for its readers
+  and gains the label for the comment. Only the served page gains them: the stored page is as published.
 - **Live pages**, where `live` is on. A page with no answers asks through the frame's own
   `artifact.call`; the plugin's `artifact_dd_answers` tool answers with `answerPage`, as whoever
   is reading, for anyone who may view the artifact. A live version is refused for export: a
@@ -312,6 +319,7 @@ The frame shares no stylesheet with the app around it. `hostLook`, in the browse
 look off your page for open-artifact's reader to hand over:
 
 ```tsx
+import type { HostContext } from "@aniraga/open-artifact-host";
 import { hostLook } from "derive-dashboards/page";
 
 <ArtifactProvider hostContext={hostLook(dark ? "dark" : "light") as HostContext} ... />
@@ -322,7 +330,8 @@ by default), as the value it computes to, and the MCP Apps style names the frame
 read. It finds the tokens your stylesheets declare, adopted and imported ones too, and those
 set on the element itself or one around it, as a theme picker sets them. A stylesheet from
 another origin cannot be read: its tokens are found where the browser lists them in the
-element's computed style, as Chrome does. Call it again when the look
+element's computed style, as Chrome does. A token whose value holds a brace or a semicolon (a
+data URL, say) is not carried. Call it again when the look
 changes. Where there is no document (a component drawn on a server) it is the theme alone. The tokens travel as one `:root` rule in the host
 context's `styles.css.fonts`, the one stylesheet that protocol lets a host hand a page. They
 cannot travel as its variables: a host context with a variable name outside the protocol's own

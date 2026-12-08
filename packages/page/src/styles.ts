@@ -17,20 +17,10 @@ export const PAGE_CSS = `@layer derive-dashboards {
 		content: "\\2026";
 		color: var(--dd-muted);
 	}
-	/* Why a number did not come. A reader with a pointer holds it over the mark; for one whose
-	   pointer can hold over nothing (a phone) it is in view, and it is always read out. */
+	/* Why a number did not come: in view beside its mark, as a chart says it in its tile, so
+	   it needs no pointer to hold over it and no key to reach it. */
 	dd-value > [data-dd="why"] {
 		color: var(--dd-muted);
-	}
-	@media (hover: hover) {
-		dd-value > [data-dd="why"] {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
 	}
 	/* As tall as what it holds, by the dashboards' rule: a table, a list, a number or a chart of
 	   rows lying down sizes itself. A chart over time has no height of its own (on a dashboard it

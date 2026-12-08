@@ -7,7 +7,7 @@ import { checkPage } from "../fill/check";
 import { readPage } from "../fill/html";
 import { issueLine, refuses } from "../fill/issues";
 import { LIVE_SCRIPT, TOOL } from "./live-script";
-import { servedPage } from "./serve";
+import { scriptTag, servedPage } from "./serve";
 
 /** Who acts on an artifact, as open-artifact names them: the id the host gave the person. */
 export type ArtifactActor = { readonly id: string };
@@ -75,6 +75,7 @@ export function dataPagesWith<Plugin>(
 ): Plugin {
 	const live = options.live === true;
 	const scripts = live ? [LIVE_SCRIPT, library.script()] : [library.script()];
+	const tags = scripts.map((code) => scriptTag(code)).join("");
 	const from = options.endpoint === undefined ? {} : { endpoint: options.endpoint };
 	/** The host's `ask` for an actor; where it throws, every call it would have made is refused the same. */
 	const askAs = (actor: ArtifactActor | null): Ask => {
@@ -111,7 +112,7 @@ export function dataPagesWith<Plugin>(
 		instructions: INSTRUCTIONS(live),
 		// The page script goes into a page that has a data element, as it is served, and into no
 		// other: a `sandbox` script would be written into every artifact the server holds.
-		servePage: (html: string) => servedPage(html, scripts),
+		servePage: (html: string) => servedPage(html, tags),
 		setup: () => ({
 			tools: live ? [answers] : [],
 			before: {

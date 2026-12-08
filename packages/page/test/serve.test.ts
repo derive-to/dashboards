@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { servedPage } from "../src/open-artifact/serve";
+import { scriptTag, servedPage } from "../src/open-artifact/serve";
 import { BAR, NUMBER, widgetScript } from "./fixture";
 
 // What open-artifact serves of a data page, for pages written by hand: the same marks and the
@@ -20,6 +20,11 @@ describe("a data page as it is served", () => {
 			"a chart its author gave a role keeps it",
 			`<dd-chart id="c" role="img">${W}</dd-chart>`,
 			`<dd-chart data-anchor="c" aria-label="Tasks by status" id="c" role="img">${W}</dd-chart>`,
+		],
+		[
+			"a chart named by another element gains the label a comment is named by",
+			`<h2 id="h">Mine</h2><dd-chart id="c" aria-labelledby="h">${W}</dd-chart>`,
+			`<h2 id="h">Mine</h2><dd-chart data-anchor="c" role="figure" aria-label="Tasks by status" id="c" aria-labelledby="h">${W}</dd-chart>`,
 		],
 		[
 			"a start tag written as self-closing gains its marks inside it",
@@ -56,9 +61,10 @@ describe("a data page as it is served", () => {
 	});
 
 	it("writes a script that holds an end tag so the page does not end it early", () => {
-		const served = servedPage(`<dd-value id="v">${widgetScript(NUMBER)}</dd-value>`, [
-			'console.log("</script><p>out</p>")',
-		]);
+		const served = servedPage(
+			`<dd-value id="v">${widgetScript(NUMBER)}</dd-value>`,
+			scriptTag('console.log("</script><p>out</p>")'),
+		);
 		expect(served).toBe(
 			`<dd-value id="v">${widgetScript(NUMBER)}</dd-value><script data-dd="runtime">console.log("<\\/script><p>out</p>")</script>`,
 		);

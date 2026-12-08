@@ -30,10 +30,15 @@ const has = (element: DataElement, name: string) => name in element.attributes;
  */
 function gained(element: DataElement, id: string): string {
 	const title = titleOf(element);
-	const named = has(element, "aria-label") || has(element, "aria-labelledby");
 	const anchor = has(element, "data-anchor") ? "" : ` data-anchor="${escapeAttribute(id)}"`;
-	const label = named || title === undefined ? "" : ` aria-label="${escapeAttribute(title)}"`;
-	const role = (named || label !== "") && !has(element, "role") ? ` role="figure"` : "";
+	// Beside an `aria-labelledby` too: that one still names the chart to a reader, and the
+	// label is what open-artifact quotes, which reads no other name.
+	const label =
+		has(element, "aria-label") || title === undefined
+			? ""
+			: ` aria-label="${escapeAttribute(title)}"`;
+	const named = has(element, "aria-label") || has(element, "aria-labelledby") || label !== "";
+	const role = named && !has(element, "role") ? ` role="figure"` : "";
 	return `${anchor}${role}${label}`;
 }
 
@@ -50,32 +55,34 @@ function marks(element: DataElement): Edit[] {
 	return added === "" ? [] : [{ span: { start: at, end: at }, text: added }];
 }
 
-/** A script as a tag in the page: an end tag inside it is written so it does not end the tag. */
-const inline = (code: string) =>
+/**
+ * A script as a tag in the page: an end tag inside it is written so it does not end the tag.
+ * Made once for a script, not as each page is served: the page script is most of a megabyte.
+ */
+export const scriptTag = (code: string) =>
 	`<script data-dd="${PART.runtime}">${code.replaceAll(/<\/(script)/giu, "<\\/$1")}</script>`;
 
 /**
  * The script of a page that has a data element to draw: the plugin's scripts in place of a tag
  * of the page's own (a frame's content policy would refuse the CDN's), else where its head ends.
  */
-function loaded(map: PageMap, scripts: readonly string[]): Edit[] {
-	const text = scripts.map((code) => inline(code)).join("");
-	if (map.runtime !== undefined) return [{ span: map.runtime.span, text }];
+function loaded(map: PageMap, tags: string): Edit[] {
+	if (map.runtime !== undefined) return [{ span: map.runtime.span, text: tags }];
 	const at = { start: map.runtimeAt, end: map.runtimeAt };
-	return text === "" ? [] : [{ span: at, text }];
+	return tags === "" ? [] : [{ span: at, text: tags }];
 }
 
 /**
  * A data page as open-artifact serves it, never as it is stored: with the page script written
- * into it (`scripts`, in order) in place of its own tag, and with each chart marked to take
- * comments. Every other byte is the stored page's, and a page that holds no data element is
+ * into it (`tags`, each made by `scriptTag`) in place of its own tag, and with each chart
+ * marked to take comments. Every other byte is the stored page's, and a page that holds no data element is
  * the stored page whole, a script tag of its own included: only a page that draws is changed.
  */
-export function servedPage(html: string, scripts: readonly string[] = []): string {
+export function servedPage(html: string, tags = ""): string {
 	if (!MAY_DRAW.test(html)) return html;
 	const map = readPage(html);
 	if (map.elements.length === 0) return html;
 	const charts = map.elements.filter((e) => e.tag === CHART).flatMap((e) => marks(e));
-	const edits = [...loaded(map, scripts), ...charts];
+	const edits = [...loaded(map, tags), ...charts];
 	return edits.length === 0 ? html : splice(html, edits);
 }

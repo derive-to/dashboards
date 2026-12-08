@@ -13,8 +13,11 @@ import type { PageWords } from "./words";
 // opens. The page still talks to no endpoint. It calls the one function its host gave it, and
 // what that reaches is the host's to say: a tool in a sandboxed frame, a route of its own.
 
-/** What an element of a live page asks through: its answer comes back, or why none did. */
-export type Live = { ask: (element: AskedElement) => Promise<PageAnswer> };
+/**
+ * What an element of a live page asks through: its answer comes back, or why none did. `by` is
+ * whoever asks (the element itself): asking again before the call is sent changes its question.
+ */
+export type Live = { ask: (element: AskedElement, by: object) => Promise<PageAnswer> };
 
 /** How a host answers, as the page calls it: what comes back is read, never trusted. */
 type Answerer = (questions: PageQuestions) => unknown;
@@ -48,7 +51,7 @@ const isAnswer = (own: unknown): own is PageAnswer =>
  * fails, or an answer that is not one, comes back as that element's refusal.
  */
 export function liveOf(answer: Answerer, words: Pick<PageWords, "noAnswer" | "sharedId">): Live {
-	type Waiting = { element: AskedElement; settle: (answer: PageAnswer) => void };
+	type Waiting = { element: AskedElement; by: object; settle: ((answer: PageAnswer) => void)[] };
 	let waiting: Waiting[] = [];
 	const send = async () => {
 		const asked = waiting;
@@ -68,19 +71,27 @@ export function liveOf(answer: Answerer, words: Pick<PageWords, "noAnswer" | "sh
 		const none = { code: "ASK_FAILED", message: failed ?? words.noAnswer };
 		for (const { element, settle } of asked) {
 			const own = ownOf(answers, element.id);
-			settle(isAnswer(own) ? own : unanswered(none, element.tag));
+			const theirs = isAnswer(own) ? own : unanswered(none, element.tag);
+			for (const each of settle) each(theirs);
 		}
 	};
 	return {
-		ask: (element) =>
+		ask: (element, by) =>
 			new Promise((settle) => {
+				// Its own question, changed before the call was sent: the call carries the last one.
+				const mine = waiting.find((w) => w.by === by);
+				if (mine !== undefined) {
+					mine.element = element;
+					mine.settle.push(settle);
+					return;
+				}
 				// An id is answered once: a second element that has it is told so, never handed the
-				// answer to the first one's question.
-				if (waiting.some((w) => w.element.id === element.id)) {
+				// answer to the first one's question. No id at all is not an id shared.
+				if (element.id !== "" && waiting.some((w) => w.element.id === element.id)) {
 					settle(unanswered({ code: "ID_DUPLICATE", message: words.sharedId }, element.tag));
 					return;
 				}
-				waiting.push({ element, settle });
+				waiting.push({ element, by, settle: [settle] });
 				if (waiting.length === 1) setTimeout(() => void send(), 0);
 			}),
 	};
