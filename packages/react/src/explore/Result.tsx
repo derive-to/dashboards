@@ -247,7 +247,8 @@ export function Result(props: {
 		<section className="dd-explore-result">
 			{one ? null : (
 				<div className="dd-explore-bar">
-					{b.state.kind === "table" ? null : <Kinds b={b} kinds={kinds} />}
+					{/* A chooser of one kind chooses nothing: a host with no chart kit has the list alone. */}
+					{b.state.kind === "table" || kinds.length < 2 ? null : <Kinds b={b} kinds={kinds} />}
 					<span className="dd-grow" />
 					{offersChart(b, kinds, drawn) ? <ShownAs b={b} chart={chart} /> : null}
 					<Csv b={b} title={widget.title} />

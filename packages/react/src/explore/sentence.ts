@@ -30,6 +30,8 @@ export type SentenceWords = {
 	show: string;
 	and: string;
 	aNumber: string;
+	/** A number that has a filter of its own, given its label: "Tasks (filtered)". */
+	filtered: (label: string) => string;
 	inTotal: string;
 	byGrain: (grain: Grain) => string;
 	/** The word before the dates, which goes with them: "over the", "from"; "" for none. */
@@ -56,11 +58,17 @@ const joined = (parts: readonly Part[], between: string): Part[] =>
 	parts.flatMap((p, i) => (i === 0 ? [p] : [word(between), p]));
 
 function measures(query: StoredQuery, meta: Meta, words: SentenceWords): Part[] {
+	// A number with a filter of its own says so, as the builder's row of it does: its label
+	// alone would name a wider number than the one drawn.
+	const named = (id: string, sliced: boolean) => {
+		const label = entryLabelOf(meta, query, id);
+		return sliced ? words.filtered(label) : label;
+	};
 	const picks = query.measures.map(
 		(m): Part => ({
 			kind: "pick",
 			role: "measure",
-			text: entryLabelOf(meta, query, m.id),
+			text: named(m.id, m.filter !== undefined),
 			of: m.id,
 		}),
 	);

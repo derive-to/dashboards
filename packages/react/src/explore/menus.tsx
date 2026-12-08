@@ -1,4 +1,9 @@
-import type { Grain, StoredQuery } from "@derive-to/dashboards-core";
+import {
+	canonical,
+	type DateRange,
+	type Grain,
+	type StoredQuery,
+} from "@derive-to/dashboards-core";
 import { useContext, useEffect, useRef, useState } from "react";
 import { FavoriteFields, starred } from "../builder/Groups";
 import { everyStatistic, fieldOptions, measureOptions } from "../builder/options";
@@ -41,7 +46,7 @@ export function NumberPick(props: PickProps & { onAddAnother: () => void }) {
 			empty={part.empty === true}
 			opens="menu"
 			label={messages.explorePickRoles.measure}
-			{...(props.startsOpen === true ? { startsOpen: true } : {})}
+			{...(props.startsOpen === true ? { startsOpen: true, name: messages.exploreAddNumber } : {})}
 			{...(props.onClose === undefined ? {} : { onClose: props.onClose })}
 		>
 			{(close) => {
@@ -131,7 +136,8 @@ export function GrainPick({ b, part }: PickProps) {
 }
 
 type Time = NonNullable<StoredQuery["time"]>;
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Two ranges that are one range, in whatever order each was written. */
+const same = (a: DateRange, b: DateRange) => canonical(a) === canonical(b);
 
 /** The quick ranges and Custom, or the range editor once Custom is chosen. */
 function RangeChoices({ b, time, close }: { b: Builder; time: Time; close: () => void }) {
@@ -223,7 +229,9 @@ export function SplitPick(props: PickProps & { index: number; onSplitAgain: () =
 			empty={part.empty === true}
 			opens="menu"
 			label={messages.exploreSplitHeading}
-			{...(props.startsOpen === true ? { startsOpen: true } : {})}
+			{...(props.startsOpen === true
+				? { startsOpen: true, name: messages.exploreSplitSecond }
+				: {})}
 			{...(props.onClose === undefined ? {} : { onClose: props.onClose })}
 		>
 			{(close) => (

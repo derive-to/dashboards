@@ -5,7 +5,7 @@ import { type BuilderState, emptyBuilder, setTitle } from "../src/builder/base";
 import { type Condition, treeOf } from "../src/builder/filter-tree";
 import { needOf } from "../src/builder/kind-needs";
 import { inSentence, labelOf } from "../src/builder/labels";
-import { replaceGroup } from "../src/builder/replace";
+import { replaceGroup, replaceMeasure } from "../src/builder/replace";
 import * as ops from "../src/builder/state";
 import { breakdownsFor, takeBreakdown } from "../src/explore/breakdowns";
 import { fitDrawn, isOneNumber, kindsFor, segmentsOf } from "../src/explore/kinds";
@@ -64,6 +64,7 @@ const WORDS: SentenceWords = {
 	aNumber: "a number",
 	inTotal: "in total",
 	byGrain: (grain) => `by ${grain}`,
+	filtered: (label) => `${label} (filtered)`,
 	rangeLead: (range) => ("from" in range ? "from" : "over the"),
 	rangeText: (range) => ("from" in range ? `${range.from} to ${range.to}` : `last ${range.last}`),
 	splitBy: "split by",
@@ -377,7 +378,110 @@ describe("4.2: what is drawn in total", () => {
 	});
 });
 
+/** The model with a third field of a task to split by. */
+const WIDER: MetaResponse = {
+	sources: META.sources.map((s) =>
+		s.name === "task"
+			? {
+					...s,
+					dimensions: [
+						...s.dimensions,
+						{ id: "task.priority", label: "Priority", type: "string", values: "lookup" },
+					],
+				}
+			: s,
+	),
+};
+
+type Split = NonNullable<NonNullable<BuilderState["query"]>["dimensions"]>[number];
+const splitsOf = (state: BuilderState): readonly Split[] => state.query?.dimensions ?? [];
+/** A split's cut, as a reader meets it: its top N, whether the rest are Other, how it ranks. */
+const cutOf = (d: Split | undefined) => ({
+	limit: d?.limit,
+	other: d?.other === true,
+	rankBy: d?.rankBy,
+});
+
+/**
+ * Tasks split by status then by assignee: the split at `at` keeps its top `limit`, ranked from
+ * the least, and the split at `holder` shows the rest as Other (neither, where it is -1).
+ */
+function splitTwice(at: number, holder: number, limit: number): BuilderState {
+	let s = ops.addMeasure(WIDER, emptyBuilder(), "task.count");
+	s = ops.addGroup(WIDER, s, "task.status");
+	s = ops.addGroup(WIDER, s, "task.assignee.name");
+	const rankBy = { by: measureAt(s, 0), dir: "asc" as const };
+	s = ops.cutGroup(WIDER, s, groupAt(s, at), { limit, rankBy });
+	for (const d of splitsOf(s))
+		s = ops.cutGroup(WIDER, s, d.id, { other: splitsOf(s).indexOf(d) === holder });
+	return holder === -1 ? s : ops.cutGroup(WIDER, s, groupAt(s, holder), { other: true });
+}
+
+const SPLIT_CASES = [0, 1].flatMap((at) =>
+	[-1, 0, 1].flatMap((holder) => [3, 10].map((limit) => ({ at, holder, limit }))),
+);
+
+/** The sentence's picks of a number, as they read. */
+const numbersSaid = (state: BuilderState) =>
+	sentenceOf(state, META, WORDS)
+		.question.filter((p) => p.kind === "pick" && p.role === "measure")
+		.map((p) => p.text);
+
+describe("a number replaced from its pick", () => {
+	const sliced = () => {
+		const s = ops.addMeasure(META, emptyBuilder(), "task.count");
+		const id = measureAt(s, 0);
+		return ops.addFilter(META, s, {
+			member: "task.status",
+			op: "in",
+			values: ["done"],
+			measure: id,
+		});
+	};
+
+	it("keeps the filter of its own that the replaced number had: the slice stays, what is counted in it changes", () => {
+		const s = sliced();
+		const slice = s.query?.measures[0]?.filter;
+		expect(slice).toBeDefined();
+		const next = replaceMeasure(META, s, measureAt(s, 0), "task.hours");
+		expect(next.query?.measures.map((m) => m.measure)).toEqual(["task.hours"]);
+		expect(next.query?.measures[0]?.filter).toEqual(slice);
+	});
+
+	it("does not carry the filter to another source, whose rows it does not read", () => {
+		const s = sliced();
+		const next = replaceMeasure(META, s, measureAt(s, 0), "person.count");
+		expect(next.query?.source).toBe("person");
+		expect(next.query?.measures[0]?.filter).toBeUndefined();
+	});
+
+	it("says in the sentence that a number has a filter of its own", () => {
+		const s = sliced();
+		expect(numbersSaid(s)).toEqual(["Tasks (filtered)"]);
+		expect(numbersSaid(replaceMeasure(META, s, measureAt(s, 0), "task.hours"))).toEqual([
+			"Hours logged (filtered)",
+		]);
+		expect(numbersSaid(ops.addMeasure(META, emptyBuilder(), "task.count"))).toEqual(["Tasks"]);
+	});
+});
+
 describe("a split replaced from its pick", () => {
+	it.each(SPLIT_CASES)(
+		"stands where the one it replaced stood with its cut, every other split as it was (split $at, Other on $holder, top $limit)",
+		({ at, holder, limit }) => {
+			const s = splitTwice(at, holder, limit);
+			const before = splitsOf(s);
+			const after = splitsOf(replaceGroup(WIDER, s, groupAt(s, at), "task.priority"));
+			const other = 1 - at;
+			expect(after.map((d) => d.member)).toEqual(
+				before.map((d) => d.member).with(at, "task.priority"),
+			);
+			expect(after[other]?.id).toBe(before[other]?.id);
+			expect(cutOf(after[other])).toEqual(cutOf(before[other]));
+			expect(cutOf(after[at])).toEqual(cutOf(before[at]));
+		},
+	);
+
 	it("changes nothing where a split already holds the field: two splits by one field are one", () => {
 		let s = ops.addMeasure(META, emptyBuilder(), "task.count");
 		s = ops.addGroup(META, s, "task.status");

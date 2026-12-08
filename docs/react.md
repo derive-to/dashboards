@@ -363,9 +363,12 @@ sentence over its answer:
 Each bold part is a button that opens a menu under it: the number (and another, or none),
 in total or by a grain, the dates (the quick ranges, or Custom), what to split by (and a
 second field), each condition of the filter, and + Filter. One unit of time reads with no
-word before it ("by day this month", "by hour yesterday"). The answer is drawn under the
+word before it ("by day this month", "by hour yesterday"). A number with a filter of its own
+says so ("Tasks (filtered)"), and keeps that filter when another number of the same source is
+picked in its place. A split picked in place of another takes its top N, its ranking and its
+Other; the other splits stay as they were. The answer is drawn under the
 sentence by the same renderers a tile uses, with only the kinds that fit the question
-("Line | Area | Bar"), **Chart | Table**, **CSV**, **Options** (the time field and a comparison,
+("Line | Area | Bar"; no chooser where fewer than two fit), **Chart | Table**, **CSV**, **Options** (the time field and a comparison,
 sort, calculations, how it looks, a description: a panel of the builder's sections, one open at
 a time, the others a line each, with a host's own controls and Copy JSON under them), and a
 row of steps to break it down

@@ -75,6 +75,8 @@ export type ExploreMessages = {
 	exploreAnd: string;
 	exploreANumber: string;
 	exploreInTotal: string;
+	/** A number with a filter of its own, given its label: "Tasks (filtered)". */
+	exploreFilteredNumber: (label: string) => string;
 	/** A grain in the sentence, given the grain's word: "by week". */
 	exploreByGrain: (grain: string) => string;
 	/** The word before the dates, which goes with them: "over the", "from"; "" for none. */
@@ -191,6 +193,7 @@ export const ENGLISH_EXPLORE: ExploreMessages = {
 	exploreAnd: "and",
 	exploreANumber: "a number",
 	exploreInTotal: "in total",
+	exploreFilteredNumber: (label) => `${label} (filtered)`,
 	exploreByGrain: (grain) => `by ${grain}`,
 	exploreRangeLead: rangeLead,
 	exploreSplitBy: "split by",

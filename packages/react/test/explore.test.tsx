@@ -1291,6 +1291,46 @@ describe("Explore's menus, by keyboard", () => {
 		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["task.count"]);
 	});
 
+	it("names a number being added, and Escape gives focus back to the number it was added from", async () => {
+		page(chart);
+		const { pick, menu } = await opened("Number: Tasks");
+		fireEvent.click(within(menu).getByRole("menuitem", { name: "Add another number" }));
+		const second = await screen.findByRole("menu");
+		// The empty slot is a button too: it says what it is for, not "Number: " and nothing.
+		expect(screen.getByRole("button", { name: "Add another number" })).toBeTruthy();
+		fireEvent.keyDown(second, { key: "Escape" });
+		await waitFor(() => {
+			expect(screen.queryByRole("menu")).toBeNull();
+		});
+		await waitFor(() => {
+			expect(document.activeElement).toBe(pick);
+		});
+	});
+
+	it("ticks the quick range the question has, however its range was written", async () => {
+		// The same ninety days as the quick range, its keys in another order (a host's own JSON).
+		const range = JSON.parse('{"unit":"day","includeCurrent":true,"last":90}') as DateRange;
+		page(loneOver(range));
+		const { menu } = await opened("Dates: last 90 days");
+		expect(
+			within(menu)
+				.getByRole("menuitemradio", { name: "Last 90 days" })
+				.getAttribute("aria-checked"),
+		).toBe("true");
+		expect(
+			within(menu)
+				.getByRole("menuitemradio", { name: /Custom/u })
+				.getAttribute("aria-checked"),
+		).toBe("false");
+	});
+
+	it("draws no chooser of kinds where fewer than two fit: a host with no chart kit has the list alone", async () => {
+		page(chart, {}, { renderers: {} });
+		await screen.findByRole("button", { name: "Options" });
+		expect(screen.queryByRole("group", { name: "Drawn as" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "List" })).toBeNull();
+	});
+
 	it("picks a grain from the grain menu", async () => {
 		const { last } = page(timed);
 		const { pick, menu } = await opened("Time: in total");
@@ -1323,8 +1363,8 @@ describe("Explore's menus, by keyboard", () => {
 
 	it("leaves Home and End to the caret in a menu's search field", async () => {
 		page(chart);
-		const { menu } = await opened("Split: status");
-		const search = within(menu).getByRole("searchbox");
+		await opened("Split: status");
+		const search = screen.getByRole("searchbox");
 		search.focus();
 		fireEvent.keyDown(search, { key: "Home" });
 		expect(document.activeElement).toBe(search);
@@ -1360,9 +1400,12 @@ describe("Explore's menus, by keyboard", () => {
 	it("says no field is called that under a search of the fields to split by", async () => {
 		page(chart);
 		const { menu } = await opened("Split: status");
-		fireEvent.change(within(menu).getByRole("searchbox"), { target: { value: "zzz" } });
-		expect(menu.textContent).toContain("No field is called that.");
-		expect(menu.textContent).not.toContain("No number");
+		fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
+		// The search and what it says stand beside the menu, in the popover that holds both.
+		const said = menu.closest(".dd-explore-pop")?.textContent;
+		expect(said).toContain("No field is called that.");
+		expect(said).not.toContain("No number");
+		expect(within(menu).queryAllByRole("menuitemradio")).toEqual([]);
 	});
 
 	it("does not offer a second split the field the first holds", async () => {
@@ -1395,6 +1438,19 @@ describe("Explore's menus, by keyboard", () => {
 		const nothing = await opened("Split: status");
 		fireEvent.click(within(nothing.menu).getByRole("menuitemradio", { name: "Nothing" }));
 		expect(last()?.query?.dimensions?.map((d) => d.member)).toEqual(["task.assignee.name"]);
+	});
+
+	it("moves focus into a field's test once the field is chosen, so the keys go on from there", async () => {
+		page(chart);
+		fireEvent.click(await screen.findByRole("button", { name: "Add a filter" }));
+		const fields = await screen.findByRole("dialog", { name: "Add a filter" });
+		const search = within(fields).getByRole("combobox");
+		search.focus();
+		fireEvent.keyDown(search, { key: "Enter" });
+		await within(fields).findByRole("button", { name: "done" });
+		// The search went as the field was chosen; focus is in what took its place, not on the page.
+		expect(fields.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement).not.toBe(document.body);
 	});
 
 	it("adds a filter: a field, then its condition", async () => {

@@ -168,6 +168,8 @@ export function FilterEditor(props: {
 	 * that test where the condition stands, as Explore edits a condition of its sentence.
 	 */
 	editing?: Editing;
+	/** Drawn in place of the search its field was picked from: focus goes to its first control. */
+	takesFocus?: boolean;
 	onDone: () => void;
 }) {
 	const { b, member, editing } = props;
@@ -179,7 +181,7 @@ export function FilterEditor(props: {
 	const [typed, setTyped] = useState<readonly string[]>(start.typed);
 	const values = valuesFor(op, picked, typed);
 	return (
-		<Inline onClose={props.onDone}>
+		<Inline onClose={props.onDone} takesFocus={props.takesFocus === true}>
 			<b>{b.labelOf(member)}</b>
 			<OpChips ops={ops} on={op} pick={setOp} />
 			<Inputs

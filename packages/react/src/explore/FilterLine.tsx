@@ -94,7 +94,7 @@ function AddCondition({ b, close }: { b: Builder; close: () => void }) {
 				onClose={close}
 			/>
 		);
-	return <FilterEditor b={b} member={member} onDone={close} />;
+	return <FilterEditor b={b} member={member} takesFocus onDone={close} />;
 }
 
 /** The condition a pick stands for, where it stands for one the builder can edit. */

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { matching, type PickerOption } from "../builder/Picker";
 import { Input } from "../primitives";
 
@@ -6,7 +6,9 @@ import { Input } from "../primitives";
 // `dd-fb-preset`), with group headings, a short word at the right of a row (a unit), the one
 // chosen ticked, a search on top where the list is long, and actions at its foot. Arrows move,
 // Home and End go to the ends, Enter or Space choose (each row is a button), a letter typed goes
-// to the search where there is one. The popover around it closes it on Escape.
+// to the search where there is one. The popover around it closes it on Escape. The menu itself
+// (`role="menu"`) holds only its rows, each group of them named by its heading, and the actions:
+// the search and the words over it stand beside it, as a menu may own nothing but its items.
 
 /** An action at the menu's foot: "Add another number", "Remove". */
 export type MenuAction = { id: string; label: string; onPick: () => void };
@@ -78,17 +80,29 @@ function Row(props: {
 	);
 }
 
-/** The rows under their group headings: a heading where the group changes. */
+type Run = { group: string; rows: PickerOption[] };
+
+/** The rows in runs of one group each, in the order given. */
+function runsOf(found: readonly PickerOption[]): Run[] {
+	const runs: Run[] = [];
+	for (const option of found) {
+		const last = runs.at(-1);
+		if (last !== undefined && last.group === option.group) last.rows.push(option);
+		else runs.push({ group: option.group, rows: [option] });
+	}
+	return runs;
+}
+
+/** The rows, each run of one group under its heading and named by it. */
 function Rows(props: Pick<Props, "chosen" | "onPick"> & { found: readonly PickerOption[] }) {
 	const { found } = props;
+	const id = useId();
 	// One row is in the tab order: the chosen one, or the first where none of those shown is.
 	const reached = found.find((o) => props.chosen.includes(o.id))?.id ?? found[0]?.id;
-	return found.map((option, i) => (
-		<div key={option.id} className="dd-explore-menu-entry">
-			{found[i - 1]?.group === option.group || option.group === "" ? null : (
-				<p className="dd-explore-menu-heading">{option.group}</p>
-			)}
+	return runsOf(found).map((run, i) => {
+		const rows = run.rows.map((option) => (
 			<Row
+				key={option.id}
 				option={option}
 				checked={props.chosen.includes(option.id)}
 				reached={option.id === reached}
@@ -96,8 +110,23 @@ function Rows(props: Pick<Props, "chosen" | "onPick"> & { found: readonly Picker
 					props.onPick(option.id);
 				}}
 			/>
-		</div>
-	));
+		));
+		const key = `${run.group}:${run.rows[0]?.id ?? ""}`;
+		const heading = `${id}g${String(i)}`;
+		return run.group === "" ? (
+			<div key={key} className="dd-explore-menu-entry">
+				{rows}
+			</div>
+		) : (
+			// biome-ignore lint/a11y/useSemanticElements: a fieldset draws its own box; this group is a menu's, named by the heading over its rows.
+			<div key={key} role="group" aria-labelledby={heading} className="dd-explore-menu-entry">
+				<div id={heading} className="dd-explore-menu-heading">
+					{run.group}
+				</div>
+				{rows}
+			</div>
+		);
+	});
 }
 
 /** A menu of Explore's sentence. */
@@ -106,9 +135,8 @@ export function Menu(props: Props) {
 	const found = props.search === undefined ? props.options : matching(props.options, search);
 	const actions = props.actions ?? [];
 	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: the keys of the menu inside it, and of the search beside that menu, are read here once.
 		<div
-			role="menu"
-			aria-label={props.label}
 			className="dd-fb-menu dd-explore-menu"
 			onKeyDown={(e) => {
 				if (moveIn(e) || props.search === undefined || !typed(e)) return;
@@ -139,26 +167,28 @@ export function Menu(props: Props) {
 					}}
 				/>
 			)}
-			<Rows found={found} chosen={props.chosen} onPick={props.onPick} />
 			{found.length === 0 && props.search !== undefined ? (
 				<p className="dd-explore-menu-none">{props.search.none}</p>
 			) : null}
-			{actions.length === 0 ? null : (
-				<div className="dd-explore-menu-foot">
-					{actions.map((a) => (
-						<button
-							key={a.id}
-							type="button"
-							role="menuitem"
-							tabIndex={-1}
-							className="dd-fb-preset"
-							onClick={a.onPick}
-						>
-							<span className="dd-choice-text">{a.label}</span>
-						</button>
-					))}
-				</div>
-			)}
+			<div role="menu" aria-label={props.label}>
+				<Rows found={found} chosen={props.chosen} onPick={props.onPick} />
+				{actions.length === 0 ? null : (
+					<div className="dd-explore-menu-foot">
+						{actions.map((a) => (
+							<button
+								key={a.id}
+								type="button"
+								role="menuitem"
+								tabIndex={-1}
+								className="dd-fb-preset"
+								onClick={a.onPick}
+							>
+								<span className="dd-choice-text">{a.label}</span>
+							</button>
+						))}
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }

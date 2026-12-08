@@ -3516,6 +3516,8 @@
 		font: inherit;
 		font-weight: 600;
 		text-align: start;
+		/* A label of one long word breaks inside the pick, so a phone's page keeps its width. */
+		overflow-wrap: anywhere;
 		cursor: pointer;
 	}
 	.dd-explore-pick:hover,
@@ -3563,6 +3565,10 @@
 		margin: 2px 2px 6px;
 	}
 	.dd-explore-row-item {
+		/* A button is as wide as its words unless told: a row is as wide as its menu, so its
+		   tick and its unit stand at the far edge and the whole row takes the pointer. */
+		box-sizing: border-box;
+		inline-size: 100%;
 		gap: 16px;
 		border: 0;
 		background: none;
@@ -6307,6 +6313,14 @@
 	.dd-fb-preset[aria-pressed="true"]::after,
 	.dd-fb-preset[aria-checked="true"]::after {
 		content: "✓";
+	}
+	/* The tick is for the eye: the row's own state says it is chosen, so where a browser can give
+	   the tick no name, it is not read out with the row's ("Tasks ✓"). */
+	@supports (content: "✓" / "") {
+		.dd-fb-preset[aria-pressed="true"]::after,
+		.dd-fb-preset[aria-checked="true"]::after {
+			content: "✓" / "";
+		}
 	}
 	/* The one picked is in ink even where it is the quiet choice (the dashboard's own dates):
 	   muted with a tick, it read as the one that could not be picked. */

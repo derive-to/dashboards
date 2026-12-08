@@ -403,8 +403,9 @@ saved exactly as written.
 `useBuilder()` is the same builder without its look, for a host that draws its own, and
 `<WidgetPreview widget={widget} />` draws a saved widget from its own query.
 
-`<Explore>` is the same builder as a page to ask a new question on, outside any dashboard,
-with Add to dashboard, Copy link and Start over; `<Dashboard onExplore>` gives each tile an
+`<Explore>` is a page to ask a new question on, outside any dashboard: the question reads as
+one sentence over its answer, each part a button that changes it (the builder's own rules
+under it), with Add to dashboard, Copy link and Start over; `<Dashboard onExplore>` gives each tile an
 Explore that opens it there on the numbers it showed, and Save to tile writes it back. The
 host keeps the chart in its address with `encodeExplore` and `decodeExplore`:
 [Explore](react.md#explore).
