@@ -219,6 +219,16 @@ describe("fillPage writes", () => {
 		);
 	});
 
+	it("gives a CDN tag that names no version the version that filled the page, and adds no second tag", async () => {
+		const tag =
+			'<script defer src="https://cdn.jsdelivr.net/npm/derive-dashboards/dist/page/page.global.js"></script>';
+		const filled = await fill(pageOf(`${tag}${chart("c")}`));
+		expect(filled.html).toContain(
+			'<script defer src="https://cdn.jsdelivr.net/npm/derive-dashboards@9.9.9/dist/page/page.global.js"></script>',
+		);
+		expect(filled.html.split("page.global.js")).toHaveLength(2);
+	});
+
 	it("leaves a tag with an integrity hash at the version it has, and says so", async () => {
 		const tag = (version: string) =>
 			`<script src="/vendor/derive-dashboards@${version}/dist/page/page.global.js" integrity="sha384-x" defer></script>`;

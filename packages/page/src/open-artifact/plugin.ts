@@ -56,7 +56,7 @@ const INSTRUCTIONS = (live: boolean) =>
 	[
 		"Data pages (derive-dashboards): an artifact can hold charts and numbers that are real answers from this app's dashboards endpoint.",
 		'A chart is <dd-chart id="..."> holding one <script type="application/json" data-dd="widget"> with a dashboard widget (kind, title, queries); a number in a sentence is <dd-value id="..."> holding a number widget. Give each an id that never changes.',
-		"Add no script tag for them: the page script is loaded for you.",
+		"Add no script tag for them: the page script is loaded for you, into any page whose source holds one of the two elements.",
 		"Publishing checks every widget and query against the endpoint as you, and refuses the version with each problem named by its element and path. Fix what it names and publish again.",
 		live
 			? "An element with no answer inside reads its answer as the page opens, as whoever opens it. Write the widgets and publish; do not fill the page."
@@ -74,6 +74,7 @@ export function dataPagesWith<Plugin>(
 	library: PageScript,
 ): Plugin {
 	const live = options.live === true;
+	const scripts = live ? [LIVE_SCRIPT, library.script()] : [library.script()];
 	const from = options.endpoint === undefined ? {} : { endpoint: options.endpoint };
 	/** The host's `ask` for an actor; where it throws, every call it would have made is refused the same. */
 	const askAs = (actor: ArtifactActor | null): Ask => {
@@ -108,8 +109,9 @@ export function dataPagesWith<Plugin>(
 		id: "derive-dashboards:data-pages",
 		features: ["components"],
 		instructions: INSTRUCTIONS(live),
-		sandbox: live ? [LIVE_SCRIPT, library.script()] : [library.script()],
-		servePage: servedPage,
+		// The page script goes into a page that has a data element, as it is served, and into no
+		// other: a `sandbox` script would be written into every artifact the server holds.
+		servePage: (html: string) => servedPage(html, scripts),
 		setup: () => ({
 			tools: live ? [answers] : [],
 			before: {

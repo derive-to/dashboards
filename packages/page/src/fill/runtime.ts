@@ -31,8 +31,8 @@ function tagOf(mode: "cdn" | "inline", version: string, script: string): string 
 	return `<script data-dd="${PART.runtime}" src="${data}" defer></script>`;
 }
 
-/** The version a pinned runtime address names: `derive-dashboards@X.Y.Z`. */
-const PINNED = /derive-dashboards@([^/]+)/u;
+/** The package in a runtime address, and the version where it names one: `derive-dashboards@X.Y.Z`. */
+const PINNED = /derive-dashboards(?:@([^/]+))?(?=\/dist\/page\/)/u;
 
 /**
  * The page's runtime script as it stands, where the filling step leaves it alone: a tag with

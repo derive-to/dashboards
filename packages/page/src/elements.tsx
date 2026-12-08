@@ -11,7 +11,7 @@ import {
 	type StoredAnswers,
 	VALUE,
 } from "./format";
-import { type Live, liveOf } from "./live";
+import { type Live, liveOf, NO_VALUE } from "./live";
 import { PAGE_CSS } from "./styles";
 import { valueTitle } from "./value-title";
 import { ENGLISH_PAGE, type PageWords } from "./words";
@@ -75,12 +75,25 @@ function valueElement(page: Page) {
 			});
 		}
 
-		/** Its stored answer said, where it holds one; asked for, on a live page, where it holds none. */
+		/**
+		 * Its stored answer said, where it holds one; asked for, on a live page, where it holds
+		 * none. An answer of its own ends any wait for its host's: that one is then never written.
+		 */
 		#read() {
 			const answer = partOf(this, PART.answer);
+			if (answer === undefined) {
+				if (page.live !== undefined) void this.#ask(page.live);
+				return;
+			}
+			this.#settle();
 			const stored = jsonOf(answer);
 			if (isStoredAnswers(stored)) this.#say(stored);
-			else if (answer === undefined && page.live !== undefined) void this.#ask(page.live);
+		}
+
+		/** Waits for no answer from its host: what was asked, if anything, is no longer its question. */
+		#settle() {
+			this.#askedFor = undefined;
+			this.removeAttribute("aria-busy");
 		}
 
 		/** Says, a pointer away, the dates its number covers and when it was fetched. */
@@ -93,13 +106,18 @@ function valueElement(page: Page) {
 
 		/**
 		 * Asks its host for the answer to the widget it holds, once for that widget, and writes
-		 * what comes back if that widget is still the value's.
+		 * what comes back if that widget is still the value's question. A widget that does not
+		 * read asks nothing, and ends the wait for the one before it.
 		 */
 		async #ask(live: Live) {
 			const part = partOf(this, PART.widget);
 			const widget = jsonOf(part);
-			const written = part?.textContent ?? "";
-			if (part === undefined || !isWidget(widget) || this.#askedFor === written) return;
+			if (part === undefined || !isWidget(widget)) {
+				this.#settle();
+				return;
+			}
+			const written = part.textContent;
+			if (this.#askedFor === written) return;
 			this.#askedFor = written;
 			this.setAttribute("aria-busy", "true");
 			const answer = await live.ask({ id: this.id, tag: VALUE, widget });
@@ -108,17 +126,24 @@ function valueElement(page: Page) {
 
 		/**
 		 * The text that came back, where the filling step would have written it: after the
-		 * widget, in place of what was there. A refusal leaves the value without a number, and
-		 * says why a pointer away.
+		 * widget, in place of what was there. A refusal leaves the mark for no number, and says
+		 * why a pointer away and, for a reader who has no pointer, in words kept out of sight.
 		 */
 		#write(part: HTMLElement, { answers, text }: PageAnswer) {
 			this.removeAttribute("aria-busy");
 			const others = [...this.childNodes].filter((node) => node !== part);
 			for (const node of others) node.remove();
-			this.append(text ?? "");
+			this.append(text ?? NO_VALUE);
 			const main = answers["main"];
-			if (main !== undefined && "error" in main) this.title = main.error.message;
-			else this.#say(answers);
+			if (main === undefined || !("error" in main)) {
+				this.#say(answers);
+				return;
+			}
+			this.title = main.error.message;
+			const why = document.createElement("span");
+			why.dataset["dd"] = "why";
+			why.textContent = ` (${main.error.message})`;
+			this.append(why);
 		}
 	};
 }
@@ -166,7 +191,7 @@ export function defineDataPage(options: DataPageOptions = {}): void {
 	const page: Page = {
 		words,
 		client: noRequests(),
-		...(options.live === undefined ? {} : { live: liveOf(options.live, words.noAnswer) }),
+		...(options.live === undefined ? {} : { live: liveOf(options.live, words) }),
 	};
 	addStyles([...(options.css ?? []), PAGE_CSS]);
 	followSystem(document.documentElement);

@@ -34,7 +34,33 @@ const refusingFirst: Ask = (path, body) => {
 	]);
 };
 
+/** An endpoint that refuses a whole batch one of whose queries has no measure, as the real one does. */
+const strictBatch: Ask = (path, body) => {
+	if (path !== "/query/batch") return fakeAsk()(path, body);
+	const { queries } = body as { queries: WireQuery[] };
+	const bad = queries.findIndex((query) => query.measures.length === 0);
+	if (bad === -1) return fakeAsk()(path, body);
+	return Promise.reject(
+		Object.assign(new Error(`queries.${String(bad)}.measures: Too small.`), {
+			code: "QUERY_INVALID",
+		}),
+	);
+};
+
 describe("answerPage", () => {
+	it("keeps a query the endpoint would refuse a whole call for to its own element", async () => {
+		const none = { ...BAR, queries: { main: { ...BAR.queries.main, measures: [] } } };
+		const answers = await answerPage(
+			{ elements: [chart("good"), chart("none", none)] },
+			strictBatch,
+			at,
+		);
+		expect(codeOf(answers["good"])).toBe("answered");
+		expect(answers["none"]?.answers["main"]).toMatchObject({
+			error: { code: "QUERY_INVALID", message: expect.stringContaining("measures") },
+		});
+	});
+
 	it("answers each element with what the filling step would have stored for it", async () => {
 		const answers = await answerPage({ elements: [chart("c"), value("v")] }, fakeAsk(), at);
 		expect(Object.keys(answers)).toEqual(["c", "v"]);
@@ -136,6 +162,29 @@ describe("answerPage", () => {
 		await expect(answerPage(questions, fakeAsk())).rejects.toThrow(
 			"A page asks with { elements }: each an id, a tag (dd-chart or dd-value) and its widget.",
 		);
+	});
+
+	it("refuses more queries at once than a page a person reads asks", async () => {
+		const queries = Object.fromEntries(
+			["main", ...Array.from({ length: 19 }, (_, i) => `q${String(i)}`)].map((name) => [
+				name,
+				BAR.queries.main,
+			]),
+		);
+		const elements = Array.from({ length: 21 }, (_, i) =>
+			chart(`c${String(i)}`, { ...BAR, queries }),
+		);
+		const asked: string[] = [];
+		const counting: Ask = (path, body) => {
+			asked.push(path);
+			return fakeAsk()(path, body);
+		};
+		await expect(answerPage({ elements }, counting, at)).rejects.toThrow(
+			new RangeError("A page asks at most 400 queries at once; this one asked 420."),
+		);
+		expect(asked).toEqual([]);
+		const fewer = await answerPage({ elements: elements.slice(0, 20) }, counting, at);
+		expect(codeOf(fewer["c19"])).toBe("answered");
 	});
 
 	it("refuses more elements at once than a page a person reads holds", async () => {

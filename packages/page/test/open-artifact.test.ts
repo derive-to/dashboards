@@ -145,12 +145,15 @@ describe("data pages in open-artifact", () => {
 		expect(served).toContain(
 			'<dd-chart id="c" data-anchor="c" role="figure" aria-label="Tasks &quot;open&quot; &amp; &lt;done&gt;">',
 		);
-		expect(served).toContain('<dd-chart id="mine" data-anchor="own" aria-label="Mine">');
+		// A name is read out with a role: the author's name is kept, and the chart is a figure.
+		expect(served).toContain(
+			'<dd-chart id="mine" data-anchor="own" aria-label="Mine" role="figure">',
+		);
 		expect(served).toContain('<dd-value id="v">');
 	});
 
-	it("leaves a page with no data element as it is", async () => {
-		const server = serverOf();
+	it("leaves a page with no data element as it is, and does not load the page script into it", async () => {
+		const server = serverOf({ live: true });
 		const made = await server.create(
 			"<!doctype html><html><head></head><body><p>Hi.</p></body></html>",
 		);
@@ -158,7 +161,18 @@ describe("data pages in open-artifact", () => {
 		const served = await server.served(made.id);
 		expect(served).toContain(">Hi.</p></body>");
 		expect(served).not.toContain("data-anchor");
+		expect(served).not.toContain(SCRIPT);
+		expect(served).not.toContain("deriveDataPage");
 		expect(server.askedAs).toEqual([]);
+	});
+
+	it("loads the page script into a page that has no tag of its own, where its head ends", async () => {
+		const server = serverOf();
+		const made = await server.create(
+			`<!doctype html><html lang="en"><head><title>T</title></head><body>${value("v")}</body></html>`,
+		);
+		const served = await server.served(made.id);
+		expect(served).toContain(`<script data-dd="runtime">${SCRIPT}</script></head>`);
 	});
 
 	it("checks a page as its publisher, and refuses a version with each problem named", async () => {

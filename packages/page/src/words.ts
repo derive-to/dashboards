@@ -15,6 +15,8 @@ export type PageWords = {
 	noData: string;
 	/** On a live page, when its host gave an element no answer and no reason. */
 	noAnswer: string;
+	/** On a live page, for the second element that has an id: the id is answered once. */
+	sharedId: string;
 	unreadable: string;
 	valueTitle: (period: string, fetched: string) => string;
 	op: Record<Op, string>;
@@ -42,6 +44,7 @@ export const ENGLISH_PAGE: PageWords = {
 	question: "The question",
 	noData: "No data yet. Run `derive-dashboards page fill`.",
 	noAnswer: "No answer came for this.",
+	sharedId: "Another element of this page has the same id.",
 	unreadable: "This chart's question or answer could not be read.",
 	valueTitle: (period, fetched) => `${period}. ${fetched}`,
 	op: {

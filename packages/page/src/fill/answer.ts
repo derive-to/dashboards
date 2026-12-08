@@ -21,6 +21,9 @@ import { NO_VALUE, valueWords } from "./write";
 /** The most elements one call answers: more than a page a person reads holds. */
 const MOST = 200;
 
+/** The most queries one call runs, over all its elements: eight calls to the endpoint. */
+const MOST_QUERIES = 400;
+
 export type AnswerOptions = {
 	/** When the answers were read; now by default. */
 	now?: Date;
@@ -135,7 +138,8 @@ function refusalsOf(issues: readonly PageIssue[]): Map<string, Map<string, PageI
  * read. Each widget gets the check a page's widgets get; one that fails, and a query the
  * endpoint refuses, comes back as that element's `error`, which its tile says: one element's
  * failure is never another's. What was asked is read as it comes from a page, untrusted: a
- * question of another shape, or more than 200 elements at once, throws.
+ * question of another shape, more than 200 elements at once, or more than 400 queries over
+ * them all, throws before the endpoint is asked anything.
  */
 export async function answerPage(
 	questions: unknown,
@@ -153,6 +157,11 @@ export async function answerPage(
 	);
 	if (passed.length === 0)
 		return Object.fromEntries(each.map((e) => [e.asked.id, unchecked(e.asked, e.issues, filled)]));
+	const queries = passed.reduce((count, c) => count + c.queries.length, 0);
+	if (queries > MOST_QUERIES)
+		throw new RangeError(
+			`A page asks at most ${String(MOST_QUERIES)} queries at once; this one asked ${String(queries)}.`,
+		);
 	const [ran, named] = await Promise.all([runAll(ask, passed), readLabels(ask)]);
 	const refusals = refusalsOf(ran.issues);
 	const byId = new Map(

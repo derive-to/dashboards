@@ -212,16 +212,23 @@ app.post("/reports/answers", async (c) => {
 
 - An element asks when it holds a widget and no answer. One that holds its answer never asks, so
   a page can be part filled and part live.
-- A page is one call: `{ lang, elements: [{ id, tag, widget }] }`. Back comes
+- A page is one call as it opens, for every element in it then:
+  `{ lang, elements: [{ id, tag, widget }] }`. An element a script adds later asks in a call of
+  its own, with whatever else was added in the same task. Back comes
   `{ [id]: { answers, text? } }`: `answers` is what `fillPage` would have stored for the element,
   and `text` is a value's words in the page's `lang`.
 - `answerPage` reads what a page sends as untrusted. Each widget gets the check a page's widgets
   get. A widget that fails it, and a query the endpoint refuses, comes back as that element's
   `error`, and its tile says it: one element's failure is never another's. It runs the queries
-  with `/query/batch`, 50 at a time, reads `/meta` once for the names, answers at most 200
-  elements a call, and throws for a question of another shape.
-- While a page waits, a chart is a tile loading and a value has `aria-busy`. A call that fails
-  says why in every element that asked.
+  with `/query/batch`, 50 at a time, and reads `/meta` once for the names. It throws, before it
+  asks the endpoint anything, for a question of another shape, for more than 200 elements in a
+  call, and for more than 400 queries over them all.
+- While a page waits, a chart is a tile loading and a value has `aria-busy` and shows an
+  ellipsis. A call that fails says why in every element that asked: a chart in its tile, and a
+  value as the mark for no number (–) with the reason a pointer away and read out by a screen
+  reader.
+- An id is answered once. A second element of the page with the same id is told so in place of
+  an answer.
 - A live page is no record. Nothing in the file says what its numbers were, it has no fallback
   tables, and with scripts off it shows no numbers. Fill a page that must be kept, cited or
   printed later.
@@ -263,9 +270,10 @@ on a real open-artifact server.
 
 What the plugin does:
 
-- **The page script.** It is loaded into every artifact, so a page kept there needs no script
-  tag: fill it with `--runtime none`. A tag a page does have is left out as the page is served,
-  since the frame's content policy would refuse the CDN's.
+- **The page script.** It is written into each page that holds a data element as the page is
+  served, so a page kept there needs no script tag: fill it with `--runtime none`. A tag a page
+  does have is taken out as it is served, since the frame's content policy would refuse the
+  CDN's. An artifact with no data element is served as it is stored, with no script of ours.
 - **A check at publish.** A version's data elements are checked against the endpoint as its
   publisher (`checkPage`). A version that does not pass is refused, with each problem in the
   line `page check` prints. An agent publishing over the kit's MCP tools reads the refusal and
@@ -279,6 +287,10 @@ What the plugin does:
   is reading, for anyone who may view the artifact. A live version is refused for export: a
   saved copy would hold no numbers.
 - **Words for agents.** How to write a data page, in the kit's MCP instructions.
+
+open-artifact's editing of text in place leaves alone any block that holds more than inline
+formatting, so a sentence with a `<dd-value>` in it is not offered: change it in the source and
+publish the next version.
 
 `ask` is called with the actor open-artifact names: `{ id }`, or `null` for a reader who is not
 signed in. Throw for someone your endpoint has no viewer for, and they are told what you threw.
@@ -300,7 +312,9 @@ import { hostLook } from "derive-dashboards/page";
 
 It carries every `--dd-*` token that has a value on the element you name (the document's root
 by default), as the value it computes to, and the MCP Apps style names the frame's base rules
-read. Call it again when the look changes. The tokens travel as one `:root` rule in the host
+read. It finds the tokens your stylesheets declare, adopted ones too, and those set on the
+element itself or one around it, as a theme picker sets them. Call it again when the look
+changes. Where there is no document (a component drawn on a server) it is the theme alone. The tokens travel as one `:root` rule in the host
 context's `styles.css.fonts`, the one stylesheet that protocol lets a host hand a page. They
 cannot travel as its variables: a host context with a variable name outside the protocol's own
 list is refused whole, and the page then never connects. The protocol's type lists every one of
@@ -311,20 +325,20 @@ from your page. Map them onto your tokens where those parts are mounted:
 
 ```css
 .reports {
-	--color-background-primary: var(--dd-surface);
-	--color-background-secondary: var(--dd-bg);
+	--color-background-primary: var(--dd-bg);
+	--color-background-secondary: var(--dd-surface);
 	--color-text-primary: var(--dd-ink);
 	--color-text-secondary: var(--dd-muted);
 	--color-border-primary: var(--dd-line);
-	--color-ring-primary: var(--dd-primary);
+	--color-ring-primary: var(--dd-accent);
 	--font-sans: var(--dd-font);
 	--border-radius-md: var(--dd-radius);
 }
 ```
 
-One cost to know: open-artifact 0.5 writes its own runtime and every plugin's script into each
-page it serves, so every open of an artifact carries the page script again (about 880 kB; 286 kB
-gzipped), where a page on its own caches it from the CDN.
+One cost to know: the script is written into the page each time it is served, so every open of
+a data page carries it again (about 880 kB; 286 kB gzipped), where a page on its own caches it
+from the CDN. Other artifacts on the same server do not carry it.
 
 ## What a filled page is, and is not
 

@@ -3,6 +3,7 @@ import { defineDataPage } from "../src/elements";
 import { answerPage } from "../src/fill/answer";
 import type { AnswerPage, PageQuestions } from "../src/format";
 import { liveOf } from "../src/live";
+import { ENGLISH_PAGE } from "../src/words";
 import { BAR, chart, fakeAsk, fill, NUMBER, pageOf, value } from "./fixture";
 
 // A live page: its elements hold no answers, and ask the host for them as the page opens.
@@ -38,12 +39,23 @@ const worked = (id: string) => drawn(id)?.querySelector("details") !== null && d
 /** A value element and what it says: its text after its widget, and what a pointer over it reads. */
 function said(id: string) {
 	const element = document.querySelector(`#${id}`);
+	const text = [...(element?.childNodes ?? [])].find((node) => node.nodeType === Node.TEXT_NODE);
 	return {
-		text: element?.lastChild?.textContent,
+		text: text?.textContent,
+		why: element?.querySelector("[data-dd=why]")?.textContent,
 		title: element?.getAttribute("title"),
 		busy: element?.getAttribute("aria-busy"),
 		sentence: element?.parentElement?.textContent,
 	};
+}
+/** An answer script as a page's own script adds one: the stored answers for the fixture's number. */
+async function answerScript(): Promise<HTMLScriptElement> {
+	const answers = await answering({ elements: [{ id: "v", tag: "dd-value", widget: NUMBER }] });
+	const script = document.createElement("script");
+	script.type = "application/json";
+	script.dataset["dd"] = "answer";
+	script.textContent = JSON.stringify(answers["v"]?.answers);
+	return script;
 }
 /** What is between a filled page's body tags. */
 const bodyOf = (html: string) => /<body>([\s\S]*)<\/body>/u.exec(html)?.[1] ?? "";
@@ -65,7 +77,7 @@ describe("what a live page asks through", () => {
 		const live = liveOf((questions) => {
 			asked.push(questions);
 			return {};
-		}, "No answer came for this.");
+		}, ENGLISH_PAGE);
 		const first = live.ask({ id: "a", tag: "dd-chart", widget: BAR });
 		await Promise.resolve();
 		await Promise.resolve();
@@ -74,6 +86,32 @@ describe("what a live page asks through", () => {
 		expect(asked.map((questions) => questions.elements.map((element) => element.id))).toEqual([
 			["a", "b"],
 		]);
+	});
+});
+
+describe("an id two elements of a live page share", () => {
+	it("is answered once, and the second element is told why it has no answer", async () => {
+		const asked: PageQuestions[] = [];
+		const live = liveOf((questions) => {
+			asked.push(questions);
+			return answering(questions);
+		}, ENGLISH_PAGE);
+		const [first, second] = await Promise.all([
+			live.ask({ id: "a", tag: "dd-chart", widget: BAR }),
+			live.ask({ id: "a", tag: "dd-value", widget: NUMBER }),
+		]);
+		expect(asked.map((questions) => questions.elements.map((element) => element.tag))).toEqual([
+			["dd-chart"],
+		]);
+		expect(first.answers["main"]).not.toHaveProperty("error");
+		expect(second).toMatchObject({
+			text: "–",
+			answers: {
+				main: {
+					error: { code: "ID_DUPLICATE", message: "Another element of this page has the same id." },
+				},
+			},
+		});
 	});
 });
 
@@ -132,11 +170,64 @@ describe("a live page", () => {
 			expect(drawn("c")?.textContent).toContain("This page is not connected to a server.");
 		});
 		expect(worked("c")).toBe(false);
+		// A number that did not come is the mark for none, never a gap in its sentence.
 		expect(said("v")).toMatchObject({
-			text: "",
+			text: "–",
+			why: " (This page is not connected to a server.)",
 			title: "This page is not connected to a server.",
 			busy: null,
 		});
+	});
+
+	it("keeps the answer a script gives a value while its host is still being asked", async () => {
+		let answer = () => {};
+		host = async (questions) => {
+			await new Promise<void>((go) => {
+				answer = go;
+			});
+			return answering(questions);
+		};
+		document.body.innerHTML = value("v");
+		await vi.waitFor(() => {
+			expect(said("v").busy).toBe("true");
+		});
+		document.querySelector("#v")?.append(await answerScript(), "41");
+		await vi.waitFor(() => {
+			expect(said("v").busy).toBeNull();
+		});
+		answer();
+		await new Promise((later) => {
+			setTimeout(later, 20);
+		});
+		expect(document.querySelector("#v script[data-dd=answer]")).not.toBeNull();
+		expect(said("v").text).toBe("41");
+	});
+
+	it("stops waiting for a value whose widget stops reading while its host is asked", async () => {
+		let answer = () => {};
+		host = async (questions) => {
+			await new Promise<void>((go) => {
+				answer = go;
+			});
+			return answering(questions);
+		};
+		document.body.innerHTML = value("v");
+		await vi.waitFor(() => {
+			expect(said("v").busy).toBe("true");
+		});
+		const broken = document.createElement("script");
+		broken.type = "application/json";
+		broken.dataset["dd"] = "widget";
+		broken.textContent = "{not json";
+		document.querySelector("#v script")?.replaceWith(broken);
+		await vi.waitFor(() => {
+			expect(said("v").busy).toBeNull();
+		});
+		answer();
+		await new Promise((later) => {
+			setTimeout(later, 20);
+		});
+		expect(said("v")).toMatchObject({ text: undefined, busy: null });
 	});
 
 	it("says no answer came for an element its host left out, or answered with something else", async () => {

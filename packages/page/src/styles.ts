@@ -12,6 +12,20 @@ export const PAGE_CSS = `@layer derive-dashboards {
 	dd-value {
 		font-variant-numeric: tabular-nums;
 	}
+	/* A live number that has not come yet holds its place in the sentence. */
+	dd-value[aria-busy="true"]::after {
+		content: "\\2026";
+		color: var(--dd-muted);
+	}
+	/* Why a number did not come, for a reader with no pointer to hold over it: read out, not shown. */
+	dd-value > [data-dd="why"] {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 	/* As tall as what it holds, by the dashboards' rule: a table, a list, a number or a chart of
 	   rows lying down sizes itself. A chart over time has no height of its own (on a dashboard it
 	   keeps its rows), so on a page it gets one. */

@@ -1,3 +1,4 @@
+import { formatCell } from "@derive-to/dashboards-react/write";
 import {
 	type AskedElement,
 	isPageAnswer,
@@ -6,6 +7,7 @@ import {
 	type PageAnswer,
 	type PageQuestions,
 } from "./format";
+import type { PageWords } from "./words";
 
 // A live page: one whose elements hold no answers and ask their host for them as the page
 // opens. The page still talks to no endpoint. It calls the one function its host gave it, and
@@ -17,17 +19,23 @@ export type Live = { ask: (element: AskedElement) => Promise<PageAnswer> };
 /** How a host answers, as the page calls it: what comes back is read, never trusted. */
 type Answerer = (questions: PageQuestions) => unknown;
 
+/** What a number that did not come is written as: the kit's mark for none, never a gap. */
+export const NO_VALUE = formatCell(null);
+
 /** Why no answer came, as the answer an element draws: its tile says the message. */
-function unanswered(message: string, tag: AskedElement["tag"]): PageAnswer {
-	const main = {
-		error: { code: "ASK_FAILED", message },
-		filledAt: new Date().toISOString(),
-		endpoint: "",
-	};
-	return tag === "dd-value" ? { answers: { main }, text: "" } : { answers: { main } };
+function unanswered(
+	error: { code: string; message: string },
+	tag: AskedElement["tag"],
+): PageAnswer {
+	const main = { error, filledAt: new Date().toISOString(), endpoint: "" };
+	return tag === "dd-value" ? { answers: { main }, text: NO_VALUE } : { answers: { main } };
 }
 
 const said = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem));
+
+/** An element's own answer among what a host sent back, where it sent one. */
+const ownOf = (answers: unknown, id: string): unknown =>
+	isRecord(answers) && Object.hasOwn(answers, id) ? answers[id] : undefined;
 
 /**
  * Every element that asks in the same task is asked for in one call, sent when the task is
@@ -35,7 +43,7 @@ const said = (problem: unknown) => (problem instanceof Error ? problem.message :
  * so a microtask apart, and a page is one call. An element is never left waiting: a call that
  * fails, or an answer that is not one, comes back as that element's refusal.
  */
-export function liveOf(answer: Answerer, noAnswer: string): Live {
+export function liveOf(answer: Answerer, words: Pick<PageWords, "noAnswer" | "sharedId">): Live {
 	type Waiting = { element: AskedElement; settle: (answer: PageAnswer) => void };
 	let waiting: Waiting[] = [];
 	const send = async () => {
@@ -53,14 +61,21 @@ export function liveOf(answer: Answerer, noAnswer: string): Live {
 		} catch (problem) {
 			failed = said(problem);
 		}
+		const none = { code: "ASK_FAILED", message: failed ?? words.noAnswer };
 		for (const { element, settle } of asked) {
-			const own = isRecord(answers) ? answers[element.id] : undefined;
-			settle(isPageAnswer(own) ? own : unanswered(failed ?? noAnswer, element.tag));
+			const own = ownOf(answers, element.id);
+			settle(isPageAnswer(own) ? own : unanswered(none, element.tag));
 		}
 	};
 	return {
 		ask: (element) =>
 			new Promise((settle) => {
+				// An id is answered once: a second element that has it is told so, never handed the
+				// answer to the first one's question.
+				if (waiting.some((w) => w.element.id === element.id)) {
+					settle(unanswered({ code: "ID_DUPLICATE", message: words.sharedId }, element.tag));
+					return;
+				}
 				waiting.push({ element, settle });
 				if (waiting.length === 1) setTimeout(() => void send(), 0);
 			}),

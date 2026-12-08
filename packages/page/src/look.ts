@@ -13,7 +13,7 @@ const CARRIED = {
 	"--color-text-primary": "--dd-ink",
 	"--color-text-secondary": "--dd-muted",
 	"--color-border-primary": "--dd-line",
-	"--color-ring-primary": "--dd-primary",
+	"--color-ring-primary": "--dd-accent",
 	"--color-text-danger": "--dd-danger",
 	"--color-text-success": "--dd-good",
 	"--color-text-warning": "--dd-warn",
@@ -52,14 +52,18 @@ const innerOf = (rule: CSSRule): CSSRuleList | undefined =>
 			(rule.cssRules as CSSRuleList)
 		: undefined;
 
+/** Every kit token a set of declarations names: a rule's, or an element's own `style`. */
+function* named(style: CSSStyleDeclaration | undefined): Generator<string> {
+	for (let i = 0; i < (style?.length ?? 0); i += 1) {
+		const name = style?.item(i) ?? "";
+		if (name.startsWith(TOKEN)) yield name;
+	}
+}
+
 /** Every kit token a list of rules declares, in rules inside rules too. */
 function* declared(rules: CSSRuleList): Generator<string> {
 	for (const rule of rules) {
-		const style = styleOf(rule);
-		for (let i = 0; i < (style?.length ?? 0); i += 1) {
-			const name = style?.item(i) ?? "";
-			if (name.startsWith(TOKEN)) yield name;
-		}
+		yield* named(styleOf(rule));
 		const inner = innerOf(rule);
 		if (inner !== undefined) yield* declared(inner);
 	}
@@ -74,35 +78,68 @@ function rulesOf(sheet: CSSStyleSheet): CSSRuleList | undefined {
 	}
 }
 
-/** Every kit token the document's stylesheets declare anywhere. */
-function tokensOf(sheets: StyleSheetList): Set<string> {
+/** A document's stylesheets: those in its markup, and those a script adopted into it. */
+const sheetsOf = (page: Document): CSSStyleSheet[] => [
+	...page.styleSheets,
+	// Not every DOM has adopted stylesheets.
+	...("adoptedStyleSheets" in page ? page.adoptedStyleSheets : []),
+];
+
+/** An element and each one around it, out to the root. */
+function* outward(from: Element): Generator<Element> {
+	for (let at: Element | null = from; at !== null; at = at.parentElement) yield at;
+}
+
+/** An element's own declarations, where it has any: an HTML element's `style`. */
+const ownStyle = (element: Element): CSSStyleDeclaration | undefined =>
+	element instanceof HTMLElement ? element.style : undefined;
+
+/**
+ * Every kit token an element could wear: each one the document's stylesheets declare anywhere,
+ * and each one set on the element itself or on one around it, as a theme picker sets them.
+ */
+function tokensOf(from: Element): Set<string> {
 	const names = new Set<string>();
-	for (const sheet of sheets) {
+	for (const sheet of sheetsOf(from.ownerDocument)) {
 		const rules = rulesOf(sheet);
 		if (rules !== undefined) for (const name of declared(rules)) names.add(name);
 	}
+	for (const element of outward(from)) for (const name of named(ownStyle(element))) names.add(name);
 	return names;
 }
 
 /**
+ * Whether a value can be carried inside the one rule the look travels in. A browser never
+ * computes a custom property to a value that ends its declaration or its rule; this is for a
+ * DOM that would.
+ */
+const carried = (value: string) => value !== "" && !/[{};]/u.test(value);
+
+/** The look of nowhere: the theme alone, where there is no page to read a look off. */
+const bare = (theme: HostLook["theme"]): HostLook => ({
+	theme,
+	styles: { variables: {}, css: { fonts: ":root{}" } },
+});
+
+/**
  * The look an element wears now, to hand a framed data page: each kit token (`--dd-*`) that
  * has a value there, as the value it computes to, and the MCP Apps variables the frame's own
- * parts read. Pass it again whenever the look changes: another theme, light to dark.
+ * parts read. Pass it again whenever the look changes: another theme, light to dark. With no
+ * document to read (a component drawn on a server) it is the theme alone.
  */
-export function hostLook(
-	theme: "light" | "dark",
-	from: Element = document.documentElement,
-): HostLook {
-	const computed = getComputedStyle(from);
+export function hostLook(theme: "light" | "dark", from?: Element): HostLook {
+	const element = from ?? (typeof document === "undefined" ? undefined : document.documentElement);
+	if (element === undefined) return bare(theme);
+	const computed = getComputedStyle(element);
 	const worn = (name: string) => computed.getPropertyValue(name).trim();
 	const variables: HostLook["styles"]["variables"] = {};
 	for (const [name, token] of Object.entries(CARRIED)) {
 		const value = worn(token);
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a key of CARRIED, which Object.entries widens to string
-		if (value !== "") variables[name as Carried] = value;
+		if (carried(value)) variables[name as Carried] = value;
 	}
-	const own = [...tokensOf(from.ownerDocument.styleSheets)]
+	const own = [...tokensOf(element)]
 		.toSorted()
-		.flatMap((name) => (worn(name) === "" ? [] : [`${name}:${worn(name)}`]));
+		.flatMap((name) => (carried(worn(name)) ? [`${name}:${worn(name)}`] : []));
 	return { theme, styles: { variables, css: { fonts: `:root{${own.join(";")}}` } } };
 }

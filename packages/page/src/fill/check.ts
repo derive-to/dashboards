@@ -8,7 +8,7 @@ import {
 	type Widget,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { parseCommands } from "@derive-to/dashboards-core/schema";
+import { parseCommands, parseWireQuery } from "@derive-to/dashboards-core/schema";
 import { CHART, isRecord, localeOf, VALUE } from "../format";
 import { type Ask, refusalOf } from "./ask";
 import { type DataElement, type PageMap, readPage } from "./html";
@@ -168,17 +168,42 @@ function displayIssues(widget: Widget): Issue[] {
 	return documentDisplayIssues(alone).map((i) => ({ ...i, path: i.path.slice(2) }));
 }
 
-/** Each named query of a widget in the form that runs, or why one does not resolve. */
+/**
+ * A stored query in the form that runs, or what is wrong with it: one that does not resolve,
+ * and one the endpoint's own check of a query from outside refuses. The endpoint refuses a
+ * whole call for a query of the wrong shape, so one such query would cost every element asked
+ * for beside it its answer: it is found here, and never sent.
+ */
+function wireOf(stored: Widget["queries"][string]): { wire: WireQuery } | { issues: Issue[] } {
+	try {
+		const { wire } = toWire(stored);
+		const parsed = parseWireQuery(wire);
+		if (parsed.ok) return { wire };
+		// Said as the endpoint says it of a query it is asked to validate: where, then what.
+		return {
+			issues: parsed.issues.map((i) => ({
+				...i,
+				path: [],
+				message: i.path.length === 0 ? i.message : `query.${i.path.join(".")}: ${i.message}`,
+			})),
+		};
+	} catch (problem) {
+		const message = problem instanceof Error ? problem.message : String(problem);
+		return { issues: [{ code: "QUERY_INVALID", message, path: [] }] };
+	}
+}
+
+/** Each named query of a widget in the form that runs, or why one does not. */
 function wiresOf(label: string, widget: Widget) {
 	const queries: { name: string; wire: WireQuery }[] = [];
 	const issues: PageIssue[] = [];
 	for (const [name, stored] of Object.entries(widget.queries)) {
-		try {
-			queries.push({ name, wire: toWire(stored).wire });
-		} catch (problem) {
-			const message = problem instanceof Error ? problem.message : String(problem);
-			issues.push(error(label, "QUERY_INVALID", message, ["queries", name]));
-		}
+		const read = wireOf(stored);
+		if ("wire" in read) queries.push({ name, wire: read.wire });
+		else
+			issues.push(
+				...read.issues.map((i) => error(label, i.code, i.message, ["queries", name, ...i.path])),
+			);
 	}
 	return { queries, issues };
 }

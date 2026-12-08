@@ -51,8 +51,12 @@ export type PageMap = {
 	lang: string | undefined;
 };
 
-/** A version-pinned runtime script on a CDN: `.../derive-dashboards@X.Y.Z/dist/page/page.global.js`. */
-export const RUNTIME_SRC = /\/derive-dashboards@[^/]+\/dist\/page\/page\.global\.js(?:[?#].*)?$/u;
+/**
+ * The runtime script on a CDN: `.../derive-dashboards@X.Y.Z/dist/page/page.global.js`, or the
+ * same with no version, as a tag written by hand may have it.
+ */
+export const RUNTIME_SRC =
+	/\/derive-dashboards(?:@[^/]+)?\/dist\/page\/page\.global\.js(?:[?#].*)?$/u;
 
 const isElement = (node: Node): node is Element => "tagName" in node;
 
