@@ -365,12 +365,19 @@ in total or by a grain, the dates (the quick ranges, or Custom), what to split b
 second field), each condition of the filter, and + Filter. The answer is drawn under the
 sentence by the same renderers a tile uses, with only the kinds that fit the question
 ("Line | Area | Bar"), **Chart | Table**, **CSV**, **Options** (the time field and a comparison,
-sort, calculations, how it looks, a description), and a row of steps to break it down
+sort, calculations, how it looks, a description: a panel of the builder's sections, one open at
+a time, the others a line each), and a row of steps to break it down
 ("By week", "By status"). A question with no grain and no split is one number: it is drawn
 large, with no kinds, no Table and no CSV. Several numbers with neither are a table, each under
 its name. Before a question the page lists every number the
 viewer may ask about, a column per source, with a search, and the charts you give in `starts`.
-A source the model describes (`description`, one sentence) says so under its name.
+A source the model describes (`description`, one sentence) says so under its name. Each
+statistic of a quantity (`quantity` in the model) is a number of its own here and in the
+sentence's menu, under its own name ("Median wait"). Where the viewer's listing could not be
+read the card says so, with Try again; where it holds no number, it says that.
+
+A condition on a field the viewer's listing does not hold reads "Built in" on the filter line,
+as it does in the builder, never as its id and value; the line under the title leaves it out.
 
 The order of the sentence's parts is fixed in this version: a host translates its words
 (`messages.exploreShow`, `exploreSplitBy`, `exploreRangeLead` and the rest), not their order.

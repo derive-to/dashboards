@@ -1,6 +1,6 @@
-import { type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { FilterEditor } from "../builder/FilterEditor";
-import { FilterList, KeptLocked, type Target } from "../builder/Filters";
+import { FilterList, type Target } from "../builder/Filters";
 import { type Condition, treeOf } from "../builder/filter-tree";
 import { fieldOptions } from "../builder/options";
 import { Picker, unhinted } from "../builder/Picker";
@@ -36,10 +36,13 @@ function AllFilters({ b }: { b: Builder }) {
 	);
 }
 
-/** One condition: its editor on its test, then Remove and the whole filter. */
+/**
+ * One condition: its editor on its test, then Remove and the whole filter. Only a condition the
+ * builder can edit opens here, so Remove is always offered: a host's lock (`keptLocked`) is on
+ * the parts kept as written, which open the whole filter instead.
+ */
 function ConditionEditor(props: { b: Builder; c: Condition; close: () => void }) {
 	const { messages } = useDashboards();
-	const locked = useContext(KeptLocked);
 	const [all, setAll] = useState(false);
 	const { b, c } = props;
 	if (all) return <AllFilters b={b} />;
@@ -52,18 +55,16 @@ function ConditionEditor(props: { b: Builder; c: Condition; close: () => void })
 				onDone={props.close}
 			/>
 			<div className="dd-explore-filter-foot">
-				{locked ? null : (
-					<button
-						type="button"
-						className="dd-button dd-quiet"
-						onClick={() => {
-							b.removeFilter(c.id);
-							props.close();
-						}}
-					>
-						{messages.exploreRemove}
-					</button>
-				)}
+				<button
+					type="button"
+					className="dd-button dd-quiet"
+					onClick={() => {
+						b.removeFilter(c.id);
+						props.close();
+					}}
+				>
+					{messages.exploreRemove}
+				</button>
 				<button
 					type="button"
 					className="dd-link"

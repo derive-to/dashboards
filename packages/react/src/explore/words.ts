@@ -55,6 +55,9 @@ export type ExploreMessages = {
 	exploreNumbers: string;
 	exploreSearchNumbers: string;
 	exploreNoNumber: string;
+	/** In the browse card where the viewer's listing holds no number, and where it could not be read. */
+	exploreNoNumbers: string;
+	exploreNumbersFailed: string;
 	/** The heading over the host's charts to start from (`starts`). */
 	exploreStarts: string;
 	/** The title field's name, for a screen reader. */
@@ -101,6 +104,8 @@ export type ExploreMessages = {
 	exploreAddNumber: string;
 	/** Beside another source's name in the number menu: picking one of its numbers asks anew. */
 	exploreStartsNew: string;
+	/** Under a search of the fields to split by that finds none. */
+	exploreNoField: string;
 	exploreRemove: string;
 	/** In a condition's popover: the whole filter, with how its parts match. */
 	exploreAllFilters: string;
@@ -172,6 +177,8 @@ export const ENGLISH_EXPLORE: ExploreMessages = {
 	exploreNumbers: "Numbers",
 	exploreSearchNumbers: "Search numbers",
 	exploreNoNumber: "No number is called that.",
+	exploreNoNumbers: "There are no numbers to ask about here.",
+	exploreNumbersFailed: "The numbers could not be loaded.",
 	exploreStarts: "Or start from a question",
 	exploreTitle: "Title",
 	exploreFrom: "From",
@@ -208,6 +215,7 @@ export const ENGLISH_EXPLORE: ExploreMessages = {
 	exploreSplitSecond: "Split by a second field",
 	exploreAddNumber: "Add another number",
 	exploreStartsNew: "starts a new question",
+	exploreNoField: "No field is called that.",
 	exploreRemove: "Remove",
 	exploreAllFilters: "All filters",
 	exploreUpdateFilter: "Update filter",

@@ -13,7 +13,7 @@ import { KeptLocked, OwnFilter, useTest } from "../builder/Filters";
 import { FavoriteFields } from "../builder/Groups";
 import { KeptNote } from "../builder/Sections";
 import { type Builder, useBuilder } from "../builder/useBuilder";
-import type { WidgetBuilderProps } from "../builder/WidgetBuilder";
+import type { BuilderExtras, WidgetBuilderProps } from "../builder/WidgetBuilder";
 import { useDashboards } from "../context";
 import { formatPeriod } from "../format-time";
 import type { Messages } from "../messages";
@@ -57,19 +57,20 @@ export type ExploreProps = {
 	/** The link Copy link copies, given the chart as text (`encodeExplore`); this page's address with it as the fragment by default. */
 	link?: (encoded: string) => string;
 	/**
-	 * The host's own parts of the builder, as `<WidgetBuilder>` takes them: its filter editor
-	 * (drawn on the filter line) and its controls in Options, for an engine that asks in its own words, the
-	 * dates a new chart starts on, and what else a host sets on every builder it draws.
-	 */
-	/**
 	 * Charts to start from, before a question: each a chip that reads its title and opens it.
 	 * None drawn without them.
 	 */
 	starts?: readonly Widget[];
+	/**
+	 * The host's own parts of the builder, as `<WidgetBuilder>` takes them: its filter editor
+	 * (drawn on the filter line), its controls in Options (`extras.options`, the one place Explore
+	 * draws a host's controls), for an engine that asks in its own words, the dates a new chart
+	 * starts on, and what else a host sets on every builder it draws.
+	 */
 	builder?: Pick<
 		WidgetBuilderProps,
-		"filters" | "extras" | "startRange" | "copyJson" | "keptLocked" | "favorites" | "onResult"
-	>;
+		"filters" | "startRange" | "copyJson" | "keptLocked" | "favorites" | "onResult"
+	> & { extras?: Pick<BuilderExtras, "options"> };
 };
 
 /** This page's address with the chart as its fragment. */
@@ -257,8 +258,8 @@ function LeftLine({ left }: { left: readonly Left[] }) {
 function Crumb({ from }: { from: ExploredFrom | undefined }) {
 	const { messages } = useDashboards();
 	if (from === undefined) return <p className="dd-explore-crumb">{messages.explore}</p>;
-	const { dashboardTitle, widgetTitle } = from;
-	if (dashboardTitle === undefined || widgetTitle === undefined)
+	const { dashboardTitle = "", widgetTitle = "" } = from;
+	if (dashboardTitle.trim() === "" || widgetTitle.trim() === "")
 		return <p className="dd-explore-crumb">{messages.exploreFromSomewhere}</p>;
 	return (
 		<p className="dd-explore-crumb">
@@ -273,7 +274,7 @@ function Crumb({ from }: { from: ExploredFrom | undefined }) {
 function Narrowed({ b }: { b: Builder }) {
 	const format = useDashboards();
 	const test = useTest(b);
-	const said = narrowedTo(b.state, b.preview.answer, {
+	const said = narrowedTo(b.state, b.meta, b.preview.answer, {
 		condition: (c) => `${b.labelOf(c.member)} ${test(c)}`,
 		period: (range, zone) => formatPeriod(range, format, zone),
 		between: format.messages.exploreBetween,
@@ -282,18 +283,27 @@ function Narrowed({ b }: { b: Builder }) {
 	return <p className="dd-explore-narrowed">{said === "" ? "\u00A0" : said}</p>;
 }
 
-/** The title, typed in place: it follows the question until the person types one. */
+/**
+ * The title, typed in place: it follows the question until the person types one. Cleared, it
+ * stays empty while the field has focus, so another can be typed from nothing; the question's
+ * own title comes back as focus leaves an empty field.
+ */
 function Title({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
+	const [cleared, setCleared] = useState(false);
 	return (
 		<h2 className="dd-explore-title">
 			<input
 				className="dd-explore-title-input"
 				aria-label={messages.exploreTitle}
 				maxLength={TITLE_MOST}
-				value={b.state.title}
+				value={cleared ? "" : b.state.title}
 				onChange={(event) => {
+					setCleared(event.target.value === "");
 					b.setTitle(event.target.value);
+				}}
+				onBlur={() => {
+					setCleared(false);
 				}}
 			/>
 		</h2>

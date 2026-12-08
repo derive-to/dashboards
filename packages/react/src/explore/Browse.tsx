@@ -1,6 +1,6 @@
 import type { Widget } from "@derive-to/dashboards-core";
 import { useId, useState } from "react";
-import { measureOptions } from "../builder/options";
+import { everyStatistic, measureOptions } from "../builder/options";
 import { matching, type PickerOption } from "../builder/Picker";
 import type { Builder } from "../builder/useBuilder";
 import { useDashboards } from "../context";
@@ -58,11 +58,32 @@ function Column(props: {
 	);
 }
 
+/**
+ * What the card says in place of its columns: the listing could not be read (with a way to ask
+ * again), it holds no number, or the search finds none. Nothing while it loads or has columns.
+ */
+function Instead({ b, searched }: { b: Builder; searched: boolean }) {
+	const { messages } = useDashboards();
+	if (b.listing.state === "loading") return null;
+	if (b.listing.state === "failed")
+		return (
+			<p className="dd-muted" role="alert">
+				{messages.exploreNumbersFailed}{" "}
+				<button type="button" className="dd-button dd-quiet" onClick={b.listing.again}>
+					{messages.drillRetry}
+				</button>
+			</p>
+		);
+	return (
+		<p className="dd-muted">{searched ? messages.exploreNoNumber : messages.exploreNoNumbers}</p>
+	);
+}
+
 /** Every number by source, and a search over them. */
 function Numbers({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
 	const [search, setSearch] = useState("");
-	const found = matching(measureOptions(b.meta), search);
+	const found = matching(everyStatistic(measureOptions(b.meta)), search);
 	const columns = columnsOf(found);
 	// A column is named by its source's label, so that is how its source is found again.
 	const about = (label: string) => b.meta.sources.find((s) => s.label === label)?.description;
@@ -80,8 +101,8 @@ function Numbers({ b }: { b: Builder }) {
 					}}
 				/>
 			</header>
-			{columns.length === 0 && search !== "" ? (
-				<p className="dd-muted">{messages.exploreNoNumber}</p>
+			{columns.length === 0 ? (
+				<Instead b={b} searched={search !== ""} />
 			) : (
 				<div className="dd-explore-browse-columns">
 					{columns.map((c) => (

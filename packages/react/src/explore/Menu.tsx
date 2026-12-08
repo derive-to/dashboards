@@ -55,14 +55,20 @@ const typed = (e: KeyboardEvent) =>
 	e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey;
 
 /** One row: a choice, ticked when chosen, with its short word at the right. */
-function Row(props: { option: PickerOption; checked: boolean; onPick: () => void }) {
+function Row(props: {
+	option: PickerOption;
+	checked: boolean;
+	/** The row Tab reaches: the chosen one, or the first where none is. */
+	reached: boolean;
+	onPick: () => void;
+}) {
 	const { option } = props;
 	return (
 		<button
 			type="button"
 			role="menuitemradio"
 			aria-checked={props.checked}
-			tabIndex={props.checked ? 0 : -1}
+			tabIndex={props.reached ? 0 : -1}
 			className="dd-fb-preset dd-explore-row-item"
 			onClick={props.onPick}
 		>
@@ -75,6 +81,8 @@ function Row(props: { option: PickerOption; checked: boolean; onPick: () => void
 /** The rows under their group headings: a heading where the group changes. */
 function Rows(props: Pick<Props, "chosen" | "onPick"> & { found: readonly PickerOption[] }) {
 	const { found } = props;
+	// One row is in the tab order: the chosen one, or the first where none of those shown is.
+	const reached = found.find((o) => props.chosen.includes(o.id))?.id ?? found[0]?.id;
 	return found.map((option, i) => (
 		<div key={option.id} className="dd-explore-menu-entry">
 			{found[i - 1]?.group === option.group || option.group === "" ? null : (
@@ -83,6 +91,7 @@ function Rows(props: Pick<Props, "chosen" | "onPick"> & { found: readonly Picker
 			<Row
 				option={option}
 				checked={props.chosen.includes(option.id)}
+				reached={option.id === reached}
 				onPick={() => {
 					props.onPick(option.id);
 				}}

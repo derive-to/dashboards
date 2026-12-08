@@ -732,10 +732,15 @@ const CHARTS = Object.fromEntries(
 );
 
 /** Explore holding its own state, from `first` (none for an empty page), with every change seen. */
-function page(first?: Widget, props: Partial<ExploreProps> = {}) {
+function page(
+	first?: Widget,
+	props: Partial<ExploreProps> = {},
+	served: { client?: DashboardsClient } = {},
+) {
 	const states: BuilderState[] = [];
+	const { client = server().client } = served;
 	render(
-		<DashboardsProvider client={server().client} locale="en-US" renderers={CHARTS}>
+		<DashboardsProvider client={client} locale="en-US" renderers={CHARTS}>
 			<Explore
 				{...(first === undefined ? {} : { chart: first })}
 				onStateChange={(next) => {
@@ -831,6 +836,53 @@ describe("Explore before a question", () => {
 		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["task.hours"]);
 	});
 
+	it("lists each statistic of a quantity as a number of its own", async () => {
+		const wait = (name: string, word: string) => ({
+			id: `ticket.${name}`,
+			label: `${word} wait`,
+			type: "number" as const,
+			quantity: { label: "Wait", statistic: word },
+		});
+		const ticket = {
+			name: "ticket",
+			label: "Tickets",
+			measures: [wait("wait_avg", "Average"), wait("wait_median", "Median")],
+			dimensions: [],
+			joins: [],
+		};
+		const client = { ...server().client, meta: () => Promise.resolve({ sources: [ticket] }) };
+		const { last } = page(undefined, {}, { client });
+		const browse = await screen.findByRole("region", { name: "Numbers" });
+		await within(browse).findByRole("button", { name: "Average wait" });
+		fireEvent.click(within(browse).getByRole("button", { name: "Median wait" }));
+		expect(last()?.query?.measures.map((m) => m.measure)).toEqual(["ticket.wait_median"]);
+		// And in the sentence's number menu, the one asked for ticked.
+		fireEvent.click(await screen.findByRole("button", { name: "Number: Median wait" }));
+		const rows = within(await screen.findByRole("menu")).getAllByRole("menuitemradio");
+		expect(rows.map((r) => [r.textContent, r.getAttribute("aria-checked")])).toEqual([
+			["Average wait", "false"],
+			["Median wait", "true"],
+		]);
+	});
+
+	it("says there is nothing to ask about where the viewer's listing holds no number", async () => {
+		const client = { ...server().client, meta: () => Promise.resolve({ sources: [] }) };
+		page(undefined, {}, { client });
+		const browse = await screen.findByRole("region", { name: "Numbers" });
+		expect(await within(browse).findByText("There are no numbers to ask about here.")).toBeTruthy();
+	});
+
+	it("says the numbers could not be loaded, and loads them on Try again", async () => {
+		const meta = failingFirst(1, new Error("down"), () => server().client.meta());
+		const client = { ...server().client, meta };
+		page(undefined, {}, { client });
+		const browse = await screen.findByRole("region", { name: "Numbers" });
+		const said = await within(browse).findByRole("alert");
+		expect(said.textContent).toContain("The numbers could not be loaded.");
+		fireEvent.click(within(said).getByRole("button", { name: "Try again" }));
+		expect(await within(browse).findByRole("button", { name: /^Revenue/u })).toBeTruthy();
+	});
+
 	it("offers the host's charts to start from, and opens the one pressed", async () => {
 		const { last } = page(undefined, { starts: [weekly, chart] });
 		expect(await screen.findByRole("heading", { name: "Or start from a question" })).toBeTruthy();
@@ -880,6 +932,19 @@ describe("Explore with a question", () => {
 		fireEvent.change(title, { target: { value: "" } });
 		expect(last()?.titleSet).toBe(false);
 		expect(last()?.title).toBe("Tasks by status");
+		// The field stays empty to type another in; left empty, it reads the question's again.
+		expect(title.value).toBe("");
+		fireEvent.blur(title);
+		expect(title.value).toBe("Tasks by status");
+	});
+
+	it("takes a title typed from an empty field", async () => {
+		const { last } = page(chart);
+		const title = await screen.findByRole<HTMLInputElement>("textbox", { name: "Title" });
+		fireEvent.change(title, { target: { value: "" } });
+		fireEvent.change(title, { target: { value: "O" } });
+		expect(title.value).toBe("O");
+		expect(last()?.title).toBe("O");
 	});
 
 	it("offers only the kinds that fit, then Chart and Table, CSV and Options", async () => {
@@ -1110,6 +1175,26 @@ describe("Explore's menus, by keyboard", () => {
 		});
 	});
 
+	it("puts one row in the tab order: the chosen one, or the first where none is", async () => {
+		page();
+		const empty = await opened("Number: a number");
+		const reached = (menu: HTMLElement) =>
+			within(menu)
+				.getAllByRole("menuitemradio")
+				.map((r) => r.tabIndex);
+		await within(empty.menu).findByRole("menuitemradio", { name: /^Revenue/u });
+		expect(reached(empty.menu).filter((t) => t === 0)).toHaveLength(1);
+		expect(reached(empty.menu)[0]).toBe(0);
+	});
+
+	it("says no field is called that under a search of the fields to split by", async () => {
+		page(chart);
+		const { menu } = await opened("Split: status");
+		fireEvent.change(within(menu).getByRole("searchbox"), { target: { value: "zzz" } });
+		expect(menu.textContent).toContain("No field is called that.");
+		expect(menu.textContent).not.toContain("No number");
+	});
+
 	it("does not offer a second split the field the first holds", async () => {
 		const { last } = page(chart);
 		const { menu } = await opened("Split: status");
@@ -1177,6 +1262,46 @@ describe("Explore's filter line", () => {
 		});
 	});
 
+	it("opens a condition written with equals on is, its value ticked", async () => {
+		const equal = { id: "f1", member: "task.status", op: "equals" as const, values: ["done"] };
+		const { last } = page({
+			...chart,
+			queries: { main: { ...chart.queries.main, filters: { id: "filters", all: [equal] } } },
+		} as Widget);
+		fireEvent.click(await screen.findByRole("button", { name: /^Filter: Status/u }));
+		const editor = await screen.findByRole("dialog");
+		const value = await within(editor).findByRole("button", { name: "done" });
+		expect(value.getAttribute("aria-pressed")).toBe("true");
+		fireEvent.click(within(editor).getByRole("button", { name: "open" }));
+		fireEvent.click(within(editor).getByRole("button", { name: "Update filter" }));
+		expect(last()?.query?.filters).toEqual({
+			id: "filters",
+			all: [{ id: "f1", member: "task.status", op: "in", values: ["done", "open"] }],
+		});
+	});
+
+	it("offers Remove on a condition a person can edit, whatever the host locks", async () => {
+		const { last } = page(filtered, { builder: { keptLocked: true } });
+		fireEvent.click(await screen.findByRole("button", { name: /^Filter: Status/u }));
+		const editor = await screen.findByRole("dialog");
+		fireEvent.click(await within(editor).findByRole("button", { name: "Remove" }));
+		expect(last()?.query?.filters).toEqual({ id: "filters", all: [ada] });
+	});
+
+	it("says a condition on a field the viewer's listing does not hold is built in, never its id or value", async () => {
+		const secret = { id: "f0", member: "task.tenant", op: "in" as const, values: ["acme-co"] };
+		page({
+			...chart,
+			queries: { main: { ...chart.queries.main, filters: { id: "filters", all: [secret, done] } } },
+		} as Widget);
+		await screen.findByRole("button", { name: /^Filter: Status/u });
+		expect(screen.getByRole("button", { name: "Filter: Built in" })).toBeTruthy();
+		const shown = screen.getByRole("region", { name: "Explore" }).textContent;
+		expect(shown).not.toContain("task.tenant");
+		expect(shown).not.toContain("acme-co");
+		expect(document.querySelector(".dd-explore-narrowed")?.textContent).toBe("Status is done");
+	});
+
 	it("says each condition whole in the line under the title, not its value alone", async () => {
 		page(filtered);
 		await screen.findByRole("button", { name: /^Filter: Status/u });
@@ -1206,6 +1331,15 @@ describe("Explore opened from a tile", () => {
 			"dd-explore-crumb",
 		);
 	});
+
+	it("says the same where a name is empty", async () => {
+		show(server().client, {
+			from: { dashboardId: "ops", widgetId: "old", dashboardTitle: "Ops", widgetTitle: " " },
+		});
+		expect((await screen.findByText("From a dashboard tile")).className).toContain(
+			"dd-explore-crumb",
+		);
+	});
 });
 
 describe("Explore's Options", () => {
@@ -1218,6 +1352,16 @@ describe("Explore's Options", () => {
 			(h) => h.textContent,
 		);
 		expect(sections).toEqual(["Dates", "Sort", "Calculations", "How it looks", "Description"]);
+		// Each is one line that says what it holds, until it is opened; one is open at a time.
+		const toggle = (name: RegExp) => within(panel).getByRole("button", { name });
+		expect(toggle(/^Dates/u).textContent).toBe("DatesCreated");
+		expect(within(panel).queryByRole("button", { name: "Compare with" })).toBeNull();
+		fireEvent.click(toggle(/^Dates/u));
+		expect(toggle(/^Dates/u).getAttribute("aria-expanded")).toBe("true");
+		expect(within(panel).getByRole("button", { name: "Compare with" })).toBeTruthy();
+		fireEvent.click(toggle(/^Description/u));
+		expect(toggle(/^Dates/u).getAttribute("aria-expanded")).toBe("false");
+		expect(within(panel).getByRole("textbox", { name: "Description" })).toBeTruthy();
 		fireEvent.keyDown(panel, { key: "Escape" });
 		await waitFor(() => {
 			expect(screen.queryByRole("dialog", { name: "Options" })).toBeNull();

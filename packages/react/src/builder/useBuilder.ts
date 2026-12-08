@@ -14,6 +14,12 @@ import { usePreview } from "./usePreview";
 
 const NO_META: Meta = { sources: [] };
 
+/** Where the listing stands: read once it has come, whatever a later read of it did. */
+function listingState(read: boolean, failed: boolean): "loading" | "read" | "failed" {
+	if (read) return "read";
+	return failed ? "failed" : "loading";
+}
+
 type Change<A extends unknown[]> = (meta: Meta, state: BuilderState, ...args: A) => BuilderState;
 
 /**
@@ -67,6 +73,16 @@ export function useBuilder(initial?: Widget, held?: HeldBuilder, startRange?: Da
 	return {
 		state,
 		meta,
+		/**
+		 * The viewer's listing as it stands: still loading, read, or not read (`again` asks once
+		 * more). Until it is read `meta` holds no source.
+		 */
+		listing: {
+			state: listingState(metaSwr.data !== undefined, metaSwr.error !== undefined),
+			again: () => {
+				void metaSwr.mutate();
+			},
+		},
 		widget: base.widgetOf(state),
 		presets: calc.presetsFor(state.query),
 		preview: usePreview(state),

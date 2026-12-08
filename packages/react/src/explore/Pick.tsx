@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useDashboards } from "../context";
 import { Popover } from "../filters/popover";
 
@@ -57,6 +57,11 @@ export function Pick(props: PickProps) {
 	const button = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(props.startsOpen === true);
 	const [align, setAlign] = useState<"start" | "end">("start");
+	// A pick drawn open was never pressed, so its side is read as it is drawn.
+	const { startsOpen } = props;
+	useLayoutEffect(() => {
+		if (startsOpen === true) setAlign(alignOf(button.current));
+	}, [startsOpen]);
 	const close = () => {
 		setOpen(false);
 		props.onClose?.();

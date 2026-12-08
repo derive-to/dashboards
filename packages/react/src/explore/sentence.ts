@@ -1,7 +1,7 @@
 import type { DateRange, Grain, StoredQuery } from "@derive-to/dashboards-core";
 import type { BuilderState } from "../builder/base";
 import { type Child, type Condition, type GroupMode, treeOf } from "../builder/filter-tree";
-import { entryLabelOf, inSentence, type Meta } from "../builder/labels";
+import { entryLabelOf, fieldIn, inSentence, type Meta } from "../builder/labels";
 import { fieldOptions } from "../builder/options";
 
 // Explore's question as one sentence: "Show [Save rate] [by week] over the [last 90 days] split
@@ -100,10 +100,17 @@ function split(query: StoredQuery, meta: Meta, words: SentenceWords): Part[] {
 	return [word(words.splitBy), ...(picks.length === 0 ? [slot] : joined(picks, words.and))];
 }
 
-/** One part at the top of the filter, as a pick. */
-function filterPick(child: Child, words: SentenceWords): Part {
-	if (child.kind === "condition")
-		return { kind: "pick", role: "filter", text: words.condition(child.node), of: child.node.id };
+/**
+ * One part at the top of the filter, as a pick. A condition on a field the viewer's listing
+ * does not hold (one a host keeps out of it, or any until the listing has loaded) has no name
+ * to show, so it reads as kept, never as a raw id and value: the builder's own rule.
+ */
+function filterPick(child: Child, meta: Meta, words: SentenceWords): Part {
+	if (child.kind === "condition") {
+		const known = fieldIn(meta, child.node.member) !== undefined;
+		const text = known ? words.condition(child.node) : words.kept;
+		return { kind: "pick", role: "filter", text, of: child.node.id };
+	}
 	if (child.kind === "group")
 		return {
 			kind: "pick",
@@ -119,7 +126,7 @@ function filterPick(child: Child, words: SentenceWords): Part {
  * several parts reads as one pick for the whole, which opens the full editor: "Only [a] [b]"
  * would say both must hold.
  */
-function filterLine(query: StoredQuery, words: SentenceWords): Part[] {
+function filterLine(query: StoredQuery, meta: Meta, words: SentenceWords): Part[] {
 	const tree = treeOf(query.filters);
 	const add: Part = { kind: "pick", role: "add-filter", text: words.addFilter };
 	if (tree.children.length === 0) return [add];
@@ -132,7 +139,7 @@ function filterLine(query: StoredQuery, words: SentenceWords): Part[] {
 	const picks =
 		tree.mode === "any" && tree.children.length > 1
 			? [whole]
-			: tree.children.map((c) => filterPick(c, words));
+			: tree.children.map((c) => filterPick(c, meta, words));
 	return [word(words.only), ...picks, add];
 }
 
@@ -161,6 +168,6 @@ export function sentenceOf(
 			...dates(query, words),
 			...split(query, meta, words),
 		],
-		filters: filterLine(query, words),
+		filters: filterLine(query, meta, words),
 	};
 }

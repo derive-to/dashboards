@@ -2,7 +2,7 @@ import { DESCRIPTION_MOST } from "@derive-to/dashboards-core";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { CalcSection } from "../builder/Calcs";
 import { DisplayOptions } from "../builder/DisplayOptions";
-import { Section } from "../builder/Sections";
+import { OpenSection, Section } from "../builder/Sections";
 import { SortSection } from "../builder/Sort";
 import { CompareSelect, TimeField } from "../builder/Time";
 import type { Builder } from "../builder/useBuilder";
@@ -13,15 +13,20 @@ import { Input } from "../primitives";
 
 // Options: what the sentence does not say, in a panel from the right (the whole screen on a
 // phone): the time field and a comparison, sort, calculations, how it looks, and a description.
-// The builder's own sections, each in place, so each keeps the builder's rules.
+// The builder's own sections, each in place, so each keeps the builder's rules, and folded as
+// the builder folds them: one open at a time, the others a line each that says what they hold.
 
 /** Dates: the field the dates are read from, and the period to compare with. */
 function DatesSection({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
 	const time = b.state.query?.time;
 	if (time === undefined) return null;
+	const summary = [
+		b.labelOf(time.dimension),
+		...(time.compare === undefined ? [] : [messages.comparedWith(time.compare)]),
+	].join(messages.exploreBetween);
 	return (
-		<Section title={messages.exploreDatesSection}>
+		<Section title={messages.exploreDatesSection} summary={summary}>
 			<div className="dd-form">
 				<TimeField b={b} time={time} />
 				<span className="dd-form-label">{messages.compareWith}</span>
@@ -48,7 +53,7 @@ function LooksSection({ b, extra, copies }: { b: Builder; extra: ReactNode; copi
 function DescriptionSection({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
 	return (
-		<Section title={messages.exploreDescription}>
+		<Section title={messages.exploreDescription} summary={b.state.description ?? ""}>
 			<Input
 				aria-label={messages.exploreDescription}
 				placeholder={messages.descriptionHint}
@@ -89,6 +94,10 @@ function Panel(props: { b: Builder; extra: ReactNode; copies: boolean; onClose: 
 	// can go back to the button; a drag out of the panel onto the backdrop does not close it.
 	const pressed = useRef(false);
 	const title = useId();
+	const [fold, setFold] = useState<{ open: string | undefined; search: boolean }>({
+		open: undefined,
+		search: false,
+	});
 	useModal(dialog);
 	const { b } = props;
 	return (
@@ -124,11 +133,20 @@ function Panel(props: { b: Builder; extra: ReactNode; copies: boolean; onClose: 
 						{messages.exploreClose}
 					</button>
 				</header>
-				<DatesSection b={b} />
-				<SortSection b={b} />
-				<CalcSection b={b} />
-				<LooksSection b={b} extra={props.extra} copies={props.copies} />
-				<DescriptionSection b={b} />
+				<OpenSection.Provider
+					value={{
+						...fold,
+						setOpen: (open, search = false) => {
+							setFold({ open, search });
+						},
+					}}
+				>
+					<DatesSection b={b} />
+					<SortSection b={b} />
+					<CalcSection b={b} />
+					<LooksSection b={b} extra={props.extra} copies={props.copies} />
+					<DescriptionSection b={b} />
+				</OpenSection.Provider>
 			</div>
 		</dialog>
 	);

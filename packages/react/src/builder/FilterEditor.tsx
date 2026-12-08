@@ -129,13 +129,17 @@ function OpChips(props: { ops: readonly Op[]; on: Op; pick: (op: Op) => void }) 
 
 type Editing = { id: string; op: Op; values: readonly Primitive[] };
 
+/** The operator the editor offers for one it does not: "equals" is "is" with one value. */
+const OFFERED: Partial<Record<Op, Op>> = { equals: "in", notEquals: "notIn" };
+
 /** What the editor opens on: a condition's own test where it edits one the field can take, else "is" and nothing. */
 function startOf(ops: readonly Op[], editing: Editing | undefined) {
-	if (editing === undefined || !ops.includes(editing.op))
+	const op = editing === undefined ? undefined : (OFFERED[editing.op] ?? editing.op);
+	if (editing === undefined || op === undefined || !ops.includes(op))
 		return { op: "in" as Op, picked: [], typed: [] };
-	const picks = PICKS.has(editing.op);
+	const picks = PICKS.has(op);
 	return {
-		op: editing.op,
+		op,
 		picked: picks ? editing.values : [],
 		typed: picks ? [] : editing.values.map(String),
 	};

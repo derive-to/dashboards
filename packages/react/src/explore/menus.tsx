@@ -1,7 +1,7 @@
 import type { Grain, StoredQuery } from "@derive-to/dashboards-core";
 import { useContext, useEffect, useRef, useState } from "react";
 import { FavoriteFields, starred } from "../builder/Groups";
-import { fieldOptions, measureOptions } from "../builder/options";
+import { everyStatistic, fieldOptions, measureOptions } from "../builder/options";
 import { unhinted } from "../builder/Picker";
 import { RangeEditor } from "../builder/RangeEditor";
 import { RANGES } from "../builder/ranges";
@@ -31,7 +31,7 @@ export function NumberPick(props: PickProps & { onAddAnother: () => void }) {
 	const { messages } = useDashboards();
 	const { b, part } = props;
 	const query = b.state.query;
-	const options = measureOptions(b.meta, query?.source, messages.exploreStartsNew);
+	const options = everyStatistic(measureOptions(b.meta, query?.source, messages.exploreStartsNew));
 	const current = query?.measures.find((m) => m.id === part.of)?.measure;
 	const many = (query?.measures.length ?? 0) > 1;
 	return (
@@ -232,7 +232,7 @@ export function SplitPick(props: PickProps & { index: number; onSplitAgain: () =
 					heading={messages.exploreSplitHeading}
 					options={options}
 					chosen={[current ?? ""]}
-					search={{ placeholder: messages.searchOnlyFields, none: messages.exploreNoNumber }}
+					search={{ placeholder: messages.searchOnlyFields, none: messages.exploreNoField }}
 					actions={[
 						...(again
 							? [

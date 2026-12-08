@@ -3779,10 +3779,12 @@
 		gap: 8px;
 		margin-block-start: 10px;
 	}
-	/* Options: a panel from the right, over the page, the whole screen on a phone. */
+	/* Options: a panel from the end of the line (the right, the left where text runs right to
+	   left), over the page, the whole screen on a phone. */
 	.dd-explore-options {
 		box-sizing: border-box;
-		inset: 0 0 0 auto;
+		inset-block: 0;
+		inset-inline: auto 0;
 		inline-size: min(420px, 100vw);
 		max-inline-size: 100vw;
 		block-size: 100dvh;
@@ -3830,9 +3832,12 @@
 	}
 	@keyframes dd-explore-in {
 		from {
-			transform: translateX(24px);
+			transform: translateX(calc(24px * var(--dd-explore-from, 1)));
 			opacity: 0;
 		}
+	}
+	.dd-explore-options:dir(rtl) {
+		--dd-explore-from: -1;
 	}
 	/* A narrow page: the actions take a line under the title, the sentence wraps as text does,
 	   the bar wraps from the left, the browse columns stack, and nothing scrolls sideways. */

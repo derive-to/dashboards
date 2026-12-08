@@ -2,6 +2,7 @@ import type { Grain, MetaResponse, StoredQuery } from "@derive-to/dashboards-cor
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type BuilderState, emptyBuilder, setTitle } from "../src/builder/base";
+import { type Condition, treeOf } from "../src/builder/filter-tree";
 import { needOf } from "../src/builder/kind-needs";
 import { inSentence, labelOf } from "../src/builder/labels";
 import { replaceGroup } from "../src/builder/replace";
@@ -189,6 +190,19 @@ function rightShape(query: StoredQuery, offered: readonly string[]): boolean {
 
 /** The id of a state's measure or split at a place, or none. */
 const measureAt = (state: BuilderState, at: number) => state.query?.measures[at]?.id ?? "";
+
+/** What the filter line says of each part of a state's filter, to a viewer with this listing. */
+const conditionsSaid = (state: BuilderState, meta: MetaResponse) =>
+	sentenceOf(state, meta, WORDS)
+		.filters.filter((p) => p.kind === "pick" && p.role === "filter")
+		.map((p) => p.text);
+
+/** The condition at a place among the top parts of a state's filter. */
+function conditionAt(state: BuilderState, at: number): Condition {
+	const child = treeOf(state.query?.filters).children[at];
+	if (child?.kind !== "condition") throw new Error(`No condition at ${String(at)}.`);
+	return child.node;
+}
 const groupAt = (state: BuilderState, at: number) => state.query?.dimensions?.[at]?.id ?? "";
 
 /** The kinds offered for a state that would not draw it: a need unmet, or the wrong kinds for one number. */
@@ -432,7 +446,7 @@ describe("4.4: the line under the title", () => {
 			range: { from: "2026-09-08", to: "2026-12-07" },
 			calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
 		},
-	} as unknown as Parameters<typeof narrowedTo>[1];
+	} as unknown as Parameters<typeof narrowedTo>[2];
 
 	it("names up to two conditions kept with is, whole, then the dates the answer covers", () => {
 		let s = ops.addMeasure(META, emptyBuilder(), "task.count");
@@ -441,18 +455,29 @@ describe("4.4: the line under the title", () => {
 		s = ops.addFilter(META, s, { member: "task.assignee.name", op: "in", values: ["Ada"] });
 		s = ops.addFilter(META, s, { member: "task.status", op: "in", values: ["a", "b"] });
 		s = ops.addFilter(META, s, { member: "task.status", op: "in", values: ["c"] });
-		expect(narrowedTo(s, answer, words)).toBe(
+		expect(narrowedTo(s, META, answer, words)).toBe(
 			"<task.status is done> · <task.assignee.name is Ada> · 2026-09-08..2026-12-07",
 		);
 	});
 
 	it("says nothing of values the parts match by any, nor of dates a question without time does not read", () => {
 		let s = ops.addMeasure(META, emptyBuilder(), "plain.total");
-		expect(narrowedTo(s, answer, words)).toBe("");
+		expect(narrowedTo(s, META, answer, words)).toBe("");
 		s = ops.addMeasure(META, emptyBuilder(), "task.count");
 		s = ops.addFilter(META, s, { member: "task.status", op: "in", values: ["done"] });
 		s = ops.addFilter(META, s, { member: "task.status", op: "in", values: ["open"] });
 		s = ops.setFilterMode(META, s, { mode: "any" });
-		expect(narrowedTo(s, undefined, words)).toBe("");
+		expect(narrowedTo(s, META, undefined, words)).toBe("");
+	});
+
+	it("leaves out a condition on a field the viewer's listing does not hold, as the sentence says it is kept", () => {
+		let s = ops.addMeasure(META, emptyBuilder(), "task.count");
+		s = ops.addFilter(META, s, { member: "task.secret", op: "in", values: ["acme"] });
+		s = ops.addFilter(META, s, { member: "task.status", op: "in", values: ["done"] });
+		expect(narrowedTo(s, META, undefined, words)).toBe("<task.status is done>");
+		// Until the listing has loaded it holds no field, so no condition is named.
+		expect(narrowedTo(s, { sources: [] }, undefined, words)).toBe("");
+		expect(conditionsSaid(s, META)).toEqual([WORDS.kept, WORDS.condition(conditionAt(s, 1))]);
+		expect(conditionsSaid(s, { sources: [] })).toEqual([WORDS.kept, WORDS.kept]);
 	});
 });
