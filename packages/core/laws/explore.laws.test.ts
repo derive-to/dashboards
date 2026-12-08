@@ -257,8 +257,10 @@ describe("explore from a tile", () => {
 			}),
 			{ numRuns: 1500 },
 		);
-		// Not vacuous: many cases leave nothing out and read rows.
-		expect(compared).toBeGreaterThan(15);
+		// Not vacuous: some cases leave nothing out and read rows. About 25 of the 1500 do, and
+		// by chance as few as 12 (of 24 seeds tried), so the least asked for is well under that:
+		// a count near the average fails a fresh seed now and then, with nothing wrong.
+		expect(compared).toBeGreaterThan(5);
 	});
 
 	it("leaves out exactly a pick on another source's field, a lock on another source and the dashboard's own zone", () => {
