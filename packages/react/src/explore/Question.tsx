@@ -14,7 +14,7 @@ import { type Part, type SentencePick, type SentenceWords, sentenceOf } from "./
 
 /** The sentence's words, from the host's messages. */
 function useSentenceWords(b: Builder): SentenceWords {
-	const { messages } = useDashboards();
+	const { messages, locale } = useDashboards();
 	const rangeText = useRangeText();
 	const test = useTest(b);
 	return {
@@ -26,7 +26,7 @@ function useSentenceWords(b: Builder): SentenceWords {
 		rangeLead: messages.exploreRangeLead,
 		rangeText: (range: DateRange) => {
 			const text = rangeText(range);
-			return "last" in range ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+			return "last" in range ? text.charAt(0).toLocaleLowerCase(locale) + text.slice(1) : text;
 		},
 		splitBy: messages.exploreSplitBy,
 		nothing: messages.exploreNothing,

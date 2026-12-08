@@ -274,7 +274,9 @@ function Crumb({ from }: { from: ExploredFrom | undefined }) {
 function Narrowed({ b }: { b: Builder }) {
 	const format = useDashboards();
 	const test = useTest(b);
-	const said = narrowedTo(b.state, b.meta, b.preview.answer, {
+	// A question refused has no answer of its own: the dates held are the one before's.
+	const answer = b.preview.error === undefined ? b.preview.answer : undefined;
+	const said = narrowedTo(b.state, b.meta, answer, {
 		condition: (c) => `${b.labelOf(c.member)} ${test(c)}`,
 		period: (range, zone) => formatPeriod(range, format, zone),
 		between: format.messages.exploreBetween,

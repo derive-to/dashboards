@@ -145,8 +145,11 @@ export function narrowed(
 }
 
 /**
- * A condition with another test, where it stands: at the top or in its group, under its own id.
- * A filter without that condition is the same filter.
+ * A condition with another test, where it stands: at the top or in its group. It takes a new id
+ * of the builder's own, as one taken out and added again does: a condition a person changed is
+ * theirs, and whoever tells a filter's parts apart by id reads it so (Explore's Save to tile
+ * leaves out the parts that came from the dashboard, by theirs, and must write this one). A
+ * filter without that condition is the same filter.
  */
 export function replaceCondition(
 	filter: StoredFilter | undefined,
@@ -154,7 +157,8 @@ export function replaceCondition(
 	condition: Omit<Condition, "id">,
 ): StoredFilter | undefined {
 	const tree = treeOf(filter);
-	const swap = (c: Condition): Condition => (c.id === id ? { ...condition, id } : c);
+	const changed = { ...condition, id: freeId(filter, "f") };
+	const swap = (c: Condition): Condition => (c.id === id ? changed : c);
 	const held = (c: Child) =>
 		(c.kind === "condition" && c.node.id === id) ||
 		(c.kind === "group" && c.conditions.some((k) => k.id === id));

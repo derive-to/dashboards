@@ -15,6 +15,7 @@ import { Input } from "../primitives";
 // phone): the time field and a comparison, sort, calculations, how it looks, and a description.
 // The builder's own sections, each in place, so each keeps the builder's rules, and folded as
 // the builder folds them: one open at a time, the others a line each that says what they hold.
+// Under them, in the open, the host's own controls and the chart as JSON.
 
 /** Dates: the field the dates are read from, and the period to compare with. */
 function DatesSection({ b }: { b: Builder }) {
@@ -36,16 +37,29 @@ function DatesSection({ b }: { b: Builder }) {
 	);
 }
 
-/** How it looks: the kind's options, the host's own, and the chart as JSON. */
-function LooksSection({ b, extra, copies }: { b: Builder; extra: ReactNode; copies: boolean }) {
+/** How it looks: the kind's options. */
+function LooksSection({ b }: { b: Builder }) {
 	const { messages } = useDashboards();
-	const widget = b.widget;
 	return (
 		<Section title={messages.exploreLooks}>
 			<DisplayOptions b={b} />
-			{extra}
-			{copies && widget !== undefined ? <CopyJson widget={widget} /> : null}
 		</Section>
+	);
+}
+
+/**
+ * Under the sections, and never folded: the host's own controls, then the chart as JSON. A
+ * host's controls are the host's to name, so no heading of ours stands over them.
+ */
+function Foot({ b, extra, copies }: { b: Builder; extra: ReactNode; copies: boolean }) {
+	const widget = b.widget;
+	const json = copies && widget !== undefined ? <CopyJson widget={widget} /> : null;
+	if (json === null && (extra === undefined || extra === null)) return null;
+	return (
+		<div className="dd-explore-options-foot">
+			{extra}
+			{json}
+		</div>
 	);
 }
 
@@ -144,9 +158,10 @@ function Panel(props: { b: Builder; extra: ReactNode; copies: boolean; onClose: 
 					<DatesSection b={b} />
 					<SortSection b={b} />
 					<CalcSection b={b} />
-					<LooksSection b={b} extra={props.extra} copies={props.copies} />
+					<LooksSection b={b} />
 					<DescriptionSection b={b} />
 				</OpenSection.Provider>
+				<Foot b={b} extra={props.extra} copies={props.copies} />
 			</div>
 		</dialog>
 	);

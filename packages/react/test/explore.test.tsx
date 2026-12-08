@@ -2,6 +2,7 @@ import {
 	CONTRACT_VERSION,
 	type Command,
 	type DashboardListResponse,
+	type DateRange,
 	type Doc,
 	type DraftResponse,
 	encodeExplore,
@@ -135,16 +136,26 @@ function failingFirst<T>(times: number, failure: Error, then: () => Promise<T>) 
 	};
 }
 
+/** A client's query that answers the first `times` times, then is refused with `failure`. */
+function answeringFirst(
+	times: number,
+	client: DashboardsClient,
+	failure: Error,
+): DashboardsClient["queryRun"] {
+	let asked = 0;
+	return (query) => {
+		asked += 1;
+		return asked <= times ? client.queryRun(query) : Promise.reject(failure);
+	};
+}
+
 function show(client: DashboardsClient, props: Partial<ExploreProps> = {}) {
 	const opened = vi.fn<(id: string, at: { widgetId: string }) => void>();
+	// Given a chart, the page holds its own state from it, so a change made on it stays.
+	const held = props.chart === undefined ? { state: builderState(chart) } : {};
 	render(
 		<DashboardsProvider client={client} locale="en-US">
-			<Explore
-				state={builderState(chart)}
-				onStateChange={() => {}}
-				onOpenDashboard={opened}
-				{...props}
-			/>
+			<Explore {...held} onStateChange={() => {}} onOpenDashboard={opened} {...props} />
 		</DashboardsProvider>,
 	);
 	return opened;
@@ -401,6 +412,51 @@ describe("Explore's Save to tile", () => {
 		expect(s.applied[0]?.map((c) => c.type)).toEqual(["widget.update"]);
 		expect(s.doc().widgets["old"]).toMatchObject({ kind: "table", title: "Status" });
 		expect(s.doc().widgets["old"]?.queries).toEqual(chart.queries);
+	});
+
+	it("writes a filter that came from the dashboard once the person has changed it", async () => {
+		// The dashboard's pick came along as the chart's own filter, under an id that says so.
+		const picked = { id: "from:pick:status", member: "task.status", op: "in", values: ["done"] };
+		const explored = {
+			...chart,
+			queries: { main: { ...chart.queries["main"], filters: { id: "filters", all: [picked] } } },
+		} as Widget;
+		const s = server();
+		const opened = show(s.client, {
+			chart: explored,
+			from: { dashboardId: "ops", widgetId: "old" },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: /^Filter: Status/u }));
+		const editor = await screen.findByRole("dialog");
+		fireEvent.click(await within(editor).findByRole("button", { name: "open" }));
+		fireEvent.click(within(editor).getByRole("button", { name: "Update filter" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+		await waitFor(() => {
+			expect(opened).toHaveBeenCalledWith("ops", { widgetId: "old" });
+		});
+		expect(s.doc().widgets["old"]?.queries["main"]?.filters).toEqual({
+			id: "filters",
+			all: [{ id: "f1", member: "task.status", op: "in", values: ["done", "open"] }],
+		});
+	});
+
+	it("leaves a filter that came from the dashboard, and was not changed, off the tile", async () => {
+		const picked = { id: "from:pick:status", member: "task.status", op: "in", values: ["done"] };
+		const explored = {
+			...chart,
+			kind: "table",
+			queries: { main: { ...chart.queries["main"], filters: { id: "filters", all: [picked] } } },
+		} as Widget;
+		const s = server();
+		const opened = show(s.client, {
+			chart: explored,
+			from: { dashboardId: "ops", widgetId: "old" },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+		await waitFor(() => {
+			expect(opened).toHaveBeenCalledWith("ops", { widgetId: "old" });
+		});
+		expect(s.doc().widgets["old"]?.queries["main"]?.filters).toBeUndefined();
 	});
 
 	it("takes an option the chart no longer has off the tile", async () => {
@@ -735,12 +791,12 @@ const CHARTS = Object.fromEntries(
 function page(
 	first?: Widget,
 	props: Partial<ExploreProps> = {},
-	served: { client?: DashboardsClient } = {},
+	served: { client?: DashboardsClient; renderers?: typeof CHARTS } = {},
 ) {
 	const states: BuilderState[] = [];
-	const { client = server().client } = served;
+	const { client = server().client, renderers = CHARTS } = served;
 	render(
-		<DashboardsProvider client={client} locale="en-US" renderers={CHARTS}>
+		<DashboardsProvider client={client} locale="en-US" renderers={renderers}>
 			<Explore
 				{...(first === undefined ? {} : { chart: first })}
 				onStateChange={(next) => {
@@ -751,7 +807,7 @@ function page(
 			/>
 		</DashboardsProvider>,
 	);
-	return { states, last: () => states.at(-1) };
+	return { states, last: () => states.at(-1), unmount: cleanup };
 }
 
 const weekly: Widget = {
@@ -795,6 +851,17 @@ const lone: Widget = {
 		},
 	},
 };
+
+/** Tasks, one number, over a range. */
+const loneOver = (range: DateRange): Widget => ({
+	...lone,
+	queries: {
+		main: {
+			...(lone.queries["main"] as StoredQuery),
+			time: { dimension: "task.createdAt", range },
+		},
+	},
+});
 
 /** The words of the sentence's first line, picks and plain words alike, as a reader reads them. */
 const sentence = () =>
@@ -865,6 +932,33 @@ describe("Explore before a question", () => {
 		]);
 	});
 
+	it("keeps two sources with one label as two columns, each under its own description", async () => {
+		const source = (name: string, description: string, number: string) => ({
+			name,
+			label: "Work",
+			description,
+			measures: [{ id: `${name}.count`, label: number, type: "int" as const, aggregate: "count" }],
+			dimensions: [],
+			joins: [],
+		});
+		const sources = [
+			source("task", "Work to do.", "Tasks"),
+			source("shift", "Work done.", "Shifts"),
+		];
+		const client = { ...server().client, meta: () => Promise.resolve({ sources }) };
+		page(undefined, {}, { client });
+		const browse = await screen.findByRole("region", { name: "Numbers" });
+		await within(browse).findByRole("button", { name: "Tasks" });
+		const columns = [...browse.querySelectorAll(".dd-explore-browse-column")].map((c) => [
+			c.querySelector(".dd-explore-about")?.textContent,
+			...[...c.querySelectorAll("li")].map((li) => li.textContent),
+		]);
+		expect(columns).toEqual([
+			["Work to do.", "Tasks"],
+			["Work done.", "Shifts"],
+		]);
+	});
+
 	it("says there is nothing to ask about where the viewer's listing holds no number", async () => {
 		const client = { ...server().client, meta: () => Promise.resolve({ sources: [] }) };
 		page(undefined, {}, { client });
@@ -907,6 +1001,16 @@ describe("Explore before a question", () => {
 });
 
 describe("Explore with a question", () => {
+	it("says one unit of time with no word before it", async () => {
+		const today = page(loneOver({ last: 1, unit: "day", includeCurrent: true }));
+		await screen.findByRole<HTMLInputElement>("textbox", { name: "Title" });
+		expect(sentence()).toMatch(/^Show Tasks in total today\b/u);
+		today.unmount();
+		page(loneOver({ last: 1, unit: "month", includeCurrent: false }));
+		await screen.findByRole<HTMLInputElement>("textbox", { name: "Title" });
+		expect(sentence()).toMatch(/^Show Tasks in total last month\b/u);
+	});
+
 	it("titles it after the question, says it as a sentence, and offers its actions in order", async () => {
 		page(timed);
 		const title = await screen.findByRole<HTMLInputElement>("textbox", { name: "Title" });
@@ -1041,6 +1145,43 @@ describe("Explore's answer while the question waits to be asked", () => {
 	});
 });
 
+describe("Explore's answer and the chart that draws it", () => {
+	const answerNow = () => document.querySelector(".dd-explore-answer") as HTMLElement;
+
+	it("keeps the chart it was while a changed question waits, so a split's row is never read as the total", async () => {
+		page(chart);
+		await screen.findByText("bar chart");
+		fireEvent.click(screen.getByRole("button", { name: "Split: status" }));
+		fireEvent.click(await screen.findByRole("menuitemradio", { name: "Nothing" }));
+		// The question is one number now; the answer held is still the split's.
+		expect(answerNow().getAttribute("aria-busy")).toBe("true");
+		expect(answerNow().dataset["kind"]).toBe("bar");
+		expect(screen.getByText("bar chart")).toBeTruthy();
+		await waitFor(() => {
+			expect(answerNow().getAttribute("aria-busy")).toBe("false");
+		});
+		expect(answerNow().dataset["kind"]).toBe("number");
+		expect(screen.queryByText("bar chart")).toBeNull();
+	});
+
+	it("offers no CSV of the answer before, and says no dates, when the question is refused", async () => {
+		const base = server().client;
+		const queryRun = answeringFirst(1, base, refusal(400, "QUERY_INVALID"));
+		page(timed, {}, { client: { ...base, queryRun } });
+		await screen.findByText("bar chart");
+		const csv = screen.getByRole<HTMLButtonElement>("button", { name: /CSV/u });
+		expect(csv.disabled).toBe(false);
+		fireEvent.click(screen.getByRole("button", { name: "Split: status" }));
+		fireEvent.click(await screen.findByRole("menuitemradio", { name: "Assignee › Name" }));
+		await waitFor(() => {
+			expect(answerNow().getAttribute("aria-busy")).toBe("false");
+		});
+		expect(screen.queryByText("bar chart")).toBeNull();
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: /CSV/u }).disabled).toBe(true);
+		expect(document.querySelector(".dd-explore-narrowed")?.textContent).toBe("\u00A0");
+	});
+});
+
 describe("Explore on several numbers in total", () => {
 	it("draws them as a table, each with its name, with CSV and no Chart to go to; one again is the number", async () => {
 		const { last } = page(lone);
@@ -1055,6 +1196,35 @@ describe("Explore on several numbers in total", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Number: Hours logged" }));
 		fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
 		expect(last()?.kind).toBe("number");
+	});
+
+	it("offers no Chart for several numbers a funnel could draw, until a chart of them was drawn", async () => {
+		const funnel: Widget = {
+			kind: "funnel",
+			title: "Opened to done",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "task",
+					measures: [
+						{ id: "count", measure: "task.count" },
+						{ id: "hours", measure: "task.hours" },
+					],
+				},
+			},
+		};
+		// A provider that draws funnels: the kind fits two counts in total.
+		const renderers = { ...CHARTS, funnel: drawnAs("funnel") };
+		const { unmount } = page({ ...funnel, kind: "table" }, {}, { renderers });
+		expect(await screen.findByRole("button", { name: /CSV/u })).toBeTruthy();
+		expect(screen.queryByRole("group", { name: "Shown as" })).toBeNull();
+		unmount();
+		// Opened as a funnel, it goes to the table and back.
+		const { last } = page(funnel, {}, { renderers });
+		fireEvent.click(await screen.findByRole("button", { name: "Table" }));
+		expect(last()?.kind).toBe("table");
+		fireEvent.click(screen.getByRole("button", { name: "Chart" }));
+		expect(last()?.kind).toBe("funnel");
 	});
 
 	it("draws a table that becomes one number as the number", async () => {
@@ -1250,7 +1420,7 @@ describe("Explore's filter line", () => {
 		queries: { main: { ...chart.queries.main, filters: { id: "filters", all: [done, ada] } } },
 	} as Widget;
 
-	it("changes a condition's test where it stands: its place and its id stay", async () => {
+	it("changes a condition's test where it stands: its place stays, and it is the person's own", async () => {
 		const { last } = page(filtered);
 		fireEvent.click(await screen.findByRole("button", { name: /^Filter: Status/u }));
 		const editor = await screen.findByRole("dialog");
@@ -1258,7 +1428,7 @@ describe("Explore's filter line", () => {
 		fireEvent.click(within(editor).getByRole("button", { name: "Update filter" }));
 		expect(last()?.query?.filters).toEqual({
 			id: "filters",
-			all: [{ ...done, values: ["done", "open"] }, ada],
+			all: [{ ...done, id: "f3", values: ["done", "open"] }, ada],
 		});
 	});
 
@@ -1276,7 +1446,7 @@ describe("Explore's filter line", () => {
 		fireEvent.click(within(editor).getByRole("button", { name: "Update filter" }));
 		expect(last()?.query?.filters).toEqual({
 			id: "filters",
-			all: [{ id: "f1", member: "task.status", op: "in", values: ["done", "open"] }],
+			all: [{ id: "f2", member: "task.status", op: "in", values: ["done", "open"] }],
 		});
 	});
 
@@ -1343,6 +1513,30 @@ describe("Explore opened from a tile", () => {
 });
 
 describe("Explore's Options", () => {
+	it("draws the host's own controls and Copy JSON under the sections, in the open", async () => {
+		page(weekly, {
+			builder: { extras: { options: () => <button type="button">Our own</button> } },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Options" }));
+		const panel = await screen.findByRole("dialog", { name: "Options" });
+		// Every section is folded, and both are there to press all the same.
+		const own = within(panel).getByRole("button", { name: "Our own" });
+		const json = within(panel).getByRole("button", { name: "Copy as JSON" });
+		const description = within(panel).getByRole("button", { name: /^Description/u });
+		const after = (a: Element, b: Element) =>
+			(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+		expect(after(description, own)).toBe(true);
+		expect(after(own, json)).toBe(true);
+	});
+
+	it("draws nothing under the sections where the host has no controls and no Copy JSON", async () => {
+		page(weekly, { builder: { copyJson: false } });
+		fireEvent.click(await screen.findByRole("button", { name: "Options" }));
+		const panel = await screen.findByRole("dialog", { name: "Options" });
+		expect(within(panel).queryByRole("button", { name: "Copy as JSON" })).toBeNull();
+		expect(panel.querySelector(".dd-explore-options-foot")).toBeNull();
+	});
+
 	it("opens a panel of the builder's sections in order, and closes on Escape with focus back", async () => {
 		page(weekly);
 		const button = await screen.findByRole("button", { name: "Options" });

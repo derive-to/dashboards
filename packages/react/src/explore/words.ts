@@ -77,7 +77,7 @@ export type ExploreMessages = {
 	exploreInTotal: string;
 	/** A grain in the sentence, given the grain's word: "by week". */
 	exploreByGrain: (grain: string) => string;
-	/** The word before the dates, which goes with them: "over the", "over", "from". */
+	/** The word before the dates, which goes with them: "over the", "from"; "" for none. */
 	exploreRangeLead: (range: DateRange) => string;
 	exploreSplitBy: string;
 	exploreNothing: string;
@@ -128,10 +128,13 @@ export type ExploreMessages = {
 	exploreBetween: string;
 };
 
-/** The word before a range in the sentence, as English reads it. */
+/**
+ * The word before a range in the sentence, as English reads it: none before one unit, which
+ * reads on its own ("by day this month", "by hour yesterday").
+ */
 function rangeLead(range: DateRange): string {
 	if ("from" in range) return "from";
-	return range.last === 1 ? "over" : "over the";
+	return range.last === 1 ? "" : "over the";
 }
 
 const GROUP_WORDS: Record<GroupMode, string> = { all: "All", any: "Any", none: "None" };

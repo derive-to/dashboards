@@ -3825,6 +3825,13 @@
 		font-weight: 600;
 		color: var(--dd-muted);
 	}
+	/* The host's own controls and Copy JSON, under the sections. */
+	.dd-explore-options-foot {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 12px;
+	}
 	@media (prefers-reduced-motion: no-preference) {
 		.dd-explore-options[open] {
 			animation: dd-explore-in calc(160ms * var(--dd-motion-scale, 1)) ease-out;

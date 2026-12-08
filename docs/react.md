@@ -362,11 +362,13 @@ sentence over its answer:
 
 Each bold part is a button that opens a menu under it: the number (and another, or none),
 in total or by a grain, the dates (the quick ranges, or Custom), what to split by (and a
-second field), each condition of the filter, and + Filter. The answer is drawn under the
+second field), each condition of the filter, and + Filter. One unit of time reads with no
+word before it ("by day this month", "by hour yesterday"). The answer is drawn under the
 sentence by the same renderers a tile uses, with only the kinds that fit the question
 ("Line | Area | Bar"), **Chart | Table**, **CSV**, **Options** (the time field and a comparison,
 sort, calculations, how it looks, a description: a panel of the builder's sections, one open at
-a time, the others a line each), and a row of steps to break it down
+a time, the others a line each, with a host's own controls and Copy JSON under them), and a
+row of steps to break it down
 ("By week", "By status"). A question with no grain and no split is one number: it is drawn
 large, with no kinds, no Table and no CSV. Several numbers with neither are a table, each under
 its name. Before a question the page lists every number the
@@ -426,8 +428,10 @@ back the chart it gave you changes nothing. No chart, after one, starts the page
 Explore pressed again in your nav, or Back to an entry without one.
 
 `builder` takes what `<WidgetBuilder>` takes for a host's own parts: `filters` (drawn on the
-filter line in place of the filter's picks) and `extras` (`extras.options` is drawn in
-Options; [Your own edit UI](#your-own-edit-ui)), `startRange`, `copyJson`, `keptLocked`,
+filter line in place of the filter's picks) and `extras` (`extras.options` alone: it is drawn
+at the foot of Options, under the sections, with Copy JSON after it. The page has no sections
+for `extras.measures` and `extras.groups`, so it does not take them;
+[Your own edit UI](#your-own-edit-ui)), `startRange`, `copyJson`, `keptLocked`,
 `favorites` (listed first when splitting, and in the steps to break it down) and `onResult`.
 A new question, and the page after Start over, starts on `startRange`.
 

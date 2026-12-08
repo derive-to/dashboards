@@ -50,8 +50,9 @@ export function breakdownsFor(
 			: [{ kind: "grain", grain: grainFor(time.range) }];
 	if ((query.dimensions ?? []).length > 0) return grain;
 	const fields = fieldOptions(meta, query.source, "group").map((o) => o.id);
+	// A field the host names twice is one step.
 	const ordered = [
-		...first.filter((m) => fields.includes(m)),
+		...[...new Set(first)].filter((m) => fields.includes(m)),
 		...fields.filter((m) => !first.includes(m) && category(meta, m)),
 	];
 	const splits = ordered.slice(0, FIELDS).map((member): Breakdown => ({ kind: "split", member }));

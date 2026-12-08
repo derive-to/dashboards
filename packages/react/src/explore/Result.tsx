@@ -1,4 +1,4 @@
-import type { Widget } from "@derive-to/dashboards-core";
+import type { QueryAnswer, Widget } from "@derive-to/dashboards-core";
 import { type CSSProperties, type ReactNode, useRef } from "react";
 import { KindNeeds } from "../builder/KindNeeds";
 import { needOf } from "../builder/kind-needs";
@@ -12,7 +12,7 @@ import { useDashboardMotion } from "../motion";
 import { Segmented } from "../segmented";
 import { TileBoundary } from "../tile-boundary";
 import { type Breakdown, breakdownsFor, takeBreakdown } from "./breakdowns";
-import { isOneNumber, kindsFor, segmentsOf } from "./kinds";
+import { isOneNumber, isSeveralNumbers, kindsFor, segmentsOf } from "./kinds";
 import { Menu } from "./Menu";
 import { Pick } from "./Pick";
 
@@ -80,7 +80,10 @@ function ShownAs({ b, chart }: { b: Builder; chart: string }) {
 	);
 }
 
-/** The answer as a CSV file, named by the title; not where the provider turns exports off. */
+/**
+ * The answer as a CSV file, named by the title; not where the provider turns exports off. Off
+ * while the answer held is not the question's: one being asked for, or one refused.
+ */
 function Csv({ b, title }: { b: Builder; title: string }) {
 	const { messages, csv } = useDashboards();
 	const answer = b.preview.answer;
@@ -90,7 +93,7 @@ function Csv({ b, title }: { b: Builder; title: string }) {
 			type="button"
 			className="dd-button dd-quiet"
 			aria-label={messages.csvLabel(title)}
-			disabled={answer === undefined || b.preview.loading}
+			disabled={answer === undefined || b.preview.loading || b.preview.error !== undefined}
 			onClick={() => {
 				if (answer !== undefined) downloadCsv(title, csvOf(answer, messages));
 			}}
@@ -142,11 +145,28 @@ function Foot(props: { b: Builder; first: readonly string[]; options: ReactNode 
 }
 
 /** The shape the answer is drawn in, for its height: over time, split, one number, a table. */
-function shapeOf(b: Builder): string {
-	const query = b.state.query;
-	if (b.state.kind === "table") return "table";
+function shapeOf(widget: Widget): string {
+	const query = widget.queries["main"];
+	if (widget.kind === "table") return "table";
 	if (query === undefined || isOneNumber(query)) return "number";
 	return query.time?.grain === undefined ? "split" : "time";
+}
+
+/** A chart and the answer it draws. */
+type Drawn = { widget: Widget; answer: QueryAnswer | undefined };
+
+/**
+ * What is drawn: a chart with the answer to its own question. The builder holds the last answer
+ * while the next is asked for, and that answer is the old question's: drawn by the new chart, a
+ * split's first row would read as the total. So while a changed question waits, the chart it
+ * was stays (marked busy), and the new one is drawn with its own answer. A question refused
+ * leaves nothing to go back to.
+ */
+function useDrawn(b: Builder, widget: Widget): Drawn {
+	const settled = useRef<Drawn | undefined>(undefined);
+	const now = { widget, answer: b.preview.answer };
+	if (!b.preview.loading) settled.current = b.preview.error === undefined ? now : undefined;
+	return b.preview.loading ? (settled.current ?? { widget, answer: undefined }) : now;
 }
 
 type Vars = CSSProperties & Record<`--dd-${string}`, string>;
@@ -157,17 +177,17 @@ function rowsOf(answer: { rows: readonly unknown[] } | undefined): Vars | undefi
 }
 
 /** The chart, drawn as a tile draws it; what the kind needs over it where it does not fit. */
-function Answer({ b, widget }: { b: Builder; widget: Widget }) {
+function Answer({ b, widget: asked }: { b: Builder; widget: Widget }) {
 	const { messages, renderers, onError } = useDashboards();
 	const { mode } = useDashboardMotion();
-	const answer = b.preview.answer;
+	const { widget, answer } = useDrawn(b, asked);
 	const tile = answer === undefined ? undefined : { ...answer, widgetId: "preview" };
 	const needs = needOf(b.state.kind, b.state.query) !== undefined;
 	return (
 		<div
 			className="dd-explore-answer dd-tile"
-			data-shape={shapeOf(b)}
-			data-kind={b.state.kind}
+			data-shape={shapeOf(widget)}
+			data-kind={widget.kind}
 			style={rowsOf(answer)}
 			data-dd-motion={mode}
 			aria-busy={b.preview.loading}
@@ -175,7 +195,7 @@ function Answer({ b, widget }: { b: Builder; widget: Widget }) {
 			{needs ? <KindNeeds b={b} /> : null}
 			<div className="dd-tile-body">
 				<TileBoundary
-					of={[answer, b.state.kind, renderers]}
+					of={[answer, widget.kind, renderers]}
 					said={messages.tileFailed}
 					tile={{ widgetId: "preview", kind: widget.kind }}
 					told={onError}
@@ -187,13 +207,24 @@ function Answer({ b, widget }: { b: Builder; widget: Widget }) {
 	);
 }
 
-/** The chart kind last drawn, for Chart to go back to after Table. */
+/** The chart kind last drawn, for Chart to go back to after Table, and whether one that fits was. */
 function useLastChart(b: Builder, kinds: readonly string[]) {
 	const last = useRef<string | undefined>(undefined);
 	const kind = b.state.kind;
 	if (kind !== "table" && kind !== "number") last.current = kind;
-	const fits = last.current !== undefined && kinds.includes(last.current);
-	return fits ? (last.current ?? "") : (kinds[0] ?? "bar");
+	const drawn = last.current !== undefined && kinds.includes(last.current);
+	return { chart: drawn ? (last.current ?? "") : (kinds[0] ?? "bar"), drawn };
+}
+
+/**
+ * Whether Chart or Table is offered. Several numbers in total are a table, and no chart is the
+ * usual one for them (the kinds that fit are a funnel's steps and the like), so there Chart is
+ * offered only to go back to a chart that was drawn: one opened from a tile or a link.
+ */
+function offersChart(b: Builder, kinds: readonly string[], drawn: boolean): boolean {
+	const query = b.state.query;
+	if (kinds.length === 0 || query === undefined) return false;
+	return !isSeveralNumbers(query) || drawn || b.state.kind !== "table";
 }
 
 /**
@@ -210,7 +241,7 @@ export function Result(props: {
 	const { renderers } = useDashboards();
 	const query = b.state.query;
 	const kinds = kindsFor(query, Object.keys(renderers));
-	const chart = useLastChart(b, kinds);
+	const { chart, drawn } = useLastChart(b, kinds);
 	const one = query === undefined || isOneNumber(query);
 	return (
 		<section className="dd-explore-result">
@@ -218,7 +249,7 @@ export function Result(props: {
 				<div className="dd-explore-bar">
 					{b.state.kind === "table" ? null : <Kinds b={b} kinds={kinds} />}
 					<span className="dd-grow" />
-					{kinds.length === 0 ? null : <ShownAs b={b} chart={chart} />}
+					{offersChart(b, kinds, drawn) ? <ShownAs b={b} chart={chart} /> : null}
 					<Csv b={b} title={widget.title} />
 					{props.options}
 				</div>

@@ -1,4 +1,4 @@
-import type { Widget } from "@derive-to/dashboards-core";
+import { parseMemberId, type Widget } from "@derive-to/dashboards-core";
 import { useId, useState } from "react";
 import { everyStatistic, measureOptions } from "../builder/options";
 import { matching, type PickerOption } from "../builder/Picker";
@@ -9,15 +9,22 @@ import { Input } from "../primitives";
 // Before a question: every number the viewer may ask about, a column per source, narrowed by a
 // search; then the host's own questions to start from. A number pressed asks for it.
 
-/** The options in their groups, each group once, in the order they come. */
-function columnsOf(options: readonly PickerOption[]): { group: string; rows: PickerOption[] }[] {
-	const columns: { group: string; rows: PickerOption[] }[] = [];
+/** One source's numbers: the source by name, the heading it reads under, and its rows. */
+type SourceColumn = { source: string; group: string; rows: PickerOption[] };
+
+/**
+ * The numbers by source, each source once, in the order they come. A column is a source, by
+ * its name: two sources a host gives the same label stay two columns, each with its own numbers.
+ */
+function columnsOf(options: readonly PickerOption[]): SourceColumn[] {
+	const columns = new Map<string, SourceColumn>();
 	for (const o of options) {
-		const column = columns.find((c) => c.group === o.group);
-		if (column === undefined) columns.push({ group: o.group, rows: [o] });
+		const source = parseMemberId(o.id)?.source ?? o.group;
+		const column = columns.get(source);
+		if (column === undefined) columns.set(source, { source, group: o.group, rows: [o] });
 		else column.rows.push(o);
 	}
-	return columns;
+	return [...columns.values()];
 }
 
 /** One number: its name, and its unit at the right where it has one. */
@@ -70,7 +77,7 @@ function Instead({ b, searched }: { b: Builder; searched: boolean }) {
 			<p className="dd-muted" role="alert">
 				{messages.exploreNumbersFailed}{" "}
 				<button type="button" className="dd-button dd-quiet" onClick={b.listing.again}>
-					{messages.drillRetry}
+					{messages.exploreTryAgain}
 				</button>
 			</p>
 		);
@@ -85,10 +92,13 @@ function Numbers({ b }: { b: Builder }) {
 	const [search, setSearch] = useState("");
 	const found = matching(everyStatistic(measureOptions(b.meta)), search);
 	const columns = columnsOf(found);
-	// A column is named by its source's label, so that is how its source is found again.
-	const about = (label: string) => b.meta.sources.find((s) => s.label === label)?.description;
+	const about = (source: string) => b.meta.sources.find((s) => s.name === source)?.description;
 	return (
-		<section className="dd-explore-browse" aria-label={messages.exploreNumbers}>
+		<section
+			className="dd-explore-browse"
+			aria-label={messages.exploreNumbers}
+			aria-busy={b.listing.state === "loading"}
+		>
 			<header className="dd-explore-browse-head">
 				<Input
 					type="search"
@@ -107,9 +117,9 @@ function Numbers({ b }: { b: Builder }) {
 				<div className="dd-explore-browse-columns">
 					{columns.map((c) => (
 						<Column
-							key={c.group}
+							key={c.source}
 							name={c.group}
-							about={about(c.group)}
+							about={about(c.source)}
 							rows={c.rows}
 							onPick={b.addMeasure}
 						/>

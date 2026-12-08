@@ -26,8 +26,8 @@ export function Body({
 	if (tile === undefined) return <Loading />;
 	if (tile.unreadable === true) return <div className="dd-tile-state">{messages.noAccess}</div>;
 	if (tile.rows.length === 0) return <div className="dd-tile-state">{messages.noData}</div>;
-	const Renderer = rendererOf(renderers, b.state.kind);
-	if (Renderer === undefined) return <Unrendered kind={b.state.kind} />;
+	const Renderer = rendererOf(renderers, widget.kind);
+	if (Renderer === undefined) return <Unrendered kind={widget.kind} />;
 	return (
 		<Renderer
 			answer={tile}

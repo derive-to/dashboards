@@ -386,7 +386,7 @@ export function removeFilter(
 
 /**
  * A condition's test changed where it stands (`replaceCondition`): its place among the filter's
- * parts and its id stay, as Explore edits a pick of its sentence.
+ * parts stays, as Explore edits a pick of its sentence, and it is the person's own from then on.
  */
 export function replaceFilter(
 	meta: Meta,

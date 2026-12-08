@@ -47,7 +47,7 @@ describe("the builder's filter tree", () => {
 		expect(treeOf(f).children[1]).toMatchObject({ kind: "group", mode: "none" });
 	});
 
-	it("changes a condition's test where it stands, under its own id, at the top or in a group", () => {
+	it("changes a condition's test where it stands, at the top or in a group, under a new id of its own", () => {
 		let f = addCondition(undefined, status);
 		f = addCondition(f, high, "new");
 		f = addCondition(f, hours);
@@ -55,7 +55,7 @@ describe("the builder's filter tree", () => {
 		expect(top).toEqual({
 			id: "filters",
 			all: [
-				{ id: "f1", ...status, values: ["todo"] },
+				{ id: "f4", ...status, values: ["todo"] },
 				{ id: "g1", any: [{ id: "f2", ...high }] },
 				{ id: "f3", ...hours },
 			],
@@ -65,7 +65,7 @@ describe("the builder's filter tree", () => {
 			kind: "group",
 			id: "g1",
 			mode: "any",
-			conditions: [{ id: "f2", ...high, op: "notIn" }],
+			conditions: [{ id: "f4", ...high, op: "notIn" }],
 		});
 		// A filter without that condition is the same filter.
 		expect(replaceCondition(f, "nowhere", hours)).toBe(f);

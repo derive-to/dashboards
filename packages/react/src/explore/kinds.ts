@@ -24,6 +24,9 @@ const inTotal = (query: StoredQuery) =>
 /** Whether a question is one number: one measure, in total. */
 export const isOneNumber = (query: StoredQuery) => query.measures.length === 1 && inTotal(query);
 
+/** Whether a question is several numbers: more than one measure, in total. */
+export const isSeveralNumbers = (query: StoredQuery) => query.measures.length > 1 && inTotal(query);
+
 /**
  * The kinds offered for a question, of `kinds`, the kinds the provider draws: `["number"]` for
  * one number; else every kind but the number and the table that draws it without asking for
@@ -75,6 +78,6 @@ export function fitDrawn(
 	const offered = kindsFor(query, kinds);
 	const kept = next.kind === "table" ? !isOneNumber(query) : offered.includes(next.kind);
 	if (kept) return next;
-	const first = inTotal(query) && !isOneNumber(query) ? "table" : (offered[0] ?? "table");
+	const first = isSeveralNumbers(query) ? "table" : (offered[0] ?? "table");
 	return { ...setKind(meta, next, first), kindSet: false };
 }

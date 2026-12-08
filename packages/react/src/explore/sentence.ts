@@ -32,7 +32,7 @@ export type SentenceWords = {
 	aNumber: string;
 	inTotal: string;
 	byGrain: (grain: Grain) => string;
-	/** The word before the dates, which goes with them: "over the", "over", "from". */
+	/** The word before the dates, which goes with them: "over the", "from"; "" for none. */
 	rangeLead: (range: DateRange) => string;
 	/** The dates as the kit writes a range, in the sentence's case. */
 	rangeText: (range: DateRange) => string;
@@ -72,6 +72,7 @@ function dates(query: StoredQuery, words: SentenceWords): Part[] {
 	const time = query.time;
 	if (time === undefined) return [];
 	const grain = time.grain;
+	const lead = words.rangeLead(time.range);
 	return [
 		{
 			kind: "pick",
@@ -79,7 +80,7 @@ function dates(query: StoredQuery, words: SentenceWords): Part[] {
 			text: grain === undefined ? words.inTotal : words.byGrain(grain),
 			of: grain ?? "total",
 		},
-		word(words.rangeLead(time.range)),
+		...(lead === "" ? [] : [word(lead)]),
 		{ kind: "pick", role: "range", text: words.rangeText(time.range) },
 	];
 }

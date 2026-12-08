@@ -420,6 +420,22 @@ describe("law 4.3: every step of Break it down leads to a question something dra
 		]);
 	});
 
+	it("offers a favourite the host names twice as one step", () => {
+		const tasks = ops.addMeasure(META, emptyBuilder(), "task.count");
+		const twice = breakdownsFor(tasks, META, ["task.assignee.name", "task.assignee.name"]);
+		expect(twice).toEqual(breakdownsFor(tasks, META, ["task.assignee.name"]));
+	});
+
+	it("puts no word before the dates where the words say none goes there", () => {
+		const tasks = ops.addMeasure(META, emptyBuilder(), "task.count");
+		const said = (words: SentenceWords) =>
+			sentenceOf(tasks, META, words)
+				.question.map((p) => p.text)
+				.join(" ");
+		expect(said(WORDS)).toContain("in total over the last ");
+		expect(said({ ...WORDS, rangeLead: () => "" })).toContain("in total last ");
+	});
+
 	it("takes a step as the matching menu entry does", () => {
 		const tasks = ops.addMeasure(META, emptyBuilder(), "task.count");
 		expect(takeBreakdown(META, tasks, { kind: "grain", grain: "week" })).toEqual(
