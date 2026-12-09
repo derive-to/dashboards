@@ -201,9 +201,10 @@ queryProvider({
 - **`combines`.** The library merges reads that share everything but their measures into one
   read: its measures once each, named `m1..mn`, with no labels and no calculations, and cuts each
   read's own columns back out. Read the levels to answer from `read.wants`, not from the query.
-  A measure's cells, and the rows (which groups, their order, the cut at `limit`), must not depend
-  on the other measures the read carries. A read whose dimension keeps its own top values is never
-  merged.
+  A measure's cells, and the rows (which groups, their order, the cut at `limit` and `maxRows`,
+  `truncated`), must not depend on the other measures the read carries, and a measure's own filter
+  must not change which rows there are. A read whose dimension keeps its own top values is never
+  merged. A level the read did not ask for is not read, so answering more changes nothing.
 - **`answerMany`.** DataLoader's batch contract: the answers in the reads' order, one each, a
   read's answer or an `Error` that fails that read alone. A call that rejects, throws or gives a
   list of another length fails as a whole.
@@ -211,6 +212,9 @@ queryProvider({
   of its reads cannot read) is followed by each of its reads asked once alone through `answer`, so
   one read never fails for another's measure. A read past its deadline, or a request that went
   away, is never asked again. `answer` and `answerMany` must only read.
+- **Connections given as functions.** A request's reads queue by connection name, and one call
+  sends them through whichever provider asked first: a function connection must return an
+  equivalent provider each time it is called in one request.
 - **Timing.** A request's reads wait `query.batchWaitMs` (default 10 ms) from the first one before
   they are sent. Set `query.concurrency` up to 50 so every tile of a request is reading at once.
 - **Check it on your own data.** `checkProvider(provider, { model, reads })` from

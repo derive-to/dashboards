@@ -26,7 +26,13 @@ import type { HostRows, ReadContext } from "../custom/request";
 import type { Answer, EngineInput, Ran } from "../types";
 import { answerOf, rankAnswer } from "./answer";
 import { type Read, readAnswer } from "./decode";
-import type { ProviderAnswer, ProviderRead, ProviderWants, QueryProvider } from "./request";
+import type {
+	ProviderAnswer,
+	ProviderLevels,
+	ProviderRead,
+	ProviderWants,
+	QueryProvider,
+} from "./request";
 
 /**
  * The query shapes a provider is not asked yet (a known gap): a dimension's own top values
@@ -159,7 +165,28 @@ export function checkProviderAnswer(model: Model, request: ProviderRead, given: 
 		throw answerInvalid(
 			`The provider's answer to a query of "${source}" lacks ${lacks.join(", ")}, which the request asked for.`,
 		);
-	return readAnswer(model, request.query, answered);
+	return readAnswer(model, request.query, ownLevels(request, answered));
+}
+
+/**
+ * The levels of an answer its request asked for, and no other: a level the request did not want
+ * is not read (a provider that answers more gives the same answer as one that answers exactly,
+ * so reads asked alone and asked as one agree). Rows are as given, checked when read.
+ */
+function ownLevels(request: ProviderRead, answered: ProviderAnswer): ProviderAnswer {
+	const { wants } = request;
+	const before = request.compare === undefined ? undefined : answered.compare;
+	const levels = (given: Omit<ProviderLevels, "other">) => ({
+		...(wants.totals && given.totals !== undefined ? { totals: given.totals } : {}),
+		...(wants.whole && given.whole !== undefined ? { whole: given.whole } : {}),
+	});
+	return {
+		rows: answered.rows,
+		...levels(answered),
+		...(wants.other && answered.other !== undefined ? { other: answered.other } : {}),
+		...(before === undefined ? {} : { compare: { rows: before.rows, ...levels(before) } }),
+		...(answered.truncated === true ? { truncated: true } : {}),
+	};
 }
 
 /**
@@ -427,12 +454,21 @@ function levelsOf(flat: { totals?: HostRows; whole?: HostRows }, wants: Provider
  * that request's, asked at the same time: the rows of every group.
  */
 async function answerTo(
-	at: { provider: QueryProvider; context: ReadContext },
+	at: { provider: QueryProvider; context: ReadContext; model: Model },
 	request: ProviderRead,
 	flat: ProviderRead | undefined,
 ): Promise<ProviderAnswer> {
-	const ask = (r: ProviderRead) =>
-		failsAlone(request.source, at.context, () => at.provider.answer(r, at.context));
+	const { model } = at;
+	// An answer that is not an object is refused before its levels are read.
+	const ask = async (r: ProviderRead) => {
+		const given: unknown = await failsAlone(request.source, at.context, () =>
+			at.provider.answer(r, at.context),
+		);
+		checkProviderAnswer(model, r, given);
+		// Checked above: an object with every level `r` asked for.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		return given as ProviderAnswer;
+	};
 	const { wants } = request;
 	if (flat === undefined || !(wants.totals || wants.whole)) return ask(request);
 	const [mine, theirs] = await Promise.all([
@@ -484,7 +520,7 @@ async function provideAsked(
 	const span = spanOf(input, query);
 	const second = span === undefined ? undefined : comparisonOf(input, span, around.period);
 	const { request, flat } = requestsOf(input, span, second?.range, around.totalsOf);
-	const given = await answerTo({ provider, context }, request, flat);
+	const given = await answerTo({ provider, context, model }, request, flat);
 	const read = checkProviderAnswer(model, request, given);
 	const ctx = { model, query, span, calendar: input.calendar, maxRows: request.maxRows };
 	const before = second && { range: second.range, span: spanOf(input, second.query) };

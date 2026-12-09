@@ -4,7 +4,6 @@ import { kitCases } from "../src/conformance/cases";
 import { inputOf } from "../src/conformance/check";
 import { DATASET } from "../src/conformance/dataset";
 import {
-	checkProviderAnswer,
 	type DispatchCalls,
 	type DispatchEntry,
 	dispatch,
@@ -13,6 +12,8 @@ import {
 	type ProviderRead,
 	provideQuery,
 } from "../src/engine/index";
+import { memberAnswer } from "../src/engine/provider/combine";
+import { EngineError } from "../src/error/refusal";
 
 // How one send fails, read by read: a group of more than one that fails in any way has each of
 // its reads asked once alone (never one read failing for another's measure); a read alone fails
@@ -114,7 +115,9 @@ const failingSlot =
 	(w: World, bad: number) =>
 	(reads: readonly ProviderRead[]): Promise<(ProviderAnswer | Error)[]> =>
 		Promise.all(
-			reads.map((r, i) => (i === bad ? new Error(`slot ${bad} failed`) : w.oracle.answer(r, live()))),
+			reads.map((r, i) =>
+				i === bad ? new Error(`slot ${bad} failed`) : w.oracle.answer(r, live()),
+			),
 		);
 
 describe("one send of a provider that combines", () => {
@@ -208,6 +211,45 @@ describe("one send of a provider that combines", () => {
 	});
 });
 
+describe("a merged read's own failures", () => {
+	it("asks each read alone when the merged answer has a row of the wrong width", async () => {
+		const w = await world();
+		const { entries, attempts } = entriesOf(w);
+		const calls: DispatchCalls = {
+			combines: true,
+			one: async (read) => {
+				const answer = await w.oracle.answer(read, live());
+				return { ...answer, rows: answer.rows.map((row) => row.slice(0, -1)) };
+			},
+		};
+		const got = await settle(dispatch(entries, calls, { ...live(), fallback: true }));
+		expect(got.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled"]);
+		expect(attempts).toEqual([1, 1, 1]);
+	});
+
+	it("asks each read alone when the host refuses the merged read, and none when nothing was sent", async () => {
+		const w = await world();
+		const { entries, attempts } = entriesOf(w);
+		const refuse: DispatchCalls = {
+			combines: true,
+			one: () => Promise.reject(new EngineError("PROVIDER_UNSUPPORTED", "Too many measures.")),
+		};
+		const got = await settle(dispatch(entries, refuse, { ...live(), fallback: true }));
+		expect(got.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled"]);
+		expect(attempts).toEqual([1, 1, 1]);
+		expect(dispatch([], refuse, { ...live(), fallback: true })).toEqual([]);
+	});
+
+	it("keeps each member's cells as the host gave them, a big whole number too", async () => {
+		const w = await world();
+		const [, merged] = w.reads;
+		const read = must(merged, "read");
+		const big = 9_007_199_254_740_993n;
+		const answer: ProviderAnswer = { rows: [["done", 2, big]] };
+		expect(memberAnswer(answer, read, { at: 0, columns: [1] }).rows).toEqual([["done", big]]);
+	});
+});
+
 describe("one send through answerMany", () => {
 	it("asks a failed combined slot's reads alone and keeps the other slots", async () => {
 		const w = await world();
@@ -246,7 +288,11 @@ describe("one send through answerMany", () => {
 			},
 		]) {
 			const whole = entriesOf(plain);
-			const calls: DispatchCalls = { combines: true, one: () => Promise.reject(new Error("unused")), many: broken };
+			const calls: DispatchCalls = {
+				combines: true,
+				one: () => Promise.reject(new Error("unused")),
+				many: broken,
+			};
 			// oxlint-disable-next-line no-await-in-loop -- one shape at a time
 			const all = await settle(dispatch(whole.entries, calls, { ...live(), fallback: true }));
 			expect(all.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled"]);
@@ -254,10 +300,10 @@ describe("one send through answerMany", () => {
 		}
 	});
 
-	it("gives a lone read a slot that is no object, which its own check refuses", async () => {
+	it("refuses a lone read's slot that is no object as its own ANSWER_INVALID, asking nothing again", async () => {
 		const w = await world();
 		const read = must(w.reads[0], "read");
-		const { entries } = entriesOf({ ...w, reads: [read] });
+		const { entries, attempts } = entriesOf({ ...w, reads: [read] });
 		const calls: DispatchCalls = {
 			combines: true,
 			one: () => Promise.reject(new Error("unused")),
@@ -266,9 +312,7 @@ describe("one send through answerMany", () => {
 			many: () => Promise.resolve([null as unknown as ProviderAnswer]),
 		};
 		const [answer] = dispatch(entries, calls, { ...live(), fallback: true });
-		const given = await answer;
-		expect(() => checkProviderAnswer(w.input.model, read, given)).toThrow(
-			expect.objectContaining({ code: "ANSWER_INVALID" }),
-		);
+		await expect(answer).rejects.toMatchObject({ code: "ANSWER_INVALID" });
+		expect(attempts).toEqual([0]);
 	});
 });

@@ -65,3 +65,21 @@ export function oracleAnswer(read: ProviderRead): ProviderAnswer {
 		...(read.wants.other ? { other: (cut(got.other, 0) ?? []) as ProviderAnswer["rows"] } : {}),
 	};
 }
+
+/** A read of the task table as the library sends it: by status, the measures given, a row cap. */
+export const taskRead = (measures: readonly string[], maxRows = 5000): ProviderRead => ({
+	source: "task",
+	tenant: { org: "a" },
+	principal: { channel: "user", viewer: { id: "u1", tenant: { org: "a" }, roles: ["admin"] } },
+	calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	query: {
+		kind: "aggregate",
+		source: "task",
+		measures: measures.map((measure, i) => ({ id: `m${i + 1}` as const, measure })),
+		dimensions: [{ id: "d1", member: "task.status" }],
+	},
+	lock: [],
+	required: [],
+	wants: { totals: false, whole: false, other: false },
+	maxRows,
+});

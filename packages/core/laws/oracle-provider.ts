@@ -70,17 +70,35 @@ function compareOf(input: EngineInput, request: ProviderRead, asked: WireQuery) 
 	};
 }
 
+/**
+ * The case's input as the request scopes it: its own principal, locks, required filters and
+ * calendar, so reads of other viewers or scopes are answered as theirs.
+ */
+const scoped = (input: EngineInput, request: ProviderRead): EngineInput => ({
+	...input,
+	principal: request.principal,
+	locks: request.lock,
+	required: request.required,
+	calendar: request.calendar,
+});
+
 /** A provider that reads every level from the oracle's answer to the request's query. */
 export function oracleProvider(input: EngineInput): QueryProvider {
 	const answer = (request: ProviderRead): ProviderAnswer => {
+		const at = scoped(input, request);
 		const { query, wants } = request;
 		const { fill: _fill, ...sparse } = query;
 		const asked = { ...sparse, total: query.total === true || wants.totals };
-		const got = evaluate({ ...input, query: asked, data: DATASET.rows });
+		const got = evaluate({ ...at, query: asked, data: DATASET.rows });
+		const levels = levelsOf(query, got);
+		// The first `maxRows` groups, and `truncated` past them, as the contract says.
+		const cut = levels.rows.length > request.maxRows;
 		return {
-			...levelsOf(query, got),
-			...(wants.whole ? { whole: wholeOf(input, query) } : {}),
-			...compareOf(input, request, asked),
+			...levels,
+			rows: levels.rows.slice(0, request.maxRows),
+			...(wants.whole ? { whole: wholeOf(at, query) } : {}),
+			...compareOf(at, request, asked),
+			...(cut ? { truncated: true } : {}),
 		};
 	};
 	return { kind: "provider", answer: (request) => Promise.resolve(answer(request)) };

@@ -45,6 +45,9 @@ export type QueryProviderOptions = {
 	 *   reads asked once alone, so a call may be made again.
 	 *
 	 * `checkProvider` (`derive-dashboards/core/conformance`) checks this on the host's own data.
+	 * A connection given as a function must return an equivalent provider each time it is called
+	 * in one request: the reads of a request queue by the connection's name, and one call sends
+	 * them through whichever of its providers asked first.
 	 */
 	combines?: boolean;
 	/**

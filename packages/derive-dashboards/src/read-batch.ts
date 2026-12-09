@@ -25,6 +25,8 @@ type Waiting = {
 	context: ReadContext;
 	source: QueryProvider;
 	settled: boolean;
+	/** Settles the read at its own deadline while it still waits in the queue. */
+	expiry?: ReturnType<typeof setTimeout>;
 	resolve: (answer: ProviderAnswer) => void;
 	reject: (error: unknown) => void;
 };
@@ -57,7 +59,19 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 	const settle = (w: Waiting, done: () => void) => {
 		if (w.settled) return;
 		w.settled = true;
+		clearTimeout(w.expiry);
 		done();
+	};
+
+	// A queued read past its deadline settles then, and leaves its queue; an empty queue is not sent.
+	const expire = (name: string, w: Waiting) => {
+		settle(w, () => w.reject(pastDeadline()));
+		const queue = queues.get(name);
+		if (queue === undefined) return;
+		queue.waiting = queue.waiting.filter((x) => x !== w);
+		if (queue.waiting.length > 0) return;
+		clearTimeout(queue.timer);
+		queues.delete(name);
 	};
 
 	// Aborted: every queued read stops with the reason, and no queue is sent.
@@ -85,6 +99,8 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 		const live: Waiting[] = [];
 		for (const w of queue.waiting) {
 			if (w.settled) continue;
+			// Sent: its own deadline is its caller's bound from here.
+			clearTimeout(w.expiry);
 			if (now >= w.context.deadline) settle(w, () => w.reject(pastDeadline()));
 			else live.push(w);
 		}
@@ -142,7 +158,9 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 						queue = { waiting: [], timer: setTimeout(() => send(name), waitMs) };
 						queues.set(name, queue);
 					}
-					queue.waiting.push({ read, model, context, source, settled: false, resolve, reject });
+					const w: Waiting = { read, model, context, source, settled: false, resolve, reject };
+					w.expiry = setTimeout(() => expire(name, w), Math.max(0, context.deadline - Date.now()));
+					queue.waiting.push(w);
 				});
 			},
 		}),

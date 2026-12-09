@@ -5,7 +5,9 @@ import { inputOf } from "../src/conformance/check";
 import { DATASET } from "../src/conformance/dataset";
 import { checkProvider } from "../src/conformance/provider-check";
 import {
+	checkProviderAnswer,
 	type EngineInput,
+	type ProviderAnswer,
 	type ProviderRead,
 	provideQuery,
 	type QueryProvider,
@@ -115,7 +117,7 @@ describe("checkProvider", () => {
 		for (const provider of [{ ...w.oracle, combines: true }, many]) {
 			// oxlint-disable-next-line no-await-in-loop -- one provider at a time
 			const check = await checkProvider(provider, { model: w.input.model, reads: w.reads });
-			expect(check.differences).toEqual([]);
+			expect(check.differences.map((d) => [d.level, d.alone, d.together])).toEqual([]);
 			expect(check.calls).toBe(1);
 		}
 	});
@@ -135,6 +137,73 @@ describe("checkProvider", () => {
 		expect(check.differences.map((d) => d.level)).toEqual(["refusal", "refusal", "refusal"]);
 	});
 });
+
+/**
+ * A provider that gives a merged read's count as a plain number, a lone read's as the oracle's
+ * typed whole number (`{ t: "int", v }`): both read as the same count, and differ as cells.
+ */
+const textOf = (oracle: QueryProvider): QueryProvider => ({
+	kind: "provider",
+	combines: true,
+	answer: async (read, at) => {
+		const answer = await oracle.answer(read, at);
+		if (read.query.measures.length < 3) return answer;
+		// The count, after the group's key, as a plain number.
+		const plain = (c: unknown, i: number) =>
+			i === 1 && typeof c === "object" && c !== null && "v" in c ? Number(c.v) : c;
+		// SAFETY: only the count's cell changes, to a number.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		return {
+			...answer,
+			rows: answer.rows.map((row) => row.map((c, i) => plain(c, i))) as ProviderAnswer["rows"],
+		};
+	},
+});
+
+describe("checkProvider, cell by cell", () => {
+	it("finds a count given as a plain number together and typed alone: cells compare as given", async () => {
+		const w = await world();
+		const check = await checkProvider(textOf(w.oracle), { model: w.input.model, reads: w.reads });
+		expect(check.differences.map((d) => d.level)).toContain("rows");
+	});
+
+	it("reports a slot that is no object as a refusal, not a crash", async () => {
+		const w = await world();
+		const apart = w.reads.map((r, i) => ({ ...r, maxRows: 100 + i }));
+		const broken: QueryProvider = {
+			...w.oracle,
+			// SAFETY: a host's answer the contract does not allow, as a host could give it.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+			answerMany: (reads) => Promise.resolve(reads.map(() => null as unknown as ProviderAnswer)),
+		};
+		const check = await checkProvider(broken, { model: w.input.model, reads: apart });
+		expect(check.differences.map((d) => [d.level, d.together])).toEqual([
+			["refusal", "ANSWER_INVALID"],
+			["refusal", "ANSWER_INVALID"],
+			["refusal", "ANSWER_INVALID"],
+		]);
+	});
+
+	it("refuses an answer whose comparison is no object", async () => {
+		const w = await world();
+		const read = must(w.reads[0], "read");
+		const answer = { ...(await w.oracle.answer(read, live())), compare: null };
+		expect(() =>
+			checkProviderAnswer(w.input.model, { ...read, compare: { from: "a", to: "b" } }, answer),
+		).toThrow(expect.objectContaining({ code: "ANSWER_INVALID" }));
+	});
+});
+
+/** The ranks answer; the first read with the cut's filters finds the request gone. */
+function rankThenGone(
+	rank: boolean,
+	answer: () => Promise<ProviderAnswer>,
+	stop: AbortController,
+): Promise<ProviderAnswer> {
+	if (rank) return answer();
+	stop.abort(new Error("gone"));
+	return Promise.reject(new Error("cancelled by the driver"));
+}
 
 describe("a stopped provider read", () => {
 	const timeout = () => Object.assign(new Error("past its deadline"), { code: "QUERY_TIMEOUT" });
@@ -157,6 +226,26 @@ describe("a stopped provider read", () => {
 		expect(seen.calls).toBeLessThanOrEqual(must(c.query.dimensions, "dimensions").length);
 	});
 
+	it("passes an abort during a dimension's own Other through, and asks no read again as every value", async () => {
+		const c = must(OWN_OTHER, "case");
+		const input = inputOf(c, DATASET.now);
+		const oracle = oracleProvider(input);
+		const stop = new AbortController();
+		const asked: number[] = [];
+		const dims = must(c.query.dimensions, "dimensions").length;
+		const provider: QueryProvider = {
+			kind: "provider",
+			answer: (read, at) => {
+				asked.push(asked.length);
+				return rankThenGone(asked.length <= dims, () => oracle.answer(read, at), stop);
+			},
+		};
+		const at = { signal: stop.signal, deadline: Number.POSITIVE_INFINITY };
+		await expect(provideQuery(input, provider, at)).rejects.toThrow("cancelled by the driver");
+		// No read past the cut's: an abort is never a reason to ask every value instead.
+		expect(asked.length).toBeLessThanOrEqual(dims + 3);
+	});
+
 	it("passes an abort through, and calls a late host error after a deadline a host failure", async () => {
 		const c = must(PLAIN, "case");
 		const stop = new AbortController();
@@ -176,7 +265,9 @@ describe("a stopped provider read", () => {
 			kind: "provider",
 			answer: () => Promise.reject(new Error("the host broke")),
 		};
-		await expect(provideQuery(inputOf(c, DATASET.now), late, live())).rejects.toMatchObject({
+		// Past its deadline, and still the host's own failure: core reads no clock.
+		const past = { signal: new AbortController().signal, deadline: 0 };
+		await expect(provideQuery(inputOf(c, DATASET.now), late, past)).rejects.toMatchObject({
 			code: "PROVIDER_FAILED",
 		});
 	});

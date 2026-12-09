@@ -7,6 +7,7 @@
 import type { ReadContext } from "../engine/custom/request";
 import { type DispatchEntry, dispatch } from "../engine/provider/dispatch";
 import type { ProviderAnswer, ProviderRead, QueryProvider } from "../engine/provider/request";
+import { checkProviderAnswer } from "../engine/provider/run";
 import type { Model } from "../model/types";
 import { canonical } from "../value/canonical";
 
@@ -28,9 +29,19 @@ export type ProviderCheck = {
 
 type Outcome = { answer: ProviderAnswer } | { refused: string };
 
-async function outcomeOf(run: () => Promise<ProviderAnswer>): Promise<Outcome> {
+/**
+ * A read's outcome: its answer, checked and read as the library reads it (so an answer the
+ * library would refuse is a refusal here too, on either side), or the code it was refused with.
+ */
+async function outcomeOf(
+	model: Model,
+	read: ProviderRead,
+	run: () => Promise<ProviderAnswer>,
+): Promise<Outcome> {
 	try {
-		return { answer: await run() };
+		const answer = await run();
+		checkProviderAnswer(model, read, answer);
+		return { answer };
 	} catch (error) {
 		const code =
 			typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
@@ -46,6 +57,9 @@ function typed(value: unknown): unknown {
 		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typed(v)]));
 	return value;
 }
+
+/** A level as written for comparison: an absent level is not an empty one. */
+const written = (level: unknown) => (level === undefined ? { absent: true } : typed(level));
 
 /** The levels of an answer the read asked for, which is all the contract promises. */
 function levelsOf(read: ProviderRead, answer: ProviderAnswer): Record<string, unknown> {
@@ -82,7 +96,7 @@ function differences(read: ProviderRead, alone: Outcome, together: Outcome): Pro
 	const a = levelsOf(read, alone.answer);
 	const b = levelsOf(read, together.answer);
 	return Object.keys({ ...a, ...b }).flatMap((level) =>
-		canonical(typed(a[level]) ?? null) === canonical(typed(b[level]) ?? null)
+		canonical(written(a[level])) === canonical(written(b[level]))
 			? []
 			: [{ read, level, alone: a[level], together: b[level] }],
 	);
@@ -103,8 +117,12 @@ export async function checkProvider(
 		deadline: Number.POSITIVE_INFINITY,
 	};
 	const alone: Outcome[] = [];
-	// oxlint-disable-next-line no-await-in-loop -- one read at a time, as a host's own engine
-	for (const read of at.reads) alone.push(await outcomeOf(() => provider.answer(read, context)));
+	for (const read of at.reads) {
+		// One read at a time, as a host's own engine is asked alone.
+		// oxlint-disable-next-line no-await-in-loop
+		const outcome = await outcomeOf(at.model, read, () => provider.answer(read, context));
+		alone.push(outcome);
+	}
 	let calls = 0;
 	const answer = (read: ProviderRead) => {
 		calls++;
@@ -132,7 +150,14 @@ export async function checkProvider(
 		},
 		{ signal: context.signal, fallback: false },
 	);
-	const together = await Promise.all(sent.map((result) => outcomeOf(() => result)));
+	const together = await Promise.all(
+		sent.map((result, i) => {
+			const read = at.reads[i];
+			return read === undefined
+				? Promise.resolve<Outcome>({ refused: "failed" })
+				: outcomeOf(at.model, read, () => result);
+		}),
+	);
 	return {
 		reads: at.reads.length,
 		calls,

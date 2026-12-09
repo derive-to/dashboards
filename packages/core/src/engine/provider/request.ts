@@ -123,12 +123,18 @@ export type QueryProvider = {
 	/**
 	 * `true` when the host answers a read that is several reads merged as it answers each alone
 	 * (`queryProvider`'s `combines`). The library may then ask reads that differ only in their
-	 * measures as one.
+	 * measures as one: their measures once each, renamed `m1..mn`, no labels and no calculations,
+	 * `wants` the union. The host promises that a measure's cells, and the rows (which groups,
+	 * their order, the cut at `limit` and `maxRows`, `truncated`), do not depend on the other
+	 * measures a read carries, that a measure's own filter never changes which rows there are, and
+	 * that `answer` only reads: a merged read that fails is followed by each of its reads asked
+	 * once alone.
 	 */
 	readonly combines?: boolean;
 	/**
 	 * Several reads in one call, in DataLoader's batch contract: one entry per read, in order, a
-	 * read's answer or an `Error` that fails that read alone (`queryProvider`'s `answerMany`).
+	 * read's answer or an `Error` that fails that read alone (`queryProvider`'s `answerMany`). It
+	 * only reads: a call that fails whole is followed by each of its reads asked once alone.
 	 */
 	readonly answerMany?: (
 		reads: readonly ProviderRead[],

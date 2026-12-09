@@ -142,16 +142,60 @@ describe("a request's batched reads (specs/ReadBatch.tla)", () => {
 		expect(passes("ReadBatch")).toEqual({ status: "ok", explored: true });
 	});
 
+	it("fails to settle every read when a read sent to the host is not bounded by its deadline", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					'/\\ st[r] \\in {"queued", "sent", "rerun", "direct"}',
+					'/\\ st[r] \\in {"queued", "rerun", "direct"}',
+				],
+			]),
+		).toMatchObject({ status: "liveness" });
+	});
+
 	it("fails when a merged read's failure fails its reads instead of asking each alone", () => {
 		expect(
 			breaks("ReadBatch", "ReadBatch", [
 				['IF Cardinality(g) > 1 \\/ kind = "whole"', 'IF kind = "whole"'],
-				[
-					'IF r \\in Live(g) THEN "self" ELSE by[r]',
-					'IF r \\in Live(g) THEN (IF Cardinality(g) > 1 THEN "mate" ELSE "self") ELSE by[r]',
-				],
 			]),
 		).toEqual({ status: "invariant", name: "NoInnocentFailure" });
+	});
+
+	it("fails when the stream's end leaves what is queued unsent", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					"/\\ st' = [r \\in Reads |-> IF r \\in Queued THEN \"sent\" ELSE st[r]]\n    /\\ group' = [r \\in Reads |-> IF r \\in Queued THEN CHOOSE",
+					"/\\ st' = st\n    /\\ group' = [r \\in Reads |-> IF FALSE THEN CHOOSE",
+				],
+			]),
+		).toEqual({ status: "invariant", name: "NothingQueuedAfterClose" });
+	});
+
+	it("fails when the stream's end stops a read in flight", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					'/\\ st\' = [r \\in Reads |-> IF r \\in Queued THEN "sent" ELSE st[r]]\n',
+					'/\\ st\' = [r \\in Reads |-> IF r \\in Queued THEN "sent" ELSE IF st[r] = "sent" THEN "failed" ELSE st[r]]\n    /\\ by\' = [r \\in Reads |-> IF st[r] = "sent" THEN "abort" ELSE by[r]]\n    /\\ settles\' = [r \\in Reads |-> IF st[r] = "sent" THEN settles[r] + 1 ELSE settles[r]]\n',
+				],
+				[
+					"/\\ UNCHANGED <<by, reruns, settles, aborted, stopper>>\n\n\\* The request went away",
+					"/\\ UNCHANGED <<reruns, aborted, stopper>>\n\n\\* The request went away",
+				],
+			]),
+		).toEqual({ status: "invariant", name: "AbortOnlyByStop" });
+	});
+
+	it("fails to settle every read when the stream's end loses what is queued", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					"/\\ st' = [r \\in Reads |-> IF r \\in Queued THEN \"sent\" ELSE st[r]]\n    /\\ group' = [r \\in Reads |-> IF r \\in Queued THEN CHOOSE",
+					"/\\ st' = [r \\in Reads |-> IF r \\in Queued THEN \"lost\" ELSE st[r]]\n    /\\ group' = [r \\in Reads |-> IF r \\in Queued THEN CHOOSE",
+				],
+			]),
+		).toMatchObject({ status: "liveness" });
 	});
 
 	it("fails when a read is asked alone again after its lone ask failed", () => {
@@ -178,17 +222,6 @@ describe("a request's batched reads (specs/ReadBatch.tla)", () => {
 				],
 			]),
 		).toEqual({ status: "invariant", name: "SettledOnce" });
-	});
-
-	it("fails when the stream's end does not send what is queued", () => {
-		expect(
-			breaks("ReadBatch", "ReadBatch", [
-				[
-					"SendGuard == Queued /= {} /\\ ~aborted",
-					"SendGuard == Queued /= {} /\\ ~aborted /\\ ~closed",
-				],
-			]),
-		).toEqual({ status: "invariant", name: "NoStall" });
 	});
 
 	it("fails when the abort leaves queued reads waiting", () => {

@@ -91,6 +91,14 @@ function slotOf(answers: readonly (ProviderAnswer | Error)[], i: number): Promis
 	return slot instanceof Error ? Promise.reject(slot) : Promise.resolve(slot);
 }
 
+/** A lone read's answer, checked as the library reads it: refused alone with `ANSWER_INVALID`. */
+function checkedAlone(entry: DispatchEntry, answer: unknown): ProviderAnswer {
+	checkProviderAnswer(entry.model, entry.read, answer);
+	// Checked above: an object with every level the read asked for, each cell as it reads.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	return answer as ProviderAnswer;
+}
+
 /** The lone read of a group, when it is one. */
 function loneOf(group: Group, entries: readonly DispatchEntry[]) {
 	const [only] = group.members;
@@ -129,8 +137,8 @@ function sendMany(
 		const lone = loneOf(group, entries);
 		if (lone === undefined) return { group, results: settleGroup(group, entries, answered, at) };
 		const result = answered.then(
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked by the read's own caller
-			(answer) => answer as ProviderAnswer,
+			// A lone read's own slot is checked here, as its own: refused alone, never asked again.
+			(answer) => checkedAlone(lone.entry, answer),
 			(error: unknown) =>
 				whole.then((failed) =>
 					failed === null ? Promise.reject(error) : alone(lone.entry, failed.error, at),
@@ -150,7 +158,15 @@ function sendEach(
 	return groups.map((group) => {
 		const lone = loneOf(group, entries);
 		if (lone !== undefined) return { group, results: [safely(lone.entry.attempt)] };
-		return { group, results: settleGroup(group, entries, safely(() => one(group.read)), at) };
+		return {
+			group,
+			results: settleGroup(
+				group,
+				entries,
+				safely(() => one(group.read)),
+				at,
+			),
+		};
 	});
 }
 
@@ -164,6 +180,7 @@ export function dispatch(
 	calls: DispatchCalls,
 	at: DispatchAt,
 ): Promise<ProviderAnswer>[] {
+	if (entries.length === 0) return [];
 	const reads = entries.map((e) => e.read);
 	const groups: Group[] = calls.combines
 		? planReads(reads)

@@ -6,10 +6,11 @@ import type {
 	WireQuery,
 } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
+import { boundedCall } from "../src/bounded";
 import { deriveDashboards, queryProvider } from "../src/index";
 import { readBatch } from "../src/read-batch";
-import { call } from "./fixture";
-import { base, model, oracleAnswer } from "./task-oracle";
+import { type Body, call, doc } from "./fixture";
+import { base, model, oracleAnswer, taskRead } from "./task-oracle";
 
 // A request's reads of a provider that batches: asked together, each read's answer the same as
 // asked alone, a merged read that fails asked again read by read, a cancelled stream stopping
@@ -33,7 +34,9 @@ const QUERIES = [
 
 type Seen = { answer: ProviderRead[]; many: ProviderRead[][]; signals: AbortSignal[] };
 
-const AT_ONCE: DashOptions["query"] = { concurrency: 50 };
+type QueryOptions = NonNullable<DashOptions["query"]>;
+
+const AT_ONCE: QueryOptions = { concurrency: 50 };
 
 /** A value a test needs, or the test fails here. */
 function must<T>(value: T | undefined | null, what: string): T {
@@ -63,7 +66,7 @@ const failingMerged = (reads: readonly ProviderRead[]) =>
 
 function handlerWith(
 	provider: (seen: Seen) => Parameters<typeof queryProvider>[0],
-	query: DashOptions["query"] = AT_ONCE,
+	query: QueryOptions = AT_ONCE,
 ) {
 	const seen: Seen = { answer: [], many: [], signals: [] };
 	const errors: unknown[] = [];
@@ -88,7 +91,10 @@ const plain = (seen: Seen) => ({
  * A batch's answers, without what differs between any two requests: when each was computed and
  * how long it took, and the hash of the query bound at that request's now.
  */
-async function batch(body: unknown, handler: (r: Request) => Promise<Response>) {
+async function batch(
+	body: unknown,
+	handler: (r: Request) => Promise<Response>,
+): Promise<{ status: number; body: { results: Body["results"] } }> {
 	const got = await call("/query/batch", "admin", body, { handler });
 	const results = got.body.results.map((r) => {
 		const { receipt, ...rest } = r as { receipt?: Record<string, unknown> };
@@ -205,9 +211,102 @@ describe("a cancelled stream", () => {
 	});
 });
 
+/** The fixture's dashboard with four tiles on the task table: three share a scan. */
+const board = {
+	...doc,
+	tabs: [
+		{
+			id: "main",
+			title: "Overview",
+			layout: ["byStatus", "doneByStatus", "both", "total"].map((widget, i) => ({
+				widget,
+				x: 0,
+				y: i * 4,
+				w: 6,
+				h: 4,
+			})),
+		},
+	],
+	widgets: {
+		...doc.widgets,
+		doneByStatus: {
+			kind: "bar" as const,
+			title: "Done by status",
+			queries: { main: q(["task.done"]) },
+		},
+		both: {
+			kind: "table" as const,
+			title: "Both",
+			queries: { main: q(["task.count", "task.done"]) },
+		},
+		total: {
+			kind: "number" as const,
+			title: "Tasks",
+			queries: { main: q(["task.count"], { dimensions: [] }) },
+		},
+	},
+};
+
+const TILES = {
+	dashboardId: "default:board",
+	tiles: ["byStatus", "doneByStatus", "both", "total"].map((widgetId) => ({ widgetId })),
+};
+
+/** A tile's answer without what differs between two requests: its receipt's times and its drill's seal. */
+function steady(results: Body["results"]) {
+	return results.map((r) => {
+		const { receipt, drill, ...rest } = r as { receipt?: Record<string, unknown>; drill?: unknown };
+		const {
+			computedAt: _c,
+			dataThrough: _d,
+			durationMs: _m,
+			queryHash: _h,
+			...kept
+		} = receipt ?? {};
+		return { ...rest, receipt: kept, drills: drill !== undefined };
+	});
+}
+
+describe("a provider that batches, through a dashboard's tiles", () => {
+	it("answers the tiles as one read at a time does, a connection given as a function too", async () => {
+		const seen: Seen = { answer: [], many: [], signals: [] };
+		const options = (connection: DashOptions["connections"][string]) =>
+			deriveDashboards({
+				...base,
+				model,
+				query: AT_ONCE,
+				dashboards: [{ key: "board", document: board }],
+				connections: { main: connection },
+			});
+		const alone = options(queryProvider(plain(seen)));
+		const together = options(() =>
+			queryProvider({
+				...plain(seen),
+				combines: true,
+				answerMany: (reads) => {
+					seen.many.push([...reads]);
+					return Promise.resolve(reads.map((r) => oracleAnswer(r)));
+				},
+			}),
+		);
+		const one = await call("/dashboards/tiles", "admin", TILES, { handler: alone.handler });
+		const both = await call("/dashboards/tiles", "admin", TILES, { handler: together.handler });
+		expect(steady(both.body.results)).toEqual(steady(one.body.results));
+		expect(one.body.results.every((r) => r.error === undefined)).toBe(true);
+		expect(seen.many.length).toBeGreaterThan(0);
+		expect(seen.many.flat().length).toBeLessThan(seen.answer.length);
+	});
+});
+
+/** An answer for each read, but none ever for the read capped at `maxRows`: a host that hangs. */
+const hangsOn =
+	(maxRows: number) =>
+	(r: ProviderRead): Promise<ProviderAnswer> =>
+		r.maxRows === maxRows ? hang() : Promise.resolve({ rows: [["done", { t: "int", v: "2" }]] });
+
 describe("a request's read batch", () => {
 	const context = (signal: AbortSignal): ReadContext => ({ signal, deadline: Date.now() + 5000 });
-	const answered: ProviderAnswer = { rows: [] };
+	const answered: ProviderAnswer = { rows: [["done", { t: "int", v: "2" }]] };
 
 	it("sends what is queued at close, and lets later reads go straight to the provider", async () => {
 		const request = new Request("http://app.test/");
@@ -225,7 +324,7 @@ describe("a request's read batch", () => {
 			},
 		});
 		const wrapped = b.provider("main", source, model);
-		const read = { query: q(["task.count"]) } as unknown as ProviderRead;
+		const read = taskRead(["task.count"]);
 		const queued = wrapped.answer(read, context(b.signal));
 		b.close();
 		await expect(queued).resolves.toEqual(answered);
@@ -241,13 +340,55 @@ describe("a request's read batch", () => {
 		const b = readBatch(new Request("http://app.test/"), 10_000);
 		const source = queryProvider({ answer: () => Promise.resolve(answered) });
 		const wrapped = b.provider("main", { ...source, combines: true }, model);
-		const read = { query: q(["task.count"]) } as unknown as ProviderRead;
+		const read = taskRead(["task.count"]);
 		const queued = wrapped.answer(read, context(b.signal));
 		b.cancel();
 		await expect(queued).rejects.toThrow("The stream was cancelled.");
 		await expect(wrapped.answer(read, context(b.signal))).rejects.toThrow(
 			"The stream was cancelled.",
 		);
+	});
+
+	it("settles each read of a failed call on its own: an expired one never asked, a hung rerun at its deadline", async () => {
+		const b = readBatch(new Request("http://app.test/"), 20);
+		const asked: string[] = [];
+		const source = queryProvider({
+			answer: (r) => {
+				asked.push(String(r.maxRows));
+				return hangsOn(2)(r);
+			},
+			answerMany: () => Promise.reject(new Error("the whole call failed")),
+		});
+		const wrapped = b.provider("main", source, model);
+		const of = (maxRows: number) => taskRead(["task.count"], maxRows);
+		const bounded = (r: ProviderRead, ms: number) => {
+			const at = { signal: b.signal, deadline: Date.now() + ms };
+			return boundedCall(at, () => wrapped.answer(r, at));
+		};
+		const expired = bounded(of(1), 5);
+		const hung = bounded(of(2), 120);
+		const live = bounded(of(3), 5000);
+		await expect(expired).rejects.toMatchObject({ code: "QUERY_TIMEOUT" });
+		await expect(live).resolves.toEqual(answered);
+		await expect(hung).rejects.toMatchObject({ code: "QUERY_TIMEOUT" });
+		// The expired read left its queue before the call: only the other two were asked alone.
+		expect(asked.toSorted()).toEqual(["2", "3"]);
+	});
+
+	it("keeps a read in flight when the stream ends, and stops it when the request then goes away", async () => {
+		const request = new AbortController();
+		const b = readBatch(new Request("http://app.test/", { signal: request.signal }), 0);
+		const source = queryProvider({ answer: () => hang(), answerMany: () => hang() });
+		const wrapped = b.provider("main", source, model);
+		const r = taskRead(["task.count"], 5);
+		const inFlight = wrapped.answer(r, context(b.signal));
+		await pause(5);
+		b.close();
+		b.cancel();
+		expect(b.signal.aborted).toBe(false);
+		request.abort(new Error("gone"));
+		expect(b.signal.aborted).toBe(true);
+		await expect(inFlight).rejects.toThrow("gone");
 	});
 
 	it("drops a read past its deadline at the send, and sends the rest", async () => {
@@ -261,7 +402,7 @@ describe("a request's read batch", () => {
 			},
 		});
 		const wrapped = b.provider("main", source, model);
-		const read = { query: q(["task.count"]) } as unknown as ProviderRead;
+		const read = taskRead(["task.count"]);
 		const late = wrapped.answer(read, { signal: b.signal, deadline: Date.now() + 5 });
 		const fine = wrapped.answer(read, context(b.signal));
 		await expect(late).rejects.toMatchObject({ code: "QUERY_TIMEOUT" });

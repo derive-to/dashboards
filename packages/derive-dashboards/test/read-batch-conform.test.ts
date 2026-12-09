@@ -10,16 +10,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boundedCall } from "../src/bounded";
 import { queryProvider } from "../src/query-provider";
 import { readBatch } from "../src/read-batch";
-import { model, oracleAnswer } from "./task-oracle";
+import { model, oracleAnswer, taskRead } from "./task-oracle";
 
 /**
- * The real read batch (`read-batch.ts`, through core's `dispatch`), driven in random orders
- * (reads asked, the timer, the host answering, failing or giving a cell that does not read, the
- * stream's end, the request going away, the stream cancelled), recorded step by step and checked
- * against specs/ReadBatch.tla with `everystate conform`: every recorded run must be a behaviour
- * of the spec. The model check proves the promises for every order; this ties the model to the
- * code. Not driven here: a group's call past its deadline (`Stopped`) and a deadline that passes
- * while a read is in flight, which the timer steps do not reach.
+ * The real read batch (`read-batch.ts`, through core's `dispatch`), driven in random orders,
+ * recorded step by step and checked against specs/ReadBatch.tla with `everystate conform`: every
+ * recorded run must be a behaviour of the spec. Two hosts: one asked a read per call (`answer`)
+ * and one asked every read of a send in one call (`answerMany`). Steps: reads asked (with a
+ * deadline before the send, a deadline while in flight, or none to speak of), time passing, the
+ * host answering, failing whole, failing one slot or giving a merged answer a cell that does not
+ * read, the stream's end, the request going away and the stream cancelled. Each recorded step is
+ * checked against what the run did (the host's calls, which reads each held, and how each read's
+ * promise settled), and the run ends with every read's outcome as recorded. Not driven: a group's
+ * call stopped past its deadline while its reads still wait (their own bounds, at the same
+ * instant, settle them first).
  */
 const SPECS = fileURLToPath(new URL("../../../specs/", import.meta.url));
 const CLI = join(
@@ -30,34 +34,22 @@ const WAIT = 5;
 const NAMES = ["r1", "r2", "r3"] as const;
 type Name = (typeof NAMES)[number];
 
-const read = (measures: string[], maxRows: number): ProviderRead => ({
-	source: "task",
-	tenant: { org: "a" },
-	principal: { channel: "user", viewer: { id: "u1", tenant: { org: "a" }, roles: ["admin"] } },
-	calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
-	query: {
-		kind: "aggregate",
-		source: "task",
-		measures: measures.map((measure, i) => ({ id: `m${i + 1}` as const, measure })),
-		dimensions: [{ id: "d1", member: "task.status" }],
-	},
-	lock: [],
-	required: [],
-	wants: { totals: false, whole: false, other: false },
-	maxRows,
-});
+/** Deadlines off the whole milliseconds the batch's timer fires on, so no two land at once. */
+const DEADLINE = { near: 3.5, mid: 20.5, far: 1e9 } as const;
 
 /** r1 and r2 share a key (and merge when queued together); r3 reads apart (its own cap). */
 const READS: Record<Name, ProviderRead> = {
-	r1: read(["task.count"], 5000),
-	r2: read(["task.count", "task.done"], 5000),
-	r3: read(["task.count"], 7),
+	r1: taskRead(["task.count"]),
+	r2: taskRead(["task.count", "task.done"]),
+	r3: taskRead(["task.count"], 7),
 };
 
+type How = "ok" | "fail" | "slot" | "bad";
 type Step =
-	| { k: "ask"; i: number; near: boolean }
+	| { k: "ask"; i: number; deadline: keyof typeof DEADLINE }
 	| { k: "tick" }
-	| { k: "host"; n: number; how: "ok" | "fail" | "bad" }
+	| { k: "wait" }
+	| { k: "host"; n: number; how: How }
 	| { k: "close" }
 	| { k: "abort" }
 	| { k: "cancel" };
@@ -66,15 +58,20 @@ const steps = fc.array(
 	fc.oneof(
 		{
 			weight: 4,
-			arbitrary: fc.record({ k: fc.constant("ask" as const), i: fc.nat(2), near: fc.boolean() }),
+			arbitrary: fc.record({
+				k: fc.constant("ask" as const),
+				i: fc.nat(2),
+				deadline: fc.constantFrom("near" as const, "mid" as const, "far" as const),
+			}),
 		},
 		{ weight: 3, arbitrary: fc.constant({ k: "tick" as const }) },
+		{ weight: 1, arbitrary: fc.constant({ k: "wait" as const }) },
 		{
 			weight: 5,
 			arbitrary: fc.record({
 				k: fc.constant("host" as const),
 				n: fc.nat(),
-				how: fc.constantFrom("ok" as const, "fail" as const, "bad" as const),
+				how: fc.constantFrom<How>("ok", "fail", "slot", "bad"),
 			}),
 		},
 		{ weight: 1, arbitrary: fc.constant({ k: "close" as const }) },
@@ -97,13 +94,18 @@ type State = {
 };
 type Observation = { action?: string; params?: Record<string, unknown>; state: State };
 
+/**
+ * One host call: `many` (a send's reads, `answerMany`), `merged` (a merged read through
+ * `answer`), `lone` (a read alone in its send), `rerun` or `direct`.
+ */
 type Call = {
-	read: ProviderRead;
+	reads: readonly ProviderRead[];
 	at: ReadContext;
-	resolve: (answer: ProviderAnswer) => void;
+	resolve: (answer: unknown) => void;
 	reject: (error: unknown) => void;
-	kind: "group" | "single" | "rerun" | "direct";
-	names: Name[];
+	kind: "many" | "merged" | "lone" | "rerun" | "direct";
+	/** The reads of each group the call holds, in the call's order. */
+	groups: Name[][];
 	done: boolean;
 };
 
@@ -118,7 +120,7 @@ function badOf(answer: ProviderAnswer): ProviderAnswer {
 	return { ...answer, rows: answer.rows.map((row) => [...row.slice(0, -1), "not a count"]) };
 }
 
-const TERMINAL: ReadonlySet<St> = new Set(["done", "failed", "direct"]);
+const TERMINAL: ReadonlySet<St> = new Set(["done", "failed"]);
 
 const fresh = (): State => ({
 	st: { r1: "idle", r2: "idle", r3: "idle" },
@@ -135,17 +137,19 @@ const fresh = (): State => ({
  * One run of the real batch with a scripted host, and the spec's state as the run shows it: what
  * the host was asked (which reads, in which call) and how each read's promise settled.
  */
-function startRun() {
+function startRun(many: boolean) {
 	const request = new AbortController();
 	const batch = readBatch(new Request("http://app.test/", { signal: request.signal }), WAIT);
 	const calls: Call[] = [];
 	const contexts = new Map<ReadContext, Name>();
+	const held = (reads: readonly ProviderRead[], at: ReadContext, kind: Call["kind"]) =>
+		new Promise<never>((resolve, reject) => {
+			calls.push({ reads, at, resolve, reject, kind, groups: [], done: false });
+		});
 	const source = queryProvider({
 		combines: true,
-		answer: (r, at) =>
-			new Promise<ProviderAnswer>((resolve, reject) => {
-				calls.push({ read: r, at, resolve, reject, kind: "group", names: [], done: false });
-			}),
+		answer: (r, at) => held([r], at, "lone"),
+		...(many ? { answerMany: (reads, at) => held(reads, at, "many") } : {}),
 	});
 	const provider = batch.provider("main", source, model);
 	const outcome = new Map<Name, { ok: boolean; reason?: unknown }>();
@@ -171,6 +175,19 @@ type Run = ReturnType<typeof startRun>;
 const unsettled = (run: Run, name: Name) =>
 	run.state.st[name] !== "idle" && !TERMINAL.has(run.state.st[name]);
 
+/** The read's promise settled as the step says, or the run is not what it records. */
+function settledAs(run: Run, name: Name, ok: boolean): void {
+	const o = run.outcome.get(name);
+	if (o?.ok !== ok) throw new Error(`${name} was to ${ok ? "answer" : "fail"}, and did not.`);
+}
+
+/** Each of `live` was asked again alone: the host saw its own call, under its own context. */
+function askedAlone(run: Run, live: readonly Name[]): void {
+	const asked = new Set(run.calls.slice(run.seen.calls).map((c) => run.contexts.get(c.at)));
+	for (const name of live)
+		if (!asked.has(name)) throw new Error(`${name} was not asked again alone.`);
+}
+
 /** The reads whose own bound fired: past their deadline. */
 function expired(run: Run): void {
 	for (const name of NAMES) {
@@ -182,41 +199,54 @@ function expired(run: Run): void {
 	}
 }
 
-/** One host call as the spec names it: a rerun, a direct read, or a send of a group. */
-function classify(run: Run, call: Call): void {
+/** The reads a sent read stands for: the queued reads of its key (r3 reads apart). */
+const namesOf = (run: Run, r: ProviderRead): Name[] =>
+	NAMES.filter((n) => run.state.st[n] === "queued" && READS[n].maxRows === r.maxRows);
+
+/** One host call as the spec names it; the groups it sent. */
+function classify(run: Run, call: Call): Name[][] {
 	const own = run.contexts.get(call.at);
 	const st = own === undefined ? undefined : run.state.st[own];
 	if (own !== undefined && (st === "rerun" || st === "direct")) {
 		call.kind = st;
-		call.names = [own];
-		return;
+		call.groups = [[own]];
+		return [];
 	}
-	const names: Name[] =
-		own === undefined
-			? NAMES.filter((n) => run.state.st[n] === "queued" && READS[n].maxRows === call.read.maxRows)
-			: [own];
-	call.kind = own === undefined ? "group" : "single";
-	call.names = names;
+	if (own === undefined && call.kind === "lone") call.kind = "merged";
+	call.groups = own === undefined ? call.reads.map((r) => namesOf(run, r)) : [[own]];
+	return call.groups;
+}
+
+/** A group of a send: its reads marked sent, each with the group it went in. */
+function markSent(run: Run, names: Name[]): void {
 	for (const n of names) {
 		run.state.st[n] = "sent";
 		run.state.group[n] = names;
 	}
-	run.log("Send", { g: names });
 }
 
-/** The host calls made since the last look. */
-function sends(run: Run): void {
+/** The host calls made since the last look; each group sent is logged unless `quiet`. */
+function sends(run: Run, quiet = false): Name[][] {
+	const sent: Name[][] = [];
 	for (; run.seen.calls < run.calls.length; run.seen.calls++) {
 		const call = run.calls[run.seen.calls];
-		if (call !== undefined) classify(run, call);
+		if (call === undefined) continue;
+		const groups = classify(run, call);
+		sent.push(...groups);
+		for (const g of groups) {
+			markSent(run, g);
+			if (!quiet) run.log("Send", { g });
+		}
 	}
+	return sent;
 }
 
 async function ask(run: Run, step: Extract<Step, { k: "ask" }>): Promise<void> {
 	const name = NAMES[step.i] ?? "r1";
 	if (run.state.st[name] !== "idle") return;
-	const near = step.near && !run.state.closed;
-	const at: ReadContext = { signal: run.batch.signal, deadline: Date.now() + (near ? 3 : 1e9) };
+	// A read straight to the host is bounded too; a far deadline keeps its steps apart.
+	const deadline = run.state.closed ? DEADLINE.far : DEADLINE[step.deadline];
+	const at: ReadContext = { signal: run.batch.signal, deadline: Date.now() + deadline };
 	run.contexts.set(at, name);
 	Promise.resolve()
 		.then(() => boundedCall(at, () => run.provider.answer(READS[name], at)))
@@ -233,50 +263,88 @@ async function ask(run: Run, step: Extract<Step, { k: "ask" }>): Promise<void> {
 	run.log("Ask", { r: name });
 }
 
-async function tick(run: Run): Promise<void> {
-	await vi.advanceTimersByTimeAsync(WAIT);
-	await flush();
-	expired(run);
-	sends(run);
+/** Time passes a millisecond at a time, each step's deadlines and sends logged in order. */
+async function pass(run: Run, ms: number): Promise<void> {
+	for (let i = 0; i < ms; i++) {
+		// oxlint-disable-next-line no-await-in-loop -- one millisecond after another
+		await vi.advanceTimersByTimeAsync(1);
+		// oxlint-disable-next-line no-await-in-loop -- in order
+		await flush();
+		expired(run);
+		sends(run);
+	}
 }
 
-/** How a group's call that failed leaves its reads: asked alone, or failed as themselves. */
-function failed(run: Run, call: Call, live: readonly Name[], how: "fail" | "bad"): void {
-	if (call.kind === "single") {
-		for (const n of live) run.settle(n, "failed", "self");
-		run.log("Fail", { g: call.names, kind: "slot" });
-		return;
-	}
+/** What the host gives `call` for `how`: answers, a failure of the call, one slot's failure, a bad cell. */
+function reply(call: Call, how: How): void {
+	const answers = call.reads.map((r) => oracleAnswer(r));
+	const [first] = answers;
+	if (how === "fail") call.reject(new Error("the host failed"));
+	else if (call.kind === "many")
+		call.resolve(
+			answers.map((a, i) => {
+				const merged = (call.groups[i]?.length ?? 0) > 1;
+				if (i === 0 && how === "slot") return new Error("this slot failed");
+				return i === 0 && how === "bad" && merged ? badOf(a) : a;
+			}),
+		);
+	// A call of one read: a slot's failure is its call's failure; a bad cell spoils a merged read.
+	else if (how === "slot") call.reject(new Error("the host failed"));
+	else call.resolve(how === "bad" && call.kind === "merged" && first ? badOf(first) : first);
+}
+
+type Outcome = "answer" | "self" | "rerun";
+
+/** One group of a send ended: answered, failed as itself, or each of its reads asked alone. */
+function groupEnded(
+	run: Run,
+	names: readonly Name[],
+	outcome: Outcome,
+	step: [string, string?],
+): void {
+	const live = names.filter((n) => run.state.st[n] === "sent");
+	if (live.length === 0) return;
+	if (outcome === "rerun") askedAlone(run, live);
 	for (const n of live) {
-		run.state.st[n] = "rerun";
-		run.state.reruns[n] += 1;
-	}
-	run.log(how === "bad" ? "BadCell" : "Fail", {
-		g: call.names,
-		...(how === "bad" ? {} : { kind: "slot" }),
-	});
-}
-
-/** A read asked again alone: its own answer, or its own failure. */
-function rerunEnded(run: Run, live: readonly Name[], fails: boolean): void {
-	const [name] = live;
-	if (name === undefined) return;
-	run.settle(name, fails ? "failed" : "done", fails ? "rerun" : "none");
-	run.log(fails ? "RerunFail" : "RerunAnswer", { r: name });
-}
-
-/** What the run shows once the host has answered or failed `call`. */
-function answered(run: Run, call: Call, live: readonly Name[], how: Step & { k: "host" }): void {
-	const fails = how.how === "fail" || (how.how === "bad" && call.kind === "group");
-	if (call.kind === "rerun") rerunEnded(run, live, fails);
-	else if (fails) failed(run, call, live, how.how === "bad" ? "bad" : "fail");
-	else {
-		for (const n of live) {
-			run.state.st[n] = "done";
-			run.state.settles[n] += 1;
+		if (outcome === "rerun") {
+			run.state.st[n] = "rerun";
+			run.state.reruns[n] += 1;
+		} else {
+			settledAs(run, n, outcome === "answer");
+			if (outcome === "self") run.settle(n, "failed", "self");
+			else {
+				run.state.st[n] = "done";
+				run.state.settles[n] += 1;
+			}
 		}
-		run.log("Answer", { g: call.names });
 	}
+	const [action, kind] = step;
+	run.log(action, { g: names, ...(kind === undefined ? {} : { kind }) });
+}
+
+/** What `how` does to the group at `i` of a send's call. */
+function outcomeOf(call: Call, i: number, how: How): [Outcome, [string, string?]] {
+	const merged = (call.groups[i]?.length ?? 0) > 1;
+	if (how === "fail") return failedCall(merged, call.kind === "many");
+	if (i > 0 || how === "ok") return ["answer", ["Answer"]];
+	if (how === "slot") return [merged ? "rerun" : "self", ["Fail", "slot"]];
+	return merged ? ["rerun", ["BadCell"]] : ["answer", ["Answer"]];
+}
+
+/** A call that failed: a merged group, or any group of an `answerMany` call, is asked alone. */
+function failedCall(merged: boolean, many: boolean): [Outcome, [string, string?]] {
+	return [merged || many ? "rerun" : "self", ["Fail", many ? "whole" : "slot"]];
+}
+
+/** A read asked again alone, or straight to the host after the end: its own answer or failure. */
+function aloneEnded(run: Run, call: Call, fails: boolean): void {
+	const [[name] = []] = call.groups;
+	if (name === undefined || run.state.st[name] !== call.kind) return;
+	settledAs(run, name, !fails);
+	const why = call.kind === "rerun" ? "rerun" : "self";
+	run.settle(name, fails ? "failed" : "done", fails ? why : "none");
+	const action = call.kind === "rerun" ? (fails ? "RerunFail" : "RerunAnswer") : "DirectEnd";
+	run.log(action, { r: name });
 }
 
 async function host(run: Run, step: Extract<Step, { k: "host" }>): Promise<void> {
@@ -284,13 +352,15 @@ async function host(run: Run, step: Extract<Step, { k: "host" }>): Promise<void>
 	const call = open[step.n % Math.max(open.length, 1)];
 	if (call === undefined) return;
 	call.done = true;
-	const answer = oracleAnswer(call.read);
-	const live = call.names.filter((n) => run.state.st[n] === "sent" || run.state.st[n] === "rerun");
-	if (step.how === "ok") call.resolve(answer);
-	else if (step.how === "bad" && call.kind === "group") call.resolve(badOf(answer));
-	else call.reject(new Error("the host failed"));
+	reply(call, step.how);
 	await flush();
-	if (call.kind !== "direct" && live.length > 0) answered(run, call, live, step);
+	if (call.kind === "rerun" || call.kind === "direct")
+		aloneEnded(run, call, step.how === "fail" || step.how === "slot");
+	else
+		for (const [i, names] of call.groups.entries()) {
+			const [outcome, action] = outcomeOf(call, i, step.how);
+			groupEnded(run, names, outcome, action);
+		}
 	sends(run);
 }
 
@@ -298,16 +368,17 @@ async function close(run: Run): Promise<void> {
 	if (run.state.closed || run.state.aborted) return;
 	run.batch.close();
 	run.state.closed = true;
-	run.log("Close");
 	await flush();
-	sends(run);
+	// What was queued is sent at once: the end's own step.
+	const parts = sends(run, true);
+	run.log("Close", { parts });
 }
 
 /** Every read still unsettled stopped with the request, as its promise shows. */
 function stopped(run: Run, kind: "abort" | "cancel"): void {
 	for (const name of NAMES) {
 		if (!unsettled(run, name)) continue;
-		if (run.outcome.get(name)?.ok !== false) throw new Error(`${name} did not stop.`);
+		settledAs(run, name, false);
 		run.settle(name, "failed", "abort");
 	}
 	run.state.aborted = true;
@@ -328,15 +399,32 @@ async function stop(run: Run, kind: "abort" | "cancel"): Promise<void> {
 	stopped(run, kind);
 }
 
+/** What a read's promise says, against what the run recorded for it. */
+function drift(st: St, o: { ok: boolean } | undefined): string | undefined {
+	if (st === "done") return o?.ok === true ? undefined : "done, not answered";
+	if (st === "failed") return o?.ok === false ? undefined : "failed, not refused";
+	return st === "idle" || o === undefined ? undefined : "settled unseen";
+}
+
+/** Every read the run says settled settled so, and none it says waits has settled. */
+function drained(run: Run): void {
+	for (const name of NAMES) {
+		const wrong = drift(run.state.st[name], run.outcome.get(name));
+		if (wrong !== undefined) throw new Error(`${name} ${wrong}.`);
+	}
+}
+
 /** Runs `plan` on a fresh batch and records each step in the spec's terms. */
-async function record(plan: readonly Step[]): Promise<Observation[]> {
-	const run = startRun();
+async function record(many: boolean, plan: readonly Step[]): Promise<Observation[]> {
+	const run = startRun(many);
 	vi.setSystemTime(0);
 	for (const step of plan) {
 		// oxlint-disable-next-line no-await-in-loop -- each step sees the one before
 		if (step.k === "ask") await ask(run, step);
 		// oxlint-disable-next-line no-await-in-loop -- in order
-		else if (step.k === "tick") await tick(run);
+		else if (step.k === "tick") await pass(run, WAIT);
+		// oxlint-disable-next-line no-await-in-loop -- in order
+		else if (step.k === "wait") await pass(run, 25);
 		// oxlint-disable-next-line no-await-in-loop -- in order
 		else if (step.k === "host") await host(run, step);
 		// oxlint-disable-next-line no-await-in-loop -- in order
@@ -344,6 +432,7 @@ async function record(plan: readonly Step[]): Promise<Observation[]> {
 		// oxlint-disable-next-line no-await-in-loop -- in order
 		else await stop(run, step.k);
 	}
+	drained(run);
 	return run.trace;
 }
 
@@ -369,18 +458,26 @@ describe("the read batch against specs/ReadBatch.tla", () => {
 		vi.useRealTimers();
 	});
 
-	it("makes only steps the spec allows, under every order of asks, sends, answers and stops", async () => {
+	it("makes only steps the spec allows, with a host asked one read per call", async () => {
 		await fc.assert(
 			fc.asyncProperty(steps, async (plan) => {
-				const trace = await record(plan);
 				// On a mismatch, the message names the step the spec does not allow.
-				expect(conform(trace)).toMatchObject({ status: "conforms" });
+				expect(conform(await record(false, plan))).toMatchObject({ status: "conforms" });
 			}),
 			{ numRuns: 60, seed: 2026 },
 		);
 	});
 
-	it("is not a rubber stamp: a read failed for its group's failure is reported", () => {
+	it("makes only steps the spec allows, with a host asked every read of a send in one call", async () => {
+		await fc.assert(
+			fc.asyncProperty(steps, async (plan) => {
+				expect(conform(await record(true, plan))).toMatchObject({ status: "conforms" });
+			}),
+			{ numRuns: 60, seed: 2027 },
+		);
+	});
+
+	it("is not a rubber stamp: reads failed as themselves for their group's failure are reported", () => {
 		const idle = fresh();
 		const one: State = { ...idle, st: { ...idle.st, r1: "queued" } };
 		const asked: State = { ...idle, st: { ...idle.st, r1: "queued", r2: "queued" } };
@@ -392,7 +489,7 @@ describe("the read batch against specs/ReadBatch.tla", () => {
 		const mates: State = {
 			...sent,
 			st: { ...sent.st, r1: "failed", r2: "failed" },
-			by: { ...sent.by, r1: "mate", r2: "mate" },
+			by: { ...sent.by, r1: "self", r2: "self" },
 			settles: { ...sent.settles, r1: 1, r2: 1 },
 		};
 		expect(

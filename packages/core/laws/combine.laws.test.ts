@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { kitCases } from "../src/conformance/cases";
 import { inputOf, same, settled } from "../src/conformance/check";
@@ -66,12 +67,13 @@ function poolOf(input: EngineInput, source: string): Measure[] {
 
 /**
  * The read with `measures` in place of its own, each aliased by its place (`m1`, `m2`, as a query
- * must), its order following the measure it named, which keeps its place.
+ * must), its order following the measure it named to that measure's new place and alias.
  */
 function withMeasures(read: ProviderRead, measures: readonly Measure[]): ProviderRead {
 	const named = measures.map((m, i) => ({ ...m, id: `m${i + 1}` as const }));
+	const placeOf = (m: Measure) => named.find((n) => measureIdentity(n) === measureIdentity(m))?.id;
 	const renamed = new Map<string, string>(
-		read.query.measures.map((m, i) => [m.id, named[i]?.id ?? m.id]),
+		read.query.measures.map((m) => [m.id, placeOf(m) ?? m.id]),
 	);
 	const order = read.query.order?.map((e) => ({ ...e, by: renamed.get(e.by) ?? e.by }));
 	const { order: _order, ...rest } = read.query;
@@ -108,6 +110,30 @@ function rankedSiblings(read: ProviderRead, extra: Measure | undefined): Provide
 	return out;
 }
 
+/** The user principals of the kit's cases: reads of another viewer than a read's own. */
+const VIEWERS = [
+	...new Map(
+		kitCases()
+			.map((c) => c.principal)
+			.filter((p) => p.channel === "user")
+			.map((p) => [canonical(p), p]),
+	).values(),
+];
+
+/**
+ * Reads of the same query in another scope: another viewer's (their tenant with them) and one
+ * cut at a single group. None may be asked as one with `read`.
+ */
+function scopeSiblings(read: ProviderRead): ProviderRead[] {
+	const own = canonical(read.principal);
+	const other = VIEWERS.find((p) => canonical(p) !== own);
+	const tenant = other?.channel === "user" ? { org: other.viewer.tenant.org } : read.tenant;
+	return [
+		...(other === undefined ? [] : [{ ...read, principal: other, tenant }]),
+		{ ...read, maxRows: 1 },
+	];
+}
+
 /** Reads that differ from `read` only in their measures, levels or labels. */
 function siblingsOf(input: EngineInput, read: ProviderRead): ProviderRead[] {
 	const own = read.query.measures;
@@ -134,6 +160,7 @@ function siblingsOf(input: EngineInput, read: ProviderRead): ProviderRead[] {
 			query: { ...plain, ...(totals ? { total: true } : {}) },
 		},
 		...rankedSiblings(read, extra),
+		...scopeSiblings(read),
 	);
 	return out.filter((r) => r.query.measures.length <= 20);
 }
@@ -185,9 +212,25 @@ async function compareAll(input: EngineInput, reads: readonly ProviderRead[], ho
 		const together = await settled(async () =>
 			readOf(input, read, await (results[i] ?? Promise.reject(new Error("No result.")))),
 		);
-		if (!same(alone, together)) wrong.push(canonical(read.query));
+		// oxlint-disable-next-line no-await-in-loop -- one read at a time
+		const rawAlone = await settled(async () => rawOf(read, await oracle.answer(read, context)));
+		// oxlint-disable-next-line no-await-in-loop -- one read at a time
+		const rawTogether = await settled(async () =>
+			rawOf(read, await (results[i] ?? Promise.reject(new Error("No result.")))),
+		);
+		if (!same(alone, together) || !same(rawAlone, rawTogether)) wrong.push(canonical(read.query));
 	}
 	return wrong;
+}
+
+/** The levels the read asked for as the provider gave them, cells untouched. */
+function rawOf(read: ProviderRead, answer: ProviderAnswer) {
+	const before = read.compare === undefined ? undefined : answer.compare;
+	return {
+		...wantedLevels(read, answer, true),
+		...(before === undefined ? {} : { compare: wantedLevels(read, before, false) }),
+		truncated: answer.truncated === true,
+	};
 }
 
 /**
@@ -244,6 +287,41 @@ async function world() {
 
 const WORLD = await world();
 
+/** The first grouped read of a job case with no cut, and its case's input. */
+const FIRST_JOB = ((): [EngineInput, ProviderRead] => {
+	for (const { input, reads } of WORLD) {
+		const read = reads.find(
+			(r) =>
+				r.query.source === "job" &&
+				(r.query.dimensions?.length ?? 0) === 1 &&
+				combineKey(r) !== undefined,
+		);
+		if (read !== undefined) return [input, read];
+	}
+	throw new Error("The kit has no plain grouped job read.");
+})();
+
+/** Four reads of eight measures each, led by the count, over more than 20 measures in all. */
+const BIG: Measure[][] = (() => {
+	const filters = [
+		undefined,
+		...["done", "failed", "running", "queued"].flatMap((v) => [
+			{ member: "job.status", op: "equals" as const, values: [v] },
+			{ member: "job.status", op: "notEquals" as const, values: [v] },
+		]),
+	];
+	const pool: Measure[] = ["job.count", "job.spend", "job.durationP50"].flatMap((measure) =>
+		filters.map((filter) => ({
+			id: "m1" as const,
+			measure,
+			...(filter === undefined ? {} : { filter }),
+		})),
+	);
+	const [lead, ...rest] = pool;
+	if (lead === undefined) return [];
+	return [0, 1, 2, 3].map((k) => [lead, ...rest.slice(k * 7, k * 7 + 7)]);
+})();
+
 /** How many groups of more than one read the planner makes over the world. */
 function combined(how?: How) {
 	let groups = 0;
@@ -269,6 +347,12 @@ const keyWith =
 		return parts === null ? undefined : canonical(change(parts, read));
 	};
 
+/** A value a law needs, or it fails here. */
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`No ${what}.`);
+	return value;
+}
+
 function withoutOrder(query: WireQuery): WireQuery {
 	const { order: _order, ...rest } = query;
 	return rest;
@@ -278,6 +362,47 @@ describe("reads asked as one, each cut back out", () => {
 	it("give each read exactly its answer alone, on every read of every case and its siblings", async () => {
 		expect(combined()).toBeGreaterThan(200);
 		expect(await wrongIn()).toEqual([]);
+	});
+
+	it("give each read its answer alone for any subset of a case's reads, in any order", async () => {
+		await fc.assert(
+			fc.asyncProperty(
+				fc
+					.nat(WORLD.length - 1)
+					.chain((i) =>
+						fc.tuple(fc.constant(i), fc.shuffledSubarray(WORLD[i]?.reads ?? [], { minLength: 1 })),
+					),
+				async ([i, reads]) => {
+					expect(await compareAll(must(WORLD[i], "case").input, reads)).toEqual([]);
+				},
+			),
+			{ numRuns: 80, seed: 1208 },
+		);
+	});
+
+	it("never split a read, and keep the law, when the union passes 20 measures", async () => {
+		const [input, base] = FIRST_JOB;
+		const reads = BIG.map((measures) => withMeasures(base, measures));
+		const groups = planReads(reads);
+		expect(groups.length).toBeGreaterThan(1);
+		for (const g of groups) expect(g.read.query.measures.length).toBeLessThanOrEqual(20);
+		expect(groups.flatMap((g) => g.members.map((m) => m.at)).toSorted()).toEqual([0, 1, 2, 3]);
+		expect(await compareAll(input, reads)).toEqual([]);
+	});
+
+	it("never merge a read ordered by a calculation", () => {
+		const [, base] = FIRST_JOB;
+		const byCalc = {
+			...base,
+			query: {
+				...base.query,
+				calc: [{ id: "c1" as const, formula: { ref: "m1" as const } }],
+				order: [{ by: "c1" as const, dir: "desc" as const }],
+			},
+		};
+		// SAFETY: a calc entry of the shape the query takes; only its id is read here.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		expect(combineKey(byCalc as unknown as ProviderRead)).toBeUndefined();
 	});
 
 	it("never merge an empty order with an absent one", () => {
@@ -326,6 +451,17 @@ describe("each guard of the planner, taken out, breaks the law", () => {
 			return measureIdentity(rest);
 		};
 		const how = { identity, key: (read: ProviderRead) => combineKey(read, identity) };
+		expect(await wrongIn(how)).not.toEqual([]);
+	});
+
+	it("without the viewer and the row cap in the key, reads of other scopes merge", async () => {
+		const how = {
+			...plain,
+			key: keyWith(({ around, ...rest }) => {
+				const { principal: _p, tenant: _t, maxRows: _m, ...shared } = around;
+				return { ...rest, around: shared };
+			}),
+		};
 		expect(await wrongIn(how)).not.toEqual([]);
 	});
 
