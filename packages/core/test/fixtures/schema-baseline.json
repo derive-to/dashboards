@@ -1,5 +1,5 @@
 {
-	"release": "0.37.0",
+	"release": "0.38.0",
 	"tables": {
 		"dd_dashboard": {
 			"fields": {
