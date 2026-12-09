@@ -187,7 +187,7 @@ export {
 	type WireFilter,
 } from "./query/filter";
 export { changeOf, type FormulaRef, formulaRefs, shareOf } from "./query/formulas";
-export { isDateRange, isValuePick, pickProblem } from "./query/picks";
+export { isDateRange, isSourceFilters, isValuePick, pickProblem } from "./query/picks";
 export {
 	type Alias,
 	entryAliases,
@@ -219,6 +219,7 @@ export type {
 	RelativeRange,
 	ResolvedRange,
 	ScopeCoverage,
+	SourceFilters,
 	StoredFormulaNode,
 	StoredQuery,
 	TileRef,

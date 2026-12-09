@@ -56,6 +56,9 @@ const model = defineModel({
 			dimensions: {
 				channel: { kind: "string", column: "channel", collation: "ci" },
 				team: { kind: "string", column: "team", collation: "binary" },
+				// The team column again, marked as a field whose groups do not add up: a filter on it
+				// is read into the slice by the server, never in the browser.
+				squad: { kind: "string", column: "team", collation: "binary", total: false },
 				status: { kind: "string", column: "status", collation: "binary" },
 				priority: { kind: "number", column: "priority" },
 				vip: { kind: "boolean", column: "vip" },
@@ -333,6 +336,7 @@ const DOC: Doc = {
 			multi: true,
 		},
 		{ id: "vip", label: "VIP", kind: "filter", member: "t.vip", ops: ["equals"], multi: false },
+		{ id: "where", label: "Filters", kind: "filters" },
 	],
 	scope: {
 		bySource: { t: { id: "s1", member: "t.status", op: "notEquals", values: ["late"] } },
@@ -365,12 +369,14 @@ const DOC: Doc = {
 					},
 				],
 				["median", { measures: [{ id: "m1", measure: "t.waitP50" }] }],
+				["kept", { measures: [{ id: "m1", measure: "t.count" }], keep: true }],
 			] as const
 		).map(([id, w]) => [
 			id,
 			{
 				kind: "table",
 				title: id,
+				...("keep" in w ? { display: { keepFilters: true } } : {}),
 				queries: {
 					main: {
 						kind: "aggregate",
@@ -410,6 +416,30 @@ describe("a dashboard answered locally", () => {
 					{ op: "equals" as const, values: ["b"] },
 				),
 				vip: fc.constant({ op: "equals" as const, values: [true] }),
+				where: fc.constantFrom(
+					// Held in the browser: conditions on fields a slice holds, OR and NOT among them.
+					{
+						bySource: {
+							t: {
+								any: [
+									{ member: "t.priority", op: "equals", values: [1] },
+									{ not: { member: "t.status", op: "equals", values: ["open"] } },
+								],
+							},
+						},
+					},
+					// Read by the server: a field whose groups do not add up, beside a held one.
+					{
+						bySource: {
+							t: {
+								all: [
+									{ member: "t.squad", op: "in", values: ["a", "b"] },
+									{ member: "t.priority", op: "notEquals", values: [3] },
+								],
+							},
+						},
+					},
+				) as fc.Arbitrary<{ bySource: Record<string, WireFilter> }>,
 			},
 			{ requiredKeys: [] },
 		);
@@ -420,12 +450,11 @@ describe("a dashboard answered locally", () => {
 				fc.constantFrom(...VIEWERS),
 				fc.constantFrom(...CALENDARS),
 				async (picks, viewer, calendar) => {
-					const dates = picks.dates === undefined ? {} : { dates: picks.dates };
 					const plan = planLocal({
 						model,
 						doc: DOC,
 						widgets,
-						picks: dates,
+						picks,
 						now: NOW,
 						calendar,
 						other: () => true,
@@ -495,7 +524,7 @@ describe("fields whose groups do not add up", () => {
 		time: { dimension: "t.createdAt", range },
 	});
 
-	it("reads a pick on one only for tiles grouped by it", async () => {
+	it("reads a pick on one into the slice, never in the browser", async () => {
 		const byChannel = await answerLocally({
 			model: overlapping,
 			slice: rows,
@@ -510,8 +539,16 @@ describe("fields whose groups do not add up", () => {
 			picked: pick,
 			now: NOW,
 		});
+		const read = await answerLocally({
+			model: overlapping,
+			slice: { ...rows, slice: { ...slice, filters: pick[0] } },
+			query: q(["t.channel"]),
+			picked: pick,
+			now: NOW,
+		});
 		expect(byChannel).toBeUndefined();
-		expect(byTeam).toBeDefined();
+		expect(byTeam).toBeUndefined();
+		expect(read).toBeDefined();
 	});
 
 	it("names it as a field the tile's slice must group by", () => {

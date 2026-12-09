@@ -32,6 +32,9 @@ export const viewerRef = z.union([
 	z.templateLiteral(["attributes.", name]),
 ]);
 
+/** A filter as it runs: a tree of conditions on members. */
+export const wireFilterSchema: z.ZodType<WireFilter> = z.lazy(() => filter);
+
 const filter: z.ZodType<WireFilter> = z.lazy(() =>
 	either([
 		strict({ all: z.array(filter).max(100).readonly() }),

@@ -11,7 +11,7 @@ import type { Answer } from "../engine/types";
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model, Numeric } from "../model/types";
 import { evaluateLeaf } from "../oracle/filter";
-import type { ValueLeaf, WireFilter } from "../query/filter";
+import type { WireFilter } from "../query/filter";
 import type { Calendar, Cell, ResolvedRange, WireQuery } from "../query/types";
 import { bucketStart, labelStart } from "../time/bucket";
 import { comparisonSpan } from "../time/compare";
@@ -267,50 +267,33 @@ function localMeasure(def: MeasureDef, column: string): MeasureDef {
 /** The principal a local answer is read as: the slice was read under the viewer's access. */
 const LOCAL = { channel: "user", viewer: { id: "local", tenant: {} } } as const;
 
-/** A pick as it narrows a slice's rows: a field's column, compared as the field compares. */
-type Narrowing = { column: string; op: ValueLeaf["op"]; values: readonly Primitive[]; ci: boolean };
+type Local = { model: Model; query: WireQuery; counts: ReadonlySet<number> };
 
-type Local = {
-	model: Model;
-	query: WireQuery;
-	counts: ReadonlySet<number>;
-	narrowing: readonly Narrowing[];
-};
-
-/**
- * A tile's query over a slice's rows: each measure entry read from its columns, the picks the
- * only filters (the slice holds the rest), on a model of the slice alone. Undefined where the
- * slice cannot answer it: a pick on a field it does not hold, or on a field whose groups do not
- * add up that the tile does not group by.
- */
-function localOf(
-	model: Model,
-	slice: Slice,
-	query: WireQuery,
-	picked: readonly WireFilter[],
-): Local | undefined {
-	const { source } = query;
-	const position = new Map(slice.columns.map((c, i) => [columnKey(c), i]));
-	const grouped = new Set((query.dimensions ?? []).map((d) => d.member));
-	const narrowing: Narrowing[] = [];
-	for (const p of picked) {
-		const at = "member" in p ? slice.fields.indexOf(p.member) : -1;
-		if (!("member" in p) || !("values" in p) || at < 0) return undefined;
-		const def = resolveDimension(model, source, p.member)?.dimension;
-		if (def?.total === false && !grouped.has(p.member)) return undefined;
-		const ci = def?.kind === "string" && def.collation === "ci";
-		narrowing.push({ column: `f${at}`, op: p.op, values: p.values, ci });
-	}
+/** The slice's day and fields as the local model reads them, by name. */
+function localDimensions(model: Model, slice: Slice): Record<string, DimensionDef> | undefined {
 	const clock = parseMemberId(slice.clock)?.name ?? "";
 	const dimensions: Record<string, DimensionDef> = {
 		[clock]: { kind: "time", column: "t", storage: "epoch_ms" },
 	};
 	for (const [i, member] of slice.fields.entries()) {
 		const name = parseMemberId(member)?.name;
-		const def = resolveDimension(model, source, member)?.dimension;
+		const def = resolveDimension(model, slice.source, member)?.dimension;
 		if (name === undefined || def === undefined) return undefined;
 		dimensions[name] = localDimension(def, `f${i}`);
 	}
+	return dimensions;
+}
+
+/**
+ * A tile's query over a slice's rows: each measure entry read from its columns, with no filter
+ * (the slice holds the tile's own, and the picks narrow its rows first), on a model of the slice
+ * alone. Undefined where a measure entry reads a column the slice does not hold.
+ */
+function localOf(model: Model, slice: Slice, query: WireQuery): Local | undefined {
+	const { source } = query;
+	const position = new Map(slice.columns.map((c, i) => [columnKey(c), i]));
+	const dimensions = localDimensions(model, slice);
+	if (dimensions === undefined) return undefined;
 	const measures: Record<string, MeasureDef> = {};
 	const read = (c: Column): string | undefined => {
 		const at = position.get(columnKey(c));
@@ -347,7 +330,7 @@ function localOf(
 				table: "slice",
 				in: "local",
 				key: ["k"],
-				time: clock,
+				time: parseMemberId(slice.clock)?.name ?? "",
 				policy: "all",
 				measures,
 				dimensions,
@@ -355,7 +338,7 @@ function localOf(
 		},
 	};
 	const { filters: _filters, params: _params, ...rest } = query;
-	return { model: local, query: { ...rest, measures: entries }, counts, narrowing };
+	return { model: local, query: { ...rest, measures: entries }, counts };
 }
 
 /** Whether a tile's days are within the slice's, cut where the slice's are. */
@@ -407,27 +390,100 @@ function countsAsInt(answer: Answer, measures: number, calcs: number, counts: Re
 /** The most pick sets a slice keeps narrowed rows for: the last few the viewer moved between. */
 const KEPT_NARROWINGS = 4;
 
+/** A filter's conjuncts: an `all` read as its parts, any other node as itself. */
+const conjuncts = (filter: WireFilter): WireFilter[] =>
+	"all" in filter ? filter.all.flatMap(conjuncts) : [filter];
+
+/** Filters ANDed, as a composed query writes them: none, one, or `all`. */
+export const andOf = (parts: readonly WireFilter[]): WireFilter | undefined => {
+	const [only, ...more] = parts;
+	return only === undefined ? undefined : more.length === 0 ? only : { all: parts };
+};
+
 /**
- * A slice's rows that pass every pick, read once for each set of picks and shared by every tile.
- * Each leaf is the truth table every engine matches (`evaluateLeaf`), asked once per value.
+ * A field a slice can hold and the browser compare as the server does: the source's own, of
+ * plain values, its groups adding up, with no parameters.
  */
-function narrowedRows(rows: SliceRows, narrowing: readonly Narrowing[]): readonly Row[] {
-	if (narrowing.length === 0) return rows.rows;
-	const key = canonical(narrowing);
+function holdable(model: Model, source: string, member: string): boolean {
+	if (parseMemberId(member)?.join !== undefined) return false;
+	const def = resolveDimension(model, source, member)?.dimension;
+	return (
+		def !== undefined && def.kind !== "time" && def.params === undefined && def.total !== false
+	);
+}
+
+/** The fields a filter reads, where the browser can read every one of them; else none. */
+function heldFields(model: Model, source: string, filter: WireFilter): string[] | undefined {
+	if ("all" in filter || "any" in filter) {
+		const parts = "all" in filter ? filter.all : filter.any;
+		const fields = parts.map((f) => heldFields(model, source, f));
+		return fields.some((f) => f === undefined) ? undefined : fields.flatMap((f) => f ?? []);
+	}
+	if ("not" in filter) return heldFields(model, source, filter.not);
+	if (!("member" in filter) || !("values" in filter)) return undefined;
+	return holdable(model, source, filter.member) ? [filter.member] : undefined;
+}
+
+/**
+ * A viewer's filter picks split by what a slice can hold: each condition over fields the browser
+ * can read (`held`, with those `fields`), and the rest, which the server reads into the slice
+ * itself (`base`). The same split at planning and at answering, from the model and picks alone.
+ */
+export function splitPicked(
+	model: Model,
+	source: string,
+	picked: readonly WireFilter[],
+): { held: WireFilter[]; fields: string[]; base: WireFilter[] } {
+	const held: WireFilter[] = [];
+	const fields = new Set<string>();
+	const base: WireFilter[] = [];
+	for (const part of picked.flatMap(conjuncts)) {
+		const read = heldFields(model, source, part);
+		if (read === undefined) base.push(part);
+		else {
+			held.push(part);
+			for (const f of read) fields.add(f);
+		}
+	}
+	return { held, fields: [...fields], base };
+}
+
+/** A filter over a slice's rows, each leaf asked once per value (`evaluateLeaf`, as every engine). */
+function rowTest(model: Model, slice: Slice, filter: WireFilter): (row: Row) => boolean {
+	if ("all" in filter || "any" in filter) {
+		const tests = ("all" in filter ? filter.all : filter.any).map((f) => rowTest(model, slice, f));
+		return "all" in filter
+			? (row) => tests.every((t) => t(row))
+			: (row) => tests.some((t) => t(row));
+	}
+	if ("not" in filter) {
+		const test = rowTest(model, slice, filter.not);
+		return (row) => !test(row);
+	}
+	if (!("member" in filter) || !("values" in filter))
+		throw new TypeError("A filter the slice holds is of values on its fields.");
+	const column = `f${slice.fields.indexOf(filter.member)}`;
+	const def = resolveDimension(model, slice.source, filter.member)?.dimension;
+	const collation = def?.kind === "string" && def.collation === "ci" ? "ci" : "binary";
+	const seen = new Map<Primitive, boolean>();
+	return (row) => {
+		const value = row[column] ?? null;
+		let hit = seen.get(value);
+		if (hit === undefined) {
+			hit = evaluateLeaf(value, filter.op, filter.values, collation);
+			seen.set(value, hit);
+		}
+		return hit;
+	};
+}
+
+/** A slice's rows that pass every held filter, read once for each set and shared by every tile. */
+function narrowedRows(model: Model, rows: SliceRows, held: readonly WireFilter[]): readonly Row[] {
+	if (held.length === 0) return rows.rows;
+	const key = canonical(held);
 	const kept = rows.narrowed.get(key);
 	if (kept !== undefined) return kept;
-	const tests = narrowing.map((n) => {
-		const seen = new Map<Primitive, boolean>();
-		return (row: Row) => {
-			const value = row[n.column] ?? null;
-			let hit = seen.get(value);
-			if (hit === undefined) {
-				hit = evaluateLeaf(value, n.op, n.values, n.ci ? "ci" : "binary");
-				seen.set(value, hit);
-			}
-			return hit;
-		};
-	});
+	const tests = held.map((f) => rowTest(model, rows.slice, f));
 	const passed = rows.rows.filter((row) => tests.every((test) => test(row)));
 	if (rows.narrowed.size >= KEPT_NARROWINGS) {
 		const oldest = rows.narrowed.keys().next().value;
@@ -438,9 +494,10 @@ function narrowedRows(rows: SliceRows, narrowing: readonly Narrowing[]): readonl
 }
 
 /**
- * A tile answered from a slice's rows: `query` is the tile composed without the filter picks
- * (its own and the dashboard's filters, which the slice already holds), `picked` the filters the
- * picks add. Undefined where the slice cannot answer it: the server answers it then.
+ * A tile answered from a slice's rows. `query` is the tile composed without the viewer's filter
+ * picks (`ComposedTile.unpicked`), `picked` the filters they add (`ComposedTile.picked`). The
+ * picks' conditions the slice holds narrow its rows; the rest must be those it was read with.
+ * Undefined where the slice cannot answer it: the server answers it then.
  */
 export async function answerLocally(a: {
 	model: Model;
@@ -450,15 +507,20 @@ export async function answerLocally(a: {
 	now: Moment;
 }): Promise<Answer | undefined> {
 	const { slice, calendar } = a.slice;
-	if (a.query.source !== slice.source || a.query.time?.dimension !== slice.clock) return undefined;
-	if (canonical(a.query.filters ?? null) !== canonical(slice.filters ?? null)) return undefined;
+	const { source } = a.query;
+	if (source !== slice.source || a.query.time?.dimension !== slice.clock) return undefined;
+	const split = splitPicked(a.model, source, a.picked);
+	const own = a.query.filters === undefined ? [] : [a.query.filters];
+	if (canonical(andOf([...own, ...split.base]) ?? null) !== canonical(slice.filters ?? null))
+		return undefined;
+	if (split.fields.some((f) => !slice.fields.includes(f))) return undefined;
 	if (!within(slice, a.query, requestInstant(a.now), calendar)) return undefined;
-	const local = localOf(a.model, slice, a.query, a.picked);
+	const local = localOf(a.model, slice, a.query);
 	if (local === undefined) return undefined;
 	const input = { model: local.model, query: local.query, principal: LOCAL, now: a.now, calendar };
 	const context = { signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY };
-	const source = memorySource({ slice: narrowedRows(a.slice, local.narrowing) });
-	const { answer } = await readQuery(input, customReader(source, context));
+	const rows = memorySource({ slice: narrowedRows(a.model, a.slice, split.held) });
+	const { answer } = await readQuery(input, customReader(rows, context));
 	const calcs = local.query.calc?.length ?? 0;
 	return countsAsInt(answer, local.query.measures.length, calcs, local.counts);
 }

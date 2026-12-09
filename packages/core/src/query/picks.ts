@@ -1,5 +1,5 @@
 import type { Primitive } from "../types/primitives";
-import type { Control, DateRange, Picks } from "./types";
+import type { Control, DateRange, Picks, SourceFilters } from "./types";
 
 /** Whether a pick is a date range: the last N units, or from and to. */
 export function isDateRange(pick: Picks[string]): pick is DateRange {
@@ -11,6 +11,11 @@ export function isValuePick(
 	pick: Picks[string] | undefined,
 ): pick is Extract<Picks[string], { values: readonly Primitive[] }> {
 	return typeof pick === "object" && pick !== null && "values" in pick;
+}
+
+/** Whether a pick is a filter for each source: a `filters` control's. */
+export function isSourceFilters(pick: Picks[string] | undefined): pick is SourceFilters {
+	return typeof pick === "object" && pick !== null && "bySource" in pick;
 }
 
 /** Whether a filter pick fits its filter: one of its operators, its own values, one unless multi. */
@@ -36,6 +41,10 @@ function filterFits(
 export function pickProblem(control: Control, pick: Picks[string]): string | undefined {
 	if (control.kind === "date_range")
 		return isDateRange(pick) ? undefined : `The pick for "${control.id}" is not a date range.`;
+	if (control.kind === "filters")
+		return isSourceFilters(pick)
+			? undefined
+			: `The pick for "${control.id}" is not a filter for each source.`;
 	if (typeof pick !== "object" || pick === null || !("op" in pick))
 		return `The pick for "${control.id}" is not a filter.`;
 	return filterFits(control, pick)

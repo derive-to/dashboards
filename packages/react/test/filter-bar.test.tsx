@@ -28,6 +28,25 @@ describe("the filter bar", () => {
 		expect(seen.at(-1)).toEqual({ status: { op: "in", values: ["review", "done"] } });
 	});
 
+	it("draws no chip for a host's filter for each source, and keeps its pick", async () => {
+		const where = { bySource: { task: { member: "task.status", op: "equals", values: ["done"] } } };
+		const seen: Picks[] = [];
+		render(
+			<DashboardsProvider client={fakeClient([])} locale="en-US">
+				<FilterBar
+					controls={[...CONTROLS, { id: "where", label: "Filters", kind: "filters" }]}
+					picks={{ where, team: { op: "equals", values: ["growth"] } }}
+					onChange={(next) => {
+						seen.push(next);
+					}}
+				/>
+			</DashboardsProvider>,
+		);
+		expect(screen.queryByRole("group", { name: /^Filters/u })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Remove Team filter" }));
+		expect(seen.at(-1)).toEqual({ where });
+	});
+
 	it("flips is to is not, and offers None where the control has the null tests", async () => {
 		const seen = draw();
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));

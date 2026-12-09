@@ -73,14 +73,17 @@ export function useBarPicks(
 		},
 		[picks, change],
 	);
+	// The bar's own controls: a pick of a control it does not draw (a host's) is never its to clear.
+	const own = (id: string) => controls.some((c) => c.id === id);
 	const removeLast = useCallback(() => {
 		const last =
-			order.current.findLast((id) => picks[id] !== undefined) ?? Object.keys(picks).at(-1);
+			order.current.findLast((id) => picks[id] !== undefined && own(id)) ??
+			Object.keys(picks).findLast(own);
 		if (last !== undefined) setPick(last, undefined);
-	}, [picks, setPick]);
+	}, [picks, setPick, own]);
 	const reset = () => {
 		order.current = [];
-		change({});
+		change(Object.fromEntries(Object.entries(picks).filter(([id]) => !own(id))));
 	};
 	const takeBack = (u: Undo) => {
 		onChange(u.picks);
