@@ -1,5 +1,6 @@
 import type {
 	DashOptions,
+	Doc,
 	ProviderAnswer,
 	ProviderRead,
 	ReadContext,
@@ -211,8 +212,15 @@ describe("a cancelled stream", () => {
 	});
 });
 
+const byStatus = (measures: string[]) => ({
+	kind: "aggregate" as const,
+	source: "task",
+	measures: measures.map((measure, i) => ({ id: `m${i + 1}` as const, measure })),
+	dimensions: [{ id: "d1" as const, member: "task.status" }],
+});
+
 /** The fixture's dashboard with four tiles on the task table: three share a scan. */
-const board = {
+const board: Doc = {
 	...doc,
 	tabs: [
 		{
@@ -230,19 +238,19 @@ const board = {
 	widgets: {
 		...doc.widgets,
 		doneByStatus: {
-			kind: "bar" as const,
+			kind: "bar",
 			title: "Done by status",
-			queries: { main: q(["task.done"]) },
+			queries: { main: byStatus(["task.done"]) },
 		},
 		both: {
-			kind: "table" as const,
+			kind: "table",
 			title: "Both",
-			queries: { main: q(["task.count", "task.done"]) },
+			queries: { main: byStatus(["task.count", "task.done"]) },
 		},
 		total: {
-			kind: "number" as const,
+			kind: "number",
 			title: "Tasks",
-			queries: { main: q(["task.count"], { dimensions: [] }) },
+			queries: { main: { ...byStatus(["task.count"]), dimensions: [] } },
 		},
 	},
 };
@@ -270,25 +278,30 @@ function steady(results: Body["results"]) {
 describe("a provider that batches, through a dashboard's tiles", () => {
 	it("answers the tiles as one read at a time does, a connection given as a function too", async () => {
 		const seen: Seen = { answer: [], many: [], signals: [] };
-		const options = (connection: DashOptions["connections"][string]) =>
-			deriveDashboards({
-				...base,
-				model,
-				query: AT_ONCE,
-				dashboards: [{ key: "board", document: board }],
-				connections: { main: connection },
-			});
-		const alone = options(queryProvider(plain(seen)));
-		const together = options(() =>
-			queryProvider({
-				...plain(seen),
-				combines: true,
-				answerMany: (reads) => {
-					seen.many.push([...reads]);
-					return Promise.resolve(reads.map((r) => oracleAnswer(r)));
-				},
-			}),
-		);
+		const shared = {
+			...base,
+			model,
+			query: AT_ONCE,
+			dashboards: [{ key: "board", document: board }],
+		};
+		const alone = deriveDashboards({
+			...shared,
+			connections: { main: queryProvider(plain(seen)) },
+		});
+		const together = deriveDashboards({
+			...shared,
+			connections: {
+				main: () =>
+					queryProvider({
+						...plain(seen),
+						combines: true,
+						answerMany: (reads) => {
+							seen.many.push([...reads]);
+							return Promise.resolve(reads.map((r) => oracleAnswer(r)));
+						},
+					}),
+			},
+		});
 		const one = await call("/dashboards/tiles", "admin", TILES, { handler: alone.handler });
 		const both = await call("/dashboards/tiles", "admin", TILES, { handler: together.handler });
 		expect(steady(both.body.results)).toEqual(steady(one.body.results));

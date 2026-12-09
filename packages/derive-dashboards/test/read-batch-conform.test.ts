@@ -142,9 +142,14 @@ function startRun(many: boolean) {
 	const batch = readBatch(new Request("http://app.test/", { signal: request.signal }), WAIT);
 	const calls: Call[] = [];
 	const contexts = new Map<ReadContext, Name>();
-	const held = (reads: readonly ProviderRead[], at: ReadContext, kind: Call["kind"]) =>
-		new Promise<never>((resolve, reject) => {
-			calls.push({ reads, at, resolve, reject, kind, groups: [], done: false });
+	const held = <T>(reads: readonly ProviderRead[], at: ReadContext, kind: Call["kind"]) =>
+		new Promise<T>((resolve, reject) => {
+			const give = (value: unknown) => {
+				// SAFETY: the test gives each call what its host would: an answer, or a list of them.
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+				resolve(value as T);
+			};
+			calls.push({ reads, at, resolve: give, reject, kind, groups: [], done: false });
 		});
 	const source = queryProvider({
 		combines: true,

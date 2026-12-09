@@ -205,6 +205,32 @@ function rankThenGone(
 	return Promise.reject(new Error("cancelled by the driver"));
 }
 
+/** The oracle, and the same with a comparison of `null` on every read that asks for none. */
+function withStrayCompare(oracle: QueryProvider): QueryProvider {
+	return {
+		kind: "provider",
+		answer: async (read, at) => {
+			const answer = await oracle.answer(read, at);
+			// SAFETY: a level the contract does not allow, on a read that did not ask for it.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+			return read.compare === undefined
+				? ({ ...answer, compare: null } as unknown as ProviderAnswer)
+				: answer;
+		},
+	};
+}
+
+describe("a level a read did not ask for", () => {
+	it("is never read, on a dimension's own Other with its totals read apart", async () => {
+		const c = must(OWN_OTHER, "case");
+		const input = inputOf({ ...c, query: { ...c.query, total: true } }, DATASET.now);
+		const oracle = oracleProvider(input);
+		const exact = await provideQuery(input, oracle, live());
+		const stray = await provideQuery(input, withStrayCompare(oracle), live());
+		expect(stray.answer).toEqual(exact.answer);
+	});
+});
+
 describe("a stopped provider read", () => {
 	const timeout = () => Object.assign(new Error("past its deadline"), { code: "QUERY_TIMEOUT" });
 

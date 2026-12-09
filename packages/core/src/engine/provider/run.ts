@@ -172,7 +172,8 @@ function answerShape(request: ProviderRead, given: unknown): ProviderAnswer {
 		throw answerInvalid(
 			`The provider's answer to a query of "${source}" lacks ${lacks.join(", ")}, which the request asked for.`,
 		);
-	return answered;
+	// Only the levels it asked for go on: a level it did not ask for is never read.
+	return ownLevels(request, answered);
 }
 
 /**

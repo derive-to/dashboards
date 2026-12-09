@@ -35,18 +35,16 @@ export type DispatchCalls = {
 export type DispatchAt = Pick<ReadContext, "signal"> & { fallback: boolean };
 
 /** A call that may throw before it returns a promise, as a promise that rejects instead. */
-async function safely<T>(run: () => Promise<T>): Promise<T> {
-	return await run();
+function safely<T>(run: () => Promise<T>): Promise<T> {
+	return Promise.resolve().then(run);
 }
 
 /** A failed group's read: asked once alone, unless the failure was a stop or fallback is off. */
-async function alone(
-	entry: DispatchEntry,
-	error: unknown,
-	at: DispatchAt,
-): Promise<ProviderAnswer> {
-	if (!at.fallback || isStop(error, at)) throw error;
-	return await safely(entry.attempt);
+function alone(entry: DispatchEntry, error: unknown, at: DispatchAt): Promise<ProviderAnswer> {
+	return Promise.resolve().then(() => {
+		if (!at.fallback || isStop(error, at)) throw error;
+		return entry.attempt();
+	});
 }
 
 /**
@@ -144,7 +142,7 @@ function sendMany(
 			async (error: unknown) => {
 				const failed = await whole;
 				if (failed === null) throw error;
-				return await alone(lone.entry, failed.error, at);
+				return alone(lone.entry, failed.error, at);
 			},
 		);
 		return { group, results: [result] };
