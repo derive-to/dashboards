@@ -55,10 +55,13 @@ export function oracleAnswer(read: ProviderRead): ProviderAnswer {
 	const lead = read.query.dimensions?.length ?? 0;
 	const cut = (rows: readonly (readonly unknown[])[] | undefined, from: number) =>
 		rows?.map((row) => row.slice(0, from + n));
+	const rows = cut(got.rows, lead) ?? [];
 	return {
+		// The first `maxRows` groups, and `truncated` past them, as the contract says.
 		// SAFETY: the oracle's cells are the provider's: numbers and texts.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		rows: cut(got.rows, lead) as ProviderAnswer["rows"],
+		rows: rows.slice(0, read.maxRows) as ProviderAnswer["rows"],
+		...(rows.length > read.maxRows ? { truncated: true } : {}),
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 		...(read.wants.totals ? { totals: cut(got.totals, 0) as ProviderAnswer["rows"] } : {}),
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion

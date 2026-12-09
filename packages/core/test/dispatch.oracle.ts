@@ -859,10 +859,17 @@ const spec = fc.record({
 	loud: fc.boolean(),
 	calc: fc.boolean(),
 	wants: fc.record({ totals: fc.boolean(), whole: fc.boolean(), other: fc.boolean() }),
-	alone: fc.constantFrom<Alone>("answers", "throws", "bad"),
+	alone: fc.oneof(
+		{ arbitrary: fc.constant<Alone>("answers"), weight: 4 },
+		{ arbitrary: fc.constantFrom<Alone>("throws", "bad"), weight: 1 },
+	),
 });
 const histories = fc.record({
-	reads: fc.array(spec, { minLength: 0, maxLength: 6 }),
+	// Mostly two or more reads, so they can meet; now and then none.
+	reads: fc.oneof(
+		{ arbitrary: fc.array(spec, { minLength: 2, maxLength: 6 }), weight: 9 },
+		{ arbitrary: fc.array(spec, { minLength: 0, maxLength: 1 }), weight: 1 },
+	),
 	combines: fc.boolean(),
 	many: fc.boolean(),
 	merged: fc.oneof(
@@ -1154,7 +1161,14 @@ const constructed = [
 		name: "a host that answers more than it was asked",
 		enters: ["a merged group", "a merged comparison", "a host answers more than asked"],
 		build: (h: History): History =>
-			merging(h, { reads: [read(COMPARED, [0]), read(COMPARED, [0, 3]), ...pair], extra: true }),
+			merging(h, {
+				reads: [
+					read(COMPARED, [0], { wants: { totals: false, whole: false, other: true } }),
+					read(COMPARED, [0, 3]),
+					...pair,
+				],
+				extra: true,
+			}),
 	},
 	{
 		name: "an order by the second measure, with a measure twice",

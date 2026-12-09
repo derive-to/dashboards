@@ -205,8 +205,9 @@ queryProvider({
   `truncated`), must not depend on the other measures the read carries, and a measure's own filter
   must not change which rows there are. A level the read did not ask for is not read, so
   answering more changes nothing.
-- **Which reads are merged.** Reads must also order their rows by the same measure: the one an
-  order names, or the first one when there is a dimension and no order. Reads merge in the order
+- **Which reads are merged.** Reads must also order their rows the same way: the same order
+  (each entry's dimension or measure, and its direction), or, with a dimension and no order, the
+  same first measure. Reads merge in the order
   they come while the merged read holds at most 20 measures; a read that would pass that starts a
   new merged read, and no read is ever split. A read is never merged when its dimension keeps its
   own top values (a limit, a ranking or Other), its order names a calculation, or it has no
