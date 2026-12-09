@@ -16,3 +16,6 @@ packages/derive-dashboards/README.md
 
 # Audit scratch: reviewers write here, never into tracked files.
 .audit/
+
+# The oracle gap check's working copies, removed when it ends.
+.oracle-gaps-*/

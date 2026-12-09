@@ -183,3 +183,47 @@ immutable snapshot can share reads. A connection built from the active
 request, a SQL connection, or a source that charges or audits each call
 cannot opt in. The kit retains up to 128 grouped reads and about 1 MiB per
 request. Each widget still gets its own drill origin and permissions.
+
+## Your own query engine: several reads at once
+
+A `queryProvider` answers one read at a time. A page of tiles asks many reads, and many differ
+only in their measures (a count and a sum by the same groups, under the same filters). Two
+options let the library ask them together; a provider that sets neither works as before.
+
+```ts
+queryProvider({
+  answer,          // one read; also how a read is asked again alone
+  combines: true,  // reads that differ only in their measures may be asked as one read
+  answerMany: (reads, context) => engine.run(reads.map(toQuery)), // one answer or Error each
+});
+```
+
+- **`combines`.** The library merges reads that share everything but their measures into one
+  read: its measures once each, named `m1..mn`, with no labels and no calculations, and cuts each
+  read's own columns back out. Read the levels to answer from `read.wants`, not from the query.
+  A measure's cells, and the rows (which groups, their order, the cut at `limit` and `maxRows`,
+  `truncated`), must not depend on the other measures the read carries, and a measure's own filter
+  must not change which rows there are. A level the read did not ask for is not read, so
+  answering more changes nothing.
+- **Which reads are merged.** Reads must also order their rows the same way: the same order
+  (each entry's dimension or measure, and its direction), or, with a dimension and no order, the
+  same first measure. Reads merge in the order
+  they come while the merged read holds at most 20 measures; a read that would pass that starts a
+  new merged read, and no read is ever split. A read is never merged when its dimension keeps its
+  own top values (a limit, a ranking or Other), its order names a calculation, or it has no
+  measures or more than 20.
+- **`answerMany`.** DataLoader's batch contract: the answers in the reads' order, one each, a
+  read's answer or an `Error` that fails that read alone. A call that rejects, throws or gives a
+  list of another length fails as a whole.
+- **When something fails.** A merged read that fails in any way (its call, its shape, a cell one
+  of its reads cannot read) is followed by each of its reads asked once alone through `answer`, so
+  one read never fails for another's measure. A read past its deadline, or a request that went
+  away, is never asked again. `answer` and `answerMany` must only read.
+- **Connections given as functions.** A request's reads queue by connection name, and one call
+  sends them through whichever provider asked first: a function connection must return an
+  equivalent provider each time it is called in one request.
+- **Timing.** A request's reads wait `query.batchWaitMs` (default 10 ms) from the first one before
+  they are sent. Set `query.concurrency` up to 50 so every tile of a request is reading at once.
+- **Check it on your own data.** `checkProvider(provider, { model, reads })` from
+  `derive-dashboards/core/conformance` asks each read alone and then together, with no fallback,
+  and gives every level that differs. Run it in CI on a snapshot of your data.

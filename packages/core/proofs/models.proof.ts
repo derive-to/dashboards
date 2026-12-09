@@ -137,6 +137,117 @@ describe("one draft under tabs, retries, undo, discard and reopening (specs/Draf
 	});
 });
 
+describe("a request's batched reads (specs/ReadBatch.tla)", () => {
+	it("settles each read once, by itself, and never stalls, under every order", () => {
+		expect(passes("ReadBatch")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("fails to settle every read when a read sent to the host is not bounded by its deadline", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					'/\\ st[r] \\in {"queued", "sent", "rerun", "direct"}',
+					'/\\ st[r] \\in {"queued", "rerun", "direct"}',
+				],
+			]),
+		).toMatchObject({ status: "liveness" });
+	});
+
+	it("fails when a merged read's failure fails its reads instead of asking each alone", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				['IF Cardinality(g) > 1 \\/ kind = "whole"', 'IF kind = "whole"'],
+			]),
+		).toEqual({ status: "invariant", name: "NoInnocentFailure" });
+	});
+
+	it("fails when the stream's end leaves what is queued unsent", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					"/\\ st' = [r \\in Reads |-> IF r \\in Queued THEN \"sent\" ELSE st[r]]\n    /\\ group' = [r \\in Reads |-> IF r \\in Queued THEN CHOOSE",
+					"/\\ st' = st\n    /\\ group' = [r \\in Reads |-> IF FALSE THEN CHOOSE",
+				],
+			]),
+		).toEqual({ status: "invariant", name: "NothingQueuedAfterClose" });
+	});
+
+	it("fails when the stream's end stops a read in flight", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					'/\\ st\' = [r \\in Reads |-> IF r \\in Queued THEN "sent" ELSE st[r]]\n',
+					'/\\ st\' = [r \\in Reads |-> IF r \\in Queued THEN "sent" ELSE IF st[r] = "sent" THEN "failed" ELSE st[r]]\n    /\\ by\' = [r \\in Reads |-> IF st[r] = "sent" THEN "abort" ELSE by[r]]\n    /\\ settles\' = [r \\in Reads |-> IF st[r] = "sent" THEN settles[r] + 1 ELSE settles[r]]\n',
+				],
+				[
+					"/\\ UNCHANGED <<by, reruns, settles, aborted, stopper>>\n\n\\* The request went away",
+					"/\\ UNCHANGED <<reruns, aborted, stopper>>\n\n\\* The request went away",
+				],
+			]),
+		).toEqual({ status: "invariant", name: "AbortOnlyByStop" });
+	});
+
+	it("fails to settle every read when the stream's end loses what is queued", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					"/\\ st' = [r \\in Reads |-> IF r \\in Queued THEN \"sent\" ELSE st[r]]\n    /\\ group' = [r \\in Reads |-> IF r \\in Queued THEN CHOOSE",
+					"/\\ st' = [r \\in Reads |-> IF r \\in Queued THEN \"lost\" ELSE st[r]]\n    /\\ group' = [r \\in Reads |-> IF r \\in Queued THEN CHOOSE",
+				],
+			]),
+		).toMatchObject({ status: "liveness" });
+	});
+
+	it("fails when a read is asked alone again after its lone ask failed", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					'RerunFail(r) == st[r] = "rerun" /\\ Settle(r, "failed", "rerun") /\\ UNCHANGED <<group, reruns, closed, aborted, stopper>>',
+					'RerunFail(r) == st[r] = "rerun" /\\ reruns[r] < 3 /\\ reruns\' = [reruns EXCEPT ![r] = @ + 1] /\\ UNCHANGED <<st, by, settles, group, closed, aborted, stopper>>',
+				],
+			]),
+		).toEqual({ status: "invariant", name: "OneRerun" });
+	});
+
+	it("fails when a group's answer settles a read its deadline already settled", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				[
+					'st\' = [r \\in Reads |-> IF r \\in Live(g) THEN "done" ELSE st[r]]',
+					'st\' = [r \\in Reads |-> IF r \\in g THEN "done" ELSE st[r]]',
+				],
+				[
+					"settles' = [r \\in Reads |-> IF r \\in Live(g) THEN settles[r] + 1 ELSE settles[r]]\n    /\\ UNCHANGED <<by, group",
+					"settles' = [r \\in Reads |-> IF r \\in g THEN settles[r] + 1 ELSE settles[r]]\n    /\\ UNCHANGED <<by, group",
+				],
+			]),
+		).toEqual({ status: "invariant", name: "SettledOnce" });
+	});
+
+	it("fails when the abort leaves queued reads waiting", () => {
+		const left = (field: string, value: string, rest: string) =>
+			[
+				`${field}' = [r \\in Reads |-> IF r \\in Unsettled THEN ${value} ELSE ${rest}]`,
+				`${field}' = [r \\in Reads |-> IF r \\in Unsettled \\ Queued THEN ${value} ELSE ${rest}]`,
+			] as const;
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				left("st", '"failed"', "st[r]"),
+				left("by", '"abort"', "by[r]"),
+				left("settles", "settles[r] + 1", "settles[r]"),
+			]),
+		).toEqual({ status: "invariant", name: "AbortStopsAll" });
+	});
+
+	it("fails when a cancel after the stream's end stops the reads still in flight", () => {
+		expect(
+			breaks("ReadBatch", "ReadBatch", [
+				["Cancel == ~aborted /\\ ~closed /\\ StopAll", "Cancel == ~aborted /\\ StopAll"],
+			]),
+		).toEqual({ status: "invariant", name: "EndIsFinal" });
+	});
+});
+
 describe.runIf(HEAVY)("publishing at heavy bounds (specs/Publish.tla)", () => {
 	it("keeps every promise with two edits per draft, two drafts and two tries a transaction", () => {
 		expect(passes("Publish", "PublishHeavy")).toEqual({ status: "ok", explored: true });

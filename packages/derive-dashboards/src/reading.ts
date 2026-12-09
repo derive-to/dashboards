@@ -2,6 +2,7 @@ import type {
 	Connection,
 	CustomSource,
 	DashOptions,
+	Model,
 	QueryConnection,
 } from "@derive-to/dashboards-core";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@derive-to/dashboards-core/engine";
 import { boundedSource, isCustomSource } from "./custom-source";
 import { boundedProvider, isQueryProvider } from "./query-provider";
+import { batches, type ReadBatch } from "./read-batch";
 import { forHost, scopeOf } from "./scope";
 import type { SharedReads } from "./shared-reads";
 
@@ -39,11 +41,17 @@ export type ReadAt = {
 	source: string;
 	maxRows: number;
 	sharedReads?: SharedReads;
+	/** The request's read batch, for a tile stream or a batch of queries. */
+	batch?: ReadBatch;
 };
+
+/** The name of the connection a source reads from. */
+const connectionName = (at: Pick<ReadAt, "options" | "source">) =>
+	at.options.model.sources[at.source]?.in ?? "";
 
 /** The connection a source reads from; per request where the host gives a function. */
 function connectionOf(at: ReadAt): Connection {
-	const connection = at.options.model.sources[at.source]?.in ?? "";
+	const connection = connectionName(at);
 	const entry = at.options.connections[connection];
 	const handle: unknown =
 		typeof entry === "function"
@@ -111,17 +119,25 @@ export async function withEngine<T>(
 	const deadline = Date.now() + (at.options.query?.deadlineMs ?? 15_000);
 	// What the host's code reads with: when to stop, and the request and its context.
 	const run = {
-		signal: at.request.signal,
+		signal: at.batch?.signal ?? at.request.signal,
 		deadline,
 		maxRows: at.maxRows,
 		request: at.request,
 		context: scopeOf(at.request).context,
 	};
 	if (isQueryProvider(source)) {
-		const provider = boundedProvider(source);
+		const { batch } = at;
+		// A provider that batches queues its reads in the request's batch, each checked later with
+		// the model its read was made with (a label read's is the drill model).
+		const provider = (model: Model) =>
+			boundedProvider(
+				batch !== undefined && batches(source)
+					? batch.provider(connectionName(at), source, model)
+					: source,
+			);
 		const value = await fn({
-			query: (input) => provideQuery(input, provider, run),
-			records: (input, page) => provideRecords(input, page, provider, run),
+			query: (input) => provideQuery(input, provider(input.model), run),
+			records: (input, page) => provideRecords(input, page, provider(input.model), run),
 		});
 		return { value, consistency: "statement", by: "provider" };
 	}

@@ -136,9 +136,13 @@ each law to a calibration and exercise a failing history before fixing a bug.
   Evaluate its findings with `node_modules/@tanstack/oracles/skills/oracles-evaluate-review/SKILL.md`.
 - Add a package or upgrade the framework with `node_modules/@tanstack/oracles/skills/oracles-setup/SKILL.md`.
 
-Run the drill oracle with `pnpm test:oracles:drill`. Use the gap check for oracle
-runs. Review each surviving mutation for missing histories, observations, or
-laws. Use `pnpm lint:oracles` for the framework's lint rules. The drill oracle
-lives at `packages/react/test/drill-pages.oracle.tsx`.
+Run the drill oracle's gap check with `pnpm test:oracles:drill`, and the combined
+reads' (`packages/core/test/dispatch.oracle.ts`, `packages/derive-dashboards/test/read-batch.oracle.ts`)
+with `pnpm test:oracles:reads`. Use the gap check for oracle work. Review each
+surviving mutation for missing histories, observations, or laws. Use
+`pnpm lint:oracles` for the framework's lint rules. Each package's oracles run in
+CI with its tests (`test:oracles`); the gap checks run in CI's Oracle gaps job,
+which reports without blocking. The drill oracle lives at
+`packages/react/test/drill-pages.oracle.tsx`.
 
 <!-- END @tanstack/oracles -->

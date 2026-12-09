@@ -1,4 +1,5 @@
 import { EngineError } from "../../error/refusal";
+import type { Model } from "../../model/types";
 import type { WireFilter } from "../../query/filter";
 import { answersWhole, withoutGrain } from "../../query/fold";
 import {
@@ -24,8 +25,14 @@ import { tenantOf } from "../custom/ask";
 import type { HostRows, ReadContext } from "../custom/request";
 import type { Answer, EngineInput, Ran } from "../types";
 import { answerOf, rankAnswer } from "./answer";
-import { readAnswer } from "./decode";
-import type { ProviderAnswer, ProviderRead, ProviderWants, QueryProvider } from "./request";
+import { type Read, readAnswer } from "./decode";
+import type {
+	ProviderAnswer,
+	ProviderLevels,
+	ProviderRead,
+	ProviderWants,
+	QueryProvider,
+} from "./request";
 
 /**
  * The query shapes a provider is not asked yet (a known gap): a dimension's own top values
@@ -92,14 +99,31 @@ function readOf(input: EngineInput, span: Span | undefined, compare: ProviderRea
 }
 
 /**
- * A provider's call, whose failure refuses this tile alone: a refusal it threw itself passes
- * through, and any other error becomes `PROVIDER_FAILED`, with the host's error as its cause.
+ * Whether an error only says the read was stopped: the request went away (`signal`), or the
+ * read ran past its deadline (core's own code `QUERY_TIMEOUT`, which the runtime's timeout
+ * carries). A stop passes through as it is: no failure of the host's, and no reason to ask again.
  */
-export async function failsAlone<T>(source: string, run: () => Promise<T>): Promise<T> {
+export function isStop(error: unknown, context: Pick<ReadContext, "signal">): boolean {
+	if (context.signal.aborted) return true;
+	return (
+		typeof error === "object" && error !== null && "code" in error && error.code === "QUERY_TIMEOUT"
+	);
+}
+
+/**
+ * A provider's call, whose failure refuses this tile alone: a refusal it threw itself and a stop
+ * (`isStop`) pass through, and any other error becomes `PROVIDER_FAILED`, with the host's error
+ * as its cause.
+ */
+export async function failsAlone<T>(
+	source: string,
+	context: Pick<ReadContext, "signal">,
+	run: () => Promise<T>,
+): Promise<T> {
 	try {
 		return await run();
 	} catch (error) {
-		if (error instanceof EngineError) throw error;
+		if (error instanceof EngineError || isStop(error, context)) throw error;
 		throw new EngineError(
 			"PROVIDER_FAILED",
 			`The host's engine could not answer a query of "${source}".`,
@@ -117,6 +141,70 @@ function missing(request: ProviderRead, answered: ProviderAnswer) {
 		["compare", request.compare !== undefined, answered.compare],
 	] as const;
 	return asked.filter(([, wanted, given]) => wanted && given === undefined).map(([name]) => name);
+}
+
+const answerInvalid = (message: string) => new EngineError("ANSWER_INVALID", message);
+
+/**
+ * A provider's answer to `request`, checked as the contract says and read: an object, every
+ * level the request asked for, each row as wide as its layout and each cell as its measure
+ * reads (`readAnswer`, with the model the request was made with). `ANSWER_INVALID` otherwise.
+ */
+/**
+ * A provider's answer as the library reads it: checked, with only the levels the request asked
+ * for (a level it did not ask for is not read).
+ */
+export function ownAnswer(model: Model, request: ProviderRead, given: unknown): ProviderAnswer {
+	const own = ownLevels(request, answerShape(request, given));
+	readAnswer(model, request.query, own);
+	return own;
+}
+
+export function checkProviderAnswer(model: Model, request: ProviderRead, given: unknown): Read {
+	return readAnswer(model, request.query, ownLevels(request, answerShape(request, given)));
+}
+
+/** A provider's answer, checked as an object with every level the request asked for. */
+function answerShape(request: ProviderRead, given: unknown): ProviderAnswer {
+	const { source } = request.query;
+	if (typeof given !== "object" || given === null)
+		throw answerInvalid(`The provider's answer to a query of "${source}" is not an object.`);
+	// A comparison is read, so checked, only when the request asked for one.
+	const compare: unknown =
+		request.compare !== undefined && "compare" in given ? given.compare : undefined;
+	if (compare !== undefined && (typeof compare !== "object" || compare === null))
+		throw answerInvalid(`The provider's comparison for a query of "${source}" is not an object.`);
+	// Checked above as an object; its levels are each checked below, as the decoder reads them.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	const answered = given as ProviderAnswer;
+	const lacks = missing(request, answered);
+	if (lacks.length > 0)
+		throw answerInvalid(
+			`The provider's answer to a query of "${source}" lacks ${lacks.join(", ")}, which the request asked for.`,
+		);
+	// Only the levels it asked for go on: a level it did not ask for is never read.
+	return ownLevels(request, answered);
+}
+
+/**
+ * The levels of an answer its request asked for, and no other: a level the request did not want
+ * is not read (a provider that answers more gives the same answer as one that answers exactly,
+ * so reads asked alone and asked as one agree). Rows are as given, checked when read.
+ */
+function ownLevels(request: ProviderRead, answered: ProviderAnswer): ProviderAnswer {
+	const { wants } = request;
+	const before = request.compare === undefined ? undefined : answered.compare;
+	const levels = (given: Omit<ProviderLevels, "other">) => ({
+		...(wants.totals && given.totals !== undefined ? { totals: given.totals } : {}),
+		...(wants.whole && given.whole !== undefined ? { whole: given.whole } : {}),
+	});
+	return {
+		rows: answered.rows,
+		...levels(answered),
+		...(wants.other && answered.other !== undefined ? { other: answered.other } : {}),
+		...(before === undefined ? {} : { compare: { rows: before.rows, ...levels(before) } }),
+		...(answered.truncated === true ? { truncated: true } : {}),
+	};
 }
 
 /**
@@ -165,7 +253,7 @@ function cutting(provider: QueryProvider, uncut: WireQuery): QueryProvider {
 		try {
 			return await provider.answer(request, at);
 		} catch (error) {
-			if (at.signal.aborted || JSON.stringify(request.query.filters ?? null) === plain) throw error;
+			if (isStop(error, at) || JSON.stringify(request.query.filters ?? null) === plain) throw error;
 			throw new CutUnread(error);
 		}
 	};
@@ -388,8 +476,14 @@ async function answerTo(
 	request: ProviderRead,
 	flat: ProviderRead | undefined,
 ): Promise<ProviderAnswer> {
-	const ask = (r: ProviderRead) =>
-		failsAlone(request.source, () => at.provider.answer(r, at.context));
+	// An answer that is not an object is refused before its levels are read.
+	const ask = async (r: ProviderRead) => {
+		const given: unknown = await failsAlone(request.source, at.context, () =>
+			at.provider.answer(r, at.context),
+		);
+		// Its shape now; its cells are read once, as the request's whole answer.
+		return answerShape(r, given);
+	};
 	const { wants } = request;
 	if (flat === undefined || !(wants.totals || wants.whole)) return ask(request);
 	const [mine, theirs] = await Promise.all([
@@ -442,13 +536,7 @@ async function provideAsked(
 	const second = span === undefined ? undefined : comparisonOf(input, span, around.period);
 	const { request, flat } = requestsOf(input, span, second?.range, around.totalsOf);
 	const given = await answerTo({ provider, context }, request, flat);
-	const lacks = missing(request, given);
-	if (lacks.length > 0)
-		throw new EngineError(
-			"ANSWER_INVALID",
-			`The provider's answer to a query of "${query.source}" lacks ${lacks.join(", ")}, which the request asked for.`,
-		);
-	const read = readAnswer(model, query, given);
+	const read = checkProviderAnswer(model, request, given);
 	const ctx = { model, query, span, calendar: input.calendar, maxRows: request.maxRows };
 	const before = second && { range: second.range, span: spanOf(input, second.query) };
 	const answer = answerOf(ctx, read, before);

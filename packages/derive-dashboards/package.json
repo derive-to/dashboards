@@ -17,6 +17,7 @@
 		"lint:package": "publint run --strict --pack false",
 		"typecheck": "tsc --project tsconfig.json",
 		"test": "vitest run",
+		"test:oracles": "vitest run --config vitest.oracle.config.ts",
 		"lint:types-package": "attw --pack . --exclude-entrypoints ./react/theme.css ./react/theme-unlayered.css ./charts-react/chart.css ./charts-react/chart-unlayered.css ./page/page.global.js ./llms.txt --ignore-rules internal-resolution-error cjs-resolves-to-esm"
 	},
 	"files": [

@@ -34,9 +34,13 @@ export function told(
 	options: Pick<DashOptions, "onError">,
 	error: unknown,
 	request: Request,
+	stopped?: AbortSignal,
 ): HttpError {
 	// oxlint-disable-next-line no-console -- the host's logger, or the console without one
 	const tellHost = options.onError ?? console.error;
+	// A stream whose reads were stopped (cancelled, or its request gone): every line is CANCELLED.
+	if (stopped?.aborted === true)
+		return new HttpError(499, "CANCELLED", BASE_ERROR_CODES.CANCELLED.message);
 	const refused = refusal(error);
 	if (refused instanceof HttpError) {
 		if (refused.cause !== undefined) tellHost(refused.cause, request);
@@ -53,7 +57,11 @@ export function told(
  * thrown as `refusal` gives it; one value as it is.
  */
 function refusing(output: unknown): unknown {
-	return isAsyncIterable(output) ? lines(output) : output;
+	if (!isAsyncIterable(output)) return output;
+	const wrapped = lines(output);
+	const cancel: unknown = "cancel" in output ? output.cancel : undefined;
+	// The stream's own `cancel` (a tile stream's read batch) reaches `ndjson` through the wrapper.
+	return typeof cancel === "function" ? Object.assign(wrapped, { cancel }) : wrapped;
 }
 
 async function* lines(stream: AsyncIterable<unknown>): AsyncIterable<unknown> {

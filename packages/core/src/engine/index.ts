@@ -25,6 +25,24 @@ export type {
 export type { Dialect, SqlType } from "./dialect";
 export type { AccessPlan, AccessTerm, Guard, SourceRef } from "./plan";
 export { FOLD_FUNCTION, foldFunctionSql, postgres } from "./postgres";
+export {
+	combineKey,
+	type Group,
+	type Identity,
+	keyParts,
+	type Member,
+	MOST_MEASURES,
+	measureIdentity,
+	memberAnswer,
+	planReads,
+} from "./provider/combine";
+export {
+	type DispatchAt,
+	type DispatchCalls,
+	type DispatchEntry,
+	type Dispatched,
+	dispatch,
+} from "./provider/dispatch";
 export { provideRecords } from "./provider/records";
 export type {
 	ProviderAnswer,
@@ -36,7 +54,7 @@ export type {
 	ProviderWants,
 	QueryProvider,
 } from "./provider/request";
-export { provideQuery, providerWants } from "./provider/run";
+export { checkProviderAnswer, isStop, provideQuery, providerWants } from "./provider/run";
 export type { Reader } from "./reader";
 export { type RecordPage, type RecordShape, readRecords } from "./records";
 export type { Answer, EngineInput, Ran } from "./run";
