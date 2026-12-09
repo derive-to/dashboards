@@ -126,13 +126,20 @@ export type DashOptions = {
 	/**
 	 * `concurrency`: how many tiles (or batch queries) of one request run at once, each on its
 	 * own connection when the connection runs transactions; default 6. The rest start as those
-	 * finish, and every answer still streams as soon as it is ready.
+	 * finish, and every answer still streams as soon as it is ready. A host whose provider sets
+	 * `combines` or `answerMany` sets it up to the tiles one request reads (50), so every tile's
+	 * read can go in one call.
+	 *
+	 * `batchWaitMs`: how long a provider's reads wait for others before they are sent, from the
+	 * first one queued; default 10, `0` for one turn of the event loop. Only for a provider that
+	 * sets `combines` or `answerMany`.
 	 */
 	query?: {
 		deadlineMs?: number;
 		maxRows?: number;
 		maxBatch?: number;
 		concurrency?: number;
+		batchWaitMs?: number;
 		/** Static custom connections with repeatable grouped reads for a tile request. */
 		shareReads?: readonly ConnectionId[];
 	};

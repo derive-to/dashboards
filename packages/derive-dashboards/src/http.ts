@@ -48,7 +48,7 @@ export function isAsyncIterable(value: unknown): value is AsyncIterable<unknown>
 
 /**
  * Streams each value of `lines` as one line of JSON, written as soon as it is ready. The stream
- * stops reading when the client goes away.
+ * stops reading when the client goes away, and calls `lines.cancel` first when it has one.
  */
 export function ndjson(lines: unknown): Response {
 	if (!isAsyncIterable(lines)) throw new Error("An ndjson endpoint must return an async iterable.");
@@ -61,6 +61,9 @@ export function ndjson(lines: unknown): Response {
 			else controller.enqueue(encoder.encode(`${JSON.stringify(next.value)}\n`));
 		},
 		async cancel() {
+			// Stops the stream's reads at once: `return` waits until a pending line is given.
+			const { cancel } = lines as { cancel?: unknown };
+			if (typeof cancel === "function") cancel.call(lines);
 			await iterator.return?.();
 		},
 	});

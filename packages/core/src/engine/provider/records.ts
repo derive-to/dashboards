@@ -93,7 +93,7 @@ export async function provideRecords(
 	if (ids.length === 0 || !readable(planAccess(access, query.source), query.source))
 		return { columns: ids, rows: [] };
 	const order = layout.order.map(([name, dir]) => ({ member: `${query.source}.${name}`, dir }));
-	const answered = await failsAlone(query.source, () =>
+	const answered = await failsAlone(query.source, context, () =>
 		read(recordsRead(input, page, { columns: ids, order }), context),
 	);
 	const timed = layout.columns.map((c) => c.dim.kind === "time");

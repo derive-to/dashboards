@@ -32,6 +32,7 @@ import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
 import { labelColumns } from "./labels";
 import { listing } from "./listing";
+import type { ReadBatch } from "./read-batch";
 import { type Engine, withEngine } from "./reading";
 import { forHost, scopeOf } from "./scope";
 import type { SharedReads } from "./shared-reads";
@@ -64,6 +65,8 @@ export type Execution = {
 	lock: readonly LockEntry[];
 	coverage: ScopeCoverage;
 	sharedReads?: SharedReads;
+	/** The request's read batch, for a tile stream or a batch of queries. */
+	batch?: ReadBatch;
 	/** The dashboard the query belongs to; absent for a free query. */
 	dashboardId?: string;
 	/** What the host has answered in this request, so it is asked about each source and member once. */
@@ -163,6 +166,7 @@ export const reading = <T>(x: Execution, maxRows: number, fn: (engine: Engine) =
 			source: x.query.source,
 			maxRows,
 			...(x.sharedReads === undefined ? {} : { sharedReads: x.sharedReads }),
+			...(x.batch === undefined ? {} : { batch: x.batch }),
 		},
 		fn,
 	);

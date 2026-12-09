@@ -21,3 +21,8 @@ export {
 } from "./check";
 export { DATASET, tablesOf } from "./dataset";
 export { memorySource } from "./memory/source";
+export {
+	checkProvider,
+	type ProviderCheck,
+	type ProviderDifference,
+} from "./provider-check";

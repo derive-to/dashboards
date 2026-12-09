@@ -10,14 +10,22 @@ import { type Asked, authorizeFree, checkSensitive, readableOffer } from "../aut
 import { bodies, parseWith } from "../body";
 import { issueDrill } from "../drill-seal";
 import { type Execution, execute, type Runtime, wire } from "../execute";
+import type { ReadBatch } from "../read-batch";
 import { executeRecords } from "../records-read";
 import { calendarOf, nowOf, userOf } from "../request";
-import { concurrencyOf, lineError, streamLines } from "../tiles";
+import { batchOf, concurrencyOf, lineError, streamLines } from "../tiles";
 
 const RECORDS_LIMIT = 50;
 
 /** Who asks a free query, in which request, and what the host has answered in it so far, if anything. */
-type Asker = { principal: Principal | null; request: Request; asked?: Asked };
+type Asker = {
+	principal: Principal | null;
+	request: Request;
+	asked?: Asked;
+	/** One `now` for every query of one request, so their ranges agree. */
+	now?: Date;
+	batch?: ReadBatch;
+};
 
 /** A free query, authorized for this viewer as one: `view` on every source and member it reads. */
 export async function freeExecution(rt: Runtime, by: Asker, query: WireQuery): Promise<Execution> {
@@ -29,12 +37,13 @@ export async function freeExecution(rt: Runtime, by: Asker, query: WireQuery): P
 		rt,
 		request,
 		principal: user,
-		now: nowOf(rt.options),
+		now: by.now ?? nowOf(rt.options),
 		calendar: calendarOf(rt.options, undefined, request),
 		query,
 		lock: [],
 		coverage: { applied: [], dropped: [] },
 		asked,
+		...(by.batch === undefined ? {} : { batch: by.batch }),
 	};
 }
 
@@ -69,15 +78,20 @@ export function queryEndpoints(rt: Runtime) {
 			access: { kind: "signed_in" },
 			respond: "ndjson",
 			parse: (input) => parseWith(bodies.queryBatch, input, "QUERY_INVALID"),
-			handler: ({ body, principal, request }) =>
-				streamLines(
+			handler: ({ body, principal, request }) => {
+				// One request: one now, one batch, and the host asked about each member once.
+				const asked: Asked = new Map();
+				const by = { principal, request, asked, now: nowOf(rt.options) };
+				const batch = batchOf(rt, request);
+				return streamLines(
 					body.queries.map(
-						(q) => async () =>
-							wire(await execute(await freeExecution(rt, { principal, request }, q))),
+						(q) => async () => wire(await execute(await freeExecution(rt, { ...by, batch }, q))),
 					),
 					concurrencyOf(rt),
-					lineError(rt.options, request),
-				),
+					lineError(rt.options, request, batch),
+					batch,
+				);
+			},
 		}),
 		queryRecords: createDashEndpoint("/query/records", {
 			method: "POST",

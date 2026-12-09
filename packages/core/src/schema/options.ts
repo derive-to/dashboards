@@ -31,6 +31,7 @@ const query = strict({
 	maxRows: whole(1).exactOptional(),
 	maxBatch: whole(1).exactOptional(),
 	concurrency: whole(1).exactOptional(),
+	batchWaitMs: whole(0).exactOptional(),
 	shareReads: z.array(z.string().min(1)).readonly().exactOptional(),
 } satisfies ShapeOf<Opt<"query">>);
 const cache = strict({

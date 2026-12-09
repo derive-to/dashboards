@@ -31,6 +31,34 @@ export type QueryProviderOptions = {
 	 * filtered queries, so it is answered either way.
 	 */
 	other?: false;
+	/**
+	 * `true` when a read that is several reads merged is answered as each alone. The library then
+	 * asks reads that differ only in their measures as one read, in one call, and cuts each read's
+	 * own answer out of it. A merged read carries every measure of its reads once, named
+	 * `m1..mn`, with no labels and no calculations; its `wants` (not its query) says which levels
+	 * to answer, and `query.total` is set when `wants.totals` is. The host agrees that:
+	 *
+	 * - a measure's cells do not depend on which other measures the read carries;
+	 * - the rows (which groups, their order, the cut at `limit` and `maxRows`, `truncated`) do
+	 *   not either, for the same order; a measure's own `filter` never changes which rows there are;
+	 * - `answer` (and `answerMany`) only read: a merged read that fails is followed by each of its
+	 *   reads asked once alone, so a call may be made again.
+	 *
+	 * `checkProvider` (`derive-dashboards/core/conformance`) checks this on the host's own data.
+	 */
+	combines?: boolean;
+	/**
+	 * Several reads in one call: DataLoader's batch contract. The answers in the reads' order, one
+	 * each: a read's answer, or an `Error` that fails that read alone. A promise that rejects, a
+	 * throw or a list of another length fails the call: each of its reads is then asked once alone
+	 * through `answer`, so `answerMany` must only read. Reads are queued `query.batchWaitMs`
+	 * (default 10 ms) before they are sent; set `query.concurrency` up to 50 so every tile of a
+	 * request is reading at once.
+	 */
+	answerMany?: (
+		reads: readonly ProviderRead[],
+		context: ReadContext,
+	) => Promise<readonly (ProviderAnswer | Error)[]>;
 };
 
 /**
@@ -47,12 +75,14 @@ export type QueryProviderOptions = {
  * every value.
  */
 export function queryProvider(options: QueryProviderOptions): QueryProvider {
-	const { answer, records, other } = options;
+	const { answer, records, other, combines, answerMany } = options;
 	return {
 		kind: "provider",
 		answer,
 		...(records === undefined ? {} : { records }),
 		...(other === undefined ? {} : { other }),
+		...(combines === undefined ? {} : { combines }),
+		...(answerMany === undefined ? {} : { answerMany }),
 	};
 }
 
@@ -70,10 +100,16 @@ export function isQueryProvider(handle: unknown): handle is QueryProvider {
 
 /** A provider whose call starts inside the deadline and ends at it or on abort. */
 export function boundedProvider(provider: QueryProvider): QueryProvider {
-	const { records, other } = provider;
+	const { records, other, combines, answerMany } = provider;
 	return {
 		kind: "provider",
 		...(other === undefined ? {} : { other }),
+		...(combines === undefined ? {} : { combines }),
+		...(answerMany === undefined
+			? {}
+			: {
+					answerMany: (reads, context) => boundedCall(context, () => answerMany(reads, context)),
+				}),
 		answer: (request, context) => boundedCall(context, () => provider.answer(request, context)),
 		...(records === undefined
 			? {}
