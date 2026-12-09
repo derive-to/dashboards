@@ -232,7 +232,13 @@ describe("a malformed answer from a host or its driver", () => {
 		const invalid = expect.objectContaining({ code: "ANSWER_INVALID" }) as unknown;
 		// SAFETY: a host written without types answers whatever it answers.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		for (const cell of [{ not: "a cell" }, [1], { t: "decimal" }] as never[]) {
+		for (const cell of [
+			{ not: "a cell" },
+			[1],
+			{ t: "decimal" },
+			{ v: "5" },
+			{ t: "bogus", v: "5" },
+		] as never[]) {
 			expect(() => exactOf(cell, 2)).toThrow(invalid);
 			expect(() => intOf(cell)).toThrow(invalid);
 		}

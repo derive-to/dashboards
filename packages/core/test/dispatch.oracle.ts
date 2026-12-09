@@ -73,6 +73,7 @@ type Merged =
 	| "rows not a list"
 	| "short row"
 	| "bad cell"
+	| "bad total cell"
 	| "no wanted level"
 	| "no comparison"
 	| "short comparison row"
@@ -98,9 +99,19 @@ type History = {
 	fallback: boolean;
 	/** The host answers every level and a comparison, whatever a read asks for. */
 	extra: boolean;
+	/** The host's failures throw at once instead of rejecting. */
+	sync: boolean;
+	/** The caller stops waiting for the last read: its result has no handler of the caller's. */
+	abandon: boolean;
 };
 type Outcome = { answered: unknown } | { failed: string };
-type Expected = { outcomes: Outcome[]; calls: string[]; states: string[] };
+type Expected = {
+	outcomes: Outcome[];
+	calls: string[];
+	unhandled: number;
+	entries: boolean;
+	states: string[];
+};
 
 // ---- The world: bases (everything but measures, levels and labels) and a pool of measures ---
 
@@ -115,6 +126,9 @@ const kind: Dimension = { id: "d2", member: "job.kind" };
 const COMPARED = 5;
 const CAPPED = 7;
 const ORDERED_LATER = 10;
+/** A filter value the stand-in has no rows for: an answer with no groups. */
+const NOTHING = "nothing";
+const EMPTY = 18;
 
 type Base = {
 	query: Omit<WireQuery, "kind" | "source" | "measures">;
@@ -170,6 +184,13 @@ const BASES: readonly Base[] = [
 	{ query: { dimensions: [status, kind], order: [{ by: "d1", dir: "asc" }] } },
 	{ query: { dimensions: [status, kind], order: [{ by: "d2", dir: "desc" }] } },
 	{ query: { dimensions: [{ id: "d1", member: "job.kind" }] } },
+	{
+		query: {
+			dimensions: [status],
+			filters: { member: "job.kind", op: "equals", values: [NOTHING] },
+		},
+	},
+	{ query: { dimensions: [status], limit: 2 } },
 ];
 
 const baseOf = (i: number): Base => BASES[i] ?? { query: {} };
@@ -219,8 +240,6 @@ function readOf(spec: Spec): ProviderRead {
 		id: `m${String(i + 1)}`,
 		label: `measure ${String(p)}${spec.loud ? "!" : ""}`,
 	}));
-	// SAFETY: the aliases are `m{n}`, as a query's must be.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 	const calc = [
 		...(base.query.calc ?? []),
 		...(spec.calc ? [{ id: "c9", formula: shareOf("m1") }] : []),
@@ -232,6 +251,8 @@ function readOf(spec: Spec): ProviderRead {
 		measures,
 		...(calc.length === 0 ? {} : { calc }),
 		...(spec.wants.totals ? { total: true } : {}),
+		// SAFETY: the aliases are `m{n}`, as a query's must be.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 	} as WireQuery;
 	return {
 		source: "job",
@@ -281,7 +302,7 @@ function orderOf(query: WireQuery): unknown {
 
 // ---- The host stand-in --------------------------------------------------------------------
 
-type Cell = string | number;
+type Cell = string | number | bigint | null | { t: "int" | "decimal"; v: string };
 
 /** A number from 0 to 96 for a cell: its measure's identity, its row, its level and period. */
 function cellNumber(identity: string, row: string, where: string): number {
@@ -290,12 +311,27 @@ function cellNumber(identity: string, row: string, where: string): number {
 	return h;
 }
 
-/** A cell as a custom source writes it: a count whole, an exact sum decimal text, a percentile a number. */
+/**
+ * A cell as a custom source writes it, in each form the contract allows: a count as a number,
+ * a bigint or a typed cell; an exact sum as decimal text, a typed cell or no value (null); a
+ * percentile as a number or null.
+ */
 function cellOf(m: Omit<Measure, "id">, row: string, where: string): Cell {
 	const n = cellNumber(identityOf(m), row, where);
-	if (m.measure === "job.spend") return `${String(n)}.25`;
+	// A count always has a value; a sum or a percentile may have none.
+	if (n % 13 === 0 && m.measure !== "job.count") return null;
 	if (m.measure === "job.durationP50") return n / 4;
-	return n;
+	const typed = n % 5 === 0;
+	if (m.measure === "job.spend")
+		return typed ? { t: "decimal", v: `${String(n)}.25` } : `${String(n)}.25`;
+	if (typed) return { t: "int", v: String(n) };
+	return n % 7 === 0 ? BigInt(n) : n;
+}
+
+/** A cell's number, to order rows by: no value first. */
+function numberOf(cell: Cell | undefined): number {
+	if (cell === null || cell === undefined) return -1;
+	return typeof cell === "object" ? Number(cell.v) : Number(cell);
 }
 
 /** Why the stand-in refuses a read: aliases not `m1..mn`, or an order naming no column. */
@@ -317,7 +353,7 @@ function ordered(query: WireQuery, rows: readonly Row[]): Row[] {
 	const order = query.order ?? (dims.length > 0 ? [{ by: "m1", dir: "desc" as const }] : []);
 	const sortKey = (r: Row, by: string): number | string => {
 		const m = query.measures.findIndex((x) => x.id === by);
-		return m >= 0 ? Number(r.cells[m]) : (r.key[dims.findIndex((x) => x.id === by)] ?? "");
+		return m >= 0 ? numberOf(r.cells[m]) : (r.key[dims.findIndex((x) => x.id === by)] ?? "");
 	};
 	const cmp = (a: number | string, b: number | string) => (a < b ? -1 : a > b ? 1 : 0);
 	return rows.toSorted((a, b) => {
@@ -332,6 +368,8 @@ function ordered(query: WireQuery, rows: readonly Row[]): Row[] {
 /** A query's groups in its order, cut at its dimension's limit: three per dimension's value. */
 function groupRows(query: WireQuery, period: string): Row[] {
 	const dims = query.dimensions ?? [];
+	// The empty filter: a read with no groups.
+	if (JSON.stringify(query.filters ?? null).includes(NOTHING)) return [];
 	const keys =
 		dims.length === 0 ? [[]] : [0, 1, 2].map((g) => dims.map((d) => `${d.member}=${String(g)}`));
 	const rows = ordered(
@@ -341,7 +379,8 @@ function groupRows(query: WireQuery, period: string): Row[] {
 			cells: query.measures.map((m) => cellOf(m, key.join("&"), `rows ${period}`)),
 		})),
 	);
-	return rows.slice(0, dims.find((d) => d.limit !== undefined)?.limit ?? rows.length);
+	const cut = dims.find((d) => d.limit !== undefined)?.limit ?? rows.length;
+	return rows.slice(0, Math.min(cut, query.limit ?? rows.length));
 }
 
 /** One period's levels, as the stand-in answers `read` in it, and whether its rows were cut at `maxRows`. */
@@ -384,37 +423,46 @@ function hostAnswer(asked: ProviderRead, extra: boolean): ProviderAnswer {
 type Group = { members: number[]; union: number[]; lead: number; split: boolean };
 
 /**
- * The groups, from the plan alone: with `combines`, uncut reads of one frame and one order (its
- * measures named by what they read; with a dimension and no order, the first measure, which
- * orders the rows), in the order given, while their union fits 20 measures; a read that would
- * pass it starts the next group of that key.
+ * The groups, from the plan alone, as the docs state the relation ("Which reads are merged"):
+ * with `combines`, reads that share a key (frame, order, and with no order the first measure)
+ * go together in the order they come, cut into runs whose measures fit 20; a read never merged,
+ * or a provider that does not combine, is a group of its own. Groups are listed by their first
+ * read.
  */
 function groupsOf(plan: History): Group[] {
-	const groups: Group[] = [];
-	const open = new Map<string, Group>();
-	for (const [i, r] of plan.reads.entries()) {
-		const key = plan.combines ? keyOf(r) : undefined;
-		const current = key === undefined ? undefined : open.get(key);
-		const group = joined(current, r) ?? opened(groups, r, current !== undefined);
-		if (key !== undefined) open.set(key, group);
-		group.members.push(i);
-		for (const m of r.measures) if (!group.union.includes(m)) group.union.push(m);
+	const keyed = plan.reads.map((r, i) => ({ r, i, key: plan.combines ? keyOf(r) : undefined }));
+	const keys = [...new Set(keyed.map((x) => x.key).filter((k) => k !== undefined))];
+	const runs = keys.flatMap((key) => runsOf(keyed.filter((x) => x.key === key)));
+	const apartGroups = keyed
+		.filter((x) => x.key === undefined)
+		.map(({ r, i }) => ({
+			members: [i],
+			union: [...new Set(r.measures)],
+			lead: r.base,
+			split: false,
+		}));
+	return [...runs, ...apartGroups].toSorted((a, b) => (a.members[0] ?? 0) - (b.members[0] ?? 0));
+}
+
+/** One key's reads, in order, cut where the next read's measures would take the run past 20. */
+function runsOf(reads: readonly { r: Spec; i: number }[]): Group[] {
+	const runs: Group[] = [];
+	for (const { r, i } of reads) {
+		const last = runs.at(-1);
+		const union = last === undefined ? [] : [...last.union];
+		for (const m of r.measures) if (!union.includes(m)) union.push(m);
+		if (last !== undefined && union.length <= 20) {
+			last.members.push(i);
+			last.union = union;
+		} else
+			runs.push({
+				members: [i],
+				union: [...new Set(r.measures)],
+				lead: r.base,
+				split: last !== undefined,
+			});
 	}
-	return groups;
-}
-
-/** The open group a read joins, unless its measures would take the union past 20. */
-function joined(current: Group | undefined, r: Spec): Group | undefined {
-	if (current === undefined) return undefined;
-	const fresh = new Set(r.measures.filter((m) => !current.union.includes(m))).size;
-	return current.union.length + fresh > 20 ? undefined : current;
-}
-
-/** A new group for a read; `split` when an open one of its key was full. */
-function opened(groups: Group[], r: Spec, split: boolean): Group {
-	const group = { members: [], union: [], lead: r.base, split };
-	groups.push(group);
-	return group;
+	return runs;
 }
 
 /** What a read shares with those it may be asked with, or nothing when it is never asked with another. */
@@ -452,8 +500,7 @@ type UnionName = {
 	labelled: boolean;
 	calc: boolean;
 };
-const unionName = (name: UnionName) =>
-	`union ${canonical({ ...name, measures: name.measures.toSorted((a, b) => a - b) })}`;
+const unionName = (name: UnionName) => `union ${canonical(name)}`;
 
 const readName = (k: number) => `read ${String(k)}`;
 const failedBy = (name: string) => `host failed ${name}`;
@@ -473,8 +520,8 @@ function alone(plan: History, i: number): Outcome {
 	const how = plan.reads[k]?.alone ?? "answers";
 	if (spec === undefined) return { failed: "no read" };
 	if (how === "throws") return { failed: failedBy(readName(k)) };
-	if (how === "bad") return { answered: { rows: "not rows" } };
-	return { answered: hostAnswer(readOf(spec), plan.extra) };
+	if (how === "bad") return { failed: "code ANSWER_INVALID" };
+	return { answered: hostAnswer(readOf(spec), false) };
 }
 
 type Failure = { label: string; stop: boolean };
@@ -498,8 +545,17 @@ const GROUP_FAILURE: Readonly<Record<Merged, (plan: History, g: Group) => Failur
 	"not an object": () => invalidAnswer,
 	"no rows": () => invalidAnswer,
 	"rows not a list": () => invalidAnswer,
-	"short row": () => invalidAnswer,
-	"bad cell": () => invalidAnswer,
+	// An answer with no rows has no row to be short or to hold a bad cell.
+	"short row": (_plan, g) => (g.lead === EMPTY ? null : invalidAnswer),
+	"bad cell": (_plan, g) => (g.lead === EMPTY ? null : invalidAnswer),
+	// The bad cell is the last measure's total: only a read that wants totals and has it reads it.
+	"bad total cell": (plan, g) =>
+		g.members.some((i) => {
+			const r = plan.reads[i];
+			return r?.wants.totals === true && r.measures.includes(g.union.at(-1) ?? -1);
+		})
+			? invalidAnswer
+			: null,
 };
 
 /** One history's expectation as it is built: each read's outcome, the host's calls, the states. */
@@ -524,14 +580,10 @@ function fail(run: Run, i: number, failure: Failure) {
 	run.states.add("a failed group's read asked alone");
 }
 
-/**
- * A read's own answer: a merged read's member gets the levels it asked for and no other; a lone
- * read, what the host gave it (a level it did not ask for is not read).
- */
-function own(run: Run, i: number, cut: boolean) {
+/** A read's own answer: the levels it asked for and no other, however much the host gave. */
+function own(run: Run, i: number) {
 	const spec = run.plan.reads[i];
-	if (spec !== undefined)
-		run.outcomes[i] = { answered: hostAnswer(readOf(spec), run.plan.extra && !cut) };
+	if (spec !== undefined) run.outcomes[i] = { answered: hostAnswer(readOf(spec), false) };
 }
 
 /** How the host names a group's read: an asked read by its place, a merged one as a union. */
@@ -567,7 +619,7 @@ function slot(run: Run, only: number) {
 	const k = askedAs(run.plan, only);
 	const how = run.plan.reads[k]?.alone ?? "answers";
 	if (how === "answers") {
-		own(run, only, false);
+		own(run, only);
 		return;
 	}
 	run.outcomes[only] = { failed: how === "throws" ? failedBy(readName(k)) : "code ANSWER_INVALID" };
@@ -597,7 +649,7 @@ function together(run: Run, g: Group) {
 		return;
 	}
 	if (plan.extra) states.add("a host answers more than asked");
-	for (const i of g.members) own(run, i, true);
+	for (const i of g.members) own(run, i);
 }
 
 /** Why a whole answerMany call failed, or nothing when it answered. */
@@ -637,7 +689,8 @@ function started(plan: History, groups: readonly Group[]): Run {
 function model(plan: History): Expected {
 	const groups = groupsOf(plan);
 	// No reads, no call.
-	if (groups.length === 0) return { outcomes: [], calls: [], states: ["no reads"] };
+	if (groups.length === 0)
+		return { outcomes: [], calls: [], unhandled: 0, entries: true, states: ["no reads"] };
 	const run = started(plan, groups);
 	const whole = plan.many ? WHOLE_FAILURE[plan.whole] : null;
 	if (whole === null)
@@ -650,7 +703,18 @@ function model(plan: History): Expected {
 		run.states.add("the whole answerMany call failed");
 		for (const i of plan.reads.keys()) fail(run, i, whole);
 	}
-	return { outcomes: run.outcomes, calls: run.calls.toSorted(), states: [...run.states] };
+	// The read the caller stopped waiting for is not observed; no rejection may go unhandled.
+	const outcomes = plan.abandon
+		? run.outcomes.map((o, i) => (i === plan.reads.length - 1 ? { failed: "abandoned" } : o))
+		: run.outcomes;
+	if (plan.abandon) run.states.add("a read nobody waits for");
+	return {
+		outcomes,
+		calls: run.calls.toSorted(),
+		unhandled: 0,
+		entries: true,
+		states: [...run.states],
+	};
 }
 
 // ---- The driver --------------------------------------------------------------------------
@@ -697,6 +761,13 @@ const BROKEN: Readonly<Record<Merged, (answer: ProviderAnswer, wants: Wants) => 
 		...answer,
 		rows: firstRow(answer.rows, (row) => [...row.slice(0, -1), { not: "a cell" }]),
 	}),
+	"bad total cell": (answer) =>
+		answer.totals === undefined
+			? answer
+			: {
+					...answer,
+					totals: firstRow(answer.totals, (row) => [...row.slice(0, -1), { not: "a cell" }]),
+				},
 	"no wanted level": withoutWanted,
 	"short comparison row": (answer) =>
 		answer.compare === undefined
@@ -711,13 +782,33 @@ const BROKEN: Readonly<Record<Merged, (answer: ProviderAnswer, wants: Wants) => 
 	"no comparison": (answer) => ({ ...answer, compare: undefined }),
 };
 
+/**
+ * Lets a read nobody waits for settle, and Node report a rejection nobody handled, without
+ * handling it here: the stand-in host settles every call within a few turns.
+ */
+async function lettingNodeReport() {
+	for (let i = 0; i < 3; i++)
+		// oxlint-disable-next-line no-await-in-loop -- one turn of the event loop after another
+		await new Promise<void>((resolve) => {
+			setImmediate(resolve);
+		});
+}
+
 /** Runs one history; a production error is an observation, which the laws reject. */
 async function drive(plan: History, observe: Observe) {
+	const unhandled: unknown[] = [];
+	const onUnhandled = (reason: unknown) => {
+		unhandled.push(reason);
+	};
+	process.on("unhandledRejection", onUnhandled);
 	try {
 		await send(plan, observe);
 	} catch (error) {
 		observe("driver error", error instanceof Error ? error.message : String(error));
+	} finally {
+		process.off("unhandledRejection", onUnhandled);
 	}
+	observe("unhandled", unhandled.length);
 }
 
 async function send(plan: History, observe: Observe) {
@@ -769,10 +860,13 @@ async function send(plan: History, observe: Observe) {
 		if (bad !== undefined) return host(new Error(failedBy(`a read with bad ${bad}`)));
 		return BROKEN[how](hostAnswer(read, plan.extra), read.wants);
 	};
-	const settle = (got: unknown) =>
+	// A failure rejects, or with `sync` throws before any promise.
+	const settle = (got: unknown) => {
+		if (got instanceof Error && plan.sync) throw got;
 		// SAFETY: the stand-in's answer, broken on purpose under a fault.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		got instanceof Error ? Promise.reject(got) : Promise.resolve(got as ProviderAnswer);
+		return got instanceof Error ? Promise.reject(got) : Promise.resolve(got as ProviderAnswer);
+	};
 	const entries: DispatchEntry[] = plan.reads.map((spec, i) => ({
 		read: readOf(spec),
 		model: DATASET.model,
@@ -798,8 +892,9 @@ async function send(plan: History, observe: Observe) {
 									.toSorted()
 									.join(" | ")}`,
 							);
-							if (plan.whole === "throws") return Promise.reject(host(new Error(failedBy("many"))));
-							if (plan.whole === "times out") return Promise.reject(host(timeout()));
+							if (plan.whole === "throws")
+								return settle(host(new Error(failedBy("many")))).then(() => []);
+							if (plan.whole === "times out") return settle(host(timeout())).then(() => []);
 							// SAFETY: the stand-in's slots, broken on purpose under a fault.
 							// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 							const slots = reads.map((read) => answerTo(read)) as (ProviderAnswer | Error)[];
@@ -813,15 +908,26 @@ async function send(plan: History, observe: Observe) {
 		},
 		{ signal: stop.signal, fallback: plan.fallback },
 	);
+	// The last read's result is left alone when the caller stops waiting for it.
+	// Each result comes with the entry it answers, in order.
+	observe(
+		"entries",
+		results.every((d, i) => d.entry === entries[i]) && results.length === entries.length,
+	);
+	const watched = plan.abandon ? results.slice(0, -1) : results;
 	const outcomes = await Promise.all(
-		results.map(({ result }) =>
+		watched.map(({ result }) =>
 			result.then(
 				(answered): Outcome => ({ answered }),
 				(error: unknown): Outcome => ({ failed: label(error, made) }),
 			),
 		),
 	);
-	observe("outcomes", outcomes);
+	await lettingNodeReport();
+	observe(
+		"outcomes",
+		plan.abandon && results.length > 0 ? [...outcomes, { failed: "abandoned" }] : outcomes,
+	);
 	observe("calls", calls.toSorted());
 }
 
@@ -887,6 +993,7 @@ const histories = fc.record({
 				"rows not a list",
 				"short row",
 				"bad cell",
+				"bad total cell",
 				"no wanted level",
 				"no comparison",
 				"short comparison row",
@@ -902,6 +1009,8 @@ const histories = fc.record({
 	),
 	fallback: fc.boolean(),
 	extra: fc.boolean(),
+	sync: fc.boolean(),
+	abandon: fc.boolean(),
 });
 
 /** A plan: a read ordered by its second measure has one (its first again, when it has none). */
@@ -932,14 +1041,16 @@ const pair = [
 	read(0, [0, 1], { wants: { ...none, totals: true }, calc: true }),
 	read(9, [0, 2], { loud: true }),
 ];
+/**
+ * A history that merges reads: the generated one's host shape, fallback, extra levels, sync
+ * throws and abandoned read kept, its reads and faults set as the state needs.
+ */
 const merging = (h: History, more: Partial<History>): History => ({
 	...h,
 	reads: pair,
 	combines: true,
-	many: false,
 	merged: "answers",
 	whole: "answers",
-	fallback: true,
 	...more,
 });
 const wide = (from: number) => Array.from({ length: 12 }, (_, i) => from + i);
@@ -959,6 +1070,7 @@ const STATES = [
 	"a merged read cut at maxRows",
 	"a merged read ordered by a later measure",
 	"a host answers more than asked",
+	"a read nobody waits for",
 ];
 
 const constructed = [
@@ -981,18 +1093,23 @@ const constructed = [
 	{
 		name: "a merged call with a bad cell",
 		enters: ["a merged group", "a failed group's read asked alone"],
-		build: (h: History): History => merging(h, { merged: "bad cell" }),
+		build: (h: History): History => merging(h, { fallback: true, merged: "bad cell" }),
 	},
 	{
 		name: "a merged call that times out",
 		enters: ["a merged group", "a stop is not asked again"],
-		build: (h: History): History => merging(h, { merged: "times out" }),
+		build: (h: History): History => merging(h, { fallback: true, merged: "times out" }),
 	},
 	{
 		name: "a merged slot that aborts the batch",
 		enters: ["a merged group", "a stop is not asked again"],
 		build: (h: History): History =>
-			merging(h, { reads: [...pair, read(4, [1]), read(4, [2])], many: true, merged: "aborted" }),
+			merging(h, {
+				fallback: true,
+				reads: [...pair, read(4, [1]), read(4, [2])],
+				many: true,
+				merged: "aborted",
+			}),
 	},
 	{
 		name: "a merged answer of the wrong shape with fallback off",
@@ -1004,6 +1121,7 @@ const constructed = [
 		enters: ["a merged group", "a lone slot fails alone"],
 		build: (h: History): History =>
 			merging(h, {
+				abandon: false,
 				reads: [...pair, read(1, [1], { alone: "throws" }), read(2, [0], { alone: "bad" })],
 				many: true,
 				merged: "throws",
@@ -1013,13 +1131,18 @@ const constructed = [
 		name: "an answerMany call that fails whole",
 		enters: ["the whole answerMany call failed", "a failed group's read asked alone"],
 		build: (h: History): History =>
-			merging(h, { reads: [...pair, read(1, [2])], many: true, whole: "short" }),
+			merging(h, { fallback: true, reads: [...pair, read(1, [2])], many: true, whole: "short" }),
 	},
 	{
 		name: "an answerMany call that gives no list",
 		enters: ["the whole answerMany call failed", "a failed group's read asked alone"],
 		build: (h: History): History =>
-			merging(h, { reads: [read(1, [2]), ...pair], many: true, whole: "not a list" }),
+			merging(h, {
+				fallback: true,
+				reads: [read(1, [2]), ...pair],
+				many: true,
+				whole: "not a list",
+			}),
 	},
 	{
 		name: "no reads",
@@ -1097,6 +1220,7 @@ const constructed = [
 		enters: ["a merged group", "a merged comparison", "a failed group's read asked alone"],
 		build: (h: History): History =>
 			merging(h, {
+				fallback: true,
 				reads: [
 					read(COMPARED, [0], { wants: { totals: true, whole: true, other: false } }),
 					read(COMPARED, [0, 3]),
@@ -1200,6 +1324,57 @@ const constructed = [
 				],
 			}),
 	},
+	{
+		name: "a host that throws at once",
+		enters: ["a merged group", "a failed group's read asked alone"],
+		build: (h: History): History =>
+			merging(h, {
+				reads: [...pair, read(4, [1], { alone: "throws" })],
+				merged: "throws",
+				fallback: true,
+				sync: true,
+			}),
+	},
+	{
+		name: "a read nobody waits for, which fails",
+		enters: ["a read nobody waits for"],
+		build: (h: History): History => ({
+			...h,
+			reads: [read(4, [0]), read(1, [2], { alone: "throws" })],
+			combines: false,
+			abandon: true,
+		}),
+	},
+	{
+		name: "merged reads with no rows, and a bad total",
+		enters: ["a merged group"],
+		build: (h: History): History =>
+			merging(h, {
+				reads: [
+					read(EMPTY, [0, 1], { wants: { totals: true, whole: false, other: false } }),
+					read(EMPTY, [0, 2]),
+				],
+				merged: "bad total cell",
+			}),
+	},
+	{
+		name: "a bad total that a read reads",
+		enters: ["a merged group", "a failed group's read asked alone"],
+		build: (h: History): History =>
+			merging(h, {
+				reads: [
+					read(0, [0, 1]),
+					read(0, [0, 2], { wants: { totals: true, whole: false, other: false } }),
+				],
+				merged: "bad total cell",
+				fallback: true,
+			}),
+	},
+	{
+		name: "merged reads cut at the query's limit",
+		enters: ["a merged group"],
+		build: (h: History): History => merging(h, { reads: [read(19, [3, 1]), read(19, [3, 0, 2])] }),
+	},
 ];
 
 function judge(
@@ -1209,7 +1384,12 @@ function judge(
 	expected: Expected,
 ) {
 	const actual = new Map(trace.map(({ checkpoint, value }) => [checkpoint, value]));
-	const owed: Record<string, unknown> = { outcomes: expected.outcomes, calls: expected.calls };
+	const owed: Record<string, unknown> = {
+		outcomes: expected.outcomes,
+		calls: expected.calls,
+		unhandled: expected.unhandled,
+		entries: expected.entries,
+	};
 	for (const checkpoint of checkpoints) {
 		const difference = differs(checkpoint, law, actual.get(checkpoint), owed[checkpoint]);
 		if (difference !== undefined) return difference;
@@ -1235,7 +1415,13 @@ const BAD_CELL: History = {
 	whole: "answers",
 	fallback: true,
 	extra: false,
+	sync: false,
+	abandon: false,
 };
+
+/** What both laws leave out. */
+const LIMITS =
+	"One source and viewer and the bases above; calculations only as reads carry them, never answered; no NaN text cells. The stand-in's cells depend on their measure alone, as the contract asks: a host that breaks that is checkProvider's to catch.";
 
 const seed = 20261209;
 const ownOutcome = "each read its own outcome";
@@ -1246,7 +1432,7 @@ const shared = {
 		arbitrary: histories,
 		fixedSeeds: [seed],
 		runs: 100,
-		bases: 2,
+		bases: 3,
 		states: STATES,
 		constructed,
 		fixed: [
@@ -1274,14 +1460,14 @@ oracleProperty<History, Expected>({
 	],
 	law: {
 		statement:
-			"For every list of reads, provider shape and fault, each read settles with the host's answer to it alone (a merged read's member with the levels it asked for and no other), its own refusal, or (after a stop, or with fallback off) its group's failure; never another read's cells, rows or error.",
+			"For every list of reads, provider shape and fault, each read settles with the host's answer to it alone, with the levels it asked for and no other, its own refusal, or (after a stop, or with fallback off) its group's failure; never another read's cells, rows or error; and no result's rejection goes unhandled, also of a read nobody waits for.",
 		authority:
 			"docs/custom-data-layer.md, Your own query engine: several reads at once (combines, answerMany, When something fails)",
-		limits:
-			"One source and viewer, the bases above; calculations only as reads carry them, never answered. The stand-in's cells depend on their measure alone, as the contract asks: a host that breaks that is checkProvider's to catch. That a read's answer never waits for another's rerun is provider-dispatch.test.ts's to check: this oracle awaits every read together.",
+		limits: `${LIMITS} That a read's answer never waits for another's rerun is provider-dispatch.test.ts's to check: this oracle awaits every read together.`,
 	},
 	...shared,
-	check: (_plan, trace, expected) => judge(ownOutcome, ["outcomes"], trace, expected),
+	check: (_plan, trace, expected) =>
+		judge(ownOutcome, ["entries", "outcomes", "unhandled"], trace, expected),
 	calibrations: [
 		{
 			name: "a member given its mate's cells",
@@ -1308,7 +1494,7 @@ oracleProperty<History, Expected>({
 			"For every list of reads, provider shape and fault, the host is asked once per group (or in one answerMany call with one entry per group), a merged read carrying its members' measures once each, no labels, and every level any of them wants, and again alone only for each read of a failed group, once, and never after a stop or with fallback off.",
 		authority:
 			"docs/custom-data-layer.md, combines (its measures once each, named m1..mn, with no labels), Which reads are merged, and When something fails",
-		limits: "The order of calls is left open, so they are compared as a sorted list.",
+		limits: `${LIMITS} The order of calls is left open, so they are compared as a sorted list.`,
 	},
 	...shared,
 	check: (_plan, trace, expected) => judge(oneCall, ["calls"], trace, expected),

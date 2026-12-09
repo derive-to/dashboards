@@ -39,11 +39,14 @@ export const inColumn = <T>(column: string, decode: () => T): T =>
 export const decodedFrom = <T>(source: string, what: string, decode: () => T): T =>
 	naming(`In its answer to a ${what} of "${source}"`, decode);
 
-/** A cell's value: a typed cell's text, or the cell itself, so any other object or list is refused. */
+/**
+ * A cell's value: a typed cell's text (`{ t: "int" | "decimal", v }`), or the cell itself, so
+ * any other object or list is refused.
+ */
 function inner(cell: HostCell | undefined): unknown {
 	if (typeof cell !== "object" || cell === null) return cell;
-	const v: unknown = cell.v;
-	return typeof v === "string" ? v : cell;
+	const { t, v }: { t: unknown; v: unknown } = cell;
+	return (t === "int" || t === "decimal") && typeof v === "string" ? v : cell;
 }
 
 /** A count: a whole number as a number, digit text, a bigint or an `int` cell. */

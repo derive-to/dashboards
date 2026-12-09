@@ -29,7 +29,7 @@ export function readAdmission(width: number | undefined) {
 			const clean = () => {
 				waiting.delete(ready);
 				context.signal.removeEventListener("abort", abort);
-				clearTimeout(timer);
+				stopTimer();
 			};
 			const ready: Waiter = (give) => {
 				clean();
@@ -39,7 +39,7 @@ export function readAdmission(width: number | undefined) {
 				clean();
 				reject(abortReason(context.signal));
 			};
-			const timer = atDeadline(context.deadline, () => {
+			const stopTimer = atDeadline(context.deadline, () => {
 				clean();
 				reject(pastDeadline());
 			});

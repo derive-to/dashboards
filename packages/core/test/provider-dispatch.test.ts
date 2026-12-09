@@ -210,7 +210,8 @@ describe("one send of a provider that combines", () => {
 		const calls: DispatchCalls = { combines: true, one: () => Promise.reject(new Error("no")) };
 		const [first, , third] = results(dispatch(entries, calls, { ...live(), fallback: true }));
 		await expect(first).rejects.toThrow("expired before it started");
-		await expect(third).resolves.toEqual(await w.oracle.answer(w.reads[2] as ProviderRead, live()));
+		const read = w.reads[2] as ProviderRead;
+		await expect(third).resolves.toEqual(wanted(read, await w.oracle.answer(read, live())));
 	});
 });
 

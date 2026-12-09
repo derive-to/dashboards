@@ -27,23 +27,40 @@ describe("a deadline", () => {
 		vi.useRealTimers();
 	});
 
-	it("sets a timer when one can hold it, and none when there is no deadline to speak of", async () => {
-		const fired: number[] = [];
+	it("fires at its deadline, far ones too, and never with no deadline to speak of", async () => {
+		const fired: string[] = [];
 		atDeadline(5, () => {
-			fired.push(Date.now());
+			fired.push(`soon at ${String(Date.now())}`);
 		});
-		atDeadline(LONG, () => {
-			fired.push(-1);
+		// Past what one timer holds: kept by waiting in steps.
+		atDeadline(LONG + 10, () => {
+			fired.push(`far at ${String(Date.now())}`);
 		});
-		for (const deadline of [Number.POSITIVE_INFINITY, Number.NaN, LONG + 1])
-			expect(
-				atDeadline(deadline, () => {
-					fired.push(-2);
-				}),
-			).toBeUndefined();
-		await vi.advanceTimersByTimeAsync(10);
-		expect(fired).toEqual([5]);
-		expect(vi.getTimerCount()).toBe(1);
+		for (const deadline of [Number.POSITIVE_INFINITY, Number.NaN])
+			atDeadline(deadline, () => {
+				fired.push("never");
+			});
+		const stopped = atDeadline(7, () => {
+			fired.push("stopped");
+		});
+		stopped();
+		await vi.advanceTimersByTimeAsync(LONG);
+		expect(fired).toEqual(["soon at 5"]);
+		await vi.advanceTimersByTimeAsync(20);
+		expect(fired).toEqual(["soon at 5", `far at ${String(LONG + 10)}`]);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("stops work whose host aborted the signal while it started it", async () => {
+		const request = new AbortController();
+		const started = boundedCall(
+			{ signal: request.signal, deadline: Number.POSITIVE_INFINITY },
+			() => {
+				request.abort(new Error("gone as it started"));
+				return never();
+			},
+		);
+		await expect(started).rejects.toThrow("gone as it started");
 	});
 
 	it("bounds work at a finite deadline, and not at all with none", async () => {

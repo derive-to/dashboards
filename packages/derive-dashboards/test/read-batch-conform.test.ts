@@ -141,7 +141,6 @@ function startRun(many: boolean) {
 	const request = new AbortController();
 	const batch = readBatch(new Request("http://app.test/", { signal: request.signal }), WAIT);
 	const calls: Call[] = [];
-	const contexts = new Map<ReadContext, Name>();
 	const held = <T>(reads: readonly ProviderRead[], at: ReadContext, kind: Call["kind"]) =>
 		new Promise<T>((resolve, reject) => {
 			const give = (value: unknown) => {
@@ -172,7 +171,7 @@ function startRun(many: boolean) {
 		state.by[name] = by;
 		state.settles[name] += 1;
 	};
-	return { request, batch, calls, contexts, provider, outcome, state, trace, seen, log, settle };
+	return { request, batch, calls, provider, outcome, state, trace, seen, log, settle };
 }
 
 type Run = ReturnType<typeof startRun>;
@@ -192,9 +191,14 @@ function settledAs(run: Run, name: Name, ok: boolean): void {
 		throw new Error(`${name} was answered with another read's cells.`);
 }
 
-/** Each of `live` was asked again alone: the host saw its own call, under its own context. */
+/** Each of `live` was asked again alone: the host saw a call of that read itself. */
 function askedAlone(run: Run, live: readonly Name[]): void {
-	const asked = new Set(run.calls.slice(run.seen.calls).map((c) => run.contexts.get(c.at)));
+	const asked = new Set(
+		run.calls
+			.slice(run.seen.calls)
+			.filter((c) => c.kind !== "many")
+			.map((c) => NAMES.find((n) => READS[n] === c.reads[0])),
+	);
 	for (const name of live)
 		if (!asked.has(name)) throw new Error(`${name} was not asked again alone.`);
 }
@@ -216,7 +220,10 @@ const namesOf = (run: Run, r: ProviderRead): Name[] =>
 
 /** One host call as the spec names it; the groups it sent. */
 function classify(run: Run, call: Call): Name[][] {
-	const own = run.contexts.get(call.at);
+	// A call of one asked read is that read's own (its attempt, or straight to the host); the batch
+	// gives the host its own context, so the read, not the context, says whose it is.
+	const [only] = call.reads;
+	const own = call.kind === "many" ? undefined : NAMES.find((n) => READS[n] === only);
 	const st = own === undefined ? undefined : run.state.st[own];
 	if (own !== undefined && (st === "rerun" || st === "direct")) {
 		call.kind = st;
@@ -266,7 +273,6 @@ async function ask(run: Run, step: Extract<Step, { k: "ask" }>): Promise<void> {
 	// A read straight to the host is bounded too; a far deadline keeps its steps apart.
 	const deadline = run.state.closed ? DEADLINE.far : DEADLINE[step.deadline];
 	const at: ReadContext = { signal: run.batch.signal, deadline: Date.now() + deadline };
-	run.contexts.set(at, name);
 	Promise.resolve()
 		.then(() => boundedCall(at, () => run.provider.answer(READS[name], at)))
 		.then(

@@ -24,8 +24,8 @@ type Waiting = {
 	model: Model;
 	context: ReadContext;
 	source: QueryProvider;
-	/** Settles the read at its own deadline while it still waits in the queue. */
-	expiry?: ReturnType<typeof setTimeout> | undefined;
+	/** Stops the timer that settles the read at its own deadline while it waits in the queue. */
+	stopExpiry: () => void;
 	resolve: (answer: ProviderAnswer) => void;
 	reject: (error: unknown) => void;
 };
@@ -35,7 +35,10 @@ type Queue = { waiting: Waiting[]; timer: ReturnType<typeof setTimeout> };
 export type ReadBatch = {
 	/** The request's reads stop on this: the request's own signal, or the stream cancelled. */
 	readonly signal: AbortSignal;
-	/** A provider whose `answer` queues the read in this batch, under the connection's name. */
+	/**
+	 * A provider whose `answer` queues the read in this batch, under the connection's name. Its
+	 * reads stop on `signal`, whatever signal a caller gives.
+	 */
 	provider(name: string, source: QueryProvider, model: Model): QueryProvider;
 	/**
 	 * The stream ended: what is queued is sent now, what is in flight finishes (and may still be
@@ -55,16 +58,16 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 	const queues = new Map<string, Queue>();
 	let closed = false;
 
-	// Aborted: every queued read stops with the reason, its timers cleared, and no queue is sent.
+	// Aborted: every queued read stops with the reason and its timers cleared. A queue left
+	// behind is never asked: every send and attempt is refused once the batch's signal aborts.
 	stop.signal.addEventListener("abort", () => {
 		for (const queue of queues.values()) {
 			clearTimeout(queue.timer);
 			for (const w of queue.waiting) {
-				clearTimeout(w.expiry);
+				w.stopExpiry();
 				w.reject(abortReason(stop.signal));
 			}
 		}
-		queues.clear();
 	});
 	const onRequest = () => {
 		stop.abort(request.signal.reason);
@@ -79,7 +82,7 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 		const live: Waiting[] = [];
 		for (const w of queue.waiting) {
 			// Sent: its own deadline is its caller's bound from here.
-			clearTimeout(w.expiry);
+			w.stopExpiry();
 			if (now >= w.context.deadline) w.reject(pastDeadline());
 			else live.push(w);
 		}
@@ -89,7 +92,6 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 		// The call runs while any of its reads still waits; each read keeps its own bound.
 		const at: ReadContext = {
 			...first.context,
-			signal: stop.signal,
 			deadline: Math.max(...live.map((w) => w.context.deadline)),
 		};
 		const entries: Entry[] = live.map((w) => ({
@@ -134,12 +136,15 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 		return queue;
 	};
 
-	const enqueue = (name: string, w: Waiting) => {
+	const enqueue = (name: string, asked: Omit<Waiting, "stopExpiry">) => {
 		const queue = queues.get(name) ?? opened(name);
 		// A read with no deadline to speak of has no timer and waits for its send.
-		w.expiry = atDeadline(w.context.deadline, () => {
-			expire(name, queue, w);
-		});
+		const w: Waiting = {
+			...asked,
+			stopExpiry: atDeadline(asked.context.deadline, () => {
+				expire(name, queue, w);
+			}),
+		};
 		queue.waiting.push(w);
 	};
 
@@ -149,8 +154,10 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 			kind: "provider",
 			...(source.other === undefined ? {} : { other: source.other }),
 			...(source.records === undefined ? {} : { records: source.records }),
-			answer: (read, context) => {
+			answer: (read, asked) => {
 				if (stop.signal.aborted) return Promise.reject(abortReason(stop.signal));
+				// A read of the batch stops on the batch's signal, whatever signal its caller gave.
+				const context: ReadContext = { ...asked, signal: stop.signal };
 				if (closed) return source.answer(read, context);
 				return new Promise<ProviderAnswer>((resolve, reject) => {
 					enqueue(name, { read, model, context, source, resolve, reject });

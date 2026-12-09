@@ -35,6 +35,8 @@ jobs:
         run: pnpm lint:code
       - name: Type-aware lint
         run: pnpm lint:typed
+      - name: Oracle rules (@tanstack/eslint-plugin-oracles)
+        run: pnpm lint:oracles
       - name: No dead files, exports or dependencies
         run: pnpm lint:dead
       - name: Core stays pure

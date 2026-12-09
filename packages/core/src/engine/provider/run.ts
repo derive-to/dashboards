@@ -150,6 +150,16 @@ const answerInvalid = (message: string) => new EngineError("ANSWER_INVALID", mes
  * level the request asked for, each row as wide as its layout and each cell as its measure
  * reads (`readAnswer`, with the model the request was made with). `ANSWER_INVALID` otherwise.
  */
+/**
+ * A provider's answer as the library reads it: checked, with only the levels the request asked
+ * for (a level it did not ask for is not read).
+ */
+export function ownAnswer(model: Model, request: ProviderRead, given: unknown): ProviderAnswer {
+	const own = ownLevels(request, answerShape(request, given));
+	readAnswer(model, request.query, own);
+	return own;
+}
+
 export function checkProviderAnswer(model: Model, request: ProviderRead, given: unknown): Read {
 	return readAnswer(model, request.query, ownLevels(request, answerShape(request, given)));
 }

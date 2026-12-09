@@ -8,7 +8,7 @@ import type { Model } from "../../model/types";
 import type { ReadContext } from "../custom/request";
 import { checkCombined, type Group, type Member, memberAnswer, planReads } from "./combine";
 import type { ProviderAnswer, ProviderRead } from "./request";
-import { checkProviderAnswer, isStop } from "./run";
+import { checkProviderAnswer, isStop, ownAnswer } from "./run";
 
 /**
  * One queued read: the read, the model it was made with (a label read's is the drill model),
@@ -39,11 +39,15 @@ function safely<T>(run: () => Promise<T>): Promise<T> {
 	return Promise.resolve().then(run);
 }
 
+/** A read asked alone through its attempt, its answer checked as its own. */
+const attempted = (entry: DispatchEntry): Promise<ProviderAnswer> =>
+	safely(entry.attempt).then((answer) => ownAnswer(entry.model, entry.read, answer));
+
 /** A failed group's read: asked once alone, unless the failure was a stop or fallback is off. */
 function alone(entry: DispatchEntry, error: unknown, at: DispatchAt): Promise<ProviderAnswer> {
 	return Promise.resolve().then(() => {
 		if (!at.fallback || isStop(error, at)) throw error;
-		return entry.attempt();
+		return attempted(entry);
 	});
 }
 
@@ -99,14 +103,6 @@ function slotOf(answers: readonly (ProviderAnswer | Error)[], i: number): Promis
 	return slot instanceof Error ? Promise.reject(slot) : Promise.resolve(slot);
 }
 
-/** A lone read's answer, checked as the library reads it: refused alone with `ANSWER_INVALID`. */
-function checkedAlone(entry: DispatchEntry, answer: unknown): ProviderAnswer {
-	checkProviderAnswer(entry.model, entry.read, answer);
-	// Checked above: an object with every level the read asked for, each cell as it reads.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return answer as ProviderAnswer;
-}
-
 /** The only member of a group of one. */
 const loneOf = <E extends DispatchEntry>(group: Planned<E>): Member<E> | undefined =>
 	group.members.length === 1 ? group.members[0] : undefined;
@@ -142,7 +138,7 @@ function sendMany<E extends DispatchEntry>(
 		if (lone === undefined) return settleGroup(group, answered, at);
 		const result = answered.then(
 			// A lone read's own slot is checked here, as its own: refused alone, never asked again.
-			(answer) => checkedAlone(lone.item, answer),
+			(answer) => ownAnswer(lone.item.model, lone.item.read, answer),
 			async (error: unknown) => {
 				const failed = await whole;
 				if (failed === null) throw error;
@@ -162,7 +158,7 @@ function sendEach<E extends DispatchEntry>(
 	return groups.flatMap((group) => {
 		const lone = loneOf(group);
 		if (lone !== undefined)
-			return [{ slot: lone.at, entry: lone.item, result: safely(lone.item.attempt) }];
+			return [{ slot: lone.at, entry: lone.item, result: attempted(lone.item) }];
 		return settleGroup(
 			group,
 			safely(() => one(group.read)),
@@ -174,8 +170,8 @@ function sendEach<E extends DispatchEntry>(
 /**
  * Sends `entries` and gives each, in order, with its read's result, each settling on its own: a
  * read's answer never waits for another's rerun. A group of one with only `one` runs as its own
- * `attempt`, under its own deadline. No entries, no call. Each result may reject: the caller
- * handles every one, also of a read nobody waits for any more.
+ * `attempt`, under its own deadline. No entries, no call. Every answer is checked and holds
+ * only the levels its read asked for, whichever way it came.
  */
 export function dispatch<E extends DispatchEntry>(
 	entries: readonly E[],
@@ -187,6 +183,10 @@ export function dispatch<E extends DispatchEntry>(
 	const placed =
 		calls.many === undefined ? sendEach(groups, calls.one, at) : sendMany(groups, calls.many, at);
 	const sent: Dispatched<E>[] = [];
-	for (const { slot, entry, result } of placed) sent[slot] = { entry, result };
+	for (const { slot, entry, result } of placed) {
+		sent[slot] = { entry, result };
+		// A read nobody waits for any more must not leave its rejection unhandled.
+		result.catch(() => null);
+	}
 	return sent;
 }
