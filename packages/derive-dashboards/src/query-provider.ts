@@ -32,6 +32,11 @@ export type QueryProviderOptions = {
 	 */
 	other?: false;
 	/**
+	 * The most groups one of the host's reads takes, the time bucket among them, where it takes
+	 * fewer than a query may give. A slice a client answers tiles from is grouped by no more.
+	 */
+	groups?: number;
+	/**
 	 * `true` when a read that is several reads merged is answered as each alone. The library then
 	 * asks reads that differ only in their measures as one read, in one call, and cuts each read's
 	 * own answer out of it. A merged read carries every measure of its reads once, named
@@ -78,12 +83,13 @@ export type QueryProviderOptions = {
  * every value.
  */
 export function queryProvider(options: QueryProviderOptions): QueryProvider {
-	const { answer, records, other, combines, answerMany } = options;
+	const { answer, records, other, groups, combines, answerMany } = options;
 	return {
 		kind: "provider",
 		answer,
 		...(records === undefined ? {} : { records }),
 		...(other === undefined ? {} : { other }),
+		...(groups === undefined ? {} : { groups }),
 		...(combines === undefined ? {} : { combines }),
 		...(answerMany === undefined ? {} : { answerMany }),
 	};

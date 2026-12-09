@@ -66,6 +66,12 @@ export const bodies = {
 		at: z.int().min(1).exactOptional(),
 	}),
 	records: strict({ ...tileRef, ...page }),
+	slices: strict({
+		dashboardId: id,
+		version: z.int().min(0).exactOptional(),
+		widgets: z.array(id).min(1).max(MAX_TILES_PER_REQUEST),
+		picks: picks.exactOptional(),
+	}),
 	drill: strict({
 		state: drillStateSchema,
 		page: strict({

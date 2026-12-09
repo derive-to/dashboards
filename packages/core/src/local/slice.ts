@@ -203,7 +203,7 @@ const storedOf = (cell: Cell | undefined): Primitive =>
  */
 export function sliceRows(
 	slice: Slice,
-	answer: Pick<Answer, "rows" | "truncated" | "unreadable">,
+	answer: { rows: readonly (readonly Cell[])[]; truncated?: true; unreadable?: true },
 	calendar: Calendar,
 ): SliceRows | undefined {
 	if (answer.truncated === true || answer.unreadable === true) return undefined;
@@ -221,7 +221,7 @@ export function sliceRows(
 }
 
 /** A field of the slice as the local model reads it: its kind and collation, on its column. */
-function localDimension(def: DimensionDef, column: string): DimensionDef {
+export function localDimension(def: DimensionDef, column: string): DimensionDef {
 	const meta = def.label === undefined ? {} : { label: def.label };
 	const hints = def.total === false ? { total: false as const } : {};
 	if (def.kind === "string")
@@ -505,7 +505,7 @@ export async function answerLocally(a: {
 	query: WireQuery;
 	picked: readonly WireFilter[];
 	now: Moment;
-}): Promise<Answer | undefined> {
+}): Promise<{ answer: Answer; range?: ResolvedRange } | undefined> {
 	const { slice, calendar } = a.slice;
 	const { source } = a.query;
 	if (source !== slice.source || a.query.time?.dimension !== slice.clock) return undefined;
@@ -520,7 +520,8 @@ export async function answerLocally(a: {
 	const input = { model: local.model, query: local.query, principal: LOCAL, now: a.now, calendar };
 	const context = { signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY };
 	const rows = memorySource({ slice: narrowedRows(a.model, a.slice, split.held) });
-	const { answer } = await readQuery(input, customReader(rows, context));
+	const ran = await readQuery(input, customReader(rows, context));
 	const calcs = local.query.calc?.length ?? 0;
-	return countsAsInt(answer, local.query.measures.length, calcs, local.counts);
+	const answer = countsAsInt(ran.answer, local.query.measures.length, calcs, local.counts);
+	return { answer, ...(ran.range === undefined ? {} : { range: ran.range }) };
 }

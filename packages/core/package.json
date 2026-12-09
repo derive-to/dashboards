@@ -48,6 +48,11 @@
 			"types": "./dist/engine/index.d.mts",
 			"default": "./dist/engine/index.mjs"
 		},
+		"./local": {
+			"dev-source": "./src/local/index.ts",
+			"types": "./dist/local/index.d.mts",
+			"default": "./dist/local/index.mjs"
+		},
 		"./conformance": {
 			"dev-source": "./src/conformance/index.ts",
 			"types": "./dist/conformance/index.d.mts",

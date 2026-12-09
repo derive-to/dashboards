@@ -108,8 +108,9 @@ function sliceOf(f: Family, most: number): Slice {
 
 /**
  * The slices a tab's tiles need under the current picks, and the slice each tile reads, or why
- * the server answers it. `other` says whether a source's host gives Other; `fields` is the
- * most fields the host groups one read by, besides the day, where it is fewer than a query's.
+ * the server answers it. `other` says whether a source's host gives Other; `groups` is the most
+ * groups one of a source's host's reads takes, the day among them, where it takes fewer than a
+ * query may give (`QueryProvider.groups`).
  */
 export function planLocal(a: {
 	model: Model;
@@ -119,9 +120,12 @@ export function planLocal(a: {
 	now: Moment;
 	calendar: Calendar;
 	other?: (source: string) => boolean;
-	fields?: number;
+	groups?: (source: string) => number | undefined;
 }): LocalPlan {
-	const most = Math.min(MOST_FIELDS, a.fields ?? MOST_FIELDS);
+	const mostOn = (source: string) => {
+		const groups = a.groups?.(source);
+		return Math.min(MOST_FIELDS, groups === undefined ? MOST_FIELDS : groups - 1);
+	};
 	const families = new Map<string, Family[]>();
 	const placed: { widgetId: string; family?: Family; unfit?: Unfit | "compose" }[] = [];
 	const place = (widgetId: string, query: WireQuery, picked: readonly WireFilter[]) => {
@@ -136,6 +140,7 @@ export function planLocal(a: {
 		const clock = query.time?.dimension ?? "";
 		const overlapping = [...fit.overlapping].toSorted();
 		const key = canonical({ source: query.source, clock, filters: filters ?? null, overlapping });
+		const most = mostOn(query.source);
 		const kin = families.get(key) ?? [];
 		families.set(key, kin);
 		for (const [i, f] of kin.entries()) {
@@ -177,5 +182,5 @@ export function planLocal(a: {
 				? { widgetId: p.widgetId, unfit: p.unfit ?? "compose" }
 				: { widgetId: p.widgetId, slice: all.indexOf(p.family) },
 	);
-	return { tiles, slices: all.map((f) => sliceOf(f, most)) };
+	return { tiles, slices: all.map((f) => sliceOf(f, mostOn(f.source))) };
 }

@@ -281,7 +281,7 @@ describe("local answers", () => {
 					data: DATA,
 				});
 				// Floats to nine significant digits, as the conformance kit compares them: sums in another order.
-				expect(rounded(local)).toEqual(rounded(expected));
+				expect(rounded(local?.answer)).toEqual(rounded(expected));
 				seen.local++;
 			}),
 			{ seed: 20261209, numRuns: 400 },
@@ -458,7 +458,7 @@ describe("a dashboard answered locally", () => {
 						now: NOW,
 						calendar,
 						other: () => true,
-						fields: 5,
+						groups: () => 6,
 					});
 					expect(plan.tiles.filter((t) => "slice" in t).length).toBeGreaterThanOrEqual(4);
 					const read = { model, principal: viewer, locks: [], now: NOW, calendar };
@@ -479,7 +479,7 @@ describe("a dashboard answered locally", () => {
 						const local = await answerLocally({ model, slice, query, picked, now: NOW });
 						const composed = composeTile({ model, doc: DOC, widgetId: tile.widgetId, picks }).query;
 						const { columns: _c, ...expected } = evaluate({ ...read, query: composed, data: DATA });
-						expect(rounded(local)).toEqual(rounded(expected));
+						expect(rounded(local?.answer)).toEqual(rounded(expected));
 						answered++;
 					}
 				},
