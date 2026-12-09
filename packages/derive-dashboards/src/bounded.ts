@@ -58,7 +58,8 @@ export async function bounded<T>(
 		if (options.signal.aborted) onAbort();
 	});
 	try {
-		return await Promise.race([work, stop]);
+		// The stop first: a host that aborted while it started the work and answered at once is stopped.
+		return await Promise.race([stop, work]);
 	} finally {
 		stopTimer?.();
 		if (onAbort !== undefined) options.signal.removeEventListener("abort", onAbort);

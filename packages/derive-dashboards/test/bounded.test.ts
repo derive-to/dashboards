@@ -61,6 +61,15 @@ describe("a deadline", () => {
 			},
 		);
 		await expect(started).rejects.toThrow("gone as it started");
+		const answered = new AbortController();
+		const atOnce = boundedCall(
+			{ signal: answered.signal, deadline: Number.POSITIVE_INFINITY },
+			() => {
+				answered.abort(new Error("gone, and answered at once"));
+				return Promise.resolve("answer");
+			},
+		);
+		await expect(atOnce).rejects.toThrow("gone, and answered at once");
 	});
 
 	it("bounds work at a finite deadline, and not at all with none", async () => {
