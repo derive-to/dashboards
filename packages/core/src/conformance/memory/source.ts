@@ -18,7 +18,7 @@ import { canonical } from "../../value/canonical";
 import { fold } from "../../value/casefold";
 import { compareValues } from "../../value/compare";
 import { aggregate } from "./aggregate";
-import { columnOf, fieldValue, holds, instant, isCi, type Row, type Store } from "./rows";
+import { columnOf, fieldValue, holds, instant, isCi, type Row, type Store, storeOf } from "./rows";
 
 /** A field's value as a group key: folded when it compares without case. */
 function keyValue(store: Store, row: Row, field: ReadField): Primitive {
@@ -56,6 +56,13 @@ function bucketsOf(store: Store, bucket: GroupedRead["bucket"]): (row: Row) => P
 	};
 }
 
+/** A group's identity: its bucket and key values, each with its type, so 1 and "1" differ. */
+function groupId(bucket: Primitive, key: readonly Primitive[]): string {
+	let id = bucket === null ? "n" : `${typeof bucket}:${String(bucket)}`;
+	for (const v of key) id += v === null ? "\u0000n" : `\u0000${typeof v}:${String(v)}`;
+	return id;
+}
+
 function groupsOf(store: Store, rows: readonly Row[], request: GroupedRead): Group[] {
 	const groups = new Map<string, Group>();
 	const bucketFor = bucketsOf(store, request.bucket);
@@ -63,7 +70,7 @@ function groupsOf(store: Store, rows: readonly Row[], request: GroupedRead): Gro
 		const bucket = bucketFor(row);
 		const shown = request.dimensions.map((f) => fieldValue(store, row, f));
 		const key = request.dimensions.map((f, i) => groupKey(shown[i] ?? null, f));
-		const id = canonical([bucket, ...key]);
+		const id = groupId(bucket, key);
 		const seen = groups.get(id);
 		if (seen === undefined) groups.set(id, { bucket, key, shown, rows: [row] });
 		else {
@@ -104,18 +111,25 @@ const rankedBy = (g: Ranked, order: ReadOrder): Primitive | bigint =>
 		? (g.key[order.by.dimension] ?? null)
 		: rankValue(g.cells[order.by.measure] ?? null);
 
+/** Each restriction's tuples as text, read once for all the rows it is asked of. */
+const tuplesOf = new WeakMap<NonNullable<GroupedRead["restrict"]>, ReadonlySet<string>>();
+
 /** Whether a row's restricted fields form one of the request's tuples (or none, negated). */
 function restricted(store: Store, row: Row, request: GroupedRead): boolean {
 	const { restrict } = request;
 	if (restrict === undefined) return true;
-	const tuple = canonical(restrict.fields.map((f) => keyValue(store, row, f)));
-	const hit = restrict.keys.some((k) => canonical(k) === tuple);
+	let tuples = tuplesOf.get(restrict);
+	if (tuples === undefined) {
+		tuples = new Set(restrict.keys.map((k) => canonical(k)));
+		tuplesOf.set(restrict, tuples);
+	}
+	const hit = tuples.has(canonical(restrict.fields.map((f) => keyValue(store, row, f))));
 	return restrict.negate ? !hit : hit;
 }
 
 /** The grouped read over every table's rows. */
 function answerFrom(tables: Store["tables"], request: GroupedRead): HostCell[][] {
-	const store: Store = { tables, calendar: request.calendar, ranges: new WeakMap() };
+	const store = storeOf(tables, request.calendar);
 	const rows = (tables[request.source.table ?? request.source.name] ?? []).filter(
 		(row) => holds(store, row, request.where) && restricted(store, row, request),
 	);
@@ -146,7 +160,7 @@ const placeOf = (request: RecordsRead, after: readonly Primitive[]): (Primitive 
 
 /** Records over every table's rows: ordered, then by key, then from the place after `after`. */
 function recordsFrom(tables: Store["tables"], request: RecordsRead): HostCell[][] {
-	const store: Store = { tables, calendar: request.calendar, ranges: new WeakMap() };
+	const store = storeOf(tables, request.calendar);
 	const value = (row: Row, field: ReadField): Primitive | bigint => {
 		if (field.value.kind !== "time") return fieldValue(store, row, field);
 		return instant(store, row, { column: field.value.column, storage: field.value.storage });

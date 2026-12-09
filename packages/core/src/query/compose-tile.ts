@@ -132,6 +132,31 @@ function pickFilter(model: Model, source: string, pick: FilterPick): WireFilter 
 	return member === undefined ? undefined : { member, op: pick.op, values: pick.values };
 }
 
+/** The filters the picks add to a tile on `source`, each with its control's id (`pickFilter`). */
+function pickedFilters(
+	model: Model,
+	source: string,
+	picked: Picked,
+): { id: string; filter: WireFilter }[] {
+	return picked.filters.flatMap((p) => {
+		const filter = pickFilter(model, source, p);
+		return filter === undefined ? [] : [{ id: p.id, filter }];
+	});
+}
+
+/**
+ * The filters the viewer's picks add to a tile on `source`, each with its control's id: the
+ * same ones `composeTile` ANDs in. A pick that fits no control is refused (PICK_INVALID).
+ */
+export function pickFilters(
+	model: Model,
+	doc: Doc,
+	source: string,
+	picks: Picks,
+): { id: string; filter: WireFilter }[] {
+	return pickedFilters(model, source, readPicks(doc, picks));
+}
+
 /**
  * The range a tile reads: the first present of the widget keeping its own (its query's), the
  * viewer's pick (`picked`), the dashboard's, the query's; in the order the policy gives.
@@ -242,10 +267,7 @@ export function composeTile(input: TileInput): ComposedTile {
 	const { widget, stored } = tileOf(doc, input.widgetId, input.queryName ?? "main");
 	const { wire, aliasToId } = toWire(stored);
 	const picked = readPicks(doc, input.picks ?? {});
-	const fits = picked.filters.flatMap((p) => {
-		const filter = pickFilter(model, wire.source, p);
-		return filter === undefined ? [] : [{ id: p.id, filter }];
-	});
+	const fits = pickedFilters(model, wire.source, picked);
 	const applied = new Set(fits.map((p) => p.id));
 	const parts = [
 		...(wire.filters === undefined ? [] : [wire.filters]),

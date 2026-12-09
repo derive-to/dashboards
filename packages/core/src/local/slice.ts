@@ -1,0 +1,464 @@
+// Local answers, part one: what a tile needs to be answered from a slice, the slice's query, and
+// a tile answered from a slice's rows by the library's own engine over the in-memory reference
+// source. Nothing here names a host: what may be answered locally is read from the model alone
+// (each measure's kind and merge rule, each dimension's `total`), and a server reads a slice as
+// it reads any other query, under the same viewer, locks and required filters.
+
+import { memorySource } from "../conformance/memory/source";
+import { customReader } from "../engine/custom/reader";
+import { readQuery } from "../engine/segmented";
+import type { Answer } from "../engine/types";
+import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
+import type { DimensionDef, MeasureDef, Model, Numeric } from "../model/types";
+import { evaluateLeaf } from "../oracle/filter";
+import type { ValueLeaf, WireFilter } from "../query/filter";
+import type { Calendar, Cell, ResolvedRange, WireQuery } from "../query/types";
+import { bucketStart, labelStart } from "../time/bucket";
+import { comparisonSpan } from "../time/compare";
+import { type Micros, parseTextTime } from "../time/instant";
+import { requestInstant, resolveRange, type Span } from "../time/range";
+import type { Moment } from "../time/temporal";
+import type { Primitive } from "../types/primitives";
+import { canonical } from "../value/canonical";
+
+/** Why a tile is answered by the server, not locally. */
+export type Unfit =
+	/** A parameter: only the host's engine reads one. */
+	| "params"
+	/** No time dimension: a slice is read by day. */
+	| "no-time"
+	/** By the hour: a slice holds whole days. */
+	| "grain"
+	/** A measure whose groups do not combine: a percentile, a distinct count, an average. */
+	| "measure"
+	/** A dimension through a join, of time values, or with parameters. */
+	| "dimension"
+	/** Other, where the host gives none. */
+	| "other"
+	/** A range, or its comparison, that starts or ends inside a day. */
+	| "range"
+	/** More fields or measures than one read takes. */
+	| "wide";
+
+/** One measure column of a slice: a measure, with the tile entry's own filter. */
+export type Column = { measure: string; filter?: WireFilter };
+
+/** What a tile asks of a slice: its measure columns, its fields, and the days it reads. */
+export type Fit = {
+	columns: readonly Column[];
+	/** The tile's own dimensions, in its order. */
+	dimensions: readonly string[];
+	/** Those of its dimensions whose groups do not add up (`total: false`). */
+	overlapping: readonly string[];
+	span: Span;
+};
+
+/** One read the server answers once, and the browser regroups for each pick. */
+export type Slice = {
+	source: string;
+	/** The time dimension the slice is read by, by day. */
+	clock: string;
+	/** The filters every tile it answers shares (the widget's and the dashboard's). */
+	filters?: WireFilter;
+	/** The dimensions it is grouped by besides the day: the tiles' and the filter controls'. */
+	fields: readonly string[];
+	columns: readonly Column[];
+	range: ResolvedRange;
+};
+
+/**
+ * A slice's rows, as the in-memory source reads them, and the calendar its days are in. Each
+ * pick narrows the rows once, and every tile of the tab reads the narrowed rows (`narrowed`).
+ */
+export type SliceRows = {
+	slice: Slice;
+	calendar: Calendar;
+	rows: readonly Row[];
+	narrowed: Map<string, readonly Row[]>;
+};
+type Row = Readonly<Record<string, Primitive>>;
+
+/** The most dimensions and measures one query takes (`WireQuery`). */
+export const MOST_FIELDS = 10;
+const MOST_COLUMNS = 20;
+
+const columnKey = (c: Column) => canonical({ measure: c.measure, filter: c.filter ?? null });
+
+/** Whether a measure's value over many groups is its groups' values combined by its merge rule. */
+function combines(def: MeasureDef): boolean {
+	if (def.params !== undefined) return false;
+	if (def.kind === "count") return def.distinct === undefined && def.merge === "sum";
+	if (def.kind === "sum") return def.merge === "sum";
+	return (def.kind === "min" || def.kind === "max") && def.merge === def.kind;
+}
+
+/** The columns one measure entry reads: itself, or a ratio's two parts, each with its filter. */
+function columnsOf(
+	model: Model,
+	source: string,
+	entry: WireQuery["measures"][number],
+): Column[] | undefined {
+	const def = resolveMeasure(model, source, entry.measure);
+	if (def === undefined || entry.params !== undefined) return undefined;
+	const filter = entry.filter === undefined ? {} : { filter: entry.filter };
+	if (def.kind !== "ratio")
+		return combines(def) ? [{ measure: entry.measure, ...filter }] : undefined;
+	const parts = [def.numerator, def.denominator].map((name) => `${source}.${name}`);
+	const fit = parts.every((id) => {
+		const part = resolveMeasure(model, source, id);
+		return part !== undefined && combines(part);
+	});
+	return fit ? parts.map((measure) => ({ measure, ...filter })) : undefined;
+}
+
+/** A tile's dimension as a slice field: an own dimension of plain values, no parameters. */
+function fieldOf(model: Model, source: string, member: string): DimensionDef | undefined {
+	if (parseMemberId(member)?.join !== undefined) return undefined;
+	const def = resolveDimension(model, source, member)?.dimension;
+	return def === undefined || def.kind === "time" || def.params !== undefined ? undefined : def;
+}
+
+/** Whether an instant starts a day in the calendar. */
+const startsDay = (at: Micros, calendar: Calendar) => bucketStart(at, "day", calendar) === at;
+
+/** The days a query reads, its comparison's included: none where either cuts a day. */
+function daysRead(query: WireQuery, now: Micros, calendar: Calendar): Span | "range" {
+	const time = query.time;
+	if (time === undefined) return "range";
+	const span = resolveRange(time.range, now, calendar);
+	if (span === undefined) return "range";
+	const spans = [
+		span,
+		...(time.compare === undefined ? [] : [comparisonSpan(time, span, calendar)]),
+	];
+	// A range that ends now reads the current day so far, as the slice read at that now does.
+	const whole = spans.every(
+		(s) => startsDay(s.from, calendar) && (s.to === now || startsDay(s.to, calendar)),
+	);
+	if (!whole) return "range";
+	return {
+		from: spans.reduce((a, s) => (s.from < a ? s.from : a), span.from),
+		to: spans.reduce((a, s) => (s.to > a ? s.to : a), span.to),
+	};
+}
+
+/**
+ * What a composed tile query asks of a slice, or why the server answers it. `other` says
+ * whether the host gives Other (`QueryProvider.other`): a slice answers Other only where the
+ * host would.
+ */
+export function localFit(
+	model: Model,
+	query: WireQuery,
+	at: { now: Moment; calendar: Calendar; other?: boolean },
+): Fit | { unfit: Unfit } {
+	const { source } = query;
+	const asks = [query, ...query.measures, ...(query.dimensions ?? [])];
+	if (asks.some((a) => a.params !== undefined)) return { unfit: "params" };
+	if (query.time === undefined) return { unfit: "no-time" };
+	if (query.time.grain === "hour") return { unfit: "grain" };
+	const columns: Column[] = [];
+	for (const entry of query.measures) {
+		const read = columnsOf(model, source, entry);
+		if (read === undefined) return { unfit: "measure" };
+		for (const c of read) if (!columns.some((k) => columnKey(k) === columnKey(c))) columns.push(c);
+	}
+	const dimensions = (query.dimensions ?? []).map((d) => d.member);
+	const defs = dimensions.map((member) => fieldOf(model, source, member));
+	if (defs.some((d) => d === undefined)) return { unfit: "dimension" };
+	const asksOther = query.other === true || (query.dimensions ?? []).some((d) => d.other === true);
+	if (asksOther && at.other === false) return { unfit: "other" };
+	if (dimensions.length >= MOST_FIELDS || columns.length > MOST_COLUMNS) return { unfit: "wide" };
+	const span = daysRead(query, requestInstant(at.now), at.calendar);
+	if (span === "range") return { unfit: "range" };
+	const overlapping = dimensions.filter((_, i) => defs[i]?.total === false);
+	return { columns, dimensions, overlapping, span };
+}
+
+/** The query a server answers for a slice: its fields and columns, by day, over its range. */
+export function sliceQuery(slice: Slice): WireQuery {
+	return {
+		kind: "aggregate",
+		source: slice.source,
+		measures: slice.columns.map((c, i) => ({
+			id: `m${i + 1}`,
+			measure: c.measure,
+			...(c.filter === undefined ? {} : { filter: c.filter }),
+		})),
+		...(slice.fields.length === 0
+			? {}
+			: { dimensions: slice.fields.map((member, i) => ({ id: `d${i + 1}`, member })) }),
+		time: { dimension: slice.clock, grain: "day", range: slice.range },
+		...(slice.filters === undefined ? {} : { filters: slice.filters }),
+	};
+}
+
+/** A cell as a stored value: an exact number as its text, anything else as it is. */
+const storedOf = (cell: Cell | undefined): Primitive =>
+	cell !== null && typeof cell === "object" ? cell.v : (cell ?? null);
+
+/**
+ * A slice's answer as rows: each day as the instant it starts (in epoch milliseconds, read
+ * without parsing), each field and column by its place. Refused (undefined) when the answer is not every group: cut short, or unreadable.
+ */
+export function sliceRows(
+	slice: Slice,
+	answer: Pick<Answer, "rows" | "truncated" | "unreadable">,
+	calendar: Calendar,
+): SliceRows | undefined {
+	if (answer.truncated === true || answer.unreadable === true) return undefined;
+	const rows = answer.rows.map((cells, k): Row => {
+		const [day, ...rest] = cells;
+		const start = typeof day === "string" ? labelStart(day, "day", calendar) : undefined;
+		return Object.fromEntries([
+			["k", k],
+			["t", start === undefined ? null : Number(start / 1000n)],
+			...slice.fields.map((_, i) => [`f${i}`, storedOf(rest[i])]),
+			...slice.columns.map((_, i) => [`c${i}`, storedOf(rest[slice.fields.length + i])]),
+		]);
+	});
+	return { slice, calendar, rows, narrowed: new Map() };
+}
+
+/** A field of the slice as the local model reads it: its kind and collation, on its column. */
+function localDimension(def: DimensionDef, column: string): DimensionDef {
+	const meta = def.label === undefined ? {} : { label: def.label };
+	const hints = def.total === false ? { total: false as const } : {};
+	if (def.kind === "string")
+		return { kind: "string", column, collation: def.collation, ...meta, ...hints };
+	if (def.kind === "number" || def.kind === "boolean")
+		return { kind: def.kind, column, ...meta, ...hints };
+	if (def.kind === "expr" && def.type !== "string")
+		return { kind: def.type, column, ...meta, ...hints };
+	return { kind: "string", column, collation: "binary", ...meta, ...hints };
+}
+
+const exactAsText = (numeric: Numeric): Numeric =>
+	numeric === "float" ? "float" : { scale: numeric.scale, stored: "decimal" };
+
+/** A slice column as the local model reads it: its groups' values combined by its merge rule. */
+function localMeasure(def: MeasureDef, column: string): MeasureDef {
+	const meta = def.label === undefined ? {} : { label: def.label };
+	if (def.kind === "count")
+		return {
+			kind: "sum",
+			of: column,
+			numeric: { scale: 0, stored: "decimal" },
+			merge: "sum",
+			...meta,
+		};
+	if (def.kind === "sum" || def.kind === "min" || def.kind === "max") {
+		const shown = {
+			...(def.unit === undefined ? {} : { unit: def.unit }),
+			...(def.format === undefined ? {} : { format: def.format }),
+		};
+		return {
+			kind: def.kind,
+			of: column,
+			numeric: exactAsText(def.numeric),
+			merge: def.merge,
+			...meta,
+			...shown,
+		};
+	}
+	throw new TypeError(`A ${def.kind} measure is not read from a slice.`);
+}
+
+/** The principal a local answer is read as: the slice was read under the viewer's access. */
+const LOCAL = { channel: "user", viewer: { id: "local", tenant: {} } } as const;
+
+/** A pick as it narrows a slice's rows: a field's column, compared as the field compares. */
+type Narrowing = { column: string; op: ValueLeaf["op"]; values: readonly Primitive[]; ci: boolean };
+
+type Local = {
+	model: Model;
+	query: WireQuery;
+	counts: ReadonlySet<number>;
+	narrowing: readonly Narrowing[];
+};
+
+/**
+ * A tile's query over a slice's rows: each measure entry read from its columns, the picks the
+ * only filters (the slice holds the rest), on a model of the slice alone. Undefined where the
+ * slice cannot answer it: a pick on a field it does not hold, or on a field whose groups do not
+ * add up that the tile does not group by.
+ */
+function localOf(
+	model: Model,
+	slice: Slice,
+	query: WireQuery,
+	picked: readonly WireFilter[],
+): Local | undefined {
+	const { source } = query;
+	const position = new Map(slice.columns.map((c, i) => [columnKey(c), i]));
+	const grouped = new Set((query.dimensions ?? []).map((d) => d.member));
+	const narrowing: Narrowing[] = [];
+	for (const p of picked) {
+		const at = "member" in p ? slice.fields.indexOf(p.member) : -1;
+		if (!("member" in p) || !("values" in p) || at < 0) return undefined;
+		const def = resolveDimension(model, source, p.member)?.dimension;
+		if (def?.total === false && !grouped.has(p.member)) return undefined;
+		const ci = def?.kind === "string" && def.collation === "ci";
+		narrowing.push({ column: `f${at}`, op: p.op, values: p.values, ci });
+	}
+	const clock = parseMemberId(slice.clock)?.name ?? "";
+	const dimensions: Record<string, DimensionDef> = {
+		[clock]: { kind: "time", column: "t", storage: "epoch_ms" },
+	};
+	for (const [i, member] of slice.fields.entries()) {
+		const name = parseMemberId(member)?.name;
+		const def = resolveDimension(model, source, member)?.dimension;
+		if (name === undefined || def === undefined) return undefined;
+		dimensions[name] = localDimension(def, `f${i}`);
+	}
+	const measures: Record<string, MeasureDef> = {};
+	const read = (c: Column): string | undefined => {
+		const at = position.get(columnKey(c));
+		const def = resolveMeasure(model, source, c.measure);
+		if (at === undefined || def === undefined) return undefined;
+		measures[`c${at}`] ??= localMeasure(def, `c${at}`);
+		return `c${at}`;
+	};
+	const counts = new Set<number>();
+	const entries: WireQuery["measures"][number][] = [];
+	for (const [i, entry] of query.measures.entries()) {
+		const { filter: _filter, params: _params, ...kept } = entry;
+		const def = resolveMeasure(model, source, entry.measure);
+		const own = entry.filter === undefined ? {} : { filter: entry.filter };
+		if (def === undefined) return undefined;
+		if (def.kind === "count") counts.add(i);
+		if (def.kind !== "ratio") {
+			const name = read({ measure: entry.measure, ...own });
+			if (name === undefined) return undefined;
+			entries.push({ ...kept, measure: `${source}.${name}` });
+			continue;
+		}
+		const numerator = read({ measure: `${source}.${def.numerator}`, ...own });
+		const denominator = read({ measure: `${source}.${def.denominator}`, ...own });
+		if (numerator === undefined || denominator === undefined) return undefined;
+		const format = def.format === undefined ? {} : { format: def.format };
+		measures[`r${i}`] = { kind: "ratio", numerator, denominator, merge: "none", ...format };
+		entries.push({ ...kept, measure: `${source}.r${i}` });
+	}
+	const local: Model = {
+		version: 1,
+		sources: {
+			[source]: {
+				table: "slice",
+				in: "local",
+				key: ["k"],
+				time: clock,
+				policy: "all",
+				measures,
+				dimensions,
+			},
+		},
+	};
+	const { filters: _filters, params: _params, ...rest } = query;
+	return { model: local, query: { ...rest, measures: entries }, counts, narrowing };
+}
+
+/** Whether a tile's days are within the slice's, cut where the slice's are. */
+function within(slice: Slice, query: WireQuery, now: Micros, calendar: Calendar): boolean {
+	const days = daysRead(query, now, calendar);
+	const from = parseTextTime(slice.range.from);
+	const to = parseTextTime(slice.range.to);
+	if (days === "range" || from === undefined || to === undefined) return false;
+	return days.from >= from && days.to <= to;
+}
+
+/** A count read back as one: whole units, as the host gave them, and 0 over no rows. */
+function countsAsInt(answer: Answer, measures: number, calcs: number, counts: ReadonlySet<number>) {
+	const level = (rows: Cell[][] | undefined) =>
+		rows?.map((row) => {
+			const start = row.length - measures - calcs;
+			// A count of no rows is 0, where a sum of none is no value.
+			return row.map((cell, i): Cell => {
+				if (!counts.has(i - start)) return cell;
+				if (cell === null) return { t: "int", v: "0" };
+				return typeof cell === "object" ? { t: "int", v: cell.v } : cell;
+			});
+		});
+	const levels = <
+		T extends Partial<Record<"rows" | "other" | "totals" | "segmentOther", Cell[][]>>,
+	>(
+		at: T,
+	): T => {
+		const out: Record<string, unknown> = { ...at };
+		for (const key of ["rows", "other", "totals", "segmentOther"] as const)
+			if (at[key] !== undefined) out[key] = level(at[key]);
+		return out as T;
+	};
+	const compare = answer.compare;
+	return {
+		...levels(answer),
+		...(answer.whole === undefined ? {} : { whole: levels(answer.whole) }),
+		...(compare === undefined
+			? {}
+			: {
+					compare: {
+						...levels(compare),
+						...(compare.whole === undefined ? {} : { whole: levels(compare.whole) }),
+					},
+				}),
+	};
+}
+
+/** The most pick sets a slice keeps narrowed rows for: the last few the viewer moved between. */
+const KEPT_NARROWINGS = 4;
+
+/**
+ * A slice's rows that pass every pick, read once for each set of picks and shared by every tile.
+ * Each leaf is the truth table every engine matches (`evaluateLeaf`), asked once per value.
+ */
+function narrowedRows(rows: SliceRows, narrowing: readonly Narrowing[]): readonly Row[] {
+	if (narrowing.length === 0) return rows.rows;
+	const key = canonical(narrowing);
+	const kept = rows.narrowed.get(key);
+	if (kept !== undefined) return kept;
+	const tests = narrowing.map((n) => {
+		const seen = new Map<Primitive, boolean>();
+		return (row: Row) => {
+			const value = row[n.column] ?? null;
+			let hit = seen.get(value);
+			if (hit === undefined) {
+				hit = evaluateLeaf(value, n.op, n.values, n.ci ? "ci" : "binary");
+				seen.set(value, hit);
+			}
+			return hit;
+		};
+	});
+	const passed = rows.rows.filter((row) => tests.every((test) => test(row)));
+	if (rows.narrowed.size >= KEPT_NARROWINGS) {
+		const oldest = rows.narrowed.keys().next().value;
+		if (oldest !== undefined) rows.narrowed.delete(oldest);
+	}
+	rows.narrowed.set(key, passed);
+	return passed;
+}
+
+/**
+ * A tile answered from a slice's rows: `query` is the tile composed without the filter picks
+ * (its own and the dashboard's filters, which the slice already holds), `picked` the filters the
+ * picks add. Undefined where the slice cannot answer it: the server answers it then.
+ */
+export async function answerLocally(a: {
+	model: Model;
+	slice: SliceRows;
+	query: WireQuery;
+	picked: readonly WireFilter[];
+	now: Moment;
+}): Promise<Answer | undefined> {
+	const { slice, calendar } = a.slice;
+	if (a.query.source !== slice.source || a.query.time?.dimension !== slice.clock) return undefined;
+	if (canonical(a.query.filters ?? null) !== canonical(slice.filters ?? null)) return undefined;
+	if (!within(slice, a.query, requestInstant(a.now), calendar)) return undefined;
+	const local = localOf(a.model, slice, a.query, a.picked);
+	if (local === undefined) return undefined;
+	const input = { model: local.model, query: local.query, principal: LOCAL, now: a.now, calendar };
+	const context = { signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY };
+	const source = memorySource({ slice: narrowedRows(a.slice, local.narrowing) });
+	const { answer } = await readQuery(input, customReader(source, context));
+	const calcs = local.query.calc?.length ?? 0;
+	return countsAsInt(answer, local.query.measures.length, calcs, local.counts);
+}

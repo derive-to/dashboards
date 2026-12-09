@@ -1,0 +1,521 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { rounded } from "../src/conformance/check";
+import { tablesOf } from "../src/conformance/dataset";
+import { memorySource } from "../src/conformance/memory/source";
+import type { Doc } from "../src/document/types";
+import { customReader, readQuery } from "../src/engine/index";
+import { defineModel, type WireQuery } from "../src/index";
+import { planLocal, tileForSlice } from "../src/local/plan";
+import {
+	answerLocally,
+	localFit,
+	type Slice,
+	sliceQuery,
+	sliceRows,
+	type Unfit,
+} from "../src/local/slice";
+import type { DataRow } from "../src/oracle/index";
+import { evaluate } from "../src/oracle/index";
+import type { LockEntry } from "../src/query/compose";
+import { composeTile } from "../src/query/compose-tile";
+import type { BoundFilter, WireFilter } from "../src/query/filter";
+import { formatTextTime } from "../src/time/instant";
+import { Temporal } from "../src/time/temporal";
+
+// The local answer of a tile, read from a slice the server read once, is the oracle's answer of
+// the tile with the picks ANDed in: for generated queries, picks, viewers, locks and calendars.
+
+const model = defineModel({
+	version: 1,
+	tenant: { keys: ["org"] },
+	sources: {
+		t: {
+			table: "t",
+			in: "main",
+			key: ["id"],
+			time: "createdAt",
+			tenant: { columns: { org: "org_id" } },
+			policy: "all",
+			measures: {
+				count: { kind: "count", merge: "sum" },
+				handled: {
+					kind: "count",
+					merge: "sum",
+					where: { member: "t.status", op: "equals", values: ["done"] },
+				},
+				cost: { kind: "sum", of: "cost", numeric: { scale: 2, stored: "decimal" }, merge: "sum" },
+				wait: { kind: "sum", of: "wait", numeric: "float", merge: "sum", format: "duration" },
+				longest: { kind: "max", of: "wait", numeric: "float", merge: "max" },
+				first: { kind: "min", of: "wait", numeric: "float", merge: "min" },
+				share: { kind: "ratio", numerator: "handled", denominator: "count", merge: "none" },
+				waitP50: { kind: "percentile", of: "wait", p: 50, merge: "none" },
+				avgWait: { kind: "avg", of: "wait", numeric: "float", merge: "none" },
+				people: { kind: "count", distinct: "person", merge: "none" },
+			},
+			dimensions: {
+				channel: { kind: "string", column: "channel", collation: "ci" },
+				team: { kind: "string", column: "team", collation: "binary" },
+				status: { kind: "string", column: "status", collation: "binary" },
+				priority: { kind: "number", column: "priority" },
+				vip: { kind: "boolean", column: "vip" },
+				createdAt: { kind: "time", column: "created_at", storage: "text_parseable" },
+			},
+		},
+	},
+});
+
+const NOW = Temporal.Instant.from("2026-11-11T15:30:00Z");
+const DAY = 86_400_000;
+
+/** Rows over the 70 days before now, in two orgs: a mulberry32 stream, so every run is the same. */
+function rowsOf(count: number): DataRow[] {
+	let seed = 7;
+	const next = () => {
+		seed = (seed + 0x6d2b79f5) | 0;
+		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+	const pick = <T>(xs: readonly T[]): T => xs[Math.floor(next() * xs.length)] as T;
+	const end = NOW.epochMilliseconds;
+	return Array.from({ length: count }, (_, i) => ({
+		id: `r${i}`,
+		org_id: next() < 0.85 ? "o1" : "o2",
+		// One spelling per value: a case-insensitive field's label is its least spelling over the
+		// whole read, so a slice read over more days can label a group otherwise (see the spike notes).
+		channel: pick(["Email", "Chat", "Phone", null]),
+		team: pick(["a", "b", "c"]),
+		status: pick(["done", "open", "late"]),
+		priority: pick([1, 2, 3]),
+		vip: pick([true, false]),
+		person: pick(["p1", "p2", "p3", "p4"]),
+		cost: next() < 0.1 ? null : (Math.floor(next() * 100_000) / 100).toFixed(2),
+		wait: next() < 0.1 ? null : Math.round(next() * 3600 * 100) / 100,
+		created_at: new Date(end - Math.floor(next() * 70 * DAY)).toISOString(),
+	}));
+}
+
+const DATA = { t: rowsOf(1500) };
+const TABLES = tablesOf(model, DATA);
+const CONTEXT = { signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY };
+const CALENDARS = [
+	{ timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	{ timezone: "America/New_York", weekStart: 0, fiscalYearStartMonth: 4 },
+] as const;
+const VIEWERS = [
+	{ channel: "user", viewer: { id: "u1", tenant: { org: "o1" } } },
+	{ channel: "user", viewer: { id: "u2", tenant: { org: "o2" } } },
+] as const;
+const LOCKS: readonly (readonly LockEntry<BoundFilter>[])[] = [
+	[],
+	[{ on: "t", filter: { member: "t.team", op: "notEquals", values: ["c"] } }],
+];
+/** The fields the dashboard's filter controls narrow: every slice holds them. */
+const CONTROLS = ["t.channel", "t.team", "t.vip"] as const;
+
+const LOCAL_MEASURES = [
+	"t.count",
+	"t.handled",
+	"t.cost",
+	"t.wait",
+	"t.longest",
+	"t.first",
+	"t.share",
+];
+const FIELDS = ["t.channel", "t.team", "t.priority", "t.vip"];
+
+const measuresArb = fc
+	.subarray(LOCAL_MEASURES, { minLength: 1, maxLength: 3 })
+	.chain((ms) =>
+		fc.tuple(fc.constant(ms), fc.option(fc.constantFrom(...ms.keys()), { nil: undefined })),
+	)
+	.map(([ms, filtered]) =>
+		ms.map((measure, i) => ({
+			id: `m${i + 1}` as const,
+			measure,
+			...(i === filtered
+				? { filter: { member: "t.channel", op: "equals", values: ["email"] } as WireFilter }
+				: {}),
+		})),
+	);
+
+const rangeArb = fc.constantFrom(
+	{ last: 7, unit: "day" as const, includeCurrent: true },
+	{ last: 14, unit: "day" as const, includeCurrent: false },
+	{ last: 2, unit: "week" as const, includeCurrent: false },
+	{ last: 1, unit: "month" as const, includeCurrent: true },
+	{ from: "2026-10-01T00:00:00Z", to: "2026-10-20T00:00:00Z" },
+	{ from: "2026-10-01T06:00:00Z", to: "2026-10-20T00:00:00Z" },
+);
+
+const queryArb = fc
+	.record({
+		measures: measuresArb,
+		dims: fc.subarray(FIELDS, { maxLength: 2 }),
+		grain: fc.constantFrom(undefined, "day", "week", "month", "hour"),
+		range: rangeArb,
+		compare: fc.constantFrom(undefined, "previous_period" as const),
+		base: fc.boolean(),
+		total: fc.boolean(),
+		fill: fc.boolean(),
+		share: fc.boolean(),
+		top: fc.constantFrom(undefined, "limit", "other", "own"),
+	})
+	.map((g): WireQuery => {
+		const dimensions = g.dims.map((member, i) => ({
+			id: `d${i + 1}` as const,
+			member,
+			...(g.top === "own" && i === 0 ? { limit: 2, other: true } : {}),
+		}));
+		return {
+			kind: "aggregate",
+			source: "t",
+			measures: g.measures,
+			...(dimensions.length === 0 ? {} : { dimensions }),
+			time: {
+				dimension: "t.createdAt",
+				...(g.grain === undefined ? {} : { grain: g.grain }),
+				range: g.range,
+				...(g.compare === undefined ? {} : { compare: g.compare }),
+			},
+			...(g.base ? { filters: { member: "t.status", op: "notEquals", values: ["late"] } } : {}),
+			...(g.total ? { total: true } : {}),
+			...(g.fill && g.grain !== undefined ? { fill: "zero" as const } : {}),
+			...(g.share
+				? {
+						calc: [
+							{ id: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m1", of: "total" }] } },
+						],
+					}
+				: {}),
+			...(g.top === "limit" || g.top === "other"
+				? { order: [{ by: "m1", dir: "desc" as const }], limit: 2 }
+				: {}),
+			...(g.top === "other" ? { other: true } : {}),
+		} as WireQuery;
+	});
+
+const pickArb = fc.oneof(
+	fc.record({
+		member: fc.constant("t.channel"),
+		op: fc.constant("equals"),
+		values: fc.constant(["email"]),
+	}),
+	fc.record({
+		member: fc.constant("t.team"),
+		op: fc.constant("in"),
+		values: fc.constant(["a", "b"]),
+	}),
+	fc.record({
+		member: fc.constant("t.vip"),
+		op: fc.constant("equals"),
+		values: fc.constant([true]),
+	}),
+	fc.record({
+		member: fc.constant("t.team"),
+		op: fc.constant("notEquals"),
+		values: fc.constant(["a"]),
+	}),
+) as fc.Arbitrary<WireFilter>;
+
+const caseArb = fc.record({
+	query: queryArb,
+	picks: fc.array(pickArb, { maxLength: 2 }),
+	viewer: fc.constantFrom(...VIEWERS),
+	locks: fc.constantFrom(...LOCKS),
+	calendar: fc.constantFrom(...CALENDARS),
+});
+
+/** The slice a server reads for a tile: the tile's fields and the controls', by day, over its days. */
+function sliceFor(
+	query: WireQuery,
+	fit: Exclude<ReturnType<typeof localFit>, { unfit: Unfit }>,
+): Slice {
+	const fields = [...new Set([...fit.dimensions, ...CONTROLS])];
+	return {
+		source: query.source,
+		clock: query.time?.dimension ?? "",
+		...(query.filters === undefined ? {} : { filters: query.filters }),
+		fields,
+		columns: fit.columns,
+		range: { from: formatTextTime(fit.span.from), to: formatTextTime(fit.span.to) },
+	};
+}
+
+const withPicks = (query: WireQuery, picks: readonly WireFilter[]): WireQuery => {
+	const parts = [...(query.filters === undefined ? [] : [query.filters]), ...picks];
+	const [only, ...more] = parts;
+	return only === undefined
+		? query
+		: { ...query, filters: more.length === 0 ? only : { all: parts } };
+};
+
+describe("local answers", () => {
+	it("equal the oracle's answer of the tile with its picks, wherever a slice answers", async () => {
+		const seen = { local: 0, server: new Map<string, number>() };
+		await fc.assert(
+			fc.asyncProperty(caseArb, async ({ query, picks, viewer, locks, calendar }) => {
+				const fit = localFit(model, query, { now: NOW, calendar, other: true });
+				if ("unfit" in fit) {
+					seen.server.set(fit.unfit, (seen.server.get(fit.unfit) ?? 0) + 1);
+					return;
+				}
+				const slice = sliceFor(query, fit);
+				const read = { model, principal: viewer, locks, now: NOW, calendar };
+				const { answer } = await readQuery(
+					{ ...read, query: sliceQuery(slice) },
+					customReader(memorySource(TABLES), CONTEXT),
+				);
+				const rows = sliceRows(slice, answer, calendar);
+				expect(rows).toBeDefined();
+				if (rows === undefined) return;
+				const local = await answerLocally({ model, slice: rows, query, picked: picks, now: NOW });
+				expect(local).toBeDefined();
+				const { columns: _columns, ...expected } = evaluate({
+					...read,
+					query: withPicks(query, picks),
+					data: DATA,
+				});
+				// Floats to nine significant digits, as the conformance kit compares them: sums in another order.
+				expect(rounded(local)).toEqual(rounded(expected));
+				seen.local++;
+			}),
+			{ seed: 20261209, numRuns: 400 },
+		);
+		// Enough cases are answered locally for the law to mean something.
+		expect(seen.local).toBeGreaterThan(100);
+	});
+
+	it("leaves measures that do not combine to the server", () => {
+		const calendar = CALENDARS[0];
+		for (const measure of ["t.waitP50", "t.avgWait", "t.people"]) {
+			const query: WireQuery = {
+				kind: "aggregate",
+				source: "t",
+				measures: [{ id: "m1", measure }],
+				time: { dimension: "t.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
+			};
+			expect(localFit(model, query, { now: NOW, calendar })).toEqual({ unfit: "measure" });
+		}
+	});
+});
+
+/** A dashboard of the generated source: its filter controls, its own filter, six tiles. */
+const DOC: Doc = {
+	specVersion: 1,
+	meta: { title: "Local" },
+	tabs: [{ id: "tab", title: "Tab", layout: [] }],
+	controls: [
+		{
+			id: "dates",
+			label: "Dates",
+			kind: "date_range",
+			presets: [
+				{ last: 7, unit: "day", includeCurrent: true },
+				{ last: 30, unit: "day", includeCurrent: false },
+			],
+		},
+		{
+			id: "channel",
+			label: "Channel",
+			kind: "filter",
+			member: "t.channel",
+			ops: ["equals", "in"],
+			multi: true,
+		},
+		{
+			id: "team",
+			label: "Team",
+			kind: "filter",
+			member: "t.team",
+			ops: ["equals", "in", "notEquals"],
+			multi: true,
+		},
+		{ id: "vip", label: "VIP", kind: "filter", member: "t.vip", ops: ["equals"], multi: false },
+	],
+	scope: {
+		bySource: { t: { id: "s1", member: "t.status", op: "notEquals", values: ["late"] } },
+		dateRange: { last: 30, unit: "day", includeCurrent: true },
+	},
+	widgets: Object.fromEntries(
+		(
+			[
+				["count", { measures: [{ id: "m1", measure: "t.count" }] }],
+				[
+					"trend",
+					{
+						measures: [
+							{ id: "m1", measure: "t.count" },
+							{ id: "m2", measure: "t.cost" },
+						],
+						grain: "week",
+					},
+				],
+				["byTeam", { measures: [{ id: "m1", measure: "t.share" }], dims: ["t.team"] }],
+				["top", { measures: [{ id: "m1", measure: "t.wait" }], dims: ["t.priority"], top: true }],
+				[
+					"longest",
+					{
+						measures: [
+							{ id: "m1", measure: "t.longest" },
+							{ id: "m2", measure: "t.first" },
+						],
+						dims: ["t.channel"],
+					},
+				],
+				["median", { measures: [{ id: "m1", measure: "t.waitP50" }] }],
+			] as const
+		).map(([id, w]) => [
+			id,
+			{
+				kind: "table",
+				title: id,
+				queries: {
+					main: {
+						kind: "aggregate",
+						source: "t",
+						measures: w.measures,
+						...("dims" in w
+							? { dimensions: w.dims.map((member, i) => ({ id: `d${i + 1}`, member })) }
+							: {}),
+						time: {
+							dimension: "t.createdAt",
+							...("grain" in w ? { grain: w.grain } : {}),
+							range: { last: 30, unit: "day", includeCurrent: true },
+						},
+						...("top" in w ? { order: [{ id: "o1", by: "m1", dir: "desc" }], limit: 2 } : {}),
+					},
+				},
+			},
+		]),
+	) as Doc["widgets"],
+};
+
+describe("a dashboard answered locally", () => {
+	it("answers each planned tile as the server composes it, for every pick", async () => {
+		const widgets = Object.keys(DOC.widgets);
+		const picksArb = fc.record(
+			{
+				dates: fc.constantFrom(
+					{ last: 7, unit: "day" as const, includeCurrent: true },
+					{ last: 30, unit: "day" as const, includeCurrent: false },
+				),
+				channel: fc.constantFrom(
+					{ op: "in" as const, values: ["Email", "Chat"] },
+					{ op: "equals" as const, values: ["Phone"] },
+				),
+				team: fc.constantFrom(
+					{ op: "notEquals" as const, values: ["a"] },
+					{ op: "equals" as const, values: ["b"] },
+				),
+				vip: fc.constant({ op: "equals" as const, values: [true] }),
+			},
+			{ requiredKeys: [] },
+		);
+		let answered = 0;
+		await fc.assert(
+			fc.asyncProperty(
+				picksArb,
+				fc.constantFrom(...VIEWERS),
+				fc.constantFrom(...CALENDARS),
+				async (picks, viewer, calendar) => {
+					const dates = picks.dates === undefined ? {} : { dates: picks.dates };
+					const plan = planLocal({
+						model,
+						doc: DOC,
+						widgets,
+						picks: dates,
+						now: NOW,
+						calendar,
+						other: () => true,
+						fields: 5,
+					});
+					expect(plan.tiles.filter((t) => "slice" in t).length).toBeGreaterThanOrEqual(4);
+					const read = { model, principal: viewer, locks: [], now: NOW, calendar };
+					const rows = await Promise.all(
+						plan.slices.map(async (slice) => {
+							const { answer } = await readQuery(
+								{ ...read, query: sliceQuery(slice) },
+								customReader(memorySource(TABLES), CONTEXT),
+							);
+							return sliceRows(slice, answer, calendar);
+						}),
+					);
+					for (const tile of plan.tiles) {
+						if (!("slice" in tile)) continue;
+						const slice = rows[tile.slice];
+						if (slice === undefined) throw new Error("A slice was refused.");
+						const { query, picked } = tileForSlice(model, DOC, tile.widgetId, picks);
+						const local = await answerLocally({ model, slice, query, picked, now: NOW });
+						const composed = composeTile({ model, doc: DOC, widgetId: tile.widgetId, picks }).query;
+						const { columns: _c, ...expected } = evaluate({ ...read, query: composed, data: DATA });
+						expect(rounded(local)).toEqual(rounded(expected));
+						answered++;
+					}
+				},
+			),
+			{ seed: 20261209, numRuns: 40 },
+		);
+		expect(answered).toBeGreaterThan(100);
+	});
+});
+
+describe("fields whose groups do not add up", () => {
+	// A field marked `total: false` (a row under several values, or rows left out of its groups):
+	// a slice holds it only for tiles grouped by it, and a pick on it is local only for those.
+	const overlapping = defineModel({
+		...model,
+		sources: {
+			t: {
+				...model.sources.t,
+				dimensions: {
+					...model.sources.t.dimensions,
+					team: { ...model.sources.t.dimensions.team, total: false },
+				},
+			},
+		},
+	});
+	const calendar = CALENDARS[0];
+	const range = { last: 7, unit: "day" as const, includeCurrent: true };
+	const pick = [{ member: "t.team", op: "equals", values: ["a"] } as WireFilter];
+	const slice: Slice = {
+		source: "t",
+		clock: "t.createdAt",
+		fields: ["t.channel", "t.team"],
+		columns: [{ measure: "t.count" }],
+		range: { from: "2026-11-05T00:00:00.000000Z", to: "2026-11-11T15:30:00.000000Z" },
+	};
+	const rows = { slice, calendar, rows: [], narrowed: new Map() };
+	const q = (dims: string[]): WireQuery => ({
+		kind: "aggregate",
+		source: "t",
+		measures: [{ id: "m1", measure: "t.count" }],
+		dimensions: dims.map((member, i) => ({ id: `d${i + 1}` as const, member })),
+		time: { dimension: "t.createdAt", range },
+	});
+
+	it("reads a pick on one only for tiles grouped by it", async () => {
+		const byChannel = await answerLocally({
+			model: overlapping,
+			slice: rows,
+			query: q(["t.channel"]),
+			picked: pick,
+			now: NOW,
+		});
+		const byTeam = await answerLocally({
+			model: overlapping,
+			slice: rows,
+			query: q(["t.team"]),
+			picked: pick,
+			now: NOW,
+		});
+		expect(byChannel).toBeUndefined();
+		expect(byTeam).toBeDefined();
+	});
+
+	it("names it as a field the tile's slice must group by", () => {
+		const fit = localFit(overlapping, q(["t.team"]), { now: NOW, calendar });
+		expect("unfit" in fit ? fit : fit.overlapping).toEqual(["t.team"]);
+	});
+});

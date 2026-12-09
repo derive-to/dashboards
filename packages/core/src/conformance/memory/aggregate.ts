@@ -10,13 +10,31 @@ import { columnOf, evalExpr, holds, type Row, type Store } from "./rows";
 
 type Exact = Exclude<Numeric, "float">;
 
+/** Each row's exact values as read, by column and form: a row is read by many levels. */
+const exacts = new WeakMap<Row, Map<string, bigint | null>>();
+
+/** A stored exact value as minor units, read once for each row, column and form. */
+function storedOn(row: Row, column: string, numeric: Exact): bigint | null {
+	let read = exacts.get(row);
+	if (read === undefined) {
+		read = new Map();
+		exacts.set(row, read);
+	}
+	const key = `${column}\u0000${numeric.stored}\u0000${numeric.scale}`;
+	const known = read.get(key);
+	if (known !== undefined) return known;
+	const value = storedExact(row[column], numeric.stored, numeric.scale);
+	read.set(key, value);
+	return value;
+}
+
 /** An exact operand on a row, as minor units: null when any term has no exact value. */
 function exactValue(row: Row, of: ReadOperand, numeric: Exact): bigint | null {
 	const terms =
 		"terms" in of ? of.terms : "column" in of ? [{ column: of.column, coefficient: 1 }] : [];
 	let total = 0n;
 	for (const t of terms) {
-		const v = storedExact(row[t.column], numeric.stored, numeric.scale);
+		const v = storedOn(row, t.column, numeric);
 		if (v === null) return null;
 		total += BigInt(t.coefficient) * v;
 	}
