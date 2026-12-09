@@ -204,7 +204,7 @@ function model(history: History): Expected {
 		const latest = Math.max(...live.map((r) => deadlines.get(r) ?? 0));
 		if (history.host === "many") {
 			call(
-				`many ${live.toSorted().join(",")}`,
+				`many ${live.toSorted((a, b) => a - b).join(",")}`,
 				{ reads: live, send: true, stoppable: true },
 				latest,
 			);
@@ -362,7 +362,9 @@ const CONTENTS = READS.map((read) => stable(read));
 const REASONS: Readonly<Record<string, (error: Error) => string>> = {
 	"The stream was cancelled.": () => "cancelled",
 	"The request was aborted.": (error) =>
-		error.cause === undefined ? "aborted: no reason" : `aborted: ${String(error.cause)}`,
+		error.cause === undefined
+			? "aborted: no reason"
+			: `aborted: ${typeof error.cause === "string" ? error.cause : JSON.stringify(error.cause)}`,
 };
 
 /** How a read stopped, by the library's reason: its timeout, a stop's reason, or anything else. */
@@ -741,7 +743,9 @@ oracleProperty<History, Expected>({
 			law: settlesOnce,
 			history: { constructed: "a queued read expires and its window closes" },
 			corrupt: corrupt("outcomes", (value) =>
-				Array.isArray(value) ? value.map((o) => (o === "not asked" ? o : "never settled")) : value,
+				Array.isArray(value)
+					? value.map((o: unknown) => (o === "not asked" ? "not asked" : "never settled"))
+					: value,
 			),
 		},
 	],

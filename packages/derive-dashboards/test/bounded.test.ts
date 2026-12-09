@@ -29,10 +29,18 @@ describe("a deadline", () => {
 
 	it("sets a timer when one can hold it, and none when there is no deadline to speak of", async () => {
 		const fired: number[] = [];
-		atDeadline(5, () => fired.push(Date.now()));
-		atDeadline(LONG, () => fired.push(-1));
+		atDeadline(5, () => {
+			fired.push(Date.now());
+		});
+		atDeadline(LONG, () => {
+			fired.push(-1);
+		});
 		for (const deadline of [Number.POSITIVE_INFINITY, Number.NaN, LONG + 1])
-			expect(atDeadline(deadline, () => fired.push(-2))).toBeUndefined();
+			expect(
+				atDeadline(deadline, () => {
+					fired.push(-2);
+				}),
+			).toBeUndefined();
 		await vi.advanceTimersByTimeAsync(10);
 		expect(fired).toEqual([5]);
 		expect(vi.getTimerCount()).toBe(1);

@@ -1,4 +1,4 @@
-import config from "./vitest.config.ts";
+import config from "./vitest.config";
 
 export default {
 	...config,

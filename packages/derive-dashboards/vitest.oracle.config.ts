@@ -1,4 +1,4 @@
-import config from "./vitest.config.ts";
+import config from "./vitest.config";
 
 // The oracle framework registers its tests through vitest: inlined, it imports the same vitest
 // as the oracle file under this package's resolve conditions.

@@ -574,6 +574,13 @@ function slot(run: Run, only: number) {
 	run.states.add("a lone slot fails alone");
 }
 
+/** The state a merged group enters by the base of its first read. */
+const LEAD_STATES = new Map<number, string>([
+	[COMPARED, "a merged comparison"],
+	[CAPPED, "a merged read cut at maxRows"],
+	[ORDERED_LATER, "a merged read ordered by a later measure"],
+]);
+
 /** A merged group: one call (unless answerMany carried it), then each member's own answer or its rerun. */
 function together(run: Run, g: Group) {
 	const { plan, states } = run;
@@ -581,10 +588,7 @@ function together(run: Run, g: Group) {
 	const wants = canonical(wantsOf(plan, g));
 	if (g.members.some((i) => canonical(plan.reads[i]?.wants) !== wants))
 		states.add("a member wants fewer levels than its group");
-	const lead = { [COMPARED]: "a merged comparison", [CAPPED]: "a merged read cut at maxRows" };
-	const named =
-		lead[g.lead] ??
-		(g.lead === ORDERED_LATER ? "a merged read ordered by a later measure" : undefined);
+	const named = LEAD_STATES.get(g.lead);
 	if (named !== undefined) states.add(named);
 	if (!plan.many) run.calls.push(`one ${groupName(plan, g)}`);
 	const failure = GROUP_FAILURE[plan.merged](plan, g);
@@ -1213,12 +1217,25 @@ function judge(
 	return differs("driver error", law, actual.get("driver error") ?? null, null) ?? pass;
 }
 
+const byText = (a: unknown, b: unknown) => String(a).localeCompare(String(b));
+
 function corrupt(checkpoint: string, change: (value: unknown) => unknown) {
 	return (trace: readonly Observation[]) =>
 		trace.map((entry) =>
 			entry.checkpoint === checkpoint ? { ...entry, value: change(entry.value) } : entry,
 		);
 }
+
+/** Found by this oracle: an exact sum's column read an object as no value. */
+const BAD_CELL: History = {
+	reads: [read(1, [0]), read(1, [1])],
+	combines: true,
+	many: false,
+	merged: "bad cell",
+	whole: "answers",
+	fallback: true,
+	extra: false,
+};
 
 const seed = 20261209;
 const ownOutcome = "each read its own outcome";
@@ -1237,15 +1254,7 @@ const shared = {
 				// Found by this oracle: an exact sum's column read an object as no value, so a bad
 				// cell from the host reached a tile instead of failing its group.
 				name: "a bad cell in an exact sum's column",
-				history: {
-					reads: [read(1, [0]), read(1, [1])],
-					combines: true,
-					many: false,
-					merged: "bad cell",
-					whole: "answers",
-					fallback: true,
-					extra: false,
-				},
+				history: BAD_CELL,
 			},
 		],
 	},
@@ -1309,7 +1318,7 @@ oracleProperty<History, Expected>({
 			law: oneCall,
 			history: { constructed: "a merged call that times out" },
 			corrupt: corrupt("calls", (value) =>
-				Array.isArray(value) ? [...value, "alone 0"].toSorted() : value,
+				Array.isArray(value) ? [...value, "alone 0"].toSorted(byText) : value,
 			),
 		},
 		{
@@ -1317,7 +1326,7 @@ oracleProperty<History, Expected>({
 			law: oneCall,
 			history: { constructed: "a merged call that answers" },
 			corrupt: corrupt("calls", (value) =>
-				Array.isArray(value) ? [...value, ...value].toSorted() : value,
+				Array.isArray(value) ? [...value, ...value].toSorted(byText) : value,
 			),
 		},
 	],

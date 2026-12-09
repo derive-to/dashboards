@@ -249,7 +249,7 @@ describe("a merged read's own failures", () => {
 		const read = must(merged, "read");
 		const big = 9_007_199_254_740_993n;
 		const answer: ProviderAnswer = { rows: [["done", 2, big]] };
-		expect(memberAnswer(answer, read, { at: 0, columns: [1] }).rows).toEqual([["done", big]]);
+		expect(memberAnswer(answer, read, { columns: [1] }).rows).toEqual([["done", big]]);
 	});
 });
 
