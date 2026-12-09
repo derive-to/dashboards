@@ -40,6 +40,7 @@ export {
 	type DispatchAt,
 	type DispatchCalls,
 	type DispatchEntry,
+	type Dispatched,
 	dispatch,
 } from "./provider/dispatch";
 export { provideRecords } from "./provider/records";

@@ -6,6 +6,7 @@ import { DATASET } from "../src/conformance/dataset";
 import {
 	type DispatchCalls,
 	type DispatchEntry,
+	type Dispatched,
 	dispatch,
 	type EngineInput,
 	type ProviderAnswer,
@@ -82,7 +83,9 @@ function entriesOf(w: World, alone?: (read: ProviderRead, i: number) => Promise<
 	return { entries, attempts };
 }
 
-const settle = (results: readonly Promise<ProviderAnswer>[]) => Promise.allSettled(results);
+/** Each entry's result, in the entries' order. */
+const results = (sent: readonly Dispatched[]) => sent.map((s) => s.result);
+const settle = (sent: readonly Dispatched[]) => Promise.allSettled(results(sent));
 
 /** A value a test needs, or the test fails here. */
 function must<T>(value: T | undefined, what: string): T {
@@ -132,7 +135,7 @@ describe("one send of a provider that combines", () => {
 				return w.oracle.answer(read, live());
 			},
 		};
-		const got = await Promise.all(dispatch(entries, calls, { ...live(), fallback: true }));
+		const got = await Promise.all(results(dispatch(entries, calls, { ...live(), fallback: true })));
 		expect(sent).toHaveLength(1);
 		expect(sent[0]?.query.measures.map((m) => m.measure)).toEqual([
 			"job.count",
@@ -205,7 +208,7 @@ describe("one send of a provider that combines", () => {
 		const w = await world();
 		const { entries } = entriesOf(w, throwsThenHangs(w));
 		const calls: DispatchCalls = { combines: true, one: () => Promise.reject(new Error("no")) };
-		const [first, , third] = dispatch(entries, calls, { ...live(), fallback: true });
+		const [first, , third] = results(dispatch(entries, calls, { ...live(), fallback: true }));
 		await expect(first).rejects.toThrow("expired before it started");
 		await expect(third).resolves.toEqual(await w.oracle.answer(w.reads[2] as ProviderRead, live()));
 	});
@@ -311,7 +314,7 @@ describe("one send through answerMany", () => {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 			many: () => Promise.resolve([null as unknown as ProviderAnswer]),
 		};
-		const [answer] = dispatch(entries, calls, { ...live(), fallback: true });
+		const [answer] = results(dispatch(entries, calls, { ...live(), fallback: true }));
 		await expect(answer).rejects.toMatchObject({ code: "ANSWER_INVALID" });
 		expect(attempts).toEqual([0]);
 	});

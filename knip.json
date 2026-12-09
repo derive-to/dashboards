@@ -5,7 +5,7 @@
 			"entry": ["scripts/*.mjs"]
 		},
 		"packages/core": {
-			"entry": ["test/**/*.test-d.ts"],
+			"entry": ["test/**/*.test-d.ts", "test/**/*.oracle.ts"],
 			"project": [
 				"src/**/*.ts",
 				"test/**/*.ts",
@@ -32,7 +32,7 @@
 			]
 		},
 		"packages/derive-dashboards": {
-			"entry": ["test/**/*.test-d.ts"],
+			"entry": ["test/**/*.test-d.ts", "test/**/*.oracle.ts"],
 			"project": ["src/**/*.ts", "test/**/*.ts"],
 			"ignoreDependencies": [
 				"canonicalize",

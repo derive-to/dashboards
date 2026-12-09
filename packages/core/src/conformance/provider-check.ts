@@ -151,12 +151,7 @@ export async function checkProvider(
 		{ signal: context.signal, fallback: false },
 	);
 	const together = await Promise.all(
-		sent.map((result, i) => {
-			const read = at.reads[i];
-			return read === undefined
-				? Promise.resolve<Outcome>({ refused: "failed" })
-				: outcomeOf(at.model, read, () => result);
-		}),
+		sent.map(({ entry, result }) => outcomeOf(at.model, entry.read, () => result)),
 	);
 	return {
 		reads: at.reads.length,

@@ -1,5 +1,5 @@
 import { type RunOptions, StartError } from "@derive-to/dashboards-core";
-import { pastDeadline } from "./bounded";
+import { atDeadline, pastDeadline } from "./bounded";
 
 type Context = Pick<RunOptions, "signal" | "deadline">;
 type Release = () => void;
@@ -40,10 +40,10 @@ export function readAdmission(width: number | undefined) {
 				const reason: unknown = context.signal.reason;
 				reject(reason instanceof Error ? reason : new Error("The request was aborted."));
 			};
-			const timer = setTimeout(() => {
+			const timer = atDeadline(context.deadline, () => {
 				clean();
 				reject(pastDeadline());
-			}, context.deadline - Date.now());
+			});
 			waiting.add(ready);
 			context.signal.addEventListener("abort", abort, { once: true });
 		});

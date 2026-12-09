@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tablesOf } from "../src/conformance/dataset";
 import { memorySource } from "../src/conformance/memory/source";
+import { exactOf, intOf } from "../src/engine/custom/cells";
 import { type CustomSource, customReader, EngineError, readQuery } from "../src/engine/index";
 import { primitive } from "../src/engine/shape";
 import { defineModel, type WireQuery } from "../src/index";
@@ -225,6 +226,18 @@ describe("a malformed answer from a host or its driver", () => {
 			code: "ANSWER_INVALID",
 			message: expect.stringMatching(new RegExp(message, "u")) as unknown,
 		});
+	});
+
+	it("refuses an object or a list in a number's place, never reading it as no value", () => {
+		const invalid = expect.objectContaining({ code: "ANSWER_INVALID" }) as unknown;
+		// SAFETY: a host written without types answers whatever it answers.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		for (const cell of [{ not: "a cell" }, [1], { t: "decimal" }] as never[]) {
+			expect(() => exactOf(cell, 2)).toThrow(invalid);
+			expect(() => intOf(cell)).toThrow(invalid);
+		}
+		expect(exactOf({ t: "decimal", v: "1.5" }, 2)).toBe(150n);
+		expect(exactOf(null, 2)).toBeNull();
 	});
 
 	it("names the column a driver's value came in", () => {

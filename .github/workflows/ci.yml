@@ -97,6 +97,13 @@ jobs:
             pnpm --filter "$FILTER" run test
             for pkg in $ALSO; do pnpm --filter "$pkg" run test; done
           fi
+      - name: Oracles
+        env:
+          FILTER: ${{ matrix.filter }}
+          ALSO: ${{ matrix.also }}
+        run: |
+          pnpm --filter "$FILTER" run --if-present test:oracles
+          for pkg in $ALSO; do pnpm --filter "$pkg" run --if-present test:oracles; done
 
   # The TLA+ specs at larger bounds (packages/core/proofs/models.proof.ts). The light bounds
   # run with the core tests above; these take longer and more memory, so they report here
@@ -111,6 +118,22 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Model-check the specs at heavy bounds
         run: pnpm --filter @derive-to/dashboards-core run test:specs:heavy
+
+  # Each oracle's gap check: every mutant of the code it owns, run against its laws. Minutes
+  # per oracle, so it reports here without blocking a merge; a gap is a missing history,
+  # observation or law to add (AGENTS.md, Oracle tests).
+  oracle-gaps:
+    name: Oracle gaps
+    runs-on: ubicloud-standard-4
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Combined reads and the read batch
+        run: pnpm test:oracles:reads
+      - name: Drill pages
+        run: pnpm test:oracles:drill
 
   package:
     name: Build, package, runtimes and sample

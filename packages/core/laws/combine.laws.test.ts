@@ -202,7 +202,7 @@ async function compareAll(input: EngineInput, reads: readonly ProviderRead[], ho
 	const calls = { combines: true, one: (read: ProviderRead) => oracle.answer(read, context) };
 	const results =
 		how === undefined
-			? dispatch(entries, calls, { ...context, fallback: false })
+			? dispatch(entries, calls, { ...context, fallback: false }).map((sent) => sent.result)
 			: mutatedDispatch(entries, calls, how);
 	const wrong: string[] = [];
 	for (const [i, read] of reads.entries()) {
@@ -244,24 +244,18 @@ function mutatedDispatch(
 	calls: { one: (read: ProviderRead) => Promise<ProviderAnswer> },
 	how: How,
 ): Promise<ProviderAnswer>[] {
-	const groups = planReads(
-		entries.map((e) => e.read),
-		how,
-	);
+	const groups = planReads(entries, { how, apart: false });
 	const results: Promise<ProviderAnswer>[] = [];
 	for (const group of groups) {
 		const answered = calls.one(group.read);
-		for (const member of group.members) {
-			const entry = entries[member.at];
-			if (entry === undefined) continue;
+		for (const member of group.members)
 			results[member.at] =
 				group.members.length === 1
 					? answered
 					: answered.then((answer) => {
 							checkCombined(answer, group.read);
-							return memberAnswer(answer, entry.read, member);
+							return memberAnswer(answer, member.item.read, member);
 						});
-		}
 	}
 	return results;
 }
@@ -328,9 +322,10 @@ const BIG: Measure[][] = (() => {
 function combined(how?: How) {
 	let groups = 0;
 	for (const { reads } of WORLD)
-		groups += planReads(reads, how ?? { key: combineKey, identity: measureIdentity }).filter(
-			(g) => g.members.length > 1,
-		).length;
+		groups += planReads(
+			reads.map((read) => ({ read })),
+			{ how: how ?? { key: combineKey, identity: measureIdentity }, apart: false },
+		).filter((g) => g.members.length > 1).length;
 	return groups;
 }
 
@@ -385,7 +380,10 @@ describe("reads asked as one, each cut back out", () => {
 	it("never split a read, and keep the law, when the union passes 20 measures", async () => {
 		const [input, base] = FIRST_JOB;
 		const reads = BIG.map((measures) => withMeasures(base, measures));
-		const groups = planReads(reads);
+		const groups = planReads(
+			reads.map((read) => ({ read })),
+			{ apart: false },
+		);
 		expect(groups.length).toBeGreaterThan(1);
 		for (const g of groups) expect(g.read.query.measures.length).toBeLessThanOrEqual(20);
 		expect(groups.flatMap((g) => g.members.map((m) => m.at)).toSorted((a, b) => a - b)).toEqual([

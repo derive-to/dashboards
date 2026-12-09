@@ -7,7 +7,7 @@ import {
 	type QueryProvider,
 	type ReadContext,
 } from "@derive-to/dashboards-core/engine";
-import { boundedCall, pastDeadline } from "./bounded";
+import { atDeadline, boundedCall, pastDeadline } from "./bounded";
 
 // One request's reads of a provider that batches (`combines` or `answerMany`), sent together:
 // a queue per connection, sent `batchWaitMs` after its first read, through core's `dispatch`
@@ -24,14 +24,13 @@ type Waiting = {
 	model: Model;
 	context: ReadContext;
 	source: QueryProvider;
-	settled: boolean;
 	/** Settles the read at its own deadline while it still waits in the queue. */
 	expiry?: ReturnType<typeof setTimeout>;
 	resolve: (answer: ProviderAnswer) => void;
 	reject: (error: unknown) => void;
 };
 
-type Queue = { waiting: Waiting[]; timer: ReturnType<typeof setTimeout> };
+type Queue = { waiting: Waiting[]; timer?: ReturnType<typeof setTimeout> };
 
 export type ReadBatch = {
 	/** The request's reads stop on this: the request's own signal, or the stream cancelled. */
@@ -55,68 +54,41 @@ const reasonOf = (signal: AbortSignal): Error => {
 		: new Error("The request was aborted.", { cause: reason });
 };
 
+/** A queued read's entry for `dispatch`: asked alone through its own provider, under its own bound. */
+type Entry = DispatchEntry & { waiting: Waiting };
+
 /** A batch for one request; `waitMs` is `query.batchWaitMs`. */
 export function readBatch(request: Request, waitMs: number): ReadBatch {
 	const stop = new AbortController();
 	const queues = new Map<string, Queue>();
 	let closed = false;
 
-	const settle = (w: Waiting, done: () => void) => {
-		if (w.settled) return;
-		w.settled = true;
-		clearTimeout(w.expiry);
-		done();
-	};
-
-	// A queued read past its deadline settles then, and leaves its queue; an empty queue is not sent.
-	const expire = (name: string, w: Waiting) => {
-		settle(w, () => {
-			w.reject(pastDeadline());
-		});
-		const queue = queues.get(name);
-		if (queue === undefined) return;
-		queue.waiting = queue.waiting.filter((x) => x !== w);
-		if (queue.waiting.length > 0) return;
-		clearTimeout(queue.timer);
-		queues.delete(name);
-	};
-
-	// Aborted: every queued read stops with the reason, and no queue is sent.
-	stop.signal.addEventListener(
-		"abort",
-		() => {
-			for (const queue of queues.values()) {
-				clearTimeout(queue.timer);
-				for (const w of queue.waiting)
-					settle(w, () => {
-						w.reject(reasonOf(stop.signal));
-					});
+	// Aborted: every queued read stops with the reason, its timers cleared, and no queue is sent.
+	stop.signal.addEventListener("abort", () => {
+		for (const queue of queues.values()) {
+			clearTimeout(queue.timer);
+			for (const w of queue.waiting) {
+				clearTimeout(w.expiry);
+				w.reject(reasonOf(stop.signal));
 			}
-			queues.clear();
-		},
-		{ once: true },
-	);
+		}
+		queues.clear();
+	});
 	const onRequest = () => {
 		stop.abort(request.signal.reason);
 	};
 	if (request.signal.aborted) onRequest();
-	else request.signal.addEventListener("abort", onRequest, { once: true });
+	else request.signal.addEventListener("abort", onRequest);
 
-	const send = (name: string) => {
-		const queue = queues.get(name);
-		if (queue === undefined) return;
+	const send = (name: string, queue: Queue) => {
 		queues.delete(name);
 		clearTimeout(queue.timer);
 		const now = Date.now();
 		const live: Waiting[] = [];
 		for (const w of queue.waiting) {
-			if (w.settled) continue;
 			// Sent: its own deadline is its caller's bound from here.
 			clearTimeout(w.expiry);
-			if (now >= w.context.deadline)
-				settle(w, () => {
-					w.reject(pastDeadline());
-				});
+			if (now >= w.context.deadline) w.reject(pastDeadline());
 			else live.push(w);
 		}
 		const [first] = live;
@@ -128,16 +100,14 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 			signal: stop.signal,
 			deadline: Math.max(...live.map((w) => w.context.deadline)),
 		};
-		const entries: DispatchEntry[] = live.map((w) => ({
+		const entries: Entry[] = live.map((w) => ({
 			read: w.read,
 			model: w.model,
-			attempt: () =>
-				w.settled
-					? Promise.reject(new Error("The read was already answered."))
-					: boundedCall(w.context, () => w.source.answer(w.read, w.context)),
+			attempt: () => boundedCall(w.context, () => w.source.answer(w.read, w.context)),
+			waiting: w,
 		}));
 		const { answerMany } = source;
-		const results = dispatch(
+		const sent = dispatch(
 			entries,
 			{
 				combines: source.combines === true,
@@ -148,24 +118,31 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 			},
 			{ signal: stop.signal, fallback: true },
 		);
-		results.forEach((result, i) => {
-			const w = live[i];
-			if (w === undefined) return;
-			result.then(
-				(answer) => {
-					settle(w, () => {
-						w.resolve(answer);
-					});
-					return null;
-				},
-				(error: unknown) => {
-					settle(w, () => {
-						w.reject(error);
-					});
-					return null;
-				},
-			);
+		for (const { entry, result } of sent) result.then(entry.waiting.resolve, entry.waiting.reject);
+	};
+
+	// A queued read past its deadline settles then, and leaves its queue; an empty queue is not sent.
+	const expire = (name: string, queue: Queue, w: Waiting) => {
+		w.reject(pastDeadline());
+		queue.waiting = queue.waiting.filter((x) => x !== w);
+		if (queue.waiting.length > 0) return;
+		clearTimeout(queue.timer);
+		queues.delete(name);
+	};
+
+	const enqueue = (name: string, w: Waiting) => {
+		const queue = queues.get(name) ?? { waiting: [] };
+		if (queue.timer === undefined) {
+			queue.timer = setTimeout(() => {
+				send(name, queue);
+			}, waitMs);
+			queues.set(name, queue);
+		}
+		// A read with no deadline to speak of has no timer and waits for its send.
+		w.expiry = atDeadline(w.context.deadline, () => {
+			expire(name, queue, w);
 		});
+		queue.waiting.push(w);
 	};
 
 	return {
@@ -178,34 +155,13 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 				if (stop.signal.aborted) return Promise.reject(reasonOf(stop.signal));
 				if (closed) return source.answer(read, context);
 				return new Promise<ProviderAnswer>((resolve, reject) => {
-					let queue = queues.get(name);
-					if (queue === undefined) {
-						queue = {
-							waiting: [],
-							timer: setTimeout(() => {
-								send(name);
-							}, waitMs),
-						};
-						queues.set(name, queue);
-					}
-					const w: Waiting = { read, model, context, source, settled: false, resolve, reject };
-					// A read with no deadline to speak of waits for its send; a timer cannot hold that long.
-					const left = context.deadline - Date.now();
-					if (Number.isFinite(left))
-						w.expiry = setTimeout(
-							() => {
-								expire(name, w);
-							},
-							Math.max(0, left),
-						);
-					queue.waiting.push(w);
+					enqueue(name, { read, model, context, source, resolve, reject });
 				});
 			},
 		}),
 		close: () => {
-			if (closed) return;
 			closed = true;
-			for (const name of queues.keys()) send(name);
+			for (const [name, queue] of queues) send(name, queue);
 		},
 		cancel: () => {
 			if (!closed) stop.abort(new Error("The stream was cancelled."));

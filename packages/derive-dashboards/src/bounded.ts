@@ -4,6 +4,21 @@ import { HttpError } from "./http";
 export const pastDeadline = () =>
 	new HttpError(504, "QUERY_TIMEOUT", "The query ran past its deadline.");
 
+/** The longest wait a timer holds: past it, `setTimeout` fires at once instead. */
+const LONGEST_WAIT = 2_147_483_647;
+
+/**
+ * A timer that fires at `deadline`, or none when the deadline is further away than any timer
+ * can wait (`Infinity`: no deadline to speak of).
+ */
+export function atDeadline(
+	deadline: number,
+	fire: () => void,
+): ReturnType<typeof setTimeout> | undefined {
+	const left = deadline - Date.now();
+	return left > LONGEST_WAIT ? undefined : setTimeout(fire, Math.max(0, left));
+}
+
 /** Work's result, or QUERY_TIMEOUT at the deadline and the abort's reason on abort. */
 export async function bounded<T>(
 	work: Promise<T>,
@@ -12,12 +27,9 @@ export async function bounded<T>(
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let onAbort: (() => void) | undefined;
 	const stop = new Promise<never>((_, reject) => {
-		timer = setTimeout(
-			() => {
-				reject(pastDeadline());
-			},
-			Math.max(0, options.deadline - Date.now()),
-		);
+		timer = atDeadline(options.deadline, () => {
+			reject(pastDeadline());
+		});
 		onAbort = () => {
 			const reason: unknown = options.signal.reason;
 			reject(reason instanceof Error ? reason : new Error("The request was aborted."));

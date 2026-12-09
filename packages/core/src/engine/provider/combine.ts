@@ -30,24 +30,24 @@ export function measureIdentity(measure: Measure): string {
 function combinable(query: WireQuery): boolean {
 	const own = new Set<string>(query.measures.map((m) => m.id));
 	const dims = new Set<string>((query.dimensions ?? []).map((d) => d.id));
-	if (query.measures.length === 0 || query.measures.length > MOST_MEASURES) return false;
-	if (
-		(query.dimensions ?? []).some(
-			(d) => d.limit !== undefined || d.rankBy !== undefined || d.other !== undefined,
-		)
-	)
-		return false;
-	return (query.order ?? []).every((entry) => own.has(entry.by) || dims.has(entry.by));
+	const sized = query.measures.length > 0 && query.measures.length <= MOST_MEASURES;
+	const uncut = (query.dimensions ?? []).every(
+		(d) => d.limit === undefined && d.rankBy === undefined && d.other === undefined,
+	);
+	const byColumns = (query.order ?? []).every((entry) => own.has(entry.by) || dims.has(entry.by));
+	return sized && uncut && byColumns;
 }
 
 /** What names a measure the same in two reads: by default `measureIdentity`. */
 export type Identity = (measure: Measure) => string;
 
-/** The order with each measure named by what it reads, so reads that call it differently agree. */
+/**
+ * The order with each measure named by what it reads, so reads that call it differently agree;
+ * absent when the query has none (`[]` is an order: no row order at all).
+ */
 function taggedOrder(query: WireQuery, identity: Identity) {
-	if (query.order === undefined) return null;
 	const byAlias = new Map<string, string>(query.measures.map((m) => [m.id, identity(m)]));
-	return query.order.map((entry) => {
+	return query.order?.map((entry) => {
 		const id = byAlias.get(entry.by);
 		return id === undefined
 			? { dimension: entry.by, dir: entry.dir }
@@ -97,11 +97,11 @@ export function combineKey(read: ProviderRead, identity: Identity = measureIdent
 	return parts === null ? undefined : canonical(parts);
 }
 
-/** One read of a group: where it was in the list, and its own measures' places in the union. */
-export type Member = { at: number; columns: readonly number[] };
+/** One read of a group: where it was in the list, its own measures' places in the union, and what it came with. */
+export type Member<T> = { at: number; columns: readonly number[]; item: T };
 
 /** Reads asked as one: the read sent (the member's own when alone), and its members. */
-export type Group = { read: ProviderRead; members: readonly Member[] };
+export type Group<T> = { read: ProviderRead; members: readonly Member<T>[] };
 
 const anyOf = (all: readonly ProviderWants[]): ProviderWants => ({
 	totals: all.some((w) => w.totals),
@@ -111,12 +111,11 @@ const anyOf = (all: readonly ProviderWants[]): ProviderWants => ({
 
 /** The one read a group of more than one sends: the union of its measures, named `m1..mn`. */
 function combinedRead(
+	lead: ProviderRead,
 	reads: readonly ProviderRead[],
 	union: readonly Measure[],
 	identity: Identity,
 ): ProviderRead {
-	const [lead] = reads;
-	if (lead === undefined) throw new Error("A group has no read.");
 	const wants = anyOf(reads.map((r) => r.wants));
 	const alias = new Map(union.map((m, i) => [identity(m), `m${i + 1}` as const]));
 	const own = new Map<string, string>(lead.query.measures.map((m) => [m.id, identity(m)]));
@@ -151,41 +150,56 @@ export type Planning = { key: (read: ProviderRead) => string | undefined; identi
 const PLANNING: Planning = { key: combineKey, identity: measureIdentity };
 
 /**
- * The calls for `reads`: reads with one key grouped, in the order given, while their union of
- * measures fits one query; a read that would take it past the cap starts the next group, so no
- * read is ever split. A read never combined, or alone in its group, is sent as it is.
+ * The calls for `items` (each with its `read`): reads with one key grouped, in the order given,
+ * while their union of measures fits one query; a read that would take it past the cap starts the
+ * next group, so no read is ever split. A read never combined, or alone in its group, is sent as
+ * it is; with `apart` (a provider that does not combine), every read is. Each member carries its
+ * item.
  */
-export function planReads(reads: readonly ProviderRead[], how: Planning = PLANNING): Group[] {
-	type Open = { reads: ProviderRead[]; members: Member[]; union: Measure[]; ids: string[] };
+export function planReads<T extends { readonly read: ProviderRead }>(
+	items: readonly T[],
+	{ how = PLANNING, apart }: { how?: Planning; apart: boolean },
+): Group<T>[] {
+	type Open = {
+		lead: ProviderRead;
+		reads: ProviderRead[];
+		members: Member<T>[];
+		union: Measure[];
+		ids: string[];
+	};
 	const groups: Open[] = [];
-	const open = new Map<string, Open>();
-	reads.forEach((read, at) => {
-		const key = how.key(read);
+	const open = new Map<string | symbol, Open>();
+	items.forEach((item, at) => {
+		const { read } = item;
+		// A read never combined has a key of its own, which no other read finds.
+		const key: string | symbol = (apart ? undefined : how.key(read)) ?? Symbol("alone");
 		const ids = read.query.measures.map((m) => how.identity(m));
-		const fresh = (current: Open | undefined) =>
-			new Set(ids.filter((id) => !(current?.ids.includes(id) ?? false))).size;
-		let group = key === undefined ? undefined : open.get(key);
-		if (group === undefined || group.ids.length + fresh(group) > MOST_MEASURES) {
-			group = { reads: [], members: [], union: [], ids: [] };
-			groups.push(group);
-			if (key !== undefined) open.set(key, group);
-		}
-		for (const [i, id] of ids.entries()) {
-			const measure = read.query.measures[i];
-			if (!group.ids.includes(id) && measure !== undefined) {
+		const fits = (current: Open) =>
+			current.ids.length + new Set(ids.filter((id) => !current.ids.includes(id))).size <=
+			MOST_MEASURES;
+		const start = (): Open => {
+			const fresh: Open = { lead: read, reads: [], members: [], union: [], ids: [] };
+			groups.push(fresh);
+			return fresh;
+		};
+		const current = open.get(key);
+		const group = current !== undefined && fits(current) ? current : start();
+		open.set(key, group);
+		for (const measure of read.query.measures) {
+			const id = how.identity(measure);
+			if (!group.ids.includes(id)) {
 				group.ids.push(id);
 				group.union.push(measure);
 			}
 		}
 		const into = group;
 		into.reads.push(read);
-		into.members.push({ at, columns: ids.map((id) => into.ids.indexOf(id)) });
+		into.members.push({ at, columns: ids.map((id) => into.ids.indexOf(id)), item });
 	});
-	return groups.map((g) => {
-		const [only] = g.reads;
-		if (g.reads.length === 1 && only !== undefined) return { read: only, members: g.members };
-		return { read: combinedRead(g.reads, g.union, how.identity), members: g.members };
-	});
+	return groups.map((g) => ({
+		read: g.reads.length === 1 ? g.lead : combinedRead(g.lead, g.reads, g.union, how.identity),
+		members: g.members,
+	}));
 }
 
 const invalid = (message: string) => new EngineError("ANSWER_INVALID", message);
@@ -205,7 +219,7 @@ type LevelName = "rows" | "totals" | "other" | "whole";
 
 function checkLevel(level: unknown, name: string, width: number): void {
 	if (!Array.isArray(level) || !level.every((row) => Array.isArray(row)))
-		throw invalid(`The combined answer's "${name}" is not a list of rows.`);
+		throw invalid(`The combined answer's "${name}" is missing or not a list of rows.`);
 	for (const row of level as unknown[][])
 		if (row.length !== width)
 			throw invalid(
@@ -220,17 +234,14 @@ function checkLevels(
 	period: string,
 ): asserts levels is ProviderLevels {
 	if (typeof levels !== "object" || levels === null)
-		throw invalid(`The combined answer's ${period} is not an object.`);
+		throw invalid(`The combined answer's ${period} is missing or not an object.`);
 	const lead = leads(read.query);
 	const n = read.query.measures.length;
 	const given = new Map<string, unknown>(Object.entries(levels));
 	for (const name of names) {
 		// A level the read did not ask for is not read, so it is not checked either.
 		if (name !== "rows" && !read.wants[name]) continue;
-		const level = given.get(name);
-		if (level === undefined)
-			throw invalid(`The combined answer's ${period} lacks "${name}", which it asked for.`);
-		checkLevel(level, name, lead[name] + n);
+		checkLevel(given.get(name), name, lead[name] + n);
 	}
 }
 
@@ -246,8 +257,6 @@ export function checkCombined(
 	checkLevels(answer, read, ["rows", "totals", "other", "whole"], "period");
 	if (read.compare === undefined) return;
 	const compare: unknown = "compare" in answer ? answer.compare : undefined;
-	if (compare === undefined)
-		throw invalid("The combined answer lacks the comparison it asked for.");
 	checkLevels(compare, read, ["rows", "totals", "whole"], "comparison");
 }
 
@@ -282,7 +291,7 @@ function cutLevels(
 export function memberAnswer(
 	answer: ProviderAnswer,
 	read: ProviderRead,
-	member: Member,
+	member: Pick<Member<unknown>, "columns">,
 ): ProviderAnswer {
 	const own = cutLevels(answer, read, member.columns, true);
 	const before =

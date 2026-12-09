@@ -6,7 +6,7 @@
 
 import type { Model } from "../../model/types";
 import type { ReadContext } from "../custom/request";
-import { checkCombined, type Group, memberAnswer, planReads } from "./combine";
+import { checkCombined, type Group, type Member, memberAnswer, planReads } from "./combine";
 import type { ProviderAnswer, ProviderRead } from "./request";
 import { checkProviderAnswer, isStop } from "./run";
 
@@ -47,40 +47,50 @@ function alone(entry: DispatchEntry, error: unknown, at: DispatchAt): Promise<Pr
 	});
 }
 
+type Planned<E extends DispatchEntry> = Group<E>;
+
+/** One entry and its read's result. */
+export type Dispatched<E extends DispatchEntry = DispatchEntry> = {
+	entry: E;
+	result: Promise<ProviderAnswer>;
+};
+
+/** One read's result, at its place in the list. */
+type Placed<E extends DispatchEntry> = Dispatched<E> & { slot: number };
+
 /**
- * Each member's own answer out of a group's, every member checked before any is given: a member
- * whose cells do not read fails the group, never its mates alone.
+ * A combined group's answer, once every member's cells read: a member whose cells do not read
+ * fails the group, never its mates alone.
  */
-function split(group: Group, entries: readonly DispatchEntry[], answer: unknown): ProviderAnswer[] {
+function checked<E extends DispatchEntry>(group: Planned<E>, answer: unknown): ProviderAnswer {
 	checkCombined(answer, group.read);
-	return group.members.map((member) => {
-		const entry = entries[member.at];
-		if (entry === undefined) throw new Error("A member has no read.");
-		const own = memberAnswer(answer, entry.read, member);
-		checkProviderAnswer(entry.model, entry.read, own);
-		return own;
-	});
+	for (const member of group.members)
+		checkProviderAnswer(
+			member.item.model,
+			member.item.read,
+			memberAnswer(answer, member.item.read, member),
+		);
+	return answer;
 }
 
 /**
- * What a combined group's answer gives each member, in member order: its own answer, or, on any
- * failure of the group (the call, its shape, any member's cells), each member asked once alone.
+ * What a combined group's answer gives each member: its own answer, or, on any failure of the
+ * group (the call, its shape, any member's cells), each member asked once alone.
  */
-function settleGroup(
-	group: Group,
-	entries: readonly DispatchEntry[],
+function settleGroup<E extends DispatchEntry>(
+	group: Planned<E>,
 	answered: Promise<unknown>,
 	at: DispatchAt,
-): Promise<ProviderAnswer>[] {
-	const own = answered.then((answer) => split(group, entries, answer));
-	return group.members.map((member, i) => {
-		const entry = entries[member.at];
-		if (entry === undefined) return Promise.reject(new Error("A member has no read."));
-		return own.then(
-			(answers) => answers[i] ?? Promise.reject(new Error("A member has no answer.")),
-			(error: unknown) => alone(entry, error, at),
-		);
-	});
+): Placed<E>[] {
+	const whole = answered.then((answer) => checked(group, answer));
+	return group.members.map((member) => ({
+		slot: member.at,
+		entry: member.item,
+		result: whole.then(
+			(answer) => memberAnswer(answer, member.item.read, member),
+			(error: unknown) => alone(member.item, error, at),
+		),
+	}));
 }
 
 /** A slot of a `many` call: its answer, or its `Error` as a rejection. */
@@ -97,106 +107,81 @@ function checkedAlone(entry: DispatchEntry, answer: unknown): ProviderAnswer {
 	return answer as ProviderAnswer;
 }
 
-/** The lone read of a group, when it is one. */
-function loneOf(group: Group, entries: readonly DispatchEntry[]) {
-	const [only] = group.members;
-	const entry = only === undefined ? undefined : entries[only.at];
-	return group.members.length === 1 && only !== undefined && entry !== undefined
-		? { at: only.at, entry }
-		: undefined;
-}
-
-type Sent = { group: Group; results: Promise<ProviderAnswer>[] };
+/** The only member of a group of one. */
+const loneOf = <E extends DispatchEntry>(group: Planned<E>): Member<E> | undefined =>
+	group.members.length === 1 ? group.members[0] : undefined;
 
 /**
  * Every group's read in one `many` call. A whole call that fails asks every read of it once
  * alone, a lone one too; a slot that fails fails a lone read as itself, and a merged group's
  * reads are asked alone.
  */
-function sendMany(
-	groups: readonly Group[],
-	entries: readonly DispatchEntry[],
+function sendMany<E extends DispatchEntry>(
+	groups: readonly Planned<E>[],
 	many: NonNullable<DispatchCalls["many"]>,
 	at: DispatchAt,
-): Sent[] {
+): Placed<E>[] {
 	const sent = safely(() => many(groups.map((g) => g.read))).then((answers) => {
 		// A host's value, checked as one: a list of one entry per read, or the call failed.
 		const list: unknown = answers;
 		if (!Array.isArray(list) || list.length !== groups.length)
-			throw new Error(
-				`The provider's answerMany gave ${Array.isArray(list) ? list.length : "no list of"} answers for ${groups.length} reads.`,
-			);
+			throw new Error("The provider's answerMany did not give one answer per read.");
 		return answers;
 	});
 	const whole = sent.then(
 		() => null,
 		(error: unknown) => ({ error }),
 	);
-	return groups.map((group, g) => {
+	return groups.flatMap((group, g) => {
 		const answered = sent.then((answers) => slotOf(answers, g));
-		const lone = loneOf(group, entries);
-		if (lone === undefined) return { group, results: settleGroup(group, entries, answered, at) };
+		const lone = loneOf(group);
+		if (lone === undefined) return settleGroup(group, answered, at);
 		const result = answered.then(
 			// A lone read's own slot is checked here, as its own: refused alone, never asked again.
-			(answer) => checkedAlone(lone.entry, answer),
+			(answer) => checkedAlone(lone.item, answer),
 			async (error: unknown) => {
 				const failed = await whole;
 				if (failed === null) throw error;
-				return alone(lone.entry, failed.error, at);
+				return alone(lone.item, failed.error, at);
 			},
 		);
-		return { group, results: [result] };
+		return [{ slot: lone.at, entry: lone.item, result }];
 	});
 }
 
 /** Each group in a call of its own: a lone read as its own attempt, a merged one through `one`. */
-function sendEach(
-	groups: readonly Group[],
-	entries: readonly DispatchEntry[],
+function sendEach<E extends DispatchEntry>(
+	groups: readonly Planned<E>[],
 	one: DispatchCalls["one"],
 	at: DispatchAt,
-): Sent[] {
-	return groups.map((group) => {
-		const lone = loneOf(group, entries);
-		if (lone !== undefined) return { group, results: [safely(lone.entry.attempt)] };
-		return {
+): Placed<E>[] {
+	return groups.flatMap((group) => {
+		const lone = loneOf(group);
+		if (lone !== undefined)
+			return [{ slot: lone.at, entry: lone.item, result: safely(lone.item.attempt) }];
+		return settleGroup(
 			group,
-			results: settleGroup(
-				group,
-				entries,
-				safely(() => one(group.read)),
-				at,
-			),
-		};
+			safely(() => one(group.read)),
+			at,
+		);
 	});
 }
 
 /**
- * Sends `entries` and gives one promise per entry, in order, each settling on its own: a read's
- * answer never waits for another's rerun. A group of one with only `one` runs as its own
- * `attempt`, under its own deadline.
+ * Sends `entries` and gives each, in order, with its read's result, each settling on its own: a
+ * read's answer never waits for another's rerun. A group of one with only `one` runs as its own
+ * `attempt`, under its own deadline. No entries, no call.
  */
-export function dispatch(
-	entries: readonly DispatchEntry[],
+export function dispatch<E extends DispatchEntry>(
+	entries: readonly E[],
 	calls: DispatchCalls,
 	at: DispatchAt,
-): Promise<ProviderAnswer>[] {
+): Dispatched<E>[] {
 	if (entries.length === 0) return [];
-	const reads = entries.map((e) => e.read);
-	const groups: Group[] = calls.combines
-		? planReads(reads)
-		: reads.map((read, i) => ({ read, members: [{ at: i, columns: [] }] }));
-	const sent =
-		calls.many === undefined
-			? sendEach(groups, entries, calls.one, at)
-			: sendMany(groups, entries, calls.many, at);
-	const results: Promise<ProviderAnswer>[] = [];
-	for (const { group, results: own } of sent)
-		for (const [i, member] of group.members.entries()) {
-			const result = own[i];
-			if (result !== undefined) results[member.at] = result;
-		}
-	// A read nobody waits for any more (its caller stopped) must not leave a rejection unseen.
-	for (const result of results) result.catch(() => null);
-	return results;
+	const groups = planReads(entries, { apart: !calls.combines });
+	const placed =
+		calls.many === undefined ? sendEach(groups, calls.one, at) : sendMany(groups, calls.many, at);
+	const sent: Dispatched<E>[] = [];
+	for (const { slot, entry, result } of placed) sent[slot] = { entry, result };
+	return sent;
 }
