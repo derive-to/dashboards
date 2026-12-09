@@ -152,7 +152,7 @@ function startRun(many: boolean) {
 		...(many ? { answerMany: (reads, at) => held(reads, at, "many") } : {}),
 	});
 	const provider = batch.provider("main", source, model);
-	const outcome = new Map<Name, { ok: boolean; reason?: unknown }>();
+	const outcome = new Map<Name, { ok: boolean; value?: unknown; reason?: unknown }>();
 	const state = fresh();
 	const trace: Observation[] = [{ state: structuredClone(state) }];
 	const seen = { calls: 0 };
@@ -175,10 +175,16 @@ type Run = ReturnType<typeof startRun>;
 const unsettled = (run: Run, name: Name) =>
 	run.state.st[name] !== "idle" && !TERMINAL.has(run.state.st[name]);
 
-/** The read's promise settled as the step says, or the run is not what it records. */
+/**
+ * The read's promise settled as the step says, or the run is not what it records; an answer is
+ * the read's own, as the host gives it asked alone.
+ */
 function settledAs(run: Run, name: Name, ok: boolean): void {
 	const o = run.outcome.get(name);
 	if (o?.ok !== ok) throw new Error(`${name} was to ${ok ? "answer" : "fail"}, and did not.`);
+	const own = oracleAnswer(READS[name]);
+	if (ok && JSON.stringify(o.value) !== JSON.stringify({ rows: own.rows }))
+		throw new Error(`${name} was answered with another read's cells.`);
 }
 
 /** Each of `live` was asked again alone: the host saw its own call, under its own context. */
@@ -214,6 +220,14 @@ function classify(run: Run, call: Call): Name[][] {
 	}
 	if (own === undefined && call.kind === "lone") call.kind = "merged";
 	call.groups = own === undefined ? call.reads.map((r) => namesOf(run, r)) : [[own]];
+	call.reads.forEach((r, i) => {
+		// The sent read is its group's: their measures, once each.
+		const names = call.groups[i] ?? [];
+		const union = new Set(names.flatMap((n) => READS[n].query.measures.map((m) => m.measure)));
+		const sent = new Set(r.query.measures.map((m) => m.measure));
+		if (union.size !== sent.size || [...union].some((m) => !sent.has(m)))
+			throw new Error(`A sent read does not hold its group's measures: ${names.join(", ")}.`);
+	});
 	return call.groups;
 }
 
@@ -251,7 +265,7 @@ async function ask(run: Run, step: Extract<Step, { k: "ask" }>): Promise<void> {
 	Promise.resolve()
 		.then(() => boundedCall(at, () => run.provider.answer(READS[name], at)))
 		.then(
-			() => run.outcome.set(name, { ok: true }),
+			(value) => run.outcome.set(name, { ok: true, value }),
 			(reason: unknown) => run.outcome.set(name, { ok: false, reason }),
 		);
 	await flush();
@@ -403,7 +417,7 @@ async function stop(run: Run, kind: "abort" | "cancel"): Promise<void> {
 function drift(st: St, o: { ok: boolean } | undefined): string | undefined {
 	if (st === "done") return o?.ok === true ? undefined : "done, not answered";
 	if (st === "failed") return o?.ok === false ? undefined : "failed, not refused";
-	return st === "idle" || o === undefined ? undefined : "settled unseen";
+	return st === "idle" ? undefined : "left unsettled";
 }
 
 /** Every read the run says settled settled so, and none it says waits has settled. */
@@ -432,6 +446,8 @@ async function record(many: boolean, plan: readonly Step[]): Promise<Observation
 		// oxlint-disable-next-line no-await-in-loop -- in order
 		else await stop(run, step.k);
 	}
+	// The end of every run: the request goes away, so every read left settles and is seen.
+	await stop(run, "abort");
 	drained(run);
 	return run.trace;
 }

@@ -160,7 +160,13 @@ export function streamLines<T>(
 	batch?: ReadBatch,
 ): CancellableLines<T> {
 	const lines = runLines(jobs, width, said, batch);
-	return batch === undefined ? lines : Object.assign(lines, { cancel: () => batch.cancel() });
+	return batch === undefined
+		? lines
+		: Object.assign(lines, {
+				cancel: () => {
+					batch.cancel();
+				},
+			});
 }
 
 async function* runLines<T>(

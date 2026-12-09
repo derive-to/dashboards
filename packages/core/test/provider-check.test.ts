@@ -89,7 +89,7 @@ const narrowOf = (oracle: QueryProvider): QueryProvider => ({
 });
 
 /** A provider that rejects every read with `error`, counting its calls. */
-function rejecting(error: unknown) {
+function rejecting(error: Error) {
 	const seen = { calls: 0 };
 	const provider: QueryProvider = {
 		kind: "provider",
@@ -232,7 +232,7 @@ describe("a stopped provider read", () => {
 		const oracle = oracleProvider(input);
 		const stop = new AbortController();
 		const asked: number[] = [];
-		const dims = must(c.query.dimensions, "dimensions").length;
+		const dims = must(c.query.dimensions, "dimensions").filter((d) => d.limit !== undefined).length;
 		const provider: QueryProvider = {
 			kind: "provider",
 			answer: (read, at) => {
@@ -242,8 +242,8 @@ describe("a stopped provider read", () => {
 		};
 		const at = { signal: stop.signal, deadline: Number.POSITIVE_INFINITY };
 		await expect(provideQuery(input, provider, at)).rejects.toThrow("cancelled by the driver");
-		// No read past the cut's: an abort is never a reason to ask every value instead.
-		expect(asked.length).toBeLessThanOrEqual(dims + 3);
+		// Each limited dimension's rank, then the kept values and the rest: never every value again.
+		expect(asked.length).toBe(dims + 2);
 	});
 
 	it("passes an abort through, and calls a late host error after a deadline a host failure", async () => {

@@ -116,7 +116,7 @@ const failingSlot =
 	(reads: readonly ProviderRead[]): Promise<(ProviderAnswer | Error)[]> =>
 		Promise.all(
 			reads.map((r, i) =>
-				i === bad ? new Error(`slot ${bad} failed`) : w.oracle.answer(r, live()),
+				i === bad ? Promise.resolve(new Error(`slot ${bad} failed`)) : w.oracle.answer(r, live()),
 			),
 		);
 

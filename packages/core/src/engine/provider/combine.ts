@@ -223,15 +223,14 @@ function checkLevels(
 		throw invalid(`The combined answer's ${period} is not an object.`);
 	const lead = leads(read.query);
 	const n = read.query.measures.length;
-	const given = levels as Record<string, unknown>;
+	const given = new Map<string, unknown>(Object.entries(levels));
 	for (const name of names) {
-		const wanted = name === "rows" || read.wants[name];
-		if (given[name] === undefined) {
-			if (wanted)
-				throw invalid(`The combined answer's ${period} lacks "${name}", which it asked for.`);
-			continue;
-		}
-		checkLevel(given[name], name, lead[name] + n);
+		// A level the read did not ask for is not read, so it is not checked either.
+		if (name !== "rows" && !read.wants[name]) continue;
+		const level = given.get(name);
+		if (level === undefined)
+			throw invalid(`The combined answer's ${period} lacks "${name}", which it asked for.`);
+		checkLevel(level, name, lead[name] + n);
 	}
 }
 
@@ -245,8 +244,8 @@ export function checkCombined(
 	read: ProviderRead,
 ): asserts answer is ProviderAnswer {
 	checkLevels(answer, read, ["rows", "totals", "other", "whole"], "period");
-	const compare = (answer as { compare?: unknown }).compare;
 	if (read.compare === undefined) return;
+	const compare: unknown = "compare" in answer ? answer.compare : undefined;
 	if (compare === undefined)
 		throw invalid("The combined answer lacks the comparison it asked for.");
 	checkLevels(compare, read, ["rows", "totals", "whole"], "comparison");

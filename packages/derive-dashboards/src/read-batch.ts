@@ -47,8 +47,13 @@ export type ReadBatch = {
 	cancel(): void;
 };
 
-const reasonOf = (signal: AbortSignal): unknown =>
-	signal.reason ?? new Error("The request was aborted.");
+/** Why the reads stopped, as an Error. */
+const reasonOf = (signal: AbortSignal): Error => {
+	const reason: unknown = signal.reason;
+	return reason instanceof Error
+		? reason
+		: new Error("The request was aborted.", { cause: reason });
+};
 
 /** A batch for one request; `waitMs` is `query.batchWaitMs`. */
 export function readBatch(request: Request, waitMs: number): ReadBatch {
@@ -65,7 +70,9 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 
 	// A queued read past its deadline settles then, and leaves its queue; an empty queue is not sent.
 	const expire = (name: string, w: Waiting) => {
-		settle(w, () => w.reject(pastDeadline()));
+		settle(w, () => {
+			w.reject(pastDeadline());
+		});
 		const queue = queues.get(name);
 		if (queue === undefined) return;
 		queue.waiting = queue.waiting.filter((x) => x !== w);
@@ -80,13 +87,18 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 		() => {
 			for (const queue of queues.values()) {
 				clearTimeout(queue.timer);
-				for (const w of queue.waiting) settle(w, () => w.reject(reasonOf(stop.signal)));
+				for (const w of queue.waiting)
+					settle(w, () => {
+						w.reject(reasonOf(stop.signal));
+					});
 			}
 			queues.clear();
 		},
 		{ once: true },
 	);
-	const onRequest = () => stop.abort(request.signal.reason);
+	const onRequest = () => {
+		stop.abort(request.signal.reason);
+	};
 	if (request.signal.aborted) onRequest();
 	else request.signal.addEventListener("abort", onRequest, { once: true });
 
@@ -101,7 +113,10 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 			if (w.settled) continue;
 			// Sent: its own deadline is its caller's bound from here.
 			clearTimeout(w.expiry);
-			if (now >= w.context.deadline) settle(w, () => w.reject(pastDeadline()));
+			if (now >= w.context.deadline)
+				settle(w, () => {
+					w.reject(pastDeadline());
+				});
 			else live.push(w);
 		}
 		const [first] = live;
@@ -137,8 +152,18 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 			const w = live[i];
 			if (w === undefined) return;
 			result.then(
-				(answer) => settle(w, () => w.resolve(answer)),
-				(error: unknown) => settle(w, () => w.reject(error)),
+				(answer) => {
+					settle(w, () => {
+						w.resolve(answer);
+					});
+					return null;
+				},
+				(error: unknown) => {
+					settle(w, () => {
+						w.reject(error);
+					});
+					return null;
+				},
 			);
 		});
 	};
@@ -155,11 +180,24 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 				return new Promise<ProviderAnswer>((resolve, reject) => {
 					let queue = queues.get(name);
 					if (queue === undefined) {
-						queue = { waiting: [], timer: setTimeout(() => send(name), waitMs) };
+						queue = {
+							waiting: [],
+							timer: setTimeout(() => {
+								send(name);
+							}, waitMs),
+						};
 						queues.set(name, queue);
 					}
 					const w: Waiting = { read, model, context, source, settled: false, resolve, reject };
-					w.expiry = setTimeout(() => expire(name, w), Math.max(0, context.deadline - Date.now()));
+					// A read with no deadline to speak of waits for its send; a timer cannot hold that long.
+					const left = context.deadline - Date.now();
+					if (Number.isFinite(left))
+						w.expiry = setTimeout(
+							() => {
+								expire(name, w);
+							},
+							Math.max(0, left),
+						);
 					queue.waiting.push(w);
 				});
 			},

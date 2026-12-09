@@ -127,10 +127,12 @@ const VIEWERS = [
 function scopeSiblings(read: ProviderRead): ProviderRead[] {
 	const own = canonical(read.principal);
 	const other = VIEWERS.find((p) => canonical(p) !== own);
-	const tenant = other?.channel === "user" ? { org: other.viewer.tenant.org } : read.tenant;
+	const org = other?.channel === "user" ? other.viewer.tenant?.org : undefined;
+	const tenant = org === undefined ? read.tenant : { org };
 	return [
 		...(other === undefined ? [] : [{ ...read, principal: other, tenant }]),
 		{ ...read, maxRows: 1 },
+		...(read.lock.length === 0 ? [] : [{ ...read, lock: [] }]),
 	];
 }
 
@@ -386,7 +388,9 @@ describe("reads asked as one, each cut back out", () => {
 		const groups = planReads(reads);
 		expect(groups.length).toBeGreaterThan(1);
 		for (const g of groups) expect(g.read.query.measures.length).toBeLessThanOrEqual(20);
-		expect(groups.flatMap((g) => g.members.map((m) => m.at)).toSorted()).toEqual([0, 1, 2, 3]);
+		expect(groups.flatMap((g) => g.members.map((m) => m.at)).toSorted((a, b) => a - b)).toEqual([
+			0, 1, 2, 3,
+		]);
 		expect(await compareAll(input, reads)).toEqual([]);
 	});
 
@@ -459,6 +463,17 @@ describe("each guard of the planner, taken out, breaks the law", () => {
 			...plain,
 			key: keyWith(({ around, ...rest }) => {
 				const { principal: _p, tenant: _t, maxRows: _m, ...shared } = around;
+				return { ...rest, around: shared };
+			}),
+		};
+		expect(await wrongIn(how)).not.toEqual([]);
+	});
+
+	it("without the dashboard's locks in the key, reads under other locks merge", async () => {
+		const how = {
+			...plain,
+			key: keyWith(({ around, ...rest }) => {
+				const { lock: _lock, ...shared } = around;
 				return { ...rest, around: shared };
 			}),
 		};

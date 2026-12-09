@@ -62,7 +62,7 @@ export function ndjson(lines: unknown): Response {
 		},
 		async cancel() {
 			// Stops the stream's reads at once: `return` waits until a pending line is given.
-			const { cancel } = lines as { cancel?: unknown };
+			const cancel: unknown = "cancel" in lines ? lines.cancel : undefined;
 			if (typeof cancel === "function") cancel.call(lines);
 			await iterator.return?.();
 		},

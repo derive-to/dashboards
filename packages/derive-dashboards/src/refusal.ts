@@ -59,7 +59,7 @@ export function told(
 function refusing(output: unknown): unknown {
 	if (!isAsyncIterable(output)) return output;
 	const wrapped = lines(output);
-	const { cancel } = output as { cancel?: unknown };
+	const cancel: unknown = "cancel" in output ? output.cancel : undefined;
 	// The stream's own `cancel` (a tile stream's read batch) reaches `ndjson` through the wrapper.
 	return typeof cancel === "function" ? Object.assign(wrapped, { cancel }) : wrapped;
 }

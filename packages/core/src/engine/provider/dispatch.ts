@@ -35,18 +35,18 @@ export type DispatchCalls = {
 export type DispatchAt = Pick<ReadContext, "signal"> & { fallback: boolean };
 
 /** A call that may throw before it returns a promise, as a promise that rejects instead. */
-function safely<T>(run: () => Promise<T>): Promise<T> {
-	try {
-		return run();
-	} catch (error) {
-		return Promise.reject(error);
-	}
+async function safely<T>(run: () => Promise<T>): Promise<T> {
+	return await run();
 }
 
 /** A failed group's read: asked once alone, unless the failure was a stop or fallback is off. */
-function alone(entry: DispatchEntry, error: unknown, at: DispatchAt): Promise<ProviderAnswer> {
-	if (!at.fallback || isStop(error, at)) return Promise.reject(error);
-	return safely(entry.attempt);
+async function alone(
+	entry: DispatchEntry,
+	error: unknown,
+	at: DispatchAt,
+): Promise<ProviderAnswer> {
+	if (!at.fallback || isStop(error, at)) throw error;
+	return await safely(entry.attempt);
 }
 
 /**
@@ -122,9 +122,11 @@ function sendMany(
 	at: DispatchAt,
 ): Sent[] {
 	const sent = safely(() => many(groups.map((g) => g.read))).then((answers) => {
-		if (!Array.isArray(answers) || answers.length !== groups.length)
+		// A host's value, checked as one: a list of one entry per read, or the call failed.
+		const list: unknown = answers;
+		if (!Array.isArray(list) || list.length !== groups.length)
 			throw new Error(
-				`The provider's answerMany gave ${Array.isArray(answers) ? answers.length : "no list of"} answers for ${groups.length} reads.`,
+				`The provider's answerMany gave ${Array.isArray(list) ? list.length : "no list of"} answers for ${groups.length} reads.`,
 			);
 		return answers;
 	});
@@ -139,10 +141,11 @@ function sendMany(
 		const result = answered.then(
 			// A lone read's own slot is checked here, as its own: refused alone, never asked again.
 			(answer) => checkedAlone(lone.entry, answer),
-			(error: unknown) =>
-				whole.then((failed) =>
-					failed === null ? Promise.reject(error) : alone(lone.entry, failed.error, at),
-				),
+			async (error: unknown) => {
+				const failed = await whole;
+				if (failed === null) throw error;
+				return await alone(lone.entry, failed.error, at);
+			},
 		);
 		return { group, results: [result] };
 	});

@@ -151,10 +151,17 @@ const answerInvalid = (message: string) => new EngineError("ANSWER_INVALID", mes
  * reads (`readAnswer`, with the model the request was made with). `ANSWER_INVALID` otherwise.
  */
 export function checkProviderAnswer(model: Model, request: ProviderRead, given: unknown): Read {
+	return readAnswer(model, request.query, ownLevels(request, answerShape(request, given)));
+}
+
+/** A provider's answer, checked as an object with every level the request asked for. */
+function answerShape(request: ProviderRead, given: unknown): ProviderAnswer {
 	const { source } = request.query;
 	if (typeof given !== "object" || given === null)
 		throw answerInvalid(`The provider's answer to a query of "${source}" is not an object.`);
-	const compare: unknown = "compare" in given ? given.compare : undefined;
+	// A comparison is read, so checked, only when the request asked for one.
+	const compare: unknown =
+		request.compare !== undefined && "compare" in given ? given.compare : undefined;
 	if (compare !== undefined && (typeof compare !== "object" || compare === null))
 		throw answerInvalid(`The provider's comparison for a query of "${source}" is not an object.`);
 	// Checked above as an object; its levels are each checked below, as the decoder reads them.
@@ -165,7 +172,7 @@ export function checkProviderAnswer(model: Model, request: ProviderRead, given: 
 		throw answerInvalid(
 			`The provider's answer to a query of "${source}" lacks ${lacks.join(", ")}, which the request asked for.`,
 		);
-	return readAnswer(model, request.query, ownLevels(request, answered));
+	return answered;
 }
 
 /**
@@ -454,20 +461,17 @@ function levelsOf(flat: { totals?: HostRows; whole?: HostRows }, wants: Provider
  * that request's, asked at the same time: the rows of every group.
  */
 async function answerTo(
-	at: { provider: QueryProvider; context: ReadContext; model: Model },
+	at: { provider: QueryProvider; context: ReadContext },
 	request: ProviderRead,
 	flat: ProviderRead | undefined,
 ): Promise<ProviderAnswer> {
-	const { model } = at;
 	// An answer that is not an object is refused before its levels are read.
 	const ask = async (r: ProviderRead) => {
 		const given: unknown = await failsAlone(request.source, at.context, () =>
 			at.provider.answer(r, at.context),
 		);
-		checkProviderAnswer(model, r, given);
-		// Checked above: an object with every level `r` asked for.
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-		return given as ProviderAnswer;
+		// Its shape now; its cells are read once, as the request's whole answer.
+		return answerShape(r, given);
 	};
 	const { wants } = request;
 	if (flat === undefined || !(wants.totals || wants.whole)) return ask(request);
@@ -520,7 +524,7 @@ async function provideAsked(
 	const span = spanOf(input, query);
 	const second = span === undefined ? undefined : comparisonOf(input, span, around.period);
 	const { request, flat } = requestsOf(input, span, second?.range, around.totalsOf);
-	const given = await answerTo({ provider, context, model }, request, flat);
+	const given = await answerTo({ provider, context }, request, flat);
 	const read = checkProviderAnswer(model, request, given);
 	const ctx = { model, query, span, calendar: input.calendar, maxRows: request.maxRows };
 	const before = second && { range: second.range, span: spanOf(input, second.query) };
