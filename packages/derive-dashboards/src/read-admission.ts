@@ -1,5 +1,5 @@
 import { type RunOptions, StartError } from "@derive-to/dashboards-core";
-import { atDeadline, pastDeadline } from "./bounded";
+import { abortReason, atDeadline, pastDeadline } from "./bounded";
 
 type Context = Pick<RunOptions, "signal" | "deadline">;
 type Release = () => void;
@@ -19,7 +19,7 @@ export function readAdmission(width: number | undefined) {
 		else next(release);
 	};
 	const acquire = (context: Context): Promise<Release> => {
-		context.signal.throwIfAborted();
+		if (context.signal.aborted) throw abortReason(context.signal);
 		if (Date.now() >= context.deadline) throw pastDeadline();
 		if (active < width) {
 			active++;
@@ -37,8 +37,7 @@ export function readAdmission(width: number | undefined) {
 			};
 			const abort = () => {
 				clean();
-				const reason: unknown = context.signal.reason;
-				reject(reason instanceof Error ? reason : new Error("The request was aborted."));
+				reject(abortReason(context.signal));
 			};
 			const timer = atDeadline(context.deadline, () => {
 				clean();
@@ -51,7 +50,7 @@ export function readAdmission(width: number | undefined) {
 	return async <T>(context: Context, read: () => Promise<T>): Promise<T> => {
 		const done = await acquire(context);
 		try {
-			context.signal.throwIfAborted();
+			if (context.signal.aborted) throw abortReason(context.signal);
 			if (Date.now() >= context.deadline) throw pastDeadline();
 			// Keep the permit until the adapter settles, even if the caller has stopped waiting.
 			return await read();

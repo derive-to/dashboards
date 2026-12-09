@@ -8,15 +8,23 @@ export const pastDeadline = () =>
 const LONGEST_WAIT = 2_147_483_647;
 
 /**
- * A timer that fires at `deadline`, or none when the deadline is further away than any timer
- * can wait (`Infinity`: no deadline to speak of).
+ * A timer that fires at `deadline`, or none when there is no deadline to speak of: `Infinity`,
+ * `NaN`, or one further away than any timer can wait (about 24.8 days), which is not enforced.
  */
 export function atDeadline(
 	deadline: number,
 	fire: () => void,
 ): ReturnType<typeof setTimeout> | undefined {
 	const left = deadline - Date.now();
-	return left > LONGEST_WAIT ? undefined : setTimeout(fire, Math.max(0, left));
+	return left <= LONGEST_WAIT ? setTimeout(fire, Math.max(0, left)) : undefined;
+}
+
+/** Why a request's reads stopped, always as an Error: a reason that is not one is its cause. */
+export function abortReason(signal: AbortSignal): Error {
+	const reason: unknown = signal.reason;
+	return reason instanceof Error
+		? reason
+		: new Error("The request was aborted.", { cause: reason });
 }
 
 /** Work's result, or QUERY_TIMEOUT at the deadline and the abort's reason on abort. */
@@ -31,8 +39,7 @@ export async function bounded<T>(
 			reject(pastDeadline());
 		});
 		onAbort = () => {
-			const reason: unknown = options.signal.reason;
-			reject(reason instanceof Error ? reason : new Error("The request was aborted."));
+			reject(abortReason(options.signal));
 		};
 		options.signal.addEventListener("abort", onAbort, { once: true });
 	});
@@ -49,7 +56,7 @@ export function boundedCall<T>(
 	options: Pick<RunOptions, "signal" | "deadline">,
 	work: () => Promise<T>,
 ): Promise<T> {
-	options.signal.throwIfAborted();
+	if (options.signal.aborted) throw abortReason(options.signal);
 	if (Date.now() >= options.deadline) throw pastDeadline();
 	return bounded(work(), options);
 }

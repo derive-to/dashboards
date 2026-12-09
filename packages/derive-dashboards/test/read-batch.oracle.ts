@@ -117,7 +117,7 @@ const stopOf = (why: Stop["why"], reason: History["reason"]): Stop =>
 		? { why, queued: "cancelled", sent: "cancelled" }
 		: reason === "error"
 			? { why, queued: "aborted", sent: "aborted" }
-			: { why, queued: `aborted: ${TEXT}`, sent: "aborted: no reason" };
+			: { why, queued: `aborted: ${TEXT}`, sent: `aborted: ${TEXT}` };
 
 /** The batch as the contract describes it, stepped through virtual time. */
 function model(history: History): Expected {
@@ -449,7 +449,11 @@ async function run(history: History, observe: Observe) {
 		const at: ReadContext = { signal, deadline: Date.now() + DEADLINE[step.deadline] };
 		provider.answer(read, at).then(
 			(answer: ProviderAnswer) => {
-				settled(step.r, answer.rows.length >= 0 ? "answered" : "no rows");
+				// Its own answer, not another read's.
+				settled(
+					step.r,
+					stable(answer) === stable(oracleAnswer(read)) ? "answered" : "another read's answer",
+				);
 				return null;
 			},
 			(error: unknown) => {
@@ -511,7 +515,10 @@ const step: fc.Arbitrary<Step> = fc.oneof(
 const histories = fc.record({
 	host: fc.constantFrom("many" as const, "one" as const),
 	reason: fc.constantFrom("error" as const, "text" as const),
-	gone: fc.boolean(),
+	gone: fc.oneof(
+		{ arbitrary: fc.constant(false), weight: 5 },
+		{ arbitrary: fc.constant(true), weight: 1 },
+	),
 	steps: fc.array(step, { maxLength: 10 }),
 });
 

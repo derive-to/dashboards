@@ -824,7 +824,11 @@ async function send(plan: History, observe: Observe) {
 // ---- The histories -----------------------------------------------------------------------
 
 const spec = fc.record({
-	base: fc.integer({ min: 0, max: BASES.length - 1 }),
+	// Mostly the plain breakdown (bare or labelled) or no dimension, so random reads meet.
+	base: fc.oneof(
+		{ arbitrary: fc.constantFrom(0, 9, 4), weight: 3 },
+		{ arbitrary: fc.integer({ min: 0, max: BASES.length - 1 }), weight: 2 },
+	),
 	// Mostly a few common measures (a measure twice now and then), so reads share the one that
 	// orders their rows; sometimes many, past the cap.
 	measures: fc.oneof(
@@ -861,21 +865,30 @@ const histories = fc.record({
 	reads: fc.array(spec, { minLength: 0, maxLength: 6 }),
 	combines: fc.boolean(),
 	many: fc.boolean(),
-	merged: fc.constantFrom<Merged>(
-		"answers",
-		"throws",
-		"not an object",
-		"no rows",
-		"rows not a list",
-		"short row",
-		"bad cell",
-		"no wanted level",
-		"no comparison",
-		"short comparison row",
-		"times out",
-		"aborted",
+	merged: fc.oneof(
+		{ arbitrary: fc.constant<Merged>("answers"), weight: 6 },
+		{
+			arbitrary: fc.constantFrom<Merged>(
+				"answers",
+				"throws",
+				"not an object",
+				"no rows",
+				"rows not a list",
+				"short row",
+				"bad cell",
+				"no wanted level",
+				"no comparison",
+				"short comparison row",
+				"times out",
+				"aborted",
+			),
+			weight: 4,
+		},
 	),
-	whole: fc.constantFrom<Whole>("answers", "throws", "short", "not a list", "times out"),
+	whole: fc.oneof(
+		{ arbitrary: fc.constant<Whole>("answers"), weight: 6 },
+		{ arbitrary: fc.constantFrom<Whole>("throws", "short", "not a list", "times out"), weight: 2 },
+	),
 	fallback: fc.boolean(),
 	extra: fc.boolean(),
 });
@@ -1155,6 +1168,20 @@ const constructed = [
 				],
 			}),
 	},
+	{
+		name: "reads ordered by different measures",
+		enters: ["a merged group"],
+		build: (h: History): History =>
+			merging(h, {
+				reads: [
+					read(3, [1, 0]),
+					read(3, [2, 0]),
+					read(ORDERED_LATER, [0, 1]),
+					read(ORDERED_LATER, [3, 2]),
+					read(ORDERED_LATER, [4, 1]),
+				],
+			}),
+	},
 ];
 
 function judge(
@@ -1228,7 +1255,7 @@ oracleProperty<History, Expected>({
 		authority:
 			"docs/custom-data-layer.md, Your own query engine: several reads at once (combines, answerMany, When something fails)",
 		limits:
-			"One source and viewer, the bases above, no calculations. The stand-in's cells depend on their measure alone, as the contract asks: a host that breaks that is checkProvider's to catch.",
+			"One source and viewer, the bases above; calculations only as reads carry them, never answered. The stand-in's cells depend on their measure alone, as the contract asks: a host that breaks that is checkProvider's to catch. That a read's answer never waits for another's rerun is provider-dispatch.test.ts's to check: this oracle awaits every read together.",
 	},
 	...shared,
 	check: (_plan, trace, expected) => judge(ownOutcome, ["outcomes"], trace, expected),
@@ -1257,7 +1284,7 @@ oracleProperty<History, Expected>({
 		statement:
 			"For every list of reads, provider shape and fault, the host is asked once per group (or in one answerMany call with one entry per group), a merged read carrying its members' measures once each, no labels, and every level any of them wants, and again alone only for each read of a failed group, once, and never after a stop or with fallback off.",
 		authority:
-			"docs/custom-data-layer.md, combines (its measures once each, named m1..mn, with no labels) and When something fails",
+			"docs/custom-data-layer.md, combines (its measures once each, named m1..mn, with no labels), Which reads are merged, and When something fails",
 		limits: "The order of calls is left open, so they are compared as a sorted list.",
 	},
 	...shared,

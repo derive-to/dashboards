@@ -203,8 +203,14 @@ queryProvider({
   read's own columns back out. Read the levels to answer from `read.wants`, not from the query.
   A measure's cells, and the rows (which groups, their order, the cut at `limit` and `maxRows`,
   `truncated`), must not depend on the other measures the read carries, and a measure's own filter
-  must not change which rows there are. A read whose dimension keeps its own top values is never
-  merged. A level the read did not ask for is not read, so answering more changes nothing.
+  must not change which rows there are. A level the read did not ask for is not read, so
+  answering more changes nothing.
+- **Which reads are merged.** Reads must also order their rows by the same measure: the one an
+  order names, or the first one when there is a dimension and no order. Reads merge in the order
+  they come while the merged read holds at most 20 measures; a read that would pass that starts a
+  new merged read, and no read is ever split. A read is never merged when its dimension keeps its
+  own top values (a limit, a ranking or Other), its order names a calculation, or it has no
+  measures or more than 20.
 - **`answerMany`.** DataLoader's batch contract: the answers in the reads' order, one each, a
   read's answer or an `Error` that fails that read alone. A call that rejects, throws or gives a
   list of another length fails as a whole.

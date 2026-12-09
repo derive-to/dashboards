@@ -124,8 +124,12 @@ function sendMany<E extends DispatchEntry>(
 	const sent = safely(() => many(groups.map((g) => g.read))).then((answers) => {
 		// A host's value, checked as one: a list of one entry per read, or the call failed.
 		const list: unknown = answers;
-		if (!Array.isArray(list) || list.length !== groups.length)
-			throw new Error("The provider's answerMany did not give one answer per read.");
+		if (!Array.isArray(list))
+			throw new TypeError("The provider's answerMany gave no list of answers.");
+		if (list.length !== groups.length)
+			throw new Error(
+				`The provider's answerMany gave ${String(list.length)} answers for ${String(groups.length)} reads.`,
+			);
 		return answers;
 	});
 	const whole = sent.then(
@@ -170,7 +174,8 @@ function sendEach<E extends DispatchEntry>(
 /**
  * Sends `entries` and gives each, in order, with its read's result, each settling on its own: a
  * read's answer never waits for another's rerun. A group of one with only `one` runs as its own
- * `attempt`, under its own deadline. No entries, no call.
+ * `attempt`, under its own deadline. No entries, no call. Each result may reject: the caller
+ * handles every one, also of a read nobody waits for any more.
  */
 export function dispatch<E extends DispatchEntry>(
 	entries: readonly E[],

@@ -7,7 +7,7 @@ import {
 	type QueryProvider,
 	type ReadContext,
 } from "@derive-to/dashboards-core/engine";
-import { atDeadline, boundedCall, pastDeadline } from "./bounded";
+import { abortReason, atDeadline, boundedCall, pastDeadline } from "./bounded";
 
 // One request's reads of a provider that batches (`combines` or `answerMany`), sent together:
 // a queue per connection, sent `batchWaitMs` after its first read, through core's `dispatch`
@@ -30,7 +30,7 @@ type Waiting = {
 	reject: (error: unknown) => void;
 };
 
-type Queue = { waiting: Waiting[]; timer?: ReturnType<typeof setTimeout> };
+type Queue = { waiting: Waiting[]; timer: ReturnType<typeof setTimeout> };
 
 export type ReadBatch = {
 	/** The request's reads stop on this: the request's own signal, or the stream cancelled. */
@@ -44,14 +44,6 @@ export type ReadBatch = {
 	close(): void;
 	/** The stream was cancelled: nothing more is sent. Does nothing once closed. */
 	cancel(): void;
-};
-
-/** Why the reads stopped, as an Error. */
-const reasonOf = (signal: AbortSignal): Error => {
-	const reason: unknown = signal.reason;
-	return reason instanceof Error
-		? reason
-		: new Error("The request was aborted.", { cause: reason });
 };
 
 /** A queued read's entry for `dispatch`: asked alone through its own provider, under its own bound. */
@@ -69,7 +61,7 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 			clearTimeout(queue.timer);
 			for (const w of queue.waiting) {
 				clearTimeout(w.expiry);
-				w.reject(reasonOf(stop.signal));
+				w.reject(abortReason(stop.signal));
 			}
 		}
 		queues.clear();
@@ -130,14 +122,20 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 		queues.delete(name);
 	};
 
-	const enqueue = (name: string, w: Waiting) => {
-		const queue = queues.get(name) ?? { waiting: [] };
-		if (queue.timer === undefined) {
-			queue.timer = setTimeout(() => {
+	// A connection's first queued read opens its window.
+	const opened = (name: string): Queue => {
+		const queue: Queue = {
+			waiting: [],
+			timer: setTimeout(() => {
 				send(name, queue);
-			}, waitMs);
-			queues.set(name, queue);
-		}
+			}, waitMs),
+		};
+		queues.set(name, queue);
+		return queue;
+	};
+
+	const enqueue = (name: string, w: Waiting) => {
+		const queue = queues.get(name) ?? opened(name);
 		// A read with no deadline to speak of has no timer and waits for its send.
 		w.expiry = atDeadline(w.context.deadline, () => {
 			expire(name, queue, w);
@@ -152,7 +150,7 @@ export function readBatch(request: Request, waitMs: number): ReadBatch {
 			...(source.other === undefined ? {} : { other: source.other }),
 			...(source.records === undefined ? {} : { records: source.records }),
 			answer: (read, context) => {
-				if (stop.signal.aborted) return Promise.reject(reasonOf(stop.signal));
+				if (stop.signal.aborted) return Promise.reject(abortReason(stop.signal));
 				if (closed) return source.answer(read, context);
 				return new Promise<ProviderAnswer>((resolve, reject) => {
 					enqueue(name, { read, model, context, source, resolve, reject });
