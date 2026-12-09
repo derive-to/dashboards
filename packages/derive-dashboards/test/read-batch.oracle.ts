@@ -107,7 +107,7 @@ type Call = {
 	send: boolean;
 	/** Stops when the batch's signal aborts. */
 	stoppable: boolean;
-	bound?: Timer;
+	bound?: Timer | undefined;
 };
 /** How a stop settles a queued read (or a later one), and a sent one. */
 type Stop = { why: "cancelled" | "aborted"; queued: string; sent: string };

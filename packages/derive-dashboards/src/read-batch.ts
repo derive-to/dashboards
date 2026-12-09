@@ -25,7 +25,7 @@ type Waiting = {
 	context: ReadContext;
 	source: QueryProvider;
 	/** Settles the read at its own deadline while it still waits in the queue. */
-	expiry?: ReturnType<typeof setTimeout>;
+	expiry?: ReturnType<typeof setTimeout> | undefined;
 	resolve: (answer: ProviderAnswer) => void;
 	reject: (error: unknown) => void;
 };
