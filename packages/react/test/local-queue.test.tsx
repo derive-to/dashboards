@@ -4,6 +4,7 @@ import { type DashboardsClient, DashboardsError } from "../src/client";
 import type { LocalDemand, LocalMismatch, LocalTiles } from "../src/local-tiles";
 import { createTileQueue } from "../src/tile-queue";
 import { createTileStore } from "../src/tile-store";
+import { modeOf } from "../src/useTiles";
 import { doc, receipt } from "./fake";
 
 // The tile queue with local answers: the tiles local answers give are drawn, the server is
@@ -45,9 +46,13 @@ function localOf(
 			// No read of slices to end.
 		},
 		inspect: () => ({ flight: undefined, held: undefined, fresh: false, refused: undefined }),
+		arrived: () => () => {
+			// No slices arrive here: the local pass reads them.
+		},
 		claims: (d: LocalDemand) => new Set(d.missing.filter((w) => answers.includes(w))),
-		mismatch: (m: LocalMismatch) => {
-			told.push(m);
+		mismatch: (m: Parameters<LocalTiles["mismatch"]>[0]) => {
+			// A comparison that found them the same is no mismatch.
+			if (m.kind !== "same") told.push(m);
 		},
 		answer: async (d: LocalDemand) => {
 			await Promise.resolve();
@@ -248,5 +253,205 @@ describe("the tile queue with local answers", () => {
 		});
 		queue.stop();
 		expect(lost).toEqual(["picks", "closed"]);
+	});
+
+	it("leaves a later click to its own stream: an ended stream that unwinds late tells no asker", async () => {
+		// Each request waits until the test lets it go on, then answers its tiles.
+		const gates: (() => void)[] = [];
+		const gated = {
+			tiles: async function* (body: TilesRequest): AsyncGenerator<TileLine> {
+				await new Promise<void>((resolve) => {
+					gates.push(resolve);
+				});
+				for (const [i, t] of body.tiles.entries())
+					yield { i, ok: true, result: answer(t.widgetId, "server") };
+				yield { done: true };
+			},
+		} as unknown as DashboardsClient;
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => gated, localOf(["open", "byStatus"]));
+		queue.update(demand());
+		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
+		const lost: string[] = [];
+		queue.serve("open", () => {
+			lost.push("first");
+		});
+		await expect.poll(() => gates.length).toBe(1);
+		// The viewer picks away (the first click is told) and back, and clicks the tile again.
+		queue.update(demand(new Map([["open", "k-open-2"]])));
+		queue.update(demand());
+		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
+		queue.serve("open", () => {
+			lost.push("second");
+		});
+		await expect.poll(() => gates.length).toBe(2);
+		// The first, ended stream unwinds only now: the second click is not its to tell.
+		gates[0]?.();
+		await new Promise((resolve) => {
+			setTimeout(resolve, 20);
+		});
+		expect(lost).toEqual(["first"]);
+	});
+});
+
+describe("local answers checked when slices arrive after the server answered", () => {
+	/** Local answers whose slices arrive only when the test says, then answer every tile with `v`. */
+	function arriving(v: string) {
+		const listeners = new Set<() => void>();
+		let held = false;
+		const told: { widgetId: string; kind: string }[] = [];
+		const local = {
+			...localOf([], false, true),
+			arrived: (listener: () => void) => {
+				listeners.add(listener);
+				return () => {
+					listeners.delete(listener);
+				};
+			},
+			claims: () => new Set<string>(),
+			answer: async (d: LocalDemand) => {
+				await Promise.resolve();
+				return new Map(held ? d.missing.map((w) => [w, answer(w, v)] as const) : []);
+			},
+			mismatch: (m: { widgetId: string; kind: string }) => {
+				told.push({ widgetId: m.widgetId, kind: m.kind });
+			},
+		};
+		const arrive = () => {
+			held = true;
+			for (const listener of listeners) listener();
+		};
+		return { local: local as unknown as LocalTiles, told, arrive };
+	}
+
+	it("compares each tile the server drew once its slices arrive, and tells each once", async () => {
+		const { local, told, arrive } = arriving("server");
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => serverOf([]), local);
+		queue.update(demand());
+		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
+		await expect.poll(() => store.shown("byStatus", "k-status") !== undefined).toBe(true);
+		expect(told).toEqual([]);
+		arrive();
+		await expect
+			.poll(() => told.map((t) => [t.widgetId, t.kind]))
+			.toEqual([
+				["open", "same"],
+				["byStatus", "same"],
+			]);
+		// Slices read again (five minutes on) do not compare the same tiles again.
+		arrive();
+		await new Promise((resolve) => {
+			setTimeout(resolve, 20);
+		});
+		expect(told).toHaveLength(2);
+	});
+
+	it("finishes the comparison when a pick keeps the tile's key meanwhile", async () => {
+		const { local, told, arrive } = arriving("server");
+		// Each local answer waits until the test lets every waiting one go on.
+		const gates: (() => void)[] = [];
+		const releaseAll = () => {
+			for (const gate of gates.splice(0)) gate();
+		};
+		const slow = {
+			...local,
+			answer: async (d: LocalDemand) => {
+				await new Promise<void>((resolve) => {
+					gates.push(resolve);
+				});
+				return local.answer(d);
+			},
+		};
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => serverOf([]), slow);
+		queue.update(demand());
+		await expect.poll(() => gates.length).toBe(1);
+		releaseAll();
+		await expect.poll(() => store.shown("byStatus", "k-status") !== undefined).toBe(true);
+		arrive();
+		await expect.poll(() => gates.length).toBe(1);
+		// A pick that keeps both keys, while the comparison waits for its local answers.
+		queue.update(demand());
+		await expect.poll(() => gates.length).toBe(2);
+		releaseAll();
+		await expect.poll(() => told.map((t) => t.kind)).toEqual(["same", "same"]);
+	});
+
+	it("compares again after the host stops checking and starts again", async () => {
+		const { local, told, arrive } = arriving("server");
+		let checking = true;
+		const switching = { ...local, checking: () => checking };
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => serverOf([]), switching);
+		queue.update(demand());
+		await expect.poll(() => store.shown("byStatus", "k-status") !== undefined).toBe(true);
+		arrive();
+		await expect.poll(() => told).toHaveLength(2);
+		// Drawing, then checking again: the board asks anew (as useTiles does) and compares again.
+		checking = false;
+		queue.update(demand());
+		checking = true;
+		store.clear();
+		queue.update(demand());
+		await expect.poll(() => store.shown("byStatus", "k-status") !== undefined).toBe(true);
+		arrive();
+		await expect.poll(() => told).toHaveLength(4);
+	});
+
+	it("tells a tile whose local answer differs from the one the server drew", async () => {
+		const { local, told, arrive } = arriving("local");
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => serverOf([]), local);
+		queue.update(demand());
+		await expect.poll(() => store.shown("byStatus", "k-status") !== undefined).toBe(true);
+		arrive();
+		await expect.poll(() => told.map((t) => t.kind)).toEqual(["answer", "answer"]);
+		expect(store.shown("open", "k-open")).toMatchObject({ rows: [[{ t: "int", v: "server" }]] });
+	});
+});
+
+describe("a host that stops checking while a local pass runs", () => {
+	it("draws nothing from the pass that started checking", async () => {
+		let checking = true;
+		let finish = (_answers: Map<string, TileAnswer>) => {
+			// Replaced by the local pass's own resolve.
+		};
+		const local = {
+			...localOf(["open"], false, true),
+			checking: () => checking,
+			answer: () =>
+				new Promise<Map<string, TileAnswer>>((resolve) => {
+					finish = resolve;
+				}),
+		};
+		const never = {
+			tiles: () => ({
+				[Symbol.asyncIterator]: () => ({
+					next: () =>
+						new Promise(() => {
+							// The server has not answered yet.
+						}),
+				}),
+			}),
+		} as unknown as DashboardsClient;
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => never, local);
+		queue.update(demand());
+		checking = false;
+		finish(new Map([["open", answer("open", "local")]]));
+		await new Promise((resolve) => {
+			setTimeout(resolve, 20);
+		});
+		expect(store.shown("open", "k-open")).toBeUndefined();
+	});
+});
+
+describe("the mode a provider's `local` sets", () => {
+	it("checks with `onCheck` alone, as with `onMismatch`", () => {
+		expect(modeOf()).toBe("off");
+		expect(modeOf({})).toBe("on");
+		expect(modeOf({ onCheck: () => {} })).toBe("check");
+		expect(modeOf({ onMismatch: () => {} })).toBe("check");
 	});
 });

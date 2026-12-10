@@ -7,7 +7,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { type DashboardRead, useDashboards } from "./context";
-import { createLocalTiles } from "./local-tiles";
+import { createLocalTiles, type LocalOptions } from "./local-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
 import { createTileQueue } from "./tile-queue";
@@ -165,6 +165,12 @@ function useStaleCheck(
 	}, [stale, signature, onStale]);
 }
 
+/** Local answers off, drawn, or only checked against the server's (`onMismatch` or `onCheck`). */
+export const modeOf = (local?: LocalOptions) => {
+	if (local === undefined) return "off";
+	return local.onMismatch === undefined && local.onCheck === undefined ? "on" : "check";
+};
+
 /**
  * The answers for one tab's tiles under the current picks, filled in as each tile finishes and
  * drawn at most once a frame. Each tile is asked for again only when what its answer depends on
@@ -261,7 +267,7 @@ export function useTiles(
 	};
 	const hold = a.hold === true;
 	// Local answers turned on, off, or told to check: the tiles are asked for again under it.
-	const mode = local === undefined ? "off" : local.onMismatch === undefined ? "on" : "check";
+	const mode = modeOf(local);
 	const modeWas = useRef(mode);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
 	useEffect(() => {

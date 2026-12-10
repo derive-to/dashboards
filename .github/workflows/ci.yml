@@ -136,6 +136,8 @@ jobs:
         run: pnpm test:oracles:reads
       - name: Drill pages
         run: pnpm test:oracles:drill
+      - name: Local answers
+        run: pnpm test:oracles:local
 
   package:
     name: Build, package, runtimes and sample

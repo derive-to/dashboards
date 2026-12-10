@@ -26,7 +26,13 @@ import { doc, receipt } from "./fake";
 // The engine, replaced: a tile is answered from whichever slice it is given, or left unanswered.
 const engine = vi.hoisted(() => ({ unanswered: false }));
 vi.mock("@derive-to/dashboards-core/local", () => ({
-	sliceRows: (slice: unknown) => ({ slice, calendar: {}, rows: [], narrowed: new Map() }),
+	sliceRows: (slice: unknown) => ({
+		slice,
+		calendar: {},
+		rows: [],
+		narrowed: new Map(),
+		whole: new Map(),
+	}),
 	localTile: (a: { widgetId: string; slice: { receipt: { queryHash: string } } }) =>
 		Promise.resolve(
 			engine.unanswered
