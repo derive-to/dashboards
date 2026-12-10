@@ -56,6 +56,28 @@ describe("a dashboard's shell", () => {
 		expect(screen.getByText("Open tasks")).toBeTruthy();
 	});
 
+	it("keeps the link's filters while it shows the shell, which has none of the dashboard's", async () => {
+		const { client, calls, answer } = heldClient();
+		const picks = { range: { last: 7, unit: "day", includeCurrent: true } } as const;
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard
+					id="acme"
+					editable={false}
+					shell={shell}
+					view={{ picks }}
+					onViewChange={() => {}}
+				/>
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByText("Open tasks")).toBeTruthy();
+		expect(screen.queryByText(/This link asked for/u)).toBeNull();
+		answer();
+		await expect.poll(() => calls.length).toBeGreaterThan(0);
+		expect(calls[0]?.picks).toEqual(picks);
+		expect(screen.queryByText(/This link asked for/u)).toBeNull();
+	});
+
 	it("draws the loading board when the host gives no shell", async () => {
 		const { client, calls } = heldClient();
 		render(
