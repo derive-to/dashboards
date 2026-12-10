@@ -50,7 +50,7 @@ export type TilePriority = {
 };
 
 /** The rank of each tile: focused 0, linked 1, lead 2, on screen 3, the rest 4. */
-function ranksOf<T extends readonly [string, string]>(entries: readonly T[], a: TilePriority) {
+function ranksOf(entries: readonly (readonly [string, string])[], a: TilePriority) {
 	const root = a.root?.current;
 	const rank = new Map<string, number>();
 	if (a.leadWidget !== undefined) rank.set(a.leadWidget, 2);
