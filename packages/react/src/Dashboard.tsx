@@ -8,7 +8,7 @@ import { BuildPage } from "./Editing";
 import { ExploreProvider, type OnExplore, useExploreAction } from "./explore-action";
 import type { FilterBarOptions } from "./FilterBar";
 import { LoadFailed } from "./LoadFailed";
-import { DashboardNotes } from "./notes";
+import { DashboardNotes, useNotesStart } from "./notes";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
 import { TileRequestStatus } from "./TileRequestStatus";
@@ -108,7 +108,7 @@ export function Dashboard(props: DashboardProps) {
 	const slots = useSeriesSlots(props.id);
 	return (
 		<SeriesSlotsContext.Provider value={slots}>
-			<DashboardNotes dashboardId={props.id}>
+			<DashboardNotes dashboardId={props.id} afterBoard>
 				<Board key={props.id} {...props} />
 			</DashboardNotes>
 		</SeriesSlotsContext.Provider>
@@ -119,6 +119,7 @@ function Board(props: DashboardProps) {
 	const { messages } = useDashboards();
 	const root = useRef<HTMLDivElement>(null);
 	const board = useBoard(props, root);
+	useNotesStart(board.shown !== undefined);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string | undefined>(props.inView);
 	const { error, edit, shown, view } = board;

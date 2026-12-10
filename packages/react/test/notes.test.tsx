@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	createDashboardsClient,
+	Dashboard,
 	type DashboardsClient,
 	DashboardsProvider,
 	DrillPanel,
@@ -78,6 +79,28 @@ function draw(
 }
 
 const saveKeys = { key: "Enter", metaKey: true };
+
+describe("a dashboard's notes", () => {
+	it("are read once the board has its document, never beside the document's own read", async () => {
+		const base = fakeClient([]);
+		const document = later<Awaited<ReturnType<DashboardsClient["getDashboard"]>>>();
+		const listNotes = vi.fn<() => Promise<{ notes: Note[] }>>(() => Promise.resolve({ notes: [] }));
+		const client = { ...base, getDashboard: () => document.promise, listNotes };
+		render(
+			<DashboardsProvider client={client} locale="en-US" notes>
+				<Dashboard id="d" />
+			</DashboardsProvider>,
+		);
+		await new Promise((resolve) => {
+			setTimeout(resolve, 30);
+		});
+		expect(listNotes).not.toHaveBeenCalled();
+		document.settle(await base.getDashboard("d"));
+		await waitFor(() => {
+			expect(listNotes).toHaveBeenCalledTimes(1);
+		});
+	});
+});
 
 describe("a tile's notes", () => {
 	it("are read once for the whole dashboard, and an agent's note says so", async () => {
