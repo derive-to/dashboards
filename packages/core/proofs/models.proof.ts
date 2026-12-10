@@ -367,6 +367,68 @@ describe("a click on a tile answered in the browser (specs/LocalClick.tla)", () 
 	});
 });
 
+describe("the tile queue with local answers (specs/LocalQueue.tla)", () => {
+	it("keeps a refusal, draws nothing while checking, asks for no claimed tile, and settles", () => {
+		expect(passes("LocalQueue")).toEqual({ status: "ok", explored: true });
+	});
+
+	it.each([
+		[
+			"a pass that ends after the dashboard was refused draws",
+			[
+				[
+					'    /\\ IF d = demand /\\ board = "ok"\n       THEN LET sh',
+					"    /\\ IF d = demand\n       THEN LET sh",
+				],
+			],
+			"invariant",
+			"RefusalStands",
+		],
+		[
+			"a tile the pass under way claims is asked of the server",
+			[
+				[
+					"        /\\ (d \\in pend => (~checking /\\ t \\notin cl[d]))}",
+					"        /\\ (d \\in pend => ~checking)}",
+				],
+			],
+			"invariant",
+			"ClaimedNotAsked",
+		],
+		[
+			"local answers are drawn while checking",
+			[
+				[
+					"            IN /\\ shown' = sh\n               /\\ held'",
+					"            IN /\\ shown' = [t \\in Tiles |-> IF t \\in A THEN \"local\" ELSE shown[t]]\n               /\\ held'",
+				],
+			],
+			"invariant",
+			"NoLocalWhileChecking",
+		],
+		[
+			"a held answer is kept after it is told",
+			[["    /\\ held' = held \\ F", "    /\\ held' = held"]],
+			"invariant",
+			"ToldOnce",
+		],
+		[
+			"a pass that ends keeps its claim",
+			[
+				["    /\\ pending' = pending \\ {d}\n", "    /\\ pending' = pending\n"],
+				[
+					"AskSome(asked, d, sh, pending \\ {d}, board, claims)",
+					"AskSome(asked, d, sh, pending, board, claims)",
+				],
+			],
+			"liveness",
+			"Settles",
+		],
+	] as const)("fails when %s", (_, replacements, status, name) => {
+		expect(breaks("LocalQueue", "LocalQueue", replacements)).toEqual({ status, name });
+	});
+});
+
 describe.runIf(HEAVY)("publishing at heavy bounds (specs/Publish.tla)", () => {
 	it("keeps every promise with two edits per draft, two drafts and two tries a transaction", () => {
 		expect(passes("Publish", "PublishHeavy")).toEqual({ status: "ok", explored: true });
