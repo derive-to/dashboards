@@ -76,8 +76,10 @@ export function createTileQueue(
 	const checks = new Map<string, TileAnswer>();
 	// Tiles the local pass under way may answer: the server is not asked for them until it ends.
 	let claimed: ReadonlySet<string> = new Set();
-	// Tiles whose local answer was compared with the server's: each is told once.
+	// Tiles whose local answer was compared with the server's: each is told once while checking.
 	const compared = new Set<string>();
+	// Whether the last demand was checked: a host that stops checking and starts again checks anew.
+	let checkedLast = false;
 
 	/** The tiles the streams on their way ask for now. */
 	const inFlight = () => new Set(flights.flatMap((f) => f.entries.map(([, key]) => key)));
@@ -162,14 +164,23 @@ export function createTileQueue(
 		const open = [...now.keys].filter(([, key]) => uncompared(key));
 		if (open.length === 0) return;
 		const answers = await localAnswers(now.local, open);
+		// The host stopped checking meanwhile: nothing is compared, or marked compared.
+		if (checkingNow()) compareAll(open, answers);
+	};
+
+	const checkingNow = () => local?.checking() === true;
+
+	/** Each tile's late local answer, while the shown demand still has its key: compared or held. */
+	const compareAll = (
+		open: readonly Entry[],
+		answers: ReadonlyMap<string, TileAnswer> | undefined,
+	) => {
 		for (const [widgetId, key] of open) {
 			const answer = answers?.get(widgetId);
 			if (answer !== undefined && demand?.keys.get(widgetId) === key)
 				compareArrived(widgetId, key, answer);
 		}
 	};
-
-	const checkingNow = () => local?.checking() === true;
 
 	/** Whether a tile is still to compare: not compared, not held, not a pass's under way. */
 	const uncompared = (key: string) => !compared.has(key) && !checks.has(key) && !claimed.has(key);
@@ -331,6 +342,8 @@ export function createTileQueue(
 		asking: (key: string) => demand === undefined || inFlight().has(key),
 		update: (next: Demand) => {
 			demand = next;
+			if (checkingNow() !== checkedLast) compared.clear();
+			checkedLast = checkingNow();
 			const wanted = new Set(next.keys.values());
 			store.keepOnly(wanted, next.source);
 			forget(wanted);

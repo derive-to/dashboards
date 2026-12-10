@@ -378,6 +378,27 @@ describe("local answers checked when slices arrive after the server answered", (
 		await expect.poll(() => told.map((t) => t.kind)).toEqual(["same", "same"]);
 	});
 
+	it("compares again after the host stops checking and starts again", async () => {
+		const { local, told, arrive } = arriving("server");
+		let checking = true;
+		const switching = { ...local, checking: () => checking };
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => serverOf([]), switching);
+		queue.update(demand());
+		await expect.poll(() => store.shown("byStatus", "k-status") !== undefined).toBe(true);
+		arrive();
+		await expect.poll(() => told).toHaveLength(2);
+		// Drawing, then checking again: the board asks anew (as useTiles does) and compares again.
+		checking = false;
+		queue.update(demand());
+		checking = true;
+		store.clear();
+		queue.update(demand());
+		await expect.poll(() => store.shown("byStatus", "k-status") !== undefined).toBe(true);
+		arrive();
+		await expect.poll(() => told).toHaveLength(4);
+	});
+
 	it("tells a tile whose local answer differs from the one the server drew", async () => {
 		const { local, told, arrive } = arriving("local");
 		const store = createTileStore(drawn);
