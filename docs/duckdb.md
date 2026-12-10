@@ -47,6 +47,14 @@ The catalog reads tables, views, primary and unique constraints, foreign keys, c
 
 For money stored as `DECIMAL(18,2)`, use `numeric: { stored: "decimal", scale: 2 }`. Integer cents use `{ stored: "minor_units", scale: 2 }`. Both return decimal text at the model's scale.
 
+## Numeric and text columns
+
+For exact measures, use a DuckDB `DECIMAL` column or integer minor units. Run `derive-dashboards check` before serving the model. A floating-point column mapped directly to an exact measure can return an unread value when DuckDB writes the number in scientific notation. For approximate measurements, declare `numeric: "float"`.
+
+In records, the native driver returns nonfinite floating-point values as the strings `"NaN"`, `"Infinity"` and `"-Infinity"`. If a numeric records column can contain them, project `CASE WHEN isfinite(value) THEN value END AS value` in a view or trusted SQL source to return null instead. This advice applies to records. A measure declared with `stored: "decimal"` refuses the query if it encounters a native nonfinite number.
+
+Case-insensitive ordering filters over large non-ASCII text columns can be slow. One benchmark comparing 100,000 labels against a threshold took about 4.7 seconds per query on the review machine. Measure with representative text and the request deadline you use in production.
+
 ## Connect the server
 
 Use the connection with your app's viewer and access callbacks. Sources with `in: "main"` read the connection registered as `main`, regardless of the DuckDB schema name.

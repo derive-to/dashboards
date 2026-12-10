@@ -31,7 +31,7 @@ Follow the [Postgres quick start](docs/quick-start.md) or [connect a DuckDB file
 
 ## What is here today
 
-Postgres and DuckDB can both serve dashboard queries. The Acme Tasks sample (`examples/acme`) uses Postgres for queries and for saving edits.
+Postgres and DuckDB can both serve dashboard queries. The Acme Tasks sample (`examples/acme`) uses Postgres for queries and for saving edits. The [DuckDB guide](docs/duckdb.md#numeric-and-text-columns) covers exact money, nonfinite record values and query performance on non-ASCII text.
 
 | Import | Holds |
 | --- | --- |
