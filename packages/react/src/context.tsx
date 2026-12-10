@@ -115,9 +115,9 @@ export type DashboardsProviderProps = {
 	 * Tiles answered in the browser: a tab's slices are read once (`/dashboards/slices`), and a
 	 * pick then draws every tile they hold at once, with the server asked only for the rest.
 	 * `true`, or `{ onMismatch }` to check local answers against the server's before drawing
-	 * them. Off unless set.
+	 * them. Off unless set; `false` is off.
 	 */
-	local?: true | LocalOptions;
+	local?: boolean | LocalOptions;
 	/** The link component every link the library draws uses, so they go through your router. */
 	link?: LinkComponent;
 	/**
@@ -233,7 +233,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const motion = useMotionSettings(props.motion);
 	const csv = props.csv !== false;
 	const notes = props.notes === true;
-	const local = props.local === true ? {} : props.local;
+	const local = props.local === true ? {} : props.local === false ? undefined : props.local;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const bound = useBoundClient(client, props.context);
 	const contextKey = bound.contextKey ?? "absent";

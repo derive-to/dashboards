@@ -17,7 +17,7 @@ type Value<P, K extends keyof P> = Exclude<P[K], undefined>;
  * false, and to React `editable` left out means it may be edited. So must a prop of any type
  * (a context), which may be a boolean.
  */
-type Declared<T> = [T] extends [boolean]
+type Declared<T> = true extends T
 	? { type: PropType<T>; default: undefined }
 	: unknown extends T
 		? { type: PropType<T>; default: undefined }
@@ -115,7 +115,7 @@ export const settingsProps = {
 	dashboards: prop<Value<Settings, "dashboards">>(Object),
 	tiles: prop<Value<Settings, "tiles">>(Object),
 	navigate: prop<Value<Settings, "navigate">>(Function),
-	// `true`, or the options; left out, it stays undefined (Vue would read a boolean left out as false).
+	// A boolean or the options; left out, it stays undefined (Vue would read it as false, also off).
 	local: { ...prop<Value<Settings, "local">>([Boolean, Object]), default: undefined },
 } satisfies PropsOf<Settings>;
 
