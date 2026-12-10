@@ -117,7 +117,9 @@ async function readEach(ctx: Ctx, planned: readonly Slice[]): Promise<SliceRead[
  * row cap already; this bounds what one tab holds in the browser (`4 * maxRows`, 20,000 rows by
  * default).
  */
-export function withinBudget(read: readonly SliceRead[], budget: number): SliceRead[] {
+export function withinBudget<
+	R extends { slice: Slice } & ({ rows: readonly unknown[] } | { error: unknown }),
+>(read: readonly R[], budget: number): (R | { slice: Slice; error: typeof OVER_BUDGET })[] {
 	let sent = 0;
 	return read.map((s) => {
 		if ("error" in s) return s;

@@ -1,4 +1,4 @@
-import type { Doc, SlicesResponse } from "@derive-to/dashboards-core";
+import type { CanFn, Doc, SlicesResponse } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards } from "../src/index";
 import { queryProvider } from "../src/query-provider";
@@ -69,7 +69,7 @@ async function everyPath(viewer: string, picks: object) {
 }
 
 /** A host that lets no one question the task source freely, though they read its tiles. */
-const notTask = (_viewer: unknown, _verb: string, resource: { kind: string; id: string }) =>
+const notTask: CanFn = (_viewer, _verb, resource) =>
 	!(resource.kind === "source" && resource.id === "task");
 
 describe("a filter a viewer writes", () => {
