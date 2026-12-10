@@ -47,6 +47,9 @@ describe("a dashboard's shell", () => {
 		);
 		expect(await screen.findByText("Open tasks")).toBeTruthy();
 		expect(screen.getByText("By status")).toBeTruthy();
+		// The board says it is loading, once, while no tile is asked.
+		expect(screen.getAllByRole("status").map((node) => node.textContent)).toContain("Loading");
+		expect(document.querySelector(".dd-board")?.getAttribute("aria-busy")).toBe("true");
 		await new Promise((resolve) => {
 			setTimeout(resolve, 30);
 		});
@@ -54,6 +57,7 @@ describe("a dashboard's shell", () => {
 		answer();
 		await expect.poll(() => calls.length).toBeGreaterThan(0);
 		expect(screen.getByText("Open tasks")).toBeTruthy();
+		expect(document.querySelector(".dd-board")?.getAttribute("aria-busy")).toBe("false");
 	});
 
 	it("keeps the link's filters while it shows the shell, which has none of the dashboard's", async () => {

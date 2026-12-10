@@ -80,6 +80,12 @@ function draw(
 
 const saveKeys = { key: "Enter", metaKey: true };
 
+/** A dashboard read that waits on `held` for dashboard `id`, and reads any other at once. */
+const heldFor =
+	<Read,>(id: string, held: Promise<Read>, read: (id: string) => Promise<Read>) =>
+	(asked: string) =>
+		asked === id ? held : read(asked);
+
 describe("a dashboard's notes", () => {
 	it("are read once the board has its document, never beside the document's own read", async () => {
 		const base = fakeClient([]);
@@ -99,6 +105,56 @@ describe("a dashboard's notes", () => {
 		await waitFor(() => {
 			expect(listNotes).toHaveBeenCalledTimes(1);
 		});
+	});
+
+	it("of another dashboard wait for that dashboard's own document", async () => {
+		const base = fakeClient([]);
+		const second = later<Awaited<ReturnType<DashboardsClient["getDashboard"]>>>();
+		const listNotes = vi.fn<(id: string) => Promise<{ notes: Note[] }>>(() =>
+			Promise.resolve({ notes: [] }),
+		);
+		const getDashboard = heldFor("b", second.promise, base.getDashboard);
+		const client = { ...base, getDashboard, listNotes };
+		const page = (id: string) => (
+			<DashboardsProvider client={client} locale="en-US" notes>
+				<Dashboard id={id} />
+			</DashboardsProvider>
+		);
+		const { rerender } = render(page("a"));
+		await waitFor(() => {
+			expect(listNotes).toHaveBeenCalledWith("a");
+		});
+		rerender(page("b"));
+		await new Promise((resolve) => {
+			setTimeout(resolve, 30);
+		});
+		expect(listNotes).not.toHaveBeenCalledWith("b");
+		second.settle(await base.getDashboard("b"));
+		await waitFor(() => {
+			expect(listNotes).toHaveBeenCalledWith("b");
+		});
+	});
+
+	it("are read again on a refresh, as its tiles are; the dashboard is not (a newer one is read when a tile says so)", async () => {
+		const base = fakeClient([]);
+		const getDashboard = vi.fn<DashboardsClient["getDashboard"]>((id) => base.getDashboard(id));
+		const listNotes = vi.fn<() => Promise<{ notes: Note[] }>>(() => Promise.resolve({ notes: [] }));
+		const client = { ...base, getDashboard, listNotes };
+		const page = (refreshKey: number) => (
+			<DashboardsProvider client={client} locale="en-US" notes>
+				<Dashboard id="d" refreshKey={refreshKey} />
+			</DashboardsProvider>
+		);
+		const { rerender } = render(page(0));
+		await waitFor(() => {
+			expect(listNotes).toHaveBeenCalledTimes(1);
+		});
+		const reads = getDashboard.mock.calls.length;
+		rerender(page(1));
+		await waitFor(() => {
+			expect(listNotes).toHaveBeenCalledTimes(2);
+		});
+		expect(getDashboard.mock.calls.length).toBe(reads);
 	});
 });
 

@@ -114,7 +114,13 @@ export function Dashboard(props: DashboardProps) {
 	const slots = useSeriesSlots(props.id);
 	return (
 		<SeriesSlotsContext.Provider value={slots}>
-			<DashboardNotes dashboardId={props.id} afterBoard>
+			{/* Keyed by dashboard: another dashboard's notes wait for its own document again. */}
+			<DashboardNotes
+				key={props.id}
+				dashboardId={props.id}
+				afterBoard
+				refreshKey={props.refreshKey}
+			>
 				<Board key={props.id} {...props} />
 			</DashboardNotes>
 		</SeriesSlotsContext.Provider>
@@ -163,7 +169,8 @@ function Board(props: DashboardProps) {
 		<BoardShellContext.Provider value={board.shell}>
 			<ScopeContext.Provider value={scope}>
 				<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
-					<div className="dd-board" ref={root}>
+					<div className="dd-board" ref={root} aria-busy={board.shell}>
+						<ShellStatus shell={board.shell} />
 						<Bars board={board} props={props} />
 						<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
 							<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
@@ -189,5 +196,16 @@ function Board(props: DashboardProps) {
 				</DrillScope>
 			</ScopeContext.Provider>
 		</BoardShellContext.Provider>
+	);
+}
+
+/** While the board shows its host's shell, a screen reader hears that it is loading. */
+function ShellStatus({ shell }: { shell: boolean }) {
+	const { messages } = useDashboards();
+	if (!shell) return null;
+	return (
+		<p className="dd-sr" role="status">
+			{messages.loading}
+		</p>
 	);
 }
