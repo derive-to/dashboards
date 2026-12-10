@@ -1,4 +1,4 @@
-import type { TilesRequest } from "@derive-to/dashboards-core";
+import type { DrillBody, DrillState, TilesRequest } from "@derive-to/dashboards-core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -22,7 +22,8 @@ const shell: DashboardShell = {
 /** A client whose dashboard read waits until `answer` is called. */
 function heldClient() {
 	const calls: TilesRequest[] = [];
-	const base = fakeClient(calls);
+	const drills: DrillBody[] = [];
+	const base = fakeClient(calls, drills);
 	let answer = (): void => {};
 	const read = new Promise<void>((resolve) => {
 		answer = resolve;
@@ -34,8 +35,17 @@ function heldClient() {
 			return base.getDashboard(id);
 		},
 	};
-	return { client, calls, answer: () => answer() };
+	return { client, calls, drills, answer: () => answer() };
 }
+
+/** A link's drill into the open tile, as an address names it. */
+const linked: DrillState = {
+	origin: { kind: "dashboard", dashboardId: "acme", widgetId: "open", picks: {} },
+	execution: "exec",
+	entry: "m1",
+	path: [],
+	view: { by: "items" },
+};
 
 describe("a dashboard's shell", () => {
 	it("draws the host's tabs and tiles while the document is read, and asks for no tile until then", async () => {
@@ -84,6 +94,29 @@ describe("a dashboard's shell", () => {
 		await expect.poll(() => calls.length).toBeGreaterThan(0);
 		expect(calls[0]?.picks).toEqual(picks);
 		expect(screen.queryByText(/This link asked for/u)).toBeNull();
+	});
+
+	it("opens a linked drill once the dashboard is read, never from the shell", async () => {
+		const { client, drills, answer } = heldClient();
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard
+					id="acme"
+					editable={false}
+					shell={shell}
+					view={{ picks: {}, drill: linked }}
+					onViewChange={() => {}}
+				/>
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByText("Open tasks")).toBeTruthy();
+		await new Promise((resolve) => {
+			setTimeout(resolve, 30);
+		});
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(drills).toHaveLength(0);
+		answer();
+		expect(await screen.findByRole("dialog")).toBeTruthy();
 	});
 
 	it("draws the loading board when the host gives no shell", async () => {

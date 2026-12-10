@@ -5900,11 +5900,11 @@
 		cursor: pointer;
 	}
 	/* A tile reloading under new filters keeps its answer and shows a thin moving line on top,
-	   only after 150 ms, so quick answers never flicker. */
+	   only after 150 ms, so quick answers never flicker; only while a request asks for it. */
 	.dd-tile {
 		position: relative;
 	}
-	.dd-tile[aria-busy="true"]::before {
+	.dd-tile[data-asking]::before {
 		content: "";
 		position: absolute;
 		inset: 0 0 auto;
@@ -5935,7 +5935,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.dd-tile[aria-busy="true"]::before {
+		.dd-tile[data-asking]::before {
 			animation: dd-busy-in 0s linear 150ms forwards;
 			background: var(--dd-accent-soft);
 		}

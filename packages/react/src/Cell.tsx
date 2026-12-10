@@ -45,6 +45,7 @@ export type CellProps = {
 	widget: Widget;
 	result: TileResult | undefined;
 	loading: boolean;
+	asking: boolean;
 	controlLabels: ReadonlyMap<string, string>;
 	mark: Mark | undefined;
 	fresh: boolean;
@@ -132,6 +133,7 @@ export const Cell = memo(function Cell(props: CellProps) {
 				widget={widget}
 				result={props.result}
 				loading={props.loading}
+				asking={props.asking}
 				controlLabels={props.controlLabels}
 				actions={actions}
 				badge={badge}

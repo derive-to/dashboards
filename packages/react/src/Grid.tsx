@@ -20,7 +20,10 @@ export type GridProps = {
 	doc: Doc;
 	tab: Tab;
 	results: ReadonlyMap<string, TileResult>;
+	/** Tiles whose answer for these filters has not come: they are busy, and act on no old answer. */
 	pending: ReadonlySet<string>;
+	/** Of those, the ones a request asks for now: they show the moving line. */
+	asked: ReadonlySet<string>;
 	edit: DraftEditor;
 	onEdit: (widgetId: string) => void;
 	/** The widget just added or changed: brought into view and marked for a moment. */
@@ -150,6 +153,7 @@ export function Grid(props: GridProps) {
 						widget={widget}
 						result={props.results.get(item.widget)}
 						loading={props.pending.has(item.widget)}
+						asking={props.asked.has(item.widget)}
 						controlLabels={controlLabels}
 						mark={marks?.get(item.widget)}
 						fresh={props.fresh === item.widget}

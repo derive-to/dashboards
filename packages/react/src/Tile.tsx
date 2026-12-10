@@ -29,7 +29,10 @@ type Props = {
 	widgetId: string;
 	widget: Widget;
 	result: TileResult | undefined;
+	/** Its answer for these filters has not come: it is busy, and acts on no old answer. */
 	loading: boolean;
+	/** A request asks for its answer now: it shows the moving line. Without it, while loading. */
+	asking?: boolean;
 	/** Control labels by id, to say which filters do not apply to this tile. */
 	controlLabels?: ReadonlyMap<string, string>;
 	/** Buttons beside the title, such as Edit and Remove while the dashboard is a draft. */
@@ -364,6 +367,16 @@ function answerTimes(result: TileResult | undefined) {
 		: { timeZone: calendar.timezone, range };
 }
 
+/**
+ * A tile's busy marks: busy while its answer for these filters has not come (or a drill waits
+ * for one), and the moving line only while a request asks for it.
+ */
+const busyMarks = (loading: boolean, asking: boolean | undefined, waiting: boolean) => ({
+	"aria-busy": loading || waiting,
+	...((asking ?? loading) || waiting ? { "data-asking": "" } : {}),
+	...(waiting ? { "data-drill-waiting": "" } : {}),
+});
+
 function FramedTile(props: Props) {
 	const { mode } = useDashboardMotion();
 	const { messages } = useDashboards();
@@ -389,8 +402,7 @@ function FramedTile(props: Props) {
 			{...roving}
 			className="dd-tile"
 			data-dd-motion={mode}
-			aria-busy={props.loading || waiting}
-			{...(waiting ? { "data-drill-waiting": "" } : {})}
+			{...busyMarks(props.loading, props.asking, waiting)}
 			data-kind={props.widget.kind}
 			data-widget={props.widgetId}
 			{...(notUpdated ? { "data-not-updated": "" } : {})}
