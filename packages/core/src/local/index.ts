@@ -1,4 +1,6 @@
 // Local answers: tiles answered in the browser from grouped rows the server read once.
+
+export { andOf } from "../query/filter";
 export { localMembers, localModel } from "./model";
 export {
 	controlMembers,
@@ -9,7 +11,6 @@ export {
 	tileForSlice,
 } from "./plan";
 export {
-	andOf,
 	answerLocally,
 	type Column,
 	type Fit,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { memorySource } from "../src/conformance/memory/source";
+import { type Slice, sliceRows } from "../src/local/slice";
 import { WRITTEN_FILTER_LIMITS, writtenProblem } from "../src/query/picks";
 import type { ResultColumn } from "../src/result/types";
 import { rowsInColumns } from "../src/result/whole";
@@ -100,5 +101,32 @@ describe("a slices answer", () => {
 			{ ...valid, filterable: undefined },
 		])
 			expect(schema.safeParse(wrong).success).toBe(false);
+	});
+});
+
+describe("a slice's rows", () => {
+	const slice: Slice = {
+		source: "t",
+		clock: "t.createdAt",
+		fields: ["t.status"],
+		columns: [{ measure: "t.count" }],
+		range: { from: "2026-11-01T00:00:00Z", to: "2026-11-03T00:00:00Z" },
+	};
+	const calendar = { timezone: "UTC", weekStart: "monday" } as const;
+	const count = { t: "int", v: "1" } as const;
+
+	it("are read when every row is one of the slice's", () => {
+		const rows = sliceRows(slice, { rows: [["2026-11-01", "done", count]] }, calendar);
+		expect(rows?.rows).toEqual([
+			{ k: 0, t: Date.parse("2026-11-01T00:00:00Z"), f0: "done", c0: "1" },
+		]);
+	});
+
+	it.each([
+		["a row of another width", [["2026-11-01", "done"]]],
+		["a day the calendar does not read", [["not a day", "done", count]]],
+		["no day", [[null, "done", count]]],
+	])("are refused whole with %s", (_, rows) => {
+		expect(sliceRows(slice, { rows }, calendar)).toBeUndefined();
 	});
 });

@@ -86,9 +86,9 @@ function rowsOf(count: number): DataRow[] {
 	return Array.from({ length: count }, (_, i) => ({
 		id: `r${i}`,
 		org_id: next() < 0.85 ? "o1" : "o2",
-		// One spelling per value: a case-insensitive field's label is its least spelling over the
-		// whole read, so a slice read over more days can label a group otherwise (see the spike notes).
-		channel: pick(["Email", "Chat", "Phone", null]),
+		// Two spellings of one value: a case-insensitive field is picked without case in the browser,
+		// and a tile grouped by it is the server's (its label is the least spelling of the rows read).
+		channel: pick(["Email", "email", "Chat", "Phone", null]),
 		team: pick(["a", "b", "c"]),
 		status: pick(["done", "open", "late"]),
 		priority: pick([1, 2, 3]),
@@ -353,6 +353,24 @@ describe("local answers", () => {
 			expect(localFit(model, query, { now: NOW, calendar })).toEqual({ unfit: "measure" });
 		}
 	});
+
+	it("leaves a tile grouped by a field compared without case to the server", () => {
+		const calendar = CALENDARS[0];
+		const query: WireQuery = {
+			kind: "aggregate",
+			source: "t",
+			measures: [{ id: "m1", measure: "t.count" }],
+			dimensions: [{ id: "d1", member: "t.channel" }],
+			time: { dimension: "t.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
+		};
+		expect(localFit(model, query, { now: NOW, calendar })).toEqual({ unfit: "dimension" });
+		const picked = {
+			...query,
+			dimensions: [{ id: "d1" as const, member: "t.team" }],
+			filters: EMAIL,
+		};
+		expect(localFit(model, picked, { now: NOW, calendar })).not.toHaveProperty("unfit");
+	});
 });
 
 /** A dashboard of the generated source: its filter controls, its own filter, six tiles. */
@@ -416,9 +434,10 @@ const DOC: Doc = {
 							{ id: "m1", measure: "t.longest" },
 							{ id: "m2", measure: "t.first" },
 						],
-						dims: ["t.channel"],
+						dims: ["t.status"],
 					},
 				],
+				["byChannel", { measures: [{ id: "m1", measure: "t.count" }], dims: ["t.channel"] }],
 				["median", { measures: [{ id: "m1", measure: "t.waitP50" }] }],
 				["kept", { measures: [{ id: "m1", measure: "t.count" }], keep: true }],
 			] as const

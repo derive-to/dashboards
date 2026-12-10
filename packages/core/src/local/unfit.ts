@@ -11,7 +11,10 @@ export type Unfit =
 	| "grain"
 	/** A measure whose groups do not combine: a percentile, a distinct count, an average. */
 	| "measure"
-	/** A dimension through a join, of time values, or with parameters. */
+	/**
+	 * A dimension through a join, of time values, with parameters, or compared without case (its
+	 * label is the least spelling of the rows read, which a slice of other rows does not keep).
+	 */
 	| "dimension"
 	/** Other, where the host gives none. */
 	| "other"

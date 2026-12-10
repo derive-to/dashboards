@@ -65,19 +65,12 @@ function bucketsOf(store: Store, bucket: GroupedRead["bucket"]): (row: Row) => P
 	};
 }
 
-/** One value in a group's identity: its type and its text's length before the text, so no text can stand for two. */
-const idPart = (v: Primitive) => {
-	if (v === null) return "n";
-	const text = String(v);
-	return `${typeof v}:${String(text.length)}:${text}`;
-};
-
-/** A group's identity: its bucket and key values, each with its type, so 1 and "1" differ. */
-function groupId(bucket: Primitive, key: readonly Primitive[]): string {
-	let id = idPart(bucket);
-	for (const v of key) id += idPart(v);
-	return id;
-}
+/**
+ * A group's identity: its bucket and key values as one canonical text (`canonical`), each with
+ * its type, so 1 and "1" differ and no value's text can stand for two.
+ */
+const groupId = (bucket: Primitive, key: readonly Primitive[]): string =>
+	canonical([bucket, ...key]);
 
 function groupsOf(store: Store, rows: readonly Row[], request: GroupedRead): Group[] {
 	const groups = new Map<string, Group>();
@@ -151,9 +144,13 @@ function answerFrom(store: Store, request: GroupedRead): HostCell[][] {
 		cells: request.measures.map((m) => aggregate(store, g.rows, m)),
 	}));
 	const order = request.order ?? [];
-	const sorted = ranked.toSorted((a, b) =>
-		order.reduce((c, o) => c || ordered(rankedBy(a, o), rankedBy(b, o), o.dir), 0),
-	);
+	// Each group's values to rank by, read once (an exact value parsed once), not at every compare.
+	const keyed = ranked.map((g) => ({ g, by: order.map((o) => rankedBy(g, o)) }));
+	const sorted = keyed
+		.toSorted((a, b) =>
+			order.reduce((c, o, i) => c || ordered(a.by[i] ?? null, b.by[i] ?? null, o.dir), 0),
+		)
+		.map((k) => k.g);
 	return sorted
 		.slice(0, request.limit ?? sorted.length)
 		.map((g) => [...(request.bucket === undefined ? [] : [g.bucket]), ...g.shown, ...g.cells]);

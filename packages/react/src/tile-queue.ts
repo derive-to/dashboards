@@ -72,6 +72,8 @@ export function createTileQueue(
 	};
 	// Local answers held only to check against the server's, by tile key (`LocalOptions.onMismatch`).
 	const checks = new Map<string, TileAnswer>();
+	// Tiles the local pass under way may answer: the server is not asked for them until it ends.
+	let claimed: ReadonlySet<string> = new Set();
 
 	/** Whether the server's answer of a tile is still awaited: it has none, or one from here that a click asked the server for. */
 	const awaited = (key: string) => !store.has(key) || served.has(key);
@@ -183,7 +185,9 @@ export function createTileQueue(
 		const [first] = flights;
 		if (first !== undefined && (flights.length > 1 || !first.answered)) return;
 		const asked = new Set(flights.flatMap((f) => f.entries.map(([, key]) => key)));
-		const missing = [...demand.keys].filter(([, key]) => awaited(key) && !asked.has(key));
+		const missing = [...demand.keys].filter(
+			([, key]) => awaited(key) && !asked.has(key) && !claimed.has(key),
+		);
 		if (missing.length === 0) return;
 		const { entries } = nextFlight(missing, demand.priority(), MAX_TILES_PER_REQUEST);
 		const flight = { entries, controller: new AbortController(), answered: false };
@@ -214,8 +218,17 @@ export function createTileQueue(
 	const answerLocally = async (next: Demand, tab: Omit<LocalDemand, "missing">) => {
 		const mine = ++pass;
 		const missing = [...next.keys].filter(([, key]) => !store.has(key));
+		// The tiles the held slices cannot answer are asked for now, beside the local pass. While
+		// checking, none is asked for until the pass ends: each local answer is then held to compare
+		// with the server's when it comes.
+		const checking = local?.checking() === true;
+		const claims = local?.claims({ ...tab, missing: missing.map(([w]) => w) });
+		const held = ([w]: Entry) => checking || claims?.has(w) === true;
+		claimed = new Set(missing.filter((e) => held(e)).map(([, key]) => key));
+		pump();
 		const answers = await localAnswers(tab, missing);
 		if (mine !== pass) return;
+		claimed = new Set();
 		for (const [widgetId, key] of missing) {
 			const answer = answers?.get(widgetId);
 			if (answer === undefined) continue;
@@ -240,6 +253,7 @@ export function createTileQueue(
 			if (local !== undefined && next.local !== undefined) void answerLocally(next, next.local);
 			else {
 				pass++;
+				claimed = new Set();
 				pump();
 			}
 		},
@@ -259,6 +273,7 @@ export function createTileQueue(
 		},
 		stop: () => {
 			pass++;
+			claimed = new Set();
 			checks.clear();
 			local?.stop();
 			demand = undefined;

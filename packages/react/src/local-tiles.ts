@@ -257,6 +257,28 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		return ours && now !== undefined ? { local, now } : undefined;
 	};
 
+	/**
+	 * The tiles of a demand the held slices may answer, read without asking anything: a tile not
+	 * among them is the server's, and is asked for at once rather than after the local pass.
+	 */
+	const claims = (d: LocalDemand): ReadonlySet<string> => {
+		const now = held;
+		const versioned = d.source === undefined || "version" in d.source;
+		const ours =
+			versioned &&
+			module !== undefined &&
+			now !== undefined &&
+			Date.now() - now.at < KEPT_MS &&
+			now.scope === scopeOf(d, clientOf());
+		if (!ours) return new Set();
+		const takes = (w: string) => {
+			const planned = now.tiles.get(w);
+			if (planned === undefined || planned === "picked") return false;
+			return !planned.unheld.some((id) => d.picks[id] !== undefined);
+		};
+		return new Set(d.missing.filter((w) => takes(w)));
+	};
+
 	/** Ends a read under way for other picks, tiles or context: what it would bring is not what is shown. */
 	const endOthers = (d: LocalDemand) => {
 		if (flight === undefined || flight.key === keyOf(d, clientOf())) return;
@@ -287,6 +309,7 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 
 	return {
 		answer,
+		claims,
 		/** Whether local answers are only checked against the server's, not drawn. */
 		checking: () => optionsOf().onMismatch !== undefined,
 		/** Tells the host; a host's callback that throws is reported, and draws nothing less. */

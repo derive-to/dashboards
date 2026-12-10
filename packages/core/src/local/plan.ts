@@ -9,14 +9,13 @@ import { isOnSource, parseMemberId, resolveDimension } from "../model/member";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import { composeTile, controlFields, pickField } from "../query/compose-tile";
-import { stripIds, type WireFilter } from "../query/filter";
+import { andOf, stripIds, type WireFilter } from "../query/filter";
 import type { Calendar, Picks, WireQuery } from "../query/types";
 import { formatTextTime } from "../time/instant";
 import { requestInstant, type Span } from "../time/range";
 import type { Moment } from "../time/temporal";
 import { canonical } from "../value/canonical";
 import {
-	andOf,
 	type Column,
 	columnKey,
 	type Fit,
@@ -156,16 +155,13 @@ function familyOf(model: Model, query: WireQuery, picked: readonly WireFilter[],
  * The first family of `kin` that takes one more tile's needs (its dimensions and the fields its
  * picks narrow by), widened, in its place. None where none can.
  */
-function joinFamily(
-	kin: Family[],
-	need: Need,
-	most: number,
-): { was: Family; now: Family } | undefined {
-	for (const [i, was] of kin.entries()) {
-		const now = widened(was, need, most);
-		if (now === undefined) continue;
-		kin[i] = now;
-		return { was, now };
+function joinFamily(kin: readonly Family[], need: Need, most: number): Family | undefined {
+	for (const family of kin) {
+		const wider = widened(family, need, most);
+		if (wider === undefined) continue;
+		// Widened in place: every tile placed on it already reads the wider slice.
+		Object.assign(family, wider);
+		return family;
 	}
 	return undefined;
 }
@@ -298,8 +294,7 @@ export function planLocal(a: {
 		const need = { ...fit, dimensions: [...new Set([...fit.dimensions, ...split.fields])] };
 		const joined = joinFamily(kin, need, most);
 		if (joined !== undefined) {
-			for (const p of placed) if (p.family === joined.was) p.family = joined.now;
-			return placed.push({ widgetId, family: joined.now, unheld });
+			return placed.push({ widgetId, family: joined, unheld });
 		}
 		if (need.dimensions.length > most) return placed.push({ widgetId, unfit: "wide" });
 		const wanted = controlFieldsOn(a.model, a.doc, query.source, reads);
@@ -329,6 +324,7 @@ export function planLocal(a: {
 		place(widgetId, tile.query, tile.picked);
 	}
 	const all = [...families.values()].flat();
+	const at = new Map(all.map((f, i) => [f, i]));
 	const picked = Object.keys(planning.picks).length > 0;
 	const tiles = placed.map((p): TilePlan => {
 		if (p.family === undefined) {
@@ -339,7 +335,7 @@ export function planLocal(a: {
 			return { widgetId: p.widgetId, unfit, ...mark };
 		}
 		const unheld = p.unheld === undefined || p.unheld.length === 0 ? {} : { unheld: p.unheld };
-		return { widgetId: p.widgetId, slice: all.indexOf(p.family), ...unheld };
+		return { widgetId: p.widgetId, slice: at.get(p.family) ?? -1, ...unheld };
 	});
 	return { tiles, slices: all.map((f) => sliceOf(f, mostOn(f.source))), measures: [...named] };
 }

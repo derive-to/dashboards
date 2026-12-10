@@ -115,14 +115,17 @@ downloads none of it.
 
 - **What is local.** Counts and sums, mins and maxes whose groups combine (`merge`), and ratios of
   them, by day, week, month, quarter or year. A percentile, a distinct count and an average stay
-  on the server: write an average as a `ratio` of two sums to make it local.
+  on the server: write an average as a `ratio` of two sums to make it local. A tile grouped by a
+  field compared without case (`collation: "ci"`) is the server's, as its label is the least
+  spelling among the rows read; a pick on such a field is local.
 - **When.** The first view of a tab is the server's, as without `local`. The slices load in the
   background and answer the next pick. A pick on a field a slice does not hold, or a range past
   its days, is answered by the server while the slices for it load. Slices read for exactly these
   picks are not read again: what they cannot answer is the server's.
 - **One clock.** The slices are read at one instant, floored as every read is (`cache.quantum`,
   60 seconds by default), and each local tile is answered at that instant, cut at the same row
-  cap (`query.maxRows`, 5,000 by default). Held slices are read again on the first pick after
+  cap (`query.maxRows`, 5,000 by default). A tab is sent at most four times that many slice rows
+  (20,000 by default), the slices of the first tiles first; a slice past it is the server's. Held slices are read again on the first pick after
   five minutes (not on a timer: an idle dashboard reads nothing, as its tiles do not), when the
   `refreshKey` changes, and when the context changes.
 - **Access.** A slice is read under the viewer's access, as a tile is, with the lock and the

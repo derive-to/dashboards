@@ -45,6 +45,7 @@ function localOf(
 			// No read of slices to end.
 		},
 		inspect: () => ({ flight: undefined, held: undefined, fresh: false, refused: undefined }),
+		claims: (d: LocalDemand) => new Set(d.missing.filter((w) => answers.includes(w))),
 		mismatch: (m: LocalMismatch) => {
 			told.push(m);
 		},
@@ -95,9 +96,25 @@ describe("the tile queue with local answers", () => {
 		expect(shown("byStatus")).toEqual([[{ t: "int", v: "server" }]]);
 	});
 
+	it("asks the server at once for the tiles the held slices cannot answer, before the local pass ends", async () => {
+		const asked: string[][] = [];
+		const store = createTileStore(drawn);
+		const slow = {
+			...localOf(["open"]),
+			answer: () =>
+				new Promise<Map<string, TileAnswer>>(() => {
+					// The local pass never ends here: only what it does not claim is asked for.
+				}),
+		};
+		const queue = createTileQueue(store, () => serverOf(asked), slow);
+		queue.update(demand());
+		await expect.poll(() => asked).toEqual([["byStatus"]]);
+	});
+
 	it("asks the server for every tile when the local pass fails", async () => {
+		// The tile the held slices could not answer is asked for at once; the rest once the pass fails.
 		const { asked } = await served(localOf(["open"], true));
-		expect(asked).toEqual([["open", "byStatus"]]);
+		expect(asked).toEqual([["byStatus"], ["open"]]);
 	});
 
 	it("draws nothing from a local pass a later update overtook", async () => {

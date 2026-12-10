@@ -12,7 +12,7 @@ import type { Answer } from "../engine/types";
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model, Numeric } from "../model/types";
 import { evaluateLeaf } from "../oracle/filter";
-import type { ValueLeaf, WireFilter } from "../query/filter";
+import { andOf, type ValueLeaf, type WireFilter } from "../query/filter";
 import type { Calendar, Cell, FormulaNode, ResolvedRange, WireQuery } from "../query/types";
 import { bucketStart, labelStart } from "../time/bucket";
 import { comparisonSpan } from "../time/compare";
@@ -121,6 +121,14 @@ export function holdable(model: Model, source: string, member: string): boolean 
 	return def !== undefined && def.total !== false;
 }
 
+/**
+ * Whether a field's group label depends on which rows are read: one compared without case is
+ * labelled by the least spelling among its rows, which a slice of other days or picks does not
+ * keep. It is held for a filter (compared without case, as the server does), never grouped by.
+ */
+const labelledByRows = (def: DimensionDef | undefined) =>
+	def?.kind === "string" && def.collation === "ci";
+
 /** Whether an instant starts a day in the calendar. */
 const startsDay = (at: Micros, calendar: Calendar) => bucketStart(at, "day", calendar) === at;
 
@@ -195,7 +203,7 @@ export function localFit(
 	if (columns === undefined) return { unfit: "measure" };
 	const dimensions = (query.dimensions ?? []).map((d) => d.member);
 	const defs = dimensions.map((member) => fieldOf(model, query.source, member));
-	if (defs.some((d) => d === undefined)) return { unfit: "dimension" };
+	if (defs.some((d) => d === undefined || labelledByRows(d))) return { unfit: "dimension" };
 	if (dimensions.length > MOST_FIELDS || columns.length > MOST_COLUMNS) return { unfit: "wide" };
 	const span = daysRead(query, requestInstant(at.now), at.calendar);
 	if (span === "range") return { unfit: "range" };
@@ -228,7 +236,9 @@ const storedOf = (cell: Cell | undefined): Primitive =>
 
 /**
  * A slice's answer as rows: each day as the instant it starts (in epoch milliseconds, read
- * without parsing), each field and column by its place. Refused (undefined) when the answer is not every group: cut short, or unreadable.
+ * without parsing), each field and column by its place. Refused (undefined) when the answer is not
+ * every group (cut short, or unreadable), or a row is not one of the slice's (another width, or a
+ * day the calendar does not read).
  */
 export function sliceRows(
 	slice: Slice,
@@ -246,13 +256,19 @@ export function sliceRows(
 		days.set(label, at);
 		return at;
 	};
-	const rows = answer.rows.map((cells, k): Row => {
+	// A row of another width, or with a day that is no day of the calendar, is no slice's: the
+	// slice is refused whole, and its tiles are the server's.
+	const width = 1 + slice.fields.length + slice.columns.length;
+	const rows: Row[] = [];
+	for (const [k, cells] of answer.rows.entries()) {
 		const [day, ...rest] = cells;
-		const row: Record<string, Primitive> = { k, t: typeof day === "string" ? dayOf(day) : null };
+		const t = typeof day === "string" ? dayOf(day) : null;
+		if (cells.length !== width || t === null) return undefined;
+		const row: Record<string, Primitive> = { k, t };
 		for (const i of slice.fields.keys()) row[`f${i}`] = storedOf(rest[i]);
 		for (const i of slice.columns.keys()) row[`c${i}`] = storedOf(rest[slice.fields.length + i]);
-		return row;
-	});
+		rows.push(row);
+	}
 	return { slice, calendar, rows, narrowed: new Map() };
 }
 
@@ -444,12 +460,6 @@ const KEPT_NARROWINGS = 4;
 const conjuncts = (filter: WireFilter): WireFilter[] =>
 	"all" in filter ? filter.all.flatMap(conjuncts) : [filter];
 
-/** Filters ANDed, as a composed query writes them: none, one, or `all`. */
-export const andOf = (parts: readonly WireFilter[]): WireFilter | undefined => {
-	const [only, ...more] = parts;
-	return only === undefined ? undefined : more.length === 0 ? only : { all: parts };
-};
-
 /** The fields a filter reads, where the browser can read every one of them; else none. */
 function heldFields(model: Model, source: string, filter: WireFilter): string[] | undefined {
 	if ("all" in filter || "any" in filter) {
@@ -538,9 +548,27 @@ function heldSource(model: Model, rows: SliceRows, held: readonly WireFilter[]):
 		const oldest = rows.narrowed.keys().next().value;
 		if (oldest !== undefined) rows.narrowed.delete(oldest);
 	}
-	const source = memorySource({ slice: passed });
+	const source = sharedReads(memorySource({ slice: passed }));
 	rows.narrowed.set(key, source);
 	return source;
+}
+
+/**
+ * A source that answers each read once: the tiles of a tab ask many of the same reads of one
+ * set of rows (a total, a day's groups), and every later ask of one is the first's answer. The
+ * rows do not change, so neither does an answer.
+ */
+function sharedReads(source: CustomSource): CustomSource {
+	const answered = new Map<string, ReturnType<CustomSource["answer"]>>();
+	return {
+		...source,
+		answer: (request, context) => {
+			const key = canonical(request);
+			const known = answered.get(key) ?? source.answer(request, context);
+			answered.set(key, known);
+			return known;
+		},
+	};
 }
 
 /** The slice's columns that hold counts: summed over no rows, they read 0, as a count of none does. */

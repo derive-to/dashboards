@@ -110,6 +110,30 @@ async function readEach(ctx: Ctx, planned: readonly Slice[]): Promise<SliceRead[
 	return read;
 }
 
+/**
+ * The slices a client is sent, within a budget of rows for the whole tab: in the order the tab's
+ * tiles were asked (the first on screen first), each slice while the rows sent so far and its own
+ * fit; a slice past it is refused whole, and its tiles are the server's. Each slice is within the
+ * row cap already; this bounds what one tab holds in the browser (`4 * maxRows`, 20,000 rows by
+ * default).
+ */
+export function withinBudget(read: readonly SliceRead[], budget: number): SliceRead[] {
+	let sent = 0;
+	return read.map((s) => {
+		if ("error" in s) return s;
+		if (sent + s.rows.length > budget) return { slice: s.slice, error: OVER_BUDGET };
+		sent += s.rows.length;
+		return s;
+	});
+}
+
+/** A slice past the tab's budget of rows: its tiles are the server's. */
+const OVER_BUDGET = {
+	code: "SLICE_INCOMPLETE",
+	message:
+		"The tab's slices hold more rows than one tab is sent; this one's tiles are the server's.",
+} as const;
+
 /** Whether a client's model holds every member a tile's query names: one it lacks is the server's. */
 function holdsTile(model: Model, query: WireQuery): boolean {
 	const source = model.sources[query.source];
@@ -172,7 +196,7 @@ export async function readSlices(at: Ctx, widgets: readonly string[]): Promise<S
 	if (options.query?.slices !== true) return { ...base, ...noSlices(widgets) };
 	await admitPicks(ctx);
 	const plan = await planOf(ctx, widgets, calendar);
-	const slices = await readEach(ctx, plan.slices);
+	const slices = withinBudget(await readEach(ctx, plan.slices), 4 * base.maxRows);
 	// A slice refused or cut short answers no tile, and its members go to no client.
 	const read = slices.flatMap((s) => ("error" in s ? [] : [s.slice]));
 	const model = await clientModel(ctx, read, plan.measures);

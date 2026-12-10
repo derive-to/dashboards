@@ -2,6 +2,7 @@ import type { Doc, SlicesResponse } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards } from "../src/index";
 import { queryProvider } from "../src/query-provider";
+import { withinBudget } from "../src/slices";
 import { call, doc, fixtureOptions } from "./fixture";
 
 /**
@@ -169,6 +170,24 @@ describe("slices on a host's own terms", () => {
 		const sliced = answer.body as unknown as SlicesResponse;
 		expect(sliced.slices).toEqual([]);
 		expect(sliced.tiles).toEqual([{ widgetId: "byStatus", unfit: "off" }]);
+	});
+
+	it("are sent within a budget of rows for the tab, the first asked first: a slice past it is refused whole", () => {
+		const slice = {
+			source: "task",
+			clock: "task.createdAt",
+			fields: [],
+			columns: [],
+			range: RANGE,
+		};
+		const read = (n: number) => ({ slice, rows: Array.from({ length: n }, () => []) });
+		const sent = withinBudget([read(3), read(4), read(2), read(1)], 8);
+		expect(sent).toMatchObject([
+			{ rows: { length: 3 } },
+			{ rows: { length: 4 } },
+			{ error: { code: "SLICE_INCOMPLETE" } },
+			{ rows: { length: 1 } },
+		]);
 	});
 
 	it("say which tiles the server does not drill", async () => {

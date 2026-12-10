@@ -8,7 +8,7 @@ import {
 	type LockEntry,
 	type StoredLockEntry,
 } from "./compose";
-import { stripIds, type WireFilter } from "./filter";
+import { andOf, stripIds, type WireFilter } from "./filter";
 import { isDateRange, isSourceFilters, pickProblem } from "./picks";
 import { toWire } from "./to-wire";
 import type {
@@ -213,8 +213,8 @@ function withParts(
 	parts: readonly WireFilter[],
 	range: DateRange | undefined,
 ): WireQuery {
-	const [only, ...more] = parts;
-	const filters = only === undefined ? {} : { filters: more.length === 0 ? only : { all: parts } };
+	const and = andOf(parts);
+	const filters = and === undefined ? {} : { filters: and };
 	const time =
 		wire.time === undefined || range === undefined ? {} : { time: { ...wire.time, range } };
 	return { ...wire, ...filters, ...time };
