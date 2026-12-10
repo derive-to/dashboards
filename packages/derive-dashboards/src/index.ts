@@ -72,7 +72,7 @@ function connectionIssues(options: DashOptions): StartIssue[] {
 		.filter(([, c]) => typeof c !== "function" && !isSource(c))
 		.map(([id]) => ({
 			path: ["connections", id],
-			message: `\`connections.${id}\` is not a connection. Wrap your database client, postgresConnection({ run, transaction }), your own data layer, customSource({ answer, records }), or your own query engine, queryProvider({ answer }).`,
+			message: `\`connections.${id}\` is not a connection. Wrap your DuckDB instance with duckdbConnection(instance), your Postgres client with postgresConnection({ run, transaction }), your own data layer, customSource({ answer, records }), or your own query engine, queryProvider({ answer }).`,
 		}));
 	const sharing = (options.query?.shareReads ?? []).flatMap((id, at) =>
 		Object.hasOwn(options.connections, id) && isCustomSource(options.connections[id])
@@ -310,6 +310,7 @@ export function deriveDashboards<
 
 export { defineContext } from "@derive-to/dashboards-core";
 export { type CustomSourceOptions, customSource } from "./custom-source";
+export { duckdbConnection } from "./duckdb/connection";
 export { HttpError } from "./http";
 export { nodePostgres, type PgPool, type PgQueryable } from "./node-postgres";
 export { type NotesOptions, notes } from "./notes/plugin";

@@ -21,6 +21,8 @@ export type ColumnType =
 
 /** What a source reports about its own tables, so `init` and `check` need no guessing. */
 export type DbSchema = {
+	/** When given, unqualified tables and init proposals come from this schema. */
+	defaultSchema?: string;
 	tables: readonly {
 		schema?: string;
 		name: string;

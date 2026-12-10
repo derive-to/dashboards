@@ -3,7 +3,15 @@ import type { BoundPolicyFilter } from "../query/compose";
 import type { BoundFilter } from "../query/filter";
 import type { SourceName } from "../types/primitives";
 import { sourceDef } from "./access";
-import { type Build, filterMembers, relation, type Scope, scopeFrom, table } from "./build";
+import {
+	type Build,
+	filterMembers,
+	joinConditions,
+	relation,
+	type Scope,
+	scopeFrom,
+	table,
+} from "./build";
 import { leafSql, typeOfValues } from "./leaf";
 import { memberSql } from "./members";
 import type { AccessTerm, ViaLink } from "./plan";
@@ -31,9 +39,7 @@ function childSql(
 		{ source: def.to, alias, relation: relation(b, def.to) },
 		filterMembers(node.where),
 	);
-	const on = def.on.map(
-		([local, foreign]) => sql`${ident(alias, foreign)} = ${ident(scope.alias, local)}`,
-	);
+	const on = joinConditions(b.dialect, def.on, scope.alias, alias);
 	const exists = sql`EXISTS (SELECT 1 FROM ${child.from} WHERE ${and(on)} AND ${filterSql(b, child.scope, node.where)})`;
 	return negate ? sql`NOT ${exists}` : exists;
 }
@@ -69,9 +75,7 @@ function policySql(b: Build, alias: string, filter: BoundPolicyFilter): Fragment
 /** Through a via: the parent row exists and carries the via's terms. */
 function viaSql(b: Build, alias: string, via: ViaLink): Fragment {
 	const parent = `${alias}_${via.join}`;
-	const on = via.on.map(
-		([local, foreign]) => sql`${ident(parent, foreign)} = ${ident(alias, local)}`,
-	);
+	const on = joinConditions(b.dialect, via.on, alias, parent);
 	const terms = written(via.parent.terms).map((t) =>
 		termSql(b, { source: via.parent.source, alias: parent }, t),
 	);
@@ -152,8 +156,6 @@ export function guardSql(
 		{ source: def.to, alias, relation: relation(b, def.to) },
 		filterMembers(guard.filter),
 	);
-	const on = def.on.map(
-		([local, foreign]) => sql`${ident(alias, foreign)} = ${ident(fact.alias, local)}`,
-	);
+	const on = joinConditions(b.dialect, def.on, fact.alias, alias);
 	return sql`EXISTS (SELECT 1 FROM ${target.from} WHERE ${and([...on, filterSql(b, target.scope, guard.filter)])})`;
 }

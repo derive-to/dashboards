@@ -84,15 +84,27 @@ export function scopeFrom(
 			throw new EngineError("JOIN_UNKNOWN", `There is no join "${name}" to one row.`);
 		}
 		const alias = `${from.alias}_${name}`;
-		const on = target.on.map(
-			([local, foreign]) => sql`${ident(alias, foreign)} = ${ident(from.alias, local)}`,
-		);
+		const on = joinConditions(b.dialect, target.on, from.alias, alias);
 		parts.push(
 			sql`LEFT JOIN ${relation(b, target.to)} AS ${ident(alias)} ON ${join(on, sql` AND `)}`,
 		);
 		joins.set(name, alias);
 	}
 	return { scope: { source: from.source, alias: from.alias, joins }, from: join(parts, sql` `) };
+}
+
+/** Each pair of physical join columns, including joins used by access rules. */
+export function joinConditions(
+	dialect: Dialect,
+	pairs: readonly (readonly [string, string])[],
+	local: string,
+	foreign: string,
+): Fragment[] {
+	return pairs.map(([a, b]) => {
+		const left = ident(foreign, b);
+		const right = ident(local, a);
+		return dialect.joinEqual?.(left, right) ?? sql`${left} = ${right}`;
+	});
 }
 
 /** The physical table of a source. */

@@ -35,10 +35,10 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 
 | Import | Holds |
 | --- | --- |
-| `derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
+| `derive-dashboards/core` | No I/O and no framework. The model (`defineModel`, `validateModel`), typed member ids, filters and queries, the access kernel (`effectiveFilter`), composition, the oracle every engine must match, the Postgres and DuckDB query engine (`/engine`), the document and its schema (`/schema`), and the store's tables as data. |
 | `derive-dashboards/core/schema` | The Zod schemas of what crosses the wire: the document (`parseDocument`), a query (`parseWireQuery`), edit commands, drill state, the server's options, and the JSON Schemas of the agent tools (`toolSchemas`). |
 | `derive-dashboards/core/oracle` | `evaluate`: the reference answer to a query over rows held in memory, which every engine must match; `OracleError` when it refuses. |
-| `derive-dashboards/core/engine` | The Postgres engine: `runQuery` and `readQuery`, `readRecords`, `sqlReader` and `customReader` for your own data layer, and `assertPlan`, which refuses a plan missing a tenant, policy or lock filter. |
+| `derive-dashboards/core/engine` | The Postgres and DuckDB query engine: `runQuery` and `readQuery`, `readRecords`, `sqlReader` and `customReader` for your own data layer, and `assertPlan`, which refuses a plan missing a tenant, policy or lock filter. |
 | `derive-dashboards/core/conformance` | The conformance kit for a custom data layer: `checkConformance`, which compares every case with the oracle, its dataset (`DATASET`, `tablesOf`), `memorySource`, and the readers of stored values. See [A custom data layer](docs/custom-data-layer.md). |
 | `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log and `createTables`. |
 | `derive-dashboards/node` | `nodeHandler(dashboards)`: the handler for Express and `node:http`, whose requests are not fetch's. It reuses a body a parser already read, streams tiles as they finish, and ignores forwarded headers unless told to trust them (`trustProxy`). `nodeRequest(request)` is the Node request behind a fetch `Request`, for a `viewer` that reads `req.user`. |
@@ -56,7 +56,7 @@ Tenancy and row policy are opt-in. An app of one tenant leaves them out; once th
 tenant keys, every source must say how it is tied to them. A viewer who can read no row of a
 tile's source gets "no access", never zeros.
 
-Start with the [quick start](docs/quick-start.md), then [concepts](docs/concepts.md),
+Start with the [quick start](docs/quick-start.md) or [connect DuckDB](docs/duckdb.md), then [concepts](docs/concepts.md),
 [filters](docs/filters.md) (the built-in filter bar, how to theme it, and `npx derive-dashboards add filter-bar` to own its code),
 [endpoints](docs/endpoints.md), [the store](docs/store.md), [the CLI](docs/cli.md) and
 [data pages](docs/pages.md) (reports whose charts are real answers, filled by a command). To run

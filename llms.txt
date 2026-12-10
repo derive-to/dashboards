@@ -1,6 +1,6 @@
 # Derive Dashboards
 
-> Embedded, editable dashboards for TypeScript apps over your own Postgres: a semantic model of your tables, a server handler with tenancy and row policies, React dashboards with drill-in, editing and a built-in filter bar (and Vue components that show them in a Vue app), a CLI, and MCP tools for agents. One npm package: `derive-dashboards`.
+> Embedded, editable dashboards for TypeScript apps over your own Postgres or DuckDB: a semantic model of your tables, a server handler with tenancy and row policies, React dashboards with drill-in, editing and a built-in filter bar (and Vue components that show them in a Vue app), a CLI, and MCP tools for agents. One npm package: `derive-dashboards`.
 
 Install skill for coding agents: `npx skills add derive-to/dashboards --skill derive-dashboards` (skills/derive-dashboards/SKILL.md).
 
@@ -19,6 +19,7 @@ Install skill for coding agents: `npx skills add derive-to/dashboards --skill de
 - [Endpoints](https://github.com/derive-to/dashboards/blob/main/docs/endpoints.md): every handler endpoint, its body and answer; in a stream (`/dashboards/tiles`, `/query/batch`) a tile or query that fails is its own line and the rest still answer, then `{ done: true }`: a refusal with its code, an unexpected failure as `INTERNAL` with its cause sent to `onError`.
 - [MCP](https://github.com/derive-to/dashboards/blob/main/docs/mcp.md): tools that let agents query and edit dashboards as themselves.
 - [Store](https://github.com/derive-to/dashboards/blob/main/docs/store.md): where drafts, versions and history live.
+- [DuckDB](https://github.com/derive-to/dashboards/blob/main/docs/duckdb.md): native query connections and schema checks with the Node driver.
 - [A custom data layer](https://github.com/derive-to/dashboards/blob/main/docs/custom-data-layer.md): other databases, with the conformance kit.
 - [Errors](https://github.com/derive-to/dashboards/blob/main/docs/errors.md): every error code and what to do.
 

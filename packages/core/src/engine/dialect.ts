@@ -16,14 +16,22 @@ export type SqlType =
 	| "timestamptz";
 
 /**
- * Everything engine-specific about SQL. The planner builds every statement through this
- * interface, so a SQLite engine is another implementation of it. Time values are whole
+ * SQL operations whose semantics vary by engine. Time values are whole
  * microseconds since the epoch; a value that does not fit its storage's grammar is null.
  */
 export interface Dialect {
-	readonly id: "postgres" | "sqlite";
+	readonly id: "postgres" | "sqlite" | "duckdb";
 	/** Supports GROUPING SETS and GROUPING() for one-statement top groups, Other and the total. */
 	readonly groupingSets?: true;
+	/** Integer quotient for engines where / produces a floating point value. */
+	readonly integerDivision?: "//";
+	/** Equality of physical join columns, preserving text identity across column collations. */
+	joinEqual?(left: Fragment, right: Fragment): Fragment;
+	/** Round epoch seconds or milliseconds to whole microseconds. */
+	epochMicros?(column: Fragment, places: 3 | 6): Fragment;
+	/** Exact minor units and integer scaling on engines without arbitrary precision NUMERIC. */
+	minorUnits?(column: Fragment, scale: number): Fragment;
+	scaleUnits?(units: Fragment, coefficient: number): Fragment;
 	compile(fragment: Fragment): Sql;
 	cast(value: Fragment, type: SqlType): Fragment;
 	/** Unicode simple case folding, from core's table. */

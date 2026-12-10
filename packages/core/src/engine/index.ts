@@ -23,6 +23,7 @@ export type {
 	RecordsRead,
 } from "./custom/request";
 export type { Dialect, SqlType } from "./dialect";
+export { duckdb } from "./duckdb";
 export type { AccessPlan, AccessTerm, Guard, SourceRef } from "./plan";
 export { FOLD_FUNCTION, foldFunctionSql, postgres } from "./postgres";
 export {
