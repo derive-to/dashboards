@@ -7,8 +7,9 @@
 import type { Doc } from "../document/types";
 import { parseMemberId, resolveDimension } from "../model/member";
 import type { Model } from "../model/types";
+import type { CompositionPolicy } from "../query/compose";
 import { composeTile, controlFields, pickField } from "../query/compose-tile";
-import type { WireFilter } from "../query/filter";
+import { stripIds, type WireFilter } from "../query/filter";
 import type { Calendar, Picks, WireQuery } from "../query/types";
 import { formatTextTime } from "../time/instant";
 import type { Span } from "../time/range";
@@ -41,10 +42,11 @@ export function tileForSlice(
 	model: Model,
 	doc: Doc,
 	widgetId: string,
-	picks: Picks = {},
+	at: { picks?: Picks; policy?: CompositionPolicy } = {},
 ): { query: WireQuery; picked: readonly WireFilter[] } {
-	const { unpicked, picked } = composeTile({ model, doc, widgetId, picks });
-	return { query: unpicked, picked };
+	const { picks = {}, policy } = at;
+	const composed = composeTile({ model, doc, widgetId, picks, ...(policy && { policy }) });
+	return { query: composed.unpicked, picked: composed.picked };
 }
 
 /** A filter control's field on a source, where a slice can hold it: own, of plain values, adding up. */
@@ -131,12 +133,23 @@ function joinFamily(
 	return undefined;
 }
 
+/** Whether a filter reaches through a join: a member one join away, or `some` and `none`. */
+const throughJoin = (filter: WireFilter): boolean => {
+	if ("all" in filter) return filter.all.some(throughJoin);
+	if ("any" in filter) return filter.any.some(throughJoin);
+	if ("not" in filter) return throughJoin(filter.not);
+	if ("some" in filter || "none" in filter) return true;
+	return parseMemberId(filter.member)?.join !== undefined;
+};
+
 /**
  * Whether the browser applies each filter control on a source as the server does: the field a
  * pick narrows the source by (`pickField`) is the source's own, which the client's model holds.
  */
 function controlsHeld(model: Model, doc: Doc, source: string): boolean {
 	const reads = (id: string) => resolveDimension(model, source, id) !== undefined;
+	const scoped = doc.scope.bySource[source];
+	if (scoped !== undefined && throughJoin(stripIds(scoped))) return false;
 	return doc.controls.every((c) => {
 		if (c.kind !== "filter") return true;
 		const field = pickField(controlFields(c), source, reads);
@@ -173,6 +186,8 @@ export function planLocal(a: {
 	calendar: Calendar;
 	other?: (source: string) => boolean;
 	groups?: (source: string) => number | undefined;
+	/** How the host composes a tile (`DashOptions.compose`): the same rule the server runs. */
+	policy?: CompositionPolicy;
 }): LocalPlan {
 	const mostOn = (source: string) => {
 		const groups = a.groups?.(source);
@@ -184,7 +199,7 @@ export function planLocal(a: {
 		const other = a.other?.(query.source) ?? true;
 		const fit = localFit(a.model, query, { now: a.now, calendar: a.calendar, other });
 		if ("unfit" in fit) return placed.push({ widgetId, unfit: fit.unfit });
-		// A control the browser could not apply as the server does (a field through a join).
+		// A control or the dashboard's filter the browser could not apply as the server does (a field through a join).
 		if (!controlsHeld(a.model, a.doc, query.source))
 			return placed.push({ widgetId, unfit: "dimension" });
 		const { split, filters, clock, key } = familyOf(a.model, query, picked, fit.overlapping);
@@ -213,7 +228,10 @@ export function planLocal(a: {
 	for (const widgetId of a.widgets) {
 		let tile: { query: WireQuery; picked: readonly WireFilter[] };
 		try {
-			tile = tileForSlice(a.model, a.doc, widgetId, a.picks);
+			tile = tileForSlice(a.model, a.doc, widgetId, {
+				...(a.picks && { picks: a.picks }),
+				...(a.policy && { policy: a.policy }),
+			});
 		} catch {
 			placed.push({ widgetId, unfit: "compose" });
 			continue;

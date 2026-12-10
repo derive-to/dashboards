@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo } from "react";
 import { useDashboards } from "../context";
 import type { ItemOptions } from "./Items";
 import { type OpenedMark, type TileDrill, tileDrill } from "./props";
+import { drillFrom } from "./state";
 
 /** What a dashboard's tiles drill through: where a drill into a tile starts, and who opens it. */
 export type DrillHost = {
@@ -21,10 +22,17 @@ export type DrillHost = {
 	 * A click on a tile answered in the browser (`local`), which the server has not sealed: the
 	 * server is asked for the tile, and the drill opens from the mark clicked once it answers.
 	 */
-	serve?: (widgetId: string, from: OpenedMark | undefined) => void;
-	/** The mark clicked on a tile while the server was asked for it, taken once. */
-	served?: (widgetId: string) => { from: OpenedMark | undefined } | undefined;
+	serve?: (widgetId: string, click: Click) => void;
+	/** The click on a tile while the server was asked for it, taken once. */
+	served?: (widgetId: string) => Click | undefined;
 };
+
+/** A click on a tile answered in the browser: the mark clicked, and the view it opens on. */
+export type Click = { from: OpenedMark | undefined; view: DrillState["view"] };
+
+/** The records in place of a tile answered in the browser: none, until the server seals it. */
+// oxlint-disable-next-line unicorn/no-useless-undefined -- `items` says "none" as undefined.
+const noItems = (): DrillState | undefined => undefined;
 
 /** A drill to draw a local answer's marks with: its clicks ask the server (`DrillHost.serve`). */
 const LOCAL_DRILL: AnswerDrill = { execution: "local", answer: "local" };
@@ -51,8 +59,8 @@ const answeredHere = (result: Extract<TileResult, { receipt: unknown }>) =>
 /** A click on a tile answered in the browser: the server is asked for it, and the mark kept. */
 const servedOnClick =
 	(host: DrillHost, widgetId: string) =>
-	(_state: DrillState, from?: OpenedMark): void => {
-		host.serve?.(widgetId, from);
+	(state: DrillState, from?: OpenedMark): void => {
+		host.serve?.(widgetId, { from, view: state.view });
 	};
 
 /** Whether a tile's answer is the server's, sealed for drilling. */
@@ -64,13 +72,15 @@ function openServed(
 	host: DrillHost | null,
 	widgetId: string,
 	result: TileResult | undefined,
-	drill: TileDrill | undefined,
 ): void {
-	if (drill === undefined || host === null || !sealed(result)) return;
+	if (host === null) return;
+	// A new answer that is not the server's (a pick drawn here, a refusal) drops a click on the last.
 	const clicked = host.served?.(widgetId);
-	if (clicked === undefined) return;
-	const row = clicked.from?.row;
-	drill.open(typeof row === "number" ? row : undefined, clicked.from?.entry);
+	if (clicked === undefined || result === undefined || !sealed(result) || "error" in result) return;
+	const { from, view } = clicked;
+	const at = { ...(from === undefined ? {} : { row: from.row, entry: from.entry }), view };
+	const state = drillFrom(host.origin(widgetId), result.drill, at);
+	if (state !== undefined) host.onDrill(state, from);
 }
 
 /** A tile's drill for its renderer: absent when drilling is off or the answer does not drill. */
@@ -86,7 +96,7 @@ export function useTileDrill(
 		if (host === null || result === undefined || "error" in result) return;
 		const local = answeredHere(result);
 		if (local && host.serve === undefined) return;
-		return tileDrill({
+		const made = tileDrill({
 			answer: local ? { ...result, drill: LOCAL_DRILL } : result,
 			origin: host.origin(widgetId),
 			// A mark is named as its cell reads: a time in the zone the answer's days are cut in.
@@ -97,10 +107,12 @@ export function useTileDrill(
 				host.onOrder?.(widgetId, marks);
 			},
 		});
+		// No records in place from an answer the server has not sealed: they open from a click.
+		return local && made !== undefined ? { ...made, items: noItems } : made;
 	}, [host, result, widgetId, format, opened]);
 	// The server's answer of a tile clicked while it was answered here: open what was clicked.
 	useEffect(() => {
-		openServed(host, widgetId, result, drill);
-	}, [drill, host, result, widgetId]);
+		openServed(host, widgetId, result);
+	}, [host, result, widgetId]);
 	return drill;
 }

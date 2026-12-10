@@ -93,7 +93,7 @@ function answeredHere(sliced: SlicesResponse, widgetId: string, picks: Picks) {
 	const rows = sliceRows(read.slice, { rows: read.rows }, sliced.calendar);
 	if (rows === undefined) throw new Error("A slice's rows did not read.");
 	const slice: HeldSlice = { ...rows, labels: read.labels, receipt: read.receipt };
-	const now = new Date();
+	const now = new Date(sliced.now);
 	const at = { model: sliced.model, doc: DOC, widgetId, picks, slice, columns: tile.columns, now };
 	return localTile(at);
 }

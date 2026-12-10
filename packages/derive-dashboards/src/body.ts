@@ -154,6 +154,7 @@ const BODIES_BY_PATH = {
 	"/dashboards/tile": bodies.tile,
 	"/dashboards/tiles": bodies.tiles,
 	"/dashboards/records": bodies.records,
+	"/dashboards/slices": bodies.slices,
 	"/dashboards/drill": bodies.drill,
 	"/query/drill": bodies.drill,
 	"/dashboards/control-values": bodies.controlValues,

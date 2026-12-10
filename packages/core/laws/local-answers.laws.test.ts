@@ -128,6 +128,8 @@ const LOCAL_MEASURES = [
 ];
 const FIELDS = ["t.channel", "t.team", "t.priority", "t.vip"];
 
+const EMAIL: WireFilter = { member: "t.channel", op: "equals", values: ["email"] };
+
 const measuresArb = fc
 	.subarray(LOCAL_MEASURES, { minLength: 1, maxLength: 3 })
 	.chain((ms) =>
@@ -137,9 +139,7 @@ const measuresArb = fc
 		ms.map((measure, i) => ({
 			id: `m${i + 1}` as const,
 			measure,
-			...(i === filtered
-				? { filter: { member: "t.channel", op: "equals", values: ["email"] } as WireFilter }
-				: {}),
+			...(i === filtered ? { filter: EMAIL } : {}),
 		})),
 	);
 
@@ -152,7 +152,10 @@ const rangeArb = fc.constantFrom(
 	{ from: "2026-10-01T06:00:00Z", to: "2026-10-20T00:00:00Z" },
 );
 
-const SHARE = { id: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m1", of: "total" }] } };
+const SHARE: NonNullable<WireQuery["calc"]>[number] = {
+	id: "c1",
+	formula: { op: "/", args: [{ ref: "m1" }, { ref: "m1", of: "total" }] },
+};
 
 /** The parts of a generated query besides its members and time: filters, totals, fill, a calc, a top. */
 const shapeOf = (g: {
@@ -162,7 +165,7 @@ const shapeOf = (g: {
 	grain: string | undefined;
 	share: boolean;
 	top: string | undefined;
-}) => ({
+}): Partial<WireQuery> => ({
 	...(g.base ? { filters: { member: "t.status", op: "notEquals", values: ["late"] } } : {}),
 	...(g.total ? { total: true } : {}),
 	...(g.fill && g.grain !== undefined ? { fill: "zero" as const } : {}),
@@ -192,7 +195,7 @@ const queryArb = fc
 			member,
 			...(g.top === "own" && i === 0 ? { limit: 2, other: true } : {}),
 		}));
-		const time = {
+		const time: NonNullable<WireQuery["time"]> = {
 			dimension: "t.createdAt",
 			...(g.grain === undefined ? {} : { grain: g.grain }),
 			range: g.range,
@@ -205,7 +208,7 @@ const queryArb = fc
 			...(dimensions.length === 0 ? {} : { dimensions }),
 			time,
 			...shapeOf(g),
-		} as WireQuery;
+		};
 	});
 
 const pickArb = fc.oneof(
@@ -297,6 +300,41 @@ describe("local answers", () => {
 		);
 		// Enough cases are answered locally for the law to mean something.
 		expect(seen.local).toBeGreaterThan(100);
+	});
+
+	it("reads a count of no rows as 0 in a formula, as the server does", async () => {
+		const calendar = CALENDARS[0];
+		const query: WireQuery = {
+			kind: "aggregate",
+			source: "t",
+			measures: [{ id: "m1", measure: "t.count" }],
+			time: {
+				dimension: "t.createdAt",
+				range: { last: 7, unit: "day", includeCurrent: false },
+				compare: "previous_period",
+			},
+			calc: [
+				{ id: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
+			],
+		};
+		const fit = localFit(model, query, { now: NOW, calendar, other: true });
+		if ("unfit" in fit) throw new Error(fit.unfit);
+		const slice = sliceFor(query, fit);
+		const read = { model, principal: VIEWERS[0], locks: [], now: NOW, calendar };
+		const { answer } = await readQuery(
+			{ ...read, query: sliceQuery(slice) },
+			customReader(memorySource(TABLES), CONTEXT),
+		);
+		const rows = sliceRows(slice, answer, calendar);
+		if (rows === undefined) throw new Error("The slice did not read.");
+		const none = [{ member: "t.team", op: "equals", values: ["nobody"] } as const];
+		const local = await answerLocally({ model, slice: rows, query, picked: none, now: NOW });
+		const { columns: _c, ...expected } = evaluate({
+			...read,
+			query: withPicks(query, none),
+			data: DATA,
+		});
+		expect(rounded(local?.answer)).toEqual(rounded(expected));
 	});
 
 	it("leaves measures that do not combine to the server", () => {
@@ -484,7 +522,7 @@ describe("a dashboard answered locally", () => {
 						if (!("slice" in tile)) return;
 						const slice = rows[tile.slice];
 						if (slice === undefined) throw new Error("A slice was refused.");
-						const { query, picked } = tileForSlice(model, DOC, tile.widgetId, picks);
+						const { query, picked } = tileForSlice(model, DOC, tile.widgetId, { picks });
 						const local = await answerLocally({ model, slice, query, picked, now: NOW });
 						const composed = composeTile({ model, doc: DOC, widgetId: tile.widgetId, picks }).query;
 						const { columns: _c, ...expected } = evaluate({ ...read, query: composed, data: DATA });
@@ -517,7 +555,8 @@ describe("fields whose groups do not add up", () => {
 	});
 	const calendar = CALENDARS[0];
 	const range = { last: 7, unit: "day" as const, includeCurrent: true };
-	const pick = [{ member: "t.team", op: "equals", values: ["a"] } as WireFilter];
+	const TEAM: WireFilter = { member: "t.team", op: "equals", values: ["a"] };
+	const pick = [TEAM];
 	const slice: Slice = {
 		source: "t",
 		clock: "t.createdAt",
@@ -551,7 +590,7 @@ describe("fields whose groups do not add up", () => {
 		});
 		const read = await answerLocally({
 			model: overlapping,
-			slice: { ...rows, slice: { ...slice, filters: pick[0] } },
+			slice: { ...rows, slice: { ...slice, filters: TEAM } },
 			query: q(["t.channel"]),
 			picked: pick,
 			now: NOW,
@@ -559,6 +598,18 @@ describe("fields whose groups do not add up", () => {
 		expect(byChannel).toBeUndefined();
 		expect(byTeam).toBeUndefined();
 		expect(read).toBeDefined();
+	});
+
+	it("leaves a total, Other or a share of the whole over one to the server", () => {
+		const wholes: Partial<WireQuery>[] = [
+			{ total: true },
+			{ limit: 1, other: true },
+			{ calc: [SHARE] },
+		];
+		const fits = wholes.map((more) =>
+			localFit(overlapping, { ...q(["t.team"]), ...more }, { now: NOW, calendar }),
+		);
+		expect(fits).toEqual(wholes.map(() => ({ unfit: "overlap" })));
 	});
 
 	it("names it as a field the tile's slice must group by", () => {

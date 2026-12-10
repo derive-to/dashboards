@@ -87,6 +87,7 @@ const REFUSED: Record<string, unknown> = {
 	"/dashboards/tile": { dashboardId: D, widgetId: "byStatus" },
 	"/dashboards/tiles": { dashboardId: D, tiles: [{ widgetId: "byStatus" }] },
 	"/dashboards/records": { dashboardId: D, widgetId: "byStatus" },
+	"/dashboards/slices": { dashboardId: D, widgets: ["byStatus"] },
 	"/dashboards/drill": { state: dashboardDrill },
 	"/dashboards/control-values": { dashboardId: D, controlId: "status" },
 	"/dashboards/new": { title: "New" },

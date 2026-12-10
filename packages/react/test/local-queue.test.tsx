@@ -1,7 +1,7 @@
 import type { TileAnswer, TileLine, TilesRequest } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
 import type { DashboardsClient } from "../src/client";
-import type { LocalDemand, LocalTiles } from "../src/local-tiles";
+import type { LocalDemand, LocalMismatch, LocalTiles } from "../src/local-tiles";
 import { createTileQueue } from "../src/tile-queue";
 import { createTileStore } from "../src/tile-store";
 import { doc, receipt } from "./fake";
@@ -22,6 +22,7 @@ const answer = (widgetId: string, v: string): TileAnswer => ({
 function serverOf(asked: string[][]): DashboardsClient {
 	return {
 		tiles: async function* (body: TilesRequest): AsyncGenerator<TileLine> {
+			await Promise.resolve();
 			asked.push(body.tiles.map((t) => t.widgetId));
 			for (const [i, t] of body.tiles.entries())
 				yield { i, ok: true, result: answer(t.widgetId, "server") };
@@ -30,11 +31,19 @@ function serverOf(asked: string[][]): DashboardsClient {
 	} as unknown as DashboardsClient;
 }
 
-/** Local answers that answer the tiles named, after a turn, or fail. */
-function localOf(answers: readonly string[], fail = false): LocalTiles & { told: string[] } {
-	const told: string[] = [];
+/** Local answers that answer the tiles named, after a turn, or fail; `checking` only checks them. */
+function localOf(
+	answers: readonly string[],
+	fail = false,
+	checking = false,
+): LocalTiles & { told: LocalMismatch[] } {
+	const told: LocalMismatch[] = [];
 	return {
 		told,
+		checking,
+		mismatch: (m: LocalMismatch) => {
+			told.push(m);
+		},
 		answer: async (d: LocalDemand) => {
 			await Promise.resolve();
 			if (fail) throw new Error("no slices");
@@ -42,11 +51,13 @@ function localOf(answers: readonly string[], fail = false): LocalTiles & { told:
 				d.missing.filter((w) => answers.includes(w)).map((w) => [w, answer(w, "local")]),
 			);
 		},
-		served: (widgetId: string) => {
-			told.push(widgetId);
-		},
 	};
 }
+
+/** A store's draw: the test reads the store itself. */
+const drawn = () => {
+	// Nothing to draw.
+};
 
 const KEYS = new Map([
 	["open", "k-open"],
@@ -59,9 +70,9 @@ const demand = (keys = KEYS) => ({
 	local: { dashboardId: "d", doc, widgets: [...keys.keys()], picks: {}, source: undefined },
 });
 
-async function drawn(local: LocalTiles, keys = KEYS) {
+async function served(local: LocalTiles, keys = KEYS) {
 	const asked: string[][] = [];
-	const store = createTileStore(() => null);
+	const store = createTileStore(drawn);
 	const queue = createTileQueue(store, () => serverOf(asked), local);
 	queue.update(demand(keys));
 	await expect.poll(() => [...keys].every(([w, k]) => store.shown(w, k) !== undefined)).toBe(true);
@@ -74,20 +85,20 @@ async function drawn(local: LocalTiles, keys = KEYS) {
 
 describe("the tile queue with local answers", () => {
 	it("draws the tiles local answers give and asks the server for the rest", async () => {
-		const { asked, shown } = await drawn(localOf(["open"]));
+		const { asked, shown } = await served(localOf(["open"]));
 		expect(asked).toEqual([["byStatus"]]);
 		expect(shown("open")).toEqual([[{ t: "int", v: "local" }]]);
 		expect(shown("byStatus")).toEqual([[{ t: "int", v: "server" }]]);
 	});
 
 	it("asks the server for every tile when the local pass fails", async () => {
-		const { asked } = await drawn(localOf(["open"], true));
+		const { asked } = await served(localOf(["open"], true));
 		expect(asked).toEqual([["open", "byStatus"]]);
 	});
 
 	it("draws nothing from a local pass a later update overtook", async () => {
 		const asked: string[][] = [];
-		const store = createTileStore(() => null);
+		const store = createTileStore(drawn);
 		const queue = createTileQueue(store, () => serverOf(asked), localOf(["open", "byStatus"]));
 		queue.update(demand());
 		const next = new Map([["open", "k-open-2"]]);
@@ -97,9 +108,11 @@ describe("the tile queue with local answers", () => {
 		expect(asked).toEqual([]);
 	});
 
-	it("tells local answers each answer the server gave", async () => {
-		const local = localOf([]);
-		await drawn(local);
-		expect(local.told.toSorted()).toEqual(["byStatus", "open"]);
+	it("only checks local answers against the server's while checking: each that differs is told", async () => {
+		const local = localOf(["open"], false, true);
+		const { asked, shown } = await served(local);
+		expect(asked).toEqual([["open", "byStatus"]]);
+		expect(shown("open")).toEqual([[{ t: "int", v: "server" }]]);
+		expect(local.told.map((m) => m.widgetId)).toEqual(["open"]);
 	});
 });

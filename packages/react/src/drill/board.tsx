@@ -17,7 +17,13 @@ import { Tile } from "../Tile";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
 import { DrillModal } from "./DrillModal";
-import { type DrillHost, DrillHostContext, InHostPanel, OpenedMarkContext } from "./host";
+import {
+	type Click,
+	type DrillHost,
+	DrillHostContext,
+	InHostPanel,
+	OpenedMarkContext,
+} from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
 import { MarksAbove } from "./MarksAbove";
@@ -83,13 +89,14 @@ function useDrillHost(
 ): DrillHost | null {
 	const latest = useRef({ board, props, ...told });
 	latest.current = { board, props, ...told };
-	// The marks clicked on tiles answered here, while the server is asked for them.
-	const [clicked] = useState(() => new Map<string, { from: OpenedMark | undefined }>());
 	const source = board.shown?.source;
 	const picks = board.view.picks;
 	return useMemo(() => {
 		if (props.drill === false || (source !== undefined && "merged" in source)) return null;
 		const document = documentOf(source);
+		// The clicks on tiles answered here while the server is asked for them: a new pick or
+		// version starts none, so a click never opens on an answer of other picks.
+		const clicked = new Map<string, Click>();
 		return {
 			origin: (widgetId: string): DrillOrigin => ({
 				kind: "dashboard",
@@ -126,8 +133,8 @@ function useDrillHost(
 			get items() {
 				return latest.current.props;
 			},
-			serve: (widgetId: string, from: OpenedMark | undefined) => {
-				clicked.set(widgetId, { from });
+			serve: (widgetId: string, click: Click) => {
+				clicked.set(widgetId, click);
 				latest.current.board.tiles.serve(widgetId);
 			},
 			served: (widgetId: string) => {
@@ -136,7 +143,7 @@ function useDrillHost(
 				return at;
 			},
 		};
-	}, [dashboardId, picks, source, props.drill, clicked]);
+	}, [dashboardId, picks, source, props.drill]);
 }
 
 /**

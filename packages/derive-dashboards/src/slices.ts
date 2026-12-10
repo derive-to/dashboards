@@ -4,7 +4,14 @@ import {
 	type SliceRead,
 	type SlicesResponse,
 } from "@derive-to/dashboards-core";
-import { localModel, planLocal, type Slice, sliceQuery } from "@derive-to/dashboards-core/local";
+import {
+	localMembers,
+	localModel,
+	planLocal,
+	type Slice,
+	sliceQuery,
+} from "@derive-to/dashboards-core/local";
+import { keptFrom } from "./authorize";
 import { type Execution, execute, wire } from "./execute";
 import { sliceRules } from "./reading";
 import { calendarOf } from "./request";
@@ -56,6 +63,7 @@ export async function readSlices(ctx: Ctx, widgets: readonly string[]): Promise<
 	const { options } = ctx.rt;
 	const calendar = calendarOf(options, ctx.doc, ctx.request);
 	const rules = (source: string) => sliceRules({ options, request: ctx.request, source });
+	const policy = options.compose === undefined ? {} : { policy: options.compose };
 	const plan = planLocal({
 		model: options.model,
 		doc: ctx.doc,
@@ -65,17 +73,39 @@ export async function readSlices(ctx: Ctx, widgets: readonly string[]): Promise<
 		calendar,
 		other: (source) => rules(source).other,
 		groups: (source) => rules(source).groups,
+		...policy,
 	});
 	const slices = await Promise.all(plan.slices.map((slice) => readSlice(ctx, slice)));
+	// A slice refused or cut short answers no tile, and its members go to no client.
+	const read = slices.flatMap((s) => ("error" in s ? [] : [s.slice]));
 	const tiles = plan.tiles.map((t) => {
-		if (!("slice" in t)) return { widgetId: t.widgetId, unfit: t.unfit };
+		const refused = "slice" in t && "error" in (slices[t.slice] ?? { error: true });
+		if (!("slice" in t) || refused)
+			return { widgetId: t.widgetId, unfit: "unfit" in t ? t.unfit : "refused" };
 		const { query } = tileExecution(ctx, { widgetId: t.widgetId });
 		return { ...t, columns: resultColumns(options.model, query) };
 	});
+	const model = await clientModel(ctx, read);
+	const maxRows = options.query?.maxRows;
 	return {
 		slices,
 		tiles,
-		model: localModel(options.model, { doc: ctx.doc, slices: plan.slices }),
+		model,
 		calendar,
+		now: ctx.now.toISOString(),
+		...policy,
+		...(maxRows === undefined ? {} : { maxRows }),
 	};
+}
+
+/** The client's model of the slices read: only the members the viewer may read (`keptFrom`). */
+async function clientModel(ctx: Ctx, read: readonly Slice[]) {
+	const { options } = ctx.rt;
+	const at = { doc: ctx.doc, slices: read, picks: ctx.picks };
+	const members = localMembers(options.model, at);
+	const kept = await Promise.all(
+		members.map((m) => keptFrom(options, ctx.principal, [m], ctx.asked)),
+	);
+	const refused = new Set(members.filter((_, i) => kept[i] === true));
+	return localModel(options.model, { ...at, keep: (m) => !refused.has(m) });
 }

@@ -4,13 +4,13 @@
 
 import type { Doc } from "../document/types";
 import type { Model } from "../model/types";
+import type { CompositionPolicy } from "../query/compose";
 import { composeTile } from "../query/compose-tile";
 import { isBound } from "../query/filter";
 import type { Picks } from "../query/types";
 import { shapeAnswer } from "../result/shape";
 import type { Receipt, ResultColumn, ResultRows } from "../result/types";
-import { formatTextTime } from "../time/instant";
-import { type Moment, momentMicros } from "../time/temporal";
+import type { Moment } from "../time/temporal";
 import type { TileAnswer } from "../types/api";
 import { answerLocally, type SliceRows } from "./slice";
 
@@ -44,12 +44,22 @@ export async function localTile(a: {
 	picks: Picks;
 	slice: HeldSlice;
 	columns: readonly ResultColumn[];
+	/** The instant the slices were read at (`SlicesResponse.now`): a range up to now ends there. */
 	now: Moment;
+	/** How the server composes and cuts a tile (`SlicesResponse`), so the answer is the server's. */
+	policy?: CompositionPolicy;
+	maxRows?: number;
 }): Promise<TileAnswer | undefined> {
-	const started = performance.now();
 	let composed: ReturnType<typeof composeTile>;
 	try {
-		composed = composeTile({ model: a.model, doc: a.doc, widgetId: a.widgetId, picks: a.picks });
+		const policy = a.policy === undefined ? {} : { policy: a.policy };
+		composed = composeTile({
+			...policy,
+			model: a.model,
+			doc: a.doc,
+			widgetId: a.widgetId,
+			picks: a.picks,
+		});
 	} catch {
 		return undefined;
 	}
@@ -59,6 +69,7 @@ export async function localTile(a: {
 		query: composed.unpicked,
 		picked: composed.picked,
 		now: a.now,
+		...(a.maxRows === undefined ? {} : { maxRows: a.maxRows }),
 	});
 	if (ran === undefined) return undefined;
 	const { calendar } = a.slice;
@@ -70,9 +81,9 @@ export async function localTile(a: {
 		const named = c.member === undefined ? undefined : a.slice.labels[c.member];
 		if (named === undefined || c.role !== "dimension") return c;
 		const held = valuesAt(sets, i);
-		const labels = Object.fromEntries(Object.entries(named).filter(([v]) => held.has(v)));
-		return Object.keys(labels).length === 0 ? c : { ...c, labels };
+		return { ...c, labels: Object.fromEntries(Object.entries(named).filter(([v]) => held.has(v))) };
 	});
+	// The slice's read time and duration: the rows are as of then, and nothing else was read.
 	const receipt: Receipt = {
 		...a.slice.receipt,
 		answeredBy: "local",
@@ -81,8 +92,6 @@ export async function localTile(a: {
 		filter: { all: [a.slice.receipt.filter, ...composed.picked.filter(isBound)] },
 		coverage: composed.coverage,
 		rowsReturned: shaped.rows.length,
-		computedAt: formatTextTime(momentMicros(a.now)),
-		durationMs: Math.round(performance.now() - started),
 		warnings: [],
 	};
 	return { widgetId: a.widgetId, columns, ...shaped, receipt };

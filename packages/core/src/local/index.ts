@@ -1,5 +1,5 @@
 // Local answers: tiles answered in the browser from grouped rows the server read once.
-export { localModel } from "./model";
+export { localMembers, localModel } from "./model";
 export { type LocalPlan, planLocal, type TilePlan, tileForSlice } from "./plan";
 export {
 	andOf,

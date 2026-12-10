@@ -6,13 +6,14 @@
 
 import { memorySource } from "../conformance/memory/source";
 import { customReader } from "../engine/custom/reader";
+import type { CustomSource } from "../engine/custom/request";
 import { readQuery } from "../engine/segmented";
 import type { Answer } from "../engine/types";
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model, Numeric } from "../model/types";
 import { evaluateLeaf } from "../oracle/filter";
 import type { ValueLeaf, WireFilter } from "../query/filter";
-import type { Calendar, Cell, ResolvedRange, WireQuery } from "../query/types";
+import type { Calendar, Cell, FormulaNode, ResolvedRange, WireQuery } from "../query/types";
 import { bucketStart, labelStart } from "../time/bucket";
 import { comparisonSpan } from "../time/compare";
 import { type Micros, parseTextTime } from "../time/instant";
@@ -38,7 +39,12 @@ export type Unfit =
 	/** A range, or its comparison, that starts or ends inside a day. */
 	| "range"
 	/** More fields or measures than one read takes. */
-	| "wide";
+	| "wide"
+	/**
+	 * A total, Other or a share of the whole over a field whose groups do not add up: the whole
+	 * is not the sum of its groups, so it is read from the rows, on the server.
+	 */
+	| "overlap";
 
 /** One measure column of a slice: a measure, with the tile entry's own filter. */
 export type Column = { measure: string; filter?: WireFilter };
@@ -152,6 +158,17 @@ function shapeUnfit(query: WireQuery, other: boolean | undefined): Unfit | undef
 	return asksOther && other === false ? "other" : undefined;
 }
 
+/** Whether a formula reads the total or the bucket: a whole over every group. */
+const readsWhole = (f: FormulaNode): boolean =>
+	"ref" in f ? f.of === "total" || f.of === "bucket" : "args" in f && f.args.some(readsWhole);
+
+/** Whether a query reads a whole beside its groups: a total, Other, the range's whole, a share of it. */
+function readsAWhole(query: WireQuery): boolean {
+	const others = query.other === true || (query.dimensions ?? []).some((d) => d.other === true);
+	const calcs = (query.calc ?? []).some((c) => readsWhole(c.formula));
+	return query.total === true || others || query.time?.whole === true || calcs;
+}
+
 /** Every column a query's measure entries read, once each; none where one does not combine. */
 function columnsRead(model: Model, query: WireQuery): Column[] | undefined {
 	const columns: Column[] = [];
@@ -184,6 +201,7 @@ export function localFit(
 	const span = daysRead(query, requestInstant(at.now), at.calendar);
 	if (span === "range") return { unfit: "range" };
 	const overlapping = dimensions.filter((_, i) => defs[i]?.total === false);
+	if (overlapping.length > 0 && readsAWhole(query)) return { unfit: "overlap" };
 	return { columns, dimensions, overlapping, span };
 }
 
@@ -222,12 +240,13 @@ export function sliceRows(
 	const rows = answer.rows.map((cells, k): Row => {
 		const [day, ...rest] = cells;
 		const start = typeof day === "string" ? labelStart(day, "day", calendar) : undefined;
-		return Object.fromEntries([
-			["k", k],
-			["t", start === undefined ? null : Number(start / 1000n)],
-			...slice.fields.map((_, i) => [`f${i}`, storedOf(rest[i])]),
-			...slice.columns.map((_, i) => [`c${i}`, storedOf(rest[slice.fields.length + i])]),
-		]);
+		const row: Record<string, Primitive> = {
+			k,
+			t: start === undefined ? null : Number(start / 1000n),
+		};
+		for (const i of slice.fields.keys()) row[`f${i}`] = storedOf(rest[i]);
+		for (const i of slice.columns.keys()) row[`c${i}`] = storedOf(rest[slice.fields.length + i]);
+		return row;
 	});
 	return { slice, calendar, rows, narrowed: new Map() };
 }
@@ -377,9 +396,14 @@ function within(slice: Slice, query: WireQuery, now: Micros, calendar: Calendar)
 }
 
 /** A count read back as one: whole units, as the host gave them, and 0 over no rows. */
-function countsAsInt(answer: Answer, measures: number, calcs: number, counts: ReadonlySet<number>) {
-	const level = (rows: Cell[][] | undefined) =>
-		rows?.map((row) => {
+function countsAsInt(
+	answer: Answer,
+	measures: number,
+	calcs: number,
+	counts: ReadonlySet<number>,
+): Answer {
+	const level = (rows: Cell[][]) =>
+		rows.map((row) => {
 			const start = row.length - measures - calcs;
 			// A count of no rows is 0, where a sum of none is no value.
 			return row.map((cell, i): Cell => {
@@ -388,26 +412,27 @@ function countsAsInt(answer: Answer, measures: number, calcs: number, counts: Re
 				return typeof cell === "object" ? { t: "int", v: cell.v } : cell;
 			});
 		});
-	const levels = <
-		T extends Partial<Record<"rows" | "other" | "totals" | "segmentOther", Cell[][]>>,
-	>(
-		at: T,
-	): T => {
-		const out: Record<string, unknown> = { ...at };
-		for (const key of ["rows", "other", "totals", "segmentOther"] as const)
-			if (at[key] !== undefined) out[key] = level(at[key]);
-		return out as T;
-	};
-	const compare = answer.compare;
+	type Levels = { rows: Cell[][]; other?: Cell[][]; totals?: Cell[][]; segmentOther?: Cell[][] };
+	const levels = (at: Levels): Levels => ({
+		rows: level(at.rows),
+		...(at.other === undefined ? {} : { other: level(at.other) }),
+		...(at.totals === undefined ? {} : { totals: level(at.totals) }),
+		...(at.segmentOther === undefined ? {} : { segmentOther: level(at.segmentOther) }),
+	});
+	const { compare, whole } = answer;
 	return {
+		...answer,
 		...levels(answer),
-		...(answer.whole === undefined ? {} : { whole: levels(answer.whole) }),
+		...(whole === undefined ? {} : { whole: { ...whole, ...levels(whole) } }),
 		...(compare === undefined
 			? {}
 			: {
 					compare: {
+						...compare,
 						...levels(compare),
-						...(compare.whole === undefined ? {} : { whole: levels(compare.whole) }),
+						...(compare.whole === undefined
+							? {}
+							: { whole: { ...compare.whole, ...levels(compare.whole) } }),
 					},
 				}),
 	};
@@ -526,6 +551,36 @@ function narrowedRows(model: Model, rows: SliceRows, held: readonly WireFilter[]
 	return passed;
 }
 
+/** The slice's columns that hold counts: summed over no rows, they read 0, as a count of none does. */
+const countColumns = (model: Model, slice: Slice): ReadonlySet<string> =>
+	new Set(
+		slice.columns.flatMap((c, i) =>
+			resolveMeasure(model, slice.source, c.measure)?.kind === "count" ? [`c${i}`] : [],
+		),
+	);
+
+/**
+ * A slice's rows as a source whose counts read 0 over no rows: a count is the sum of its column,
+ * and a sum of none is no value, where a count of none is 0. So a formula over a count of an
+ * empty level reads 0, as the server's does.
+ */
+function countingSource(source: CustomSource, counts: ReadonlySet<string>): CustomSource {
+	return {
+		...source,
+		answer: async (request, context) => {
+			const rows = await source.answer(request, context);
+			const at = (request.bucket === undefined ? 0 : 1) + request.dimensions.length;
+			const zero = new Set(
+				request.measures.flatMap((m, i) =>
+					m.kind === "sum" && "column" in m.of && counts.has(m.of.column) ? [at + i] : [],
+				),
+			);
+			if (zero.size === 0) return rows;
+			return rows.map((row) => row.map((cell, i) => (cell === null && zero.has(i) ? "0" : cell)));
+		},
+	};
+}
+
 /**
  * Whether a tile reads the rows a slice holds: its source and clock, the filters the server read
  * the slice with (the tile's own and the picks' it cannot hold), and every field a held pick reads.
@@ -539,7 +594,8 @@ function readsSlice(
 	const own = query.filters === undefined ? [] : [query.filters];
 	const same =
 		canonical(andOf([...own, ...split.base]) ?? null) === canonical(slice.filters ?? null);
-	return same && split.fields.every((f) => slice.fields.includes(f));
+	const fields = [...split.fields, ...(query.dimensions ?? []).map((d) => d.member)];
+	return same && fields.every((f) => slice.fields.includes(f));
 }
 
 /**
@@ -553,7 +609,10 @@ export async function answerLocally(a: {
 	slice: SliceRows;
 	query: WireQuery;
 	picked: readonly WireFilter[];
+	/** The instant the slice was read at: its rows are as of then, as a tile read then would be. */
 	now: Moment;
+	/** The most groups one answer returns, as the server's (`query.maxRows`). */
+	maxRows?: number;
 }): Promise<{ answer: Answer; range?: ResolvedRange } | undefined> {
 	const { slice, calendar } = a.slice;
 	const split = splitPicked(a.model, a.query.source, a.picked);
@@ -561,9 +620,18 @@ export async function answerLocally(a: {
 	if (!within(slice, a.query, requestInstant(a.now), calendar)) return undefined;
 	const local = localOf(a.model, slice, a.query);
 	if (local === undefined) return undefined;
-	const input = { model: local.model, query: local.query, principal: LOCAL, now: a.now, calendar };
+	const cap = a.maxRows === undefined ? {} : { maxRows: a.maxRows };
+	const input = {
+		model: local.model,
+		query: local.query,
+		principal: LOCAL,
+		now: a.now,
+		calendar,
+		...cap,
+	};
 	const context = { signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY };
-	const rows = memorySource({ slice: narrowedRows(a.model, a.slice, split.held) });
+	const held = memorySource({ slice: narrowedRows(a.model, a.slice, split.held) });
+	const rows = countingSource(held, countColumns(a.model, slice));
 	const ran = await readQuery(input, customReader(rows, context));
 	const calcs = local.query.calc?.length ?? 0;
 	const answer = countsAsInt(ran.answer, local.query.measures.length, calcs, local.counts);

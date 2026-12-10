@@ -1,6 +1,7 @@
 import type { Command, CommandBody, Doc } from "../document/types";
 import type { Slice } from "../local/slice";
 import type { Model } from "../model/types";
+import type { CompositionPolicy } from "../query/compose";
 import type { Calendar, Cell, Picks, WireQuery } from "../query/types";
 import type { Receipt, RecordColumn, Result, ResultColumn, ResultRows } from "../result/types";
 import type { AnswerDrill, DrillAnswer, DrillBody } from "./drill-api";
@@ -199,6 +200,11 @@ export type SlicesResponse = {
 	/** The members the slices hold and read (`localModel`): nothing a viewer could not read already. */
 	model: Model;
 	calendar: Calendar;
+	/** The instant the slices were read at: a range that ends now ends here (`localTile`'s `now`). */
+	now: string;
+	/** How the server composes and cuts a tile, so a client's answer is the server's. */
+	policy?: CompositionPolicy;
+	maxRows?: number;
 };
 
 /**
@@ -334,4 +340,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "b392d13afca77954";
+export const CONTRACT_VERSION = "2f4b86fdfdd997ea";

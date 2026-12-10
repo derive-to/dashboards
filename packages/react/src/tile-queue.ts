@@ -1,11 +1,12 @@
 import {
 	MAX_TILES_PER_REQUEST,
+	type TileAnswer,
 	type TileLine,
 	type TilesRequest,
 } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
-import type { LocalDemand, LocalTiles } from "./local-tiles";
+import { type LocalDemand, type LocalTiles, sameAnswer } from "./local-tiles";
 import { prioritizeTiles, type TilePriority } from "./tile-priority";
 import { SIGNED_OUT, type TileStore } from "./tile-store";
 
@@ -52,6 +53,8 @@ export function createTileQueue(
 	let pass = 0;
 	// Tiles answered here that the server is asked for all the same: a click to drill them.
 	const served = new Set<string>();
+	// Local answers held only to check against the server's, by tile key (`LocalOptions.onMismatch`).
+	const checks = new Map<string, TileAnswer>();
 
 	const rejectBoard = (error: { code: string; message: string }) => {
 		store.clear();
@@ -81,7 +84,10 @@ export function createTileQueue(
 
 	/** A tile the server answered: told to local answers, and drawn. */
 	const took = ([widgetId, key]: Entry, line: Extract<TileLine, { i: number }>) => {
-		if (line.ok) local?.served(widgetId, line.result);
+		const checked = checks.get(key);
+		checks.delete(key);
+		if (line.ok && checked !== undefined && !sameAnswer(checked, line.result))
+			local?.mismatch({ widgetId, local: checked, server: line.result });
 		served.delete(key);
 		store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
 	};
@@ -157,7 +163,9 @@ export function createTileQueue(
 		if (mine !== pass) return;
 		for (const [widgetId, key] of missing) {
 			const answer = answers?.get(widgetId);
-			if (answer !== undefined) store.put(widgetId, key, answer);
+			if (answer === undefined) continue;
+			if (local?.checking === true) checks.set(key, answer);
+			else store.put(widgetId, key, answer);
 		}
 		pump();
 	};
@@ -168,7 +176,10 @@ export function createTileQueue(
 			store.keepOnly(wanted, next.source);
 			if (active !== undefined && !active.entries.some(([, key]) => wanted.has(key))) abort();
 			if (local !== undefined && next.local !== undefined) void answerLocally(next, next.local);
-			else pump();
+			else {
+				pass++;
+				pump();
+			}
 		},
 		/** Asks the server for a tile though it is answered here: its answer seals what it drills. */
 		serve: (widgetId: string) => {
@@ -178,6 +189,7 @@ export function createTileQueue(
 			pump();
 		},
 		stop: () => {
+			pass++;
 			demand = undefined;
 			abort();
 			store.stop();

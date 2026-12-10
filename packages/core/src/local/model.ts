@@ -6,7 +6,9 @@ import type { Doc } from "../document/types";
 import { parseMemberId, resolveDimension } from "../model/member";
 import type { DimensionDef, MeasureDef, Model } from "../model/types";
 import { controlFields } from "../query/compose-tile";
-import type { WireFilter } from "../query/filter";
+import { stripIds, type WireFilter } from "../query/filter";
+import { isSourceFilters } from "../query/picks";
+import type { Picks } from "../query/types";
 import { localDimension, type Slice } from "./slice";
 
 /** The members a filter names, the source's own. */
@@ -25,16 +27,19 @@ const metaOf = (def: MeasureDef) => ({
 
 /** A measure as a client reads it: what it is, how it merges and how it is written; no storage. */
 function localMeasure(def: MeasureDef, name: string): MeasureDef | undefined {
-	if (def.kind === "count") return { kind: "count", merge: def.merge, ...metaOf(def) };
-	const format = def.kind !== "count" && def.format !== undefined ? { format: def.format } : {};
+	const meta = metaOf(def);
+	if (def.kind === "count") return { kind: "count", merge: def.merge, ...meta };
 	if (def.kind === "ratio") {
 		const { numerator, denominator } = def;
-		return { kind: "ratio", numerator, denominator, merge: "none", ...format, ...metaOf(def) };
+		const format = def.format === undefined ? {} : { format: def.format };
+		return { kind: "ratio", numerator, denominator, merge: "none", ...format, ...meta };
 	}
 	if (def.kind !== "sum" && def.kind !== "min" && def.kind !== "max") return undefined;
-	const unit = def.unit === undefined ? {} : { unit: def.unit };
-	const { kind, numeric, merge } = def;
-	return { kind, of: name, numeric, merge, ...unit, ...format, ...metaOf(def) } as MeasureDef;
+	const written = {
+		...(def.unit === undefined ? {} : { unit: def.unit }),
+		...(def.format === undefined ? {} : { format: def.format }),
+	};
+	return { kind: def.kind, of: name, numeric: def.numeric, merge: def.merge, ...written, ...meta };
 }
 
 /**
@@ -45,12 +50,27 @@ function localMeasure(def: MeasureDef, name: string): MeasureDef | undefined {
  * whether its groups add up, how its values merge and are written) on a column of its own name:
  * no table, sql, policy, join or filter of its own.
  */
-export function localModel(model: Model, a: { doc: Doc; slices: readonly Slice[] }): Model {
+export function localModel(
+	model: Model,
+	a: {
+		doc: Doc;
+		slices: readonly Slice[];
+		/** The picks the slices were read under: the members a filter for each source names. */
+		picks?: Picks;
+		/** Whether the viewer may read a member: none they may not is in the client's model. */
+		keep?: (member: string) => boolean;
+	},
+): Model {
+	const keep = a.keep ?? (() => true);
 	const sources: Model["sources"] = {};
 	for (const source of new Set(a.slices.map((s) => s.source))) {
 		const own = a.slices.filter((s) => s.source === source);
-		const measures = localMeasures(model, source, own);
-		const dimensions = localDimensions(model, source, a.doc, own);
+		const measures = localMeasures(model, source, own, keep);
+		const named = namedOn(source, a.doc, own, a.picks ?? {});
+		const dimensions = localDimensions(model, source, named, keep);
+		for (const name of own.map((s) => parseMemberId(s.clock)?.name))
+			if (name !== undefined)
+				dimensions[name] = { kind: "time", column: name, storage: "timestamptz" };
 		sources[source] = {
 			table: source,
 			in: "local",
@@ -63,28 +83,61 @@ export function localModel(model: Model, a: { doc: Doc; slices: readonly Slice[]
 	return { version: 1, sources };
 }
 
-/** A source's fields a client composes and answers with: the slices', the controls', the dashboard filter's, the clock. */
+/**
+ * The members a client's model may hold (`localModel`), before access: for each source a slice
+ * reads, the fields named and the measures its columns read. A server asks the viewer's access of
+ * each, and passes `keep` the ones they may read.
+ */
+export function localMembers(
+	model: Model,
+	a: { doc: Doc; slices: readonly Slice[]; picks?: Picks },
+): string[] {
+	return [...new Set(a.slices.map((s) => s.source))].flatMap((source) => {
+		const own = a.slices.filter((s) => s.source === source);
+		const fields = namedOn(source, a.doc, own, a.picks ?? {});
+		const measures = Object.keys(localMeasures(model, source, own, () => true)).map(
+			(m) => `${source}.${m}`,
+		);
+		return [...new Set([...fields, ...measures])];
+	});
+}
+
+/** The members of a source a client composes with: the slices' fields, the controls', the dashboard filter's, the picks'. */
+function namedOn(source: string, doc: Doc, own: readonly Slice[], picks: Picks): string[] {
+	const picked = Object.values(picks).flatMap((p) => {
+		const filter = isSourceFilters(p) ? p.bySource[source] : undefined;
+		return filter === undefined ? [] : membersOf(filter);
+	});
+	return [
+		...own.flatMap((s) => s.fields),
+		...doc.controls.flatMap((c) => (c.kind === "filter" ? controlFields(c) : [])),
+		...membersOf(stripIds(doc.scope.bySource[source] ?? { id: "", all: [] })),
+		...picked,
+	];
+}
+
+/** A field as a client composes with it: its kind, how it compares, whether its groups add up. */
+function clientDimension(def: DimensionDef, name: string): DimensionDef {
+	const label = def.label === undefined ? {} : { label: def.label };
+	if (def.kind === "time") return { kind: "time", column: name, storage: "timestamptz", ...label };
+	const plain = localDimension(def, name);
+	return def.params === undefined ? plain : { ...plain, params: def.params };
+}
+
+/** A source's own fields among `named` the viewer may read, as a client composes with them. */
 function localDimensions(
 	model: Model,
 	source: string,
-	doc: Doc,
-	own: readonly Slice[],
+	named: readonly string[],
+	keep: (member: string) => boolean,
 ): Record<string, DimensionDef> {
-	const named = [
-		...own.flatMap((s) => s.fields),
-		...doc.controls.flatMap((c) => (c.kind === "filter" ? controlFields(c) : [])),
-		...membersOf(doc.scope.bySource[source] ?? { all: [] }),
-	];
 	const dimensions: Record<string, DimensionDef> = {};
 	for (const member of new Set(named)) {
 		const ref = parseMemberId(member);
 		const def = resolveDimension(model, source, member)?.dimension;
-		if (ref !== undefined && ref.join === undefined && def !== undefined)
-			dimensions[ref.name] = localDimension(def, ref.name);
+		if (ref !== undefined && ref.join === undefined && def !== undefined && keep(member))
+			dimensions[ref.name] = clientDimension(def, ref.name);
 	}
-	for (const name of own.map((s) => parseMemberId(s.clock)?.name))
-		if (name !== undefined)
-			dimensions[name] = { kind: "time", column: name, storage: "timestamptz" };
 	return dimensions;
 }
 
@@ -93,12 +146,14 @@ function localMeasures(
 	model: Model,
 	source: string,
 	own: readonly Slice[],
+	keep: (member: string) => boolean,
 ): Record<string, MeasureDef> {
 	const read = new Set(own.flatMap((s) => s.columns.map((c) => parseMemberId(c.measure)?.name)));
 	const measures: Record<string, MeasureDef> = {};
 	for (const [name, def] of Object.entries(model.sources[source]?.measures ?? {})) {
 		const parts = def.kind === "ratio" ? [def.numerator, def.denominator] : [name];
-		const kept = parts.every((p) => read.has(p)) ? localMeasure(def, name) : undefined;
+		const reads = parts.every((p) => read.has(p)) && keep(`${source}.${name}`);
+		const kept = reads ? localMeasure(def, name) : undefined;
 		if (kept !== undefined) measures[name] = kept;
 	}
 	return measures;

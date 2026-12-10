@@ -6,9 +6,9 @@ import type { IanaZone, SourceName } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import type { StoredLockEntry } from "./compose";
 import { controlFields, pickedRange, pickField, rangeFor, tileOf } from "./compose-tile";
-import type { StoredFilter } from "./filter";
-import { isDateRange, pickProblem } from "./picks";
-import type { Control, ControlId, DateRange, StoredQuery } from "./types";
+import type { StoredFilter, WireFilter } from "./filter";
+import { isSourceFilters, isValuePick, pickProblem } from "./picks";
+import type { Control, ControlId, DateRange, Picks, StoredQuery } from "./types";
 
 /**
  * What `exploreFrom` could not carry from a dashboard to a free query, so a person is told:
@@ -83,11 +83,41 @@ function carryPick(
 		carried: [],
 		left: [{ kind: "pick" as const, id: control.id, label: control.label }],
 	};
-	if (pickProblem(control, pick) !== undefined || isDateRange(pick)) return leftOut;
+	if (pickProblem(control, pick) !== undefined || !isValuePick(pick)) return leftOut;
 	const member = pickField(controlFields(control), at.source, (m) => at.reads(at.source, m));
 	if (member === undefined) return leftOut;
 	const id = `${CARRIED}pick:${control.id}`;
 	return { carried: [{ id, member, op: pick.op, values: pick.values }], left: [] };
+}
+
+/** The picks of the document's date controls alone. */
+const datesOf = (doc: Doc, picks: Picks): Picks =>
+	Object.fromEntries(
+		Object.entries(picks).filter(([id]) =>
+			doc.controls.some((c) => c.id === id && c.kind === "date_range"),
+		),
+	);
+
+/** A filter as a stored query holds it: each node given an id under `prefix`, in order. */
+function withIds(filter: WireFilter, prefix: string): StoredFilter {
+	let n = 0;
+	const at = (f: WireFilter): StoredFilter => {
+		const id = `${prefix}${String(n++)}`;
+		if ("all" in f) return { id, all: f.all.map(at) };
+		if ("any" in f) return { id, any: f.any.map(at) };
+		if ("not" in f) return { id, not: at(f.not) };
+		if ("some" in f) return { id, some: { join: f.some.join, where: at(f.some.where) } };
+		if ("none" in f) return { id, none: { join: f.none.join, where: at(f.none.where) } };
+		return { ...f, id };
+	};
+	return at(filter);
+}
+
+/** A `filters` control's pick on the tile's source: its filter for that source, carried whole. */
+function carrySourcePick(id: string, pick: Picks[string], source: SourceName): Carry {
+	const own = isSourceFilters(pick) ? pick.bySource[source] : undefined;
+	if (own === undefined) return NOTHING;
+	return { carried: [withIds(own, `${CARRIED}pick:${id}:`)], left: [] };
 }
 
 /**
@@ -101,6 +131,7 @@ function carryPicks(
 ): Carry {
 	const read = Object.entries(view.picks).map(([id, pick]): Carry => {
 		const control = doc.controls.find((c) => c.id === id);
+		if (control?.kind === "filters") return carrySourcePick(id, pick, at.source);
 		return control?.kind === "filter" ? carryPick(control, pick, at) : NOTHING;
 	});
 	return {
@@ -135,7 +166,10 @@ function carriedQuery(
 	at: { view: Pick<ViewState, "picks">; reads: Reads },
 ): Carried {
 	const source = stored.source;
-	const picked = carryPicks(doc, at.view, { source, reads: at.reads });
+	// A widget that keeps its own filters takes none of the viewer's filter picks: its range only.
+	const view =
+		widget.display?.keepFilters === true ? { picks: datesOf(doc, at.view.picks) } : at.view;
+	const picked = carryPicks(doc, view, { source, reads: at.reads });
 	const scoped = doc.scope.bySource[source];
 	const locks = (doc.scope.lock ?? []).map((entry) => carryLock(entry, source));
 	const carried = [
