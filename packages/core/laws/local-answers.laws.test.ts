@@ -6,6 +6,7 @@ import { memorySource } from "../src/conformance/memory/source";
 import type { Doc } from "../src/document/types";
 import { customReader, readQuery } from "../src/engine/index";
 import { defineModel, type WireQuery } from "../src/index";
+import { localModel } from "../src/local/model";
 import { planLocal, tileForSlice } from "../src/local/plan";
 import {
 	answerLocally,
@@ -21,7 +22,7 @@ import type { LockEntry } from "../src/query/compose";
 import { composeTile } from "../src/query/compose-tile";
 import type { BoundFilter, WireFilter } from "../src/query/filter";
 import { formatTextTime } from "../src/time/instant";
-import { Temporal } from "../src/time/temporal";
+import { momentMicros, Temporal } from "../src/time/temporal";
 
 // The local answer of a tile, read from a slice the server read once, is the oracle's answer of
 // the tile with the picks ANDed in: for generated queries, picks, viewers, locks and calendars.
@@ -302,37 +303,43 @@ describe("local answers", () => {
 		expect(seen.local).toBeGreaterThan(100);
 	});
 
-	it("reads a count of no rows as 0 in a formula, as the server does", async () => {
-		const calendar = CALENDARS[0];
-		const query: WireQuery = {
-			kind: "aggregate",
-			source: "t",
-			measures: [{ id: "m1", measure: "t.count" }],
-			time: {
-				dimension: "t.createdAt",
-				range: { last: 7, unit: "day", includeCurrent: false },
-			},
-			calc: [{ id: "c1", formula: { op: "+", args: [{ ref: "m1" }, { lit: 1 }] } }],
-		};
-		const fit = localFit(model, query, { now: NOW, calendar, other: true });
-		if ("unfit" in fit) throw new Error(fit.unfit);
-		const slice = sliceFor(query, fit);
-		const read = { model, principal: VIEWERS[0], locks: [], now: NOW, calendar };
-		const { answer } = await readQuery(
-			{ ...read, query: sliceQuery(slice) },
-			customReader(memorySource(TABLES), CONTEXT),
-		);
-		const rows = sliceRows(slice, answer, calendar);
-		if (rows === undefined) throw new Error("The slice did not read.");
-		const none = [{ member: "t.team", op: "equals", values: ["nobody"] } as const];
-		const local = await answerLocally({ model, slice: rows, query, picked: none, now: NOW });
-		const { columns: _c, ...expected } = evaluate({
-			...read,
-			query: withPicks(query, none),
-			data: DATA,
-		});
-		expect(rounded(local?.answer)).toEqual(rounded(expected));
-	});
+	// Plainly, and with Other and a total: there a sum is read beside a count of its values.
+	const EMPTY: Pick<WireQuery, "limit" | "other">[] = [{}, { limit: 1, other: true }];
+	it.each(EMPTY)(
+		"reads a count of no rows as 0 in a formula, as the server does (%#)",
+		async (more) => {
+			const calendar = CALENDARS[0];
+			const query: WireQuery = {
+				kind: "aggregate",
+				source: "t",
+				measures: [{ id: "m1", measure: "t.count" }],
+				time: {
+					dimension: "t.createdAt",
+					range: { last: 7, unit: "day", includeCurrent: false },
+				},
+				calc: [{ id: "c1", formula: { op: "+", args: [{ ref: "m1" }, { lit: 1 }] } }],
+				...more,
+			};
+			const fit = localFit(model, query, { now: NOW, calendar, other: true });
+			if ("unfit" in fit) throw new Error(fit.unfit);
+			const slice = sliceFor(query, fit);
+			const read = { model, principal: VIEWERS[0], locks: [], now: NOW, calendar };
+			const { answer } = await readQuery(
+				{ ...read, query: sliceQuery(slice) },
+				customReader(memorySource(TABLES), CONTEXT),
+			);
+			const rows = sliceRows(slice, answer, calendar);
+			if (rows === undefined) throw new Error("The slice did not read.");
+			const none = [{ member: "t.team", op: "equals", values: ["nobody"] } as const];
+			const local = await answerLocally({ model, slice: rows, query, picked: none, now: NOW });
+			const { columns: _c, ...expected } = evaluate({
+				...read,
+				query: withPicks(query, none),
+				data: DATA,
+			});
+			expect(rounded(local?.answer)).toEqual(rounded(expected));
+		},
+	);
 
 	it("leaves measures that do not combine to the server", () => {
 		const calendar = CALENDARS[0];
@@ -442,51 +449,53 @@ const DOC: Doc = {
 	) as Doc["widgets"],
 };
 
+/** The picks a viewer may set on the dashboard: dates, each control, a filter tree for the source. */
+const picksArb = fc.record(
+	{
+		dates: fc.constantFrom(
+			{ last: 7, unit: "day" as const, includeCurrent: true },
+			{ last: 30, unit: "day" as const, includeCurrent: false },
+		),
+		channel: fc.constantFrom(
+			{ op: "in" as const, values: ["Email", "Chat"] },
+			{ op: "equals" as const, values: ["Phone"] },
+		),
+		team: fc.constantFrom(
+			{ op: "notEquals" as const, values: ["a"] },
+			{ op: "equals" as const, values: ["b"] },
+		),
+		vip: fc.constant({ op: "equals" as const, values: [true] }),
+		where: fc.constantFrom(
+			// Held in the browser: conditions on fields a slice holds, OR and NOT among them.
+			{
+				bySource: {
+					t: {
+						any: [
+							{ member: "t.priority", op: "equals", values: [1] },
+							{ not: { member: "t.status", op: "equals", values: ["open"] } },
+						],
+					},
+				},
+			},
+			// Read by the server: a field whose groups do not add up, beside a held one.
+			{
+				bySource: {
+					t: {
+						all: [
+							{ member: "t.squad", op: "in", values: ["a", "b"] },
+							{ member: "t.priority", op: "notEquals", values: [3] },
+						],
+					},
+				},
+			},
+		),
+	},
+	{ requiredKeys: [] },
+);
+
 describe("a dashboard answered locally", () => {
 	it("answers each planned tile as the server composes it, for every pick", async () => {
 		const widgets = Object.keys(DOC.widgets);
-		const picksArb = fc.record(
-			{
-				dates: fc.constantFrom(
-					{ last: 7, unit: "day" as const, includeCurrent: true },
-					{ last: 30, unit: "day" as const, includeCurrent: false },
-				),
-				channel: fc.constantFrom(
-					{ op: "in" as const, values: ["Email", "Chat"] },
-					{ op: "equals" as const, values: ["Phone"] },
-				),
-				team: fc.constantFrom(
-					{ op: "notEquals" as const, values: ["a"] },
-					{ op: "equals" as const, values: ["b"] },
-				),
-				vip: fc.constant({ op: "equals" as const, values: [true] }),
-				where: fc.constantFrom(
-					// Held in the browser: conditions on fields a slice holds, OR and NOT among them.
-					{
-						bySource: {
-							t: {
-								any: [
-									{ member: "t.priority", op: "equals", values: [1] },
-									{ not: { member: "t.status", op: "equals", values: ["open"] } },
-								],
-							},
-						},
-					},
-					// Read by the server: a field whose groups do not add up, beside a held one.
-					{
-						bySource: {
-							t: {
-								all: [
-									{ member: "t.squad", op: "in", values: ["a", "b"] },
-									{ member: "t.priority", op: "notEquals", values: [3] },
-								],
-							},
-						},
-					},
-				),
-			},
-			{ requiredKeys: [] },
-		);
 		let answered = 0;
 		await fc.assert(
 			fc.asyncProperty(
@@ -532,6 +541,164 @@ describe("a dashboard answered locally", () => {
 			{ seed: 20261209, numRuns: 40 },
 		);
 		expect(answered).toBeGreaterThan(100);
+	});
+	it("answers later picks from slices read under earlier ones, with the client's model, as the server would", async () => {
+		const widgets = Object.keys(DOC.widgets);
+		let answered = 0;
+		let moved = 0;
+		await fc.assert(
+			fc.asyncProperty(
+				picksArb,
+				picksArb,
+				fc.constantFrom(...VIEWERS),
+				fc.constantFrom(...CALENDARS),
+				async (first, later, viewer, calendar) => {
+					const at = { model, doc: DOC, widgets, now: NOW, calendar };
+					const plan = planLocal({ ...at, picks: first, other: () => true, groups: () => 6 });
+					const read = { model, principal: viewer, locks: [], now: NOW, calendar };
+					const rows = await Promise.all(
+						plan.slices.map(async (slice) => {
+							const { answer } = await readQuery(
+								{ ...read, query: sliceQuery(slice) },
+								customReader(memorySource(TABLES), CONTEXT),
+							);
+							return sliceRows(slice, answer, calendar);
+						}),
+					);
+					// What a client holds: the slices' rows and the model of them, nothing else.
+					const client = localModel(model, {
+						doc: DOC,
+						slices: plan.slices,
+						picks: first,
+						measures: plan.measures,
+					});
+					const checks = plan.tiles.map(async (tile) => {
+						const slice = "slice" in tile ? rows[tile.slice] : undefined;
+						if (slice === undefined) return;
+						let asked: ReturnType<typeof tileForSlice>;
+						try {
+							asked = tileForSlice(client, DOC, tile.widgetId, { picks: later });
+						} catch {
+							// A pick the client's model cannot compose is the server's.
+							return;
+						}
+						const local = await answerLocally({ ...asked, model: client, slice, now: NOW });
+						if (local === undefined) return;
+						const composed = composeTile({
+							model,
+							doc: DOC,
+							widgetId: tile.widgetId,
+							picks: later,
+						});
+						const { columns: _c, ...expected } = evaluate({
+							...read,
+							query: composed.query,
+							data: DATA,
+						});
+						expect(rounded(local.answer)).toEqual(rounded(expected));
+						answered++;
+						if (JSON.stringify(first) !== JSON.stringify(later)) moved++;
+					});
+					await Promise.all(checks);
+				},
+			),
+			{ seed: 20261210, numRuns: 60 },
+		);
+		// Enough later picks are answered from earlier slices for the law to mean something.
+		expect(answered).toBeGreaterThan(60);
+		expect(moved).toBeGreaterThan(40);
+	});
+});
+
+describe("the slices a tab is planned on", () => {
+	const calendar = CALENDARS[0];
+	const widgets = Object.keys(DOC.widgets);
+	const at = { model, doc: DOC, widgets, now: NOW, calendar };
+
+	it("keeps tiles that end now apart from tiles that end on a later day: neither slice is cut for the other", () => {
+		const day = (to: string) => ({ from: "2026-10-01T00:00:00Z", to });
+		const tile = (range: object) => ({
+			kind: "table",
+			title: "t",
+			display: { keepFilters: true },
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "t",
+					measures: [{ id: "m1", measure: "t.count" }],
+					time: { dimension: "t.createdAt", range },
+				},
+			},
+		});
+		const doc = {
+			...DOC,
+			scope: { bySource: {} },
+			widgets: {
+				soFar: tile({ last: 7, unit: "day", includeCurrent: true }),
+				later: tile(day("2027-01-01T00:00:00Z")),
+				earlier: tile(day("2026-11-01T00:00:00Z")),
+			},
+		} as Doc;
+		const plan = planLocal({ ...at, doc, widgets: ["soFar", "later", "earlier"] });
+		const sliceOf = (id: string) => {
+			const t = plan.tiles.find((p) => p.widgetId === id);
+			return t !== undefined && "slice" in t ? t.slice : undefined;
+		};
+		expect(sliceOf("soFar")).toBeDefined();
+		// The two that end on a day share one slice; the one that ends now has its own.
+		expect(sliceOf("later")).toBe(sliceOf("earlier"));
+		expect(sliceOf("soFar")).not.toBe(sliceOf("later"));
+		expect(plan.slices[sliceOf("soFar") ?? -1]?.range.to).toBe(formatTextTime(momentMicros(NOW)));
+	});
+
+	it("puts no field the viewer may not read in a slice, and names its control on each tile that takes picks", () => {
+		// With every field read, a slice holds the VIP control's field; without it, none does.
+		expect(planLocal(at).slices.flatMap((s) => s.fields)).toContain("t.vip");
+		const plan = planLocal({ ...at, reads: (member) => member !== "t.vip" });
+		expect(plan.slices.flatMap((s) => s.fields)).not.toContain("t.vip");
+		const local = plan.tiles.filter((t) => "slice" in t);
+		expect(local.length).toBeGreaterThanOrEqual(4);
+		for (const t of local)
+			expect("unheld" in t ? t.unheld : undefined).toEqual(
+				t.widgetId === "kept" ? undefined : ["vip"],
+			);
+	});
+
+	it("leaves a tile to the server while a control it cannot apply is picked", () => {
+		const reads = (member: string) => member !== "t.vip";
+		const picks = { vip: { op: "equals" as const, values: [true] } };
+		const plan = planLocal({ ...at, picks, reads });
+		const count = plan.tiles.find((t) => t.widgetId === "count");
+		const kept = plan.tiles.find((t) => t.widgetId === "kept");
+		expect(count).toEqual({ widgetId: "count", unfit: "control" });
+		// A widget that keeps its own filters takes no pick: it is still answered here.
+		expect(kept !== undefined && "slice" in kept).toBe(true);
+	});
+
+	it("gives a client only the ratios its tiles name", () => {
+		const plan = planLocal(at);
+		expect(plan.measures).toContain("t.share");
+		const held = { doc: DOC, slices: plan.slices };
+		const named = localModel(model, { ...held, measures: plan.measures });
+		const unnamed = localModel(model, { ...held, measures: [] });
+		expect(Object.keys(named.sources.t?.measures ?? {})).toContain("share");
+		expect(Object.keys(unnamed.sources.t?.measures ?? {})).not.toContain("share");
+		// A hidden ratio a tile names is held all the same: the tile is answered, not asked for again.
+		const hidden = defineModel({
+			...model,
+			sources: {
+				t: {
+					...model.sources.t,
+					measures: {
+						...model.sources.t.measures,
+						share: { ...model.sources.t.measures.share, hidden: true },
+					},
+				},
+			},
+		});
+		const again = planLocal({ ...at, model: hidden });
+		const client = localModel(hidden, { doc: DOC, slices: again.slices, measures: again.measures });
+		expect(Object.keys(client.sources.t?.measures ?? {})).toContain("share");
 	});
 });
 
@@ -587,7 +754,7 @@ describe("fields whose groups do not add up", () => {
 		});
 		const read = await answerLocally({
 			model: overlapping,
-			slice: { ...rows, slice: { ...slice, filters: TEAM } },
+			slice: { ...rows, slice: { ...slice, fields: ["t.channel"], filters: TEAM } },
 			query: q(["t.channel"]),
 			picked: pick,
 			now: NOW,

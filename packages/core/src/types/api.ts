@@ -194,7 +194,13 @@ export type SliceRead =
 export type SlicesResponse = {
 	slices: readonly SliceRead[];
 	tiles: readonly (
-		| { widgetId: string; slice: number; columns: readonly ResultColumn[] }
+		| {
+				widgetId: string;
+				slice: number;
+				columns: readonly ResultColumn[];
+				/** Filter controls whose pick a client cannot apply to this tile: with one picked, the server answers it. */
+				unheld?: readonly string[];
+		  }
 		| { widgetId: string; unfit: string }
 	)[];
 	/** The members the slices hold and read (`localModel`): nothing a viewer could not read already. */

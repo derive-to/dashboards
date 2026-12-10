@@ -15,14 +15,25 @@ import type { TileSource } from "./tile-keys";
 
 type LocalModule = typeof import("@derive-to/dashboards-core/local");
 
-/** A tile answered both ways while local answers are checked (`LocalOptions.onMismatch`). */
-export type LocalMismatch = { widgetId: string; local: TileAnswer; server: TileAnswer };
+/**
+ * A tile answered both ways while local answers are checked (`LocalOptions.onMismatch`), where
+ * the two are not seen to be the same. `answer`: read over the same range, they differ. `range`:
+ * they were read over different ranges (the server's now moved on past the slices'), so they
+ * were not compared.
+ */
+export type LocalMismatch = {
+	widgetId: string;
+	local: TileAnswer;
+	server: TileAnswer;
+	kind: "answer" | "range";
+};
 
 /**
  * Tiles answered in the browser from slices the server reads once for a tab (`/dashboards/slices`).
  * A pick then draws every tile a slice holds at once, and the server answers only the rest. With
  * `onMismatch`, tiles are still drawn from the server's answers, and each local answer is only
- * compared with the server's: what differs is told, for a host checking them before it trusts them.
+ * compared with the server's: what differs, and what could not be compared, is told, for a host
+ * checking them before it trusts them.
  */
 export type LocalOptions = { onMismatch?: (mismatch: LocalMismatch) => void };
 
@@ -46,11 +57,13 @@ export type LocalDemand = {
  */
 const KEPT_MS = 5 * 60 * 1000;
 
-/** A tile a slice answers, and its columns as the server gave them. */
-type Planned = { slice: number; columns: readonly ResultColumn[] };
+/** A tile a slice answers, its columns as the server gave them, and the controls it takes no pick of here. */
+type Planned = { slice: number; columns: readonly ResultColumn[]; unheld: readonly string[] };
 
 type Held = {
 	scope: string;
+	/** What the slices were read for: the scope, the picks and the tiles (`keyOf`). */
+	key: string;
 	at: number;
 	response: SlicesResponse;
 	slices: readonly (HeldSlice | undefined)[];
@@ -58,18 +71,19 @@ type Held = {
 };
 
 /**
- * Whether a local answer and the server's differ: in all but the drill and the receipt's timing.
- * Two answers read over different ranges (the server's now has moved past the slice's) are not
- * compared: their days differ by design.
+ * A local answer against the server's, in all but the drill and the receipt's timing: the same,
+ * or how they are not. Two answers read over different ranges (the server's now has moved past
+ * the slices') hold different days by design: those are told apart as `range`, never as the same.
  */
-export const differs = (local: TileAnswer, server: TileAnswer) => {
+export function compared(local: TileAnswer, server: TileAnswer): "same" | LocalMismatch["kind"] {
 	const kept = (t: TileAnswer) => {
 		const { drill: _drill, receipt, ...rest } = t;
 		return canonical({ ...rest, coverage: receipt.coverage });
 	};
 	const ranges = canonical(local.receipt.range ?? null) === canonical(server.receipt.range ?? null);
-	return ranges && kept(local) !== kept(server);
-};
+	if (!ranges) return "range";
+	return kept(local) === kept(server) ? "same" : "answer";
+}
 
 /** A slice as read, held to answer from: none where it was refused or its rows do not read. */
 function heldOf(local: LocalModule, read: SliceRead, calendar: Calendar): HeldSlice | undefined {
@@ -85,62 +99,79 @@ const readFor = (d: LocalDemand) => d.widgets.slice(0, MAX_TILES_PER_REQUEST);
 const refusal = (error: unknown) =>
 	error instanceof DashboardsError && [401, 403, 404, 409].includes(error.status);
 
-/** The slices a client holds for one tab, and its tiles answered from them. */
-export function createLocalTiles(clientOf: () => DashboardsClient, options: LocalOptions) {
+/**
+ * The slices a client holds for one tab, and its tiles answered from them. `optionsOf` reads the
+ * provider's `local` as it is now, so a new `onMismatch` is the one told.
+ */
+export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: () => LocalOptions) {
 	let held: Held | undefined;
-	let loading: string | undefined;
+	let flight: { key: string; controller: AbortController } | undefined;
 	let module: LocalModule | undefined;
 	/** Whose slices these are: the dashboard and version, the refresh, and the host's context. */
 	const scopeOf = (d: LocalDemand, client: DashboardsClient) =>
 		canonical([d.dashboardId, d.source ?? null, d.refreshKey ?? null, client.contextKey]);
+	/** What one read of slices is for: whose they are, the picks, and the tab's tiles. */
+	const keyOf = (d: LocalDemand, client: DashboardsClient) =>
+		canonical([scopeOf(d, client), d.picks, readFor(d)]);
 
-	const build = (local: LocalModule, scope: string, response: SlicesResponse): Held => ({
-		scope,
+	const build = (
+		local: LocalModule,
+		at: Pick<Held, "scope" | "key">,
+		response: SlicesResponse,
+	) => ({
+		...at,
 		at: Date.now(),
 		response,
 		slices: response.slices.map((read) => heldOf(local, read, response.calendar)),
 		tiles: new Map(
 			response.tiles.map((t) => [
 				t.widgetId,
-				"slice" in t ? { slice: t.slice, columns: t.columns } : undefined,
+				"slice" in t ? { slice: t.slice, columns: t.columns, unheld: t.unheld ?? [] } : undefined,
 			]),
 		),
 	});
 
 	/**
-	 * Reads the tab's slices for these picks, once at a time, under the context asked with: a
-	 * context that changed meanwhile keeps nothing of it. A refusal drops what is held, so the
-	 * server answers and says why; any other failure leaves the server to answer.
+	 * Reads the tab's slices for these picks and tiles, one read at a time, under the context
+	 * asked with: a read for other picks, tiles or context ends this one, which then keeps
+	 * nothing. A refusal drops what is held, so the server answers and says why; any other
+	 * failure leaves the server to answer.
 	 */
 	const load = (d: LocalDemand) => {
 		const client = clientOf();
-		const scope = scopeOf(d, client);
-		const key = canonical([scope, d.picks]);
-		if (loading === key || client.slices === undefined) return;
-		loading = key;
+		const key = keyOf(d, client);
+		if (flight?.key === key || client.slices === undefined) return;
+		flight?.controller.abort();
+		const mine = { key, controller: new AbortController() };
+		flight = mine;
+		const at = { scope: scopeOf(d, client), key };
 		const version =
 			d.source !== undefined && "version" in d.source ? { version: d.source.version } : {};
 		const body = { dashboardId: d.dashboardId, widgets: readFor(d), picks: d.picks, ...version };
 		void (async () => {
 			module ??= await import("@derive-to/dashboards-core/local");
-			const response = await client.slices?.(body);
-			if (loading !== key || response === undefined || clientOf() !== client) return;
-			held = build(module, scope, response);
+			const response = await client.slices?.(body, mine.controller.signal);
+			if (flight !== mine || response === undefined || clientOf() !== client) return;
+			held = build(module, at, response);
 		})()
 			.catch((error: unknown) => {
-				// Only the read for the context and picks asked now drops what is held.
-				if (refusal(error) && loading === key && clientOf() === client) held = undefined;
+				// Only the read asked now, under the context it was asked with, drops what is held.
+				if (refusal(error) && flight === mine && clientOf() === client) held = undefined;
 			})
 			.finally(() => {
-				if (loading === key) loading = undefined;
+				if (flight === mine) flight = undefined;
 			});
 	};
 
-	/** One tile from its slice; "unanswered" where the slice holds it but cannot answer these picks. */
+	/**
+	 * One tile from its slice; "unanswered" where the slice holds it but cannot answer these
+	 * picks. A tile with a pick on a control it cannot take here is the server's, as planned.
+	 */
 	const tileOf = async (local: LocalModule, now: Held, d: LocalDemand, widgetId: string) => {
 		const planned = now.tiles.get(widgetId);
 		const slice = planned === undefined ? undefined : now.slices[planned.slice];
 		if (planned === undefined || slice === undefined) return;
+		if (planned.unheld.some((id) => d.picks[id] !== undefined)) return;
 		const { response } = now;
 		const tile = await local.localTile({
 			model: response.model,
@@ -174,17 +205,25 @@ export function createLocalTiles(clientOf: () => DashboardsClient, options: Loca
 		if (at === undefined) return answers;
 		const tiles = await Promise.all(d.missing.map((w) => tileOf(at.local, at.now, d, w)));
 		for (const tile of tiles) if (typeof tile === "object") answers.set(tile.widgetId, tile);
-		// A tile its slices did not answer under these picks, or one they were not read for: read again.
+		// A tile the slices did not answer under these picks, or one they were not read for: read
+		// again, once. Slices read for exactly these picks and tiles answered all they can, and
+		// what they left is the server's: asking again would be answered the same.
 		const unread = readFor(d).some((w) => !at.now.tiles.has(w));
-		if (tiles.includes("unanswered") || unread) load(d);
+		const asked = at.now.key === keyOf(d, clientOf());
+		if (!asked && (tiles.includes("unanswered") || unread)) load(d);
 		return answers;
 	};
 
 	return {
 		answer,
 		/** Whether local answers are only checked against the server's, not drawn. */
-		checking: options.onMismatch !== undefined,
-		mismatch: (m: LocalMismatch) => options.onMismatch?.(m),
+		checking: () => optionsOf().onMismatch !== undefined,
+		mismatch: (m: LocalMismatch) => optionsOf().onMismatch?.(m),
+		/** Ends a read of slices under way: its dashboard is no longer shown. */
+		stop: () => {
+			flight?.controller.abort();
+			flight = undefined;
+		},
 	};
 }
 

@@ -5,19 +5,20 @@
 // of the dashboard's filter controls, so a pick is a filter over rows already in the browser.
 
 import type { Doc } from "../document/types";
-import { parseMemberId, resolveDimension } from "../model/member";
+import { isOnSource, parseMemberId, resolveDimension } from "../model/member";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import { composeTile, controlFields, pickField } from "../query/compose-tile";
 import { stripIds, type WireFilter } from "../query/filter";
 import type { Calendar, Picks, WireQuery } from "../query/types";
 import { formatTextTime } from "../time/instant";
-import type { Span } from "../time/range";
+import { requestInstant, type Span } from "../time/range";
 import type { Moment } from "../time/temporal";
 import { canonical } from "../value/canonical";
 import {
 	andOf,
 	type Column,
+	type Fit,
 	localFit,
 	MOST_FIELDS,
 	type Slice,
@@ -25,12 +26,21 @@ import {
 	type Unfit,
 } from "./slice";
 
-/** A tile of the tab: the slice that answers it, or why the server does. */
+/**
+ * A tile of the tab: the slice that answers it, or why the server does. `unheld` names the
+ * filter controls whose pick the browser cannot apply to it as the server does (a field through
+ * a join, or one the viewer may not read): with a pick on one, the server answers the tile.
+ */
 export type TilePlan =
-	| { widgetId: string; slice: number }
-	| { widgetId: string; unfit: Unfit | "compose" };
+	| { widgetId: string; slice: number; unheld?: readonly string[] }
+	| { widgetId: string; unfit: Unfit | "compose" | "control" };
 
-export type LocalPlan = { tiles: readonly TilePlan[]; slices: readonly Slice[] };
+export type LocalPlan = {
+	tiles: readonly TilePlan[];
+	slices: readonly Slice[];
+	/** The measures the tiles answered from slices name: what a client's model holds of them. */
+	measures: readonly string[];
+};
 
 const MOST_COLUMNS = 20;
 
@@ -49,10 +59,13 @@ export function tileForSlice(
 	return { query: composed.unpicked, picked: composed.picked };
 }
 
-/** A filter control's field on a source, where a slice can hold it: own, of plain values, adding up. */
-function controlFieldsOn(model: Model, doc: Doc, source: string): string[] {
+/**
+ * A filter control's field on a source, where a slice can hold it: own, of plain values, adding
+ * up, and one the viewer may read (a slice with a field they may not is refused whole).
+ */
+function controlFieldsOn(model: Model, doc: Doc, source: string, reads: Reads): string[] {
 	const holds = (id: string) => {
-		if (parseMemberId(id)?.join !== undefined) return false;
+		if (parseMemberId(id)?.join !== undefined || !reads(id)) return false;
 		const def = resolveDimension(model, source, id)?.dimension;
 		return (
 			def !== undefined && def.kind !== "time" && def.params === undefined && def.total !== false
@@ -64,6 +77,36 @@ function controlFieldsOn(model: Model, doc: Doc, source: string): string[] {
 		return field === undefined ? [] : [field];
 	});
 }
+
+/** Whether the viewer may read a member (the host's access rules); every member where not said. */
+type Reads = (member: string) => boolean;
+
+/**
+ * The filter controls a tile on `source` cannot take a pick of in the browser: one of the
+ * control's fields on that source is through a join or not the viewer's to read, so the client's
+ * model does not hold it, and the pick would narrow by another field or by none.
+ */
+function unheldOn(model: Model, doc: Doc, source: string, reads: Reads): string[] {
+	const away = (id: string) =>
+		isOnSource(id, source) &&
+		resolveDimension(model, source, id) !== undefined &&
+		(parseMemberId(id)?.join !== undefined || !reads(id));
+	return doc.controls.flatMap((c) =>
+		c.kind === "filter" && controlFields(c).some((id) => away(id)) ? [c.id] : [],
+	);
+}
+
+/** Every filter control's fields: what a server asks the viewer's access of before it plans. */
+export const controlMembers = (doc: Doc): string[] =>
+	doc.controls.flatMap((c) => (c.kind === "filter" ? controlFields(c) : []));
+
+/**
+ * The instant a tab's slices are read at, in epoch milliseconds: now floored as every read floors
+ * it (`requestInstant`), so a slice, the tiles planned on it and a tile the server answers in the
+ * same quantum share one clock.
+ */
+export const sliceInstant = (now: Moment, quantumSeconds: number): number =>
+	Number(requestInstant(now, quantumSeconds) / 1000n);
 
 type Family = {
 	source: string;
@@ -96,20 +139,20 @@ function widened(f: Family, need: Need, most: number): Family | undefined {
 
 /**
  * Which tiles read the same rows: one source and clock, the same filters the server reads into
- * the slice (the tile's own, and the picks' conditions the browser cannot read), and the same
- * fields whose groups do not add up. The key, and the parts of it a new family starts from.
+ * the slice (the tile's own, and the picks' conditions the browser cannot read), the same
+ * fields whose groups do not add up, and the same end where it is inside a day. The key, and the
+ * parts of it a new family starts from.
  */
-function familyOf(
-	model: Model,
-	query: WireQuery,
-	picked: readonly WireFilter[],
-	overlapping: readonly string[],
-) {
+function familyOf(model: Model, query: WireQuery, picked: readonly WireFilter[], fit: Fit) {
+	const { overlapping } = fit;
 	const split = splitPicked(model, query.source, picked);
 	const filters = andOf([...(query.filters === undefined ? [] : [query.filters]), ...split.base]);
 	const clock = query.time?.dimension ?? "";
 	const sorted = [...overlapping].toSorted();
-	const key = canonical({ source: query.source, clock, filters: filters ?? null, sorted });
+	// Tiles that end inside a day (at now) share a slice that ends there: one widened past it
+	// would hold the rest of that day, which they do not read.
+	const ends = fit.partial ? formatTextTime(fit.span.to) : null;
+	const key = canonical({ source: query.source, clock, filters: filters ?? null, sorted, ends });
 	return { split, filters, clock, key };
 }
 
@@ -143,25 +186,44 @@ const throughJoin = (filter: WireFilter): boolean => {
 };
 
 /**
- * Whether the browser composes a tile on `source` as the server does: no control, dashboard
- * filter or pick reaches through a join, which the client's model does not hold.
+ * Whether the browser composes a tile on `source` as the server does: neither the dashboard's
+ * own filter nor a pick reaches through a join, which the client's model does not hold.
  */
-const heldHere = (model: Model, doc: Doc, source: string, picked: readonly WireFilter[]) =>
-	controlsHeld(model, doc, source) && !picked.some((f) => throughJoin(f));
+function heldHere(doc: Doc, source: string, picked: readonly WireFilter[]): boolean {
+	const scoped = doc.scope.bySource[source];
+	const joined = scoped !== undefined && throughJoin(stripIds(scoped));
+	return !joined && !picked.some((f) => throughJoin(f));
+}
+
+type Planning = {
+	model: Model;
+	doc: Doc;
+	picks: Picks;
+	now: Moment;
+	calendar: Calendar;
+	other?: ((source: string) => boolean) | undefined;
+	reads: Reads;
+};
 
 /**
- * Whether the browser applies each filter control on a source as the server does: the field a
- * pick narrows the source by (`pickField`) is the source's own, which the client's model holds.
+ * What a composed tile asks of a slice, and the controls it takes no pick of in the browser; or
+ * why the server answers it: a slice cannot hold its rows (`localFit`), the browser would not
+ * compose it as the server does (a join it does not hold), or a control it cannot apply is
+ * picked (the server's, now and at every pick).
  */
-function controlsHeld(model: Model, doc: Doc, source: string): boolean {
-	const reads = (id: string) => resolveDimension(model, source, id) !== undefined;
-	const scoped = doc.scope.bySource[source];
-	if (scoped !== undefined && throughJoin(stripIds(scoped))) return false;
-	return doc.controls.every((c) => {
-		if (c.kind !== "filter") return true;
-		const field = pickField(controlFields(c), source, reads);
-		return field === undefined || parseMemberId(field)?.join === undefined;
-	});
+function fitted(
+	a: Planning,
+	tile: { widgetId: string; query: WireQuery; picked: readonly WireFilter[] },
+): { fit: Fit; unheld: string[] } | { unfit: Unfit | "control" } {
+	const { query, picked } = tile;
+	const other = a.other?.(query.source) ?? true;
+	const fit = localFit(a.model, query, { now: a.now, calendar: a.calendar, other });
+	if ("unfit" in fit) return fit;
+	if (!heldHere(a.doc, query.source, picked)) return { unfit: "dimension" };
+	// A widget that keeps its own filters takes no filter pick: none is the server's to apply.
+	const takes = a.doc.widgets[tile.widgetId]?.display?.keepFilters !== true;
+	const unheld = takes ? unheldOn(a.model, a.doc, query.source, a.reads) : [];
+	return unheld.some((id) => a.picks[id] !== undefined) ? { unfit: "control" } : { fit, unheld };
 }
 
 /** The slice a family reads: its tiles' dimensions, then the wanted fields as room allows. */
@@ -195,30 +257,40 @@ export function planLocal(a: {
 	groups?: (source: string) => number | undefined;
 	/** How the host composes a tile (`DashOptions.compose`): the same rule the server runs. */
 	policy?: CompositionPolicy;
+	/** Whether the viewer may read a filter control's field; every one where not given. */
+	reads?: (member: string) => boolean;
 }): LocalPlan {
+	const reads = a.reads ?? (() => true);
+	const planning: Planning = { ...a, picks: a.picks ?? {}, reads };
 	const mostOn = (source: string) => {
 		const groups = a.groups?.(source);
 		return Math.min(MOST_FIELDS, groups === undefined ? MOST_FIELDS : groups - 1);
 	};
 	const families = new Map<string, Family[]>();
-	const placed: { widgetId: string; family?: Family; unfit?: Unfit | "compose" }[] = [];
+	type Placed = {
+		widgetId: string;
+		family?: Family;
+		unheld?: readonly string[];
+		unfit?: Unfit | "compose" | "control";
+	};
+	const placed: Placed[] = [];
+	const named = new Set<string>();
 	const place = (widgetId: string, query: WireQuery, picked: readonly WireFilter[]) => {
-		const other = a.other?.(query.source) ?? true;
-		const fit = localFit(a.model, query, { now: a.now, calendar: a.calendar, other });
-		if ("unfit" in fit) return placed.push({ widgetId, unfit: fit.unfit });
-		if (!heldHere(a.model, a.doc, query.source, picked))
-			return placed.push({ widgetId, unfit: "dimension" });
-		const { split, filters, clock, key } = familyOf(a.model, query, picked, fit.overlapping);
+		const asked = fitted(planning, { widgetId, query, picked });
+		if ("unfit" in asked) return placed.push({ widgetId, unfit: asked.unfit });
+		const { fit, unheld } = asked;
+		for (const m of query.measures) named.add(m.measure);
+		const { split, filters, clock, key } = familyOf(a.model, query, picked, fit);
 		const most = mostOn(query.source);
 		const kin = families.get(key) ?? [];
 		families.set(key, kin);
 		const joined = joinFamily(kin, fit, split.fields, most);
 		if (joined !== undefined) {
 			for (const p of placed) if (p.family === joined.was) p.family = joined.now;
-			return placed.push({ widgetId, family: joined.now });
+			return placed.push({ widgetId, family: joined.now, unheld });
 		}
 		if (fit.dimensions.length > most) return placed.push({ widgetId, unfit: "wide" });
-		const wanted = [...split.fields, ...controlFieldsOn(a.model, a.doc, query.source)];
+		const wanted = [...split.fields, ...controlFieldsOn(a.model, a.doc, query.source, reads)];
 		const family: Family = {
 			source: query.source,
 			clock,
@@ -229,7 +301,7 @@ export function planLocal(a: {
 			columns: [...fit.columns],
 		};
 		kin.push(family);
-		return placed.push({ widgetId, family });
+		return placed.push({ widgetId, family, unheld });
 	};
 	for (const widgetId of a.widgets) {
 		let tile: { query: WireQuery; picked: readonly WireFilter[] };
@@ -245,11 +317,10 @@ export function planLocal(a: {
 		place(widgetId, tile.query, tile.picked);
 	}
 	const all = [...families.values()].flat();
-	const tiles = placed.map(
-		(p): TilePlan =>
-			p.family === undefined
-				? { widgetId: p.widgetId, unfit: p.unfit ?? "compose" }
-				: { widgetId: p.widgetId, slice: all.indexOf(p.family) },
-	);
-	return { tiles, slices: all.map((f) => sliceOf(f, mostOn(f.source))) };
+	const tiles = placed.map((p): TilePlan => {
+		if (p.family === undefined) return { widgetId: p.widgetId, unfit: p.unfit ?? "compose" };
+		const unheld = p.unheld === undefined || p.unheld.length === 0 ? {} : { unheld: p.unheld };
+		return { widgetId: p.widgetId, slice: all.indexOf(p.family), ...unheld };
+	});
+	return { tiles, slices: all.map((f) => sliceOf(f, mostOn(f.source))), measures: [...named] };
 }

@@ -57,6 +57,8 @@ export function localModel(
 		slices: readonly Slice[];
 		/** The picks the slices were read under: the members a filter for each source names. */
 		picks?: Picks;
+		/** The measures the tiles name (`LocalPlan.measures`): a ratio is held only where named. */
+		measures?: readonly string[];
 		/** Whether the viewer may read a member: none they may not is in the client's model. */
 		keep?: (member: string) => boolean;
 	},
@@ -65,7 +67,7 @@ export function localModel(
 	const sources: Model["sources"] = {};
 	for (const source of new Set(a.slices.map((s) => s.source))) {
 		const own = a.slices.filter((s) => s.source === source);
-		const measures = localMeasures(model, source, own, keep);
+		const measures = localMeasures(model, source, { own, named: a.measures ?? [], keep });
 		const named = namedOn(source, a.doc, own, a.picks ?? {});
 		const dimensions = localDimensions(model, source, named, keep);
 		for (const name of own.map((s) => parseMemberId(s.clock)?.name))
@@ -90,14 +92,13 @@ export function localModel(
  */
 export function localMembers(
 	model: Model,
-	a: { doc: Doc; slices: readonly Slice[]; picks?: Picks },
+	a: { doc: Doc; slices: readonly Slice[]; picks?: Picks; measures?: readonly string[] },
 ): string[] {
 	return [...new Set(a.slices.map((s) => s.source))].flatMap((source) => {
 		const own = a.slices.filter((s) => s.source === source);
 		const fields = namedOn(source, a.doc, own, a.picks ?? {});
-		const measures = Object.keys(localMeasures(model, source, own, () => true)).map(
-			(m) => `${source}.${m}`,
-		);
+		const all = { own, named: a.measures ?? [], keep: () => true };
+		const measures = Object.keys(localMeasures(model, source, all)).map((m) => `${source}.${m}`);
 		return [...new Set([...fields, ...measures])];
 	});
 }
@@ -141,21 +142,25 @@ function localDimensions(
 	return dimensions;
 }
 
-/** A source's measures the slices' columns read, and each ratio of two of them. */
+/**
+ * A source's measures a client answers with: those the slices' columns read, and each ratio a
+ * tile names whose two parts they read. No other measure of the source, shown or hidden.
+ */
 function localMeasures(
 	model: Model,
 	source: string,
-	own: readonly Slice[],
-	keep: (member: string) => boolean,
+	a: { own: readonly Slice[]; named: readonly string[]; keep: (member: string) => boolean },
 ): Record<string, MeasureDef> {
-	const read = new Set(own.flatMap((s) => s.columns.map((c) => parseMemberId(c.measure)?.name)));
+	const read = new Set(a.own.flatMap((s) => s.columns.map((c) => parseMemberId(c.measure)?.name)));
+	const named = new Set(a.named);
 	const measures: Record<string, MeasureDef> = {};
 	for (const [name, def] of Object.entries(model.sources[source]?.measures ?? {})) {
-		const parts = def.kind === "ratio" ? [def.numerator, def.denominator] : [name];
-		// A hidden ratio is no tile's: only a measure a slice reads, or a ratio of two shown.
-		const shown = def.kind !== "ratio" || def.hidden !== true;
-		const reads = parts.every((p) => read.has(p)) && shown && keep(`${source}.${name}`);
-		const kept = reads ? localMeasure(def, name) : undefined;
+		const id = `${source}.${name}`;
+		const held =
+			def.kind === "ratio"
+				? named.has(id) && read.has(def.numerator) && read.has(def.denominator)
+				: read.has(name);
+		const kept = held && a.keep(id) ? localMeasure(def, name) : undefined;
 		if (kept !== undefined) measures[name] = kept;
 	}
 	return measures;

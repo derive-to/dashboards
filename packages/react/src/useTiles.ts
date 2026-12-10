@@ -218,11 +218,17 @@ export function useTiles(
 	// The queue asks through the provider's client as it is now, so a new context is asked under.
 	const current = useRef(client);
 	current.current = client;
+	// The provider's `local` as it is now: turned on, off, or told to check, without a remount.
+	const localNow = useRef(local);
+	localNow.current = local;
 	const [queue] = useState(() =>
 		createTileQueue(
 			store,
 			() => current.current,
-			local === undefined ? undefined : createLocalTiles(() => current.current, local),
+			createLocalTiles(
+				() => current.current,
+				() => localNow.current ?? {},
+			),
 		),
 	);
 	const latest = useRef(a);
@@ -231,7 +237,7 @@ export function useTiles(
 	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
 	const again = () => {
 		const shown =
-			doc === undefined
+			doc === undefined || local === undefined
 				? {}
 				: {
 						local: {

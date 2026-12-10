@@ -17,13 +17,7 @@ import { Tile } from "../Tile";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
 import { DrillModal } from "./DrillModal";
-import {
-	type Click,
-	type DrillHost,
-	DrillHostContext,
-	InHostPanel,
-	OpenedMarkContext,
-} from "./host";
+import { type DrillHost, DrillHostContext, InHostPanel, OpenedMarkContext } from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
 import { MarksAbove } from "./MarksAbove";
@@ -39,6 +33,7 @@ import {
 import { rowNamed } from "./named-mark";
 import { followed, markOf, type Opened, type TileMark, withOpened } from "./opened-mark";
 import type { OpenedMark } from "./props";
+import type { Click } from "./served";
 import { besideOf } from "./siblings";
 import { drillFrom } from "./state";
 
@@ -73,9 +68,6 @@ function documentOf(source: TileSource): Document {
 	return undefined;
 }
 
-/** How long a click on a tile answered here waits for the server's answer to open it. */
-const CLICK_MS = 30_000;
-
 /**
  * The dashboard's drill host: where a drill into each tile starts (this dashboard, the picks
  * set, the document shown) and what a click does: tell the host (`onDrill`), then, unless it
@@ -99,7 +91,7 @@ function useDrillHost(
 		const document = documentOf(source);
 		// The clicks on tiles answered here while the server is asked for them: a new pick or
 		// version starts none, so a click never opens on an answer of other picks.
-		const clicked = new Map<string, { click: Click; at: number }>();
+		const clicked = new Map<string, Click>();
 		return {
 			origin: (widgetId: string): DrillOrigin => ({
 				kind: "dashboard",
@@ -136,15 +128,18 @@ function useDrillHost(
 			get items() {
 				return latest.current.props;
 			},
+			// A click the server does not answer (its request failed, the picks moved on) is dropped
+			// then: it opens nothing on a later answer.
 			serve: (widgetId: string, click: Click) => {
-				clicked.set(widgetId, { click, at: Date.now() });
-				latest.current.board.tiles.serve(widgetId);
+				clicked.set(widgetId, click);
+				latest.current.board.tiles.serve(widgetId, () => {
+					if (clicked.get(widgetId) === click) clicked.delete(widgetId);
+				});
 			},
-			// A click the server did not answer soon (its request failed) opens nothing later.
 			served: (widgetId: string) => {
-				const kept = clicked.get(widgetId);
+				const click = clicked.get(widgetId);
 				clicked.delete(widgetId);
-				return kept !== undefined && Date.now() - kept.at < CLICK_MS ? kept.click : undefined;
+				return click;
 			},
 		};
 	}, [dashboardId, picks, source, props.drill]);

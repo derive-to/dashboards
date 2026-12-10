@@ -40,7 +40,10 @@ function localOf(
 	const told: LocalMismatch[] = [];
 	return {
 		told,
-		checking,
+		checking: () => checking,
+		stop: () => {
+			// No read of slices to end.
+		},
 		mismatch: (m: LocalMismatch) => {
 			told.push(m);
 		},
@@ -113,6 +116,47 @@ describe("the tile queue with local answers", () => {
 		const { asked, shown } = await served(local);
 		expect(asked).toEqual([["open", "byStatus"]]);
 		expect(shown("open")).toEqual([[{ t: "int", v: "server" }]]);
-		expect(local.told.map((m) => m.widgetId)).toEqual(["open"]);
+		expect(local.told.map((m) => [m.widgetId, m.kind])).toEqual([["open", "answer"]]);
+	});
+
+	it("tells a click's asker when the server does not answer the tile it asked for, and keeps the local answer", async () => {
+		// A stream that fails before its first line.
+		const next = () => Promise.reject(new Error("offline"));
+		const failing = {
+			tiles: () => ({ [Symbol.asyncIterator]: () => ({ next }) }),
+		} as unknown as DashboardsClient;
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => failing, localOf(["open", "byStatus"]));
+		queue.update(demand());
+		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
+		const lost: string[] = [];
+		queue.serve("open", () => lost.push("open"));
+		await expect.poll(() => lost).toEqual(["open"]);
+		expect(store.shown("open", "k-open")).toMatchObject({ rows: [[{ t: "int", v: "local" }]] });
+	});
+
+	it("tells a click's asker when its tile is no longer asked for: new picks, or the dashboard closed", async () => {
+		const asked: string[][] = [];
+		const slow = {
+			tiles: async function* (body: TilesRequest): AsyncGenerator<TileLine> {
+				asked.push(body.tiles.map((t) => t.widgetId));
+				await new Promise(() => {
+					// Never answers: the picks move on first.
+				});
+				yield { done: true };
+			},
+		} as unknown as DashboardsClient;
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => slow, localOf(["open", "byStatus"]));
+		queue.update(demand());
+		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
+		const lost: string[] = [];
+		queue.serve("open", () => lost.push("picks"));
+		queue.update(demand(new Map([["open", "k-open-2"]])));
+		expect(lost).toEqual(["picks"]);
+		await expect.poll(() => store.shown("open", "k-open-2") !== undefined).toBe(true);
+		queue.serve("open", () => lost.push("closed"));
+		queue.stop();
+		expect(lost).toEqual(["picks", "closed"]);
 	});
 });

@@ -6,7 +6,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
-import { differs, type LocalDemand, type LocalTiles } from "./local-tiles";
+import { compared, type LocalDemand, type LocalTiles } from "./local-tiles";
 import { prioritizeTiles, type TilePriority } from "./tile-priority";
 import { SIGNED_OUT, type TileStore } from "./tile-store";
 
@@ -51,8 +51,14 @@ export function createTileQueue(
 	let active: Flight | undefined;
 	// Each update's local pass: a later update's pass makes an earlier one's answers stale.
 	let pass = 0;
-	// Tiles answered here that the server is asked for all the same: a click to drill them.
-	const served = new Set<string>();
+	// Tiles answered here that the server is asked for all the same (a click to drill them), each
+	// with what to do where the server does not answer it.
+	const served = new Map<string, (() => void) | undefined>();
+	/** A tile asked for that will not be answered: its asker is told, once. */
+	const unanswered = (key: string) => {
+		const told = served.get(key);
+		if (served.delete(key)) told?.();
+	};
 	// Local answers held only to check against the server's, by tile key (`LocalOptions.onMismatch`).
 	const checks = new Map<string, TileAnswer>();
 
@@ -86,8 +92,9 @@ export function createTileQueue(
 	const took = ([widgetId, key]: Entry, line: Extract<TileLine, { i: number }>) => {
 		const checked = checks.get(key);
 		checks.delete(key);
-		if (line.ok && checked !== undefined && differs(checked, line.result))
-			local?.mismatch({ widgetId, local: checked, server: line.result });
+		const kind = line.ok && checked !== undefined ? compared(checked, line.result) : "same";
+		if (line.ok && checked !== undefined && kind !== "same")
+			local?.mismatch({ widgetId, local: checked, server: line.result, kind });
 		served.delete(key);
 		store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
 	};
@@ -120,7 +127,7 @@ export function createTileQueue(
 			if (active === flight) fail(flight, error);
 		} finally {
 			// Asked once each: a tile the server did not answer keeps its answer from here.
-			for (const [, key] of flight.entries) served.delete(key);
+			for (const [, key] of flight.entries) unanswered(key);
 			if (active === flight) {
 				active = undefined;
 				pump();
@@ -164,7 +171,7 @@ export function createTileQueue(
 		for (const [widgetId, key] of missing) {
 			const answer = answers?.get(widgetId);
 			if (answer === undefined) continue;
-			if (local?.checking === true) checks.set(key, answer);
+			if (local?.checking() === true) checks.set(key, answer);
 			else store.put(widgetId, key, answer);
 		}
 		pump();
@@ -175,6 +182,7 @@ export function createTileQueue(
 			const wanted = new Set(next.keys.values());
 			store.keepOnly(wanted, next.source);
 			for (const key of checks.keys()) if (!wanted.has(key)) checks.delete(key);
+			for (const key of served.keys()) if (!wanted.has(key)) unanswered(key);
 			if (active !== undefined && !active.entries.some(([, key]) => wanted.has(key))) abort();
 			if (local !== undefined && next.local !== undefined) void answerLocally(next, next.local);
 			else {
@@ -182,16 +190,22 @@ export function createTileQueue(
 				pump();
 			}
 		},
-		/** Asks the server for a tile though it is answered here: its answer seals what it drills. */
-		serve: (widgetId: string) => {
+		/**
+		 * Asks the server for a tile though it is answered here: its answer seals what it drills.
+		 * `lost` is called where the server will not answer it (the request failed, the tile is no
+		 * longer shown under these picks).
+		 */
+		serve: (widgetId: string, lost?: () => void) => {
 			const key = demand?.keys.get(widgetId);
-			if (key === undefined) return;
-			served.add(key);
+			if (key === undefined) return lost?.();
+			served.set(key, lost);
 			pump();
 		},
 		stop: () => {
 			pass++;
 			checks.clear();
+			for (const key of served.keys()) unanswered(key);
+			local?.stop();
 			demand = undefined;
 			abort();
 			store.stop();

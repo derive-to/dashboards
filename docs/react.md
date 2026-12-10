@@ -109,9 +109,19 @@ them. The server answers the rest.
 - **When.** The first view of a tab is the server's, as without `local`. The slices load in the
   background and answer the next pick. A pick on a field a slice does not hold, or a range past
   its days, is answered by the server while the slices load again.
-- **Drill.** A local tile drills as any tile does. The click asks the server for that tile first.
+- **One clock.** The slices are read at one instant, floored as every read is (`cache.quantum`,
+  60 seconds by default), and each local tile is answered at that instant. They are read again
+  after five minutes, when the host's `refreshKey` changes, and when the context changes.
+- **Access.** A slice is read under the viewer's access, as a tile is. A filter control on a
+  field the viewer may not read, or one through a join, is the server's: a tile with a pick on it
+  is answered by the server, which refuses it or applies it as it always does.
+- **Drill.** A local tile drills as any tile does. The click asks the server for that tile first,
+  and opens on the same group in the server's answer, wherever it ranks. If the server does not
+  answer, or no longer has that group, the click opens nothing.
 - **Check first.** `local={{ onMismatch }}` draws every tile from the server and tells you each
-  local answer that differs. Use it on a staging host before you turn local answers on.
+  local answer not seen to be the same: `kind: "answer"` where the two differ, `kind: "range"`
+  where they were read over different ranges (the server's now moved on) and so were not
+  compared. Use it on a staging host before you turn local answers on.
 
 A host with its own filter bar sends its filter as a pick of a `filters` control: a filter for
 each source, ANDed into each tile as the dashboard's own filter is. The conditions on fields a

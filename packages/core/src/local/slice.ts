@@ -6,7 +6,7 @@
 
 import { memorySource } from "../conformance/memory/source";
 import { customReader } from "../engine/custom/reader";
-import type { CustomSource, HostCell, ReadOperand } from "../engine/custom/request";
+import type { CustomSource, HostCell, ReadMeasure, ReadOperand } from "../engine/custom/request";
 import { readQuery } from "../engine/segmented";
 import type { Answer } from "../engine/types";
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
@@ -57,6 +57,8 @@ export type Fit = {
 	/** Those of its dimensions whose groups do not add up (`total: false`). */
 	overlapping: readonly string[];
 	span: Span;
+	/** Whether its days end inside a day (at now): a slice answers it only if it ends there too. */
+	partial: boolean;
 };
 
 /** One read the server answers once, and the browser regroups for each pick. */
@@ -197,12 +199,12 @@ export function localFit(
 	const dimensions = (query.dimensions ?? []).map((d) => d.member);
 	const defs = dimensions.map((member) => fieldOf(model, query.source, member));
 	if (defs.some((d) => d === undefined)) return { unfit: "dimension" };
-	if (dimensions.length >= MOST_FIELDS || columns.length > MOST_COLUMNS) return { unfit: "wide" };
+	if (dimensions.length > MOST_FIELDS || columns.length > MOST_COLUMNS) return { unfit: "wide" };
 	const span = daysRead(query, requestInstant(at.now), at.calendar);
 	if (span === "range") return { unfit: "range" };
 	const overlapping = dimensions.filter((_, i) => defs[i]?.total === false);
 	if (overlapping.length > 0 && readsAWhole(query)) return { unfit: "overlap" };
-	return { columns, dimensions, overlapping, span };
+	return { columns, dimensions, overlapping, span, partial: !startsDay(span.to, at.calendar) };
 }
 
 /** The query a server answers for a slice: its fields and columns, by day, over its range. */
@@ -588,9 +590,15 @@ function countingSource(source: CustomSource, counts: ReadonlySet<string>): Cust
 			);
 			if (zero.size === 0) return rows;
 			const whole = at === 0 && rows.length === 0;
-			const empty = request.measures.map(
-				(m, i): HostCell => (zero.has(i) ? "0" : m.kind === "count" ? 0 : null),
-			);
+			// A sum's own count of its values (read beside it where Other is the total less the
+			// groups kept) says the 0 is a value; the count of rows read last says there are none.
+			const values = (m: ReadMeasure) =>
+				m.kind === "count" && m.of !== undefined && counts.has(columnRead(m.of) ?? "");
+			const empty = request.measures.map((m, i): HostCell => {
+				if (zero.has(i)) return "0";
+				if (m.kind !== "count") return null;
+				return values(m) ? 1 : 0;
+			});
 			const answered = whole ? [empty] : rows;
 			return answered.map((row) =>
 				row.map((cell, i) => (cell === null && zero.has(i) ? "0" : cell)),
@@ -601,9 +609,12 @@ function countingSource(source: CustomSource, counts: ReadonlySet<string>): Cust
 
 /**
  * Whether a tile reads the rows a slice holds: its source and clock, the filters the server read
- * the slice with (the tile's own and the picks' it cannot hold), and every field a held pick reads.
+ * the slice with (the tile's own and the picks' it cannot hold), and every field a held pick
+ * reads. A field of the slice whose groups do not add up is one of the tile's own, and the tile
+ * reads no whole over it: its groups are never summed here.
  */
 function readsSlice(
+	model: Model,
 	slice: Slice,
 	query: WireQuery,
 	split: ReturnType<typeof splitPicked>,
@@ -612,8 +623,19 @@ function readsSlice(
 	const own = query.filters === undefined ? [] : [query.filters];
 	const same =
 		canonical(andOf([...own, ...split.base]) ?? null) === canonical(slice.filters ?? null);
-	const fields = [...split.fields, ...(query.dimensions ?? []).map((d) => d.member)];
-	return same && fields.every((f) => slice.fields.includes(f));
+	const dimensions = (query.dimensions ?? []).map((d) => d.member);
+	const held = [...split.fields, ...dimensions].every((f) => slice.fields.includes(f));
+	return same && held && addsUp(model, slice, query);
+}
+
+/** Whether a tile sums none of a slice's fields whose groups do not add up: each is its own, and it reads no whole. */
+function addsUp(model: Model, slice: Slice, query: WireQuery): boolean {
+	const dimensions = new Set((query.dimensions ?? []).map((d) => d.member));
+	const overlapping = slice.fields.filter(
+		(f) => resolveDimension(model, slice.source, f)?.dimension.total === false,
+	);
+	if (overlapping.length === 0) return true;
+	return overlapping.every((f) => dimensions.has(f)) && !readsAWhole(query);
 }
 
 /**
@@ -634,7 +656,7 @@ export async function answerLocally(a: {
 }): Promise<{ answer: Answer; range?: ResolvedRange } | undefined> {
 	const { slice, calendar } = a.slice;
 	const split = splitPicked(a.model, a.query.source, a.picked);
-	if (!readsSlice(slice, a.query, split)) return undefined;
+	if (!readsSlice(a.model, slice, a.query, split)) return undefined;
 	if (!within(slice, a.query, requestInstant(a.now), calendar)) return undefined;
 	const local = localOf(a.model, slice, a.query);
 	if (local === undefined) return undefined;

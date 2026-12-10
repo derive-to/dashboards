@@ -85,7 +85,7 @@ const kept = (t: TileAnswer | undefined) => {
 };
 
 /** A tile answered from its slice in the response, as a client answers it. */
-function answeredHere(sliced: SlicesResponse, widgetId: string, picks: Picks) {
+function answeredHere(sliced: SlicesResponse, widgetId: string, picks: Picks, doc = DOC) {
 	const tile = sliced.tiles.find((t) => t.widgetId === widgetId);
 	if (tile === undefined || !("slice" in tile)) throw new Error(`No slice answers "${widgetId}".`);
 	const read = sliced.slices[tile.slice];
@@ -94,17 +94,23 @@ function answeredHere(sliced: SlicesResponse, widgetId: string, picks: Picks) {
 	if (rows === undefined) throw new Error("A slice's rows did not read.");
 	const slice: HeldSlice = { ...rows, labels: read.labels, receipt: read.receipt };
 	const now = new Date(sliced.now);
-	const at = { model: sliced.model, doc: DOC, widgetId, picks, slice, columns: tile.columns, now };
+	const at = { model: sliced.model, doc, widgetId, picks, slice, columns: tile.columns, now };
 	return localTile(at);
 }
 
+/** The dashboard most tests read: its handler and its widgets. */
+const HERE = { handler, widgets: WIDGETS };
+
+/** The controls a planned tile takes no pick of in the browser; none for a tile the server answers. */
+const unheldOf = (t: SlicesResponse["tiles"][number]) => ("unheld" in t ? t.unheld : undefined);
+
 /** The slices and the tiles the server reads for a viewer under picks. */
-async function bothWays(viewer: string, picks: Picks) {
-	const body = { dashboardId: "default:tasks", widgets: WIDGETS, picks };
-	const sliced = await call("/dashboards/slices", viewer, body, { handler });
-	const tiles = WIDGETS.map((widgetId) => ({ widgetId }));
+async function bothWays(viewer: string, picks: Picks, at = HERE) {
+	const body = { dashboardId: "default:tasks", widgets: at.widgets, picks };
+	const sliced = await call("/dashboards/slices", viewer, body, at);
+	const tiles = at.widgets.map((widgetId) => ({ widgetId }));
 	const ref = { dashboardId: body.dashboardId, picks };
-	const served = await call("/dashboards/tiles", viewer, { ...ref, tiles }, { handler });
+	const served = await call("/dashboards/tiles", viewer, { ...ref, tiles }, at);
 	return { status: sliced.status, sliced: sliced.body as unknown as SlicesResponse, served };
 }
 
@@ -148,5 +154,83 @@ describe("a tile answered from its slice", () => {
 			table: "task",
 		});
 		expect(JSON.stringify(model)).not.toContain("owner");
+	});
+});
+
+describe("a tile whose range ends now", () => {
+	// A clock off the minute: every read floors it to the quantum (60 s), the slices' too.
+	const NOW = new Date("2026-11-03T12:34:56.789Z");
+	const upToNow = { last: 7, unit: "day", includeCurrent: true };
+	const doc: Doc = {
+		...DOC,
+		widgets: {
+			soFar: widget("So far", { time: { dimension: "task.createdAt", range: upToNow } }),
+			byDay: widget("By day", {
+				time: { dimension: "task.createdAt", grain: "day", range: upToNow },
+			}),
+			// A range of whole days beside it reads its own slice: neither is widened past now.
+			whole: widget("Whole days", {}),
+		},
+	} as Doc;
+	const widgets = Object.keys(doc.widgets);
+	const clocked = deriveDashboards({ ...fixtureOptions(doc).options, now: () => NOW });
+
+	it("is answered at the instant the server answers it at, floored as every read is", async () => {
+		const at = { handler: clocked.handler, widgets };
+		const { sliced, served } = await bothWays("admin", {}, at);
+		expect(sliced.now).toBe("2026-11-03T12:34:00.000Z");
+		expect(sliced.tiles.filter((t) => "slice" in t)).toHaveLength(widgets.length);
+		const local = await Promise.all(widgets.map((w) => answeredHere(sliced, w, {}, doc)));
+		expect(local.every((t) => t !== undefined)).toBe(true);
+		expect(local.map((t) => kept(t))).toEqual(
+			served.body.results.map((r) => kept(r as TileAnswer)),
+		);
+	});
+});
+
+describe("a filter control on a field the viewer may not read", () => {
+	const doc: Doc = {
+		...DOC,
+		controls: [
+			...DOC.controls,
+			{
+				id: "owner",
+				label: "Owner",
+				kind: "filter",
+				member: "task.owner",
+				ops: ["equals"],
+				values: "lookup",
+				multi: false,
+			},
+		],
+	} as Doc;
+	const guarded = deriveDashboards(fixtureOptions(doc).options);
+	const at = { handler: guarded.handler, widgets: WIDGETS };
+
+	it("keeps its field out of every slice and the client's model, and names the control on each tile", async () => {
+		const { sliced } = await bothWays("admin", {}, at);
+		expect(sliced.slices.every((s) => !("error" in s))).toBe(true);
+		expect(sliced.slices.flatMap((s) => s.slice.fields)).not.toContain("task.owner");
+		expect(JSON.stringify(sliced.model)).not.toContain("owner");
+		// Every tile is answered here; each that takes filter picks says a pick on Owner is the server's.
+		expect(sliced.tiles.filter((t) => "slice" in t)).toHaveLength(WIDGETS.length);
+		const unheld = sliced.tiles.map((t) => [t.widgetId, unheldOf(t)]);
+		expect(Object.fromEntries(unheld)).toEqual({
+			total: ["owner"],
+			byDay: ["owner"],
+			byStatus: ["owner"],
+			kept: undefined,
+		});
+	});
+
+	it("leaves a pick on it to the server, which refuses it as it does without slices", async () => {
+		const picks = { owner: { op: "equals" as const, values: ["u1"] } };
+		const { sliced, served } = await bothWays("admin", picks, at);
+		const taking = WIDGETS.filter((w) => w !== "kept");
+		for (const w of taking)
+			expect(sliced.tiles.find((t) => t.widgetId === w)).toEqual({ widgetId: w, unfit: "control" });
+		expect(sliced.slices.every((s) => !("error" in s))).toBe(true);
+		const refused = served.body.results.filter((r) => r.error !== undefined);
+		expect(refused).toHaveLength(taking.length);
 	});
 });
