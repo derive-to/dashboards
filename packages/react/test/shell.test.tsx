@@ -35,7 +35,14 @@ function heldClient() {
 			return base.getDashboard(id);
 		},
 	};
-	return { client, calls, drills, answer: () => answer() };
+	return {
+		client,
+		calls,
+		drills,
+		answer: () => {
+			answer();
+		},
+	};
 }
 
 /** A link's drill into the open tile, as an address names it. */

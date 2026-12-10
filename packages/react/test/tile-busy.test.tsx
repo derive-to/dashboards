@@ -24,7 +24,13 @@ function heldAt(held: number) {
 			yield* stream;
 		},
 	};
-	return { client, calls, answer: () => answer() };
+	return {
+		client,
+		calls,
+		answer: () => {
+			answer();
+		},
+	};
 }
 
 const tileOf = (widget: string) =>

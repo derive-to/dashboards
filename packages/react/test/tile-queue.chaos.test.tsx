@@ -124,7 +124,9 @@ function chaosClient(s: fc.Scheduler, plans: readonly Plan[], seen: Seen): Dashb
 		if ([...seen.open].some((other) => seen.answered[other] !== true)) seen.early.push(at);
 		seen.open.add(at);
 		seen.most = Math.max(seen.most, seen.open.size);
-		const close = () => seen.open.delete(at);
+		const close = () => {
+			seen.open.delete(at);
+		};
 		signal?.addEventListener("abort", close, { once: true });
 		const order = request.tiles
 			.map((_, i) => i)
@@ -154,7 +156,7 @@ const turn = (ms = 0) =>
 
 /** Runs the scheduler's steps, and the steps they start, until none is left. */
 async function drain(s: fc.Scheduler, rounds = 1000): Promise<void> {
-	await s.waitAll();
+	await s.waitIdle();
 	await turn();
 	if (s.count() > 0 && rounds > 0) return drain(s, rounds - 1);
 	await turn(20);

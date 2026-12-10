@@ -50,7 +50,7 @@ export function DashboardNotes(props: {
 	dashboardId: string;
 	afterBoard?: boolean;
 	/** A new key reads the notes again, as the board's tiles are asked again. */
-	refreshKey?: string | number;
+	refreshKey?: string | number | undefined;
 	children: ReactNode;
 }) {
 	const { client, notes } = useDashboards();
@@ -60,7 +60,9 @@ export function DashboardNotes(props: {
 	const read = useSWR(on && started ? notesKey(props.dashboardId) : null, () =>
 		client.listNotes?.(props.dashboardId),
 	);
-	useChanged(props.refreshKey, () => void read.mutate());
+	useChanged(props.refreshKey, () => {
+		void read.mutate();
+	});
 	const value = useMemo(() => {
 		const map = new Map<string, Note[]>();
 		for (const note of read.data?.notes ?? []) {

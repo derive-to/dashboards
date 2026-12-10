@@ -113,7 +113,7 @@ describe("a dashboard's notes", () => {
 		const listNotes = vi.fn<(id: string) => Promise<{ notes: Note[] }>>(() =>
 			Promise.resolve({ notes: [] }),
 		);
-		const getDashboard = heldFor("b", second.promise, base.getDashboard);
+		const getDashboard = heldFor("b", second.promise, (id) => base.getDashboard(id));
 		const client = { ...base, getDashboard, listNotes };
 		const page = (id: string) => (
 			<DashboardsProvider client={client} locale="en-US" notes>

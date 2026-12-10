@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /** Runs `then` each time `value` changes after the first render: never on the first. */
-export function useChanged<Value>(value: Value, then: () => void) {
+export function useChanged(value: string | number | undefined, then: () => void) {
 	const last = useRef(value);
 	const run = useRef(then);
 	run.current = then;
