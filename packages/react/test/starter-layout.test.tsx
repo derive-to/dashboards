@@ -52,6 +52,7 @@ describe("a new tab's suggested layout", () => {
 				{ ...state, params: { key: "string" } },
 				{ ...state, drill: false },
 				{ ...state, values: "lookup" },
+				{ ...state, values: ["same", "same"] },
 			]),
 		).toHaveLength(1);
 	});

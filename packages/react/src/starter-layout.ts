@@ -1,12 +1,13 @@
-import type {
-	DateRange,
-	MetaMember,
-	MetaResponse,
-	StoredQuery,
-	Widget,
+import {
+	type DateRange,
+	type LibraryWidgetKind,
+	type MetaMember,
+	type MetaResponse,
+	type StoredQuery,
+	TITLE_MOST,
+	type Widget,
 } from "@derive-to/dashboards-core";
-
-import { type LibraryWidgetKind, TITLE_MOST } from "@derive-to/dashboards-core";
+import { type BuilderMeta, fittingTitle } from "./builder/labels";
 import { asksNothing, eligibleField } from "./builder/options";
 
 type Source = MetaResponse["sources"][number];
@@ -31,7 +32,7 @@ function category(source: Source) {
 		(d) =>
 			eligibleField(d, "group") &&
 			(d.type === "boolean" ||
-				(Array.isArray(d.values) && d.values.length >= 2 && d.values.length <= 12)),
+				(Array.isArray(d.values) && d.values.length <= 12 && new Set(d.values).size >= 2)),
 	);
 }
 
@@ -39,6 +40,7 @@ export function starterLayout(
 	start: Start,
 	range: DateRange,
 	renderers: { line: boolean; bar: boolean },
+	titleOf?: BuilderMeta["titleOf"],
 ): Tile[] {
 	const { source, measure } = start;
 	const date = singleDate(source);
@@ -49,17 +51,16 @@ export function starterLayout(
 		measures: [{ id: "value", measure: measure.id }],
 		...time,
 	};
-	const tile = (kind: LibraryWidgetKind, title: string, query: StoredQuery): Widget => ({
+	const meta = { sources: [source], ...(titleOf === undefined ? {} : { titleOf }) };
+	const tile = (kind: LibraryWidgetKind, query: StoredQuery): Widget => ({
 		kind,
-		title: title.slice(0, TITLE_MOST),
+		title: fittingTitle(meta, query).slice(0, TITLE_MOST),
 		queries: { main: query },
 	});
-	const tiles: Tile[] = [
-		{ widget: tile("number", measure.label, main), at: { x: 0, y: 0, w: 4, h: 2 } },
-	];
+	const tiles: Tile[] = [{ widget: tile("number", main), at: { x: 0, y: 0, w: 4, h: 2 } }];
 	if (date !== undefined) {
 		tiles.push({
-			widget: tile(renderers.line ? "line" : "table", measure.label + " · " + date.label, {
+			widget: tile(renderers.line ? "line" : "table", {
 				...main,
 				time: { dimension: date.id, range, grain: "day" },
 			}),
@@ -69,7 +70,7 @@ export function starterLayout(
 	const by = category(source);
 	if (by !== undefined)
 		tiles.push({
-			widget: tile(renderers.bar ? "bar" : "table", measure.label + " · " + by.label, {
+			widget: tile(renderers.bar ? "bar" : "table", {
 				...main,
 				dimensions: [{ id: "group", member: by.id }],
 			}),

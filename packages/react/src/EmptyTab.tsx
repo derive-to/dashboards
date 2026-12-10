@@ -1,7 +1,9 @@
 import type { DateRange, MetaResponse } from "@derive-to/dashboards-core";
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
 import useSWR from "swr";
 import { metaKey, useDashboards } from "./context";
+import { ENGLISH } from "./english";
+import { ChoiceMenu } from "./filters/choice-menu";
 import { useRangeText } from "./filters/context";
 import { starterLayout, starterMeasures } from "./starter-layout";
 import type { Board } from "./useBoard";
@@ -12,7 +14,10 @@ function StarterPreview({ tiles }: { tiles: ReturnType<typeof starterLayout> }) 
 	const range = tiles[0]?.widget.queries["main"]?.time?.range;
 	return (
 		<>
-			<ul className="dd-start-preview" aria-label={messages.starterPreview}>
+			<ul
+				className="dd-start-preview"
+				aria-label={messages.starterPreview ?? ENGLISH.starterPreview}
+			>
 				{tiles.map(({ widget, at }) => (
 					<li key={at.x + ":" + at.y}>{widget.title}</li>
 				))}
@@ -45,15 +50,32 @@ export function EmptyTab({
 		() => client.meta(),
 	);
 	const [selected, setSelected] = useState("");
-	const choices = data === undefined ? [] : starterMeasures(data);
+	const fieldId = useId();
+	const choices = useMemo(() => (data === undefined ? [] : starterMeasures(data)), [data]);
+	const items = useMemo(
+		() =>
+			choices.map(({ source, measure }) => ({
+				id: measure.id,
+				label: source.label + " · " + measure.label,
+			})),
+		[choices],
+	);
 	const start = choices.find(({ measure }) => measure.id === selected) ?? choices[0];
-	const tiles =
-		start === undefined
-			? []
-			: starterLayout(start, range, {
-					line: Object.hasOwn(renderers, "line"),
-					bar: Object.hasOwn(renderers, "bar"),
-				});
+	const tiles = useMemo(
+		() =>
+			start === undefined
+				? []
+				: starterLayout(
+						start,
+						range,
+						{
+							line: Object.hasOwn(renderers, "line"),
+							bar: Object.hasOwn(renderers, "bar"),
+						},
+						messages.fittingTitle,
+					),
+		[start, range, renderers, messages.fittingTitle],
+	);
 	const apply = async () => {
 		const prefix = crypto.randomUUID();
 		const added = await board.edit.apply(
@@ -68,7 +90,11 @@ export function EmptyTab({
 		if (added) onCreated(prefix + "-0");
 	};
 	return (
-		<div className="dd-empty">
+		<fieldset
+			className="dd-empty"
+			aria-label={messages.starterPreview ?? ENGLISH.starterPreview}
+			disabled={board.edit.busy || board.edit.retrying}
+		>
 			{start === undefined ? (
 				<p role="status">
 					{error === undefined
@@ -79,37 +105,36 @@ export function EmptyTab({
 				</p>
 			) : (
 				<>
-					<label className="dd-start-field">
-						{messages.measure}
-						<select
-							value={start.measure.id}
-							onChange={(e) => {
-								setSelected(e.target.value);
-							}}
-						>
-							{choices.map(({ source, measure }) => (
-								<option key={measure.id} value={measure.id}>
-									{source.label} · {measure.label}
-								</option>
-							))}
-						</select>
-					</label>
+					<div className="dd-start-field">
+						<label htmlFor={fieldId}>{messages.measure}</label>
+						<ChoiceMenu
+							id={fieldId}
+							label={messages.measure}
+							chosen={start.measure.id}
+							items={items}
+							onPick={setSelected}
+							className="dd-control"
+						/>
+					</div>
 					<StarterPreview tiles={tiles} />
 					<button
 						type="button"
 						className="dd-button dd-primary"
-						disabled={board.edit.busy || board.edit.retrying}
 						onClick={() => {
 							void apply();
 						}}
 					>
-						{messages.addStarterLayout}
+						{messages.addStarterLayout ?? ENGLISH.addStarterLayout}
 					</button>
 				</>
 			)}
-			<button type="button" className="dd-button" onClick={onAdd}>
+			<button
+				type="button"
+				className={start === undefined ? "dd-button dd-primary" : "dd-button"}
+				onClick={onAdd}
+			>
 				{messages.addWidget}
 			</button>
-		</div>
+		</fieldset>
 	);
 }

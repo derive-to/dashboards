@@ -3259,6 +3259,8 @@
 	}
 	/* A tab with nothing on it yet, while editing: what to do first. */
 	.dd-empty {
+		margin: 0;
+		min-inline-size: 0;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -3281,7 +3283,7 @@
 		font-size: 14px;
 		font-weight: 600;
 	}
-	.dd-start-field select {
+	.dd-start-field .dd-control {
 		max-width: 100%;
 		width: fit-content;
 		min-height: 36px;
@@ -3291,6 +3293,10 @@
 		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius-control);
 		font: inherit;
+	}
+	.dd-start-field :focus-visible {
+		outline: 2px solid var(--dd-accent);
+		outline-offset: 2px;
 	}
 	.dd-start-preview {
 		flex-basis: 100%;
