@@ -255,8 +255,12 @@ export function useTiles(
 	const hold = a.hold === true;
 	// Local answers turned on, off, or told to check: the tiles are asked for again under it.
 	const mode = local === undefined ? "off" : local.onMismatch === undefined ? "on" : "check";
+	const modeWas = useRef(mode);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
 	useEffect(() => {
+		// Under another mode every tile is asked for anew: checking checks the tiles already drawn.
+		if (modeWas.current !== mode) store.clear();
+		modeWas.current = mode;
 		if (!hold) again();
 	}, [signature, sourceText, queue, hold, mode]);
 	useEffect(

@@ -135,6 +135,13 @@ describe("a click on a tile answered here, opened on the server's answer", () =>
 		expect(opened?.state).toMatchObject({ path: [], entry: "m1", view: { by: "breakdown" } });
 	});
 
+	it("reads the only line of a one-line tile, which a click names none of, the same way", () => {
+		const server = answer(local.rows, { drill: { ...SEALED, withoutItems: ["m1"] } });
+		const opened = resealed(clickOn(local, { view: { by: "items" } }), ORIGIN, server);
+		expect(opened?.state.view).toEqual({ by: "breakdown" });
+		expect(opened?.state.entry).toBeUndefined();
+	});
+
 	it("opens the whole tile as it was asked: its line and view, no row", () => {
 		const server = answer(local.rows, { drill: SEALED });
 		const click = clickOn(local, { entry: "m1", view: { by: "items" } });

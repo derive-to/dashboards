@@ -114,6 +114,8 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 	let held: Held | undefined;
 	let flight: { key: string; controller: AbortController } | undefined;
 	let module: LocalModule | undefined;
+	// Each call to answer: a later one makes an earlier one's wish to read again stale.
+	let asks = 0;
 	/** Whose slices these are: the dashboard and version, the refresh, and the host's context. */
 	const scopeOf = (d: LocalDemand, client: DashboardsClient) =>
 		canonical([d.dashboardId, d.source ?? null, d.refreshKey ?? null, client.contextKey]);
@@ -219,6 +221,7 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		const answers = new Map<string, TileAnswer>();
 		// A draft, a preview of a merge or an earlier version is the server's to answer.
 		const versioned = d.source === undefined || "version" in d.source;
+		const mine = ++asks;
 		endOthers(d);
 		const at = versioned ? heldFor(d) : undefined;
 		if (at === undefined) return answers;
@@ -229,7 +232,8 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		// what they left is the server's: asking again would be answered the same.
 		const unread = readFor(d).some((w) => !at.now.tiles.has(w));
 		const asked = at.now.key === keyOf(d, clientOf());
-		if (!asked && (tiles.includes("unanswered") || unread)) load(d);
+		// Only the demand asked last reads again: an earlier one's read would end the one wanted now.
+		if (mine === asks && !asked && (tiles.includes("unanswered") || unread)) load(d);
 		return answers;
 	};
 

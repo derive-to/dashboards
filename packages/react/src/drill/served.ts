@@ -71,9 +71,12 @@ function placeOf(selection: string): Place | undefined {
 const dimensionsOf = (columns: readonly ResultColumn[]) =>
 	columns.flatMap((c, i) => (roleOf(c) === "dimension" ? [i] : []));
 
+/** Whether a column is a line of the answer (a measure, a calc), not one of its groups. */
+const isLine = (c: ResultColumn) => roleOf(c) === "measure" || roleOf(c) === "calc";
+
 /** A row's groups: every column that is not a line of the answer (its bucket, its dimensions). */
 const groupsOf = (columns: readonly ResultColumn[]) =>
-	columns.flatMap((c, i) => (roleOf(c) === "measure" || roleOf(c) === "calc" ? [] : [i]));
+	columns.flatMap((c, i) => (isLine(c) ? [] : [i]));
 
 const keyOf = (row: readonly ResultCell[], at: readonly number[]) =>
 	canonical(at.map((i) => row[i] ?? null));
@@ -157,9 +160,11 @@ function openedAt(
  * server's first view where the click asked for the line's records and the server lists none
  * (`withoutItems`, which a local answer does not know).
  */
-function wholeTile(click: Click, drill: AnswerDrill) {
+function wholeTile(click: Click, server: TileAnswer, drill: AnswerDrill) {
 	const { entry, view } = lineAndView(click);
-	const unlisted = entry !== undefined && drill.withoutItems?.includes(entry) === true;
+	// A tile of one line names none: the line is the answer's only one.
+	const line = entry ?? server.columns.find((c) => isLine(c))?.id;
+	const unlisted = line !== undefined && drill.withoutItems?.includes(line) === true;
 	return {
 		...(entry === undefined ? {} : { entry }),
 		...(view.by === "items" && unlisted ? {} : { view }),
@@ -180,7 +185,7 @@ export function resealed(
 	const [selection] = click.state.path;
 	if (drill === undefined) return undefined;
 	if (selection === undefined) {
-		const state = drillFrom(origin, drill, wholeTile(click, drill));
+		const state = drillFrom(origin, drill, wholeTile(click, server, drill));
 		return state && { state, from: undefined };
 	}
 	const local = placeOf(selection);
