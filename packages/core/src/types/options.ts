@@ -25,7 +25,19 @@ export type HostedDashboard = {
 export type HostedDashboards<C = unknown> = {
 	get(
 		id: string,
-		at: { request: Request; tenant: Tenant; context: C },
+		at: {
+			request: Request;
+			tenant: Tenant;
+			context: C;
+			/**
+			 * The widgets this request runs, when it runs only some (a tile, a tile stream, a
+			 * tile's records), never empty and each named once. The host may then serve a document
+			 * holding just these widgets, each as the whole document holds it, with the controls
+			 * and scope and a tab that lays them out; the document is checked as any other.
+			 * Absent: serve the whole document.
+			 */
+			widgets?: readonly string[];
+		},
 	): Awaitable<HostedDashboard | null>;
 };
 

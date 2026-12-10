@@ -1,7 +1,7 @@
 import { MAX_TILES_PER_REQUEST, type TilesRequest } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
-import { prioritizeTiles, type TilePriority } from "./tile-priority";
+import { nextFlight, type TilePriority } from "./tile-priority";
 import { SIGNED_OUT, type TileStore } from "./tile-store";
 
 type Entry = readonly [string, string];
@@ -11,7 +11,12 @@ type Demand = {
 	priority: () => TilePriority;
 	source?: string;
 };
-type Flight = { entries: readonly Entry[]; controller: AbortController };
+type Flight = {
+	entries: readonly Entry[];
+	controller: AbortController;
+	/** It has answered a tile: its tiles are at work on the server. */
+	answered: boolean;
+};
 
 function failureCode(error: unknown) {
 	if (signedOut(error)) return SIGNED_OUT;
@@ -33,10 +38,15 @@ function failedDemand(error: unknown): "access" | "version" | "remaining" | "fli
 	return error.status === 400 ? "remaining" : "flight";
 }
 
-/** One stream at a time. Read the viewport again when admitting the next chunk. */
+/**
+ * One stream at a time, but one: the tiles a person looks at go first and alone, and once their
+ * stream answers a tile the rest may start beside it, so one slow tile on screen holds back no
+ * tile off it. Read the viewport again when admitting the next chunk.
+ */
 export function createTileQueue(store: TileStore, clientOf: () => DashboardsClient) {
 	let demand: Demand | undefined;
-	let active: Flight | undefined;
+	let flights: readonly Flight[] = [];
+	const flying = (flight: Flight) => flights.includes(flight);
 
 	const rejectBoard = (error: { code: string; message: string }) => {
 		store.clear();
@@ -55,6 +65,9 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 			message: error instanceof Error ? error.message : String(error),
 		};
 		const affected = failedDemand(error);
+		// A failure that settles more than its own stream stops the other one too, so no later
+		// answer of it overwrites the refusal.
+		if (affected !== "flight") abort();
 		if (affected === "access" || affected === "version") {
 			rejectBoard(reason);
 			if (affected === "access") store.deny(reason.message);
@@ -64,16 +77,23 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 		rejectEntries(entries, reason);
 	};
 
+	/** A stream's first answer: its tiles are at work, so the rest may start beside it. */
+	const answered = (flight: Flight) => {
+		if (flight.answered) return;
+		flight.answered = true;
+		pump();
+	};
+
 	const consume = async (flight: Flight, body: Demand["body"]) => {
 		const tiles = flight.entries.map(([widgetId]) => ({ widgetId }));
 		const seen = new Set<number>();
 		for await (const line of clientOf().tiles({ ...body, tiles }, flight.controller.signal)) {
-			if (active !== flight) return;
+			if (!flying(flight)) return;
 			if ("done" in line) break;
 			const entry = flight.entries[line.i];
 			if (entry === undefined) continue;
 			if (!line.ok && line.error.code === "VERSION_CONFLICT") {
-				flight.controller.abort();
+				abort();
 				rejectBoard(line.error);
 				return;
 			}
@@ -81,8 +101,9 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 			seen.add(line.i);
 			const [widgetId, key] = entry;
 			store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
+			answered(flight);
 		}
-		if (active === flight && seen.size < tiles.length)
+		if (flying(flight) && seen.size < tiles.length)
 			throw new Error("The tile stream ended before every tile answered.");
 	};
 
@@ -90,36 +111,46 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 		try {
 			await consume(flight, body);
 		} catch (error) {
-			if (active === flight) fail(flight, error);
+			if (flying(flight)) fail(flight, error);
 		} finally {
-			if (active === flight) {
-				active = undefined;
+			if (flying(flight)) {
+				flights = flights.filter((f) => f !== flight);
 				pump();
 			}
 		}
 	};
 
 	function pump() {
-		if (active !== undefined || demand === undefined) return;
-		const missing = [...demand.keys].filter(([, key]) => !store.has(key));
+		if (demand === undefined) return;
+		// A second stream only beside one that answers: the looked-at tiles go first of the missing
+		// ones (`nextFlight`), so tiles that come on screen never wait for a stream off it.
+		const [first] = flights;
+		if (first !== undefined && (flights.length > 1 || !first.answered)) return;
+		const asked = new Set(flights.flatMap((f) => f.entries.map(([, key]) => key)));
+		const missing = [...demand.keys].filter(([, key]) => !store.has(key) && !asked.has(key));
 		if (missing.length === 0) return;
-		const entries = prioritizeTiles(missing, demand.priority()).slice(0, MAX_TILES_PER_REQUEST);
-		const flight = { entries, controller: new AbortController() };
-		active = flight;
+		const { entries } = nextFlight(missing, demand.priority(), MAX_TILES_PER_REQUEST);
+		const flight = { entries, controller: new AbortController(), answered: false };
+		flights = [...flights, flight];
 		void read(flight, demand.body);
 	}
 
 	const abort = () => {
-		const old = active;
-		active = undefined;
-		old?.controller.abort();
+		const old = flights;
+		flights = [];
+		for (const flight of old) flight.controller.abort();
 	};
 	return {
 		update: (next: Demand) => {
 			demand = next;
 			const wanted = new Set(next.keys.values());
 			store.keepOnly(wanted, next.source);
-			if (active !== undefined && !active.entries.some(([, key]) => wanted.has(key))) abort();
+			// A stream left with no wanted tile still to answer gives its place up.
+			for (const flight of flights)
+				if (!flight.entries.some(([, key]) => wanted.has(key) && !store.has(key))) {
+					flights = flights.filter((f) => f !== flight);
+					flight.controller.abort();
+				}
 			pump();
 		},
 		stop: () => {

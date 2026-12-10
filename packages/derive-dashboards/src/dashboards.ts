@@ -105,12 +105,13 @@ async function hostedDashboard(
 	rt: Runtime,
 	request: Request,
 	tenant: Tenant,
-	id: string,
+	{ id, widgets }: { id: string; widgets?: readonly string[] | undefined },
 ): Promise<{ version: number; document: Doc } | undefined> {
 	const found = await rt.options.hosted?.get(id, {
 		request,
 		tenant,
 		context: forHost(scopeOf(request).context),
+		...(widgets === undefined ? {} : { widgets }),
 	});
 	if (found === undefined || found === null) return undefined;
 	return { version: found.version, document: documentOf(found.document, `dashboard "${id}"`) };
@@ -120,7 +121,7 @@ async function find(
 	rt: Runtime,
 	request: Request,
 	principal: Principal,
-	id: string,
+	{ id, widgets }: { id: string; widgets?: readonly string[] | undefined },
 ): Promise<Loaded> {
 	const adapter = adapterFor(rt.options, request);
 	const ref = parseDashboardId(id);
@@ -133,7 +134,8 @@ async function find(
 	// A built-in's copy answers only to its built-in id, never to its stored one.
 	if (stored !== null && ("key" in ref || stored.defaultOf === undefined))
 		return { id, version: stored.currentVersion, document: stored.doc };
-	const hosted = "id" in ref ? await hostedDashboard(rt, request, tenant, ref.id) : undefined;
+	const hosted =
+		"id" in ref ? await hostedDashboard(rt, request, tenant, { id: ref.id, widgets }) : undefined;
 	if (hosted !== undefined) return { id, ...hosted };
 	const key = "key" in ref ? ref.key : undefined;
 	const code = key === undefined ? undefined : codeDocument(rt.dashboards, key);
@@ -157,9 +159,9 @@ export async function loadDashboard(
 	rt: Runtime,
 	request: Request,
 	principal: Principal,
-	ref: { id: string; version?: number },
+	ref: { id: string; version?: number; widgets?: readonly string[] },
 ): Promise<Loaded> {
-	const loaded = await find(rt, request, principal, ref.id);
+	const loaded = await find(rt, request, principal, ref);
 	const expected = ref.version;
 	if (expected !== undefined && expected !== loaded.version)
 		throw new HttpError(409, "VERSION_CONFLICT", "The dashboard changed. Reload it.");
