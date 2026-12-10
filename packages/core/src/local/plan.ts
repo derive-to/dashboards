@@ -323,7 +323,9 @@ export function planLocal(a: {
 		}
 		place(widgetId, tile.query, tile.picked);
 	}
-	const all = [...families.values()].flat();
+	// In the order of each one's first tile: the tab's first tiles' slices first (a client is sent
+	// a budget of rows, the first slices first).
+	const all = [...new Set(placed.flatMap((p) => (p.family === undefined ? [] : [p.family])))];
 	const at = new Map(all.map((f, i) => [f, i]));
 	const picked = Object.keys(planning.picks).length > 0;
 	const tiles = placed.map((p): TilePlan => {

@@ -79,6 +79,9 @@ export function createTileQueue(
 	const awaited = (key: string) => !store.has(key) || served.has(key);
 
 	const rejectBoard = (error: { code: string; message: string }) => {
+		// A local pass under way draws nothing over the refusal.
+		pass++;
+		claimed = new Set();
 		store.clear();
 		for (const [widgetId, key] of demand?.keys ?? []) store.put(widgetId, key, { widgetId, error });
 	};

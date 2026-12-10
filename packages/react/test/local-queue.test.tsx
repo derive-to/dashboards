@@ -1,6 +1,6 @@
 import type { TileAnswer, TileLine, TilesRequest } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
-import type { DashboardsClient } from "../src/client";
+import { type DashboardsClient, DashboardsError } from "../src/client";
 import type { LocalDemand, LocalMismatch, LocalTiles } from "../src/local-tiles";
 import { createTileQueue } from "../src/tile-queue";
 import { createTileStore } from "../src/tile-store";
@@ -109,6 +109,37 @@ describe("the tile queue with local answers", () => {
 		const queue = createTileQueue(store, () => serverOf(asked), slow);
 		queue.update(demand());
 		await expect.poll(() => asked).toEqual([["byStatus"]]);
+	});
+
+	it("draws nothing from a local pass the server's refusal of the whole dashboard came before", async () => {
+		const next = () =>
+			Promise.reject(
+				new DashboardsError(409, { code: "VERSION_CONFLICT", message: "A newer version." }),
+			);
+		const refusing = {
+			tiles: () => ({ [Symbol.asyncIterator]: () => ({ next }) }),
+		} as unknown as DashboardsClient;
+		let finish = (_answers: Map<string, TileAnswer>) => {
+			// Replaced by the local pass's own resolve.
+		};
+		const slow = {
+			...localOf(["open"]),
+			answer: () =>
+				new Promise<Map<string, TileAnswer>>((resolve) => {
+					finish = resolve;
+				}),
+		};
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => refusing, slow);
+		queue.update(demand());
+		await expect
+			.poll(() => store.shown("open", "k-open"))
+			.toMatchObject({ error: { code: "VERSION_CONFLICT" } });
+		finish(new Map([["open", answer("open", "local")]]));
+		await new Promise((resolve) => {
+			setTimeout(resolve, 20);
+		});
+		expect(store.shown("open", "k-open")).toMatchObject({ error: { code: "VERSION_CONFLICT" } });
 	});
 
 	it("asks the server for every tile when the local pass fails", async () => {

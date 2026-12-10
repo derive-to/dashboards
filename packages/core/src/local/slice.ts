@@ -129,6 +129,10 @@ export function holdable(model: Model, source: string, member: string): boolean 
 const labelledByRows = (def: DimensionDef | undefined) =>
 	def?.kind === "string" && def.collation === "ci";
 
+/** Whether a query groups by a field labelled by the rows read (`labelledByRows`): the server's. */
+const groupsByRows = (model: Model, query: WireQuery) =>
+	(query.dimensions ?? []).some((d) => labelledByRows(fieldOf(model, query.source, d.member)));
+
 /** Whether an instant starts a day in the calendar. */
 const startsDay = (at: Micros, calendar: Calendar) => bucketStart(at, "day", calendar) === at;
 
@@ -672,7 +676,8 @@ export async function answerLocally(a: {
 }): Promise<{ answer: Answer; range?: ResolvedRange } | undefined> {
 	const { slice, calendar } = a.slice;
 	const split = splitPicked(a.model, a.query.source, a.picked);
-	if (!readsSlice(a.model, slice, a.query, split)) return undefined;
+	if (groupsByRows(a.model, a.query) || !readsSlice(a.model, slice, a.query, split))
+		return undefined;
 	if (!within(slice, a.query, requestInstant(a.now), calendar)) return undefined;
 	const local = localOf(a.model, slice, a.query);
 	if (local === undefined) return undefined;

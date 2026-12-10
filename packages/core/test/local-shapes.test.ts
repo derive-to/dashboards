@@ -124,7 +124,7 @@ describe("a slice's rows", () => {
 		columns: [{ measure: "t.count" }],
 		range: { from: "2026-11-01T00:00:00Z", to: "2026-11-03T00:00:00Z" },
 	};
-	const calendar = { timezone: "UTC", weekStart: "monday" } as const;
+	const calendar = { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 } as const;
 	const count = { t: "int", v: "1" } as const;
 
 	it("are read when every row is one of the slice's", () => {

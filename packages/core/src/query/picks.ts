@@ -12,15 +12,22 @@ export const WRITTEN_FILTER_LIMITS = { sources: 20, conditions: 200, depth: 12 }
 /** The nodes a written filter may hold at most: every condition, and the groups around them. */
 const MOST_NODES = 2 * WRITTEN_FILTER_LIMITS.conditions;
 
+/** A value's own property, read without trusting its shape. */
+const own = (node: unknown, key: string): unknown =>
+	typeof node === "object" && node !== null && Object.hasOwn(node, key)
+		? (Object.getOwnPropertyDescriptor(node, key)?.value as unknown)
+		: undefined;
+
 /** The filters a node holds, as sent: none for a condition (or anything not a filter). */
-function childrenOf(node: unknown): unknown[] {
-	if (typeof node !== "object" || node === null) return [];
-	const n = node as Record<string, unknown>;
-	if (Array.isArray(n.all)) return n.all;
-	if (Array.isArray(n.any)) return n.any;
-	if ("not" in n) return [n.not];
-	const join = (n.some ?? n.none) as Record<string, unknown> | undefined;
-	return typeof join === "object" && join !== null && "where" in join ? [join.where] : [];
+function childrenOf(node: unknown): readonly unknown[] {
+	for (const group of ["all", "any"]) {
+		const parts = own(node, group);
+		if (Array.isArray(parts)) return parts;
+	}
+	const not = own(node, "not");
+	if (not !== undefined) return [not];
+	const where = own(own(node, "some") ?? own(node, "none"), "where");
+	return where === undefined ? [] : [where];
 }
 
 /**

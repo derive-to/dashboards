@@ -371,6 +371,28 @@ describe("local answers", () => {
 		};
 		expect(localFit(model, picked, { now: NOW, calendar })).not.toHaveProperty("unfit");
 	});
+
+	it("leaves it to the server when asked directly, past the planner, too", async () => {
+		const calendar = CALENDARS[0];
+		const slice: Slice = {
+			source: "t",
+			clock: "t.createdAt",
+			fields: ["t.channel"],
+			columns: [{ measure: "t.count" }],
+			range: { from: "2026-11-05T00:00:00.000000Z", to: "2026-11-11T15:30:00.000000Z" },
+		};
+		const query: WireQuery = {
+			kind: "aggregate",
+			source: "t",
+			measures: [{ id: "m1", measure: "t.count" }],
+			dimensions: [{ id: "d1", member: "t.channel" }],
+			time: { dimension: "t.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
+		};
+		const rows = { slice, calendar, rows: [], narrowed: new Map() };
+		expect(
+			await answerLocally({ model, slice: rows, query, picked: [], now: NOW }),
+		).toBeUndefined();
+	});
 });
 
 /** A dashboard of the generated source: its filter controls, its own filter, six tiles. */
@@ -512,6 +534,12 @@ const picksArb = fc.record(
 	{ requiredKeys: [] },
 );
 
+/** Whether a plan's slices come in the order of their first tiles: slice 0 first, then 1, and so on. */
+const slicesInTileOrder = (plan: ReturnType<typeof planLocal>) => {
+	const first = [...new Set(plan.tiles.flatMap((t) => ("slice" in t ? [t.slice] : [])))];
+	return first.every((slice, i) => slice === i);
+};
+
 describe("a dashboard answered locally", () => {
 	it("answers each planned tile as the server composes it, for every pick", async () => {
 		const widgets = Object.keys(DOC.widgets);
@@ -533,6 +561,7 @@ describe("a dashboard answered locally", () => {
 						groups: () => 6,
 					});
 					expect(plan.tiles.filter((t) => "slice" in t).length).toBeGreaterThanOrEqual(4);
+					expect(slicesInTileOrder(plan)).toBe(true);
 					const read = { model, principal: viewer, locks: [], now: NOW, calendar };
 					const rows = await Promise.all(
 						plan.slices.map(async (slice) => {
@@ -670,6 +699,38 @@ describe("the slices a tab is planned on", () => {
 		expect(plan.slices[sliceOf("soFar") ?? -1]?.range.to).toBe(formatTextTime(momentMicros(NOW)));
 	});
 
+	it("lists the slices in the order of their first tiles, however the tiles split among them", () => {
+		const tile = (dims: string[], range: object) => ({
+			kind: "table",
+			title: "t",
+			display: { keepFilters: true },
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "t",
+					measures: [{ id: "m1", measure: "t.count" }],
+					dimensions: dims.map((member, i) => ({ id: `d${String(i + 1)}`, member })),
+					time: { dimension: "t.createdAt", range },
+				},
+			},
+		});
+		const now = { last: 7, unit: "day", includeCurrent: true };
+		const days = { from: "2026-10-01T00:00:00Z", to: "2026-11-01T00:00:00Z" };
+		const doc = {
+			...DOC,
+			scope: { bySource: {} },
+			// One field a slice: the third tile shares the first's range but not its slice.
+			widgets: {
+				a: tile(["t.team"], now),
+				b: tile(["t.team"], days),
+				c: tile(["t.status"], now),
+			},
+		} as Doc;
+		const plan = planLocal({ ...at, doc, widgets: ["a", "b", "c"], groups: () => 2 });
+		expect(plan.tiles.map((t) => ("slice" in t ? t.slice : t.unfit))).toEqual([0, 1, 2]);
+		expect(slicesInTileOrder(plan)).toBe(true);
+	});
+
 	it("puts no field the viewer may not read in a slice, and names its control on each tile that takes picks", () => {
 		// With every field read, a slice holds the VIP control's field; without it, none does.
 		expect(planLocal(at).slices.flatMap((s) => s.fields)).toContain("t.vip");
@@ -769,6 +830,7 @@ describe("a tight group limit", () => {
 			expect(plan.slices[t.slice]?.fields).toContain("t.priority");
 		}
 		expect(plan.slices.every((s) => s.fields.length <= 2)).toBe(true);
+		expect(slicesInTileOrder(plan)).toBe(true);
 	});
 });
 
@@ -794,7 +856,7 @@ describe("fields whose groups do not add up", () => {
 	const slice: Slice = {
 		source: "t",
 		clock: "t.createdAt",
-		fields: ["t.channel", "t.team"],
+		fields: ["t.status", "t.team"],
 		columns: [{ measure: "t.count" }],
 		range: { from: "2026-11-05T00:00:00.000000Z", to: "2026-11-11T15:30:00.000000Z" },
 	};
@@ -808,10 +870,10 @@ describe("fields whose groups do not add up", () => {
 	});
 
 	it("reads a pick on one into the slice, never in the browser", async () => {
-		const byChannel = await answerLocally({
+		const byStatus = await answerLocally({
 			model: overlapping,
 			slice: rows,
-			query: q(["t.channel"]),
+			query: q(["t.status"]),
 			picked: pick,
 			now: NOW,
 		});
@@ -824,12 +886,12 @@ describe("fields whose groups do not add up", () => {
 		});
 		const read = await answerLocally({
 			model: overlapping,
-			slice: { ...rows, slice: { ...slice, fields: ["t.channel"], filters: TEAM } },
-			query: q(["t.channel"]),
+			slice: { ...rows, slice: { ...slice, fields: ["t.status"], filters: TEAM } },
+			query: q(["t.status"]),
 			picked: pick,
 			now: NOW,
 		});
-		expect(byChannel).toBeUndefined();
+		expect(byStatus).toBeUndefined();
 		expect(byTeam).toBeUndefined();
 		expect(read).toBeDefined();
 	});
