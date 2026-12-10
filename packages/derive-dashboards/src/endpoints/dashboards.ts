@@ -12,6 +12,7 @@ import type { Execution, Runtime } from "../execute";
 import { HttpError } from "../http";
 import { executeRecords } from "../records-read";
 import { nowOf, userOf } from "../request";
+import { readSlices } from "../slices";
 import { docFor, type TileCtx } from "../tile-doc";
 import { type Ctx, runTile, streamTiles, tileExecution } from "../tiles";
 import { viewDashboard } from "./access";
@@ -137,6 +138,16 @@ function runEndpoints(rt: Runtime) {
 					}),
 					body.tiles,
 				),
+		}),
+		slices: createDashEndpoint("/dashboards/slices", {
+			method: "POST",
+			access: viewDashboard,
+			parse: (input) => parseWith(bodies.slices, input),
+			// The tab's tiles are the widgets this request runs: a host may serve a document of them.
+			handler: async ({ body, principal, request }) => {
+				const widgets = [...new Set(body.widgets)];
+				return readSlices(await tileContext(rt, { ...body, principal, request, widgets }), widgets);
+			},
 		}),
 		records: createDashEndpoint("/dashboards/records", {
 			method: "POST",

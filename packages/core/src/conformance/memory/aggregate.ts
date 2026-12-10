@@ -10,13 +10,28 @@ import { columnOf, evalExpr, holds, type Row, type Store } from "./rows";
 
 type Exact = Exclude<Numeric, "float">;
 
+/** A stored exact value as minor units, read once for each row, column and form (`Store.exacts`). */
+function storedOn(store: Store, row: Row, column: string, numeric: Exact): bigint | null {
+	let read = store.exacts.get(row);
+	if (read === undefined) {
+		read = new Map();
+		store.exacts.set(row, read);
+	}
+	const key = `${column}\u0000${numeric.stored}\u0000${numeric.scale}`;
+	const known = read.get(key);
+	if (known !== undefined) return known;
+	const value = storedExact(row[column], numeric.stored, numeric.scale);
+	read.set(key, value);
+	return value;
+}
+
 /** An exact operand on a row, as minor units: null when any term has no exact value. */
-function exactValue(row: Row, of: ReadOperand, numeric: Exact): bigint | null {
+function exactValue(store: Store, row: Row, of: ReadOperand, numeric: Exact): bigint | null {
 	const terms =
 		"terms" in of ? of.terms : "column" in of ? [{ column: of.column, coefficient: 1 }] : [];
 	let total = 0n;
 	for (const t of terms) {
-		const v = storedExact(row[t.column], numeric.stored, numeric.scale);
+		const v = storedOn(store, row, t.column, numeric);
 		if (v === null) return null;
 		total += BigInt(t.coefficient) * v;
 	}
@@ -63,17 +78,18 @@ function counted(
 	if (of === undefined) return int(rows.length);
 	const numeric = m.numeric ?? "float";
 	const has = (r: Row) =>
-		(numeric === "float" ? floatValue(store, r, of) : exactValue(r, of, numeric)) !== null;
+		(numeric === "float" ? floatValue(store, r, of) : exactValue(store, r, of, numeric)) !== null;
 	return int(rows.filter((r) => has(r)).length);
 }
 
 function exactAggregate(
+	store: Store,
 	rows: readonly Row[],
 	m: { kind: "sum" | "min" | "max"; of: ReadOperand },
 	numeric: Exact,
 ): HostCell {
 	const values = rows.flatMap((r) => {
-		const v = exactValue(r, m.of, numeric);
+		const v = exactValue(store, r, m.of, numeric);
 		return v === null ? [] : [v];
 	});
 	if (values.length === 0) return null;
@@ -88,7 +104,8 @@ export function aggregate(store: Store, group: readonly Row[], m: ReadMeasure): 
 	const rows =
 		m.where === undefined ? group : group.filter((r) => holds(store, r, m.where ?? { all: [] }));
 	if (m.kind === "count") return counted(store, rows, m);
-	if (m.kind !== "percentile" && m.numeric !== "float") return exactAggregate(rows, m, m.numeric);
+	if (m.kind !== "percentile" && m.numeric !== "float")
+		return exactAggregate(store, rows, m, m.numeric);
 	const values = rows.flatMap((r) => {
 		const v = floatValue(store, r, m.of);
 		return v === null ? [] : [v];

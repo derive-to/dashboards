@@ -66,6 +66,12 @@ export const bodies = {
 		at: z.int().min(1).exactOptional(),
 	}),
 	records: strict({ ...tileRef, ...page }),
+	slices: strict({
+		dashboardId: id,
+		version: z.int().min(0).exactOptional(),
+		widgets: z.array(id).min(1).max(MAX_TILES_PER_REQUEST).readonly(),
+		picks: picks.exactOptional(),
+	}),
 	drill: strict({
 		state: drillStateSchema,
 		page: strict({
@@ -148,6 +154,7 @@ const BODIES_BY_PATH = {
 	"/dashboards/tile": bodies.tile,
 	"/dashboards/tiles": bodies.tiles,
 	"/dashboards/records": bodies.records,
+	"/dashboards/slices": bodies.slices,
 	"/dashboards/drill": bodies.drill,
 	"/query/drill": bodies.drill,
 	"/dashboards/control-values": bodies.controlValues,

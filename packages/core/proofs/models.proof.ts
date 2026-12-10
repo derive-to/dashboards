@@ -248,6 +248,125 @@ describe("a request's batched reads (specs/ReadBatch.tla)", () => {
 	});
 });
 
+describe("the slices a browser holds (specs/LocalSlices.tla)", () => {
+	it("draws only from fresh slices of the shown scope, one read at a time, never re-asking a refusal", () => {
+		expect(passes("LocalSlices")).toEqual({ status: "ok", explored: true });
+	});
+
+	it.each([
+		[
+			"a late reply of an ended read installs",
+			[["    /\\ IF i /= flight\n", "    /\\ IF FALSE\n"]],
+			"OneFlight",
+		],
+		[
+			"a read for another tab is not ended when the shown tab is answered",
+			[
+				[
+					"LET f == IF flight /= 0 /\\ reads[flight].d /= d THEN 0 ELSE flight\n           rs == IF flight /= 0 /\\ reads[flight].d /= d THEN Ended(reads, flight) ELSE reads",
+					"LET f == flight\n           rs == reads",
+				],
+			],
+			"KeepsShown",
+		],
+		[
+			"a refused demand is asked again",
+			[["\\/ refused = d \\/ Next0", "\\/ Next0"]],
+			"RefusedNotAsked",
+		],
+		[
+			"slices of another scope answer the shown one",
+			[
+				[
+					"Ours(d) == held.id /= 0 /\\ held.d[1] = d[1] /\\ held.fresh",
+					"Ours(d) == held.id /= 0 /\\ held.fresh",
+				],
+			],
+			"DrawnOfScope",
+		],
+		[
+			"slices past their age answer without being read again",
+			[
+				[
+					"Ours(d) == held.id /= 0 /\\ held.d[1] = d[1] /\\ held.fresh",
+					"Ours(d) == held.id /= 0 /\\ held.d[1] = d[1]",
+				],
+			],
+			"DrawnFresh",
+		],
+		[
+			"closing leaves a read under way",
+			[
+				[
+					"    /\\ reads' = Ended(reads, flight)\n    /\\ flight' = 0",
+					"    /\\ reads' = reads\n    /\\ flight' = flight",
+				],
+			],
+			"StopEnds",
+		],
+	] as const)("fails when %s", (_, replacements, name) => {
+		expect(breaks("LocalSlices", "LocalSlices", replacements)).toEqual({
+			status: "invariant",
+			name,
+		});
+	});
+});
+
+describe("a click on a tile answered in the browser (specs/LocalClick.tla)", () => {
+	it("opens only on its own picks, keeps the local answer, and always ends", () => {
+		expect(passes("LocalClick")).toEqual({ status: "ok", explored: true });
+	});
+
+	it.each([
+		[
+			"new picks keep a click on the old ones",
+			[
+				[
+					"    /\\ asking' = IF local THEN None ELSE p\n    /\\ IF click /= None THEN Missed ELSE UNCHANGED <<click, waiting, said>>",
+					"    /\\ asking' = IF local THEN None ELSE p\n    /\\ UNCHANGED <<click, waiting, said>>",
+				],
+			],
+			"invariant",
+			"OpensOnItsPicks",
+		],
+		[
+			"a refusal of the tile asked for is drawn over the local answer",
+			[
+				[
+					"    /\\ IF click /= None THEN Missed ELSE UNCHANGED <<click, waiting, said>>\n    /\\ UNCHANGED <<shown, drawn, opened>>",
+					'    /\\ drawn\' = [by |-> "error", picks |-> asking]\n    /\\ IF click /= None THEN Missed ELSE UNCHANGED <<click, waiting, said>>\n    /\\ UNCHANGED <<shown, opened>>',
+				],
+			],
+			"invariant",
+			"LocalKept",
+		],
+		[
+			"a dropped click leaves its tile busy",
+			[
+				[
+					"click' = None /\\ waiting' = FALSE /\\ said' = said + 1",
+					"click' = None /\\ waiting' = waiting /\\ said' = said + 1",
+				],
+			],
+			"invariant",
+			"BusyWhileWaiting",
+		],
+		[
+			"closing the dashboard does not tell a click it ended",
+			[
+				[
+					"    /\\ shown' = None /\\ asking' = None\n    /\\ IF click /= None THEN Missed ELSE UNCHANGED <<click, waiting, said>>",
+					"    /\\ shown' = None /\\ asking' = None\n    /\\ UNCHANGED <<click, waiting, said>>",
+				],
+			],
+			"liveness",
+			"ClickEnds",
+		],
+	] as const)("fails when %s", (_, replacements, status, name) => {
+		expect(breaks("LocalClick", "LocalClick", replacements)).toEqual({ status, name });
+	});
+});
+
 describe.runIf(HEAVY)("publishing at heavy bounds (specs/Publish.tla)", () => {
 	it("keeps every promise with two edits per draft, two drafts and two tries a transaction", () => {
 		expect(passes("Publish", "PublishHeavy")).toEqual({ status: "ok", explored: true });
@@ -259,5 +378,9 @@ describe.runIf(HEAVY)("publishing at heavy bounds (specs/Publish.tla)", () => {
 
 	it("keeps the draft honest with four commands, three generations and five revisions", () => {
 		expect(passes("Drafts", "DraftsHeavy")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("holds slices honestly with four reads", () => {
+		expect(passes("LocalSlices", "LocalSlicesHeavy")).toEqual({ status: "ok", explored: true });
 	});
 });

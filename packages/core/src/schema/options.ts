@@ -33,6 +33,7 @@ const query = strict({
 	concurrency: whole(1).exactOptional(),
 	batchWaitMs: whole(0).exactOptional(),
 	shareReads: z.array(z.string().min(1)).readonly().exactOptional(),
+	slices: z.boolean().exactOptional(),
 } satisfies ShapeOf<Opt<"query">>);
 const cache = strict({
 	ttl: seconds.exactOptional(),

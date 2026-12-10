@@ -23,11 +23,11 @@ export type Widget = {
 };
 
 /**
- * How a widget is drawn: the renderer's own options, plus the one option that changes its
- * answer, `keepDateRange` (the widget keeps its query's range over the viewer's and the
- * dashboard's).
+ * How a widget is drawn: the renderer's own options, plus the two options that change its
+ * answer: `keepDateRange` (the widget keeps its query's range over the viewer's and the
+ * dashboard's) and `keepFilters` (the viewer's filter picks do not narrow it).
  */
-export type Display = { keepDateRange?: boolean } & Record<string, unknown>;
+export type Display = { keepDateRange?: boolean; keepFilters?: boolean } & Record<string, unknown>;
 
 export type Scope = {
 	/** A filter per source that every widget reading that source takes. */

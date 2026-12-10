@@ -1,5 +1,6 @@
 import {
 	type Control,
+	controlFields,
 	type DateRange,
 	DESCRIPTION_MOST,
 	type QueryAnswer,
@@ -225,12 +226,22 @@ function Kinds({ b }: { b: Builder }) {
 	);
 }
 
-/** The dashboard controls a query follows: a date range when it has time, a filter on its source. */
-function followed(controls: readonly Control[], query: StoredQuery): string[] {
+/**
+ * The dashboard controls a widget follows: a date range when its query has time and it does
+ * not keep its own; a filter on one of its source's fields (`controlFields`), and a filter for
+ * each source, unless it keeps its own filters.
+ */
+function followed(
+	controls: readonly Control[],
+	query: StoredQuery,
+	keeps: { dates: boolean; filters: boolean },
+): string[] {
+	const onSource = (field: string) => field.startsWith(`${query.source}.`);
 	return controls.flatMap((c) => {
-		if (c.kind === "date_range") return query.time === undefined ? [] : [c.label];
-		if (c.kind === "filter") return c.member.startsWith(`${query.source}.`) ? [c.label] : [];
-		return [];
+		if (c.kind === "date_range") return query.time === undefined || keeps.dates ? [] : [c.label];
+		if (keeps.filters) return [];
+		if (c.kind === "filter") return controlFields(c).some((f) => onSource(f)) ? [c.label] : [];
+		return c.kind === "filters" ? [c.label] : [];
 	});
 }
 
@@ -239,7 +250,11 @@ function DashboardNote({ b, controls }: { b: Builder; controls: readonly Control
 	const { messages } = useDashboards();
 	const query = b.state.query;
 	if (controls === undefined || query === undefined) return null;
-	return <p className="dd-builder-note">{messages.followsFilters(followed(controls, query))}</p>;
+	const display = b.state.display ?? {};
+	const keeps = { dates: display.keepDateRange === true, filters: display.keepFilters === true };
+	return (
+		<p className="dd-builder-note">{messages.followsFilters(followed(controls, query, keeps))}</p>
+	);
 }
 
 /** The widget as JSON, to hand to an agent or keep in code; shown to copy by hand where the clipboard refuses. */

@@ -121,6 +121,11 @@ export type QueryProvider = {
 	 */
 	readonly other?: false;
 	/**
+	 * The most groups one read of the host's takes, the time bucket among them, where it takes
+	 * fewer than a query may give. A slice a client answers tiles from is grouped by no more.
+	 */
+	readonly groups?: number;
+	/**
 	 * `true` when the host answers a read that is several reads merged as it answers each alone
 	 * (`queryProvider`'s `combines`). The library may then ask reads that differ only in their
 	 * measures as one: their measures once each, renamed `m1..mn`, no labels and no calculations,

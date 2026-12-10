@@ -12,6 +12,27 @@ export function unreadWarnings(unread: readonly Unread[] | undefined): Issue[] {
 }
 
 /**
+ * An answer's warnings, the one owner for the server's and a local answer's: cut at the row cap
+ * (`ROW_CAP`, with the cap), and one for each column whose stored values did not read.
+ */
+export function answerWarnings(
+	answer: { truncated?: true; unread?: readonly Unread[] },
+	maxRows: number,
+): Issue[] {
+	const cut: Issue[] =
+		answer.truncated === true
+			? [{ code: "ROW_CAP", message: `The answer was cut at ${maxRows} rows.`, path: [] }]
+			: [];
+	return [...cut, ...unreadWarnings(answer.unread)];
+}
+
+/** How many rows an answer returned, as a receipt counts them: its rows, and its whole's. */
+export const rowsReturned = (answer: {
+	rows: readonly unknown[];
+	whole?: { rows: readonly unknown[] } | undefined;
+}): number => answer.rows.length + (answer.whole?.rows.length ?? 0);
+
+/**
  * An answer's status: `truncated` when cut at the row cap, else `partial` when stored values
  * did not read and were read as no value, else `complete`.
  */

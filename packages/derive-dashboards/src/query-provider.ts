@@ -1,3 +1,4 @@
+import { StartError } from "@derive-to/dashboards-core";
 import type {
 	ProviderAnswer,
 	ProviderRead,
@@ -31,6 +32,11 @@ export type QueryProviderOptions = {
 	 * filtered queries, so it is answered either way.
 	 */
 	other?: false;
+	/**
+	 * The most groups one of the host's reads takes, the time bucket among them, where it takes
+	 * fewer than a query may give. A slice a client answers tiles from is grouped by no more.
+	 */
+	groups?: number;
 	/**
 	 * `true` when a read that is several reads merged is answered as each alone. The library then
 	 * asks reads that differ only in their measures as one read, in one call, and cuts each read's
@@ -78,12 +84,18 @@ export type QueryProviderOptions = {
  * every value.
  */
 export function queryProvider(options: QueryProviderOptions): QueryProvider {
-	const { answer, records, other, combines, answerMany } = options;
+	const { answer, records, other, groups, combines, answerMany } = options;
+	// A read groups by the time bucket and at least one field: fewer is no group limit at all.
+	if (groups !== undefined && !(Number.isInteger(groups) && groups >= 2))
+		throw new StartError("OPTIONS_INVALID", [
+			{ path: ["groups"], message: "`groups` is a whole number, 2 or more." },
+		]);
 	return {
 		kind: "provider",
 		answer,
 		...(records === undefined ? {} : { records }),
 		...(other === undefined ? {} : { other }),
+		...(groups === undefined ? {} : { groups }),
 		...(combines === undefined ? {} : { combines }),
 		...(answerMany === undefined ? {} : { answerMany }),
 	};

@@ -131,6 +131,67 @@ describe("composeTile", () => {
 		);
 	});
 
+	it("ANDs a filter for each source into the tiles of the sources it names", () => {
+		const d = doc({
+			controls: [...doc().controls, { id: "where", label: "Filters", kind: "filters" }],
+		});
+		const where = {
+			bySource: {
+				job: {
+					any: [
+						{ member: "job.status", op: "equals", values: ["done"] },
+						{ member: "job.kind", op: "equals", values: ["run"] },
+					],
+				},
+			},
+		} as const;
+		const tile = compose("jobs", d, { where, status: { op: "equals", values: ["done"] } });
+		// In the order the picks are written.
+		expect(tile.picked).toEqual([
+			where.bySource.job,
+			{ member: "job.status", op: "equals", values: ["done"] },
+		]);
+		expect(tile.query.filters).toEqual({ all: tile.picked });
+		expect(tile.unpicked.filters).toBeUndefined();
+		expect(tile.coverage).toEqual({ applied: ["where", "status"], dropped: [] });
+		const other = compose("artifacts", d, { where });
+		expect(other.query.filters).toBeUndefined();
+		expect(other.coverage.dropped).toEqual(["where"]);
+	});
+
+	it("refuses a filter for a source that names a member the source cannot read", () => {
+		const d = doc({ controls: [{ id: "where", label: "Filters", kind: "filters" }] });
+		const where = { bySource: { job: { member: "job.nothing", op: "equals", values: ["x"] } } };
+		expect(() => compose("jobs", d, { where })).toThrow(/cannot read/u);
+		expect(() => compose("jobs", d, { where: { op: "equals", values: ["x"] } })).toThrow(
+			/filter for each source/u,
+		);
+	});
+
+	it("lets a widget keep its own filters: no filter pick narrows it", () => {
+		const d = doc({
+			controls: [...doc().controls, { id: "where", label: "Filters", kind: "filters" }],
+			widgets: {
+				...doc().widgets,
+				own: {
+					kind: "line",
+					title: "Own",
+					queries: { main: jobs },
+					display: { keepFilters: true },
+				},
+			},
+		});
+		const where = { bySource: { job: { member: "job.kind", op: "equals", values: ["run"] } } };
+		const tile = compose("own", d, {
+			where,
+			status: { op: "equals", values: ["done"] },
+			range: LAST_30,
+		});
+		expect(tile.query.filters).toBeUndefined();
+		expect(tile.query.time?.range).toEqual(LAST_30);
+		expect(tile.coverage.dropped.toSorted()).toEqual(["status", "where"]);
+	});
+
 	it("ANDs the dashboard's filter for the tile's source, and refuses one the source cannot read", () => {
 		const status = { id: "f", member: "job.status", op: "equals" as const, values: ["done"] };
 		expect(compose("jobs", doc({ scope: { bySource: { job: status } } })).query.filters).toEqual({

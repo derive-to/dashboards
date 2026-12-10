@@ -34,7 +34,7 @@ type ValueOf<T, Field extends string = string> = T extends "comparisons"
 					: Readonly<Record<string, string>>;
 
 /** Options every widget takes. */
-const SHARED = { keepDateRange: "boolean", empty: "text" } as const;
+const SHARED = { keepDateRange: "boolean", keepFilters: "boolean", empty: "text" } as const;
 const CHART = { ...SHARED, colors: "colors" } as const;
 
 /** The names of the options every widget takes, a host's own kind's too. */
@@ -105,6 +105,7 @@ export const DISPLAY_OPTIONS = {
 /** What each option does, for the builder and for an agent reading a tool definition. */
 export const DISPLAY_HELP: Readonly<Record<string, string>> = {
 	keepDateRange: "Keep the widget's own date range over the viewer's and the dashboard's.",
+	keepFilters: "Keep the widget's own filters: the viewer's filter picks do not narrow it.",
 	empty: "What the tile says when its answer has no rows.",
 	value:
 		"The query entry a number tile shows large. Without it: a calc when the query has one, else its first value.",
@@ -333,5 +334,5 @@ function read(options: Readonly<Record<string, OptionType>>, display: unknown) {
 /** The options every widget takes, whatever draws it. */
 export type SharedDisplay = { readonly [P in keyof typeof SHARED]?: ValueOf<(typeof SHARED)[P]> };
 
-/** The options every widget takes, whatever draws it: `keepDateRange` and `empty`, and no option of any one kind. */
+/** The options every widget takes, whatever draws it: `keepDateRange`, `keepFilters` and `empty`, and no option of any one kind. */
 export const sharedDisplay = (display: unknown): SharedDisplay => read(SHARED, display);

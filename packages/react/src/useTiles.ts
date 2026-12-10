@@ -7,6 +7,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { type DashboardRead, useDashboards } from "./context";
+import { createLocalTiles } from "./local-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
 import { createTileQueue } from "./tile-queue";
@@ -178,7 +179,7 @@ export function useTiles(
 		hold?: boolean;
 	} & TilePriority,
 ) {
-	const { client, contextKey, served, servedDashboards, renderers } = useDashboards();
+	const { client, contextKey, served, servedDashboards, renderers, local } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical([dashboardId, a.source ?? null]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
@@ -217,19 +218,51 @@ export function useTiles(
 	// The queue asks through the provider's client as it is now, so a new context is asked under.
 	const current = useRef(client);
 	current.current = client;
-	const [queue] = useState(() => createTileQueue(store, () => current.current));
+	// The provider's `local` as it is now: turned on, off, or told to check, without a remount.
+	const localNow = useRef(local);
+	localNow.current = local;
+	const [queue] = useState(() =>
+		createTileQueue(
+			store,
+			() => current.current,
+			createLocalTiles(
+				() => current.current,
+				() => localNow.current ?? {},
+			),
+		),
+	);
 	const latest = useRef(a);
 	latest.current = a;
 	const priority = () => latest.current;
 	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
 	const again = () => {
-		queue.update({ keys, body: { dashboardId, picks, ...a.source }, priority, source: sourceText });
+		const shown =
+			doc === undefined || local === undefined
+				? {}
+				: {
+						local: {
+							dashboardId,
+							doc,
+							widgets: [...keys.keys()],
+							picks,
+							source: a.source,
+							refreshKey: a.refreshKey,
+						},
+					};
+		const body = { dashboardId, picks, ...a.source };
+		queue.update({ keys, body, priority, source: sourceText, ...shown });
 	};
 	const hold = a.hold === true;
+	// Local answers turned on, off, or told to check: the tiles are asked for again under it.
+	const mode = local === undefined ? "off" : local.onMismatch === undefined ? "on" : "check";
+	const modeWas = useRef(mode);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
 	useEffect(() => {
+		// Under another mode every tile is asked for anew: checking checks the tiles already drawn.
+		if (modeWas.current !== mode) store.clear();
+		modeWas.current = mode;
 		if (!hold) again();
-	}, [signature, sourceText, queue, hold]);
+	}, [signature, sourceText, queue, hold, mode]);
 	useEffect(
 		() => () => {
 			queue.stop();
@@ -266,5 +299,7 @@ export function useTiles(
 		denial: store.denial(),
 		drillRevision: `${sourceText}:${String(store.drillRevision())}`,
 		drillRefused: store.drillRefused,
+		/** Asks the server for a tile answered here, so a click on it can drill. */
+		serve: queue.serve,
 	};
 }

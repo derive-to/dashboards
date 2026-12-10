@@ -365,6 +365,24 @@ Radix's.
 After upgrading `derive-dashboards`, `add filter-bar --overwrite` replaces it (commit first, then
 put your changes back from the diff).
 
+## A filter of your own UI, for each source
+
+An app whose own UI builds a filter (a query builder, a saved view, a search) sends it as the
+pick of a `filters` control. The built-in bar draws no chip for it, and Reset, Undo and "From a
+link" leave it as the app set it: they act on the bar's own controls only.
+
+```ts
+// The document's controls
+controls: [{ id: "where", label: "Filters", kind: "filters" }],
+
+// The pick: a filter for each source, ANDed into each tile of that source
+picks: { where: { bySource: { orders: { member: "orders.status", op: "in", values: ["paid"] } } } },
+```
+
+It holds values only, at most 20 sources, 200 conditions and 12 levels deep; each field it reads
+is asked of the host's `can` as a free question is. A widget with `display.keepFilters` ("Lock
+filters" in the builder) takes no filter pick, from the bar or from this.
+
 ## Your own bar
 
 `components.FilterBar` takes any component with `FilterBarProps` (`controls`, `picks`,

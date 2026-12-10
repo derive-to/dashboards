@@ -21,6 +21,30 @@ export function markedWhole(query: WireQuery, whole: Levels | undefined): Result
  * the whole's rows. Undefined when the answer has no whole. The comparison's whole is in the
  * same columns: `wholeAnswer({ columns, whole: answer.compare?.whole })`.
  */
+/**
+ * Every set of a result's rows in its own columns, to read one column across all of them: its
+ * rows and the comparison's, and the whole's and the comparison's whole with the time column
+ * they lack put back (as no value), so a dimension is at the same place in each.
+ */
+export function rowsInColumns(result: {
+	columns: Result["columns"];
+	rows: ResultRows;
+	compare?: { rows: ResultRows; whole?: { rows: ResultRows } | undefined } | undefined;
+	whole?: Result["whole"] | undefined;
+}): ResultRows[] {
+	const at = result.columns.findIndex((c) => roleOf(c) === "time");
+	const aligned = (rows: ResultRows | undefined): ResultRows =>
+		at === -1 || rows === undefined
+			? (rows ?? [])
+			: rows.map((row) => [...row.slice(0, at), null, ...row.slice(at)]);
+	return [
+		result.rows,
+		result.compare?.rows ?? [],
+		aligned(result.whole?.rows),
+		aligned(result.compare?.whole?.rows),
+	];
+}
+
 export function wholeAnswer(answer: {
 	columns: Result["columns"];
 	whole?: Result["whole"] | undefined;

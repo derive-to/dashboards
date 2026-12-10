@@ -327,6 +327,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		fromLabel: "Left label",
 		toLabel: "Right label",
 		keepDateRange: "Lock date range",
+		keepFilters: "Lock filters",
 		empty: "Empty message",
 	},
 	// One short line where the name alone is not enough; nothing where it is.
@@ -349,6 +350,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		fromLabel: "Defaults to the first field's name.",
 		toLabel: "Defaults to the second field's name.",
 		keepDateRange: "Ignores the dashboard's date range.",
+		keepFilters: "Ignores the filters viewers pick.",
 		empty: "Shown when there is no data.",
 	},
 	optionAutomatic: "Automatic",

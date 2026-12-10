@@ -369,6 +369,7 @@ async function dashboard(
 		dashboardId,
 		tiles: widgets.map((widgetId) => ({ widgetId })),
 	});
+	await s.call("/dashboards/slices", `slices of ${dashboardId}`, { dashboardId, widgets });
 	const tiles = new Map<string, unknown>();
 	for (const widgetId of widgets) {
 		const tile = await s.call("/dashboards/tile", `tile ${widgetId}`, { dashboardId, widgetId });

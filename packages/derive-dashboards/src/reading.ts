@@ -65,6 +65,19 @@ function connectionOf(at: ReadAt): Connection {
 }
 
 /**
+ * What a source's host takes of a slice a client answers tiles from: whether it gives Other, and
+ * the most groups one of its reads takes. Only a query provider limits either.
+ */
+export function sliceRules(at: Omit<ReadAt, "maxRows">): { other: boolean; groups?: number } {
+	const handle = connectionOf({ ...at, maxRows: 0 });
+	if (!isQueryProvider(handle)) return { other: true };
+	return {
+		other: handle.other !== false,
+		...(handle.groups === undefined ? {} : { groups: handle.groups }),
+	};
+}
+
+/**
  * Whether a source's connection serves the rows behind an answer: a database does, a host's
  * data layer or query engine when it gives `records`.
  */

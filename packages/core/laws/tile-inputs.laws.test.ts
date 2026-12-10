@@ -58,6 +58,7 @@ const EDITS: Record<string, (d: Doc) => unknown> = {
 	meta: (d) => Object.assign(d, { meta: { title: "Ops" } }),
 	kind: (d) => Object.assign(job(d), { kind: "bar" }),
 	keep: (d) => Object.assign(job(d), { display: { ...job(d).display, keepDateRange: true } }),
+	keepFilters: (d) => Object.assign(job(d), { display: { ...job(d).display, keepFilters: true } }),
 	scopeRange: (d) =>
 		Object.assign(d.scope, { dateRange: { last: 90, unit: "day", includeCurrent: true } }),
 	scopeFilter: (d) =>

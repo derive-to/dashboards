@@ -126,6 +126,7 @@ const control: z.ZodType<Control> = z.discriminatedUnion("kind", [
 			)
 			.readonly(),
 	}),
+	strict({ id: name, label: z.string(), kind: z.literal("filters") }),
 ]);
 
 const gridUnit = z.number().int().min(0).max(10_000);
@@ -137,7 +138,10 @@ export const placeSchema = strict({ x: gridUnit, y: gridUnit, w: gridUnit, h: gr
  * A renderer's options, with the one that changes the answer typed. Open: the others are the
  * renderer's, checked against it (`documentDisplayIssues`), not here.
  */
-export const displaySchema = open({ keepDateRange: z.boolean().exactOptional() });
+export const displaySchema = open({
+	keepDateRange: z.boolean().exactOptional(),
+	keepFilters: z.boolean().exactOptional(),
+});
 
 /** A plugin's data on a document: its version, and the rest the plugin's own. Open, as display is. */
 export const extEntrySchema = open({ v: z.number() });

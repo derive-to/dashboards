@@ -651,6 +651,8 @@ export async function serverOf(world: World, data: Data) {
 	let ids = 0;
 	const dash = deriveDashboards({
 		drill: true,
+		// Slices on, so the law reads what they send as it reads every other answer.
+		query: { slices: true },
 		secret: "k".repeat(32),
 		model,
 		database: adapter,

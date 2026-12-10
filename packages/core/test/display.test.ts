@@ -88,7 +88,7 @@ describe("an option a built-in kind does not take", () => {
 			{
 				code: "DISPLAY_INVALID",
 				message:
-					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, empty, colors, against, goal, around, namesInside, shade.',
+					'A bar has no option "agaist". Did you mean "against"? Its options are keepDateRange, keepFilters, empty, colors, against, goal, around, namesInside, shade.',
 				path: ["widgets", "w", "display", "agaist"],
 			},
 		]);
@@ -218,6 +218,10 @@ describe("the display options an agent is told", () => {
 				keepDateRange: {
 					type: "boolean",
 					description: "Keep the widget's own date range over the viewer's and the dashboard's.",
+				},
+				keepFilters: {
+					type: "boolean",
+					description: "Keep the widget's own filters: the viewer's filter picks do not narrow it.",
 				},
 				empty: {
 					type: "string",

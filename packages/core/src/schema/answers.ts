@@ -1,4 +1,7 @@
 import { z } from "zod";
+import type { Slice } from "../local/slice";
+import { UNFITS } from "../local/unfit";
+import type { Model } from "../model/types";
 import type {
 	CoreContract,
 	DashboardListResponse,
@@ -7,14 +10,15 @@ import type {
 	MetaResponse,
 	QueryAnswer,
 	RecordsResponse,
+	SlicesResponse,
 	TileLine,
 	ValuesResponse,
 } from "../types/api";
-import { cell, recordColumn, result } from "./answer-parts";
+import { cell, column, receipt, recordColumn, resolvedRange, result } from "./answer-parts";
 import { documentSchema } from "./document";
 import { drillAnswerSchema, queryDrill } from "./drill-answers";
 import { editingAnswers } from "./editing";
-import { primitive } from "./query";
+import { primitive, wireFilterSchema } from "./query";
 
 /**
  * The schemas of the server's answers, one per endpoint of `CoreContract`. A client that is
@@ -97,6 +101,79 @@ const records = z.looseObject({
 
 const apiError = z.looseObject({ code: z.string(), message: z.string() });
 
+const slice = z.looseObject({
+	source: z.string(),
+	clock: z.string(),
+	filters: wireFilterSchema.exactOptional(),
+	fields: z.array(z.string()).readonly(),
+	columns: z
+		.array(z.looseObject({ measure: z.string(), filter: wireFilterSchema.exactOptional() }))
+		.readonly(),
+	range: resolvedRange,
+}) satisfies z.ZodType<Slice>;
+
+/** A model's shape only: the local engine checks each member it reads, and refuses the rest. */
+const model = z.custom<Model>(
+	(v) => {
+		if (typeof v !== "object" || v === null || !("sources" in v)) return false;
+		const { sources } = v;
+		return typeof sources === "object" && sources !== null && !Array.isArray(sources);
+	},
+	{ error: "A model has sources." },
+);
+
+const slices = z.looseObject({
+	slices: z
+		.array(
+			z.union([
+				z.looseObject({
+					slice,
+					rows: z.array(z.array(cell).readonly()).readonly(),
+					labels: z.record(z.string(), z.record(z.string(), z.string()).readonly()).readonly(),
+					receipt,
+				}),
+				z.looseObject({ slice, error: apiError }),
+			]),
+		)
+		.readonly(),
+	tiles: z
+		.array(
+			z.union([
+				z.looseObject({
+					widgetId: z.string(),
+					slice: z.int().min(0),
+					columns: z.array(column).readonly(),
+					unheld: z.array(z.string()).readonly().exactOptional(),
+					drills: z.literal(false).exactOptional(),
+				}),
+				z.looseObject({
+					widgetId: z.string(),
+					unfit: z.enum(UNFITS),
+					picked: z.literal(true).exactOptional(),
+				}),
+			]),
+		)
+		.readonly(),
+	model,
+	calendar: receipt.shape.calendar,
+	now: z.string(),
+	policy: z
+		.looseObject({
+			optOutDrops: z
+				.array(z.enum(["dashboard", "viewer"]))
+				.readonly()
+				.exactOptional(),
+			datePrecedence: z
+				.array(z.enum(["widget_keep", "viewer", "scope", "query"]))
+				.readonly()
+				.exactOptional(),
+			unfit: z.enum(["refuse", "drop_and_report"]).exactOptional(),
+		})
+		.exactOptional(),
+	maxRows: z.int().min(1),
+	filterable: z.array(z.string()).readonly(),
+}) satisfies z.ZodType<SlicesResponse>;
+
 /** One line of a tiles stream: a tile's answer or refusal, by its place in the request; then done. */
 export const tileLineSchema = z.union([
 	z.looseObject({
@@ -128,6 +205,7 @@ export const answerSchemas = {
 	"/dashboards/get": dashboard,
 	"/dashboards/control-values": values,
 	"/dashboards/records": records,
+	"/dashboards/slices": slices,
 	"/dashboards/drill": drillAnswerSchema,
 	"/query/run": queryAnswer,
 	"/query/drill": drillAnswerSchema,

@@ -1,8 +1,9 @@
 import type { DrillOrigin, DrillState, TileResult } from "@derive-to/dashboards-core";
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import { useDashboards } from "../context";
 import type { ItemOptions } from "./Items";
 import { type OpenedMark, type TileDrill, tileDrill } from "./props";
+import { type Click, isLocalDrill, resealed } from "./served";
 
 /** What a dashboard's tiles drill through: where a drill into a tile starts, and who opens it. */
 export type DrillHost = {
@@ -17,7 +18,23 @@ export type DrillHost = {
 	close?: () => void;
 	/** How an item opens (the host's own page of it), for a tile that lists its records in place. */
 	items?: ItemOptions;
+	/**
+	 * A click on a tile answered in the browser (`local`), which the server has not sealed: the
+	 * server is asked for the tile, and the drill opens from the mark clicked once it answers.
+	 */
+	serve?: (widgetId: string, click: Click) => void;
+	/** The click on a tile while the server was asked for it, taken once. */
+	served?: (widgetId: string) => Click | undefined;
+	/** A click taken from `served` opened nothing: the server's answer no longer has what was clicked. */
+	missed?: (widgetId: string) => void;
 };
+
+/** The records in place of a tile answered in the browser: none, until the server seals it. */
+// oxlint-disable-next-line unicorn/no-useless-undefined -- `items` says "none" as undefined.
+const noItems = (): DrillState | undefined => undefined;
+
+/** The tiles whose click waits for the server's answer (`DrillHost.serve`): each is busy until it opens or is dropped. */
+export const DrillWaiting = createContext<ReadonlySet<string>>(new Set());
 
 /** The dashboard's drill host; absent where drilling is off. */
 export const DrillHostContext = createContext<DrillHost | null>(null);
@@ -34,6 +51,48 @@ export const OpenedMarkContext = createContext<{ widgetId: string; mark: OpenedM
 	undefined,
 );
 
+type Answered = Extract<TileResult, { receipt: unknown }>;
+
+/** Whether a tile was answered in the browser: it draws its marks as any tile's, and a click asks the server. */
+const answeredHere = (result: Answered) => isLocalDrill(result.drill);
+
+/** A click on a tile answered in the browser: the server is asked for it, and the click kept. */
+const servedOnClick =
+	(host: DrillHost, widgetId: string, answer: Answered) =>
+	(state: DrillState, from?: OpenedMark): void => {
+		host.serve?.(widgetId, { state, from, answer });
+	};
+
+/** Whether a tile's answer is the server's, sealed for drilling. */
+const sealed = (result: TileResult | undefined): result is Answered =>
+	result !== undefined &&
+	!("error" in result) &&
+	result.drill !== undefined &&
+	!answeredHere(result);
+
+/** Whether a tile's answer is the server's, sealed or not: not a refusal, not drawn here. */
+const fromServer = (result: TileResult | undefined): result is Answered =>
+	result !== undefined && !("error" in result) && !answeredHere(result);
+
+/** Opens the mark clicked on a tile while it was answered here, once the server's sealed answer is in. */
+export function openServed(
+	host: DrillHost | null,
+	widgetId: string,
+	result: TileResult | undefined,
+): void {
+	// A new answer that is not the server's (a pick drawn here, a refusal) drops a click on the last;
+	// the server's answer with no drill (the tile no longer drills) opens nothing, and says so.
+	const clicked = host?.served?.(widgetId);
+	if (host === null || clicked === undefined) return;
+	if (!sealed(result)) {
+		if (fromServer(result)) host.missed?.(widgetId);
+		return;
+	}
+	const opened = resealed(clicked, host.origin(widgetId), result);
+	if (opened === undefined) host.missed?.(widgetId);
+	else host.onDrill(opened.state, opened.from);
+}
+
 /** A tile's drill for its renderer: absent when drilling is off or the answer does not drill. */
 export function useTileDrill(
 	widgetId: string,
@@ -43,18 +102,27 @@ export function useTileDrill(
 	const open = useContext(OpenedMarkContext);
 	const opened = open?.widgetId === widgetId ? open.mark : undefined;
 	const format = useDashboards();
-	return useMemo(() => {
+	const drill = useMemo(() => {
 		if (host === null || result === undefined || "error" in result) return;
-		return tileDrill({
+		const local = answeredHere(result);
+		if (local && host.serve === undefined) return;
+		const made = tileDrill({
 			answer: result,
 			origin: host.origin(widgetId),
 			// A mark is named as its cell reads: a time in the zone the answer's days are cut in.
 			format: { ...format, timeZone: result.receipt.calendar.timezone },
-			onDrill: host.onDrill,
+			onDrill: local ? servedOnClick(host, widgetId, result) : host.onDrill,
 			opened,
 			onOrder: (marks) => {
 				host.onOrder?.(widgetId, marks);
 			},
 		});
+		// No records in place from an answer the server has not sealed: they open from a click.
+		return local && made !== undefined ? { ...made, items: noItems } : made;
 	}, [host, result, widgetId, format, opened]);
+	// The server's answer of a tile clicked while it was answered here: open what was clicked.
+	useEffect(() => {
+		openServed(host, widgetId, result);
+	}, [host, result, widgetId]);
+	return drill;
 }

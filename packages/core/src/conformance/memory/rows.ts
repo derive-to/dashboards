@@ -37,7 +37,26 @@ export type Store = {
 	tables: Readonly<Record<string, readonly Row[]>>;
 	calendar: Calendar;
 	ranges: WeakMap<TimeRange, Bounds>;
+	/**
+	 * Each value leaf's verdict by the value it was asked of: a read asks one leaf of many rows
+	 * that share few values, and the truth table is the same for each.
+	 */
+	verdicts: WeakMap<Leaf, Map<Primitive, boolean>>;
+	/** Each row's exact values as read, by column and form: a row is read by many levels. */
+	exacts: WeakMap<Row, Map<string, bigint | null>>;
+	/** Each restriction's tuples as text, read once for all the rows it is asked of. */
+	tuples: WeakMap<object, ReadonlySet<string>>;
 };
+
+/** A store for one request over `tables`. */
+export const storeOf = (tables: Store["tables"], calendar: Calendar): Store => ({
+	tables,
+	calendar,
+	ranges: new WeakMap(),
+	verdicts: new WeakMap(),
+	exacts: new WeakMap(),
+	tuples: new WeakMap(),
+});
 
 /** The stored rows a join reaches from `row`: every `on` pair equal and not null. */
 function reached(store: Store, row: Row, join: ReadJoin): readonly Row[] {
@@ -140,10 +159,28 @@ function leaf(store: Store, row: Row, filter: Leaf): boolean {
 		const at = instant(store, row, range.time);
 		return at !== null && start !== undefined && end !== undefined && at >= start && at < end;
 	}
-	if ("column" in filter)
-		return evaluateLeaf(columnOf(row, filter.column), filter.op, filter.values);
-	const collation = isCi(filter.field) ? "ci" : "binary";
-	return evaluateLeaf(fieldValue(store, row, filter.field), filter.op, filter.values, collation);
+	const value =
+		"column" in filter ? columnOf(row, filter.column) : fieldValue(store, row, filter.field);
+	return verdict(store, filter, value);
+}
+
+/** A value leaf's verdict on one value, asked once per value in a request (`Store.verdicts`). */
+function verdict(
+	store: Store,
+	filter: Exclude<Leaf, { range: unknown }>,
+	value: Primitive,
+): boolean {
+	let verdicts = store.verdicts.get(filter);
+	if (verdicts === undefined) {
+		verdicts = new Map();
+		store.verdicts.set(filter, verdicts);
+	}
+	const known = verdicts.get(value);
+	if (known !== undefined) return known;
+	const collation = "field" in filter && isCi(filter.field) ? "ci" : "binary";
+	const said = evaluateLeaf(value, filter.op, filter.values, collation);
+	verdicts.set(value, said);
+	return said;
 }
 
 /** Whether a row passes a filter. Every node is true or false. */
