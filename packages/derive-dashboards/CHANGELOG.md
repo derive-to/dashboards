@@ -1,5 +1,11 @@
 # derive-dashboards
 
+## 0.40.0
+
+### Minor Changes
+
+- fabfdbc: Read dashboards from DuckDB with `duckdbConnection(instance)`, including schema checks, exact decimal aggregates, tenant policies and paged records.
+
 ## 0.39.0
 
 ### Minor Changes
