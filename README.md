@@ -27,11 +27,11 @@ install them only if you use those parts. A Vue 3 app shows the same dashboards 
 loads them only when a dashboard is shown. The package's own charts need nothing more. The `derive-dashboards` command (`npx derive-dashboards init`)
 comes with it.
 
-Then follow the [quick start](docs/quick-start.md). To have a coding agent add dashboards to your app end to end, investigating your access rules and proving no customer sees another's data: `npx skills add derive-to/dashboards --skill add-dashboards`. For the library's API alone: `npx skills add derive-to/dashboards --skill derive-dashboards`. [llms.txt](llms.txt) indexes every page, and ships in the package as `derive-dashboards/llms.txt`.
+Follow the [Postgres quick start](docs/quick-start.md) or [connect a DuckDB file](docs/duckdb.md). To have a coding agent add dashboards to your app end to end, investigating your access rules and proving no customer sees another's data: `npx skills add derive-to/dashboards --skill add-dashboards`. For the library's API alone: `npx skills add derive-to/dashboards --skill derive-dashboards`. [llms.txt](llms.txt) indexes every page, and ships in the package as `derive-dashboards/llms.txt`.
 
 ## What is here today
 
-Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`examples/acme`).
+Postgres and DuckDB can both serve dashboard queries. The Acme Tasks sample (`examples/acme`) uses Postgres for queries and for saving edits.
 
 | Import | Holds |
 | --- | --- |
@@ -40,7 +40,7 @@ Embedded dashboards on Postgres, end to end, run by the Acme Tasks sample (`exam
 | `derive-dashboards/core/oracle` | `evaluate`: the reference answer to a query over rows held in memory, which every engine must match; `OracleError` when it refuses. |
 | `derive-dashboards/core/engine` | The Postgres and DuckDB query engine: `runQuery` and `readQuery`, `readRecords`, `sqlReader` and `customReader` for your own data layer, and `assertPlan`, which refuses a plan missing a tenant, policy or lock filter. |
 | `derive-dashboards/core/conformance` | The conformance kit for a custom data layer: `checkConformance`, which compares every case with the oracle, its dataset (`DATASET`, `tablesOf`), `memorySource`, and the readers of stored values. See [A custom data layer](docs/custom-data-layer.md). |
-| `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, a Postgres source and store for any driver, the result cache, the query log and `createTables`. |
+| `derive-dashboards` | `deriveDashboards(options)`: a fetch handler for every endpoint, query connections for Postgres and DuckDB, a Postgres dashboard store, the result cache, the query log and `createTables`. |
 | `derive-dashboards/node` | `nodeHandler(dashboards)`: the handler for Express and `node:http`, whose requests are not fetch's. It reuses a body a parser already read, streams tiles as they finish, and ignores forwarded headers unless told to trust them (`trustProxy`). `nodeRequest(request)` is the Node request behind a fetch `Request`, for a `viewer` that reads `req.user`. |
 | `derive-dashboards/testing` | `adapterSuite`: the contract suite a store adapter must pass, run under vitest. |
 | `derive-dashboards/react` | `Dashboard` with edit mode (Edit, + Add widget, drag and resize, a change count with undo and redo, review before publish, History with in-place preview, Share), `DashboardList` with + New dashboard, `useDraft` and `useReview` for your own edit and review UI, the filter bar (`FilterBar`, with chips, a Filter menu, a phone sheet and `filterRules` for your own), `Tile`, the built-in tiles (`NumberTile`, `TableTile` with a viewer's sort, bars and shading), a tile's answer as CSV (`downloadCsv`, `csvOf`, `exportRows`), drill-in (`DrillPanel`, `DashboardTile`, `useDrill`, and `toSeries` and `rowAt` for any chart kit), the widget builder (`WidgetBuilder`, `useBuilder`), `Explore` (a page to ask a new question on, the question as one sentence over its answer, and to keep the chart from: Add to dashboard, Copy link, and Explore and Save to tile on a dashboard's tiles) and `theme.css`. |

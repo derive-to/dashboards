@@ -2,7 +2,7 @@
 
 > **Status: early (0.x).** Every step below works today on Postgres, and the Acme sample
 > (`examples/acme`) runs all of them, with editing, review, history, links and agents.
-> Archiving and SQLite come next.
+> For analytics in DuckDB, follow the [DuckDB setup](duckdb.md) and use its connection when mounting the handler.
 
 ```bash
 npm install derive-dashboards

@@ -873,14 +873,13 @@ endpoint without it does not compile. Two plugins with the same id do not compil
 
 ## Engines, connections and the store
 
-- A **connection** (`QueryConnection`, from `nodePostgres(pool)` or `postgresConnection`) is a physical database connection, given in `connections` by the name sources use in `in`: it opens read-only sessions,
+- A **connection** (`QueryConnection`, from `nodePostgres(pool)`, `postgresConnection` or [`duckdbConnection`](duckdb.md)) is a physical database connection, given in `connections` by the name sources use in `in`: it opens read-only sessions,
   introspects tables, and runs SQL built by its **dialect**.
 - A **custom source** (`customSource({ answer, records })`) is a connection that is your own
   data layer: the library asks it grouped reads with every access rule bound into their
   filters, and composes everything else. See [A custom data layer](custom-data-layer.md).
 - A **dialect** (`Dialect`) is everything engine-specific about SQL: casts, case folding,
-  the text-time grammar, naive timestamps, date parts and percentiles. Postgres ships today
-  (`postgres` in `derive-dashboards/core/engine`); SQLite is another implementation of it.
+  the text-time grammar, naive timestamps, date parts and percentiles. The built-in query dialects are `postgres` and `duckdb`, exported by `derive-dashboards/core/engine`.
 - The **dashboard store** (`DashboardStore`) keeps dashboards, versions and drafts. Every
   write is one transaction.
 

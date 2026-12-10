@@ -134,8 +134,8 @@ Follow the neighbour map row by row:
   (Tailwind 3's preflight, a bare `button {}` or `* {}` rule); then import
   `theme-unlayered.css`, or the filter bar's chips lose their padding and borders
   (`references/mounting.md`, Styles). Look at the bar on screen either way.
-- **Dependencies**: add `derive-dashboards`, `recharts` if missing, and nothing else; leave
-  existing versions and package-manager settings alone. Read the database through the client
+- **Dependencies**: add `derive-dashboards` and the driver or chart dependencies this integration needs. Leave
+  existing versions and package-manager settings alone. For DuckDB on Node, reuse the host's `@duckdb/node-api` instance or install the driver and open the analytics file (docs/duckdb.md). Pass `duckdbConnection(instance)` for reads. Configure a separate dashboard store for edits. For Postgres, use the client
   the app already has: `nodePostgres(pool)` for `pg`, or `postgresConnection` and
   `postgresStore` with `run` and `transaction` over postgres.js, Prisma's driver adapter or
   Kysely (docs/quick-start.md). Prisma's own client cannot serve the query connection (it
