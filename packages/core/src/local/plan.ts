@@ -143,6 +143,13 @@ const throughJoin = (filter: WireFilter): boolean => {
 };
 
 /**
+ * Whether the browser composes a tile on `source` as the server does: no control, dashboard
+ * filter or pick reaches through a join, which the client's model does not hold.
+ */
+const heldHere = (model: Model, doc: Doc, source: string, picked: readonly WireFilter[]) =>
+	controlsHeld(model, doc, source) && !picked.some((f) => throughJoin(f));
+
+/**
  * Whether the browser applies each filter control on a source as the server does: the field a
  * pick narrows the source by (`pickField`) is the source's own, which the client's model holds.
  */
@@ -199,8 +206,7 @@ export function planLocal(a: {
 		const other = a.other?.(query.source) ?? true;
 		const fit = localFit(a.model, query, { now: a.now, calendar: a.calendar, other });
 		if ("unfit" in fit) return placed.push({ widgetId, unfit: fit.unfit });
-		// A control or the dashboard's filter the browser could not apply as the server does (a field through a join).
-		if (!controlsHeld(a.model, a.doc, query.source))
+		if (!heldHere(a.model, a.doc, query.source, picked))
 			return placed.push({ widgetId, unfit: "dimension" });
 		const { split, filters, clock, key } = familyOf(a.model, query, picked, fit.overlapping);
 		const most = mostOn(query.source);

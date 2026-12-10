@@ -57,13 +57,18 @@ type Held = {
 	tiles: ReadonlyMap<string, Planned | undefined>;
 };
 
-/** What a local answer and the server's must share: all but the drill and the receipt's timing. */
-export const sameAnswer = (local: TileAnswer, server: TileAnswer) => {
+/**
+ * Whether a local answer and the server's differ: in all but the drill and the receipt's timing.
+ * Two answers read over different ranges (the server's now has moved past the slice's) are not
+ * compared: their days differ by design.
+ */
+export const differs = (local: TileAnswer, server: TileAnswer) => {
 	const kept = (t: TileAnswer) => {
 		const { drill: _drill, receipt, ...rest } = t;
-		return canonical({ ...rest, coverage: receipt.coverage, range: receipt.range ?? null });
+		return canonical({ ...rest, coverage: receipt.coverage });
 	};
-	return kept(local) === kept(server);
+	const ranges = canonical(local.receipt.range ?? null) === canonical(server.receipt.range ?? null);
+	return ranges && kept(local) !== kept(server);
 };
 
 /** A slice as read, held to answer from: none where it was refused or its rows do not read. */
@@ -123,7 +128,8 @@ export function createLocalTiles(clientOf: () => DashboardsClient, options: Loca
 			held = build(module, scope, response);
 		})()
 			.catch((error: unknown) => {
-				if (refusal(error)) held = undefined;
+				// Only the read for the context and picks asked now drops what is held.
+				if (refusal(error) && loading === key && clientOf() === client) held = undefined;
 			})
 			.finally(() => {
 				if (loading === key) loading = undefined;

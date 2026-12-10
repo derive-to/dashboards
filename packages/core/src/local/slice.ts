@@ -6,7 +6,7 @@
 
 import { memorySource } from "../conformance/memory/source";
 import { customReader } from "../engine/custom/reader";
-import type { CustomSource } from "../engine/custom/request";
+import type { CustomSource, HostCell, ReadOperand } from "../engine/custom/request";
 import { readQuery } from "../engine/segmented";
 import type { Answer } from "../engine/types";
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
@@ -392,7 +392,9 @@ function within(slice: Slice, query: WireQuery, now: Micros, calendar: Calendar)
 	const from = parseTextTime(slice.range.from);
 	const to = parseTextTime(slice.range.to);
 	if (days === "range" || from === undefined || to === undefined) return false;
-	return days.from >= from && days.to <= to;
+	// A range that ends inside a day ends where the slice does: a day row holds the whole day.
+	const ends = startsDay(days.to, calendar) || days.to === to;
+	return days.from >= from && days.to <= to && ends;
 }
 
 /** A count read back as one: whole units, as the host gave them, and 0 over no rows. */
@@ -559,10 +561,18 @@ const countColumns = (model: Model, slice: Slice): ReadonlySet<string> =>
 		),
 	);
 
+/** The one column an operand reads, where it reads one: a column, or one term of it. */
+const columnRead = (of: ReadOperand): string | undefined => {
+	if ("column" in of) return of.column;
+	return "terms" in of && of.terms.length === 1 ? of.terms[0]?.column : undefined;
+};
+
 /**
  * A slice's rows as a source whose counts read 0 over no rows: a count is the sum of its column,
- * and a sum of none is no value, where a count of none is 0. So a formula over a count of an
- * empty level reads 0, as the server's does.
+ * and a sum of none is no value, where a count of none is 0. An empty group reads 0 in a count's
+ * column; and a read of no group (one row of the whole) that finds no row answers that one row,
+ * its counts 0 and every other measure no value, as a read of rows does. So a formula over a
+ * count of nothing reads 0, as the server's does.
  */
 function countingSource(source: CustomSource, counts: ReadonlySet<string>): CustomSource {
 	return {
@@ -571,12 +581,20 @@ function countingSource(source: CustomSource, counts: ReadonlySet<string>): Cust
 			const rows = await source.answer(request, context);
 			const at = (request.bucket === undefined ? 0 : 1) + request.dimensions.length;
 			const zero = new Set(
-				request.measures.flatMap((m, i) =>
-					m.kind === "sum" && "column" in m.of && counts.has(m.of.column) ? [at + i] : [],
-				),
+				request.measures.flatMap((m, i) => {
+					const column = m.kind === "sum" ? columnRead(m.of) : undefined;
+					return column !== undefined && counts.has(column) ? [at + i] : [];
+				}),
 			);
 			if (zero.size === 0) return rows;
-			return rows.map((row) => row.map((cell, i) => (cell === null && zero.has(i) ? "0" : cell)));
+			const whole = at === 0 && rows.length === 0;
+			const empty = request.measures.map(
+				(m, i): HostCell => (zero.has(i) ? "0" : m.kind === "count" ? 0 : null),
+			);
+			const answered = whole ? [empty] : rows;
+			return answered.map((row) =>
+				row.map((cell, i) => (cell === null && zero.has(i) ? "0" : cell)),
+			);
 		},
 	};
 }

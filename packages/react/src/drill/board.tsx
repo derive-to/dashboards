@@ -73,6 +73,9 @@ function documentOf(source: TileSource): Document {
 	return undefined;
 }
 
+/** How long a click on a tile answered here waits for the server's answer to open it. */
+const CLICK_MS = 30_000;
+
 /**
  * The dashboard's drill host: where a drill into each tile starts (this dashboard, the picks
  * set, the document shown) and what a click does: tell the host (`onDrill`), then, unless it
@@ -96,7 +99,7 @@ function useDrillHost(
 		const document = documentOf(source);
 		// The clicks on tiles answered here while the server is asked for them: a new pick or
 		// version starts none, so a click never opens on an answer of other picks.
-		const clicked = new Map<string, Click>();
+		const clicked = new Map<string, { click: Click; at: number }>();
 		return {
 			origin: (widgetId: string): DrillOrigin => ({
 				kind: "dashboard",
@@ -134,13 +137,14 @@ function useDrillHost(
 				return latest.current.props;
 			},
 			serve: (widgetId: string, click: Click) => {
-				clicked.set(widgetId, click);
+				clicked.set(widgetId, { click, at: Date.now() });
 				latest.current.board.tiles.serve(widgetId);
 			},
+			// A click the server did not answer soon (its request failed) opens nothing later.
 			served: (widgetId: string) => {
-				const at = clicked.get(widgetId);
+				const kept = clicked.get(widgetId);
 				clicked.delete(widgetId);
-				return at;
+				return kept !== undefined && Date.now() - kept.at < CLICK_MS ? kept.click : undefined;
 			},
 		};
 	}, [dashboardId, picks, source, props.drill]);

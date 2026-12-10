@@ -311,11 +311,8 @@ describe("local answers", () => {
 			time: {
 				dimension: "t.createdAt",
 				range: { last: 7, unit: "day", includeCurrent: false },
-				compare: "previous_period",
 			},
-			calc: [
-				{ id: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
-			],
+			calc: [{ id: "c1", formula: { op: "+", args: [{ ref: "m1" }, { lit: 1 }] } }],
 		};
 		const fit = localFit(model, query, { now: NOW, calendar, other: true });
 		if ("unfit" in fit) throw new Error(fit.unfit);
@@ -486,7 +483,7 @@ describe("a dashboard answered locally", () => {
 							},
 						},
 					},
-				) as fc.Arbitrary<{ bySource: Record<string, WireFilter> }>,
+				),
 			},
 			{ requiredKeys: [] },
 		);

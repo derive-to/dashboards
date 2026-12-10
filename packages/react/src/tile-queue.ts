@@ -6,7 +6,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
-import { type LocalDemand, type LocalTiles, sameAnswer } from "./local-tiles";
+import { differs, type LocalDemand, type LocalTiles } from "./local-tiles";
 import { prioritizeTiles, type TilePriority } from "./tile-priority";
 import { SIGNED_OUT, type TileStore } from "./tile-store";
 
@@ -86,7 +86,7 @@ export function createTileQueue(
 	const took = ([widgetId, key]: Entry, line: Extract<TileLine, { i: number }>) => {
 		const checked = checks.get(key);
 		checks.delete(key);
-		if (line.ok && checked !== undefined && !sameAnswer(checked, line.result))
+		if (line.ok && checked !== undefined && differs(checked, line.result))
 			local?.mismatch({ widgetId, local: checked, server: line.result });
 		served.delete(key);
 		store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
@@ -174,6 +174,7 @@ export function createTileQueue(
 			demand = next;
 			const wanted = new Set(next.keys.values());
 			store.keepOnly(wanted, next.source);
+			for (const key of checks.keys()) if (!wanted.has(key)) checks.delete(key);
 			if (active !== undefined && !active.entries.some(([, key]) => wanted.has(key))) abort();
 			if (local !== undefined && next.local !== undefined) void answerLocally(next, next.local);
 			else {
@@ -190,6 +191,7 @@ export function createTileQueue(
 		},
 		stop: () => {
 			pass++;
+			checks.clear();
 			demand = undefined;
 			abort();
 			store.stop();

@@ -28,14 +28,31 @@ export type DrillHost = {
 };
 
 /** A click on a tile answered in the browser: the mark clicked, and the view it opens on. */
-export type Click = { from: OpenedMark | undefined; view: DrillState["view"] };
+export type Click = {
+	from: OpenedMark | undefined;
+	view: DrillState["view"];
+	/** The line the whole tile was opened on, where no mark was: its Rows. */
+	entry?: string | undefined;
+};
 
 /** The records in place of a tile answered in the browser: none, until the server seals it. */
 // oxlint-disable-next-line unicorn/no-useless-undefined -- `items` says "none" as undefined.
 const noItems = (): DrillState | undefined => undefined;
 
-/** A drill to draw a local answer's marks with: its clicks ask the server (`DrillHost.serve`). */
-const LOCAL_DRILL: AnswerDrill = { execution: "local", answer: "local" };
+/**
+ * A drill to draw a local answer's marks with, each of its parts as the answer has them: its
+ * clicks ask the server (`DrillHost.serve`), whose sealed answer opens them.
+ */
+function localDrill(result: Extract<TileResult, { receipt: unknown }>): AnswerDrill {
+	const part = { answer: "local" };
+	return {
+		execution: "local",
+		...part,
+		...(result.compare === undefined ? {} : { previous: part }),
+		...(result.whole === undefined ? {} : { whole: part }),
+		...(result.compare?.whole === undefined ? {} : { previousWhole: part }),
+	};
+}
 
 /** The dashboard's drill host; absent where drilling is off. */
 export const DrillHostContext = createContext<DrillHost | null>(null);
@@ -60,7 +77,7 @@ const answeredHere = (result: Extract<TileResult, { receipt: unknown }>) =>
 const servedOnClick =
 	(host: DrillHost, widgetId: string) =>
 	(state: DrillState, from?: OpenedMark): void => {
-		host.serve?.(widgetId, { from, view: state.view });
+		host.serve?.(widgetId, { from, view: state.view, entry: state.entry });
 	};
 
 /** Whether a tile's answer is the server's, sealed for drilling. */
@@ -73,14 +90,19 @@ function openServed(
 	widgetId: string,
 	result: TileResult | undefined,
 ): void {
-	if (host === null) return;
 	// A new answer that is not the server's (a pick drawn here, a refusal) drops a click on the last.
-	const clicked = host.served?.(widgetId);
-	if (clicked === undefined || result === undefined || !sealed(result) || "error" in result) return;
+	const clicked = host?.served?.(widgetId);
+	if (host === null || clicked === undefined || !sealed(result)) return;
+	const drill = result !== undefined && "drill" in result ? result.drill : undefined;
+	const state = drillFrom(host.origin(widgetId), drill, clickedAt(clicked));
+	if (state !== undefined) host.onDrill(state, clicked.from);
+}
+
+/** Where a click on a tile answered here opens: its mark's row, its line, the view it asked. */
+function clickedAt(clicked: Click) {
 	const { from, view } = clicked;
-	const at = { ...(from === undefined ? {} : { row: from.row, entry: from.entry }), view };
-	const state = drillFrom(host.origin(widgetId), result.drill, at);
-	if (state !== undefined) host.onDrill(state, from);
+	const entry = from?.entry ?? clicked.entry;
+	return { ...(from === undefined ? {} : { row: from.row }), ...(entry && { entry }), view };
 }
 
 /** A tile's drill for its renderer: absent when drilling is off or the answer does not drill. */
@@ -97,7 +119,7 @@ export function useTileDrill(
 		const local = answeredHere(result);
 		if (local && host.serve === undefined) return;
 		const made = tileDrill({
-			answer: local ? { ...result, drill: LOCAL_DRILL } : result,
+			answer: local ? { ...result, drill: localDrill(result) } : result,
 			origin: host.origin(widgetId),
 			// A mark is named as its cell reads: a time in the zone the answer's days are cut in.
 			format: { ...format, timeZone: result.receipt.calendar.timezone },

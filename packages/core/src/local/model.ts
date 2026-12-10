@@ -152,7 +152,9 @@ function localMeasures(
 	const measures: Record<string, MeasureDef> = {};
 	for (const [name, def] of Object.entries(model.sources[source]?.measures ?? {})) {
 		const parts = def.kind === "ratio" ? [def.numerator, def.denominator] : [name];
-		const reads = parts.every((p) => read.has(p)) && keep(`${source}.${name}`);
+		// A hidden ratio is no tile's: only a measure a slice reads, or a ratio of two shown.
+		const shown = def.kind !== "ratio" || def.hidden !== true;
+		const reads = parts.every((p) => read.has(p)) && shown && keep(`${source}.${name}`);
 		const kept = reads ? localMeasure(def, name) : undefined;
 		if (kept !== undefined) measures[name] = kept;
 	}
