@@ -436,13 +436,11 @@ export const fieldRead = (field: string): WireQuery =>
 
 /**
  * What a filter a viewer writes (a `filters` pick) on `source` reads, as a free question asks:
- * each member and what it reads through a join, and every source but the one it narrows (whose
- * tiles the viewer reads under the dashboard already).
+ * the source it narrows, each member and what it reads through a join, and every other source.
+ * Reading a dashboard's tiles of a source does not make it one a viewer may question freely.
  */
-function writtenReads(options: DashOptions, source: string, filter: WireFilter): Reads {
-	const reads = readsOf(options, { kind: "aggregate", source, measures: [], filters: filter });
-	return { sources: reads.sources.filter((s) => s !== source), members: reads.members };
-}
+const writtenReads = (options: DashOptions, source: string, filter: WireFilter): Reads =>
+	readsOf(options, { kind: "aggregate", source, measures: [], filters: filter });
 
 /**
  * Refuses a filter a viewer writes that reads what they may not: the sensitive rule, and the

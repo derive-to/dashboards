@@ -68,6 +68,10 @@ async function everyPath(viewer: string, picks: object) {
 	return { one, stream, line, records, drilled, slices };
 }
 
+/** A host that lets no one question the task source freely, though they read its tiles. */
+const notTask = (_viewer: unknown, _verb: string, resource: { kind: string; id: string }) =>
+	!(resource.kind === "source" && resource.id === "task");
+
 describe("a filter a viewer writes", () => {
 	it("is refused where it names a viewer's own value, on every path, and nothing of it is read back", async () => {
 		const picks = pickOf({ member: "task.status", op: "equals", viewer: "attributes.secret" });
@@ -88,6 +92,23 @@ describe("a filter a viewer writes", () => {
 		expect(slices.status).toBe(403);
 		// The same dashboard, with no pick of theirs, still reads.
 		expect((await everyPath("narrow", {})).one.status).toBe(200);
+	});
+
+	it("is refused on a source the host does not let the viewer question, though they read its tiles", async () => {
+		const options = fixtureOptions(DOC).options;
+		const sourceless = deriveDashboards({
+			...options,
+			access: { can: notTask },
+		});
+		const tile = (picks: object) =>
+			call(
+				"/dashboards/tile",
+				"admin",
+				{ dashboardId: D, widgetId: "byStatus", picks },
+				sourceless,
+			);
+		expect((await tile({})).status).toBe(200);
+		expect((await tile(pickOf(STATUS))).status).toBe(403);
 	});
 
 	it("is refused on a sensitive field, and on a field through a join the viewer may not read", async () => {

@@ -5,6 +5,7 @@ import { WRITTEN_FILTER_LIMITS, writtenProblem } from "../src/query/picks";
 import type { ResultColumn } from "../src/result/types";
 import { rowsInColumns } from "../src/result/whole";
 import { answerSchemas } from "../src/schema/answers";
+import { picksSchema } from "../src/schema/picks";
 
 // The small rules local answers lean on: a viewer's own filter holds values within its limits,
 // a group's identity cannot be forged by the text of a value, a whole's rows read by the
@@ -31,6 +32,17 @@ describe("a filter a viewer writes", () => {
 			Array.from({ length: WRITTEN_FILTER_LIMITS.sources + 1 }, (_, i) => [`s${String(i)}`, leaf]),
 		);
 		expect(writtenProblem("where", sources)).toMatch(/sources/u);
+	});
+
+	it("is refused by its shape before it is read, however deep it nests", () => {
+		let deep: unknown = leaf;
+		for (let i = 0; i < 100_000; i++) deep = { not: deep };
+		const sent = { where: { bySource: { t: deep } } };
+		const read = picksSchema.safeParse(sent);
+		expect(read.success).toBe(false);
+		expect(read.error?.issues[0]?.message).toMatch(/deeper/u);
+		const fine = picksSchema.safeParse({ where: { bySource: { t: { not: leaf } } } });
+		expect(fine.success).toBe(true);
 	});
 });
 

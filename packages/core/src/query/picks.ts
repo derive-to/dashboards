@@ -9,6 +9,37 @@ import type { Control, DateRange, Picks, SourceFilters } from "./types";
  */
 export const WRITTEN_FILTER_LIMITS = { sources: 20, conditions: 200, depth: 12 } as const;
 
+/** The nodes a written filter may hold at most: every condition, and the groups around them. */
+const MOST_NODES = 2 * WRITTEN_FILTER_LIMITS.conditions;
+
+/** The filters a node holds, as sent: none for a condition (or anything not a filter). */
+function childrenOf(node: unknown): unknown[] {
+	if (typeof node !== "object" || node === null) return [];
+	const n = node as Record<string, unknown>;
+	if (Array.isArray(n.all)) return n.all;
+	if (Array.isArray(n.any)) return n.any;
+	if ("not" in n) return [n.not];
+	const join = (n.some ?? n.none) as Record<string, unknown> | undefined;
+	return typeof join === "object" && join !== null && "where" in join ? [join.where] : [];
+}
+
+/**
+ * Whether a filter as sent, before it is read as one, nests within the depth limit and holds
+ * within the most nodes: walked without recursion, and stopped at the first past either, so
+ * no pick costs more to refuse than one within the limits costs to read.
+ */
+export function writtenWithinBounds(sent: unknown): boolean {
+	const stack: [unknown, number][] = [[sent, 1]];
+	let nodes = 0;
+	for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+		const [node, depth] = next;
+		nodes++;
+		if (depth > WRITTEN_FILTER_LIMITS.depth || nodes > MOST_NODES) return false;
+		for (const child of childrenOf(node)) stack.push([child, depth + 1]);
+	}
+	return true;
+}
+
 /** A filter's conditions and how deep it nests, stopping once past the limits. */
 function sizeOf(filter: WireFilter, depth: number): { conditions: number; depth: number } {
 	if (depth > WRITTEN_FILTER_LIMITS.depth) return { conditions: 0, depth };
