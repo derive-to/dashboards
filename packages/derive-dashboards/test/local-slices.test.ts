@@ -203,7 +203,7 @@ describe("a filter control on a field the viewer may not read", () => {
 				multi: false,
 			},
 		],
-	} as Doc;
+	};
 	const guarded = deriveDashboards(fixtureOptions(doc).options);
 	const at = { handler: guarded.handler, widgets: WIDGETS };
 

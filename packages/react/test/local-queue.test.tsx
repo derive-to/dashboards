@@ -130,7 +130,9 @@ describe("the tile queue with local answers", () => {
 		queue.update(demand());
 		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
 		const lost: string[] = [];
-		queue.serve("open", () => lost.push("open"));
+		queue.serve("open", () => {
+			lost.push("open");
+		});
 		await expect.poll(() => lost).toEqual(["open"]);
 		expect(store.shown("open", "k-open")).toMatchObject({ rows: [[{ t: "int", v: "local" }]] });
 	});
@@ -149,7 +151,9 @@ describe("the tile queue with local answers", () => {
 		queue.update(demand());
 		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
 		const lost: string[] = [];
-		queue.serve("open", () => lost.push("open"));
+		queue.serve("open", () => {
+			lost.push("open");
+		});
 		await expect.poll(() => lost).toEqual(["open"]);
 		expect(store.shown("open", "k-open")).toMatchObject({ rows: [[{ t: "int", v: "local" }]] });
 	});
@@ -170,11 +174,15 @@ describe("the tile queue with local answers", () => {
 		queue.update(demand());
 		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
 		const lost: string[] = [];
-		queue.serve("open", () => lost.push("picks"));
+		queue.serve("open", () => {
+			lost.push("picks");
+		});
 		queue.update(demand(new Map([["open", "k-open-2"]])));
 		expect(lost).toEqual(["picks"]);
 		await expect.poll(() => store.shown("open", "k-open-2") !== undefined).toBe(true);
-		queue.serve("open", () => lost.push("closed"));
+		queue.serve("open", () => {
+			lost.push("closed");
+		});
 		queue.stop();
 		expect(lost).toEqual(["picks", "closed"]);
 	});

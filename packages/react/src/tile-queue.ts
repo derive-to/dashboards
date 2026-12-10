@@ -115,7 +115,10 @@ export function createTileQueue(
 		const kind = line.ok && checked !== undefined ? compared(checked, line.result) : "same";
 		if (line.ok && checked !== undefined && kind !== "same")
 			local?.mismatch({ widgetId, local: checked, server: line.result, kind });
-		if (!line.ok && served.has(key)) return unanswered(key);
+		if (!line.ok && served.has(key)) {
+			unanswered(key);
+			return;
+		}
 		served.delete(key);
 		store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
 	};
@@ -238,7 +241,10 @@ export function createTileQueue(
 		 */
 		serve: (widgetId: string, lost?: () => void) => {
 			const key = demand?.keys.get(widgetId);
-			if (key === undefined) return lost?.();
+			if (key === undefined) {
+				lost?.();
+				return;
+			}
 			served.set(key, lost);
 			pump();
 		},

@@ -339,7 +339,8 @@ export function planLocal(a: {
 		if (p.family === undefined) {
 			const unfit = p.unfit ?? "compose";
 			// Under no picks a slice would answer it: the picks keep it on the server, not the tile.
-			const mark = picked && fitsUnpicked(planning, p.widgetId, a.policy) ? { picked: true } : {};
+			const mark =
+				picked && fitsUnpicked(planning, p.widgetId, a.policy) ? { picked: true as const } : {};
 			return { widgetId: p.widgetId, unfit, ...mark };
 		}
 		const unheld = p.unheld === undefined || p.unheld.length === 0 ? {} : { unheld: p.unheld };
