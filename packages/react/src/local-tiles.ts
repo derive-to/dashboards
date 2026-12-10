@@ -60,6 +60,13 @@ const KEPT_MS = 5 * 60 * 1000;
 /** A tile a slice answers, its columns as the server gave them, and the controls it takes no pick of here. */
 type Planned = { slice: number; columns: readonly ResultColumn[]; unheld: readonly string[] };
 
+/**
+ * What the slices say of a tile: the slice that answers it; `picked`, the server's only under the
+ * picks the slices were read with (other picks may be answered here once read for them); or
+ * none, the server's under any picks.
+ */
+type Tile = Planned | "picked" | undefined;
+
 type Held = {
 	scope: string;
 	/** What the slices were read for: the scope, the picks and the tiles (`keyOf`). */
@@ -67,7 +74,7 @@ type Held = {
 	at: number;
 	response: SlicesResponse;
 	slices: readonly (HeldSlice | undefined)[];
-	tiles: ReadonlyMap<string, Planned | undefined>;
+	tiles: ReadonlyMap<string, Tile>;
 };
 
 /**
@@ -124,10 +131,10 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		response,
 		slices: response.slices.map((read) => heldOf(local, read, response.calendar)),
 		tiles: new Map(
-			response.tiles.map((t) => [
-				t.widgetId,
-				"slice" in t ? { slice: t.slice, columns: t.columns, unheld: t.unheld ?? [] } : undefined,
-			]),
+			response.tiles.map((t): [string, Tile] => {
+				if (!("slice" in t)) return [t.widgetId, t.picked === true ? "picked" : undefined];
+				return [t.widgetId, { slice: t.slice, columns: t.columns, unheld: t.unheld ?? [] }];
+			}),
 		),
 	});
 
@@ -150,6 +157,8 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		const body = { dashboardId: d.dashboardId, widgets: readFor(d), picks: d.picks, ...version };
 		void (async () => {
 			module ??= await import("@derive-to/dashboards-core/local");
+			// Overtaken while the engine loaded: nothing is asked.
+			if (flight !== mine) return;
 			const response = await client.slices?.(body, mine.controller.signal);
 			if (flight !== mine || response === undefined || clientOf() !== client) return;
 			held = build(module, at, response);
@@ -169,6 +178,8 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 	 */
 	const tileOf = async (local: LocalModule, now: Held, d: LocalDemand, widgetId: string) => {
 		const planned = now.tiles.get(widgetId);
+		// The server's under the picks the slices were read with: other picks are read for.
+		if (planned === "picked") return "unanswered";
 		const slice = planned === undefined ? undefined : now.slices[planned.slice];
 		if (planned === undefined || slice === undefined) return;
 		if (planned.unheld.some((id) => d.picks[id] !== undefined)) return;
@@ -196,11 +207,19 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		return ours && now !== undefined ? { local, now } : undefined;
 	};
 
+	/** Ends a read under way for other picks, tiles or context: what it would bring is not what is shown. */
+	const endOthers = (d: LocalDemand) => {
+		if (flight === undefined || flight.key === keyOf(d, clientOf())) return;
+		flight.controller.abort();
+		flight = undefined;
+	};
+
 	/** The tiles of the demand its slices answer, each as the server would answer it. */
 	const answer = async (d: LocalDemand): Promise<Map<string, TileAnswer>> => {
 		const answers = new Map<string, TileAnswer>();
 		// A draft, a preview of a merge or an earlier version is the server's to answer.
 		const versioned = d.source === undefined || "version" in d.source;
+		endOthers(d);
 		const at = versioned ? heldFor(d) : undefined;
 		if (at === undefined) return answers;
 		const tiles = await Promise.all(d.missing.map((w) => tileOf(at.local, at.now, d, w)));

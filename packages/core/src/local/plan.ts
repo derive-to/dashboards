@@ -30,10 +30,12 @@ import {
  * A tile of the tab: the slice that answers it, or why the server does. `unheld` names the
  * filter controls whose pick the browser cannot apply to it as the server does (a field through
  * a join, or one the viewer may not read): with a pick on one, the server answers the tile.
+ * `picked` marks a tile that is the server's only under these picks: with none, a slice would
+ * answer it, so a client reads slices again when the picks change.
  */
 export type TilePlan =
 	| { widgetId: string; slice: number; unheld?: readonly string[] }
-	| { widgetId: string; unfit: Unfit | "compose" | "control" };
+	| { widgetId: string; unfit: Unfit | "compose" | "control"; picked?: true };
 
 export type LocalPlan = {
 	tiles: readonly TilePlan[];
@@ -226,6 +228,21 @@ function fitted(
 	return unheld.some((id) => a.picks[id] !== undefined) ? { unfit: "control" } : { fit, unheld };
 }
 
+/** Whether a tile would be answered from a slice under no picks at all: what keeps it on the server is a pick. */
+function fitsUnpicked(
+	a: Planning,
+	widgetId: string,
+	policy: CompositionPolicy | undefined,
+): boolean {
+	const bare = { ...a, picks: {} };
+	try {
+		const tile = tileForSlice(a.model, a.doc, widgetId, { ...(policy && { policy }) });
+		return "fit" in fitted(bare, { widgetId, ...tile });
+	} catch {
+		return false;
+	}
+}
+
 /** The slice a family reads: its tiles' dimensions, then the wanted fields as room allows. */
 function sliceOf(f: Family, most: number): Slice {
 	const extra = [...new Set(f.wanted)].filter((c) => !f.dimensions.includes(c));
@@ -317,8 +334,14 @@ export function planLocal(a: {
 		place(widgetId, tile.query, tile.picked);
 	}
 	const all = [...families.values()].flat();
+	const picked = Object.keys(planning.picks).length > 0;
 	const tiles = placed.map((p): TilePlan => {
-		if (p.family === undefined) return { widgetId: p.widgetId, unfit: p.unfit ?? "compose" };
+		if (p.family === undefined) {
+			const unfit = p.unfit ?? "compose";
+			// Under no picks a slice would answer it: the picks keep it on the server, not the tile.
+			const mark = picked && fitsUnpicked(planning, p.widgetId, a.policy) ? { picked: true } : {};
+			return { widgetId: p.widgetId, unfit, ...mark };
+		}
 		const unheld = p.unheld === undefined || p.unheld.length === 0 ? {} : { unheld: p.unheld };
 		return { widgetId: p.widgetId, slice: all.indexOf(p.family), ...unheld };
 	});

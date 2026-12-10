@@ -34,14 +34,17 @@ const response = (planned: readonly string[], unheld?: readonly string[]): Slice
 
 type Asked = { widgets: readonly string[]; picks: unknown; signal: AbortSignal | undefined };
 
-/** A client whose slices answer after a turn (or never, with `held`), recording each request. */
-function clientOf(answer: (widgets: readonly string[]) => SlicesResponse, held = false) {
+/** A client whose slices answer after a turn (or never, from the `held`th request on), recording each request. */
+function clientOf(
+	answer: (widgets: readonly string[]) => SlicesResponse,
+	held = Number.POSITIVE_INFINITY,
+) {
 	const asked: Asked[] = [];
 	const client = {
 		contextKey: "c",
 		slices: async (body: { widgets: readonly string[]; picks?: unknown }, signal?: AbortSignal) => {
 			asked.push({ widgets: body.widgets, picks: body.picks, signal });
-			if (held)
+			if (asked.length > held)
 				await new Promise(() => {
 					// Never answers.
 				});
@@ -94,7 +97,7 @@ describe("the slices a client holds", () => {
 	});
 
 	it("reads another tab's tiles in a read of their own, and ends the one under way", async () => {
-		const { asked, client } = clientOf((w) => response(w), true);
+		const { asked, client } = clientOf((w) => response(w), 0);
 		const local = createLocalTiles(
 			() => client,
 			() => ({}),
@@ -122,6 +125,65 @@ describe("the slices a client holds", () => {
 		expect(await local.answer(picked)).toEqual(new Map());
 		await settled();
 		expect(asked).toHaveLength(1);
+	});
+});
+
+describe("slices read for a tab the viewer left and came back to", () => {
+	it("ends the read for the other tab: what is held is not replaced by it", async () => {
+		const { asked, client } = clientOf((w) => response(w), 1);
+		const local = createLocalTiles(
+			() => client,
+			() => ({}),
+		);
+		await local.answer(demand());
+		await expect.poll(() => asked.length).toBe(1);
+		await settled();
+		await local.answer(demand({ widgets: ["revenue"], missing: ["revenue"] }));
+		await expect.poll(() => asked.length).toBe(2);
+		// Back on the first tab, whose slices are held: the other tab's read is ended, none starts.
+		await local.answer(demand());
+		await settled();
+		expect(asked[1]?.signal?.aborted).toBe(true);
+		expect(asked).toHaveLength(2);
+	});
+});
+
+describe("a tile the picks keep on the server", () => {
+	const kept = (widgets: readonly string[]): SlicesResponse => ({
+		...response([]),
+		tiles: widgets.map((widgetId) => ({ widgetId, unfit: "control", picked: true as const })),
+	});
+
+	it("is read for again when the picks change, once; a tile no slice answers is not", async () => {
+		const picked = demand({ picks: { status: { op: "equals", values: ["open"] } } });
+		const pickDependent = clientOf(kept);
+		const local = createLocalTiles(
+			() => pickDependent.client,
+			() => ({}),
+		);
+		await local.answer(picked);
+		await expect.poll(() => pickDependent.asked.length).toBe(1);
+		await settled();
+		await local.answer(picked);
+		await settled();
+		expect(pickDependent.asked).toHaveLength(1);
+		await local.answer(demand());
+		await expect.poll(() => pickDependent.asked.length).toBe(2);
+		// Tiles the server answers under any picks: other picks read nothing again.
+		const always = clientOf((w) => ({
+			...response([]),
+			tiles: w.map((widgetId) => ({ widgetId, unfit: "measure" })),
+		}));
+		const fixed = createLocalTiles(
+			() => always.client,
+			() => ({}),
+		);
+		await fixed.answer(picked);
+		await expect.poll(() => always.asked.length).toBe(1);
+		await settled();
+		await fixed.answer(demand());
+		await settled();
+		expect(always.asked).toHaveLength(1);
 	});
 });
 

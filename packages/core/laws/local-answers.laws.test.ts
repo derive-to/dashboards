@@ -670,7 +670,13 @@ describe("the slices a tab is planned on", () => {
 		const plan = planLocal({ ...at, picks, reads });
 		const count = plan.tiles.find((t) => t.widgetId === "count");
 		const kept = plan.tiles.find((t) => t.widgetId === "kept");
-		expect(count).toEqual({ widgetId: "count", unfit: "control" });
+		// The pick keeps it on the server, not the tile: other picks may be answered here.
+		expect(count).toEqual({ widgetId: "count", unfit: "control", picked: true });
+		// A tile no slice answers under any picks says so: it is never read for again.
+		expect(plan.tiles.find((t) => t.widgetId === "median")).toEqual({
+			widgetId: "median",
+			unfit: "measure",
+		});
 		// A widget that keeps its own filters takes no pick: it is still answered here.
 		expect(kept !== undefined && "slice" in kept).toBe(true);
 	});

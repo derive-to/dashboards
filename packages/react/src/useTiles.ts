@@ -253,10 +253,12 @@ export function useTiles(
 		queue.update({ keys, body, priority, source: sourceText, ...shown });
 	};
 	const hold = a.hold === true;
+	// Local answers turned on, off, or told to check: the tiles are asked for again under it.
+	const mode = local === undefined ? "off" : local.onMismatch === undefined ? "on" : "check";
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
 	useEffect(() => {
 		if (!hold) again();
-	}, [signature, sourceText, queue, hold]);
+	}, [signature, sourceText, queue, hold, mode]);
 	useEffect(
 		() => () => {
 			queue.stop();

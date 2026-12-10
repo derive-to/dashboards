@@ -118,7 +118,10 @@ function runEndpoints(rt: Runtime) {
 			access: viewDashboard,
 			parse: (input) => parseWith(bodies.tile, input),
 			handler: async ({ body, principal, request }) =>
-				runTile(await tileContext(rt, { ...body, principal, request }), body),
+				runTile(
+					await tileContext(rt, { ...body, principal, request, widgets: [body.widgetId] }),
+					body,
+				),
 		}),
 		tiles: createDashEndpoint("/dashboards/tiles", {
 			method: "POST",
@@ -126,21 +129,38 @@ function runEndpoints(rt: Runtime) {
 			respond: "ndjson",
 			parse: (input) => parseWith(bodies.tiles, input),
 			handler: async ({ body, principal, request }) =>
-				streamTiles(await tileContext(rt, { ...body, principal, request }), body.tiles),
+				streamTiles(
+					await tileContext(rt, {
+						...body,
+						principal,
+						request,
+						widgets: [...new Set(body.tiles.map((t) => t.widgetId))],
+					}),
+					body.tiles,
+				),
 		}),
 		slices: createDashEndpoint("/dashboards/slices", {
 			method: "POST",
 			access: viewDashboard,
 			parse: (input) => parseWith(bodies.slices, input),
-			handler: async ({ body, principal, request }) =>
-				readSlices(await tileContext(rt, { ...body, principal, request }), body.widgets),
+			// The tab's tiles are the widgets this request runs: a host may serve a document of them.
+			handler: async ({ body, principal, request }) => {
+				const widgets = [...new Set(body.widgets)];
+				return readSlices(await tileContext(rt, { ...body, principal, request, widgets }), widgets);
+			},
 		}),
 		records: createDashEndpoint("/dashboards/records", {
 			method: "POST",
 			access: viewDashboard,
 			parse: (input) => parseWith(bodies.records, input),
 			handler: async ({ body, principal, request }) => {
-				const x = tileExecution(await tileContext(rt, { ...body, principal, request }), body);
+				const ctx = await tileContext(rt, {
+					...body,
+					principal,
+					request,
+					widgets: [body.widgetId],
+				});
+				const x = tileExecution(ctx, body);
 				const after = body.after === undefined ? {} : { after: body.after };
 				return executeRecords(x, { limit: body.limit ?? RECORDS_LIMIT, ...after });
 			},

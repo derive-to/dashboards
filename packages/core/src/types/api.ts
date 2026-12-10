@@ -201,7 +201,12 @@ export type SlicesResponse = {
 				/** Filter controls whose pick a client cannot apply to this tile: with one picked, the server answers it. */
 				unheld?: readonly string[];
 		  }
-		| { widgetId: string; unfit: string }
+		| {
+				widgetId: string;
+				unfit: string;
+				/** The server's only under these picks: with others, a client may answer it once it reads slices for them. */
+				picked?: true;
+		  }
 	)[];
 	/** The members the slices hold and read (`localModel`): nothing a viewer could not read already. */
 	model: Model;
@@ -346,4 +351,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "2ce27292c3101455";
+export const CONTRACT_VERSION = "1228870f52104c54";

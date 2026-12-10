@@ -140,7 +140,11 @@ const slices = z.looseObject({
 					slice: z.number(),
 					columns: z.array(column).readonly(),
 				}),
-				z.looseObject({ widgetId: z.string(), unfit: z.string() }),
+				z.looseObject({
+					widgetId: z.string(),
+					unfit: z.string(),
+					picked: z.literal(true).exactOptional(),
+				}),
 			]),
 		)
 		.readonly(),

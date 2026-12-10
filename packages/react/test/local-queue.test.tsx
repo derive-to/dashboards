@@ -135,6 +135,25 @@ describe("the tile queue with local answers", () => {
 		expect(store.shown("open", "k-open")).toMatchObject({ rows: [[{ t: "int", v: "local" }]] });
 	});
 
+	it("keeps the local answer where the server refuses the tile a click asked for, and tells the asker", async () => {
+		const refusing = {
+			tiles: async function* (body: TilesRequest): AsyncGenerator<TileLine> {
+				await Promise.resolve();
+				for (const i of body.tiles.keys())
+					yield { i, ok: false, error: { code: "FORBIDDEN", message: "No." } };
+				yield { done: true };
+			},
+		} as unknown as DashboardsClient;
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => refusing, localOf(["open", "byStatus"]));
+		queue.update(demand());
+		await expect.poll(() => store.shown("open", "k-open") !== undefined).toBe(true);
+		const lost: string[] = [];
+		queue.serve("open", () => lost.push("open"));
+		await expect.poll(() => lost).toEqual(["open"]);
+		expect(store.shown("open", "k-open")).toMatchObject({ rows: [[{ t: "int", v: "local" }]] });
+	});
+
 	it("tells a click's asker when its tile is no longer asked for: new picks, or the dashboard closed", async () => {
 		const asked: string[][] = [];
 		const slow = {

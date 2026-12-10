@@ -228,7 +228,12 @@ describe("a filter control on a field the viewer may not read", () => {
 		const { sliced, served } = await bothWays("admin", picks, at);
 		const taking = WIDGETS.filter((w) => w !== "kept");
 		for (const w of taking)
-			expect(sliced.tiles.find((t) => t.widgetId === w)).toEqual({ widgetId: w, unfit: "control" });
+			expect(sliced.tiles.find((t) => t.widgetId === w)).toEqual({
+				widgetId: w,
+				unfit: "control",
+				// The pick keeps it on the server: without it, a slice answers the tile.
+				picked: true,
+			});
 		expect(sliced.slices.every((s) => !("error" in s))).toBe(true);
 		const refused = served.body.results.filter((r) => r.error !== undefined);
 		expect(refused).toHaveLength(taking.length);

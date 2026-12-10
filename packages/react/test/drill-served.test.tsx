@@ -128,6 +128,13 @@ describe("a click on a tile answered here, opened on the server's answer", () =>
 		expect(opened?.state.view).toEqual({ by: "trend" });
 	});
 
+	it("opens the whole tile on the server's first view where the server lists no records of the line", () => {
+		const server = answer(local.rows, { drill: { ...SEALED, withoutItems: ["m1"] } });
+		const click = clickOn(local, { entry: "m1", view: { by: "items" } });
+		const opened = resealed(click, ORIGIN, server);
+		expect(opened?.state).toMatchObject({ path: [], entry: "m1", view: { by: "breakdown" } });
+	});
+
 	it("opens the whole tile as it was asked: its line and view, no row", () => {
 		const server = answer(local.rows, { drill: SEALED });
 		const click = clickOn(local, { entry: "m1", view: { by: "items" } });

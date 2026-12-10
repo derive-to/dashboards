@@ -1,5 +1,12 @@
 # derive-dashboards
 
+## 0.39.0
+
+### Minor Changes
+
+- 8390cc2: A query provider can answer a page's reads together. `combines: true` lets the library ask reads that differ only in their measures as one read and cut each read's answer back out; `answerMany(reads, context)` takes several reads in one call, in DataLoader's batch contract. A merged read that fails is followed by each of its reads asked once alone, so one read never fails for another's measure. Reads wait `query.batchWaitMs` (default 10 ms) before they are sent. `checkProvider` (`derive-dashboards/core/conformance`) checks a provider against the contract on the host's own data. A cancelled tile stream now stops the host's reads at once and starts no more, and a provider read past its deadline is told as `QUERY_TIMEOUT`, not `PROVIDER_FAILED`. A read with no deadline no longer times out a millisecond after it starts, and a deadline further away than a timer can wait (about 24.8 days) is kept by waiting in steps; and a measure's cell that is an object or a list (or a typed cell whose `v` is not text) is refused as `ANSWER_INVALID` instead of read as no value. A request aborted with a reason that is not an Error now stops its reads with an Error whose `cause` is that reason. A batched read stops on the batch's signal, whatever signal its caller gave, and a host that aborts the signal while it starts a read stops that read at once.
+- 0140e7e: Tiles a person looks at load first. The focused, linked and lead tiles and the tiles on screen are asked for alone, in their own stream, so they no longer share the server's connections with the tiles below the fold. Once a stream answers a tile, the next one may start beside it, at most two at once: one slow tile on screen holds back no tile off it, and a tile that comes on screen never waits for a stream off it. A failure that settles the whole board or every missing tile stops both streams. A host dashboard read (`HostedDashboards.get`) now names the widgets a tile, tile stream or records read runs (`at.widgets`); a host may serve a document holding just those, each as the whole document holds it. Absent, it serves the whole document as before.
+
 ## 0.38.0
 
 ### Minor Changes

@@ -153,6 +153,20 @@ function openedAt(
 }
 
 /**
+ * The whole tile as a click asked for it, on the server's answer: its line and view, but the
+ * server's first view where the click asked for the line's records and the server lists none
+ * (`withoutItems`, which a local answer does not know).
+ */
+function wholeTile(click: Click, drill: AnswerDrill) {
+	const { entry, view } = lineAndView(click);
+	const unlisted = entry !== undefined && drill.withoutItems?.includes(entry) === true;
+	return {
+		...(entry === undefined ? {} : { entry }),
+		...(view.by === "items" && unlisted ? {} : { view }),
+	};
+}
+
+/**
  * A click on a local answer, as a drill on the server's sealed answer of the same tile: the
  * same line and view, at the row of the group clicked (the whole tile where no row was).
  * Undefined where the server's answer does not drill, or no longer has that group.
@@ -166,7 +180,7 @@ export function resealed(
 	const [selection] = click.state.path;
 	if (drill === undefined) return undefined;
 	if (selection === undefined) {
-		const state = drillFrom(origin, drill, lineAndView(click));
+		const state = drillFrom(origin, drill, wholeTile(click, drill));
 		return state && { state, from: undefined };
 	}
 	const local = placeOf(selection);
