@@ -7,6 +7,8 @@ import type { Column, Primitive, SourceName } from "../types/primitives";
  */
 export type StoredValue = Primitive | bigint | Date;
 
+export const INTEGER_TEXT = /^-?\d+$/u;
+
 /**
  * A whole number as a driver or a host gives one: a `bigint`, a safe integer, or its digits as
  * text (node-postgres's `int8`, past 2^53). Undefined for anything else, never rounded. The one
@@ -15,7 +17,7 @@ export type StoredValue = Primitive | bigint | Date;
 export function wholeNumber(value: unknown): bigint | undefined {
 	if (typeof value === "bigint") return value;
 	if (typeof value === "number") return Number.isSafeInteger(value) ? BigInt(value) : undefined;
-	return typeof value === "string" && /^-?\d+$/u.test(value) ? BigInt(value) : undefined;
+	return typeof value === "string" && INTEGER_TEXT.test(value) ? BigInt(value) : undefined;
 }
 
 /**

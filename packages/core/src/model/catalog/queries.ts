@@ -45,5 +45,5 @@ export async function describeQueries(
 			? [{ code: "SQL_NOT_RUNNABLE", path: ["sources", d.name, "sql"], message: d.error }]
 			: [],
 	);
-	return { schema: { tables: [...schema.tables, ...tables] }, issues };
+	return { schema: { ...schema, tables: [...schema.tables, ...tables] }, issues };
 }

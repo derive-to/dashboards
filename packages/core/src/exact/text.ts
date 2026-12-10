@@ -15,7 +15,7 @@ export function formatExact(value: Exact, scale: number): string {
 }
 
 /** The one form of decimal text, as Postgres prints `numeric`: no exponent, no bare point. */
-const DECIMAL_TEXT = /^-?\d+(?:\.\d+)?$/u;
+export const DECIMAL_TEXT = /^-?\d+(?:\.\d+)?$/u;
 
 /**
  * A plain decimal with its point moved `by` places to the right (to the left when negative):

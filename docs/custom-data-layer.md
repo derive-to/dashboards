@@ -1,9 +1,7 @@
 # A custom data layer
 
 By default the library reads your database itself: it writes every statement, with your
-tenant, row policy and locks in each one. When your data does not live in one Postgres
-database the library can reach (it is in ClickHouse, behind an API, in a cache, or you want
-your own SQL), make the connection a **custom source**. You run the data layer; the library
+tenant, row policy and locks in each one. Use a built-in connection for Postgres or [DuckDB](duckdb.md). For ClickHouse, an API, a cache, or SQL you want to execute yourself, make the connection a **custom source**. You run the data layer; the library
 still does the dashboards, editing, the result cache, the UI, agents, and every query feature
 that takes more than one step.
 

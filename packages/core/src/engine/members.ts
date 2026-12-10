@@ -47,9 +47,11 @@ export function instantSql(b: Build, alias: string, dim: TimeDim): Fragment {
 	if (storage === "date") return d.dateMicros(column, b.calendar.timezone);
 	// An epoch's shortest digits (a double cast straight to numeric keeps only 15), rounded half
 	// away from zero: the reading of `time/stored.ts`.
-	const digits = d.cast(d.cast(column, "text"), "numeric");
-	if (storage === "epoch_ms") return sql`round(${digits} * 1000)`;
-	if (storage === "epoch_s") return sql`round(${digits} * 1000000)`;
+	if (storage === "epoch_ms" || storage === "epoch_s") {
+		if (d.epochMicros) return d.epochMicros(column, storage === "epoch_ms" ? 3 : 6);
+		const digits = d.cast(d.cast(column, "text"), "numeric");
+		return storage === "epoch_ms" ? sql`round(${digits} * 1000)` : sql`round(${digits} * 1000000)`;
+	}
 	if (typeof storage === "object" && "timestamp" in storage) {
 		return d.naiveMicros(d.cast(column, "text"), storage.timestamp);
 	}

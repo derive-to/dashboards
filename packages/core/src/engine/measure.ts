@@ -59,7 +59,9 @@ export function measureCols(
 		if (def.distinct === undefined) return countCols(b, sql`count(*)${where}`);
 		// A distinct count of the rows left out is not the difference of distinct counts, nor
 		// is a distinct count of rows the sum of its parts'.
-		const agg = sql`count(DISTINCT ${ident(scope.alias, def.distinct)})${where}`;
+		const column = ident(scope.alias, def.distinct);
+		const key = b.dialect.physicalKey?.(column) ?? column;
+		const agg = sql`count(DISTINCT ${key})${where}`;
 		return {
 			order: agg,
 			sql: [b.dialect.cast(agg, "text")],

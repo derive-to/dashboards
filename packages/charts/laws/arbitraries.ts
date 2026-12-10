@@ -33,8 +33,8 @@ export const envsWithin = (
 export const envs = envsWithin([120, 1600], [80, 900]);
 
 /**
- * The side of a picture with room for a plot under any header and legend: a chart at least this
- * wide and this tall with a few rows draws them all.
+ * The size used by the scene laws for a chart with room to draw a few rows. A parts chart
+ * also reserves space outside its plot for a title, subtitle and source.
  */
 export const ROOMY = 240;
 

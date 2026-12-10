@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unnamedColours } from "../laws/scene-reads";
 import {
 	ChartInputError,
 	type Env,
@@ -304,3 +305,29 @@ describe.each(["over", "under"] as const)("a parts chart's leaders, names %s", (
 		expect(off).toEqual([]);
 	});
 });
+
+it.each(["over", "under"] as const)(
+	"keeps every segment named when a chart with labels %s gains room",
+	(names) => {
+		const channels: PartRow[] = Array.from({ length: 8 }, (_, i) => ({
+			label: `Revenue channel ${i + 1}`,
+			value: 11000 + i * 100,
+		}));
+		const rows = [...channels, { label: "Pending", value: null }];
+		const header = {
+			title: "Monthly revenue",
+			subtitle: "By channel",
+			source: "Ledger",
+			measure: measure("Value"),
+			names,
+		};
+		const small = partsChart(rows, header, sized(240, 240));
+		expect(stopsOf(small)).toHaveLength(0);
+		expect(small.nodes).toContainEqual(
+			expect.objectContaining({ kind: "text", text: "Too small to draw" }),
+		);
+		const larger = partsChart(rows, header, sized(240, 252));
+		expect(stopsOf(larger)).toHaveLength(7);
+		expect(unnamedColours(larger, "name")).toEqual([]);
+	},
+);
