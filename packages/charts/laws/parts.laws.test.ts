@@ -11,6 +11,7 @@ import {
 	type Scene,
 } from "../src/index";
 
+import { contentBox } from "../src/layout/frame";
 import {
 	colors,
 	envs,
@@ -264,6 +265,7 @@ describe("a parts chart", () => {
 		charts.map(
 			(given): Drawn => ({
 				env: given.env,
+				contentHeight: contentBox(given.env, given.header).height,
 				some: someOf(given),
 				draw: () => chart(given),
 				settled: () =>
