@@ -78,7 +78,7 @@ describe("a click on a tile answered here, opened on the server's answer", () =>
 			],
 			{ drill: SEALED },
 		);
-		const view = { by: "comparison" as const, fields: ["t.channel"] };
+		const view = { by: "comparison" as const, member: "t.channel" };
 		const opened = resealed(clickOn(local, { row: 0, view }), ORIGIN, server);
 		expect(opened?.state.path).toEqual(["seal#1"]);
 		expect(opened?.state.view).toEqual(view);
