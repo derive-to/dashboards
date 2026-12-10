@@ -37,7 +37,8 @@ const pickOf = (filter: object) => ({ where: { bySource: { task: filter } } });
 const STATUS = { member: "task.status", op: "equals", values: ["done"] };
 
 /** Every endpoint a pick reaches, each asked once for a viewer under these picks. */
-async function everyPath(viewer: string, picks: object) {
+async function everyPath(viewer: string, picks: object, host?: { handler: typeof handler }) {
+	const own = host ?? { handler };
 	const tile = { dashboardId: D, widgetId: "byStatus", picks };
 	const drill = {
 		state: {
@@ -48,21 +49,16 @@ async function everyPath(viewer: string, picks: object) {
 		},
 	};
 	const [one, stream, records, drilled, slices] = await Promise.all([
-		call("/dashboards/tile", viewer, tile, { handler }),
+		call("/dashboards/tile", viewer, tile, own),
 		call(
 			"/dashboards/tiles",
 			viewer,
 			{ dashboardId: D, picks, tiles: [{ widgetId: "byStatus" }] },
-			{ handler },
+			own,
 		),
-		call("/dashboards/records", viewer, tile, { handler }),
-		call("/dashboards/drill", viewer, drill, { handler }),
-		call(
-			"/dashboards/slices",
-			viewer,
-			{ dashboardId: D, widgets: ["byStatus"], picks },
-			{ handler },
-		),
+		call("/dashboards/records", viewer, tile, own),
+		call("/dashboards/drill", viewer, drill, own),
+		call("/dashboards/slices", viewer, { dashboardId: D, widgets: ["byStatus"], picks }, own),
 	]);
 	const line = stream.body.results?.[0];
 	return { one, stream, line, records, drilled, slices };
@@ -95,20 +91,18 @@ describe("a filter a viewer writes", () => {
 	});
 
 	it("is refused on a source the host does not let the viewer question, though they read its tiles", async () => {
-		const options = fixtureOptions(DOC).options;
 		const sourceless = deriveDashboards({
-			...options,
+			...fixtureOptions(DOC).options,
 			access: { can: notTask },
 		});
-		const tile = (picks: object) =>
-			call(
-				"/dashboards/tile",
-				"admin",
-				{ dashboardId: D, widgetId: "byStatus", picks },
-				sourceless,
-			);
-		expect((await tile({})).status).toBe(200);
-		expect((await tile(pickOf(STATUS))).status).toBe(403);
+		const { one, line, records, slices } = await everyPath("admin", pickOf(STATUS), sourceless);
+		// The drill is asked with no seal of a real tile: it is refused before access is asked.
+		expect([one.status, records.status, slices.status]).toEqual([403, 403, 403]);
+		expect(line?.error?.code).toBe("FORBIDDEN");
+		// With no pick of theirs the tiles read, and no field is one they may filter in the browser.
+		const plain = await everyPath("admin", {}, sourceless);
+		expect(plain.one.status).toBe(200);
+		expect((plain.slices.body as unknown as SlicesResponse).filterable).toEqual([]);
 	});
 
 	it("is refused on a sensitive field, and on a field through a join the viewer may not read", async () => {

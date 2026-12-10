@@ -444,7 +444,8 @@ const writtenReads = (options: DashOptions, source: string, filter: WireFilter):
 
 /**
  * Refuses a filter a viewer writes that reads what they may not: the sensitive rule, and the
- * host's `view` on each member and other source, whatever the host's `everyRead` says, as a
+ * host's `view` on its source, each member and every other source, whatever the host's
+ * `everyRead` says, as a
  * free question is asked. A filter is a way to read a field (by which rows come back), so a
  * viewer refused a field is refused a filter on it. Only a signed-in viewer writes one.
  */

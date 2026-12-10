@@ -43,6 +43,11 @@ describe("a filter a viewer writes", () => {
 		expect(read.error?.issues[0]?.message).toMatch(/deeper/u);
 		const fine = picksSchema.safeParse({ where: { bySource: { t: { not: leaf } } } });
 		expect(fine.success).toBe(true);
+		// Within the limits, however it is grouped: 200 negated conditions in two groups.
+		const half = { any: Array.from({ length: 100 }, () => ({ not: leaf })) };
+		expect(
+			picksSchema.safeParse({ where: { bySource: { t: { all: [half, half] } } } }).success,
+		).toBe(true);
 	});
 });
 

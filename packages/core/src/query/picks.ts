@@ -9,8 +9,11 @@ import type { Control, DateRange, Picks, SourceFilters } from "./types";
  */
 export const WRITTEN_FILTER_LIMITS = { sources: 20, conditions: 200, depth: 12 } as const;
 
-/** The nodes a written filter may hold at most: every condition, and the groups around them. */
-const MOST_NODES = 2 * WRITTEN_FILTER_LIMITS.conditions;
+/**
+ * The nodes a written filter within the limits may hold at most: each condition with a group or
+ * `not` around it at every level, so no pick within the stated limits is refused by its shape.
+ */
+const MOST_NODES = WRITTEN_FILTER_LIMITS.conditions * WRITTEN_FILTER_LIMITS.depth;
 
 /** A value's own property, read without trusting its shape. */
 const own = (node: unknown, key: string): unknown =>
