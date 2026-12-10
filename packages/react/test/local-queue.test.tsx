@@ -4,6 +4,7 @@ import { type DashboardsClient, DashboardsError } from "../src/client";
 import type { LocalDemand, LocalMismatch, LocalTiles } from "../src/local-tiles";
 import { createTileQueue } from "../src/tile-queue";
 import { createTileStore } from "../src/tile-store";
+import { modeOf } from "../src/useTiles";
 import { doc, receipt } from "./fake";
 
 // The tile queue with local answers: the tiles local answers give are drawn, the server is
@@ -345,6 +346,37 @@ describe("local answers checked when slices arrive after the server answered", (
 		expect(told).toHaveLength(2);
 	});
 
+	it("finishes the comparison when a pick keeps the tile's key meanwhile", async () => {
+		const { local, told, arrive } = arriving("server");
+		// Each local answer waits until the test lets every waiting one go on.
+		const gates: (() => void)[] = [];
+		const releaseAll = () => {
+			for (const gate of gates.splice(0)) gate();
+		};
+		const slow = {
+			...local,
+			answer: async (d: LocalDemand) => {
+				await new Promise<void>((resolve) => {
+					gates.push(resolve);
+				});
+				return local.answer(d);
+			},
+		} as LocalTiles;
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => serverOf([]), slow);
+		queue.update(demand());
+		await expect.poll(() => gates.length).toBe(1);
+		releaseAll();
+		await expect.poll(() => store.shown("byStatus", "k-status") !== undefined).toBe(true);
+		arrive();
+		await expect.poll(() => gates.length).toBe(1);
+		// A pick that keeps both keys, while the comparison waits for its local answers.
+		queue.update(demand());
+		await expect.poll(() => gates.length).toBe(2);
+		releaseAll();
+		await expect.poll(() => told.map((t) => t.kind)).toEqual(["same", "same"]);
+	});
+
 	it("tells a tile whose local answer differs from the one the server drew", async () => {
 		const { local, told, arrive } = arriving("local");
 		const store = createTileStore(drawn);
@@ -390,5 +422,14 @@ describe("a host that stops checking while a local pass runs", () => {
 			setTimeout(resolve, 20);
 		});
 		expect(store.shown("open", "k-open")).toBeUndefined();
+	});
+});
+
+describe("the mode a provider's `local` sets", () => {
+	it("checks with `onCheck` alone, as with `onMismatch`", () => {
+		expect(modeOf()).toBe("off");
+		expect(modeOf({})).toBe("on");
+		expect(modeOf({ onCheck: () => {} })).toBe("check");
+		expect(modeOf({ onMismatch: () => {} })).toBe("check");
 	});
 });

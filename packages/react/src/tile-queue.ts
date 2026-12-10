@@ -151,22 +151,21 @@ export function createTileQueue(
 
 	/**
 	 * Slices that arrive while checking: each tile of the demand shown that the server has
-	 * answered is compared with its local answer now, and each a stream still asks for is held to
-	 * compare with its line. A tile a local pass claims is that pass's; one compared, or held,
-	 * is not again.
+	 * answered is compared with its local answer now, and each it has yet to answer (asked or
+	 * queued) is held to compare with its line. A tile a local pass claims is
+	 * that pass's; one compared, or held, is not again. A pick meanwhile keeps the tiles whose
+	 * keys it kept: their local answers are the same.
 	 */
 	const checkArrived = async () => {
 		const now = demand;
 		if (now?.local === undefined || !checkingNow()) return;
-		const mine = pass;
 		const open = [...now.keys].filter(([, key]) => uncompared(key));
 		if (open.length === 0) return;
 		const answers = await localAnswers(now.local, open);
-		if (mine !== pass || demand !== now) return;
-		const asking = inFlight();
 		for (const [widgetId, key] of open) {
 			const answer = answers?.get(widgetId);
-			if (answer !== undefined) compareArrived(widgetId, key, answer, asking.has(key));
+			if (answer !== undefined && demand?.keys.get(widgetId) === key)
+				compareArrived(widgetId, key, answer);
 		}
 	};
 
@@ -176,14 +175,11 @@ export function createTileQueue(
 	const uncompared = (key: string) => !compared.has(key) && !checks.has(key) && !claimed.has(key);
 
 	/** One tile's local answer from slices that arrived: compared with the server's, or held for its line. */
-	const compareArrived = (widgetId: string, key: string, answer: TileAnswer, asking: boolean) => {
-		if (compared.has(key) || checks.has(key)) return;
+	const compareArrived = (widgetId: string, key: string, answer: TileAnswer) => {
+		if (!uncompared(key)) return;
 		const server = store.resultOf(key);
-		if (server === undefined) {
-			if (asking) checks.set(key, answer);
-			return;
-		}
-		tell(widgetId, key, answer, "error" in server ? server.error : server);
+		if (server === undefined) checks.set(key, answer);
+		else tell(widgetId, key, answer, "error" in server ? server.error : server);
 	};
 
 	/**
@@ -303,7 +299,7 @@ export function createTileQueue(
 		if (mine !== pass) return;
 		claimed = new Set();
 		// Checking when it started or now (the host's `local` changed meanwhile): only held.
-		ended(missing, answers, checking || local?.checking() === true);
+		ended(missing, answers, checking || checkingNow());
 		pump();
 	};
 	/** A pass's answers: drawn, or held to check; a tile the server answered meanwhile keeps what it said. */

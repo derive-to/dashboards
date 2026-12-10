@@ -327,12 +327,8 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		 * callback that throws is reported, and draws nothing less.
 		 */
 		mismatch: (m: LocalMismatch | { widgetId: string; kind: "same" }) => {
-			try {
-				optionsOf().onCheck?.({ widgetId: m.widgetId, kind: m.kind });
-				if (m.kind !== "same") optionsOf().onMismatch?.(m);
-			} catch (error) {
-				reported(error);
-			}
+			told(() => optionsOf().onCheck?.({ widgetId: m.widgetId, kind: m.kind }));
+			if (m.kind !== "same") told(() => optionsOf().onMismatch?.(m));
 		},
 		/** Calls `listener` each time a read of slices is held; gives what stops it. */
 		arrived: (listener: () => void) => {
@@ -360,3 +356,12 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 }
 
 export type LocalTiles = ReturnType<typeof createLocalTiles>;
+
+/** Calls a host's callback: one that throws is reported, and stops neither the other nor a draw. */
+function told(callback: () => void) {
+	try {
+		callback();
+	} catch (error) {
+		reported(error);
+	}
+}

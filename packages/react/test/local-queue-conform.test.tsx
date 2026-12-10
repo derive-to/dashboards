@@ -475,18 +475,26 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 							{ k: "pass", n: 0, a: ["a"], fails: false },
 						],
 					],
-					...[false, true].map(
-						(checking) =>
-							[
-								checking,
-								[],
-								[
-									{ k: "update", c: ["a", "b"], keep: ["a", "b"] },
-									{ k: "line", n: 0, ok: true, differs: true },
-									{ k: "pass", n: 1, a: ["a", "b"], fails: false },
-								],
-							] as [boolean, Tile[], Step[]],
-					),
+					[
+						false,
+						[],
+						[
+							{ k: "update", c: ["a", "b"], keep: ["a", "b"] },
+							{ k: "line", n: 0, ok: true, differs: true },
+							{ k: "pass", n: 1, a: ["a", "b"], fails: false },
+						],
+					],
+					// Checking, the first pass ends first: only then are its tiles asked for.
+					[
+						true,
+						[],
+						[
+							{ k: "pass", n: 0, a: [], fails: false },
+							{ k: "update", c: ["a", "b"], keep: ["a", "b"] },
+							{ k: "line", n: 0, ok: true, differs: true },
+							{ k: "pass", n: 0, a: ["a", "b"], fails: false },
+						],
+					],
 					[
 						true,
 						[],
