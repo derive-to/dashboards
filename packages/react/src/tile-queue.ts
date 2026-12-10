@@ -43,7 +43,11 @@ function failedDemand(error: unknown): "access" | "version" | "remaining" | "fli
  * stream answers a tile the rest may start beside it, so one slow tile on screen holds back no
  * tile off it. Read the viewport again when admitting the next chunk.
  */
-export function createTileQueue(store: TileStore, clientOf: () => DashboardsClient) {
+export function createTileQueue(
+	store: TileStore,
+	clientOf: () => DashboardsClient,
+	onAsk: () => void = () => {},
+) {
 	let demand: Demand | undefined;
 	let flights: readonly Flight[] = [];
 	const flying = (flight: Flight) => flights.includes(flight);
@@ -132,6 +136,8 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 		const { entries } = nextFlight(missing, demand.priority(), MAX_TILES_PER_REQUEST);
 		const flight = { entries, controller: new AbortController(), answered: false };
 		flights = [...flights, flight];
+		// Its tiles are now asked for: they show they are at work, the queued ones do not.
+		onAsk();
 		void read(flight, demand.body);
 	}
 
@@ -141,6 +147,12 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 		for (const flight of old) flight.controller.abort();
 	};
 	return {
+		/**
+		 * Whether a stream on its way asks for this tile now, not only queues it. Before the queue has
+		 * a demand (the server's drawing, the first frame) every tile is on its way.
+		 */
+		asking: (key: string) =>
+			demand === undefined || flights.some((f) => f.entries.some(([, asked]) => asked === key)),
 		update: (next: Demand) => {
 			demand = next;
 			const wanted = new Set(next.keys.values());

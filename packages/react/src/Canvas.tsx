@@ -187,7 +187,7 @@ export function Canvas(props: {
 						tab={shown.tab}
 						edit={edit}
 						results={board.tiles.results}
-						pending={board.tiles.pending}
+						pending={board.tiles.asked}
 						marks={shown.marks}
 						ghosts={shown.ghosts}
 						highlight={panels.point}

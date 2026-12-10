@@ -90,14 +90,19 @@ function servedFor(
 	});
 }
 
-/** Each widget's answer to show, which are still on their way, and which are not updated. */
+/**
+ * Each widget's answer to show, which are still on their way (and of those, which a stream asks
+ * for now: only they show they are at work), and which are not updated.
+ */
 function collect(
 	keys: ReadonlyMap<string, string>,
 	store: ReturnType<typeof createTileStore>,
 	source: string,
+	asking: (key: string) => boolean,
 ) {
 	const results = new Map<string, TileResult>();
 	const pending = new Set<string>();
+	const asked = new Set<string>();
 	const notUpdated = new Map<string, Stale>();
 	let updating = false;
 	for (const [widgetId, key] of keys) {
@@ -105,12 +110,13 @@ function collect(
 		if (shown !== undefined) results.set(widgetId, shown);
 		if (!store.answered(key)) {
 			pending.add(widgetId);
+			if (asking(key)) asked.add(widgetId);
 			if (shown !== undefined && !("error" in shown)) updating = true;
 		}
 		const stale = store.stale(widgetId, key);
 		if (stale !== undefined) notUpdated.set(widgetId, stale);
 	}
-	return { results, pending, notUpdated, updating };
+	return { results, pending, asked, notUpdated, updating };
 }
 
 /**
@@ -217,7 +223,7 @@ export function useTiles(
 	// The queue asks through the provider's client as it is now, so a new context is asked under.
 	const current = useRef(client);
 	current.current = client;
-	const [queue] = useState(() => createTileQueue(store, () => current.current));
+	const [queue] = useState(() => createTileQueue(store, () => current.current, redraw));
 	const latest = useRef(a);
 	latest.current = a;
 	const priority = () => latest.current;
@@ -243,9 +249,9 @@ export function useTiles(
 		if (!held.current) again();
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a frame commit advances the store revision.
-	const { results, pending, notUpdated, updating } = useMemo(
-		() => collect(keys, store, sourceText),
-		[keys, store, revision, sourceText],
+	const { results, pending, asked, notUpdated, updating } = useMemo(
+		() => collect(keys, store, sourceText, queue.asking),
+		[keys, store, revision, sourceText, queue],
 	);
 	const refresh = useRef({ key: a.refreshKey, signature: "" });
 	const changed = !Object.is(a.refreshKey, refresh.current.key);
@@ -260,6 +266,7 @@ export function useTiles(
 	return {
 		results,
 		pending,
+		asked,
 		updating: refreshing,
 		notUpdated: sameNotUpdated,
 		signedOut: store.signedOut(),
