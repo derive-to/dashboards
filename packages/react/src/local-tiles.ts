@@ -297,6 +297,16 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 				reported(error);
 			}
 		},
+		/**
+		 * What the holder holds, for the checks that run it against specs/LocalSlices.tla: the key
+		 * of the read under way, of the slices held and whether they are fresh, and of the read refused.
+		 */
+		inspect: () => ({
+			flight: flight?.key,
+			held: held?.key,
+			fresh: held !== undefined && Date.now() - held.at < KEPT_MS,
+			refused,
+		}),
 		/** Ends a read of slices under way: its dashboard is no longer shown. */
 		stop: () => {
 			flight?.controller.abort();

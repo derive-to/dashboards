@@ -1,5 +1,6 @@
 import type { Doc, Picks, SlicesResponse, TileAnswer } from "@derive-to/dashboards-core";
 import { type HeldSlice, localTile, sliceRows } from "@derive-to/dashboards-core/local";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { deriveDashboards } from "../src/index";
 import { call, fixtureOptions } from "./fixture";
@@ -239,4 +240,84 @@ describe("a filter control on a field the viewer may not read", () => {
 		const refused = served.body.results.filter((r) => r.error !== undefined);
 		expect(refused).toHaveLength(taking.length);
 	});
+});
+
+/** The least tiles each host must answer in the browser over the runs. */
+const LEAST = { plain: 40, capped: 10, required: 40 } as const;
+
+/**
+ * Each tile its slices answer, as answered here and by the server: a tile they do not answer
+ * (a slice cut at the cap is refused whole) is the server's alone, and left out.
+ */
+async function localAndServed(sliced: SlicesResponse, served: readonly unknown[], picks: Picks) {
+	const held = (w: string) => sliced.tiles.some((t) => t.widgetId === w && "slice" in t);
+	const answered = await Promise.all(
+		WIDGETS.map(async (w, i) =>
+			held(w) ? [[kept(await answeredHere(sliced, w, picks)), kept(served[i] as TileAnswer)]] : [],
+		),
+	);
+	return answered.flat();
+}
+
+describe("the browser's tile against the server's, on generated picks", () => {
+	const value = fc.constantFrom("done", "open", "blocked");
+	const leaf = fc.record({
+		member: fc.constant("task.status"),
+		op: fc.constantFrom("equals" as const, "notEquals" as const, "in" as const, "notIn" as const),
+		values: fc.uniqueArray(value, { minLength: 1, maxLength: 2 }),
+	});
+	const tree = fc.letrec((tie) => ({
+		node: fc.oneof(
+			{ depthSize: "small", withCrossShrink: true },
+			leaf,
+			fc.record({ not: tie("node") }),
+			fc.record({ all: fc.array(tie("node"), { minLength: 1, maxLength: 3 }) }),
+			fc.record({ any: fc.array(tie("node"), { minLength: 1, maxLength: 3 }) }),
+		),
+	})).node;
+	const picks = fc.record(
+		{
+			status: fc.record({
+				op: fc.constantFrom("equals" as const, "in" as const),
+				values: fc.uniqueArray(value, { minLength: 1, maxLength: 2 }),
+			}),
+			where: tree.map((filter) => ({ bySource: { task: filter } })),
+		},
+		{ requiredKeys: [] },
+	);
+	// Three hosts: as configured; a row cap of 2 (answers cut as the server cuts them); and a
+	// required filter of the host's own, applied to slices as to tiles.
+	const required = () =>
+		[
+			{ on: "task", filter: { member: "task.status", op: "notEquals", values: ["blocked"] } },
+		] as const;
+	const hosts = {
+		plain: handler,
+		capped: deriveDashboards({
+			...fixtureOptions(DOC).options,
+			query: { slices: true, maxRows: 2 },
+		}).handler,
+		required: deriveDashboards({ ...fixtureOptions(DOC).options, compose: { required } }).handler,
+	};
+
+	it.each(Object.keys(hosts) as (keyof typeof hosts)[])(
+		"is the server's tile for %s hosts",
+		async (host) => {
+			let answered = 0;
+			await fc.assert(
+				fc.asyncProperty(picks, fc.constantFrom("admin", "member"), async (picked, viewer) => {
+					const at = { handler: hosts[host], widgets: WIDGETS };
+					const { status, sliced, served } = await bothWays(viewer, picked as Picks, at);
+					expect(status).toBe(200);
+					const pairs = await localAndServed(sliced, served.body.results, picked as Picks);
+					for (const [local, server] of pairs) expect(local).toEqual(server);
+					answered += pairs.length;
+				}),
+				{ numRuns: 25, seed: 2026_12_10 },
+			);
+			// Enough tiles are answered in the browser for the law to mean something. Under a cap of
+			// 2 rows a slice (finer than its tiles) is cut and refused unless the picks narrow it.
+			expect(answered).toBeGreaterThan(LEAST[host]);
+		},
+	);
 });

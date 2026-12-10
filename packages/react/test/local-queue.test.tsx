@@ -44,6 +44,7 @@ function localOf(
 		stop: () => {
 			// No read of slices to end.
 		},
+		inspect: () => ({ flight: undefined, held: undefined, fresh: false, refused: undefined }),
 		mismatch: (m: LocalMismatch) => {
 			told.push(m);
 		},
