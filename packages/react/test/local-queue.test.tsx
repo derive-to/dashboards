@@ -50,8 +50,9 @@ function localOf(
 			// No slices arrive here: the local pass reads them.
 		},
 		claims: (d: LocalDemand) => new Set(d.missing.filter((w) => answers.includes(w))),
-		mismatch: (m: LocalMismatch) => {
-			told.push(m);
+		mismatch: (m: Parameters<LocalTiles["mismatch"]>[0]) => {
+			// A comparison that found them the same is no mismatch.
+			if (m.kind !== "same") told.push(m);
 		},
 		answer: async (d: LocalDemand) => {
 			await Promise.resolve();
@@ -361,7 +362,7 @@ describe("local answers checked when slices arrive after the server answered", (
 				});
 				return local.answer(d);
 			},
-		} as LocalTiles;
+		};
 		const store = createTileStore(drawn);
 		const queue = createTileQueue(store, () => serverOf([]), slow);
 		queue.update(demand());
