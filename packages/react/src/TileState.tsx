@@ -20,7 +20,7 @@ const PASSING: ReadonlySet<string> = new Set(["VERSION_CONFLICT", "TILE_UNKNOWN"
 export function Loading({ busy = true }: { busy?: boolean }) {
 	const { messages } = useDashboards();
 	return (
-		<div className="dd-tile-state" aria-busy={busy}>
+		<div className="dd-tile-state" aria-busy={busy} data-waiting="">
 			{busy ? <span className="dd-sr">{messages.loading}</span> : null}
 		</div>
 	);

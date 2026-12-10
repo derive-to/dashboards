@@ -1,0 +1,72 @@
+import type { TilesRequest } from "@derive-to/dashboards-core";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	Dashboard,
+	type DashboardShell,
+	type DashboardsClient,
+	DashboardsProvider,
+} from "../src/index";
+import { doc, fakeClient } from "./fake";
+
+afterEach(cleanup);
+
+/** The fake dashboard's tabs and tiles, as a host that already holds them would give them. */
+const shell: DashboardShell = {
+	tabs: doc.tabs,
+	widgets: Object.fromEntries(
+		Object.entries(doc.widgets).map(([id, w]) => [id, { kind: w.kind, title: w.title }]),
+	),
+};
+
+/** A client whose dashboard read waits until `answer` is called. */
+function heldClient() {
+	const calls: TilesRequest[] = [];
+	const base = fakeClient(calls);
+	let answer = (): void => {};
+	const read = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	const client: DashboardsClient = {
+		...base,
+		getDashboard: async (id) => {
+			await read;
+			return base.getDashboard(id);
+		},
+	};
+	return { client, calls, answer: () => answer() };
+}
+
+describe("a dashboard's shell", () => {
+	it("draws the host's tabs and tiles while the document is read, and asks for no tile until then", async () => {
+		const { client, calls, answer } = heldClient();
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="acme" editable={false} shell={shell} />
+			</DashboardsProvider>,
+		);
+		expect(await screen.findByText("Open tasks")).toBeTruthy();
+		expect(screen.getByText("By status")).toBeTruthy();
+		await new Promise((resolve) => {
+			setTimeout(resolve, 30);
+		});
+		expect(calls).toHaveLength(0);
+		answer();
+		await expect.poll(() => calls.length).toBeGreaterThan(0);
+		expect(screen.getByText("Open tasks")).toBeTruthy();
+	});
+
+	it("draws the loading board when the host gives no shell", async () => {
+		const { client, calls } = heldClient();
+		render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard id="acme" editable={false} />
+			</DashboardsProvider>,
+		);
+		await new Promise((resolve) => {
+			setTimeout(resolve, 30);
+		});
+		expect(screen.queryByText("Open tasks")).toBeNull();
+		expect(calls).toHaveLength(0);
+	});
+});

@@ -177,11 +177,21 @@ describe("a number's change that is neither for the better nor the worse", () =>
 
 describe("a tile waiting for its first answer", () => {
 	it("holds its place with shapes of what is coming, a number's figure and its line for a number", () => {
-		const waiting = '.dd-tile-state[aria-busy="true"]';
+		const waiting = ".dd-tile-state[data-waiting]";
 		expect(rule(waiting)).toMatch(
 			/min-block-size: 62px;[\s\S]*linear-gradient\(var\(--dd-shape\)/u,
 		);
 		expect(rule(`.dd-tile[data-kind="number"] ${waiting}`)).toContain("32px no-repeat");
+	});
+
+	it("draws a chart's shape with no slope, bars of one height and a ring for parts", () => {
+		const waiting = ".dd-tile-state[data-waiting]";
+		const overTime = rule(`:is(.dd-tile[data-kind="line"], .dd-tile[data-kind="area"]) ${waiting}`);
+		expect(overTime).toContain("100% 8px no-repeat");
+		expect(
+			rule(`:is(.dd-tile[data-kind="bar"], .dd-tile[data-kind="column"]) ${waiting}`),
+		).toContain("repeating-linear-gradient");
+		expect(rule(`.dd-tile[data-kind="parts"] ${waiting}`)).toContain("radial-gradient");
 	});
 });
 

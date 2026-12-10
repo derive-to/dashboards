@@ -11,6 +11,7 @@ import { LoadFailed } from "./LoadFailed";
 import { DashboardNotes, useNotesStart } from "./notes";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
+import { BoardShellContext, type DashboardShell } from "./shell";
 import { TileRequestStatus } from "./TileRequestStatus";
 import { DashboardLoading, Refused } from "./TileState";
 import { useBoard } from "./useBoard";
@@ -38,6 +39,11 @@ export type DashboardProps = {
 	leadWidget?: string;
 	/** Change this value to read tile data again under the host’s cache policy. */
 	refreshKey?: string | number;
+	/**
+	 * The tabs and tiles the host already knows, drawn while the dashboard's document is read
+	 * (`DashboardShell`): the page has its shape at once, and no tile is asked for until then.
+	 */
+	shell?: DashboardShell;
 	/** False shows it read-only, whatever the viewer may do: no Edit, no Restore. */
 	editable?: boolean;
 	/** The tab and filters to show, when the host keeps them (from a link, say). */
@@ -119,7 +125,7 @@ function Board(props: DashboardProps) {
 	const { messages } = useDashboards();
 	const root = useRef<HTMLDivElement>(null);
 	const board = useBoard(props, root);
-	useNotesStart(board.shown !== undefined);
+	useNotesStart(board.doc !== undefined);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string | undefined>(props.inView);
 	const { error, edit, shown, view } = board;
@@ -154,32 +160,34 @@ function Board(props: DashboardProps) {
 			/>
 		);
 	return (
-		<ScopeContext.Provider value={scope}>
-			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
-				<div className="dd-board" ref={root}>
-					<Bars board={board} props={props} />
-					<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
-						<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
-							<ExploreProvider value={explore}>
-								<Canvas
-									board={board}
-									shown={{ ...shown, tab }}
-									fresh={fresh}
-									onBuild={setBuilding}
-									dashboard={props}
-								/>
-							</ExploreProvider>
-						</SavedHeightsContext.Provider>
-					</NotUpdatedContext.Provider>
-					<TileRequestStatus
-						stale={board.tiles.notUpdated}
-						updating={board.tiles.updating}
-						unreachable={board.unreachable}
-						signedOut={board.signedOut}
-					/>
-				</div>
-				<Side board={board} props={props} />
-			</DrillScope>
-		</ScopeContext.Provider>
+		<BoardShellContext.Provider value={board.shell}>
+			<ScopeContext.Provider value={scope}>
+				<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
+					<div className="dd-board" ref={root}>
+						<Bars board={board} props={props} />
+						<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
+							<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
+								<ExploreProvider value={explore}>
+									<Canvas
+										board={board}
+										shown={{ ...shown, tab }}
+										fresh={fresh}
+										onBuild={setBuilding}
+										dashboard={props}
+									/>
+								</ExploreProvider>
+							</SavedHeightsContext.Provider>
+						</NotUpdatedContext.Provider>
+						<TileRequestStatus
+							stale={board.tiles.notUpdated}
+							updating={board.tiles.updating}
+							unreachable={board.unreachable}
+							signedOut={board.signedOut}
+						/>
+					</div>
+					<Side board={board} props={props} />
+				</DrillScope>
+			</ScopeContext.Provider>
+		</BoardShellContext.Provider>
 	);
 }
