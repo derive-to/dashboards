@@ -105,16 +105,23 @@ export function createTileQueue(
 		rejectEntries(entries, reason);
 	};
 
+	/** A local answer held to check, against the server's line for its tile: what is not the same is told. */
+	const check = (widgetId: string, key: string, line: Extract<TileLine, { i: number }>) => {
+		const mine = checks.get(key);
+		checks.delete(key);
+		if (mine === undefined || local === undefined) return;
+		if (!line.ok)
+			return local.mismatch({ widgetId, local: mine, error: line.error, kind: "refused" });
+		const kind = compared(mine, line.result);
+		if (kind !== "same") local.mismatch({ widgetId, local: mine, server: line.result, kind });
+	};
+
 	/**
 	 * A tile the server answered: told to local answers, and drawn. A refusal of a tile asked for
 	 * only to drill it keeps the answer drawn from here, and its asker is told.
 	 */
 	const took = ([widgetId, key]: Entry, line: Extract<TileLine, { i: number }>) => {
-		const checked = checks.get(key);
-		checks.delete(key);
-		const kind = line.ok && checked !== undefined ? compared(checked, line.result) : "same";
-		if (line.ok && checked !== undefined && kind !== "same")
-			local?.mismatch({ widgetId, local: checked, server: line.result, kind });
+		check(widgetId, key, line);
 		if (!line.ok && served.has(key)) {
 			unanswered(key);
 			return;

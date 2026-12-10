@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Slice } from "../local/slice";
+import { UNFITS } from "../local/unfit";
 import type { Model } from "../model/types";
 import type {
 	CoreContract,
@@ -113,8 +114,11 @@ const slice = z.looseObject({
 
 /** A model's shape only: the local engine checks each member it reads, and refuses the rest. */
 const model = z.custom<Model>(
-	(v) =>
-		typeof v === "object" && v !== null && typeof (v as { sources?: unknown }).sources === "object",
+	(v) => {
+		if (typeof v !== "object" || v === null || !("sources" in v)) return false;
+		const { sources } = v;
+		return typeof sources === "object" && sources !== null && !Array.isArray(sources);
+	},
 	{ error: "A model has sources." },
 );
 
@@ -137,12 +141,14 @@ const slices = z.looseObject({
 			z.union([
 				z.looseObject({
 					widgetId: z.string(),
-					slice: z.number(),
+					slice: z.int().min(0),
 					columns: z.array(column).readonly(),
+					unheld: z.array(z.string()).readonly().exactOptional(),
+					drills: z.literal(false).exactOptional(),
 				}),
 				z.looseObject({
 					widgetId: z.string(),
-					unfit: z.string(),
+					unfit: z.enum(UNFITS),
 					picked: z.literal(true).exactOptional(),
 				}),
 			]),
@@ -164,7 +170,8 @@ const slices = z.looseObject({
 			unfit: z.enum(["refuse", "drop_and_report"]).exactOptional(),
 		})
 		.exactOptional(),
-	maxRows: z.number().exactOptional(),
+	maxRows: z.int().min(1),
+	filterable: z.array(z.string()).readonly(),
 }) satisfies z.ZodType<SlicesResponse>;
 
 /** One line of a tiles stream: a tile's answer or refusal, by its place in the request; then done. */

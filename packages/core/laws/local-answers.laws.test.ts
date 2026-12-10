@@ -708,6 +708,49 @@ describe("the slices a tab is planned on", () => {
 	});
 });
 
+describe("a tight group limit", () => {
+	it("keeps the fields the picks narrow by in the slice, and leaves out a control's field first", () => {
+		const calendar = CALENDARS[0];
+		const tile = (dims: string[]) => ({
+			kind: "table",
+			title: "t",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "t",
+					measures: [{ id: "m1", measure: "t.count" }],
+					dimensions: dims.map((member, i) => ({ id: `d${i + 1}`, member })),
+					time: {
+						dimension: "t.createdAt",
+						range: { last: 7, unit: "day", includeCurrent: false },
+					},
+				},
+			},
+		});
+		const doc = {
+			...DOC,
+			scope: { bySource: {} },
+			widgets: { a: tile(["t.channel"]), b: tile(["t.team"]) },
+		} as Doc;
+		const where = { bySource: { t: { member: "t.priority", op: "equals", values: [1] } } };
+		// Three groups at most: the day, and two fields.
+		const plan = planLocal({
+			model,
+			doc,
+			widgets: ["a", "b"],
+			picks: { where },
+			now: NOW,
+			calendar,
+			groups: () => 3,
+		});
+		for (const t of plan.tiles) {
+			if (!("slice" in t)) continue;
+			expect(plan.slices[t.slice]?.fields).toContain("t.priority");
+		}
+		expect(plan.slices.every((s) => s.fields.length <= 2)).toBe(true);
+	});
+});
+
 describe("fields whose groups do not add up", () => {
 	// A field marked `total: false` (a row under several values, or rows left out of its groups):
 	// a slice holds it only for tiles grouped by it, and a pick on it is local only for those.

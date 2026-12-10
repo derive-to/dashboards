@@ -94,8 +94,9 @@ function answeredHere(sliced: SlicesResponse, widgetId: string, picks: Picks, do
 	if (rows === undefined) throw new Error("A slice's rows did not read.");
 	const slice: HeldSlice = { ...rows, labels: read.labels, receipt: read.receipt };
 	const now = new Date(sliced.now);
+	const filterable = new Set(sliced.filterable);
 	const at = { model: sliced.model, doc, widgetId, picks, slice, columns: tile.columns, now };
-	return localTile(at);
+	return localTile({ ...at, maxRows: sliced.maxRows, filterable });
 }
 
 /** The dashboard most tests read: its handler and its widgets. */

@@ -1,4 +1,5 @@
 import {
+	type ApiError,
 	type Calendar,
 	canonical,
 	type Doc,
@@ -11,6 +12,7 @@ import {
 } from "@derive-to/dashboards-core";
 import type { HeldSlice } from "@derive-to/dashboards-core/local";
 import { type DashboardsClient, DashboardsError } from "./client";
+import { localDrill } from "./drill/served";
 import type { TileSource } from "./tile-keys";
 
 type LocalModule = typeof import("@derive-to/dashboards-core/local");
@@ -19,14 +21,11 @@ type LocalModule = typeof import("@derive-to/dashboards-core/local");
  * A tile answered both ways while local answers are checked (`LocalOptions.onMismatch`), where
  * the two are not seen to be the same. `answer`: read over the same range, they differ. `range`:
  * they were read over different ranges (the server's now moved on past the slices'), so they
- * were not compared.
+ * were not compared. `refused`: the server refused the tile (`error`), so nothing was compared.
  */
-export type LocalMismatch = {
-	widgetId: string;
-	local: TileAnswer;
-	server: TileAnswer;
-	kind: "answer" | "range";
-};
+export type LocalMismatch =
+	| { widgetId: string; local: TileAnswer; server: TileAnswer; kind: "answer" | "range" }
+	| { widgetId: string; local: TileAnswer; error: ApiError; kind: "refused" };
 
 /**
  * Tiles answered in the browser from slices the server reads once for a tab (`/dashboards/slices`).
@@ -57,8 +56,13 @@ export type LocalDemand = {
  */
 const KEPT_MS = 5 * 60 * 1000;
 
-/** A tile a slice answers, its columns as the server gave them, and the controls it takes no pick of here. */
-type Planned = { slice: number; columns: readonly ResultColumn[]; unheld: readonly string[] };
+/** A tile a slice answers: its columns as the server gave them, the controls it takes no pick of here, whether it drills. */
+type Planned = {
+	slice: number;
+	columns: readonly ResultColumn[];
+	unheld: readonly string[];
+	drills: boolean;
+};
 
 /**
  * What the slices say of a tile: the slice that answers it; `picked`, the server's only under the
@@ -75,21 +79,44 @@ type Held = {
 	response: SlicesResponse;
 	slices: readonly (HeldSlice | undefined)[];
 	tiles: ReadonlyMap<string, Tile>;
+	/** The fields the viewer may filter on themselves here (`SlicesResponse.filterable`). */
+	filterable: ReadonlySet<string>;
 };
+
+/**
+ * A float as two reads of it agree on: twelve significant digits. A sum of floats regrouped in
+ * the browser can differ from the server's in its last bits; an exact number (`{ t, v }`) is
+ * text, and compared whole.
+ */
+function settled(value: unknown): unknown {
+	if (typeof value === "number")
+		return Number.isInteger(value) ? value : Number(value.toPrecision(12));
+	if (Array.isArray(value)) return value.map((v) => settled(v));
+	if (typeof value === "object" && value !== null)
+		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, settled(v)]));
+	return value;
+}
 
 /**
  * A local answer against the server's, in all but the drill and the receipt's timing: the same,
  * or how they are not. Two answers read over different ranges (the server's now has moved past
  * the slices') hold different days by design: those are told apart as `range`, never as the same.
  */
-export function compared(local: TileAnswer, server: TileAnswer): "same" | LocalMismatch["kind"] {
+export function compared(local: TileAnswer, server: TileAnswer): "same" | "answer" | "range" {
 	const kept = (t: TileAnswer) => {
 		const { drill: _drill, receipt, ...rest } = t;
-		return canonical({ ...rest, coverage: receipt.coverage });
+		return canonical(settled({ ...rest, coverage: receipt.coverage }));
 	};
 	const ranges = canonical(local.receipt.range ?? null) === canonical(server.receipt.range ?? null);
 	if (!ranges) return "range";
 	return kept(local) === kept(server) ? "same" : "answer";
+}
+
+/** An error of a host's callback, reported where the runtime reports errors, else on the console. */
+function reported(error: unknown): void {
+	if (typeof globalThis.reportError === "function") globalThis.reportError(error);
+	// oxlint-disable-next-line no-console -- no runtime reporter to give it to
+	else console.error(error);
 }
 
 /** A slice as read, held to answer from: none where it was refused or its rows do not read. */
@@ -113,6 +140,10 @@ const refusal = (error: unknown) =>
 export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: () => LocalOptions) {
 	let held: Held | undefined;
 	let flight: { key: string; controller: AbortController } | undefined;
+	// The last read refused (signed out, no access, a pick the server will not take): not asked
+	// again for the same picks, tiles and context, whose tiles the server answers and explains.
+	let refused: string | undefined;
+	let warned = false;
 	let module: LocalModule | undefined;
 	// Each call to answer: a later one makes an earlier one's wish to read again stale.
 	let asks = 0;
@@ -135,9 +166,11 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		tiles: new Map(
 			response.tiles.map((t): [string, Tile] => {
 				if (!("slice" in t)) return [t.widgetId, t.picked === true ? "picked" : undefined];
-				return [t.widgetId, { slice: t.slice, columns: t.columns, unheld: t.unheld ?? [] }];
+				const planned = { slice: t.slice, columns: t.columns, unheld: t.unheld ?? [] };
+				return [t.widgetId, { ...planned, drills: t.drills !== false }];
 			}),
 		),
+		filterable: new Set(response.filterable),
 	});
 
 	/**
@@ -149,7 +182,16 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 	const load = (d: LocalDemand) => {
 		const client = clientOf();
 		const key = keyOf(d, client);
-		if (flight?.key === key || client.slices === undefined) return;
+		if (flight?.key === key || refused === key || readFor(d).length === 0) return;
+		if (client.slices === undefined) {
+			if (!warned)
+				// oxlint-disable-next-line no-console -- a host's own client without `slices` is a setup a developer reads about here.
+				console.warn(
+					"derive-dashboards: `local` is on, but the dashboards client has no `slices`, so every tile is answered by the server.",
+				);
+			warned = true;
+			return;
+		}
 		flight?.controller.abort();
 		const mine = { key, controller: new AbortController() };
 		flight = mine;
@@ -164,10 +206,13 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 			const response = await client.slices?.(body, mine.controller.signal);
 			if (flight !== mine || response === undefined || clientOf() !== client) return;
 			held = build(module, at, response);
+			refused = undefined;
 		})()
 			.catch((error: unknown) => {
 				// Only the read asked now, under the context it was asked with, drops what is held.
-				if (refusal(error) && flight === mine && clientOf() === client) held = undefined;
+				if (!refusal(error) || flight !== mine || clientOf() !== client) return;
+				held = undefined;
+				refused = key;
 			})
 			.finally(() => {
 				if (flight === mine) flight = undefined;
@@ -194,10 +239,13 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 			slice,
 			columns: planned.columns,
 			now: new Date(response.now),
+			maxRows: response.maxRows,
+			filterable: now.filterable,
 			...(response.policy === undefined ? {} : { policy: response.policy }),
-			...(response.maxRows === undefined ? {} : { maxRows: response.maxRows }),
 		});
-		return tile ?? "unanswered";
+		if (tile === undefined) return "unanswered";
+		// A tile the server drills is drawn with marks a click opens (on the server's answer).
+		return planned.drills ? { ...tile, drill: localDrill(tile) } : tile;
 	};
 
 	/** The slices held for a demand, with the module that reads them; none, and a read started, where there are none. */
@@ -241,7 +289,14 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		answer,
 		/** Whether local answers are only checked against the server's, not drawn. */
 		checking: () => optionsOf().onMismatch !== undefined,
-		mismatch: (m: LocalMismatch) => optionsOf().onMismatch?.(m),
+		/** Tells the host; a host's callback that throws is reported, and draws nothing less. */
+		mismatch: (m: LocalMismatch) => {
+			try {
+				optionsOf().onMismatch?.(m);
+			} catch (error) {
+				reported(error);
+			}
+		},
 		/** Ends a read of slices under way: its dashboard is no longer shown. */
 		stop: () => {
 			flight?.controller.abort();

@@ -11,6 +11,7 @@ import {
 	sensitiveIndex,
 	sourceOf,
 	type Viewer,
+	type WireFilter,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
 import { drillOwner } from "@derive-to/dashboards-core/internal";
@@ -432,6 +433,51 @@ export const fieldsRead = (source: string, fields: readonly string[]): WireQuery
  */
 export const fieldRead = (field: string): WireQuery =>
 	fieldsRead(parseMemberId(field)?.source ?? "", [field]);
+
+/**
+ * What a filter a viewer writes (a `filters` pick) on `source` reads, as a free question asks:
+ * each member and what it reads through a join, and every source but the one it narrows (whose
+ * tiles the viewer reads under the dashboard already).
+ */
+function writtenReads(options: DashOptions, source: string, filter: WireFilter): Reads {
+	const reads = readsOf(options, { kind: "aggregate", source, measures: [], filters: filter });
+	return { sources: reads.sources.filter((s) => s !== source), members: reads.members };
+}
+
+/**
+ * Refuses a filter a viewer writes that reads what they may not: the sensitive rule, and the
+ * host's `view` on each member and other source, whatever the host's `everyRead` says, as a
+ * free question is asked. A filter is a way to read a field (by which rows come back), so a
+ * viewer refused a field is refused a filter on it. Only a signed-in viewer writes one.
+ */
+export async function admitWritten(
+	options: DashOptions,
+	principal: Principal,
+	written: { source: string; filter: WireFilter; asked?: Asked | undefined },
+): Promise<void> {
+	const reads = writtenReads(options, written.source, written.filter);
+	if (principal.channel !== "user")
+		throw new HttpError(403, "FORBIDDEN", "A filter of your own needs a signed-in viewer.");
+	refuseSensitive(options, principal.viewer, reads.members);
+	await authorizeReads(options, principal.viewer, { ...reads, asked: written.asked });
+}
+
+/**
+ * Whether a viewer may filter `source` on one of its fields themselves (`admitWritten` of a
+ * filter on it): what a client is told it may answer a filter pick on, in the browser.
+ */
+export async function mayFilterOn(
+	options: DashOptions,
+	principal: Principal,
+	field: { source: string; member: string; asked?: Asked | undefined },
+): Promise<boolean> {
+	if (principal.channel !== "user") return false;
+	const filter = { member: field.member, op: "set" as const, values: [] };
+	const reads = writtenReads(options, field.source, filter);
+	if (refusedSensitive(options, principal.viewer, reads.members) !== undefined) return false;
+	const refused = await refusedRead(options, principal.viewer, { ...reads, asked: field.asked });
+	return refused === undefined;
+}
 
 /**
  * `admitReader` for a query: every source and member its closure reads, and what a `ref` in it

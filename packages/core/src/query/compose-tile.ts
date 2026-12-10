@@ -40,6 +40,11 @@ export type ComposedTile = {
 	unpicked: WireQuery;
 	/** The filters the viewer's picks add, which `query` ANDs in after `unpicked`'s. */
 	picked: readonly WireFilter[];
+	/**
+	 * Of `picked`, the filters a viewer wrote (a `filters` pick) rather than chose from the
+	 * dashboard's controls: what they read is asked about as a free question asks.
+	 */
+	written: readonly WireFilter[];
 	/** The dashboard's lock entries; they travel apart from the query. */
 	lock: readonly LockEntry[];
 	aliasToId: Record<string, EntryId>;
@@ -279,6 +284,7 @@ export function composeTile(input: TileInput): ComposedTile {
 	const fits =
 		widget.display?.keepFilters === true ? [] : pickedFilters(model, wire.source, picked);
 	const applied = new Set(fits.map((p) => p.id));
+	const writers = new Set(picked.filters.flatMap((p) => ("bySource" in p ? [p.id] : [])));
 	const own = [
 		...(wire.filters === undefined ? [] : [wire.filters]),
 		...scopeFilters(model, doc, wire.source),
@@ -292,6 +298,7 @@ export function composeTile(input: TileInput): ComposedTile {
 		query: withParts(wire, [...own, ...fits.map((p) => p.filter)], range),
 		unpicked: withParts(wire, own, range),
 		picked: fits.map((p) => p.filter),
+		written: fits.filter((p) => writers.has(p.id)).map((p) => p.filter),
 		lock,
 		aliasToId,
 		coverage: { applied: fits.map((p) => p.id), dropped },

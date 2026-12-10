@@ -1,6 +1,6 @@
 import type { SlicesResponse, TileAnswer } from "@derive-to/dashboards-core";
-import { describe, expect, it } from "vitest";
-import type { DashboardsClient } from "../src/client";
+import { describe, expect, it, vi } from "vitest";
+import { type DashboardsClient, DashboardsError } from "../src/client";
 import { compared, createLocalTiles, type LocalDemand } from "../src/local-tiles";
 import { doc, receipt } from "./fake";
 
@@ -30,6 +30,8 @@ const response = (planned: readonly string[], unheld?: readonly string[]): Slice
 	model: { version: 1, sources: {} },
 	calendar: CALENDAR,
 	now: "2026-11-08T00:00:00.000Z",
+	maxRows: 5000,
+	filterable: [],
 });
 
 type Asked = { widgets: readonly string[]; picks: unknown; signal: AbortSignal | undefined };
@@ -187,6 +189,83 @@ describe("a tile the picks keep on the server", () => {
 	});
 });
 
+describe("a read of slices the server refuses", () => {
+	it("is not asked again for the same picks, tiles and context: the server answers those tiles and says why", async () => {
+		const asked: unknown[] = [];
+		const client = {
+			contextKey: "c",
+			slices: async () => {
+				asked.push(1);
+				await Promise.resolve();
+				throw new DashboardsError(403, { code: "FORBIDDEN", message: "No." });
+			},
+		} as unknown as DashboardsClient;
+		const local = createLocalTiles(
+			() => client,
+			() => ({}),
+		);
+		for (let i = 0; i < 4; i++) {
+			// oxlint-disable-next-line no-await-in-loop -- each answer after the last read settled
+			await local.answer(demand());
+			// oxlint-disable-next-line no-await-in-loop -- as above
+			await settled();
+		}
+		expect(asked).toHaveLength(1);
+		// Other picks are another read.
+		await local.answer(demand({ picks: { status: { op: "equals", values: ["open"] } } }));
+		await expect.poll(() => asked.length).toBe(2);
+	});
+
+	it("is not asked for a tab with no tile to read, nor of a client with no `slices`, which is said once", async () => {
+		const { asked, client } = clientOf((w) => response(w));
+		const empty = createLocalTiles(
+			() => client,
+			() => ({}),
+		);
+		await empty.answer(demand({ widgets: [], missing: [] }));
+		await settled();
+		expect(asked).toHaveLength(0);
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {
+			// Read below.
+		});
+		const none = createLocalTiles(
+			() => ({ contextKey: "c" }) as unknown as DashboardsClient,
+			() => ({}),
+		);
+		await none.answer(demand());
+		await none.answer(demand({ picks: { status: { op: "equals", values: ["open"] } } }));
+		expect(warn).toHaveBeenCalledTimes(1);
+		warn.mockRestore();
+	});
+});
+
+describe("a host's mismatch callback that throws", () => {
+	it("is reported, and nothing else is stopped", () => {
+		const reported: unknown[] = [];
+		const report = vi.spyOn(console, "error").mockImplementation((e) => reported.push(e));
+		const local = createLocalTiles(
+			() => ({}) as DashboardsClient,
+			() => ({
+				onMismatch: () => {
+					throw new Error("host bug");
+				},
+			}),
+		);
+		const tile = {
+			widgetId: "w",
+			columns: [],
+			rows: [],
+			status: "complete",
+			receipt,
+		} as TileAnswer;
+		expect(() => {
+			local.mismatch({ widgetId: "w", local: tile, server: tile, kind: "answer" });
+		}).not.toThrow();
+		expect(reported).toHaveLength(1);
+		report.mockRestore();
+	});
+});
+
 describe("a local answer checked against the server's", () => {
 	const answer = (v: string, to: string): TileAnswer => ({
 		widgetId: "open",
@@ -202,5 +281,15 @@ describe("a local answer checked against the server's", () => {
 		expect(compared(answer("1", RANGE.to), answer("1", "2026-11-08T00:01:00.000000Z"))).toBe(
 			"range",
 		);
+	});
+
+	it("compares floats to twelve significant digits: a regrouped sum's last bits are not a difference", () => {
+		const float = (v: number): TileAnswer => ({
+			...answer("0", RANGE.to),
+			columns: [{ id: "m1", role: "measure", label: "N", type: "float" }],
+			rows: [[v]],
+		});
+		expect(compared(float(0.1 + 0.2), float(0.3))).toBe("same");
+		expect(compared(float(0.3), float(0.31))).toBe("answer");
 	});
 });

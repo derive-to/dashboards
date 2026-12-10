@@ -81,6 +81,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	tileNotUpdated: "Showing the last result. Sign in again to update it.",
 	tileNotUpdatedYet: "Showing the last result. Trying again.",
 	updatingTiles: "Updating data…",
+	drillNotOpened: "The details didn't open. Try again.",
 	tilesNotUpdatedYet: (tiles) =>
 		tiles === 1
 			? "1 tile still shows its last result. Trying again."

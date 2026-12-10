@@ -49,6 +49,45 @@ describe("the filter bar", () => {
 		expect(seen.at(-1)).toEqual({ where });
 	});
 
+	it("offers no Reset while the only pick is a host's, and Undo keeps the host's pick as it is now", () => {
+		const where: SourceFilters = {
+			bySource: { task: { member: "task.status", op: "equals", values: ["done"] } },
+		};
+		const controls = [...CONTROLS, { id: "where", label: "Filters", kind: "filters" } as const];
+		const seen: Picks[] = [];
+		const onChange = (next: Picks) => {
+			seen.push(next);
+		};
+		const client = fakeClient([]);
+		const { rerender } = render(
+			<DashboardsProvider client={client} locale="en-US">
+				<FilterBar controls={controls} picks={{ where }} onChange={onChange} />
+			</DashboardsProvider>,
+		);
+		expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+		rerender(
+			<DashboardsProvider client={client} locale="en-US">
+				<FilterBar
+					controls={controls}
+					picks={{ where, team: { op: "equals", values: ["growth"] } }}
+					onChange={onChange}
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Remove Team filter" }));
+		// The host changes its own filter meanwhile; Undo puts the team back and keeps it.
+		const later: SourceFilters = {
+			bySource: { task: { member: "task.status", op: "equals", values: ["open"] } },
+		};
+		rerender(
+			<DashboardsProvider client={client} locale="en-US">
+				<FilterBar controls={controls} picks={{ where: later }} onChange={onChange} />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+		expect(seen.at(-1)).toEqual({ where: later, team: { op: "equals", values: ["growth"] } });
+	});
+
 	it("flips is to is not, and offers None where the control has the null tests", async () => {
 		const seen = draw();
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Status" }));

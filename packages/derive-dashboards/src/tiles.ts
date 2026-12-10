@@ -58,6 +58,7 @@ export function tileExecution(ctx: Ctx, tile: TileRequest): Execution {
 		query: composed.query,
 		lock: composed.lock,
 		coverage: composed.coverage,
+		written: composed.written,
 		dashboardId: ctx.dashboardId,
 		asked: ctx.asked,
 		...(ctx.sharedReads === undefined ? {} : { sharedReads: ctx.sharedReads }),

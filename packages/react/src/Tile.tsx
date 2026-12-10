@@ -9,7 +9,7 @@ import {
 import { memo, type ReactNode, useContext, useId, useMemo, useState } from "react";
 import { useDashboards } from "./context";
 import { EVERY_DATE, spanKey, wasRead } from "./dates-shown";
-import { useTileDrill } from "./drill/host";
+import { DrillWaiting, useTileDrill } from "./drill/host";
 import { describedBy, isLine, type TileDrill } from "./drill/props";
 import { ExploreButton } from "./explore-action";
 import { ExportButton } from "./export/ExportButton";
@@ -352,6 +352,8 @@ function FramedTile(props: Props) {
 	const { mode } = useDashboardMotion();
 	const { messages } = useDashboards();
 	const own = useTileDrill(props.widgetId, props.result);
+	// A click on it waits for the server's answer: busy until the drill opens.
+	const waiting = useContext(DrillWaiting).has(props.widgetId);
 	// Its answer is to the filters picked before: the one for these did not come, the viewer
 	// being signed out or the request having failed.
 	const stale = useContext(NotUpdatedContext).get(props.widgetId);
@@ -371,7 +373,8 @@ function FramedTile(props: Props) {
 			{...roving}
 			className="dd-tile"
 			data-dd-motion={mode}
-			aria-busy={props.loading}
+			aria-busy={props.loading || waiting}
+			{...(waiting ? { "data-drill-waiting": "" } : {})}
 			data-kind={props.widget.kind}
 			data-widget={props.widgetId}
 			{...(notUpdated ? { "data-not-updated": "" } : {})}

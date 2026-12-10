@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { memorySource } from "../src/conformance/memory/source";
+import { WRITTEN_FILTER_LIMITS, writtenProblem } from "../src/query/picks";
+import type { ResultColumn } from "../src/result/types";
+import { rowsInColumns } from "../src/result/whole";
+import { answerSchemas } from "../src/schema/answers";
+
+// The small rules local answers lean on: a viewer's own filter holds values within its limits,
+// a group's identity cannot be forged by the text of a value, a whole's rows read by the
+// answer's columns, and a slices answer is checked before a client reads it.
+
+const leaf = { member: "t.status", op: "equals", values: ["done"] } as const;
+
+describe("a filter a viewer writes", () => {
+	it("holds values only", () => {
+		expect(writtenProblem("where", { t: leaf })).toBeUndefined();
+		const viewer = { member: "t.owner", op: "equals", viewer: "id" } as const;
+		expect(writtenProblem("where", { t: { any: [leaf, { not: viewer }] } })).toMatch(
+			/values only/u,
+		);
+	});
+
+	it("stays within its limits", () => {
+		let deep: object = leaf;
+		for (let i = 0; i < WRITTEN_FILTER_LIMITS.depth; i++) deep = { not: deep };
+		expect(writtenProblem("where", { t: deep as typeof leaf })).toMatch(/deeper/u);
+		const many = { all: Array.from({ length: WRITTEN_FILTER_LIMITS.conditions + 1 }, () => leaf) };
+		expect(writtenProblem("where", { t: many })).toMatch(/conditions/u);
+		const sources = Object.fromEntries(
+			Array.from({ length: WRITTEN_FILTER_LIMITS.sources + 1 }, (_, i) => [`s${String(i)}`, leaf]),
+		);
+		expect(writtenProblem("where", sources)).toMatch(/sources/u);
+	});
+});
+
+describe("the memory source's groups", () => {
+	it("are told apart whatever their values' text holds", async () => {
+		const rows = [
+			{ id: 1, a: "x", b: "y\u0000string:z" },
+			{ id: 2, a: "x\u0000string:y", b: "z" },
+		];
+		const source = memorySource({ t: rows });
+		const read = {
+			source: { name: "t", table: "t" },
+			where: { all: [] },
+			dimensions: ["a", "b"].map((column) => ({
+				member: `t.${column}`,
+				value: { kind: "string", column, collation: "binary" },
+			})),
+			measures: [{ kind: "count" }],
+			calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+		};
+		const context = { signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY };
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the least read a source answers
+		const answered = await source.answer(
+			read as unknown as Parameters<typeof source.answer>[0],
+			context,
+		);
+		expect(answered).toHaveLength(2);
+	});
+});
+
+describe("a result's rows by its columns", () => {
+	it("put the time column back in a whole's rows, so a field is at one place in every set", () => {
+		const columns: ResultColumn[] = [
+			{ id: "t", role: "time", label: "Day", type: "time" },
+			{ id: "d1", role: "dimension", label: "Team", type: "string", member: "t.team" },
+			{ id: "m1", role: "measure", label: "N", type: "int" },
+		];
+		const sets = rowsInColumns({
+			columns,
+			rows: [["2026-11-01", "a", 1]],
+			whole: { rows: [["b", 2]] },
+		});
+		expect(sets.map((rows) => rows.map((row) => row[1]))).toEqual([["a"], [], ["b"], []]);
+	});
+});
+
+describe("a slices answer", () => {
+	const valid = {
+		slices: [],
+		tiles: [{ widgetId: "w", unfit: "measure" }],
+		model: { version: 1, sources: {} },
+		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+		now: "2026-11-01T00:00:00.000Z",
+		maxRows: 5000,
+		filterable: [],
+	};
+	const schema = answerSchemas["/dashboards/slices"];
+
+	it("is read when it holds what a client needs", () => {
+		expect(schema.safeParse(valid).success).toBe(true);
+	});
+
+	it("is refused with a model of no sources, a reason a client does not know, or no row cap", () => {
+		for (const wrong of [
+			{ ...valid, model: { version: 1, sources: null } },
+			{ ...valid, tiles: [{ widgetId: "w", unfit: "because" }] },
+			{ ...valid, maxRows: undefined },
+			{ ...valid, filterable: undefined },
+		])
+			expect(schema.safeParse(wrong).success).toBe(false);
+	});
+});

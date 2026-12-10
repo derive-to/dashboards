@@ -154,6 +154,7 @@ export type {
 export {
 	type ComposedTile,
 	composeTile,
+	controlFields,
 	documentLock,
 	runningLock,
 	type TileInput,

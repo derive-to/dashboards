@@ -1,5 +1,6 @@
 import type { Command, CommandBody, Doc } from "../document/types";
 import type { Slice } from "../local/slice";
+import type { Unfit } from "../local/unfit";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import type { Calendar, Cell, Picks, WireQuery } from "../query/types";
@@ -200,10 +201,13 @@ export type SlicesResponse = {
 				columns: readonly ResultColumn[];
 				/** Filter controls whose pick a client cannot apply to this tile: with one picked, the server answers it. */
 				unheld?: readonly string[];
+				/** The server issues this tile no drill (drilling is off, or its source or a measure is kept out). */
+				drills?: false;
 		  }
 		| {
 				widgetId: string;
-				unfit: string;
+				/** Why the server answers it (`Unfit`). */
+				unfit: Unfit;
 				/** The server's only under these picks: with others, a client may answer it once it reads slices for them. */
 				picked?: true;
 		  }
@@ -213,9 +217,15 @@ export type SlicesResponse = {
 	calendar: Calendar;
 	/** The instant the slices were read at: a range that ends now ends here (`localTile`'s `now`). */
 	now: string;
-	/** How the server composes and cuts a tile, so a client's answer is the server's. */
-	policy?: CompositionPolicy;
-	maxRows?: number;
+	/** How the server composes a tile (`DashOptions.compose`, without its code), so a client's answer is the server's. */
+	policy?: Omit<CompositionPolicy, "required">;
+	/** The most rows one answer returns (`query.maxRows`): a local answer is cut there too. */
+	maxRows: number;
+	/**
+	 * The slices' fields the viewer may filter on themselves (a `filters` pick), as the server
+	 * asks a free question: a pick naming another is the server's to answer, or refuse.
+	 */
+	filterable: readonly string[];
 };
 
 /**
@@ -351,4 +361,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "1228870f52104c54";
+export const CONTRACT_VERSION = "4b4ce6be558410a8";

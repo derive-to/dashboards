@@ -23,6 +23,9 @@ export type Click = { state: DrillState; from: OpenedMark | undefined; answer: T
 type Place = RowPlace | { series: number };
 
 const ROWS = "local";
+
+/** Whether an answer's drill is one drawn for a local answer (`localDrill`): a click asks the server first. */
+export const isLocalDrill = (drill: AnswerDrill | undefined) => drill?.execution === ROWS;
 const WHOLE = "local-whole";
 const SERIES = "local-series";
 

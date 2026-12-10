@@ -27,6 +27,15 @@ export function useNarrow(): boolean {
 export type Undo = { labels: string[]; cleared: boolean; picks: Picks };
 
 /**
+ * The picks of the bar's own controls, or of everything else (a host's own, such as a filter
+ * for each source): the bar resets, undoes and calls "from a link" only its own.
+ */
+export function picksOf(controls: readonly Control[], picks: Picks, whose: "bar" | "host"): Picks {
+	const own = (id: string) => controls.some((c) => c.id === id);
+	return Object.fromEntries(Object.entries(picks).filter(([id]) => own(id) === (whose === "bar")));
+}
+
+/**
  * The bar's picks: set one, reset all, remove the one set last, and undo a removal for a few
  * seconds. Every change goes to the host through `onChange`.
  */
@@ -83,11 +92,11 @@ export function useBarPicks(
 	}, [picks, setPick, controls]);
 	const reset = () => {
 		order.current = [];
-		const others = Object.entries(picks).filter(([id]) => !controls.some((c) => c.id === id));
-		change(Object.fromEntries(others));
+		change(picksOf(controls, picks, "host"));
 	};
+	// Undo puts back the bar's own picks as they were, and keeps a host's as they are now.
 	const takeBack = (u: Undo) => {
-		onChange(u.picks);
+		onChange({ ...picksOf(controls, picks, "host"), ...picksOf(controls, u.picks, "bar") });
 		setUndo(null);
 	};
 	return { setPick, removeLast, reset, undo, takeBack };

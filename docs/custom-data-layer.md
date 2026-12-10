@@ -222,6 +222,10 @@ queryProvider({
   equivalent provider each time it is called in one request.
 - **Timing.** A request's reads wait `query.batchWaitMs` (default 10 ms) from the first one before
   they are sent. Set `query.concurrency` up to 50 so every tile of a request is reading at once.
+- **Fewer groups in one read.** An engine that groups by at most so many columns in one read
+  says so with `groups` (the time bucket among them): `queryProvider({ answer, groups: 6 })`.
+  Slices for local answers are grouped by no more, and a tile that needs more is the server's.
+  It is a whole number, 2 or more.
 - **Check it on your own data.** `checkProvider(provider, { model, reads })` from
   `derive-dashboards/core/conformance` asks each read alone and then together, with no fallback,
   and gives every level that differs. Run it in CI on a snapshot of your data.

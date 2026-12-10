@@ -1,3 +1,4 @@
+import { StartError } from "@derive-to/dashboards-core";
 import type {
 	ProviderAnswer,
 	ProviderRead,
@@ -84,6 +85,11 @@ export type QueryProviderOptions = {
  */
 export function queryProvider(options: QueryProviderOptions): QueryProvider {
 	const { answer, records, other, groups, combines, answerMany } = options;
+	// A read groups by the time bucket and at least one field: fewer is no group limit at all.
+	if (groups !== undefined && !(Number.isInteger(groups) && groups >= 2))
+		throw new StartError("OPTIONS_INVALID", [
+			{ path: ["groups"], message: "`groups` is a whole number, 2 or more." },
+		]);
 	return {
 		kind: "provider",
 		answer,

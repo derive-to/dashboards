@@ -10,7 +10,15 @@ import { type FilterBarProps, useChosenLabels, useFilterFields } from "./hooks";
 import { FilterMenu } from "./menu";
 import { PhoneBar } from "./phone";
 import { usePortalMotion } from "./portal-motion";
-import { type Undo, useBarPicks, useFromLink, useNarrow, useShortcuts, useShown } from "./state";
+import {
+	picksOf,
+	type Undo,
+	useBarPicks,
+	useFromLink,
+	useNarrow,
+	useShortcuts,
+	useShown,
+} from "./state";
 
 const PINNED = 4;
 
@@ -153,10 +161,12 @@ export function FilterBar({
 	const narrow = useNarrow();
 	const row = useRef<HTMLDivElement>(null);
 	const { setPick, removeLast, reset, undo, takeBack } = useBarPicks(controls, picks, onChange);
-	const linked = useFromLink(picks);
-	const labels = useChosenLabels(controls, picks, fields);
+	// What the bar draws, resets and calls a link's are its own controls' picks, never a host's.
+	const own = useMemo(() => picksOf(controls, picks, "bar"), [controls, picks]);
+	const linked = useFromLink(own);
+	const labels = useChosenLabels(controls, own, fields);
 	if (controls.length === 0) return null;
-	const bar: BarState = { fields, options, timezone, span, period, picks, setPick, labels };
+	const bar: BarState = { fields, options, timezone, span, period, picks: own, setPick, labels };
 	return (
 		<BarContext.Provider value={bar}>
 			{narrow ? (

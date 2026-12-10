@@ -815,6 +815,10 @@
 		opacity: 0.6;
 		transition: opacity calc(120ms * var(--dd-motion-scale, 1));
 	}
+	/* A click waits for the server's answer before its drill opens. */
+	.dd-tile[data-drill-waiting] {
+		cursor: progress;
+	}
 	/*
 	 * A tile's title ends in an ellipsis before its badge and buttons. It keeps at least a few
 	 * letters: when the tile is too narrow for that, the buttons go to the next line instead.

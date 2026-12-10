@@ -350,7 +350,7 @@ export const ENGLISH_BUILDER: BuilderMessages = {
 		fromLabel: "Defaults to the first field's name.",
 		toLabel: "Defaults to the second field's name.",
 		keepDateRange: "Ignores the dashboard's date range.",
-		keepFilters: "Ignores the dashboard's filters.",
+		keepFilters: "Ignores the filters viewers pick.",
 		empty: "Shown when there is no data.",
 	},
 	optionAutomatic: "Automatic",

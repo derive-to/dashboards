@@ -11,6 +11,7 @@ import type {
 	RecordsRead,
 } from "../../engine/custom/request";
 import { parseExact } from "../../exact/decimal";
+import type { Calendar } from "../../query/types";
 import { bucketLabel, bucketStart, nextBucketStart } from "../../time/bucket";
 import { formatTextTime, type Micros, parseTextTime } from "../../time/instant";
 import type { Primitive } from "../../types/primitives";
@@ -38,28 +39,43 @@ function least(a: Primitive, b: Primitive): Primitive {
 
 type Group = { bucket: Primitive; key: Primitive[]; shown: Primitive[]; rows: Row[] };
 
-/** Consecutive rows often fall in the same bucket. Use the calendar's exact boundaries. */
+/**
+ * Each row's bucket label, by the calendar's exact boundaries. Rows hold few distinct instants
+ * (a day each, in a slice) and often come in order: the last bucket answers the next row, and
+ * each instant is placed once.
+ */
 function bucketsOf(store: Store, bucket: GroupedRead["bucket"]): (row: Row) => Primitive {
 	if (bucket === undefined) return () => null;
 	const { grain, time } = bucket;
 	const { calendar } = store;
 	let last: { start: Micros; end: Micros; label: string } | undefined;
+	const placed = new Map<Micros, string>();
 	return (row) => {
 		const at = instant(store, row, time);
 		if (at === null) return null;
 		if (last !== undefined && at >= last.start && at < last.end) return last.label;
+		const known = placed.get(at);
+		if (known !== undefined) return known;
 		const start = bucketStart(at, grain, calendar);
 		const end = nextBucketStart(start, grain, calendar);
 		const label = bucketLabel(at, grain, calendar);
 		last = { start, end, label };
+		placed.set(at, label);
 		return label;
 	};
 }
 
+/** One value in a group's identity: its type and its text's length before the text, so no text can stand for two. */
+const idPart = (v: Primitive) => {
+	if (v === null) return "n";
+	const text = String(v);
+	return `${typeof v}:${String(text.length)}:${text}`;
+};
+
 /** A group's identity: its bucket and key values, each with its type, so 1 and "1" differ. */
 function groupId(bucket: Primitive, key: readonly Primitive[]): string {
-	let id = bucket === null ? "n" : `${typeof bucket}:${String(bucket)}`;
-	for (const v of key) id += v === null ? "\u0000n" : `\u0000${typeof v}:${String(v)}`;
+	let id = idPart(bucket);
+	for (const v of key) id += idPart(v);
 	return id;
 }
 
@@ -125,8 +141,8 @@ function restricted(store: Store, row: Row, request: GroupedRead): boolean {
 }
 
 /** The grouped read over every table's rows. */
-function answerFrom(tables: Store["tables"], request: GroupedRead): HostCell[][] {
-	const store = storeOf(tables, request.calendar);
+function answerFrom(store: Store, request: GroupedRead): HostCell[][] {
+	const { tables } = store;
 	const rows = (tables[request.source.table ?? request.source.name] ?? []).filter(
 		(row) => holds(store, row, request.where) && restricted(store, row, request),
 	);
@@ -156,8 +172,8 @@ const placeOf = (request: RecordsRead, after: readonly Primitive[]): (Primitive 
 	);
 
 /** Records over every table's rows: ordered, then by key, then from the place after `after`. */
-function recordsFrom(tables: Store["tables"], request: RecordsRead): HostCell[][] {
-	const store = storeOf(tables, request.calendar);
+function recordsFrom(store: Store, request: RecordsRead): HostCell[][] {
+	const { tables } = store;
 	const value = (row: Row, field: ReadField): Primitive | bigint => {
 		if (field.value.kind !== "time") return fieldValue(store, row, field);
 		return instant(store, row, { column: field.value.column, storage: field.value.storage });
@@ -185,9 +201,19 @@ function recordsFrom(tables: Store["tables"], request: RecordsRead): HostCell[][
 
 /** A custom source over rows in memory, by table name: the reference grouped read. */
 export function memorySource(tables: Store["tables"]): CustomSource {
+	// One store for each calendar, kept with this source: what a store reads once (a stored
+	// exact value, a filter's verdict on a value) is read once for every request it answers.
+	// Each cache is keyed by the object it is about, so a request never reads another's.
+	const stores = new Map<string, Store>();
+	const storeFor = (calendar: Calendar) => {
+		const key = canonical(calendar);
+		const known = stores.get(key) ?? storeOf(tables, calendar);
+		stores.set(key, known);
+		return known;
+	};
 	return {
 		kind: "custom",
-		answer: (request) => Promise.resolve(answerFrom(tables, request)),
-		records: (request) => Promise.resolve(recordsFrom(tables, request)),
+		answer: (request) => Promise.resolve(answerFrom(storeFor(request.calendar), request)),
+		records: (request) => Promise.resolve(recordsFrom(storeFor(request.calendar), request)),
 	};
 }

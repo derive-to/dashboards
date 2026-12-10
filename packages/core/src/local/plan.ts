@@ -18,8 +18,11 @@ import { canonical } from "../value/canonical";
 import {
 	andOf,
 	type Column,
+	columnKey,
 	type Fit,
+	holdable,
 	localFit,
+	MOST_COLUMNS,
 	MOST_FIELDS,
 	type Slice,
 	splitPicked,
@@ -35,7 +38,7 @@ import {
  */
 export type TilePlan =
 	| { widgetId: string; slice: number; unheld?: readonly string[] }
-	| { widgetId: string; unfit: Unfit | "compose" | "control"; picked?: true };
+	| { widgetId: string; unfit: Unfit; picked?: true };
 
 export type LocalPlan = {
 	tiles: readonly TilePlan[];
@@ -43,8 +46,6 @@ export type LocalPlan = {
 	/** The measures the tiles answered from slices name: what a client's model holds of them. */
 	measures: readonly string[];
 };
-
-const MOST_COLUMNS = 20;
 
 /**
  * A tile as a slice reads it: composed as the server composes it (`composeTile`), its query
@@ -62,17 +63,11 @@ export function tileForSlice(
 }
 
 /**
- * A filter control's field on a source, where a slice can hold it: own, of plain values, adding
- * up, and one the viewer may read (a slice with a field they may not is refused whole).
+ * A filter control's field on a source, where a slice can hold it (`holdable`) and the viewer
+ * may read it (a slice with a field they may not is refused whole).
  */
 function controlFieldsOn(model: Model, doc: Doc, source: string, reads: Reads): string[] {
-	const holds = (id: string) => {
-		if (parseMemberId(id)?.join !== undefined || !reads(id)) return false;
-		const def = resolveDimension(model, source, id)?.dimension;
-		return (
-			def !== undefined && def.kind !== "time" && def.params === undefined && def.total !== false
-		);
-	};
+	const holds = (id: string) => reads(id) && holdable(model, source, id);
 	return doc.controls.flatMap((c) => {
 		if (c.kind !== "filter") return [];
 		const field = pickField(controlFields(c), source, holds);
@@ -114,17 +109,16 @@ type Family = {
 	source: string;
 	clock: string;
 	filters: WireFilter | undefined;
-	/** The tiles' own dimensions: every one is in the slice. */
+	/** The tiles' own dimensions, then the fields the viewer's picks narrow by: every one is in the slice. */
 	dimensions: string[];
-	/** The fields the viewer filters on, then the controls': in the slice as room allows. */
+	/** The controls' fields: in the slice as room allows, for the next pick. */
 	wanted: string[];
 	columns: Column[];
 	span: Span;
 };
 
+/** What one tile asks of a slice: its dimensions and the fields its picks narrow by, its columns, its days. */
 type Need = { dimensions: readonly string[]; columns: readonly Column[]; span: Span };
-
-const columnKey = (c: Column) => canonical({ measure: c.measure, filter: c.filter ?? null });
 
 /** A family with one more tile's needs, or none where one read would take too many. */
 function widened(f: Family, need: Need, most: number): Family | undefined {
@@ -159,19 +153,17 @@ function familyOf(model: Model, query: WireQuery, picked: readonly WireFilter[],
 }
 
 /**
- * The first family of `kin` that takes one more tile's needs, widened, in its place: the fields
- * this tile's viewer filters on come before those the slice wanted already. None where none can.
+ * The first family of `kin` that takes one more tile's needs (its dimensions and the fields its
+ * picks narrow by), widened, in its place. None where none can.
  */
 function joinFamily(
 	kin: Family[],
 	need: Need,
-	filtered: readonly string[],
 	most: number,
 ): { was: Family; now: Family } | undefined {
 	for (const [i, was] of kin.entries()) {
-		const wider = widened(was, need, most);
-		if (wider === undefined) continue;
-		const now = { ...wider, wanted: [...filtered, ...was.wanted] };
+		const now = widened(was, need, most);
+		if (now === undefined) continue;
 		kin[i] = now;
 		return { was, now };
 	}
@@ -216,7 +208,7 @@ type Planning = {
 function fitted(
 	a: Planning,
 	tile: { widgetId: string; query: WireQuery; picked: readonly WireFilter[] },
-): { fit: Fit; unheld: string[] } | { unfit: Unfit | "control" } {
+): { fit: Fit; unheld: string[] } | { unfit: Unfit } {
 	const { query, picked } = tile;
 	const other = a.other?.(query.source) ?? true;
 	const fit = localFit(a.model, query, { now: a.now, calendar: a.calendar, other });
@@ -288,7 +280,7 @@ export function planLocal(a: {
 		widgetId: string;
 		family?: Family;
 		unheld?: readonly string[];
-		unfit?: Unfit | "compose" | "control";
+		unfit?: Unfit;
 	};
 	const placed: Placed[] = [];
 	const named = new Set<string>();
@@ -301,20 +293,23 @@ export function planLocal(a: {
 		const most = mostOn(query.source);
 		const kin = families.get(key) ?? [];
 		families.set(key, kin);
-		const joined = joinFamily(kin, fit, split.fields, most);
+		// The fields the picks narrow by are needed as the tile's own are: a slice without one
+		// cannot answer these picks.
+		const need = { ...fit, dimensions: [...new Set([...fit.dimensions, ...split.fields])] };
+		const joined = joinFamily(kin, need, most);
 		if (joined !== undefined) {
 			for (const p of placed) if (p.family === joined.was) p.family = joined.now;
 			return placed.push({ widgetId, family: joined.now, unheld });
 		}
-		if (fit.dimensions.length > most) return placed.push({ widgetId, unfit: "wide" });
-		const wanted = [...split.fields, ...controlFieldsOn(a.model, a.doc, query.source, reads)];
+		if (need.dimensions.length > most) return placed.push({ widgetId, unfit: "wide" });
+		const wanted = controlFieldsOn(a.model, a.doc, query.source, reads);
 		const family: Family = {
 			source: query.source,
 			clock,
 			filters,
 			wanted,
 			span: fit.span,
-			dimensions: [...fit.dimensions],
+			dimensions: [...need.dimensions],
 			columns: [...fit.columns],
 		};
 		kin.push(family);

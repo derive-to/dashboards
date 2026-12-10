@@ -154,6 +154,12 @@ export type DashOptions = {
 		batchWaitMs?: number;
 		/** Static custom connections with repeatable grouped reads for a tile request. */
 		shareReads?: readonly ConnectionId[];
+		/**
+		 * Whether `/dashboards/slices` serves a tab's slices, for a client that answers tiles in
+		 * the browser (the provider's `local`). Off unless true: it serves none, and every tile
+		 * is answered here.
+		 */
+		slices?: boolean;
 	};
 	/**
 	 * The result cache: off unless given. A result is fresh for `ttl` seconds and served stale,
