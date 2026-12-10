@@ -47,6 +47,8 @@ props:
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
+On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The suggestions come from the viewer’s available fields. A single unambiguous date adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. All the suggested tiles are added in one undoable draft edit.
+
 While editing, the tab strip shows even for one tab. Add tab (after the last tab) adds one
 named "New tab" and opens its name to type. Double-click a tab's name, or use the menu
 button beside it, to rename it, move it left or right, or remove it; removing asks first and

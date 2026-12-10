@@ -230,6 +230,7 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	undo: "Undo",
 	discardAsk: (n) => (n === 1 ? "Discard 1 change?" : `Discard all ${String(n)} changes?`),
 	emptyTab: "Nothing here yet. Add a widget to start.",
+	addStarterLayout: "Add starter layout",
 	addTab: "Add tab",
 	newTab: (n) => (n < 2 ? "New tab" : `New tab ${String(n)}`),
 	tabName: "Tab name",

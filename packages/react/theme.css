@@ -2,20 +2,20 @@
 @layer derive-dashboards {
 	/* Derive Dashboards: an optional theme. Every class is dd-*, every value a variable you can override. */
 	:root {
-		--dd-bg: #f6f7f9;
+		--dd-bg: #f5f7f7;
 		--dd-surface: #ffffff;
-		--dd-ink: #111620;
+		--dd-ink: #142324;
 		--dd-muted: #646974;
-		--dd-line: #e2e4e8;
-		--dd-accent: #1d5fd3;
-		--dd-accent-soft: #e2ebff;
+		--dd-line: #d8e0df;
+		--dd-accent: #126761;
+		--dd-accent-soft: #dff1ed;
 		--dd-danger: #c0282d;
 		--dd-good: #19793f;
 		--dd-good-soft: #dcf5e4;
 		--dd-warn: #a35705;
 		--dd-warn-soft: #fdf0cf;
 		--dd-panel: 320px;
-		--dd-radius: 4px;
+		--dd-radius: 10px;
 		/* The corners of what is smaller than a tile follow the tile's: a control (a button, a chip,
 		   a field, a menu), what sits inside a control, and the smallest things (a bar's end, a cell,
 		   a tick box), which are rounded as the chart kit rounds a bar. Set `--dd-radius` and all
@@ -346,8 +346,8 @@
 	/* The dashboard's title keeps its words: the filters and buttons move under it before it is cut, and it ends in an ellipsis only when it is longer than the page. */
 	.dd-title {
 		font-family: var(--dd-font-display, var(--dd-font));
-		font-size: 25px;
-		line-height: 1.2;
+		font-size: clamp(26px, 3.5cqi, 38px);
+		line-height: 1.15;
 		letter-spacing: -0.028em;
 		font-weight: 600;
 		margin: 0;
@@ -3007,8 +3007,8 @@
 	.dd-title-input {
 		font: inherit;
 		font-family: var(--dd-font-display, var(--dd-font));
-		font-size: 25px;
-		line-height: 1.2;
+		font-size: clamp(26px, 3.5cqi, 38px);
+		line-height: 1.15;
 		letter-spacing: -0.028em;
 		font-weight: 600;
 		color: var(--dd-ink);
@@ -3259,17 +3259,52 @@
 	}
 	/* A tab with nothing on it yet, while editing: what to do first. */
 	.dd-empty {
-		display: grid;
-		justify-items: center;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
 		gap: 12px;
-		padding: 48px 16px;
-		border: 1px dashed var(--dd-line);
+		padding: clamp(16px, 4cqi, 40px);
+		background: var(--dd-surface);
+		border: 1px solid var(--dd-line);
 		border-radius: var(--dd-radius);
-		color: var(--dd-muted);
-		text-align: center;
+		color: var(--dd-ink);
 	}
 	.dd-empty p {
 		margin: 0;
+	}
+	.dd-start-field {
+		display: grid;
+		gap: 6px;
+		width: 100%;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.dd-start-field select {
+		max-width: 100%;
+		width: fit-content;
+		min-height: 36px;
+		padding: 4px 8px;
+		background: var(--dd-bg);
+		color: var(--dd-ink);
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-control);
+		font: inherit;
+	}
+	.dd-start-preview {
+		flex-basis: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 0;
+		margin: 0 0 4px;
+		list-style: none;
+	}
+	.dd-start-preview li {
+		overflow-wrap: anywhere;
+		padding: 8px 12px;
+		border-inline-start: 2px solid var(--dd-accent);
+		background: var(--dd-bg);
+		font-size: 13px;
 	}
 	/* Space a removal left in the middle of a row. */
 	.dd-gap {

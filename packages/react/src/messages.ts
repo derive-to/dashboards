@@ -310,6 +310,8 @@ export type Messages = ReviewMessages &
 		discardAsk: (changes: number) => string;
 		/** A tab with no widgets yet, while editing. */
 		emptyTab: string;
+		/** Applies the suggested tiles together to an empty tab. */
+		addStarterLayout?: string;
 		/** After the last tab while editing: adds a tab. */
 		addTab: string;
 		/** A new tab's name: "New tab", then "New tab 2" when that is taken. */
