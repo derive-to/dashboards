@@ -143,7 +143,8 @@ downloads none of it.
   local answer not seen to be the same: `kind: "answer"` where the two differ (floats compared to
   12 significant digits), `kind: "range"` where they were read over different ranges (the
   server's now moved on) and so were not compared, `kind: "refused"` where the server refused
-  the tile (`error`). A callback that throws is reported and draws nothing less. Use it on a
+  the tile (`error`), or the whole request failed (offline, signed out: each tile it carried is
+  told, with the error the request failed with). A callback that throws is reported and draws nothing less. Use it on a
   staging host before you turn local answers on.
 
 
