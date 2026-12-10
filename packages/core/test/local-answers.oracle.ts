@@ -106,7 +106,9 @@ const VALUES: Record<Field, readonly string[]> = {
 };
 
 /** The tile's measures: each a measure, one with a filter of its own. */
-const MEASURES = {
+const TEAM_A: WireFilter = { member: "t.team", op: "equals", values: ["a"] };
+type Measure = "count" | "cost" | "share" | "longest" | "first" | "count of team a";
+const MEASURES: Readonly<Record<Measure, { measure: string; filter?: WireFilter }>> = {
 	count: { measure: "t.count" },
 	cost: { measure: "t.cost" },
 	share: { measure: "t.share" },
@@ -114,10 +116,9 @@ const MEASURES = {
 	first: { measure: "t.first" },
 	"count of team a": {
 		measure: "t.count",
-		filter: { member: "t.team", op: "equals", values: ["a"] },
+		filter: TEAM_A,
 	},
-} as const;
-type Measure = keyof typeof MEASURES;
+};
 
 /**
  * The tile's range: the last days up to now, or up to today's start; whole days compared with the
@@ -226,9 +227,12 @@ function queryOf(h: History): WireQuery {
 	return {
 		kind: "aggregate",
 		source: "t",
-		measures: h.measures.map((m, i) => ({ id: `m${String(i + 1)}` as const, ...MEASURES[m] })),
+		measures: h.measures.map((m, i) => ({
+			id: `m${String(i + 1)}` as `m${number}`,
+			...MEASURES[m],
+		})),
 		...(grouped && {
-			dimensions: h.dims.map((member, i) => ({ id: `d${String(i + 1)}` as const, member })),
+			dimensions: h.dims.map((member, i) => ({ id: `d${String(i + 1)}` as `d${number}`, member })),
 		}),
 		time: {
 			dimension: "t.createdAt",
@@ -317,7 +321,7 @@ const COLUMNS: Record<Measure, Column[]> = {
 	share: [{ measure: "t.handled" }, { measure: "t.count" }],
 	longest: [{ measure: "t.longest" }],
 	first: [{ measure: "t.first" }],
-	"count of team a": [{ measure: "t.count", filter: MEASURES["count of team a"].filter }],
+	"count of team a": [{ measure: "t.count", filter: TEAM_A }],
 };
 
 const TODAY_MS = Date.UTC(2026, 10, 11);
