@@ -29,9 +29,10 @@ curl -s -H "$AUTH" -H 'content-type: application/json' "$ENDPOINT/query/run" \
 ```
 
 Keep each question that makes a point as a widget: `{ kind, title, description?, queries: { main:
-<stored query> }, display? }`, the JSON a dashboard holds (the builder's "Copy as JSON" gives one).
-A stored query names its entries with ids of your own (`"id": "n"`); `/query/run` takes the same
-shape with ids `m1`, `d1`.
+<query> }, display? }`, the JSON a dashboard holds (the builder's "Copy as JSON" gives one).
+The query is the question as you asked it. Its `kind` and every `id` may be left out: an entry
+with no id has its position's (`m1`, `d1`, `c1`), which is how `display` and `order` then name
+it. An id of your own (`"id": "n"`) is kept, and named by that.
 
 ## 3. Write the page
 

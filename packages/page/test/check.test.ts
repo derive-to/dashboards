@@ -4,6 +4,7 @@ import type { Ask } from "../src/fill/ask";
 import { checkPage } from "../src/fill/check";
 import { issueLine } from "../src/fill/issues";
 import {
+	answerOf,
 	BAR,
 	chart,
 	fakeAsk,
@@ -12,6 +13,8 @@ import {
 	NUMBER,
 	pageOf,
 	value,
+	WRITTEN,
+	WRITTEN_IN_FULL,
 	widgetScript,
 } from "./fixture";
 
@@ -198,6 +201,31 @@ describe("fillPage writes", () => {
 		);
 	});
 
+	// A widget's query may leave out its kind and every id, and give its filters as a list
+	// (`writtenQuery`): the page is checked, asked about and filled as the one written in full.
+	it("a chart whose query is written as a question, as the same chart written in full", async () => {
+		const run = async (widget: unknown) => {
+			const queries: unknown[] = [];
+			const ask = fakeAsk({
+				answer: (query) => {
+					queries.push(query);
+					return answerOf([["open", 3]]);
+				},
+			});
+			const filled = await fill(pageOf(chart("c", widget)), ask);
+			return { queries, issues: filled.issues, html: filled.html };
+		};
+		const [written, full] = [await run(WRITTEN), await run(WRITTEN_IN_FULL)];
+		expect(written.issues).toEqual([]);
+		expect(written.queries).toEqual(full.queries);
+		expect(written.queries).toHaveLength(1);
+		// The widget stays as its author wrote it; everything filled in beside it is the same.
+		expect(written.html).toContain(widgetScript(WRITTEN));
+		expect(written.html.replace(widgetScript(WRITTEN), widgetScript(WRITTEN_IN_FULL))).toBe(
+			full.html,
+		);
+	});
+
 	it.each([
 		["https://user:key@app.example.com/api?token=secret", "https://app.example.com"],
 		["app.example.com/api/dashboards?token=secret", "app.example.com"],
@@ -278,7 +306,6 @@ describe("fillPage writes", () => {
 	});
 
 	it("lists the first 50 rows and counts the rest", async () => {
-		const { answerOf } = await import("./fixture");
 		const rows = Array.from({ length: 53 }, (_v, i) => [`r${String(i)}`, i] as const);
 		const filled = await fill(pageOf(chart("c")), fakeAsk({ answer: () => answerOf(rows) }));
 		expect(filled.html.match(/<tr><td>/gu)).toHaveLength(50);

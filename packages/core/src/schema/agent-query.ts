@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { LISTS } from "./aliases";
+import { LISTS } from "../query/lists";
+import { isObject, listedFilters } from "../query/written";
 import { withNullOpValues } from "./null-ops";
 import { wireQuerySchema } from "./query";
 
@@ -12,8 +13,6 @@ import { wireQuerySchema } from "./query";
 type Loose = Record<string, unknown>;
 type Path = (string | number)[];
 type Problem = { path: Path; message: string };
-const isObject = (v: unknown): v is Loose =>
-	typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Each id an entry was given, to its position's id (`revenue` in measures[0] to `m1`), and each id given twice, at every place. */
 function positions(query: Loose): { to: Map<string, string>; twice: Problem[] } {
@@ -84,25 +83,6 @@ function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
 		...each("order", by),
 	};
 	return { query, problems: [...twice, ...dangling] };
-}
-
-/** A filter given as a list of conditions is all of them. Anything else is as it came. */
-const allOf = (filter: unknown): unknown => (Array.isArray(filter) ? { all: filter } : filter);
-
-/** The question with each filter that came as a list, its own or a measure's, read as all of its conditions. */
-function listedFilters(raw: Loose): Loose {
-	const measures = raw["measures"];
-	return {
-		...raw,
-		...("filters" in raw ? { filters: allOf(raw["filters"]) } : {}),
-		...(Array.isArray(measures)
-			? {
-					measures: measures.map((m: unknown) =>
-						isObject(m) && "filter" in m ? { ...m, filter: allOf(m["filter"]) } : m,
-					),
-				}
-			: {}),
-	};
 }
 
 /**

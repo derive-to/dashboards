@@ -1,4 +1,9 @@
-import type { ApiError, QueryAnswer, Widget } from "@derive-to/dashboards-core";
+import {
+	type ApiError,
+	type QueryAnswer,
+	type Widget,
+	writtenQuery,
+} from "@derive-to/dashboards-core";
 
 // The data page format, version 1: what the page holds and the names it holds it by. Both the
 // browser bundle (which reads it) and the filling step (which writes it) take it from here.
@@ -113,6 +118,18 @@ export function isWidget(value: unknown): value is Widget {
 		typeof value["title"] === "string" &&
 		isRecord(value["queries"])
 	);
+}
+
+/**
+ * The widget a page holds, to draw: each query read as the filling step read it (`writtenQuery`),
+ * so one written without its kind or its ids is drawn as the query that was checked and answered.
+ * None for a value without a widget's outline.
+ */
+export function widgetOf(value: unknown): Widget | undefined {
+	if (!isWidget(value)) return undefined;
+	const queries = Object.entries(value.queries).map(([name, query]) => [name, writtenQuery(query)]);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the filling step held each query, read this way, to the stored shape
+	return { ...value, queries: Object.fromEntries(queries) as Widget["queries"] };
 }
 
 /**

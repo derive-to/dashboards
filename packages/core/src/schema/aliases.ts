@@ -1,11 +1,6 @@
 import type { z } from "zod";
+import { LISTS } from "../query/lists";
 import type { WireQuery } from "../query/types";
-
-export const LISTS = [
-	["measures", "m"],
-	["dimensions", "d"],
-	["calc", "c"],
-] as const;
 
 /**
  * Each entry's id is its position from 1 (the second dimension is d2): the engine, a drill and

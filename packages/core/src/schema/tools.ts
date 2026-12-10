@@ -70,9 +70,10 @@ export function jsonSchema(schema: z.ZodType): JsonSchema {
 const COMMAND_HELP: Record<string, string> = {
 	"meta.set": "Rename the dashboard or change its description.",
 	"widget.add":
-		'Add a widget to a tab at a place (x, y, w, h on a 12-column grid). It needs a query named "main".',
+		'Add a widget to a tab at a place (x, y, w, h on a 12-column grid). It needs a query named "main". A query may leave out its kind and every id (an entry is then m1, d1, c1 by position), and give filters as a list of conditions.',
 	"widget.remove": "Remove a widget from the dashboard.",
-	"widget.setQuery": "Replace one of a widget's named queries.",
+	"widget.setQuery":
+		"Replace one of a widget's named queries. The query may leave out its kind and ids, as in widget.add.",
 	"widget.update": "Change a widget's title, description, chart kind or display options.",
 	"widget.move":
 		"Move or resize a widget, on its tab or onto another; what it lands on moves down.",

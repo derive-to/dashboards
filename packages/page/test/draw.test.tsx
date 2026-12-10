@@ -1,6 +1,8 @@
+import type { QueryAnswer } from "@derive-to/dashboards-core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { defineDataPage } from "../src/elements";
-import { chart, fill, pageOf, value } from "./fixture";
+import type { Ask } from "../src/fill/ask";
+import { answerOf, chart, fakeAsk, fill, pageOf, value } from "./fixture";
 
 // The page script makes no request, ever, and runs where storage and cookies throw (Derive's
 // frame: an opaque origin). Every way out is replaced by a function that throws before the page
@@ -38,19 +40,34 @@ const WIDGET = `<script type="application/json" data-dd="widget">${JSON.stringif
 const FALLBACK = `<figure data-dd="fallback"><figcaption>Tasks</figcaption><p>3 open</p></figure>`;
 
 /** A page's body, filled: what is between its body tags once every answer is written in. */
-async function filledBody(body: string) {
-	const filled = await fill(pageOf(body));
+async function filledBody(body: string, ask?: Ask) {
+	const filled = await fill(pageOf(body), ask);
 	expect(filled.issues).toEqual([]);
 	return /<body>([\s\S]*)<\/body>/u.exec(filled.html)?.[1] ?? "";
 }
 
 /** The page's body put in the document, then the elements defined, as the script tag does. */
-async function load(body: string) {
-	const inner = await filledBody(body);
+async function load(body: string, ask?: Ask) {
+	const inner = await filledBody(body, ask);
 	document.documentElement.lang = "en-US";
 	document.body.innerHTML = inner;
 	defineDataPage();
 }
+
+/** An answer of two measures and no dimension: 7, then 41. */
+const twoMeasures: QueryAnswer = {
+	...answerOf([]),
+	columns: [
+		{ id: "m1", role: "measure", label: "All", type: "int", additive: true },
+		{ id: "m2", role: "measure", label: "Open", type: "int", additive: true },
+	],
+	rows: [
+		[
+			{ t: "int", v: "7" },
+			{ t: "int", v: "41" },
+		],
+	],
+};
 
 describe("a filled page in a frame that allows nothing", () => {
 	it("draws each chart from its stored answer, with no request and no storage", async () => {
@@ -62,6 +79,32 @@ describe("a filled page in a frame that allows nothing", () => {
 			"Oct 1 to Oct 31. Fetched Nov 1, 2026, 12:00 PM from https://app.example.com",
 		);
 		expect(asked).toEqual([]);
+	});
+
+	// The page script reads a widget as the filling step read it, so a query written without its
+	// kind or its ids is drawn as the one written in full, down to the query its working shows:
+	// here a number whose option names the value it shows by the id its place gives it.
+	it("draws a widget whose query is written as a question as the one written in full", async () => {
+		const number = (main: unknown) => ({
+			kind: "number",
+			title: "Open tasks",
+			queries: { main },
+			display: { value: "m2" },
+		});
+		const two = fakeAsk({ answer: () => twoMeasures });
+		const drawn = async (main: unknown) => {
+			await load(chart("c", number(main)), two);
+			return document.querySelector("#c [data-dd=drawn]")?.innerHTML;
+		};
+		const measures = [{ measure: "task.count" }, { measure: "task.count" }];
+		const written = await drawn({ source: "task", measures });
+		const full = await drawn({
+			kind: "aggregate",
+			source: "task",
+			measures: measures.map((m, i) => ({ id: `m${String(i + 1)}`, ...m })),
+		});
+		expect(written).toContain("41");
+		expect(written).toBe(full);
 	});
 
 	it("follows the reader's light or dark unless the page pins one", () => {

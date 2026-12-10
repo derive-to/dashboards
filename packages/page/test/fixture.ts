@@ -131,6 +131,37 @@ export const NUMBER = {
 	},
 };
 
+/** A bar chart whose query is written as a question: no kind, no id anywhere, its filters a list. */
+export const WRITTEN = {
+	kind: "bar",
+	title: "Tasks by status",
+	queries: {
+		main: {
+			source: "task",
+			measures: [{ measure: "task.count" }],
+			dimensions: [{ member: "task.status" }],
+			filters: [{ member: "task.status", op: "set" }],
+			order: [{ by: "m1", dir: "desc" }],
+		},
+	},
+};
+
+/** The same chart with everything `WRITTEN` leaves out, as it is read. */
+export const WRITTEN_IN_FULL = {
+	kind: "bar",
+	title: "Tasks by status",
+	queries: {
+		main: {
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [{ id: "d1", member: "task.status" }],
+			filters: { id: "f1", all: [{ id: "f2", member: "task.status", op: "set", values: [] }] },
+			order: [{ id: "o1", by: "m1", dir: "desc" }],
+		},
+	},
+};
+
 /** A page holding these elements in its body, between paragraphs. */
 export const pageOf = (body: string) =>
 	`<!doctype html>\n<html lang="en-US">\n<head>\n<meta charset="utf-8">\n<title>T</title>\n</head>\n<body>\n<p>Intro.</p>\n${body}\n<p>End.</p>\n</body>\n</html>\n`;

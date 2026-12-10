@@ -229,6 +229,7 @@ export type {
 	WireQuery,
 } from "./query/types";
 export { COMPARE_BACK_MOST } from "./query/types";
+export { writtenQuery } from "./query/written";
 export * from "./result/index";
 export * from "./store/index";
 export * from "./time/index";

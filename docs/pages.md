@@ -46,6 +46,10 @@ Two elements carry data. Everything else on the page is ordinary HTML, yours to 
   `kind` is one the library draws (a kind of your own has no renderer on a page), and each
   option of its `display` is one its kind takes, of the right type, naming a value its query
   has. Its script's `type` is `application/json`, so a browser never runs it.
+- A widget's query may be written as the question `/query/run` answered: its `kind` and every
+  `id` may be left out, and `filters` may be a list of conditions
+  ([Draft commands](endpoints.md#draft-commands) says how each is filled in). The page keeps the
+  widget as you wrote it; the filling step and the page script both read it that way.
 - `height` (a CSS length) sets the chart's height. Without it, a chart over time or over
   categories is `--dd-page-chart-height` tall (320px), and a number or a table is as tall as what
   it shows.

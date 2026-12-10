@@ -141,6 +141,56 @@ describe("dashboards in an MCP server", () => {
 		expect(listed.text).toContain("| Agent's |");
 	});
 
+	// A question that answered well is kept as a widget as it was asked: the command's query
+	// leaves out its kind and every id, and gives its filters as a list (`writtenQuery`).
+	it("saves a question as a widget as it was asked, and the tile answers what it answered", async () => {
+		type Answer = {
+			dashboardId?: string;
+			head?: number;
+			document?: { widgets: Record<string, { queries: Record<string, unknown> }> };
+		};
+		const api = async (path: string, body: Record<string, unknown>) => {
+			const answered = await call("dashboards_api", { path, body });
+			expect([path, answered.error]).toEqual([path, false]);
+			return JSON.parse(answered.text) as Answer;
+		};
+		const query = {
+			source: "task",
+			measures: [{ measure: "task.count" }],
+			dimensions: [{ member: "task.status" }],
+			filters: [{ member: "task.status", op: "set" }],
+			order: [{ by: "m1", dir: "desc" }],
+		};
+		const asked = await call("dashboards_query", { op: "ask", query });
+		const { dashboardId } = await api("/dashboards/new", { title: "Asked, then kept" });
+		const widget = { kind: "bar", title: "By status", queries: { main: query } };
+		const at = { x: 0, y: 0, w: 6, h: 4 };
+		await api("/dashboards/draft/apply", {
+			dashboardId,
+			expectedRevision: 0,
+			commands: [{ commandId: "w", type: "widget.add", tab: "main", id: "by-status", widget, at }],
+		});
+		const { head } = await api("/dashboards/draft/preview", { dashboardId });
+		await api("/dashboards/draft/publish", {
+			dashboardId,
+			expectedRevision: 1,
+			requestId: "p",
+			head,
+		});
+		const kept = await api("/dashboards/get", { dashboardId });
+		expect(kept.document?.widgets["by-status"]?.queries["main"]).toEqual({
+			kind: "aggregate",
+			source: "task",
+			measures: [{ id: "m1", measure: "task.count" }],
+			dimensions: [{ id: "d1", member: "task.status" }],
+			filters: { id: "f1", all: [{ id: "f2", member: "task.status", op: "set", values: [] }] },
+			order: [{ id: "o1", by: "m1", dir: "desc" }],
+		});
+		const opened = await call("dashboards_query", { op: "open", dashboard: "Asked, then kept" });
+		expect(asked.error).toBe(false);
+		expect(opened.text).toContain(`### By status\n${asked.text}`);
+	});
+
 	it("refuses with the names that would work, and a call with no one signed in", async () => {
 		const wrong = await call("dashboards_query", {
 			op: "ask",

@@ -3,16 +3,19 @@ import { DESCRIPTION_MOST } from "../document/layout";
 import { type Doc, firstTab } from "../document/types";
 import type { StoredFilter } from "../query/filter";
 import type { Control, StoredFormulaNode, StoredQuery } from "../query/types";
+import { writtenQuery } from "../query/written";
 import type { Issue } from "../types/primitives";
 import { withNullOpValues } from "./null-ops";
 import { grain, name, op, params, primitive, range, time, viewerRef } from "./query";
 import { either, map, open, pathOf, strict } from "./strict";
 
 // Documents. Every node of a stored filter has an id, and every query entry has one, so edits
-// and merges address them by id, never by position. Every object is `strict` at every level: a
-// key the document does not have (a `lock` one level too high, `quries`) is refused with the key
-// it most likely meant, so a misplaced lock cannot leave a dashboard unlocked. Only a widget's
-// display options and a plugin's `ext` data are open: they are someone else's to check.
+// and merges address them by id, never by position. A widget's query may be written without
+// them (`writtenQuery`): each is filled in as the query is read, so what is stored has them
+// all. Every object is `strict` at every level: a key the document does not have (a `lock` one
+// level too high, `quries`) is refused with the key it most likely meant, so a misplaced lock
+// cannot leave a dashboard unlocked. Only a widget's display options and a plugin's `ext` data
+// are open: they are someone else's to check.
 
 const nodeId = { id: name };
 
@@ -40,7 +43,7 @@ const storedFormula: z.ZodType<StoredFormulaNode> = z.lazy(() =>
 	]),
 );
 
-const storedQuery = strict({
+const storedQueryShape = strict({
 	kind: z.literal("aggregate"),
 	source: name,
 	measures: z
@@ -98,6 +101,12 @@ const storedQuery = strict({
 	fill: z.enum(["zero", "none"]).exactOptional(),
 	params: params.exactOptional(),
 }) satisfies z.ZodType<StoredQuery>;
+
+/**
+ * A widget's query: read as it may be written (its kind, its ids and a list of filters filled
+ * in by `writtenQuery`), then held to the stored shape, where every one of them is required.
+ */
+const storedQuery = z.preprocess(writtenQuery, storedQueryShape);
 
 const control: z.ZodType<Control> = z.discriminatedUnion("kind", [
 	strict({

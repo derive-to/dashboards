@@ -99,6 +99,13 @@ reference to an id no entry has is refused at its path, naming the ids there are
 A question's `filters`, or a measure's `filter`, may be a list of conditions, which is all of
 them (`{ "all": [...] }`), and a condition whose `op` is `set` or `notSet` needs no `values`.
 
+A widget's query is written the same way where `dashboards_api` stores one (`widget.add`,
+`widget.setQuery`): `kind` and every `id` may be left out, and `filters` may be a list. Each id
+left out is filled in as the command is read ([Draft commands](endpoints.md#draft-commands)), so
+a question that answered well can be saved as it was asked. Two things differ from a question:
+ids given are kept as written, not renumbered, and a source, measure or field is named by its
+id (`task.count`), not its label.
+
 A field the tool does not take is refused by name, with the field it most likely meant, so
 `dashboardId` in place of `dashboard` says `Did you mean "dashboard"?` rather than opening
 nothing. `dashboards_api` takes `{ "path": "/dashboards/draft/apply",

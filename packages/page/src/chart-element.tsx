@@ -10,6 +10,7 @@ import {
 	localeOf,
 	PART,
 	type StoredAnswers,
+	widgetOf,
 	workingOf,
 } from "./format";
 import type { Live } from "./live";
@@ -57,10 +58,10 @@ function chartView(
 	page: Page,
 	asked: Asked,
 ): { view: ReactNode; drawn: boolean } {
-	const widget = jsonOf(partOf(element, PART.widget));
+	const widget = widgetOf(jsonOf(partOf(element, PART.widget)));
 	const answer = partOf(element, PART.answer);
 	const stored = jsonOf(answer);
-	if (!isWidget(widget) || (answer !== undefined && !isStoredAnswers(stored)))
+	if (widget === undefined || (answer !== undefined && !isStoredAnswers(stored)))
 		return { view: <Unreadable words={page.words} />, drawn: false };
 	const height = element.getAttribute("height");
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read just above by isStoredAnswers
