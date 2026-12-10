@@ -11,6 +11,7 @@ import {
 import { SWRConfig, unstable_serialize } from "swr";
 import { contextKeyFor, type DashboardsClient } from "./client";
 import { FilterBar, type FilterBarOptions, type FilterBarProps } from "./FilterBar";
+import type { LocalOptions } from "./local-tiles";
 import { ENGLISH, type Messages } from "./messages";
 import { type DashboardMotion, MotionContext, useMotionSettings } from "./motion";
 import type {
@@ -48,6 +49,8 @@ type Value = {
 	csv: boolean;
 	/** Whether dashboards read and mark notes (the provider's `notes`). */
 	notes: boolean;
+	/** Tiles answered in the browser from slices (the provider's `local`), where it is set. */
+	local?: LocalOptions;
 	authorName?: (author: Author) => string | undefined;
 	/** Who answers and for whom: the viewer's key and the client, so no cache serves another viewer. */
 	cacheScope: string;
@@ -108,6 +111,13 @@ export type DashboardsProviderProps = {
 	 * request, and its charts over time mark them and the points that stand out. Off unless set.
 	 */
 	notes?: boolean;
+	/**
+	 * Tiles answered in the browser: a tab's slices are read once (`/dashboards/slices`), and a
+	 * pick then draws every tile they hold at once, with the server asked only for the rest.
+	 * `true`, or `{ onMismatch }` to check local answers against the server's before drawing
+	 * them. Off unless set; `false` is off.
+	 */
+	local?: boolean | LocalOptions;
 	/** The link component every link the library draws uses, so they go through your router. */
 	link?: LinkComponent;
 	/**
@@ -223,6 +233,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 	const motion = useMotionSettings(props.motion);
 	const csv = props.csv !== false;
 	const notes = props.notes === true;
+	const local = props.local === true ? {} : props.local === false ? undefined : props.local;
 	const cacheScope = `${viewerKey ?? ""}:${String(clientId(client))}`;
 	const bound = useBoundClient(client, props.context);
 	const contextKey = bound.contextKey ?? "absent";
@@ -243,6 +254,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			messages: { ...ENGLISH, ...messages },
 			csv,
 			notes,
+			...(local === undefined ? {} : { local }),
 			...(authorName === undefined ? {} : { authorName }),
 			...(link === undefined ? {} : { link }),
 			components: { FilterBar, ...components },
@@ -259,6 +271,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			messages,
 			csv,
 			notes,
+			local,
 			authorName,
 			link,
 			components,

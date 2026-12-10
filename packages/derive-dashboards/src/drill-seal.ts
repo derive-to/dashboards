@@ -114,7 +114,7 @@ export function drawnOf(
 const randomId = () => base64url(crypto.getRandomValues(new Uint8Array(12)));
 
 /** Whether an answer drills: drilling is on, a person asks, and its source is not kept out. */
-const drillsHere = (scope: DrillScope, query: WireQuery) =>
+export const drillsHere = (scope: Pick<DrillScope, "rt" | "principal">, query: WireQuery) =>
 	scope.rt.options.drill !== false &&
 	scope.principal.channel === "user" &&
 	modelDrills(scope.rt.options.model, query);

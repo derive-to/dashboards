@@ -17,7 +17,13 @@ import { Tile } from "../Tile";
 import type { TileSource } from "../tile-keys";
 import type { Board } from "../useBoard";
 import { DrillModal } from "./DrillModal";
-import { type DrillHost, DrillHostContext, InHostPanel, OpenedMarkContext } from "./host";
+import {
+	type DrillHost,
+	DrillHostContext,
+	DrillWaiting,
+	InHostPanel,
+	OpenedMarkContext,
+} from "./host";
 import type { ItemOptions } from "./Items";
 import { DrillPanel } from "./lazy";
 import { MarksAbove } from "./MarksAbove";
@@ -33,6 +39,7 @@ import {
 import { rowNamed } from "./named-mark";
 import { followed, markOf, type Opened, type TileMark, withOpened } from "./opened-mark";
 import type { OpenedMark } from "./props";
+import type { Click } from "./served";
 import { besideOf } from "./siblings";
 import { drillFrom } from "./state";
 
@@ -79,6 +86,8 @@ function useDrillHost(
 	told: {
 		onOpened: (state: DrillState, from: OpenedMark | undefined) => void;
 		onOrder: (widgetId: string, marks: readonly OpenedMark[]) => void;
+		/** A click on a tile answered here: waiting for the server, taken (opened or dropped), or missed (it opened nothing). */
+		onWait: (widgetId: string, now: "waiting" | "taken" | "missed") => void;
 	},
 ): DrillHost | null {
 	const latest = useRef({ board, props, ...told });
@@ -88,6 +97,9 @@ function useDrillHost(
 	return useMemo(() => {
 		if (props.drill === false || (source !== undefined && "merged" in source)) return null;
 		const document = documentOf(source);
+		// The clicks on tiles answered here while the server is asked for them: a new pick or
+		// version starts none, so a click never opens on an answer of other picks.
+		const clicked = new Map<string, Click>();
 		return {
 			origin: (widgetId: string): DrillOrigin => ({
 				kind: "dashboard",
@@ -123,6 +135,26 @@ function useDrillHost(
 			// Read when an item opens, so a tile listing records in place opens them as the drill does.
 			get items() {
 				return latest.current.props;
+			},
+			// A click the server does not answer (its request failed, the picks moved on) is dropped
+			// then: it opens nothing on a later answer.
+			serve: (widgetId: string, click: Click) => {
+				clicked.set(widgetId, click);
+				latest.current.onWait(widgetId, "waiting");
+				latest.current.board.tiles.serve(widgetId, () => {
+					if (clicked.get(widgetId) !== click) return;
+					clicked.delete(widgetId);
+					latest.current.onWait(widgetId, "missed");
+				});
+			},
+			served: (widgetId: string) => {
+				const click = clicked.get(widgetId);
+				clicked.delete(widgetId);
+				if (click !== undefined) latest.current.onWait(widgetId, "taken");
+				return click;
+			},
+			missed: (widgetId: string) => {
+				latest.current.onWait(widgetId, "missed");
 			},
 		};
 	}, [dashboardId, picks, source, props.drill]);
@@ -373,7 +405,36 @@ function aboveOf(
  * reached another way, Back to another row's or a link, is of the row its first step names
  * (`named-mark.ts`). With the mark, the marks beside it in its tile's own order.
  */
-function useOpened(id: string, board: Board, drill: DashboardDrillProps) {
+/**
+ * The tiles whose click waits for the server, and what a screen reader is told when one opened
+ * nothing: a tile is busy while it waits, and nothing else is drawn.
+ */
+function useWaiting() {
+	const { messages } = useDashboards();
+	const [waiting, setWaiting] = useState<ReadonlySet<string>>(() => new Set());
+	const [said, setSaid] = useState("");
+	const onWait = useCallback(
+		(widgetId: string, now: "waiting" | "taken" | "missed") => {
+			setWaiting((was) => {
+				if ((now === "waiting") === was.has(widgetId)) return was;
+				const next = new Set(was);
+				if (now === "waiting") next.add(widgetId);
+				else next.delete(widgetId);
+				return next;
+			});
+			setSaid(now === "missed" ? messages.drillNotOpened : "");
+		},
+		[messages],
+	);
+	return { waiting, said, onWait };
+}
+
+function useOpened(
+	id: string,
+	board: Board,
+	drill: DashboardDrillProps,
+	onWait: (widgetId: string, now: "waiting" | "taken" | "missed") => void,
+) {
 	const [kept, setKept] = useState<readonly Opened[]>([]);
 	const onOpened = useCallback((state: DrillState, from: OpenedMark | undefined) => {
 		setKept((was) => withOpened(was, state, from));
@@ -383,7 +444,7 @@ function useOpened(id: string, board: Board, drill: DashboardDrillProps) {
 	}, []);
 	const { named, onNamed } = useNamed();
 	const { orders, onOrder } = useOrders();
-	const host = useDrillHost(id, board, drill, { onOpened, onOrder });
+	const host = useDrillHost(id, board, drill, { onOpened, onOrder, onWait });
 	const clicked = markOf(kept, board.view.drill);
 	const found = useMemo(
 		() => (clicked === undefined ? namedMark(board, named) : undefined),
@@ -413,7 +474,13 @@ export function DrillScope(props: {
 }) {
 	const { mode } = useDashboardMotion();
 	const { board } = props;
-	const { host, mark, follow, onNamed, siblings, above } = useOpened(props.id, board, props.drill);
+	const { waiting, said, onWait } = useWaiting();
+	const { host, mark, follow, onNamed, siblings, above } = useOpened(
+		props.id,
+		board,
+		props.drill,
+		onWait,
+	);
 	const panel = board.panels.panel;
 	const drilling = board.view.drill !== undefined;
 	return (
@@ -424,16 +491,21 @@ export function DrillScope(props: {
 					<DrillNamed.Provider value={onNamed}>
 						<DrillSiblings.Provider value={siblings}>
 							<DrillAbove.Provider value={above}>
-								<div
-									className="dd-dashboard"
-									data-dd-motion={mode}
-									data-editing={board.edit.draft !== undefined}
-									data-tiles={props.tiles}
-									data-panel={panel !== undefined}
-									data-drill-open={panel === undefined && drilling}
-								>
-									{props.children}
-								</div>
+								<DrillWaiting.Provider value={waiting}>
+									<div
+										className="dd-dashboard"
+										data-dd-motion={mode}
+										data-editing={board.edit.draft !== undefined}
+										data-tiles={props.tiles}
+										data-panel={panel !== undefined}
+										data-drill-open={panel === undefined && drilling}
+									>
+										{props.children}
+										<p className="dd-sr-only" role="status">
+											{said}
+										</p>
+									</div>
+								</DrillWaiting.Provider>
 							</DrillAbove.Provider>
 						</DrillSiblings.Provider>
 					</DrillNamed.Provider>

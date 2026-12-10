@@ -91,6 +91,86 @@ With a TTL cache, an answer can be a hit or a stale result. If a source write mu
 immediately, invalidate the affected tenant and sources on the server before refreshing the UI.
 See [result caching](endpoints.md#the-result-cache).
 
+### Answer tiles in the browser
+
+With `local`, a pick redraws the tiles at once. The browser reads a tab's slices once: grouped
+rows by day, read under the viewer's access as a tile is. It answers each tile a slice holds from
+them. The server answers the rest. It is off unless both sides turn it on:
+
+```ts
+// The server
+deriveDashboards({ ...options, query: { ...options.query, slices: true } });
+```
+
+```tsx
+// The page
+<DashboardsProvider client={client} local>
+	<Dashboard id="default:overview" />
+</DashboardsProvider>
+```
+
+With either one off, every tile is the server's, as before. The engine that answers in the
+browser (`derive-dashboards/core/local`) is loaded only when `local` is on: an app without it
+downloads none of it.
+
+- **What is local.** Counts and sums, mins and maxes whose groups combine (`merge`), and ratios of
+  them, by day, week, month, quarter or year. A percentile, a distinct count and an average stay
+  on the server: write an average as a `ratio` of two sums to make it local. A tile grouped by a
+  field compared without case (`collation: "ci"`) is the server's, as its label is the least
+  spelling among the rows read; a pick on such a field is local.
+- **When.** The first view of a tab is the server's, as without `local`. The slices load in the
+  background and answer the next pick. A pick on a field a slice does not hold, or a range past
+  its days, is answered by the server while the slices for it load. Slices read for exactly these
+  picks are not read again: what they cannot answer is the server's.
+- **One clock.** The slices are read at one instant, floored as every read is (`cache.quantum`,
+  60 seconds by default), and each local tile is answered at that instant, cut at the same row
+  cap (`query.maxRows`, 5,000 by default). A tab is sent at most four times that many slice rows
+  (20,000 by default), the slices of the first tiles first; a slice past it is the server's. Held slices are read again on the first pick after
+  five minutes (not on a timer: an idle dashboard reads nothing, as its tiles do not), when the
+  `refreshKey` changes, and when the context changes.
+- **Access.** A slice is read under the viewer's access, as a tile is, with the lock and the
+  host's required filters (`compose.required`). A filter control on a field the viewer may not
+  read, or one through a join, is the server's: a tile with a pick on it is answered by the
+  server, which refuses it or applies it as it always does. A filter the viewer writes (a
+  `filters` pick, below) is asked about as a free question is, whatever `access.everyRead`
+  says, and is answered in the browser only on fields the server cleared for it.
+- **Drill.** A local tile drills as the server's would (a tile the server does not drill draws
+  no marks to click). The click asks the server for that tile, the tile is busy until it answers,
+  and the drill opens on the same group in the server's answer, wherever it ranks. If the server
+  does not answer, or no longer has that group, the click opens nothing and a screen reader is
+  told so (`messages.drillNotOpened`).
+- **Check first.** `local={{ onMismatch }}` draws every tile from the server and tells you each
+  local answer not seen to be the same: `kind: "answer"` where the two differ (floats compared to
+  12 significant digits), `kind: "range"` where they were read over different ranges (the
+  server's now moved on) and so were not compared, `kind: "refused"` where the server refused
+  the tile (`error`), or the whole request failed (offline, signed out: each tile it carried is
+  told, with the error the request failed with). A callback that throws is reported and draws nothing less. Use it on a
+  staging host before you turn local answers on.
+
+
+A host with its own filter bar sends its filter as the pick of a `filters` control, which the
+document declares and the built-in bar draws no chip for: a filter for each source, ANDed into
+each tile as the dashboard's own filter is. The conditions on fields a slice holds are read in
+the browser; the server reads the rest into the slice. A widget with `keepFilters` ("Lock
+filters" in the builder) takes no filter pick, of either kind, and shows a lock mark whose hover
+says so (`messages.tileKeepsFilters`).
+
+```ts
+// The document's controls
+controls: [{ id: "where", label: "Filters", kind: "filters" }],
+
+// The viewer's picks
+const picks = { where: { bySource: { orders: { member: "orders.status", op: "in", values: ["paid"] } } } };
+```
+
+Such a filter holds values only (no `viewer` reference), names at most 20 sources, 200
+conditions in all, and nests at most 12 deep (`WRITTEN_FILTER_LIMITS`); anything else is refused
+(`PICK_INVALID`). Each field and source it reads is asked of the host's `can` as a free question
+is, with or without `access.everyRead`: one the viewer may not read refuses the tile (`FORBIDDEN`).
+
+A query provider that takes fewer groups in one read than a query may give says so with `groups`
+(the time bucket among them), and slices are grouped by no more.
+
 ### Set drill motion
 
 Set `motion` on `<DashboardsProvider>` to choose the pace of built-in dashboard transitions.
@@ -1307,7 +1387,7 @@ with the wrong type (of `colors`, only the colours that are not text). In a dash
 in code an option a built-in kind does not take (`agaist`) does not compile and stops the
 server, naming the one it most likely meant; an edit leaves one alone. A kind of your own keeps
 its own options, unchecked.
-`sharedDisplay(display)` gives the two options every kind takes,
+`sharedDisplay(display)` gives the three options every kind takes (`keepDateRange`, `keepFilters`, `empty`),
 `answerIds(widget)` (from `derive-dashboards/react`) turns a name a display option gives an
 entry into the id its column has in the answer, and
 `entryAliases(query)` the id each entry of a widget's query has in an answer, for a renderer of

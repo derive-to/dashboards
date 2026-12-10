@@ -8,8 +8,8 @@ import {
 	type LockEntry,
 	type StoredLockEntry,
 } from "./compose";
-import { stripIds, type WireFilter } from "./filter";
-import { isDateRange, pickProblem } from "./picks";
+import { andOf, stripIds, type WireFilter } from "./filter";
+import { isDateRange, isSourceFilters, pickProblem } from "./picks";
 import { toWire } from "./to-wire";
 import type {
 	Control,
@@ -17,6 +17,7 @@ import type {
 	EntryId,
 	Picks,
 	ScopeCoverage,
+	SourceFilters,
 	StoredQuery,
 	WireQuery,
 } from "./types";
@@ -35,6 +36,15 @@ export type TileInput = {
 export type ComposedTile = {
 	widget: Widget;
 	query: WireQuery;
+	/** The query without the viewer's filter picks: its own and the dashboard's filters, the range picked. */
+	unpicked: WireQuery;
+	/** The filters the viewer's picks add, which `query` ANDs in after `unpicked`'s. */
+	picked: readonly WireFilter[];
+	/**
+	 * Of `picked`, the filters a viewer wrote (a `filters` pick) rather than chose from the
+	 * dashboard's controls: what they read is asked about as a free question asks.
+	 */
+	written: readonly WireFilter[];
 	/** The dashboard's lock entries; they travel apart from the query. */
 	lock: readonly LockEntry[];
 	aliasToId: Record<string, EntryId>;
@@ -50,10 +60,10 @@ const refuse = (code: "TILE_UNKNOWN" | "PICK_INVALID" | "SCOPE_UNFIT", message: 
  * the control's own (`member`) first, then the same field on other sources (`also`). A tile
  * takes the first its source can read. A pick that does not fit the control is refused.
  */
-type FilterPick = Extract<Picks[string], { op: unknown }> & {
-	id: string;
-	fields: readonly string[];
-};
+type FilterPick =
+	| (Extract<Picks[string], { op: unknown }> & { id: string; fields: readonly string[] })
+	/** A `filters` control's pick: a filter for each source. */
+	| (SourceFilters & { id: string });
 
 function filterPick(
 	control: Extract<Control, { kind: "filter" }>,
@@ -86,7 +96,7 @@ export function pickField(
 	return fields.find((id) => isOnSource(id, source) && reads(id));
 }
 
-/** The viewer's picks as read: a date range, and each filter pick with the fields it may narrow. */
+/** The viewer's picks as read: a date range, and each filter pick (a field's, or one for each source). */
 type Picked = { range?: DateRange; filters: FilterPick[] };
 
 /**
@@ -116,20 +126,46 @@ function readPicks(doc: Doc, picks: Picks): Picked {
 			refuse("PICK_INVALID", `There is no control "${id}".`);
 		const problem = pickProblem(control, pick);
 		if (problem !== undefined) refuse("PICK_INVALID", problem);
+		if (control.kind === "filters" && isSourceFilters(pick))
+			return [{ id, bySource: pick.bySource }];
 		return control.kind === "filter" ? [filterPick(control, pick)] : [];
 	});
 	const range = pickedRange(doc, picks);
 	return { filters, ...(range === undefined ? {} : { range }) };
 }
 
-/** The filter a pick adds to a tile on `source` (`pickField`), or none where it is dropped. */
+/**
+ * The filter a pick adds to a tile on `source`, or none where it is dropped: a field's pick on
+ * the first of its fields the source reads (`pickField`); a filter for each source, the
+ * source's own, refused (PICK_INVALID) where it names a member the source cannot read.
+ */
 function pickFilter(model: Model, source: string, pick: FilterPick): WireFilter | undefined {
+	if ("bySource" in pick) {
+		const own = pick.bySource[source];
+		if (own === undefined || filterFits(model, source, own)) return own;
+		return refuse(
+			"PICK_INVALID",
+			`The pick for "${pick.id}" names a member "${source}" cannot read.`,
+		);
+	}
 	const member = pickField(
 		pick.fields,
 		source,
 		(id) => resolveDimension(model, source, id) !== undefined,
 	);
 	return member === undefined ? undefined : { member, op: pick.op, values: pick.values };
+}
+
+/** The filters the picks add to a tile on `source`, each with its control's id (`pickFilter`). */
+function pickedFilters(
+	model: Model,
+	source: string,
+	picked: Picked,
+): { id: string; filter: WireFilter }[] {
+	return picked.filters.flatMap((p) => {
+		const filter = pickFilter(model, source, p);
+		return filter === undefined ? [] : [{ id: p.id, filter }];
+	});
 }
 
 /**
@@ -177,8 +213,8 @@ function withParts(
 	parts: readonly WireFilter[],
 	range: DateRange | undefined,
 ): WireQuery {
-	const [only, ...more] = parts;
-	const filters = only === undefined ? {} : { filters: more.length === 0 ? only : { all: parts } };
+	const and = andOf(parts);
+	const filters = and === undefined ? {} : { filters: and };
 	const time =
 		wire.time === undefined || range === undefined ? {} : { time: { ...wire.time, range } };
 	return { ...wire, ...filters, ...time };
@@ -210,6 +246,7 @@ export function tileInputs(doc: Doc, widgetId: string) {
 		kind: widget?.kind ?? null,
 		queries: widget?.queries ?? null,
 		keepDateRange: widget?.display?.keepDateRange === true,
+		keepFilters: widget?.display?.keepFilters === true,
 		scope: doc.scope,
 		controls: doc.controls,
 	};
@@ -232,7 +269,8 @@ export function documentLock(doc: Doc): LockEntry[] {
  *   take is refused (SCOPE_UNFIT).
  * - A filter pick applies to the tiles that can read its control's field, the first of the
  *   fields the control names that the tile's source reads, and is reported as dropped on the
- *   others.
+ *   others. A filter for each source applies to the tiles of the sources it names. A widget
+ *   that keeps its own filters (`keepFilters`) takes no filter pick.
  * - The date range is the first present of: the widget keeping its own, the viewer's pick,
  *   the dashboard's, the query's.
  * - The lock is returned apart from the query, so nothing that edits the query can remove it.
@@ -242,15 +280,14 @@ export function composeTile(input: TileInput): ComposedTile {
 	const { widget, stored } = tileOf(doc, input.widgetId, input.queryName ?? "main");
 	const { wire, aliasToId } = toWire(stored);
 	const picked = readPicks(doc, input.picks ?? {});
-	const fits = picked.filters.flatMap((p) => {
-		const filter = pickFilter(model, wire.source, p);
-		return filter === undefined ? [] : [{ id: p.id, filter }];
-	});
+	// A widget that keeps its own filters takes none of the viewer's filter picks.
+	const fits =
+		widget.display?.keepFilters === true ? [] : pickedFilters(model, wire.source, picked);
 	const applied = new Set(fits.map((p) => p.id));
-	const parts = [
+	const writers = new Set(picked.filters.flatMap((p) => ("bySource" in p ? [p.id] : [])));
+	const own = [
 		...(wire.filters === undefined ? [] : [wire.filters]),
 		...scopeFilters(model, doc, wire.source),
-		...fits.map((p) => p.filter),
 	];
 	const range =
 		wire.time === undefined ? undefined : rangeFor(widget, doc, picked.range, input.policy ?? {});
@@ -258,7 +295,10 @@ export function composeTile(input: TileInput): ComposedTile {
 	const dropped = picked.filters.filter((p) => !applied.has(p.id)).map((p) => p.id);
 	return {
 		widget,
-		query: withParts(wire, parts, range),
+		query: withParts(wire, [...own, ...fits.map((p) => p.filter)], range),
+		unpicked: withParts(wire, own, range),
+		picked: fits.map((p) => p.filter),
+		written: fits.filter((p) => writers.has(p.id)).map((p) => p.filter),
 		lock,
 		aliasToId,
 		coverage: { applied: fits.map((p) => p.id), dropped },

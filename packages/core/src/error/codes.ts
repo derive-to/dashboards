@@ -127,6 +127,8 @@ export const QUERY_REFUSALS = {
 	PICK_INVALID:
 		"A pick names a control the dashboard lacks, or an operator or value the control does not allow.",
 	SCOPE_UNFIT: "A dashboard filter names a member the tile's source cannot read.",
+	SLICE_INCOMPLETE:
+		"A slice is not every group (cut at the row cap, or unreadable): its tiles are answered by the server.",
 	TILE_UNKNOWN: "The request names a widget or query the dashboard does not have.",
 	MODEL_FILTER_NOT_BOUND:
 		"A source's where holds a viewer value (the model check refuses it first).",

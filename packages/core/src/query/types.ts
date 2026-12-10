@@ -263,9 +263,21 @@ export type Control = { id: ControlId; label: string } & (
 			multi: boolean;
 	  }
 	| { kind: "date_range"; min?: DateRange; max?: DateRange; presets: readonly RelativeRange[] }
+	/**
+	 * The viewer's own filter, written in a host's filter bar: a filter for each source, ANDed
+	 * into every tile of that source as the dashboard's own filter is (`Scope.bySource`). Its
+	 * pick is `SourceFilters`.
+	 */
+	| { kind: "filters" }
 );
 
-export type Picks = Record<ControlId, { op: Op; values: readonly Primitive[] } | DateRange>;
+/** A filter for each source: a `filters` control's pick, the viewer's own `Scope.bySource`. */
+export type SourceFilters = { bySource: Readonly<Record<SourceName, WireFilter>> };
+
+export type Picks = Record<
+	ControlId,
+	{ op: Op; values: readonly Primitive[] } | DateRange | SourceFilters
+>;
 
 /** Names a stored query to run. The server reads the query from the document, never the client. */
 export type TileRef = {

@@ -57,7 +57,11 @@ app's CSS wins). Options go on the dashboard: `<Dashboard filterBar={{ pinned, s
 renderMark, formatValue }} />`; wrap `FilterBar` and pass it as `components={{ FilterBar }}` only
 to replace the bar itself. A filter over tiles of several sources names the same field on each
 in the control's `also`. Words: `messages.filterBar`. To own the code in a shadcn
-app (Base UI or Radix), `npx derive-dashboards add filter-bar`.
+app (Base UI or Radix), `npx derive-dashboards add filter-bar`. An app with its own filter UI
+declares a `{ kind: "filters" }` control and sends its filter as that control's pick
+(`{ bySource: { source: filter } }`, values only); a widget with `display.keepFilters` takes no
+filter pick. `<DashboardsProvider local>` answers picks in the browser from slices
+(`docs/react.md#answer-tiles-in-the-browser`); try `local={{ onMismatch }}` on staging first.
 
 ## Tiles
 

@@ -1,6 +1,6 @@
 {
 	"name": "derive-dashboards",
-	"version": "0.40.0",
+	"version": "0.41.0",
 	"description": "Open-source embedded dashboards for your product: the server, the engine, React components (and Vue components that mount them), charts and the CLI, in one package.",
 	"type": "module",
 	"license": "MIT",
@@ -49,6 +49,9 @@
 			],
 			"core/engine": [
 				"./dist/core/engine/index.d.mts"
+			],
+			"core/local": [
+				"./dist/core/local/index.d.mts"
 			],
 			"core/conformance": [
 				"./dist/core/conformance/index.d.mts"
@@ -132,6 +135,10 @@
 		"./core/engine": {
 			"types": "./dist/core/engine/index.d.mts",
 			"default": "./dist/core/engine/index.mjs"
+		},
+		"./core/local": {
+			"types": "./dist/core/local/index.d.mts",
+			"default": "./dist/core/local/index.mjs"
 		},
 		"./core/conformance": {
 			"types": "./dist/core/conformance/index.d.mts",
@@ -289,6 +296,10 @@
 			"./core/engine": {
 				"types": "./dist/core/engine/index.d.mts",
 				"default": "./dist/core/engine/index.mjs"
+			},
+			"./core/local": {
+				"types": "./dist/core/local/index.d.mts",
+				"default": "./dist/core/local/index.mjs"
 			},
 			"./core/conformance": {
 				"types": "./dist/core/conformance/index.d.mts",

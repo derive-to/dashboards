@@ -1,5 +1,5 @@
 import type { Control } from "@derive-to/dashboards-core";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDashboards } from "../context";
 import type { Held } from "../held";
@@ -10,7 +10,15 @@ import { type FilterBarProps, useChosenLabels, useFilterFields } from "./hooks";
 import { FilterMenu } from "./menu";
 import { PhoneBar } from "./phone";
 import { usePortalMotion } from "./portal-motion";
-import { type Undo, useBarPicks, useFromLink, useNarrow, useShortcuts, useShown } from "./state";
+import {
+	picksOf,
+	type Undo,
+	useBarPicks,
+	useFromLink,
+	useNarrow,
+	useShortcuts,
+	useShown,
+} from "./state";
 
 const PINNED = 4;
 
@@ -136,7 +144,7 @@ function DesktopBar({
  * CSS wins without `!important`; colors and sizes are the theme's `--dd-*` variables.
  */
 export function FilterBar({
-	controls,
+	controls: given,
 	picks,
 	onChange,
 	timezone,
@@ -147,14 +155,18 @@ export function FilterBar({
 	// Its date control says the dashboard's dates at every width, so the dashboard says them
 	// nowhere else.
 	useSaysDates();
+	// A filter for each source is the host's own bar's: this bar draws the fields and the dates.
+	const controls = useMemo(() => given.filter((c) => c.kind !== "filters"), [given]);
 	const fields = useFilterFields(controls);
 	const narrow = useNarrow();
 	const row = useRef<HTMLDivElement>(null);
 	const { setPick, removeLast, reset, undo, takeBack } = useBarPicks(controls, picks, onChange);
-	const linked = useFromLink(picks);
-	const labels = useChosenLabels(controls, picks, fields);
+	// What the bar draws, resets and calls a link's are its own controls' picks, never a host's.
+	const own = useMemo(() => picksOf(controls, picks, "bar"), [controls, picks]);
+	const linked = useFromLink(own);
+	const labels = useChosenLabels(controls, own, fields);
 	if (controls.length === 0) return null;
-	const bar: BarState = { fields, options, timezone, span, period, picks, setPick, labels };
+	const bar: BarState = { fields, options, timezone, span, period, picks: own, setPick, labels };
 	return (
 		<BarContext.Provider value={bar}>
 			{narrow ? (

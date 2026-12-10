@@ -152,6 +152,10 @@ export type Messages = ReviewMessages &
 		tileNotUpdatedYet: string;
 		/** Shown while a new read is pending and earlier tile values remain visible. */
 		updatingTiles: string;
+		/** The hover and label of the mark on a tile that ignores the filters viewers pick (`display.keepFilters`). */
+		tileKeepsFilters: string;
+		/** Said to a screen reader when a click on a tile answered in the browser opened nothing (the server did not answer it). */
+		drillNotOpened: string;
 		/** Said once for the whole dashboard, to a screen reader: how many tiles are not updated yet. */
 		tilesNotUpdatedYet: (tiles: number) => string;
 		/** Share, where the clipboard is refused: the line over the link to copy by hand. */

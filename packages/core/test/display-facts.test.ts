@@ -53,8 +53,8 @@ describe("the options every kind takes", () => {
 		for (const name of SHARED_OPTIONS) expect(Object.hasOwn(options, name)).toBe(true);
 	});
 
-	it("are the date range kept and the words for no rows", () => {
-		expect(SHARED_OPTIONS).toEqual(["keepDateRange", "empty"]);
+	it("are the date range kept, the filters kept and the words for no rows", () => {
+		expect(SHARED_OPTIONS).toEqual(["keepDateRange", "keepFilters", "empty"]);
 	});
 });
 

@@ -39,7 +39,7 @@ export const column = z.looseObject({
 	additive: z.boolean().exactOptional(),
 }) satisfies z.ZodType<ResultColumn>;
 
-const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
+export const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
 
 /** A time bucket's range, and the end a range leaves out of it, if any. */
 export const bucketRange = resolvedRange.extend({

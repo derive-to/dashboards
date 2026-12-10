@@ -1,6 +1,10 @@
 import type { Command, CommandBody, Doc } from "../document/types";
-import type { Cell, Picks, WireQuery } from "../query/types";
-import type { RecordColumn, Result } from "../result/types";
+import type { Slice } from "../local/slice";
+import type { Unfit } from "../local/unfit";
+import type { Model } from "../model/types";
+import type { CompositionPolicy } from "../query/compose";
+import type { Calendar, Cell, Picks, WireQuery } from "../query/types";
+import type { Receipt, RecordColumn, Result, ResultColumn } from "../result/types";
 import type { AnswerDrill, DrillAnswer, DrillBody } from "./drill-api";
 import type { Issue, Primitive } from "./primitives";
 import type { Draft, Preview, Published, VersionEntry } from "./store";
@@ -167,6 +171,63 @@ export type TileLine =
 	| { i: number; ok: false; error: ApiError }
 	| { done: true };
 
+/** The tiles of a tab a client asks slices for, as `/dashboards/tiles` names a dashboard and its picks. */
+export type SlicesBody = {
+	dashboardId: string;
+	version?: number;
+	widgets: readonly string[];
+	picks?: Picks;
+};
+
+/** One slice as read for a client: its rows, its fields' value labels, its receipt; or why it was refused. */
+export type SliceRead =
+	| {
+			slice: Slice;
+			/** `[day, ...fields, ...columns]`, a day as its label: plain cells, no total or Other. */
+			rows: readonly (readonly Cell[])[];
+			/** Each field's value labels, by member, where the model names its values. */
+			labels: Readonly<Record<string, Readonly<Record<string, string>>>>;
+			receipt: Receipt;
+	  }
+	| { slice: Slice; error: ApiError };
+
+/** A tab's slices, the tiles each answers with their columns, and the model a client answers them with. */
+export type SlicesResponse = {
+	slices: readonly SliceRead[];
+	tiles: readonly (
+		| {
+				widgetId: string;
+				slice: number;
+				columns: readonly ResultColumn[];
+				/** Filter controls whose pick a client cannot apply to this tile: with one picked, the server answers it. */
+				unheld?: readonly string[];
+				/** The server issues this tile no drill (drilling is off, or its source or a measure is kept out). */
+				drills?: false;
+		  }
+		| {
+				widgetId: string;
+				/** Why the server answers it (`Unfit`). */
+				unfit: Unfit;
+				/** The server's only under these picks: with others, a client may answer it once it reads slices for them. */
+				picked?: true;
+		  }
+	)[];
+	/** The members the slices hold and read (`localModel`): nothing a viewer could not read already. */
+	model: Model;
+	calendar: Calendar;
+	/** The instant the slices were read at: a range that ends now ends here (`localTile`'s `now`). */
+	now: string;
+	/** How the server composes a tile (`DashOptions.compose`, without its code), so a client's answer is the server's. */
+	policy?: Omit<CompositionPolicy, "required">;
+	/** The most rows one answer returns (`query.maxRows`): a local answer is cut there too. */
+	maxRows: number;
+	/**
+	 * The slices' fields the viewer may filter on themselves (a `filters` pick), as the server
+	 * asks a free question: a pick naming another is the server's to answer, or refuse.
+	 */
+	filterable: readonly string[];
+};
+
 /**
  * The library's own endpoints a client calls with one JSON answer, by path: the body each takes
  * (`undefined` for a GET) and the answer it gives. The one statement of the wire: the server's
@@ -220,6 +281,11 @@ export type CoreContract = {
 		};
 		answer: RecordsResponse;
 	};
+	/**
+	 * What a client needs to answer a tab's tiles itself under the viewer's picks: each slice's
+	 * rows, read under the viewer's access as a tile is, and the tiles each answers.
+	 */
+	"/dashboards/slices": { body: SlicesBody; answer: SlicesResponse };
 	/** The rows behind a mark of a tile: broken down, over time, or as its items. */
 	"/dashboards/drill": { body: DrillBody; answer: DrillAnswer };
 	"/query/run": { body: { query: WireQuery }; answer: QueryAnswer };
@@ -295,4 +361,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "b392d13afca77954";
+export const CONTRACT_VERSION = "4b4ce6be558410a8";

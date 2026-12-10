@@ -123,3 +123,9 @@ export function stripIds(filter: StoredFilter): WireFilter {
 	if ("values" in filter) return { member: filter.member, op: filter.op, values: filter.values };
 	return { member: filter.member, op: filter.op, viewer: filter.viewer };
 }
+
+/** Filters ANDed, as a composed query writes them: none, one, or `all` of them. */
+export const andOf = (parts: readonly WireFilter[]): WireFilter | undefined => {
+	const [only, ...more] = parts;
+	return only === undefined ? undefined : more.length === 0 ? only : { all: parts };
+};

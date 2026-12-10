@@ -15,13 +15,15 @@ type Value<P, K extends keyof P> = Exclude<P[K], undefined>;
 /**
  * How one prop is declared. A boolean left out must stay undefined: Vue would read it as
  * false, and to React `editable` left out means it may be edited. So must a prop of any type
- * (a context), which may be a boolean.
+ * (a context), and a prop that may be true or options (`local`), which may be a boolean.
  */
 type Declared<T> = [T] extends [boolean]
 	? { type: PropType<T>; default: undefined }
-	: unknown extends T
+	: true extends T
 		? { type: PropType<T>; default: undefined }
-		: { type: PropType<T> };
+		: unknown extends T
+			? { type: PropType<T>; default: undefined }
+			: { type: PropType<T> };
 
 /** A Vue prop for every prop of a React component, required where React requires it. */
 type PropsOf<P> = {
@@ -115,6 +117,8 @@ export const settingsProps = {
 	dashboards: prop<Value<Settings, "dashboards">>(Object),
 	tiles: prop<Value<Settings, "tiles">>(Object),
 	navigate: prop<Value<Settings, "navigate">>(Function),
+	// A boolean or the options; left out, it stays undefined (Vue would read it as false, also off).
+	local: { ...prop<Value<Settings, "local">>([Boolean, Object]), default: undefined },
 } satisfies PropsOf<Settings>;
 
 /** Props as `given` leaves them: one Vue holds as undefined is one that may be absent. */

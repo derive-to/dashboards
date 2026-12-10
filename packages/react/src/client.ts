@@ -56,6 +56,11 @@ export type DashboardsClient = {
 	memberValues(request: BodyOf<"/meta/values">): Answer<"/meta/values">;
 	/** A page of the rows behind a tile, under the same filters as its answer. */
 	records(request: BodyOf<"/dashboards/records">): Answer<"/dashboards/records">;
+	/** A tab's slices under the picks, to answer its tiles in the browser (`local` answers). */
+	slices?(
+		request: BodyOf<"/dashboards/slices">,
+		signal?: AbortSignal,
+	): Answer<"/dashboards/slices">;
 	/** The rows behind a mark: of a dashboard's tile, or (origin `query`) of a free query. */
 	drill(request: BodyOf<"/dashboards/drill">, signal?: AbortSignal): Answer<"/dashboards/drill">;
 	/** The caller's open draft of a dashboard, or a new one from its current version. */
@@ -538,6 +543,7 @@ function methods(core: Core): Omit<DashboardsClient, "tiles" | "contextKey" | "w
 		getDashboard: (dashboardId) => core("/dashboards/get", { dashboardId }),
 		controlValues: (body) => core("/dashboards/control-values", body),
 		records: (body) => core("/dashboards/records", body),
+		slices: (body, signal) => core("/dashboards/slices", body, signal),
 		drill: (body, signal) =>
 			body.state.origin.kind === "query"
 				? core("/query/drill", body, signal)

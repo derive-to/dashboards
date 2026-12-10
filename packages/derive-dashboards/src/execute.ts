@@ -1,5 +1,5 @@
 import {
-	answerStatus,
+	answerWarnings,
 	type BoundFilter,
 	bindQueryViewer,
 	bindViewer,
@@ -8,24 +8,22 @@ import {
 	canonical,
 	type DashOptions,
 	formatTextTime,
-	type Issue,
 	isBound,
 	type LockEntry,
 	type Model,
-	markedRows,
-	markedWhole,
 	type Principal,
 	type Result,
 	requestInstant,
 	resultColumns,
+	rowsInColumns,
+	rowsReturned,
 	type ScopeCoverage,
-	unreadWarnings,
+	shapeAnswer,
 	type WireFilter,
 	type WireQuery,
-	withTime,
 } from "@derive-to/dashboards-core";
-import { type Answer, EngineError, type EngineInput } from "@derive-to/dashboards-core/engine";
-import { type Asked, admitRead, keptFrom } from "./authorize";
+import { EngineError, type EngineInput } from "@derive-to/dashboards-core/engine";
+import { type Asked, admitRead, admitWritten, keptFrom } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
@@ -71,6 +69,11 @@ export type Execution = {
 	dashboardId?: string;
 	/** What the host has answered in this request, so it is asked about each source and member once. */
 	asked: Asked;
+	/**
+	 * The filters in `query` a viewer wrote (a `filters` pick, `ComposedTile.written`): each is
+	 * asked about as a free question before anything is read (`admitWritten`).
+	 */
+	written?: readonly WireFilter[];
 };
 
 /**
@@ -87,6 +90,9 @@ export function wire<A extends Answered>(answer: A): Omit<A, "cuts"> {
 
 /** A range that includes the current unit ends at now floored to this many seconds, by default. */
 export const DEFAULT_QUANTUM = 60;
+
+/** The most rows one answer returns (`query.maxRows`), 5,000 where the host sets none. */
+export const maxRowsOf = (options: DashOptions): number => options.query?.maxRows ?? 5000;
 
 function boundEntries<E extends { filter: WireFilter }>(
 	entries: readonly E[],
@@ -127,6 +133,12 @@ function receiptFilter(bound: Bound): BoundFilter {
 export async function bind(x: Execution) {
 	const { options } = x.rt;
 	await admitRead(options, x.principal, x.query, x.asked);
+	// oxlint-disable-next-line no-await-in-loop -- one filter at a time, each asked once per request
+	await Promise.all(
+		(x.written ?? []).map((filter) =>
+			admitWritten(options, x.principal, { source: x.query.source, filter, asked: x.asked }),
+		),
+	);
 	const query = bindQueryViewer(x.query, x.principal);
 	const lock = boundEntries(x.lock, "lock", x.principal);
 	const required = boundEntries(
@@ -140,7 +152,7 @@ export async function bind(x: Execution) {
 		"required filter",
 		x.principal,
 	);
-	const maxRows = options.query?.maxRows ?? 5000;
+	const maxRows = maxRowsOf(options);
 	const input: EngineInput = {
 		model: options.model,
 		query,
@@ -171,32 +183,6 @@ export const reading = <T>(x: Execution, maxRows: number, fn: (engine: Engine) =
 		fn,
 	);
 
-/** A whole as the answer carries it (`Result.whole`), marked as its rows are; none when absent. */
-function wholeOf(query: WireQuery, whole: Answer["whole"]): Pick<Result, "whole"> {
-	const rows = markedWhole(query, whole);
-	return rows === undefined ? {} : { whole: { rows } };
-}
-
-/** Rows with the buckets they name, over a range (`withTime`). */
-type Timed = (
-	rows: Result["rows"],
-	range: Result["receipt"]["range"],
-) => ReturnType<typeof withTime>;
-
-/** The comparison period as the answer carries it: its rows marked and timed, its range, its whole. */
-function comparisonOf(
-	query: WireQuery,
-	compare: Answer["compare"],
-	timed: Timed,
-): Result["compare"] | undefined {
-	if (compare === undefined) return undefined;
-	return {
-		...timed(markedRows(query, compare), compare.range),
-		range: compare.range,
-		...wholeOf(query, compare.whole),
-	};
-}
-
 /** Runs the engine and shapes its answer as the plan's `Result`, with a receipt of what was read. */
 async function compute(x: Execution, bound: Bound): Promise<Answered> {
 	const started = performance.now();
@@ -205,22 +191,13 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 		engine.query(bound.input),
 	);
 	const cuts = value.cuts === undefined ? {} : { cuts: value.cuts };
-	const { truncated, unreadable, compare, unread, whole, ...levels } = value.answer;
-	const cut: Issue[] =
-		truncated === true
-			? [{ code: "ROW_CAP", message: `The answer was cut at ${bound.maxRows} rows.`, path: [] }]
-			: [];
-	const warnings = [...cut, ...unreadWarnings(unread)];
+	const { unreadable } = value.answer;
+	const warnings = answerWarnings(value.answer, bound.maxRows);
 	const columns = resultColumns(x.rt.options.model, x.query);
-	const timed = (rows: Result["rows"], range: Result["receipt"]["range"]) =>
-		withTime(columns, rows, { range, calendar: x.calendar });
-	const before = comparisonOf(x.query, compare, timed);
+	const shaped = { query: x.query, columns, answer: value.answer, calendar: x.calendar };
 	return {
 		columns,
-		...timed(markedRows(x.query, levels), value.range),
-		...wholeOf(x.query, whole),
-		...(before === undefined ? {} : { compare: before }),
-		status: answerStatus(value.answer),
+		...shapeAnswer({ ...shaped, range: value.range }),
 		...(unreadable === true ? { unreadable } : {}),
 		...cuts,
 		receipt: {
@@ -245,7 +222,7 @@ async function compute(x: Execution, bound: Bound): Promise<Answered> {
 			computedAt,
 			consistency,
 			durationMs: Math.round(performance.now() - started),
-			rowsReturned: levels.rows.length + (whole?.rows.length ?? 0),
+			rowsReturned: rowsReturned(value.answer),
 			filter: receiptFilter(bound),
 			coverage: x.coverage,
 			warnings,
@@ -270,7 +247,7 @@ export async function execute(x: Execution): Promise<Answered> {
  * the host nothing the answer's own query did not.
  */
 async function labelled(x: Execution, answer: Answered): Promise<Answered> {
-	const sets = [answer.rows, answer.compare?.rows, answer.whole?.rows];
+	const sets = rowsInColumns(answer);
 	const names = listing(x);
 	const { options } = names.rt;
 	const columns = await labelColumns(

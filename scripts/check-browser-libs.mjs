@@ -3,7 +3,9 @@
 // `exact/text.ts`, `exact/stored.ts`), so a page that only draws answers loads neither. A
 // library counts when it puts bytes in the bundle, not when it is merely parsed: esbuild parses
 // every module a barrel names and drops what nothing uses. The parts only an editor or a drill
-// opens load later: a read-only dashboard's first load holds none of them. The Vue entry loads
+// opens load later: a read-only dashboard's first load holds none of them. Nor does it hold the
+// engine local answers run (`derive-dashboards/core/local`), which a host turns on with `local`
+// and which loads after the first paint, when a tab's slices are read. The Vue entry loads
 // no React with the page: React, its DOM and the dashboards' components wait for the first
 // dashboard to be shown.
 //
@@ -14,6 +16,8 @@ import { build } from "esbuild";
 // Each bundle is of the built package, as a host's is: `tsconfigRaw` keeps the sample's
 // tsconfig, which maps some entries to their source for type checks, out of it.
 const PEERS = ["react", "react-dom", "react/jsx-runtime", "recharts"];
+/** Loaded only where a host turns local answers on, after the first paint (`local-tiles.ts`). */
+const LATER_ENTRIES = ["derive-dashboards/core/local"];
 const ENTRIES = [
 	"derive-dashboards/react",
 	"derive-dashboards/charts-react",
@@ -31,7 +35,7 @@ async function libraryBytes(entry) {
 		minify: true,
 		format: "esm",
 		platform: "browser",
-		external: PEERS,
+		external: [...PEERS, ...LATER_ENTRIES],
 		tsconfigRaw: {},
 		logLevel: "silent",
 		metafile: true,

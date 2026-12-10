@@ -124,6 +124,8 @@ export function fixtureOptions(document: Doc = doc) {
 				}),
 			},
 			dashboards: [{ key: "tasks", document }],
+			// Local answers' slices are served only where a host turns them on.
+			query: { slices: true },
 			trustedOrigins: ["https://app.example"],
 		} satisfies DashOptions,
 	};
