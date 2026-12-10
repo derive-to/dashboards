@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Doc, StoredQuery } from "../src/index";
+import type { Doc, Picks, StoredQuery } from "../src/index";
 import { exploreFrom } from "../src/query/explore";
 import { stripIds } from "../src/query/filter";
 
@@ -28,7 +28,7 @@ const WHERE = {
 		{ not: { member: "job.kind", op: "equals", values: ["run"] } },
 	],
 } as const;
-const picks = {
+const picks: Picks = {
 	where: {
 		bySource: { job: WHERE, artifact: { member: "artifact.kind", op: "equals", values: ["page"] } },
 	},

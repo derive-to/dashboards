@@ -1,4 +1,5 @@
 import {
+	type Calendar,
 	documentLock,
 	resultColumns,
 	type SliceRead,
@@ -63,7 +64,10 @@ export async function readSlices(ctx: Ctx, widgets: readonly string[]): Promise<
 	const { options } = ctx.rt;
 	const calendar = calendarOf(options, ctx.doc, ctx.request);
 	const rules = (source: string) => sliceRules({ options, request: ctx.request, source });
-	const policy = options.compose === undefined ? {} : { policy: options.compose };
+	// Required filters are the host's code, which a client cannot run: no tile is answered there.
+	const { required, ...shared } = options.compose ?? {};
+	if (required !== undefined) return composedByHost(ctx, widgets, calendar);
+	const policy = options.compose === undefined ? {} : { policy: shared };
 	const plan = planLocal({
 		model: options.model,
 		doc: ctx.doc,
@@ -73,7 +77,7 @@ export async function readSlices(ctx: Ctx, widgets: readonly string[]): Promise<
 		calendar,
 		other: (source) => rules(source).other,
 		groups: (source) => rules(source).groups,
-		...policy,
+		...(options.compose === undefined ? {} : { policy: options.compose }),
 	});
 	const slices = await Promise.all(plan.slices.map((slice) => readSlice(ctx, slice)));
 	// A slice refused or cut short answers no tile, and its members go to no client.
@@ -108,4 +112,15 @@ async function clientModel(ctx: Ctx, read: readonly Slice[]) {
 	);
 	const refused = new Set(members.filter((_, i) => kept[i] === true));
 	return localModel(options.model, { ...at, keep: (m) => !refused.has(m) });
+}
+
+/** No slice and every tile on the server: the host composes tiles with code of its own. */
+async function composedByHost(
+	ctx: Ctx,
+	widgets: readonly string[],
+	calendar: Calendar,
+): Promise<SlicesResponse> {
+	const tiles = widgets.map((widgetId) => ({ widgetId, unfit: "policy" }));
+	const model = await clientModel(ctx, []);
+	return { slices: [], tiles, model, calendar, now: ctx.now.toISOString() };
 }

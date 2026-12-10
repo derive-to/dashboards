@@ -19,7 +19,7 @@ const resultCell = z.union([
 	cell,
 	z.looseObject({ mark: z.enum(["other", "all"]) }),
 ]) satisfies z.ZodType<ResultCell>;
-const rows = z.array(z.array(resultCell).readonly()).readonly();
+export const rows = z.array(z.array(resultCell).readonly()).readonly();
 
 const columnType = z.enum(["string", "number", "boolean", "time", "int", "decimal", "float"]);
 export const column = z.looseObject({
@@ -39,7 +39,7 @@ export const column = z.looseObject({
 	additive: z.boolean().exactOptional(),
 }) satisfies z.ZodType<ResultColumn>;
 
-const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
+export const resolvedRange = z.looseObject({ from: z.string(), to: z.string() });
 
 /** A time bucket's range, and the end a range leaves out of it, if any. */
 export const bucketRange = resolvedRange.extend({

@@ -102,7 +102,11 @@ function openServed(
 function clickedAt(clicked: Click) {
 	const { from, view } = clicked;
 	const entry = from?.entry ?? clicked.entry;
-	return { ...(from === undefined ? {} : { row: from.row }), ...(entry && { entry }), view };
+	return {
+		...(from === undefined ? {} : { row: from.row }),
+		...(entry === undefined ? {} : { entry }),
+		view,
+	};
 }
 
 /** A tile's drill for its renderer: absent when drilling is off or the answer does not drill. */
