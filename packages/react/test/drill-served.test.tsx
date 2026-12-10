@@ -1,5 +1,6 @@
 import type { AnswerDrill, DrillOrigin, TileAnswer } from "@derive-to/dashboards-core";
 import { describe, expect, it } from "vitest";
+import { openServed } from "../src/drill/host";
 import { localDrill, resealed } from "../src/drill/served";
 import { drillFrom } from "../src/drill/state";
 import { receipt } from "./fake";
@@ -68,6 +69,23 @@ describe("a click on a tile answered here, opened on the server's answer", () =>
 	it("opens nothing where the server's answer no longer has the group", () => {
 		const server = answer([["c", n(9)]], { drill: SEALED });
 		expect(resealed(clickOn(local, { row: 0 }), ORIGIN, server)).toBeUndefined();
+	});
+
+	it("says the click opened nothing where the server's answer does not drill, and drops it on an answer drawn here", () => {
+		const click = clickOn(local, { row: 0 });
+		const missed: string[] = [];
+		const host = {
+			served: () => click,
+			missed: (w: string) => missed.push(w),
+			onDrill: () => {
+				throw new Error("nothing opens");
+			},
+			origin: () => ORIGIN,
+		} as unknown as Parameters<typeof openServed>[0];
+		openServed(host, "t", answer([["a", n(3)]]));
+		expect(missed).toEqual(["t"]);
+		openServed(host, "t", { ...local, drill: localDrill(local) });
+		expect(missed).toEqual(["t"]);
 	});
 
 	it("keeps the row of a group comparison, which has no mark of its own", () => {

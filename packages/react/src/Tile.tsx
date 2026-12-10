@@ -314,7 +314,8 @@ function RowsAndCsv(props: {
  * under its title.
  */
 function TileHeader(props: Props & { children: ReactNode }) {
-	const { TileMenu, TileMark } = useDashboards().components;
+	const { components, messages } = useDashboards();
+	const { TileMenu, TileMark } = components;
 	const { widget } = props;
 	// Under the board's own title a tile's is the third level; under the host's page title, the second.
 	const Title = useContext(BoardHeadedContext) ? "h3" : "h2";
@@ -325,6 +326,21 @@ function TileHeader(props: Props & { children: ReactNode }) {
 					{widget.title}
 				</Title>
 				{props.badge}
+				{widget.display?.keepFilters === true ? (
+					<span
+						className="dd-tile-keeps"
+						role="img"
+						aria-label={messages.tileKeepsFilters}
+						title={messages.tileKeepsFilters}
+					>
+						<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+							<path
+								fill="currentColor"
+								d="M5 7V5a3 3 0 0 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"
+							/>
+						</svg>
+					</span>
+				) : null}
 				{TileMark ? <TileMark widgetId={props.widgetId} widget={widget} /> : null}
 				<span className="dd-tile-actions" data-roving-actions="">
 					{props.children}

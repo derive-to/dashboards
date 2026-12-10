@@ -910,6 +910,11 @@
 		gap: 6px;
 		margin-inline-start: auto;
 	}
+	.dd-tile-keeps {
+		display: inline-flex;
+		flex: none;
+		color: var(--dd-muted);
+	}
 	.dd-tile-title {
 		font-family: var(--dd-font-display, var(--dd-font));
 		font-size: 15px;

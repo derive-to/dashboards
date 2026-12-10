@@ -70,15 +70,24 @@ const sealed = (result: TileResult | undefined): result is Answered =>
 	result.drill !== undefined &&
 	!answeredHere(result);
 
+/** Whether a tile's answer is the server's, sealed or not: not a refusal, not drawn here. */
+const fromServer = (result: TileResult | undefined): result is Answered =>
+	result !== undefined && !("error" in result) && !answeredHere(result);
+
 /** Opens the mark clicked on a tile while it was answered here, once the server's sealed answer is in. */
-function openServed(
+export function openServed(
 	host: DrillHost | null,
 	widgetId: string,
 	result: TileResult | undefined,
 ): void {
-	// A new answer that is not the server's (a pick drawn here, a refusal) drops a click on the last.
+	// A new answer that is not the server's (a pick drawn here, a refusal) drops a click on the last;
+	// the server's answer with no drill (the tile no longer drills) opens nothing, and says so.
 	const clicked = host?.served?.(widgetId);
-	if (host === null || clicked === undefined || !sealed(result)) return;
+	if (host === null || clicked === undefined) return;
+	if (!sealed(result)) {
+		if (fromServer(result)) host.missed?.(widgetId);
+		return;
+	}
 	const opened = resealed(clicked, host.origin(widgetId), result);
 	if (opened === undefined) host.missed?.(widgetId);
 	else host.onDrill(opened.state, opened.from);

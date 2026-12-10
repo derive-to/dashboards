@@ -137,6 +137,20 @@ describe("the tile queue with local answers", () => {
 		expect(local.told.map((m) => [m.widgetId, m.kind])).toEqual([["open", "answer"]]);
 	});
 
+	it("tells each local answer held to check that its tile was refused, where the server's whole request fails", async () => {
+		const next = () => Promise.reject(new Error("offline"));
+		const failing = {
+			tiles: () => ({ [Symbol.asyncIterator]: () => ({ next }) }),
+		} as unknown as DashboardsClient;
+		const local = localOf(["open"], false, true);
+		const store = createTileStore(drawn);
+		const queue = createTileQueue(store, () => failing, local);
+		queue.update(demand());
+		await expect
+			.poll(() => local.told.map((m) => [m.widgetId, m.kind]))
+			.toEqual([["open", "refused"]]);
+	});
+
 	it("tells a click's asker when the server does not answer the tile it asked for, and keeps the local answer", async () => {
 		// A stream that fails before its first line.
 		const next = () => Promise.reject(new Error("offline"));

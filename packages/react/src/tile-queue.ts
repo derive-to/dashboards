@@ -88,6 +88,19 @@ export function createTileQueue(
 			if (!store.has(key)) store.put(widgetId, key, { widgetId, error });
 	};
 
+	/** The tiles a failure settles: its own stream's, or every tile asked for now. */
+	const settledBy = (affected: ReturnType<typeof failedDemand>, flight: Flight): Iterable<Entry> =>
+		affected === "flight" || demand === undefined ? flight.entries : demand.keys;
+
+	/** Each local answer held to check against a tile a failure settles: told it was refused. */
+	const refuseChecks = (entries: Iterable<Entry>, error: { code: string; message: string }) => {
+		for (const [widgetId, key] of entries) {
+			const mine = checks.get(key);
+			checks.delete(key);
+			if (mine !== undefined) local?.mismatch({ widgetId, local: mine, error, kind: "refused" });
+		}
+	};
+
 	const fail = (flight: Flight, error: unknown) => {
 		if (error instanceof DashboardsError && forSetup(error)) tellSetup(error.message);
 		const reason = {
@@ -95,6 +108,7 @@ export function createTileQueue(
 			message: error instanceof Error ? error.message : String(error),
 		};
 		const affected = failedDemand(error);
+		refuseChecks(settledBy(affected, flight), reason);
 		// A failure that settles more than its own stream stops the other one too, so no later
 		// answer of it overwrites the refusal.
 		if (affected !== "flight") abort();

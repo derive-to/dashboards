@@ -99,7 +99,7 @@ them. The server answers the rest. It is off unless both sides turn it on:
 
 ```ts
 // The server
-deriveDashboards({ ...options, query: { slices: true } });
+deriveDashboards({ ...options, query: { ...options.query, slices: true } });
 ```
 
 ```tsx
@@ -151,7 +151,8 @@ A host with its own filter bar sends its filter as the pick of a `filters` contr
 document declares and the built-in bar draws no chip for: a filter for each source, ANDed into
 each tile as the dashboard's own filter is. The conditions on fields a slice holds are read in
 the browser; the server reads the rest into the slice. A widget with `keepFilters` ("Lock
-filters" in the builder) takes no filter pick, of either kind.
+filters" in the builder) takes no filter pick, of either kind, and shows a lock mark whose hover
+says so (`messages.tileKeepsFilters`).
 
 ```ts
 // The document's controls
