@@ -23,12 +23,16 @@ it("lets an author preview a different measure, add its tiles together, and undo
 	expect(screen.getByText("Revenue · Issued on")).toBeTruthy();
 	expect(applied).toHaveLength(0);
 	fireEvent.click(screen.getByRole("button", { name: "Add starter layout" }));
-	await waitFor(() => expect(applied).toHaveLength(1));
+	await waitFor(() => {
+		expect(applied).toHaveLength(1);
+	});
 	expect(applied[0]).toMatchObject([
 		{ type: "widget.add", tab: "first", widget: { kind: "number", title: "Revenue" } },
 		{ type: "widget.add", tab: "first", widget: { kind: "table", title: "Revenue · Issued on" } },
 	]);
-	fireEvent.click(await screen.findByRole("button", { name: /undo/i }));
-	await waitFor(() => expect(applied).toHaveLength(0));
+	fireEvent.click(await screen.findByRole("button", { name: /undo/iu }));
+	await waitFor(() => {
+		expect(applied).toHaveLength(0);
+	});
 	expect(await screen.findByRole("button", { name: "Add starter layout" })).toBeTruthy();
 });
