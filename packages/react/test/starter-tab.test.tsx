@@ -30,6 +30,9 @@ it("lets an author preview a different measure, add its tiles together, and undo
 		{ type: "widget.add", tab: "first", widget: { kind: "number", title: "Revenue" } },
 		{ type: "widget.add", tab: "first", widget: { kind: "table", title: "Revenue · Issued on" } },
 	]);
+	await waitFor(() => {
+		expect(document.activeElement?.classList.contains("dd-tile-edit")).toBe(true);
+	});
 	fireEvent.click(await screen.findByRole("button", { name: /undo/iu }));
 	await waitFor(() => {
 		expect(applied).toHaveLength(0);

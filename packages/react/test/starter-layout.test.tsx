@@ -31,6 +31,19 @@ describe("a new tab's suggested layout", () => {
 			widget: { queries: { main: { dimensions: [{ member: state.id }] } } },
 		});
 	});
+	it("treats a date kept out of Breakdown as a date for trends", () => {
+		expect(make([{ ...date, drill: false }])).toHaveLength(2);
+		expect(make([date, { ...date, id: "orders.shipped", drill: false }])).toHaveLength(1);
+	});
+	it("uses the source's default date when two dates are eligible", () => {
+		const s = {
+			...source([date, { ...date, id: "orders.shipped" }]),
+			defaultTime: "orders.shipped",
+		};
+		expect(starterLayout({ source: s, measure: sales }, range, charts)[1]).toMatchObject({
+			widget: { queries: { main: { time: { dimension: s.defaultTime } } } },
+		});
+	});
 	it("offers a single figure for ambiguous dates and unsuitable breakdowns", () => {
 		expect(
 			make([

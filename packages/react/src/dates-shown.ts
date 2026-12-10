@@ -94,7 +94,9 @@ export function datesShown(
  */
 export function sharedWidget(tiles: Tiles): string | null | undefined {
 	const one = sayingOf(tiles);
-	return one === undefined || one === null ? one : one.widgetId;
+	if (one === undefined || one === null) return one;
+	// An all-time answer has no relative period to name, even if its query requested one.
+	return one.receipt.range === undefined ? undefined : one.widgetId;
 }
 
 /** What the dates shown are the dates of: the tab, and the dates the viewer picked. */

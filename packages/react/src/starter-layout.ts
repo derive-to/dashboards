@@ -6,6 +6,9 @@ import type {
 	Widget,
 } from "@derive-to/dashboards-core";
 
+import { type LibraryWidgetKind, TITLE_MOST } from "@derive-to/dashboards-core";
+import { asksNothing, eligibleField } from "./builder/options";
+
 type Source = MetaResponse["sources"][number];
 type Start = { source: Source; measure: MetaMember };
 type Tile = { widget: Widget; at: { x: number; y: number; w: number; h: number } };
@@ -13,23 +16,20 @@ type Tile = { widget: Widget; at: { x: number; y: number; w: number; h: number }
 /** Use the viewer's own metadata. A parameterized measure needs the full builder or host. */
 export const starterMeasures = (meta: MetaResponse) =>
 	meta.sources.flatMap((source) =>
-		source.measures.filter((m) => m.params === undefined).map((measure) => ({ source, measure })),
+		source.measures.filter(asksNothing).map((measure) => ({ source, measure })),
 	);
 
-/** A model with two date fields needs a person to decide which event they mean. */
+/** Prefer the model's date; infer a date only when it is unambiguous. */
 function singleDate(source: Source) {
-	const times = source.dimensions.filter(
-		(d) => d.type === "time" && d.params === undefined && d.drill !== false,
-	);
-	return times.length === 1 ? times[0] : undefined;
+	const times = source.dimensions.filter((d) => eligibleField(d, "time"));
+	return times.length === 1 ? times[0] : times.find((d) => d.id === source.defaultTime);
 }
 
 /** Explicit, small enumerations and booleans make useful breakdowns without guessing at IDs. */
 function category(source: Source) {
 	return source.dimensions.find(
 		(d) =>
-			d.params === undefined &&
-			d.drill !== false &&
+			eligibleField(d, "group") &&
 			(d.type === "boolean" ||
 				(Array.isArray(d.values) && d.values.length >= 2 && d.values.length <= 12)),
 	);
@@ -49,9 +49,9 @@ export function starterLayout(
 		measures: [{ id: "value", measure: measure.id }],
 		...time,
 	};
-	const tile = (kind: string, title: string, query: StoredQuery): Widget => ({
+	const tile = (kind: LibraryWidgetKind, title: string, query: StoredQuery): Widget => ({
 		kind,
-		title,
+		title: title.slice(0, TITLE_MOST),
 		queries: { main: query },
 	});
 	const tiles: Tile[] = [

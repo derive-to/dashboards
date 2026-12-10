@@ -46,6 +46,8 @@ export type DashboardProps = {
 	shell?: DashboardShell;
 	/** False shows it read-only, whatever the viewer may do: no Edit, no Restore. */
 	editable?: boolean;
+	/** False keeps only Add widget on empty tabs. */
+	starterLayout?: boolean;
 	/** The tab and filters to show, when the host keeps them (from a link, say). */
 	view?: ViewState;
 	/** The view changed: `history` says whether Back should undo it (`push`, a drill step) or not. */
@@ -180,6 +182,7 @@ function Board(props: DashboardProps) {
 										board={board}
 										shown={{ ...shown, tab }}
 										fresh={fresh}
+										onCreated={setFresh}
 										onBuild={setBuilding}
 										dashboard={props}
 									/>

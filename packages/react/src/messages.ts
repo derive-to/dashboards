@@ -312,6 +312,7 @@ export type Messages = ReviewMessages &
 		emptyTab: string;
 		/** Applies the suggested tiles together to an empty tab. */
 		addStarterLayout?: string;
+		starterPreview?: string;
 		/** After the last tab while editing: adds a tab. */
 		addTab: string;
 		/** A new tab's name: "New tab", then "New tab 2" when that is taken. */

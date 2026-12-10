@@ -59,6 +59,8 @@ export type MetaResponse = {
 		label: string;
 		/** What the source holds, in a sentence, where the model says (`SourceDef.description`). */
 		description?: string;
+		/** Fully qualified default date dimension, when visible to the viewer. */
+		defaultTime?: string;
 		measures: MetaMember[];
 		dimensions: MetaMember[];
 		/** Joins to one row each (many to one), whose dimensions a query can group and filter by. */

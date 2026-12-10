@@ -1,5 +1,6 @@
 import { type Doc, sharedDisplay, type Tab, type TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
+import { DEFAULT_RANGE } from "./builder/base";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { datesKey, datesShown, sharedWidget, useDatesKept } from "./dates-shown";
@@ -117,6 +118,7 @@ export function Canvas(props: {
 	board: Board;
 	shown: Showing & { tab: Tab };
 	fresh: string | undefined;
+	onCreated: (id: string) => void;
 	onBuild: (b: { widgetId?: string }) => void;
 	dashboard: DashboardProps;
 }) {
@@ -167,9 +169,11 @@ export function Canvas(props: {
 			{header ? <DashboardSpan doc={shown.doc} dates={dates} span={span} /> : null}
 			{!shown.arrangeable || edit.draft === undefined || !emptyTab(shown) ? null : (
 				<EmptyTab
+					enabled={props.dashboard.starterLayout !== false}
+					onCreated={props.onCreated}
 					board={board}
 					tab={shown.tab.id}
-					range={shown.doc.scope.dateRange ?? { last: 30, unit: "day", includeCurrent: false }}
+					range={shown.doc.scope.dateRange ?? DEFAULT_RANGE}
 					onAdd={add}
 				/>
 			)}

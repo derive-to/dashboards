@@ -83,8 +83,8 @@
 			--dd-ink: #eef0f4;
 			--dd-muted: #969ba6;
 			--dd-line: #262a32;
-			--dd-accent: #79a2fd;
-			--dd-accent-soft: #1b2a4f;
+			--dd-accent: #75cebd;
+			--dd-accent-soft: #193731;
 			--dd-danger: #f47c7c;
 			--dd-good: #4fd487;
 			--dd-good-soft: #12301f;
@@ -108,8 +108,8 @@
 		--dd-ink: #eef0f4;
 		--dd-muted: #969ba6;
 		--dd-line: #262a32;
-		--dd-accent: #79a2fd;
-		--dd-accent-soft: #1b2a4f;
+		--dd-accent: #75cebd;
+		--dd-accent-soft: #193731;
 		--dd-danger: #f47c7c;
 		--dd-good: #4fd487;
 		--dd-good-soft: #12301f;
@@ -3274,6 +3274,8 @@
 	}
 	.dd-start-field {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-width: 0;
 		gap: 6px;
 		width: 100%;
 		font-size: 14px;
@@ -3299,10 +3301,14 @@
 		margin: 0 0 4px;
 		list-style: none;
 	}
+	.dd-start-range {
+		flex-basis: 100%;
+		color: var(--dd-muted);
+	}
 	.dd-start-preview li {
 		overflow-wrap: anywhere;
 		padding: 8px 12px;
-		border-inline-start: 2px solid var(--dd-accent);
+		border-inline-start: 2px solid var(--dd-line);
 		background: var(--dd-bg);
 		font-size: 13px;
 	}

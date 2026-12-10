@@ -161,12 +161,17 @@ async function sourceMeta(at: Listing, name: string, source: SourceDef) {
 	const members = listedMembers(name, source);
 	const allowed = await Promise.all(members.map((m) => usable(at, m.id)));
 	const meta = members.filter((_m, i) => allowed[i] === true).map((m) => memberMeta(m));
+	const dimensions = meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m);
+	const defaultTime = dimensions.find(
+		(d) => source.time !== undefined && d.type === "time" && d.id === name + "." + source.time,
+	);
 	return {
 		name,
+		...(defaultTime === undefined ? {} : { defaultTime: defaultTime.id }),
 		label: source.label ?? memberLabel(name),
 		...(source.description === undefined ? {} : { description: source.description }),
 		measures: meta.filter((m) => m.kind === "measure").map(({ kind: _k, ...m }) => m),
-		dimensions: meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m),
+		dimensions,
 		joins: oneRowJoins(source),
 	};
 }

@@ -47,7 +47,7 @@ props:
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
-On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The suggestions come from the viewer’s available fields. A single unambiguous date adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. All the suggested tiles are added in one undoable draft edit.
+On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The suggestions come from the viewer’s available fields. The source's declared default date, or its only eligible date, adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. The preview shows the dashboard period, or the widget builder’s seven-day period when the dashboard has none. All the suggested tiles are added in one undoable draft edit. Set `starterLayout={false}` on `Dashboard` to offer only **Add widget**. Hosts can translate the action and its preview list with `messages.addStarterLayout` and `messages.starterPreview`.
 
 While editing, the tab strip shows even for one tab. Add tab (after the last tab) adds one
 named "New tab" and opens its name to type. Double-click a tab's name, or use the menu
@@ -3006,7 +3006,7 @@ a `dd-*` class.
 | `--dd-primary`, `--dd-on-primary` | A view's one main action (Review and publish, Add widget, Apply) and the text on it; and the colour of what is chosen: a pressed chip's edge and its wash (`--dd-chosen`), a ticked box's fill. Ink and the tile surface when unset; set them to the colour of the host's own primary buttons. |
 | `--dd-good`, `--dd-warn`, `--dd-danger` and their `-soft` tints | Better, caution and worse, wherever they are said. |
 | `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
-| `--dd-radius` | A tile's corners: 4px unless you say otherwise. A control's (a button, a chip, a field, a menu), what sits inside a control, and the smallest things' (a bar's end, a cell, a tick box) follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-mark`), so `0px` squares everything and a large one rounds a tile without turning its buttons into pills. Nothing is a pill. |
+| `--dd-radius` | A tile's corners: 10px unless you say otherwise. A control's (a button, a chip, a field, a menu), what sits inside a control, and the smallest things' (a bar's end, a cell, a tick box) follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-mark`), so `0px` squares everything and a large one rounds a tile without turning its buttons into pills. Nothing is a pill. |
 | `--dd-control`, `--dd-control-small` | How tall a control is: a button, a field or a filter in a row of them (32px), and one in a row of choices or inside something else (28px). |
 | `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
 | `--dd-pop-shadow` | The shadow under what floats over the page: the drill's window, a filter's popover (`--dd-fb-shadow` follows it), a chart's tooltip, a tile while it is dragged, the Share note and its panel, and the line that says the dashboard cannot be read again. `none` for a flat skin. |
@@ -3024,8 +3024,7 @@ all of them together and none is left behind:
   for the view's one filled button. A ticked box is filled. The chosen row of a list (a date
   preset, a version in History, the dashboard that is open) has the same wash, with its words
   heavier; the row under the arrow keys has the wash alone. An open tab is in ink over a line of
-  ink. The accent is never used for what is chosen: it is the default palette's first colour
-  too, and is kept for focus, links and the data. A row that opens what is behind a value (a
+  ink. The default teal accent marks focus and links. A row that opens what is behind a value (a
   table's row, a row of the drill) is tinted with the data's own colour, `--dd-series-1`.
 - **Corners.** A tile's, a control's, what sits inside a control, and a bar's or a cell's: the
   four in the table above, and no others.

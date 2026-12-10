@@ -1,7 +1,14 @@
 import type { TileResult } from "@derive-to/dashboards-core";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { datesKey, datesShown, EVERY_DATE, sharedSpan, useDatesKept } from "../src/dates-shown";
+import {
+	datesKey,
+	datesShown,
+	EVERY_DATE,
+	sharedSpan,
+	sharedWidget,
+	useDatesKept,
+} from "../src/dates-shown";
 import { ENGLISH } from "../src/messages";
 import { receipt } from "./fake";
 
@@ -77,6 +84,7 @@ describe("the dates a dashboard says it is showing", () => {
 			["d", answered("d", ...OCTOBER)],
 		]);
 		expect(sharedSpan(lifetime)).toBe(EVERY_DATE);
+		expect(sharedWidget({ results: lifetime, pending: new Set() })).toBeUndefined();
 		expect(datesShown({ results: lifetime, pending: new Set() }, format)).toBe("All time");
 	});
 
