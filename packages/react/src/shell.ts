@@ -8,7 +8,7 @@ import { createContext, useContext } from "react";
  */
 export type DashboardShell = {
 	tabs: readonly Tab[];
-	widgets: Readonly<Record<string, Pick<Widget, "kind" | "title" | "description">>>;
+	widgets: Readonly<Record<string, Pick<Widget, "kind" | "title" | "description" | "display">>>;
 };
 
 /** A shell as a document with no queries, controls or scope: nothing in it can be run. */
