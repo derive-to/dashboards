@@ -13,7 +13,7 @@ import type {
 	TileLine,
 	ValuesResponse,
 } from "../types/api";
-import { cell, column, receipt, recordColumn, resolvedRange, result, rows } from "./answer-parts";
+import { cell, column, receipt, recordColumn, resolvedRange, result } from "./answer-parts";
 import { documentSchema } from "./document";
 import { drillAnswerSchema, queryDrill } from "./drill-answers";
 import { editingAnswers } from "./editing";
@@ -124,7 +124,7 @@ const slices = z.looseObject({
 			z.union([
 				z.looseObject({
 					slice,
-					rows,
+					rows: z.array(z.array(cell).readonly()).readonly(),
 					labels: z.record(z.string(), z.record(z.string(), z.string()).readonly()).readonly(),
 					receipt,
 				}),

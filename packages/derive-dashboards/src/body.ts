@@ -69,7 +69,7 @@ export const bodies = {
 	slices: strict({
 		dashboardId: id,
 		version: z.int().min(0).exactOptional(),
-		widgets: z.array(id).min(1).max(MAX_TILES_PER_REQUEST),
+		widgets: z.array(id).min(1).max(MAX_TILES_PER_REQUEST).readonly(),
 		picks: picks.exactOptional(),
 	}),
 	drill: strict({

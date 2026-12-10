@@ -3,7 +3,7 @@ import type { Slice } from "../local/slice";
 import type { Model } from "../model/types";
 import type { CompositionPolicy } from "../query/compose";
 import type { Calendar, Cell, Picks, WireQuery } from "../query/types";
-import type { Receipt, RecordColumn, Result, ResultColumn, ResultRows } from "../result/types";
+import type { Receipt, RecordColumn, Result, ResultColumn } from "../result/types";
 import type { AnswerDrill, DrillAnswer, DrillBody } from "./drill-api";
 import type { Issue, Primitive } from "./primitives";
 import type { Draft, Preview, Published, VersionEntry } from "./store";
@@ -182,8 +182,8 @@ export type SlicesBody = {
 export type SliceRead =
 	| {
 			slice: Slice;
-			/** `[day, ...fields, ...columns]`, a day as its label. */
-			rows: ResultRows;
+			/** `[day, ...fields, ...columns]`, a day as its label: plain cells, no total or Other. */
+			rows: readonly (readonly Cell[])[];
 			/** Each field's value labels, by member, where the model names its values. */
 			labels: Readonly<Record<string, Readonly<Record<string, string>>>>;
 			receipt: Receipt;
@@ -340,4 +340,4 @@ export type CoreContract = {
  * the additive optional fields that older readers already accept and excludes them
  * from its hash.
  */
-export const CONTRACT_VERSION = "3e50aa064125b35e";
+export const CONTRACT_VERSION = "2ce27292c3101455";

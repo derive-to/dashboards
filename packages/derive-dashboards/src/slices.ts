@@ -1,6 +1,8 @@
 import {
 	type Calendar,
+	type Cell,
 	documentLock,
+	type Result,
 	resultColumns,
 	type SliceRead,
 	type SlicesResponse,
@@ -38,7 +40,8 @@ async function readSlice(ctx: Ctx, slice: Slice): Promise<SliceRead> {
 	};
 	try {
 		const answer = wire(await execute(x));
-		if (answer.status === "truncated" || answer.unreadable === true)
+		const rows = plainRows(answer.rows);
+		if (answer.status === "truncated" || answer.unreadable === true || rows === undefined)
 			return {
 				slice,
 				error: { code: "SLICE_INCOMPLETE", message: "The slice is not every group." },
@@ -50,7 +53,7 @@ async function readSlice(ctx: Ctx, slice: Slice): Promise<SliceRead> {
 					: [],
 			),
 		);
-		return { slice, rows: answer.rows, labels, receipt: answer.receipt };
+		return { slice, rows, labels, receipt: answer.receipt };
 	} catch (error) {
 		return { slice, error: lineError(ctx.rt.options, ctx.request)(error) };
 	}
@@ -123,4 +126,18 @@ async function composedByHost(
 	const tiles = widgets.map((widgetId) => ({ widgetId, unfit: "policy" }));
 	const model = await clientModel(ctx, []);
 	return { slices: [], tiles, model, calendar, now: ctx.now.toISOString() };
+}
+
+/** An answer's rows as plain cells: a slice reads no total or Other, so a mark is no slice. */
+function plainRows(rows: Result["rows"]): readonly (readonly Cell[])[] | undefined {
+	const plain: Cell[][] = [];
+	for (const row of rows) {
+		const cells: Cell[] = [];
+		for (const cell of row) {
+			if (typeof cell === "object" && cell !== null && "mark" in cell) return undefined;
+			cells.push(cell);
+		}
+		plain.push(cells);
+	}
+	return plain;
 }
