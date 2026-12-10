@@ -1,4 +1,5 @@
 import {
+	type ApiError,
 	MAX_TILES_PER_REQUEST,
 	type TileAnswer,
 	type TileLine,
@@ -6,7 +7,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
-import { compared, type LocalDemand, type LocalTiles } from "./local-tiles";
+import { type LocalDemand, type LocalTiles, compared as sameAs } from "./local-tiles";
 import { nextFlight, type TilePriority } from "./tile-priority";
 import { SIGNED_OUT, type TileStore } from "./tile-store";
 
@@ -75,11 +76,27 @@ export function createTileQueue(
 	const checks = new Map<string, TileAnswer>();
 	// Tiles the local pass under way may answer: the server is not asked for them until it ends.
 	let claimed: ReadonlySet<string> = new Set();
+	// Tiles whose local answer was compared with the server's: each is told once.
+	const compared = new Set<string>();
+
+	/** The tiles the streams on their way ask for now. */
+	const inFlight = () => new Set(flights.flatMap((f) => f.entries.map(([, key]) => key)));
 
 	/** Whether the server's answer of a tile is still awaited: it has none, or one from here that a click asked the server for. */
 	const awaited = (key: string) => !store.has(key) || served.has(key);
 
+	/** Each local answer held to check against a tile a failure settles: told it was refused. */
+	const refuseChecks = (entries: Iterable<Entry>, error: ApiError) => {
+		for (const [widgetId, key] of entries) {
+			const mine = checks.get(key);
+			checks.delete(key);
+			if (mine !== undefined) tell(widgetId, key, mine, error);
+		}
+	};
+
+	/** The dashboard refused (a version conflict, no access): each held check is told, then every tile shows it. */
 	const rejectBoard = (error: { code: string; message: string }) => {
+		refuseChecks(demand?.keys ?? [], error);
 		// A local pass under way draws nothing over the refusal.
 		pass++;
 		claimed = new Set();
@@ -92,19 +109,6 @@ export function createTileQueue(
 			if (!store.has(key)) store.put(widgetId, key, { widgetId, error });
 	};
 
-	/** The tiles a failure settles: its own stream's, or every tile asked for now. */
-	const settledBy = (affected: ReturnType<typeof failedDemand>, flight: Flight): Iterable<Entry> =>
-		affected === "flight" || demand === undefined ? flight.entries : demand.keys;
-
-	/** Each local answer held to check against a tile a failure settles: told it was refused. */
-	const refuseChecks = (entries: Iterable<Entry>, error: { code: string; message: string }) => {
-		for (const [widgetId, key] of entries) {
-			const mine = checks.get(key);
-			checks.delete(key);
-			if (mine !== undefined) local?.mismatch({ widgetId, local: mine, error, kind: "refused" });
-		}
-	};
-
 	const fail = (flight: Flight, error: unknown) => {
 		if (error instanceof DashboardsError && forSetup(error)) tellSetup(error.message);
 		const reason = {
@@ -112,7 +116,6 @@ export function createTileQueue(
 			message: error instanceof Error ? error.message : String(error),
 		};
 		const affected = failedDemand(error);
-		refuseChecks(settledBy(affected, flight), reason);
 		// A failure that settles more than its own stream stops the other one too, so no later
 		// answer of it overwrites the refusal.
 		if (affected !== "flight") abort();
@@ -121,7 +124,9 @@ export function createTileQueue(
 			if (affected === "access") store.deny(reason.message);
 			return;
 		}
+		// The tiles it settles: its own stream's, or every tile asked for now.
 		const entries = affected === "remaining" && demand !== undefined ? demand.keys : flight.entries;
+		refuseChecks(entries, reason);
 		rejectEntries(entries, reason);
 	};
 
@@ -129,13 +134,56 @@ export function createTileQueue(
 	const check = (widgetId: string, key: string, line: Extract<TileLine, { i: number }>) => {
 		const mine = checks.get(key);
 		checks.delete(key);
-		if (mine === undefined || local === undefined) return;
-		if (!line.ok) {
-			local.mismatch({ widgetId, local: mine, error: line.error, kind: "refused" });
+		if (mine !== undefined) tell(widgetId, key, mine, line.ok ? line.result : line.error);
+	};
+
+	/** A local answer against the server's answer or refusal of its tile: told, once. */
+	const tell = (widgetId: string, key: string, mine: TileAnswer, server: TileAnswer | ApiError) => {
+		if (local === undefined || compared.has(key)) return;
+		compared.add(key);
+		if (!("widgetId" in server)) {
+			local.mismatch({ widgetId, local: mine, error: server, kind: "refused" });
 			return;
 		}
-		const kind = compared(mine, line.result);
-		if (kind !== "same") local.mismatch({ widgetId, local: mine, server: line.result, kind });
+		const kind = sameAs(mine, server);
+		local.mismatch(kind === "same" ? { widgetId, kind } : { widgetId, local: mine, server, kind });
+	};
+
+	/**
+	 * Slices that arrive while checking: each tile of the demand shown that the server has
+	 * answered is compared with its local answer now, and each a stream still asks for is held to
+	 * compare with its line. A tile a local pass claims is that pass's; one compared, or held,
+	 * is not again.
+	 */
+	const checkArrived = async () => {
+		const now = demand;
+		if (now?.local === undefined || !checkingNow()) return;
+		const mine = pass;
+		const open = [...now.keys].filter(([, key]) => uncompared(key));
+		if (open.length === 0) return;
+		const answers = await localAnswers(now.local, open);
+		if (mine !== pass || demand !== now) return;
+		const asking = inFlight();
+		for (const [widgetId, key] of open) {
+			const answer = answers?.get(widgetId);
+			if (answer !== undefined) compareArrived(widgetId, key, answer, asking.has(key));
+		}
+	};
+
+	const checkingNow = () => local?.checking() === true;
+
+	/** Whether a tile is still to compare: not compared, not held, not a pass's under way. */
+	const uncompared = (key: string) => !compared.has(key) && !checks.has(key) && !claimed.has(key);
+
+	/** One tile's local answer from slices that arrived: compared with the server's, or held for its line. */
+	const compareArrived = (widgetId: string, key: string, answer: TileAnswer, asking: boolean) => {
+		if (compared.has(key) || checks.has(key)) return;
+		const server = store.resultOf(key);
+		if (server === undefined) {
+			if (asking) checks.set(key, answer);
+			return;
+		}
+		tell(widgetId, key, answer, "error" in server ? server.error : server);
 	};
 
 	/**
@@ -187,9 +235,11 @@ export function createTileQueue(
 		} catch (error) {
 			if (flying(flight)) fail(flight, error);
 		} finally {
-			// Asked once each: a tile the server did not answer keeps its answer from here.
-			for (const [, key] of flight.entries) unanswered(key);
+			// Asked once each: a tile the server did not answer keeps its answer from here. A stream
+			// ended from outside (`abort`, `update`) told its askers then: a click since is another
+			// stream's to tell.
 			if (flying(flight)) {
+				for (const [, key] of flight.entries) unanswered(key);
 				flights = flights.filter((f) => f !== flight);
 				pump();
 			}
@@ -202,7 +252,7 @@ export function createTileQueue(
 		// ones (`nextFlight`), so tiles that come on screen never wait for a stream off it.
 		const [first] = flights;
 		if (first !== undefined && (flights.length > 1 || !first.answered)) return;
-		const asked = new Set(flights.flatMap((f) => f.entries.map(([, key]) => key)));
+		const asked = inFlight();
 		const missing = [...demand.keys].filter(
 			([, key]) => awaited(key) && !asked.has(key) && !claimed.has(key),
 		);
@@ -237,7 +287,10 @@ export function createTileQueue(
 	};
 	const answerLocally = async (next: Demand, tab: Omit<LocalDemand, "missing">) => {
 		const mine = ++pass;
-		const missing = [...next.keys].filter(([, key]) => !store.has(key));
+		// A tile a stream still asks for (its key kept from the last pick) is that stream's: a local
+		// answer could land after the server's and replace it, or be held to check after its line.
+		const asked = inFlight();
+		const missing = [...next.keys].filter(([, key]) => !store.has(key) && !asked.has(key));
 		// The tiles the held slices cannot answer are asked for now, beside the local pass. While
 		// checking, none is asked for until the pass ends: each local answer is then held to compare
 		// with the server's when it comes.
@@ -249,27 +302,42 @@ export function createTileQueue(
 		const answers = await localAnswers(tab, missing);
 		if (mine !== pass) return;
 		claimed = new Set();
-		for (const [widgetId, key] of missing) {
-			const answer = answers?.get(widgetId);
-			if (answer === undefined) continue;
-			if (local?.checking() === true) checks.set(key, answer);
-			else store.put(widgetId, key, answer);
-		}
+		// Checking when it started or now (the host's `local` changed meanwhile): only held.
+		ended(missing, answers, checking || local?.checking() === true);
 		pump();
 	};
+	/** A pass's answers: drawn, or held to check; a tile the server answered meanwhile keeps what it said. */
+	const ended = (
+		missing: readonly Entry[],
+		answers: ReadonlyMap<string, TileAnswer> | undefined,
+		hold: boolean,
+	) => {
+		for (const [widgetId, key] of missing) {
+			const answer = answers?.get(widgetId);
+			if (answer === undefined || store.has(key)) continue;
+			if (hold) checks.set(key, answer);
+			else store.put(widgetId, key, answer);
+		}
+	};
+	/** Drops what is kept for tiles no longer shown: their checks, comparisons and clicks (told). */
+	const forget = (wanted: ReadonlySet<string>) => {
+		for (const key of checks.keys()) if (!wanted.has(key)) checks.delete(key);
+		for (const key of compared) if (!wanted.has(key)) compared.delete(key);
+		for (const key of served.keys()) if (!wanted.has(key)) unanswered(key);
+	};
+	// Slices that arrive while checking compare what the server already drew.
+	local?.arrived(() => void checkArrived());
 	return {
 		/**
 		 * Whether a stream on its way asks for this tile now, not only queues it. Before the queue has
 		 * a demand (the server's drawing, the first frame) every tile is on its way.
 		 */
-		asking: (key: string) =>
-			demand === undefined || flights.some((f) => f.entries.some(([, asked]) => asked === key)),
+		asking: (key: string) => demand === undefined || inFlight().has(key),
 		update: (next: Demand) => {
 			demand = next;
 			const wanted = new Set(next.keys.values());
 			store.keepOnly(wanted, next.source);
-			for (const key of checks.keys()) if (!wanted.has(key)) checks.delete(key);
-			for (const key of served.keys()) if (!wanted.has(key)) unanswered(key);
+			forget(wanted);
 			// A stream left with no wanted tile still to answer gives its place up.
 			for (const flight of flights)
 				if (!flight.entries.some(([, key]) => wanted.has(key) && awaited(key))) {
@@ -301,6 +369,7 @@ export function createTileQueue(
 			pass++;
 			claimed = new Set();
 			checks.clear();
+			compared.clear();
 			local?.stop();
 			demand = undefined;
 			abort();

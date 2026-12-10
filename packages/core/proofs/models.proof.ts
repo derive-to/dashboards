@@ -368,7 +368,7 @@ describe("a click on a tile answered in the browser (specs/LocalClick.tla)", () 
 });
 
 describe("the tile queue with local answers (specs/LocalQueue.tla)", () => {
-	it("keeps a refusal, draws nothing while checking, asks for no claimed tile, and settles", () => {
+	it("keeps a refusal, draws nothing while checking or over the server, asks for no claimed tile, and settles", () => {
 		expect(passes("LocalQueue")).toEqual({ status: "ok", explored: true });
 	});
 
@@ -377,38 +377,105 @@ describe("the tile queue with local answers (specs/LocalQueue.tla)", () => {
 			"a pass that ends after the dashboard was refused draws",
 			[
 				[
-					'    /\\ IF d = demand /\\ board = "ok"\n       THEN LET sh',
-					"    /\\ IF d = demand\n       THEN LET sh",
+					'    /\\ IF d = demand /\\ board = "ok"\n       THEN LET new',
+					"    /\\ IF d = demand\n       THEN LET new",
 				],
+				// Either guard keeps it: a refusal also shows on every tile, which the pass skips.
+				['new == {t \\in A : shown[t] = "none"}', "new == A"],
 			],
 			"invariant",
 			"RefusalStands",
 		],
 		[
-			"a tile the pass under way claims is asked of the server",
+			"a pass a later pick overtook draws",
 			[
 				[
-					"        /\\ (d \\in pend => (~checking /\\ t \\notin cl[d]))}",
-					"        /\\ (d \\in pend => ~checking)}",
+					'    /\\ IF d = demand /\\ board = "ok"\n       THEN LET new',
+					'    /\\ IF board = "ok"\n       THEN LET new',
 				],
 			],
 			"invariant",
 			"ClaimedNotAsked",
 		],
 		[
+			"a pass draws a tile its slices did not claim",
+			[["    /\\ ~checking => A \\subseteq claims[d]\n", ""]],
+			"invariant",
+			"LocalClaimed",
+		],
+		[
+			"a tile the pass under way claims is asked of the server",
+			[
+				[
+					"((d \\in pend /\\ t \\in mi[d]) => (~checking /\\ t \\notin cl[d]))}",
+					"((d \\in pend /\\ t \\in mi[d]) => ~checking)}",
+				],
+			],
+			"invariant",
+			"ClaimedNotAsked",
+		],
+		[
+			"a pass may answer a tile a kept stream still asks for",
+			[['sh[t] = "none" /\\ <<ky[t], t>> \\notin asked}]', 'sh[t] = "none"}]']],
+			"invariant",
+			"ClaimedNotAsked",
+		],
+		[
+			"a pass draws over, or holds to check, a tile the server answered while it ran",
+			[['new == {t \\in A : shown[t] = "none"}', "new == A"]],
+			"invariant",
+			"HeldAwaited",
+		],
+		[
+			"a pass draws a tile the server answered (no kept-stream rule, no answered check)",
+			[
+				['sh[t] = "none" /\\ <<ky[t], t>> \\notin asked}]', 'sh[t] = "none"}]'],
+				['new == {t \\in A : shown[t] = "none"}', "new == A"],
+				// Set aside the claim promise the first change breaks too, to see this one break.
+				[
+					'    (demand \\in pending /\\ board = "ok") =>\n        \\A t \\in miss[demand]',
+					"    FALSE =>\n        \\A t \\in miss[demand]",
+				],
+			],
+			"invariant",
+			"NoLocalOverServer",
+		],
+		[
 			"local answers are drawn while checking",
 			[
 				[
 					"            IN /\\ shown' = sh\n               /\\ held'",
-					"            IN /\\ shown' = [t \\in Tiles |-> IF t \\in A THEN \"local\" ELSE shown[t]]\n               /\\ held'",
+					"            IN /\\ shown' = [t \\in Tiles |-> IF t \\in new THEN \"local\" ELSE shown[t]]\n               /\\ held'",
 				],
 			],
 			"invariant",
 			"NoLocalWhileChecking",
 		],
 		[
+			"a refused dashboard does not tell its held answers",
+			[
+				[
+					"    /\\ asked' = {}\n    /\\ Refuse(Tiles)\n    /\\ UNCHANGED <<demand, checking, pending",
+					"    /\\ asked' = {}\n    /\\ told' = told /\\ held' = held\n    /\\ UNCHANGED <<demand, checking, pending",
+				],
+			],
+			"invariant",
+			"HeldAwaited",
+		],
+		[
 			"a held answer is kept after it is told",
 			[["    /\\ held' = held \\ F", "    /\\ held' = held"]],
+			"invariant",
+			"HeldAwaited",
+		],
+		[
+			"a held answer is told twice",
+			[
+				[
+					"IF t \\in F /\\ t \\in held THEN told[t] + 1",
+					"IF t \\in F /\\ t \\in held THEN told[t] + 2",
+				],
+			],
 			"invariant",
 			"ToldOnce",
 		],
@@ -417,8 +484,8 @@ describe("the tile queue with local answers (specs/LocalQueue.tla)", () => {
 			[
 				["    /\\ pending' = pending \\ {d}\n", "    /\\ pending' = pending\n"],
 				[
-					"AskSome(asked, d, sh, pending \\ {d}, board, claims)",
-					"AskSome(asked, d, sh, pending, board, claims)",
+					"AskSome(asked, d, sh, key, pending \\ {d}, board, claims, miss)",
+					"AskSome(asked, d, sh, key, pending, board, claims, miss)",
 				],
 			],
 			"liveness",
@@ -444,5 +511,9 @@ describe.runIf(HEAVY)("publishing at heavy bounds (specs/Publish.tla)", () => {
 
 	it("holds slices honestly with four reads", () => {
 		expect(passes("LocalSlices", "LocalSlicesHeavy")).toEqual({ status: "ok", explored: true });
+	});
+
+	it("queues two tiles honestly over two picks, keys kept or not", () => {
+		expect(passes("LocalQueue", "LocalQueueHeavy")).toEqual({ status: "ok", explored: true });
 	});
 });

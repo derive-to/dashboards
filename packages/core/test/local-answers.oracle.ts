@@ -8,6 +8,7 @@
  * answerLocally({ ...a, query: grouped by a field compared without case }) // → undefined
  * answerLocally({ ...a, picked: [a pick on a field the slice does not hold] }) // → undefined
  * answerLocally({ ...a, slice: read from a later day than the query starts }) // → undefined
+ * answerLocally({ ...a, query: a float sum, or a cost whose day sums past 10^38 }) // → undefined
  * ```
  *
  * Why is a tile grouped by a case-insensitive field never answered from a slice that holds the
@@ -39,8 +40,8 @@
  * refusal from the history alone. The histories vary the rows (none to thirty, two spellings of
  * one value), the tile's fields, measures, grain, total, limit and Other, share of the total, own
  * filter, range and comparison, up to two picks of every shape, held or not, a slice read from a
- * day too late, and a second and third answer from the same rows (the picks dropped, then given
- * again). The driver reads the slice as the server would (the evaluator over the slice's grouped
+ * day too late, a float sum, costs near the operand bound (one, or two in one day's group), and a
+ * second and third answer from the same rows (the picks dropped, then given again). The driver reads the slice as the server would (the evaluator over the slice's grouped
  * query), then asks `answerLocally`; it observes whether each ask answered and, where it did, the
  * answer, floats to nine significant digits as the conformance kit compares.
  *
@@ -78,6 +79,7 @@ const model = defineModel({
 					where: { member: "t.status", op: "equals", values: ["done"] },
 				},
 				cost: { kind: "sum", of: "cost", numeric: { scale: 2, stored: "decimal" }, merge: "sum" },
+				waited: { kind: "sum", of: "wait", numeric: "float", merge: "sum" },
 				longest: { kind: "max", of: "wait", numeric: "float", merge: "max" },
 				first: { kind: "min", of: "wait", numeric: "float", merge: "min" },
 				share: { kind: "ratio", numerator: "handled", denominator: "count", merge: "none" },
@@ -107,10 +109,11 @@ const VALUES: Record<Field, readonly string[]> = {
 
 /** The tile's measures: each a measure, one with a filter of its own. */
 const TEAM_A: WireFilter = { member: "t.team", op: "equals", values: ["a"] };
-type Measure = "count" | "cost" | "share" | "longest" | "first" | "count of team a";
+type Measure = "count" | "cost" | "waited" | "share" | "longest" | "first" | "count of team a";
 const MEASURES: Readonly<Record<Measure, { measure: string; filter?: WireFilter }>> = {
 	count: { measure: "t.count" },
 	cost: { measure: "t.cost" },
+	waited: { measure: "t.waited" },
 	share: { measure: "t.share" },
 	longest: { measure: "t.longest" },
 	first: { measure: "t.first" },
@@ -159,6 +162,11 @@ type History = {
 	late: boolean;
 	/** The same rows answer again: without the picks, then with them. */
 	again: boolean;
+	/**
+	 * Rows of a cost near the operand bound (6 × 10^37 minor units), all in one group of one day:
+	 * two of them sum past the bound in the slice's row for that day, though each row is below it.
+	 */
+	big: 0 | 1 | 2;
 };
 
 const row = fc.record({
@@ -197,20 +205,40 @@ const histories: fc.Arbitrary<History> = fc.record({
 	held: fc.boolean(),
 	late: fc.boolean(),
 	again: fc.boolean(),
+	big: fc.constantFrom(0 as const, 0 as const, 1 as const, 2 as const),
 });
+
+/** A cost of 6 × 10^37 cents: below the operand bound, as every row is; two of them are not. */
+const BIG_COST = `6${"0".repeat(35)}.00`;
+const bigRows = (h: History): DataRow[] =>
+	Array.from({ length: h.big }, (_, i) => ({
+		id: `big${String(i)}`,
+		org_id: "o1",
+		status: "done",
+		team: "a",
+		channel: "Email",
+		cost: BIG_COST,
+		wait: 1,
+		created_at: new Date(NOW.epochMilliseconds - DAY_MS - 3_600_000).toISOString(),
+	}));
 
 /** The raw rows, as the server reads them: each a day and hour back from now. */
 const dataOf = (h: History): { t: DataRow[] } => ({
-	t: h.rows.map((r, i) => ({
-		id: `r${String(i)}`,
-		org_id: "o1",
-		status: r.status,
-		team: r.team,
-		channel: r.channel,
-		cost: r.cents === null ? null : (r.cents / 100).toFixed(2),
-		wait: r.wait,
-		created_at: new Date(NOW.epochMilliseconds - r.day * DAY_MS - r.hour * 3_600_000).toISOString(),
-	})),
+	t: [
+		...bigRows(h),
+		...h.rows.map((r, i) => ({
+			id: `r${String(i)}`,
+			org_id: "o1",
+			status: r.status,
+			team: r.team,
+			channel: r.channel,
+			cost: r.cents === null ? null : (r.cents / 100).toFixed(2),
+			wait: r.wait,
+			created_at: new Date(
+				NOW.epochMilliseconds - r.day * DAY_MS - r.hour * 3_600_000,
+			).toISOString(),
+		})),
+	],
 });
 
 const OWN: WireFilter = { member: "t.status", op: "notEquals", values: ["open"] };
@@ -275,8 +303,14 @@ const picksOf = (h: History): WireFilter[] => h.picks.map((p) => PICKS[p.shape](
 const asksOf = (h: History): WireFilter[][] =>
 	h.again ? [picksOf(h), [], picksOf(h)] : [picksOf(h)];
 
-/** Whether the slice can answer the tile under picks, from the history alone. */
+/**
+ * Whether the slice can answer the tile under picks, from the history alone. A float sum never:
+ * summed by day first, its rounding is not the rows'. A cost never where a day's row of the slice
+ * sums past the operand bound: read back it would be no value, and drop its day.
+ */
 const answerable = (h: History, picks: readonly WireFilter[]) =>
+	!h.measures.includes("waited") &&
+	!(h.big === 2 && h.measures.includes("cost")) &&
 	!h.dims.includes("t.channel") &&
 	(picks.length === 0 || h.held || h.picks.every((p) => h.dims.includes(p.field))) &&
 	!h.late;
@@ -318,6 +352,7 @@ function expectedOf(h: History): Expected {
 const COLUMNS: Record<Measure, Column[]> = {
 	count: [{ measure: "t.count" }],
 	cost: [{ measure: "t.cost" }],
+	waited: [{ measure: "t.waited" }],
 	share: [{ measure: "t.handled" }, { measure: "t.count" }],
 	longest: [{ measure: "t.longest" }],
 	first: [{ measure: "t.first" }],
@@ -410,7 +445,10 @@ async function drive(h: History, observe: (checkpoint: string, value: unknown) =
 
 /** The states a history enters, read from what it is and whether its first ask answered. */
 const REACH: readonly (readonly [string, (h: History, answered: boolean) => boolean])[] = [
-	["no rows", (h) => h.rows.length === 0],
+	["no rows", (h) => h.rows.length === 0 && h.big === 0],
+	["float sum refused", (h, a) => !a && h.measures.includes("waited")],
+	["subtotal past the bound refused", (h, a) => !a && h.big === 2 && h.measures.includes("cost")],
+	["a cost near the bound answered", (h, a) => a && h.big === 1 && h.measures.includes("cost")],
 	["grouped without case", (h, a) => !a && h.dims.includes("t.channel")],
 	["slice from a later day", (h, a) => !a && !h.dims.includes("t.channel") && h.late],
 	["pick not held", (h, a) => !a && !h.dims.includes("t.channel") && !h.late],
@@ -463,6 +501,7 @@ const base: History = {
 	held: true,
 	late: false,
 	again: false,
+	big: 0,
 };
 const STATES = [
 	"answered",
@@ -475,19 +514,26 @@ const STATES = [
 	"grouped without case",
 	"pick not held",
 	"slice from a later day",
+	"float sum refused",
+	"subtotal past the bound refused",
+	"a cost near the bound answered",
 ];
 /** Answerable: no field compared without case grouped, every pick held, the slice early enough. */
 const answering = (h: History): History => ({
 	...h,
+	measures: h.measures.some((m) => m !== "waited")
+		? h.measures.filter((m) => m !== "waited")
+		: ["count"],
 	dims: h.dims.filter((d) => d !== "t.channel"),
 	held: true,
 	late: false,
+	big: h.big === 2 && h.measures.includes("cost") ? 1 : h.big,
 });
 const constructed = [
 	{
 		name: "a tile with no rows",
 		enters: ["no rows", "answered"],
-		build: (h: History): History => ({ ...answering(h), rows: [] }),
+		build: (h: History): History => ({ ...answering(h), rows: [], big: 0 }),
 	},
 	{
 		name: "a comparison with a pick on a field compared without case",
@@ -535,6 +581,21 @@ const constructed = [
 		}),
 	},
 	{
+		name: "a float sum",
+		enters: ["float sum refused"],
+		build: (h: History): History => ({ ...answering(h), measures: ["waited", "count"] }),
+	},
+	{
+		name: "two costs whose day sums past the bound",
+		enters: ["subtotal past the bound refused"],
+		build: (h: History): History => ({ ...answering(h), measures: ["cost"], big: 2 }),
+	},
+	{
+		name: "a cost near the bound",
+		enters: ["answered", "a cost near the bound answered"],
+		build: (h: History): History => ({ ...answering(h), measures: ["cost", "count"], big: 1 }),
+	},
+	{
 		name: "a slice read from a day after the tile starts",
 		enters: ["slice from a later day"],
 		build: (h: History): History => ({ ...answering(h), late: true }),
@@ -550,7 +611,7 @@ const sharedHistories = {
 	fixed: [{ name: "one count over no rows", history: base }],
 };
 const LIMITS =
-	"One source, one viewer, no lock, at most two picks, two fields, no join, every field adding up; the slice is built from the tile as the planner builds it for one tile, and read by the evaluator as the server's stand-in.";
+	"One source, one viewer, no lock, at most two picks, two fields, no join, every field adding up; the slice is built from the tile as the planner builds it for one tile, and read by the evaluator as the server's stand-in. Slices the planner shares between tiles are the planner laws' (laws/local-answers.laws.test.ts, a dashboard answered locally).";
 
 oracleProperty({
 	id: "local-answers-same-answer",
@@ -587,7 +648,7 @@ oracleProperty({
 	work: { ratio: 1 },
 	law: {
 		statement:
-			"answerLocally answers exactly when the tile groups by no field compared without case, every pick's field is in the slice, and the slice's days cover the tile's.",
+			"answerLocally answers exactly when the tile groups by no field compared without case, every pick's field is in the slice, the slice's days cover the tile's, and every column it reads adds up by day to the digit (no float sum, no day past the operand bound).",
 		authority:
 			"docs/react.md, Answer tiles in the browser: a tile grouped by a field compared without case is the server's; a pick on a field a slice does not hold, or a range past its days, is answered by the server",
 		limits: LIMITS,

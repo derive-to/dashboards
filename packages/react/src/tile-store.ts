@@ -97,6 +97,8 @@ export function createTileStore(onDraw: () => void) {
 			(requestedSource === source ? last.get(widgetId) : undefined) ??
 			failed.get(key),
 		answered: (key: string) => answers.has(key) || failed.has(key),
+		/** What a key's own request gave, drawn yet or not: none while it is asked for. */
+		resultOf: (key: string) => queued.get(key)?.result ?? answers.get(key) ?? failed.get(key),
 		put: (widgetId: string, key: string, result: TileResult) => {
 			if (wanted !== undefined && !wanted.has(key)) return;
 			queued.set(key, { widgetId, result });

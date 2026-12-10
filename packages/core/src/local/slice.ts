@@ -9,6 +9,7 @@ import { customReader } from "../engine/custom/reader";
 import type { CustomSource, HostCell, ReadMeasure, ReadOperand } from "../engine/custom/request";
 import { readQuery } from "../engine/read-query";
 import type { Answer } from "../engine/types";
+import { readExact } from "../exact/stored";
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model, Numeric } from "../model/types";
 import { evaluateLeaf } from "../oracle/filter";
@@ -64,6 +65,8 @@ export type SliceRows = {
 	rows: readonly Row[];
 	/** The rows each set of held picks leaves, as one source every tile reads (`heldSource`). */
 	narrowed: Map<string, CustomSource>;
+	/** Whether each exact column, at a scale, reads whole (`readsWhole`): asked once. */
+	whole: Map<string, boolean>;
 };
 type Row = Readonly<Record<string, Primitive>>;
 
@@ -74,11 +77,15 @@ export const MOST_COLUMNS = 20;
 /** A column's identity: its measure and its entry's own filter. Two tiles that read one share it. */
 export const columnKey = (c: Column) => canonical({ measure: c.measure, filter: c.filter ?? null });
 
-/** Whether a measure's value over many groups is its groups' values combined by its merge rule. */
+/**
+ * Whether a measure's value over many groups is its groups' values combined by its merge rule,
+ * to the digit. A float sum is not: summed by day first, its rounding differs from the rows'
+ * (1e16 + 1 - 1e16 by row is 0; by day it can be 1).
+ */
 function combines(def: MeasureDef): boolean {
 	if (def.params !== undefined) return false;
 	if (def.kind === "count") return def.distinct === undefined && def.merge === "sum";
-	if (def.kind === "sum") return def.merge === "sum";
+	if (def.kind === "sum") return def.merge === "sum" && def.numeric !== "float";
 	return (def.kind === "min" || def.kind === "max") && def.merge === def.kind;
 }
 
@@ -273,7 +280,25 @@ export function sliceRows(
 		for (const i of slice.columns.keys()) row[`c${i}`] = storedOf(rest[slice.fields.length + i]);
 		rows.push(row);
 	}
-	return { slice, calendar, rows, narrowed: new Map() };
+	return { slice, calendar, rows, narrowed: new Map(), whole: new Map() };
+}
+
+/**
+ * Whether every value of an exact slice column reads as a number at its scale. A day's subtotal
+ * can pass the operand bound (`OPERAND_LIMIT`) that each row is below: read back, it would be no
+ * value and drop its day, where the server sums the rows. Such a column is the server's.
+ */
+function columnReads(rows: SliceRows, column: string, numeric: Numeric): boolean {
+	if (numeric === "float") return true;
+	const key = `${column}\u0000${numeric.scale}`;
+	const known = rows.whole.get(key);
+	if (known !== undefined) return known;
+	const reads = rows.rows.every((row) => {
+		const value = row[column] ?? null;
+		return value === null || "value" in readExact(value, "decimal", numeric.scale);
+	});
+	rows.whole.set(key, reads);
+	return reads;
 }
 
 /** A field of the slice as the local model reads it: its kind and collation, on its column. */
@@ -372,8 +397,9 @@ function entryRead(
  * (the slice holds the tile's own, and the picks narrow its rows first), on a model of the slice
  * alone. Undefined where a measure entry reads a column the slice does not hold.
  */
-function localOf(model: Model, slice: Slice, query: WireQuery): Local | undefined {
+function localOf(model: Model, rows: SliceRows, query: WireQuery): Local | undefined {
 	const { source } = query;
+	const { slice } = rows;
 	const position = new Map(slice.columns.map((c, i) => [columnKey(c), i]));
 	const dimensions = localDimensions(model, slice);
 	if (dimensions === undefined) return undefined;
@@ -381,8 +407,12 @@ function localOf(model: Model, slice: Slice, query: WireQuery): Local | undefine
 	const column = (c: Column): string | undefined => {
 		const at = position.get(columnKey(c));
 		const def = resolveMeasure(model, source, c.measure);
-		if (at === undefined || def === undefined) return undefined;
-		measures[`c${at}`] ??= localMeasure(def, `c${at}`);
+		// A column whose groups do not combine to the digit is no slice's (`combines`).
+		if (at === undefined || def === undefined || !combines(def)) return undefined;
+		const read = measures[`c${at}`] ?? localMeasure(def, `c${at}`);
+		const numeric = "numeric" in read ? read.numeric : "float";
+		if (!columnReads(rows, `c${at}`, numeric)) return undefined;
+		measures[`c${at}`] = read;
 		return `c${at}`;
 	};
 	const counts = new Set<number>();
@@ -679,7 +709,7 @@ export async function answerLocally(a: {
 	if (groupsByRows(a.model, a.query) || !readsSlice(a.model, slice, a.query, split))
 		return undefined;
 	if (!within(slice, a.query, requestInstant(a.now), calendar)) return undefined;
-	const local = localOf(a.model, slice, a.query);
+	const local = localOf(a.model, a.slice, a.query);
 	if (local === undefined) return undefined;
 	const cap = a.maxRows === undefined ? {} : { maxRows: a.maxRows };
 	const input = {

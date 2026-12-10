@@ -16,13 +16,16 @@ import { doc, receipt } from "./fake";
  * The real tile queue (`createTileQueue`) with local answers, driven in random orders, recorded
  * step by step and checked against specs/LocalQueue.tla with `everystate conform`: every recorded
  * run must be a behaviour of the spec, which also holds every promise of LocalQueue.cfg on it.
- * Steps: the viewer picking again (a new demand, the tiles its held slices claim), a local pass
- * ending with some answers or failing, the server answering or refusing one tile, one stream
- * failing, every tile failing (busy) and the dashboard refused (a version conflict); local
- * answers drawn or only checked. What a step changes is read from the store (what each tile of
- * the demand shown shows), from the client (each tile asked and not yet answered) and from what
- * the queue tells (`mismatch`). The answers local answers hold to check are the spec's ghost:
- * not logged, so the spec finds them, and checks them through what is told.
+ * Steps: the viewer picking again (a new demand, the tiles whose keys it keeps, the tiles its
+ * held slices claim), a local pass ending with some answers or failing, the server answering or
+ * refusing one tile, one stream failing, every tile failing (busy) and the dashboard refused (a
+ * version conflict, by status or on a line); local answers drawn or only checked. What a step
+ * changes is read from the store (what each tile's key shows), from the client (each key asked
+ * and not yet answered) and from what the queue tells (`mismatch`, with its kind checked against
+ * the step). The answers held to check and the keys answered are the spec's ghosts: not logged,
+ * so the spec finds them, and checks them through what is told and shown. Each run ends by
+ * ending every pass and answering every stream: every tile must then show an answer or an
+ * error (the spec's `Settles`, which a recorded run cannot check by itself).
  */
 
 const SPECS = join(process.cwd(), "../../specs/");
@@ -40,6 +43,7 @@ type State = {
 	checking: boolean;
 	board: "ok" | "refused";
 	pending: number[];
+	key: Record<Tile, number>;
 	asked: [number, Tile][];
 	everAsked: [number, Tile][];
 	shown: Record<Tile, Shown>;
@@ -48,17 +52,21 @@ type State = {
 type Observation = { action?: string; params?: Record<string, unknown>; state: State };
 
 type Step =
-	| { k: "update"; c: readonly Tile[] }
+	| { k: "update"; c: readonly Tile[]; keep: readonly Tile[] }
 	| { k: "pass"; n: number; a: readonly Tile[]; fails: boolean }
 	| { k: "line"; n: number; ok: boolean; differs: boolean }
 	| { k: "stream"; n: number }
 	| { k: "busy"; n: number }
-	| { k: "reject"; n: number };
+	| { k: "reject"; n: number }
+	| { k: "conflict"; n: number };
 
 const tiles = fc.subarray<Tile>([...TILES]);
 const steps = fc.array(
 	fc.oneof(
-		{ weight: 2, arbitrary: fc.record({ k: fc.constant("update" as const), c: tiles }) },
+		{
+			weight: 2,
+			arbitrary: fc.record({ k: fc.constant("update" as const), c: tiles, keep: tiles }),
+		},
 		{
 			weight: 3,
 			arbitrary: fc.record({
@@ -80,6 +88,7 @@ const steps = fc.array(
 		{ weight: 1, arbitrary: fc.record({ k: fc.constant("stream" as const), n: fc.nat(3) }) },
 		{ weight: 1, arbitrary: fc.record({ k: fc.constant("busy" as const), n: fc.nat(3) }) },
 		{ weight: 1, arbitrary: fc.record({ k: fc.constant("reject" as const), n: fc.nat(3) }) },
+		{ weight: 1, arbitrary: fc.record({ k: fc.constant("conflict" as const), n: fc.nat(3) }) },
 	),
 	{ minLength: 3, maxLength: 18 },
 );
@@ -95,9 +104,9 @@ const answer = (widgetId: string, v: string, by: "local" | "server"): TileAnswer
 });
 
 type Item = { value: TileLine } | { error: unknown };
-/** One request for tiles: its demand, its tiles, which have answered, and its stream. */
+/** One request for tiles: each tile's key when asked, which have answered, and its stream. */
 type Request = {
-	d: number;
+	keys: Record<Tile, number>;
 	tiles: Tile[];
 	answered: Set<Tile>;
 	open: boolean;
@@ -134,12 +143,6 @@ function streamOf(r: { open: boolean }, signal: AbortSignal | undefined) {
 	return { push, stream: { [Symbol.asyncIterator]: () => iterator } };
 }
 
-/** The demand a request is for: its picks name it (`n`). */
-const demandOf = (body: TilesRequest) => {
-	const pick = body.picks?.["n"];
-	return pick !== undefined && "values" in pick ? Number(pick.values[0]) : 0;
-};
-
 const flush = async () => {
 	for (let round = 0; round < 4; round++) {
 		for (let i = 0; i < 30; i++)
@@ -151,14 +154,24 @@ const flush = async () => {
 
 function startRun(checking: boolean) {
 	const requests: Request[] = [];
-	const passes: { d: number; settle: (answers: Map<string, TileAnswer> | Error) => void }[] = [];
+	type Pass = {
+		d: number;
+		missing: readonly Tile[];
+		claimed: readonly Tile[];
+		settle: (answers: Map<string, TileAnswer> | Error) => void;
+	};
+	const passes: Pass[] = [];
 	const told: Record<Tile, number> = { a: 0, b: 0 };
+	const key: Record<Tile, number> = { a: 0, b: 0 };
+	// The kind each mismatch told must be, by the step that tells it; any other is counted.
+	const kinds = { expected: "refused" as "answer" | "refused", wrong: 0 };
 	let demand = 0;
 	let claims: readonly Tile[] = [];
+	let claimed: readonly Tile[] = [];
 	const client = {
 		tiles: (body: TilesRequest, signal?: AbortSignal) => {
 			const r: Request = {
-				d: demandOf(body),
+				keys: { ...key },
 				tiles: body.tiles.map((t) => t.widgetId as Tile),
 				answered: new Set<Tile>(),
 				open: true,
@@ -174,24 +187,35 @@ function startRun(checking: boolean) {
 	} as unknown as DashboardsClient;
 	const local = {
 		checking: () => checking,
-		claims: (d: LocalDemand) => new Set(d.missing.filter((w) => claims.includes(w as Tile))),
-		answer: () =>
+		claims: (d: LocalDemand) => {
+			claimed = d.missing.filter((w): w is Tile => claims.includes(w as Tile));
+			return new Set(claimed);
+		},
+		answer: (d: LocalDemand) =>
 			new Promise<Map<string, TileAnswer>>((resolve, reject) => {
 				passes.push({
 					d: demand,
+					missing: d.missing as Tile[],
+					claimed,
 					settle: (answers) => {
 						if (answers instanceof Error) reject(answers);
 						else resolve(answers);
 					},
 				});
 			}),
-		mismatch: (m: { widgetId: string }) => {
+		mismatch: (m: { widgetId: string; kind: string }) => {
+			// The same answer is a comparison, not a mismatch: the spec counts what is told.
+			if (m.kind === "same") return;
 			told[m.widgetId as Tile] += 1;
+			if (m.kind !== kinds.expected) kinds.wrong += 1;
 		},
 		stop: () => {
 			// No read of slices to end.
 		},
 		inspect: () => ({ flight: undefined, held: undefined, fresh: false, refused: undefined }),
+		arrived: () => () => {
+			// No slices arrive here: the spec's local pass is the one that reads them.
+		},
 	} as unknown as LocalTiles;
 	const store = createTileStore(() => {
 		// The test reads the store itself.
@@ -202,26 +226,31 @@ function startRun(checking: boolean) {
 		checking,
 		board: "ok",
 		pending: [],
+		key: { a: 0, b: 0 },
 		asked: [],
 		everAsked: [],
 		shown: { a: "none", b: "none" },
 		told: { a: 0, b: 0 },
 	};
 	const trace: Observation[] = [{ state: structuredClone(state) }];
-	const update = (c: readonly Tile[]) => {
+	/** A pick: the tiles in `keep` keep their keys (their query is the same), the rest get new ones. */
+	const update = (c: readonly Tile[], keep: readonly Tile[]) => {
 		demand++;
 		claims = c;
-		told.a = 0;
-		told.b = 0;
+		for (const t of TILES)
+			if (!keep.includes(t)) {
+				key[t] = demand;
+				told[t] = 0;
+			}
 		const picks = { n: { op: "equals" as const, values: [String(demand)] } };
 		queue.update({
-			keys: new Map(TILES.map((t) => [t, `${t}-${String(demand)}`])),
+			keys: new Map(TILES.map((t) => [t, `${t}-${String(key[t])}`])),
 			body: { dashboardId: "d", picks },
 			priority: () => ({}),
 			local: { dashboardId: "d", doc, widgets: [...TILES], picks, source: undefined },
 		});
 	};
-	return { requests, passes, told, store, state, trace, update, demand: () => demand };
+	return { requests, passes, told, key, kinds, store, state, trace, update, demand: () => demand };
 }
 type Run = ReturnType<typeof startRun>;
 
@@ -236,11 +265,13 @@ function observe(run: Run, board: State["board"]) {
 	state.demand = d;
 	state.board = board;
 	state.pending = [...new Set(run.passes.map((p) => p.d))];
-	state.asked = run.requests.flatMap((r) => outstanding(r).map((t): [number, Tile] => [r.d, t]));
-	state.everAsked = run.requests.flatMap((r) => r.tiles.map((t): [number, Tile] => [r.d, t]));
+	state.key = { ...run.key };
+	const pairs = (r: Request, ts: readonly Tile[]) => ts.map((t): [number, Tile] => [r.keys[t], t]);
+	state.asked = run.requests.flatMap((r) => pairs(r, outstanding(r)));
+	state.everAsked = run.requests.flatMap((r) => pairs(r, r.tiles));
 	for (const t of TILES) {
 		// Only this key's own answer: not the widget's last one, shown while this one loads.
-		const result = run.store.shown(t, `${t}-${String(d)}`, "no source");
+		const result = run.store.shown(t, `${t}-${String(run.key[t])}`, "no source");
 		state.shown[t] =
 			result === undefined
 				? "none"
@@ -272,7 +303,8 @@ async function endPass(run: Run, step: Extract<Step, { k: "pass" }>, record: Rec
 	// No step to take: null, and nothing is logged.
 	if (pass === undefined) return null;
 	run.passes.splice(run.passes.indexOf(pass), 1);
-	const a = run.state.checking ? step.a : step.a.filter((t) => claimsOf(run, pass.d).includes(t));
+	const mine = step.a.filter((t) => pass.missing.includes(t));
+	const a = run.state.checking ? mine : mine.filter((t) => pass.claimed.includes(t));
 	const given = step.fails ? [] : a;
 	pass.settle(
 		step.fails ? new Error("no slices") : new Map(given.map((t) => [t, answer(t, "1", "local")])),
@@ -282,10 +314,11 @@ async function endPass(run: Run, step: Extract<Step, { k: "pass" }>, record: Rec
 }
 
 /** The server answers or refuses a request's next tile; the request ends after its last. */
-async function line(r: Request, step: Extract<Step, { k: "line" }>, record: Recorder) {
+async function line(run: Run, r: Request, step: Extract<Step, { k: "line" }>, record: Recorder) {
 	const t = outstanding(r)[0] as Tile;
 	const i = r.tiles.indexOf(t);
 	r.answered.add(t);
+	run.kinds.expected = step.ok ? "answer" : "refused";
 	r.push({
 		value: step.ok
 			? { i, ok: true, result: answer(t, step.differs ? "2" : "1", "server") }
@@ -293,7 +326,22 @@ async function line(r: Request, step: Extract<Step, { k: "line" }>, record: Reco
 	});
 	if (outstanding(r).length === 0) r.push({ value: { done: true } });
 	await flush();
-	return record("Line", { d: r.d, t, ok: step.ok, differs: step.differs });
+	return record("Line", { k: r.keys[t], t, ok: step.ok, differs: step.differs });
+}
+
+/** The server refuses the dashboard on a line of a stream (a version conflict), not by status. */
+async function conflict(run: Run, r: Request, record: Recorder) {
+	const t = outstanding(r)[0] as Tile;
+	run.kinds.expected = "refused";
+	r.push({
+		value: {
+			i: r.tiles.indexOf(t),
+			ok: false,
+			error: { code: "VERSION_CONFLICT", message: "Newer." },
+		},
+	});
+	await flush();
+	return record("Reject", undefined, "refused");
 }
 
 /** A request fails: its own stream (offline), every tile (busy), or the dashboard (a conflict). */
@@ -303,12 +351,13 @@ const FAILURES = {
 	reject: () => new DashboardsError(409, { code: "VERSION_CONFLICT", message: "Newer." }),
 } as const;
 
-async function failRequest(r: Request, k: keyof typeof FAILURES, record: Recorder) {
-	const F = outstanding(r);
+async function failRequest(run: Run, r: Request, k: keyof typeof FAILURES, record: Recorder) {
+	const P = outstanding(r).map((t) => [r.keys[t], t]);
+	run.kinds.expected = "refused";
 	if (k === "stream") r.open = false;
 	r.push({ error: FAILURES[k]() });
 	await flush();
-	if (k === "stream") return record("FailStream", { F });
+	if (k === "stream") return record("FailStream", { P });
 	return k === "busy" ? record("FailAll") : record("Reject", undefined, "refused");
 }
 
@@ -316,31 +365,49 @@ async function apply(run: Run, step: Step, board: State["board"]) {
 	const record = recorder(run, board);
 	if (step.k === "update") {
 		if (run.demand() >= MAX_DEMANDS) return null;
-		run.update(step.c);
+		// The first pick has no keys to keep.
+		const keep = run.demand() === 0 ? [] : step.keep;
+		run.update(step.c, keep);
 		await flush();
-		return record("Update", { c: [...step.c] }, "ok");
+		return record("Update", { c: [...step.c], K: [...keep] }, "ok");
 	}
 	if (step.k === "pass") return endPass(run, step, record);
 	const r = live(run)[step.n % Math.max(live(run).length, 1)];
 	if (r === undefined) return null;
-	return step.k === "line" ? line(r, step, record) : failRequest(r, step.k, record);
+	if (step.k === "line") return line(run, r, step, record);
+	return step.k === "conflict" ? conflict(run, r, record) : failRequest(run, r, step.k, record);
 }
 
-/** The tiles each demand's held slices claimed, as the run gave them. */
-const claimsOf = (run: Run, d: number): readonly Tile[] => {
-	const update = run.trace.filter((o) => o.action === "Update")[d - 1];
-	return (update?.params?.c as Tile[] | undefined) ?? [];
-};
+/**
+ * The viewer stops picking: every pass ends with no answers and every stream answers each tile
+ * it was asked for, until nothing is left. What the queue then shows is its settled state.
+ */
+async function drain(run: Run, board: State["board"]) {
+	let now = board;
+	for (let round = 0; round < 40; round++) {
+		const step: Step | undefined =
+			run.passes.length > 0
+				? { k: "pass", n: 0, a: [], fails: false }
+				: live(run).length > 0
+					? { k: "line", n: 0, ok: true, differs: false }
+					: undefined;
+		if (step === undefined) return now;
+		// oxlint-disable-next-line no-await-in-loop -- each step sees the one before
+		now = (await apply(run, step, now)) ?? now;
+	}
+	throw new Error("The queue did not settle in 40 steps.");
+}
 
 /** Runs `plan` on a fresh queue, the first step a pick, and records each step. */
 async function recordRun(checking: boolean, first: readonly Tile[], plan: readonly Step[]) {
 	const run = startRun(checking);
 	let board: State["board"] = "ok";
-	for (const step of [{ k: "update" as const, c: first }, ...plan]) {
+	for (const step of [{ k: "update" as const, c: first, keep: [] }, ...plan]) {
 		// oxlint-disable-next-line no-await-in-loop -- each step sees the one before
 		board = (await apply(run, step, board)) ?? board;
 	}
-	return run.trace;
+	await drain(run, board);
+	return run;
 }
 
 function conform(trace: readonly Observation[]) {
@@ -368,17 +435,20 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 	it("makes only steps the spec allows, and keeps its promises", async () => {
 		await fc.assert(
 			fc.asyncProperty(fc.boolean(), tiles, steps, async (checking, first, plan) => {
+				const run = await recordRun(checking, first, plan);
 				// On a mismatch, the result names the line the spec does not allow.
-				expect(conform(await recordRun(checking, first, plan))).toMatchObject({
-					status: "conforms",
-				});
+				expect(conform(run.trace)).toMatchObject({ status: "conforms" });
+				// Every tile settles once the viewer stops, and each mismatch is told as what it is.
+				expect(Object.values(run.state.shown)).not.toContain("none");
+				expect(run.kinds.wrong).toBe(0);
 			}),
 			{
 				numRuns: 60,
 				seed: 2026_12_10,
 				// The orders each guard is for, run every time: a refusal before the local pass
 				// ends; an answer held to check told, then its stream failing; every tile failing
-				// while a pass claims one.
+				// while a pass claims one; a kept key answered by its stream before the next pick's
+				// pass ends, drawing and checking; a version conflict on a line while checking.
 				examples: [
 					[
 						false,
@@ -405,6 +475,26 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 							{ k: "pass", n: 0, a: ["a"], fails: false },
 						],
 					],
+					...[false, true].map(
+						(checking) =>
+							[
+								checking,
+								[],
+								[
+									{ k: "update", c: ["a", "b"], keep: ["a", "b"] },
+									{ k: "line", n: 0, ok: true, differs: true },
+									{ k: "pass", n: 1, a: ["a", "b"], fails: false },
+								],
+							] as [boolean, Tile[], Step[]],
+					),
+					[
+						true,
+						[],
+						[
+							{ k: "pass", n: 0, a: ["a", "b"], fails: false },
+							{ k: "conflict", n: 0 },
+						],
+					],
 				],
 			},
 		);
@@ -416,17 +506,18 @@ describe("the tile queue with local answers against specs/LocalQueue.tla", () =>
 			checking: true,
 			board: "ok",
 			pending: [],
+			key: { a: 0, b: 0 },
 			asked: [],
 			everAsked: [],
 			shown: { a: "none", b: "none" },
 			told: { a: 0, b: 0 },
 		};
-		const picked = { ...idle, demand: 1, pending: [1] };
+		const picked = { ...idle, demand: 1, pending: [1], key: { a: 1, b: 1 } };
 		const drawn = { ...picked, pending: [], shown: { a: "local" as const, b: "none" as const } };
 		expect(
 			conform([
 				{ state: idle },
-				{ action: "Update", params: { c: ["a"] }, state: picked },
+				{ action: "Update", params: { c: ["a"], K: [] }, state: picked },
 				{ action: "PassEnd", params: { d: 1, A: ["a"] }, state: drawn },
 			]),
 		).not.toMatchObject({ status: "conforms" });

@@ -90,7 +90,7 @@ export {
 export { formatPeriod } from "./format-time";
 export { formatHeadline } from "./headline";
 export { levelReading, sameReading } from "./level-reading";
-export type { LocalMismatch, LocalOptions } from "./local-tiles";
+export type { LocalCheck, LocalMismatch, LocalOptions } from "./local-tiles";
 export { type CellFormat, type ChartKind, ENGLISH, type Messages } from "./messages";
 export {
 	type DashboardMotion,

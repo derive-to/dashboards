@@ -268,6 +268,39 @@ describe("a host's mismatch callback that throws", () => {
 	});
 });
 
+describe("a host told every comparison (`onCheck`)", () => {
+	it("checks, hears the same and the different, and hears mismatches apart only by `onMismatch`", () => {
+		const checks: string[] = [];
+		const mismatches: string[] = [];
+		const onCheck = (c: { kind: string }) => {
+			checks.push(c.kind);
+		};
+		const onMismatch = (m: { kind: string }) => {
+			mismatches.push(m.kind);
+		};
+		const tile = {
+			widgetId: "w",
+			columns: [],
+			rows: [],
+			status: "complete",
+			receipt,
+		} as TileAnswer;
+		const only = createLocalTiles(
+			() => ({}) as DashboardsClient,
+			() => ({ onCheck }),
+		);
+		expect(only.checking()).toBe(true);
+		const both = createLocalTiles(
+			() => ({}) as DashboardsClient,
+			() => ({ onCheck, onMismatch }),
+		);
+		both.mismatch({ widgetId: "w", kind: "same" });
+		both.mismatch({ widgetId: "w", local: tile, server: tile, kind: "answer" });
+		expect(checks).toEqual(["same", "answer"]);
+		expect(mismatches).toEqual(["answer"]);
+	});
+});
+
 describe("a local answer checked against the server's", () => {
 	const answer = (v: string, to: string): TileAnswer => ({
 		widgetId: "open",

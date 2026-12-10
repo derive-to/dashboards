@@ -388,7 +388,7 @@ describe("local answers", () => {
 			dimensions: [{ id: "d1", member: "t.channel" }],
 			time: { dimension: "t.createdAt", range: { last: 7, unit: "day", includeCurrent: true } },
 		};
-		const rows = { slice, calendar, rows: [], narrowed: new Map() };
+		const rows = { slice, calendar, rows: [], narrowed: new Map(), whole: new Map() };
 		expect(
 			await answerLocally({ model, slice: rows, query, picked: [], now: NOW }),
 		).toBeUndefined();
@@ -860,7 +860,7 @@ describe("fields whose groups do not add up", () => {
 		columns: [{ measure: "t.count" }],
 		range: { from: "2026-11-05T00:00:00.000000Z", to: "2026-11-11T15:30:00.000000Z" },
 	};
-	const rows = { slice, calendar, rows: [], narrowed: new Map() };
+	const rows = { slice, calendar, rows: [], narrowed: new Map(), whole: new Map() };
 	const q = (dims: string[]): WireQuery => ({
 		kind: "aggregate",
 		source: "t",

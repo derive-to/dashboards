@@ -113,9 +113,11 @@ With either one off, every tile is the server's, as before. The engine that answ
 browser (`derive-dashboards/core/local`) is loaded only when `local` is on: an app without it
 downloads none of it.
 
-- **What is local.** Counts and sums, mins and maxes whose groups combine (`merge`), and ratios of
-  them, by day, week, month, quarter or year. A percentile, a distinct count and an average stay
-  on the server: write an average as a `ratio` of two sums to make it local. A tile grouped by a
+- **What is local.** Counts, exact sums (`numeric` with a `scale`), mins and maxes whose groups
+  combine (`merge`), and ratios of them, by day, week, month, quarter or year. A percentile, a
+  distinct count, an average and a `float` sum stay on the server (a float sum added up by day
+  rounds differently from one added up by row): write an average as a `ratio` of two exact sums to
+  make it local. A sum whose day of a slice passes 10^38 minor units is the server's too. A tile grouped by a
   field compared without case (`collation: "ci"`) is the server's, as its label is the least
   spelling among the rows read; a pick on such a field is local.
 - **When.** The first view of a tab is the server's, as without `local`. The slices load in the
@@ -144,8 +146,11 @@ downloads none of it.
   12 significant digits), `kind: "range"` where they were read over different ranges (the
   server's now moved on) and so were not compared, `kind: "refused"` where the server refused
   the tile (`error`), or the whole request failed (offline, signed out: each tile it carried is
-  told, with the error the request failed with). A callback that throws is reported and draws nothing less. Use it on a
-  staging host before you turn local answers on.
+  told, with the error the request failed with). `local={{ onCheck }}` checks the same way and
+  is told every comparison, `kind: "same"` included, so a count of checks shows how much was
+  compared. Slices that arrive after the server drew a tile compare it then, so a board opened
+  and left alone is checked too. Each tile is told once. A callback that throws is reported and
+  draws nothing less. Use it on a staging host before you turn local answers on.
 
 
 A host with its own filter bar sends its filter as the pick of a `filters` control, which the

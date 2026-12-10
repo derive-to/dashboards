@@ -27,14 +27,21 @@ export type LocalMismatch =
 	| { widgetId: string; local: TileAnswer; server: TileAnswer; kind: "answer" | "range" }
 	| { widgetId: string; local: TileAnswer; error: ApiError; kind: "refused" };
 
+/** One tile compared while local answers are checked: the same, or how it was not (`LocalMismatch`). */
+export type LocalCheck = { widgetId: string; kind: "same" | LocalMismatch["kind"] };
+
 /**
  * Tiles answered in the browser from slices the server reads once for a tab (`/dashboards/slices`).
  * A pick then draws every tile a slice holds at once, and the server answers only the rest. With
- * `onMismatch`, tiles are still drawn from the server's answers, and each local answer is only
- * compared with the server's: what differs, and what could not be compared, is told, for a host
- * checking them before it trusts them.
+ * `onMismatch` or `onCheck`, tiles are still drawn from the server's answers, and each local answer
+ * is only compared with the server's: `onCheck` is told every comparison, `onMismatch` what differs
+ * and what could not be compared, for a host checking them before it trusts them. Slices that
+ * arrive after the server answered a tile are compared with it then.
  */
-export type LocalOptions = { onMismatch?: (mismatch: LocalMismatch) => void };
+export type LocalOptions = {
+	onMismatch?: (mismatch: LocalMismatch) => void;
+	onCheck?: (check: LocalCheck) => void;
+};
 
 /** What the tile queue asks of local answers: the tab, its picks, and its tiles with no answer yet. */
 export type LocalDemand = {
@@ -147,6 +154,8 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 	let module: LocalModule | undefined;
 	// Each call to answer: a later one makes an earlier one's wish to read again stale.
 	let asks = 0;
+	// Told when a read of slices is held: what is shown may be compared with them now.
+	const arrivals = new Set<() => void>();
 	/** Whose slices these are: the dashboard and version, the refresh, and the host's context. */
 	const scopeOf = (d: LocalDemand, client: DashboardsClient) =>
 		canonical([d.dashboardId, d.source ?? null, d.refreshKey ?? null, client.contextKey]);
@@ -207,6 +216,7 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 			if (flight !== mine || response === undefined || clientOf() !== client) return;
 			held = build(module, at, response);
 			refused = undefined;
+			for (const arrived of arrivals) arrived();
 		})()
 			.catch((error: unknown) => {
 				// Only the read asked now, under the context it was asked with, drops what is held.
@@ -311,14 +321,25 @@ export function createLocalTiles(clientOf: () => DashboardsClient, optionsOf: ()
 		answer,
 		claims,
 		/** Whether local answers are only checked against the server's, not drawn. */
-		checking: () => optionsOf().onMismatch !== undefined,
-		/** Tells the host; a host's callback that throws is reported, and draws nothing less. */
-		mismatch: (m: LocalMismatch) => {
+		checking: () => optionsOf().onMismatch !== undefined || optionsOf().onCheck !== undefined,
+		/**
+		 * Tells the host one comparison: `onCheck` always, `onMismatch` where they differ. A host's
+		 * callback that throws is reported, and draws nothing less.
+		 */
+		mismatch: (m: LocalMismatch | { widgetId: string; kind: "same" }) => {
 			try {
-				optionsOf().onMismatch?.(m);
+				optionsOf().onCheck?.({ widgetId: m.widgetId, kind: m.kind });
+				if (m.kind !== "same") optionsOf().onMismatch?.(m);
 			} catch (error) {
 				reported(error);
 			}
+		},
+		/** Calls `listener` each time a read of slices is held; gives what stops it. */
+		arrived: (listener: () => void) => {
+			arrivals.add(listener);
+			return () => {
+				arrivals.delete(listener);
+			};
 		},
 		/**
 		 * What the holder holds, for the checks that run it against specs/LocalSlices.tla: the key

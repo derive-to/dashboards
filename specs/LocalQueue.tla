@@ -8,22 +8,30 @@
 (* (a version conflict, no access), with local answers drawn or only      *)
 (* checked against the server's (`onMismatch`).                            *)
 (*                                                                         *)
-(* Each pick is a demand of its own: its tiles are new keys, so what was   *)
-(* drawn for the last one is not drawn for it, and the streams of the last *)
-(* one are ended. A demand's local pass may answer the tiles the held      *)
-(* slices claim; the server is asked for the rest at once, and for the     *)
-(* claimed ones only once the pass ends without them. While checking,      *)
-(* nothing is asked until the pass ends, no local answer is drawn, and     *)
-(* each one held is told once when the server's answer differs or fails.  *)
-(* A pass that a later pick overtook, or that ends after the dashboard was *)
-(* refused, draws nothing.                                                 *)
+(* Each pick is a demand of its own. A tile whose query the pick does not *)
+(* change keeps its key (`key`): what it shows and the stream asking for   *)
+(* it carry over; every other tile gets a new key and shows nothing yet.   *)
+(* A line for a key no longer shown draws nothing (`TileStore.put`). A     *)
+(* demand's local pass may answer the tiles it found with no answer and    *)
+(* no stream asking (`miss`), of those the tiles the held slices claim;    *)
+(* the server is asked for the rest at once, and for the claimed ones only *)
+(* once the pass ends without them. While checking, none of them is asked  *)
+(* until the pass ends, no local answer is drawn, and each one held is     *)
+(* told once when the server's answer differs or fails. A pass that a      *)
+(* later pick overtook, or that ends after the dashboard was refused,      *)
+(* draws nothing; nor does it draw over, or hold to check, a tile the      *)
+(* server answered while it ran.                                           *)
 (*                                                                         *)
 (* The queue may ask for any tile it may ask for at any step (one stream   *)
 (* or two, `nextFlight`'s order): the spec allows every such choice, and   *)
 (* the conformance test (packages/react/test/local-queue-conform.test.tsx) *)
-(* checks the real queue makes only steps it allows. `held` is a ghost:    *)
-(* the local answers the queue keeps to check, which the test follows by   *)
-(* this spec's rule and checks through what is told.                       *)
+(* checks the real queue makes only steps it allows. The real queue asks   *)
+(* through at most two streams (`pump`): a subset of these steps. `held`   *)
+(* and `lined` are ghosts: the local answers the queue keeps to check, and *)
+(* the keys the server has answered, which the test follows by this spec's *)
+(* rules and checks through what is told and shown. Settles assumes the    *)
+(* server answers or fails each stream it is sent (its query deadline,     *)
+(* `QUERY_TIMEOUT`).                                                       *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets
 
@@ -37,15 +45,20 @@ VARIABLES
     board,      \* "ok", or "refused": the dashboard refused for this demand
     pending,    \* the demands whose local pass has not ended
     claims,     \* for each demand, the tiles its held slices claimed at its start
-    asked,      \* <<demand, tile>> the server is asked for and has not answered
-    everAsked,  \* every <<demand, tile>> the server was ever asked for
-    shown,      \* each tile of the demand shown: "none", "local", "server" or "error"
-    told,       \* how many times each tile of the demand shown was told (`onMismatch`)
-    held        \* ghost: the local answers held to check, by tile
+    miss,       \* for each demand, the tiles its pass may answer: no answer and no stream asking
+    key,        \* each tile's key: the demand it was made for, kept while its query is
+    asked,      \* <<key, tile>> the server is asked for and has not answered
+    everAsked,  \* every <<key, tile>> the server was ever asked for
+    shown,      \* each tile's key shown: "none", "local", "server" or "error"
+    told,       \* how many times each tile's key was told (`onMismatch`)
+    held,       \* ghost: the local answers held to check, by tile
+    lined       \* ghost: every <<key, tile>> the server answered or refused while shown
 
-vars == <<demand, checking, board, pending, claims, asked, everAsked, shown, told, held>>
+vars == <<demand, checking, board, pending, claims, miss, key, asked, everAsked, shown, told,
+          held, lined>>
 
 Demands == 1..MaxDemands
+Keys == 0..MaxDemands
 Nothing == [t \in Tiles |-> "none"]
 Zero == [t \in Tiles |-> 0]
 
@@ -55,133 +68,153 @@ Init ==
     /\ board = "ok"
     /\ pending = {}
     /\ claims = [d \in Demands |-> {}]
-    /\ asked = {} /\ everAsked = {}
+    /\ miss = [d \in Demands |-> {}]
+    /\ key = [t \in Tiles |-> 0]
+    /\ asked = {} /\ everAsked = {} /\ lined = {}
     /\ shown = Nothing
     /\ told = Zero
     /\ held = {}
 
-(* The tiles of demand d the queue may ask for, in state sh, pend, b, cl (`pump`): with no answer  *)
-(* yet, never asked before, the dashboard not refused, and not claimed by a pass under way; while  *)
-(* checking, none until the pass ends.                                                              *)
-CanAsk(d, sh, pend, b, cl) ==
+(* The tiles the queue may ask for under demand d, in state sh, ky, pend, b, cl, mi (`pump`): with *)
+(* no answer yet, their key never asked before, the dashboard not refused, and not one the pass    *)
+(* under way may answer and claimed; while checking, none the pass may answer until it ends.       *)
+CanAsk(d, sh, ky, pend, b, cl, mi) ==
     {t \in Tiles :
         /\ sh[t] = "none"
-        /\ <<d, t>> \notin everAsked
+        /\ <<ky[t], t>> \notin everAsked
         /\ b = "ok"
-        /\ (d \in pend => (~checking /\ t \notin cl[d]))}
+        /\ ((d \in pend /\ t \in mi[d]) => (~checking /\ t \notin cl[d]))}
 
 (* The queue asks for some of them, or none, besides the asks in base. *)
-AskSome(base, d, sh, pend, b, cl) ==
-    \E S \in SUBSET CanAsk(d, sh, pend, b, cl) :
-        /\ asked' = base \cup {<<d, t>> : t \in S}
-        /\ everAsked' = everAsked \cup {<<d, t>> : t \in S}
+AskSome(base, d, sh, ky, pend, b, cl, mi) ==
+    \E S \in SUBSET CanAsk(d, sh, ky, pend, b, cl, mi) :
+        /\ asked' = base \cup {<<ky[t], t>> : t \in S}
+        /\ everAsked' = everAsked \cup {<<ky[t], t>> : t \in S}
 
-(* The viewer picks again (`update`): a new demand, its own keys, the last demand's streams ended; *)
-(* its local pass starts with the tiles its held slices claim, and the server is asked for others. *)
-Update(c) ==
+(* The viewer picks again (`update`): a new demand; the tiles K keep their keys and what they      *)
+(* show; the rest get new keys. A stream still asking for a kept tile goes on (with its other      *)
+(* asks); the others may end: the asks left are some B with every kept one. Its local pass starts  *)
+(* on the tiles with no answer and no stream asking, with those of them its held slices claim (c);  *)
+(* the server is asked for others.                                                                  *)
+Update(c, K) ==
     /\ demand < MaxDemands
+    /\ demand = 0 => K = {}
     /\ LET d == demand + 1
-           cl == [claims EXCEPT ![d] = c]
+           ky == [t \in Tiles |-> IF t \in K THEN key[t] ELSE d]
+           sh == [t \in Tiles |-> IF t \in K THEN shown[t] ELSE "none"]
+           mi == [miss EXCEPT ![d] = {t \in Tiles : sh[t] = "none" /\ <<ky[t], t>> \notin asked}]
+           cl == [claims EXCEPT ![d] = c \cap mi[d]]
        IN /\ demand' = d
+          /\ key' = ky
+          /\ miss' = mi
           /\ claims' = cl
           /\ pending' = pending \cup {d}
-          /\ shown' = Nothing
-          /\ told' = Zero
-          /\ held' = {}
+          /\ shown' = sh
+          /\ told' = [t \in Tiles |-> IF t \in K THEN told[t] ELSE 0]
+          /\ held' = held \cap K
           /\ board' = "ok"
-          /\ AskSome({}, d, Nothing, pending \cup {d}, "ok", cl)
-    /\ UNCHANGED checking
+          /\ \E B \in SUBSET asked :
+                /\ {<<k, t>> \in asked : t \in K /\ k = key[t] /\ sh[t] = "none"} \subseteq B
+                /\ AskSome(B, d, sh, ky, pending \cup {d}, "ok", cl, mi)
+    /\ UNCHANGED <<checking, lined>>
 
-(* A local pass ends with answers for the tiles A (none where it failed). Drawing, it answers only *)
-(* what its slices claimed. For the demand shown and a dashboard not refused: drawn, or held to    *)
-(* check; then the server is asked for the rest. A pass a later pick overtook draws nothing.      *)
+(* A local pass ends with answers for the tiles A (none where it failed), of those it may answer;  *)
+(* drawing, only what its slices claimed. For the demand shown and a dashboard not refused, each   *)
+(* still with no answer is drawn, or held to check; then the server is asked for the rest. A pass  *)
+(* a later pick overtook draws nothing.                                                             *)
 PassEnd(d, A) ==
     /\ d \in pending
+    /\ A \subseteq miss[d]
     /\ ~checking => A \subseteq claims[d]
     /\ pending' = pending \ {d}
     /\ IF d = demand /\ board = "ok"
-       THEN LET sh == IF checking THEN shown
-                      ELSE [t \in Tiles |-> IF t \in A THEN "local" ELSE shown[t]]
+       THEN LET new == {t \in A : shown[t] = "none"}
+                sh == IF checking THEN shown
+                      ELSE [t \in Tiles |-> IF t \in new THEN "local" ELSE shown[t]]
             IN /\ shown' = sh
-               /\ held' = IF checking THEN held \cup A ELSE held
-               /\ AskSome(asked, d, sh, pending \ {d}, board, claims)
+               /\ held' = IF checking THEN held \cup new ELSE held
+               /\ AskSome(asked, d, sh, key, pending \ {d}, board, claims, miss)
        ELSE UNCHANGED <<shown, held, asked, everAsked>>
-    /\ UNCHANGED <<demand, checking, board, claims, told>>
+    /\ UNCHANGED <<demand, checking, board, claims, miss, key, told, lined>>
 
-(* The server answers one tile, or refuses it (`took`): drawn for the demand shown; a local answer *)
-(* held to check it is told when the two differ or the server refused it.                          *)
-Line(d, t, ok, differs) ==
-    /\ <<d, t>> \in asked
-    /\ LET rest == asked \ {<<d, t>>}
-       IN IF d = demand /\ board = "ok"
+(* The server answers one key, or refuses it (`took`): drawn while it is the tile's key and the    *)
+(* dashboard stands; a local answer held to check it is told when the two differ or the server    *)
+(* refused it. Either way the queue may ask for more.                                             *)
+Line(k, t, ok, differs) ==
+    /\ <<k, t>> \in asked
+    /\ LET rest == asked \ {<<k, t>>}
+       IN IF k = key[t] /\ board = "ok"
           THEN LET sh == [shown EXCEPT ![t] = IF ok THEN "server" ELSE "error"]
                IN /\ shown' = sh
                   /\ told' = IF t \in held /\ (~ok \/ differs)
                              THEN [told EXCEPT ![t] = @ + 1] ELSE told
                   /\ held' = held \ {t}
-                  /\ AskSome(rest, d, sh, pending, board, claims)
-          ELSE /\ asked' = rest
-               /\ UNCHANGED <<shown, told, held, everAsked>>
-    /\ UNCHANGED <<demand, checking, board, pending, claims>>
+                  /\ lined' = lined \cup {<<k, t>>}
+                  /\ AskSome(rest, demand, sh, key, pending, board, claims, miss)
+          ELSE /\ UNCHANGED <<shown, told, held, lined>>
+               /\ AskSome(rest, demand, shown, key, pending, board, claims, miss)
+    /\ UNCHANGED <<demand, checking, board, pending, claims, miss, key>>
 
 (* Tells each held answer of the tiles F that it was refused (`refuseChecks`). *)
 Refuse(F) ==
     /\ told' = [t \in Tiles |-> IF t \in F /\ t \in held THEN told[t] + 1 ELSE told[t]]
     /\ held' = held \ F
 
-(* One stream fails (`fail`, a flight's own failure): its tiles with no answer show the error. *)
-FailStream(F) ==
+(* One stream fails (`fail`, a flight's own failure) with the keys P it had not answered: the     *)
+(* tiles of those still shown with no answer show the error.                                      *)
+FailStream(P) ==
     /\ board = "ok"
-    /\ F /= {} /\ \A t \in F : <<demand, t>> \in asked
-    /\ LET rest == asked \ {<<demand, t>> : t \in F}
+    /\ P /= {} /\ P \subseteq asked
+    /\ LET F == {t \in Tiles : <<key[t], t>> \in P}
            sh == [t \in Tiles |-> IF t \in F /\ shown[t] = "none" THEN "error" ELSE shown[t]]
        IN /\ shown' = sh
           /\ Refuse(F)
-          /\ AskSome(rest, demand, sh, pending, board, claims)
-    /\ UNCHANGED <<demand, checking, board, pending, claims>>
+          /\ AskSome(asked \ P, demand, sh, key, pending, board, claims, miss)
+    /\ UNCHANGED <<demand, checking, board, pending, claims, miss, key, lined>>
 
 (* Every tile fails (busy, signed out: `fail`, the remaining tiles): every stream ends and each *)
 (* tile with no answer shows the error. The local pass is not ended: it may still draw.         *)
 FailAll ==
     /\ board = "ok"
-    /\ \E t \in Tiles : <<demand, t>> \in asked
+    /\ asked /= {}
     /\ shown' = [t \in Tiles |-> IF shown[t] = "none" THEN "error" ELSE shown[t]]
     /\ asked' = {}
     /\ Refuse(Tiles)
-    /\ UNCHANGED <<demand, checking, board, pending, claims, everAsked>>
+    /\ UNCHANGED <<demand, checking, board, pending, claims, miss, key, everAsked, lined>>
 
-(* The server refuses the dashboard (`rejectBoard`: a version conflict, no access): every stream *)
-(* ends, every tile shows the refusal, and the local pass under way draws nothing.              *)
+(* The server refuses the dashboard (`rejectBoard`: a version conflict, by status or on a line; no *)
+(* access): every held answer is told, every stream ends, every tile shows the refusal, and the    *)
+(* local pass under way draws nothing.                                                             *)
 Reject ==
     /\ board = "ok"
-    /\ \E t \in Tiles : <<demand, t>> \in asked
+    /\ asked /= {}
     /\ board' = "refused"
     /\ shown' = [t \in Tiles |-> "error"]
     /\ asked' = {}
     /\ Refuse(Tiles)
-    /\ UNCHANGED <<demand, checking, pending, claims, everAsked>>
+    /\ UNCHANGED <<demand, checking, pending, claims, miss, key, everAsked, lined>>
 
 (* The queue asks for a tile it may ask for. *)
 Ask ==
-    \E t \in CanAsk(demand, shown, pending, board, claims) :
-        /\ asked' = asked \cup {<<demand, t>>}
-        /\ everAsked' = everAsked \cup {<<demand, t>>}
-        /\ UNCHANGED <<demand, checking, board, pending, claims, shown, told, held>>
+    /\ \E t \in CanAsk(demand, shown, key, pending, board, claims, miss) :
+        /\ asked' = asked \cup {<<key[t], t>>}
+        /\ everAsked' = everAsked \cup {<<key[t], t>>}
+    /\ UNCHANGED <<demand, checking, board, pending, claims, miss, key, shown, told, held, lined>>
 
 Done == (\A t \in Tiles : shown[t] /= "none") /\ pending = {} /\ asked = {} /\ UNCHANGED vars
 
 Next ==
-    \/ \E c \in SUBSET Tiles : Update(c)
+    \/ \E c \in SUBSET Tiles, K \in SUBSET Tiles : Update(c, K)
     \/ \E d \in Demands, A \in SUBSET Tiles : PassEnd(d, A)
-    \/ \E d \in Demands, t \in Tiles, ok \in BOOLEAN, differs \in BOOLEAN : Line(d, t, ok, differs)
-    \/ \E F \in SUBSET Tiles : FailStream(F)
+    \/ \E k \in Keys, t \in Tiles, ok \in BOOLEAN, differs \in BOOLEAN : Line(k, t, ok, differs)
+    \/ \E P \in SUBSET (Keys \X Tiles) : FailStream(P)
     \/ FailAll \/ Reject \/ Ask \/ Done
 
 (* Each pass ends, the server answers what it is asked for, and the queue asks for what it may. *)
 Spec ==
     /\ Init /\ [][Next]_vars
     /\ WF_vars(\E d \in Demands : PassEnd(d, {}))
-    /\ WF_vars(\E d \in Demands, t \in Tiles : Line(d, t, TRUE, FALSE))
+    /\ WF_vars(\E k \in Keys, t \in Tiles : Line(k, t, TRUE, FALSE))
     /\ WF_vars(Ask)
 
 \* ------------------------------------------------------------------------
@@ -193,13 +226,22 @@ RefusalStands == board = "refused" => \A t \in Tiles : shown[t] = "error"
 \* While checking, no local answer is drawn.
 NoLocalWhileChecking == checking => \A t \in Tiles : shown[t] /= "local"
 
-\* A tile the local pass under way may answer is not asked of the server; while checking, none is.
+\* A tile the local pass under way may answer is not asked of the server while it is claimed; while
+\* checking, none is.
 ClaimedNotAsked ==
     (demand \in pending /\ board = "ok") =>
-        \A t \in Tiles : <<demand, t>> \in everAsked => (~checking /\ t \notin claims[demand])
+        \A t \in miss[demand] :
+            <<key[t], t>> \in everAsked => (~checking /\ t \notin claims[demand])
 
-\* A local answer drawn is one the held slices claimed for this demand.
-LocalClaimed == \A t \in Tiles : shown[t] = "local" => t \in claims[demand]
+\* A local answer drawn is one a pass's held slices claimed for the tile's key.
+LocalClaimed ==
+    \A t \in Tiles : shown[t] = "local" => \E d \in Demands : t \in claims[d] /\ key[t] <= d
+
+\* A local answer never replaces the server's: a key the server answered shows the server's.
+NoLocalOverServer == \A t \in Tiles : shown[t] = "local" => <<key[t], t>> \notin lined
+
+\* An answer held to check is of a tile the server has yet to answer: its line will compare it.
+HeldAwaited == \A t \in held : shown[t] = "none" /\ <<key[t], t>> \notin lined
 
 \* Each tile's local answer is told at most once.
 ToldOnce == \A t \in Tiles : told[t] <= 1
