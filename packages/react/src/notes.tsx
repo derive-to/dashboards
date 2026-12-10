@@ -56,7 +56,12 @@ export function DashboardNotes(props: {
 	const { client, notes } = useDashboards();
 	const on = notes && client.listNotes !== undefined;
 	const [started, setStarted] = useState(props.afterBoard !== true);
-	const start = useMemo(() => () => setStarted(true), []);
+	const start = useMemo(
+		() => () => {
+			setStarted(true);
+		},
+		[],
+	);
 	const read = useSWR(on && started ? notesKey(props.dashboardId) : null, () =>
 		client.listNotes?.(props.dashboardId),
 	);
