@@ -134,8 +134,11 @@ function streamOf(r: { open: boolean }, signal: AbortSignal | undefined) {
 	return { push, stream: { [Symbol.asyncIterator]: () => iterator } };
 }
 
-const demandOf = (body: { picks?: Record<string, { values?: readonly unknown[] }> }) =>
-	Number(body.picks?.n?.values?.[0] ?? 0);
+/** The demand a request is for: its picks name it (`n`). */
+const demandOf = (body: TilesRequest) => {
+	const pick = body.picks?.["n"];
+	return pick !== undefined && "values" in pick ? Number(pick.values[0]) : 0;
+};
 
 const flush = async () => {
 	for (let round = 0; round < 4; round++) {
