@@ -50,6 +50,10 @@ describe("a dashboard's shell", () => {
 		// The board says it is loading, once, while no tile is asked.
 		expect(screen.getAllByRole("status").map((node) => node.textContent)).toContain("Loading");
 		expect(document.querySelector(".dd-board")?.getAttribute("aria-busy")).toBe("true");
+		// The shell's status is outside the busy board, so it is announced while the board is busy.
+		const status = document.querySelector('p.dd-sr[role="status"]');
+		expect(status?.textContent).toBe("Loading");
+		expect(status?.closest(".dd-board")).toBeNull();
 		await new Promise((resolve) => {
 			setTimeout(resolve, 30);
 		});

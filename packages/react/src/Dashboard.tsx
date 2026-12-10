@@ -169,8 +169,9 @@ function Board(props: DashboardProps) {
 		<BoardShellContext.Provider value={board.shell}>
 			<ScopeContext.Provider value={scope}>
 				<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
+					{/* Outside the busy board: a screen reader hears it while the board is busy. */}
+					<ShellStatus shell={board.shell} />
 					<div className="dd-board" ref={root} aria-busy={board.shell}>
-						<ShellStatus shell={board.shell} />
 						<Bars board={board} props={props} />
 						<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
 							<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
