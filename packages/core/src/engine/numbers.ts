@@ -148,6 +148,7 @@ function float(raw: unknown): Cell {
  * reader reads it, or null when it is not one: then it is unread, and `sqlUnread` counts it.
  */
 export function minorUnits(b: Build, column: Fragment, numeric: Exact): Fragment {
+	if (b.dialect.minorUnits) return b.dialect.minorUnits(column, numeric);
 	const value = b.dialect.cast(column, "numeric");
 	const units =
 		numeric.stored === "minor_units"
@@ -160,10 +161,13 @@ export function minorUnits(b: Build, column: Fragment, numeric: Exact): Fragment
 export type OfMeasure = Extract<MeasureDef, { of: unknown }>;
 
 function rowExact(b: Build, scope: Scope, def: OfMeasure & { numeric: Exact }): Fragment {
-	const terms = exprLinearTerms(def.of).map(
-		(t) =>
-			sql`${keyword(String(t.coefficient))} * ${minorUnits(b, ident(scope.alias, t.column), def.numeric)}`,
-	);
+	const terms = exprLinearTerms(def.of).map((t) => {
+		const units = minorUnits(b, ident(scope.alias, t.column), def.numeric);
+		return (
+			b.dialect.scaleUnits?.(units, t.coefficient) ??
+			sql`${keyword(String(t.coefficient))} * ${units}`
+		);
+	});
 	return sql`(${join(terms, sql` + `)})`;
 }
 

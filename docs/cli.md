@@ -4,7 +4,7 @@ The `derive-dashboards` package installs a `derive-dashboards` command
 (`npx derive-dashboards`), and `derive-dashboards/cli` exports `defineConfig` for its config. It reads
 `derive-dashboards.config.ts` from the current folder, loaded the way your app is: imports
 without an extension, enums and your tsconfig's path aliases all work, so it can import the
-model and the pool your server uses.
+model and the connection your server uses. For a DuckDB file, see [Generate and check a model](duckdb.md#generate-and-check-a-model).
 
 ```ts
 import { defineConfig } from "derive-dashboards/cli";

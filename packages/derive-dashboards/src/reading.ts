@@ -59,7 +59,7 @@ function connectionOf(at: ReadAt): Connection {
 			: entry;
 	if (!isSource(handle))
 		throw new Error(
-			`\`connections.${connection}\` gave no connection for this request. It must return postgresConnection({ run, transaction }), customSource({ answer }) or queryProvider({ answer }).`,
+			`\`connections.${connection}\` gave no connection for this request. It must return duckdbConnection(instance), postgresConnection({ run, transaction }), customSource({ answer }) or queryProvider({ answer }).`,
 		);
 	return handle;
 }

@@ -49,9 +49,9 @@ function hourSql(
 }
 
 /** `a` divided by `d` (above zero), rounded down, in bigint: `/` alone rounds toward zero. */
-function floorDiv(a: Fragment, d: Micros): Fragment {
+function floorDiv(a: Fragment, d: Micros, op: "/" | "//"): Fragment {
 	const by = keyword(String(d));
-	return sql`(${a} / ${by} - CAST(${a} % ${by} < 0 AS int))`;
+	return sql`(${a} ${keyword(op)} ${by} - CAST(${a} % ${by} < 0 AS int))`;
 }
 
 /** A bucket of `grain` in `span`. `at`: the row's instant, when computed once (`instantOnce`). */
@@ -78,5 +78,9 @@ export function bucketSql(b: Build, dim: TimeDim, { grain, span, at }: BucketOf)
 		const wall = sql`(${instant} - ((${local} % ${h}) + ${h}) % ${h})`;
 		return hourSql(instant, wall, segments, { ...span, zone: b.calendar.timezone });
 	}
-	return b.dialect.bucketDay(floorDiv(local, MICROS_PER_DAY), grain, b.calendar);
+	return b.dialect.bucketDay(
+		floorDiv(local, MICROS_PER_DAY, b.dialect.integerDivision ?? "/"),
+		grain,
+		b.calendar,
+	);
 }

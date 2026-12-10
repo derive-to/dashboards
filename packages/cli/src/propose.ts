@@ -212,7 +212,12 @@ function sourceOf(
  */
 export function proposeModel(schema: DbSchema, tenant: Record<string, string>): Proposal {
 	const notes: string[] = [];
-	const candidates = schema.tables.filter((t) => !t.name.startsWith("dd_") && IDENT.test(t.name));
+	const candidates = schema.tables.filter(
+		(t) =>
+			(schema.defaultSchema === undefined || t.schema === schema.defaultSchema) &&
+			!t.name.startsWith("dd_") &&
+			IDENT.test(t.name),
+	);
 	const drafts = new Map<string, Draft>();
 	const names = new Set(candidates.map((t) => t.name));
 	for (const table of candidates) {

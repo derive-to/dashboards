@@ -20,7 +20,7 @@ export type CliConfig = {
 	database?: DashAdapter;
 	model?: Model;
 	/** Closes connections when a command is done. */
-	close?: () => Promise<void>;
+	close?: () => void | Promise<void>;
 };
 
 export function defineConfig(config: CliConfig): CliConfig {

@@ -21,7 +21,7 @@ function connectionOf(id: string, found: object): IntrospectingConnection | unde
 	if (introspects(found)) return found;
 	if ("kind" in found && found.kind === "custom") return undefined;
 	throw new Error(
-		`The config's connection "${id}" is neither a connection (nodePostgres(pool).connection, postgresConnection(...)) nor a customSource(...).`,
+		`The config's connection "${id}" is neither a connection (duckdbConnection(instance), nodePostgres(pool).connection, postgresConnection(...)) nor a customSource(...).`,
 	);
 }
 

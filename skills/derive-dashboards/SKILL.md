@@ -1,6 +1,6 @@
 ---
 name: derive-dashboards
-description: Add Derive Dashboards (embedded, editable dashboards over your own Postgres) to a TypeScript app, or change one that has it. Use when asked to add dashboards, analytics, charts or metrics pages to an app, to describe tables as a model, to mount the dashboards handler, to show or theme a dashboard or its filter bar in React, to let agents query dashboards over MCP, or to upgrade derive-dashboards.
+description: Add Derive Dashboards (embedded, editable dashboards over Postgres or DuckDB) to a TypeScript app, or change one that has it. Use when asked to add dashboards, analytics, charts or metrics pages to an app, to describe tables as a model, to mount the dashboards handler, to show or theme a dashboard or its filter bar in React, to let agents query dashboards over MCP, or to upgrade derive-dashboards.
 ---
 
 # Derive Dashboards
@@ -13,8 +13,7 @@ One npm package, `derive-dashboards`, imported by part: `derive-dashboards` (ser
 ## Before you start
 
 Check, and say what you found:
-- Postgres (node-postgres `Pool`, or PGlite with a folder) is reachable. Other databases: a custom
-  data layer (`docs/custom-data-layer.md`).
+- Identify the analytics connection. Use a reachable Postgres client or a DuckDB instance on the Node server (`docs/duckdb.md`). For another database, use a custom data layer (`docs/custom-data-layer.md`).
 - React 18.2 or later (18 or 19) for the UI (the filter bar that `add` copies into the app needs React 19). Next.js: the provider and dashboards render from a `"use client"` file.
 - A Vue 3 app (3.5 or later): the same UI through `derive-dashboards/vue`, with `react` and `react-dom` installed and loaded only when a dashboard is shown (`docs/vue.md`). Step 5 is then `<DashboardsProvider :client="client" :viewer-key="user.id"><Dashboard id="default:overview" /></DashboardsProvider>` in a template, with the charts already there.
 - How the app knows who is signed in: the handler needs a `viewer(request)` that returns the
@@ -28,7 +27,7 @@ Check, and say what you found:
    Read what it lists as left out or readable by the whole tenant, and confirm with the user.
    Then `npx derive-dashboards check` must pass.
 3. Server: `deriveDashboards({ model, viewer, access, connections: { main: connection },
-   dashboards, secret })` with `nodePostgres(pool)` for `connection` and `store`. Mount
+   dashboards, secret })` with `nodePostgres(pool)` for `connection` and `store`, or `duckdbConnection(instance)` for analytics and a separate store when editing is enabled. Mount
    `dashboards.handler` at `/api/dashboards/*` (one line per framework, like better-auth); on
    Express or plain `node:http`, `app.use("/api/dashboards", nodeHandler(dashboards))` from
    `derive-dashboards/node`. Set

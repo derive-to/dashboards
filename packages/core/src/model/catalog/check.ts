@@ -24,10 +24,11 @@ export const queryTableName = (source: string) => `sql:${source}`;
 
 function tableOf(schema: DbSchema, name: string, def: SourceDef): Table | undefined {
 	const wanted = def.sql === undefined ? (def.table ?? name) : queryTableName(name);
+	const namespace = def.schema ?? schema.defaultSchema;
 	return schema.tables.find(
 		(t) =>
 			t.name === wanted &&
-			(def.schema === undefined || t.schema === undefined || t.schema === def.schema),
+			(namespace === undefined || t.schema === undefined || t.schema === namespace),
 	);
 }
 

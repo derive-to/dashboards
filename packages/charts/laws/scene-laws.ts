@@ -25,6 +25,8 @@ import { cutLevels, loneTicks, offRing, offStyle, repeatedTicks } from "./scene-
 /** One chart to check: where it is drawn, and the same chart from its data with nothing unfinite. */
 export type Drawn = {
 	env: Env;
+	/** Height available for marks when the chart reserves space for a header or source. */
+	contentHeight?: number;
 	draw: () => Scene;
 	/** The chart from the same data with every number that is not finite already taken out. */
 	settled: () => Scene;
@@ -50,7 +52,7 @@ export type Drawn = {
 const blank = (drawn: Drawn) =>
 	drawn.some &&
 	drawn.env.width >= ROOMY &&
-	drawn.env.height >= ROOMY &&
+	(drawn.contentHeight ?? drawn.env.height) >= ROOMY &&
 	pastWords(drawn.draw()).length === 0;
 
 /**

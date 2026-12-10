@@ -13,6 +13,7 @@ import {
 	type TextMeasurer,
 	tableMeasure,
 } from "../src/index";
+import { contentBox } from "../src/layout/frame";
 import { MARK } from "../src/theme";
 
 import {
@@ -297,6 +298,7 @@ describe("a parts chart with its names under the bar", () => {
 		charts.map(
 			(given): Drawn => ({
 				env: given.env,
+				contentHeight: contentBox(given.env, given.header).height,
 				some: given.measure.additive !== false && given.parts.length > 0,
 				draw: () => chart(given, "under"),
 				settled: () =>

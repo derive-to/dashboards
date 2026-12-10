@@ -1,4 +1,5 @@
 import type { Primitive } from "../types/primitives";
+import type { Dialect } from "./dialect";
 import { instantSql, memberSql } from "./members";
 import { prepare } from "./prepare";
 import { read } from "./read";
@@ -9,7 +10,25 @@ import { type Fragment, ident, join, keyword, sql } from "./sql";
 import type { SqlBase, SqlPass } from "./sql-pass";
 
 /** One place in the records order: what the rows are ordered by, and which way, nulls last. */
-type Sort = { by: Fragment; dir: "asc" | "desc" };
+type Sort = {
+	by: Fragment;
+	dir: "asc" | "desc";
+	column?: Fragment;
+	literal?: (v: Fragment) => Fragment;
+};
+
+function keySort(dialect: Dialect, column: Fragment, dir: Sort["dir"]): Sort {
+	const key = dialect.physicalKey;
+	return key
+		? { by: key(column), column, literal: (v) => key(column, v), dir }
+		: { by: column, dir };
+}
+
+function cursorValue(sort: Sort, value: Primitive | undefined): Fragment | null {
+	if (value === null || value === undefined) return null;
+	const param = sql`${value}`;
+	return sort.literal?.(param) ?? param;
+}
 
 const DIR = { asc: keyword("ASC NULLS LAST"), desc: keyword("DESC NULLS LAST") } as const;
 const BEFORE = { asc: keyword(">"), desc: keyword("<") } as const;
@@ -22,7 +41,7 @@ const FROM = { asc: keyword(">="), desc: keyword("<=") } as const;
 function after(sorts: readonly Sort[], at: readonly Primitive[], i: number): Fragment {
 	const sort = sorts[i];
 	if (sort === undefined) return sql`FALSE`;
-	const value = at[i] ?? null;
+	const value = cursorValue(sort, at[i]);
 	const rest = after(sorts, at, i + 1);
 	if (value === null) return sql`(${sort.by} IS NULL AND ${rest})`;
 	return sql`(${sort.by} ${BEFORE[sort.dir]} ${value} OR ${sort.by} IS NULL OR (${sort.by} = ${value} AND ${rest}))`;
@@ -35,8 +54,8 @@ function after(sorts: readonly Sort[], at: readonly Primitive[], i: number): Fra
  */
 function pagesAfter(sorts: readonly Sort[], at: readonly Primitive[]): Fragment[] {
 	const [first] = sorts;
-	const value = at[0] ?? null;
 	if (first === undefined) return [];
+	const value = cursorValue(first, at[0]);
 	const rest = after(sorts, at, 1);
 	if (value === null) return [sql`${first.by} IS NULL AND ${rest}`];
 	const ties = sql`(${first.by} ${BEFORE[first.dir]} ${value} OR (${first.by} = ${value} AND ${rest}))`;
@@ -62,12 +81,13 @@ function pageSql(base: SqlBase, ask: RecordsAsk) {
 	const sorts: Sort[] = [
 		...ask.order.map(([n, dir]): Sort => {
 			const dim = def.dimensions[n];
-			return { by: dim === undefined ? sql`NULL` : ordered(`${query.source}.${n}`, dim), dir };
+			const by = dim === undefined ? sql`NULL` : ordered(`${query.source}.${n}`, dim);
+			return dim?.kind === "string" ? keySort(b.dialect, by, dir) : { by, dir };
 		}),
-		...ask.key.map((k): Sort => ({ by: ident("f", k), dir: "asc" })),
+		...ask.key.map((k) => keySort(b.dialect, ident("f", k), "asc")),
 	];
 	// Each place as text, which the next page's tests compare to the value it reads as.
-	const places = sorts.map((s) => b.dialect.cast(s.by, "text"));
+	const places = sorts.map((s) => b.dialect.cast(s.column ?? s.by, "text"));
 	const select = join([...columns.map((c) => value(c.id, c.dim)), ...places]);
 	const order = join(sorts.map((s) => sql`${s.by} ${DIR[s.dir]}`));
 	const statement = (test: Fragment, take: number) =>
