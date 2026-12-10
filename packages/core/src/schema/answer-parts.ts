@@ -19,7 +19,7 @@ const resultCell = z.union([
 	cell,
 	z.looseObject({ mark: z.enum(["other", "all"]) }),
 ]) satisfies z.ZodType<ResultCell>;
-export const rows = z.array(z.array(resultCell).readonly()).readonly();
+const rows = z.array(z.array(resultCell).readonly()).readonly();
 
 const columnType = z.enum(["string", "number", "boolean", "time", "int", "decimal", "float"]);
 export const column = z.looseObject({

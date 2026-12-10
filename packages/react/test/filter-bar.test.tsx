@@ -1,4 +1,4 @@
-import type { Picks } from "@derive-to/dashboards-core";
+import type { Picks, SourceFilters } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardsProvider, FilterBar } from "../src/index";
@@ -29,7 +29,9 @@ describe("the filter bar", () => {
 	});
 
 	it("draws no chip for a host's filter for each source, and keeps its pick", () => {
-		const where = { bySource: { task: { member: "task.status", op: "equals", values: ["done"] } } };
+		const where: SourceFilters = {
+			bySource: { task: { member: "task.status", op: "equals", values: ["done"] } },
+		};
 		const seen: Picks[] = [];
 		render(
 			<DashboardsProvider client={fakeClient([])} locale="en-US">
