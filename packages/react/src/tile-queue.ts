@@ -14,8 +14,6 @@ type Demand = {
 type Flight = {
 	entries: readonly Entry[];
 	controller: AbortController;
-	/** It holds the tiles a person looks at (`nextFlight`). */
-	looked: boolean;
 	/** It has answered a tile: its tiles are at work on the server. */
 	answered: boolean;
 };
@@ -67,6 +65,9 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 			message: error instanceof Error ? error.message : String(error),
 		};
 		const affected = failedDemand(error);
+		// A failure that settles more than its own stream stops the other one too, so no later
+		// answer of it overwrites the refusal.
+		if (affected !== "flight") abort();
 		if (affected === "access" || affected === "version") {
 			rejectBoard(reason);
 			if (affected === "access") store.deny(reason.message);
@@ -121,14 +122,15 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 
 	function pump() {
 		if (demand === undefined) return;
-		// A second stream only beside an answering stream of looked-at tiles.
+		// A second stream only beside one that answers: the looked-at tiles go first of the missing
+		// ones (`nextFlight`), so tiles that come on screen never wait for a stream off it.
 		const [first] = flights;
-		if (first !== undefined && (flights.length > 1 || !first.looked || !first.answered)) return;
+		if (first !== undefined && (flights.length > 1 || !first.answered)) return;
 		const asked = new Set(flights.flatMap((f) => f.entries.map(([, key]) => key)));
 		const missing = [...demand.keys].filter(([, key]) => !store.has(key) && !asked.has(key));
 		if (missing.length === 0) return;
-		const next = nextFlight(missing, demand.priority(), MAX_TILES_PER_REQUEST);
-		const flight = { ...next, controller: new AbortController(), answered: false };
+		const { entries } = nextFlight(missing, demand.priority(), MAX_TILES_PER_REQUEST);
+		const flight = { entries, controller: new AbortController(), answered: false };
 		flights = [...flights, flight];
 		void read(flight, demand.body);
 	}
@@ -143,8 +145,9 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 			demand = next;
 			const wanted = new Set(next.keys.values());
 			store.keepOnly(wanted, next.source);
+			// A stream left with no wanted tile still to answer gives its place up.
 			for (const flight of flights)
-				if (!flight.entries.some(([, key]) => wanted.has(key))) {
+				if (!flight.entries.some(([, key]) => wanted.has(key) && !store.has(key))) {
 					flights = flights.filter((f) => f !== flight);
 					flight.controller.abort();
 				}

@@ -133,7 +133,7 @@ function runEndpoints(rt: Runtime) {
 						...body,
 						principal,
 						request,
-						widgets: body.tiles.map((t) => t.widgetId),
+						widgets: [...new Set(body.tiles.map((t) => t.widgetId))],
 					}),
 					body.tiles,
 				),

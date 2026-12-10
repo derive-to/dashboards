@@ -59,7 +59,25 @@ describe("a hosted dashboard", () => {
 			{ handler: dash.handler },
 		);
 		expect(records.status).toBe(200);
-		expect(widgets).toEqual([undefined, ["byStatus"]]);
+		const tile = await call(
+			"/dashboards/tile",
+			"admin",
+			{ dashboardId: "host-1", widgetId: "byStatus" },
+			{ handler: dash.handler },
+		);
+		expect(tile.status).toBe(200);
+		const tiles = await call(
+			"/dashboards/tiles",
+			"admin",
+			{
+				dashboardId: "host-1",
+				tiles: [{ widgetId: "byStatus" }, { widgetId: "byStatus", query: "main" }],
+			},
+			{ handler: dash.handler },
+		);
+		expect(tiles.status).toBe(200);
+		// A widget asked twice (two of its queries) is named once.
+		expect(widgets).toEqual([undefined, ["byStatus"], ["byStatus"], ["byStatus"]]);
 	});
 
 	it("is a 404 for an id the host does not keep", async () => {
