@@ -35,6 +35,7 @@ props:
 | Prop | What it does |
 | --- | --- |
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
+| `starterLayout` | `false` offers only Add widget on empty tabs. The default suggests a layout from the viewer’s measures. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
 | `refreshKey` | Optional string or number. Change it to request the active tab's tile data again. |
 | `leadWidget` | Widget ID to start before other visible tiles. A focused tile or a tile named by a drill link takes priority. |
@@ -47,7 +48,7 @@ props:
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
-On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The suggestions come from the viewer’s available fields. The source's declared default date, or its only eligible date, adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. The preview shows the dashboard period, or the widget builder’s seven-day period when the dashboard has none. All the suggested tiles are added in one undoable draft edit. Set `starterLayout={false}` on `Dashboard` to offer only **Add widget**. Hosts can translate the action and its preview list with `messages.addStarterLayout` and `messages.starterPreview`.
+On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The suggestions come from the viewer’s available fields. The source's declared default date, or its only eligible date, adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. When a date field is available, the preview shows the dashboard period, or the widget builder’s seven-day period when the dashboard has none. All the suggested tiles are added in one undoable draft edit. Set `starterLayout={false}` on `Dashboard` to offer only **Add widget**. The first measure belongs to a source with the most available supporting views. Hosts can translate the action and its preview list with `messages.addStarterLayout` and `messages.starterPreview`.
 
 While editing, the tab strip shows even for one tab. Add tab (after the last tab) adds one
 named "New tab" and opens its name to type. Double-click a tab's name, or use the menu
@@ -3015,6 +3016,8 @@ a `dd-*` class.
 | `--dd-table-pad-x`, `--dd-table-pad-y` | A table cell's padding: how dense a table is. |
 | `--dd-table-font` | A table's text size (14px): a host whose own tables are smaller sets it. |
 | `--dd-table-compact-pad-x`, `--dd-table-compact-pad-y` | A compact table's cell padding (8px, 4px): the closer rows a tile with `display.compact` asks for. |
+
+For the previous light theme, set `--dd-radius: 4px`, `--dd-accent: #1d5fd3` and `--dd-accent-soft: #e2ebff` on your dashboard container. The previous dark accent and tint were `#79a2fd` and `#1b2a4f`.
 
 Each kind of thing is drawn one way, whatever part of the library it is in, so a skin changes
 all of them together and none is left behind:

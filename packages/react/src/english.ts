@@ -25,7 +25,12 @@ const CHART_NAMES: Record<ChartKind, string> = {
 };
 
 /** Every word the built-in components show, in English: the default `messages`. */
-export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string } = {
+export const ENGLISH: Messages & {
+	chartTooSmall: string;
+	chartPartial: string;
+	addStarterLayout: string;
+	starterPreview: string;
+} = {
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,

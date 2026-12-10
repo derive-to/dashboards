@@ -44,6 +44,13 @@ describe("a new tab's suggested layout", () => {
 			widget: { queries: { main: { time: { dimension: s.defaultTime } } } },
 		});
 	});
+	it("starts with a useful comparison and aligns the headline with the chart beside it", () => {
+		const bare = { ...source([]), name: "bare" };
+		const dated = source([date, state]);
+		expect(starterMeasures({ sources: [bare, dated] })[0]?.source.name).toBe("orders");
+		const rows = make([date, state]);
+		expect(rows[0]?.at.h).toBe(rows[1]?.at.h);
+	});
 	it("offers a single figure for ambiguous dates and unsuitable breakdowns", () => {
 		expect(
 			make([

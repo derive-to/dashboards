@@ -82,6 +82,7 @@ export {
 	type DimensionValueType,
 	dimensionValueType,
 	type MemberRef,
+	memberIdOf,
 	parseMemberId,
 	type ResolvedDimension,
 	resolveDimension,

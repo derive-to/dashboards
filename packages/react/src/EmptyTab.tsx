@@ -2,7 +2,6 @@ import type { DateRange, MetaResponse } from "@derive-to/dashboards-core";
 import { useId, useMemo, useState } from "react";
 import useSWR from "swr";
 import { metaKey, useDashboards } from "./context";
-import { ENGLISH } from "./english";
 import { ChoiceMenu } from "./filters/choice-menu";
 import { useRangeText } from "./filters/context";
 import { starterLayout, starterMeasures } from "./starter-layout";
@@ -14,10 +13,7 @@ function StarterPreview({ tiles }: { tiles: ReturnType<typeof starterLayout> }) 
 	const range = tiles[0]?.widget.queries["main"]?.time?.range;
 	return (
 		<>
-			<ul
-				className="dd-start-preview"
-				aria-label={messages.starterPreview ?? ENGLISH.starterPreview}
-			>
+			<ul className="dd-start-preview" aria-label={messages.starterPreview}>
 				{tiles.map(({ widget, at }) => (
 					<li key={at.x + ":" + at.y}>{widget.title}</li>
 				))}
@@ -49,7 +45,13 @@ export function EmptyTab({
 		enabled ? metaKey(contextKey) : null,
 		() => client.meta(),
 	);
-	const [selected, setSelected] = useState("");
+	const [selected, setSelected] = useState(() => {
+		const last = board.edit.lastStep;
+		const first = last?.commands[0];
+		if (last?.redone === false && first?.type === "widget.add" && first.tab === tab)
+			return first.widget.queries.main?.measures[0]?.measure ?? "";
+		return "";
+	});
 	const fieldId = useId();
 	const choices = useMemo(() => (data === undefined ? [] : starterMeasures(data)), [data]);
 	const items = useMemo(
@@ -92,7 +94,7 @@ export function EmptyTab({
 	return (
 		<fieldset
 			className="dd-empty"
-			aria-label={messages.starterPreview ?? ENGLISH.starterPreview}
+			aria-label={messages.addWidget}
 			disabled={board.edit.busy || board.edit.retrying}
 		>
 			{start === undefined ? (
@@ -124,7 +126,7 @@ export function EmptyTab({
 							void apply();
 						}}
 					>
-						{messages.addStarterLayout ?? ENGLISH.addStarterLayout}
+						{messages.addStarterLayout}
 					</button>
 				</>
 			)}

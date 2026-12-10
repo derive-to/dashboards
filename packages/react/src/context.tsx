@@ -227,6 +227,15 @@ export type Components = {
 /** A cache of the provider's own, so answers never mix with the host's or another viewer's. */
 export const ownCache = { provider: () => new Map() };
 
+function withDefaultMessages(messages: Partial<Messages> | undefined) {
+	return {
+		...ENGLISH,
+		...messages,
+		addStarterLayout: messages?.addStarterLayout ?? ENGLISH.addStarterLayout,
+		starterPreview: messages?.starterPreview ?? ENGLISH.starterPreview,
+	};
+}
+
 export function DashboardsProvider(props: DashboardsProviderProps) {
 	const { client, renderers, locale, messages, viewerKey, authorName, link, components } = props;
 	const { onError } = props;
@@ -251,7 +260,7 @@ export function DashboardsProvider(props: DashboardsProviderProps) {
 			cacheScope,
 			renderers: { ...BUILTIN_RENDERERS, ...renderers },
 			...(locale === undefined ? {} : { locale }),
-			messages: { ...ENGLISH, ...messages },
+			messages: withDefaultMessages(messages),
 			csv,
 			notes,
 			...(local === undefined ? {} : { local }),

@@ -64,5 +64,7 @@ it("lets an author preview a different measure, add its tiles together, and undo
 	await waitFor(() => {
 		expect(applied).toHaveLength(0);
 	});
-	expect(await screen.findByRole("button", { name: "Add starter layout" })).toBeTruthy();
+	expect(await screen.findByText("Undid: 2 changes")).toBeTruthy();
+	const restored = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Measure" });
+	expect(restored.value).toBe("invoice.revenue");
 });

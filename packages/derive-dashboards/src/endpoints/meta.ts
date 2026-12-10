@@ -3,6 +3,7 @@ import {
 	type DimensionDef,
 	type MeasureDef,
 	type MetaMember,
+	memberIdOf,
 	memberLabel,
 	parseMemberId,
 	type SourceDef,
@@ -99,10 +100,10 @@ function staticValues(def: DimensionDef): Pick<MetaMember, "values" | "labelled"
 /** A source's own members, each with its id and kind, hidden ones left out: `hidden` is what `/meta` does not list. */
 function listedMembers(name: string, source: SourceDef): Member[] {
 	const measures = Object.entries(source.measures).map(
-		([n, def]): Member => ({ id: `${name}.${n}`, def, kind: "measure" }),
+		([n, def]): Member => ({ id: memberIdOf(name, n), def, kind: "measure" }),
 	);
 	const dimensions = Object.entries(source.dimensions).map(
-		([n, def]): Member => ({ id: `${name}.${n}`, def, kind: "dimension" }),
+		([n, def]): Member => ({ id: memberIdOf(name, n), def, kind: "dimension" }),
 	);
 	return [...measures, ...dimensions].filter((m) => m.def.hidden !== true);
 }
@@ -163,7 +164,7 @@ async function sourceMeta(at: Listing, name: string, source: SourceDef) {
 	const meta = members.filter((_m, i) => allowed[i] === true).map((m) => memberMeta(m));
 	const dimensions = meta.filter((m) => m.kind === "dimension").map(({ kind: _k, ...m }) => m);
 	const defaultTime = dimensions.find(
-		(d) => source.time !== undefined && d.type === "time" && d.id === name + "." + source.time,
+		(d) => source.time !== undefined && d.type === "time" && d.id === memberIdOf(name, source.time),
 	);
 	return {
 		name,

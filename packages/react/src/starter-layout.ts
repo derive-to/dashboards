@@ -16,9 +16,15 @@ type Tile = { widget: Widget; at: { x: number; y: number; w: number; h: number }
 
 /** Use the viewer's own metadata. A parameterized measure needs the full builder or host. */
 export const starterMeasures = (meta: MetaResponse) =>
-	meta.sources.flatMap((source) =>
-		source.measures.filter(asksNothing).map((measure) => ({ source, measure })),
-	);
+	meta.sources
+		.map((source) => ({
+			source,
+			support: Number(singleDate(source) !== undefined) + Number(category(source) !== undefined),
+		}))
+		.toSorted((a, b) => b.support - a.support)
+		.flatMap(({ source }) =>
+			source.measures.filter(asksNothing).map((measure) => ({ source, measure })),
+		);
 
 /** Prefer the model's date; infer a date only when it is unambiguous. */
 function singleDate(source: Source) {
@@ -54,10 +60,14 @@ export function starterLayout(
 	const meta = { sources: [source], ...(titleOf === undefined ? {} : { titleOf }) };
 	const tile = (kind: LibraryWidgetKind, query: StoredQuery): Widget => ({
 		kind,
-		title: fittingTitle(meta, query).slice(0, TITLE_MOST),
+		title: fittingTitle(meta, query).slice(0, TITLE_MOST).toWellFormed(),
 		queries: { main: query },
 	});
-	const tiles: Tile[] = [{ widget: tile("number", main), at: { x: 0, y: 0, w: 4, h: 2 } }];
+	const by = category(source);
+	const hasChart = date !== undefined || by !== undefined;
+	const tiles: Tile[] = [
+		{ widget: tile("number", main), at: { x: 0, y: 0, w: 4, h: hasChart ? 4 : 2 } },
+	];
 	if (date !== undefined) {
 		tiles.push({
 			widget: tile(renderers.line ? "line" : "table", {
@@ -67,7 +77,6 @@ export function starterLayout(
 			at: { x: 4, y: 0, w: 8, h: 4 },
 		});
 	}
-	const by = category(source);
 	if (by !== undefined)
 		tiles.push({
 			widget: tile(renderers.bar ? "bar" : "table", {
