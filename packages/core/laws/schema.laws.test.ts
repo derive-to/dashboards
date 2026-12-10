@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CASES } from "../conformance/cases";
 import { ZONE_CASES } from "../conformance/cases-zones";
+import { NULL_OPS } from "../src/query/filter";
 import type { FormulaNode, WireQuery } from "../src/query/types";
 import { agentQuerySchema } from "../src/schema/agent-query";
 import { parseWireQuery } from "../src/schema/query";
@@ -168,6 +169,34 @@ describe("an agent's question", () => {
 				'"profit" is not the id of an entry of this question. The ids are "a", "b", "s", "c".',
 			],
 		]);
+	});
+
+	// A list of conditions has one reading, all of them, so the question is the one that says so.
+	it("reads a filter given as a list as all of its conditions, on the question and on a measure", () => {
+		const open = { member: "job.status", op: "equals", values: ["open"] };
+		const late = { member: "job.status", op: "notEquals", values: ["done"] };
+		const asked = (filter: unknown) =>
+			agentQuerySchema.safeParse({
+				source: "job",
+				measures: [{ measure: "job.count", filter }],
+				filters: filter,
+			});
+		expect(asked([open, late]).data).toEqual(asked({ all: [open, late] }).data);
+		expect(asked([open, late]).success).toBe(true);
+		// Only a filter itself: a list inside one is still refused, where it stands.
+		expect(asked({ not: [open] }).error?.issues[0]?.path).toEqual(["measures", 0, "filter"]);
+	});
+
+	// "Is set" reads no values. Every other query from outside may leave them out; so may this one.
+	it.each(NULL_OPS)('gives "%s" with no values the empty list it reads', (op) => {
+		const asked = (test: object) =>
+			agentQuerySchema.safeParse({
+				source: "job",
+				measures: [m("a")],
+				filters: [{ member: "job.status", op, ...test }],
+			});
+		expect(asked({}).success).toBe(true);
+		expect(asked({}).data).toEqual(asked({ values: [] }).data);
 	});
 });
 

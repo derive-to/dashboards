@@ -96,6 +96,9 @@ renumbered by position, `m1`, `d1`, `c1`…, and a reference to one (`order`, `r
 `ref`) follows it. Two entries given one id are refused at both, never guessed between, and a
 reference to an id no entry has is refused at its path, naming the ids there are.
 
+A question's `filters`, or a measure's `filter`, may be a list of conditions, which is all of
+them (`{ "all": [...] }`), and a condition whose `op` is `set` or `notSet` needs no `values`.
+
 A field the tool does not take is refused by name, with the field it most likely meant, so
 `dashboardId` in place of `dashboard` says `Did you mean "dashboard"?` rather than opening
 nothing. `dashboards_api` takes `{ "path": "/dashboards/draft/apply",

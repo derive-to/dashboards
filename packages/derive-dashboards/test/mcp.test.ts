@@ -108,6 +108,22 @@ describe("dashboards in an MCP server", () => {
 		expect(named.text).not.toContain("| open |");
 	});
 
+	it('takes a filter as a list of conditions, and "is set" with no values', async () => {
+		const asked = await call("dashboards_query", {
+			op: "ask",
+			query: {
+				source: "task",
+				measures: [{ measure: "Tasks" }],
+				filters: [
+					{ member: "status", op: "equals", values: ["done"] },
+					{ member: "status", op: "set" },
+				],
+			},
+		});
+		expect(asked.error).toBe(false);
+		expect(asked.text).toContain("| 2 |");
+	});
+
 	it("opens a dashboard by title, every tile answered, with its link", async () => {
 		const opened = await call("dashboards_query", { op: "open", dashboard: "Tasks" });
 		expect(opened.text).toContain("# Tasks\nhttps://app.test/d/default:tasks");
