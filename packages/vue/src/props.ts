@@ -49,6 +49,7 @@ export const dashboardProps = {
 	leadWidget: { type: String },
 	refreshKey: prop<Value<Board, "refreshKey">>([String, Number]),
 	editable: { type: Boolean, default: undefined },
+	starterLayout: { type: Boolean, default: undefined },
 	view: prop<Value<Board, "view">>(Object),
 	shell: prop<Value<Board, "shell">>(Object),
 	onViewChange: prop<Value<Board, "onViewChange">>(Function),
