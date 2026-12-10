@@ -218,7 +218,8 @@ export function DrillSide({
 	const follow = useContext(FollowContext);
 	const above = useContext(DrillAbove);
 	const { drill } = board.view;
-	if (drill === undefined || drill.origin.kind !== "dashboard") return null;
+	// A linked drill opens once the dashboard's own document is read: the shell checks nothing.
+	if (board.shell || drill === undefined || drill.origin.kind !== "dashboard") return null;
 	const widgetId = drill.origin.widgetId;
 	if (board.tiles.drillRefused(widgetId)) return null;
 	const widget = board.shown?.doc.widgets[widgetId];

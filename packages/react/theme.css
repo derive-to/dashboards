@@ -1056,7 +1056,7 @@
 	 * word "Loading" is said to a screen reader (`.dd-sr`), and the line moving along the tile's
 	 * top says it is at work.
 	 */
-	.dd-tile-state[aria-busy="true"] {
+	.dd-tile-state[data-waiting] {
 		--dd-shape: color-mix(in srgb, var(--dd-line) 70%, transparent);
 		min-block-size: 62px;
 		border-radius: var(--dd-radius-mark);
@@ -1068,10 +1068,37 @@
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 126px / 72% 10px no-repeat,
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 156px / 80% 10px no-repeat;
 	}
-	.dd-tile[data-kind="number"] .dd-tile-state[aria-busy="true"] {
+	.dd-tile[data-kind="number"] .dd-tile-state[data-waiting] {
 		background:
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 4px / min(46%, 170px) 32px no-repeat,
 			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 48px / min(72%, 250px) 10px no-repeat;
+	}
+	/* A chart over time: its axis and a level band where the line will be, no slope of its own. */
+	:is(.dd-tile[data-kind="line"], .dd-tile[data-kind="area"]) .dd-tile-state[data-waiting] {
+		min-block-size: 120px;
+		background:
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 46% / 100% 8px no-repeat,
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 100% / 100% 2px no-repeat;
+	}
+	/* Bars: columns of one height on an axis. */
+	:is(.dd-tile[data-kind="bar"], .dd-tile[data-kind="column"]) .dd-tile-state[data-waiting] {
+		min-block-size: 120px;
+		background:
+			repeating-linear-gradient(90deg, var(--dd-shape) 0 9%, transparent 9% 16%) 2% 100% / 96% 64%
+			no-repeat,
+			linear-gradient(var(--dd-shape), var(--dd-shape)) 0 100% / 100% 2px no-repeat;
+	}
+	/* Parts of a whole: a ring. */
+	.dd-tile[data-kind="parts"] .dd-tile-state[data-waiting] {
+		min-block-size: 120px;
+		background:
+			radial-gradient(
+				circle closest-side,
+				transparent 58%,
+				var(--dd-shape) 60% 96%,
+				transparent 98%
+			)
+			center / min(100%, 140px) 100% no-repeat;
 	}
 	.dd-number {
 		display: flex;
@@ -5873,11 +5900,11 @@
 		cursor: pointer;
 	}
 	/* A tile reloading under new filters keeps its answer and shows a thin moving line on top,
-	   only after 150 ms, so quick answers never flicker. */
+	   only after 150 ms, so quick answers never flicker; only while a request asks for it. */
 	.dd-tile {
 		position: relative;
 	}
-	.dd-tile[aria-busy="true"]::before {
+	.dd-tile[data-asking]::before {
 		content: "";
 		position: absolute;
 		inset: 0 0 auto;
@@ -5908,7 +5935,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.dd-tile[aria-busy="true"]::before {
+		.dd-tile[data-asking]::before {
 			animation: dd-busy-in 0s linear 150ms forwards;
 			background: var(--dd-accent-soft);
 		}

@@ -143,6 +143,7 @@ export {
 } from "./series";
 export { pointCell, pointText, rowAt } from "./series-points";
 export { chartColors, type SeriesSlots, type SplitSeries, seriesSlots } from "./series-slots";
+export { type DashboardShell, useBoardShell } from "./shell";
 export { Tile } from "./Tile";
 export type { TileError } from "./tile-boundary";
 export { tapOpens, useTapPreview } from "./touch";

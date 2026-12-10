@@ -56,6 +56,7 @@ export function createTileQueue(
 	store: TileStore,
 	clientOf: () => DashboardsClient,
 	local?: LocalTiles,
+	onAsk: () => void = () => {},
 ) {
 	let demand: Demand | undefined;
 	let flights: readonly Flight[] = [];
@@ -209,6 +210,8 @@ export function createTileQueue(
 		const { entries } = nextFlight(missing, demand.priority(), MAX_TILES_PER_REQUEST);
 		const flight = { entries, controller: new AbortController(), answered: false };
 		flights = [...flights, flight];
+		// Its tiles are now asked for: they show they are at work, the queued ones do not.
+		onAsk();
 		void read(flight, demand.body);
 	}
 
@@ -255,6 +258,12 @@ export function createTileQueue(
 		pump();
 	};
 	return {
+		/**
+		 * Whether a stream on its way asks for this tile now, not only queues it. Before the queue has
+		 * a demand (the server's drawing, the first frame) every tile is on its way.
+		 */
+		asking: (key: string) =>
+			demand === undefined || flights.some((f) => f.entries.some(([, asked]) => asked === key)),
 		update: (next: Demand) => {
 			demand = next;
 			const wanted = new Set(next.keys.values());

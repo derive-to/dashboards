@@ -50,6 +50,7 @@ export const dashboardProps = {
 	refreshKey: prop<Value<Board, "refreshKey">>([String, Number]),
 	editable: { type: Boolean, default: undefined },
 	view: prop<Value<Board, "view">>(Object),
+	shell: prop<Value<Board, "shell">>(Object),
 	onViewChange: prop<Value<Board, "onViewChange">>(Function),
 	linkDropped: prop<Value<Board, "linkDropped">>(Array),
 	linkFor: prop<Value<Board, "linkFor">>(Function),
