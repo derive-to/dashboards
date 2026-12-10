@@ -83,6 +83,8 @@ function useDrillHost(
 ): DrillHost | null {
 	const latest = useRef({ board, props, ...told });
 	latest.current = { board, props, ...told };
+	// The marks clicked on tiles answered here, while the server is asked for them.
+	const [clicked] = useState(() => new Map<string, { from: OpenedMark | undefined }>());
 	const source = board.shown?.source;
 	const picks = board.view.picks;
 	return useMemo(() => {
@@ -124,8 +126,17 @@ function useDrillHost(
 			get items() {
 				return latest.current.props;
 			},
+			serve: (widgetId: string, from: OpenedMark | undefined) => {
+				clicked.set(widgetId, { from });
+				latest.current.board.tiles.serve(widgetId);
+			},
+			served: (widgetId: string) => {
+				const at = clicked.get(widgetId);
+				clicked.delete(widgetId);
+				return at;
+			},
 		};
-	}, [dashboardId, picks, source, props.drill]);
+	}, [dashboardId, picks, source, props.drill, clicked]);
 }
 
 /**

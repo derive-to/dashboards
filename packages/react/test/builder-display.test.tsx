@@ -105,9 +105,10 @@ describe("what the builder offers for each kind", () => {
 			],
 		],
 		["pie", []],
-	])("a %s takes its own options, then the two every kind has", (kind, own) => {
+	])("a %s takes its own options, then the three every kind has", (kind, own) => {
 		const shared = [
 			["keepDateRange", "boolean", []],
+			["keepFilters", "boolean", []],
 			["empty", "text", []],
 		];
 		const offered = offers(kind, QUERY).map((o) => [o.name, o.shape, o.entries]);
@@ -238,6 +239,7 @@ describe("what the builder offers for each kind", () => {
 			"compact",
 			"full",
 			"keepDateRange",
+			"keepFilters",
 			"empty",
 		]);
 	});
@@ -253,11 +255,13 @@ describe("what the builder offers for each kind", () => {
 			"target",
 			"full",
 			"keepDateRange",
+			"keepFilters",
 			"empty",
 		]);
 		expect(offers("bar", oneValue).map((o) => o.name)).toEqual([
 			"namesInside",
 			"keepDateRange",
+			"keepFilters",
 			"empty",
 		]);
 		expect(offers("table", oneValue).map((o) => o.name)).toContain("bars");
@@ -436,7 +440,7 @@ describe("keeping a display valid as the query and the kind change", () => {
 			{ full: true, keepDateRange: true, empty: "None" },
 		],
 		[
-			"a host's own kind keeps only the two every kind has",
+			"a host's own kind keeps only the ones every kind has",
 			{ value: "count", keepDateRange: true },
 			QUERY,
 			"pie",

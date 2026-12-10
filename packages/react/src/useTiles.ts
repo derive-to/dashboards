@@ -7,6 +7,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { createContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { type DashboardRead, useDashboards } from "./context";
+import { createLocalTiles } from "./local-tiles";
 import { type TileSource, tileKeys } from "./tile-keys";
 import type { TilePriority } from "./tile-priority";
 import { createTileQueue } from "./tile-queue";
@@ -178,7 +179,7 @@ export function useTiles(
 		hold?: boolean;
 	} & TilePriority,
 ) {
-	const { client, contextKey, served, servedDashboards, renderers } = useDashboards();
+	const { client, contextKey, served, servedDashboards, renderers, local } = useDashboards();
 	const { dashboardId, doc, tab, picks } = a;
 	const sourceText = canonical([dashboardId, a.source ?? null]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the source is read by its text, so an equal one made again is the same.
@@ -217,13 +218,33 @@ export function useTiles(
 	// The queue asks through the provider's client as it is now, so a new context is asked under.
 	const current = useRef(client);
 	current.current = client;
-	const [queue] = useState(() => createTileQueue(store, () => current.current));
+	const [queue] = useState(() =>
+		createTileQueue(
+			store,
+			() => current.current,
+			local === undefined ? undefined : createLocalTiles(() => current.current, local),
+		),
+	);
 	const latest = useRef(a);
 	latest.current = a;
 	const priority = () => latest.current;
 	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
 	const again = () => {
-		queue.update({ keys, body: { dashboardId, picks, ...a.source }, priority, source: sourceText });
+		const tab =
+			doc === undefined
+				? {}
+				: {
+						local: {
+							dashboardId,
+							doc,
+							widgets: [...keys.keys()],
+							picks,
+							source: a.source,
+							refreshKey: a.refreshKey,
+						},
+					};
+		const body = { dashboardId, picks, ...a.source };
+		queue.update({ keys, body, priority, source: sourceText, ...tab });
 	};
 	const hold = a.hold === true;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.
@@ -266,5 +287,7 @@ export function useTiles(
 		denial: store.denial(),
 		drillRevision: `${sourceText}:${String(store.drillRevision())}`,
 		drillRefused: store.drillRefused,
+		/** Asks the server for a tile answered here, so a click on it can drill. */
+		serve: queue.serve,
 	};
 }

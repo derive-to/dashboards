@@ -1,5 +1,5 @@
-import type { DrillOrigin, DrillState, TileResult } from "@derive-to/dashboards-core";
-import { createContext, useContext, useMemo } from "react";
+import type { AnswerDrill, DrillOrigin, DrillState, TileResult } from "@derive-to/dashboards-core";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import { useDashboards } from "../context";
 import type { ItemOptions } from "./Items";
 import { type OpenedMark, type TileDrill, tileDrill } from "./props";
@@ -17,7 +17,17 @@ export type DrillHost = {
 	close?: () => void;
 	/** How an item opens (the host's own page of it), for a tile that lists its records in place. */
 	items?: ItemOptions;
+	/**
+	 * A click on a tile answered in the browser (`local`), which the server has not sealed: the
+	 * server is asked for the tile, and the drill opens from the mark clicked once it answers.
+	 */
+	serve?: (widgetId: string, from: OpenedMark | undefined) => void;
+	/** The mark clicked on a tile while the server was asked for it, taken once. */
+	served?: (widgetId: string) => { from: OpenedMark | undefined } | undefined;
 };
+
+/** A drill to draw a local answer's marks with: its clicks ask the server (`DrillHost.serve`). */
+const LOCAL_DRILL: AnswerDrill = { execution: "local", answer: "local" };
 
 /** The dashboard's drill host; absent where drilling is off. */
 export const DrillHostContext = createContext<DrillHost | null>(null);
@@ -43,18 +53,35 @@ export function useTileDrill(
 	const open = useContext(OpenedMarkContext);
 	const opened = open?.widgetId === widgetId ? open.mark : undefined;
 	const format = useDashboards();
-	return useMemo(() => {
+	const drill = useMemo(() => {
 		if (host === null || result === undefined || "error" in result) return;
+		// A tile answered in the browser draws its marks as any tile's; a click asks the server.
+		const local = result.drill === undefined && result.receipt.answeredBy === "local";
+		if (local && host.serve === undefined) return;
 		return tileDrill({
-			answer: result,
+			answer: local ? { ...result, drill: LOCAL_DRILL } : result,
 			origin: host.origin(widgetId),
 			// A mark is named as its cell reads: a time in the zone the answer's days are cut in.
 			format: { ...format, timeZone: result.receipt.calendar.timezone },
-			onDrill: host.onDrill,
+			onDrill: local
+				? (_state, from) => {
+						host.serve?.(widgetId, from);
+					}
+				: host.onDrill,
 			opened,
 			onOrder: (marks) => {
 				host.onOrder?.(widgetId, marks);
 			},
 		});
 	}, [host, result, widgetId, format, opened]);
+	// The server's answer of a tile clicked while it was answered here: open what was clicked.
+	useEffect(() => {
+		if (drill === undefined || result === undefined || "error" in result) return;
+		if (result.drill === undefined) return;
+		const clicked = host?.served?.(widgetId);
+		if (clicked === undefined) return;
+		const row = clicked.from?.row;
+		drill.open(typeof row === "number" ? row : undefined, clicked.from?.entry);
+	}, [drill, host, result, widgetId]);
+	return drill;
 }

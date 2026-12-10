@@ -1,0 +1,105 @@
+import type { TileAnswer, TileLine, TilesRequest } from "@derive-to/dashboards-core";
+import { describe, expect, it } from "vitest";
+import type { DashboardsClient } from "../src/client";
+import type { LocalDemand, LocalTiles } from "../src/local-tiles";
+import { createTileQueue } from "../src/tile-queue";
+import { createTileStore } from "../src/tile-store";
+import { doc, receipt } from "./fake";
+
+// The tile queue with local answers: the tiles local answers give are drawn, the server is
+// asked only for the rest, an update overtaken by a later one draws nothing, and a local pass
+// that fails leaves every tile to the server.
+
+const answer = (widgetId: string, v: string): TileAnswer => ({
+	widgetId,
+	columns: [{ id: "m1", role: "measure", label: "N", type: "int" }],
+	rows: [[{ t: "int", v }]],
+	status: "complete",
+	receipt,
+});
+
+/** A client whose tile stream answers each tile asked with "server", recording each request. */
+function serverOf(asked: string[][]): DashboardsClient {
+	return {
+		tiles: async function* (body: TilesRequest): AsyncGenerator<TileLine> {
+			asked.push(body.tiles.map((t) => t.widgetId));
+			for (const [i, t] of body.tiles.entries())
+				yield { i, ok: true, result: answer(t.widgetId, "server") };
+			yield { done: true };
+		},
+	} as unknown as DashboardsClient;
+}
+
+/** Local answers that answer the tiles named, after a turn, or fail. */
+function localOf(answers: readonly string[], fail = false): LocalTiles & { told: string[] } {
+	const told: string[] = [];
+	return {
+		told,
+		answer: async (d: LocalDemand) => {
+			await Promise.resolve();
+			if (fail) throw new Error("no slices");
+			return new Map(
+				d.missing.filter((w) => answers.includes(w)).map((w) => [w, answer(w, "local")]),
+			);
+		},
+		served: (widgetId: string) => {
+			told.push(widgetId);
+		},
+	};
+}
+
+const KEYS = new Map([
+	["open", "k-open"],
+	["byStatus", "k-status"],
+]);
+const demand = (keys = KEYS) => ({
+	keys,
+	body: { dashboardId: "d" },
+	priority: () => ({}),
+	local: { dashboardId: "d", doc, widgets: [...keys.keys()], picks: {}, source: undefined },
+});
+
+async function drawn(local: LocalTiles, keys = KEYS) {
+	const asked: string[][] = [];
+	const store = createTileStore(() => null);
+	const queue = createTileQueue(store, () => serverOf(asked), local);
+	queue.update(demand(keys));
+	await expect.poll(() => [...keys].every(([w, k]) => store.shown(w, k) !== undefined)).toBe(true);
+	const shown = (w: string) => {
+		const s = store.shown(w, keys.get(w) ?? "");
+		return s !== undefined && "rows" in s ? s.rows : undefined;
+	};
+	return { asked, shown };
+}
+
+describe("the tile queue with local answers", () => {
+	it("draws the tiles local answers give and asks the server for the rest", async () => {
+		const { asked, shown } = await drawn(localOf(["open"]));
+		expect(asked).toEqual([["byStatus"]]);
+		expect(shown("open")).toEqual([[{ t: "int", v: "local" }]]);
+		expect(shown("byStatus")).toEqual([[{ t: "int", v: "server" }]]);
+	});
+
+	it("asks the server for every tile when the local pass fails", async () => {
+		const { asked } = await drawn(localOf(["open"], true));
+		expect(asked).toEqual([["open", "byStatus"]]);
+	});
+
+	it("draws nothing from a local pass a later update overtook", async () => {
+		const asked: string[][] = [];
+		const store = createTileStore(() => null);
+		const queue = createTileQueue(store, () => serverOf(asked), localOf(["open", "byStatus"]));
+		queue.update(demand());
+		const next = new Map([["open", "k-open-2"]]);
+		queue.update(demand(next));
+		await expect.poll(() => store.shown("open", "k-open-2") !== undefined).toBe(true);
+		expect(store.shown("byStatus", "k-status")).toBeUndefined();
+		expect(asked).toEqual([]);
+	});
+
+	it("tells local answers each answer the server gave", async () => {
+		const local = localOf([]);
+		await drawn(local);
+		expect(local.told.toSorted()).toEqual(["byStatus", "open"]);
+	});
+});

@@ -1,6 +1,7 @@
 import { MAX_TILES_PER_REQUEST, type TilesRequest } from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
+import type { LocalDemand, LocalTiles } from "./local-tiles";
 import { prioritizeTiles, type TilePriority } from "./tile-priority";
 import { SIGNED_OUT, type TileStore } from "./tile-store";
 
@@ -10,6 +11,8 @@ type Demand = {
 	body: Omit<TilesRequest, "tiles">;
 	priority: () => TilePriority;
 	source?: string;
+	/** The tab as local answers read it, where the provider answers tiles locally. */
+	local?: Omit<LocalDemand, "missing">;
 };
 type Flight = { entries: readonly Entry[]; controller: AbortController };
 
@@ -34,9 +37,17 @@ function failedDemand(error: unknown): "access" | "version" | "remaining" | "fli
 }
 
 /** One stream at a time. Read the viewport again when admitting the next chunk. */
-export function createTileQueue(store: TileStore, clientOf: () => DashboardsClient) {
+export function createTileQueue(
+	store: TileStore,
+	clientOf: () => DashboardsClient,
+	local?: LocalTiles,
+) {
 	let demand: Demand | undefined;
 	let active: Flight | undefined;
+	// Each update's local pass: a later update's pass makes an earlier one's answers stale.
+	let pass = 0;
+	// Tiles answered here that the server is asked for all the same: a click to drill them.
+	const served = new Set<string>();
 
 	const rejectBoard = (error: { code: string; message: string }) => {
 		store.clear();
@@ -80,6 +91,8 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 			store.admit();
 			seen.add(line.i);
 			const [widgetId, key] = entry;
+			if (line.ok) local?.served(widgetId, line.result);
+			served.delete(key);
 			store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
 		}
 		if (active === flight && seen.size < tiles.length)
@@ -92,6 +105,8 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 		} catch (error) {
 			if (active === flight) fail(flight, error);
 		} finally {
+			// Asked once each: a tile the server did not answer keeps its answer from here.
+			for (const [, key] of flight.entries) served.delete(key);
 			if (active === flight) {
 				active = undefined;
 				pump();
@@ -101,7 +116,7 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 
 	function pump() {
 		if (active !== undefined || demand === undefined) return;
-		const missing = [...demand.keys].filter(([, key]) => !store.has(key));
+		const missing = [...demand.keys].filter(([, key]) => !store.has(key) || served.has(key));
 		if (missing.length === 0) return;
 		const entries = prioritizeTiles(missing, demand.priority()).slice(0, MAX_TILES_PER_REQUEST);
 		const flight = { entries, controller: new AbortController() };
@@ -114,12 +129,41 @@ export function createTileQueue(store: TileStore, clientOf: () => DashboardsClie
 		active = undefined;
 		old?.controller.abort();
 	};
+	/**
+	 * The tiles local answers give, drawn at once; then the server is asked for the rest. A pass
+	 * that a later update overtook draws nothing. Local answers never fail a tile: a pass that
+	 * throws leaves every tile to the server.
+	 */
+	const answerLocally = async (next: Demand, tab: Omit<LocalDemand, "missing">) => {
+		const mine = ++pass;
+		const missing = [...next.keys].filter(([, key]) => !store.has(key));
+		try {
+			const answers = await local?.answer({ ...tab, missing: missing.map(([w]) => w) });
+			if (mine !== pass) return;
+			for (const [widgetId, key] of missing) {
+				const answer = answers?.get(widgetId);
+				if (answer !== undefined) store.put(widgetId, key, answer);
+			}
+		} catch {
+			// The server answers them.
+		} finally {
+			if (mine === pass) pump();
+		}
+	};
 	return {
 		update: (next: Demand) => {
 			demand = next;
 			const wanted = new Set(next.keys.values());
 			store.keepOnly(wanted, next.source);
 			if (active !== undefined && !active.entries.some(([, key]) => wanted.has(key))) abort();
+			if (local !== undefined && next.local !== undefined) void answerLocally(next, next.local);
+			else pump();
+		},
+		/** Asks the server for a tile though it is answered here: its answer seals what it drills. */
+		serve: (widgetId: string) => {
+			const key = demand?.keys.get(widgetId);
+			if (key === undefined) return;
+			served.add(key);
 			pump();
 		},
 		stop: () => {
