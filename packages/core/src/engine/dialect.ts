@@ -30,7 +30,13 @@ export interface Dialect {
 	/** Round epoch seconds or milliseconds to whole microseconds. */
 	epochMicros?(column: Fragment, places: 3 | 6): Fragment;
 	/** Exact minor units and integer scaling on engines without arbitrary precision NUMERIC. */
-	minorUnits?(column: Fragment, scale: number): Fragment;
+	minorUnits?(
+		this: void,
+		column: Fragment,
+		numeric: { stored: "minor_units" | "decimal"; scale: number },
+	): Fragment;
+	/** Preserve the native type and binary text identity of a column, or its saved cursor value. */
+	physicalKey?(this: void, column: Fragment, cursor?: Fragment): Fragment;
 	scaleUnits?(units: Fragment, coefficient: number): Fragment;
 	compile(fragment: Fragment): Sql;
 	cast(value: Fragment, type: SqlType): Fragment;

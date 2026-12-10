@@ -1,4 +1,9 @@
-import type { IntrospectingConnection, ReadSession, RunOptions } from "@derive-to/dashboards-core";
+import {
+	type IntrospectingConnection,
+	type ReadSession,
+	type RunOptions,
+	StartError,
+} from "@derive-to/dashboards-core";
 import { duckdb } from "@derive-to/dashboards-core/engine";
 import { abortReason, atDeadline, boundedCall, pastDeadline } from "../bounded";
 import { readAdmission } from "../read-admission";
@@ -47,12 +52,22 @@ async function snapshot<T>(
 	}
 }
 
+export type DuckDBConnectionOptions = { id?: string; concurrency?: number; schema?: string };
+
 /** Native analytics reads from a host-owned @duckdb/node-api instance. */
 export function duckdbConnection(
 	instance: DuckInstance,
-	options: { id?: string; concurrency?: number; schema?: string } = {},
+	options: DuckDBConnectionOptions = {},
 ): IntrospectingConnection {
-	const schema = options.schema ?? "main";
+	if (typeof instance?.connect !== "function")
+		throw new StartError("OPTIONS_INVALID", [
+			{ path: ["instance"], message: "Pass a DuckDB instance with a connect() method." },
+		]);
+	const { schema = "main" } = options;
+	if (typeof schema !== "string" || schema.trim() === "" || schema.includes("\0"))
+		throw new StartError("OPTIONS_INVALID", [
+			{ path: ["schema"], message: "Pass a non-empty DuckDB schema name." },
+		]);
 	const admit = readAdmission(options.concurrency);
 	const session: IntrospectingConnection["session"] = (run, fn) => {
 		const work = () => snapshot(instance, schema, run, fn);

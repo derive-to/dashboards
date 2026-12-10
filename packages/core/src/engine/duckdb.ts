@@ -1,4 +1,6 @@
+import { DECIMAL_TEXT } from "../exact/text";
 import { foldingPairs } from "../value/casefold";
+import { INTEGER_TEXT } from "../value/stored";
 import type { Dialect } from "./dialect";
 import { postgres } from "./postgres";
 import { type Fragment, join, keyword, sql } from "./sql";
@@ -16,11 +18,18 @@ const binary = (v: Fragment) => sql`(CAST(${v} AS VARCHAR) COLLATE "C")`;
 
 // DECIMAL(38, scale) refuses out-of-range operands. Validate excess places before the cast
 // can round them. Removing the point from its fixed-scale text gives exact BIGNUM units.
-function minorUnits(column: Fragment, scale: number): Fragment {
+function minorUnits(
+	column: Fragment,
+	numeric: { stored: "decimal" | "minor_units"; scale: number },
+): Fragment {
+	const whole = numeric.stored === "minor_units";
+	const scale = whole ? 0 : numeric.scale;
 	const text = sql`CAST(${column} AS VARCHAR)`;
-	const pattern = `^-?[0-9]+([.][0-9]{0,${scale}}0*)?$`;
+	const valid = whole
+		? sql`regexp_full_match(${text}, ${INTEGER_TEXT.source}) OR (typeof(${column}) IN ('FLOAT','DOUBLE') AND abs(try_cast(${column} AS DOUBLE)) <= 9007199254740991 AND trunc(try_cast(${column} AS DOUBLE)) = try_cast(${column} AS DOUBLE))`
+		: sql`regexp_full_match(${text}, ${DECIMAL_TEXT.source}) AND length(rtrim(split_part(${text}, '.', 2), '0')) <= ${scale}`;
 	const fixed = sql`TRY_CAST(${column} AS DECIMAL(38, ${keyword(String(scale))}))`;
-	return sql`CASE WHEN regexp_full_match(${text}, ${pattern}) THEN CAST(replace(CAST(${fixed} AS VARCHAR), '.', '') AS BIGNUM) END`;
+	return sql`CASE WHEN ${valid} THEN CAST(replace(CAST(${fixed} AS VARCHAR), '.', '') AS BIGNUM) END`;
 }
 
 // DuckDB multiplies BIGNUM through DOUBLE. Binary doubling uses its exact addition instead.
@@ -40,7 +49,7 @@ export const duckdb: Dialect = {
 	groupingSets: true,
 	compile: (fragment) => postgres.compile(fragment),
 	cast: (value, type) => postgres.cast(value, type),
-	foldOnto: (v, pairs) => postgres.foldOnto(binary(v), pairs),
+	foldOnto: (v, pairs) => postgres.foldOnto(postgres.cast(v, "text"), pairs),
 	contains: (value, part) => postgres.contains(value, part),
 	startsWith: (value, part) => postgres.startsWith(value, part),
 	percentile: (value, p) => postgres.percentile(value, p),
@@ -58,9 +67,18 @@ export const duckdb: Dialect = {
 	binary,
 	equals: (v, x) => sql`${binary(v)} = ${binary(x)}`,
 	textIs: (v, x) => sql`${binary(v)} = ${x}`,
-	fold: (v) => postgres.foldOnto(binary(v), foldingPairs()),
+	fold: (v) => {
+		const text = postgres.cast(v, "text");
+		return sql`CASE WHEN strlen(${text}) = length(${text}) THEN lower((${text}) COLLATE "C") ELSE ${postgres.foldOnto(text, foldingPairs())} END`;
+	},
 	recheck: (v) => v,
-	notFinite: (v) => sql`CAST(${v} AS VARCHAR) = 'NaN'`,
+	notFinite: (v) => sql`(${binary(v)} = 'NaN' OR
+		(typeof(${v}) IN ('FLOAT','DOUBLE') AND NOT isfinite(try_cast(${v} AS DOUBLE))))`,
+	// VARIANT keeps numeric keys numeric and compares text keys bytewise, even on NOCASE columns.
+	physicalKey: (column, cursor) => {
+		const value = cursor === undefined ? column : sql`cast_to_type(${cursor}, ${column})`;
+		return sql`CAST(${value} AS VARIANT)`;
+	},
 	timestamptzMicros: (v) => sql`epoch_us(${v})`,
 	textMicros: (v) => sql`CASE WHEN regexp_full_match(${v}, ${SHAPE_WITH_OFFSET}) THEN
 		CASE WHEN ${fieldsValid(v)} AND ${offsetValid(v)} THEN epoch_us(try_cast(upper(${toMicros(v)}) AS timestamptz)) END END`,

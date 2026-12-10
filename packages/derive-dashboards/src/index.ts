@@ -310,7 +310,8 @@ export function deriveDashboards<
 
 export { defineContext } from "@derive-to/dashboards-core";
 export { type CustomSourceOptions, customSource } from "./custom-source";
-export { duckdbConnection } from "./duckdb/connection";
+export { type DuckDBConnectionOptions, duckdbConnection } from "./duckdb/connection";
+export type { DuckClient, DuckInstance } from "./duckdb/driver";
 export { HttpError } from "./http";
 export { nodePostgres, type PgPool, type PgQueryable } from "./node-postgres";
 export { type NotesOptions, notes } from "./notes/plugin";

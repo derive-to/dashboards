@@ -32,7 +32,7 @@ Start with the connection in your CLI config.
 import { defineConfig } from "derive-dashboards/cli";
 import { connection, instance } from "./analytics";
 
-export default defineConfig({ connection, close: async () => instance.closeSync() });
+export default defineConfig({ connection, close: () => instance.closeSync() });
 ```
 
 For a database where `org_id` identifies a tenant, generate a model with:
@@ -41,7 +41,7 @@ For a database where `org_id` identifies a tenant, generate a model with:
 pnpm exec derive-dashboards init --tenant org=org_id --out model.ts
 ```
 
-Review the proposed sources, keys and access policies. Import `{ model }` from `"./model"` in the CLI config, add `model` to `defineConfig({ connection, model, close: async () => instance.closeSync() })`, then run `pnpm exec derive-dashboards check`.
+Review the proposed sources, keys and access policies. Import `{ model }` from `"./model"` in the CLI config, add `model` to `defineConfig({ connection, model, close: () => instance.closeSync() })`, then run `pnpm exec derive-dashboards check`.
 
 The catalog reads tables, views, primary and unique constraints, foreign keys, checks and decimal precision in the current database. A source can set its own `schema`. For a view, declare a key that uniquely identifies each row and mark it `unproven: true` once you have verified that property. For Parquet, use trusted source SQL such as `sql: "SELECT * FROM read_parquet('data/sales.parquet')"` and declare its unique row key. The CLI describes the projected columns, including decimal precision and scale.
 

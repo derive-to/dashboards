@@ -111,7 +111,9 @@ export function joinConditions(
 export function table(b: Build, source: SourceName): Fragment {
 	const def = sourceDef(b.model, source);
 	// A source of the host's own sql is read as a subquery, its text as written: model code, never input.
-	if (def.sql !== undefined) return sql`(${keyword(def.sql.trim().replace(/;$/u, ""))})`;
+	if (def.sql !== undefined)
+		return sql`(${keyword(def.sql.trim().replace(/;$/u, ""))}
+)`;
 	return def.schema === undefined
 		? ident(def.table ?? source)
 		: ident(def.schema, def.table ?? source);

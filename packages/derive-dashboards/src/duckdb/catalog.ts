@@ -26,6 +26,7 @@ const TYPES: Record<string, ColumnType> = {
 	TIMESTAMP: "timestamp",
 	TIMESTAMP_S: "timestamp",
 	TIMESTAMP_MS: "timestamp",
+	TIMESTAMP_NS: "timestamp",
 	"TIMESTAMP WITH TIME ZONE": "timestamptz",
 };
 function column(name: string, type: string, nullable: boolean): Column {
@@ -97,7 +98,7 @@ export async function describe(session: ReadSession, sql: string, columns: reado
 	const selected = columns.map((c) => `q."${c.replaceAll('"', '""')}"`).join(", ");
 	const body = sql.trim().replace(/;$/u, "");
 	const result = await session.run({
-		text: `DESCRIBE SELECT ${selected || "*"} FROM (${body}) AS q`,
+		text: `DESCRIBE SELECT ${selected || "*"} FROM (${body}\n) AS q`,
 		params: [],
 	});
 	return result.rows.map((r) => column(string(r[0]), string(r[1]), r[2] !== "NO"));

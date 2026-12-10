@@ -1,7 +1,7 @@
 import { checkCatalog, defineModel } from "@derive-to/dashboards-core";
 import { runQuery } from "@derive-to/dashboards-core/engine";
 import { DuckDBInstance } from "@duckdb/node-api";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, assert, beforeAll, expect, it } from "vitest";
 import { sql } from "../../core/src/engine/sql";
 import { deriveDashboards, duckdbConnection } from "../src/index";
 
@@ -245,4 +245,88 @@ it("compares text relationship keys by code point when a tenant comes through it
 	};
 	const read = await connection.session(options(), (s) => runQuery(input, s, connection.dialect));
 	expect(read.value.answer.rows).toEqual([[{ t: "int", v: "1" }]]);
+});
+
+it("preserves distinct keys and their cursor order on NOCASE columns", async () => {
+	const c = await db.connect();
+	try {
+		await c.run(
+			"CREATE TABLE sorted_keys (id VARCHAR COLLATE NOCASE); INSERT INTO sorted_keys VALUES ('b'), ('A'), ('a'), ('B')",
+		);
+	} finally {
+		c.closeSync();
+	}
+	const sorted = defineModel({
+		version: 1,
+		sources: {
+			item: {
+				in: "main",
+				sql: "SELECT id FROM sorted_keys -- projected key",
+				key: ["id"],
+				unproven: true,
+				measures: { different: { kind: "count", distinct: "id", merge: "none" } },
+				dimensions: { name: { kind: "string", column: "id", collation: "binary" } },
+				records: { columns: ["name"] },
+			},
+		},
+	});
+	const api = deriveDashboards({
+		model: sorted,
+		connections: { main: connection },
+		viewer: () => ({ id: "alice" }),
+		access: { can: () => true },
+		secret: "duckdb-sorted-records-test-secret",
+	});
+	const query = {
+		kind: "aggregate",
+		source: "item",
+		measures: [{ id: "m1", measure: "item.different" }],
+	};
+	const read = async (path: string, body: unknown) => {
+		const response = await api.handler(
+			new Request(`http://app.test/api/dashboards/query/${path}`, {
+				method: "POST",
+				body: JSON.stringify(body),
+			}),
+		);
+		const result: unknown = await response.json();
+		expect(response.status).toBe(200);
+		return result;
+	};
+	expect(await read("run", { query })).toMatchObject({ rows: [[{ t: "int", v: "4" }]] });
+	const first = await read("records", { query, limit: 2 });
+	expect(first).toMatchObject({ rows: [["A"], ["B"]] });
+	expect(await read("records", { query, limit: 2, after: cursorOf(first) })).toMatchObject({
+		rows: [["a"], ["b"]],
+	});
+	expect(await connection.describe?.(sorted.sources.item.sql, ["id"])).toMatchObject([
+		{ name: "id", type: "text" },
+	]);
+});
+
+it("recognizes native nonfinite numbers and follows the text grammar for stored amounts", async () => {
+	const d = connection.dialect;
+	const units = d.minorUnits;
+	assert.isDefined(units);
+	const cents = { stored: "minor_units", scale: 2 } as const;
+	const decimalStorage = { stored: "decimal", scale: 2 } as const;
+	const statement =
+		d.compile(sql`SELECT ${d.notFinite(sql`'NaN'::FLOAT`)}, ${d.notFinite(sql`'Infinity'::DOUBLE`)},
+		${d.notFinite(sql`'nan'::VARCHAR`)}, ${units(sql`'10.00'`, cents)}, ${units(sql`'10.'`, decimalStorage)},
+		${units(sql`'10.0000'`, decimalStorage)}, ${units(sql`'10'`, cents)}`);
+	const read = await connection.session(options(), (s) => s.run(statement));
+	expect(read.value.rows).toEqual([[true, true, false, null, null, "1000", "10"]]);
+	expect(
+		await connection.describe?.("SELECT TIMESTAMP_NS '2026-12-10 00:00:00.123456789' AS t", ["t"]),
+	).toMatchObject([{ name: "t", type: "timestamp" }]);
+	expect(() => duckdbConnection(db, { schema: "" })).toThrow(/schema/u);
+});
+
+it("folds UUID text in both ordering and positional filters", async () => {
+	const d = connection.dialect;
+	const id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+	const column = sql`CAST(${id} AS UUID)`;
+	const statement = d.compile(sql`SELECT ${d.fold(column)}, ${d.foldOnto(column, [[65, 97]])}`);
+	const result = await connection.session(options(), (s) => s.run(statement));
+	expect(result.value.rows).toEqual([[id, id]]);
 });

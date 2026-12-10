@@ -148,8 +148,7 @@ function float(raw: unknown): Cell {
  * reader reads it, or null when it is not one: then it is unread, and `sqlUnread` counts it.
  */
 export function minorUnits(b: Build, column: Fragment, numeric: Exact): Fragment {
-	if (b.dialect.minorUnits)
-		return b.dialect.minorUnits(column, numeric.stored === "minor_units" ? 0 : numeric.scale);
+	if (b.dialect.minorUnits) return b.dialect.minorUnits(column, numeric);
 	const value = b.dialect.cast(column, "numeric");
 	const units =
 		numeric.stored === "minor_units"
