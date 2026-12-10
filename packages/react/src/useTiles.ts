@@ -230,7 +230,7 @@ export function useTiles(
 	const priority = () => latest.current;
 	const signature = useMemo(() => [...keys.values()].toSorted().join("\u0000"), [keys]);
 	const again = () => {
-		const tab =
+		const shown =
 			doc === undefined
 				? {}
 				: {
@@ -244,7 +244,7 @@ export function useTiles(
 						},
 					};
 		const body = { dashboardId, picks, ...a.source };
-		queue.update({ keys, body, priority, source: sourceText, ...tab });
+		queue.update({ keys, body, priority, source: sourceText, ...shown });
 	};
 	const hold = a.hold === true;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: equal tile keys identify the same demand.

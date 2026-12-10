@@ -162,9 +162,9 @@ describe("composeTile", () => {
 	it("refuses a filter for a source that names a member the source cannot read", () => {
 		const d = doc({ controls: [{ id: "where", label: "Filters", kind: "filters" }] });
 		const where = { bySource: { job: { member: "job.nothing", op: "equals", values: ["x"] } } };
-		expect(() => compose("jobs", d, { where })).toThrow(/cannot read/);
+		expect(() => compose("jobs", d, { where })).toThrow(/cannot read/u);
 		expect(() => compose("jobs", d, { where: { op: "equals", values: ["x"] } })).toThrow(
-			/filter for each source/,
+			/filter for each source/u,
 		);
 	});
 

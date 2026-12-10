@@ -1,4 +1,8 @@
-import { MAX_TILES_PER_REQUEST, type TilesRequest } from "@derive-to/dashboards-core";
+import {
+	MAX_TILES_PER_REQUEST,
+	type TileLine,
+	type TilesRequest,
+} from "@derive-to/dashboards-core";
 import { type DashboardsClient, DashboardsError } from "./client";
 import { forSetup, mayPass, signedOut, tellSetup } from "./failure-words";
 import type { LocalDemand, LocalTiles } from "./local-tiles";
@@ -75,6 +79,13 @@ export function createTileQueue(
 		rejectEntries(entries, reason);
 	};
 
+	/** A tile the server answered: told to local answers, and drawn. */
+	const took = ([widgetId, key]: Entry, line: Extract<TileLine, { i: number }>) => {
+		if (line.ok) local?.served(widgetId, line.result);
+		served.delete(key);
+		store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
+	};
+
 	const consume = async (flight: Flight, body: Demand["body"]) => {
 		const tiles = flight.entries.map(([widgetId]) => ({ widgetId }));
 		const seen = new Set<number>();
@@ -90,10 +101,7 @@ export function createTileQueue(
 			}
 			store.admit();
 			seen.add(line.i);
-			const [widgetId, key] = entry;
-			if (line.ok) local?.served(widgetId, line.result);
-			served.delete(key);
-			store.put(widgetId, key, line.ok ? line.result : { widgetId, error: line.error });
+			took(entry, line);
 		}
 		if (active === flight && seen.size < tiles.length)
 			throw new Error("The tile stream ended before every tile answered.");
@@ -134,21 +142,24 @@ export function createTileQueue(
 	 * that a later update overtook draws nothing. Local answers never fail a tile: a pass that
 	 * throws leaves every tile to the server.
 	 */
+	/** The local answers of the tiles with none: none at all where the pass throws. */
+	const localAnswers = async (tab: Omit<LocalDemand, "missing">, missing: readonly Entry[]) => {
+		try {
+			return await local?.answer({ ...tab, missing: missing.map(([w]) => w) });
+		} catch {
+			return new Map<string, never>();
+		}
+	};
 	const answerLocally = async (next: Demand, tab: Omit<LocalDemand, "missing">) => {
 		const mine = ++pass;
 		const missing = [...next.keys].filter(([, key]) => !store.has(key));
-		try {
-			const answers = await local?.answer({ ...tab, missing: missing.map(([w]) => w) });
-			if (mine !== pass) return;
-			for (const [widgetId, key] of missing) {
-				const answer = answers?.get(widgetId);
-				if (answer !== undefined) store.put(widgetId, key, answer);
-			}
-		} catch {
-			// The server answers them.
-		} finally {
-			if (mine === pass) pump();
+		const answers = await localAnswers(tab, missing);
+		if (mine !== pass) return;
+		for (const [widgetId, key] of missing) {
+			const answer = answers?.get(widgetId);
+			if (answer !== undefined) store.put(widgetId, key, answer);
 		}
+		pump();
 	};
 	return {
 		update: (next: Demand) => {

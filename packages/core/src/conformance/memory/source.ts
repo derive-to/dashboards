@@ -111,17 +111,14 @@ const rankedBy = (g: Ranked, order: ReadOrder): Primitive | bigint =>
 		? (g.key[order.by.dimension] ?? null)
 		: rankValue(g.cells[order.by.measure] ?? null);
 
-/** Each restriction's tuples as text, read once for all the rows it is asked of. */
-const tuplesOf = new WeakMap<NonNullable<GroupedRead["restrict"]>, ReadonlySet<string>>();
-
 /** Whether a row's restricted fields form one of the request's tuples (or none, negated). */
 function restricted(store: Store, row: Row, request: GroupedRead): boolean {
 	const { restrict } = request;
 	if (restrict === undefined) return true;
-	let tuples = tuplesOf.get(restrict);
+	let tuples = store.tuples.get(restrict);
 	if (tuples === undefined) {
 		tuples = new Set(restrict.keys.map((k) => canonical(k)));
-		tuplesOf.set(restrict, tuples);
+		store.tuples.set(restrict, tuples);
 	}
 	const hit = tuples.has(canonical(restrict.fields.map((f) => keyValue(store, row, f))));
 	return restrict.negate ? !hit : hit;

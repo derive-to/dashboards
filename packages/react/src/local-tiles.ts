@@ -1,9 +1,11 @@
 import {
+	type Calendar,
 	canonical,
 	type Doc,
 	MAX_TILES_PER_REQUEST,
 	type Picks,
 	type ResultColumn,
+	type SliceRead,
 	type SlicesResponse,
 	type TileAnswer,
 } from "@derive-to/dashboards-core";
@@ -53,6 +55,13 @@ const compared = (t: TileAnswer) => {
 	return canonical({ ...rest, coverage: receipt.coverage, range: receipt.range ?? null });
 };
 
+/** A slice as read, held to answer from: none where it was refused or its rows do not read. */
+function heldOf(local: LocalModule, read: SliceRead, calendar: Calendar): HeldSlice | undefined {
+	if ("error" in read) return;
+	const rows = local.sliceRows(read.slice, { rows: read.rows }, calendar);
+	return rows === undefined ? rows : { ...rows, labels: read.labels, receipt: read.receipt };
+}
+
 /** The slices a client holds for one tab, and its tiles answered from them. */
 export function createLocalTiles(clientOf: () => DashboardsClient, options: LocalOptions) {
 	let held: Held | undefined;
@@ -66,13 +75,7 @@ export function createLocalTiles(clientOf: () => DashboardsClient, options: Loca
 	const build = (local: LocalModule, scope: string, response: SlicesResponse): Held => ({
 		scope,
 		response,
-		slices: response.slices.map((read) => {
-			if ("error" in read) return undefined;
-			const rows = local.sliceRows(read.slice, { rows: read.rows }, response.calendar);
-			return rows === undefined
-				? undefined
-				: { ...rows, labels: read.labels, receipt: read.receipt };
-		}),
+		slices: response.slices.map((read) => heldOf(local, read, response.calendar)),
 		tiles: new Map(
 			response.tiles.map((t) => [
 				t.widgetId,
@@ -107,36 +110,42 @@ export function createLocalTiles(clientOf: () => DashboardsClient, options: Loca
 			});
 	};
 
+	/** One tile from its slice; "unanswered" where the slice holds it but cannot answer these picks. */
+	const tileOf = async (local: LocalModule, now: Held, d: LocalDemand, widgetId: string) => {
+		const planned = now.tiles.get(widgetId);
+		const slice = planned === undefined ? undefined : now.slices[planned.slice];
+		if (planned === undefined || slice === undefined) return;
+		const tile = await local.localTile({
+			model: now.response.model,
+			doc: d.doc,
+			widgetId,
+			picks: d.picks,
+			slice,
+			columns: planned.columns,
+			now: new Date(),
+		});
+		return tile ?? "unanswered";
+	};
+
+	/** The slices held for a demand, with the module that reads them; none, and a read started, where there are none. */
+	const heldFor = (d: LocalDemand): { local: LocalModule; now: Held } | undefined => {
+		const local = module;
+		if (held !== undefined && local !== undefined && held.scope === scopeOf(d))
+			return { local, now: held };
+		load(d);
+	};
+
 	/** The tiles of the demand its slices answer, each as the server would answer it. */
 	const answer = async (d: LocalDemand): Promise<Map<string, TileAnswer>> => {
 		const answers = new Map<string, TileAnswer>();
 		// A draft, a preview of a merge or an earlier version is the server's to answer.
-		if (d.source !== undefined && !("version" in d.source)) return answers;
-		const local = module;
-		if (held === undefined || local === undefined || held.scope !== scopeOf(d)) {
-			load(d);
-			return answers;
-		}
-		let stale = d.widgets.some((w) => !held?.tiles.has(w));
-		for (const widgetId of d.missing) {
-			const planned = held.tiles.get(widgetId);
-			const slice = planned === undefined ? undefined : held.slices[planned.slice];
-			if (planned === undefined || slice === undefined) continue;
-			// oxlint-disable-next-line no-await-in-loop -- each tile reads its slice's rows, narrowed once per pick
-			const tile = await local.localTile({
-				model: held.response.model,
-				doc: d.doc,
-				widgetId,
-				picks: d.picks,
-				slice,
-				columns: planned.columns,
-				now: new Date(),
-			});
-			if (tile === undefined) stale = true;
-			else answers.set(widgetId, tile);
-		}
-		// A tile its slices did not answer under these picks: read the slices for them again.
-		if (stale) load(d);
+		const versioned = d.source === undefined || "version" in d.source;
+		const at = versioned ? heldFor(d) : undefined;
+		if (at === undefined) return answers;
+		const tiles = await Promise.all(d.missing.map((w) => tileOf(at.local, at.now, d, w)));
+		for (const tile of tiles) if (typeof tile === "object") answers.set(tile.widgetId, tile);
+		// A tile its slices did not answer under these picks, or one they were not read for: read again.
+		if (tiles.includes("unanswered") || d.widgets.some((w) => !at.now.tiles.has(w))) load(d);
 		if (options.onMismatch === undefined) return answers;
 		for (const [widgetId, tile] of answers) checked.set(widgetId, tile);
 		return new Map();

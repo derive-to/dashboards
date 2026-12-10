@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { rounded } from "../src/conformance/check";
 import { tablesOf } from "../src/conformance/dataset";
@@ -75,7 +75,7 @@ const DAY = 86_400_000;
 function rowsOf(count: number): DataRow[] {
 	let seed = 7;
 	const next = () => {
-		seed = (seed + 0x6d2b79f5) | 0;
+		seed = Math.imul(seed + 0x6d2b79f5, 1);
 		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
 		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
 		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -152,6 +152,27 @@ const rangeArb = fc.constantFrom(
 	{ from: "2026-10-01T06:00:00Z", to: "2026-10-20T00:00:00Z" },
 );
 
+const SHARE = { id: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m1", of: "total" }] } };
+
+/** The parts of a generated query besides its members and time: filters, totals, fill, a calc, a top. */
+const shapeOf = (g: {
+	base: boolean;
+	total: boolean;
+	fill: boolean;
+	grain: string | undefined;
+	share: boolean;
+	top: string | undefined;
+}) => ({
+	...(g.base ? { filters: { member: "t.status", op: "notEquals", values: ["late"] } } : {}),
+	...(g.total ? { total: true } : {}),
+	...(g.fill && g.grain !== undefined ? { fill: "zero" as const } : {}),
+	...(g.share ? { calc: [SHARE] } : {}),
+	...(g.top === "limit" || g.top === "other"
+		? { order: [{ by: "m1", dir: "desc" as const }], limit: 2 }
+		: {}),
+	...(g.top === "other" ? { other: true } : {}),
+});
+
 const queryArb = fc
 	.record({
 		measures: measuresArb,
@@ -171,31 +192,19 @@ const queryArb = fc
 			member,
 			...(g.top === "own" && i === 0 ? { limit: 2, other: true } : {}),
 		}));
+		const time = {
+			dimension: "t.createdAt",
+			...(g.grain === undefined ? {} : { grain: g.grain }),
+			range: g.range,
+			...(g.compare === undefined ? {} : { compare: g.compare }),
+		};
 		return {
 			kind: "aggregate",
 			source: "t",
 			measures: g.measures,
 			...(dimensions.length === 0 ? {} : { dimensions }),
-			time: {
-				dimension: "t.createdAt",
-				...(g.grain === undefined ? {} : { grain: g.grain }),
-				range: g.range,
-				...(g.compare === undefined ? {} : { compare: g.compare }),
-			},
-			...(g.base ? { filters: { member: "t.status", op: "notEquals", values: ["late"] } } : {}),
-			...(g.total ? { total: true } : {}),
-			...(g.fill && g.grain !== undefined ? { fill: "zero" as const } : {}),
-			...(g.share
-				? {
-						calc: [
-							{ id: "c1", formula: { op: "/", args: [{ ref: "m1" }, { ref: "m1", of: "total" }] } },
-						],
-					}
-				: {}),
-			...(g.top === "limit" || g.top === "other"
-				? { order: [{ by: "m1", dir: "desc" as const }], limit: 2 }
-				: {}),
-			...(g.top === "other" ? { other: true } : {}),
+			time,
+			...shapeOf(g),
 		} as WireQuery;
 	});
 
@@ -471,8 +480,8 @@ describe("a dashboard answered locally", () => {
 							return sliceRows(slice, answer, calendar);
 						}),
 					);
-					for (const tile of plan.tiles) {
-						if (!("slice" in tile)) continue;
+					const checks = plan.tiles.map(async (tile) => {
+						if (!("slice" in tile)) return;
 						const slice = rows[tile.slice];
 						if (slice === undefined) throw new Error("A slice was refused.");
 						const { query, picked } = tileForSlice(model, DOC, tile.widgetId, picks);
@@ -481,7 +490,8 @@ describe("a dashboard answered locally", () => {
 						const { columns: _c, ...expected } = evaluate({ ...read, query: composed, data: DATA });
 						expect(rounded(local?.answer)).toEqual(rounded(expected));
 						answered++;
-					}
+					});
+					await Promise.all(checks);
 				},
 			),
 			{ seed: 20261209, numRuns: 40 },

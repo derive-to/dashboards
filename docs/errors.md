@@ -116,6 +116,7 @@ A query the engines refuse. The oracle refuses the same ones with `OracleError`.
 | `RECORDS_UNAVAILABLE` | The source reads through a custom data layer that does not serve the rows behind an answer. |
 | `SCOPE_UNFIT` | A dashboard filter names a member the tile's source cannot read. |
 | `SELECTION_INVALID` | A drill's selection, execution or path does not open, does not fit the tile, or is longer than a path holds. |
+| `SLICE_INCOMPLETE` | A slice is not every group (cut at the row cap, or unreadable): its tiles are answered by the server. |
 | `SOURCE_UNKNOWN` | The query names a source that does not exist. |
 | `TENANT_MISSING` | The request has no value for one of the tenant keys. |
 | `TILE_UNKNOWN` | The request names a widget or query the dashboard does not have. |

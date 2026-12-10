@@ -1,0 +1,5 @@
+---
+"derive-dashboards": minor
+---
+
+Tiles can answer in the browser. With `DashboardsProvider`'s `local`, a tab's slices (grouped rows read once under the viewer's access, `POST /dashboards/slices`) load in the background, and a pick then draws every tile they hold at once; the server answers only the rest. A local answer is the server's: the same rows, columns, buckets, comparison and whole, composed by the same rules and shaped by the same code (`shapeAnswer`). Which tiles are local is read from the model alone: measures whose groups combine (`merge`), ratios of them, and fields whose groups add up (`total`). A click on a local tile asks the server for it and opens the drill from the mark clicked. `local: { onMismatch }` checks local answers against the server's before any is drawn. A host's own filter bar can send its filter as a pick of a `filters` control (a filter for each source, as `scope.bySource`), and a widget with `keepFilters` takes no filter pick. A query provider may say the most groups one read takes (`groups`).

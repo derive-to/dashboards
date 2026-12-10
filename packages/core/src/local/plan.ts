@@ -92,6 +92,58 @@ function widened(f: Family, need: Need, most: number): Family | undefined {
 	return { ...f, dimensions, columns, span };
 }
 
+/**
+ * Which tiles read the same rows: one source and clock, the same filters the server reads into
+ * the slice (the tile's own, and the picks' conditions the browser cannot read), and the same
+ * fields whose groups do not add up. The key, and the parts of it a new family starts from.
+ */
+function familyOf(
+	model: Model,
+	query: WireQuery,
+	picked: readonly WireFilter[],
+	overlapping: readonly string[],
+) {
+	const split = splitPicked(model, query.source, picked);
+	const filters = andOf([...(query.filters === undefined ? [] : [query.filters]), ...split.base]);
+	const clock = query.time?.dimension ?? "";
+	const sorted = [...overlapping].toSorted();
+	const key = canonical({ source: query.source, clock, filters: filters ?? null, sorted });
+	return { split, filters, clock, key };
+}
+
+/**
+ * The first family of `kin` that takes one more tile's needs, widened, in its place: the fields
+ * this tile's viewer filters on come before those the slice wanted already. None where none can.
+ */
+function joinFamily(
+	kin: Family[],
+	need: Need,
+	filtered: readonly string[],
+	most: number,
+): { was: Family; now: Family } | undefined {
+	for (const [i, was] of kin.entries()) {
+		const wider = widened(was, need, most);
+		if (wider === undefined) continue;
+		const now = { ...wider, wanted: [...filtered, ...was.wanted] };
+		kin[i] = now;
+		return { was, now };
+	}
+	return undefined;
+}
+
+/**
+ * Whether the browser applies each filter control on a source as the server does: the field a
+ * pick narrows the source by (`pickField`) is the source's own, which the client's model holds.
+ */
+function controlsHeld(model: Model, doc: Doc, source: string): boolean {
+	const reads = (id: string) => resolveDimension(model, source, id) !== undefined;
+	return doc.controls.every((c) => {
+		if (c.kind !== "filter") return true;
+		const field = pickField(controlFields(c), source, reads);
+		return field === undefined || parseMemberId(field)?.join === undefined;
+	});
+}
+
 /** The slice a family reads: its tiles' dimensions, then the wanted fields as room allows. */
 function sliceOf(f: Family, most: number): Slice {
 	const extra = [...new Set(f.wanted)].filter((c) => !f.dimensions.includes(c));
@@ -129,38 +181,31 @@ export function planLocal(a: {
 	const families = new Map<string, Family[]>();
 	const placed: { widgetId: string; family?: Family; unfit?: Unfit | "compose" }[] = [];
 	const place = (widgetId: string, query: WireQuery, picked: readonly WireFilter[]) => {
-		const fit = localFit(a.model, query, {
-			now: a.now,
-			calendar: a.calendar,
-			other: a.other?.(query.source) ?? true,
-		});
+		const other = a.other?.(query.source) ?? true;
+		const fit = localFit(a.model, query, { now: a.now, calendar: a.calendar, other });
 		if ("unfit" in fit) return placed.push({ widgetId, unfit: fit.unfit });
-		const split = splitPicked(a.model, query.source, picked);
-		const filters = andOf([...(query.filters === undefined ? [] : [query.filters]), ...split.base]);
-		const clock = query.time?.dimension ?? "";
-		const overlapping = [...fit.overlapping].toSorted();
-		const key = canonical({ source: query.source, clock, filters: filters ?? null, overlapping });
+		// A control the browser could not apply as the server does (a field through a join).
+		if (!controlsHeld(a.model, a.doc, query.source))
+			return placed.push({ widgetId, unfit: "dimension" });
+		const { split, filters, clock, key } = familyOf(a.model, query, picked, fit.overlapping);
 		const most = mostOn(query.source);
 		const kin = families.get(key) ?? [];
 		families.set(key, kin);
-		for (const [i, f] of kin.entries()) {
-			const wider = widened(f, fit, most);
-			if (wider === undefined) continue;
-			// The fields this tile's viewer filters on come before those the slice wanted already.
-			wider.wanted = [...split.fields, ...f.wanted];
-			kin[i] = wider;
-			for (const p of placed) if (p.family === f) p.family = wider;
-			return placed.push({ widgetId, family: wider });
+		const joined = joinFamily(kin, fit, split.fields, most);
+		if (joined !== undefined) {
+			for (const p of placed) if (p.family === joined.was) p.family = joined.now;
+			return placed.push({ widgetId, family: joined.now });
 		}
 		if (fit.dimensions.length > most) return placed.push({ widgetId, unfit: "wide" });
+		const wanted = [...split.fields, ...controlFieldsOn(a.model, a.doc, query.source)];
 		const family: Family = {
 			source: query.source,
 			clock,
 			filters,
-			dimensions: [...fit.dimensions],
-			wanted: [...split.fields, ...controlFieldsOn(a.model, a.doc, query.source)],
-			columns: [...fit.columns],
+			wanted,
 			span: fit.span,
+			dimensions: [...fit.dimensions],
+			columns: [...fit.columns],
 		};
 		kin.push(family);
 		return placed.push({ widgetId, family });

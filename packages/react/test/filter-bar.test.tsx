@@ -28,7 +28,7 @@ describe("the filter bar", () => {
 		expect(seen.at(-1)).toEqual({ status: { op: "in", values: ["review", "done"] } });
 	});
 
-	it("draws no chip for a host's filter for each source, and keeps its pick", async () => {
+	it("draws no chip for a host's filter for each source, and keeps its pick", () => {
 		const where = { bySource: { task: { member: "task.status", op: "equals", values: ["done"] } } };
 		const seen: Picks[] = [];
 		render(

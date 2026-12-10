@@ -91,6 +91,40 @@ With a TTL cache, an answer can be a hit or a stale result. If a source write mu
 immediately, invalidate the affected tenant and sources on the server before refreshing the UI.
 See [result caching](endpoints.md#the-result-cache).
 
+### Answer tiles in the browser
+
+With `local`, a pick redraws the tiles at once. The browser reads a tab's slices once: grouped
+rows by day, read under the viewer's access as a tile is. It answers each tile a slice holds from
+them. The server answers the rest.
+
+```tsx
+<DashboardsProvider client={client} local>
+	<Dashboard id="default:overview" />
+</DashboardsProvider>
+```
+
+- **What is local.** Counts and sums, mins and maxes whose groups combine (`merge`), and ratios of
+  them, by day, week, month, quarter or year. A percentile, a distinct count and an average stay
+  on the server: write an average as a `ratio` of two sums to make it local.
+- **When.** The first view of a tab is the server's, as without `local`. The slices load in the
+  background and answer the next pick. A pick on a field a slice does not hold, or a range past
+  its days, is answered by the server while the slices load again.
+- **Drill.** A local tile drills as any tile does. The click asks the server for that tile first.
+- **Check first.** `local={{ onMismatch }}` draws every tile from the server and tells you each
+  local answer that differs. Use it on a staging host before you turn local answers on.
+
+A host with its own filter bar sends its filter as a pick of a `filters` control: a filter for
+each source, ANDed into each tile as the dashboard's own filter is. The conditions on fields a
+slice holds are read in the browser; the server reads the rest into the slice. A widget with
+`keepFilters` takes no filter pick.
+
+```ts
+const picks = { where: { bySource: { orders: { member: "orders.status", op: "in", values: ["paid"] } } } };
+```
+
+A query provider that takes fewer groups in one read than a query may give says so with `groups`
+(the time bucket among them), and slices are grouped by no more.
+
 ### Set drill motion
 
 Set `motion` on `<DashboardsProvider>` to choose the pace of built-in dashboard transitions.

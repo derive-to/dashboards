@@ -11,7 +11,7 @@ import type { Answer } from "../engine/types";
 import { parseMemberId, resolveDimension, resolveMeasure } from "../model/member";
 import type { DimensionDef, MeasureDef, Model, Numeric } from "../model/types";
 import { evaluateLeaf } from "../oracle/filter";
-import type { WireFilter } from "../query/filter";
+import type { ValueLeaf, WireFilter } from "../query/filter";
 import type { Calendar, Cell, ResolvedRange, WireQuery } from "../query/types";
 import { bucketStart, labelStart } from "../time/bucket";
 import { comparisonSpan } from "../time/compare";
@@ -142,6 +142,27 @@ function daysRead(query: WireQuery, now: Micros, calendar: Calendar): Span | "ra
 	};
 }
 
+/** Why a query's shape keeps it on the server, before any member is read: none where it may be local. */
+function shapeUnfit(query: WireQuery, other: boolean | undefined): Unfit | undefined {
+	const asks = [query, ...query.measures, ...(query.dimensions ?? [])];
+	if (asks.some((a) => a.params !== undefined)) return "params";
+	if (query.time === undefined) return "no-time";
+	if (query.time.grain === "hour") return "grain";
+	const asksOther = query.other === true || (query.dimensions ?? []).some((d) => d.other === true);
+	return asksOther && other === false ? "other" : undefined;
+}
+
+/** Every column a query's measure entries read, once each; none where one does not combine. */
+function columnsRead(model: Model, query: WireQuery): Column[] | undefined {
+	const columns: Column[] = [];
+	for (const entry of query.measures) {
+		const read = columnsOf(model, query.source, entry);
+		if (read === undefined) return undefined;
+		for (const c of read) if (!columns.some((k) => columnKey(k) === columnKey(c))) columns.push(c);
+	}
+	return columns;
+}
+
 /**
  * What a composed tile query asks of a slice, or why the server answers it. `other` says
  * whether the host gives Other (`QueryProvider.other`): a slice answers Other only where the
@@ -152,22 +173,13 @@ export function localFit(
 	query: WireQuery,
 	at: { now: Moment; calendar: Calendar; other?: boolean },
 ): Fit | { unfit: Unfit } {
-	const { source } = query;
-	const asks = [query, ...query.measures, ...(query.dimensions ?? [])];
-	if (asks.some((a) => a.params !== undefined)) return { unfit: "params" };
-	if (query.time === undefined) return { unfit: "no-time" };
-	if (query.time.grain === "hour") return { unfit: "grain" };
-	const columns: Column[] = [];
-	for (const entry of query.measures) {
-		const read = columnsOf(model, source, entry);
-		if (read === undefined) return { unfit: "measure" };
-		for (const c of read) if (!columns.some((k) => columnKey(k) === columnKey(c))) columns.push(c);
-	}
+	const shape = shapeUnfit(query, at.other);
+	if (shape !== undefined) return { unfit: shape };
+	const columns = columnsRead(model, query);
+	if (columns === undefined) return { unfit: "measure" };
 	const dimensions = (query.dimensions ?? []).map((d) => d.member);
-	const defs = dimensions.map((member) => fieldOf(model, source, member));
+	const defs = dimensions.map((member) => fieldOf(model, query.source, member));
 	if (defs.some((d) => d === undefined)) return { unfit: "dimension" };
-	const asksOther = query.other === true || (query.dimensions ?? []).some((d) => d.other === true);
-	if (asksOther && at.other === false) return { unfit: "other" };
 	if (dimensions.length >= MOST_FIELDS || columns.length > MOST_COLUMNS) return { unfit: "wide" };
 	const span = daysRead(query, requestInstant(at.now), at.calendar);
 	if (span === "range") return { unfit: "range" };
@@ -289,13 +301,48 @@ function localDimensions(model: Model, slice: Slice): Record<string, DimensionDe
  * (the slice holds the tile's own, and the picks narrow its rows first), on a model of the slice
  * alone. Undefined where a measure entry reads a column the slice does not hold.
  */
+/** A tile's measure entry as the local model reads it: its column, or a ratio of two. */
+type EntryRead = { measure: string; ratio?: MeasureDef };
+
+/**
+ * The local measure a tile's entry reads: the slice column of its measure (with the entry's own
+ * filter), or a ratio of the columns of its two parts. None where the slice has no such column.
+ */
+function entryRead(
+	model: Model,
+	source: string,
+	entry: WireQuery["measures"][number],
+	column: (c: Column) => string | undefined,
+): EntryRead | undefined {
+	const def = resolveMeasure(model, source, entry.measure);
+	if (def === undefined) return undefined;
+	const own = entry.filter === undefined ? {} : { filter: entry.filter };
+	if (def.kind !== "ratio") {
+		const name = column({ measure: entry.measure, ...own });
+		return name === undefined ? undefined : { measure: name };
+	}
+	const numerator = column({ measure: `${source}.${def.numerator}`, ...own });
+	const denominator = column({ measure: `${source}.${def.denominator}`, ...own });
+	if (numerator === undefined || denominator === undefined) return undefined;
+	const format = def.format === undefined ? {} : { format: def.format };
+	return {
+		measure: "",
+		ratio: { kind: "ratio", numerator, denominator, merge: "none", ...format },
+	};
+}
+
+/**
+ * A tile's query over a slice's rows: each measure entry read from its columns, with no filter
+ * (the slice holds the tile's own, and the picks narrow its rows first), on a model of the slice
+ * alone. Undefined where a measure entry reads a column the slice does not hold.
+ */
 function localOf(model: Model, slice: Slice, query: WireQuery): Local | undefined {
 	const { source } = query;
 	const position = new Map(slice.columns.map((c, i) => [columnKey(c), i]));
 	const dimensions = localDimensions(model, slice);
 	if (dimensions === undefined) return undefined;
 	const measures: Record<string, MeasureDef> = {};
-	const read = (c: Column): string | undefined => {
+	const column = (c: Column): string | undefined => {
 		const at = position.get(columnKey(c));
 		const def = resolveMeasure(model, source, c.measure);
 		if (at === undefined || def === undefined) return undefined;
@@ -306,37 +353,16 @@ function localOf(model: Model, slice: Slice, query: WireQuery): Local | undefine
 	const entries: WireQuery["measures"][number][] = [];
 	for (const [i, entry] of query.measures.entries()) {
 		const { filter: _filter, params: _params, ...kept } = entry;
-		const def = resolveMeasure(model, source, entry.measure);
-		const own = entry.filter === undefined ? {} : { filter: entry.filter };
-		if (def === undefined) return undefined;
-		if (def.kind === "count") counts.add(i);
-		if (def.kind !== "ratio") {
-			const name = read({ measure: entry.measure, ...own });
-			if (name === undefined) return undefined;
-			entries.push({ ...kept, measure: `${source}.${name}` });
-			continue;
-		}
-		const numerator = read({ measure: `${source}.${def.numerator}`, ...own });
-		const denominator = read({ measure: `${source}.${def.denominator}`, ...own });
-		if (numerator === undefined || denominator === undefined) return undefined;
-		const format = def.format === undefined ? {} : { format: def.format };
-		measures[`r${i}`] = { kind: "ratio", numerator, denominator, merge: "none", ...format };
-		entries.push({ ...kept, measure: `${source}.r${i}` });
+		const read = entryRead(model, source, entry, column);
+		if (read === undefined) return undefined;
+		if (resolveMeasure(model, source, entry.measure)?.kind === "count") counts.add(i);
+		const name = read.ratio === undefined ? read.measure : `r${i}`;
+		if (read.ratio !== undefined) measures[name] = read.ratio;
+		entries.push({ ...kept, measure: `${source}.${name}` });
 	}
-	const local: Model = {
-		version: 1,
-		sources: {
-			[source]: {
-				table: "slice",
-				in: "local",
-				key: ["k"],
-				time: parseMemberId(slice.clock)?.name ?? "",
-				policy: "all",
-				measures,
-				dimensions,
-			},
-		},
-	};
+	const time = parseMemberId(slice.clock)?.name ?? "";
+	const table = { table: "slice", in: "local", key: ["k"], time, policy: "all" } as const;
+	const local: Model = { version: 1, sources: { [source]: { ...table, measures, dimensions } } };
 	const { filters: _filters, params: _params, ...rest } = query;
 	return { model: local, query: { ...rest, measures: entries }, counts };
 }
@@ -437,7 +463,7 @@ export function splitPicked(
 	const held: WireFilter[] = [];
 	const fields = new Set<string>();
 	const base: WireFilter[] = [];
-	for (const part of picked.flatMap(conjuncts)) {
+	for (const part of picked.flatMap((f) => conjuncts(f))) {
 		const read = heldFields(model, source, part);
 		if (read === undefined) base.push(part);
 		else {
@@ -448,33 +474,40 @@ export function splitPicked(
 	return { held, fields: [...fields], base };
 }
 
-/** A filter over a slice's rows, each leaf asked once per value (`evaluateLeaf`, as every engine). */
-function rowTest(model: Model, slice: Slice, filter: WireFilter): (row: Row) => boolean {
-	if ("all" in filter || "any" in filter) {
-		const tests = ("all" in filter ? filter.all : filter.any).map((f) => rowTest(model, slice, f));
-		return "all" in filter
-			? (row) => tests.every((t) => t(row))
-			: (row) => tests.some((t) => t(row));
-	}
-	if ("not" in filter) {
-		const test = rowTest(model, slice, filter.not);
-		return (row) => !test(row);
-	}
-	if (!("member" in filter) || !("values" in filter))
-		throw new TypeError("A filter the slice holds is of values on its fields.");
-	const column = `f${slice.fields.indexOf(filter.member)}`;
-	const def = resolveDimension(model, slice.source, filter.member)?.dimension;
+/** A value leaf over a slice's rows: its verdict asked once per value (`evaluateLeaf`, as every engine). */
+function leafTest(model: Model, slice: Slice, leaf: ValueLeaf): (row: Row) => boolean {
+	const column = `f${slice.fields.indexOf(leaf.member)}`;
+	const def = resolveDimension(model, slice.source, leaf.member)?.dimension;
 	const collation = def?.kind === "string" && def.collation === "ci" ? "ci" : "binary";
 	const seen = new Map<Primitive, boolean>();
 	return (row) => {
 		const value = row[column] ?? null;
 		let hit = seen.get(value);
 		if (hit === undefined) {
-			hit = evaluateLeaf(value, filter.op, filter.values, collation);
+			hit = evaluateLeaf(value, leaf.op, leaf.values, collation);
 			seen.set(value, hit);
 		}
 		return hit;
 	};
+}
+
+/** A filter the slice holds (`splitPicked`), over its rows: AND, OR and NOT of value leaves. */
+function rowTest(model: Model, slice: Slice, filter: WireFilter): (row: Row) => boolean {
+	const of = (f: WireFilter) => rowTest(model, slice, f);
+	if ("all" in filter) {
+		const tests = filter.all.map(of);
+		return (row) => tests.every((t) => t(row));
+	}
+	if ("any" in filter) {
+		const tests = filter.any.map(of);
+		return (row) => tests.some((t) => t(row));
+	}
+	if ("not" in filter) {
+		const test = of(filter.not);
+		return (row) => !test(row);
+	}
+	if ("values" in filter) return leafTest(model, slice, filter);
+	throw new TypeError("A filter the slice holds is of values on its fields.");
 }
 
 /** A slice's rows that pass every held filter, read once for each set and shared by every tile. */
@@ -494,6 +527,22 @@ function narrowedRows(model: Model, rows: SliceRows, held: readonly WireFilter[]
 }
 
 /**
+ * Whether a tile reads the rows a slice holds: its source and clock, the filters the server read
+ * the slice with (the tile's own and the picks' it cannot hold), and every field a held pick reads.
+ */
+function readsSlice(
+	slice: Slice,
+	query: WireQuery,
+	split: ReturnType<typeof splitPicked>,
+): boolean {
+	if (query.source !== slice.source || query.time?.dimension !== slice.clock) return false;
+	const own = query.filters === undefined ? [] : [query.filters];
+	const same =
+		canonical(andOf([...own, ...split.base]) ?? null) === canonical(slice.filters ?? null);
+	return same && split.fields.every((f) => slice.fields.includes(f));
+}
+
+/**
  * A tile answered from a slice's rows. `query` is the tile composed without the viewer's filter
  * picks (`ComposedTile.unpicked`), `picked` the filters they add (`ComposedTile.picked`). The
  * picks' conditions the slice holds narrow its rows; the rest must be those it was read with.
@@ -507,13 +556,8 @@ export async function answerLocally(a: {
 	now: Moment;
 }): Promise<{ answer: Answer; range?: ResolvedRange } | undefined> {
 	const { slice, calendar } = a.slice;
-	const { source } = a.query;
-	if (source !== slice.source || a.query.time?.dimension !== slice.clock) return undefined;
-	const split = splitPicked(a.model, source, a.picked);
-	const own = a.query.filters === undefined ? [] : [a.query.filters];
-	if (canonical(andOf([...own, ...split.base]) ?? null) !== canonical(slice.filters ?? null))
-		return undefined;
-	if (split.fields.some((f) => !slice.fields.includes(f))) return undefined;
+	const split = splitPicked(a.model, a.query.source, a.picked);
+	if (!readsSlice(slice, a.query, split)) return undefined;
 	if (!within(slice, a.query, requestInstant(a.now), calendar)) return undefined;
 	const local = localOf(a.model, slice, a.query);
 	if (local === undefined) return undefined;

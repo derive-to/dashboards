@@ -79,51 +79,59 @@ const PICKS: Record<string, Picks> = {
 
 /** What the server's answer and the local one must share: everything but the drill and the timing. */
 const kept = (t: TileAnswer | undefined) => {
-	if (t === undefined) return undefined;
+	if (t === undefined) return t;
 	const { drill: _drill, receipt, ...rest } = t;
 	return { ...rest, coverage: receipt.coverage, range: receipt.range };
 };
 
+/** A tile answered from its slice in the response, as a client answers it. */
+function answeredHere(sliced: SlicesResponse, widgetId: string, picks: Picks) {
+	const tile = sliced.tiles.find((t) => t.widgetId === widgetId);
+	if (tile === undefined || !("slice" in tile)) throw new Error(`No slice answers "${widgetId}".`);
+	const read = sliced.slices[tile.slice];
+	if (read === undefined || "error" in read) throw new Error("A slice was refused.");
+	const rows = sliceRows(read.slice, { rows: read.rows }, sliced.calendar);
+	if (rows === undefined) throw new Error("A slice's rows did not read.");
+	const slice: HeldSlice = { ...rows, labels: read.labels, receipt: read.receipt };
+	const now = new Date();
+	const at = { model: sliced.model, doc: DOC, widgetId, picks, slice, columns: tile.columns, now };
+	return localTile(at);
+}
+
+/** The slices and the tiles the server reads for a viewer under picks. */
+async function bothWays(viewer: string, picks: Picks) {
+	const body = { dashboardId: "default:tasks", widgets: WIDGETS, picks };
+	const sliced = await call("/dashboards/slices", viewer, body, { handler });
+	const tiles = WIDGETS.map((widgetId) => ({ widgetId }));
+	const ref = { dashboardId: body.dashboardId, picks };
+	const served = await call("/dashboards/tiles", viewer, { ...ref, tiles }, { handler });
+	return { status: sliced.status, sliced: sliced.body as unknown as SlicesResponse, served };
+}
+
+/** What the client's model holds of the task source: its members' names, its policy and its table. */
+const sourceShape = (model: SlicesResponse["model"]) => {
+	const task = model.sources.task;
+	return {
+		dimensions: Object.keys(task?.dimensions ?? {}).toSorted(),
+		measures: Object.keys(task?.measures ?? {}),
+		policy: task?.policy,
+		table: task?.table,
+	};
+};
+
 describe("a tile answered from its slice", () => {
-	for (const viewer of ["admin", "member"])
-		for (const [name, picks] of Object.entries(PICKS))
-			it(`is the server's tile, for ${viewer} with ${name}`, async () => {
-				const read = await call(
-					"/dashboards/slices",
-					viewer,
-					{ dashboardId: "default:tasks", widgets: WIDGETS, picks },
-					{ handler },
-				);
-				expect(read.status).toBe(200);
-				const sliced = read.body as unknown as SlicesResponse;
-				const served = await call(
-					"/dashboards/tiles",
-					viewer,
-					{ dashboardId: "default:tasks", tiles: WIDGETS.map((widgetId) => ({ widgetId })), picks },
-					{ handler },
-				);
-				const answered = sliced.tiles.filter((t) => "slice" in t);
-				expect(answered.map((t) => t.widgetId).toSorted()).toEqual(WIDGETS.toSorted());
-				for (const tile of answered) {
-					if (!("slice" in tile)) continue;
-					const read = sliced.slices[tile.slice];
-					if (read === undefined || "error" in read) throw new Error("A slice was refused.");
-					const rows = sliceRows(read.slice, { rows: read.rows }, sliced.calendar);
-					if (rows === undefined) throw new Error("A slice's rows did not read.");
-					const slice: HeldSlice = { ...rows, labels: read.labels, receipt: read.receipt };
-					const local = await localTile({
-						model: sliced.model,
-						doc: DOC,
-						widgetId: tile.widgetId,
-						picks,
-						slice,
-						columns: tile.columns,
-						now: new Date(),
-					});
-					const server = served.body.results[WIDGETS.indexOf(tile.widgetId)] as TileAnswer;
-					expect(kept(local)).toEqual(kept(server));
-				}
-			});
+	const cases = ["admin", "member"].flatMap((viewer) =>
+		Object.entries(PICKS).map(([name, picks]) => [viewer, name, picks] as const),
+	);
+	it.each(cases)("is the server's tile, for %s with %s", async (viewer, _name, picks) => {
+		const { status, sliced, served } = await bothWays(viewer, picks);
+		expect(status).toBe(200);
+		expect(sliced.tiles.filter((t) => "slice" in t)).toHaveLength(WIDGETS.length);
+		const local = await Promise.all(WIDGETS.map((w) => answeredHere(sliced, w, picks)));
+		expect(local.map((t) => kept(t))).toEqual(
+			served.body.results.map((r) => kept(r as TileAnswer)),
+		);
+	});
 
 	it("sends the client no member a slice does not hold or read, and no storage", async () => {
 		const read = await call(
@@ -133,11 +141,12 @@ describe("a tile answered from its slice", () => {
 			{ handler },
 		);
 		const { model } = read.body as unknown as SlicesResponse;
-		const task = model.sources.task;
-		expect(Object.keys(task?.dimensions ?? {}).toSorted()).toEqual(["createdAt", "status"]);
-		expect(Object.keys(task?.measures ?? {})).toEqual(["count"]);
+		expect(sourceShape(model)).toEqual({
+			dimensions: ["createdAt", "status"],
+			measures: ["count"],
+			policy: "all",
+			table: "task",
+		});
 		expect(JSON.stringify(model)).not.toContain("owner");
-		expect(task?.policy).toBe("all");
-		expect(task?.table).toBe("task");
 	});
 });
