@@ -8,9 +8,10 @@ import { BuildPage } from "./Editing";
 import { ExploreProvider, type OnExplore, useExploreAction } from "./explore-action";
 import type { FilterBarOptions } from "./FilterBar";
 import { LoadFailed } from "./LoadFailed";
-import { DashboardNotes } from "./notes";
+import { DashboardNotes, useNotesStart } from "./notes";
 import { Bars, Side } from "./Parts";
 import { ScopeContext, SeriesSlotsContext, useSeriesSlots } from "./scope";
+import { BoardShellContext, type DashboardShell } from "./shell";
 import { TileRequestStatus } from "./TileRequestStatus";
 import { DashboardLoading, Refused } from "./TileState";
 import { useBoard } from "./useBoard";
@@ -38,6 +39,11 @@ export type DashboardProps = {
 	leadWidget?: string;
 	/** Change this value to read tile data again under the host’s cache policy. */
 	refreshKey?: string | number;
+	/**
+	 * The tabs and tiles the host already knows, drawn while the dashboard's document is read
+	 * (`DashboardShell`): the page has its shape at once, and no tile is asked for until then.
+	 */
+	shell?: DashboardShell;
 	/** False shows it read-only, whatever the viewer may do: no Edit, no Restore. */
 	editable?: boolean;
 	/** The tab and filters to show, when the host keeps them (from a link, say). */
@@ -108,7 +114,13 @@ export function Dashboard(props: DashboardProps) {
 	const slots = useSeriesSlots(props.id);
 	return (
 		<SeriesSlotsContext.Provider value={slots}>
-			<DashboardNotes dashboardId={props.id}>
+			{/* Keyed by dashboard: another dashboard's notes wait for its own document again. */}
+			<DashboardNotes
+				key={props.id}
+				dashboardId={props.id}
+				afterBoard
+				refreshKey={props.refreshKey}
+			>
 				<Board key={props.id} {...props} />
 			</DashboardNotes>
 		</SeriesSlotsContext.Provider>
@@ -119,6 +131,7 @@ function Board(props: DashboardProps) {
 	const { messages } = useDashboards();
 	const root = useRef<HTMLDivElement>(null);
 	const board = useBoard(props, root);
+	useNotesStart(board.doc !== undefined);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
 	const [fresh, setFresh] = useState<string | undefined>(props.inView);
 	const { error, edit, shown, view } = board;
@@ -153,32 +166,47 @@ function Board(props: DashboardProps) {
 			/>
 		);
 	return (
-		<ScopeContext.Provider value={scope}>
-			<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
-				<div className="dd-board" ref={root}>
-					<Bars board={board} props={props} />
-					<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
-						<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
-							<ExploreProvider value={explore}>
-								<Canvas
-									board={board}
-									shown={{ ...shown, tab }}
-									fresh={fresh}
-									onBuild={setBuilding}
-									dashboard={props}
-								/>
-							</ExploreProvider>
-						</SavedHeightsContext.Provider>
-					</NotUpdatedContext.Provider>
-					<TileRequestStatus
-						stale={board.tiles.notUpdated}
-						updating={board.tiles.updating}
-						unreachable={board.unreachable}
-						signedOut={board.signedOut}
-					/>
-				</div>
-				<Side board={board} props={props} />
-			</DrillScope>
-		</ScopeContext.Provider>
+		<BoardShellContext.Provider value={board.shell}>
+			<ScopeContext.Provider value={scope}>
+				<DrillScope id={props.id} board={board} drill={props} tiles={props.tiles ?? "sheet"}>
+					{/* Outside the busy board: a screen reader hears it while the board is busy. */}
+					<ShellStatus shell={board.shell} />
+					<div className="dd-board" ref={root} aria-busy={board.shell}>
+						<Bars board={board} props={props} />
+						<NotUpdatedContext.Provider value={board.tiles.notUpdated}>
+							<SavedHeightsContext.Provider value={props.tileHeight === "saved"}>
+								<ExploreProvider value={explore}>
+									<Canvas
+										board={board}
+										shown={{ ...shown, tab }}
+										fresh={fresh}
+										onBuild={setBuilding}
+										dashboard={props}
+									/>
+								</ExploreProvider>
+							</SavedHeightsContext.Provider>
+						</NotUpdatedContext.Provider>
+						<TileRequestStatus
+							stale={board.tiles.notUpdated}
+							updating={board.tiles.updating}
+							unreachable={board.unreachable}
+							signedOut={board.signedOut}
+						/>
+					</div>
+					<Side board={board} props={props} />
+				</DrillScope>
+			</ScopeContext.Provider>
+		</BoardShellContext.Provider>
+	);
+}
+
+/** While the board shows its host's shell, a screen reader hears that it is loading. */
+function ShellStatus({ shell }: { shell: boolean }) {
+	const { messages } = useDashboards();
+	if (!shell) return null;
+	return (
+		<p className="dd-sr" role="status">
+			{messages.loading}
+		</p>
 	);
 }

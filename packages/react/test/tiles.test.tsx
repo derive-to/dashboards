@@ -352,6 +352,8 @@ describe("tile answers", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 		const grip = await screen.findByRole("button", { name: "Move Revenue" });
 		await expect.poll(() => tiles.at(-1)?.draft).toBe(true);
+		// Every draft tile answered: a tile only queued is not busy, so wait for both streams.
+		await settle();
 		await expect.poll(() => document.querySelector('.dd-tile[aria-busy="true"]')).toBeNull();
 		const asked = tiles.length;
 		const openDrawn = drawn.filter((t) => t === "Open tasks").length;

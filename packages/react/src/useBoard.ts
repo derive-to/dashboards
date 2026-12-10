@@ -1,9 +1,10 @@
-import type { DrillState } from "@derive-to/dashboards-core";
+import type { Doc, DrillState } from "@derive-to/dashboards-core";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { type Shown, showing, usePanels, useShortcuts } from "./board";
 import type { DashboardProps } from "./Dashboard";
 import type { JustPublished } from "./Notice";
 import { useReview } from "./review";
+import { type DashboardShell, shellDoc } from "./shell";
 import { useDashboard, useOpenOnce } from "./useDashboard";
 import { useTiles } from "./useTiles";
 import { useView } from "./view";
@@ -33,6 +34,18 @@ function useTabInView(
 	}, [inView, shown, setTab]);
 }
 
+/**
+ * The document the board draws: the one read, else (until it is read) the host's shell, from
+ * which no tile is asked.
+ */
+function boardDoc(doc: Doc | undefined, shell: DashboardShell | undefined) {
+	if (doc !== undefined || shell === undefined) return { live: doc, shell: false };
+	return { live: shellDoc(shell), shell: true };
+}
+
+/** What tiles are asked for on: the document read, never the shell. */
+const askedOn = (shell: boolean, shown: Shown | undefined) => (shell ? undefined : shown);
+
 /** Everything the dashboard shows at once, gathered from its hooks. */
 export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement | null>) {
 	const { id, editable = true } = props;
@@ -45,16 +58,17 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 	useOpenOnce(props.startEditing === true && loaded.canEdit, edit.start);
 	const review = useReview(id, edit);
 	const panels = usePanels(id, edit, review);
+	const { live, shell } = boardDoc(loaded.doc, props.shell);
+	// A view is judged against the document read: the shell has no filters, so it drops none.
 	const view = useView(loaded.doc, props.view, props.onViewChange, props.linkDropped);
 	const shown =
-		loaded.doc === undefined
-			? undefined
-			: showing({ live: loaded.doc, tabId: view.tab, edit, review, panels });
+		live === undefined ? undefined : showing({ live, tabId: view.tab, edit, review, panels });
+	const asked = askedOn(shell, shown);
 	useTabInView(props.inView, shown, view.setTab);
 	const tiles = useTiles({
 		dashboardId: id,
-		doc: shown?.doc,
-		tab: shown?.tab,
+		doc: asked?.doc,
+		tab: asked?.tab,
 		picks: view.picks,
 		source: shown?.source ?? { version: loaded.version },
 		// A newer version on the server than the one shown: read it, and its tiles follow.
@@ -75,6 +89,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 	});
 	return {
 		...loaded,
+		shell,
 		// The session may have ended where the dashboard's read or its tiles' was turned away: a
 		// pick after it ended asks only for tiles, and the page says so at once.
 		signedOut: loaded.signedOut || tiles.signedOut,

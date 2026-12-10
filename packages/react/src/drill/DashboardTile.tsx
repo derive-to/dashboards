@@ -118,6 +118,7 @@ function SingleTile(props: DashboardTileProps) {
 						widget={widget}
 						result={tiles.results.get(widgetId)}
 						loading={tiles.pending.has(widgetId)}
+						asking={tiles.asked.has(widgetId)}
 					/>
 				</NotUpdatedContext.Provider>
 				<TileRequestStatus

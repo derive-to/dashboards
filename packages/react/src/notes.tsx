@@ -1,6 +1,7 @@
 import type { Note } from "@derive-to/dashboards-core";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
+import { useChanged } from "./changed";
 import { useDashboards } from "./context";
 
 // Notes on a dashboard's tiles (the server's notes plugin). Optional: with the provider's `notes`
@@ -20,6 +21,20 @@ type DashboardNotesValue = {
 /** None outside a dashboard or with notes off. */
 const TileNotesContext = createContext<DashboardNotesValue | undefined>(undefined);
 
+/** Tells a dashboard's notes its board has its document: the one read may start. */
+const NotesStartContext = createContext<(() => void) | undefined>(undefined);
+
+/**
+ * Starts the notes read once `ready` holds (the board drew its tabs, so its tiles are asked): the
+ * read never races the dashboard's own document for the server.
+ */
+export function useNotesStart(ready: boolean) {
+	const start = useContext(NotesStartContext);
+	useEffect(() => {
+		if (ready) start?.();
+	}, [ready, start]);
+}
+
 /**
  * The key a dashboard's notes are cached by: the dashboard alone. A host's context often carries
  * the viewer's filters, and notes are of the tiles, not of a view: a pick never reads them again.
@@ -27,13 +42,32 @@ const TileNotesContext = createContext<DashboardNotesValue | undefined>(undefine
  */
 export const notesKey = (dashboardId: string) => ["dd-notes", dashboardId] as const;
 
-/** Reads one dashboard's notes once, when notes are on, and gives each tile its own. */
-export function DashboardNotes(props: { dashboardId: string; children: ReactNode }) {
+/**
+ * Reads one dashboard's notes once, when notes are on, and gives each tile its own. With
+ * `afterBoard`, the read waits for the board under it to have its document (`useNotesStart`).
+ */
+export function DashboardNotes(props: {
+	dashboardId: string;
+	afterBoard?: boolean;
+	/** A new key reads the notes again, as the board's tiles are asked again. */
+	refreshKey?: string | number | undefined;
+	children: ReactNode;
+}) {
 	const { client, notes } = useDashboards();
 	const on = notes && client.listNotes !== undefined;
-	const read = useSWR(on ? notesKey(props.dashboardId) : null, () =>
+	const [started, setStarted] = useState(props.afterBoard !== true);
+	const start = useMemo(
+		() => () => {
+			setStarted(true);
+		},
+		[],
+	);
+	const read = useSWR(on && started ? notesKey(props.dashboardId) : null, () =>
 		client.listNotes?.(props.dashboardId),
 	);
+	useChanged(props.refreshKey, () => {
+		void read.mutate();
+	});
 	const value = useMemo(() => {
 		const map = new Map<string, Note[]>();
 		for (const note of read.data?.notes ?? []) {
@@ -45,10 +79,12 @@ export function DashboardNotes(props: { dashboardId: string; children: ReactNode
 	}, [read.data, props.dashboardId]);
 	if (!on) return props.children;
 	return (
-		<TileNotesContext.Provider value={value}>
-			{read.error === undefined ? null : <NotesFailed retry={() => void read.mutate()} />}
-			{props.children}
-		</TileNotesContext.Provider>
+		<NotesStartContext.Provider value={start}>
+			<TileNotesContext.Provider value={value}>
+				{read.error === undefined ? null : <NotesFailed retry={() => void read.mutate()} />}
+				{props.children}
+			</TileNotesContext.Provider>
+		</NotesStartContext.Provider>
 	);
 }
 
