@@ -5,7 +5,7 @@ import { tablesOf } from "../src/conformance/dataset";
 import { memorySource } from "../src/conformance/memory/source";
 import type { Doc } from "../src/document/types";
 import { customReader, readQuery } from "../src/engine/index";
-import { defineModel, type WireQuery } from "../src/index";
+import { defineModel, type SourceFilters, type WireQuery } from "../src/index";
 import { localModel } from "../src/local/model";
 import { planLocal, tileForSlice } from "../src/local/plan";
 import {
@@ -732,7 +732,9 @@ describe("a tight group limit", () => {
 			scope: { bySource: {} },
 			widgets: { a: tile(["t.channel"]), b: tile(["t.team"]) },
 		} as Doc;
-		const where = { bySource: { t: { member: "t.priority", op: "equals", values: [1] } } };
+		const where: SourceFilters = {
+			bySource: { t: { member: "t.priority", op: "equals", values: [1] } },
+		};
 		// Three groups at most: the day, and two fields.
 		const plan = planLocal({
 			model,

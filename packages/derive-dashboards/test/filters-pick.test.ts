@@ -184,11 +184,7 @@ describe("a query provider's group limit", () => {
 	it("is a whole number, 2 or more", () => {
 		const answer = () => Promise.resolve({ rows: [] });
 		for (const groups of [0, 1, -1, 1.5, Number.NaN])
-			expect(() =>
-				queryProvider({ answer, groups } as Parameters<typeof queryProvider>[0]),
-			).toThrow(/whole number, 2 or more/u);
-		expect(() =>
-			queryProvider({ answer, groups: 2 } as Parameters<typeof queryProvider>[0]),
-		).not.toThrow();
+			expect(() => queryProvider({ answer, groups })).toThrow(/whole number, 2 or more/u);
+		expect(() => queryProvider({ answer, groups: 2 })).not.toThrow();
 	});
 });

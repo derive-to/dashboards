@@ -41,7 +41,10 @@ function labelsHeld(
 	rows: readonly (readonly Cell[])[],
 	at: number,
 ): Record<string, string> {
-	const held = new Set(rows.map((row) => String(row[at] ?? "")));
+	// A label is keyed by its value's text: an exact number's digits, anything else as it reads.
+	const text = (cell: Cell | undefined) =>
+		cell !== null && typeof cell === "object" ? cell.v : String(cell ?? "");
+	const held = new Set(rows.map((row) => text(row[at])));
 	return Object.fromEntries(Object.entries(labels).filter(([value]) => held.has(value)));
 }
 
@@ -149,7 +152,9 @@ async function filterableOf(ctx: Ctx, read: readonly Slice[]): Promise<string[]>
 		}),
 	);
 	return [
-		...new Set(fields.filter((_, i) => allowed[i]).map((key) => key.split("\u0000")[1] ?? "")),
+		...new Set(
+			fields.filter((_, i) => allowed[i] === true).map((key) => key.split("\u0000")[1] ?? ""),
+		),
 	];
 }
 

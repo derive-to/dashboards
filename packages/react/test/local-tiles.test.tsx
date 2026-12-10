@@ -242,7 +242,9 @@ describe("a read of slices the server refuses", () => {
 describe("a host's mismatch callback that throws", () => {
 	it("is reported, and nothing else is stopped", () => {
 		const reported: unknown[] = [];
-		const report = vi.spyOn(console, "error").mockImplementation((e) => reported.push(e));
+		const report = vi.spyOn(console, "error").mockImplementation((e) => {
+			reported.push(e);
+		});
 		const local = createLocalTiles(
 			() => ({}) as DashboardsClient,
 			() => ({

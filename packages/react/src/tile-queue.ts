@@ -110,8 +110,10 @@ export function createTileQueue(
 		const mine = checks.get(key);
 		checks.delete(key);
 		if (mine === undefined || local === undefined) return;
-		if (!line.ok)
-			return local.mismatch({ widgetId, local: mine, error: line.error, kind: "refused" });
+		if (!line.ok) {
+			local.mismatch({ widgetId, local: mine, error: line.error, kind: "refused" });
+			return;
+		}
 		const kind = compared(mine, line.result);
 		if (kind !== "same") local.mismatch({ widgetId, local: mine, server: line.result, kind });
 	};
