@@ -8,16 +8,18 @@ import { call, doc, fixtureOptions } from "./fixture";
  */
 function hostedDash(document: unknown = doc) {
 	const asked: string[] = [];
+	const widgets: (readonly string[] | undefined)[] = [];
 	const dash = deriveDashboards({
 		...fixtureOptions().options,
 		hosted: {
 			get: (id, at) => {
 				asked.push(`${id}@${JSON.stringify(at.tenant)}`);
+				widgets.push(at.widgets);
 				return id === "host-1" ? { title: "Host", version: 7, document } : null;
 			},
 		},
 	});
-	return { dash, asked };
+	return { dash, asked, widgets };
 }
 
 describe("a hosted dashboard", () => {
@@ -39,6 +41,25 @@ describe("a hosted dashboard", () => {
 			{ handler: dash.handler },
 		);
 		expect(tile.status).toBe(200);
+	});
+
+	it("names the widgets a tile read runs, and none for the whole dashboard", async () => {
+		const { dash, widgets } = hostedDash();
+		const get = await call(
+			"/dashboards/get",
+			"admin",
+			{ dashboardId: "host-1" },
+			{ handler: dash.handler },
+		);
+		expect(get.status).toBe(200);
+		const records = await call(
+			"/dashboards/records",
+			"admin",
+			{ dashboardId: "host-1", widgetId: "byStatus" },
+			{ handler: dash.handler },
+		);
+		expect(records.status).toBe(200);
+		expect(widgets).toEqual([undefined, ["byStatus"]]);
 	});
 
 	it("is a 404 for an id the host does not keep", async () => {

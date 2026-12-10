@@ -17,6 +17,8 @@ export type TileCtx = {
 	at?: number;
 	principal: Principal | null;
 	request: Request;
+	/** The widgets the request runs: a host may serve only these (`HostedDashboards.get`). */
+	widgets?: readonly string[];
 };
 
 /**
@@ -45,6 +47,10 @@ export async function docFor(rt: Runtime, a: TileCtx, principal: ReturnType<type
 		const old = await versionDoc(rt, a.request, principal, { ...a, version: a.at });
 		return { id: a.dashboardId, document: old.doc };
 	}
-	const ref = { id: a.dashboardId, ...(a.version === undefined ? {} : { version: a.version }) };
+	const ref = {
+		id: a.dashboardId,
+		...(a.version === undefined ? {} : { version: a.version }),
+		...(a.widgets === undefined ? {} : { widgets: a.widgets }),
+	};
 	return loadDashboard(rt, a.request, principal, ref);
 }

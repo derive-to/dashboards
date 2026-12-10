@@ -49,16 +49,37 @@ export type TilePriority = {
 	leadWidget?: string | undefined;
 };
 
-/** Order the next stream once. Reading order breaks ties and works without a mounted grid. */
-export function prioritizeTiles<T extends readonly [string, string]>(
-	entries: readonly T[],
-	a: TilePriority,
-): readonly T[] {
+/** The rank of each tile: focused 0, linked 1, lead 2, on screen 3, the rest 4. */
+function ranksOf<T extends readonly [string, string]>(entries: readonly T[], a: TilePriority) {
 	const root = a.root?.current;
 	const rank = new Map<string, number>();
 	if (a.leadWidget !== undefined) rank.set(a.leadWidget, 2);
 	if (root !== undefined && root !== null)
 		addVisibleRanks(root, new Set(entries.map(([id]) => id)), rank);
 	if (a.linkedWidget !== undefined && rank.get(a.linkedWidget) !== 0) rank.set(a.linkedWidget, 1);
-	return entries.toSorted(([left], [right]) => (rank.get(left) ?? 4) - (rank.get(right) ?? 4));
+	return rank;
+}
+
+/** A tile no rank names: it waits behind the ranked ones. */
+const UNRANKED = 4;
+
+/**
+ * The tiles of the next stream, at most `most`. Tiles a person is looking at (focused, linked,
+ * lead, on screen) go alone while any of them is missing: a server starts a stream's tiles
+ * together, so in one stream with the rest they would share its connections and wait for it.
+ * Then the rest, in reading order. Never empty while `entries` is not; `looked` says which.
+ */
+export function nextFlight<T extends readonly [string, string]>(
+	entries: readonly T[],
+	a: TilePriority,
+	most: number,
+): { entries: readonly T[]; looked: boolean } {
+	const rank = ranksOf(entries, a);
+	const ordered = entries.toSorted(
+		([left], [right]) => (rank.get(left) ?? UNRANKED) - (rank.get(right) ?? UNRANKED),
+	);
+	const looked = ordered.filter(([id]) => (rank.get(id) ?? UNRANKED) < UNRANKED);
+	return looked.length > 0
+		? { entries: looked.slice(0, most), looked: true }
+		: { entries: ordered.slice(0, most), looked: false };
 }
