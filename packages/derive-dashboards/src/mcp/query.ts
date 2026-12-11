@@ -47,7 +47,7 @@ export const queryInput = strict({
 	query: agentQuerySchema
 		.optional()
 		.describe(
-			"For ask and rows. Sources, measures and fields may be named by id or label. An entry's id is optional: any ids given are renumbered by position (m1, d1, c1...), and references to them in order, rankBy and formulas follow.",
+			"For ask and rows. Sources, measures and fields may be named by id or label. An entry's id is optional: any ids given are renumbered by position (m1, d1, c1...), and references to them in order, rankBy and formulas follow. filters may be a list of conditions, which is all of them.",
 		),
 	source: z.string().optional().describe("For describe: one source only."),
 	dashboard: z.string().optional().describe("For open: the dashboard's title or id."),

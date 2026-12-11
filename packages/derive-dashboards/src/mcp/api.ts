@@ -33,6 +33,7 @@ export function apiDescription(routes: ApiServer["routes"]): string {
 	return [
 		"Calls any dashboards endpoint as the signed-in person, with their access. For questions and reading dashboards, prefer dashboards_query.",
 		"Editing: POST /dashboards/new or /dashboards/draft/start opens your own draft; /dashboards/draft/apply applies commands (each answer gives the revision the next names); /dashboards/draft/preview shows what would go live; /dashboards/draft/publish puts it live. Nothing is live until publish.",
+		"A widget's query (widget.add, widget.setQuery) may be written like a question to dashboards_query: kind and ids may be left out, and filters may be a list. Here, name sources, measures and fields by id, not by label.",
 		"Before choosing a chart, call GET /meta/schemas. If present, rendererKinds lists the kinds this dashboard UI draws. If absent, ask which UI will render it or use a documented kind.",
 		"Paths:",
 		...routes.map((r) => `${r.method} ${r.path}`),

@@ -61,6 +61,20 @@ string; a retry with the same id and body is acknowledged, not applied twice):
 | `control.add`, `control.remove` | `control` or `id` | Adds or removes a filter control. |
 | `lock.set`, `lock.remove` | `entry` or `id` | Changes the lock; needs `manage`. |
 
+A widget's query (`widget.add`, `widget.setQuery`) is stored with an id on every entry, every
+order entry and every node of its filters, so a later edit addresses each by id. Whoever writes
+one may leave out what has one obvious value, and it is filled in as the command is read:
+
+- `kind`, since there is one.
+- An entry's `id`: a measure, dimension or calc with none is given its position's (`m1`, `d2`,
+  `c1`), the id its column has in an answer.
+- An order entry's `id` and a filter node's: the first free one of its own (`o1`, `f1`).
+- `filters`, or a measure's `filter`, as a list of conditions, which is all of them.
+
+What is written is kept: an id you give stays, and `order`, `rankBy` and a formula's `ref` name
+an entry by its id. So the question `/query/run` answered can be stored as it was asked. A
+data page's widget is read the same way.
+
 A draft write can name the draft’s `generation` as `expectedGeneration`. A draft increments
 this value when it reopens, even if its revision starts again at zero. If Apply, Undo,
 Rebase, Publish or Discard names an older generation, the server refuses the write.

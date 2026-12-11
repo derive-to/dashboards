@@ -1,16 +1,18 @@
 import { z } from "zod";
-import { LISTS } from "./aliases";
+import { LISTS } from "../query/lists";
+import { isObject, listedFilters } from "../query/written";
+import { withNullOpValues } from "./null-ops";
 import { wireQuerySchema } from "./query";
 
 // An agent's question: the query schema itself, after each entry is given its position as its id.
 // An agent names entries as it likes (`revenue`, `m0`) or not at all, and reads answers as text,
-// so the ids never show; every other rule of a query holds exactly as for `/query/run`.
+// so the ids never show. A filter may come as a list of conditions, which is all of them, and
+// "is set" needs no values, as for every query from outside. Every other rule of a query holds
+// exactly as for `/query/run`.
 
 type Loose = Record<string, unknown>;
 type Path = (string | number)[];
 type Problem = { path: Path; message: string };
-const isObject = (v: unknown): v is Loose =>
-	typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Each id an entry was given, to its position's id (`revenue` in measures[0] to `m1`), and each id given twice, at every place. */
 function positions(query: Loose): { to: Map<string, string>; twice: Problem[] } {
@@ -83,13 +85,17 @@ function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
 	return { query, problems: [...twice, ...dangling] };
 }
 
-/** The question renumbered, or refused at the ids it gives twice and the references it leaves dangling. */
+/**
+ * The question renumbered, or refused at the ids it gives twice and the references it leaves
+ * dangling. Its filters are read as an agent writes them: a list as all of its conditions, and
+ * "is set" or "is not set" with no values as the empty list every other query from outside is given.
+ */
 function asQuery(raw: unknown, ctx: z.RefinementCtx): unknown {
 	if (!isObject(raw)) return raw;
-	const { query, problems } = renumbered({ kind: "aggregate", ...raw });
+	const { query, problems } = renumbered({ kind: "aggregate", ...listedFilters(raw) });
 	for (const { path, message } of problems)
 		ctx.addIssue({ code: "custom", path, message, input: raw });
-	return query;
+	return withNullOpValues(query);
 }
 
 /** A question as an agent's tool takes it: `kind` optional, since there is one, and any ids or none. */
