@@ -1,5 +1,15 @@
 # derive-dashboards
 
+## 0.44.0
+
+### Minor Changes
+
+- 8d9d28a: A widget's query may be written as the question it asks. In `widget.add`, `widget.setQuery`, a document and a data page's widget, a query may leave out its `kind`, any entry's `id` (it is then its position's: `m1`, `d2`, `c1`), an order entry's `id` and a filter node's (each the first free one of its own: `o1`, `f1`), and may give `filters`, or a measure's `filter`, as a list of conditions. Each is filled in as the query is read, so what is stored has them all, and a query written in full is stored exactly as before. An agent can save the question `dashboards_query` answered as it asked it. `writtenQuery` in `derive-dashboards/core` is that reading, and the page script reads a page's widget with it.
+
+### Patch Changes
+
+- 8d9d28a: `dashboards_query`: a question's `filters`, or a measure's `filter`, may be a list of conditions, which is read as all of them, and a condition whose `op` is `set` or `notSet` may leave out `values`, as it already may in a query, a command and a document. Both were refused before, with the shape to write instead.
+
 ## 0.43.1
 
 ### Patch Changes
