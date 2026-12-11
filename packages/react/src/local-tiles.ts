@@ -110,7 +110,7 @@ function settled(value: unknown): unknown {
  * come), so two right answers can list the same rows in two orders.
  */
 const anyOrder = (rows: TileAnswer["rows"]): string[] =>
-	rows.map((row) => canonical(settled(row))).sort();
+	rows.map((row) => canonical(settled(row))).toSorted();
 
 /**
  * A local answer against the server's, in all but the drill, the receipt's timing and the order
