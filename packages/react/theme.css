@@ -2,13 +2,13 @@
 @layer derive-dashboards {
 	/* Derive Dashboards: an optional theme. Every class is dd-*, every value a variable you can override. */
 	:root {
-		--dd-bg: #f5f7f7;
+		--dd-bg: #f7f7f9;
 		--dd-surface: #ffffff;
-		--dd-ink: #142324;
+		--dd-ink: #24242b;
 		--dd-muted: #646974;
-		--dd-line: #d8e0df;
-		--dd-accent: #126761;
-		--dd-accent-soft: #dff1ed;
+		--dd-line: #dbdce3;
+		--dd-accent: #5544a1;
+		--dd-accent-soft: #eeeafa;
 		--dd-danger: #c0282d;
 		--dd-good: #19793f;
 		--dd-good-soft: #dcf5e4;
@@ -83,8 +83,8 @@
 			--dd-ink: #eef0f4;
 			--dd-muted: #969ba6;
 			--dd-line: #262a32;
-			--dd-accent: #75cebd;
-			--dd-accent-soft: #193731;
+			--dd-accent: #b9adfb;
+			--dd-accent-soft: #322c48;
 			--dd-danger: #f47c7c;
 			--dd-good: #4fd487;
 			--dd-good-soft: #12301f;
@@ -108,8 +108,8 @@
 		--dd-ink: #eef0f4;
 		--dd-muted: #969ba6;
 		--dd-line: #262a32;
-		--dd-accent: #75cebd;
-		--dd-accent-soft: #193731;
+		--dd-accent: #b9adfb;
+		--dd-accent-soft: #322c48;
 		--dd-danger: #f47c7c;
 		--dd-good: #4fd487;
 		--dd-good-soft: #12301f;
@@ -3299,12 +3299,13 @@
 		outline-offset: 2px;
 	}
 	.dd-start-preview {
+		container: dd-preview / inline-size;
 		flex-basis: 100%;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		gap: 6px;
 		padding: 0;
-		margin: 0 0 4px;
+		margin: 4px 0;
 		list-style: none;
 	}
 	.dd-start-range {
@@ -3312,11 +3313,58 @@
 		color: var(--dd-muted);
 	}
 	.dd-start-preview li {
-		overflow-wrap: anywhere;
-		padding: 8px 12px;
-		border-inline-start: 2px solid var(--dd-line);
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 12px;
+		border: 1px solid var(--dd-line);
+		border-radius: var(--dd-radius-control);
 		background: var(--dd-bg);
+		overflow-wrap: anywhere;
 		font-size: 13px;
+		font-weight: 500;
+	}
+	/* Shape keys describe the suggested tile types before a query runs. */
+	.dd-start-symbol {
+		width: 22px;
+		height: 14px;
+		color: var(--dd-accent);
+		background: currentColor;
+		clip-path: polygon(0 48%, 70% 48%, 70% 68%, 0 68%);
+	}
+	[data-kind="line"] > .dd-start-symbol {
+		clip-path: polygon(0 78%, 36% 35%, 54% 54%, 94% 4%, 100% 16%, 54% 74%, 36% 55%, 5% 94%);
+	}
+	[data-kind="bar"] > .dd-start-symbol {
+		clip-path: polygon(
+			0 0,
+			100% 0,
+			100% 22%,
+			0 22%,
+			0 39%,
+			72% 39%,
+			72% 61%,
+			0 61%,
+			0 78%,
+			46% 78%,
+			46% 100%,
+			0 100%
+		);
+	}
+	[data-kind="table"] > .dd-start-symbol {
+		background: repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 5px);
+	}
+	@container dd-preview (max-width: 360px) {
+		.dd-start-preview li {
+			--dd-preview-placement: 1 / -1;
+			flex-direction: row;
+			align-items: center;
+		}
+		.dd-start-symbol {
+			flex: none;
+		}
 	}
 	/* Space a removal left in the middle of a row. */
 	.dd-gap {

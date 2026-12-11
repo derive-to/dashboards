@@ -54,7 +54,7 @@ export function starterLayout(
 	const main: StoredQuery = {
 		kind: "aggregate",
 		source: source.name,
-		measures: [{ id: "value", measure: measure.id }],
+		measures: [{ id: "m1", measure: measure.id }],
 		...time,
 	};
 	const meta = { sources: [source], ...(titleOf === undefined ? {} : { titleOf }) };
@@ -81,7 +81,7 @@ export function starterLayout(
 		tiles.push({
 			widget: tile(renderers.bar ? "bar" : "table", {
 				...main,
-				dimensions: [{ id: "group", member: by.id }],
+				dimensions: [{ id: "d1", member: by.id }],
 			}),
 			at: main.time === undefined ? { x: 4, y: 0, w: 8, h: 4 } : { x: 0, y: 4, w: 12, h: 4 },
 		});

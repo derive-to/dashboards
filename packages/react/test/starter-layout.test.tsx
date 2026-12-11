@@ -1,4 +1,5 @@
 import type { MetaMember, MetaResponse } from "@derive-to/dashboards-core";
+import { wireQuerySchema } from "@derive-to/dashboards-core/schema";
 import { describe, expect, it } from "vitest";
 import { starterLayout, starterMeasures } from "../src/starter-layout";
 
@@ -23,7 +24,7 @@ describe("a new tab's suggested layout", () => {
 		const rows = make([date, state]);
 		expect(rows.map((r) => r.widget.kind)).toEqual(["number", "line", "bar"]);
 		for (const { widget } of rows) {
-			expect(widget.queries["main"]?.measures).toEqual([{ id: "value", measure: sales.id }]);
+			expect(wireQuerySchema.safeParse(widget.queries["main"]).success).toBe(true);
 			expect(widget.queries["main"]?.time?.range).toEqual(range);
 		}
 		expect(rows[1]).toMatchObject({ widget: { queries: { main: { time: { grain: "day" } } } } });

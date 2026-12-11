@@ -15,7 +15,14 @@ function StarterPreview({ tiles }: { tiles: ReturnType<typeof starterLayout> }) 
 		<>
 			<ul className="dd-start-preview" aria-label={messages.starterPreview}>
 				{tiles.map(({ widget, at }) => (
-					<li key={at.x + ":" + at.y}>{widget.title}</li>
+					<li
+						key={at.x + ":" + at.y}
+						data-kind={widget.kind}
+						style={{ gridColumn: `var(--dd-preview-placement, ${at.x + 1} / span ${at.w})` }}
+					>
+						<span className="dd-start-symbol" aria-hidden="true" />
+						{widget.title}
+					</li>
 				))}
 			</ul>
 			{range !== undefined && <p className="dd-start-range">{rangeText(range)}</p>}

@@ -48,7 +48,7 @@ props:
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
 
-On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The suggestions come from the viewer’s available fields. The source's declared default date, or its only eligible date, adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. When a date field is available, the preview shows the dashboard period, or the widget builder’s seven-day period when the dashboard has none. All the suggested tiles are added in one undoable draft edit. Set `starterLayout={false}` on `Dashboard` to offer only **Add widget**. The first measure belongs to a source with the most available supporting views. Hosts can translate the action and its preview list with `messages.addStarterLayout` and `messages.starterPreview`.
+On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The preview shows the proposed tile arrangement and chart types before querying any data. The suggestions come from the viewer’s available fields. The source's declared default date, or its only eligible date, adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. When a date field is available, the preview shows the dashboard period, or the widget builder’s seven-day period when the dashboard has none. All the suggested tiles are added in one undoable draft edit. Set `starterLayout={false}` on `Dashboard` to offer only **Add widget**. The first measure belongs to a source with the most available supporting views. Hosts can translate the action and its preview list with `messages.addStarterLayout` and `messages.starterPreview`.
 
 While editing, the tab strip shows even for one tab. Add tab (after the last tab) adds one
 named "New tab" and opens its name to type. Double-click a tab's name, or use the menu
@@ -3027,7 +3027,7 @@ all of them together and none is left behind:
   for the view's one filled button. A ticked box is filled. The chosen row of a list (a date
   preset, a version in History, the dashboard that is open) has the same wash, with its words
   heavier; the row under the arrow keys has the wash alone. An open tab is in ink over a line of
-  ink. The default teal accent marks focus and links. A row that opens what is behind a value (a
+  ink. The default violet accent marks focus and links. A row that opens what is behind a value (a
   table's row, a row of the drill) is tinted with the data's own colour, `--dd-series-1`.
 - **Corners.** A tile's, a control's, what sits inside a control, and a bar's or a cell's: the
   four in the table above, and no others.
