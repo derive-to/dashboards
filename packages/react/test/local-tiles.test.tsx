@@ -356,4 +356,24 @@ describe("a local answer checked against the server's", () => {
 		expect(compared(float(0.1 + 0.2), float(0.3))).toBe("same");
 		expect(compared(float(0.3), float(0.31))).toBe("answer");
 	});
+
+	it("reads the rows as a set: a host ranks groups (and their ties) in its own order", () => {
+		const by = (...rows: [string, string][]): TileAnswer => ({
+			...answer("0", RANGE.to),
+			columns: [
+				{ id: "d1", role: "dimension", label: "Platform", type: "string" },
+				{ id: "m1", role: "measure", label: "N", type: "int" },
+			],
+			rows: rows.map(([k, v]) => [k, { t: "int", v }]),
+			compare: {
+				rows: rows.toReversed().map(([k]) => [k, { t: "int", v: "0" }]),
+				range: { from: RANGE.from, to: RANGE.to },
+			},
+		});
+		const local = by(["A", "6"], ["B", "6"], ["C", "9"]);
+		expect(compared(local, by(["C", "9"], ["B", "6"], ["A", "6"]))).toBe("same");
+		expect(compared(local, by(["C", "9"], ["B", "6"], ["A", "7"]))).toBe("answer");
+		expect(compared(local, by(["C", "9"], ["B", "6"]))).toBe("answer");
+		expect(compared(local, by(["C", "9"], ["B", "6"], ["A", "6"], ["A", "6"]))).toBe("answer");
+	});
 });

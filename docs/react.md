@@ -143,7 +143,8 @@ downloads none of it.
   told so (`messages.drillNotOpened`).
 - **Check first.** `local={{ onMismatch }}` draws every tile from the server and tells you each
   local answer not seen to be the same: `kind: "answer"` where the two differ (floats compared to
-  12 significant digits), `kind: "range"` where they were read over different ranges (the
+  12 significant digits; rows compared as a set, since a host orders groups and ties its own
+  way), `kind: "range"` where they were read over different ranges (the
   server's now moved on) and so were not compared, `kind: "refused"` where the server refused
   the tile (`error`), or the whole request failed (offline, signed out: each tile it carried is
   told, with the error the request failed with). `local={{ onCheck }}` checks the same way and

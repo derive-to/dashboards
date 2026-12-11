@@ -105,14 +105,37 @@ function settled(value: unknown): unknown {
 }
 
 /**
- * A local answer against the server's, in all but the drill and the receipt's timing: the same,
- * or how they are not. Two answers read over different ranges (the server's now has moved past
- * the slices') hold different days by design: those are told apart as `range`, never as the same.
+ * Rows as a set of rows, in no order. A query with no order of its own leaves the order of its
+ * groups to whoever answers it (a host's engine ranks them by its own default, ties as they
+ * come), so two right answers can list the same rows in two orders.
+ */
+const anyOrder = (rows: TileAnswer["rows"]): string[] =>
+	rows.map((row) => canonical(settled(row))).sort();
+
+/**
+ * A local answer against the server's, in all but the drill, the receipt's timing and the order
+ * of the rows: the same, or how they are not. Two answers read over different ranges (the
+ * server's now has moved past the slices') hold different days by design: those are told apart
+ * as `range`, never as the same.
  */
 export function compared(local: TileAnswer, server: TileAnswer): "same" | "answer" | "range" {
 	const kept = (t: TileAnswer) => {
-		const { drill: _drill, receipt, ...rest } = t;
-		return canonical(settled({ ...rest, coverage: receipt.coverage }));
+		const { drill: _drill, receipt, rows, whole, compare, ...rest } = t;
+		return canonical(
+			settled({
+				...rest,
+				rows: anyOrder(rows),
+				...(whole && { whole: anyOrder(whole.rows) }),
+				...(compare && {
+					compare: {
+						...compare,
+						rows: anyOrder(compare.rows),
+						...(compare.whole && { whole: anyOrder(compare.whole.rows) }),
+					},
+				}),
+				coverage: receipt.coverage,
+			}),
+		);
 	};
 	const ranges = canonical(local.receipt.range ?? null) === canonical(server.receipt.range ?? null);
 	if (!ranges) return "range";
