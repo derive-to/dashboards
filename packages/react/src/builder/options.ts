@@ -84,10 +84,16 @@ export const everyStatistic = (options: readonly PickerOption[]): PickerOption[]
  * Whether a member is one a picker can offer as it is: it takes no parameter. One that does (the
  * key of a field kept per tenant) needs a value the builder does not ask for yet.
  */
-const asksNothing = (m: { params?: object }) => m.params === undefined;
+export const asksNothing = (m: { params?: object }) => m.params === undefined;
 
 /** What a field is picked for: to split by, to filter by, or as the dates in Over time. */
 export type FieldUse = "group" | "filter" | "time";
+
+/** Shared eligibility for fields offered by the builder and new dashboards. */
+export const eligibleField = (d: Measure, use: FieldUse) =>
+	(d.type === "time") === (use === "time") &&
+	asksNothing(d) &&
+	(use !== "group" || d.drill !== false);
 
 /**
  * The fields a query on `source` can use: its own, then each one-row join's
@@ -98,8 +104,7 @@ export function fieldOptions(meta: Meta, source: string, use: FieldUse = "filter
 	const own = meta.sources.find((s) => s.name === source);
 	if (own === undefined) return [];
 	const time = use === "time";
-	const fits = (d: Measure) =>
-		(d.type === "time") === time && asksNothing(d) && (use !== "group" || d.drill !== false);
+	const fits = (d: Measure) => eligibleField(d, use);
 	const mine = own.dimensions.filter(fits).map((d) => ({
 		id: d.id,
 		label: d.label,

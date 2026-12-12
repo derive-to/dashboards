@@ -36,9 +36,10 @@ describe("the props a host gave, as React takes them", () => {
 	});
 
 	it("keeps false, which is not the same as left out", () => {
-		expect(react({ id: "a", editable: false, drill: false })).toEqual({
+		expect(react({ id: "a", editable: false, starterLayout: false, drill: false })).toEqual({
 			id: "a",
 			editable: false,
+			starterLayout: false,
 			drill: false,
 		});
 	});
@@ -59,6 +60,7 @@ describe("how the props are declared", () => {
 			"header",
 			"notes",
 			"startEditing",
+			"starterLayout",
 		]);
 		expect(booleans.filter(([, prop]) => !Object.hasOwn(prop, "default"))).toEqual([]);
 	});

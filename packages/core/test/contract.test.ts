@@ -40,7 +40,10 @@ function fingerprint(): string {
 			if (zodSchema === summary) delete fields.followingRange;
 			if (zodSchema === field) delete fields.single;
 			if (zodSchema === member) delete fields.quantity;
-			if (zodSchema === source) delete fields.description;
+			if (zodSchema === source) {
+				delete fields.description;
+				delete fields.defaultTime;
+			}
 		},
 	};
 	const shapes = {
@@ -81,6 +84,11 @@ describe("the contract fingerprint", () => {
 		expect(meta.safeParse({ sources: [task] }).success).toBe(true);
 		expect(meta.safeParse({ sources: [{ ...task, description: "Work." }] }).success).toBe(true);
 		expect(meta.safeParse({ sources: [{ ...task, description: 5 }] }).success).toBe(false);
+		const dated = { ...task, defaultTime: "task.createdAt" };
+		expect(meta.safeParse({ sources: [dated] }).success).toBe(true);
+		expect(meta.safeParse({ sources: [{ ...task, defaultTime: 5 }] }).success).toBe(false);
+		const previousSource = meta.shape.sources.element.omit({ defaultTime: true });
+		expect(previousSource.safeParse(dated).success).toBe(true);
 	});
 
 	it("is the hash of the compatible answer schemas", () => {

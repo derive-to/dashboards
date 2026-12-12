@@ -218,8 +218,9 @@ describe("a tile while its dashboard is edited", () => {
 
 describe("the dashboard's title while it is edited", () => {
 	it("is the size it is read at", () => {
-		expect(rule(".dd-title")).toContain("font-size: 25px;");
-		expect(rule(".dd-title-input")).toContain("font-size: 25px;");
+		const fontSize = "font-size: clamp(26px, 3.5cqi, 38px);";
+		expect(rule(".dd-title")).toContain(fontSize);
+		expect(rule(".dd-title-input")).toContain(fontSize);
 	});
 });
 

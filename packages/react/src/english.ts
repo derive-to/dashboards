@@ -25,7 +25,12 @@ const CHART_NAMES: Record<ChartKind, string> = {
 };
 
 /** Every word the built-in components show, in English: the default `messages`. */
-export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string } = {
+export const ENGLISH: Messages & {
+	chartTooSmall: string;
+	chartPartial: string;
+	addStarterLayout: string;
+	starterPreview: string;
+} = {
 	...ENGLISH_REVIEW,
 	...ENGLISH_DRILL,
 	...ENGLISH_BUILDER,
@@ -230,6 +235,8 @@ export const ENGLISH: Messages & { chartTooSmall: string; chartPartial: string }
 	undo: "Undo",
 	discardAsk: (n) => (n === 1 ? "Discard 1 change?" : `Discard all ${String(n)} changes?`),
 	emptyTab: "Nothing here yet. Add a widget to start.",
+	addStarterLayout: "Add starter layout",
+	starterPreview: "Suggested widgets",
 	addTab: "Add tab",
 	newTab: (n) => (n < 2 ? "New tab" : `New tab ${String(n)}`),
 	tabName: "Tab name",

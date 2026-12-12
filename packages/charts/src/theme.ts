@@ -207,9 +207,9 @@ function placesOf(things: readonly Toned[], all: boolean): Map<number, number> {
 export const THEMES = {
 	light: {
 		"--dd-surface": "#ffffff",
-		"--dd-ink": "#111620",
+		"--dd-ink": "#24242b",
 		"--dd-muted": "#646974",
-		"--dd-line": "#e2e4e8",
+		"--dd-line": "#dbdce3",
 		"--dd-other": "#737984",
 		"--dd-good": "#19793f",
 		"--dd-danger": "#c0282d",

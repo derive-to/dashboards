@@ -1,8 +1,10 @@
 import { type Doc, sharedDisplay, type Tab, type TileResult } from "@derive-to/dashboards-core";
 import type { Showing } from "./board";
+import { DEFAULT_RANGE } from "./builder/base";
 import { useDashboards } from "./context";
 import type { DashboardProps } from "./Dashboard";
 import { datesKey, datesShown, sharedWidget, useDatesKept } from "./dates-shown";
+import { EmptyTab } from "./EmptyTab";
 import type { FilterBarOptions } from "./FilterBar";
 import { Grid } from "./Grid";
 import { Header } from "./Header";
@@ -25,19 +27,6 @@ function Dropped({ names }: { names: readonly string[] }) {
 /** Whether the tab shown has nothing on it, not even a removed tile. */
 const emptyTab = (shown: Showing & { tab: Tab }) =>
 	shown.tab.layout.length === 0 && (shown.ghosts ?? []).length === 0;
-
-/** A tab with nothing on it while editing: what to do first. */
-function EmptyTab({ onAdd }: { onAdd: () => void }) {
-	const { messages } = useDashboards();
-	return (
-		<div className="dd-empty">
-			<p>{messages.emptyTab}</p>
-			<button type="button" className="dd-button dd-primary" onClick={onAdd}>
-				{messages.addWidget}
-			</button>
-		</div>
-	);
-}
 
 /** The zone the server read the tiles in, from any answer's receipt: the host's default included. */
 function answeredZone(results: ReadonlyMap<string, TileResult>): string | undefined {
@@ -129,6 +118,7 @@ export function Canvas(props: {
 	board: Board;
 	shown: Showing & { tab: Tab };
 	fresh: string | undefined;
+	onCreated: (id: string) => void;
 	onBuild: (b: { widgetId?: string }) => void;
 	dashboard: DashboardProps;
 }) {
@@ -177,7 +167,16 @@ export function Canvas(props: {
 				readOnly={panels.previewing !== undefined}
 			/>
 			{header ? <DashboardSpan doc={shown.doc} dates={dates} span={span} /> : null}
-			{edit.draft === undefined || !emptyTab(shown) ? null : <EmptyTab onAdd={add} />}
+			{!shown.arrangeable || edit.draft === undefined || !emptyTab(shown) ? null : (
+				<EmptyTab
+					enabled={props.dashboard.starterLayout !== false}
+					onCreated={props.onCreated}
+					board={board}
+					tab={shown.tab.id}
+					range={shown.doc.scope.dateRange ?? DEFAULT_RANGE}
+					onAdd={add}
+				/>
+			)}
 			<BoardZoneContext.Provider
 				value={shown.doc.scope.timezone ?? answeredZone(board.tiles.results)}
 			>

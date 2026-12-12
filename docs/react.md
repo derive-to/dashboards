@@ -35,6 +35,7 @@ props:
 | Prop | What it does |
 | --- | --- |
 | `id` | The dashboard: `default:<key>` for one defined in code, else its own id. |
+| `starterLayout` | `false` offers only Add widget on empty tabs. The default suggests a layout from the viewer’s measures. |
 | `editable` | `false` shows it read-only, whatever the viewer may do. |
 | `refreshKey` | Optional string or number. Change it to request the active tab's tile data again. |
 | `leadWidget` | Widget ID to start before other visible tiles. A focused tile or a tile named by a drill link takes priority. |
@@ -46,6 +47,8 @@ props:
 | `linkDropped` | What `decodeView` could not read from a link, so the page says it was left out. |
 | `onPublish`, `onRemoved`, `onCopied` | A publish happened; an unpublished dashboard was discarded; a version was copied into a new dashboard (its id). |
 | `drill`, `onDrill`, `itemLinks`, `itemHref`, `onItem`, `renderItem` | Drill-in, below. |
+
+On an empty tab in edit mode, choose a measure and **Add starter layout** for a headline and supporting tiles. The preview shows the proposed tile arrangement and chart types before querying any data. The suggestions come from the viewer’s available fields. The source's declared default date, or its only eligible date, adds a daily trend, and a boolean or small declared category adds a breakdown. Hosts without the line or bar renderer get a table for that view. The author can also use **Add widget** to start from scratch. When a date field is available, the preview shows the dashboard period, or the widget builder’s seven-day period when the dashboard has none. All the suggested tiles are added in one undoable draft edit. Set `starterLayout={false}` on `Dashboard` to offer only **Add widget**. The first measure belongs to a source with the most available supporting views. Hosts can translate the action and its preview list with `messages.addStarterLayout` and `messages.starterPreview`.
 
 While editing, the tab strip shows even for one tab. Add tab (after the last tab) adds one
 named "New tab" and opens its name to type. Double-click a tab's name, or use the menu
@@ -3005,7 +3008,7 @@ a `dd-*` class.
 | `--dd-primary`, `--dd-on-primary` | A view's one main action (Review and publish, Add widget, Apply) and the text on it; and the colour of what is chosen: a pressed chip's edge and its wash (`--dd-chosen`), a ticked box's fill. Ink and the tile surface when unset; set them to the colour of the host's own primary buttons. |
 | `--dd-good`, `--dd-warn`, `--dd-danger` and their `-soft` tints | Better, caution and worse, wherever they are said. |
 | `--dd-series-1` to `--dd-series-6`, `--dd-other` | The chart palette. The first also draws a lone series, a table's bars (each on a track that is a tint of its own colour) and heat cells. |
-| `--dd-radius` | A tile's corners: 4px unless you say otherwise. A control's (a button, a chip, a field, a menu), what sits inside a control, and the smallest things' (a bar's end, a cell, a tick box) follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-mark`), so `0px` squares everything and a large one rounds a tile without turning its buttons into pills. Nothing is a pill. |
+| `--dd-radius` | A tile's corners: 10px unless you say otherwise. A control's (a button, a chip, a field, a menu), what sits inside a control, and the smallest things' (a bar's end, a cell, a tick box) follow it (`--dd-radius-control`, `--dd-radius-small`, `--dd-radius-mark`), so `0px` squares everything and a large one rounds a tile without turning its buttons into pills. Nothing is a pill. |
 | `--dd-control`, `--dd-control-small` | How tall a control is: a button, a field or a filter in a row of them (32px), and one in a row of choices or inside something else (28px). |
 | `--dd-gap`, `--dd-row`, `--dd-card-shadow` | The room between cards, a grid row's height, and the shadow under a card or the sheet. |
 | `--dd-pop-shadow` | The shadow under what floats over the page: the drill's window, a filter's popover (`--dd-fb-shadow` follows it), a chart's tooltip, a tile while it is dragged, the Share note and its panel, and the line that says the dashboard cannot be read again. `none` for a flat skin. |
@@ -3015,6 +3018,8 @@ a `dd-*` class.
 | `--dd-table-font` | A table's text size (14px): a host whose own tables are smaller sets it. |
 | `--dd-table-compact-pad-x`, `--dd-table-compact-pad-y` | A compact table's cell padding (8px, 4px): the closer rows a tile with `display.compact` asks for. |
 
+For the previous light theme, set `--dd-radius: 4px`, `--dd-accent: #1d5fd3` and `--dd-accent-soft: #e2ebff` on your dashboard container. The previous dark accent and tint were `#79a2fd` and `#1b2a4f`.
+
 Each kind of thing is drawn one way, whatever part of the library it is in, so a skin changes
 all of them together and none is left behind:
 
@@ -3023,8 +3028,7 @@ all of them together and none is left behind:
   for the view's one filled button. A ticked box is filled. The chosen row of a list (a date
   preset, a version in History, the dashboard that is open) has the same wash, with its words
   heavier; the row under the arrow keys has the wash alone. An open tab is in ink over a line of
-  ink. The accent is never used for what is chosen: it is the default palette's first colour
-  too, and is kept for focus, links and the data. A row that opens what is behind a value (a
+  ink. The default violet accent marks focus and links. A row that opens what is behind a value (a
   table's row, a row of the drill) is tinted with the data's own colour, `--dd-series-1`.
 - **Corners.** A tile's, a control's, what sits inside a control, and a bar's or a cell's: the
   four in the table above, and no others.

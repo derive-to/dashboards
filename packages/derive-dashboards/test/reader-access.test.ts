@@ -97,6 +97,15 @@ describe("one request, where the host asks on every read", () => {
 });
 
 describe("/meta", () => {
+	it("only identifies a source's default time to viewers who can see the dimension", async () => {
+		const allowed = await serverWith({}).call("/meta", "staff");
+		const denied = await serverWith({ refuse: ["member:task.createdAt"] }).call("/meta", "staff");
+		expect(allowed.body.sources?.find((s) => s.name === "task")).toHaveProperty(
+			"defaultTime",
+			"task.createdAt",
+		);
+		expect(denied.body.sources?.find((s) => s.name === "task")).not.toHaveProperty("defaultTime");
+	});
 	const listed = async (world: World) => {
 		const meta = await world.call("/meta", "staff");
 		return {

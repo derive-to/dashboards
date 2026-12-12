@@ -24,7 +24,10 @@ function stepText(
 			? undefined
 			: (doc.widgets[widget]?.title ??
 				(first.type === "widget.add" ? first.widget.title : undefined));
-	const what = words.undone(first.type, title, howMoved(first, doc));
+	const batch = step.commands.length > 1 && step.commands.every((c) => c.type === "widget.add");
+	const what = batch
+		? words.changeCount(step.commands.length)
+		: words.undone(first.type, title, howMoved(first, doc));
 	return step.redone ? words.redid(what) : words.undid(what);
 }
 

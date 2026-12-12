@@ -61,6 +61,7 @@ describe("the handler", () => {
 				{
 					name: "task",
 					label: "Task",
+					defaultTime: "task.createdAt",
 					description: "Work to do, one row for each task.",
 					measures: [
 						{
