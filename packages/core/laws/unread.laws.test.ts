@@ -246,6 +246,8 @@ describe("a stored exact value past the proven bound", () => {
 	// The exact-sum bound (laws/exact.laws.test.ts) keeps every sum inside the limit only for
 	// operands below 10^38 minor units. A larger one is no operand: every engine leaves it out
 	// and counts it, so no sum can leave the bound and come back a silent null.
+	const sum = (of: string | { col: string }, form: "decimal" | "minor_units", scale: number) =>
+		({ kind: "sum", of, numeric: { stored: form, scale }, merge: "sum" }) as const;
 	const exact = defineModel({
 		version: 1,
 		sources: {
@@ -255,18 +257,12 @@ describe("a stored exact value past the proven bound", () => {
 				key: ["id"],
 				policy: "all",
 				measures: {
-					amount: {
-						kind: "sum",
-						of: "amount",
-						numeric: { stored: "decimal", scale: 2 },
-						merge: "sum",
-					},
-					cents: {
-						kind: "sum",
-						of: "cents",
-						numeric: { stored: "minor_units", scale: 2 },
-						merge: "sum",
-					},
+					amount: sum("amount", "decimal", 2),
+					whole: sum({ col: "amount" }, "decimal", 0),
+					ratio: { kind: "ratio", numerator: "amount", denominator: "whole", merge: "none" },
+					cents: sum("cents", "minor_units", 2),
+					mills: sum("cents", "minor_units", 3),
+					decimal: sum("cents", "decimal", 2),
 				},
 				dimensions: { team: { kind: "string", column: "team", collation: "binary" } },
 			},
@@ -304,6 +300,12 @@ describe("a stored exact value past the proven bound", () => {
 		},
 	];
 	const input = (query: WireQuery) => ({ ...inputOf(data, query), model: exact });
+	const reading = (...names: string[]) =>
+		input({
+			kind: "aggregate",
+			source: "pay",
+			measures: names.map((name, i) => ({ id: `m${i + 1}`, measure: `pay.${name}` })),
+		});
 	let db: PGlite;
 	beforeAll(async () => {
 		db = await fixtureDatabase(exact, data);
@@ -325,6 +327,54 @@ describe("a stored exact value past the proven bound", () => {
 			rows: [[{ t: "decimal", v: "14.01" }]],
 			unread: [{ source: "pay", column: "amount", count: 4 }],
 		});
+	});
+
+	it.each([
+		["amount", "whole"],
+		["whole", "amount"],
+		["cents", "decimal"],
+		["decimal", "cents"],
+		["ratio"],
+	])("refuses conflicting readings of one column before reading rows (%#)", async (...names) => {
+		const request = reading(...names);
+		const unexpected = () => {
+			throw new Error("The query reached the source.");
+		};
+		expect(oracleAnswer(request)).toEqual({ error: "QUERY_INVALID" });
+		expect(oracleAnswer({ ...request, data: { pay: [] } })).toEqual({ error: "QUERY_INVALID" });
+		expect(await customAnswer(request, { kind: "custom", answer: unexpected })).toEqual({
+			error: "QUERY_INVALID",
+		});
+		await expect(runQuery(request, { run: unexpected })).rejects.toMatchObject({
+			code: "QUERY_INVALID",
+		});
+	});
+
+	it("counts each unread value once across repeated measures and scales of minor units", async () => {
+		const request = reading("amount", "amount", "cents", "mills");
+		const decimal = (v: string) => ({ t: "decimal", v });
+		const expected = {
+			rows: [[decimal("14.01"), decimal("14.01"), decimal("15.00"), decimal("1.500")]],
+			unread: [
+				{ source: "pay", column: "amount", count: 4 },
+				{ source: "pay", column: "cents", count: 4 },
+			],
+		};
+		expect(oracleAnswer(request)).toEqual(expected);
+		expect(await customAnswer(request)).toEqual(expected);
+		expect((await runQuery(request, session(db))).answer).toEqual(expected);
+	});
+
+	it("keeps conflicting readings private when the viewer cannot read the source", async () => {
+		const pay = { ...exact.sources.pay, policy: { rules: [{ allow: "none" }] } } as const;
+		const request = {
+			...reading("amount", "whole"),
+			model: defineModel({ version: 1, sources: { pay } }),
+		};
+		const expected = { rows: [], unreadable: true };
+		expect(oracleAnswer(request)).toEqual(expected);
+		expect(await customAnswer(request)).toEqual(expected);
+		expect((await runQuery(request, session(db))).answer).toEqual(expected);
 	});
 });
 
