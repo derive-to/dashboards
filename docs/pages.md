@@ -134,7 +134,7 @@ Neither command needs React installed: `npx derive-dashboards page fill` runs in
 folder. Each number is still written by the tiles' own writers, which the filling step reads
 without the components.
 
-## The two functions
+## Checking and filling a page in Node
 
 `derive-dashboards/page/fill` exports what the commands run, for a host's own job (Node; no
 browser):
@@ -170,6 +170,20 @@ with parse5 for positions and spliced, every other byte kept. Laws check that fi
 with the same answers gives the same bytes, that unfilling gives back such a page, that a page
 with no data elements comes back unchanged, and that no title, label or value (`</script>`,
 `<!--` included) can end an answer's script or add an element.
+
+## Reading and editing widgets
+
+`pageWidgetScripts(html)` from `derive-dashboards/page/fill` lists the direct widget scripts
+of each top-level data element in document order. It skips templates and nested data elements.
+Each entry has the element's `tag` and `label`, the script's DOM `text`, and the `inner` source span
+between its tags when both exist. `isJson` reports the declared type. To check a widget object
+against the draft rules, use `parseWidget(input)` from `derive-dashboards/core/schema`.
+
+To edit questions before validation, call `mapPageQueries(html, (query, label, name) => next)`
+from `derive-dashboards/page/fill`. Return a new query object for an edit or the original to
+keep it. The result holds the updated `html` and the number of widget objects read as
+`widgetCount`. A change in key order alone keeps the original bytes. Run `checkPage` or
+`fillPage` on the result to catch incomplete scripts, malformed JSON, and invalid queries.
 
 ## Drawing on a page of your own
 

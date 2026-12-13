@@ -8,5 +8,7 @@ export { type AnswerOptions, answerPage } from "./answer";
 export type { Ask } from "./ask";
 export { checkPage } from "./check";
 export { type FillOptions, type FillResult, fillPage, unfillPage } from "./fill";
+export { pageWidgetScripts } from "./html";
 export { issueLine, type PageIssue } from "./issues";
 export type { RuntimeMode } from "./runtime";
+export { mapPageQueries } from "./widgets";

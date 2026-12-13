@@ -13,6 +13,7 @@ import { CHART, isRecord, localeOf, VALUE } from "../format";
 import { type Ask, refusalOf } from "./ask";
 import { type DataElement, type PageMap, readPage } from "./html";
 import type { PageIssue } from "./issues";
+import { jsonOf } from "./widgets";
 
 /** An element whose widget passed: the widget as the schema read it, and each query to run. */
 export type Checked = {
@@ -28,8 +29,6 @@ const WORKING = new Set(["closed", "open", "none"]);
 const AT_ONCE = 8;
 /** The kinds the page script draws: the library's own. A host's own kind has no renderer on a page. */
 const KINDS: readonly string[] = LIBRARY_WIDGET_KINDS;
-/** The type that makes a script data: a browser does not run it. */
-const JSON_TYPE = "application/json";
 /** What a later version of `<dd-value>` will read, which this one refuses rather than ignores. */
 const LATER_VALUE = ["of", "entry", "row"];
 
@@ -66,12 +65,12 @@ function shapeIssues(e: DataElement, twice: ReadonlySet<string>): PageIssue[] {
 				`A ${e.tag} holds exactly one <script type="application/json" data-dd="widget">; it has ${String(e.widgets.length)}.`,
 			),
 		);
-	if (e.widgets.some((script) => script.type?.trim().toLowerCase() !== JSON_TYPE))
+	if (e.widgets.some((script) => !script.isJson))
 		issues.push(
 			error(
 				id,
 				"WIDGET_TYPE",
-				`The widget script needs type="${JSON_TYPE}": without it a browser runs it as a program.`,
+				`The widget script needs type="application/json": without it a browser runs it as a program.`,
 			),
 		);
 	return issues;
@@ -96,15 +95,6 @@ function attributeIssues(e: DataElement): PageIssue[] {
 			),
 		);
 	return issues;
-}
-
-/** A widget script's JSON, or why it does not read. */
-function jsonOf(text: string): { value: unknown } | { problem: string } {
-	try {
-		return { value: JSON.parse(text) };
-	} catch (problem) {
-		return { problem: problem instanceof Error ? problem.message : String(problem) };
-	}
 }
 
 /** The widget, checked by the schema a draft's `widget.add` uses, or its issues by their path. */

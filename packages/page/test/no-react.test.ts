@@ -23,6 +23,8 @@ it("checks and fills a page with no React loaded", async () => {
 		"checkPage",
 		"fillPage",
 		"issueLine",
+		"mapPageQueries",
+		"pageWidgetScripts",
 		"unfillPage",
 	]);
 });
