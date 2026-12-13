@@ -360,3 +360,30 @@ it("a new blank and a copy with no stored dashboard range have distinct request 
 		api.newDashboard({ viewer, body: { ...blank, requestId: copy.requestId } }),
 	).rejects.toMatchObject({ code: "REQUEST_REUSED" });
 });
+
+it("a creation request identifies the operation and its immutable source, even for equal documents", async () => {
+	const from = { ...(await published()), version: 1 };
+	const same = { ...(await published()), version: 1 };
+	const normalized = { ...(await published(queryDates)), version: 1 };
+	const sources = [{}, { from }, { from: same }, { from: normalized }];
+	await Promise.all(
+		sources.map(async (source, i) => {
+			const requestId = `equal-${i}`;
+			const title = "Same";
+			const create = (item: typeof source) =>
+				queryDates.newDashboard({
+					viewer: person,
+					body: { title, requestId, ...item },
+				});
+			const made = await create(source);
+			expect(await create(source)).toEqual(made);
+			await Promise.all(
+				sources
+					.filter((item) => item !== source)
+					.map(async (item) => {
+						await expect.soft(create(item)).rejects.toMatchObject({ code: "REQUEST_REUSED" });
+					}),
+			);
+		}),
+	);
+});

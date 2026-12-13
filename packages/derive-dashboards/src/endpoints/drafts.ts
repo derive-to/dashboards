@@ -1,5 +1,6 @@
-import { createDashEndpoint, type Doc, newDoc } from "@derive-to/dashboards-core";
+import { canonical, createDashEndpoint, type Doc, newDoc } from "@derive-to/dashboards-core";
 import { bodies, parseWith } from "../body";
+import { sha256 } from "../cache";
 import { checkCommands, checkCommitted, checkDocument, versionDoc } from "../checks";
 import { servedAs, servedDraft } from "../dashboard-id";
 import { committedOver, editorOf, rowId, storeFor, targetOf } from "../editing";
@@ -21,9 +22,13 @@ async function newDraft(
 	rt: Runtime,
 	request: Request,
 	user: ReturnType<typeof userOf>,
-	body: { title: string; from?: { dashboardId: string; version: number } },
+	body: { title: string; requestId?: string; from?: { dashboardId: string; version: number } },
 ): Promise<NewDraft> {
-	if (body.from === undefined) return { create: newDoc(body.title) };
+	const receipt =
+		body.requestId === undefined
+			? {}
+			: { requestId: body.requestId, requestDigest: `new:${await sha256(canonical(body))}` };
+	if (body.from === undefined) return { ...receipt, create: newDoc(body.title) };
 	const old = await versionDoc(rt, request, user, body.from);
 	await checkDocument(
 		rt,
@@ -32,8 +37,11 @@ async function newDraft(
 		{ restored: old.doc, current: undefined },
 	);
 	const titled = (doc: Doc) => ({ ...doc, meta: { ...doc.meta, title: body.title } });
-	if (old.source === undefined) return { create: titled(old.doc) };
-	return { create: titled(old.source), projected: titled(old.doc) };
+	return {
+		...receipt,
+		create: titled(old.doc),
+		...(old.source && { original: titled(old.source) }),
+	};
 }
 
 /** Opening a draft of a dashboard, or of a new one. */
@@ -58,13 +66,9 @@ function startEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.newDashboard, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				const initial = await newDraft(rt, request, user, body);
 				const draft = await storeFor(rt, request).startDraft({
 					...editorOf(user),
-					target: {
-						...initial,
-						...(body.requestId === undefined ? {} : { requestId: body.requestId }),
-					},
+					target: await newDraft(rt, request, user, body),
 				});
 				return servedDraft(draft);
 			},

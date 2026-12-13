@@ -23,7 +23,7 @@ import {
 } from "./rows";
 import { tenantHash } from "./tenant";
 
-type Target = DraftTarget & { projected?: Doc };
+type Target = DraftTarget & { original?: Doc; requestDigest?: string };
 export type NewDraft = Extract<Target, { create: Doc }>;
 
 /**
@@ -46,11 +46,12 @@ async function madeBefore(
 			{ field: "archived_at", op: "isNull" },
 		],
 	});
-	if (made === null || made.request_digest === (await docDigest(a.target.create))) return made;
-	// Hosts that already omitted dates on read hashed the copy as it appeared to the author.
+	if (made === null || made.request_digest === a.target.requestDigest) return made;
+	// Older rows hashed the initial document. Some hosts already omitted dates on read.
 	if (
-		a.target.projected === undefined ||
-		made.request_digest !== (await docDigest(a.target.projected))
+		made.request_digest !== (await docDigest(a.target.create)) &&
+		(a.target.original === undefined ||
+			made.request_digest !== (await docDigest(a.target.original)))
 	)
 		throw new HttpError(
 			409,
@@ -79,14 +80,8 @@ async function targetRow(
 		return { row, base: target.doc };
 	}
 	const made = await madeBefore(db, { ...a, target });
-	const row =
-		made ??
-		(await insertDashboard(db, {
-			...a,
-			doc: target.create,
-			...(target.requestId === undefined ? {} : { requestId: target.requestId }),
-		}));
-	return { row, base: target.projected ?? target.create };
+	const row = made ?? (await insertDashboard(db, { ...a, doc: target.create, request: target }));
+	return { row, base: target.create };
 }
 
 /**
