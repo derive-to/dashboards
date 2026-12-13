@@ -165,13 +165,12 @@ function closeEndpoints(rt: Runtime) {
 				const user = userOf(principal);
 				const editor = editorOf(user);
 				const id = await rowId(rt, request, user, body.dashboardId);
-				const generation =
-					(await reviewedForPublish(rt, request, user, { ...body, id })) ?? body.expectedGeneration;
+				const generation = await reviewedForPublish(rt, request, user, { ...body, id });
 				const published = await storeFor(rt, request).publish({
 					...editor,
 					id,
 					expectedRevision: body.expectedRevision,
-					...(generation === undefined ? {} : { expectedGeneration: generation }),
+					...(generation === undefined ? { retryOnly: true } : { expectedGeneration: generation }),
 					requestId: body.requestId,
 					head: body.head,
 				});

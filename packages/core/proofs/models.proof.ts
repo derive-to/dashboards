@@ -75,6 +75,14 @@ describe("publishing under retries, lost replies and other authors (specs/Publis
 		expect(passes("Publish", "PublishReview")).toEqual({ status: "ok", explored: true });
 	});
 
+	it("fails if an empty review can publish a draft opened later", () => {
+		expect(
+			breaks("Publish", "PublishReview", [
+				['d.state /= "open" \\/ ~s.reviewed', 'd.state /= "open"'],
+			]),
+		).toEqual({ status: "invariant", name: "OnlyReviewed" });
+	});
+
 	it("fails without the head check and the unique version number", () => {
 		expect(
 			breaks("Publish", "Publish", [

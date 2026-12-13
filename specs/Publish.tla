@@ -112,7 +112,7 @@ NewVersion(s) == [n |-> s.h + 1, a |-> s.a, r |-> s.r, on |-> s.h,
 
 \* The endpoint reviews an open draft before the store publishes it (reviewedForPublish in
 \* packages/derive-dashboards/src/endpoints/drafts.ts): the generation and revision its author
-\* asked on, then the head. A closed draft goes to the store as it is.
+\* asked on, then the head. With no open draft at review, only a retry can succeed.
 Commit(s) ==
     /\ s.st = "read"
     /\ LET d == s.d IN
@@ -126,7 +126,7 @@ Commit(s) ==
               /\ UNCHANGED <<head, versions, draft, asked>>
          [] d.state = "closed" /\ d.closedBy = s.r /\ s.h /= 0 ->   \* closed without edits by it
               Answer(s, "ok", s.h) /\ UNCHANGED <<head, versions, draft, asked>>
-         [] d.state /= "open" ->
+         [] d.state /= "open" \/ ~s.reviewed ->
               Answer(s, "closed", 0) /\ UNCHANGED <<head, versions, draft, asked>>
          [] d.rev /= s.expRev ->
               Answer(s, "conflict", 0) /\ UNCHANGED <<head, versions, draft, asked>>

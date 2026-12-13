@@ -1,4 +1,12 @@
-import type { Author, DashAdapter, Doc, Published, Row, Tenant } from "@derive-to/dashboards-core";
+import type {
+	Author,
+	DashAdapter,
+	DashboardStore,
+	Doc,
+	Published,
+	Row,
+	Tenant,
+} from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptCommands } from "./commands";
 import { expectHead, mergedDraft } from "./review";
@@ -152,15 +160,7 @@ async function answeredBefore(
  */
 export function publish(
 	db: DashAdapter,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		expectedGeneration?: number;
-		expectedRevision: number;
-		requestId: string;
-		head: number;
-	},
+	a: Parameters<DashboardStore["publish"]>[0] & { retryOnly?: true },
 ): Promise<Published> {
 	return inTransaction(db, async (tx) => {
 		// Each row read once: the dashboard, then the author's draft.
@@ -170,7 +170,7 @@ export function publish(
 		const draft = await draftRow(tx, a.id, a.author);
 		const before = await answeredBefore(tx, a, { draft, dashboard });
 		if (before !== null) return { dashboardId: a.id, version: before };
-		if (draft?.state !== "open") throw draftClosed();
+		if (a.retryOnly === true || draft?.state !== "open") throw draftClosed();
 		const row = draft;
 		expectDraftGeneration(Number(row.generation), a.expectedGeneration);
 		expectRevision(row, a.expectedRevision);

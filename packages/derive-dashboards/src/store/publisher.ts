@@ -10,14 +10,14 @@ type Publishing = Pick<
 >;
 
 /** What goes live and how: review, publish, history, restore and archive. */
-export function publishMethods(db: DashAdapter): Publishing {
+export function publishMethods(db: DashAdapter) {
 	return {
 		preview: (a) => preview(db, a),
 		draftDocument: (a) => draftDocument(db, a),
 		rebase: (a) => rebase(db, a),
-		publish: (a) => publish(db, a),
+		publish: (a: Parameters<typeof publish>[1]) => publish(db, a),
 		versions: (a) => versions(db, a),
 		restore: (a) => restore(db, a),
 		archive: (a) => archiveDashboard(db, a),
-	};
+	} satisfies Publishing;
 }
