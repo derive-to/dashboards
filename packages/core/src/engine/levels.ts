@@ -16,8 +16,7 @@ type Totals = { refs: Refs; own?: Decoded } & Pick<Answer, "totals">;
 /** The refs and, when the query returns them, the totals, from the per-bucket total rows. */
 async function totalsFrom(pass: Pass, rows: readonly Decoded[]): Promise<Totals> {
 	const { query } = pass;
-	const whole = pass.whole ?? pass;
-	const refs = await refsOf(whole, rows);
+	const refs = await refsOf(pass, rows);
 	// This query's own total, when the rows read are it: one row, without a grain.
 	const [first] = rows;
 	const own = pass.whole === undefined && query.time?.grain === undefined ? first : undefined;

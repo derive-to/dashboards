@@ -196,6 +196,69 @@ it("does not round an empty current hour into a whole day", async () => {
 	expect(result.compare?.rows).toEqual([]);
 });
 
+it.each([
+	{ day: "01", byStatus: false, change: "1" },
+	{ day: "01", byStatus: true, change: null },
+	{ day: "02", byStatus: true, change: "0" },
+	{ day: "03", byStatus: true, change: null },
+	{ day: "04", byStatus: false, change: "-1" },
+	{ day: "09", byStatus: false, change: "0" },
+])(
+	"agrees with its explanation on Nov $day, grouped=$byStatus",
+	async ({ day, byStatus, change }) => {
+		const query: WireQuery = {
+			...count({
+				dimension: "task.createdAt",
+				range: {
+					from: `2026-11-${day}`,
+					to: `2026-11-${String(Number(day) + 1).padStart(2, "0")}`,
+				},
+				compare: "previous_period",
+			}),
+			...(byStatus ? { dimensions: [{ id: "d1", member: "task.status" }] } : {}),
+			calc: [
+				{ id: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
+			],
+		};
+		const reader = deriveDashboards(options).api;
+		const result = await reader.queryRun({ viewer, body: { query } });
+		if (!("drill" in result)) throw new Error("Missing drill");
+		const state = {
+			origin: { kind: "query", query },
+			entry: "c1",
+			execution: result.drill.execution,
+			path: [`${result.drill.answer}#0`],
+			view: { by: "explanation" },
+		} as const;
+		const opened = await reader.queryDrill({ viewer, body: { state } });
+		const expected = change === null ? null : { t: "int", v: change };
+		expect(result.rows[0]?.at(-1)).toEqual(expected);
+		expect(opened.summary?.value).toEqual(expected);
+	},
+);
+
+it("compares the same remainder and the full population separately", async () => {
+	const current = deriveDashboards(options).api;
+	const query: WireQuery = {
+		...count({
+			dimension: "task.createdAt",
+			range: { from: "2026-11-02", to: "2026-11-04" },
+			compare: "previous_period",
+		}),
+		dimensions: [{ id: "d1", member: "task.status", limit: 1, other: true }],
+		total: true,
+		calc: [
+			{ id: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
+		],
+	};
+	const result = await current.queryRun({ viewer, body: { query } });
+	expect(result.rows).toEqual([
+		["done", { t: "int", v: "1" }, { t: "int", v: "0" }],
+		[{ mark: "other" }, { t: "int", v: "1" }, { t: "int", v: "1" }],
+		[{ mark: "all" }, { t: "int", v: "2" }, { t: "int", v: "1" }],
+	]);
+});
+
 it("checks time choices in validation without reading customer rows", async () => {
 	const before = statements();
 	const query = count({ dimension: "task.createdAt", range, grain: "hour" });

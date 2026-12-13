@@ -127,7 +127,15 @@ async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell
 		scope === "previous" && time !== undefined && o.pinned.compare !== undefined
 			? { ...set, time: { dimension: time.dimension, range: o.pinned.compare } }
 			: composedOn(o, steps);
-	const answer = await drillRead(o, measuresOnly(query));
+	// A clicked group may have no prior row. Preserve one fixed dimension so a missing
+	// group stays absent; a count across the whole period still has a row worth zero.
+	const member =
+		scope === "previous" ? steps.find((s) => "group" in s)?.group[0]?.member : undefined;
+	const read = measuresOnly(query);
+	const answer = await drillRead(
+		o,
+		member === undefined ? read : { ...read, dimensions: [{ id: "d1", member }] },
+	);
 	return query.measures.map((m) =>
 		plainCell(answer.rows[0]?.[answer.columns.findIndex((c) => c.id === m.id)]),
 	);

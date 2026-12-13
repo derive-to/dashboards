@@ -1028,7 +1028,9 @@ m1 over every row of the group's time bucket (the whole range without a grain), 
 stacked chart. Neither depends on the limit, so a top 3 still shows each group's share of all
 of them.
 `{ ref: "m1", of: "previous" }` is the group's m1 in the comparison period (`time.compare`,
-over the whole range, no grain); a group with no rows there reads null. These rows are
+over the whole range, no grain). A group with no rows there reads null. Without a grouping,
+use the previous period's own aggregate. A count of no records is zero. Its difference in
+units is defined, but its percentage growth is undefined because the divisor is zero. These rows are
 totalled by the database, so a share of a distinct count is of the true distinct total, and
 every group is valued before the limit, so "top 10 by growth" is right. Only measures and calcs
 of a row's own values have a total or previous value. Share and change are not special to

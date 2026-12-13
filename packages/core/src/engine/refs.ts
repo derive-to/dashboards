@@ -21,7 +21,8 @@ const bucketId = (bucket: Primitive) => canonical([bucket]);
 
 /** The measures over every row a pass reads, read as one level. */
 async function wholeRow(pass: Pass) {
-	return (await levelRows(pass, { bucket: false, keys: false, nonEmpty: true }))[0]?.cells;
+	const nonEmpty = (pass.query.dimensions?.length ?? 0) > 0;
+	return (await levelRows(pass, { bucket: false, keys: false, nonEmpty }))[0]?.cells;
 }
 
 /** Every row of the range: the one total without a grain, else one more read. */
@@ -33,10 +34,13 @@ function wholeOf(pass: Pass, totals: readonly Decoded[]) {
 /** The reference rows of one query, from its per-bucket totals. */
 export async function refsOf(pass: Pass, totals: readonly Decoded[]): Promise<Refs> {
 	const byBucket = new Map(totals.map((t) => [bucketId(t.bucket), t.cells]));
-	const { previous } = pass;
+	const scope = pass.whole ?? pass;
+	const grouped = (pass.query.dimensions?.length ?? 0) > 0;
+	// Only totals read the uncut period. A segment's Other reads its own prior population.
+	const previous = grouped ? (pass.query.total ? scope.previous : undefined) : pass.previous;
 	const [whole, previousWhole] = await both(
 		pass.concurrent,
-		() => (readsTotal(pass.query) ? wholeOf(pass, totals) : undefined),
+		() => (readsTotal(pass.query) ? wholeOf(scope, totals) : undefined),
 		() => (previous === undefined ? undefined : wholeRow(previous)),
 	);
 	return {

@@ -48,12 +48,14 @@ function totalsOf(pass: Pass, bucket: Key[number]): Around {
 /** Every row of the comparison period, for a total's previous refs. */
 function wholePrevious(pass: Pass): Around {
 	const rows = pass.whole.previous;
-	return rows === undefined || rows.length === 0 ? {} : { previous: rows };
+	const grouped = (pass.input.query.dimensions?.length ?? 0) > 0;
+	return rows === undefined || (grouped && rows.length === 0) ? {} : { previous: rows };
 }
 
 /** A group's rows in the comparison period; none is no row to read. */
 function previousOf(pass: Pass, key: Key): Around {
 	if (pass.previous === undefined) return {};
+	if (key.length === 0) return { previous: pass.previous };
 	const id = canonical(key);
 	const rows = pass.previous.filter((row) => canonical(pass.dimsKey(row)) === id);
 	return rows.length === 0 ? {} : { previous: rows };
