@@ -24,6 +24,8 @@ export type ReviewMessages = {
 	yourChanges: string;
 	cannotApply: string;
 	dropChange: string;
+	resolveChanges: (restore: number, drop: number) => string;
+	confirmChanges: string;
 	/** A drop asking to be pressed again: it cannot be undone. */
 	dropForGood: string;
 	/** Widgets the person and the newer version both changed; the person's change applies on top. */
@@ -193,6 +195,12 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	yourChanges: "Your changes",
 	cannotApply: "No longer applies",
 	dropChange: "Drop this change",
+	resolveChanges: (restore, drop) => {
+		if (restore === 0) return `Drop ${plural(drop, "change")}`;
+		const putBack = `Restore ${plural(restore, "widget")}`;
+		return drop === 0 ? putBack : `${putBack} and drop ${plural(drop, "change")}`;
+	},
+	confirmChanges: "Confirm changes. Dropped changes can’t be undone.",
 	dropForGood: "Drop it for good: Undo can't bring it back",
 	bothChanged: "Changed by both of you",
 	alsoChanged: (who, n, parts) => {

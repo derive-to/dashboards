@@ -150,6 +150,7 @@ export function useReview(dashboardId: string, edit: DraftEditor) {
 			setPreview(undefined);
 			setMoved(undefined);
 		},
+		decide,
 		drop: (...commandIds: string[]) => decide({ drop: commandIds }),
 		putBack: (widgetId: string) => decide({ restore: [widgetId] }),
 		publish,

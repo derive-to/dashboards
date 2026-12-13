@@ -62,7 +62,7 @@ export function OverlapList({ review, busy }: { review: Review; busy: boolean })
 						preview={preview}
 						who={who}
 						review={review}
-						busy={busy}
+						busy={busy || preview.refused.length > 0}
 					/>
 				))}
 			</ul>
