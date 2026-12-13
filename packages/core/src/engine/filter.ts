@@ -125,7 +125,7 @@ function termSql(b: Build, row: Row, term: AccessTerm): Fragment {
 				return term.rule === "all" ? sql`TRUE` : sql`FALSE`;
 			return policySql(b, row, term.rule);
 		case "filter": {
-			const scope = { source: row.source, alias: row.alias, joins: new Map<string, string>() };
+			const scope = { source: row.source, alias: row.alias, parents: new Map() };
 			return filterSql(b, scope, term.filter);
 		}
 	}

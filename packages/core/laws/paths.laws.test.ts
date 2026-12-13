@@ -149,3 +149,102 @@ it("applies every hop's scope and checks only the sources read, including locks"
 	expect(oracleAnswer(forbidden)).toEqual({ error: "JOIN_UNKNOWN" });
 	expect(await customAnswer({ ...at, query: grouped })).toMatchObject({ error: "JOIN_UNKNOWN" });
 });
+
+it("runs a parent's expression only for a matching visible parent", async ({ onTestFinished }) => {
+	const label = {
+		kind: "expr",
+		expr: { fn: "coalesce", args: [{ col: "name" }, { lit: "Unnamed" }] },
+		type: "string",
+	} as const;
+	const named = { ...common.dimensions, label };
+	const declared = defineModel({
+		...model,
+		sources: {
+			...model.sources,
+			site: { ...model.sources.site, dimensions: named },
+			area: { ...common, dimensions: named },
+		},
+	});
+	const rows = {
+		...data,
+		area: [{ id: "1", org: "A", name: null }],
+		site: data.site.map((row) => (row.id === "1" ? { ...row, name: null } : row)),
+	};
+	const db = await fixtureDatabase(declared, rows);
+	onTestFinished(() => db.close());
+	const principal = { channel: "user", viewer: { id: "u", tenant: { org: "A" } } } as const;
+	const query = {
+		source: "visit",
+		kind: "aggregate",
+		measures: [{ id: "m1", measure: "visit.count" }],
+		dimensions: [
+			{ id: "d1", member: "visit.district.label" },
+			{ id: "d2", member: "visit.site.label" },
+		],
+	} as const;
+	const input = {
+		model: declared,
+		data: rows,
+		principal,
+		query,
+		now: new Date(0),
+		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	} as const;
+	const result = await runQuery(input, session(db));
+	expect(result.answer).toEqual(oracleAnswer(input));
+	expect(result.answer.rows).toEqual(
+		expect.arrayContaining([
+			["Unnamed", "Unnamed", expect.objectContaining({ v: "1" })],
+			[null, "Hidden", expect.objectContaining({ v: "1" })],
+			[null, null, expect.objectContaining({ v: "3" })],
+		]),
+	);
+});
+
+it("follows a label on a joined parent with the label owner's scope", async ({
+	onTestFinished,
+}) => {
+	const declared = defineModel({
+		...model,
+		sources: {
+			...model.sources,
+			area: {
+				...common,
+				joins: { place: { to: "place", relationship: "many_to_one", on: [["place", "id"]] } },
+				dimensions: {
+					...common.dimensions,
+					location: { kind: "ref", join: "place", label: "name" },
+				},
+			},
+			place: common,
+		},
+	});
+	const rows = {
+		...data,
+		area: data.area.map((r) => ({ ...r, place: "10" })),
+		place: [{ id: "10", org: "A", name: "Sea" }],
+	};
+	const db = await fixtureDatabase(declared, rows);
+	onTestFinished(() => db.close());
+	const principal = { channel: "user", viewer: { id: "u", tenant: { org: "A" } } } as const;
+	const query = {
+		source: "visit",
+		kind: "aggregate",
+		measures: [{ id: "m1", measure: "visit.count" }],
+		dimensions: [
+			{ id: "d1", member: "visit.district.location" },
+			{ id: "d2", member: "visit.site.name" },
+		],
+	} as const;
+	const input = {
+		model: declared,
+		data: rows,
+		principal,
+		query,
+		now: new Date(0),
+		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	} as const;
+	const result = await runQuery(input, session(db));
+	expect(result.answer).toEqual(oracleAnswer(input));
+	expect(result.answer.rows).toContainEqual(["Sea", "North", { t: "int", v: "1" }]);
+});

@@ -167,10 +167,10 @@ function bucketSql(
 /** A dimension's value on a row of its source under `alias`. */
 function dimensionSql(
 	b: Build,
-	at: { scope: Scope; alias: string; source: SourceName },
+	at: { alias: string; source: SourceName; match: string | undefined },
 	dim: DimensionDef,
 ): MemberSql {
-	const { scope, alias, source } = at;
+	const { alias, source, match } = at;
 	const binary = { collation: "binary" as const };
 	switch (dim.kind) {
 		case "string":
@@ -181,31 +181,33 @@ function dimensionSql(
 			return { sql: ident(alias, dim.column), type: "boolean", ...binary };
 		case "time":
 			return timeText(b, alias, dim);
-		case "ref": {
-			const target = scope.joins.get(dim.join);
-			if (target === undefined || alias !== scope.alias) {
-				throw new EngineError(
-					"MEMBER_UNKNOWN",
-					`A reference through "${dim.join}" is one join too far.`,
-				);
-			}
-			return { sql: ident(target, dim.label), type: "string", ...binary };
-		}
+		case "ref":
+			return { sql: ident(alias, dim.label), type: "string", ...binary };
 		case "bucket":
 			return { sql: bucketSql(b, at, dim), type: "string", ...binary };
-		case "expr":
-			return { sql: exprSql({ b, alias, source }, dim.expr), type: dim.type, ...binary };
+		case "expr": {
+			const expr = exprSql({ b, alias, source }, dim.expr);
+			const value =
+				match === undefined
+					? expr
+					: sql`CASE WHEN ${ident(alias, match)} IS NOT NULL THEN ${expr} END`;
+			return { sql: value, type: dim.type, ...binary };
+		}
 	}
 }
 
-/** A member id's value in a scope: an own dimension, or one hop through a to-one join. */
+/** An expression belongs to a row. A missing parent contributes null even for a constant. */
 export function memberSql(b: Build, scope: Scope, id: string): MemberSql {
 	const resolved = resolveDimension(b.model, scope.source, id);
 	if (resolved === undefined) {
 		throw new EngineError("MEMBER_UNKNOWN", `"${id}" is not a dimension of "${scope.source}".`);
 	}
-	const alias = resolved.join === undefined ? scope.alias : scope.joins.get(resolved.join);
-	if (alias === undefined)
-		throw new EngineError("JOIN_UNKNOWN", `There is no join "${resolved.join ?? ""}".`);
-	return dimensionSql(b, { scope, alias, source: resolved.source }, resolved.dimension);
+	const owner = scope.parents.get(id);
+	if (!owner && (resolved.join !== undefined || resolved.dimension.kind === "ref"))
+		throw new EngineError("JOIN_UNKNOWN", `Missing parent for "${id}".`);
+	return dimensionSql(
+		b,
+		{ alias: owner?.alias ?? scope.alias, source: resolved.source, match: owner?.match },
+		resolved.dimension,
+	);
 }
