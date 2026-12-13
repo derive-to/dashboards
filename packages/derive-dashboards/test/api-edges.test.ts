@@ -15,6 +15,70 @@ async function draftOf(id: string) {
 }
 
 describe("retries and reuse", () => {
+	it("replays a version only for the same operation and restore source", async () => {
+		const dashboardId = await published("Receipt", 3);
+		const restore = (version: number, requestId: string, author = "admin") =>
+			ask("/dashboards/restore", author, { dashboardId, version, requestId });
+		const publish = (requestId: string) =>
+			ask("/dashboards/draft/publish", "admin", {
+				dashboardId,
+				expectedRevision: 1,
+				head: 2,
+				requestId,
+			});
+		const saved = await restore(1, "restore");
+		expect(saved.body).toEqual({ dashboardId, version: 4 });
+		expect(await restore(1, "restore")).toEqual(saved);
+		expect((await publish("Receipt-p3")).body).toEqual({ dashboardId, version: 3 });
+		expect([
+			codeOf(await restore(1, "Receipt-p3")),
+			codeOf(await restore(2, "restore")),
+			codeOf(await publish("restore")),
+			codeOf(await restore(1, "restore", "narrow")),
+		]).toEqual([
+			[409, "REQUEST_REUSED"],
+			[409, "REQUEST_REUSED"],
+			[409, "REQUEST_REUSED"],
+			[409, "REQUEST_REUSED"],
+		]);
+		const history = await ask("/dashboards/versions", "admin", { dashboardId });
+		expect(history.body.versions?.map((v) => [v.version, v.restoredFrom])).toEqual([
+			[4, 1],
+			[3, undefined],
+			[2, undefined],
+			[1, undefined],
+		]);
+	});
+
+	it("refuses a second author's use of a version request id and keeps their draft", async () => {
+		const dashboardId = await published("Shared", 2);
+		await ask("/dashboards/draft/start", "narrow", { dashboardId });
+		await ask("/dashboards/draft/apply", "narrow", {
+			dashboardId,
+			expectedRevision: 0,
+			commands: [add("my-edit", "mine")],
+		});
+		const publish = (requestId: string) =>
+			ask("/dashboards/draft/publish", "narrow", {
+				dashboardId,
+				expectedRevision: 1,
+				head: 2,
+				requestId,
+			});
+		const restore = await ask("/dashboards/restore", "narrow", {
+			dashboardId,
+			version: 1,
+			requestId: "Shared-p2",
+		});
+		expect([codeOf(restore), codeOf(await publish("Shared-p2"))]).toEqual([
+			[409, "REQUEST_REUSED"],
+			[409, "REQUEST_REUSED"],
+		]);
+		expect((await publish("new-id")).body).toEqual({ dashboardId, version: 3 });
+		const read = await ask("/dashboards/get", "member", { dashboardId });
+		expect(read.body.document?.widgets.mine).toEqual(count);
+	});
+
 	it("acknowledges a batch sent again with the revision it was first sent against", async () => {
 		const id = await published("Retry", 1);
 		const draft = await draftOf(id);
