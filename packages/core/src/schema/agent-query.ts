@@ -39,7 +39,7 @@ function positions(query: Loose): { to: Map<string, string>; twice: Problem[] } 
 
 /**
  * The query with each entry's id set to its position, given or not, and every reference to a
- * given id (a formula's `ref`, `rankBy.by`, `order.by`) following it. A reference to an id no
+ * given id (`ref`, `readsAs`, `rankBy.by`, `order.by`) following it. A reference to an id no
  * entry has, and not a position, is refused at its path, naming the ids there are.
  */
 function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
@@ -75,11 +75,16 @@ function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
 	};
 	const rank = (d: Loose, at: Path) =>
 		isObject(d["rankBy"]) ? { ...d, rankBy: by(d["rankBy"], [...at, "rankBy"]) } : d;
+	const calc = (c: Loose, at: Path) => ({
+		...c,
+		formula: formula(c["formula"], [...at, "formula"]),
+		...("readsAs" in c ? { readsAs: alias(c["readsAs"], [...at, "readsAs"]) } : {}),
+	});
 	const query = {
 		...raw,
 		...each("measures", (m) => m, "m"),
 		...each("dimensions", rank, "d"),
-		...each("calc", (c, at) => ({ ...c, formula: formula(c["formula"], [...at, "formula"]) }), "c"),
+		...each("calc", calc, "c"),
 		...each("order", by),
 	};
 	return { query, problems: [...twice, ...dangling] };
