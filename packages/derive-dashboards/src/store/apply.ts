@@ -1,5 +1,4 @@
 import {
-	type Author,
 	type Command,
 	type CommandBody,
 	type CommandId,
@@ -9,12 +8,10 @@ import {
 	type Model,
 	type Row,
 	reduceAll,
-	type Tenant,
 } from "@derive-to/dashboards-core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { writeCommands } from "./commands";
-import type { StoreContext } from "./rows";
 import {
 	advanceDraft,
 	draftOf,
@@ -24,6 +21,8 @@ import {
 	namedOf,
 	now,
 	openDraft,
+	type StoreContext,
+	type StoreInput,
 } from "./rows";
 
 /** Applying edits to a draft: each batch all or nothing, each command once. */
@@ -88,14 +87,7 @@ function summed(row: Row, fresh: readonly Command[]) {
  */
 export function applyDraft(
 	store: StoreContext,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		expectedRevision: number;
-		expectedGeneration?: number;
-		commands: readonly Command[];
-	},
+	a: StoreInput<"applyDraft">,
 	model?: Model,
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
 	return inTransaction(store, async (tx) => {

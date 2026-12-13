@@ -1,7 +1,6 @@
-import { type Author, reduceAll, type Tenant } from "@derive-to/dashboards-core";
+import { reduceAll } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptColumns, keptCommands } from "./commands";
-import type { StoreContext } from "./rows";
 import {
 	advanceDraft,
 	draftDocs,
@@ -10,6 +9,8 @@ import {
 	inTransaction,
 	now,
 	openDraft,
+	type StoreContext,
+	type StoreInput,
 } from "./rows";
 
 /**
@@ -17,16 +18,7 @@ import {
  * with its commands applied, so it is rebuilt without that edit's commands. They come back,
  * so a client can apply them again as Redo. The draft's revision moves on, as for any edit.
  */
-export function undo(
-	store: StoreContext,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		expectedGeneration?: number;
-		expectedRevision: number;
-	},
-) {
+export function undo(store: StoreContext, a: StoreInput<"undo">) {
 	return inTransaction(store, async (tx) => {
 		const { row } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);

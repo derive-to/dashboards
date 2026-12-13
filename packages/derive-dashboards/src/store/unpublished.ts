@@ -1,12 +1,11 @@
-import type { Author, Tenant, UnpublishedDraft } from "@derive-to/dashboards-core";
-import type { StoreContext } from "./rows";
-import { dashboardRow, draftAuthorId, draftSpec } from "./rows";
+import type { UnpublishedDraft } from "@derive-to/dashboards-core";
+import { dashboardRow, draftAuthorId, draftSpec, type StoreContext, type StoreInput } from "./rows";
 import { tenantHash } from "./tenant";
 
 /** The author's open drafts of dashboards nobody has published yet, newest first. */
 export async function unpublished(
 	store: StoreContext,
-	a: { tenant: Tenant; author: Author },
+	a: StoreInput<"unpublished">,
 ): Promise<UnpublishedDraft[]> {
 	const drafts = await store.db.findMany({
 		table: "dd_dashboard_draft",

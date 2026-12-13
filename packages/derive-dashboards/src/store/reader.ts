@@ -6,8 +6,7 @@ import type {
 	Row,
 	Tenant,
 } from "@derive-to/dashboards-core";
-import type { StoreContext } from "./rows";
-import { dashboardRow, documentDates, documentOf, versionRow } from "./rows";
+import { dashboardRow, documentDates, documentOf, type StoreContext, versionRow } from "./rows";
 import { sameTenant, tenantHash, tenantOf } from "./tenant";
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);

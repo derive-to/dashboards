@@ -1,6 +1,5 @@
 import type { Author, Doc, Draft, DraftTarget, Row, Tenant } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
-import type { StoreContext } from "./rows";
 import {
 	dashboardRow,
 	docDigest,
@@ -13,6 +12,7 @@ import {
 	insertDashboard,
 	inTransaction,
 	now,
+	type StoreContext,
 } from "./rows";
 import { tenantHash } from "./tenant";
 

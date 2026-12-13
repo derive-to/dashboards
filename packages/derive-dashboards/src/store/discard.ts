@@ -1,6 +1,12 @@
-import type { Author, Tenant } from "@derive-to/dashboards-core";
-import type { StoreContext } from "./rows";
-import { advanceDraft, expectRevision, inTransaction, now, openDraft } from "./rows";
+import {
+	advanceDraft,
+	expectRevision,
+	inTransaction,
+	now,
+	openDraft,
+	type StoreContext,
+	type StoreInput,
+} from "./rows";
 
 /**
  * Drops the author's open draft. A custom dashboard that was never published and that nobody
@@ -8,13 +14,7 @@ import { advanceDraft, expectRevision, inTransaction, now, openDraft } from "./r
  */
 export function discardDraft(
 	store: StoreContext,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		expectedGeneration?: number;
-		expectedRevision: number;
-	},
+	a: StoreInput<"discardDraft">,
 ): Promise<{ removed: boolean }> {
 	return inTransaction(store, async (tx) => {
 		const { row, dashboard } = await openDraft(tx, a);

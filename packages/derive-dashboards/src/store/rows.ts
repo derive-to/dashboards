@@ -2,6 +2,7 @@ import {
 	type Author,
 	canonical,
 	type DashAdapter,
+	type DashboardStore,
 	type DashOptions,
 	type Doc,
 	type Draft,
@@ -18,6 +19,8 @@ import { sameTenant, tenantHash } from "./tenant";
 /** The store's own reads and writes of single rows, shared by drafts and publishing. */
 
 export type StoreContext = { db: DashAdapter } & Pick<DashOptions, "omitDateRange">;
+
+export type StoreInput<Name extends keyof DashboardStore> = Parameters<DashboardStore[Name]>[0];
 
 export const now = () => new Date().toISOString();
 

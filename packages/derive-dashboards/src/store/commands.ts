@@ -1,6 +1,5 @@
 import type { CommandBody, Recorded } from "@derive-to/dashboards-core";
-import type { StoreContext } from "./rows";
-import { now } from "./rows";
+import { now, type StoreContext } from "./rows";
 
 /** A draft's commands as it keeps them: each with the edit (revision) it came in. */
 

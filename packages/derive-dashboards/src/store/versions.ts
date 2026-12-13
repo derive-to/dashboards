@@ -1,8 +1,15 @@
-import type { Author, Published, Tenant, VersionEntry } from "@derive-to/dashboards-core";
+import type { Published, Tenant, VersionEntry } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { advanceHead, earlier, insertVersion } from "./publish";
-import type { StoreContext } from "./rows";
-import { dashboardRow, documentOf, headDoc, inTransaction, versionRow } from "./rows";
+import {
+	dashboardRow,
+	documentOf,
+	headDoc,
+	inTransaction,
+	type StoreContext,
+	type StoreInput,
+	versionRow,
+} from "./rows";
 
 const PAGE = 50;
 
@@ -22,7 +29,7 @@ const optional = (value: unknown) =>
  */
 export async function versions(
 	store: StoreContext,
-	a: { tenant: Tenant; id: string; before?: number; limit?: number },
+	a: StoreInput<"versions">,
 ): Promise<VersionEntry[]> {
 	const row = await existing(store, a.tenant, a.id);
 	// A dashboard nobody has published has no history, and is only its maker's: to anyone
@@ -56,18 +63,7 @@ export async function versions(
  * Publishes an old version's document as the next version. The versions between stay in the
  * history, and open drafts replay onto it when they publish, as onto any newer version.
  */
-export function restore(
-	store: StoreContext,
-	a: {
-		tenant: Tenant;
-		id: string;
-		author: Author;
-		version: number;
-		requestId: string;
-		/** The current version the caller checked the restore against; another one refuses it. */
-		expectedHead: number;
-	},
-): Promise<Published> {
+export function restore(store: StoreContext, a: StoreInput<"restore">): Promise<Published> {
 	return inTransaction(store, async (tx) => {
 		const row = await existing(tx, a.tenant, a.id);
 		const done = await earlier(tx, a, a.version);

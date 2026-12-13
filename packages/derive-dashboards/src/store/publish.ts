@@ -1,15 +1,7 @@
-import type {
-	Author,
-	DashboardStore,
-	Doc,
-	Published,
-	Row,
-	Tenant,
-} from "@derive-to/dashboards-core";
+import type { Author, Doc, Published, Row, Tenant } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptCommands } from "./commands";
 import { expectHead, mergedDraft } from "./review";
-import type { StoreContext } from "./rows";
 import {
 	advanceDraft,
 	dashboardRow,
@@ -21,6 +13,8 @@ import {
 	headDoc,
 	inTransaction,
 	now,
+	type StoreContext,
+	type StoreInput,
 } from "./rows";
 import { tenantHash } from "./tenant";
 
@@ -160,7 +154,7 @@ async function answeredBefore(
  */
 export function publish(
 	store: StoreContext,
-	a: Parameters<DashboardStore["publish"]>[0] & { retryOnly?: true },
+	a: StoreInput<"publish"> & { retryOnly?: true },
 ): Promise<Published> {
 	return inTransaction(store, async (tx) => {
 		// Each row read once: the dashboard, then the author's draft.

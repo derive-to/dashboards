@@ -1,17 +1,12 @@
-import type { Tenant } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
-import type { StoreContext } from "./rows";
-import { dashboardRow, inTransaction, now } from "./rows";
+import { dashboardRow, inTransaction, now, type StoreContext, type StoreInput } from "./rows";
 
 /**
  * Archives a tenant's own dashboard: it leaves every list and read, and every open draft of it
  * closes. Its versions stay, so nothing published is lost. A built-in's copy cannot be archived;
  * its code document would come back in its place.
  */
-export function archiveDashboard(
-	store: StoreContext,
-	a: { tenant: Tenant; id: string },
-): Promise<void> {
+export function archiveDashboard(store: StoreContext, a: StoreInput<"archive">): Promise<void> {
 	return inTransaction(store, async (tx) => {
 		const row = await dashboardRow(tx, a.tenant, { id: a.id });
 		if (row === null) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);

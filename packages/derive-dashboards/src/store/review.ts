@@ -1,5 +1,4 @@
 import {
-	type Author,
 	type CommandBody,
 	canonical,
 	type Doc,
@@ -11,13 +10,11 @@ import {
 	type Row,
 	reduceAll,
 	replay,
-	type Tenant,
 } from "@derive-to/dashboards-core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { type Kept, keptColumns, keptCommands, rewriteCommands } from "./commands";
 import { overlapsOf, refusalsOf } from "./conflicts";
-import type { StoreContext } from "./rows";
 import {
 	advanceDraft,
 	authorIn,
@@ -33,10 +30,10 @@ import {
 	now,
 	openDraft,
 	originDoc,
+	type StoreContext,
+	type StoreInput,
 	versionRow,
 } from "./rows";
-
-type ByAuthor = { tenant: Tenant; id: string; author: Author };
 
 export function mergedDraft(tx: StoreContext, head: Doc, commands: readonly Kept[]) {
 	const merged = replay(head, commands);
@@ -123,7 +120,7 @@ function refuseUnknownDrops(drop: readonly string[], kept: readonly Kept[]): voi
 /** The draft's document, or what publishing it would make now; null without an open draft. */
 export function draftDocument(
 	store: StoreContext,
-	a: ByAuthor & { as: "draft" | "merged" },
+	a: StoreInput<"draftDocument">,
 ): Promise<Doc | null> {
 	return inTransaction(store, async (tx) => {
 		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
@@ -138,7 +135,7 @@ export function draftDocument(
 }
 
 /** What publishing the author's draft would do now, without writing anything. */
-export function preview(store: StoreContext, a: ByAuthor): Promise<Preview> {
+export function preview(store: StoreContext, a: StoreInput<"preview">): Promise<Preview> {
 	return inTransaction(store, async (tx) => {
 		const { row, dashboard } = await openDraft(tx, a);
 		return previewOf(tx, row, dashboard);
@@ -180,13 +177,7 @@ async function putBack(source: Doc, head: Doc, widgetId: string, revision: numbe
 }
 
 /** What a rebase is asked: the draft as its author last saw it, the version to move onto, and each decision. */
-type Rebase = ByAuthor & {
-	expectedGeneration?: number;
-	expectedRevision: number;
-	head: number;
-	drop: readonly string[];
-	restore: readonly string[];
-};
+type Rebase = StoreInput<"rebase">;
 
 /**
  * A rebase worked out, nothing written: the author's open draft at the revision named, the
