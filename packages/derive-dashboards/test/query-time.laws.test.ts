@@ -302,16 +302,27 @@ it.each([
 		};
 		const result = await reader.queryRun({ viewer, body: { query } });
 		assert("drill" in result);
-		const explanation = (entry: string, index: number) => {
+		const explanation = (entry: string, index: number, prefix = `${result.drill.answer}#`) => {
 			const state = {
 				origin: { kind: "query", query },
 				entry,
 				execution: result.drill.execution,
-				path: [`${result.drill.answer}#${index}`],
+				path: [`${prefix}${index}`],
 				view: { by: "explanation" },
 			} as const;
 			return reader.queryDrill({ viewer, body: { state } });
 		};
+		assert.isDefined(result.compare);
+		await Promise.all(
+			result.compare.rows.map(async (row, i) => {
+				expect(row[2]).toBeNull();
+				const priorChange = await explanation("c1", i, `${result.drill.previous?.answer}#p`);
+				expect(priorChange.summary).toMatchObject({ clicked: null, value: null });
+				expect(priorChange.view).toMatchObject({
+					operands: [{ value: row[1] }, { scope: "previous", value: null }],
+				});
+			}),
+		);
 		await Promise.all(
 			rows.map(async ({ mark, now, previous, value, constant }, i) => {
 				expect(result.rows[i]).toEqual([mark, now, value, int(7), constant]);

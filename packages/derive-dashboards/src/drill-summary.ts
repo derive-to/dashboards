@@ -133,6 +133,7 @@ function scopeQuery(o: Opened, set: WireQuery, scope: Scope): WireQuery {
 
 /** One scope's measures, read: the tile's measures on that scope's rows. */
 async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell[] | undefined> {
+	if (scope === "previous" && o.x.query.time?.compare === undefined) return undefined;
 	const query = measuresOnly(scopeQuery(o, set, scope));
 	const answer = await drillRead(o, query);
 	if (answer.rows.length === 0) return undefined;
