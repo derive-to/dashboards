@@ -18,7 +18,7 @@ export type Build = {
 	dialect: Dialect;
 	calendar: Calendar;
 	plan: AccessPlan;
-	relations: Map<SourceName, Fragment>;
+	relations: Map<SourceName, { name: Fragment; body: Fragment }>;
 	building: Set<SourceName>;
 	/** Renders a source's access terms; set by the statement module to break the import cycle. */
 	terms: (b: Build, source: SourceName, alias: string) => Fragment;
@@ -54,8 +54,8 @@ export function filterMembers(filter: BoundFilter | undefined): string[] {
 
 /** The visibility relation of a source, built on first use. */
 export function relation(b: Build, source: SourceName): Fragment {
-	const name = ident(`v_${source}`);
-	if (b.relations.has(source)) return name;
+	const defined = b.relations.get(source);
+	if (defined) return defined.name;
 	if (b.building.has(source)) {
 		throw new EngineError(
 			"PLAN_ASSERTION",
@@ -65,7 +65,8 @@ export function relation(b: Build, source: SourceName): Fragment {
 	b.building.add(source);
 	const body = b.terms(b, source, "s");
 	b.building.delete(source);
-	b.relations.set(source, body);
+	const name = ident(`dd:${b.relations.size}`);
+	b.relations.set(source, { name, body });
 	return name;
 }
 
@@ -83,7 +84,7 @@ export function scopeFrom(
 		if (target === undefined || target.relationship === "one_to_many") {
 			throw new EngineError("JOIN_UNKNOWN", `There is no join "${name}" to one row.`);
 		}
-		const alias = `${from.alias}_${name}`;
+		const alias = `${from.alias}_${joins.size}`;
 		const on = joinConditions(b.dialect, target.on, from.alias, alias);
 		parts.push(
 			sql`LEFT JOIN ${relation(b, target.to)} AS ${ident(alias)} ON ${join(on, sql` AND `)}`,
@@ -121,8 +122,8 @@ export function table(b: Build, source: SourceName): Fragment {
 
 /** `WITH` and every relation the statement used, in dependency order. */
 export function withClause(b: Build): Fragment {
-	const ctes = [...b.relations.entries()].map(
-		([source, body]) => sql`${ident(`v_${source}`)} AS NOT MATERIALIZED (${body})`,
+	const ctes = [...b.relations.values()].map(
+		({ name, body }) => sql`${name} AS NOT MATERIALIZED (${body})`,
 	);
 	return ctes.length === 0 ? sql`` : sql`WITH ${join(ctes)} `;
 }

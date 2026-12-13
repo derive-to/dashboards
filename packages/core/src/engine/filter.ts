@@ -33,7 +33,7 @@ function childSql(
 	if (def?.relationship !== "one_to_many") {
 		throw new EngineError("JOIN_UNKNOWN", `There is no join "${node.join}" to many rows.`);
 	}
-	const alias = `${scope.alias}_${node.join}`;
+	const alias = `${scope.alias}_c`;
 	const child = scopeFrom(
 		b,
 		{ source: def.to, alias, relation: relation(b, def.to) },
@@ -76,7 +76,7 @@ function policySql(b: Build, row: Row, filter: BoundPolicyFilter): Fragment {
 
 /** Through a via: the parent row exists and carries the via's terms. */
 function viaSql(b: Build, alias: string, via: ViaLink): Fragment {
-	const parent = `${alias}_${via.join}`;
+	const parent = `${alias}_p`;
 	const on = joinConditions(b.dialect, via.on, alias, parent);
 	const terms = written(via.parent.terms).map((t) =>
 		termSql(b, { source: via.parent.source, alias: parent }, t),
@@ -152,7 +152,7 @@ export function guardSql(
 ): Fragment {
 	const def = sourceDef(b.model, fact.source).joins?.[guard.join];
 	if (def === undefined) throw new EngineError("JOIN_UNKNOWN", `There is no join "${guard.join}".`);
-	const alias = `g_${guard.join}`;
+	const alias = "g";
 	const target = scopeFrom(
 		b,
 		{ source: def.to, alias, relation: relation(b, def.to) },
