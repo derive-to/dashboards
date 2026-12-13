@@ -1,10 +1,10 @@
 import { type AccessParts, effectiveFilter } from "../query/effective";
 import { type BoundFilter, isBound } from "../query/filter";
-import { inSpan, resolveRange } from "../time/range";
-import { momentMicros } from "../time/temporal";
+import { inSpan, type Span } from "../time/range";
 import { OracleError, type OracleInput, type SourceRow, sourceOf } from "./data";
 import { readerFor, target, whereOf } from "./members";
-import { checkRequest, checkStorage } from "./request";
+import { checkStorage } from "./request";
+import { periods } from "./time-axis";
 import { rowInstant } from "./time-value";
 import { evaluateFilter } from "./tree";
 import { allowed, inTenant, readable } from "./visibility";
@@ -37,11 +37,8 @@ function passesEntry(input: OracleInput, row: SourceRow, entry: Entry): boolean 
 	return reached !== undefined && evaluateFilter(entry.filter, reached, readerFor(input));
 }
 
-export function inRange(input: OracleInput, row: SourceRow): boolean {
-	const time = input.query.time;
-	if (time === undefined) return true;
-	const span = resolveRange(time.range, momentMicros(input.now), input.calendar);
-	if (span === undefined) throw new OracleError("RANGE_INVALID", "The date range is not valid.");
+export function inRange(input: OracleInput, row: SourceRow, span: Span | undefined): boolean {
+	if (span === undefined) return true;
 	const instant = rowInstant(input, row);
 	return instant !== null && inSpan(instant, span);
 }
@@ -54,8 +51,8 @@ type Test = (row: SourceRow) => boolean;
  * the query's filters and range, and plugin additions (none yet). A decimal operand holding NaN
  * in any of those rows refuses the query (NUMERIC_STORAGE).
  */
-export function factRows(input: OracleInput): SourceRow[] {
-	const facts = scopedRows(input, true);
+export function factRows(input: OracleInput, span: Span | undefined): SourceRow[] {
+	const facts = scopedRows(input, span);
 	checkStorage(input, facts);
 	return facts;
 }
@@ -64,8 +61,7 @@ export function factRows(input: OracleInput): SourceRow[] {
  * The fact rows a query reads, by the same tests, with or without its range: without it, the
  * rows whose time could not be placed in or out of the range are among them.
  */
-export function scopedRows(input: OracleInput, ranged: boolean): SourceRow[] {
-	checkRequest(input);
+export function scopedRows(input: OracleInput, span?: Span): SourceRow[] {
 	const filters = input.query.filters;
 	if (filters !== undefined && !isBound(filters)) {
 		throw new OracleError("FILTER_UNBOUND", "Resolve viewer values before asking the oracle.");
@@ -87,8 +83,7 @@ export function scopedRows(input: OracleInput, ranged: boolean): SourceRow[] {
 		locks: (input.locks ?? []).map((e) => entry(e)),
 		required: [...where, ...(input.required ?? []).map((e) => entry(e))],
 		query: (row) =>
-			(filters === undefined || evaluateFilter(filters, row, reader)) &&
-			(!ranged || inRange(input, row)),
+			(filters === undefined || evaluateFilter(filters, row, reader)) && inRange(input, row, span),
 	};
 	const tests = effectiveFilter(parts).all;
 	const rows = (input.data[source] ?? []).map((data) => ({ source, data }));
@@ -97,6 +92,7 @@ export function scopedRows(input: OracleInput, ranged: boolean): SourceRow[] {
 
 /** Checks the request like `factRows`, then says whether the principal can read no row of the fact. */
 export function unreadable(input: OracleInput): boolean {
-	factRows(input);
-	return !readable(input, input.query.source);
+	if (readable(input, input.query.source)) return false;
+	factRows(input, periods(input).span);
+	return true;
 }

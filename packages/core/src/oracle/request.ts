@@ -81,10 +81,6 @@ export function checkInput(input: OracleInput): void {
 	const query = parsed.ok ? [] : parsed.issues.map((i) => issueText(input.query, i));
 	const problems = [...query, ...dataProblems(input)];
 	if (problems.length > 0) throw new OracleError("QUERY_INVALID", problems.join("; "));
-}
-
-/** Refuses a request the engine would refuse before planning: a missing tenant, a bad calendar. */
-export function checkRequest(input: OracleInput): void {
 	checkTenant(input);
 	checkCalendar(input.calendar);
 }

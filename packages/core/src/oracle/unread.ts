@@ -4,7 +4,7 @@ import { readTime } from "../time/stored";
 import { isUnread, type Unread } from "../value/stored";
 import { OracleError, type OracleInput, type SourceRow } from "./data";
 import { inRange, scopedRows } from "./facts";
-import { comparisonQuery } from "./time-axis";
+import { periods } from "./time-axis";
 
 /** Whether a row's value of a column does not read as the column's storage. */
 function unreadOn(input: OracleInput, row: SourceRow, c: ReadColumn): boolean {
@@ -22,11 +22,11 @@ function unreadOn(input: OracleInput, row: SourceRow, c: ReadColumn): boolean {
 export function unreadOf(input: OracleInput): Unread[] {
 	const columns = readColumns(input.model, input.query, OracleError);
 	if (columns.length === 0) return [];
-	const scoped = scopedRows(input, false);
-	const second = comparisonQuery(input);
-	const previous = second && { ...input, query: second.query };
+	const scoped = scopedRows(input);
+	const { span, second } = periods(input);
 	const facts = scoped.filter(
-		(row) => inRange(input, row) || (previous !== undefined && inRange(previous, row)),
+		(row) =>
+			inRange(input, row, span) || (second !== undefined && inRange(input, row, second.span)),
 	);
 	const source = input.query.source;
 	return columns.flatMap((c) => {

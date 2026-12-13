@@ -21,8 +21,11 @@ export function startBase(input: EngineInput, reader: Reader): Base {
 	return { input, plan, store: reader.open(input, plan), concurrent: reader.concurrent === true };
 }
 
-export function passFor(base: Base, query: EngineInput["query"]): Pass {
-	const span = spanOf(base.input, query);
+export function passFor(
+	base: Base,
+	query: EngineInput["query"],
+	span = spanOf(base.input, query),
+): Pass {
 	const reads = base.store.reads(query, span);
 	return { input: base.input, plan: base.plan, query, span, reads, concurrent: base.concurrent };
 }

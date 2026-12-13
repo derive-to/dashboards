@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureDatabase, session } from "../conformance/pglite";
-import { EngineError, runQuery } from "../src/engine/index";
+import { EngineError, provideQuery, runQuery } from "../src/engine/index";
 import { shareOf, type WireQuery } from "../src/index";
 import { evaluate } from "../src/oracle/index";
 import {
@@ -77,6 +77,55 @@ describe("the statements a query runs", () => {
 		expect(answer).toEqual(expected);
 		// Both rankings, then the kept rows and the rows Other folds, in one read of the fact.
 		expect(reads).toEqual([1, 1]);
+	});
+
+	it("keeps an empty first minute through comparison, ranking and zero fill", async () => {
+		const query = q(["line.count"], {
+			dimensions: [{ id: "d1", member: "line.status", limit: 1 }],
+			time: {
+				dimension: "line.at",
+				range: { last: 1, unit: "day", includeCurrent: true },
+				grain: "day",
+				whole: true,
+				compare: "previous_period",
+			},
+			fill: "zero",
+		});
+		const input = { model, data: { line: rows }, query, principal, now: NOW, calendar };
+		const { answer } = await statements(db, query);
+		expect(answer.rows).toEqual([]);
+		expect(answer.compare?.rows).toEqual([]);
+		const { columns: _columns, ...expected } = evaluate(input);
+		expect(answer).toEqual(expected);
+	});
+
+	it("gives a provider the same empty period with and without a grain", async () => {
+		const query = q(["line.count"], {
+			time: {
+				dimension: "line.at",
+				range: { last: 1, unit: "day", includeCurrent: true },
+				grain: "day",
+				whole: true,
+				compare: "previous_period",
+			},
+		});
+		const input = { model, query, principal, now: NOW, calendar };
+		const { answer } = await provideQuery(
+			input,
+			{
+				kind: "provider",
+				answer: (read) => {
+					expect(read.range?.from).toEqual(read.range?.to);
+					expect(read.compare?.from).toBe("2026-11-10T00:00:00.000000Z");
+					expect(read.compare?.to).toEqual(read.compare?.from);
+					const period = { rows: read.query.time?.grain ? [] : [[0]] };
+					return Promise.resolve({ ...period, compare: period });
+				},
+			},
+			{ signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY },
+		);
+		const { columns: _columns, ...expected } = evaluate({ ...input, data: { line: rows } });
+		expect(answer).toEqual(expected);
 	});
 
 	it("ranks and splits a cut that compares periods in one statement per period", async () => {

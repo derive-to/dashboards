@@ -22,7 +22,7 @@ function passes(base: Base, input: EngineInput) {
 	const plain = passFor(base, input.query);
 	const second =
 		plain.span === undefined ? undefined : comparisonQuery(input.query, plain.span, input.calendar);
-	const before = second === undefined ? undefined : passFor(base, second.query);
+	const before = second === undefined ? undefined : passFor(base, second.query, second.span);
 	const reads = before !== undefined && readsPrevious(input.query);
 	return { first: reads ? { ...plain, previous: before } : plain, second, before };
 }
@@ -69,10 +69,10 @@ async function periods(
  * query's own read the uncut query.
  */
 function folded(base: Base, pass: Pass): Pass {
-	const own = passFor(base, withoutGrain(pass.query));
+	const own = passFor(base, withoutGrain(pass.query), pass.span);
 	return pass.whole === undefined
 		? own
-		: { ...own, whole: passFor(base, withoutGrain(pass.whole.query)) };
+		: { ...own, whole: passFor(base, withoutGrain(pass.whole.query), pass.whole.span) };
 }
 
 /** An answer and its comparison period's, as one period each read them. */

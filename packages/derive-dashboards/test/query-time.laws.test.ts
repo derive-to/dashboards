@@ -116,6 +116,30 @@ it.each(["hour", "day"] as const)(
 	},
 );
 
+it.each(["previous_period", "previous_year"] as const)(
+	"keeps both halves of a current period with %s, even in the first minute",
+	async (compare) => {
+		for (const time of ["00:00:00.000", "00:00:59.999", "00:01:00.000"]) {
+			const now = () => new Date(`2026-03-10T${time}Z`);
+			const current = deriveDashboards({ ...options, now }).api;
+			for (const unit of ["hour", "day"] as const) {
+				const range = { last: 1, unit, includeCurrent: true } as const;
+				const when = { dimension: "task.createdAt", range, compare };
+				const total = await current.queryRun({ viewer, body: { query: count(when) } });
+				const zero = [[{ t: "int", v: "0" }]];
+				expect(total.rows).toEqual(zero);
+				expect(total.compare?.rows).toEqual(zero);
+				const query = count({ ...when, grain: unit, whole: true });
+				const series = await current.queryRun({ viewer, body: { query } });
+				expect(series.rows).toEqual([]);
+				expect(series.compare?.rows).toEqual([]);
+				expect(series.whole?.rows).toEqual(zero);
+				expect(series.compare?.whole?.rows).toEqual(zero);
+			}
+		}
+	},
+);
+
 it("checks time choices in validation without reading customer rows", async () => {
 	const before = statements();
 	const query = count({ dimension: "task.createdAt", range, grain: "hour" });

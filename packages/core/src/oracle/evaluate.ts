@@ -8,7 +8,7 @@ import { factRows, unreadable } from "./facts";
 import { groupLabels } from "./groups";
 import { levels } from "./levels";
 import { groupsOf, passOf, perBucket, type Read, rankValues } from "./split";
-import { comparisonQuery } from "./time-axis";
+import { periods } from "./time-axis";
 
 /**
  * With `time.whole`: the answer of the query without its grain (`withoutGrain`), its rows in
@@ -82,27 +82,12 @@ function answer(input: OracleInput, own: Read, whole?: Read): OracleResult {
 	};
 }
 
-/**
- * The reference answer to a query over plain rows. Every engine must give the same answer.
- * It applies tenant, row policy, locks and required filters as data, so a planner bug
- * shows up as a wrong answer.
- *
- * With a limit, groups are ranked over the whole range first; with a time grain the kept
- * groups are then split by bucket. Other and totals are computed from rows, per bucket. A
- * comparison reads the comparison span with the same query and keeps only the groups the
- * main result has.
- */
-/** A query's fact rows, and its comparison period's when a formula reads them. */
-function readOf(input: OracleInput): Read {
-	const second = comparisonQuery(input);
-	if (second === undefined || !readsPrevious(input.query)) return { rows: factRows(input) };
-	return { rows: factRows(input), previous: factRows({ ...input, query: second.query }) };
-}
-
-/** The comparison period's fact rows of a query, with no comparison of their own. */
-function secondOf(input: OracleInput): Read | undefined {
-	const second = comparisonQuery(input);
-	return second === undefined ? undefined : { rows: factRows({ ...input, query: second.query }) };
+function readOf(input: OracleInput) {
+	const { span, second } = periods(input);
+	const before = second && { span: second.span, rows: factRows(input, second.span) };
+	const own: Read = { span, rows: factRows(input, span) };
+	if (before && readsPrevious(input.query)) own.previous = before.rows;
+	return { own, before, second };
 }
 
 /**
@@ -119,18 +104,14 @@ export function evaluatePlain(input: OracleInput, whole?: OracleInput["query"]):
 			unreadable: true,
 		};
 	}
-	const wholeInput = whole === undefined ? undefined : { ...input, query: whole };
-	const reads = { own: readOf(input), whole: wholeInput && readOf(wholeInput) };
-	const main = withWhole(answer(input, reads.own, reads.whole), foldOf(input, reads));
-	const second = comparisonQuery(input);
-	if (second === undefined) return main;
-	const before = {
-		own: { rows: factRows({ ...input, query: second.query }) },
-		whole: wholeInput && secondOf(wholeInput),
-	};
-	const previous = answer({ ...input, query: second.query }, before.own, before.whole);
-	const folded = foldOf({ ...input, query: second.query }, before, answersWhole(input.query));
-	return withCompare(input, main, withWhole(previous, folded), second.range);
+	const { own, before, second } = readOf(input);
+	const full = whole && readOf({ ...input, query: whole });
+	const main = withWhole(answer(input, own, full?.own), foldOf(input, { own, whole: full?.own }));
+	if (second === undefined || before === undefined) return main;
+	const previous = { ...input, query: second.query };
+	const result = answer(previous, before, full?.before);
+	const folded = foldOf(previous, { own: before, whole: full?.before }, answersWhole(input.query));
+	return withCompare(input, main, withWhole(result, folded), second.range);
 }
 
 type Reads = { own: Read; whole: Read | undefined };

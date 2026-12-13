@@ -303,9 +303,9 @@ async function providePlain(
 	if (!answersWhole(query))
 		return withCuts(query, await provideOnce(input, provider, context, { totalsOf }));
 	const span = spanOf(input, query);
-	const period = span && comparisonQuery(query, span, input.calendar)?.range;
+	const period = span && comparisonQuery(query, span, input.calendar);
 	const [own, fold] = await Promise.all([
-		provideOnce(input, provider, context, { totalsOf }),
+		provideOnce(input, provider, context, { totalsOf, period }),
 		provideOnce({ ...input, query: withoutGrain(query) }, provider, context, {
 			totalsOf: totalsOf && withoutGrain(totalsOf),
 			period,
@@ -510,16 +510,7 @@ function requestsOf(
  * (`uncutQuery`), and `period`, the comparison period of the grained query a fold is the whole
  * of, which the fold compares over instead of its own.
  */
-type Around = { totalsOf?: WireQuery | undefined; period?: Range | undefined };
-
-type Range = { from: string; to: string };
-
-/** The query's comparison, over `period` when a fold reads its grained query's. */
-function comparisonOf(input: EngineInput, span: Span, period: Range | undefined) {
-	const own = comparisonQuery(input.query, span, input.calendar);
-	if (own === undefined || period === undefined || own.query.time === undefined) return own;
-	return { query: { ...own.query, time: { ...own.query.time, range: period } }, range: period };
-}
+type Around = { totalsOf?: WireQuery | undefined; period?: ReturnType<typeof comparisonQuery> };
 
 /** One request to the provider, its answer read as the engine's. */
 async function provideAsked(
@@ -533,13 +524,12 @@ async function provideAsked(
 	if (!readable(planAccess(access, query.source), query.source))
 		return { answer: { rows: [], unreadable: true }, sources: [query.source] };
 	const span = spanOf(input, query);
-	const second = span === undefined ? undefined : comparisonOf(input, span, around.period);
+	const second = around.period ?? (span && comparisonQuery(query, span, input.calendar));
 	const { request, flat } = requestsOf(input, span, second?.range, around.totalsOf);
 	const given = await answerTo({ provider, context }, request, flat);
 	const read = checkProviderAnswer(model, request, given);
 	const ctx = { model, query, span, calendar: input.calendar, maxRows: request.maxRows };
-	const before = second && { range: second.range, span: spanOf(input, second.query) };
-	const answer = answerOf(ctx, read, before);
+	const answer = answerOf(ctx, read, second);
 	return {
 		answer: given.truncated === true ? { ...answer, truncated: true } : answer,
 		sources: [query.source],
