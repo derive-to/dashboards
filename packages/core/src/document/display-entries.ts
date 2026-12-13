@@ -1,6 +1,7 @@
 import { entryAliases, entryNamed } from "../query/to-wire";
 import type { EntryId, StoredQuery } from "../query/types";
 import type { Issue } from "../types/primitives";
+import { canonical } from "../value/canonical";
 import type { Widget } from "./types";
 
 // The options that name a value of the widget's own query (which entry a number shows, which
@@ -40,6 +41,27 @@ type Values = { has: (name: string) => boolean; names: readonly string[] };
 export function entriesNamed(query: StoredQuery | undefined, value: unknown): EntryId[] {
 	if (query === undefined) return [];
 	return namesIn(value).flatMap((name) => entryNamed(query, name) ?? []);
+}
+
+/** Same written option, different entries after replacing the main query. */
+export function displacedEntries(before: Widget, after: Widget) {
+	const was = before.queries["main"];
+	const now = after.queries["main"];
+	if (!was || !now || was === now || before.kind !== after.kind) return [];
+	return valueOptions(after.kind).flatMap((option) => {
+		const value = after.display?.[option];
+		if (value === undefined || canonical(value) !== canonical(before.display?.[option] ?? null))
+			return [];
+		const ids = entriesNamed(was, value);
+		if (
+			ids.length !== namesIn(value).length ||
+			canonical(ids) === canonical(entriesNamed(now, value))
+		)
+			return [];
+		const available = entryAliases(now);
+		const kept = ids.every((id) => available.has(id));
+		return [{ option, kept, value: Array.isArray(value) ? ids : ids[0] }];
+	});
 }
 
 /**

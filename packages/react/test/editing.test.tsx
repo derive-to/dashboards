@@ -1,7 +1,6 @@
-import { reduceAll, type Widget } from "@derive-to/dashboards-core";
+import { reduceAll, type Widget, widgetEdits } from "@derive-to/dashboards-core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { updateCommands } from "../src/Editing";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
 import { client as builderClient } from "./builder-client";
 import { doc, fakeClient } from "./fake";
@@ -131,7 +130,7 @@ describe("editing", () => {
 				...doc,
 				widgets: { ...doc.widgets, open: { ...before, [part]: theirs[part] } },
 			};
-			const changes = updateCommands(before, mine, "open");
+			const changes = widgetEdits(before, mine, "open");
 			const kept = changes.filter((change) => !(part in change));
 			const merged = reduceAll(head, kept);
 			expect(merged).toEqual({

@@ -3,7 +3,7 @@ import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import { displayIssues, displayOf, isRecord, unknownDisplayIssues } from "./display";
 import { comparisonIssues } from "./display-comparisons";
-import { displayEntryIssues } from "./display-entries";
+import { displacedEntries, displayEntryIssues } from "./display-entries";
 import type { Doc, Widget } from "./types";
 
 /**
@@ -65,15 +65,25 @@ export function editedDisplayIssues(before: Doc, after: Doc, model?: Model): Iss
 		const old = isRecord(was) ? was : {};
 		const now: unknown = widget.display;
 		const previous = prior ? knownIssues(prior, path, model) : [];
-		return knownIssues(widget, path, model).filter((found) => {
-			// An issue names one option, or the display itself when it is not an object at all.
-			const option = String(found.path[path.length] ?? "display");
-			const [set, had] = isRecord(now) ? [held(now, option), held(old, option)] : [now, was];
-			return (
-				canonical(set ?? null) !== canonical(had ?? null) ||
-				(option === "comparisons" &&
-					!previous.some((issue) => canonical(issue.path) === canonical(found.path)))
-			);
-		});
+		const moved = prior ? displacedEntries(prior, widget) : [];
+		const changed = moved.map(
+			({ option }): Issue => ({
+				code: "DISPLAY_INVALID",
+				path: [...path, option],
+				message: `Changing the query would redirect “${option}”. Keep the selected entry or choose its replacement.`,
+			}),
+		);
+		return changed.concat(
+			knownIssues(widget, path, model).filter((found) => {
+				// An issue names one option, or the display itself when it is not an object at all.
+				const option = String(found.path[path.length] ?? "display");
+				const [set, had] = isRecord(now) ? [held(now, option), held(old, option)] : [now, was];
+				return (
+					canonical(set ?? null) !== canonical(had ?? null) ||
+					(option === "comparisons" &&
+						!previous.some((issue) => canonical(issue.path) === canonical(found.path)))
+				);
+			}),
+		);
 	});
 }

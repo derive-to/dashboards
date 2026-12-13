@@ -8,6 +8,7 @@ export {
 	placementOf,
 	type WidgetPart,
 	widgetDiff,
+	widgetEdits,
 } from "./diff";
 export {
 	type ComparisonFields,

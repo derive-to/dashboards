@@ -1,11 +1,11 @@
 import {
 	type CommandBody,
-	canonical,
 	type DateRange,
 	type Doc,
 	freeSpot,
 	type Tab,
 	type Widget,
+	widgetEdits,
 } from "@derive-to/dashboards-core";
 import { useState } from "react";
 import { useDashboards } from "./context";
@@ -165,30 +165,12 @@ export function TileActions(props: {
 export const placeFor = (tab: Tab, widget: Widget) =>
 	freeSpot(tab.layout, widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 });
 
-/** Keep theirs drops whole commands. Give each changed field its own command in one save. */
-export function updateCommands(before: Widget, widget: Widget, widgetId: string): CommandBody[] {
-	const commands: CommandBody[] = [];
-	const update = { type: "widget.update", id: widgetId } as const;
-	if (before.title !== widget.title) commands.push({ ...update, title: widget.title });
-	const description = widget.description ?? "";
-	if ((before.description ?? "") !== description) commands.push({ ...update, description });
-	if (before.kind !== widget.kind) commands.push({ ...update, kind: widget.kind });
-	const display = widget.display ?? {};
-	if (canonical(before.display ?? {}) !== canonical(display)) commands.push({ ...update, display });
-	const changed = Object.entries(widget.queries).filter(
-		([name, query]) => canonical(before.queries[name] ?? null) !== canonical(query),
-	);
-	for (const [name, query] of changed)
-		commands.push({ type: "widget.setQuery", id: widgetId, name, query });
-	return commands;
-}
-
 /** The edits that save a built widget: add it to the tab, or change the one being edited. */
 function saveCommands(doc: Doc, tab: Tab, widget: Widget, widgetId: string): CommandBody[] {
 	const before = doc.widgets[widgetId];
 	if (before === undefined)
 		return [{ type: "widget.add", tab: tab.id, id: widgetId, widget, at: placeFor(tab, widget) }];
-	return updateCommands(before, widget, widgetId);
+	return widgetEdits(before, widget, widgetId);
 }
 
 /**
