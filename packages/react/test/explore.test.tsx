@@ -546,6 +546,60 @@ describe("Explore's Save to tile", () => {
 		expect(s.doc().widgets.old).toEqual({ ...published, title: "New title" });
 	});
 
+	it("keeps a controlled title edit when another tile was edited in between", async () => {
+		const a = { ...chart, title: "First" };
+		const b = { ...chart, title: "Second" };
+		const s = server({}, { ...target, widgets: { old: a } });
+		const opened = vi.fn<() => void>();
+		function Host() {
+			const [id, open] = useState<"old" | "other">("old");
+			const [drafts, change] = useState(() => ({ old: builderState(a), other: builderState(b) }));
+			return (
+				<>
+					<Explore
+						state={drafts[id]}
+						onStateChange={(next) => {
+							change({ ...drafts, [id]: next });
+						}}
+						onOpenDashboard={opened}
+						from={{ dashboardId: "ops", widgetId: id }}
+					/>
+					<button
+						type="button"
+						onClick={() => {
+							open("other");
+						}}
+					>
+						Next
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							open("old");
+						}}
+					>
+						Back
+					</button>
+				</>
+			);
+		}
+		render(
+			<DashboardsProvider client={s.client} locale="en-US">
+				<Host />
+			</DashboardsProvider>,
+		);
+		const title = () => screen.findByRole("textbox", { name: "Title" });
+		fireEvent.change(await title(), { target: { value: "Second" } });
+		fireEvent.click(screen.getByText("Next"));
+		fireEvent.change(await title(), { target: { value: "Third" } });
+		fireEvent.click(screen.getByText("Back"));
+		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+		await waitFor(() => {
+			expect(opened).toHaveBeenCalledWith("ops", { widgetId: "old" });
+		});
+		expect(s.doc().widgets.old).toEqual({ ...a, title: "Second" });
+	});
+
 	it("preserves an explicit headline when a multi-value number is renamed", async () => {
 		const all = { id: "total", measure: "task.count", label: "All tasks" };
 		const done = {

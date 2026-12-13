@@ -120,7 +120,7 @@ function useHeld({ state, chart, onStateChange, builder }: ExploreProps) {
 		setOwn({ state: next, seen: own.seen, gave: textOf(made) });
 		onStateChange?.(next, made);
 	};
-	return { shown, change, fresh, opened: own.state.base };
+	return { shown, change, fresh };
 }
 
 /**
@@ -420,8 +420,10 @@ function useActions(
 	widget: Widget | undefined,
 ) {
 	const { onOpenDashboard } = props;
-	const arrival = useArrival(props.from, held.shown.query?.time?.range);
-	const saving = useSaveToTile({ ...arrival, opened: held.opened }, onOpenDashboard ?? NOWHERE);
+	const { base, query } = held.shown;
+	const arrival = useArrival(props.from, (base?.queries.main ?? query)?.time?.range);
+	const supplied = props.state !== undefined && props.chart === undefined;
+	const saving = useSaveToTile({ ...arrival, opened: base, supplied }, onOpenDashboard ?? NOWHERE);
 	const actions = (
 		<Actions
 			widget={widget}

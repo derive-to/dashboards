@@ -28,6 +28,7 @@ export type ExploreFrom = {
 type Arrival = {
 	from: ExploreFrom | undefined;
 	opened: Widget | undefined;
+	supplied: boolean;
 	range: DateRange | undefined;
 };
 
@@ -57,7 +58,11 @@ export function useSaveToTile(arrival: Arrival, onOpen: OpenDashboard) {
 			const { widgetId } = from;
 			const tile = draft.doc.widgets[widgetId];
 			if (tile === undefined) throw new NotApplied(messages.exploreTileGone);
-			const changes = widgetEdits(arrival.opened ?? tile, widget, widgetId).map((edit) => {
+			// A host can supply a whole replacement. Once edited, only the changes from its own base travel.
+			const edited = widgetEdits(arrival.opened ?? tile, widget, widgetId);
+			const requested =
+				arrival.supplied && edited.length === 0 ? widgetEdits(tile, widget, widgetId) : edited;
+			const changes = requested.map((edit) => {
 				if (edit.type !== "widget.setQuery") return edit;
 				const stored = tile.queries[edit.name];
 				if (!stored) return edit;
