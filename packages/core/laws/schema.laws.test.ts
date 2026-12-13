@@ -3,10 +3,37 @@ import { CASES } from "../conformance/cases";
 import { ZONE_CASES } from "../conformance/cases-zones";
 import { NULL_OPS } from "../src/query/filter";
 import type { FormulaNode, WireQuery } from "../src/query/types";
-import { agentQuerySchema } from "../src/schema/agent-query";
+import { agentQuerySchema, mapQueryReferences } from "../src/schema/agent-query";
 import { parseWireQuery } from "../src/schema/query";
 
 describe("the query schema", () => {
+	it("remaps only references, preserving editing ids, member names and filter values", () => {
+		const source = {
+			source: "job",
+			measures: [{ id: "amount", measure: "job.cost", label: "amount" }],
+			dimensions: [{ member: "job.status", rankBy: { by: "amount", dir: "desc" } }],
+			filters: { member: "job.status", op: "equals", values: ["amount"] },
+			calc: [
+				{
+					id: "tax",
+					formula: { op: "*", args: [{ ref: "amount" }, { lit: 0.1 }] },
+					readsAs: "amount",
+				},
+			],
+			order: [{ id: "amount", by: "amount", dir: "asc" }],
+		};
+		const before = structuredClone(source);
+		expect(mapQueryReferences(source, (name) => (name === "amount" ? "net" : name))).toEqual({
+			...before,
+			dimensions: [{ member: "job.status", rankBy: { by: "net", dir: "desc" } }],
+			calc: [
+				{ id: "tax", formula: { op: "*", args: [{ ref: "net" }, { lit: 0.1 }] }, readsAs: "net" },
+			],
+			order: [{ id: "amount", by: "net", dir: "asc" }],
+		});
+		expect(source).toEqual(before);
+	});
+
 	it("accepts every conformance query unchanged", () => {
 		for (const c of [...CASES, ...ZONE_CASES]) {
 			expect(parseWireQuery(c.query)).toEqual({ ok: true, query: c.query });

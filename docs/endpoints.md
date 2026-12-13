@@ -66,9 +66,12 @@ order entry and every node of its filters, so a later edit addresses each by id.
 one may leave out what has one obvious value, and it is filled in as the command is read:
 
 - `kind`, since there is one.
-- An entry's `id`: a measure, dimension or calc with none is given its position's (`m1`, `d2`,
-  `c1`), the id its column has in an answer.
-- An order entry's `id` and a filter node's: the first free one of its own (`o1`, `f1`).
+- A measure, dimension or calculation without an `id` gets its position (`m1`, `d2`, `c1`).
+  Explicit names take priority. If a position is taken, its entry gets the first free name of
+  that kind after all other positions are assigned. Naming the first of two measures `m2`
+  gives the second `m1`. Supply both ids to make your intent clear.
+- Each order entry gets the first free order id (`o1`, `o2`). Each filter tree assigns its
+  own node ids (`f1`, `f2`).
 - `filters`, or a measure's `filter`, as a list of conditions, which is all of them.
 
 What is written is kept: an id you give stays, and `order`, `rankBy` and a formula's `ref` name
