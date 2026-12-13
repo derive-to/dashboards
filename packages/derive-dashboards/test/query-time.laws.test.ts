@@ -88,3 +88,18 @@ it("checks a draft's changed queries against the current model before publishing
 	});
 	expect(await original.publishDraft({ viewer, body })).toEqual({ dashboardId, version: 1 });
 });
+
+it.each(["hour", "day"] as const)(
+	"returns an empty current %s on its first instant",
+	async (grain) => {
+		const now = () => new Date("2026-11-02T00:00:00Z");
+		const current = deriveDashboards({ ...options, now }).api;
+		const query = count({
+			dimension: "task.createdAt",
+			grain,
+			range: { last: 1, unit: grain, includeCurrent: true },
+		});
+		const result = await current.queryRun({ viewer, body: { query } });
+		expect(result.rows).toEqual([]);
+	},
+);
