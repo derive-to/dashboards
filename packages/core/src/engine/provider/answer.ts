@@ -70,7 +70,7 @@ function flatRows(query: WireQuery, rows: readonly Row[], refs: (row: Row) => Ca
 }
 
 /** Each distinct key of the rows, in the order first met: the groups, ranked as the provider ranked them. */
-function keysOf(rows: readonly Row[]): Key[] {
+export function keysOf(rows: readonly Row[]): Key[] {
 	const seen = new Map<string, Key>();
 	for (const row of rows) if (!seen.has(canonical(row.key))) seen.set(canonical(row.key), row.key);
 	return [...seen.values()];

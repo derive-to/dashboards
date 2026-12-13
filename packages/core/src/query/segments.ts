@@ -208,6 +208,7 @@ type Placing = Segmented & {
 
 /** The answer to `segmentOtherQuery`, and with `time.whole` its whole and its comparison's. */
 type Folded = {
+	truncated?: true;
 	rows: Rows;
 	whole?: { rows: Rows };
 	compare?: { rows: Rows; whole?: { rows: Rows } };
@@ -239,6 +240,7 @@ export function withSegmentOthers<A extends Placing>(
 	const before = compare?.whole;
 	return {
 		...answer,
+		...(folded?.truncated ? { truncated: true as const } : {}),
 		...segmentOf(rows.now),
 		...(whole === undefined ? {} : { whole: { ...whole, ...segmentOf(wholes.now) } }),
 		...(compare === undefined

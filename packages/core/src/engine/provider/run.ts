@@ -27,7 +27,7 @@ import { tenantOf } from "../custom/ask";
 import type { HostRows, ReadContext } from "../custom/request";
 import { queryMeasures } from "../measure";
 import type { Answer, EngineInput, Ran } from "../types";
-import { answerOf, rankAnswer } from "./answer";
+import { answerOf, keysOf, rankAnswer } from "./answer";
 import { type Read, readAnswer } from "./decode";
 import type {
 	ProviderAnswer,
@@ -166,7 +166,9 @@ export function ownAnswer(model: Model, request: ProviderRead, given: unknown): 
 export function checkProviderAnswer(model: Model, request: ProviderRead, given: unknown): Read {
 	const answer = answerShape(request, given);
 	const levels = readAnswer(model, request.query, answer);
-	if (answer.truncated === true) levels.now.other = [];
+	const { limit } = request.query;
+	if (answer.truncated === true && limit !== undefined && keysOf(levels.now.rows).length < limit)
+		levels.now.other = [];
 	return levels;
 }
 
@@ -542,7 +544,7 @@ async function priorAggregates(
 	if (now.other === undefined || now.other.length === 0) return read;
 	const { dimensions = [], order: _order, total: _total, calc: _calc, ...flat } = period.query;
 	const members = dimensions.map((d) => d.member);
-	const outside = otherFilter({ members, kept: now.rows.map((r) => r.key) });
+	const outside = otherFilter({ members, kept: keysOf(now.rows) });
 	const filters = flat.filters === undefined ? outside : { all: [flat.filters, outside] };
 	const request = readOf({ ...input, query: { ...flat, filters } }, period.span);
 	const given = await answerTo(at, request);

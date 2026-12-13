@@ -67,6 +67,20 @@ describe("Postgres equals the oracle", () => {
 	}, 60_000);
 });
 
+function providerFor(ranked: WireQuery) {
+	const input = {
+		model: deriveModel,
+		data: DERIVE_ROWS,
+		query: ranked,
+		now: NOW,
+		principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" }, roles: ["owner"] } },
+		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	} as const;
+	const context = { signal: new AbortController().signal, deadline: Infinity };
+	const provider = oracleProvider(input);
+	return { input, context, provider };
+}
+
 it("omits a remainder when the provider cannot show every kept key", async () => {
 	const ranked: WireQuery = {
 		kind: "aggregate",
@@ -90,16 +104,7 @@ it("omits a remainder when the provider cannot show every kept key", async () =>
 		total: true,
 		calc: [{ id: "c1", formula: { ref: "m1", of: "previous" } }],
 	};
-	const input = {
-		model: deriveModel,
-		data: DERIVE_ROWS,
-		query: ranked,
-		now: NOW,
-		principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" }, roles: ["owner"] } },
-		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
-	} as const;
-	const context = { signal: new AbortController().signal, deadline: Infinity };
-	const provider = oracleProvider(input);
+	const { input, context, provider } = providerFor(ranked);
 	const all = await provideQuery(input, provider, context);
 	expect(all.answer.other).toEqual([
 		[
@@ -112,6 +117,56 @@ it("omits a remainder when the provider cannot show every kept key", async () =>
 	expect(cut.answer.truncated).toBe(true);
 	expect(cut.answer).toEqual(await engine(capped));
 	expect(cut.answer.other).toBeUndefined();
+});
+
+it("keeps a remainder when the row cap cuts buckets rather than the ranked keys", async () => {
+	const ranked: WireQuery = {
+		kind: "aggregate",
+		source: "job",
+		measures: [{ id: "m1", measure: "job.count" }],
+		dimensions: [{ id: "d1", member: "job.status" }],
+		order: [{ by: "m1", dir: "desc" }],
+		time: {
+			dimension: "job.createdAt",
+			range: { from: "2026-11-01", to: "2026-11-07" },
+			grain: "day",
+		},
+		limit: 1,
+		other: true,
+		total: true,
+	};
+	const { input, context, provider } = providerFor(ranked);
+	const capped = { ...input, maxRows: 1 };
+	const cut = await provideQuery(capped, provider, context);
+	expect(cut.answer.truncated).toBe(true);
+	expect(cut.answer).toEqual(await engine(capped));
+	expect(cut.answer.other).toBeDefined();
+});
+
+it("reports a cap hit only in the remainder of an hourly breakdown", async () => {
+	const { input, context, provider } = providerFor({
+		kind: "aggregate",
+		source: "job",
+		measures: [{ id: "m1", measure: "job.count" }],
+		dimensions: [
+			{ id: "d1", member: "job.kind", limit: 1, other: true, rankBy: { by: "m1", dir: "asc" } },
+		],
+		time: {
+			dimension: "job.createdAt",
+			range: { from: "2026-11-01", to: "2026-11-05" },
+			grain: "hour",
+		},
+		total: true,
+	});
+	const full = await provideQuery(input, provider, context);
+	expect(full.answer.segmentOther).toHaveLength(3);
+	expect(full.answer.truncated).toBeUndefined();
+	const capped = { ...input, maxRows: 2 };
+	const cut = await provideQuery(capped, provider, context);
+	expect(cut.answer.rows).toHaveLength(1);
+	expect(cut.answer.segmentOther).toHaveLength(2);
+	expect(cut.answer).toEqual(await engine(capped));
+	expect(cut.answer.truncated).toBe(true);
 });
 
 const status = { id: "d1", member: "job.status" } as const;
