@@ -8,7 +8,7 @@ import {
 	type Widget,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
-import { parseCommands, parseWireQuery } from "@derive-to/dashboards-core/schema";
+import { parseWidget, parseWireQuery } from "@derive-to/dashboards-core/schema";
 import { CHART, isRecord, localeOf, VALUE } from "../format";
 import { type Ask, refusalOf } from "./ask";
 import { type DataElement, type PageMap, readPage } from "./html";
@@ -112,16 +112,9 @@ function widgetOf(e: DataElement, text: string): { widget?: Widget; issues: Page
 	const id = labelOf(e);
 	const read = jsonOf(text);
 	if ("problem" in read) return { issues: [error(id, "WIDGET_JSON", read.problem)] };
-	const at = { x: 0, y: 0, w: 1, h: 1 };
-	const command = { commandId: "page", type: "widget.add", tab: "page", id: "page", at };
-	const parsed = parseCommands([{ ...command, widget: read.value }]);
-	if (!parsed.ok)
-		return {
-			issues: parsed.issues.map((i) => error(id, i.code, i.message, i.path.slice(2))),
-		};
-	const added = parsed.commands[0];
-	const widget = added?.type === "widget.add" ? added.widget : undefined;
-	if (widget === undefined) return { issues: [] };
+	const parsed = parseWidget(read.value);
+	if (!parsed.ok) return { issues: parsed.issues.map((i) => error(id, i.code, i.message, i.path)) };
+	const { widget } = parsed;
 	const kind = kindIssues(e, widget);
 	const issues =
 		kind.length > 0 ? kind : displayIssues(widget).map((i) => error(id, i.code, i.message, i.path));

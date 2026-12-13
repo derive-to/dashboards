@@ -1,7 +1,6 @@
 import { exploreJson } from "../document/explore-link";
 import type { Widget } from "../document/types";
-import { newWidgetSchema } from "./commands";
-import { withNullOpValues } from "./null-ops";
+import { parseWidget } from "./commands";
 
 /**
  * The chart an explore link carries (`encodeExplore` wrote it), checked by the schema a draft's
@@ -12,6 +11,6 @@ import { withNullOpValues } from "./null-ops";
 export function decodeExplore(text: string): Widget | undefined {
 	const json = exploreJson(text);
 	if (json === undefined) return undefined;
-	const parsed = newWidgetSchema.safeParse(withNullOpValues(json));
-	return parsed.success ? parsed.data : undefined;
+	const parsed = parseWidget(json);
+	return parsed.ok ? parsed.widget : undefined;
 }

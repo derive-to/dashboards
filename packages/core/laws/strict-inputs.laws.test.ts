@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { agentQuerySchema } from "../src/schema/agent-query";
-import { parseCommands } from "../src/schema/commands";
+import { parseCommands, parseWidget } from "../src/schema/commands";
 import { parseDocument } from "../src/schema/document";
 import { drillStateSchema } from "../src/schema/drill";
 import { picksSchema } from "../src/schema/picks";
@@ -48,6 +48,7 @@ const CASES: [string, unknown, Parse, readonly string[]][] = [
 		commandIssues,
 		["queries"],
 	]),
+	["widget", fullDocument.widgets.w, (w) => issuesOf(parseWidget(w)), ["queries"]],
 	["query", fullQuery, (q) => issuesOf(parseWireQuery(q)), []],
 	["agent question", fullQuery, zodIssues(agentQuerySchema), []],
 	["picks", fullPicks, zodIssues(picksSchema), [""]],

@@ -208,9 +208,13 @@ export type ParsedDocument = { ok: true; doc: Doc } | { ok: false; issues: Issue
 export function parseDocument(input: unknown): ParsedDocument {
 	const result = documentSchema.safeParse(withNullOpValues(input));
 	if (result.success) return { ok: true, doc: result.data };
+	return invalidDocument(result.error);
+}
+
+export function invalidDocument(error: z.ZodError): { ok: false; issues: Issue[] } {
 	return {
 		ok: false,
-		issues: result.error.issues.map((problem) => ({
+		issues: error.issues.map((problem) => ({
 			code: "DOCUMENT_INVALID",
 			message: problem.message,
 			path: pathOf(problem),
