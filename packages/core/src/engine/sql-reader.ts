@@ -71,21 +71,12 @@ export function sqlReader(given: ReadSession, dialect: Dialect = postgres): Read
 	return readerOn(once(given), dialect, { unread: false });
 }
 
-type SqlSelection = Omit<EngineInput, "query" | "maxRows"> &
+export type SqlSelection = Omit<EngineInput, "query" | "maxRows"> &
 	Pick<WireQuery, "source" | "filters"> & {
 		time?: Pick<NonNullable<WireQuery["time"]>, "dimension" | "range">;
 	};
 
-/**
- * The fact's physical rows after its visibility rules, filters and time range. A trusted
- * host composes this fragment inside the same session, never sends it or its raw columns
- * to viewers, and checks for unread times before using it. It applies no column rules.
- */
-export async function sqlRows(
-	input: SqlSelection,
-	session: ReadSession,
-	dialect: Dialect = postgres,
-): Promise<{ rows: Fragment; unread: Unread[] }> {
+export async function sqlSelection(input: SqlSelection, session: ReadSession, dialect: Dialect) {
 	const { source, filters, time } = input;
 	const query: WireQuery = {
 		kind: "aggregate",
@@ -100,8 +91,20 @@ export async function sqlRows(
 	const base = sqlBase(request, plan, { session, seen: { unread: false } }, dialect);
 	const { from, where, scope } = factRows(base.b, query, spanOf(request, query));
 	const unread = await sqlUnread(base, query);
-	return {
-		rows: statement(base, sql`SELECT ${ident(scope.alias)}.* FROM ${from} WHERE ${where}`),
-		unread,
-	};
+	const rows = sql`SELECT ${ident(scope.alias)}.* FROM ${from} WHERE ${where}`;
+	return { base, rows, unread };
+}
+
+/**
+ * The fact's physical rows after its visibility rules, filters and time range. A trusted
+ * host composes this fragment inside the same session, never sends it or its raw columns
+ * to viewers, and checks for unread times before using it. It applies no column rules.
+ */
+export async function sqlRows(
+	input: SqlSelection,
+	session: ReadSession,
+	dialect: Dialect = postgres,
+): Promise<{ rows: Fragment; unread: Unread[] }> {
+	const { base, rows, unread } = await sqlSelection(input, session, dialect);
+	return { rows: statement(base, rows), unread };
 }
