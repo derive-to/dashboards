@@ -1,8 +1,10 @@
 import { EngineError } from "../../error/refusal";
 import type { Model } from "../../model/types";
+import { otherFilter } from "../../query/drill/compose";
 import type { WireFilter } from "../../query/filter";
 import { answersWhole, withoutGrain } from "../../query/fold";
 import {
+	hasSegments,
 	type Kept,
 	keptQuery,
 	limitedDimensions,
@@ -13,7 +15,7 @@ import {
 	withSegmentOthers,
 } from "../../query/segments";
 import type { Cell, WireQuery } from "../../query/types";
-import { readsTotal } from "../../result/calc";
+import { readsPrevious, readsTotal } from "../../result/calc";
 import { comparisonQuery } from "../../time/compare";
 import { formatTextTime } from "../../time/instant";
 import type { Span } from "../../time/range";
@@ -23,6 +25,7 @@ import { check, spanOf } from "../checks";
 import { readable } from "../context";
 import { tenantOf } from "../custom/ask";
 import type { HostRows, ReadContext } from "../custom/request";
+import { queryMeasures } from "../measure";
 import type { Answer, EngineInput, Ran } from "../types";
 import { answerOf, rankAnswer } from "./answer";
 import { type Read, readAnswer } from "./decode";
@@ -80,7 +83,7 @@ function plainFilter(filter: WireFilter): WireFilter {
 const rangeOf = (span: Span) => ({ from: formatTextTime(span.from), to: formatTextTime(span.to) });
 
 /** The request a provider is sent for one engine input. */
-function readOf(input: EngineInput, span: Span | undefined, compare: ProviderRead["compare"]) {
+function readOf(input: EngineInput, span: Span | undefined, compare?: ProviderRead["compare"]) {
 	const { query } = input;
 	const request: ProviderRead = {
 		source: query.source,
@@ -209,7 +212,7 @@ function ownLevels(request: ProviderRead, answered: ProviderAnswer): ProviderAns
 
 /**
  * Answers a query through a host's provider: the host computes every level in its own engine,
- * in one call (a few for a group's own Other, `provideSegmented`), and the library works out
+ * in one call (more for a dimension's Other or a prior Other), and the library works out
  * the calcs, fills empty buckets and shapes the answer as the engine's. The request is checked as the engine checks it, and a viewer who can
  * read no row of the source is told so without the provider being asked.
  */
@@ -220,13 +223,20 @@ export async function provideQuery(
 ): Promise<Ran> {
 	check(input);
 	refuseUnsupported(input.query);
-	if (!keepsOwnOther(input.query)) return providePlain(input, provider, context);
+	const { query } = input;
+	const priorCut =
+		query.other === true &&
+		provider.other !== false &&
+		hasSegments(query) &&
+		readsPrevious(query) &&
+		!ranksByCalc(query);
+	if (!priorCut && !keepsOwnOther(query)) return providePlain(input, provider, context);
 	try {
 		return await provideSegmented(input, provider, context);
 	} catch (error) {
 		// A provider that cannot read a cut's filters (a part of the calendar, say) answers the
 		// field's every value: more than asked, never a value dropped unseen.
-		if (!(error instanceof CutUnread)) throw error;
+		if (!(error instanceof CutUnread) || priorCut) throw error;
 		return providePlain({ ...input, query: everyValue(input.query) }, provider, context);
 	}
 }
@@ -474,7 +484,7 @@ function levelsOf(flat: { totals?: HostRows; whole?: HostRows }, wants: Provider
 async function answerTo(
 	at: { provider: QueryProvider; context: ReadContext },
 	request: ProviderRead,
-	flat: ProviderRead | undefined,
+	flat?: ProviderRead,
 ): Promise<ProviderAnswer> {
 	// An answer that is not an object is refused before its levels are read.
 	const ask = async (r: ProviderRead) => {
@@ -512,6 +522,31 @@ function requestsOf(
  */
 type Around = { totalsOf?: WireQuery | undefined; period?: ReturnType<typeof comparisonQuery> };
 
+async function priorAggregates(
+	input: EngineInput,
+	at: { provider: QueryProvider; context: ReadContext },
+	read: Read,
+	period: NonNullable<Around["period"]>,
+): Promise<Read> {
+	const { now, before } = read;
+	if (!before || !readsPrevious(input.query)) return read;
+	if (before.totals?.length === 0) {
+		const whole = queryMeasures(input, input.query).map(
+			({ def }): Cell => (def.kind === "count" ? { t: "int", v: "0" } : null),
+		);
+		return { now, before: { ...before, whole, other: [{ bucket: null, key: [], cells: whole }] } };
+	}
+	if (now.other === undefined || now.other.length === 0) return read;
+	const { dimensions = [], order: _order, total: _total, calc: _calc, ...flat } = period.query;
+	const members = dimensions.map((d) => d.member);
+	const outside = otherFilter({ members, kept: now.rows.map((r) => r.key) });
+	const filters = flat.filters === undefined ? outside : { all: [flat.filters, outside] };
+	const request = readOf({ ...input, query: { ...flat, filters } }, period.span);
+	const given = await answerTo(at, request);
+	const other = checkProviderAnswer(input.model, request, given).now.rows;
+	return { now, before: { ...before, other } };
+}
+
 /** One request to the provider, its answer read as the engine's. */
 async function provideAsked(
 	input: EngineInput,
@@ -526,8 +561,10 @@ async function provideAsked(
 	const span = spanOf(input, query);
 	const second = around.period ?? (span && comparisonQuery(query, span, input.calendar));
 	const { request, flat } = requestsOf(input, span, second?.range, around.totalsOf);
-	const given = await answerTo({ provider, context }, request, flat);
-	const read = checkProviderAnswer(model, request, given);
+	const at = { provider, context };
+	const given = await answerTo(at, request, flat);
+	const levels = checkProviderAnswer(model, request, given);
+	const read = second ? await priorAggregates(input, at, levels, second) : levels;
 	const ctx = { model, query, span, calendar: input.calendar, maxRows: request.maxRows };
 	const answer = answerOf(ctx, read, second);
 	return {

@@ -67,7 +67,8 @@ function answer(input: OracleInput, own: Read, whole?: Read): OracleResult {
 	const kept = new Set(ranked.rows.map((g) => canonical(g.key)));
 	const isKept = (row: SourceRow) => kept.has(canonical(dimsKey(row)));
 	const groups = groupsOf(pass, ranked.rows, isKept, values);
-	const rest = pass.rows.filter((row) => !isKept(row));
+	const outside = (row: SourceRow) => !isKept(row);
+	const rest = pass.rows.filter(outside);
 	const labels = groupLabels(input, pass.rows, dimsKey);
 	const relabel = (key: Key): Key => {
 		const dims = grain ? key.slice(1) : key;
@@ -77,8 +78,12 @@ function answer(input: OracleInput, own: Read, whole?: Read): OracleResult {
 	return {
 		columns: columnsOf(input, grain),
 		rows: groups.map((g) => [...relabel(g.key), ...g.value]),
-		...(query.other === true && rest.length > 0 ? { other: perBucket(pass, rest, false) } : {}),
-		...(query.total === true ? { totals: perBucket(pass, pass.whole.rows, true) } : {}),
+		...(query.other === true && rest.length > 0
+			? { other: perBucket(pass, rest, pass.previous?.filter(outside)) }
+			: {}),
+		...(query.total === true
+			? { totals: perBucket(pass, pass.whole.rows, pass.whole.previous) }
+			: {}),
 	};
 }
 

@@ -10,7 +10,11 @@ import { bucketOf } from "./time-value";
 import { type Around, type ValueCtx, valueCells } from "./values";
 
 /** One query's rows and how they group, for the oracle's levels. */
-export function perBucket(pass: Pass, rows: readonly SourceRow[], previous: boolean): Cell[][] {
+export function perBucket(
+	pass: Pass,
+	rows: readonly SourceRow[],
+	previous: readonly SourceRow[] | undefined,
+): Cell[][] {
 	const { ctx, input } = pass;
 	const grain = input.query.time?.grain !== undefined;
 	const groups = levels(
@@ -19,7 +23,7 @@ export function perBucket(pass: Pass, rows: readonly SourceRow[], previous: bool
 		(rs, key) =>
 			valueCells(ctx, rs, {
 				...totalsOf(pass, key?.[0] ?? null),
-				...(previous ? wholePrevious(pass) : {}),
+				...(previous === undefined ? {} : { previous }),
 			}),
 	);
 	return groups.rows.map((g) => [...(grain ? g.key : []), ...g.value]);
@@ -43,13 +47,6 @@ function inBucket(pass: Pass, bucket: Key[number]): SourceRow[] {
 /** The range's rows and the bucket's, for `total` and `bucket` refs. */
 function totalsOf(pass: Pass, bucket: Key[number]): Around {
 	return { total: pass.whole.rows, bucket: inBucket(pass, bucket) };
-}
-
-/** Every row of the comparison period, for a total's previous refs. */
-function wholePrevious(pass: Pass): Around {
-	const rows = pass.whole.previous;
-	const grouped = (pass.input.query.dimensions?.length ?? 0) > 0;
-	return rows === undefined || (grouped && rows.length === 0) ? {} : { previous: rows };
 }
 
 /** A group's rows in the comparison period; none is no row to read. */

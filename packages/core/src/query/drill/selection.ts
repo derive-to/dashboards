@@ -117,10 +117,10 @@ function segmentStep(drawn: Read, at: number): OtherStep {
 /**
  * The query's own limit's Other: the rows in none of the groups it kept. Its rows are every
  * group it kept, so the kept set is read from them, but only when that is the whole set: not
- * past the row cap, and not when a kept group is itself a dimension's Other (two cuts).
+ * past the row cap or within a dimension limit, which a complement alone cannot express.
  */
 function queryOtherStep(drawn: Read, at: readonly number[]): OtherStep {
-	if (drawn.truncated === true) return { refused: "OTHER_CUT" };
+	if ((drawn.cuts?.segments.length ?? 0) > 0) return { refused: "OTHER_CUT" };
 	const kept = new Map<string, Primitive[]>();
 	for (const row of drawn.rows) {
 		if (at.every((i) => isMark(row[i] ?? null))) continue;

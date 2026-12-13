@@ -92,18 +92,16 @@ function groupRows(ctx: FillCtx, around: Around, rows: readonly Row[]): Cell[][]
 function periodOf(ctx: FillCtx, now: Levels, before?: Levels) {
 	const { query } = ctx;
 	const around = aroundOf(query, now, before);
-	const previous = around.beforeWhole === undefined ? {} : { previous: around.beforeWhole };
-	// Totals read only for a formula are not the answer's; an Other with no rows is no Other.
+	const flat = (rows: readonly Row[], previous: readonly Cell[] | undefined) =>
+		flatRows(query, rows, (r) => ({
+			...totalsAt(query, around, r.bucket),
+			...(previous === undefined ? {} : { previous }),
+		}));
 	const totals = query.total === true &&
-		now.totals && {
-			totals: flatRows(query, now.totals, (r) => ({
-				...totalsAt(query, around, r.bucket),
-				...previous,
-			})),
-		};
+		now.totals && { totals: flat(now.totals, around.beforeWhole) };
 	const other = now.other !== undefined &&
 		now.other.length > 0 && {
-			other: flatRows(query, now.other, (r) => totalsAt(query, around, r.bucket)),
+			other: flat(now.other, before?.other?.[0]?.cells),
 		};
 	return { rows: groupRows(ctx, around, now.rows), ...totals, ...other };
 }

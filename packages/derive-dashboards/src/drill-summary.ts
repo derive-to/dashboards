@@ -132,12 +132,11 @@ function scopeQuery(o: Opened, set: WireQuery, scope: Scope): WireQuery {
 }
 
 /** One scope's measures, read: the tile's measures on that scope's rows. */
-async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell[]> {
+async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell[] | undefined> {
 	const query = measuresOnly(scopeQuery(o, set, scope));
 	const answer = await drillRead(o, query);
-	return query.measures.map((m) =>
-		plainCell(answer.rows[0]?.[answer.columns.findIndex((c) => c.id === m.id)]),
-	);
+	if (answer.rows.length === 0) return undefined;
+	return query.measures.map((m) => lineValue(answer, m.id));
 }
 
 /**
@@ -147,13 +146,16 @@ async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell
 async function linesOn(o: Opened, set: WireQuery, own: Answered, entry: string): Promise<Scoped> {
 	const row = set.measures.map((m) => lineValue(own, m.id));
 	const scopes = [...lineScopes(o.x.query, entry)];
-	const read = await Promise.all(scopes.map((s) => scopeCells(o, set, s)));
-	const refs = Object.fromEntries(scopes.map((s, i) => [s, read[i]]));
-	const around = scopes.map((s, i): [Scope, Map<string, Cell>] => [
-		s,
-		scopedLines(o.x.query, { row: read[i] ?? [] }),
-	]);
-	return { row: scopedLines(o.x.query, { row, ...refs }), ...Object.fromEntries(around) };
+	const refs = await Promise.all(
+		scopes.map(async (scope) => [scope, await scopeCells(o, set, scope)] as const),
+	);
+	const around = refs.flatMap(([scope, cells]) =>
+		cells === undefined ? [] : [[scope, scopedLines(o.x.query, { row: cells })] as const],
+	);
+	return {
+		row: scopedLines(o.x.query, { row, ...Object.fromEntries(refs) }),
+		...Object.fromEntries(around),
+	};
 }
 
 /** Every line's value in each scope read: the drill's own rows, and each scope a formula reads. */

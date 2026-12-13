@@ -22,7 +22,11 @@ async function totalsFrom(pass: Pass, rows: readonly Decoded[]): Promise<Totals>
 	const own = pass.whole === undefined && query.time?.grain === undefined ? first : undefined;
 	const mine = own === undefined ? {} : { own };
 	if (query.total !== true) return { refs, ...mine };
-	return { refs, ...mine, totals: perBucketRows(query, rows, (b) => bucketRefs(refs, b, true)) };
+	return {
+		refs,
+		...mine,
+		totals: perBucketRows(query, rows, (b) => bucketRefs(refs, b, refs.previousWhole)),
+	};
 }
 
 /** Whether Other is the query's total less the kept groups (`otherOf`): no grain, every measure adds up. */
@@ -140,7 +144,7 @@ function partitionLimit({ query, whole, within, input }: Pass) {
 }
 
 async function partitioned(pass: Pass): Promise<Answered | undefined> {
-	const { query, reads } = pass;
+	const { reads } = pass;
 	const limit = partitionLimit(pass);
 	if (reads.partition === undefined || limit === undefined) return;
 	const order = rankOrder(pass);
@@ -148,10 +152,7 @@ async function partitioned(pass: Pass): Promise<Answered | undefined> {
 	const parts = await reads.partition(order, limit);
 	const { refs, totals } = await totalsFrom(pass, parts.total === undefined ? [] : [parts.total]);
 	const r = await ranked(pass, refs, { groups: parts.rows, order });
-	const other =
-		parts.other === undefined
-			? {}
-			: { other: perBucketRows(query, [parts.other], (b) => bucketRefs(refs, b, false)) };
+	const other = await otherOf(pass, r, refs, parts);
 	return {
 		answer: { rows: keptRows(r), ...(totals === undefined ? {} : { totals }), ...other },
 		groups: r.kept.map((g) => g.key),
@@ -194,7 +195,7 @@ async function groupedRows(
 	const r = read.groups === undefined ? NOT_RANKED : await ranked(pass, refs, read.groups);
 	const [other, rows] = await both(
 		pass.concurrent,
-		() => otherOf(pass, r, refs, own),
+		() => otherOf(pass, r, refs, { total: own }),
 		() =>
 			pass.query.time?.grain === undefined ? keptRows(r) : timeRows(pass, r, refs, read.series),
 	);
