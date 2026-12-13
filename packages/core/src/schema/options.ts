@@ -29,6 +29,7 @@ const bytes = (text: string) => new TextEncoder().encode(text).length;
 const query = strict({
 	deadlineMs: whole(1).exactOptional(),
 	maxRows: whole(1).exactOptional(),
+	rejectUnread: z.boolean().exactOptional(),
 	maxBatch: whole(1).exactOptional(),
 	concurrency: whole(1).exactOptional(),
 	batchWaitMs: whole(0).exactOptional(),

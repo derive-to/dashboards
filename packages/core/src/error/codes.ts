@@ -241,6 +241,7 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 	PLAN_ASSERTION: "The query plan is missing a required tenant, policy or lock filter.",
 	LOCK_NOT_APPLICABLE: "A lock on this dashboard cannot be applied to this tile.",
 	NUMERIC_STORAGE: "A column declared as an exact number holds a value that is not one.",
+	VALUE_UNREAD: "The host requires every stored value in this aggregate to be readable.",
 	ANSWER_INVALID:
 		"A custom source or a database driver answered a value that breaks the contract, a bug in the host; the message names the column.",
 	VERSION_CONFLICT: "The dashboard changed since this draft was started.",

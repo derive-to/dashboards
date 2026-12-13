@@ -230,5 +230,6 @@ Returned to a client by the request handler. Plugins add their own.
 | `STORE_REQUIRED` | Editing dashboards needs a store: pass `database` to deriveDashboards. |
 | `TENANT_MISSING` | The request has no value for a tenant key. |
 | `UNAUTHORIZED` | The request has no signed-in viewer. |
+| `VALUE_UNREAD` | The host requires every stored value in this aggregate to be readable. |
 | `VERSION_CONFLICT` | The dashboard changed since this draft was started. |
 | `VIEWER_INVALID` | The host's viewer() returned something that is neither a viewer nor null; the message names the field. |

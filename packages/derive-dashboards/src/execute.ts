@@ -28,6 +28,7 @@ import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
 import { adapterFor } from "./dashboards";
+import { HttpError } from "./http";
 import { labelColumns } from "./labels";
 import { listing } from "./listing";
 import type { ReadBatch } from "./read-batch";
@@ -279,7 +280,15 @@ const actorOf = (principal: Principal): string =>
 			: `server:${principal.rule}`;
 
 async function answered(x: Execution): Promise<Answered> {
-	const bound = await bind(x);
+	const answer = await read(x, await bind(x));
+	if (x.rt.options.query?.rejectUnread === true) {
+		const issue = answer.receipt.warnings.find((w) => w.code === "VALUE_UNREAD");
+		if (issue !== undefined) throw new HttpError(422, "VALUE_UNREAD", issue.message);
+	}
+	return answer;
+}
+
+async function read(x: Execution, bound: Bound): Promise<Answered> {
 	const { cache, options } = x.rt;
 	// With a context, an answer is kept only where the host says its context and the viewer
 	// decide it (`context.cacheable`); then both key it.

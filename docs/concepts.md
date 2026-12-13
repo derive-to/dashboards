@@ -191,6 +191,9 @@ exact amount, a `bigint`.
 
 A value that does not read for its storage is left out and counted, never guessed: the
 answer's `status` is `partial` and a `VALUE_UNREAD` warning names the column and the count.
+When omitting even one value would mislead a reader, set `query.rejectUnread: true`.
+The server then refuses that aggregate with `VALUE_UNREAD` (HTTP 422), even when
+the row cap also applied. Other queries in the same batch can still succeed.
 That holds for text that is not a time, a naive time its rule excludes, an instant outside
 years 1 to 9999, an invalid `Date` (mysql2 gives one for a zero date), a NaN, an infinity or
 any other value that is not one of its storage (an object, a boolean), and an amount that is

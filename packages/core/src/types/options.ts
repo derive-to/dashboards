@@ -149,6 +149,8 @@ export type DashOptions = {
 	query?: {
 		deadlineMs?: number;
 		maxRows?: number;
+		/** Refuse an aggregate with unread stored values instead of returning it with a warning. */
+		rejectUnread?: boolean;
 		maxBatch?: number;
 		concurrency?: number;
 		batchWaitMs?: number;
