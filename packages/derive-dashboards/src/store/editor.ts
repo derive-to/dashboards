@@ -17,7 +17,7 @@ export function draftMethods(db: DashAdapter, model?: Model): Editing {
 		getDraft: async (a) => {
 			const dashboard = await dashboardRow(db, a.tenant, { id: a.id });
 			const row = dashboard === null ? null : await draftRow(db, a.id, a.author);
-			return row === null || row.state !== "open" ? null : draftOf(row);
+			return row === null || row.state !== "open" ? null : draftOf(db, row);
 		},
 		startDraft: (a) => startDraft(db, a),
 		applyDraft: (a) => applyDraft(db, a, model),

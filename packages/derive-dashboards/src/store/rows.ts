@@ -18,8 +18,15 @@ import { sameTenant, tenantHash } from "./tenant";
 
 export const now = () => new Date().toISOString();
 
+/** The complete document as readers see it. Edits and undo keep the stored period intact. */
+export function documentDates(doc: Doc, omit?: DashAdapter["omitDateRange"]): Doc {
+	if (doc.scope.dateRange === undefined || omit?.(doc) !== true) return doc;
+	const { dateRange: _dateRange, ...scope } = doc.scope;
+	return { ...doc, scope };
+}
+
 /** A stored document as this version reads it; one that cannot be read is a server error that names why. */
-export function documentOf(spec: unknown, where: string): Doc {
+export function documentOf(spec: unknown, where: string, db?: DashAdapter): Doc {
 	const loaded = loadDocument(spec);
 	if (!loaded.ok) {
 		const gone = loaded.issues.find((i) => i.message === VARIABLE_LEAF_GONE);
@@ -34,7 +41,7 @@ export function documentOf(spec: unknown, where: string): Doc {
 			`The stored document of ${where} cannot be read: ${reason}`,
 		);
 	}
-	return loaded.doc;
+	return documentDates(loaded.doc, db?.omitDateRange);
 }
 
 /** A tenant's dashboard row by id or key, published or not, never archived; null when absent. */
@@ -70,7 +77,7 @@ export async function headDoc(db: DashAdapter, row: Row): Promise<{ version: num
 	const version = row.current_version === null ? 0 : Number(row.current_version);
 	if (version === 0) return { version };
 	const stored = await versionRow(db, row.id, version);
-	return { version, doc: documentOf(stored?.spec, `dashboard "${String(row.id)}"`) };
+	return { version, doc: documentOf(stored?.spec, `dashboard "${String(row.id)}"`, db) };
 }
 
 /** A document's hash, by its canonical JSON. */
@@ -140,19 +147,33 @@ export function draftRow(
 	});
 }
 
-/** The document a draft holds now. */
-export const draftDoc = (row: Row): Doc =>
+/** The document a draft started from: the draft is this with its commands applied. */
+export const baseDoc = (db: DashAdapter, row: Row): Doc =>
+	documentOf(row.base_spec, `the start of the draft of "${String(row.dashboard_id)}"`, db);
+
+export const draftSpec = (row: Row) =>
 	documentOf(row.spec, `the draft of "${String(row.dashboard_id)}"`);
 
-/** The document a draft started from: the draft is this with its commands applied. */
-export const baseDoc = (row: Row): Doc =>
-	documentOf(row.base_spec, `the start of the draft of "${String(row.dashboard_id)}"`);
+// No command adds a dashboard date range, so a draft cannot regain one omitted from its base.
+export function draftDoc(db: DashAdapter, row: Row, base?: Doc): Doc {
+	const doc = draftSpec(row);
+	const omit = db.omitDateRange;
+	if (omit === undefined) return doc;
+	return documentDates(
+		doc,
+		(current) => omit(current) || (base ?? baseDoc(db, row)).scope.dateRange === undefined,
+	);
+}
 
 /** The document a draft first started from, once review moved it onto a newer version; else none. */
-export const originDoc = (row: Row): Doc | undefined =>
+export const originDoc = (db: DashAdapter, row: Row): Doc | undefined =>
 	row.origin_spec === null || row.origin_spec === undefined
 		? undefined
-		: documentOf(row.origin_spec, `the first start of the draft of "${String(row.dashboard_id)}"`);
+		: documentOf(
+				row.origin_spec,
+				`the first start of the draft of "${String(row.dashboard_id)}"`,
+				db,
+			);
 
 /** Who a draft row names in a column pair, if anyone. */
 export function authorIn(row: Row, prefix: string): Author | undefined {
@@ -166,8 +187,9 @@ export const namedOf = (row: Row): Set<string> =>
 	new Set(Array.isArray(row.named) ? row.named.map(String) : []);
 
 /** A draft row as the client reads it: its document, changes and undo steps, from the row alone. */
-export function draftOf(row: Row): Draft {
-	const doc = draftDoc(row);
+export function draftOf(db: DashAdapter, row: Row): Draft {
+	const base = baseDoc(db, row);
+	const doc = draftDoc(db, row, base);
 	return {
 		dashboardId: String(row.dashboard_id),
 		authorId: authorIdOf(row),
@@ -175,7 +197,7 @@ export function draftOf(row: Row): Draft {
 		revision: Number(row.revision),
 		baseVersion: Number(row.base_version),
 		doc,
-		changes: markShifted(diffDocs(baseDoc(row), doc), namedOf(row)),
+		changes: markShifted(diffDocs(base, doc), namedOf(row)),
 		steps: Number(row.steps),
 	};
 }

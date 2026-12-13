@@ -29,7 +29,7 @@ export function undo(
 	return inTransaction(db, async (tx) => {
 		const { row } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
-		const base = baseDoc(row);
+		const base = baseDoc(tx, row);
 		const kept = await keptCommands(tx, row.id);
 		if (kept.length === 0)
 			throw new HttpError(409, "NOTHING_TO_UNDO", "The draft has no edits left to undo.");
@@ -55,7 +55,7 @@ export function undo(
 			],
 		});
 		return {
-			draft: draftOf({ ...row, ...set }),
+			draft: draftOf(tx, { ...row, ...set }),
 			undone: kept.filter((k) => k.revision === last).map((k) => k.body),
 		};
 	});

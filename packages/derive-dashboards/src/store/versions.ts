@@ -85,7 +85,7 @@ export function restore(
 			throw new HttpError(409, "VERSION_CONFLICT", "The dashboard changed. Reload its history.");
 		if (head.version === a.version)
 			throw new HttpError(409, "VERSION_CONFLICT", `Version ${a.version} is already current.`);
-		const doc = documentOf(old.spec, `version ${a.version} of "${a.id}"`);
+		const doc = documentOf(old.spec, `version ${a.version} of "${a.id}"`, tx);
 		await insertVersion(tx, {
 			...a,
 			dashboardId: row.id,

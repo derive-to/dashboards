@@ -23,6 +23,7 @@ import {
 	authorIn,
 	baseDoc,
 	dashboardRow,
+	documentDates,
 	draftDoc,
 	draftOf,
 	draftRow,
@@ -37,6 +38,11 @@ import {
 } from "./rows";
 
 type ByAuthor = { tenant: Tenant; id: string; author: Author };
+
+export function mergedDraft(tx: DashAdapter, head: Doc, commands: readonly Kept[]) {
+	const merged = replay(head, commands);
+	return { ...merged, doc: documentDates(merged.doc, tx.omitDateRange) };
+}
 
 /** Who published a version and when. */
 async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
@@ -53,7 +59,7 @@ async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
  * never moved reads nothing for this.
  */
 async function stillBoth(tx: DashAdapter, row: Row, head: Doc | undefined) {
-	const origin = originDoc(row);
+	const origin = originDoc(tx, row);
 	if (origin === undefined || head === undefined) return [];
 	const kept = await keptCommands(tx, row.id);
 	return overlapsOf(kept, replay(head, kept), diffDocs(origin, head), head);
@@ -61,8 +67,8 @@ async function stillBoth(tx: DashAdapter, row: Row, head: Doc | undefined) {
 
 /** What publishing this draft row now would do, on the dashboard's current version. */
 async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
-	const doc = draftDoc(row);
-	const base = baseDoc(row);
+	const base = baseDoc(tx, row);
+	const doc = draftDoc(tx, row, base);
 	const baseVersion = Number(row.base_version);
 	const generation = Number(row.generation);
 	const revision = Number(row.revision);
@@ -87,7 +93,7 @@ async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Pre
 		};
 	}
 	const kept = await keptCommands(tx, row.id);
-	const merged = replay(head.doc, kept);
+	const merged = mergedDraft(tx, head.doc, kept);
 	const since = diffDocs(base, head.doc);
 	const by = await publisher(tx, dashboard.id, head.version);
 	return {
@@ -125,11 +131,11 @@ export function draftDocument(
 		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
 		const row = dashboard === null ? null : await draftRow(tx, a.id, a.author);
 		if (dashboard === null || row === null || row.state !== "open") return null;
-		const doc = draftDoc(row);
+		const doc = draftDoc(tx, row);
 		if (a.as === "draft") return doc;
 		const head = await headDoc(tx, dashboard);
 		if (head.version === Number(row.base_version) || head.doc === undefined) return doc;
-		return replay(head.doc, await keptCommands(tx, row.id)).doc;
+		return mergedDraft(tx, head.doc, await keptCommands(tx, row.id)).doc;
 	});
 }
 
@@ -156,8 +162,7 @@ export function expectHead(head: number, expected: number): void {
  * edits are already in it, so replaying them changes nothing more. Only the draft's own
  * widgets come back, so the endpoint's check of them is a check of everything restored.
  */
-async function putBack(row: Row, head: Doc, widgetId: string, revision: number): Promise<Kept> {
-	const source = draftDoc(row);
+async function putBack(source: Doc, head: Doc, widgetId: string, revision: number): Promise<Kept> {
 	const widget = source.widgets[widgetId];
 	const place = placementOf(source, widgetId);
 	const firstTab = head.tabs[0];
@@ -207,7 +212,9 @@ async function rebasing(tx: DashAdapter, a: Rebase) {
 	refuseUnknownDrops(a.drop, kept);
 	// Put-backs join the draft's first edit, so undoing every edit takes them away too.
 	const first = Math.min(Number(row.revision) + 1, ...kept.map((k) => k.revision));
-	const restored = await Promise.all(a.restore.map((w) => putBack(row, onto, w, first)));
+	const restored = await Promise.all(
+		a.restore.map((w) => putBack(draftDoc(tx, row), onto, w, first)),
+	);
 	const next = [...restored, ...kept.filter((k) => !a.drop.includes(k.commandId))];
 	const outcome = reduceAll(
 		onto,
@@ -233,7 +240,7 @@ export function rebased(
 ): Promise<{ generation: number; doc: Doc; onto: Doc }> {
 	return inTransaction(db, async (tx) => {
 		const { row, onto, doc } = await rebasing(tx, a);
-		return { generation: Number(row.generation), doc, onto };
+		return { generation: Number(row.generation), doc: documentDates(doc, tx.omitDateRange), onto };
 	});
 }
 
@@ -261,6 +268,6 @@ export function rebase(db: DashAdapter, a: Rebase): Promise<Draft> {
 		};
 		await advanceDraft(tx, row, set);
 		await rewriteCommands(tx, row.id, next);
-		return draftOf({ ...row, ...set });
+		return draftOf(tx, { ...row, ...set });
 	});
 }

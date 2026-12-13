@@ -6,7 +6,7 @@ import type {
 	Row,
 	Tenant,
 } from "@derive-to/dashboards-core";
-import { dashboardRow, documentOf, versionRow } from "./rows";
+import { dashboardRow, documentDates, documentOf, versionRow } from "./rows";
 import { sameTenant, tenantHash, tenantOf } from "./tenant";
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
@@ -37,7 +37,7 @@ function summaryOf(row: Row): DashboardSummary {
  * number. Every lookup is by the tenant's hash and checks the stored tenant itself, so no read
  * can cross tenants.
  */
-export function createReader(adapter: DashAdapter): DashboardReader {
+export function createReader(adapter: DashAdapter) {
 	const get: DashboardReader["get"] = async ({ tenant, ref }) =>
 		storedHead(adapter, await dashboardRow(adapter, tenant, ref), tenant);
 	return {
@@ -71,15 +71,18 @@ export function createReader(adapter: DashAdapter): DashboardReader {
 			if (owner === null) return null;
 			const row = await versionRow(adapter, owner.id, version);
 			if (row === null) return null;
+			const source = documentOf(row.spec, `version ${version} of "${owner.id}"`);
+			const doc = documentDates(source, adapter.omitDateRange);
 			return {
 				dashboardId: owner.id,
 				version,
-				doc: documentOf(row.spec, `version ${version} of "${owner.id}"`),
+				doc,
+				...(doc !== source && { source }),
 				author: { id: String(row.author_id) },
 				createdAt: String(row.created_at),
 			};
 		},
-	};
+	} satisfies DashboardReader;
 }
 
 /** A stored dashboard row as viewers see it, its current version read: none until its first publish. */
@@ -92,7 +95,7 @@ export async function storedHead(
 	if (row.current_version === null) return null;
 	const id = String(row.id);
 	const spec = await versionSpec(adapter, id, Number(row.current_version));
-	return { ...summaryOf(row), doc: documentOf(spec, `dashboard "${id}"`) };
+	return { ...summaryOf(row), doc: documentOf(spec, `dashboard "${id}"`, adapter) };
 }
 
 /**

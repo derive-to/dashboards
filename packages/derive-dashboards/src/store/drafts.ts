@@ -11,6 +11,7 @@ import { HttpError } from "../http";
 import {
 	dashboardRow,
 	docDigest,
+	documentDates,
 	draftAuthorId,
 	draftConflict,
 	draftOf,
@@ -22,13 +23,16 @@ import {
 } from "./rows";
 import { tenantHash } from "./tenant";
 
+type Target = DraftTarget & { projected?: Doc };
+export type NewDraft = Extract<Target, { create: Doc }>;
+
 /**
  * The new dashboard a retried create already made, by the maker's request id; the same id
  * sent for a different dashboard is refused rather than answered with the first one.
  */
 async function madeBefore(
 	db: DashAdapter,
-	a: { tenant: Tenant; author: Author; target: { create: Doc; requestId?: string } },
+	a: { tenant: Tenant; author: Author; target: NewDraft },
 ): Promise<Row | null> {
 	const { requestId } = a.target;
 	if (requestId === undefined) return null;
@@ -42,7 +46,12 @@ async function madeBefore(
 			{ field: "archived_at", op: "isNull" },
 		],
 	});
-	if (made !== null && made.request_digest !== (await docDigest(a.target.create)))
+	if (made === null || made.request_digest === (await docDigest(a.target.create))) return made;
+	// Hosts that already omitted dates on read hashed the copy as it appeared to the author.
+	if (
+		a.target.projected === undefined ||
+		made.request_digest !== (await docDigest(a.target.projected))
+	)
 		throw new HttpError(
 			409,
 			"REQUEST_REUSED",
@@ -54,7 +63,7 @@ async function madeBefore(
 /** The dashboard row a draft edits, made for a built-in or a new dashboard the first time. */
 async function targetRow(
 	db: DashAdapter,
-	a: { tenant: Tenant; author: Author; target: DraftTarget },
+	a: { tenant: Tenant; author: Author; target: Target },
 ): Promise<{ row: Row; base: Doc | undefined }> {
 	const { target } = a;
 	if ("id" in target) {
@@ -77,7 +86,7 @@ async function targetRow(
 			doc: target.create,
 			...(target.requestId === undefined ? {} : { requestId: target.requestId }),
 		}));
-	return { row, base: target.create };
+	return { row, base: target.projected ?? target.create };
 }
 
 /**
@@ -86,17 +95,18 @@ async function targetRow(
  */
 export function startDraft(
 	db: DashAdapter,
-	a: { tenant: Tenant; author: Author; target: DraftTarget },
+	a: { tenant: Tenant; author: Author; target: Target },
 ): Promise<Draft> {
 	return inTransaction(db, async (tx) => {
 		const { row, base } = await targetRow(tx, a);
 		const id = String(row.id);
 		const existing = await draftRow(tx, id, a.author);
-		if (existing?.state === "open") return draftOf(existing);
+		if (existing?.state === "open") return draftOf(tx, existing);
 		const head = await headDoc(tx, row);
-		const doc = head.doc ?? base;
-		if (doc === undefined)
+		const source = head.doc ?? base;
+		if (source === undefined)
 			throw new HttpError(404, "NOT_FOUND", `The dashboard "${id}" has no document to edit.`);
+		const doc = documentDates(source, tx.omitDateRange);
 		const fresh = {
 			state: "open",
 			closed_by: null,
@@ -121,7 +131,7 @@ export function startDraft(
 				...fresh,
 			};
 			await tx.create({ table: "dd_dashboard_draft", data });
-			return draftOf(data);
+			return draftOf(tx, data);
 		}
 		const generation = Number(existing.generation) + 1;
 		const reopened = await tx.updateMany({
@@ -135,6 +145,6 @@ export function startDraft(
 			set: { ...fresh, generation },
 		});
 		if (reopened !== 1) throw draftConflict();
-		return draftOf({ ...existing, ...fresh, generation });
+		return draftOf(tx, { ...existing, ...fresh, generation });
 	});
 }

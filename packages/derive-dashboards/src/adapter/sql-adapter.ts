@@ -44,16 +44,17 @@ function codeOf(error: unknown): string | undefined {
  * parameterized statements. A database's store only says how to run a statement, a transaction,
  * and DDL.
  */
-export function sqlAdapter(id: string, runner: SqlRunner): DashAdapter {
-	return adapterOver(id, runner);
-}
-
-function adapterOver(id: string, runner: SqlRunner): DashAdapter {
+export function sqlAdapter(
+	id: string,
+	runner: SqlRunner,
+	omitDateRange?: DashAdapter["omitDateRange"],
+): DashAdapter {
 	const { dialect } = runner;
 	const rows = async (table: TableName, statement: Statement) =>
 		(await runner.run(statement)).map((row) => decodeRow(table, row));
 	return {
 		id,
+		...(omitDateRange && { omitDateRange }),
 		async createMany({ table, rows: data }) {
 			if (data.length > 0) await runner.run(insertAll(dialect, table, data));
 		},
@@ -75,7 +76,7 @@ function adapterOver(id: string, runner: SqlRunner): DashAdapter {
 			const [row] = await runner.run(count(dialect, table, where ?? []));
 			return Number(row?.n ?? 0);
 		},
-		transaction: (fn) => runner.transaction((tx) => fn(adapterOver(id, tx))),
+		transaction: (fn) => runner.transaction((tx) => fn(sqlAdapter(id, tx, omitDateRange))),
 		classifyError(error) {
 			const code = codeOf(error) ?? "";
 			if (UNIQUE.has(code)) return "unique";

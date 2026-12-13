@@ -7,6 +7,7 @@ import type { Runtime } from "../execute";
 import { HttpError } from "../http";
 import { dashboardResource } from "../owner";
 import { userOf } from "../request";
+import type { NewDraft } from "../store/drafts";
 import { expectHead } from "../store/review";
 import { expectDraftGeneration, expectDraftRevision } from "../store/rows";
 import { editDashboard, editTenant } from "./access";
@@ -16,13 +17,13 @@ import { editDashboard, editTenant } from "./access";
  * read by the one rule for earlier versions (`versionDoc`) and with every query one the caller
  * may read, titled as they asked.
  */
-async function firstDoc(
+async function newDraft(
 	rt: Runtime,
 	request: Request,
 	user: ReturnType<typeof userOf>,
 	body: { title: string; from?: { dashboardId: string; version: number } },
-): Promise<Doc> {
-	if (body.from === undefined) return newDoc(body.title);
+): Promise<NewDraft> {
+	if (body.from === undefined) return { create: newDoc(body.title) };
 	const old = await versionDoc(rt, request, user, body.from);
 	await checkDocument(
 		rt,
@@ -30,7 +31,9 @@ async function firstDoc(
 		{ kind: "tenant" },
 		{ restored: old.doc, current: undefined },
 	);
-	return { ...old.doc, meta: { ...old.doc.meta, title: body.title } };
+	const titled = (doc: Doc) => ({ ...doc, meta: { ...doc.meta, title: body.title } });
+	if (old.source === undefined) return { create: titled(old.doc) };
+	return { create: titled(old.source), projected: titled(old.doc) };
 }
 
 /** Opening a draft of a dashboard, or of a new one. */
@@ -55,11 +58,11 @@ function startEndpoints(rt: Runtime) {
 			parse: (input) => parseWith(bodies.newDashboard, input),
 			handler: async ({ body, principal, request }) => {
 				const user = userOf(principal);
-				const doc = await firstDoc(rt, request, user, body);
+				const initial = await newDraft(rt, request, user, body);
 				const draft = await storeFor(rt, request).startDraft({
 					...editorOf(user),
 					target: {
-						create: doc,
+						...initial,
 						...(body.requestId === undefined ? {} : { requestId: body.requestId }),
 					},
 				});

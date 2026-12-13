@@ -18,6 +18,7 @@ import { writeCommands } from "./commands";
 import {
 	advanceDraft,
 	draftOf,
+	draftSpec,
 	expectRevision,
 	inTransaction,
 	namedOf,
@@ -67,14 +68,14 @@ async function newCommands(
 }
 
 /** The draft row's summary after one more edit: a step more, the widgets it names, the next sequence. */
-function summed(row: Row, current: Draft, fresh: readonly Command[]) {
+function summed(row: Row, fresh: readonly Command[]) {
 	const moved = fresh.flatMap((c) => {
 		const body = bodyOf(c);
 		return body.type === "widget.move" ? [body.id] : [];
 	});
 	const named = new Set([...namedOf(row), ...moved]);
 	return {
-		steps: current.steps + 1,
+		steps: Number(row.steps) + 1,
 		named: [...named].toSorted(),
 		next_seq: Number(row.next_seq) + fresh.length,
 	};
@@ -100,13 +101,13 @@ export function applyDraft(
 	return inTransaction(db, async (tx) => {
 		const { row } = await openDraft(tx, a);
 		const { fresh, acknowledged } = await newCommands(tx, row.id, a.commands);
-		const current = draftOf(row);
 		// A retry of a batch already applied is acknowledged whatever revision it names: the
 		// client that lost the answer still holds the revision it sent the batch against.
-		if (fresh.length === 0) return { draft: current, acknowledged };
+		if (fresh.length === 0) return { draft: draftOf(tx, row), acknowledged };
 		expectRevision(row, a.expectedRevision);
+		const current = draftSpec(row);
 		const outcome = reduceAll(
-			current.doc,
+			current,
 			fresh.map((c) => bodyOf(c)),
 		);
 		if (!outcome.ok)
@@ -115,13 +116,13 @@ export function applyDraft(
 			});
 		// Checked here, where an edit arrives, and not in the reducer: a draft's stored commands are
 		// replayed through the reducer, and one accepted before options were typed must still replay.
-		const wrong = editedDisplayIssues(current.doc, outcome.doc, model);
+		const wrong = editedDisplayIssues(current, outcome.doc, model);
 		if (wrong[0] !== undefined)
 			throw new HttpError(400, "EDIT_REFUSED", wrong[0].message, { issues: wrong });
-		const revision = current.revision + 1;
+		const revision = a.expectedRevision + 1;
 		const at = now();
 		const first = Number(row.next_seq);
-		const set = { spec: outcome.doc, revision, ...summed(row, current, fresh), updated_at: at };
+		const set = { spec: outcome.doc, revision, ...summed(row, fresh), updated_at: at };
 		await advanceDraft(tx, row, set);
 		const added = await Promise.all(
 			fresh.map(async (c) => ({
@@ -132,7 +133,7 @@ export function applyDraft(
 			})),
 		);
 		await writeCommands(tx, { draftId: row.id, commands: added, first, at });
-		const draft = draftOf({ ...row, ...set });
+		const draft = draftOf(tx, { ...row, ...set });
 		return { draft, acknowledged };
 	});
 }

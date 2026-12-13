@@ -28,6 +28,6 @@ export async function unpublished(
 		if (row === null || row === undefined || row.current_version !== null) return [];
 		// A built-in's copy keeps serving the built-in until published; it is listed as that.
 		if (row.default_of !== null) return [];
-		return [{ dashboardId: String(row.id), title: draftDoc(d).meta.title }];
+		return [{ dashboardId: String(row.id), title: draftDoc(db, d).meta.title }];
 	});
 }

@@ -1,15 +1,7 @@
-import {
-	type Author,
-	type DashAdapter,
-	type Doc,
-	type Published,
-	type Row,
-	replay,
-	type Tenant,
-} from "@derive-to/dashboards-core";
+import type { Author, DashAdapter, Doc, Published, Row, Tenant } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptCommands } from "./commands";
-import { expectHead } from "./review";
+import { expectHead, mergedDraft } from "./review";
 import {
 	advanceDraft,
 	dashboardRow,
@@ -33,8 +25,8 @@ async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row, expecte
 	const head = await headDoc(tx, dashboard);
 	expectHead(head.version, expected);
 	if (head.version === Number(draft.base_version) || head.doc === undefined)
-		return { doc: draftDoc(draft), head: head.version };
-	const merged = replay(head.doc, await keptCommands(tx, draft.id));
+		return { doc: draftDoc(tx, draft), head: head.version };
+	const merged = mergedDraft(tx, head.doc, await keptCommands(tx, draft.id));
 	const refused = merged.outcomes.flatMap((o) => (o.applied ? [] : [o.issue]));
 	const [issue] = refused;
 	if (issue !== undefined)

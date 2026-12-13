@@ -1,6 +1,5 @@
 import {
 	type Author,
-	type DashboardStore,
 	type Doc,
 	type Draft,
 	type DraftTarget,
@@ -25,7 +24,7 @@ import { createStore } from "./store/writer";
 type User = Principal & { viewer: Viewer };
 
 /** The store for this request; editing without one is refused with what to configure. */
-export function storeFor(rt: Runtime, request: Request): DashboardStore {
+export function storeFor(rt: Runtime, request: Request) {
 	const adapter = adapterFor(rt.options, request);
 	if (adapter === undefined)
 		throw new HttpError(
@@ -197,5 +196,5 @@ export async function hasOpenDraft(rt: Runtime, request: Request, user: User, id
 	// `storedId` found the row in the viewer's tenant (read once per request): only the draft is left.
 	const row = await draftRow(adapter, stored, editorOf(user).author);
 	// An open draft with nothing in it (Edit, then left) is not work to resume: Edit says Edit.
-	return row !== null && row.state === "open" && draftOf(row).changes.length > 0;
+	return row !== null && row.state === "open" && draftOf(adapter, row).changes.length > 0;
 }
