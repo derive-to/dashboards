@@ -101,6 +101,7 @@ describe("the statements a query runs", () => {
 
 	it("gives a provider the same empty period with and without a grain", async () => {
 		const query = q(["line.count"], {
+			...byStatus,
 			time: {
 				dimension: "line.at",
 				range: { last: 1, unit: "day", includeCurrent: true },
@@ -115,11 +116,11 @@ describe("the statements a query runs", () => {
 			{
 				kind: "provider",
 				answer: (read) => {
+					expect(read.range?.from).toBe("2026-11-11T00:00:00.000000Z");
 					expect(read.range?.from).toEqual(read.range?.to);
 					expect(read.compare?.from).toBe("2026-11-10T00:00:00.000000Z");
 					expect(read.compare?.to).toEqual(read.compare?.from);
-					const period = { rows: read.query.time?.grain ? [] : [[0]] };
-					return Promise.resolve({ ...period, compare: period });
+					return Promise.resolve({ rows: [], compare: { rows: [] } });
 				},
 			},
 			{ signal: new AbortController().signal, deadline: Number.POSITIVE_INFINITY },

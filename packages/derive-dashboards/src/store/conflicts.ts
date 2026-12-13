@@ -74,7 +74,7 @@ export function overlapsOf(
 		const also = theirs.get(widget);
 		if (also === undefined) return [];
 		const parts = widgetDiff(before, step.doc, widget)
-			.flatMap(touched)
+			.flatMap((change) => touched(change))
 			.filter((part) => part === "removed" || also.has(part));
 		if (parts.length === 0) return [];
 		const title = head.widgets[widget]?.title ?? widget;
