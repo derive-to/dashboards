@@ -147,6 +147,42 @@ describe("a change over someone else's", () => {
 		expect(preview.body.refused).toEqual([]);
 	});
 
+	it("reports every changed or added widget a tab removal would delete", async () => {
+		const dashboardId = await published("Removed tab", 1);
+		await edit("admin", dashboardId, [
+			{ commandId: "tab", type: "tab.add", id: "more", title: "More" },
+			add("stable", "unchanged"),
+			{ ...add("outside", "other"), tab: "more" },
+		]);
+		await publishAs("admin", dashboardId, "with-tabs");
+		await edit("narrow", dashboardId, [
+			{ commandId: "rename", type: "widget.update", id: "other", title: "Jobs" },
+			{ commandId: "remove", type: "tab.remove", id: "main" },
+		]);
+		await edit("admin", dashboardId, [
+			{ commandId: "note", type: "widget.update", id: "w1", description: "March" },
+			{ commandId: "other-note", type: "widget.update", id: "other", description: "April" },
+			add("new", "w2"),
+		]);
+		await publishAs("admin", dashboardId, "more-tasks");
+		const { body } = await ask("/dashboards/draft/preview", "narrow", { dashboardId });
+		expect(body.overlaps).toEqual([
+			{ commandId: "remove", widget: { id: "w1", title: "Tasks" }, parts: ["removed"] },
+			{ commandId: "remove", widget: { id: "w2", title: "Tasks" }, parts: ["removed"] },
+		]);
+		const kept = await ask("/dashboards/draft/rebase", "narrow", {
+			dashboardId,
+			expectedRevision: body.revision,
+			head: body.head,
+			drop: ["remove"],
+		});
+		expect(kept.body.doc?.widgets).toMatchObject({
+			w1: { description: "March" },
+			w2: { title: "Tasks" },
+			other: { title: "Jobs", description: "April" },
+		});
+	});
+
 	it("refuses to drop a change the draft does not have, so a typo is not ignored", async () => {
 		const id = await published("Typo", 1);
 		await edit("narrow", id, [
