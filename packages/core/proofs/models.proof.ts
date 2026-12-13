@@ -71,6 +71,10 @@ describe("publishing under retries, lost replies and other authors (specs/Publis
 		expect(passes("Publish", "PublishOverlap")).toEqual({ status: "ok", explored: true });
 	});
 
+	it("publishes only a draft that was open at review", () => {
+		expect(passes("Publish", "PublishReview")).toEqual({ status: "ok", explored: true });
+	});
+
 	it("fails without the head check and the unique version number", () => {
 		expect(
 			breaks("Publish", "Publish", [
