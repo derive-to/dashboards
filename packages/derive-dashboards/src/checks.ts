@@ -20,7 +20,6 @@ import {
 	type StoredLockEntry,
 	toWire,
 	type Viewer,
-	type Widget,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
 import { EngineError } from "@derive-to/dashboards-core/engine";
@@ -306,26 +305,6 @@ async function checkFilters(rt: Runtime, viewer: Viewer, placed: readonly Placed
 	const issues = placedIssues(rt, placed, await readableOffers(rt, viewer, { placed, asked }));
 	const [first] = issues;
 	if (first !== undefined) throw new HttpError(400, "EDIT_REFUSED", first.message, { issues });
-}
-
-/** Widgets brought back whole (a put-back on review): every query in them must be one the editor may read. */
-export async function checkWidgets(
-	rt: Runtime,
-	viewer: Viewer,
-	dashboard: Resource,
-	widgets: readonly Widget[],
-) {
-	const commands = widgets.map(
-		(widget, i): Command => ({
-			commandId: String(i),
-			type: "widget.add",
-			tab: "",
-			id: String(i),
-			widget,
-			at: { x: 0, y: 0, w: 1, h: 1 },
-		}),
-	);
-	await checkCommands(rt, viewer, dashboard, commands);
 }
 
 /**

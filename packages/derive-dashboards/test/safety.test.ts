@@ -74,6 +74,41 @@ describe("putting a widget back", () => {
 		expect(codeOf(back)).toEqual([403, "FORBIDDEN"]);
 	});
 
+	it("restores the original widget so Undo removes the second edit", async () => {
+		const dashboardId = await published("Tasks", 1);
+		await edit("narrow", dashboardId, [
+			{ type: "widget.update", id: "w1", title: "Cover", commandId: "title" },
+		]);
+		await edit("narrow", dashboardId, [
+			{
+				type: "widget.setQuery",
+				id: "w1",
+				name: "main",
+				query: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "actual", measure: "task.count" }],
+				},
+				commandId: "query",
+			},
+			{ type: "widget.update", id: "w1", display: { value: "actual" }, commandId: "show" },
+		]);
+		await edit("admin", dashboardId, [{ type: "widget.remove", id: "w1", commandId: "remove" }]);
+		await publishAs("admin", dashboardId, "published");
+		const moved = await ask("/dashboards/draft/rebase", "narrow", {
+			dashboardId,
+			head: 2,
+			expectedRevision: 2,
+			restore: ["w1"],
+		});
+		expect(moved.body.doc?.widgets.w1?.display).toEqual({ value: "actual" });
+		const undone = await ask("/dashboards/draft/undo", "narrow", {
+			dashboardId,
+			expectedRevision: moved.body.revision,
+		});
+		expect(undone.body.draft?.doc.widgets.w1).toEqual({ ...count, title: "Cover" });
+	});
+
 	it("only puts back a widget the editor's draft has", async () => {
 		const id = await published("NotMine", 1);
 		await edit("narrow", id, [{ commandId: "nm-x", type: "widget.remove", id: "w1" }]);

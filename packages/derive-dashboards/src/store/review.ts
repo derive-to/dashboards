@@ -172,16 +172,17 @@ export function expectHead(head: number, expected: number): void {
 	throw new HttpError(409, "HEAD_MOVED", `${why} Review the result on top of it.`);
 }
 
-/**
- * A widget put back as the person's draft has it, before the draft's own edits replay: those
- * edits are already in it, so replaying them changes nothing more. Only the draft's own
- * widgets come back, so the endpoint's check of them is a check of everything restored.
- */
-async function putBack(source: Doc, head: Doc, widgetId: string, revision: number): Promise<Kept> {
+/** Restore the widget before any edits. Each revision, including Undo, then has its own effect. */
+async function putBack(
+	{ base: source, doc: draft }: ReturnType<typeof draftDocs>,
+	head: Doc,
+	widgetId: string,
+	revision: number,
+): Promise<Kept> {
 	const widget = source.widgets[widgetId];
 	const place = placementOf(source, widgetId);
 	const firstTab = head.tabs[0];
-	if (widget === undefined || firstTab === undefined)
+	if (!widget || !draft.widgets[widgetId] || !firstTab)
 		throw new HttpError(
 			400,
 			"EDIT_REFUSED",
@@ -221,8 +222,9 @@ async function rebasing(tx: StoreContext, a: Rebase) {
 	refuseUnknownDrops(a.drop, kept);
 	// Put-backs join the draft's first edit, so undoing every edit takes them away too.
 	const first = Math.min(Number(row.revision) + 1, ...kept.map((k) => k.revision));
-	const { base, doc: authored } = draftDocs(tx, row);
-	const restored = await Promise.all(a.restore.map((w) => putBack(authored, onto, w, first)));
+	const initial = draftDocs(tx, row);
+	const { base } = initial;
+	const restored = await Promise.all(a.restore.map((w) => putBack(initial, onto, w, first)));
 	const commands = [...restored, ...kept];
 	const doc = requiredMerge(onto, { base, commands, model: tx.model, drop: a.drop }, head.version);
 	const next = commands.filter((k) => !a.drop.includes(k.commandId));
@@ -236,20 +238,27 @@ async function rebasing(tx: StoreContext, a: Rebase) {
  * and generation leaves exactly this document, or is refused because the draft or the head
  * moved in between.
  */
-export function rebased(
-	store: StoreContext,
-	a: Rebase,
-): Promise<{ generation: number; doc: Doc; onto: Doc }> {
+export function rebased(store: StoreContext, a: Rebase) {
 	return inTransaction(store, async (tx) => {
-		const { row, onto, doc } = await rebasing(tx, a);
-		return { generation: Number(row.generation), doc: documentDates(doc, tx.omitDateRange), onto };
+		const { row, onto, doc, next } = await rebasing(tx, a);
+		return {
+			generation: Number(row.generation),
+			doc: documentDates(doc, tx.omitDateRange),
+			onto,
+			restored: next.flatMap(({ body, commandId }) =>
+				(body.type === "widget.add" || body.type === "widget.setQuery") &&
+				a.restore.includes(body.id)
+					? [{ commandId, ...body }]
+					: [],
+			),
+		};
 	});
 }
 
 /**
  * Moves the author's draft onto the current version `head`, deciding each change that no
- * longer applies: the `drop` commands are left out, the `restore` widgets are put back as the
- * draft has them, and every other command replays on `head`. All must apply, or nothing changes. After
+ * longer applies: the `drop` commands are left out, the `restore` widgets return to their
+ * starting state, and every other command replays on `head`. All must apply, or nothing changes. After
  * it, the draft starts from `head`, so its review and its publish show the same thing.
  */
 export function rebase(store: StoreContext, a: Rebase): Promise<Draft> {
