@@ -335,3 +335,106 @@ describe("number dimensions in records", () => {
 		},
 	);
 });
+
+describe("decimal number dimensions", () => {
+	const source = model.sources.num;
+	const dimensions = {
+		...source.dimensions,
+		n: { kind: "number", column: "n", storage: "decimal" },
+		b: { kind: "number", column: "b", storage: "decimal" },
+	} as const;
+	const num = { ...source, dimensions };
+	const exact = { ...model, sources: { num } };
+	const base = { model: exact, principal, now: NOW, calendar };
+	const above = "1.000000000000000001";
+	const below = "0.999999999999999999";
+	const big = "9007199254740993";
+	const row = (kind: string, value: string | null, id: string | null): Row => ({
+		kind,
+		i: null,
+		f: null,
+		n: value === null ? null : [value, Number(value)],
+		b: id === null ? null : [id, Number(id)],
+	});
+	const rows = [
+		row("a", "1", "1"),
+		row("b", above, "9007199254740992"),
+		row("c", below, big),
+		row("d", "1.00", "2"),
+		row("e", "2", "3"),
+		row("f", null, null),
+	];
+	const read = async (filters: BoundFilter) => {
+		const page = await readRecords(
+			{ ...base, query: queryOf(filters) },
+			{ shape: { columns: ["kind"] }, limit: 10 },
+			sqlReader(session(db)),
+		);
+		return page.rows.map((r) => r[0]);
+	};
+	it.each([
+		["equals", [1], ["a", "d"]],
+		["notEquals", [1], ["b", "c", "e", "f"]],
+		["in", [1, 2], ["a", "d", "e"]],
+		["notIn", [1, 2], ["b", "c", "f"]],
+		["gt", [1], ["b", "e"]],
+		["gte", [1], ["a", "b", "d", "e"]],
+		["lt", [1], ["c"]],
+		["lte", [1], ["a", "c", "d"]],
+		["between", [1, 2], ["a", "b", "d", "e"]],
+		["equals", [above], ["b"]],
+		["between", [below, above], ["a", "b", "c", "d"]],
+		["set", [], ["a", "b", "c", "d", "e"]],
+		["notSet", [], ["f"]],
+	] as const)("compares %s against the stored digits %j", async (op, values, ids) => {
+		await load(rows);
+		expect(await read({ member: "num.n", op, values })).toEqual(ids);
+	});
+	it("accepts a bigint as digits", async () => {
+		await load(rows);
+		expect(await read({ member: "num.b", op: "equals", values: [big] })).toEqual(["c"]);
+	});
+	it.each([Number(big), "not a number", true])(
+		"refuses an unsafe or invalid literal %j under negation",
+		async (value) => {
+			await expect(
+				read({ member: "num.b", op: "notEquals", values: [value] }),
+			).rejects.toMatchObject({ code: "QUERY_INVALID" });
+		},
+	);
+	it("refuses reversed decimal bounds before evaluating them", async () => {
+		await expect(
+			read({ member: "num.n", op: "between", values: [above, below] }),
+		).rejects.toMatchObject({ code: "QUERY_INVALID" });
+	});
+	it.each([{}, { limit: 2, other: true }] as const)(
+		"never merges unrepresentable group keys %j",
+		async (cut) => {
+			await load(rows);
+			const query: WireQuery = {
+				...queryOf({ all: [] }),
+				dimensions: [
+					{ id: "d1", member: "num.n", ...cut },
+					{ id: "d2", member: "num.kind", limit: 2 },
+				],
+			};
+			await expect(runQuery({ ...base, query }, session(db))).rejects.toMatchObject({
+				code: "QUERY_INVALID",
+			});
+		},
+	);
+	it("answers exact filters before grouping, including the cut and Other", async () => {
+		const data = await load(rows);
+		const query: WireQuery = {
+			...queryOf({ member: "num.n", op: "in", values: [1, 2] }),
+			dimensions: [
+				{ id: "d1", member: "num.n", limit: 1, other: true },
+				{ id: "d2", member: "num.kind", limit: 3 },
+			],
+		};
+		const expected = data.filter((r) => ["a", "d", "e"].includes(r.kind));
+		const actual = await runQuery({ ...base, query }, session(db));
+		expect(actual.answer).toEqual(oracle({ ...base, query, data: { num: expected } }));
+		expect(defineModel(exact)).toBe(exact);
+	});
+});
