@@ -37,7 +37,11 @@ export async function refsOf(pass: Pass, totals: readonly Decoded[]): Promise<Re
 	const scope = pass.whole ?? pass;
 	const grouped = (pass.query.dimensions?.length ?? 0) > 0;
 	// Only totals read the uncut period. A segment's Other reads its own prior population.
-	const previous = grouped ? (pass.query.total ? scope.previous : undefined) : pass.previous;
+	const previous = grouped
+		? pass.query.total === true
+			? scope.previous
+			: undefined
+		: pass.previous;
 	const [whole, previousWhole] = await both(
 		pass.concurrent,
 		() => (readsTotal(pass.query) ? wholeOf(scope, totals) : undefined),

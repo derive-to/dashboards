@@ -1,5 +1,5 @@
 import { defineModel, type WireQuery } from "@derive-to/dashboards-core";
-import { beforeAll, expect, it } from "vitest";
+import { assert, beforeAll, expect, it } from "vitest";
 import { createTables, deriveDashboards } from "../src/index";
 import { db, fixtureOptions } from "./fixture";
 import { pgliteAdapter } from "./pglite-adapter";
@@ -145,67 +145,72 @@ it.each(firstMinute)(
 	},
 );
 
-it.each(firstMinute)(
-	"opens the previous $unit at $time with $compare",
-	async ({ compare, unit, time }) => {
+const priorClicks = firstMinute.flatMap((choice) =>
+	(["previous", "previousWhole"] as const).map((place) => ({
+		...choice,
+		place,
+		shape: place === "previous" ? {} : { grain: "month" as const, whole: true as const },
+	})),
+);
+
+it.each(priorClicks)(
+	"opens $place in the previous $unit at $time with $compare",
+	async ({ compare, unit, time, place, shape }) => {
 		const now = () => new Date(`2026-03-10T${time}Z`);
 		const current = deriveDashboards({ ...options, now }).api;
-		const when = {
+		const query = count({
 			dimension: "task.createdAt",
 			range: { last: 1, unit, includeCurrent: true },
 			compare,
-		};
-		for (const series of [false, true]) {
-			const query: WireQuery = series
-				? { ...count({ ...when, grain: "month", whole: true }), fill: "zero" }
-				: count(when);
-			const result = await current.queryRun({ viewer, body: { query } });
-			if (series && !time.startsWith("00:01")) {
-				expect(result.rows).toEqual([]);
-				expect(result.compare?.rows).toEqual([]);
-			}
-			const drill = "drill" in result ? result.drill : undefined;
-			const prior = series ? drill?.previousWhole?.answer : drill?.previous?.answer;
-			if (!drill || !prior) throw new Error("Missing drill");
-			const state = {
-				origin: { kind: "query", query },
-				execution: drill.execution,
-				path: [`${prior}#p0`],
-				view: { by: "items" },
-			} as const;
-			const opened = await current.queryDrill({ viewer, body: { state } });
-			expect(opened.view).toMatchObject({ items: [] });
-		}
+			...shape,
+		});
+		const result = await current.queryRun({ viewer, body: { query } });
+		assert("drill" in result);
+
+		const prior = result.drill[place];
+		assert(prior);
+		const state = {
+			origin: { kind: "query", query },
+			execution: result.drill.execution,
+			path: [`${prior.answer}#p0`],
+			view: { by: "items" },
+		} as const;
+		const opened = await current.queryDrill({ viewer, body: { state } });
+		expect(opened.view).toMatchObject({ items: [] });
 	},
 );
 
-it("does not round an empty current hour into a whole day", async () => {
-	const now = () => new Date("2026-03-10T12:00:25Z");
-	const current = deriveDashboards({ ...options, now }).api;
-	const query = {
-		...count({
-			dimension: "task.createdAt",
-			range: { last: 1, unit: "hour", includeCurrent: true },
-			grain: "day",
-			compare: "previous_period",
-		}),
-		fill: "zero",
-	} as const;
-	const result = await current.queryRun({ viewer, body: { query } });
-	expect(result.rows).toEqual([]);
-	expect(result.compare?.rows).toEqual([]);
-});
+it.each(["day", "month"] as const)(
+	"does not round an empty current hour into a whole %s",
+	async (grain) => {
+		const now = () => new Date("2026-03-10T12:00:25Z");
+		const current = deriveDashboards({ ...options, now }).api;
+		const query = {
+			...count({
+				dimension: "task.createdAt",
+				range: { last: 1, unit: "hour", includeCurrent: true },
+				grain,
+				compare: "previous_period",
+			}),
+			fill: "zero",
+		} as const;
+		const result = await current.queryRun({ viewer, body: { query } });
+		expect(result.rows).toEqual([]);
+		expect(result.compare?.rows).toEqual([]);
+	},
+);
 
+const byStatus = [{ id: "d1", member: "task.status" }] as const;
 it.each([
-	{ day: "01", byStatus: false, change: "1" },
-	{ day: "01", byStatus: true, change: null },
-	{ day: "02", byStatus: true, change: "0" },
-	{ day: "03", byStatus: true, change: null },
-	{ day: "04", byStatus: false, change: "-1" },
-	{ day: "09", byStatus: false, change: "0" },
+	{ day: "01", dimensions: [], change: { t: "int", v: "1" } },
+	{ day: "01", dimensions: byStatus, change: null },
+	{ day: "02", dimensions: byStatus, change: { t: "int", v: "0" } },
+	{ day: "03", dimensions: byStatus, change: null },
+	{ day: "04", dimensions: [], change: { t: "int", v: "-1" } },
+	{ day: "09", dimensions: [], change: { t: "int", v: "0" } },
 ])(
-	"agrees with its explanation on Nov $day, grouped=$byStatus",
-	async ({ day, byStatus, change }) => {
+	"agrees with its explanation on Nov $day, grouping=$dimensions",
+	async ({ day, dimensions, change }) => {
 		const query: WireQuery = {
 			...count({
 				dimension: "task.createdAt",
@@ -215,14 +220,14 @@ it.each([
 				},
 				compare: "previous_period",
 			}),
-			...(byStatus ? { dimensions: [{ id: "d1", member: "task.status" }] } : {}),
+			dimensions,
 			calc: [
 				{ id: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
 			],
 		};
 		const reader = deriveDashboards(options).api;
 		const result = await reader.queryRun({ viewer, body: { query } });
-		if (!("drill" in result)) throw new Error("Missing drill");
+		assert("drill" in result);
 		const state = {
 			origin: { kind: "query", query },
 			entry: "c1",
@@ -231,9 +236,9 @@ it.each([
 			view: { by: "explanation" },
 		} as const;
 		const opened = await reader.queryDrill({ viewer, body: { state } });
-		const expected = change === null ? null : { t: "int", v: change };
-		expect(result.rows[0]?.at(-1)).toEqual(expected);
-		expect(opened.summary?.value).toEqual(expected);
+
+		expect(result.rows[0]?.at(-1)).toEqual(change);
+		expect(opened.summary?.value).toEqual(change);
 	},
 );
 

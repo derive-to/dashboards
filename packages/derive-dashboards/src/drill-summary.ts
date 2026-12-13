@@ -111,31 +111,30 @@ export const composedOn = (o: Opened, steps: Opened["drill"]["steps"]) =>
 		clock: clockOf(o.x),
 	});
 
-/** One scope's measures, read: the tile's measures on that scope's rows. */
-async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell[]> {
-	const time = o.x.query.time;
+function scopeQuery(o: Opened, set: WireQuery, scope: Scope): WireQuery {
 	const steps = scopeSteps(o.drill.steps, scope);
-	if (
-		scope === "previous" &&
-		(o.pinned.compare === undefined || time === undefined || steps.some((s) => "bucket" in s))
-	)
+	if (scope !== "previous") return composedOn(o, steps);
+	const { time } = o.x.query;
+	const range = o.pinned.compare;
+	if (!time || !range || steps.some((s) => "bucket" in s))
 		throw new EngineError(
 			"DRILL_UNSUPPORTED",
 			"This formula compares with the period before, which a time point of the chart has none of here.",
 		);
-	const query =
-		scope === "previous" && time !== undefined && o.pinned.compare !== undefined
-			? { ...set, time: { dimension: time.dimension, range: o.pinned.compare } }
-			: composedOn(o, steps);
 	// A clicked group may have no prior row. Preserve one fixed dimension so a missing
 	// group stays absent; a count across the whole period still has a row worth zero.
-	const member =
-		scope === "previous" ? steps.find((s) => "group" in s)?.group[0]?.member : undefined;
-	const read = measuresOnly(query);
-	const answer = await drillRead(
-		o,
-		member === undefined ? read : { ...read, dimensions: [{ id: "d1", member }] },
-	);
+	const member = steps.find((s) => "group" in s)?.group[0]?.member;
+	return {
+		...set,
+		time: { dimension: time.dimension, range },
+		...(member === undefined ? {} : { dimensions: [{ id: "d1", member }] }),
+	};
+}
+
+/** One scope's measures, read: the tile's measures on that scope's rows. */
+async function scopeCells(o: Opened, set: WireQuery, scope: Scope): Promise<Cell[]> {
+	const query = measuresOnly(scopeQuery(o, set, scope));
+	const answer = await drillRead(o, query);
 	return query.measures.map((m) =>
 		plainCell(answer.rows[0]?.[answer.columns.findIndex((c) => c.id === m.id)]),
 	);
