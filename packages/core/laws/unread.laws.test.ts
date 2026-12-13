@@ -329,6 +329,18 @@ describe("a stored exact value past the proven bound", () => {
 		});
 	});
 
+	it("checks the amount before scaling a value at Postgres' maximum exponent", async () => {
+		await db.exec("BEGIN; INSERT INTO pay(id, amount) VALUES ('extreme',1e131071::numeric)");
+		try {
+			expect((await runQuery(reading("amount"), session(db))).answer).toEqual({
+				rows: [[{ t: "decimal", v: "14.01" }]],
+				unread: [{ source: "pay", column: "amount", count: 5 }],
+			});
+		} finally {
+			await db.exec("ROLLBACK");
+		}
+	});
+
 	it.each([
 		["amount", "whole"],
 		["whole", "amount"],

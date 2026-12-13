@@ -302,3 +302,29 @@ it.each(["required", "locks"] as const)(
 		expect(result.rows).toEqual([["a", "99.99", "30.54", false]]);
 	},
 );
+
+it("cannot mask incompatible declared scales inside a related measure", async () => {
+	const scales = defineModel({
+		...model,
+		sources: {
+			...model.sources,
+			item: {
+				...model.sources.item,
+				measures: { gross: money, whole: { ...money, numeric: { stored: "decimal", scale: 0 } } },
+			},
+		},
+	});
+	await expect(
+		sqlRelated(
+			{
+				...input,
+				model: scales,
+				measures: [
+					{ join: "jobs", measure: "item.gross" },
+					{ join: "jobs", measure: "item.whole" },
+				],
+			},
+			read,
+		),
+	).rejects.toMatchObject({ code: "QUERY_INVALID" });
+});

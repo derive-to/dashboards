@@ -5,7 +5,7 @@ import { INSTANTS } from "../time/instant";
 import type { Unread } from "../value/stored";
 import { spanOf } from "./checks";
 import { instantSql } from "./members";
-import { minorUnits } from "./numbers";
+import { operand } from "./numbers";
 import { factRows } from "./prepare";
 import { read } from "./read";
 import { type Fragment, ident, join, sql } from "./sql";
@@ -46,7 +46,7 @@ async function timeUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 }
 
 /**
- * The exact values that are set but are no operand (`minorUnits` gives none: past the scale or
+ * The exact values that are set but are no operand (`operand` gives none: past the scale or
  * the operand bound), over the rows the query aggregates, in one statement. Only when a read
  * noted one (`storedPart`): an answer whose values all read runs no statement for this.
  */
@@ -56,8 +56,7 @@ async function exactUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 	const rows = factRows(base.b, query, spanOf(base.input, query));
 	const counts = columns.map((c) => {
 		const column = ident("f", c.column);
-		const units = minorUnits(base.b, column, c.numeric);
-		return sql`count(*) FILTER (WHERE ${column} IS NOT NULL AND ${units} IS NULL)`;
+		return sql`count(*) FILTER (WHERE ${operand(base.b, column, c.numeric).unread})`;
 	});
 	const result = await read(
 		base,
