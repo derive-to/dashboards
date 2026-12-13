@@ -109,6 +109,8 @@ export function startDraft(
 			base_version: head.version,
 			spec: doc,
 			base_spec: doc,
+			origin_version: null,
+			origin_spec: null,
 			for_id: a.author.kind === "agent" ? (a.author.for ?? null) : null,
 			steps: 0,
 			named: [],
