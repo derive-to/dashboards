@@ -41,11 +41,17 @@ function written(widget: Widget, before: Widget, arrived: DateRange | undefined)
 /** The edits that write the chart back over the tile in a draft, refused where the tile is gone. */
 function saveEdits(
 	draft: DraftResponse,
-	at: { widgetId: string; widget: Widget; arrived: DateRange | undefined },
+	at: {
+		widgetId: string;
+		widget: Widget;
+		opened: Widget | undefined;
+		arrived: DateRange | undefined;
+	},
 	messages: Messages,
 ): CommandBody[] {
-	const before = draft.doc.widgets[at.widgetId];
-	if (before === undefined) throw new NotApplied(messages.exploreTileGone);
+	const tile = draft.doc.widgets[at.widgetId];
+	if (tile === undefined) throw new NotApplied(messages.exploreTileGone);
+	const before = at.opened ?? tile;
 	return updateCommands(before, written(at.widget, before, at.arrived), at.widgetId);
 }
 
@@ -75,7 +81,8 @@ export function useSaveToTile(
 		setBusy(true);
 		setError(undefined);
 		try {
-			const at = { widgetId: from.widgetId, widget, arrived };
+			const opened = read.data?.document.widgets[from.widgetId];
+			const at = { widgetId: from.widgetId, widget, arrived, opened };
 			await writeToDraft(client, from.dashboardId, (d) => saveEdits(d, at, messages), ids);
 			press.current = undefined;
 			onOpen(from.dashboardId, { widgetId: from.widgetId });
