@@ -75,8 +75,8 @@ export function restore(
 ): Promise<Published> {
 	return inTransaction(db, async (tx) => {
 		const row = await existing(tx, a.tenant, a.id);
-		const done = await earlier(tx, row.id, a.requestId, a.author);
-		if (done !== null) return { dashboardId: a.id, version: Number(done.n) };
+		const done = await earlier(tx, a, a.version);
+		if (done !== null) return { dashboardId: a.id, version: done };
 		const old = await versionRow(tx, row.id, a.version);
 		if (old === null)
 			throw new HttpError(404, "NOT_FOUND", `There is no version ${a.version} of "${a.id}".`);

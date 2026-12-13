@@ -39,21 +39,34 @@ async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row, expecte
 	return { doc: merged.doc, head: head.version, replayedOn: head.version };
 }
 
-/** The version a retried publish already made, found by its request id. */
-/**
- * The version a retried publish or restore already made, by its author's request id: a request
- * id is the author's own, so another author's same id is never taken for theirs.
- */
-export function earlier(tx: DashAdapter, dashboardId: unknown, requestId: string, author: Author) {
-	return tx.findOne({
+const requestReused = (id: string) =>
+	new HttpError(
+		409,
+		"REQUEST_REUSED",
+		`The request id "${id}" already made a version of this dashboard. Send a new one.`,
+	);
+
+/** Request ids are unique per dashboard. Only the same author and operation can retry one. */
+export async function earlier(
+	tx: DashAdapter,
+	a: { id: string; author: Author; requestId: string },
+	restoredFrom: number | null,
+): Promise<number | null> {
+	const done = await tx.findOne({
 		table: "dd_dashboard_version",
 		where: [
-			{ field: "dashboard_id", value: dashboardId },
-			{ field: "request_id", value: requestId },
-			{ field: "author_kind", value: author.kind ?? "user" },
-			{ field: "author_id", value: author.id },
+			{ field: "dashboard_id", value: a.id },
+			{ field: "request_id", value: a.requestId },
 		],
 	});
+	if (done === null) return null;
+	if (
+		done.author_kind !== (a.author.kind ?? "user") ||
+		done.author_id !== a.author.id ||
+		(done.restored_from ?? null) !== restoredFrom
+	)
+		throw requestReused(a.requestId);
+	return Number(done.n);
 }
 
 export async function insertVersion(
@@ -123,16 +136,11 @@ async function answeredBefore(
 	a: { id: string; author: Author; requestId: string },
 	rows: { draft: Row | null; dashboard: Row },
 ): Promise<number | null> {
-	const done = await earlier(tx, a.id, a.requestId, a.author);
+	const done = await earlier(tx, a, null);
 	const { draft, dashboard } = rows;
 	if (done !== null) {
-		if (draft?.state === "open")
-			throw new HttpError(
-				409,
-				"REQUEST_REUSED",
-				`The request id "${a.requestId}" already published version ${String(done.n)}. Send a new one for this publish.`,
-			);
-		return Number(done.n);
+		if (draft?.state === "open") throw requestReused(a.requestId);
+		return done;
 	}
 	const quiet = draft?.state === "closed" && draft.closed_by === a.requestId;
 	return quiet && dashboard.current_version !== null ? Number(dashboard.current_version) : null;

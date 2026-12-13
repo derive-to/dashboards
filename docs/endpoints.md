@@ -86,8 +86,10 @@ Clients can discover the field in the body schemas at `/meta/schemas` or use the
 that it reviewed. The visual editor sends the captured generation when its server supports
 it. Callers that omit the generation and older servers use revision-only checks.
 
-Give a publish a `requestId` that names the draft at its revision (the React client uses
-`author:generation:revision`), so a retried publish returns the version it made.
+Give each publish or restore a unique `requestId` per dashboard. The React client uses
+`author:generation:revision` for a publish. A retry returns the version the request made.
+Reusing its ID for another author, new edits, a different operation, or a different version
+to restore returns 409 `REQUEST_REUSED`.
 
 Every draft answer carries `changes` (what it changes from where it started, as a person
 reads it: widgets added, removed, edited or moved; the title; a filter; the lock) and `steps`
