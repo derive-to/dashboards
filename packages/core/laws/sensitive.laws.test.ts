@@ -150,6 +150,47 @@ describe("the one owner", () => {
 	});
 });
 
+describe("one model at a time", () => {
+	it("reads a mark once per validation or drill and sees changes on the next call", () => {
+		const model = modelOf(new Set());
+		const source = model.sources.s;
+		const plain = source?.dimensions.plain;
+		if (source === undefined || plain === undefined) throw new Error("The world has s.plain.");
+		let reads = 0;
+		let marked = false;
+		source.dimensions.plain = {
+			...plain,
+			get sensitive() {
+				reads += 1;
+				return marked;
+			},
+		};
+		source.records = { columns: ["second"], order: [["second", "asc"]], title: "second" };
+		source.drill = { prefer: ["second"] };
+		for (const change of [false, true, false]) {
+			marked = change;
+			reads = 0;
+			const issues = validateModel(model);
+			expect(issues.map((i) => i.code)).toEqual(
+				marked
+					? [
+							"RECORD_COLUMN_SENSITIVE",
+							"RECORD_COLUMN_SENSITIVE",
+							"HINT_INVALID",
+							"DRILL_PREFER_SENSITIVE",
+						]
+					: [],
+			);
+			expect(reads).toBe(1);
+			reads = 0;
+			const fields = drillModel(model).sources.s?.dimensions;
+			for (const name of ["dd_bucket_second", "dd_distinct_different", "dd_value_least"])
+				expect(fields?.[name] !== undefined).toBe(!marked);
+			expect(reads).toBe(1);
+		}
+	});
+});
+
 describe("for every model of the world", () => {
 	it("is valid: the world is of models a host could run", () => {
 		expect(broken((model) => validateModel(model).map((issue) => issue.message))).toEqual([]);

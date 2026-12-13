@@ -1,6 +1,7 @@
 import type { Issue } from "../../types/primitives";
 import { tenantEntry, tenantKeys } from "../defaults";
 import { DRILL_FIELD_PREFIX, isDrillField } from "../member";
+import type { Sensitivity } from "../sensitive";
 import type { Model, SourceDef } from "../types";
 import { drillIssues } from "./drill";
 import { modelFilterIssues } from "./filter";
@@ -10,7 +11,15 @@ import { dimensionIssues, measureIssues } from "./members";
 import { policyBindingIssues } from "./policy";
 import { viaJoinIssues } from "./via";
 
-export function sourceIssues(model: Model, name: string, source: SourceDef): Issue[] {
+export type SourceCheck = {
+	model: Model;
+	name: string;
+	source: SourceDef;
+	sensitivity: Sensitivity;
+};
+
+export function sourceIssues(check: SourceCheck): Issue[] {
+	const { model, name, source } = check;
 	const path: Path = ["sources", name];
 	return [
 		...nameIssues(name, path),
@@ -23,8 +32,8 @@ export function sourceIssues(model: Model, name: string, source: SourceDef): Iss
 		...filterIssues(model, name, source, path),
 		...memberIssues(model, name, source, path),
 		...timeIssues(source, [...path, "time"]),
-		...recordIssues(model, name, [...path, "records"]),
-		...drillIssues(model, name, source, path),
+		...recordIssues(check, [...path, "records"]),
+		...drillIssues(check, path),
 	];
 }
 
@@ -198,10 +207,9 @@ function timeIssues(source: SourceDef, path: Path): Issue[] {
 	);
 }
 
-function recordIssues(model: Model, name: string, path: Path): Issue[] {
-	const source = model.sources[name];
-	const records = source?.records;
-	if (source === undefined || !records) return [];
+function recordIssues({ name, source, sensitivity }: SourceCheck, path: Path): Issue[] {
+	const records = source.records;
+	if (!records) return [];
 	const unknown = (column: string, at: Path) =>
 		when(
 			!source.dimensions?.[column],
@@ -215,7 +223,7 @@ function recordIssues(model: Model, name: string, path: Path): Issue[] {
 	const shown = (column: string, at: Path) => {
 		const def = source.dimensions?.[column];
 		const kept =
-			def === undefined ? undefined : keptWords(model, { source: name, name: column }, def);
+			def === undefined ? undefined : keptWords(sensitivity, { source: name, name: column }, def);
 		return kept === undefined
 			? []
 			: [

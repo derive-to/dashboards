@@ -1,4 +1,5 @@
 import type { Issue } from "../../types/primitives";
+import { sensitivityOf } from "../sensitive";
 import type { Model } from "../types";
 import { nameIssues, when } from "./issues";
 import { fieldIssues } from "./known";
@@ -22,6 +23,7 @@ export function validateModel(model: Model): Issue[] {
 	const shaped = oncePerPlace([...shapeIssues(model), ...fieldIssues(model)]);
 	if (shaped.some((i) => i.code === "MODEL_SHAPE")) return [...headerIssues(model), ...shaped];
 	const sources = Object.entries(model.sources ?? {});
+	const sensitivity = sensitivityOf(model);
 	return [
 		...headerIssues(model),
 		...shaped,
@@ -30,7 +32,7 @@ export function validateModel(model: Model): Issue[] {
 			...rowPolicyIssues(policy, ["policies", name]),
 		]),
 		...when(sources.length === 0, "SOURCES_EMPTY", ["sources"], "A model needs a source."),
-		...sources.flatMap(([name, source]) => sourceIssues(model, name, source)),
+		...sources.flatMap(([name, source]) => sourceIssues({ model, name, source, sensitivity })),
 		...viaCycleIssues(model),
 	];
 }

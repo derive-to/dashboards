@@ -29,16 +29,46 @@ const answersTo = (member: MemberReads, marked: MemberReads) =>
 	member.id === marked.id ||
 	marked.marks.some((kept) => member.shows.some((shown) => sameColumn(kept, shown)));
 
+function readMarks(model: Model) {
+	const all = memberReads(model);
+	return { all, marked: all.filter((member) => isMarked(member)) };
+}
+
+function ownerIndex({ all, marked }: ReturnType<typeof readMarks>) {
+	return new Map(
+		all.map((member) => [member.id, marked.filter((m) => answersTo(member, m)).map((m) => m.id)]),
+	);
+}
+
+const marksColumn = (member: MemberReads, at: ColumnAt) =>
+	member.marks.some((kept) => sameColumn(kept, at));
+
+export function sensitivityOf(model: Model) {
+	let reads: ReturnType<typeof readMarks> | undefined;
+	let index: ReturnType<typeof sensitiveIndex> | undefined;
+	const members = () => (reads ??= readMarks(model));
+	return {
+		owners(id: string): readonly string[] {
+			index ??= ownerIndex(members());
+			return index.get(id) ?? [];
+		},
+		keptBack(source: string, column: string): boolean {
+			const at = { source, column };
+			return (
+				members().marked.some((m) => marksColumn(m, at)) || hiddenColumn(model, source, column)
+			);
+		},
+	};
+}
+
+export type Sensitivity = ReturnType<typeof sensitivityOf>;
+
 /**
  * For every member of the model, by id, the marked members it answers to: the whole rule worked
  * out once, for a caller that asks about many members of one model.
  */
 export function sensitiveIndex(model: Model): ReadonlyMap<string, readonly string[]> {
-	const all = memberReads(model);
-	const marked = all.filter((member) => isMarked(member));
-	return new Map(
-		all.map((member) => [member.id, marked.filter((m) => answersTo(member, m)).map((m) => m.id)]),
-	);
+	return ownerIndex(readMarks(model));
 }
 
 /**
@@ -75,7 +105,7 @@ export function sensitiveNames(model: Model, source: string): ReadonlySet<string
 export function columnOwners(model: Model, source: string, column: string): string[] {
 	const at: ColumnAt = { source, column };
 	return memberReads(model)
-		.filter((member) => isMarked(member) && member.marks.some((kept) => sameColumn(kept, at)))
+		.filter((member) => isMarked(member) && marksColumn(member, at))
 		.map((member) => member.id);
 }
 
@@ -90,7 +120,10 @@ export function columnOwners(model: Model, source: string, column: string): stri
  * drill's own hidden fields are not the host keeping anything back.
  */
 export function keptBack(model: Model, source: string, column: string): boolean {
-	if (columnOwners(model, source, column).length > 0) return true;
+	return sensitivityOf(model).keptBack(source, column);
+}
+
+function hiddenColumn(model: Model, source: string, column: string): boolean {
 	const dimensions = sourceOf(model, source)?.dimensions ?? {};
 	return Object.entries(dimensions).some(
 		([name, dim]) =>
