@@ -26,6 +26,10 @@ export const WidgetBuilder = lazyPart(
  */
 export const Explore = lazyPart(async () => (await import("./explore/Explore")).Explore);
 
+export const AddToDashboardPanel = lazyPart(
+	async () => (await import("./explore/AddPanel")).AddToDashboardPanel,
+);
+
 /** Edit for those who may change the dashboard; while editing, + Add widget instead. */
 function editAction(
 	adding: boolean,

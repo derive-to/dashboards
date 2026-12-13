@@ -18,7 +18,7 @@ import { useDashboards } from "../context";
 import { formatPeriod } from "../format-time";
 import type { Messages } from "../messages";
 import { useDashboardMotion } from "../motion";
-import { AddPanel } from "./AddPanel";
+import { AddToDashboardPanel } from "./AddPanel";
 import { Browse } from "./Browse";
 import { CopyLink } from "./CopyLink";
 import { startFrom } from "./changes";
@@ -28,7 +28,7 @@ import { narrowedTo } from "./narrowed";
 import { OptionsButton } from "./OptionsPanel";
 import { Question, useSentence } from "./Question";
 import { Result } from "./Result";
-import { type OpenDashboard, useAdd } from "./useAdd";
+import type { OpenDashboard } from "./useAdd";
 import { type ExploreFrom, type Saving, useSaveToTile } from "./useSaveToTile";
 
 /** The tile a chart was explored from, and what `exploreFrom` could not carry from it. */
@@ -191,7 +191,6 @@ function AddToDashboard(props: {
 }) {
 	const { widget, onOpen } = props;
 	const { messages } = useDashboards();
-	const adding = useAdd(widget, onOpen);
 	const [open, setOpen] = useState(false);
 	const button = useRef<HTMLButtonElement>(null);
 	return (
@@ -209,16 +208,17 @@ function AddToDashboard(props: {
 			>
 				{messages.exploreAdd}
 			</button>
-			<AddPanel
-				anchor={button}
-				open={open && widget !== undefined}
-				onClose={() => {
-					setOpen(false);
-				}}
-				adding={adding}
-				title={widget?.title ?? ""}
-				followsDates={widget?.display?.keepDateRange !== true}
-			/>
+			{widget === undefined ? null : (
+				<AddToDashboardPanel
+					anchor={button}
+					open={open}
+					onClose={() => {
+						setOpen(false);
+					}}
+					widget={widget}
+					onOpenDashboard={onOpen}
+				/>
+			)}
 		</>
 	);
 }

@@ -11,9 +11,11 @@ import {
 	type Widget,
 } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BuilderState } from "../src/builder/base";
 import {
+	AddToDashboardPanel,
 	builderState,
 	createDashboardsClient,
 	Dashboard,
@@ -22,6 +24,7 @@ import {
 	DashboardsProvider,
 	Explore,
 	type ExploreProps,
+	type OpenDashboard,
 } from "../src/index";
 import { client as builderClient } from "./builder-client";
 import { draftClient } from "./fake-draft";
@@ -170,6 +173,49 @@ async function openPanel() {
 /** The row of a dashboard in the panel, and what was said beside it. */
 const rowOf = async (panel: HTMLElement, title: string) =>
 	(await within(panel).findByRole("button", { name: title })).closest("li") as HTMLElement;
+
+it("adds a host widget unchanged without loading a dashboard list until asked", async () => {
+	const list = vi.fn<() => Promise<DashboardListResponse>>(() => Promise.resolve(listed));
+	const s = server({ list });
+	const onOpenDashboard = vi.fn<OpenDashboard>();
+	const onClose = vi.fn<() => void>();
+	const anchor = createRef<HTMLButtonElement>();
+	const widget = { ...chart, display: { keepDateRange: true, keepFilters: true } };
+	const host = (open: boolean) => (
+		<DashboardsProvider client={s.client}>
+			<button ref={anchor} type="button">
+				Save chart
+			</button>
+			<AddToDashboardPanel
+				widget={widget}
+				open={open}
+				anchor={anchor}
+				onClose={onClose}
+				onOpenDashboard={onOpenDashboard}
+			>
+				{(busy) => (
+					<button type="button" disabled={busy}>
+						Other action
+					</button>
+				)}
+			</AddToDashboardPanel>
+		</DashboardsProvider>
+	);
+	const view = render(host(false));
+	expect(list).not.toHaveBeenCalled();
+	view.rerender(host(true));
+	const panel = await screen.findByRole("dialog", { name: "Add to dashboard" });
+	expect(within(panel).queryByText(/reads the dashboard's dates/u)).toBeNull();
+	expect(within(panel).getByRole("button", { name: "Other action" })).toBeTruthy();
+	fireEvent.click(await within(panel).findByRole("button", { name: "Ops" }));
+	await waitFor(() => {
+		expect(onOpenDashboard).toHaveBeenCalledTimes(1);
+	});
+	const id = addedId(s.applied[0]?.[0]);
+	expect(onOpenDashboard).toHaveBeenCalledWith("ops", { widgetId: id });
+	expect(onClose).toHaveBeenCalledTimes(1);
+	expect(s.doc().widgets[id]).toEqual(widget);
+});
 
 describe("Explore's Add to dashboard", () => {
 	it("adds the chart to the first tab of the dashboard's draft, at the edit-mode size, and opens it", async () => {

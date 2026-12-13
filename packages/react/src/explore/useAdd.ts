@@ -41,15 +41,15 @@ function addEdits(draft: DraftResponse, widget: Widget, press: Press): CommandBo
  * beside itself. A press whose answer never came keeps its ids, so pressing again adds nothing
  * twice; one refused starts afresh.
  */
-export function useAdd(widget: Widget | undefined, onOpen: OpenDashboard) {
+export function useAdd(widget: Widget, open: boolean, onOpen: OpenDashboard) {
 	const { client, messages, contextKey } = useDashboards();
-	const list = useSWR(listKey(contextKey), () => client.listDashboards());
+	const list = useSWR(open ? listKey(contextKey) : null, () => client.listDashboards());
 	const [busy, setBusy] = useState<string>();
 	const [said, setSaid] = useState<Readonly<Record<string, string>>>({});
 	const presses = useRef(new Map<string, Press>());
 	const add = async (target: AddTarget) => {
 		const key = keyOf(target);
-		if (widget === undefined || busy !== undefined) return;
+		if (busy !== undefined) return;
 		const press = presses.current.get(key) ?? pressOf(() => crypto.randomUUID(), 1);
 		presses.current.set(key, press);
 		setBusy(key);
