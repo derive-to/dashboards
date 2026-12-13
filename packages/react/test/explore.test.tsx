@@ -11,7 +11,7 @@ import {
 	type Widget,
 } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import type { BuilderState } from "../src/builder/base";
 import {
@@ -502,6 +502,105 @@ describe("Explore's Save to tile", () => {
 			{ type: "widget.update", commandId: expect.any(String), id: "old", title: "New title" },
 		]);
 		expect(s.doc().widgets.old).toEqual({ ...published, title: "New title" });
+	});
+
+	it("keeps a concurrent filter and note when a controlled builder renames a chart", async () => {
+		const table = { ...chart, kind: "table" };
+		const main = table.queries.main;
+		assert.isDefined(main);
+		const published: Widget = {
+			...table,
+			description: "Only open",
+			queries: {
+				main: {
+					...main,
+					filters: { id: "filter", member: "task.status", op: "equals", values: ["open"] },
+				},
+			},
+		};
+		const s = server({}, { ...target, widgets: { old: published } });
+		const opened = vi.fn<() => void>();
+		function Controlled() {
+			const [state, setState] = useState(() => builderState(table));
+			return (
+				<Explore
+					state={state}
+					onStateChange={setState}
+					onOpenDashboard={opened}
+					from={{ dashboardId: "ops", widgetId: "old" }}
+				/>
+			);
+		}
+		render(
+			<DashboardsProvider client={s.client} locale="en-US">
+				<Controlled />
+			</DashboardsProvider>,
+		);
+		fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+			target: { value: "New title" },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+		await waitFor(() => {
+			expect(opened).toHaveBeenCalled();
+		});
+		expect(s.doc().widgets.old).toEqual({ ...published, title: "New title" });
+	});
+
+	it("preserves an explicit headline when a multi-value number is renamed", async () => {
+		const all = { id: "total", measure: "task.count", label: "All tasks" };
+		const done = {
+			id: "finished",
+			measure: "task.count",
+			label: "Completed",
+			filter: { id: "filter", member: "task.status", op: "equals" as const, values: ["done"] },
+		};
+		const number: Widget = {
+			kind: "number",
+			title: "Tasks",
+			queries: { main: { kind: "aggregate", source: "task", measures: [all, done] } },
+			display: { value: "finished" },
+		};
+		const s = server({}, { ...target, widgets: { old: number } });
+		const opened = show(s.client, { chart: number, from: { dashboardId: "ops", widgetId: "old" } });
+		fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+			target: { value: "Closed tasks" },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+		await waitFor(() => {
+			expect(opened).toHaveBeenCalled();
+		});
+		expect(s.doc().widgets.old).toEqual({ ...number, title: "Closed tasks" });
+	});
+
+	it("does not apply a value selection to a different calculation in the same position", async () => {
+		const number = (id: string, label: string, lit: number): Widget => ({
+			...chart,
+			kind: "number",
+			queries: {
+				main: {
+					kind: "aggregate",
+					source: "task",
+					measures: [{ id: "n", measure: "task.count", label: "All" }],
+					calc: [{ id, label, formula: { lit } }],
+				},
+			},
+		});
+		const old = number("pending", "Pending", 93);
+		const s = server({}, { ...target, widgets: { old } });
+		const opened = show(s.client, {
+			chart: number("c1", "Completed", 17),
+			from: { dashboardId: "ops", widgetId: "old" },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Options" }));
+		fireEvent.click(await screen.findByRole("button", { name: /How it looks/u }));
+		fireEvent.click(await screen.findByRole("button", { name: /Main number/u }));
+		fireEvent.click(await screen.findByRole("menuitemradio", { name: /Completed/u }));
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+		expect((await screen.findByRole("alert")).textContent).toContain("changed");
+		expect(s.applied).toEqual([]);
+		expect(opened).not.toHaveBeenCalled();
+		expect(s.doc().widgets.old).toEqual(old);
 	});
 
 	it("keeps a description added to the draft while the chart is open for a rename", async () => {

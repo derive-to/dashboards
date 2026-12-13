@@ -120,7 +120,7 @@ function useHeld({ state, chart, onStateChange, builder }: ExploreProps) {
 		setOwn({ state: next, seen: own.seen, gave: textOf(made) });
 		onStateChange?.(next, made);
 	};
-	return { shown, change, fresh };
+	return { shown, change, fresh, opened: own.state.base };
 }
 
 /**
@@ -135,19 +135,14 @@ function apart(state: BuilderState): BuilderState {
 	return filters === query.filters ? state : { ...state, query: { ...query, filters } };
 }
 
-/** Save the changes from the chart as opened, even if a newer publication arrives. */
-function useArrival(
-	from: ExploredFrom | undefined,
-	opened: Widget | undefined,
-	range: DateRange | undefined,
-) {
+/** Retain the period the tile opened with until the person starts over. */
+function useArrival(from: ExploredFrom | undefined, range: DateRange | undefined) {
 	const key = fromKey(from);
-	const here = { key, opened, range, gone: false };
+	const here = { key, range, gone: false };
 	const [arrival, setArrival] = useState(here);
 	if (arrival.key !== key) setArrival(here);
 	return {
 		from: arrival.key === key && !arrival.gone ? from : undefined,
-		opened: arrival.opened,
 		range: arrival.range,
 		letGo: () => {
 			setArrival({ ...arrival, gone: true });
@@ -425,8 +420,8 @@ function useActions(
 	widget: Widget | undefined,
 ) {
 	const { onOpenDashboard } = props;
-	const arrival = useArrival(props.from, props.chart, held.shown.query?.time?.range);
-	const saving = useSaveToTile(arrival, onOpenDashboard ?? NOWHERE);
+	const arrival = useArrival(props.from, held.shown.query?.time?.range);
+	const saving = useSaveToTile({ ...arrival, opened: held.opened }, onOpenDashboard ?? NOWHERE);
 	const actions = (
 		<Actions
 			widget={widget}

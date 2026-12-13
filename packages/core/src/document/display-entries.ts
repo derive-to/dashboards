@@ -60,8 +60,9 @@ export function bindDisplay(widget: Widget) {
 export function displacedEntries(before: Widget, after: Widget) {
 	const was = before.queries["main"];
 	const now = after.queries["main"];
-	if (!was || !now || was === now || before.kind !== after.kind) return [];
+	if (!was || !now || was === now) return [];
 	return valueOptions(after.kind).flatMap((option) => {
+		if (!namesValues(before.kind, option)) return [];
 		const value = after.display?.[option];
 		if (value === undefined || canonical(value) !== canonical(before.display?.[option] ?? null))
 			return [];

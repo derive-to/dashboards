@@ -2,6 +2,8 @@ import {
 	type CommandBody,
 	type DateRange,
 	type DraftResponse,
+	editedDisplayIssues,
+	reduceAll,
 	savedQuery,
 	type Widget,
 	widgetEdits,
@@ -55,13 +57,21 @@ export function useSaveToTile(arrival: Arrival, onOpen: OpenDashboard) {
 			const { widgetId } = from;
 			const tile = draft.doc.widgets[widgetId];
 			if (tile === undefined) throw new NotApplied(messages.exploreTileGone);
-			return widgetEdits(arrival.opened ?? tile, widget, widgetId).map((edit) => {
+			const changes = widgetEdits(arrival.opened ?? tile, widget, widgetId).map((edit) => {
 				if (edit.type !== "widget.setQuery") return edit;
 				const stored = tile.queries[edit.name];
 				if (!stored) return edit;
 				const range = edit.name === "main" ? arrival.range : edit.query.time?.range;
 				return { ...edit, query: savedQuery(edit.query, stored, range) };
 			});
+			const saved = reduceAll(draft.doc, changes);
+			const chosen = { ...draft.doc, widgets: { [widgetId]: widget } };
+			if (
+				!saved.ok ||
+				editedDisplayIssues(chosen, saved.doc, undefined, new Set([widgetId])).length > 0
+			)
+				throw new NotApplied(messages.exploreOutOfDate);
+			return changes;
 		};
 		try {
 			await writeToDraft(client, from.dashboardId, edits, ids);

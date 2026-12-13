@@ -1,5 +1,5 @@
 import { canonical } from "../value/canonical";
-import { bindDisplay, displacedEntries } from "./display-entries";
+import { displacedEntries } from "./display-entries";
 import type { CommandBody, Doc, LayoutItem, TabId, Widget, WidgetId } from "./types";
 
 /** Where a widget sits: its tab and its place on it. */
@@ -68,8 +68,7 @@ export function widgetEdits(before: Widget, widget: Widget, widgetId: string): C
 	const display = { ...widget.display };
 	for (const { option, value } of displacedEntries(before, widget).filter((d) => d.kept))
 		display[option] = value;
-	if (!same(before.display ?? {}, display))
-		commands.push({ ...update, display: bindDisplay({ ...widget, display }) });
+	if (!same(before.display ?? {}, display)) commands.push({ ...update, display });
 	const changed = Object.entries(widget.queries).filter(
 		([name, query]) => !same(before.queries[name], query),
 	);
