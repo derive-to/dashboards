@@ -91,21 +91,27 @@ function pageSql(base: SqlBase, ask: RecordsAsk) {
 	];
 	// Each place as text, which the next page's tests compare to the value it reads as.
 	const places = sorts.map((s) => b.dialect.cast(s.column ?? s.by, "text"));
-	const select = join([...columns.map((c) => value(c.id, c.dim)), ...places]);
+	const memberTimes = def.records?.time === "member";
+	const select = join([
+		...columns.map((c) =>
+			memberTimes && c.dim.kind === "time" ? memberSql(b, p.scope, c.id).sql : value(c.id, c.dim),
+		),
+		...places,
+	]);
 	const order = join(sorts.map((s) => sql`${s.by} ${DIR[s.dir]}`));
 	const statement = (test: Fragment, take: number) =>
 		sql`SELECT ${select} FROM ${p.from} WHERE ${p.where} AND ${test} ORDER BY ${order} LIMIT ${keyword(String(take))}`;
-	return { pass, columns, sorts, statement };
+	return { pass, columns, sorts, statement, memberTimes };
 }
 
 /**
  * A page of the rows behind a query, ungrouped: ordered by the records order, then the
- * source's key, so pages never overlap or skip a row. Time columns read as instants. A page
+ * source's key, so pages never overlap or skip a row. Time columns default to instants. A page
  * after another starts where it ended, by keyset, not by counting the rows before it: each of
  * its tests (`pagesAfter`) is read in turn until the page is full.
  */
 export async function sqlRecords(base: SqlBase, ask: RecordsAsk): Promise<RecordRows> {
-	const { pass, columns, sorts, statement } = pageSql(base, ask);
+	const { pass, columns, sorts, statement, memberTimes } = pageSql(base, ask);
 	const want = ask.page.limit + 1;
 	const tests = ask.page.after === undefined ? [sql`TRUE`] : pagesAfter(sorts, ask.page.after);
 	const raw: (readonly unknown[])[] = [];
@@ -115,7 +121,7 @@ export async function sqlRecords(base: SqlBase, ask: RecordsAsk): Promise<Record
 		raw.push(...(await read(pass, statement(test, want - raw.length))));
 	}
 	return {
-		rows: raw.map((r) => columns.map((c, i) => decode(c, r[i]))),
+		rows: raw.map((r) => columns.map((c, i) => decode(c, r[i], memberTimes))),
 		at: raw.map((r) => r.slice(columns.length).map((v, i) => primitive(v, `order ${i + 1}`))),
 	};
 }

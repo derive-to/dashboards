@@ -53,9 +53,9 @@ function recordValue(raw: unknown): Cell {
 	return raw instanceof Date ? raw.toISOString() : JSON.stringify(raw);
 }
 
-export function decode({ id, dim }: Column, raw: unknown): Cell {
+export function decode({ id, dim }: Column, raw: unknown, memberTimes = false): Cell {
 	if (raw === null || raw === undefined) return null;
-	if (dim.kind === "time") return formatTextTime(wholeMicros(raw, id));
+	if (dim.kind === "time" && !memberTimes) return formatTextTime(wholeMicros(raw, id));
 	const value = recordValue(raw);
 	return dim.kind === "number" && typeof value === "string" ? recordNumber(value) : value;
 }

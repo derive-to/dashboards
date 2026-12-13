@@ -94,7 +94,14 @@ function recordsIssues({ sensitivity, name, source }: SourceCheck, path: Path): 
 	const title = source.records?.title;
 	const titled = title === undefined ? undefined : source.dimensions[title];
 	const key: unknown = source.records?.key;
+	const time: unknown = source.records.time;
 	return [
+		...when(
+			time !== undefined && time !== "member",
+			"HINT_INVALID",
+			[...at, "time"],
+			'records.time can be "member" or left out.',
+		),
 		...when(
 			key !== undefined && key !== "expose" && key !== "hide",
 			"HINT_INVALID",
