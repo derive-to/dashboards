@@ -1,6 +1,4 @@
-import { EngineError } from "../error/refusal";
-import { resolveDimension } from "../model/member";
-import type { DimensionDef } from "../model/types";
+import type { TimeDim } from "../query/time";
 import type { WireQuery } from "../query/types";
 import { formatTextTime } from "../time/instant";
 import type { Span } from "../time/range";
@@ -9,28 +7,9 @@ import type { Build } from "./build";
 import { instantSql } from "./members";
 import { type Fragment, ident, sql } from "./sql";
 
-export type TimeDim = Extract<DimensionDef, { kind: "time" }>;
-
+export { factTime, queryTime, type TimeDim } from "../query/time";
 export { bucketSql } from "./bucket";
 export type { Span };
-
-export function factTime(b: Pick<Build, "model">, source: string, dimension: string): TimeDim {
-	const resolved = resolveDimension(b.model, source, dimension);
-	if (resolved?.join !== undefined || resolved?.dimension.kind !== "time") {
-		throw new EngineError("TIME_UNKNOWN", `"${dimension}" is not a time dimension of the fact.`);
-	}
-	return resolved.dimension;
-}
-
-export function queryTime(b: Pick<Build, "model">, query: WireQuery): TimeDim | undefined {
-	const time = query.time;
-	if (time === undefined) return undefined;
-	const dim = factTime(b, query.source, time.dimension);
-	if (dim.storage === "date" && time.grain === "hour") {
-		throw new EngineError("GRAIN_INVALID", "A date has no hours; use day or longer.");
-	}
-	return dim;
-}
 
 /** Whether a storage's range compares the column itself, in its own type. */
 const nativeRange = (dim: TimeDim) => dim.storage === "timestamptz" || dim.storage === "date";

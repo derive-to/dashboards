@@ -20,6 +20,7 @@ import {
 	type Widget,
 	type WireQuery,
 } from "@derive-to/dashboards-core";
+import { queryTime } from "@derive-to/dashboards-core/internal";
 import {
 	type Asked,
 	askedOf,
@@ -90,6 +91,7 @@ async function checkReads(rt: Runtime, viewer: Viewer, query: WireQuery, asked?:
 	refuseSensitive(rt.options, viewer, reads.members);
 	if (asksOnEveryRead(rt.options.access))
 		await authorizeReads(rt.options, viewer, { ...reads, asked });
+	queryTime(rt.options, query);
 }
 
 /** A filter on one source, as a query that reads only what the filter reads. */
