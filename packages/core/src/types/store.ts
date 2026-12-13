@@ -145,7 +145,7 @@ export type Preview = {
 	/** The changes that no longer apply, each with why; a publish waits until each is decided. */
 	refused: readonly Refusal[];
 	/**
-	 * The person's changes to a part of a widget (title, kind, display, query, place) that
+	 * The person's changes to a part of a widget (title, description, kind, display, query, place) that
 	 * someone else changed since the draft started, or that remove a widget they changed. They
 	 * still apply on top; a client warns and offers to drop them. `parts` is what both changed,
 	 * or "removed" when the person's change removes it; `widget.title` is the newer version's.

@@ -166,6 +166,33 @@ describe("a change over someone else's", () => {
 		expect(codeOf(typo)).toEqual([400, "EDIT_REFUSED"]);
 	});
 
+	it("reports competing changes to a tile's description", async () => {
+		const id = await published("Receipts", 1);
+		await edit("agent", id, [
+			{ commandId: "scope", type: "widget.update", id: "w1", description: "Excludes refunds" },
+		]);
+		const review = () => ask("/dashboards/draft/preview", "agent", { dashboardId: id });
+		const description = [
+			{ kind: "widget.edited", widget: "w1", title: "Tasks", parts: ["description"] },
+		];
+		expect((await review()).body.changes).toEqual(description);
+		await edit("narrow", id, [
+			{
+				commandId: "correction",
+				type: "widget.update",
+				id: "w1",
+				description: "Restated through March",
+			},
+		]);
+		await publishAs("narrow", id, "publish-correction");
+		const { body } = await review();
+		expect(body.changes).toEqual(description);
+		expect(body.since).toEqual(description);
+		expect(body.overlaps).toEqual([
+			{ commandId: "scope", widget: { id: "w1", title: "Tasks" }, parts: ["description"] },
+		]);
+	});
+
 	it("is named only for the part both changed: a title over a title, not a display over a title", async () => {
 		const id = await published("Parts", 1);
 		await edit("narrow", id, [

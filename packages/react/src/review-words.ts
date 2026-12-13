@@ -80,6 +80,7 @@ export type ReviewMessages = {
 
 const PARTS: Record<WidgetPart, string> = {
 	title: "title",
+	description: "description",
 	kind: "chart type",
 	display: "display",
 	query: "data",
@@ -140,7 +141,7 @@ function changeInEnglish(change: Change): string {
 		case "meta":
 			return change.title === undefined
 				? "Changed the description"
-				: `Renamed the dashboard to “${change.title.to}”`;
+				: `Renamed the dashboard to “${change.title.to}”${change.description ? " and changed the description" : ""}`;
 		case "control.added":
 			return `Added the filter “${change.label}”`;
 		case "control.removed":

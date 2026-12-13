@@ -2,10 +2,29 @@ import type { Doc } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Dashboard, DashboardsError, DashboardsProvider } from "../src/index";
+import { ENGLISH_REVIEW } from "../src/review-words";
 import { doc } from "./fake";
 import { draftOf, editable, preview, removed, renamed, show, without } from "./review-fixture";
 
 afterEach(cleanup);
+
+it("names description changes even alongside a rename", () => {
+	expect(
+		ENGLISH_REVIEW.change({
+			kind: "meta",
+			title: { from: "Weekly", to: "Monthly" },
+			description: true,
+		}),
+	).toBe("Renamed the dashboard to “Monthly” and changed the description");
+	expect(
+		ENGLISH_REVIEW.change({
+			kind: "widget.edited",
+			widget: "net",
+			title: "Receipts",
+			parts: ["title", "description"],
+		}),
+	).toBe("Changed the title and description of “Receipts”");
+});
 
 describe("editing, step by step", () => {
 	it("counts changes, keeps a removed tile in place, undoes and redoes it, then reviews and publishes", async () => {

@@ -5,7 +5,8 @@ import type { Doc, LayoutItem, TabId, Widget, WidgetId } from "./types";
 export type Placement = { tab: TabId; at: Omit<LayoutItem, "widget"> };
 
 /** What a widget edit touched. */
-export type WidgetPart = "title" | "kind" | "display" | "query";
+export const WIDGET_PARTS = ["title", "description", "kind", "display", "query"] as const;
+export type WidgetPart = (typeof WIDGET_PARTS)[number];
 
 /**
  * One difference between two versions of a dashboard, as a person reads it: per widget (added,
@@ -49,12 +50,10 @@ export function placementOf(doc: Doc, widget: WidgetId): Placement | undefined {
 }
 
 function partsChanged(before: Widget, after: Widget): WidgetPart[] {
-	const parts: WidgetPart[] = [];
-	if (before.title !== after.title) parts.push("title");
-	if (before.kind !== after.kind) parts.push("kind");
-	if (!same(before.display, after.display)) parts.push("display");
-	if (!same(before.queries, after.queries)) parts.push("query");
-	return parts;
+	return WIDGET_PARTS.filter((part) => {
+		const key = part === "query" ? "queries" : part;
+		return !same(before[key], after[key]);
+	});
 }
 
 const withPlace = (place: Placement | undefined) => (place === undefined ? {} : { place });

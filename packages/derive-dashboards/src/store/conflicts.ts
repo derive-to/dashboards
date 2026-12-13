@@ -34,41 +34,14 @@ export function refusalsOf(
 	});
 }
 
-/** What changes touched, as "widget part": each part of it edited, its place, or all of it. */
-const touchedBy = (changes: readonly Change[]) =>
-	changes.flatMap((c) => {
-		if (c.kind === "widget.edited") return c.parts.map((part) => `${c.widget} ${part}`);
-		if (c.kind === "widget.moved") return [`${c.widget} place`];
-		return c.kind === "widget.removed" ? [`${c.widget} removed`] : [];
-	});
-
-/** The parts of a widget a change of the person's touched that the newer version's changes did too. */
-function shared(
-	mine: readonly string[],
-	theirs: ReadonlySet<string>,
-	widget: string,
-): OverlapPart[] {
-	const parts = mine.flatMap((t): OverlapPart[] => {
-		const part = t.slice(widget.length + 1);
-		if (part === "removed")
-			return [...theirs].some((x) => x.startsWith(`${widget} `)) ? ["removed"] : [];
-		return theirs.has(t) && isOverlapPart(part) ? [part] : [];
-	});
-	return [...new Set(parts)];
+function touched(change: Change): readonly OverlapPart[] {
+	if (change.kind === "widget.edited") return change.parts;
+	if (change.kind === "widget.moved") return ["place"];
+	return change.kind === "widget.removed" ? ["removed"] : [];
 }
 
-const OVERLAP_PARTS: ReadonlySet<string> = new Set([
-	"title",
-	"kind",
-	"display",
-	"query",
-	"place",
-	"removed",
-]);
-const isOverlapPart = (part: string): part is OverlapPart => OVERLAP_PARTS.has(part);
-
 /**
- * The person's applied changes to a part of a widget (its title, kind, display, query or
+ * The person's applied changes to a part of a widget (its title, description, kind, display, query or
  * place) that someone else changed since the draft started, or that remove a widget they
  * changed: nothing refuses them, so without this the other person's edit would go quietly.
  * Each change is read by what it did to its own widget on top of the newer version, so a
@@ -80,7 +53,15 @@ export function overlapsOf(
 	since: readonly Change[],
 	head: Doc,
 ): Preview["overlaps"] {
-	const theirs = new Set(touchedBy(since));
+	const theirs = new Map<string, Set<OverlapPart>>();
+	for (const change of since) {
+		if (!("widget" in change)) continue;
+		for (const part of touched(change)) {
+			const parts = theirs.get(change.widget) ?? new Set<OverlapPart>();
+			parts.add(part);
+			theirs.set(change.widget, parts);
+		}
+	}
 	if (theirs.size === 0) return [];
 	let current = head;
 	return kept.flatMap((k, i) => {
@@ -90,7 +71,11 @@ export function overlapsOf(
 		const before = current;
 		current = step.doc;
 		if (widget === undefined) return [];
-		const parts = shared(touchedBy(widgetDiff(before, step.doc, widget)), theirs, widget);
+		const also = theirs.get(widget);
+		if (also === undefined) return [];
+		const parts = widgetDiff(before, step.doc, widget)
+			.flatMap(touched)
+			.filter((part) => part === "removed" || also.has(part));
 		if (parts.length === 0) return [];
 		const title = head.widgets[widget]?.title ?? widget;
 		return [{ commandId: k.commandId, widget: { id: widget, title }, parts }];

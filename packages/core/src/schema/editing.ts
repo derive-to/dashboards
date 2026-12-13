@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Change } from "../document/diff";
+import { type Change, WIDGET_PARTS } from "../document/diff";
 import type { CoreContract } from "../types/api";
 import type { Draft, Preview, Published, VersionEntry } from "../types/store";
 import { commandBodySchema } from "./commands";
@@ -29,7 +29,7 @@ const change = z.union([
 	z.looseObject({
 		kind: z.literal("widget.edited"),
 		...widgetChange,
-		parts: z.array(z.enum(["title", "kind", "display", "query"])).readonly(),
+		parts: z.array(z.enum(WIDGET_PARTS)).readonly(),
 	}),
 	z.looseObject({
 		kind: z.literal("widget.moved"),
@@ -106,9 +106,7 @@ const preview = z.looseObject({
 			z.looseObject({
 				commandId: z.string(),
 				widget: z.looseObject({ id: z.string(), title: z.string() }),
-				parts: z
-					.array(z.enum(["title", "kind", "display", "query", "place", "removed"]))
-					.readonly(),
+				parts: z.array(z.enum([...WIDGET_PARTS, "place", "removed"])).readonly(),
 			}),
 		)
 		.readonly(),
