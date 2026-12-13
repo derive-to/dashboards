@@ -1,5 +1,5 @@
 import { EngineError } from "../error/refusal";
-import type { Calendar, DateRange } from "../query/types";
+import type { Calendar, DateRange, ExplicitRange } from "../query/types";
 import { bucketStart, shiftBucket } from "./bucket";
 import { MICROS_PER_SECOND, type Micros, parseDate } from "./instant";
 import { type Moment, momentMicros } from "./temporal";
@@ -10,9 +10,16 @@ import { startOfDate } from "./zone";
 export type Span = { from: Micros; to: Micros };
 
 /** An explicit range end: a text time with its offset, or a date meaning its first instant. */
-export function rangeEnd(text: string, calendar: Calendar): Micros | undefined {
+function rangeEnd(text: string, timezone: string): Micros | undefined {
 	const date = parseDate(text);
-	return date === undefined ? parseRangeEnd(text) : startOfDate(date, calendar.timezone);
+	return date === undefined ? parseRangeEnd(text) : startOfDate(date, timezone);
+}
+
+/** The instants of an explicit period in its reporting zone. Neither empty nor backwards. */
+export function explicitSpan(range: ExplicitRange, timezone: string): Span | undefined {
+	const from = rangeEnd(range.from, timezone);
+	const to = rangeEnd(range.to, timezone);
+	return from === undefined || to === undefined || from >= to ? undefined : { from, to };
 }
 
 /**
@@ -27,11 +34,7 @@ export function rangeEnd(text: string, calendar: Calendar): Micros | undefined {
  * fiscal year. Undefined when an explicit end is not valid.
  */
 export function resolveRange(range: DateRange, now: Micros, calendar: Calendar): Span | undefined {
-	if ("from" in range) {
-		const from = rangeEnd(range.from, calendar);
-		const to = rangeEnd(range.to, calendar);
-		return from === undefined || to === undefined ? undefined : { from, to };
-	}
+	if ("from" in range) return explicitSpan(range, calendar.timezone);
 	const current = bucketStart(now, range.unit, calendar);
 	const back = range.includeCurrent ? range.last - 1 : range.last;
 	return {

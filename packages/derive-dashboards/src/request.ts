@@ -53,6 +53,9 @@ const weekStartOf = (
 			})
 		: given) ?? 1;
 
+export const dashboardZone = (options: DashOptions, doc?: Doc) =>
+	doc?.scope.timezone ?? options.time?.timezone ?? "UTC";
+
 /**
  * The request's calendar. The standard view is one zone for everyone who opens a dashboard: its
  * own, then the host's, then UTC. Where the host sets `time.viewerZone`, a viewer may switch to
@@ -61,7 +64,7 @@ const weekStartOf = (
 export function calendarOf(options: DashOptions, doc?: Doc, request?: Request): Calendar {
 	const { time } = options;
 	return {
-		timezone: switchedZone(options, request) ?? doc?.scope.timezone ?? time?.timezone ?? "UTC",
+		timezone: switchedZone(options, request) ?? dashboardZone(options, doc),
 		weekStart: weekStartOf(time?.weekStart, request),
 		fiscalYearStartMonth: time?.fiscalYearStartMonth ?? 1,
 	};

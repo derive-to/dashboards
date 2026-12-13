@@ -37,7 +37,7 @@ types are in `derive-dashboards/core` (`types/api.ts`).
 | `/query/batch` | POST | as `/query/run`, per query | NDJSON: one `QueryLine` per query, then `{ done: true }`. |
 | `/query/drill` | POST | signed in, plus `view` on every source and member the query and drill read | `DrillAnswer` for a drill whose origin is a free query (`{ kind: "query", query }`), as `/dashboards/drill`. |
 | `/query/records` | POST | as `/query/run` | `RecordsResponse` for a free query. Body: `query`, `after?`, `limit?` and `order?` (up to four `[dimension, "asc" \| "desc"]`, the source's key breaking ties; without it, the source's own order, whose field the viewer needs `view` on too; a field the viewer may not read, or a sensitive one, is refused with `FORBIDDEN`, one the source lacks with `QUERY_INVALID`), paged as `/dashboards/records`. Records carry raw values, without `labels`. |
-| `/query/validate` | POST | signed in | `ValidateResponse`: every reference that does not resolve, with its path. Runs nothing. |
+| `/query/validate` | POST | signed in | `ValidateResponse`: unresolved references and, when they resolve, an invalid time axis or period. Each issue includes its path. Runs no query. |
 
 The React panel stores `fields: true` in its items view when All fields is open, so Back and shared links restore that layout. The server accepts this flag and returns the same permitted record columns for either layout. Switching layouts reuses the loaded records. A `comparison` response carries the measures and totals in `view.answer` and omits the single-measure `summary`. On a trend, `view.throughNow` tells the client whether the range ends at the current reporting cutoff. The cutoff can precede `receipt.computedAt` when the server rounds a rolling range.
 

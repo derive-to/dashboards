@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastIncludedMillisecond, parseTextTime, rangeEnd } from "../src/index";
+import { explicitSpan, lastIncludedMillisecond, parseTextTime } from "../src/index";
 import { microsOf, Temporal } from "../src/time/temporal";
 import { parseRangeEnd } from "../src/time/text-time";
 
@@ -180,13 +180,15 @@ it("formats the millisecond of the last included microsecond as Temporal does", 
 });
 
 it("orders a picked date and an offset timestamp on the same clock as a query", () => {
-	const calendar = { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 } as const;
-	const before = rangeEnd("2026-03-08", calendar);
-	const after = rangeEnd("2026-03-09", calendar);
-	expect(before).toBe(parseTextTime("2026-03-08T05:00:00Z"));
-	expect(after).toBe(parseTextTime("2026-03-09T04:00:00Z"));
-	expect(rangeEnd("2026-03-09T05:00:00.0000001+01:00", calendar)).toBe(
+	const zone = "America/New_York";
+	const date = { from: "2026-03-08", to: "2026-03-09" };
+	expect(explicitSpan(date, zone)).toEqual({
+		from: parseTextTime("2026-03-08T05:00:00Z"),
+		to: parseTextTime("2026-03-09T04:00:00Z"),
+	});
+	expect(explicitSpan({ ...date, to: "2026-03-09T05:00:00.0000001+01:00" }, zone)?.to).toBe(
 		parseTextTime("2026-03-09T04:00:00.000001Z"),
 	);
-	expect(rangeEnd("no date", calendar)).toBeUndefined();
+	for (const to of ["no date", "2026-03-08", "2026-03-08T04:59:59Z"])
+		expect(explicitSpan({ ...date, to }, zone)).toBeUndefined();
 });

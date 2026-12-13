@@ -20,6 +20,7 @@ const model = defineModel({
 			dimensions: {
 				...task.dimensions,
 				createdAt: { kind: "time", column: "created_on", storage: "date" },
+				started: task.dimensions.createdAt,
 			},
 			joins: { project: link("project") },
 			paths: { region: { to: "area", via: ["project", "area"] } },
@@ -61,6 +62,17 @@ it.each([
 	[{ dimension: "task.project.createdAt", range }, "TIME_UNKNOWN"],
 	[{ dimension: "task.region.createdAt", range }, "TIME_UNKNOWN"],
 	[{ dimension: "task.createdAt", grain: "hour", range }, "GRAIN_INVALID"],
+	[
+		{ dimension: "task.started", grain: "day", range: { from: "2026-03-01", to: "2026-03-01" } },
+		"RANGE_INVALID",
+	],
+	[
+		{
+			dimension: "task.started",
+			range: { from: "2026-03-01T10:00:00Z", to: "2026-03-01T11:00:00+02:00" },
+		},
+		"RANGE_INVALID",
+	],
 ] as const)(
 	"refuses %j identically on a question and a draft before any source read",
 	async (time, code) => {
@@ -103,3 +115,35 @@ it.each(["hour", "day"] as const)(
 		expect(result.rows).toEqual([]);
 	},
 );
+
+it("checks time choices in validation without reading customer rows", async () => {
+	const before = statements();
+	const query = count({ dimension: "task.createdAt", range, grain: "hour" });
+	const result = await api.queryValidate({ viewer, body: { query } });
+	expect(result.issues).toMatchObject([
+		{ code: "QUERY_INVALID", path: ["time"], message: "A date has no hours; use day or longer." },
+	]);
+	expect(statements()).toBe(before);
+});
+
+it("checks mixed dates and timestamps in the published calendar", async () => {
+	const local = deriveDashboards({
+		...options,
+		database,
+		time: { timezone: "America/New_York" },
+	}).api;
+	const selected = count({
+		dimension: "task.createdAt",
+		grain: "day",
+		range: { from: "2026-11-01T02:00:00Z", to: "2026-11-01" },
+	});
+	const { dashboardId } = await local.newDashboard({ viewer, body: { title: "Tasks" } });
+	await local.applyDraft(add(dashboardId, selected));
+	const body = { dashboardId, expectedRevision: 1, head: 0, requestId: "november" };
+	const utc = deriveDashboards({ ...options, database }).api;
+	await expect(utc.publishDraft({ viewer, body })).rejects.toMatchObject({
+		status: 400,
+		code: "RANGE_INVALID",
+	});
+	expect(await local.publishDraft({ viewer, body })).toEqual({ dashboardId, version: 1 });
+});
