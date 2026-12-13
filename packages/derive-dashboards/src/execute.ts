@@ -295,7 +295,6 @@ async function read(x: Execution, bound: Bound): Promise<Answered> {
 	const contextual = options.context !== undefined;
 	if (cache === undefined || (contextual && options.context?.cacheable !== true))
 		return compute(x, bound);
-	const on = [...bound.lock, ...bound.required].map((e) => e.on);
 	const key = {
 		principal: x.principal,
 		...(contextual ? { context: scopeOf(x.request).key, actor: actorOf(x.principal) } : {}),
@@ -305,7 +304,7 @@ async function read(x: Execution, bound: Bound): Promise<Answered> {
 		calendar: x.calendar,
 		maxRows: bound.maxRows,
 		now: formatTextTime(requestInstant(x.now, bound.input.quantumSeconds)),
-		sources: manifest(options.model, bound.input.query, on),
+		sources: manifest(options, bound.input.query, [...bound.lock, ...bound.required]),
 	};
 	const answer = await cache.answer(key, () => compute(x, bound));
 	// Equal predicates share rows. Which filter controls applied belongs to this request.
