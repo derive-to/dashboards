@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { add, ask, idOf, published, ready, widgetIds } from "./draft-fixture";
+import { add, ask, count, idOf, published, ready, widgetIds } from "./draft-fixture";
 
 beforeAll(() => ready);
 
@@ -91,6 +91,48 @@ describe("putting a widget back", () => {
 });
 
 describe("a change over someone else's", () => {
+	it.each([
+		{ action: "publish", extra: { head: 2, requestId: "rebased" }, version: 3 },
+		{ action: "discard", extra: {}, version: 2 },
+	])("ends a rebase's overlaps at $action", async ({ action, extra, version }) => {
+		const dashboardId = await published("Dates", 1);
+		const change = (who: string, from: string) =>
+			edit(who, dashboardId, [
+				{
+					commandId: from,
+					type: "widget.setQuery",
+					id: "w1",
+					name: "main",
+					query: {
+						...count.queries.main,
+						time: { dimension: "task.createdAt", range: { from, to: "2026-04-01" } },
+					},
+				},
+			]);
+		const preview = async () =>
+			(await ask("/dashboards/draft/preview", "narrow", { dashboardId })).body;
+		await change("admin", "2026-01-01");
+		await change("narrow", "2026-02-01");
+		expect((await publishAs("admin", dashboardId, "first")).body.version).toBe(2);
+		const moved = await ask("/dashboards/draft/rebase", "narrow", {
+			dashboardId,
+			head: 2,
+			expectedRevision: 1,
+		});
+		expect(moved.body.baseVersion).toBe(2);
+		expect(await preview()).toMatchObject({ base: 2, head: 2, overlaps: [{ parts: ["query"] }] });
+		const done = await ask(`/dashboards/draft/${action}`, "narrow", {
+			dashboardId,
+			expectedRevision: moved.body.revision,
+			...extra,
+		});
+		expect(done.status).toBe(200);
+		expect((await change("narrow", "2026-03-01")).body.draft?.revision).toBe(1);
+		const fresh = await preview();
+		expect(fresh).toMatchObject({ base: version, head: version, since: [], overlaps: [] });
+		expect(fresh.publishedBy).toBeUndefined();
+	});
+
 	it("is named when the person's edit touches a widget another changed since they started", async () => {
 		const id = await published("Overlap", 1);
 		await edit("narrow", id, [{ commandId: "ov-x", type: "widget.remove", id: "w1" }]);
