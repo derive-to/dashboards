@@ -1,5 +1,5 @@
 import type { ViewState } from "@derive-to/dashboards-core";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "./Canvas";
 import { SavedHeightsContext } from "./Cell";
 import { useDashboards } from "./context";
@@ -83,6 +83,7 @@ export type DashboardProps = {
 	 * opens a dashboard to edit, as Explore's Add to dashboard and Save to tile do.
 	 */
 	startEditing?: boolean;
+	onWidgetEditorChange?: (open: boolean) => void;
 	/** A tile to bring into view as the dashboard opens, its Edit focused once editing: one just added. */
 	inView?: string;
 	/**
@@ -135,6 +136,14 @@ function Board(props: DashboardProps) {
 	const board = useBoard(props, root);
 	useNotesStart(board.doc !== undefined);
 	const [building, setBuilding] = useState<{ widgetId?: string }>();
+	const { onWidgetEditorChange } = props;
+	useEffect(() => {
+		if (building === undefined || onWidgetEditorChange === undefined) return;
+		onWidgetEditorChange(true);
+		return () => {
+			onWidgetEditorChange(false);
+		};
+	}, [building, onWidgetEditorChange]);
 	const [fresh, setFresh] = useState<string | undefined>(props.inView);
 	const { error, edit, shown, view } = board;
 	const explore = useExploreAction(props.id, props.onExplore, { doc: shown?.doc, view });

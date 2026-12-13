@@ -52,6 +52,29 @@ describe("editing", () => {
 		await expect.poll(() => tiles.some((request) => request.draft === true)).toBe(true);
 	});
 
+	it("tells the host when a widget editor opens, closes or leaves with the dashboard", async () => {
+		const { client } = draftClient();
+		const states: boolean[] = [];
+		const page = render(
+			<DashboardsProvider client={client} locale="en-US">
+				<Dashboard
+					id="default:acme"
+					startEditing
+					onWidgetEditorChange={(open) => {
+						states.push(open);
+					}}
+				/>
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "+ Add widget" }));
+		expect(states).toEqual([true]);
+		fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+		expect(states).toEqual([true, false]);
+		fireEvent.click(await screen.findByRole("button", { name: "+ Add widget" }));
+		page.unmount();
+		expect(states).toEqual([true, false, true, false]);
+	});
+
 	it("moves a tile with the arrow keys and resizes it with Shift, one cell a key", async () => {
 		const sent: { commands: unknown[] }[] = [];
 		const draft = (revision: number) => ({
