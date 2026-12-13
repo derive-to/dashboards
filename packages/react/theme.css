@@ -210,6 +210,7 @@
 	}
 	.dd-draft-bar {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
 		padding: 8px 12px;
@@ -224,7 +225,7 @@
 	}
 	.dd-draft-who {
 		font-weight: 500;
-		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.dd-draft-bar button {
 		white-space: nowrap;
@@ -245,14 +246,7 @@
 	.dd-save-state {
 		margin-inline-end: auto;
 		color: var(--dd-muted);
-		white-space: nowrap;
-	}
-	/* With the side panel open the bar is narrower: the saved state goes, the rest stays on one line. */
-	.dd-dashboard[data-panel="true"] .dd-save-state:not(:empty) {
-		display: none;
-	}
-	.dd-dashboard[data-panel="true"] .dd-draft-who {
-		margin-inline-end: auto;
+		overflow-wrap: anywhere;
 	}
 	.dd-steps {
 		display: inline-flex;
@@ -3028,7 +3022,7 @@
 	/* The side panel: review and history open beside the canvas, never over it. */
 	.dd-dashboard[data-panel="true"] {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) var(--dd-panel);
+		grid-template-columns: minmax(0, 1fr) minmax(0, var(--dd-panel));
 		align-items: start;
 	}
 	.dd-board {
@@ -4159,10 +4153,10 @@
 			min-height: 44px;
 		}
 	}
-	/* At phone width the panel goes over the canvas, where it opened; a row it points at scrolls its tile into view. */
-	@media (max-width: 900px) {
-		.dd-dashboard[data-panel="true"] {
-			grid-template-columns: minmax(0, 1fr);
+	@container dd-board (max-width: 900px) {
+		.dd-board,
+		.dd-panel {
+			grid-column: 1 / -1;
 		}
 		.dd-panel {
 			position: static;
@@ -4171,7 +4165,7 @@
 		}
 	}
 	/*
-	 * At phone width the edit bar is one compact row pinned to the bottom of the screen, and a
+	 * At phone width the edit bar is pinned to the bottom of the screen, and a
 	 * tile's Edit and Remove are always there, small, with no hover needed.
 	 */
 	@media (max-width: 720px) {
@@ -4183,8 +4177,6 @@
 			top: auto;
 			bottom: 0;
 			z-index: 10;
-			flex-wrap: nowrap;
-			overflow-x: auto;
 			gap: 4px;
 			padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
 			border-width: 1px 0 0;
@@ -4192,7 +4184,7 @@
 			background: var(--dd-surface);
 		}
 		.dd-draft-who,
-		/* Saving and Undid are still read out, but take no room in the one row. */
+		/* Saving and Undid are still read out. */
 			.dd-save-state {
 			position: absolute;
 			width: 1px;
@@ -4213,7 +4205,7 @@
 			white-space: nowrap;
 		}
 		.dd-dashboard[data-editing="true"] {
-			padding-bottom: 72px;
+			padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 		}
 		/* Big enough to tap, and quiet: here they are on every tile and always in sight, so
 		   they are words without a box, closer together. */
@@ -4289,9 +4281,8 @@
 		font: inherit;
 	}
 	@container dd-board (max-width: 720px) {
-		.dd-header-row {
-			flex-wrap: wrap;
-		}
+		.dd-header-row,
+		.dd-header-controls,
 		.dd-header-actions {
 			flex-wrap: wrap;
 		}
