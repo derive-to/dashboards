@@ -1,4 +1,5 @@
 import type { HostContext } from "../context/types";
+import type {Doc} from "../document/types";
 import type { CustomSource } from "../engine/custom/request";
 import type { QueryProvider } from "../engine/provider/request";
 import type { Model } from "../model/types";
@@ -66,6 +67,12 @@ export type DashOptions = {
 	 * in code need no database.
 	 */
 	database?: DashAdapter | ((request: Request, at: RequestAt<never>) => DashAdapter);
+	/**
+	 * Use the queries' dates when an editable dashboard's stored date range is redundant.
+	 * Applied to complete documents, including earlier versions. Never changes the date picker,
+	 * filters, locks, or stored versions. A pure rule. By default dashboards keep their range.
+	 */
+	omitDateRange?: (doc:Doc)=>boolean;
 	/** Off by default. Writes one `dd_query_log` row per answered query, for `check --perf`. */
 	queryLog?: boolean;
 	/**

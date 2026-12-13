@@ -2,6 +2,7 @@ import {
 	type Author,
 	canonical,
 	type DashAdapter,
+	type DashOptions,
 	type Doc,
 	type Draft,
 	diffDocs,
@@ -16,17 +17,19 @@ import { sameTenant, tenantHash } from "./tenant";
 
 /** The store's own reads and writes of single rows, shared by drafts and publishing. */
 
+export type StoreContext = { db: DashAdapter } & Pick<DashOptions, "omitDateRange">;
+
 export const now = () => new Date().toISOString();
 
 /** The complete document as readers see it. Edits and undo keep the stored period intact. */
-export function documentDates(doc: Doc, omit?: DashAdapter["omitDateRange"]): Doc {
+export function documentDates(doc: Doc, omit?: DashOptions["omitDateRange"]): Doc {
 	if (doc.scope.dateRange === undefined || omit?.(doc) !== true) return doc;
 	const { dateRange: _dateRange, ...scope } = doc.scope;
 	return { ...doc, scope };
 }
 
 /** A stored document as this version reads it; one that cannot be read is a server error that names why. */
-export function documentOf(spec: unknown, where: string, db?: DashAdapter): Doc {
+export function documentOf(spec: unknown, where: string, store?: StoreContext): Doc {
 	const loaded = loadDocument(spec);
 	if (!loaded.ok) {
 		const gone = loaded.issues.find((i) => i.message === VARIABLE_LEAF_GONE);
@@ -41,17 +44,17 @@ export function documentOf(spec: unknown, where: string, db?: DashAdapter): Doc 
 			`The stored document of ${where} cannot be read: ${reason}`,
 		);
 	}
-	return documentDates(loaded.doc, db?.omitDateRange);
+	return documentDates(loaded.doc, store?.omitDateRange);
 }
 
 /** A tenant's dashboard row by id or key, published or not, never archived; null when absent. */
 export async function dashboardRow(
-	db: DashAdapter,
+	store: StoreContext,
 	tenant: Tenant,
 	by: { id: string } | { key: string },
 ): Promise<Row | null> {
 	const field = "id" in by ? "id" : "key";
-	const row = await db.findOne({
+	const row = await store.db.findOne({
 		table: "dd_dashboard",
 		where: [
 			{ field: "tenant_hash", value: await tenantHash(tenant) },
@@ -62,8 +65,8 @@ export async function dashboardRow(
 	return row !== null && sameTenant(row.tenant, tenant) ? row : null;
 }
 
-export function versionRow(db: DashAdapter, dashboardId: unknown, n: number) {
-	return db.findOne({
+export function versionRow(store: StoreContext, dashboardId: unknown, n: number) {
+	return store.db.findOne({
 		table: "dd_dashboard_version",
 		where: [
 			{ field: "dashboard_id", value: dashboardId },
@@ -73,11 +76,14 @@ export function versionRow(db: DashAdapter, dashboardId: unknown, n: number) {
 }
 
 /** A dashboard's document at its current version; a built-in or new one has none yet. */
-export async function headDoc(db: DashAdapter, row: Row): Promise<{ version: number; doc?: Doc }> {
+export async function headDoc(
+	store: StoreContext,
+	row: Row,
+): Promise<{ version: number; doc?: Doc }> {
 	const version = row.current_version === null ? 0 : Number(row.current_version);
 	if (version === 0) return { version };
-	const stored = await versionRow(db, row.id, version);
-	return { version, doc: documentOf(stored?.spec, `dashboard "${String(row.id)}"`, db) };
+	const stored = await versionRow(store, row.id, version);
+	return { version, doc: documentOf(stored?.spec, `dashboard "${String(row.id)}"`, store) };
 }
 
 /** A document's hash, by its canonical JSON. */
@@ -85,7 +91,7 @@ export const docDigest = (doc: Doc) => sha256(canonical(doc));
 
 /** A new dashboard row, unpublished: it serves nothing until its first publish. */
 export async function insertDashboard(
-	db: DashAdapter,
+	store: StoreContext,
 	a: {
 		tenant: Tenant;
 		author: Author;
@@ -114,7 +120,7 @@ export async function insertDashboard(
 		created_at: at,
 		updated_at: at,
 	};
-	await db.create({ table: "dd_dashboard", data });
+	await store.db.create({ table: "dd_dashboard", data });
 	return data;
 }
 
@@ -140,11 +146,11 @@ function authorIdOf(row: Row): string {
 
 /** The author's draft row of a dashboard, open or closed; null when there has never been one. */
 export function draftRow(
-	db: DashAdapter,
+	store: StoreContext,
 	dashboardId: string,
 	author: Author,
 ): Promise<Row | null> {
-	return db.findOne({
+	return store.db.findOne({
 		table: "dd_dashboard_draft",
 		where: [
 			{ field: "dashboard_id", value: dashboardId },
@@ -154,32 +160,37 @@ export function draftRow(
 	});
 }
 
-/** The document a draft started from: the draft is this with its commands applied. */
-export const baseDoc = (db: DashAdapter, row: Row): Doc =>
-	documentOf(row.base_spec, `the start of the draft of "${String(row.dashboard_id)}"`, db);
-
 export const draftSpec = (row: Row) =>
 	documentOf(row.spec, `the draft of "${String(row.dashboard_id)}"`);
 
-// No command adds a dashboard date range, so a draft cannot regain one omitted from its base.
-export function draftDoc(db: DashAdapter, row: Row, base?: Doc): Doc {
-	const doc = draftSpec(row);
-	const omit = db.omitDateRange;
-	if (omit === undefined) return doc;
-	return documentDates(
-		doc,
-		(current) => omit(current) || (base ?? baseDoc(db, row)).scope.dateRange === undefined,
+/** Commands never set the dashboard period. The stored draft may have a different
+ * initial period from its template. That is the one to use on both sides of an edit.
+ */
+export function draftDocs(store: StoreContext, row: Row) {
+	const draft = draftSpec(row);
+	const initial = documentOf(
+		row.base_spec,
+		`the start of the draft of "${String(row.dashboard_id)}"`,
 	);
+	const omit = store.omitDateRange;
+	const dateRange = draft.scope.dateRange;
+	if (!omit || dateRange === undefined) return { base: documentDates(initial, omit), doc: draft };
+	const base = documentDates({ ...initial, scope: { ...initial.scope, dateRange } }, omit);
+	const doc = documentDates(
+		draft,
+		(current) => base.scope.dateRange === undefined || omit(current),
+	);
+	return { base, doc };
 }
 
 /** The document a draft first started from, once review moved it onto a newer version; else none. */
-export const originDoc = (db: DashAdapter, row: Row): Doc | undefined =>
+export const originDoc = (store: StoreContext, row: Row): Doc | undefined =>
 	row.origin_spec === null || row.origin_spec === undefined
 		? undefined
 		: documentOf(
 				row.origin_spec,
 				`the first start of the draft of "${String(row.dashboard_id)}"`,
-				db,
+				store,
 			);
 
 /** Who a draft row names in a column pair, if anyone. */
@@ -194,9 +205,8 @@ export const namedOf = (row: Row): Set<string> =>
 	new Set(Array.isArray(row.named) ? row.named.map(String) : []);
 
 /** A draft row as the client reads it: its document, changes and undo steps, from the row alone. */
-export function draftOf(db: DashAdapter, row: Row): Draft {
-	const base = baseDoc(db, row);
-	const doc = draftDoc(db, row, base);
+export function draftOf(store: StoreContext, row: Row): Draft {
+	const { base, doc } = draftDocs(store, row);
 	return {
 		dashboardId: String(row.dashboard_id),
 		authorId: authorIdOf(row),
@@ -227,11 +237,11 @@ export const draftClosed = () =>
 
 /** The author's open draft, or a refusal that says the edit is over. */
 export async function openDraft(
-	db: DashAdapter,
+	store: StoreContext,
 	a: { tenant: Tenant; id: string; author: Author; expectedGeneration?: number },
 ): Promise<{ row: Row; dashboard: Row }> {
-	const dashboard = await dashboardRow(db, a.tenant, { id: a.id });
-	const row = dashboard === null ? null : await draftRow(db, a.id, a.author);
+	const dashboard = await dashboardRow(store, a.tenant, { id: a.id });
+	const row = dashboard === null ? null : await draftRow(store, a.id, a.author);
 	if (dashboard === null || row === null || row.state !== "open") throw draftClosed();
 	expectDraftGeneration(Number(row.generation), a.expectedGeneration);
 	return { row, dashboard };
@@ -264,15 +274,15 @@ const ATTEMPTS = 3;
  * refuses with a reason. Past the attempts, the request is answered as retryable.
  */
 export async function inTransaction<T>(
-	db: DashAdapter,
-	work: (tx: DashAdapter) => Promise<T>,
+	store: StoreContext,
+	work: (tx: StoreContext) => Promise<T>,
 ): Promise<T> {
 	for (let attempt = 1; ; attempt += 1) {
 		try {
 			// oxlint-disable-next-line no-await-in-loop -- each attempt waits for the one before
-			return await db.transaction(work);
+			return await store.db.transaction((db) => work({ ...store, db }));
 		} catch (error) {
-			if (db.classifyError(error) === "other") throw error;
+			if (store.db.classifyError(error) === "other") throw error;
 			if (attempt === ATTEMPTS)
 				throw new HttpError(503, "RETRYABLE", "Others were editing at the same moment. Try again.");
 		}
@@ -280,8 +290,8 @@ export async function inTransaction<T>(
 }
 
 /** Moves the draft to its next revision only if no other edit got there first. */
-export async function advanceDraft(tx: DashAdapter, row: Row, set: Row): Promise<void> {
-	const moved = await tx.updateMany({
+export async function advanceDraft(tx: StoreContext, row: Row, set: Row): Promise<void> {
+	const moved = await tx.db.updateMany({
 		table: "dd_dashboard_draft",
 		where: [
 			{ field: "id", value: row.id },

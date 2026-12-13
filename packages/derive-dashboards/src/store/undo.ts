@@ -1,9 +1,10 @@
-import { type Author, type DashAdapter, reduceAll, type Tenant } from "@derive-to/dashboards-core";
+import { type Author, reduceAll, type Tenant } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptColumns, keptCommands } from "./commands";
+import type { StoreContext } from "./rows";
 import {
 	advanceDraft,
-	baseDoc,
+	draftDocs,
 	draftOf,
 	expectRevision,
 	inTransaction,
@@ -17,7 +18,7 @@ import {
  * so a client can apply them again as Redo. The draft's revision moves on, as for any edit.
  */
 export function undo(
-	db: DashAdapter,
+	store: StoreContext,
 	a: {
 		tenant: Tenant;
 		id: string;
@@ -26,10 +27,10 @@ export function undo(
 		expectedRevision: number;
 	},
 ) {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		const { row } = await openDraft(tx, a);
 		expectRevision(row, a.expectedRevision);
-		const base = baseDoc(tx, row);
+		const { base } = draftDocs(tx, row);
 		const kept = await keptCommands(tx, row.id);
 		if (kept.length === 0)
 			throw new HttpError(409, "NOTHING_TO_UNDO", "The draft has no edits left to undo.");
@@ -47,7 +48,7 @@ export function undo(
 		const revision = Number(row.revision) + 1;
 		const set = { spec: outcome.doc, revision, ...keptColumns(remaining), updated_at: now() };
 		await advanceDraft(tx, row, set);
-		await tx.deleteMany({
+		await tx.db.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [
 				{ field: "draft_id", value: row.id },

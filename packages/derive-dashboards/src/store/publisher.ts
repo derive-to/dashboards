@@ -1,7 +1,8 @@
-import type { DashAdapter, DashboardStore } from "@derive-to/dashboards-core";
+import type { DashboardStore } from "@derive-to/dashboards-core";
 import { archiveDashboard } from "./archive";
 import { publish } from "./publish";
 import { draftDocument, preview, rebase } from "./review";
+import type { StoreContext } from "./rows";
 import { restore, versions } from "./versions";
 
 type Publishing = Pick<
@@ -10,14 +11,14 @@ type Publishing = Pick<
 >;
 
 /** What goes live and how: review, publish, history, restore and archive. */
-export function publishMethods(db: DashAdapter) {
+export function publishMethods(store: StoreContext) {
 	return {
-		preview: (a) => preview(db, a),
-		draftDocument: (a) => draftDocument(db, a),
-		rebase: (a) => rebase(db, a),
-		publish: (a: Parameters<typeof publish>[1]) => publish(db, a),
-		versions: (a) => versions(db, a),
-		restore: (a) => restore(db, a),
-		archive: (a) => archiveDashboard(db, a),
+		preview: (a) => preview(store, a),
+		draftDocument: (a) => draftDocument(store, a),
+		rebase: (a) => rebase(store, a),
+		publish: (a: Parameters<typeof publish>[1]) => publish(store, a),
+		versions: (a) => versions(store, a),
+		restore: (a) => restore(store, a),
+		archive: (a) => archiveDashboard(store, a),
 	} satisfies Publishing;
 }

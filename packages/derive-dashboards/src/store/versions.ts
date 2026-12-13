@@ -1,19 +1,14 @@
-import type {
-	Author,
-	DashAdapter,
-	Published,
-	Tenant,
-	VersionEntry,
-} from "@derive-to/dashboards-core";
+import type { Author, Published, Tenant, VersionEntry } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { advanceHead, earlier, insertVersion } from "./publish";
+import type { StoreContext } from "./rows";
 import { dashboardRow, documentOf, headDoc, inTransaction, versionRow } from "./rows";
 
 const PAGE = 50;
 
 /** A tenant's dashboard row, or a refusal that names it. */
-async function existing(db: DashAdapter, tenant: Tenant, id: string) {
-	const row = await dashboardRow(db, tenant, { id });
+async function existing(store: StoreContext, tenant: Tenant, id: string) {
+	const row = await dashboardRow(store, tenant, { id });
 	if (row === null) throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${id}".`);
 	return row;
 }
@@ -26,15 +21,15 @@ const optional = (value: unknown) =>
  * who made each, when, and from what.
  */
 export async function versions(
-	db: DashAdapter,
+	store: StoreContext,
 	a: { tenant: Tenant; id: string; before?: number; limit?: number },
 ): Promise<VersionEntry[]> {
-	const row = await existing(db, a.tenant, a.id);
+	const row = await existing(store, a.tenant, a.id);
 	// A dashboard nobody has published has no history, and is only its maker's: to anyone
 	// asking for its history it does not exist, as it does not to /dashboards/get.
 	if (row.current_version === null)
 		throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${a.id}".`);
-	const rows = await db.findMany({
+	const rows = await store.db.findMany({
 		table: "dd_dashboard_version",
 		where: [
 			{ field: "dashboard_id", value: row.id },
@@ -62,7 +57,7 @@ export async function versions(
  * history, and open drafts replay onto it when they publish, as onto any newer version.
  */
 export function restore(
-	db: DashAdapter,
+	store: StoreContext,
 	a: {
 		tenant: Tenant;
 		id: string;
@@ -73,7 +68,7 @@ export function restore(
 		expectedHead: number;
 	},
 ): Promise<Published> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		const row = await existing(tx, a.tenant, a.id);
 		const done = await earlier(tx, a, a.version);
 		if (done !== null) return { dashboardId: a.id, version: done };

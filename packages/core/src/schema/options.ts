@@ -84,6 +84,7 @@ export const dashOptionsSchema = strict({
 		(v) => isObject(v) || isFunction(v),
 		"`database` is a store or a function giving one.",
 	).exactOptional(),
+	omitDateRange: fn<Opt<"omitDateRange">>("`omitDateRange`").exactOptional(),
 	queryLog: z.boolean().exactOptional(),
 	dashboards: z
 		.array(given<Opt<"dashboards">[number]>(isObject, "A code dashboard is an object."))

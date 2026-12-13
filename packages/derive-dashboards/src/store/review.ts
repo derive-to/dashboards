@@ -2,7 +2,6 @@ import {
 	type Author,
 	type CommandBody,
 	canonical,
-	type DashAdapter,
 	type Doc,
 	type Draft,
 	diffDocs,
@@ -18,13 +17,13 @@ import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { type Kept, keptColumns, keptCommands, rewriteCommands } from "./commands";
 import { overlapsOf, refusalsOf } from "./conflicts";
+import type { StoreContext } from "./rows";
 import {
 	advanceDraft,
 	authorIn,
-	baseDoc,
 	dashboardRow,
 	documentDates,
-	draftDoc,
+	draftDocs,
 	draftOf,
 	draftRow,
 	expectRevision,
@@ -39,13 +38,13 @@ import {
 
 type ByAuthor = { tenant: Tenant; id: string; author: Author };
 
-export function mergedDraft(tx: DashAdapter, head: Doc, commands: readonly Kept[]) {
+export function mergedDraft(tx: StoreContext, head: Doc, commands: readonly Kept[]) {
 	const merged = replay(head, commands);
 	return { ...merged, doc: documentDates(merged.doc, tx.omitDateRange) };
 }
 
 /** Who published a version and when. */
-async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
+async function publisher(tx: StoreContext, dashboardId: unknown, n: number) {
 	const v = await versionRow(tx, dashboardId, n);
 	const author = v === null ? undefined : authorIn(v, "author");
 	return v === null
@@ -58,7 +57,7 @@ async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
  * also changed, against where the draft first started: they stay in view until publish. A draft
  * never moved reads nothing for this.
  */
-async function stillBoth(tx: DashAdapter, row: Row, head: Doc | undefined) {
+async function stillBoth(tx: StoreContext, row: Row, head: Doc | undefined) {
 	const origin = originDoc(tx, row);
 	if (origin === undefined || head === undefined) return [];
 	const kept = await keptCommands(tx, row.id);
@@ -66,9 +65,8 @@ async function stillBoth(tx: DashAdapter, row: Row, head: Doc | undefined) {
 }
 
 /** What publishing this draft row now would do, on the dashboard's current version. */
-async function previewOf(tx: DashAdapter, row: Row, dashboard: Row): Promise<Preview> {
-	const base = baseDoc(tx, row);
-	const doc = draftDoc(tx, row, base);
+async function previewOf(tx: StoreContext, row: Row, dashboard: Row): Promise<Preview> {
+	const { base, doc } = draftDocs(tx, row);
 	const baseVersion = Number(row.base_version);
 	const generation = Number(row.generation);
 	const revision = Number(row.revision);
@@ -124,14 +122,14 @@ function refuseUnknownDrops(drop: readonly string[], kept: readonly Kept[]): voi
 
 /** The draft's document, or what publishing it would make now; null without an open draft. */
 export function draftDocument(
-	db: DashAdapter,
+	store: StoreContext,
 	a: ByAuthor & { as: "draft" | "merged" },
 ): Promise<Doc | null> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
 		const row = dashboard === null ? null : await draftRow(tx, a.id, a.author);
 		if (dashboard === null || row === null || row.state !== "open") return null;
-		const doc = draftDoc(tx, row);
+		const doc = draftDocs(tx, row).doc;
 		if (a.as === "draft") return doc;
 		const head = await headDoc(tx, dashboard);
 		if (head.version === Number(row.base_version) || head.doc === undefined) return doc;
@@ -140,8 +138,8 @@ export function draftDocument(
 }
 
 /** What publishing the author's draft would do now, without writing anything. */
-export function preview(db: DashAdapter, a: ByAuthor): Promise<Preview> {
-	return inTransaction(db, async (tx) => {
+export function preview(store: StoreContext, a: ByAuthor): Promise<Preview> {
+	return inTransaction(store, async (tx) => {
 		const { row, dashboard } = await openDraft(tx, a);
 		return previewOf(tx, row, dashboard);
 	});
@@ -196,7 +194,7 @@ type Rebase = ByAuthor & {
  * commands left out, the `restore` widgets put back as the draft has them, every other command
  * replayed). All must apply, or it is refused.
  */
-async function rebasing(tx: DashAdapter, a: Rebase) {
+async function rebasing(tx: StoreContext, a: Rebase) {
 	const { row, dashboard } = await openDraft(tx, a);
 	expectRevision(row, a.expectedRevision);
 	const head = await headDoc(tx, dashboard);
@@ -213,7 +211,7 @@ async function rebasing(tx: DashAdapter, a: Rebase) {
 	// Put-backs join the draft's first edit, so undoing every edit takes them away too.
 	const first = Math.min(Number(row.revision) + 1, ...kept.map((k) => k.revision));
 	const restored = await Promise.all(
-		a.restore.map((w) => putBack(draftDoc(tx, row), onto, w, first)),
+		a.restore.map((w) => putBack(draftDocs(tx, row).doc, onto, w, first)),
 	);
 	const next = [...restored, ...kept.filter((k) => !a.drop.includes(k.commandId))];
 	const outcome = reduceAll(
@@ -235,10 +233,10 @@ async function rebasing(tx: DashAdapter, a: Rebase) {
  * moved in between.
  */
 export function rebased(
-	db: DashAdapter,
+	store: StoreContext,
 	a: Rebase,
 ): Promise<{ generation: number; doc: Doc; onto: Doc }> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		const { row, onto, doc } = await rebasing(tx, a);
 		return { generation: Number(row.generation), doc: documentDates(doc, tx.omitDateRange), onto };
 	});
@@ -250,8 +248,8 @@ export function rebased(
  * draft has them, and every other command replays on `head`. All must apply, or nothing changes. After
  * it, the draft starts from `head`, so its review and its publish show the same thing.
  */
-export function rebase(db: DashAdapter, a: Rebase): Promise<Draft> {
-	return inTransaction(db, async (tx) => {
+export function rebase(store: StoreContext, a: Rebase): Promise<Draft> {
+	return inTransaction(store, async (tx) => {
 		const { row, head, onto, next, doc } = await rebasing(tx, a);
 		const set = {
 			spec: doc,

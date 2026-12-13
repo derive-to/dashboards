@@ -16,7 +16,7 @@ const database = pgliteAdapter(db);
 const options = fixtureOptions().options;
 const native = deriveDashboards({ ...options, database }).api;
 const withRule = (omit: (doc: Doc) => boolean) =>
-	deriveDashboards({ ...options, database: pgliteAdapter(db, omit) }).api;
+	deriveDashboards({ ...options, database, omitDateRange: omit }).api;
 const queryDates = withRule(() => true);
 
 beforeAll(() => createTables(database));
@@ -105,7 +105,8 @@ it("the first customized draft stores the dates its editor sees while the built-
 	const builtIn = newDoc("Tasks");
 	const { api } = deriveDashboards({
 		...fixtureOptions(builtIn).options,
-		database: pgliteAdapter(db, () => true),
+		database,
+		omitDateRange: () => true,
 	});
 	const body = { dashboardId: "default:tasks" };
 	const current = await api.getDashboard({ viewer: person, body });
@@ -336,7 +337,7 @@ it("a copy retains the source's dates before retitling and retries an older norm
 	const made = await api.newDashboard({ viewer, body: { from, title } });
 	expect.soft(made.doc).toEqual(copy);
 	const requestId = "old-normalized";
-	const prior = await createStore(database).startDraft({
+	const prior = await createStore({ db: database }).startDraft({
 		tenant: viewer.tenant,
 		author: { id: viewer.id },
 		target: { create: copy, requestId },
@@ -386,4 +387,50 @@ it("a creation request identifies the operation and its immutable source, even f
 			);
 		}),
 	);
+});
+
+it("the runtime applies one period choice to ordinary reads and transactions on the same adapter", async () => {
+	const api = deriveDashboards({
+		...options,
+		database,
+		omitDateRange: () => true,
+	}).api;
+	const body = await published(api);
+	const preview = (await api.startDraft({ viewer: person, body })).doc;
+	const current = (await api.getDashboard({ viewer: person, body })).document;
+	expect.soft(preview.scope).toEqual({ bySource: {} });
+	expect(current).toEqual(preview);
+});
+
+it("an explicit stored draft period wins over the original default through undo and publication", async () => {
+	const viewer = person;
+	const { dashboardId, doc } = await native.newDashboard({ viewer, body: { title: "History" } });
+	const body = { dashboardId };
+	const edited = await apply(native, body, 0, {
+		commandId: "add",
+		type: "widget.add",
+		id: "w1",
+		tab: "main",
+		at: { x: 0, y: 0, w: 4, h: 3 },
+		widget: { kind: "number", title: "Activity", queries: { main: dated(february) } },
+	});
+	const combined = { from: "2020-01-01", to: "2020-03-01" };
+	const fixed = { ...edited.draft.doc, scope: { ...doc.scope, dateRange: combined } };
+	await database.updateMany({
+		table: "dd_dashboard_draft",
+		where: [{ field: "dashboard_id", value: dashboardId }],
+		set: { spec: fixed },
+	});
+	const api = withRule((draft) => isDeepStrictEqual(draft, newDoc(draft.meta.title)));
+	expect.soft((await api.startDraft({ viewer, body })).doc).toEqual(fixed);
+	const changed = await apply(api, body, 1, rename);
+	expect.soft(effective(changed.draft.doc)).toEqual(combined);
+	const back = await api.undoDraft({ viewer, body: { ...body, expectedRevision: 2 } });
+	expect.soft(back.draft.doc).toEqual(fixed);
+	expect.soft((await api.previewDraft({ viewer, body })).doc).toEqual(fixed);
+	await api.publishDraft({
+		viewer,
+		body: { ...body, head: 0, expectedRevision: 3, requestId: "p1" },
+	});
+	expect((await api.getDashboard({ viewer, body })).document).toEqual(fixed);
 });

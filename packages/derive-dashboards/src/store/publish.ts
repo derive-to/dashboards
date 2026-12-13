@@ -1,6 +1,5 @@
 import type {
 	Author,
-	DashAdapter,
 	DashboardStore,
 	Doc,
 	Published,
@@ -10,11 +9,12 @@ import type {
 import { HttpError } from "../http";
 import { keptCommands } from "./commands";
 import { expectHead, mergedDraft } from "./review";
+import type { StoreContext } from "./rows";
 import {
 	advanceDraft,
 	dashboardRow,
 	draftClosed,
-	draftDoc,
+	draftDocs,
 	draftRow,
 	expectDraftGeneration,
 	expectRevision,
@@ -29,11 +29,11 @@ import { tenantHash } from "./tenant";
  * started, the draft itself; otherwise its commands replayed on the newer version, which the
  * review showed. A change that no longer applies refuses the publish until it is decided.
  */
-async function publishedDoc(tx: DashAdapter, draft: Row, dashboard: Row, expected: number) {
+async function publishedDoc(tx: StoreContext, draft: Row, dashboard: Row, expected: number) {
 	const head = await headDoc(tx, dashboard);
 	expectHead(head.version, expected);
 	if (head.version === Number(draft.base_version) || head.doc === undefined)
-		return { doc: draftDoc(tx, draft), head: head.version };
+		return { doc: draftDocs(tx, draft).doc, head: head.version };
 	const merged = mergedDraft(tx, head.doc, await keptCommands(tx, draft.id));
 	const refused = merged.outcomes.flatMap((o) => (o.applied ? [] : [o.issue]));
 	const [issue] = refused;
@@ -56,11 +56,11 @@ const requestReused = (id: string) =>
 
 /** Request ids are unique per dashboard. Only the same author and operation can retry one. */
 export async function earlier(
-	tx: DashAdapter,
+	tx: StoreContext,
 	a: { id: string; author: Author; requestId: string },
 	restoredFrom: number | null,
 ): Promise<number | null> {
-	const done = await tx.findOne({
+	const done = await tx.db.findOne({
 		table: "dd_dashboard_version",
 		where: [
 			{ field: "dashboard_id", value: a.id },
@@ -78,7 +78,7 @@ export async function earlier(
 }
 
 export async function insertVersion(
-	tx: DashAdapter,
+	tx: StoreContext,
 	a: {
 		tenant: Tenant;
 		author: Author;
@@ -90,7 +90,7 @@ export async function insertVersion(
 		restoredFrom?: number;
 	},
 ) {
-	await tx.create({
+	await tx.db.create({
 		table: "dd_dashboard_version",
 		data: {
 			id: crypto.randomUUID(),
@@ -114,8 +114,8 @@ export async function insertVersion(
  * Makes `head + 1` the dashboard's current version, only if `head` still is: the unique version
  * number already stops two publishes, and this keeps the head from ever moving backwards.
  */
-export async function advanceHead(tx: DashAdapter, dashboardId: unknown, head: number, doc: Doc) {
-	const moved = await tx.updateMany({
+export async function advanceHead(tx: StoreContext, dashboardId: unknown, head: number, doc: Doc) {
+	const moved = await tx.db.updateMany({
 		table: "dd_dashboard",
 		where: [
 			{ field: "id", value: dashboardId },
@@ -140,7 +140,7 @@ export async function advanceHead(tx: DashAdapter, dashboardId: unknown, head: n
  * or the current version when this request closed the draft without edits. Null for a new one.
  */
 async function answeredBefore(
-	tx: DashAdapter,
+	tx: StoreContext,
 	a: { id: string; author: Author; requestId: string },
 	rows: { draft: Row | null; dashboard: Row },
 ): Promise<number | null> {
@@ -159,10 +159,10 @@ async function answeredBefore(
  * closes the draft. A retry with the same request id returns the version it already made.
  */
 export function publish(
-	db: DashAdapter,
+	store: StoreContext,
 	a: Parameters<DashboardStore["publish"]>[0] & { retryOnly?: true },
 ): Promise<Published> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		// Each row read once: the dashboard, then the author's draft.
 		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
 		if (dashboard === null)
@@ -190,7 +190,7 @@ export function publish(
 			basedOn: Number(row.base_version),
 		});
 		await advanceHead(tx, dashboard.id, head, doc);
-		await tx.deleteMany({
+		await tx.db.deleteMany({
 			table: "dd_dashboard_draft_command",
 			where: [{ field: "draft_id", value: row.id }],
 		});

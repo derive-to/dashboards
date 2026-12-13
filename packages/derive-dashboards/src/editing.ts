@@ -9,7 +9,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { codeDocument } from "./dashboard-documents";
 import { expectServedAs, parseDashboardId } from "./dashboard-id";
-import { adapterFor, loadDashboard } from "./dashboards";
+import { loadDashboard, storageFor } from "./dashboards";
 import type { Runtime } from "./execute";
 import { allows } from "./grant";
 import { HttpError } from "./http";
@@ -25,14 +25,14 @@ type User = Principal & { viewer: Viewer };
 
 /** The store for this request; editing without one is refused with what to configure. */
 export function storeFor(rt: Runtime, request: Request) {
-	const adapter = adapterFor(rt.options, request);
-	if (adapter === undefined)
+	const storage = storageFor(rt.options, request);
+	if (storage === undefined)
 		throw new HttpError(
 			400,
 			"STORE_REQUIRED",
 			"Editing dashboards needs a store: pass `database` to deriveDashboards.",
 		);
-	return createStore(adapter, rt.drillModel);
+	return createStore(storage, rt.drillModel);
 }
 
 /**
@@ -79,11 +79,11 @@ export async function rowId(rt: Runtime, request: Request, user: User, id: strin
  */
 export async function storedId(rt: Runtime, request: Request, user: User, id: string) {
 	const ref = parseDashboardId(id);
-	const adapter = adapterFor(rt.options, request);
+	const storage = storageFor(rt.options, request);
 	const row =
-		adapter === undefined
+		storage === undefined
 			? null
-			: await requestDashboardRow(request, adapter, principalTenant(user), ref);
+			: await requestDashboardRow(request, storage, principalTenant(user), ref);
 	expectServedAs(row, ref, id);
 	if ("id" in ref) return id;
 	return row === null ? null : String(row.id);
@@ -155,9 +155,9 @@ export async function committedOver(
  * (`rebased`): for the check a rebase passes before it is made.
  */
 export function rebasedDraft(rt: Runtime, request: Request, a: Parameters<typeof rebased>[1]) {
-	const adapter = adapterFor(rt.options, request);
-	if (adapter === undefined) throw draftClosed();
-	return rebased(adapter, a);
+	const storage = storageFor(rt.options, request);
+	if (storage === undefined) throw draftClosed();
+	return rebased(storage, a);
 }
 
 /**
@@ -170,16 +170,16 @@ export function unpublishedFor(
 	user: User,
 	id: string,
 ): Promise<Draft | null> {
-	const adapter = adapterFor(rt.options, request);
-	if (adapter === undefined || "key" in parseDashboardId(id)) return Promise.resolve(null);
-	return createStore(adapter).getDraft({ ...editorOf(user), id });
+	const storage = storageFor(rt.options, request);
+	if (storage === undefined || "key" in parseDashboardId(id)) return Promise.resolve(null);
+	return createStore(storage).getDraft({ ...editorOf(user), id });
 }
 
 /** The caller's own new dashboards, for the list: only they see them until they publish. */
 export async function ownUnpublished(rt: Runtime, request: Request, user: User) {
-	const adapter = adapterFor(rt.options, request);
-	if (adapter === undefined) return [];
-	const drafts = await createStore(adapter).unpublished(editorOf(user));
+	const storage = storageFor(rt.options, request);
+	if (storage === undefined) return [];
+	const drafts = await createStore(storage).unpublished(editorOf(user));
 	return drafts.map((d) => ({
 		id: d.dashboardId,
 		title: d.title,
@@ -190,11 +190,11 @@ export async function ownUnpublished(rt: Runtime, request: Request, user: User) 
 
 /** Whether the caller has an open draft of this dashboard, so a client offers to resume it. */
 export async function hasOpenDraft(rt: Runtime, request: Request, user: User, id: string) {
-	const adapter = adapterFor(rt.options, request);
-	const stored = adapter === undefined ? null : await storedId(rt, request, user, id);
-	if (adapter === undefined || stored === null) return false;
+	const storage = storageFor(rt.options, request);
+	const stored = storage === undefined ? null : await storedId(rt, request, user, id);
+	if (storage === undefined || stored === null) return false;
 	// `storedId` found the row in the viewer's tenant (read once per request): only the draft is left.
-	const row = await draftRow(adapter, stored, editorOf(user).author);
+	const row = await draftRow(storage, stored, editorOf(user).author);
 	// An open draft with nothing in it (Edit, then left) is not work to resume: Edit says Edit.
-	return row !== null && row.state === "open" && draftOf(adapter, row).changes.length > 0;
+	return row !== null && row.state === "open" && draftOf(storage, row).changes.length > 0;
 }

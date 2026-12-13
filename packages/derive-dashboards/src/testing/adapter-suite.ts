@@ -190,7 +190,7 @@ function transactionCases(get: Get): void {
 function readerCases(get: Get): void {
 	it("reads a tenant's dashboards and versions, and never another tenant's", async () => {
 		await seedDashboard(get(), "g1", GLOBEX, { key: "ops" });
-		const reader = createReader(get());
+		const reader = createReader({ db: get() });
 		expect(await reader.get({ tenant: ACME, ref: { key: "ops" } })).toMatchObject({
 			id: "d1",
 			title: "Ops",

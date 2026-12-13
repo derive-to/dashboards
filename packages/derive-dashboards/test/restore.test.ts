@@ -82,7 +82,7 @@ describe("a restore", () => {
 
 	it("refuses a restore checked against a version that is no longer current", async () => {
 		const id = await published("Moved", 2);
-		const restore = createStore(adapter).restore({
+		const restore = createStore({ db: adapter }).restore({
 			tenant: { org: "a" },
 			id,
 			author: { id: "u1" },

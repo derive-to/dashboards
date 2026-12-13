@@ -6,6 +6,7 @@ import type {
 	Row,
 	Tenant,
 } from "@derive-to/dashboards-core";
+import type { StoreContext } from "./rows";
 import { dashboardRow, documentDates, documentOf, versionRow } from "./rows";
 import { sameTenant, tenantHash, tenantOf } from "./tenant";
 
@@ -37,14 +38,14 @@ function summaryOf(row: Row): DashboardSummary {
  * number. Every lookup is by the tenant's hash and checks the stored tenant itself, so no read
  * can cross tenants.
  */
-export function createReader(adapter: DashAdapter) {
+export function createReader(store: StoreContext) {
 	const get: DashboardReader["get"] = async ({ tenant, ref }) =>
-		storedHead(adapter, await dashboardRow(adapter, tenant, ref), tenant);
+		storedHead(store, await dashboardRow(store, tenant, ref), tenant);
 	return {
 		get,
 		async list({ tenant, cursor, limit }) {
 			const offset = cursor === undefined ? 0 : Number(cursor);
-			const rows = await adapter.findMany({
+			const rows = await store.db.findMany({
 				table: "dd_dashboard",
 				// Published ones only, so a page is never short.
 				where: [
@@ -69,10 +70,10 @@ export function createReader(adapter: DashAdapter) {
 		async getVersion({ tenant, id, version }) {
 			const owner = await get({ tenant, ref: { id } });
 			if (owner === null) return null;
-			const row = await versionRow(adapter, owner.id, version);
+			const row = await versionRow(store, owner.id, version);
 			if (row === null) return null;
 			const source = documentOf(row.spec, `version ${version} of "${owner.id}"`);
-			const doc = documentDates(source, adapter.omitDateRange);
+			const doc = documentDates(source, store.omitDateRange);
 			return {
 				dashboardId: owner.id,
 				version,
@@ -87,15 +88,15 @@ export function createReader(adapter: DashAdapter) {
 
 /** A stored dashboard row as viewers see it, its current version read: none until its first publish. */
 export async function storedHead(
-	adapter: DashAdapter,
+	store: StoreContext,
 	row: Row | null,
 	tenant: Tenant,
 ): Promise<DashboardHead | null> {
 	if (row === null || !sameTenant(row.tenant, tenant)) return null;
 	if (row.current_version === null) return null;
 	const id = String(row.id);
-	const spec = await versionSpec(adapter, id, Number(row.current_version));
-	return { ...summaryOf(row), doc: documentOf(spec, `dashboard "${id}"`, adapter) };
+	const spec = await versionSpec(store, id, Number(row.current_version));
+	return { ...summaryOf(row), doc: documentOf(spec, `dashboard "${id}"`, store) };
 }
 
 /**
@@ -106,13 +107,13 @@ export async function storedHead(
 const specs = new WeakMap<DashAdapter, Map<string, Promise<unknown>>>();
 const MOST_SPECS = 500;
 
-function versionSpec(adapter: DashAdapter, dashboardId: string, n: number): Promise<unknown> {
-	const kept = specs.get(adapter) ?? new Map<string, Promise<unknown>>();
-	specs.set(adapter, kept);
+function versionSpec(store: StoreContext, dashboardId: string, n: number): Promise<unknown> {
+	const kept = specs.get(store.db) ?? new Map<string, Promise<unknown>>();
+	specs.set(store.db, kept);
 	const key = `${dashboardId}\u0000${String(n)}`;
 	const found = kept.get(key);
 	if (found !== undefined) return found;
-	const read = versionRow(adapter, dashboardId, n).then((version) => version?.spec);
+	const read = versionRow(store, dashboardId, n).then((version) => version?.spec);
 	// A failed read is not kept: the next request reads again.
 	read.catch(() => kept.delete(key));
 	kept.set(key, read);

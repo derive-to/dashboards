@@ -5,7 +5,7 @@ import type { Statement } from "./adapter/statement";
 /** Runs one statement with its parameters and returns its rows as objects keyed by column. */
 export type RunRows = (text: string, params: readonly unknown[]) => Promise<readonly Row[]>;
 
-export type PostgresStoreOptions = Pick<DashAdapter, "omitDateRange"> & {
+export type PostgresStoreOptions = {
 	/** Runs a statement on any connection. */
 	run: RunRows;
 	/**
@@ -84,5 +84,5 @@ export function postgresStore(options: PostgresStoreOptions): DashAdapter {
 			throw new TypeError(
 				`postgresStore needs ${name === "run" ? "a run (a statement to rows as objects)" : "a transaction (fn) => Promise, so every store write is one transaction"}. See docs/quick-start.md, step 4, or use nodePostgres(pool).`,
 			);
-	return sqlAdapter("postgres", runner(options, options.run, 0), options.omitDateRange);
+	return sqlAdapter("postgres", runner(options, options.run, 0));
 }

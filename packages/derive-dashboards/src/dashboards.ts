@@ -1,5 +1,4 @@
 import {
-	type DashAdapter,
 	type DashboardSummary,
 	type DashOptions,
 	type Doc,
@@ -14,7 +13,7 @@ import { HttpError } from "./http";
 import { requestDashboardRow } from "./request-rows";
 import { forHost, scopeOf } from "./scope";
 import { createReader, storedHead } from "./store/reader";
-import { documentOf } from "./store/rows";
+import { documentOf, type StoreContext } from "./store/rows";
 
 /** A dashboard as the runtime serves it: its id, the version pinned for this request, its document. */
 export type Loaded = { id: string; version: number; document: Doc };
@@ -26,8 +25,8 @@ const MOST = 5000;
  * A tenant's published dashboards, every page of them up to a bound, so access is checked on
  * all of them rather than on the first page only. The list reads rows, never documents.
  */
-async function allStored(adapter: DashAdapter, tenant: Record<string, string>) {
-	const reader = createReader(adapter);
+async function allStored(store: StoreContext, tenant: Record<string, string>) {
+	const reader = createReader(store);
 	const items: DashboardSummary[] = [];
 	let cursor: string | undefined;
 	do {
@@ -43,12 +42,16 @@ async function allStored(adapter: DashAdapter, tenant: Record<string, string>) {
 	return items;
 }
 
-/** The store adapter for this request, when the host gave one. */
-export function adapterFor(options: DashOptions, request: Request): DashAdapter | undefined {
+/** The store for this request, when the host gave one. */
+export function storageFor(options: DashOptions, request: Request): StoreContext | undefined {
 	const { database } = options;
-	return typeof database === "function"
-		? database(request, { context: forHost(scopeOf(request).context) })
-		: database;
+	const db =
+		typeof database === "function"
+			? database(request, { context: forHost(scopeOf(request).context) })
+			: database;
+	return db === undefined
+		? undefined
+		: { db, ...(options.omitDateRange && { omitDateRange: options.omitDateRange }) };
 }
 
 /**
@@ -73,8 +76,8 @@ export async function listDashboards(
 	request: Request,
 	principal: Principal,
 ): Promise<Listed[]> {
-	const adapter = adapterFor(rt.options, request);
-	const stored = adapter === undefined ? [] : await allStored(adapter, principalTenant(principal));
+	const store = storageFor(rt.options, request);
+	const stored = store === undefined ? [] : await allStored(store, principalTenant(principal));
 	const customized = new Set(
 		stored.flatMap((d) => (d.defaultOf === undefined ? [] : [d.defaultOf])),
 	);
@@ -123,14 +126,14 @@ async function find(
 	principal: Principal,
 	{ id, widgets }: { id: string; widgets?: readonly string[] | undefined },
 ): Promise<Loaded> {
-	const adapter = adapterFor(rt.options, request);
+	const store = storageFor(rt.options, request);
 	const ref = parseDashboardId(id);
 	// The row the request's access check already read, then its current version.
 	const tenant = principalTenant(principal);
 	const stored =
-		adapter === undefined
+		store === undefined
 			? null
-			: await storedHead(adapter, await requestDashboardRow(request, adapter, tenant, ref), tenant);
+			: await storedHead(store, await requestDashboardRow(request, store, tenant, ref), tenant);
 	// A built-in's copy answers only to its built-in id, never to its stored one.
 	if (stored !== null && ("key" in ref || stored.defaultOf === undefined))
 		return { id, version: stored.currentVersion, document: stored.doc };

@@ -39,12 +39,6 @@ export type Where = {
  */
 export interface DashAdapter {
 	readonly id: string;
-	/**
-	 * Return true to drop a redundant dashboard date range and use each query's own dates.
-	 * A pure rule, shared by new drafts and older stored documents. Versions stay immutable.
-	 * The date picker, filters and locks are independent.
-	 */
-	readonly omitDateRange?: (doc: Doc) => boolean;
 	create(a: { table: TableName; data: Row }): Promise<void>;
 	/**
 	 * Every row in one write, each with the same fields: a draft's batch of commands is one

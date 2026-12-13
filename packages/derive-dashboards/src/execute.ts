@@ -27,7 +27,7 @@ import { type Asked, admitRead, admitWritten, keptFrom } from "./authorize";
 import { type Cache, manifest } from "./cache";
 import { type cursorKey, macHex, type macKey } from "./cursor-seal";
 import type { CheckedDashboard } from "./dashboard-documents";
-import { adapterFor } from "./dashboards";
+import { storageFor } from "./dashboards";
 import { HttpError } from "./http";
 import { labelColumns } from "./labels";
 import { listing } from "./listing";
@@ -265,9 +265,9 @@ async function labelled(x: Execution, answer: Answered): Promise<Answered> {
 /** With `queryLog`, one row per answer, written where the host runs background work; never fails a request. */
 function record(x: Execution, answer: Answered): void {
 	const { options } = x.rt;
-	const adapter = options.queryLog === true ? adapterFor(options, x.request) : undefined;
-	if (adapter === undefined) return;
-	const task = logQuery(adapter, x.principal, x.query.source, answer).catch(() => null);
+	const storage = options.queryLog === true ? storageFor(options, x.request) : undefined;
+	if (storage === undefined) return;
+	const task = logQuery(storage.db, x.principal, x.query.source, answer).catch(() => null);
 	options.advanced?.backgroundTasks?.handler(task);
 }
 

@@ -1,13 +1,6 @@
-import type {
-	Author,
-	DashAdapter,
-	Doc,
-	Draft,
-	DraftTarget,
-	Row,
-	Tenant,
-} from "@derive-to/dashboards-core";
+import type { Author, Doc, Draft, DraftTarget, Row, Tenant } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
+import type { StoreContext } from "./rows";
 import {
 	dashboardRow,
 	docDigest,
@@ -31,12 +24,12 @@ export type NewDraft = Extract<Target, { create: Doc }>;
  * sent for a different dashboard is refused rather than answered with the first one.
  */
 async function madeBefore(
-	db: DashAdapter,
+	store: StoreContext,
 	a: { tenant: Tenant; author: Author; target: NewDraft },
 ): Promise<Row | null> {
 	const { requestId } = a.target;
 	if (requestId === undefined) return null;
-	const made = await db.findOne({
+	const made = await store.db.findOne({
 		table: "dd_dashboard",
 		where: [
 			{ field: "tenant_hash", value: await tenantHash(a.tenant) },
@@ -63,24 +56,24 @@ async function madeBefore(
 
 /** The dashboard row a draft edits, made for a built-in or a new dashboard the first time. */
 async function targetRow(
-	db: DashAdapter,
+	store: StoreContext,
 	a: { tenant: Tenant; author: Author; target: Target },
 ): Promise<{ row: Row; base: Doc | undefined }> {
 	const { target } = a;
 	if ("id" in target) {
-		const row = await dashboardRow(db, a.tenant, { id: target.id });
+		const row = await dashboardRow(store, a.tenant, { id: target.id });
 		if (row === null)
 			throw new HttpError(404, "NOT_FOUND", `There is no dashboard "${target.id}".`);
 		return { row, base: undefined };
 	}
 	if ("builtIn" in target) {
-		const found = await dashboardRow(db, a.tenant, { key: target.builtIn });
+		const found = await dashboardRow(store, a.tenant, { key: target.builtIn });
 		const row =
-			found ?? (await insertDashboard(db, { ...a, doc: target.doc, key: target.builtIn }));
+			found ?? (await insertDashboard(store, { ...a, doc: target.doc, key: target.builtIn }));
 		return { row, base: target.doc };
 	}
-	const made = await madeBefore(db, { ...a, target });
-	const row = made ?? (await insertDashboard(db, { ...a, doc: target.create, request: target }));
+	const made = await madeBefore(store, { ...a, target });
+	const row = made ?? (await insertDashboard(store, { ...a, doc: target.create, request: target }));
 	return { row, base: target.create };
 }
 
@@ -89,10 +82,10 @@ async function targetRow(
  * published version, else the built-in's code document or the new dashboard's first one.
  */
 export function startDraft(
-	db: DashAdapter,
+	store: StoreContext,
 	a: { tenant: Tenant; author: Author; target: Target },
 ): Promise<Draft> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		const { row, base } = await targetRow(tx, a);
 		const id = String(row.id);
 		const existing = await draftRow(tx, id, a.author);
@@ -127,11 +120,11 @@ export function startDraft(
 				generation: 1,
 				...fresh,
 			};
-			await tx.create({ table: "dd_dashboard_draft", data });
+			await tx.db.create({ table: "dd_dashboard_draft", data });
 			return draftOf(tx, data);
 		}
 		const generation = Number(existing.generation) + 1;
-		const reopened = await tx.updateMany({
+		const reopened = await tx.db.updateMany({
 			table: "dd_dashboard_draft",
 			where: [
 				{ field: "id", value: existing.id },

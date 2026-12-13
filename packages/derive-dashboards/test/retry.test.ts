@@ -23,16 +23,16 @@ function flaky(failures: readonly ("unique" | "other")[]) {
 describe("a write that lost a race", () => {
 	it("runs again and returns the attempt that won", async () => {
 		const { db, calls } = flaky(["unique", "unique"]);
-		await expect(inTransaction(db, () => Promise.resolve("done"))).resolves.toBe("done");
+		await expect(inTransaction({ db }, () => Promise.resolve("done"))).resolves.toBe("done");
 		expect(calls()).toBe(3);
 	});
 
 	it("is answered as retryable after three losses, and never retries any other failure", async () => {
 		await expect(
-			inTransaction(flaky(["unique", "unique", "unique"]).db, () => Promise.resolve(1)),
+			inTransaction(flaky(["unique", "unique", "unique"]), () => Promise.resolve(1)),
 		).rejects.toMatchObject({ code: "RETRYABLE" });
 		const other = flaky(["other"]);
-		await expect(inTransaction(other.db, () => Promise.resolve(1))).rejects.toThrow("other");
+		await expect(inTransaction(other, () => Promise.resolve(1))).rejects.toThrow("other");
 		expect(other.calls()).toBe(1);
 	});
 });

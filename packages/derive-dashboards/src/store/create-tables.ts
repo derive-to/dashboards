@@ -69,9 +69,9 @@ async function apply(adapter: DashAdapter, diff: SchemaDiff): Promise<void> {
 			await db.schema.execute(statement);
 		}
 	};
-	await inTransaction(adapter, (tx) => run(tx, diff.tables));
+	await inTransaction({ db: adapter }, ({ db }) => run(db, diff.tables));
 	await run(adapter, diff.columns);
-	await inTransaction(adapter, (tx) => run(tx, diff.indexes));
+	await inTransaction({ db: adapter }, ({ db }) => run(db, diff.indexes));
 }
 
 /**

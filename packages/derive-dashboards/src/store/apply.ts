@@ -4,7 +4,6 @@ import {
 	type CommandBody,
 	type CommandId,
 	canonical,
-	type DashAdapter,
 	type Draft,
 	editedDisplayIssues,
 	type Model,
@@ -15,6 +14,7 @@ import {
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { writeCommands } from "./commands";
+import type { StoreContext } from "./rows";
 import {
 	advanceDraft,
 	draftOf,
@@ -36,12 +36,12 @@ const digestOf = (command: Command) => sha256(canonical(bodyOf(command)));
  * acknowledged; the same id with another body is refused.
  */
 async function newCommands(
-	tx: DashAdapter,
+	tx: StoreContext,
 	draftId: unknown,
 	commands: readonly Command[],
 ): Promise<{ fresh: Command[]; acknowledged: CommandId[] }> {
 	// Only this batch's ids: an edit reads none of the draft's other commands.
-	const seen = await tx.findMany({
+	const seen = await tx.db.findMany({
 		table: "dd_dashboard_draft_command",
 		where: [
 			{ field: "draft_id", value: draftId },
@@ -87,7 +87,7 @@ function summed(row: Row, fresh: readonly Command[]) {
  * order, so a publish on top of someone else's version can replay them.
  */
 export function applyDraft(
-	db: DashAdapter,
+	store: StoreContext,
 	a: {
 		tenant: Tenant;
 		id: string;
@@ -98,7 +98,7 @@ export function applyDraft(
 	},
 	model?: Model,
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
-	return inTransaction(db, async (tx) => {
+	return inTransaction(store, async (tx) => {
 		const { row } = await openDraft(tx, a);
 		const { fresh, acknowledged } = await newCommands(tx, row.id, a.commands);
 		// A retry of a batch already applied is acknowledged whatever revision it names: the
