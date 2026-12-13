@@ -437,4 +437,47 @@ describe("decimal number dimensions", () => {
 		expect(actual.answer).toEqual(oracle({ ...base, query, data: { num: expected } }));
 		expect(defineModel(exact)).toBe(exact);
 	});
+	it.each(["contains", "notContains", "startsWith"] as const)(
+		"refuses a text operator %s on a decimal column",
+		async (op) => {
+			await expect(read({ member: "num.n", op, values: ["1"] })).rejects.toMatchObject({
+				code: "QUERY_INVALID",
+			});
+		},
+	);
+	it.each([[], [1, 2]] as const)("refuses an ambiguous equality filter %#", async (...values) => {
+		await expect(read({ member: "num.n", op: "equals", values })).rejects.toMatchObject({
+			code: "QUERY_INVALID",
+		});
+	});
+	it("keeps a physical numeric policy as strict as the dimension it reads", async () => {
+		await load(rows);
+		const policy = { rules: [{ allow: { column: "n", op: "equals", values: [1] } }] } as const;
+		const guarded = defineModel({ ...exact, sources: { num: { ...num, policy } } });
+		const page = await readRecords(
+			{ ...base, model: guarded, query: queryOf({ all: [] }) },
+			{ shape: { columns: ["kind"] }, limit: 10 },
+			sqlReader(session(db)),
+		);
+		expect(page.rows).toEqual([["a"], ["d"]]);
+	});
+	it("puts the two sides of an exact bucket edge in their own groups", async () => {
+		await load(rows);
+		const band = { kind: "bucket", of: "n", edges: [1], labels: ["below", "above"] } as const;
+		const bucketed = defineModel({
+			...exact,
+			sources: { num: { ...num, dimensions: { ...dimensions, band } } },
+		});
+		const query: WireQuery = {
+			...queryOf({ all: [] }),
+			dimensions: [{ id: "d1", member: "num.band" }],
+			order: [{ by: "d1", dir: "asc" }],
+		};
+		const result = await runQuery({ ...base, model: bucketed, query }, session(db));
+		expect(result.answer.rows).toEqual([
+			["above", { t: "int", v: "4" }],
+			["below", { t: "int", v: "1" }],
+			[null, { t: "int", v: "1" }],
+		]);
+	});
 });
