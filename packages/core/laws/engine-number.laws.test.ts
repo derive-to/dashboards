@@ -266,6 +266,45 @@ describe("A model expression's `round` and `abs`", () => {
 });
 
 describe("number dimensions in records", () => {
+	const query: WireQuery = {
+		kind: "aggregate",
+		source: "num",
+		measures: [{ id: "m1", measure: "num.count" }],
+	};
+	const input = { model, principal, now: NOW, calendar, query };
+
+	it("keeps ordinary numeric cells as numbers and digits a double loses as text", async () => {
+		const over = "7.00000000000000000001";
+		const under = "6.99999999999999999999";
+		const big = "-9007199254740993";
+		const limit = "9007199254740992";
+		await load([
+			{ kind: "a", i: null, b: null, n: ["7.50", 7.5], f: null },
+			{ kind: "b", i: null, b: [big, Number(big)], n: [over, 7], f: null },
+			{ kind: "c", i: null, b: [limit, Number(limit)], n: [under, 7], f: null },
+			{
+				kind: "d",
+				i: null,
+				b: ["9007199254740991", Number.MAX_SAFE_INTEGER],
+				n: ["-0.00000001", -1e-8],
+				f: null,
+			},
+			{ kind: "e", i: null, b: null, n: [`-${over}`, -7], f: null },
+		]);
+		const page = await readRecords(
+			input,
+			{ limit: 5, shape: { columns: ["n", "b"] } },
+			sqlReader(session(db)),
+		);
+		expect(page.rows).toEqual([
+			[7.5, null],
+			[over, big],
+			[under, limit],
+			[-1e-8, Number.MAX_SAFE_INTEGER],
+			[`-${over}`, null],
+		]);
+	});
+
 	it.each(["asc", "desc"] as const)(
 		"keeps the stored digits and orders by them across %s pages",
 		async (dir) => {
@@ -277,12 +316,6 @@ describe("number dimensions in records", () => {
 				{ kind: "b", i: ["9", 9], b: null, n: [low, Number(low)], f: null },
 				{ kind: "c", i: null, b: null, n: null, f: null },
 			]);
-			const query: WireQuery = {
-				kind: "aggregate",
-				source: "num",
-				measures: [{ id: "m1", measure: "num.count" }],
-			};
-			const input = { model, principal, now: NOW, calendar, query };
 			const shape = { columns: ["kind", "n", "b", "i", "f"], order: [["n", dir]] } as const;
 			const read = (after?: string) =>
 				readRecords(

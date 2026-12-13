@@ -70,8 +70,11 @@ function pageSql(base: SqlBase, ask: RecordsAsk) {
 	const { def, columns } = recordLayout(base.input.model, query.source, { columns: names });
 	const pass: SqlPass = { ...base, query, span: ask.span, p: prepare(base.b, query, ask.span) };
 	const { b, p } = pass;
-	const value = (id: string, dim: (typeof columns)[number]["dim"]): Fragment =>
-		dim.kind === "time" ? instantSql(b, "f", dim) : memberSql(b, p.scope, id).sql;
+	const value = (id: string, dim: (typeof columns)[number]["dim"]): Fragment => {
+		if (dim.kind === "time") return instantSql(b, "f", dim);
+		const member = memberSql(b, p.scope, id);
+		return member.stored ?? member.sql;
+	};
 	// An instant or a date orders as its column does, so an index on the column serves the
 	// order; other storage (text, epoch numbers, wall-clock time) orders by its instant.
 	const ordered = (id: string, dim: (typeof columns)[number]["dim"]): Fragment =>
