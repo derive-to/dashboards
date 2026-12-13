@@ -190,7 +190,7 @@ export type Unit = string;
 export type Numeric = "float" | { scale: number; stored: "decimal" | "minor_units" };
 
 /** What every measure over a column may add: rows it reads, a duration format, a partition. */
-type OverColumn = {
+type OverColumn<ExtraFormat extends string = never> = {
 	of: Column | Expr;
 	where?: WireFilter;
 	/**
@@ -198,7 +198,7 @@ type OverColumn = {
 	 * alone is a duration without saying so, read in the microseconds it counts. `percent`: the
 	 * values are a share of one (0.52), shown as a percent ("52%"), as a ratio's are.
 	 */
-	format?: "duration" | "percent";
+	format?: "duration" | "percent" | ExtraFormat;
 	/** Reserved for snapshot measures (the last value per partition). Refused by the model check until computed. */
 	partitionBy?: DimensionName;
 };
@@ -230,7 +230,8 @@ export type MeasureDef = MemberMeta & {
 	quantity?: Quantity;
 } & (
 		| { kind: "count"; distinct?: Column; where?: WireFilter }
-		| ({ kind: "sum" | "min" | "max"; numeric: Numeric; unit?: Unit } & OverColumn)
+		/** A fixed sum, minimum or maximum displays the scale of its exact number column. */
+		| ({ kind: "sum" | "min" | "max"; numeric: Numeric; unit?: Unit } & OverColumn<"fixed">)
 		| ({ kind: "avg"; numeric: Numeric; unit?: Unit } & OverColumn)
 		| ({ kind: "percentile"; p: 50 | 75 | 90 | 95 | 99; unit?: Unit } & OverColumn)
 		| {

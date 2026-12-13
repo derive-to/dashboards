@@ -4,6 +4,7 @@ import {
 	type FormulaNode,
 	type MeasureAlias,
 	memberLabel,
+	numberWriters,
 	resultColumns,
 	roleOf,
 	shareOf,
@@ -76,6 +77,39 @@ const model = defineModel({
 });
 
 describe("result columns", () => {
+	it("writes a fixed amount at the model scale unless its query chooses a precision", () => {
+		const write = numberWriters()("en-US");
+		const task = model.sources.task;
+		for (const kind of ["sum", "min", "max"] as const) {
+			for (let scale = 1; scale <= 38; scale += 1) {
+				const charge = {
+					kind,
+					of: "debit",
+					format: "fixed",
+					unit: "USD",
+					merge: kind,
+					numeric: { scale, stored: "decimal" },
+				} as const;
+				const scoped = {
+					...model,
+					sources: { ...model.sources, task: { ...task, measures: { charge } } },
+				};
+				const [amount = {}, whole] = resultColumns(scoped, {
+					kind: "aggregate",
+					source: "task",
+					measures: [
+						{ id: "m1", measure: "task.charge" },
+						{ id: "m2", measure: "task.charge", places: 0 },
+					],
+				});
+				const cell = { v: `0.${"0".repeat(scale - 1)}1` };
+				expect(amount).toMatchObject({ places: scale });
+				expect(write.text(cell, amount)).toBe(`$${cell.v}`);
+				expect(whole?.places).toEqual(0);
+			}
+		}
+	});
+
 	it("carry a measure's duration format, so its seconds read as days or hours", () => {
 		const [wait] = resultColumns(model, {
 			kind: "aggregate",
