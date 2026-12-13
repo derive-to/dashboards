@@ -43,8 +43,8 @@ function boardDoc(doc: Doc | undefined, shell: DashboardShell | undefined) {
 	return { live: shellDoc(shell), shell: true };
 }
 
-/** What tiles are asked for on: the document read, never the shell. */
-const askedOn = (shell: boolean, shown: Shown | undefined) => (shell ? undefined : shown);
+const askedOn = (shell: boolean, shown: Shown | undefined, unpublished: boolean) =>
+	shell || (unpublished && shown?.source === undefined) ? undefined : shown;
 
 /** Everything the dashboard shows at once, gathered from its hooks. */
 export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement | null>) {
@@ -63,7 +63,7 @@ export function useBoard(props: DashboardProps, root: RefObject<HTMLDivElement |
 	const view = useView(loaded.doc, props.view, props.onViewChange, props.linkDropped);
 	const shown =
 		live === undefined ? undefined : showing({ live, tabId: view.tab, edit, review, panels });
-	const asked = askedOn(shell, shown);
+	const asked = askedOn(shell, shown, loaded.unpublished);
 	useTabInView(props.inView, shown, view.setTab);
 	const tiles = useTiles({
 		dashboardId: id,
