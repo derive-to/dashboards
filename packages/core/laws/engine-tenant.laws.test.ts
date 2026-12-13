@@ -2,8 +2,10 @@ import { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { session } from "../conformance/pglite";
-import { EngineError, foldFunctionSql, postgres, runQuery, sqlRows } from "../src/engine/index";
+import { EngineError, foldFunctionSql, postgres, runQuery } from "../src/engine/index";
+import { read } from "../src/engine/read";
 import { sql } from "../src/engine/sql";
+import { sqlSelection } from "../src/engine/sql-reader";
 import { defineModel, type Principal, type WireQuery } from "../src/index";
 import { evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 
@@ -177,9 +179,8 @@ async function engine(db: PGlite, input: OracleInput) {
 }
 
 async function selectedIds(db: PGlite, principal: Principal) {
-	const read = session(db);
 	const range = { from: "2026-11-02T00:00:00Z", to: "2026-11-09T00:00:00Z" };
-	const selected = await sqlRows(
+	const selected = await sqlSelection(
 		{
 			model,
 			principal,
@@ -189,11 +190,10 @@ async function selectedIds(db: PGlite, principal: Principal) {
 			filters: { member: "item.kind", op: "equals", values: ["a"] },
 			time: { dimension: "item.at", range },
 		},
-		read,
+		session(db),
+		postgres,
 	);
-	const { rows } = await read.run(
-		postgres.compile(sql`SELECT id FROM (${selected.rows}) t ORDER BY id`),
-	);
+	const rows = await read(selected.base, sql`SELECT id FROM (${selected.rows}) t ORDER BY id`);
 	return rows.map((row) => row[0]);
 }
 

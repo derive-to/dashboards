@@ -2,7 +2,8 @@ import type { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureDatabase, session } from "../conformance/pglite";
-import { runQuery, sqlRows } from "../src/engine/index";
+import { postgres, runQuery } from "../src/engine/index";
+import { sqlSelection } from "../src/engine/sql-reader";
 import { defineModel, formatTextTime, type WireQuery } from "../src/index";
 import type { DataRow } from "../src/oracle/index";
 import { unreadWarnings } from "../src/result/index";
@@ -173,9 +174,10 @@ describe("the SQL engine on the same texts", () => {
 	it("a missing count is never evidence of complete coverage", async () => {
 		const time = { dimension: "ev.at", range: { from: "2026-11-01", to: "2026-12-01" } };
 		await expect(
-			sqlRows(
+			sqlSelection(
 				{ model, principal, now: NOW, calendar, source: "ev", time },
 				{ run: () => Promise.resolve({ rows: [] }) },
+				postgres,
 			),
 		).rejects.toMatchObject({ code: "ANSWER_INVALID" });
 	});
@@ -187,9 +189,10 @@ describe("the SQL engine on the same texts", () => {
 			time,
 			measures: [{ id: "m1", measure: "ev.count" }],
 		};
-		const selection = await sqlRows(
+		const selection = await sqlSelection(
 			{ model, principal, now: NOW, calendar, source: "ev", time },
 			session(db),
+			postgres,
 		);
 		const oracle = oracleAnswer(inputOf(data, query));
 		if ("error" in oracle) throw new Error(oracle.error);
