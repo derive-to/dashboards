@@ -10,8 +10,12 @@ function names(source: SourceDef, entry: string): boolean {
 	// An entry is a member id without its source: read by the member-id owner under a stand-in.
 	const ref = parseMemberId(`source.${entry}`);
 	if (ref === undefined) return false;
-	if (ref.join !== undefined) return source.joins?.[ref.join] !== undefined;
-	return source.dimensions[ref.name] !== undefined || source.joins?.[ref.name] !== undefined;
+	const name = ref.join ?? ref.name;
+	return (
+		(ref.join === undefined && source.dimensions[name] !== undefined) ||
+		source.joins?.[name] !== undefined ||
+		source.paths?.[name] !== undefined
+	);
 }
 
 /**
@@ -49,7 +53,7 @@ function preferIssues(check: SourceCheck, entry: string, path: Path): Issue[] {
 			),
 		];
 	// A join stands for every field of it a drill may offer, so for none of those it leaves out.
-	if (source.joins?.[entry] !== undefined) return [];
+	if (source.joins?.[entry] !== undefined || source.paths?.[entry] !== undefined) return [];
 	return shutIssues(check, entry, path);
 }
 

@@ -350,3 +350,11 @@ it("a parent identity can include fields whose names overlap all internal projec
 		["1", "a", "a", "a", "Stone", "a", "99.99", "30.54", "19.19", "11.51", false, false],
 	]);
 });
+
+it("reports only the parent and selected histories of a composed statement", async () => {
+	const rows = await sqlRelated(
+		{ ...input, measures: [{ join: "jobs", measure: "item.net" }] },
+		read,
+	);
+	expect(rows.sources).toEqual(["item", "project"]);
+});

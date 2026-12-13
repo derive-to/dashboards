@@ -244,7 +244,8 @@ const OF_MEASURE: readonly string[] = Object.freeze([VALUE, FLAG, SET, MIN]);
 /** The source a member id is a member of: its own, or the one its join reaches. */
 function ownerSource(model: Model, ref: { source: string; join?: string }): string | undefined {
 	if (ref.join === undefined) return ref.source;
-	return ownEntry(sourceOf(model, ref.source)?.joins, ref.join)?.to;
+	const source = sourceOf(model, ref.source);
+	return (ownEntry(source?.joins, ref.join) ?? ownEntry(source?.paths, ref.join))?.to;
 }
 
 /** The dimension that answers for a distinct count's values field, by the measure's name. */

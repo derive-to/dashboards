@@ -96,7 +96,7 @@ function events(root: SqlBase, keys: Fragment, all: Series[], role: Series) {
  * The host governs column access and must check unread amounts and invalid keys (null or
  * duplicate) over the complete population. Locks must apply to every participating source.
  */
-export async function sqlRelated(input: Related, session: ReadSession): Promise<Fragment> {
+export async function sqlRelated(input: Related, session: ReadSession) {
 	const source = sourceDef(input.model, input.source);
 	if (input.measures.length === 0)
 		throw new EngineError("QUERY_INVALID", "Choose related measures.");

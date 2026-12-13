@@ -138,6 +138,8 @@ export type SourceDef = SourceRelation & {
 	description?: string;
 	noun?: Noun;
 	joins?: Record<JoinName, JoinDef>;
+	/** SQL dimensions only. Each path names direct to-one joins, in order, to its final source. */
+	paths?: Record<JoinName, { to: SourceName; via: readonly JoinName[] }>;
 	measures: Record<MeasureName, MeasureDef>;
 	dimensions: Record<DimensionName, DimensionDef>;
 	segments?: Record<string, WireFilter>;

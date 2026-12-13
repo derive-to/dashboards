@@ -209,6 +209,25 @@ joins: {
 }
 ```
 
+For a SQL source, give a chain of direct joins a name to group and filter by a distant
+parent. For example, suppose a ticket joins an agent, and the agent joins a team. Add
+this to the ticket source alongside its `joins`.
+
+```ts
+paths: { assignedTeam: { to: "team", via: ["agent", "team"] } }
+```
+
+Ask for `ticket.assignedTeam.name`. Each step names a direct `many_to_one` or `one_to_one`
+join on the preceding source. A path needs at least two steps and may visit each source
+once. The final source must match `to`. Each step applies its own row access rules. A
+missing or hidden parent gives a null dimension and keeps the ticket. A viewer needs
+access to every source on the path.
+
+Paths name dimensions for the SQL reader. Use direct joins for tenant and policy bindings,
+locks through a join, and the custom reader. The SQL reader supplies `sql.sources` to
+`ReadSession.run` with the model sources referenced by the statement, including access
+checks. A host writing its own source SQL still tracks the tables inside that SQL.
+
 ## Tenancy and row policies
 
 Both are opt-in. A model with no `tenant` is an app of one tenant: its viewers carry no

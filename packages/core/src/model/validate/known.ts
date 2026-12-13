@@ -68,6 +68,7 @@ const SOURCE = fields(
 		"description",
 		"noun",
 		"joins",
+		"paths",
 		"measures",
 		"dimensions",
 		"segments",
@@ -108,6 +109,10 @@ const SOURCE = fields(
 				on: listOf("a join's on"),
 				pick: listOf("a join's pick"),
 			}),
+		),
+		paths: mapOf(
+			"a source's paths",
+			fields("a path", ["to", "via"], { via: listOf("a path's joins") }),
 		),
 		measures: mapOf("a source's measures", MEASURE),
 		dimensions: mapOf("a source's dimensions", DIMENSION),

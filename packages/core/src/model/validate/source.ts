@@ -1,6 +1,6 @@
 import type { Issue } from "../../types/primitives";
 import { tenantEntry, tenantKeys } from "../defaults";
-import { DRILL_FIELD_PREFIX, isDrillField } from "../member";
+import { DRILL_FIELD_PREFIX, isDrillField, joinSteps } from "../member";
 import type { Sensitivity } from "../sensitive";
 import type { Model, SourceDef } from "../types";
 import { drillIssues } from "./drill";
@@ -27,6 +27,7 @@ export function sourceIssues(check: SourceCheck): Issue[] {
 		...when(!source.in, "CONNECTION_MISSING", [...path, "in"], "A source needs a connection."),
 		...when(!source.key?.length, "KEY_MISSING", [...path, "key"], "A source needs a unique key."),
 		...joinIssues(model, name, source, path),
+		...pathIssues(check),
 		...tenantIssues(model, source, [...path, "tenant"]),
 		...policyBindingIssues(model, name, source),
 		...filterIssues(model, name, source, path),
@@ -73,6 +74,26 @@ function readsIssues(source: SourceDef, path: Path): Issue[] {
 			"A source's sql takes no parameters ($1, $2, ...): it is the same for every request, and the tenant and viewer are applied on top of it.",
 		),
 	];
+}
+
+function pathIssues({ model, name, source }: SourceCheck) {
+	return Object.entries(source.paths ?? {}).flatMap(([key, path]) => {
+		const steps = joinSteps(model.sources, name, key) ?? [];
+		const sources = new Set([name, ...steps.map((j) => j.to)]);
+		const at = ["sources", name, "paths", key];
+		return [
+			...nameIssues(key, at),
+			...clashIssues(key, source.joins, "join", at),
+			...clashIssues(key, source.dimensions, "dimension", at),
+			...clashIssues(key, source.measures, "measure", at),
+			...when(
+				steps.length < 2 || steps.at(-1)?.to !== path.to || sources.size !== steps.length + 1,
+				"JOIN_TARGET_UNKNOWN",
+				at,
+				"A path must reach its target through at least two direct to-one joins without revisiting a source.",
+			),
+		];
+	});
 }
 
 function joinIssues(model: Model, name: string, source: SourceDef, path: Path): Issue[] {

@@ -81,6 +81,7 @@ export type * from "./model/hints";
 export {
 	type DimensionValueType,
 	dimensionValueType,
+	groupingJoins,
 	type MemberRef,
 	memberIdOf,
 	parseMemberId,

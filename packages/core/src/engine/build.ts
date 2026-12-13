@@ -1,5 +1,5 @@
 import { EngineError } from "../error/refusal";
-import { parseMemberId } from "../model/member";
+import { joinSteps, parseMemberId } from "../model/member";
 import type { Model } from "../model/types";
 import type { BoundFilter } from "../query/filter";
 import type { Calendar } from "../query/types";
@@ -20,6 +20,7 @@ export type Build = {
 	plan: AccessPlan;
 	relations: Map<SourceName, { name: Fragment; body: Fragment }>;
 	building: Set<SourceName>;
+	sources: Set<SourceName>;
 	/** Renders a source's access terms; set by the statement module to break the import cycle. */
 	terms: (b: Build, source: SourceName, alias: string) => Fragment;
 };
@@ -76,20 +77,21 @@ export function scopeFrom(
 	from: { source: SourceName; alias: string; relation: Fragment },
 	members: readonly string[],
 ): { scope: Scope; from: Fragment } {
-	const def = sourceDef(b.model, from.source);
 	const joins = new Map<JoinName, string>();
 	const parts: Fragment[] = [sql`${from.relation} AS ${ident(from.alias)}`];
 	for (const name of joinsFor(b.model, from.source, members)) {
-		const target = def.joins?.[name];
-		if (target === undefined || target.relationship === "one_to_many") {
-			throw new EngineError("JOIN_UNKNOWN", `There is no join "${name}" to one row.`);
+		const steps = joinSteps(b.model.sources, from.source, name);
+		if (!steps) throw new EngineError("JOIN_UNKNOWN", `There is no join "${name}" to one row.`);
+		let local = from.alias;
+		for (const target of steps) {
+			const alias = `${from.alias}_${parts.length - 1}`;
+			const on = joinConditions(b.dialect, target.on, local, alias);
+			parts.push(
+				sql`LEFT JOIN ${relation(b, target.to)} AS ${ident(alias)} ON ${join(on, sql` AND `)}`,
+			);
+			local = alias;
 		}
-		const alias = `${from.alias}_${joins.size}`;
-		const on = joinConditions(b.dialect, target.on, from.alias, alias);
-		parts.push(
-			sql`LEFT JOIN ${relation(b, target.to)} AS ${ident(alias)} ON ${join(on, sql` AND `)}`,
-		);
-		joins.set(name, alias);
+		joins.set(name, local);
 	}
 	return { scope: { source: from.source, alias: from.alias, joins }, from: join(parts, sql` `) };
 }
@@ -110,6 +112,7 @@ export function joinConditions(
 
 /** The physical table of a source. */
 export function table(b: Build, source: SourceName): Fragment {
+	b.sources.add(source);
 	const def = sourceDef(b.model, source);
 	// A source of the host's own sql is read as a subquery, its text as written: model code, never input.
 	if (def.sql !== undefined)

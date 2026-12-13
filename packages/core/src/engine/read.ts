@@ -9,17 +9,19 @@ import type { SqlBase, SqlPass } from "./sql-pass";
 import { levelSql, type Prepared } from "./statement";
 
 /** Every composable statement carries the same plan checks as a direct read. */
-export function statement(pass: SqlBase, body: Fragment): Fragment {
+export function statement(pass: SqlBase, body: Fragment) {
 	const { b } = pass;
 	assertPlan(b.plan, pass.input.model, pass.ctx, [...b.relations.keys()]);
-	return sql`${withClause(b)}${body}`;
+	return Object.assign(sql`${withClause(b)}${body}`, { sources: [...b.sources].toSorted() });
 }
 
 export async function read(
 	pass: SqlBase,
 	body: Fragment,
 ): Promise<readonly (readonly unknown[])[]> {
-	return (await pass.session.run(pass.b.dialect.compile(statement(pass, body)))).rows;
+	const query = statement(pass, body);
+	return (await pass.session.run({ ...pass.b.dialect.compile(query), sources: query.sources }))
+		.rows;
 }
 
 /**

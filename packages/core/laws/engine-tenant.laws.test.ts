@@ -210,6 +210,26 @@ function eligibleItems(lines: Line[], items: Item[], tenant: string) {
 		.toSorted();
 }
 
+it("reports a tenant and policy parent once even without a joined field", async () => {
+	const principal = { channel: "user", viewer: { id: "reader", tenant: { org: "1" } } } as const;
+	const query = {
+		kind: "aggregate",
+		source: "item",
+		measures: [{ id: "m1", measure: "item.count" }],
+	} as const;
+	const reads: unknown[] = [];
+	await runQuery(
+		{ model, principal, query, now: NOW, calendar },
+		{
+			run: (statement) => {
+				reads.push(statement.sources);
+				return Promise.resolve({ rows: [["0"]] });
+			},
+		},
+	);
+	expect(reads).toEqual([["item", "line"]]);
+});
+
 describe.each(Object.entries(COLUMNS))("A %s tenant column", (_name, column) => {
 	let db: PGlite;
 	beforeAll(async () => {

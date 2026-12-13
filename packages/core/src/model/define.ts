@@ -55,10 +55,19 @@ export type OwnDimensionId<
 	[K in S]: `${K}.${N[K]}`;
 }[S];
 
+type Targets<K extends string, J, N> =
+	J extends Record<string, { to: string }>
+		? {
+				[X in keyof J & string]: J[X]["to"] extends keyof N
+					? `${K}.${X}.${N[J[X]["to"]] & string}`
+					: never;
+			}[keyof J & string]
+		: never;
+
 /**
  * `source.join.dimension`: a dimension reached through a named join, among the names `N`
  * keeps. Naming the join keeps two joins to one target apart (`created_by` and `assigned_to`
- * both reaching `user`). One hop only. This is the one walk of a model's joins in the types:
+ * both reaching `user`). A named path also reaches just one source. This is the one walk of a model's joins in the types:
  * a type that wants fewer ids narrows `N`, and does not walk them again.
  */
 export type JoinedDimensionId<
@@ -66,13 +75,7 @@ export type JoinedDimensionId<
 	S extends SourceNameOf<M> = SourceNameOf<M>,
 	N extends Names<M> = DimensionNames<M>,
 > = {
-	[K in S]: Sources<M>[K] extends { joins: infer J extends Record<string, { to: string }> }
-		? {
-				[X in keyof J & string]: J[X]["to"] extends SourceNameOf<M>
-					? `${K}.${X}.${N[J[X]["to"]]}`
-					: never;
-			}[keyof J & string]
-		: never;
+	[K in S]: Targets<K, Sources<M>[K]["joins"], N> | Targets<K, Sources<M>[K]["paths"], N>;
 }[S];
 
 export type DimensionId<
