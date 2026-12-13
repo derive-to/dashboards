@@ -2,7 +2,13 @@ import { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { session } from "../conformance/pglite";
-import { EngineError, foldFunctionSql, runQuery } from "../src/engine/index";
+import {
+	EngineError,
+	foldFunctionSql,
+	readRecords,
+	runQuery,
+	sqlReader,
+} from "../src/engine/index";
 import { type BoundFilter, defineModel, type Sql, type WireQuery } from "../src/index";
 import { evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 
@@ -257,4 +263,42 @@ describe("A model expression's `round` and `abs`", () => {
 			{ numRuns: 300 },
 		);
 	}, 60_000);
+});
+
+describe("number dimensions in records", () => {
+	it.each(["asc", "desc"] as const)(
+		"keeps the stored digits and orders by them across %s pages",
+		async (dir) => {
+			const low = "123456789012345.12345678901230000000";
+			const high = "123456789012345.12345678901240000000";
+			const big = "9007199254740993";
+			await load([
+				{ kind: "a", i: ["8", 8], b: [big, Number(big)], n: [high, Number(high)], f: ["1.5", 1.5] },
+				{ kind: "b", i: ["9", 9], b: null, n: [low, Number(low)], f: null },
+				{ kind: "c", i: null, b: null, n: null, f: null },
+			]);
+			const query: WireQuery = {
+				kind: "aggregate",
+				source: "num",
+				measures: [{ id: "m1", measure: "num.count" }],
+			};
+			const input = { model, principal, now: NOW, calendar, query };
+			const shape = { columns: ["kind", "n", "b", "i", "f"], order: [["n", dir]] } as const;
+			const read = (after?: string) =>
+				readRecords(
+					input,
+					{ shape, limit: 1, ...(after === undefined ? {} : { after }) },
+					sqlReader(session(db)),
+				);
+			const first = await read();
+			const second = await read(first.next);
+			const last = await read(second.next);
+			const higher = ["a", high, big, 8, 1.5];
+			const lower = ["b", low, null, 9, null];
+			expect(first.rows).toEqual([dir === "asc" ? lower : higher]);
+			expect(second.rows).toEqual([dir === "asc" ? higher : lower]);
+			expect(last.rows).toEqual([["c", null, null, null, null]]);
+			expect(last.next).toBeUndefined();
+		},
+	);
 });
