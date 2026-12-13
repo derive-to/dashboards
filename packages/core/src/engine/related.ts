@@ -1,6 +1,8 @@
 import { EngineError } from "../error/refusal";
 import { formatExact } from "../exact/text";
 import { resolveMeasure } from "../model/member";
+import { readColumns } from "../model/storage";
+import type { BoundFilter } from "../query/filter";
 import type { WireQuery } from "../query/types";
 import type { ReadSession } from "../types/source";
 import { guardsFor, sourceDef } from "./access";
@@ -22,106 +24,121 @@ type Related = SqlSelection & {
 	measures: readonly { join: string; measure: string }[];
 };
 
-function exactMeasure(input: Related, source: string, measure: string) {
-	const def = resolveMeasure(input.model, source, measure);
+function series(input: Related, choice: Related["measures"][number], slot: number) {
+	const parent = sourceDef(input.model, input.source);
+	const edge = parent.joins?.[choice.join];
+	if (edge?.relationship !== "one_to_many" || sourceDef(input.model, edge.to).in !== parent.in)
+		throw new EngineError("JOIN_UNKNOWN", "Choose a one-to-many relationship on this connection.");
+	const def = resolveMeasure(input.model, edge.to, choice.measure);
 	if (!def) throw new EngineError("MEASURE_UNKNOWN", "The requested field is not a measure.");
 	if ((def.kind !== "sum" && def.kind !== "min" && def.kind !== "max") || def.numeric === "float")
 		throw new EngineError("QUERY_INVALID", "Choose an exact sum, minimum or maximum.");
-	return { ...def, numeric: def.numeric };
+	const id = `m${slot + 1}` as const;
+	const total = sql`${keyword(def.kind)}(${ident(id)}) * ${formatExact(1n, def.numeric.scale)}::numeric AS ${ident(id)}`;
+	return { ...choice, id, slot, edge, total, def: { ...def, numeric: def.numeric } };
 }
 
-function events(input: Related, root: SqlBase, name: string, column: (key: string) => string) {
-	const parent = sourceDef(input.model, input.source);
-	const edge = parent.joins?.[name];
-	if (edge?.relationship !== "one_to_many" || sourceDef(input.model, edge.to).in !== parent.in)
-		throw new EngineError("JOIN_UNKNOWN", "Choose a one-to-many relationship on this connection.");
-	const measures = input.measures.flatMap((m, i) =>
-		m.join === name ? [{ id: `m${i + 1}` as const, slot: i, measure: m.measure }] : [],
-	);
+/** A correlated EXISTS in CASE can scan the whole related table per row. WHERE admits a semi-join. */
+function correlated(f: BoundFilter): boolean {
+	if ("all" in f) return f.all.some(correlated);
+	if ("any" in f) return f.any.some(correlated);
+	if ("not" in f) return correlated(f.not);
+	return "some" in f || "none" in f;
+}
+
+type Series = ReturnType<typeof series>;
+
+function events(root: SqlBase, keys: Fragment, all: Series[], role: Series) {
+	const { edge } = role;
+	const measures = all.filter((m) => m.join === role.join);
 	const query: WireQuery = { source: edge.to, kind: "aggregate", measures };
 	const guards = guardsFor(
-		{ model: input.model, locks: root.ctx.expectedLocks, required: root.ctx.expectedRequired },
+		{ model: root.b.model, locks: root.ctx.expectedLocks, required: root.ctx.expectedRequired },
 		edge.to,
 	);
 	const plan = { fact: edge.to, refs: root.b.plan.refs, guards };
 	if (!readable(plan, edge.to)) throw new EngineError("PLAN_ASSERTION", "Source unavailable.");
 	const b = { ...root.b, plan };
 	const { from, where, scope } = factRows(b, query);
-	const on = edge.on.map(([key, fk]) => [column(key), fk] as const);
-	const match = join(joinConditions(postgres, on, "a", scope.alias), sql` AND `);
-	const group = join(parent.key.map((k) => ident("a", column(k))));
+	const match = join(joinConditions(postgres, edge.on, "a", scope.alias), sql` AND `);
 	const emit = (
 		values: Fragment[],
-		invalid: Fragment,
+		level: Fragment,
 		filter: Fragment,
-	) => sql`SELECT ${group}, ${join(values)}, ${invalid}
-FROM ${from} JOIN population a ON ${match} WHERE NOT a.invalid AND (${filter})`;
-	const empty = () => input.measures.map(() => sql`NULL::numeric`);
-	const all = empty();
+	) => sql`SELECT ${keys}, ${join(values)}, ${level}
+ FROM ${from} JOIN population a ON ${match} WHERE ${filter}`;
+	const common = all.map(() => sql`NULL::numeric`);
 	const separate: Fragment[] = [];
-	const totals: Fragment[] = [];
-	for (const { id, slot, measure } of measures) {
-		const def = exactMeasure(input, edge.to, measure);
+	for (const { def, slot } of measures) {
+		const value = rowExact(b, scope, def);
 		const filter = bound(def.where);
-		const values = filter ? empty() : all;
-		values[slot] = rowExact(b, scope, def);
-		const alias = ident(id);
-		totals.push(
-			sql`${keyword(def.kind)}(${alias}) * ${formatExact(1n, def.numeric.scale)}::numeric AS ${alias}`,
-		);
-		if (filter)
-			separate.push(emit(values, sql`0`, sql`${where} AND ${filterSql(b, scope, filter)}`));
+		if (filter === undefined) {
+			common[slot] = value;
+			continue;
+		}
+
+		const test = filterSql(b, scope, filter);
+		if (correlated(filter)) {
+			const values = all.map((m) => (m.slot === slot ? value : sql`NULL::numeric`));
+			separate.push(emit(values, sql`0`, sql`${where} AND (${test})`));
+		} else common[slot] = sql`CASE WHEN ${test} THEN ${value} END`;
 	}
 	assertPlan(plan, b.model, root.ctx, [...b.relations.keys()]);
 	const bad = storedLevel(b, query, scope.alias);
 	if (!bad) throw new EngineError("NUMERIC_STORAGE", "Missing exact storage check.");
-	return { streams: [emit(all, bad, where), ...separate], totals };
+	return [emit(common, bad, where), ...separate];
 }
 
 /**
- * For a trusted Postgres host: project a population's keys (k1...), requested physical
- * columns (d1...) and exact related measures (m1...). Each child history groups separately.
- * No rows gives null. An unread amount flags the row, even outside a measure's own filter.
- * The host governs column access and must check unread and invalid (null or duplicate
- * key) over the complete population. Locks must apply to every participating source.
+ * For a trusted Postgres host: project a population's keys (k1...), groupable physical
+ * columns (d1...) and exact related measures (m1...). Independent histories add rows,
+ * never multiply one another. Each parent supplies a single row even without events.
+ * The host governs column access and must check unread amounts and invalid keys (null or
+ * duplicate) over the complete population. Locks must apply to every participating source.
  */
 export async function sqlRelated(input: Related, session: ReadSession): Promise<Fragment> {
 	const source = sourceDef(input.model, input.source);
 	if (input.measures.length === 0)
 		throw new EngineError("QUERY_INVALID", "Choose related measures.");
+	const seriesList = input.measures.map((m, i) => series(input, m, i));
+	for (const name of new Set(seriesList.map((m) => m.edge.to))) {
+		readColumns(input.model, {
+			source: name,
+			kind: "aggregate",
+			measures: seriesList.filter((m) => m.edge.to === name),
+		});
+	}
 	const { base, rows, unread } = await sqlSelection(input, session, postgres);
 	if (unread.length > 0)
 		throw new EngineError("RANGE_INVALID", "Incomplete selection. Some dates could not be read.");
-	const names = [...new Set(input.measures.map((m) => m.join))];
-	const fields = new Map<string, string>();
-	const column = (key: string) => {
-		const alias = fields.get(key) ?? `r${fields.size}`;
-		fields.set(key, alias);
-		return alias;
-	};
-	const columns = (keys: readonly string[], prefix: string) =>
-		keys.map((k, i) => sql`${ident("p", column(k))} AS ${ident(prefix + String(i + 1))}`);
-	const ids = input.measures.map((_, i) => ident(`m${i + 1}`));
-	const projection = [...columns(source.key, "k"), ...columns(input.columns ?? [], "d"), ...ids];
-	const children = names.map((name) => events(input, base, name, column));
-	const streams = children.flatMap((child) => child.streams);
-	const totals = children.flatMap((child) => child.totals);
-	const partitions = join(source.key.map((k) => ident(column(k))));
-	const keys = source.key.map((key) => ident("r", key));
-	const invalid = sql`(${join(
-		keys.map((key) => sql`${key} IS NULL`),
+	const extra = input.columns ?? [];
+	const keys = source.key.map((_, i) => ident(`k${i + 1}`));
+	const by = join([...keys, ...extra.map((_, i) => ident(`d${i + 1}`))]);
+	const fields = [...source.key, ...extra];
+	const selection = join(fields.map((name) => ident("a", name)));
+	const roles = new Map(seriesList.map((m) => [m.join, m]));
+	const edges = [...roles.values()];
+	const links = edges.flatMap((m) => m.edge.on.map(([key]) => key));
+	const inputs = join([...new Set([...fields, ...links])].map((k) => ident("r", k)));
+	const streams = edges.flatMap((role) => events(base, selection, seriesList, role));
+	const totals = join(seriesList.map((m) => m.total));
+	const invalid = join(
+		keys.map((k) => sql`${k} IS NULL`),
 		sql` OR `,
-	)} OR count(*) OVER (PARTITION BY ${join(keys)}) <> 1)`;
-	const selected = [...fields].map(([key, id]) => sql`${ident("r", key)} AS ${ident(id)}`);
+	);
+	const ids = join(seriesList.map((m) => ident(m.id)));
+	const empty = join(seriesList.map(() => sql`NULL::numeric`));
 	return statement(
 		base,
 		sql`SELECT * FROM (
-   WITH population AS (SELECT ${invalid} AS invalid, ${join(selected)} FROM (${rows}) r),
-   events(${partitions},${join(ids)},bad) AS (${join(streams, sql` UNION ALL `)})
-   SELECT ${join(projection)}, coalesce(unread,false) AS unread, p.invalid
-   FROM population p LEFT JOIN (
-     SELECT ${partitions}, ${join(totals)}, max(bad)>0 AS unread FROM events GROUP BY ${partitions}
-   ) sums USING (${partitions})
+   WITH population AS (SELECT ${inputs} FROM (${rows}) r),
+   events(${by},${ids},bad) AS (
+    SELECT ${selection},${empty},NULL::int FROM population a
+    UNION ALL ${join(streams, sql` UNION ALL `)}
+   )
+   SELECT ${by},${totals},coalesce(max(bad)>0,false) AS unread,
+    (${invalid} OR sum(count(*) FILTER(WHERE bad IS NULL)) OVER (PARTITION BY ${join(keys)})<>1) AS invalid
+   FROM events GROUP BY ${by}
  ) totals`,
 	);
 }

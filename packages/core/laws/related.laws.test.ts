@@ -303,11 +303,15 @@ it.each(["required", "locks"] as const)(
 	},
 );
 
-it("cannot mask incompatible declared scales inside a related measure", async () => {
+it.each(["jobs", "assigned"])("checks storage across roles, including %s", async (second) => {
 	const scales = defineModel({
 		...model,
 		sources: {
 			...model.sources,
+			project: {
+				...model.sources.project,
+				joins: { jobs: many("item"), assigned: many("item") },
+			},
 			item: {
 				...model.sources.item,
 				measures: { gross: money, whole: { ...money, numeric: { stored: "decimal", scale: 0 } } },
@@ -321,10 +325,28 @@ it("cannot mask incompatible declared scales inside a related measure", async ()
 				model: scales,
 				measures: [
 					{ join: "jobs", measure: "item.gross" },
-					{ join: "jobs", measure: "item.whole" },
+					{ join: second, measure: "item.whole" },
 				],
 			},
 			read,
 		),
 	).rejects.toMatchObject({ code: "QUERY_INVALID" });
+});
+
+it("a parent identity can include fields whose names overlap all internal projections", async () => {
+	const obj = defineModel({
+		...model,
+		sources: {
+			...model.sources,
+			project: {
+				...model.sources.project,
+				key: ["org", "code", "code"],
+			},
+		},
+	});
+	const rows = await sqlRelated({ ...input, model: obj, columns: ["code", "name", "code"] }, read);
+	const result = await read.run(postgres.compile(sql`SELECT * FROM (${rows}) a WHERE k2='a'`));
+	expect(result.rows).toEqual([
+		["1", "a", "a", "a", "Stone", "a", "99.99", "30.54", "19.19", "11.51", false, false],
+	]);
 });
