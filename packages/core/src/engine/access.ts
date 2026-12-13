@@ -125,11 +125,18 @@ export function planAccess(input: AccessInput, fact: SourceName): AccessPlan {
 	const refs = Object.fromEntries(
 		Object.keys(input.model.sources).map((name) => [name, sourceRef(input, name)]),
 	);
+	return { fact, refs, guards: guardsFor(input, fact) };
+}
+
+export function guardsFor(
+	input: Pick<AccessInput, "model" | "locks" | "required">,
+	fact: SourceName,
+) {
 	const tagged = [
 		...input.locks.map((e) => ({ ...e, origin: "lock" as const })),
 		...input.required.map((e) => ({ ...e, origin: "required" as const })),
 	];
-	const guards = tagged
+	return tagged
 		.filter((e) => e.on !== fact)
 		.map(
 			(e): Guard => ({
@@ -139,5 +146,4 @@ export function planAccess(input: AccessInput, fact: SourceName): AccessPlan {
 				filter: e.filter,
 			}),
 		);
-	return { fact, refs, guards };
 }
