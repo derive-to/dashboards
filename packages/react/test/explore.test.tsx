@@ -475,6 +475,26 @@ describe("Explore's Save to tile", () => {
 		expect(s.doc().widgets["old"]?.queries).toEqual(chart.queries);
 	});
 
+	it("keeps a description added to the draft while the chart is open for a rename", async () => {
+		const table = { ...chart, kind: "table" };
+		const s = server({}, { ...target, widgets: { old: table } });
+		const opened = show(s.client, { chart: table, from: { dashboardId: "ops", widgetId: "old" } });
+		fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+			target: { value: "New title" },
+		});
+		const save = await screen.findByRole("button", { name: "Save to tile" });
+		await s.client.applyDraft({
+			dashboardId: "ops",
+			expectedRevision: 0,
+			commands: [{ type: "widget.update", commandId: "note", id: "old", description: "March" }],
+		});
+		fireEvent.click(save);
+		await waitFor(() => {
+			expect(opened).toHaveBeenCalledWith("ops", { widgetId: "old" });
+		});
+		expect(s.doc().widgets.old).toEqual({ ...table, title: "New title", description: "March" });
+	});
+
 	it("writes a filter that came from the dashboard once the person has changed it", async () => {
 		// The dashboard's pick came along as the chart's own filter, under an id that says so.
 		const picked = { id: "from:pick:status", member: "task.status", op: "in", values: ["done"] };
