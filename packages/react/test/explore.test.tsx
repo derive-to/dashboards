@@ -504,47 +504,53 @@ describe("Explore's Save to tile", () => {
 		expect(s.doc().widgets.old).toEqual({ ...published, title: "New title" });
 	});
 
-	it("keeps a concurrent filter and note when a controlled builder renames a chart", async () => {
-		const table = { ...chart, kind: "table" };
-		const main = table.queries.main;
-		assert.isDefined(main);
-		const published: Widget = {
-			...table,
-			description: "Only open",
-			queries: {
-				main: {
-					...main,
-					filters: { id: "filter", member: "task.status", op: "equals", values: ["open"] },
+	it.each(["New title", chart.title])(
+		"keeps a concurrent filter and note when a controlled builder renames a chart to %s",
+		async (title) => {
+			const table = { ...chart, kind: "table" };
+			const main = table.queries.main;
+			assert.isDefined(main);
+			const published: Widget = {
+				...table,
+				description: "Only open",
+				queries: {
+					main: {
+						...main,
+						filters: { id: "filter", member: "task.status", op: "equals", values: ["open"] },
+					},
 				},
-			},
-		};
-		const s = server({}, { ...target, widgets: { old: published } });
-		const opened = vi.fn<() => void>();
-		function Controlled() {
-			const [state, setState] = useState(() => builderState(table));
-			return (
-				<Explore
-					state={state}
-					onStateChange={setState}
-					onOpenDashboard={opened}
-					from={{ dashboardId: "ops", widgetId: "old" }}
-				/>
+			};
+			const s = server({}, { ...target, widgets: { old: published } });
+			const opened = vi.fn<() => void>();
+			function Controlled() {
+				const [state, setState] = useState(() => builderState(table));
+				return (
+					<Explore
+						state={state}
+						onStateChange={setState}
+						onOpenDashboard={opened}
+						from={{ dashboardId: "ops", widgetId: "old" }}
+					/>
+				);
+			}
+			render(
+				<DashboardsProvider client={s.client} locale="en-US">
+					<Controlled />
+				</DashboardsProvider>,
 			);
-		}
-		render(
-			<DashboardsProvider client={s.client} locale="en-US">
-				<Controlled />
-			</DashboardsProvider>,
-		);
-		fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
-			target: { value: "New title" },
-		});
-		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
-		await waitFor(() => {
-			expect(opened).toHaveBeenCalled();
-		});
-		expect(s.doc().widgets.old).toEqual({ ...published, title: "New title" });
-	});
+			fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+				target: { value: "Work in progress" },
+			});
+			fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+				target: { value: title },
+			});
+			fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+			await waitFor(() => {
+				expect(opened).toHaveBeenCalled();
+			});
+			expect(s.doc().widgets.old).toEqual({ ...published, title });
+		},
+	);
 
 	it("keeps a controlled title edit when another tile was edited in between", async () => {
 		const a = { ...chart, title: "First" };
