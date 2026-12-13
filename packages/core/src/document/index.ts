@@ -29,11 +29,13 @@ export { encodeExplore } from "./explore-link";
 export {
 	closeGaps,
 	closeGapsCommands,
+	compact as compactLayout,
 	DESCRIPTION_MOST,
 	freeSpot,
 	type Gap,
 	GRID_COLUMNS,
 	layoutGaps,
+	packInto,
 	placeItem,
 	TITLE_MOST,
 } from "./layout";
