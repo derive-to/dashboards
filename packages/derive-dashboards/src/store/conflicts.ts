@@ -1,13 +1,10 @@
 import {
 	type Change,
-	commandWidget,
 	type Doc,
 	type OverlapPart,
 	type Preview,
 	type Refusal,
-	reduceAll,
-	type replay,
-	widgetDiff,
+	replay,
 } from "@derive-to/dashboards-core";
 import type { Kept } from "./commands";
 
@@ -40,44 +37,33 @@ function touched(change: Change): readonly OverlapPart[] {
 	return change.kind === "widget.removed" ? ["removed"] : [];
 }
 
-/**
- * The person's applied changes to a part of a widget (its title, description, kind, display, query or
- * place) that someone else changed since the draft started, or that remove a widget they
- * changed: nothing refuses them, so without this the other person's edit would go quietly.
- * Each change is read by what it did to its own widget on top of the newer version, so a
- * change to another part of the same widget does not count.
- */
-export function overlapsOf(
-	kept: readonly Kept[],
-	merged: ReturnType<typeof replay>,
-	since: readonly Change[],
-	head: Doc,
-): Preview["overlaps"] {
-	const theirs = new Map<string, Set<OverlapPart>>();
-	for (const change of since) {
+function publishedParts(changes: readonly Change[]) {
+	const parts = new Map<string, Set<OverlapPart>>();
+	for (const change of changes) {
 		if (!("widget" in change)) continue;
-		for (const part of touched(change)) {
-			const parts = theirs.get(change.widget) ?? new Set<OverlapPart>();
-			parts.add(part);
-			theirs.set(change.widget, parts);
-		}
+		const set = parts.get(change.widget) ?? new Set<OverlapPart>();
+		for (const part of touched(change)) set.add(part);
+		parts.set(change.widget, set);
 	}
-	if (theirs.size === 0) return [];
-	let current = head;
-	return kept.flatMap((k, i) => {
-		const widget = commandWidget(k.body);
-		const step = merged.outcomes[i]?.applied === true ? reduceAll(current, [k.body]) : undefined;
-		if (step === undefined || !step.ok) return [];
-		const before = current;
-		current = step.doc;
-		if (widget === undefined) return [];
-		const also = theirs.get(widget);
-		if (also === undefined) return [];
-		const parts = widgetDiff(before, step.doc, widget)
-			.flatMap((change) => touched(change))
-			.filter((part) => part === "removed" || also.has(part));
-		if (parts.length === 0) return [];
-		const title = head.widgets[widget]?.title ?? widget;
-		return [{ commandId: k.commandId, widget: { id: widget, title }, parts }];
+	return parts;
+}
+
+export function replayForReview(head: Doc, kept: readonly Kept[], published?: readonly Change[]) {
+	if (published === undefined) return { ...replay(head, kept), overlaps: [] };
+	const theirs = publishedParts(published);
+	const merged = replay(head, kept, new Set(theirs.keys()));
+	const overlaps = merged.outcomes.flatMap((outcome): Preview["overlaps"] => {
+		if (!outcome.applied) return [];
+		return (outcome.changes ?? []).flatMap((change) => {
+			if (!("widget" in change)) return [];
+			const id = change.widget;
+			const also = theirs.get(id);
+			if (also === undefined) return [];
+			const parts = touched(change).filter((part) => part === "removed" || also.has(part));
+			if (parts.length === 0) return [];
+			const title = head.widgets[id]?.title ?? id;
+			return [{ commandId: outcome.commandId, widget: { id, title }, parts }];
+		});
 	});
+	return { ...merged, overlaps };
 }

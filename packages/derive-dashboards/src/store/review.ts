@@ -1,4 +1,5 @@
 import {
+	type Change,
 	type CommandBody,
 	canonical,
 	type Doc,
@@ -9,12 +10,11 @@ import {
 	placementOf,
 	type Row,
 	reduceAll,
-	replay,
 } from "@derive-to/dashboards-core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { type Kept, keptColumns, keptCommands, rewriteCommands } from "./commands";
-import { overlapsOf, refusalsOf } from "./conflicts";
+import { refusalsOf, replayForReview } from "./conflicts";
 import {
 	advanceDraft,
 	authorIn,
@@ -35,8 +35,13 @@ import {
 	versionRow,
 } from "./rows";
 
-export function mergedDraft(tx: StoreContext, head: Doc, commands: readonly Kept[]) {
-	const merged = replay(head, commands);
+export function mergedDraft(
+	tx: StoreContext,
+	head: Doc,
+	commands: readonly Kept[],
+	published?: readonly Change[],
+) {
+	const merged = replayForReview(head, commands, published);
 	return { ...merged, doc: documentDates(merged.doc, tx.omitDateRange) };
 }
 
@@ -58,7 +63,7 @@ async function stillBoth(tx: StoreContext, row: Row, head: Doc | undefined) {
 	const origin = originDoc(tx, row);
 	if (origin === undefined || head === undefined) return [];
 	const kept = await keptCommands(tx, row.id);
-	return overlapsOf(kept, replay(head, kept), diffDocs(origin, head), head);
+	return replayForReview(head, kept, diffDocs(origin, head)).overlaps;
 }
 
 /** What publishing this draft row now would do, on the dashboard's current version. */
@@ -88,10 +93,10 @@ async function previewOf(tx: StoreContext, row: Row, dashboard: Row): Promise<Pr
 		};
 	}
 	const kept = await keptCommands(tx, row.id);
-	const merged = mergedDraft(tx, head.doc, kept);
 	const since = diffDocs(base, head.doc);
 	const origin = originDoc(tx, row);
 	const theirs = origin === undefined ? since : diffDocs(origin, head.doc);
+	const merged = mergedDraft(tx, head.doc, kept, theirs);
 	const by = await publisher(tx, dashboard.id, head.version);
 	return {
 		head: head.version,
@@ -103,7 +108,7 @@ async function previewOf(tx: StoreContext, row: Row, dashboard: Row): Promise<Pr
 		since,
 		// Named as it was when the draft started: the name both sides last agreed on.
 		refused: refusalsOf(kept, merged, [base, doc]),
-		overlaps: overlapsOf(kept, merged, theirs, head.doc),
+		overlaps: merged.overlaps,
 		...(by === null ? {} : { publishedBy: by }),
 	};
 }
