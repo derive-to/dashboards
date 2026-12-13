@@ -1,4 +1,5 @@
 import {
+	type Change,
 	type CommandBody,
 	canonical,
 	type Doc,
@@ -12,12 +13,13 @@ import {
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
 import { type Kept, keptColumns, keptCommands, rewriteCommands } from "./commands";
-import { refusalsOf, replayForReview } from "./conflicts";
+import { type Edits, publishedParts, refusalsOf, replayForReview } from "./conflicts";
 import {
 	advanceDraft,
 	authorIn,
 	dashboardRow,
 	documentDates,
+	documentOf,
 	draftDocs,
 	draftOf,
 	draftRow,
@@ -27,14 +29,13 @@ import {
 	namedOf,
 	now,
 	openDraft,
-	originDoc,
 	type StoreContext,
 	type StoreInput,
 	versionRow,
 } from "./rows";
 
-export function requiredMerge(head: Doc, base: Doc, commands: readonly Kept[], version: number) {
-	const merged = replayForReview(head, base, commands);
+export function requiredMerge(head: Doc, edits: Edits, version: number) {
+	const merged = replayForReview(head, edits);
 	const refused = merged.outcomes.flatMap((o) => (o.applied ? [] : [o.issue]));
 	const [issue] = refused;
 	if (issue !== undefined)
@@ -56,16 +57,13 @@ async function publisher(tx: StoreContext, dashboardId: unknown, n: number) {
 		: { ...(author === undefined ? {} : { author }), at: String(v.created_at) };
 }
 
-/**
- * Once review moved a draft onto a newer version, the person's changes to widgets that version
- * also changed, against where the draft first started: they stay in view until publish. A draft
- * never moved reads nothing for this.
- */
-async function stillBoth(tx: StoreContext, row: Row, head: Doc | undefined) {
-	const origin = originDoc(tx, row);
-	if (origin === undefined || head === undefined) return [];
-	const kept = await keptCommands(tx, row.id);
-	return replayForReview(head, head, kept, diffDocs(origin, head)).overlaps;
+/** Older drafts kept their entire original document. New ones keep just the changed fields. */
+function changedParts(tx: StoreContext, row: Row, base: Doc, since: readonly Change[]) {
+	const prior = row.origin_spec;
+	if (prior === null || prior === undefined) return publishedParts(since);
+	if (Array.isArray(prior)) return publishedParts(since, prior);
+	const origin = documentOf(prior, `draft of "${String(row.dashboard_id)}"`, tx);
+	return publishedParts([...diffDocs(origin, base), ...since]);
 }
 
 /** What publishing this draft row now would do, on the dashboard's current version. */
@@ -79,7 +77,15 @@ async function previewOf(tx: StoreContext, row: Row, dashboard: Row): Promise<Pr
 	const named = namedOf(row);
 	if (head.version === baseVersion || head.doc === undefined) {
 		const changes = markShifted(diffDocs(head.doc ?? base, doc), named);
-		const both = await stillBoth(tx, row, head.doc);
+		const past = changedParts(tx, row, base, []);
+		const both =
+			head.doc && past.size > 0
+				? replayForReview(
+						head.doc,
+						{ base, commands: await keptCommands(tx, row.id), model: tx.model },
+						past,
+					).overlaps
+				: [];
 		const by = both.length === 0 ? null : await publisher(tx, dashboard.id, head.version);
 		return {
 			head: head.version,
@@ -96,9 +102,8 @@ async function previewOf(tx: StoreContext, row: Row, dashboard: Row): Promise<Pr
 	}
 	const kept = await keptCommands(tx, row.id);
 	const since = diffDocs(base, head.doc);
-	const origin = originDoc(tx, row);
-	const theirs = origin === undefined ? since : [...since, ...diffDocs(origin, head.doc)];
-	const merged = replayForReview(head.doc, base, kept, theirs);
+	const theirs = changedParts(tx, row, base, since);
+	const merged = replayForReview(head.doc, { base, commands: kept, model: tx.model }, theirs);
 	const result = documentDates(merged.doc, tx.omitDateRange);
 	const by = await publisher(tx, dashboard.id, head.version);
 	return {
@@ -140,7 +145,11 @@ export function draftDocument(
 		if (a.as === "draft") return doc;
 		const head = await headDoc(tx, dashboard);
 		if (head.version === Number(row.base_version) || head.doc === undefined) return doc;
-		const merged = replayForReview(head.doc, base, await keptCommands(tx, row.id));
+		const merged = replayForReview(head.doc, {
+			base,
+			commands: await keptCommands(tx, row.id),
+			model: tx.model,
+		});
 		return documentDates(merged.doc, tx.omitDateRange);
 	});
 }
@@ -212,12 +221,12 @@ async function rebasing(tx: StoreContext, a: Rebase) {
 	refuseUnknownDrops(a.drop, kept);
 	// Put-backs join the draft's first edit, so undoing every edit takes them away too.
 	const first = Math.min(Number(row.revision) + 1, ...kept.map((k) => k.revision));
-	const restored = await Promise.all(
-		a.restore.map((w) => putBack(draftDocs(tx, row).doc, onto, w, first)),
-	);
-	const next = [...restored, ...kept.filter((k) => !a.drop.includes(k.commandId))];
-	const doc = requiredMerge(onto, draftDocs(tx, row).base, next, head.version);
-	return { row, head, onto, next, doc };
+	const { base, doc: authored } = draftDocs(tx, row);
+	const restored = await Promise.all(a.restore.map((w) => putBack(authored, onto, w, first)));
+	const commands = [...restored, ...kept];
+	const doc = requiredMerge(onto, { base, commands, model: tx.model, drop: a.drop }, head.version);
+	const next = commands.filter((k) => !a.drop.includes(k.commandId));
+	return { row, head, onto, base, next, doc };
 }
 
 /**
@@ -245,14 +254,14 @@ export function rebased(
  */
 export function rebase(store: StoreContext, a: Rebase): Promise<Draft> {
 	return inTransaction(store, async (tx) => {
-		const { row, head, onto, next, doc } = await rebasing(tx, a);
+		const { row, head, onto, base, next, doc } = await rebasing(tx, a);
+		const parts = changedParts(tx, row, base, diffDocs(base, onto));
 		const set = {
 			spec: doc,
 			base_spec: onto,
 			base_version: head.version,
-			// Where the draft first started, kept through every move until it is published.
 			origin_version: row.origin_version ?? Number(row.base_version),
-			origin_spec: row.origin_spec ?? row.base_spec,
+			origin_spec: Array.from(parts, ([id, changed]) => [id, ...changed]),
 			revision: Number(row.revision) + 1,
 			...keptColumns(next),
 			// The commands are written again from the first sequence number.

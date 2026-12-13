@@ -2,6 +2,7 @@ import {
 	type Change,
 	type Doc,
 	editedDisplayIssues,
+	type Model,
 	type OverlapPart,
 	type Preview,
 	type Refusal,
@@ -38,11 +39,20 @@ function touched(change: Change): readonly OverlapPart[] {
 	return change.kind === "widget.removed" ? ["removed"] : [];
 }
 
-function publishedParts(changes: readonly Change[]) {
-	const parts = new Map<string, Set<OverlapPart>>();
+export function publishedParts(changes: readonly Change[], prior?: readonly unknown[]) {
+	const parts = new Map<string, Set<string>>();
+	for (const row of prior ?? []) {
+		if (
+			!Array.isArray(row) ||
+			typeof row[0] !== "string" ||
+			!row.every((field) => typeof field === "string")
+		)
+			throw new Error("Cannot read the changed fields of this draft.");
+		parts.set(row[0], new Set(row.slice(1)));
+	}
 	for (const change of changes) {
 		if (!("widget" in change)) continue;
-		const set = parts.get(change.widget) ?? new Set<OverlapPart>();
+		const set = parts.get(change.widget) ?? new Set<string>();
 		for (const part of touched(change)) set.add(part);
 		parts.set(change.widget, set);
 	}
@@ -56,19 +66,31 @@ function selectionOf({ body }: Kept) {
 	return null;
 }
 
+export type Edits = {
+	base: Doc;
+	commands: readonly Kept[];
+	model: Model | undefined;
+	drop?: readonly string[];
+};
+
 /** Check each edit on both versions. Undo can reveal any of these intermediate results. */
-function checkedReplay(head: Doc, base: Doc, kept: readonly Kept[], watch?: ReadonlySet<string>) {
-	if (!kept.some((k) => selectionOf(k) !== null)) return replay(head, kept, watch);
+function checkedReplay(
+	head: Doc,
+	{ base, model, drop, commands }: Edits,
+	watch?: ReadonlySet<string>,
+) {
+	if (!drop && !commands.some((k) => selectionOf(k) !== null)) return replay(head, commands, watch);
 	const outcomes: ReturnType<typeof replay>["outcomes"] = [];
 	let original = base;
 	let current = head;
-	for (const step of Map.groupBy(kept, (k) => k.revision).values()) {
-		original = replay(original, step).doc;
+	for (const authored of Map.groupBy(commands, (k) => k.revision).values()) {
+		original = replay(original, authored).doc;
+		const step = drop ? authored.filter((k) => !drop.includes(k.commandId)) : authored;
 		const merged = replay(current, step, watch);
 		const ids = new Set(step.flatMap((k) => selectionOf(k) ?? []));
 		const conflicts = new Map(
 			[current, original]
-				.flatMap((before) => editedDisplayIssues(before, merged.doc, undefined, ids))
+				.flatMap((before) => editedDisplayIssues(before, merged.doc, model, ids))
 				.map((issue) => [String(issue.path[1]), issue]),
 		);
 		if (conflicts.size === 0) {
@@ -93,13 +115,11 @@ function checkedReplay(head: Doc, base: Doc, kept: readonly Kept[], watch?: Read
 
 export function replayForReview(
 	head: Doc,
-	base: Doc,
-	kept: readonly Kept[],
-	published?: readonly Change[],
+	edits: Edits,
+	theirs?: ReturnType<typeof publishedParts>,
 ) {
-	if (published === undefined) return { ...checkedReplay(head, base, kept), overlaps: [] };
-	const theirs = publishedParts(published);
-	const merged = checkedReplay(head, base, kept, new Set(theirs.keys()));
+	if (!theirs || theirs.size === 0) return { ...checkedReplay(head, edits), overlaps: [] };
+	const merged = checkedReplay(head, edits, new Set(theirs.keys()));
 	const overlaps = merged.outcomes.flatMap((outcome): Preview["overlaps"] => {
 		if (!outcome.applied) return [];
 		return (outcome.changes ?? []).flatMap((change) => {

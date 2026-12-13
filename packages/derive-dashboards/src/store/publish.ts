@@ -31,8 +31,11 @@ async function publishedDoc(tx: StoreContext, draft: Row, dashboard: Row, expect
 		return { doc: draftDocs(tx, draft).doc, head: head.version };
 	const merged = requiredMerge(
 		head.doc,
-		draftDocs(tx, draft).base,
-		await keptCommands(tx, draft.id),
+		{
+			base: draftDocs(tx, draft).base,
+			commands: await keptCommands(tx, draft.id),
+			model: tx.model,
+		},
 		head.version,
 	);
 	return {

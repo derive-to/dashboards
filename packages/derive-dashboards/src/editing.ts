@@ -32,7 +32,7 @@ export function storeFor(rt: Runtime, request: Request) {
 			"STORE_REQUIRED",
 			"Editing dashboards needs a store: pass `database` to deriveDashboards.",
 		);
-	return createStore(storage, rt.drillModel);
+	return createStore({ ...storage, model: rt.drillModel });
 }
 
 /**
@@ -157,7 +157,7 @@ export async function committedOver(
 export function rebasedDraft(rt: Runtime, request: Request, a: Parameters<typeof rebased>[1]) {
 	const storage = storageFor(rt.options, request);
 	if (storage === undefined) throw draftClosed();
-	return rebased(storage, a);
+	return rebased({ ...storage, model: rt.drillModel }, a);
 }
 
 /**

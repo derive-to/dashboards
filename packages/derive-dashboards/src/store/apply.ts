@@ -6,7 +6,6 @@ import {
 	canonical,
 	type Draft,
 	editedDisplayIssues,
-	type Model,
 	type Row,
 	reduceAll,
 } from "@derive-to/dashboards-core";
@@ -89,7 +88,6 @@ function summed(row: Row, fresh: readonly Command[]) {
 export function applyDraft(
 	store: StoreContext,
 	a: StoreInput<"applyDraft">,
-	model?: Model,
 ): Promise<{ draft: Draft; acknowledged: readonly CommandId[] }> {
 	return inTransaction(store, async (tx) => {
 		const { row } = await openDraft(tx, a);
@@ -109,7 +107,7 @@ export function applyDraft(
 			});
 		// Checked here, where an edit arrives, and not in the reducer: a draft's stored commands are
 		// replayed through the reducer, and one accepted before options were typed must still replay.
-		const wrong = editedDisplayIssues(current, outcome.doc, model);
+		const wrong = editedDisplayIssues(current, outcome.doc, tx.model);
 		if (wrong[0] !== undefined)
 			throw new HttpError(400, "EDIT_REFUSED", wrong[0].message, { issues: wrong });
 		const revision = a.expectedRevision + 1;

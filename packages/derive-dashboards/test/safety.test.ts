@@ -227,6 +227,25 @@ describe("a change over someone else's", () => {
 		expect(body.overlaps).toEqual([
 			{ commandId: "Mine", widget: { id: "w1", title: "Tasks" }, parts: ["title"] },
 		]);
+		const review = await ask("/dashboards/draft/rebase", "narrow", {
+			dashboardId,
+			head: 3,
+			expectedRevision: body.revision,
+			drop: ["local"],
+		});
+		expect(review.status).toBe(200);
+		const reopened = await ask("/dashboards/draft/preview", "narrow", { dashboardId });
+		expect(reopened.body.overlaps).toEqual(body.overlaps);
+		const kept = await ask("/dashboards/draft/rebase", "narrow", {
+			dashboardId,
+			head: 3,
+			expectedRevision: review.body.revision,
+			drop: ["Mine"],
+		});
+		expect(kept.status).toBe(200);
+		expect(
+			(await ask("/dashboards/draft/preview", "narrow", { dashboardId })).body.overlaps,
+		).toEqual([]);
 	});
 
 	it.each([
@@ -372,6 +391,35 @@ describe("a change over someone else's", () => {
 		});
 		expect(undo.status).toBe(200);
 		expect(undo.body.draft?.doc.widgets["w1"]?.display).toBeUndefined();
+	});
+
+	it("validates a retained selection against the query that was actually edited", async () => {
+		const dashboardId = await published("Tasks", 1);
+		const replace = (id: string) => ({
+			type: "widget.setQuery",
+			id: "w1",
+			name: "main",
+			commandId: "replace",
+			query: {
+				kind: "aggregate",
+				source: "task",
+				measures: [
+					{ id: "n", measure: "task.count" },
+					{ id, measure: "task.count" },
+				],
+			},
+		});
+		await edit("agent", dashboardId, [
+			replace("m2"),
+			{ type: "widget.update", id: "w1", display: { value: "m2" }, commandId: "select" },
+		]);
+		await edit("admin", dashboardId, [replace("other")]);
+		await publishAs("admin", dashboardId, "different");
+		const options = { dashboardId, head: 2, expectedRevision: 1 };
+		const keepTheirs = (...drop: string[]) =>
+			ask("/dashboards/draft/rebase", "agent", { ...options, drop });
+		expect(codeOf(await keepTheirs("replace"))).toEqual([409, "REPLAY_REFUSED"]);
+		expect((await keepTheirs("replace", "select")).status).toBe(200);
 	});
 
 	it("reports competing changes to a tile's description", async () => {

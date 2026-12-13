@@ -1,4 +1,4 @@
-import type { DashboardStore, Model } from "@derive-to/dashboards-core";
+import type { DashboardStore } from "@derive-to/dashboards-core";
 import { applyDraft } from "./apply";
 import { archiveDashboard } from "./archive";
 import { discardDraft } from "./discard";
@@ -15,7 +15,7 @@ import { restore, versions } from "./versions";
  * The store over any adapter: the read path, drafts, and publishing. Every write is one
  * transaction on the adapter; every lookup is by the tenant's hash and checks the stored tenant.
  */
-export function createStore(store: StoreContext, model?: Model) {
+export function createStore(store: StoreContext) {
 	return {
 		...createReader(store),
 		getDraft: async (a) => {
@@ -24,7 +24,7 @@ export function createStore(store: StoreContext, model?: Model) {
 			return row === null || row.state !== "open" ? null : draftOf(store, row);
 		},
 		startDraft: (a) => startDraft(store, a),
-		applyDraft: (a) => applyDraft(store, a, model),
+		applyDraft: (a) => applyDraft(store, a),
 		discardDraft: (a) => discardDraft(store, a),
 		unpublished: (a) => unpublished(store, a),
 		undo: (a) => undo(store, a),

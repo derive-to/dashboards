@@ -7,6 +7,7 @@ import {
 	type Doc,
 	type Draft,
 	diffDocs,
+	type Model,
 	markShifted,
 	type Row,
 	type Tenant,
@@ -18,7 +19,7 @@ import { sameTenant, tenantHash } from "./tenant";
 
 /** The store's own reads and writes of single rows, shared by drafts and publishing. */
 
-export type StoreContext = { db: DashAdapter } & Pick<DashOptions, "omitDateRange">;
+export type StoreContext = { db: DashAdapter; model?: Model } & Pick<DashOptions, "omitDateRange">;
 
 export type StoreInput<Name extends keyof DashboardStore> = Parameters<DashboardStore[Name]>[0];
 
@@ -185,16 +186,6 @@ export function draftDocs(store: StoreContext, row: Row) {
 	);
 	return { base, doc };
 }
-
-/** The document a draft first started from, once review moved it onto a newer version; else none. */
-export const originDoc = (store: StoreContext, row: Row): Doc | undefined =>
-	row.origin_spec === null || row.origin_spec === undefined
-		? undefined
-		: documentOf(
-				row.origin_spec,
-				`the first start of the draft of "${String(row.dashboard_id)}"`,
-				store,
-			);
 
 /** Who a draft row names in a column pair, if anyone. */
 export function authorIn(row: Row, prefix: string): Author | undefined {
