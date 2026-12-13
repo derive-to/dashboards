@@ -33,19 +33,14 @@ import {
 	now,
 	openDraft,
 	originDoc,
+	versionRow,
 } from "./rows";
 
 type ByAuthor = { tenant: Tenant; id: string; author: Author };
 
 /** Who published a version and when. */
 async function publisher(tx: DashAdapter, dashboardId: unknown, n: number) {
-	const v = await tx.findOne({
-		table: "dd_dashboard_version",
-		where: [
-			{ field: "dashboard_id", value: dashboardId },
-			{ field: "n", value: n },
-		],
-	});
+	const v = await versionRow(tx, dashboardId, n);
 	const author = v === null ? undefined : authorIn(v, "author");
 	return v === null
 		? null

@@ -55,17 +55,21 @@ export async function dashboardRow(
 	return row !== null && sameTenant(row.tenant, tenant) ? row : null;
 }
 
+export function versionRow(db: DashAdapter, dashboardId: unknown, n: number) {
+	return db.findOne({
+		table: "dd_dashboard_version",
+		where: [
+			{ field: "dashboard_id", value: dashboardId },
+			{ field: "n", value: n },
+		],
+	});
+}
+
 /** A dashboard's document at its current version; a built-in or new one has none yet. */
 export async function headDoc(db: DashAdapter, row: Row): Promise<{ version: number; doc?: Doc }> {
 	const version = row.current_version === null ? 0 : Number(row.current_version);
 	if (version === 0) return { version };
-	const stored = await db.findOne({
-		table: "dd_dashboard_version",
-		where: [
-			{ field: "dashboard_id", value: row.id },
-			{ field: "n", value: version },
-		],
-	});
+	const stored = await versionRow(db, row.id, version);
 	return { version, doc: documentOf(stored?.spec, `dashboard "${String(row.id)}"`) };
 }
 

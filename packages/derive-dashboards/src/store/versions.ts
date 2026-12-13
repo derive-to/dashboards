@@ -7,7 +7,7 @@ import type {
 } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { advanceHead, earlier, insertVersion } from "./publish";
-import { dashboardRow, documentOf, headDoc, inTransaction } from "./rows";
+import { dashboardRow, documentOf, headDoc, inTransaction, versionRow } from "./rows";
 
 const PAGE = 50;
 
@@ -77,13 +77,7 @@ export function restore(
 		const row = await existing(tx, a.tenant, a.id);
 		const done = await earlier(tx, row.id, a.requestId, a.author);
 		if (done !== null) return { dashboardId: a.id, version: Number(done.n) };
-		const old = await tx.findOne({
-			table: "dd_dashboard_version",
-			where: [
-				{ field: "dashboard_id", value: row.id },
-				{ field: "n", value: a.version },
-			],
-		});
+		const old = await versionRow(tx, row.id, a.version);
 		if (old === null)
 			throw new HttpError(404, "NOT_FOUND", `There is no version ${a.version} of "${a.id}".`);
 		const head = await headDoc(tx, row);
