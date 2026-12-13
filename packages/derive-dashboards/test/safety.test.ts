@@ -202,6 +202,33 @@ describe("a change over someone else's", () => {
 		expect(codeOf(typo)).toEqual([400, "EDIT_REFUSED"]);
 	});
 
+	it("reports a competing rename even when the new head restores the original name", async () => {
+		const dashboardId = await published("Restored title", 1);
+		const rename = (who: string, title: string) =>
+			edit(who, dashboardId, [{ type: "widget.update", id: "w1", commandId: title, title }]);
+		await edit("narrow", dashboardId, [
+			{ type: "widget.update", id: "w1", commandId: "local", description: "A note" },
+		]);
+		await rename("admin", "Jobs");
+		await publishAs("admin", dashboardId, "jobs");
+		expect(
+			(
+				await ask("/dashboards/draft/rebase", "narrow", {
+					dashboardId,
+					head: 2,
+					expectedRevision: 1,
+				})
+			).status,
+		).toBe(200);
+		await rename("narrow", "Mine");
+		await rename("admin", "Tasks");
+		await publishAs("admin", dashboardId, "again");
+		const { body } = await ask("/dashboards/draft/preview", "narrow", { dashboardId });
+		expect(body.overlaps).toEqual([
+			{ commandId: "Mine", widget: { id: "w1", title: "Tasks" }, parts: ["title"] },
+		]);
+	});
+
 	it("reports competing changes to a tile's description", async () => {
 		const id = await published("Receipts", 1);
 		await edit("agent", id, [
