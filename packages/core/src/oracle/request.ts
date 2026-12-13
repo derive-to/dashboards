@@ -97,7 +97,8 @@ const notFinite = (value: unknown) =>
  * aggregates, whichever group it falls in. Rows the viewer cannot reach are never checked.
  */
 export function checkStorage(input: OracleInput, rows: readonly SourceRow[]): void {
-	const columns = decimalColumns(input.model, input.query);
+	if (rows.length === 0) return;
+	const columns = decimalColumns(input.model, input.query, OracleError);
 	const bad = columns.find((column) => rows.some((row) => notFinite(row.data[column])));
 	if (bad !== undefined) {
 		throw new OracleError(

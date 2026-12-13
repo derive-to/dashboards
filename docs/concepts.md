@@ -127,6 +127,13 @@ A stored value must be below 10^38 minor units, the bound under which no sum can
 a larger one, like a value with more places than the scale, is left out and counted in the
 answer's `unread`.
 
+The SQL engine, custom sources, and the oracle count unread values once per column.
+Within one query, exact measures that share a column must use the same `stored` form.
+For `decimal`, they must also use the same scale. This includes columns in expressions
+and ratio operands. A conflict returns `QUERY_INVALID`. You can query the measures
+separately. For `minor_units`, different scales are allowed because each measure
+reads the same whole numbers.
+
 ### Dimensions
 
 ```ts
