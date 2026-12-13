@@ -380,6 +380,18 @@ describe("Explore's Add to dashboard", () => {
 		expect(screen.queryByRole("button", { name: "Add to dashboard" })).toBeNull();
 	});
 
+	it("finishes the write without navigating if the viewer closes the panel", async () => {
+		const s = server();
+		const opened = show(s.client);
+		const panel = await openPanel();
+		fireEvent.click(await within(panel).findByRole("button", { name: "Ops" }));
+		fireEvent.keyDown(panel, { key: "Escape" });
+		await waitFor(() => {
+			expect(s.applied).toHaveLength(1);
+		});
+		expect(opened).not.toHaveBeenCalled();
+	});
+
 	it("closes on Escape and gives focus back to Add to dashboard", async () => {
 		const s = server();
 		show(s.client);
