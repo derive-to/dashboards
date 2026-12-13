@@ -114,6 +114,21 @@ describe("an agent's question", () => {
 		expect(asked(true)).toEqual(queries);
 	});
 
+	it.each([
+		["rate", "rows", "target"],
+		["m2", "m1", "c2"],
+	])("reads a figure in the terms of %s after renumbering", (rate, rows, target) => {
+		const query = agentQuerySchema.parse({
+			source: "job",
+			measures: [m(rate), m(rows)],
+			calc: [
+				{ id: target, formula: { lit: 0.6 }, readsAs: rate },
+				{ id: "limit", formula: { lit: 0.8 }, readsAs: target },
+			],
+		});
+		expect(query.calc?.map((c) => c.readsAs)).toEqual(["m1", "c1"]);
+	});
+
 	// Two entries given one id leave a reference to it ambiguous: refused at both, never guessed.
 	it.each([
 		[
