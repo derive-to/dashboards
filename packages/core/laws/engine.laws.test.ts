@@ -67,16 +67,25 @@ describe("Postgres equals the oracle", () => {
 	}, 60_000);
 });
 
+const status = { id: "d1", member: "job.status" } as const;
+const kind = { id: "d2", member: "job.kind", limit: 1 } as const;
 const empty = [{ t: "int", v: "0" }, null];
 const firstJob = [{ t: "int", v: "1" }, 30_000_000];
 
 it.each([
-	{ from: "01", dir: "desc", other: empty, total: empty },
-	{ from: "02", dir: "desc", other: firstJob, total: firstJob },
-	{ from: "02", dir: "asc", other: empty, total: firstJob },
+	{ from: "01", dir: "desc", dimensions: [status], other: empty, total: empty },
+	{ from: "02", dir: "desc", dimensions: [status], other: firstJob, total: firstJob },
+	{ from: "02", dir: "asc", dimensions: [status], other: empty, total: firstJob },
+	{
+		from: "03",
+		dir: "desc",
+		dimensions: [status, kind],
+		other: empty,
+		total: [{ t: "int", v: "1" }, 60_000_000],
+	},
 ] as const)(
 	"reads the previous population of each aggregate on Nov $from, status $dir",
-	async ({ from, dir, other, total }) => {
+	async ({ from, dir, dimensions, other, total }) => {
 		const byStatus: WireQuery = {
 			kind: "aggregate",
 			source: "job",
@@ -84,7 +93,7 @@ it.each([
 				{ id: "m1", measure: "job.count" },
 				{ id: "m2", measure: "job.durationP50" },
 			],
-			dimensions: [{ id: "d1", member: "job.status" }],
+			dimensions,
 			order: [{ by: "d1", dir }],
 			time: {
 				dimension: "job.createdAt",

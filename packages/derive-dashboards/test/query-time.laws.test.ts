@@ -328,6 +328,27 @@ it.each([
 	},
 );
 
+it("closes a query's Other when a dimension limit would widen its drill", async () => {
+	const reader = deriveDashboards(options).api;
+	const query: WireQuery = {
+		...count({
+			dimension: "task.createdAt",
+			range: { from: "2026-11-01", to: "2026-11-04" },
+		}),
+		dimensions: [
+			{ id: "d1", member: "task.status", limit: 1 },
+			{ id: "d2", member: "task.createdAt" },
+		],
+		limit: 1,
+		other: true,
+		total: true,
+	};
+	const result = await reader.queryRun({ viewer, body: { query } });
+	assert("drill" in result);
+	expect(result.rows.map((r) => r.at(-1))).toEqual([int(1), int(1), int(3)]);
+	expect(result.drill.closed).toMatchObject([{ row: 1, code: "OTHER_CUT" }]);
+});
+
 it("checks time choices in validation without reading customer rows", async () => {
 	const before = statements();
 	const query = count({ dimension: "task.createdAt", range, grain: "hour" });
