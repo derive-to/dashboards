@@ -234,6 +234,16 @@ describe("a change over someone else's", () => {
 			{ commandId: "ke-t", widget: { id: "w1", title: "Agent's" }, parts: ["title"] },
 		]);
 		expect(preview.body.publishedBy?.author).toEqual({ id: "research-bot", kind: "agent" });
+
+		await edit("admin", id, [add("later", "w2")]);
+		await publishAs("admin", id, "later-p");
+		const later = await ask("/dashboards/draft/preview", "narrow", { dashboardId: id });
+		expect(later.body).toMatchObject({
+			base: 2,
+			head: 3,
+			since: [{ kind: "widget.added", widget: "w2" }],
+			overlaps: preview.body.overlaps,
+		});
 	});
 });
 
