@@ -164,7 +164,10 @@ export function ownAnswer(model: Model, request: ProviderRead, given: unknown): 
 }
 
 export function checkProviderAnswer(model: Model, request: ProviderRead, given: unknown): Read {
-	return readAnswer(model, request.query, ownLevels(request, answerShape(request, given)));
+	const answer = answerShape(request, given);
+	const levels = readAnswer(model, request.query, answer);
+	if (answer.truncated === true) levels.now.other = [];
+	return levels;
 }
 
 /** A provider's answer, checked as an object with every level the request asked for. */

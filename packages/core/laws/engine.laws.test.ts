@@ -67,6 +67,53 @@ describe("Postgres equals the oracle", () => {
 	}, 60_000);
 });
 
+it("omits a remainder when the provider cannot show every kept key", async () => {
+	const ranked: WireQuery = {
+		kind: "aggregate",
+		source: "job",
+		measures: [{ id: "m1", measure: "job.count" }],
+		dimensions: [
+			{ id: "d1", member: "job.status" },
+			{ id: "d2", member: "job.kind" },
+		],
+		order: [
+			{ by: "d1", dir: "asc" },
+			{ by: "d2", dir: "asc" },
+		],
+		time: {
+			dimension: "job.createdAt",
+			range: { from: "2026-11-02", to: "2026-11-04" },
+			compare: "previous_period",
+		},
+		limit: 2,
+		other: true,
+		total: true,
+		calc: [{ id: "c1", formula: { ref: "m1", of: "previous" } }],
+	};
+	const input = {
+		model: deriveModel,
+		data: DERIVE_ROWS,
+		query: ranked,
+		now: NOW,
+		principal: { channel: "user", viewer: { id: "u1", tenant: { org: "o1" }, roles: ["owner"] } },
+		calendar: { timezone: "UTC", weekStart: 1, fiscalYearStartMonth: 1 },
+	} as const;
+	const context = { signal: new AbortController().signal, deadline: Infinity };
+	const provider = oracleProvider(input);
+	const all = await provideQuery(input, provider, context);
+	expect(all.answer.other).toEqual([
+		[
+			{ t: "int", v: "1" },
+			{ t: "int", v: "0" },
+		],
+	]);
+	const capped = { ...input, maxRows: 1 };
+	const cut = await provideQuery(capped, provider, context);
+	expect(cut.answer.truncated).toBe(true);
+	expect(cut.answer).toEqual(await engine(capped));
+	expect(cut.answer.other).toBeUndefined();
+});
+
 const status = { id: "d1", member: "job.status" } as const;
 const kind = { id: "d2", member: "job.kind", limit: 1 } as const;
 const empty = [{ t: "int", v: "0" }, null];
