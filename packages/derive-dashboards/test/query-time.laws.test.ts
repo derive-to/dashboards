@@ -264,6 +264,70 @@ it("compares the same remainder and the full population separately", async () =>
 	]);
 });
 
+const int = (n: number) => ({ t: "int", v: String(n) });
+const prior = (mark: string | { mark: string }, now: number, before: number | null) => ({
+	mark,
+	now: int(now),
+	previous: before === null ? null : int(before),
+	value: before === null ? null : int(now - before),
+	constant: before === null ? null : int(7),
+});
+const other = (before: number) => prior({ mark: "other" }, 1, before);
+const all = (now: number, before: number) => prior({ mark: "all" }, now, before);
+
+it.each([
+	{ from: "01", dir: "asc", rows: [prior("done", 2, null), other(0), all(3, 0)] },
+	{ from: "02", dir: "asc", rows: [prior("done", 1, 1), other(0), all(2, 1)] },
+	{ from: "02", dir: "desc", rows: [prior("open", 1, null), other(1), all(2, 1)] },
+] as const)(
+	"agrees with every explanation from Nov $from, status $dir",
+	async ({ from, dir, rows }) => {
+		const reader = deriveDashboards(options).api;
+		const query: WireQuery = {
+			...count({
+				dimension: "task.createdAt",
+				range: { from: `2026-11-${from}`, to: "2026-11-04" },
+				compare: "previous_period",
+			}),
+			dimensions: byStatus,
+			order: [{ by: "d1", dir }],
+			limit: 1,
+			other: true,
+			total: true,
+			calc: [
+				{ id: "c1", formula: { op: "-", args: [{ ref: "m1" }, { ref: "m1", of: "previous" }] } },
+				{ id: "c2", formula: { lit: 7 } },
+				{ id: "c3", formula: { ref: "c2", of: "previous" } },
+			],
+		};
+		const result = await reader.queryRun({ viewer, body: { query } });
+		assert("drill" in result);
+		const explanation = (entry: string, index: number) => {
+			const state = {
+				origin: { kind: "query", query },
+				entry,
+				execution: result.drill.execution,
+				path: [`${result.drill.answer}#${index}`],
+				view: { by: "explanation" },
+			} as const;
+			return reader.queryDrill({ viewer, body: { state } });
+		};
+		await Promise.all(
+			rows.map(async ({ mark, now, previous, value, constant }, i) => {
+				expect(result.rows[i]).toEqual([mark, now, value, int(7), constant]);
+				const change = await explanation("c1", i);
+				expect(change.summary).toMatchObject({ clicked: value, value });
+				expect(change.view).toMatchObject({
+					operands: [{ value: now }, { scope: "previous", value: previous }],
+				});
+				const literal = await explanation("c3", i);
+				expect(literal.summary).toMatchObject({ clicked: constant, value: constant });
+				expect(literal.view).toMatchObject({ operands: [{ scope: "previous", value: constant }] });
+			}),
+		);
+	},
+);
+
 it("checks time choices in validation without reading customer rows", async () => {
 	const before = statements();
 	const query = count({ dimension: "task.createdAt", range, grain: "hour" });
