@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LISTS } from "../query/lists";
-import { isObject, listedFilters } from "../query/written";
+import { entryIds, isObject, listedFilters } from "../query/written";
 import { withNullOpValues } from "./null-ops";
 import { wireQuerySchema } from "./query";
 
@@ -43,7 +43,7 @@ function positions(query: Loose): { to: Map<string, string>; twice: Problem[] } 
  * entry has, and not a position, is refused at its path, naming the ids there are.
  */
 function renumbered(raw: Loose): { query: Loose; problems: Problem[] } {
-	const { to, twice } = positions(raw);
+	const { to, twice } = positions(entryIds(raw));
 	const dangling: Problem[] = [];
 	const ids = [...to.keys()].map((id) => `"${id}"`).join(", ");
 	const alias = (ref: unknown, path: Path) => {
