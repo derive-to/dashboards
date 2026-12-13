@@ -229,6 +229,151 @@ describe("a change over someone else's", () => {
 		]);
 	});
 
+	it.each([
+		["agent", "admin"],
+		["admin", "agent"],
+	])("keeps the selected count when %s publishes first", async (first, second) => {
+		const dashboardId = await published("Tasks", 1);
+		const all = { id: "total", measure: "task.count" };
+		const done = {
+			id: "finished",
+			measure: "task.count",
+			filter: { id: "filter", member: "task.status", op: "equals", values: ["done"] },
+		};
+		const replace = (measures: object[]) => ({
+			type: "widget.setQuery",
+			id: "w1",
+			name: "main",
+			commandId: "replace",
+			query: { kind: "aggregate", source: "task", measures },
+		});
+		await edit("admin", dashboardId, [replace([all, done])]);
+		await publishAs("admin", dashboardId, "counts");
+		const selection = {
+			type: "widget.update",
+			id: "w1",
+			display: { value: "m2" },
+			commandId: "select",
+		};
+		expect((await edit("agent", dashboardId, [selection])).status).toBe(200);
+		expect((await edit("admin", dashboardId, [replace([done, all])])).status).toBe(200);
+		await publishAs(first, dashboardId, "first");
+
+		const preview = await ask("/dashboards/draft/preview", second, { dashboardId });
+		expect(preview.body.refused).toEqual([]);
+		expect(preview.body.doc?.widgets["w1"]?.display?.["value"]).toBe("finished");
+		expect(
+			(await ask("/dashboards/draft/rebase", second, { dashboardId, head: 3, expectedRevision: 1 }))
+				.status,
+		).toBe(200);
+		expect((await publishAs(second, dashboardId, "second")).status).toBe(200);
+		const saved = await ask("/dashboards/get", "admin", { dashboardId });
+		expect(saved.body.document?.widgets["w1"]?.display?.["value"]).toBe("finished");
+	});
+
+	it.each([
+		["agent", "admin", "replace"],
+		["admin", "agent", "select"],
+	])(
+		"refuses a concurrent removal of a selected count when %s publishes first",
+		async (first, second, commandId) => {
+			const dashboardId = await published("Tasks", 1);
+			await edit("agent", dashboardId, [
+				{ type: "widget.update", id: "w1", display: { value: "m1" }, commandId: "select" },
+			]);
+			await edit("admin", dashboardId, [
+				{
+					type: "widget.setQuery",
+					id: "w1",
+					name: "main",
+					commandId: "replace",
+					query: {
+						kind: "aggregate",
+						source: "task",
+						measures: [{ id: "different", measure: "task.count" }],
+					},
+				},
+			]);
+			await publishAs(first, dashboardId, "first");
+
+			const { body } = await ask("/dashboards/draft/preview", second, { dashboardId });
+			expect(body.refused).toMatchObject([
+				{
+					commandId,
+					issue: { code: "DISPLAY_INVALID" },
+				},
+			]);
+			expect(codeOf(await publishAs(second, dashboardId, "second"))).toEqual([
+				409,
+				"REPLAY_REFUSED",
+			]);
+			expect(
+				codeOf(
+					await ask("/dashboards/draft/rebase", second, {
+						dashboardId,
+						head: 2,
+						expectedRevision: 1,
+					}),
+				),
+			).toEqual([409, "REPLAY_REFUSED"]);
+			expect(
+				(
+					await ask("/dashboards/draft/rebase", second, {
+						dashboardId,
+						head: 2,
+						drop: body.refused?.map((item) => item.commandId),
+						expectedRevision: 1,
+					})
+				).status,
+			).toBe(200);
+		},
+	);
+
+	it("refuses a replay that would redirect the selection exposed by Undo", async () => {
+		const dashboardId = await published("Tasks", 1);
+		const replace = (id: string) => ({
+			type: "widget.setQuery",
+			id: "w1",
+			name: "main",
+			commandId: "replace",
+			query: {
+				kind: "aggregate",
+				source: "task",
+				measures: [
+					{ id: "n", measure: "task.count" },
+					{ id, measure: "task.count" },
+				],
+			},
+		});
+		const choose = (value: string) => ({
+			type: "widget.update",
+			id: "w1",
+			display: { value },
+			commandId: value,
+		});
+		await edit("admin", dashboardId, [replace("m2")]);
+		await publishAs("admin", dashboardId, "counts");
+		await edit("agent", dashboardId, [choose("m2")]);
+		await edit("agent", dashboardId, [choose("m1")]);
+		await edit("admin", dashboardId, [replace("different")]);
+		await publishAs("admin", dashboardId, "swap");
+		const { body } = await ask("/dashboards/draft/preview", "agent", { dashboardId });
+		expect(body.refused).toMatchObject([{ commandId: "m2", issue: { code: "DISPLAY_INVALID" } }]);
+		const options = { dashboardId, head: 3, expectedRevision: 2 };
+		expect(codeOf(await ask("/dashboards/draft/rebase", "agent", options))).toEqual([
+			409,
+			"REPLAY_REFUSED",
+		]);
+		const moved = await ask("/dashboards/draft/rebase", "agent", { ...options, drop: ["m2"] });
+		expect(moved.body.doc?.widgets["w1"]?.display).toEqual({ value: "n" });
+		const undo = await ask("/dashboards/draft/undo", "agent", {
+			dashboardId,
+			expectedRevision: moved.body.revision,
+		});
+		expect(undo.status).toBe(200);
+		expect(undo.body.draft?.doc.widgets["w1"]?.display).toBeUndefined();
+	});
+
 	it("reports competing changes to a tile's description", async () => {
 		const id = await published("Receipts", 1);
 		await edit("agent", id, [

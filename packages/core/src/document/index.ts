@@ -24,7 +24,7 @@ export {
 	sharedDisplay,
 } from "./display";
 export { type ByQuery, comparisonsByQuery } from "./display-comparisons";
-export { entriesNamed, namesValues, refusedDisplayOptions } from "./display-entries";
+export { bindDisplay, entriesNamed, namesValues, refusedDisplayOptions } from "./display-entries";
 export {
 	documentDisplayIssues,
 	editedDisplayIssues,

@@ -3,7 +3,7 @@ import type { Issue } from "../types/primitives";
 import { canonical } from "../value/canonical";
 import { displayIssues, displayOf, isRecord, unknownDisplayIssues } from "./display";
 import { comparisonIssues } from "./display-comparisons";
-import { displacedEntries, displayEntryIssues } from "./display-entries";
+import { displacedEntries, displayEntryIssues, namesValues } from "./display-entries";
 import type { Doc, Widget } from "./types";
 
 /**
@@ -56,8 +56,15 @@ const held = (display: Record<string, unknown>, option: string) =>
  * stored before options were typed stays as it is, so it never blocks an edit of something
  * else, and replaying a draft's own commands never refuses one that was accepted.
  */
-export function editedDisplayIssues(before: Doc, after: Doc, model?: Model): Issue[] {
-	return Object.entries(after.widgets).flatMap(([id, widget]) => {
+export function editedDisplayIssues(
+	before: Doc,
+	after: Doc,
+	model?: Model,
+	only?: ReadonlySet<string>,
+): Issue[] {
+	return (only ? [...only] : Object.keys(after.widgets)).flatMap((id) => {
+		const widget = after.widgets[id];
+		if (!widget) return [];
 		const prior = before.widgets[id];
 		if (prior === widget) return [];
 		const path = ["widgets", id, "display"];
@@ -77,10 +84,11 @@ export function editedDisplayIssues(before: Doc, after: Doc, model?: Model): Iss
 			knownIssues(widget, path, model).filter((found) => {
 				// An issue names one option, or the display itself when it is not an object at all.
 				const option = String(found.path[path.length] ?? "display");
+				if (moved.some((m) => m.option === option)) return false;
 				const [set, had] = isRecord(now) ? [held(now, option), held(old, option)] : [now, was];
 				return (
 					canonical(set ?? null) !== canonical(had ?? null) ||
-					(option === "comparisons" &&
+					((option === "comparisons" || namesValues(widget.kind, option)) &&
 						!previous.some((issue) => canonical(issue.path) === canonical(found.path)))
 				);
 			}),

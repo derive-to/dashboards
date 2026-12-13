@@ -1,4 +1,5 @@
 import {
+	bindDisplay,
 	type Command,
 	type CommandBody,
 	type CommandId,
@@ -114,16 +115,27 @@ export function applyDraft(
 		const revision = a.expectedRevision + 1;
 		const at = now();
 		const first = Number(row.next_seq);
-		const set = { spec: outcome.doc, revision, ...summed(row, fresh), updated_at: at };
-		await advanceDraft(tx, row, set);
+		const widgets = { ...outcome.doc.widgets };
 		const added = await Promise.all(
-			fresh.map(async (c) => ({
-				commandId: c.commandId,
-				body: bodyOf(c),
-				revision,
-				digest: await digestOf(c),
-			})),
+			fresh.map(async (c) => {
+				const body = bodyOf(c);
+				if (body.type === "widget.update" && body.display !== undefined) {
+					const widget = widgets[body.id];
+					if (widget?.display === body.display) {
+						body.display = bindDisplay(widget);
+						widgets[body.id] = { ...widget, display: body.display };
+					}
+				}
+				return { commandId: c.commandId, body, revision, digest: await digestOf(c) };
+			}),
 		);
+		const set = {
+			spec: { ...outcome.doc, widgets },
+			revision,
+			...summed(row, fresh),
+			updated_at: at,
+		};
+		await advanceDraft(tx, row, set);
 		await writeCommands(tx, { draftId: row.id, commands: added, first, at });
 		const draft = draftOf(tx, { ...row, ...set });
 		return { draft, acknowledged };

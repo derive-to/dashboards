@@ -1,10 +1,11 @@
 import type { Author, Doc, Published, Row, Tenant } from "@derive-to/dashboards-core";
 import { HttpError } from "../http";
 import { keptCommands } from "./commands";
-import { expectHead, mergedDraft } from "./review";
+import { expectHead, requiredMerge } from "./review";
 import {
 	advanceDraft,
 	dashboardRow,
+	documentDates,
 	draftClosed,
 	draftDocs,
 	draftRow,
@@ -28,17 +29,17 @@ async function publishedDoc(tx: StoreContext, draft: Row, dashboard: Row, expect
 	expectHead(head.version, expected);
 	if (head.version === Number(draft.base_version) || head.doc === undefined)
 		return { doc: draftDocs(tx, draft).doc, head: head.version };
-	const merged = mergedDraft(tx, head.doc, await keptCommands(tx, draft.id));
-	const refused = merged.outcomes.flatMap((o) => (o.applied ? [] : [o.issue]));
-	const [issue] = refused;
-	if (issue !== undefined)
-		throw new HttpError(
-			409,
-			"REPLAY_REFUSED",
-			`${String(refused.length)} of your changes no longer apply to version ${String(head.version)}: ${issue.message}`,
-			{ issues: refused },
-		);
-	return { doc: merged.doc, head: head.version, replayedOn: head.version };
+	const merged = requiredMerge(
+		head.doc,
+		draftDocs(tx, draft).base,
+		await keptCommands(tx, draft.id),
+		head.version,
+	);
+	return {
+		doc: documentDates(merged, tx.omitDateRange),
+		head: head.version,
+		replayedOn: head.version,
+	};
 }
 
 const requestReused = (id: string) =>

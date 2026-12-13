@@ -43,6 +43,19 @@ export function entriesNamed(query: StoredQuery | undefined, value: unknown): En
 	return namesIn(value).flatMap((name) => entryNamed(query, name) ?? []);
 }
 
+/** Save the selected values by identity, independent of their column positions on replay. */
+export function bindDisplay(widget: Widget) {
+	const display = { ...widget.display };
+	for (const option of valueOptions(widget.kind)) {
+		const value = display[option];
+		if (value === undefined) continue;
+		const ids = entriesNamed(widget.queries["main"], value);
+		if (ids.length > 0 && ids.length === namesIn(value).length)
+			display[option] = Array.isArray(value) ? ids : ids[0];
+	}
+	return display;
+}
+
 /** Same written option, different entries after replacing the main query. */
 export function displacedEntries(before: Widget, after: Widget) {
 	const was = before.queries["main"];

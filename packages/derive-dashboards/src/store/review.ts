@@ -1,5 +1,4 @@
 import {
-	type Change,
 	type CommandBody,
 	canonical,
 	type Doc,
@@ -9,7 +8,6 @@ import {
 	type Preview,
 	placementOf,
 	type Row,
-	reduceAll,
 } from "@derive-to/dashboards-core";
 import { sha256 } from "../cache";
 import { HttpError } from "../http";
@@ -35,14 +33,18 @@ import {
 	versionRow,
 } from "./rows";
 
-export function mergedDraft(
-	tx: StoreContext,
-	head: Doc,
-	commands: readonly Kept[],
-	published?: readonly Change[],
-) {
-	const merged = replayForReview(head, commands, published);
-	return { ...merged, doc: documentDates(merged.doc, tx.omitDateRange) };
+export function requiredMerge(head: Doc, base: Doc, commands: readonly Kept[], version: number) {
+	const merged = replayForReview(head, base, commands);
+	const refused = merged.outcomes.flatMap((o) => (o.applied ? [] : [o.issue]));
+	const [issue] = refused;
+	if (issue !== undefined)
+		throw new HttpError(
+			409,
+			"REPLAY_REFUSED",
+			`${String(refused.length)} of your changes no longer apply to version ${String(version)}: ${issue.message}`,
+			{ issues: refused },
+		);
+	return merged.doc;
 }
 
 /** Who published a version and when. */
@@ -63,7 +65,7 @@ async function stillBoth(tx: StoreContext, row: Row, head: Doc | undefined) {
 	const origin = originDoc(tx, row);
 	if (origin === undefined || head === undefined) return [];
 	const kept = await keptCommands(tx, row.id);
-	return replayForReview(head, kept, diffDocs(origin, head)).overlaps;
+	return replayForReview(head, head, kept, diffDocs(origin, head)).overlaps;
 }
 
 /** What publishing this draft row now would do, on the dashboard's current version. */
@@ -96,15 +98,16 @@ async function previewOf(tx: StoreContext, row: Row, dashboard: Row): Promise<Pr
 	const since = diffDocs(base, head.doc);
 	const origin = originDoc(tx, row);
 	const theirs = origin === undefined ? since : [...since, ...diffDocs(origin, head.doc)];
-	const merged = mergedDraft(tx, head.doc, kept, theirs);
+	const merged = replayForReview(head.doc, base, kept, theirs);
+	const result = documentDates(merged.doc, tx.omitDateRange);
 	const by = await publisher(tx, dashboard.id, head.version);
 	return {
 		head: head.version,
 		generation,
 		revision,
 		base: baseVersion,
-		doc: merged.doc,
-		changes: markShifted(diffDocs(head.doc, merged.doc), named),
+		doc: result,
+		changes: markShifted(diffDocs(head.doc, result), named),
 		since,
 		// Named as it was when the draft started: the name both sides last agreed on.
 		refused: refusalsOf(kept, merged, [base, doc]),
@@ -133,11 +136,12 @@ export function draftDocument(
 		const dashboard = await dashboardRow(tx, a.tenant, { id: a.id });
 		const row = dashboard === null ? null : await draftRow(tx, a.id, a.author);
 		if (dashboard === null || row === null || row.state !== "open") return null;
-		const doc = draftDocs(tx, row).doc;
+		const { base, doc } = draftDocs(tx, row);
 		if (a.as === "draft") return doc;
 		const head = await headDoc(tx, dashboard);
 		if (head.version === Number(row.base_version) || head.doc === undefined) return doc;
-		return mergedDraft(tx, head.doc, await keptCommands(tx, row.id)).doc;
+		const merged = replayForReview(head.doc, base, await keptCommands(tx, row.id));
+		return documentDates(merged.doc, tx.omitDateRange);
 	});
 }
 
@@ -212,15 +216,8 @@ async function rebasing(tx: StoreContext, a: Rebase) {
 		a.restore.map((w) => putBack(draftDocs(tx, row).doc, onto, w, first)),
 	);
 	const next = [...restored, ...kept.filter((k) => !a.drop.includes(k.commandId))];
-	const outcome = reduceAll(
-		onto,
-		next.map((k) => k.body),
-	);
-	if (!outcome.ok)
-		throw new HttpError(409, "REPLAY_REFUSED", outcome.issue.message, {
-			issues: [outcome.issue],
-		});
-	return { row, head, onto, next, doc: outcome.doc };
+	const doc = requiredMerge(onto, draftDocs(tx, row).base, next, head.version);
+	return { row, head, onto, next, doc };
 }
 
 /**
