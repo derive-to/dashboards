@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastIncludedMillisecond, parseTextTime } from "../src/index";
+import { lastIncludedMillisecond, parseTextTime, rangeEnd } from "../src/index";
 import { microsOf, Temporal } from "../src/time/temporal";
 import { parseRangeEnd } from "../src/time/text-time";
 
@@ -177,4 +177,16 @@ it("formats the millisecond of the last included microsecond as Temporal does", 
 	for (const to of TEXTS.filter((text) => byLibrary(text) !== undefined)) {
 		expect(lastIncludedMillisecond({ from, to })).toBe(lastMillis(from, to));
 	}
+});
+
+it("orders a picked date and an offset timestamp on the same clock as a query", () => {
+	const calendar = { timezone: "America/New_York", weekStart: 1, fiscalYearStartMonth: 1 } as const;
+	const before = rangeEnd("2026-03-08", calendar);
+	const after = rangeEnd("2026-03-09", calendar);
+	expect(before).toBe(parseTextTime("2026-03-08T05:00:00Z"));
+	expect(after).toBe(parseTextTime("2026-03-09T04:00:00Z"));
+	expect(rangeEnd("2026-03-09T05:00:00.0000001+01:00", calendar)).toBe(
+		parseTextTime("2026-03-09T04:00:00.000001Z"),
+	);
+	expect(rangeEnd("no date", calendar)).toBeUndefined();
 });

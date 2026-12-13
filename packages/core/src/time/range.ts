@@ -10,7 +10,7 @@ import { startOfDate } from "./zone";
 export type Span = { from: Micros; to: Micros };
 
 /** An explicit range end: a text time with its offset, or a date meaning its first instant. */
-function rangeEnd(text: string, calendar: Calendar): Micros | undefined {
+export function rangeEnd(text: string, calendar: Calendar): Micros | undefined {
 	const date = parseDate(text);
 	return date === undefined ? parseRangeEnd(text) : startOfDate(date, calendar.timezone);
 }
