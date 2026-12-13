@@ -467,7 +467,10 @@ describe("Explore's Save to tile", () => {
 			expect(opened).toHaveBeenCalledWith("ops", { widgetId: "old" });
 		});
 		expect(s.applied).toHaveLength(1);
-		expect(s.applied[0]?.map((c) => c.type)).toEqual(["widget.update"]);
+		expect(s.applied[0]).toEqual([
+			{ commandId: expect.any(String), type: "widget.update", id: "old", title: "Status" },
+			{ commandId: expect.any(String), type: "widget.update", id: "old", kind: "table" },
+		]);
 		expect(s.doc().widgets["old"]).toMatchObject({ kind: "table", title: "Status" });
 		expect(s.doc().widgets["old"]?.queries).toEqual(chart.queries);
 	});

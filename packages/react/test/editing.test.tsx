@@ -1,6 +1,9 @@
+import { reduceAll, type Widget } from "@derive-to/dashboards-core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { updateCommands } from "../src/Editing";
 import { Dashboard, type DashboardsClient, DashboardsProvider } from "../src/index";
+import { client as builderClient } from "./builder-client";
 import { doc, fakeClient } from "./fake";
 import { draftClient } from "./fake-draft";
 
@@ -74,6 +77,69 @@ describe("editing", () => {
 		page.unmount();
 		expect(states).toEqual([true, false, true, false]);
 	});
+
+	it("saves only changed widget fields and skips a save with no changes", async () => {
+		const revenue: Widget = {
+			kind: "number",
+			title: "Revenue",
+			display: {},
+			queries: {
+				main: { kind: "aggregate", source: "task", measures: [{ id: "n", measure: "task.count" }] },
+			},
+		};
+		const { client, applied } = draftClient({ ...doc, widgets: { ...doc.widgets, revenue } });
+		const builder = builderClient([]);
+		const meta = () => builder.meta();
+		const queryRun: DashboardsClient["queryRun"] = (query) => builder.queryRun(query);
+		render(
+			<DashboardsProvider client={{ ...client, meta, queryRun }} locale="en-US">
+				<Dashboard id="default:acme" startEditing />
+			</DashboardsProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Revenue" }));
+		fireEvent.change(await screen.findByRole("textbox", { name: "Widget title" }), {
+			target: { value: "Net revenue" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Net revenue" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+		await screen.findByRole("button", { name: "Edit Net revenue" });
+		expect(applied).toEqual([
+			[
+				{
+					commandId: expect.any(String),
+					type: "widget.update",
+					id: "revenue",
+					title: "Net revenue",
+				},
+			],
+		]);
+	});
+
+	it.each(["title", "description", "kind", "display"] as const)(
+		"keeps the other fields in a save when the author drops the %s change",
+		(part) => {
+			const before = { title: "Tasks", description: "All", kind: "number", queries: {} };
+			const mine = { title: "Jobs", kind: "bar", display: { keepFilters: true }, queries: {} };
+			const theirs = {
+				title: "Work",
+				description: "Open",
+				kind: "table",
+				display: { keepDateRange: true },
+			};
+			const head = {
+				...doc,
+				widgets: { ...doc.widgets, open: { ...before, [part]: theirs[part] } },
+			};
+			const changes = updateCommands(before, mine, "open");
+			const kept = changes.filter((change) => !(part in change));
+			const merged = reduceAll(head, kept);
+			expect(merged).toEqual({
+				ok: true,
+				doc: { ...head, widgets: { ...head.widgets, open: { ...mine, [part]: theirs[part] } } },
+			});
+		},
+	);
 
 	it("moves a tile with the arrow keys and resizes it with Shift, one cell a key", async () => {
 		const sent: { commands: unknown[] }[] = [];
