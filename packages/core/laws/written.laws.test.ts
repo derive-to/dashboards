@@ -5,8 +5,7 @@ import type { StoredFilter } from "../src/query/filter";
 import { toWire } from "../src/query/to-wire";
 import type { StoredQuery, WireQuery } from "../src/query/types";
 import { writtenQuery } from "../src/query/written";
-import { parseCommands } from "../src/schema/commands";
-import { storedQuerySchema } from "../src/schema/document";
+import { parseCommands, storedQuerySchema } from "../src/schema/index";
 
 /**
  * A widget's query as it may be written. A stored query has an id on every entry, order entry
