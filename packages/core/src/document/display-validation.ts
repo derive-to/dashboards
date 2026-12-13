@@ -10,12 +10,7 @@ import type { Doc, Widget } from "./types";
  * What is wrong with one widget's display: each option of the wrong type for its kind, and
  * each option that names a value its query does not have (`displayEntryIssues`).
  */
-function widgetDisplayIssues(
-	widget: Widget,
-	path: Issue["path"],
-	model?: Model,
-	author = false,
-): Issue[] {
+function knownIssues(widget: Widget, path: Issue["path"], model?: Model, author = false): Issue[] {
 	const issues = [
 		...displayIssues(widget.kind, widget.display, path),
 		...displayEntryIssues(widget, path),
@@ -32,19 +27,23 @@ function widgetDisplayIssues(
 	];
 }
 
-/**
- * Check each widget's options, a code dashboard's at start: strictly, so an option a built-in
- * kind does not take is named too. A host with a model also checks the drill fields its rows
- * can open. An edit (`editedDisplayIssues`) leaves an unknown option alone.
- */
+/** The options of a widget as authored, including any its kind does not take. */
+export function widgetDisplayIssues(
+	widget: Widget,
+	model?: Model,
+	path: Issue["path"] = ["display"],
+): Issue[] {
+	return [
+		...unknownDisplayIssues(widget.kind, widget.display, path),
+		...knownIssues(widget, path, model, true),
+	];
+}
+
+/** A host with a model also checks the drill fields the rows can open. */
 export function documentDisplayIssues(doc: Doc, model?: Model): Issue[] {
-	return Object.entries(doc.widgets).flatMap(([id, widget]) => {
-		const path = ["widgets", id, "display"];
-		return [
-			...unknownDisplayIssues(widget.kind, widget.display, path),
-			...widgetDisplayIssues(widget, path, model, true),
-		];
-	});
+	return Object.entries(doc.widgets).flatMap(([id, widget]) =>
+		widgetDisplayIssues(widget, model, ["widgets", id, "display"]),
+	);
 }
 
 /** An option as an object holds it: none when it has no such option, which is not the same as holding null. */
@@ -65,8 +64,8 @@ export function editedDisplayIssues(before: Doc, after: Doc, model?: Model): Iss
 		const was: unknown = prior?.display;
 		const old = isRecord(was) ? was : {};
 		const now: unknown = widget.display;
-		const previous = prior ? widgetDisplayIssues(prior, path, model) : [];
-		return widgetDisplayIssues(widget, path, model).filter((found) => {
+		const previous = prior ? knownIssues(prior, path, model) : [];
+		return knownIssues(widget, path, model).filter((found) => {
 			// An issue names one option, or the display itself when it is not an object at all.
 			const option = String(found.path[path.length] ?? "display");
 			const [set, had] = isRecord(now) ? [held(now, option), held(old, option)] : [now, was];

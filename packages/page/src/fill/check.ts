@@ -1,12 +1,11 @@
 import {
 	displayOf,
-	documentDisplayIssues,
-	emptyDoc,
 	type Issue,
 	LIBRARY_WIDGET_KINDS,
 	toWire,
 	type Widget,
 	type WireQuery,
+	widgetDisplayIssues,
 } from "@derive-to/dashboards-core";
 import { parseWidget, parseWireQuery } from "@derive-to/dashboards-core/schema";
 import { CHART, isRecord, localeOf, VALUE } from "../format";
@@ -107,7 +106,9 @@ function widgetOf(e: DataElement, text: string): { widget?: Widget; issues: Page
 	const { widget } = parsed;
 	const kind = kindIssues(e, widget);
 	const issues =
-		kind.length > 0 ? kind : displayIssues(widget).map((i) => error(id, i.code, i.message, i.path));
+		kind.length > 0
+			? kind
+			: widgetDisplayIssues(widget).map((i) => error(id, i.code, i.message, i.path));
 	return issues.length > 0 ? { issues } : { widget, issues: [] };
 }
 
@@ -138,17 +139,6 @@ function kindIssues(e: DataElement, widget: Widget): PageIssue[] {
 			["kind"],
 		),
 	];
-}
-
-/**
- * What is wrong with a widget's options, by the check a code dashboard's get at start: an
- * option of the wrong type, one its kind does not take, and one that names a value its query
- * does not have. A tile ignores each of those and draws something else, which a page would
- * print as the answer.
- */
-function displayIssues(widget: Widget): Issue[] {
-	const alone = { ...emptyDoc(""), widgets: { page: widget } };
-	return documentDisplayIssues(alone).map((i) => ({ ...i, path: i.path.slice(2) }));
 }
 
 /**

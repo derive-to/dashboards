@@ -24,7 +24,11 @@ export {
 } from "./display";
 export { type ByQuery, comparisonsByQuery } from "./display-comparisons";
 export { entriesNamed, namesValues, refusedDisplayOptions } from "./display-entries";
-export { documentDisplayIssues, editedDisplayIssues } from "./display-validation";
+export {
+	documentDisplayIssues,
+	editedDisplayIssues,
+	widgetDisplayIssues,
+} from "./display-validation";
 export { encodeExplore } from "./explore-link";
 export {
 	closeGaps,
