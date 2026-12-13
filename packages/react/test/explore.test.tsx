@@ -12,7 +12,7 @@ import {
 } from "@derive-to/dashboards-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import type { BuilderState } from "../src/builder/base";
 import {
 	AddToDashboardPanel,
@@ -473,6 +473,35 @@ describe("Explore's Save to tile", () => {
 		]);
 		expect(s.doc().widgets["old"]).toMatchObject({ kind: "table", title: "Status" });
 		expect(s.doc().widgets["old"]?.queries).toEqual(chart.queries);
+	});
+
+	it("a rename keeps a filter and note published since the chart was opened", async () => {
+		const table = { ...chart, kind: "table" };
+		const main = table.queries.main;
+		assert.isDefined(main);
+		const published: Widget = {
+			...table,
+			description: "Only open",
+			queries: {
+				main: {
+					...main,
+					filters: { id: "filter", member: "task.status", op: "equals", values: ["open"] },
+				},
+			},
+		};
+		const s = server({}, { ...target, widgets: { old: published } });
+		const opened = show(s.client, { chart: table, from: { dashboardId: "ops", widgetId: "old" } });
+		fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+			target: { value: "New title" },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Save to tile" }));
+		await waitFor(() => {
+			expect(opened).toHaveBeenCalledWith("ops", { widgetId: "old" });
+		});
+		expect(s.applied[0]).toEqual([
+			{ type: "widget.update", commandId: expect.any(String), id: "old", title: "New title" },
+		]);
+		expect(s.doc().widgets.old).toEqual({ ...published, title: "New title" });
 	});
 
 	it("keeps a description added to the draft while the chart is open for a rename", async () => {

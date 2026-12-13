@@ -10,7 +10,6 @@ import { useRef, useState } from "react";
 import useSWR from "swr";
 import { dashboardKey, useDashboards } from "../context";
 
-import type { Messages } from "../messages";
 import { uncertainWrite } from "../write-retry";
 import type { OpenDashboard } from "./useAdd";
 import { NotApplied, type Press, pressOf, refusalWords, writeToDraft } from "./write";
@@ -24,49 +23,20 @@ export type ExploreFrom = {
 	widgetTitle?: string;
 };
 
-/**
- * The widget to write over the tile: what was built, each query without what came from the
- * dashboard (`savedQuery`), so the tile does not take the dashboard's filters twice. The main
- * query's dates are the tile's own unless the person changed them from `arrived`; another
- * query's, which the builder does not edit, are the tile's own.
- */
-function written(widget: Widget, before: Widget, arrived: DateRange | undefined): Widget {
-	const queries = Object.entries(widget.queries).map(([name, query]) => {
-		const was = before.queries[name];
-		if (was === undefined) return [name, query] as const;
-		return [name, savedQuery(query, was, name === "main" ? arrived : query.time?.range)] as const;
-	});
-	return { ...widget, queries: Object.fromEntries(queries) };
-}
-
-/** The edits that write the chart back over the tile in a draft, refused where the tile is gone. */
-function saveEdits(
-	draft: DraftResponse,
-	at: {
-		widgetId: string;
-		widget: Widget;
-		opened: Widget | undefined;
-		arrived: DateRange | undefined;
-	},
-	messages: Messages,
-): CommandBody[] {
-	const tile = draft.doc.widgets[at.widgetId];
-	if (tile === undefined) throw new NotApplied(messages.exploreTileGone);
-	const before = at.opened ?? tile;
-	return widgetEdits(before, written(at.widget, before, at.arrived), at.widgetId);
-}
+type Arrival = {
+	from: ExploreFrom | undefined;
+	opened: Widget | undefined;
+	range: DateRange | undefined;
+};
 
 /**
  * Save to tile, for a chart explored from a tile: offered where the viewer may edit that
  * dashboard (its read says so). A press writes the chart over the tile in the viewer's draft,
  * in one apply, and opens the dashboard there; a refusal is said in words under the button.
- * `arrived` is the range the chart came with: a range left as it came is not written.
+ * `arrival.range` is the range the chart came with: a range left as it came is not written.
  */
-export function useSaveToTile(
-	from: ExploreFrom | undefined,
-	arrived: DateRange | undefined,
-	onOpen: OpenDashboard,
-) {
+export function useSaveToTile(arrival: Arrival, onOpen: OpenDashboard) {
+	const { from } = arrival;
 	const { client, messages, contextKey } = useDashboards();
 	const read = useSWR(from === undefined ? null : dashboardKey(from.dashboardId, contextKey), () =>
 		from === undefined ? undefined : client.getDashboard(from.dashboardId),
@@ -81,10 +51,20 @@ export function useSaveToTile(
 		press.current = ids;
 		setBusy(true);
 		setError(undefined);
+		const edits = (draft: DraftResponse): CommandBody[] => {
+			const { widgetId } = from;
+			const tile = draft.doc.widgets[widgetId];
+			if (tile === undefined) throw new NotApplied(messages.exploreTileGone);
+			return widgetEdits(arrival.opened ?? tile, widget, widgetId).map((edit) => {
+				if (edit.type !== "widget.setQuery") return edit;
+				const stored = tile.queries[edit.name];
+				if (!stored) return edit;
+				const range = edit.name === "main" ? arrival.range : edit.query.time?.range;
+				return { ...edit, query: savedQuery(edit.query, stored, range) };
+			});
+		};
 		try {
-			const opened = read.data?.document.widgets[from.widgetId];
-			const at = { widgetId: from.widgetId, widget, arrived, opened };
-			await writeToDraft(client, from.dashboardId, (d) => saveEdits(d, at, messages), ids);
+			await writeToDraft(client, from.dashboardId, edits, ids);
 			press.current = undefined;
 			onOpen(from.dashboardId, { widgetId: from.widgetId });
 		} catch (failure) {
