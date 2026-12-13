@@ -3,15 +3,8 @@ import { roleOf } from "../../result/columns";
 import { isMark } from "../../result/marks";
 import type { ResultCell, ResultColumn, ResultRows } from "../../result/types";
 import { labelStart, nextBucketStart } from "../../time/bucket";
-import { earliest, formatTextTime, latest, parseTextTime } from "../../time/instant";
-import type { Span } from "../../time/range";
-
-/** A resolved range's instants; none when it is absent or does not read. */
-function spanOf(range: Drawn["range"]): Span | undefined {
-	const from = range === undefined ? undefined : parseTextTime(range.from);
-	const to = range === undefined ? undefined : parseTextTime(range.to);
-	return from === undefined || to === undefined ? undefined : { from, to };
-}
+import { earliest, formatTextTime, latest } from "../../time/instant";
+import { rangeSpan } from "../../time/range";
 
 import type { Primitive } from "../../types/primitives";
 import type { Calendar, Cell } from "../types";
@@ -53,7 +46,7 @@ function bucketStep(drawn: Read, column: ResultColumn, cell: ResultCell): DrillS
 	const start = labelStart(cell, column.grain, drawn.calendar);
 	if (start === undefined) return undefined;
 	const end = nextBucketStart(start, column.grain, drawn.calendar);
-	const span = spanOf(drawn.range);
+	const span = rangeSpan(drawn.range);
 	const from = latest(start, span?.from ?? start);
 	const to = earliest(end, span?.to ?? end);
 	return {

@@ -65,7 +65,7 @@ function wireOf(query: Parameters<typeof toWire>[0]) {
 	}
 }
 
-function checkRange(range: DateRange | undefined, timezone?: string) {
+export function checkRange(range: DateRange | undefined, timezone?: string) {
 	if (!range || !("from" in range)) return;
 	if (timezone === undefined && isDateOnly(range.from) !== isDateOnly(range.to)) return;
 	if (!explicitSpan(range, timezone ?? "UTC"))

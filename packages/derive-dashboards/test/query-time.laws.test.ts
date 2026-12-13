@@ -145,6 +145,57 @@ it.each(firstMinute)(
 	},
 );
 
+it.each(firstMinute)(
+	"opens the previous $unit at $time with $compare",
+	async ({ compare, unit, time }) => {
+		const now = () => new Date(`2026-03-10T${time}Z`);
+		const current = deriveDashboards({ ...options, now }).api;
+		const when = {
+			dimension: "task.createdAt",
+			range: { last: 1, unit, includeCurrent: true },
+			compare,
+		};
+		for (const series of [false, true]) {
+			const query: WireQuery = series
+				? { ...count({ ...when, grain: "month", whole: true }), fill: "zero" }
+				: count(when);
+			const result = await current.queryRun({ viewer, body: { query } });
+			if (series && !time.startsWith("00:01")) {
+				expect(result.rows).toEqual([]);
+				expect(result.compare?.rows).toEqual([]);
+			}
+			const drill = "drill" in result ? result.drill : undefined;
+			const prior = series ? drill?.previousWhole?.answer : drill?.previous?.answer;
+			if (!drill || !prior) throw new Error("Missing drill");
+			const state = {
+				origin: { kind: "query", query },
+				execution: drill.execution,
+				path: [`${prior}#p0`],
+				view: { by: "items" },
+			} as const;
+			const opened = await current.queryDrill({ viewer, body: { state } });
+			expect(opened.view).toMatchObject({ items: [] });
+		}
+	},
+);
+
+it("does not round an empty current hour into a whole day", async () => {
+	const now = () => new Date("2026-03-10T12:00:25Z");
+	const current = deriveDashboards({ ...options, now }).api;
+	const query = {
+		...count({
+			dimension: "task.createdAt",
+			range: { last: 1, unit: "hour", includeCurrent: true },
+			grain: "day",
+			compare: "previous_period",
+		}),
+		fill: "zero",
+	} as const;
+	const result = await current.queryRun({ viewer, body: { query } });
+	expect(result.rows).toEqual([]);
+	expect(result.compare?.rows).toEqual([]);
+});
+
 it("checks time choices in validation without reading customer rows", async () => {
 	const before = statements();
 	const query = count({ dimension: "task.createdAt", range, grain: "hour" });

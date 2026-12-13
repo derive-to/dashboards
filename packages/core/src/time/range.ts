@@ -1,7 +1,7 @@
 import { EngineError } from "../error/refusal";
 import type { Calendar, DateRange, ExplicitRange } from "../query/types";
 import { bucketStart, shiftBucket } from "./bucket";
-import { MICROS_PER_SECOND, type Micros, parseDate } from "./instant";
+import { MICROS_PER_SECOND, type Micros, parseDate, parseTextTime } from "./instant";
 import { type Moment, momentMicros } from "./temporal";
 import { parseRangeEnd } from "./text-time";
 import { startOfDate } from "./zone";
@@ -15,11 +15,20 @@ function rangeEnd(text: string, timezone: string): Micros | undefined {
 	return date === undefined ? parseRangeEnd(text) : startOfDate(date, timezone);
 }
 
-/** The instants of an explicit period in its reporting zone. Neither empty nor backwards. */
+/** A drill or a period resolved at its first instant can cover no time. */
+export function rangeSpan(range: ExplicitRange | undefined, timezone?: string): Span | undefined {
+	if (!range) return;
+	const end = (text: string) =>
+		timezone === undefined ? parseTextTime(text) : rangeEnd(text, timezone);
+	const from = end(range.from);
+	const to = end(range.to);
+	return from === undefined || to === undefined || from > to ? undefined : { from, to };
+}
+
+/** A period chosen by an author must have a positive duration in its reporting zone. */
 export function explicitSpan(range: ExplicitRange, timezone: string): Span | undefined {
-	const from = rangeEnd(range.from, timezone);
-	const to = rangeEnd(range.to, timezone);
-	return from === undefined || to === undefined || from >= to ? undefined : { from, to };
+	const span = rangeSpan(range, timezone);
+	return span?.from === span?.to ? undefined : span;
 }
 
 /**
@@ -34,7 +43,7 @@ export function explicitSpan(range: ExplicitRange, timezone: string): Span | und
  * fiscal year. Undefined when an explicit end is not valid.
  */
 export function resolveRange(range: DateRange, now: Micros, calendar: Calendar): Span | undefined {
-	if ("from" in range) return explicitSpan(range, calendar.timezone);
+	if ("from" in range) return rangeSpan(range, calendar.timezone);
 	const current = bucketStart(now, range.unit, calendar);
 	const back = range.includeCurrent ? range.last - 1 : range.last;
 	return {

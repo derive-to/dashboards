@@ -9,7 +9,7 @@ import {
 import { EngineError } from "@derive-to/dashboards-core/engine";
 import { type Asked, authorizeFree, checkSensitive, readableOffer } from "../authorize";
 import { bodies, parseWith } from "../body";
-import { checkTime } from "../checks";
+import { checkRange, checkTime } from "../checks";
 import { issueDrill } from "../drill-seal";
 import { type Execution, execute, type Runtime, wire } from "../execute";
 import type { ReadBatch } from "../read-batch";
@@ -35,12 +35,14 @@ export async function freeExecution(rt: Runtime, by: Asker, query: WireQuery): P
 	const user = userOf(by.principal);
 	const asked: Asked = by.asked ?? new Map();
 	await authorizeFree(rt.options, user.viewer, query, asked);
+	const calendar = calendarOf(rt.options, undefined, request);
+	checkRange(query.time?.range, calendar.timezone);
 	return {
 		rt,
 		request,
 		principal: user,
 		now: by.now ?? nowOf(rt.options),
-		calendar: calendarOf(rt.options, undefined, request),
+		calendar,
 		query,
 		lock: [],
 		coverage: { applied: [], dropped: [] },
