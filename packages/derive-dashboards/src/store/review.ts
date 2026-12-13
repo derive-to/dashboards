@@ -90,6 +90,8 @@ async function previewOf(tx: StoreContext, row: Row, dashboard: Row): Promise<Pr
 	const kept = await keptCommands(tx, row.id);
 	const merged = mergedDraft(tx, head.doc, kept);
 	const since = diffDocs(base, head.doc);
+	const origin = originDoc(tx, row);
+	const theirs = origin === undefined ? since : diffDocs(origin, head.doc);
 	const by = await publisher(tx, dashboard.id, head.version);
 	return {
 		head: head.version,
@@ -101,7 +103,7 @@ async function previewOf(tx: StoreContext, row: Row, dashboard: Row): Promise<Pr
 		since,
 		// Named as it was when the draft started: the name both sides last agreed on.
 		refused: refusalsOf(kept, merged, [base, doc]),
-		overlaps: overlapsOf(kept, merged, since, head.doc),
+		overlaps: overlapsOf(kept, merged, theirs, head.doc),
 		...(by === null ? {} : { publishedBy: by }),
 	};
 }
