@@ -2,7 +2,7 @@ import { type ReadColumn, readColumns } from "../../model/storage";
 import type { WireQuery } from "../../query/types";
 import { INSTANTS } from "../../time/instant";
 import type { Unread } from "../../value/stored";
-import { spanOf } from "../checks";
+import { answerSpans } from "../checks";
 import { type Asking, answer, tenantOf } from "./ask";
 import { intOf } from "./cells";
 import { sourceOf } from "./fields";
@@ -37,7 +37,10 @@ function countsOf(c: ReadColumn, ranged: ReadFilter): ReadMeasure[] {
 export async function customUnread(ask: Asking, query: WireQuery): Promise<Unread[]> {
 	const columns = readColumns(ask.input.model, query);
 	if (columns.length === 0) return [];
-	const ranged = rangeWhere(ask.at, query, spanOf(ask.input, query));
+	const [span, previous] = answerSpans(ask.input, query);
+	const current = rangeWhere(ask.at, query, span);
+	const ranged =
+		previous === undefined ? current : { any: [current, rangeWhere(ask.at, query, previous)] };
 	const counts = columns.map((c) => countsOf(c, ranged));
 	const [row] = await answer(ask, {
 		source: sourceOf(ask.at.model, query.source),

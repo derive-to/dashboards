@@ -3,7 +3,7 @@ import { readColumns } from "../model/storage";
 import type { WireQuery } from "../query/types";
 import { INSTANTS } from "../time/instant";
 import type { Unread } from "../value/stored";
-import { spanOf } from "./checks";
+import { answerSpans } from "./checks";
 import { instantSql } from "./members";
 import { operand } from "./numbers";
 import { factRows } from "./prepare";
@@ -53,7 +53,7 @@ async function timeUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 async function exactUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 	const columns = readColumns(base.b.model, query).flatMap((c) => (c.kind === "exact" ? [c] : []));
 	if (columns.length === 0 || !base.seen.unread) return [];
-	const rows = factRows(base.b, query, spanOf(base.input, query));
+	const rows = factRows(base.b, query, ...answerSpans(base.input, query));
 	const counts = columns.map((c) => {
 		const column = ident("f", c.column);
 		return sql`count(*) FILTER (WHERE ${operand(base.b, column, c.numeric).unread})`;

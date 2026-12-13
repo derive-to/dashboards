@@ -37,7 +37,7 @@ function passesEntry(input: OracleInput, row: SourceRow, entry: Entry): boolean 
 	return reached !== undefined && evaluateFilter(entry.filter, reached, readerFor(input));
 }
 
-function inRange(input: OracleInput, row: SourceRow): boolean {
+export function inRange(input: OracleInput, row: SourceRow): boolean {
 	const time = input.query.time;
 	if (time === undefined) return true;
 	const span = resolveRange(time.range, momentMicros(input.now), input.calendar);

@@ -1,4 +1,3 @@
-import { decimalColumns } from "../model/storage";
 import { columnsLess } from "./numbers";
 import { measureLayout, readLevel } from "./read";
 import type { Reads } from "./reader";
@@ -25,8 +24,8 @@ export function sqlReads(pass: SqlPass): Reads {
 		...(pass.b.dialect.groupingSets === true && p.staged === undefined && !additive
 			? { partition: (order, limit) => readPartition(pass, order, limit) }
 			: {}),
-		// A NaN in any row of the comparison period is refused, so it is read whole.
-		narrows: decimalColumns(pass.b.model, pass.query).length === 0,
+		// Exact storage is checked across the full population of both periods.
+		narrows: p.nan === undefined,
 		...(additive ? { lessKept } : {}),
 	};
 }

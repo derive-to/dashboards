@@ -37,7 +37,7 @@ function keyCol(b: Build, m: MemberSql, rows: Rows, i: number): KeyCol {
 }
 
 /** The fact's rows the query reads: its scope with the joins its members need, and its WHERE. */
-export function factRows(b: Build, query: WireQuery, span?: Span): Rows {
+export function factRows(b: Build, query: WireQuery, span?: Span, previous?: Span): Rows {
 	const measures = queryMeasures(b, query);
 	const filter = bound(query.filters);
 	const members = [
@@ -54,10 +54,14 @@ export function factRows(b: Build, query: WireQuery, span?: Span): Rows {
 	);
 	const time = queryTime(b, query);
 	const once = instantOnce(b, query, time, span);
+	const periods =
+		time === undefined
+			? []
+			: [span, previous].flatMap((s) => (s === undefined ? [] : [rangeSql(b, time, s, once?.at)]));
 	const where = [
 		...(filter === undefined ? [] : [filterSql(b, fact.scope, filter)]),
 		...b.plan.guards.map((g) => guardSql(b, fact.scope, g)),
-		...(time === undefined || span === undefined ? [] : [rangeSql(b, time, span, once?.at)]),
+		...(periods.length > 1 ? [sql`(${join(periods, sql` OR `)})`] : periods),
 	];
 	return { scope: fact.scope, where: and(where), ...instantJoin(fact.from, once) };
 }

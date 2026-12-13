@@ -443,3 +443,90 @@ describe("a fractional epoch", () => {
 		expect((await runQuery(input, session(db))).answer).toEqual(expected);
 	});
 });
+
+describe("comparison coverage", () => {
+	const amounts = defineModel({
+		version: 1,
+		sources: {
+			pay: {
+				table: "pay",
+				in: "main",
+				key: ["id"],
+				policy: "all",
+				measures: {
+					cost: { kind: "sum", of: "cost", numeric: { stored: "decimal", scale: 2 }, merge: "sum" },
+					cents: {
+						kind: "sum",
+						of: "cost",
+						numeric: { stored: "minor_units", scale: 2 },
+						merge: "sum",
+					},
+				},
+				dimensions: {
+					at: { kind: "time", column: "at", storage: "date" },
+					team: { kind: "string", column: "team", collation: "binary" },
+				},
+			},
+		},
+	});
+	const data = {
+		pay: [
+			{ id: "1", at: "2020-01-03", cost: "10", team: "A" },
+			{ id: "2", at: "2020-01-09", cost: "3000.001", team: "B" },
+			{ id: "3", at: "2020-02-02", cost: "25", team: "A" },
+			{ id: "4", at: "2020-03-04", cost: "1.001", team: "B" },
+			{ id: "5", at: "2020-04-04", cost: "33", team: "A" },
+			{ id: "6", at: "2020-05-04", cost: null, team: "B" },
+			{ id: "7", at: "2020-05-20", cost: "8", team: "B" },
+		],
+	};
+	let db: PGlite;
+	beforeAll(async () => {
+		db = await fixtureDatabase(amounts, data);
+	});
+	afterAll(() => db.close());
+	it.each([
+		{ from: "2020-02-01", to: "2020-03-01", back: 1, count: 1 },
+		{ from: "2020-03-01", to: "2020-05-01", back: 1, count: 1 },
+		{ from: "2020-03-01", to: "2020-04-01", back: 2, count: 2 },
+		{ from: "2020-05-01", to: "2020-06-01", back: 3, count: 0 },
+	])(
+		"counts a missing amount once across [$from, $to) and $back months earlier",
+		async ({ from, to, back, count }) => {
+			const time = {
+				dimension: "pay.at",
+				range: { from, to },
+				grain: "month",
+				whole: true,
+				compare: { back, unit: "month" },
+			} as const;
+			const cases = [
+				{ measure: "cost", dimensions: [] },
+				{ measure: "cents", dimensions: [{ id: "d1", member: "pay.team" }] },
+			] as const;
+			await Promise.all(
+				cases.map(async ({ measure, dimensions }) => {
+					const query: WireQuery = {
+						kind: "aggregate",
+						source: "pay",
+						measures: [{ id: "m1", measure: `pay.${measure}` }],
+						dimensions,
+						time,
+					};
+					const request = { ...inputOf(data, query), model: amounts };
+					const local = oracleAnswer(request);
+					const [custom, sql] = await Promise.all([
+						customAnswer(request),
+						runQuery(request, session(db)),
+					]);
+					for (const answer of [local, custom, sql.answer]) {
+						expect.soft(answer).toHaveProperty("compare.whole");
+						expect
+							.soft("unread" in answer ? answer.unread : [])
+							.toEqual(count ? [{ source: "pay", column: "cost", count }] : []);
+					}
+				}),
+			);
+		},
+	);
+});
