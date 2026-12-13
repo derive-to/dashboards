@@ -14,20 +14,22 @@ export type TimeDim = Extract<DimensionDef, { kind: "time" }>;
 export { bucketSql } from "./bucket";
 export type { Span };
 
+export function factTime(b: Pick<Build, "model">, source: string, dimension: string): TimeDim {
+	const resolved = resolveDimension(b.model, source, dimension);
+	if (resolved?.join !== undefined || resolved?.dimension.kind !== "time") {
+		throw new EngineError("TIME_UNKNOWN", `"${dimension}" is not a time dimension of the fact.`);
+	}
+	return resolved.dimension;
+}
+
 export function queryTime(b: Pick<Build, "model">, query: WireQuery): TimeDim | undefined {
 	const time = query.time;
 	if (time === undefined) return undefined;
-	const resolved = resolveDimension(b.model, query.source, time.dimension);
-	if (resolved?.join !== undefined || resolved?.dimension.kind !== "time") {
-		throw new EngineError(
-			"TIME_UNKNOWN",
-			`"${time.dimension}" is not a time dimension of the fact.`,
-		);
-	}
-	if (resolved.dimension.storage === "date" && time.grain === "hour") {
+	const dim = factTime(b, query.source, time.dimension);
+	if (dim.storage === "date" && time.grain === "hour") {
 		throw new EngineError("GRAIN_INVALID", "A date has no hours; use day or longer.");
 	}
-	return resolved.dimension;
+	return dim;
 }
 
 /** Whether a storage's range compares the column itself, in its own type. */

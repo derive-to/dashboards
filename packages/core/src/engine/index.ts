@@ -62,4 +62,5 @@ export { sqlRelated } from "./related";
 export type { Answer, EngineInput, Ran } from "./run";
 export { readQuery, runQuery } from "./segmented";
 export { sqlReader, sqlRows } from "./sql-reader";
+export { sqlTimeBounds } from "./time-bounds";
 export { ENGINE_VERSION } from "./version";
