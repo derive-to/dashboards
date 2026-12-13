@@ -922,12 +922,28 @@ cannot reach is never seen.
 A filter on a time dimension compares its text form. For a `date`, `timestamptz` or naive
 `timestamp` column, equality with a literal in the form Postgres writes that type (`2026-11-05`,
 `2026-11-05 10:00:00+00`) is also asked of the column in its own type, so a plain index on the
-column answers it. Number dimensions compare as `double precision`, as the oracle compares
-numbers. The model does not say whether the column is an integer, numeric or float, so for an
-integer literal (below 2^53) the filter also bounds the column as stored against a `bigint`:
-`n = 7` adds `n > 6 AND n < 8`, `n >= 7` adds `n > 6`. The double test implies the bound for
-every such type, so the answer is unchanged, and a plain index on the column answers it. The
-column must hold a number type; a number dimension over text is refused by the database.
+column answers it.
+
+By default, number dimensions compare as `double precision`. For an integer literal below 2^53
+in magnitude, the filter also bounds the stored column against a `bigint` so an index can answer.
+For example, `n = 7` adds `n > 6 AND n < 8`, and `n >= 7` adds `n > 6`. These bounds preserve
+the double comparison on integer, numeric and float columns.
+
+For a Postgres `numeric`, `bigint` or integer column, declare
+`{ kind: "number", column: "price", storage: "decimal" }` to compare and group the stored
+values exactly. A filter for `1` then includes `1.00` and excludes `1.000000000000000001`.
+Pass digits as text when a number would lose precision, for example
+`{ member: "orders.price", op: "equals", values: ["1.000000000000000001"] }`.
+Unsafe integer literals sent as numbers, malformed numbers and reversed ranges return
+`QUERY_INVALID`. A number already rounded by the caller cannot recover its digits.
+
+Records keep the original digits as text when a number would lose them. A group key has
+to round-trip as a number, including when a cut or a control ranks its values. If a key
+cannot, the server returns `QUERY_INVALID`. Filter before grouping or read records instead.
+Numeric row-policy literals, bucket edges and conditions directly on the same column also
+use the stored values. Text viewer identifiers keep their text comparison. Decimal controls
+run on the server. Keep the driver's exact decimal and bigint values as text or bigints.
+Float expressions and measures retain their own arithmetic.
 
 Each test an index answers that is not exact by itself (the tenant column in its own type, text
 under the column's collation, a number's bounds) is followed by the exact test as a recheck,

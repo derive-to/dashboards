@@ -4,7 +4,7 @@ import type { WireQuery } from "../query/types";
 import { readable } from "./context";
 import { prepareTwoStep } from "./prepare";
 import { readCounted } from "./read";
-import { primitive } from "./shape";
+import { dimensionKey } from "./shape";
 import { type Fragment, keyword, sql } from "./sql";
 import type { SqlBase } from "./sql-pass";
 import { rankSetsSql, type SetRank, setOf } from "./two-step";
@@ -79,7 +79,7 @@ export async function keptBySets(
 	const statement = p === undefined ? undefined : rankStatement(p, ranks, base.input.maxRows);
 	if (statement === undefined) return undefined;
 	const rows = await readCounted(base, statement.body, statement.p.nan !== undefined);
-	return keptOf(rows, ranks, base.input.maxRows);
+	return keptOf(rows, ranks, base.input.maxRows, statement.p.keys);
 }
 
 /** The ranking statement, when every dimension's ranking can be written in it. */
@@ -114,6 +114,7 @@ function keptOf(
 	rows: readonly (readonly unknown[])[],
 	ranks: readonly Plan[],
 	cap: number | undefined,
+	keys: Prepared["keys"],
 ): { kept: Kept; truncated: boolean } {
 	const n = ranks.length;
 	let truncated = false;
@@ -125,10 +126,7 @@ function keptOf(
 			const { want } = counts(r.limit, cap);
 			// As `rankQuery` is cut: past the cap only when its limit and one more is past it too.
 			truncated ||= cap !== undefined && own.length > cap && r.limit + 1 > cap;
-			return [
-				r.index,
-				own.slice(0, want).map((row) => primitive(row[1 + i], `dimension ${i + 1}`)),
-			];
+			return [r.index, own.slice(0, want).map((row) => dimensionKey(row[1 + i], i, keys[i]))];
 		}),
 	);
 	return { kept, truncated };

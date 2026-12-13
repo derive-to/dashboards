@@ -116,6 +116,7 @@ function columnsOf(
 function fieldOf(model: Model, source: string, member: string): DimensionDef | undefined {
 	if (parseMemberId(member)?.join !== undefined) return undefined;
 	const def = resolveDimension(model, source, member)?.dimension;
+	if (def?.kind === "number" && def.storage === "decimal") return undefined;
 	return def === undefined || def.kind === "time" || def.params !== undefined ? undefined : def;
 }
 
@@ -307,6 +308,8 @@ export function localDimension(def: DimensionDef, column: string): DimensionDef 
 	const hints = def.total === false ? { total: false as const } : {};
 	if (def.kind === "string")
 		return { kind: "string", column, collation: def.collation, ...meta, ...hints };
+	if (def.kind === "number" && def.storage === "decimal")
+		return { kind: def.kind, column, storage: def.storage, ...meta, ...hints };
 	if (def.kind === "number" || def.kind === "boolean")
 		return { kind: def.kind, column, ...meta, ...hints };
 	if (def.kind === "expr" && def.type !== "string")

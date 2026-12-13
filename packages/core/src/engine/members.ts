@@ -81,12 +81,13 @@ type ExprCtx = { b: Build; alias: string; source: SourceName };
 
 function caseSql(ctx: ExprCtx, expr: Extract<Expr, { case: unknown }>): Fragment {
 	const branches = expr.case.map((branch) => {
-		const left = exprSql(ctx, branch.when.left);
-		const test = leafSql(
-			ctx.b,
-			{ sql: left, type: typeOfValues(branch.when.values), collation: "binary" },
-			branch.when,
-		);
+		const operand = branch.when.left;
+		const left = exprSql(ctx, operand);
+		const type =
+			"col" in operand && decimalColumn(ctx.b, ctx.source, operand.col)
+				? "decimal"
+				: typeOfValues(branch.when.values);
+		const test = leafSql(ctx.b, { sql: left, type, collation: "binary" }, branch.when);
 		return sql`WHEN ${test} THEN ${exprSql(ctx, branch.then)}`;
 	});
 	const otherwise = expr.else === undefined ? sql`NULL` : exprSql(ctx, expr.else);
@@ -122,17 +123,38 @@ export function exprSql(ctx: ExprCtx, expr: Expr): Fragment {
 	);
 }
 
+export function decimalColumn(b: Build, source: string, column: string) {
+	return Object.values(sourceDef(b.model, source).dimensions).some(
+		(d) => d.kind === "number" && d.storage === "decimal" && d.column === column,
+	);
+}
+
+function numberSql(b: Build, stored: Fragment, storage: "decimal" | undefined): MemberSql {
+	if (storage === undefined)
+		return { sql: b.dialect.cast(stored, "float"), type: "number", stored, collation: "binary" };
+	if (storage !== "decimal" || b.dialect.id !== "postgres")
+		throw new EngineError(
+			"QUERY_INVALID",
+			"Decimal number dimensions require PostgreSQL decimal or integer columns.",
+		);
+	return { sql: stored, type: "decimal", collation: "binary" };
+}
+
 function bucketSql(
 	b: Build,
-	alias: string,
+	at: { alias: string; source: string },
 	dim: Extract<DimensionDef, { kind: "bucket" }>,
 ): Fragment {
-	const value = b.dialect.cast(ident(alias, dim.of), "float");
-	const arms = dim.edges.map(
-		(edge, i) => sql`WHEN ${value} < ${edge} THEN ${dim.labels[i] ?? null}`,
-	);
+	const decimal = decimalColumn(b, at.source, dim.of);
+	const value = numberSql(b, ident(at.alias, dim.of), decimal ? "decimal" : undefined);
+	const arms = dim.edges.map((edge, i) => {
+		const under = decimal
+			? leafSql(b, value, { op: "lt", values: [edge] })
+			: sql`${value.sql} < ${edge}`;
+		return sql`WHEN ${under} THEN ${dim.labels[i] ?? null}`;
+	});
 	const last = dim.labels[dim.edges.length] ?? null;
-	return sql`CASE WHEN ${value} IS NULL THEN NULL ${join(arms, sql` `)} ELSE ${last} END`;
+	return sql`CASE WHEN ${value.sql} IS NULL THEN NULL ${join(arms, sql` `)} ELSE ${last} END`;
 }
 
 /** A dimension's value on a row of its source under `alias`. */
@@ -146,10 +168,8 @@ function dimensionSql(
 	switch (dim.kind) {
 		case "string":
 			return { sql: ident(alias, dim.column), type: "string", collation: dim.collation };
-		case "number": {
-			const stored = ident(alias, dim.column);
-			return { sql: b.dialect.cast(stored, "float"), type: "number", stored, ...binary };
-		}
+		case "number":
+			return numberSql(b, ident(alias, dim.column), dim.storage);
 		case "boolean":
 			return { sql: ident(alias, dim.column), type: "boolean", ...binary };
 		case "time":
@@ -165,7 +185,7 @@ function dimensionSql(
 			return { sql: ident(target, dim.label), type: "string", ...binary };
 		}
 		case "bucket":
-			return { sql: bucketSql(b, alias, dim), type: "string", ...binary };
+			return { sql: bucketSql(b, at, dim), type: "string", ...binary };
 		case "expr":
 			return { sql: exprSql({ b, alias, source }, dim.expr), type: dim.type, ...binary };
 	}

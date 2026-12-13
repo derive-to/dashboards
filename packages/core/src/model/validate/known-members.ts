@@ -89,11 +89,6 @@ const STORAGE = byKey(
 	() => [],
 );
 const hints = { format: fields("a number format", fieldsOf<NumberFormat>()(["unit", "minor"])) };
-const PLAIN = fields(
-	"a number or boolean dimension",
-	fieldsOf<Dimension<"number" | "boolean">>()(["kind", "column", ...HINTS, ...META]),
-	hints,
-);
 export const DIMENSION = byKind("a dimension", {
 	string: fields(
 		"a string dimension",
@@ -109,8 +104,16 @@ export const DIMENSION = byKind("a dimension", {
 		]),
 		hints,
 	),
-	number: PLAIN,
-	boolean: PLAIN,
+	number: fields(
+		"a number dimension",
+		fieldsOf<Dimension<"number">>()(["kind", "column", "storage", ...HINTS, ...META]),
+		hints,
+	),
+	boolean: fields(
+		"a boolean dimension",
+		fieldsOf<Dimension<"boolean">>()(["kind", "column", ...HINTS, ...META]),
+		hints,
+	),
 	time: fields(
 		"a time dimension",
 		fieldsOf<Dimension<"time">>()(["kind", "column", "storage", ...HINTS, ...META]),

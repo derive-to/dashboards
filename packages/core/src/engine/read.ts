@@ -46,8 +46,7 @@ export function layoutOf(pass: SqlPass, p: Prepared, level: Level): Layout {
 	return {
 		...(pass.query.time?.grain === undefined ? {} : { grain: pass.query.time.grain }),
 		bucket: level.bucket && p.bucket !== undefined,
-		keys: level.keys ? p.keys.length : 0,
-		labelled: level.keys ? p.keys.map((k) => k.label !== undefined) : [],
+		keys: level.keys ? p.keys : [],
 		measures: measureLayout(p),
 	};
 }

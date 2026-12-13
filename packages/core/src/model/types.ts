@@ -273,7 +273,8 @@ export type DimensionDef = MemberMeta &
 				 */
 				shownAs?: DimensionName;
 		  }
-		| { kind: "number" | "boolean"; column: Column }
+		| { kind: "number"; column: Column; storage?: "decimal" }
+		| { kind: "boolean"; column: Column }
 		| { kind: "time"; column: Column; storage: TimeStorage }
 		/** Shorthand for the joined source's label column. */
 		| { kind: "ref"; join: JoinName; label: Column }

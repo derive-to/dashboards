@@ -64,6 +64,20 @@ const NUMBER_TYPES: Readonly<Partial<Record<ColumnType, true>>> = {
 	float: true,
 };
 
+function numberType(dim: Extract<DimensionDef, { kind: "number" }>, column: Column, path: Path) {
+	if (NUMBER_TYPES[column.type] === true && (dim.storage === undefined || column.type !== "float"))
+		return [];
+	const expected =
+		dim.storage === "decimal" ? "integer, bigint or numeric" : "integer, bigint, numeric or float";
+	return [
+		issue(
+			"COLUMN_TYPE_MISMATCH",
+			path,
+			`"${column.name}" is ${column.type}; a number dimension reads ${expected}. Cast it in the source's sql, or make it a string dimension.`,
+		),
+	];
+}
+
 function dimensionType(dim: DimensionDef, column: Column, path: Path): Issue[] {
 	if (dim.kind === "time" && !timeTypes(dim.storage).includes(column.type))
 		return [
@@ -75,14 +89,7 @@ function dimensionType(dim: DimensionDef, column: Column, path: Path): Issue[] {
 					: `"${column.name}" is ${column.type}; time storage ${JSON.stringify(dim.storage)} reads ${timeTypes(dim.storage).join(" or ")}.`,
 			),
 		];
-	if (dim.kind === "number" && NUMBER_TYPES[column.type] !== true)
-		return [
-			issue(
-				"COLUMN_TYPE_MISMATCH",
-				path,
-				`"${column.name}" is ${column.type}; a number dimension reads integer, bigint, numeric or float. Cast it in the source's sql, or make it a string dimension.`,
-			),
-		];
+	if (dim.kind === "number") return numberType(dim, column, path);
 	if (dim.kind === "string" && dim.collation === "binary" && column.collation === "citext")
 		return [
 			issue(

@@ -1,12 +1,16 @@
+import { EngineError } from "../error/refusal";
+import { alignedUnits } from "../exact/aligned";
+import { cellDigits } from "../exact/text";
 import { NEGATION_OF, type NegativeOp, type Op, type PositiveOp } from "../query/filter";
 import type { Primitive } from "../types/primitives";
 import { fold, foldingOnto } from "../value/casefold";
+import { wholeNumber } from "../value/stored";
 import type { Build } from "./build";
 import type { SqlType } from "./dialect";
 import { type Native, readsAs } from "./native";
 import { type Fragment, join, sql } from "./sql";
 
-export type ValueType = "string" | "number" | "boolean";
+export type ValueType = "string" | "number" | "boolean" | "decimal";
 type Operand = {
 	sql: Fragment;
 	type: ValueType;
@@ -16,21 +20,55 @@ type Operand = {
 	stored?: Fragment;
 };
 
-const SQL_TYPE: Record<ValueType, SqlType> = {
+export const SQL_TYPE: Record<ValueType, SqlType> = {
 	string: "text",
 	number: "float",
+	decimal: "numeric",
 	boolean: "boolean",
 };
 
 /** A value of another type than the member never matches, as in the oracle. */
 const fits = (value: Primitive, type: ValueType): boolean =>
-	value !== null && typeof value === type;
+	value !== null && typeof value === (type === "decimal" ? "string" : type);
+
+function decimalLiteral(value: Primitive): string {
+	const digits = cellDigits(value);
+	if (digits === undefined || (Number.isInteger(value) && !Number.isSafeInteger(value)))
+		throw new EngineError(
+			"QUERY_INVALID",
+			"Use a safe number or pass the exact decimal digits as text.",
+		);
+	return digits;
+}
+
+function orderedBounds(digits: readonly string[]) {
+	const [low, high] = alignedUnits(digits)?.units ?? [];
+	return digits.length === 2 && low !== undefined && high !== undefined && low <= high;
+}
+
+function decimalValues(op: PositiveOp, values: readonly Primitive[]) {
+	if (op === "contains" || op === "startsWith")
+		throw new EngineError("QUERY_INVALID", "A decimal dimension cannot use a text operator.");
+	const digits = values.map((value) => decimalLiteral(value));
+	if (op === "in") return digits;
+	if (op === "between") {
+		if (!orderedBounds(digits))
+			throw new EngineError("QUERY_INVALID", "Use two ordered bounds for a decimal dimension.");
+	} else if (digits.length !== 1)
+		throw new EngineError("QUERY_INVALID", "Use one value for this decimal comparison.");
+	return digits;
+}
 
 const ci = (operand: Operand) => operand.type === "string" && operand.collation === "ci";
 
 /** A literal, folded here for a member that compares without case, so SQL never folds it. */
 function param(b: Build, value: Primitive, operand: Operand): Fragment {
 	const key = ci(operand) && typeof value === "string" ? fold(value) : value;
+	if (operand.type === "decimal") {
+		const integer = wholeNumber(key);
+		if (integer !== undefined && BigInt.asIntN(64, integer) === integer)
+			return b.dialect.cast(sql`${key}`, "bigint");
+	}
 	return b.dialect.cast(sql`${key}`, SQL_TYPE[operand.type]);
 }
 
@@ -205,8 +243,9 @@ export function leafSql(
 	if (op === "set") return sql`(${operand.sql} IS NOT NULL)`;
 	if (op === "notSet") return sql`(${operand.sql} IS NULL)`;
 	if (isNegative(op)) return sql`NOT ${leafSql(b, operand, { ...leaf, op: NEGATION_OF[op] })}`;
-	const side = columnSide(b, operand, op, values);
-	const test = POSITIVE[op]({ b, operand, side, values, broad: leaf.broad === true });
+	const literals = operand.type === "decimal" ? decimalValues(op, values) : values;
+	const side = columnSide(b, operand, op, literals);
+	const test = POSITIVE[op]({ b, operand, side, values: literals, broad: leaf.broad === true });
 	return sql`(${operand.sql} IS NOT NULL AND ${test})`;
 }
 

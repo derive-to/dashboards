@@ -1,5 +1,5 @@
 import type { Build, Scope } from "./build";
-import type { ValueType } from "./leaf";
+import { SQL_TYPE, type ValueType } from "./leaf";
 import { type MeasureCols, mergeOf, type Part, windowOf } from "./numbers";
 import type { Level, OrderBy } from "./reader";
 import { seriesCols, seriesKeys, seriesSql } from "./series";
@@ -35,8 +35,6 @@ export type Prepared = {
 const and = (parts: readonly Fragment[]) =>
 	parts.length === 0 ? sql`TRUE` : join(parts, sql` AND `);
 
-const TYPES = { string: "text", number: "float", boolean: "boolean" } as const;
-
 /**
  * Past this many groups a restriction is a hashed match, so it reads in linear time. Measured, the
  * hashed match was never slower than `IS NOT DISTINCT FROM` from 2 groups up (2 to 25 times
@@ -45,7 +43,7 @@ const TYPES = { string: "text", number: "float", boolean: "boolean" } as const;
 const HASHED_RESTRICT = 1;
 
 /** A filler for a missing key value: any value of the type, since the null flag beside it decides. */
-const FILL = { string: "", number: 0, boolean: false } as const;
+const FILL = { string: "", number: 0, decimal: 0, boolean: false } as const;
 
 /**
  * Only the rows of some groups (or, negated, of the others). A few groups match each key with
@@ -67,7 +65,7 @@ type Keys = NonNullable<Level["restrict"]>["keys"];
 function plainMatch(b: Build, p: Prepared, keys: Keys): Fragment {
 	const rows = keys.map(
 		(key) =>
-			sql`(${join(p.keys.map((k, i) => b.dialect.cast(sql`${key[i] ?? null}`, TYPES[k.type])))})`,
+			sql`(${join(p.keys.map((k, i) => b.dialect.cast(sql`${key[i] ?? null}`, SQL_TYPE[k.type])))})`,
 	);
 	const names = p.keys.map((_k, i) => ident(`k${i}`));
 	const match = p.keys.map((k, i) => sql`${ident("kept", `k${i}`)} IS NOT DISTINCT FROM ${k.sql}`);
@@ -75,7 +73,7 @@ function plainMatch(b: Build, p: Prepared, keys: Keys): Fragment {
 }
 
 export const keyFill = (b: Build, type: KeyCol["type"]) =>
-	b.dialect.cast(sql`${FILL[type]}`, TYPES[type]);
+	b.dialect.cast(sql`${FILL[type]}`, SQL_TYPE[type]);
 
 function hashedMatch(b: Build, p: Prepared, keys: Keys): Fragment {
 	const rows = keys.map((key) => {
@@ -83,7 +81,7 @@ function hashedMatch(b: Build, p: Prepared, keys: Keys): Fragment {
 			const value = key[i] ?? null;
 			return [
 				value === null ? sql`TRUE` : sql`FALSE`,
-				value === null ? keyFill(b, k.type) : b.dialect.cast(sql`${value}`, TYPES[k.type]),
+				value === null ? keyFill(b, k.type) : b.dialect.cast(sql`${value}`, SQL_TYPE[k.type]),
 			];
 		});
 		return sql`(${join(cells)})`;
