@@ -21,10 +21,14 @@ export type MemberSql = {
 	stored?: Fragment;
 };
 
+export function timestampRule(storage: TimeStorage) {
+	return typeof storage === "object" && "timestamp" in storage ? storage.timestamp : undefined;
+}
+
 /** The column type a time storage is held in, when it is a time type of its own. */
 function nativeType(storage: TimeStorage): Native["type"] | undefined {
 	if (storage === "date" || storage === "timestamptz") return storage;
-	return typeof storage === "object" && "timestamp" in storage ? "timestamp" : undefined;
+	return timestampRule(storage) === undefined ? undefined : "timestamp";
 }
 
 /** A time dimension as a member: its column's text form, and the column when it has a time type. */
@@ -52,8 +56,11 @@ export function instantSql(b: Build, alias: string, dim: TimeDim): Fragment {
 		const digits = d.cast(d.cast(column, "text"), "numeric");
 		return storage === "epoch_ms" ? sql`round(${digits} * 1000)` : sql`round(${digits} * 1000000)`;
 	}
-	if (typeof storage === "object" && "timestamp" in storage) {
-		return d.naiveMicros(d.cast(column, "text"), storage.timestamp);
+	const rule = timestampRule(storage);
+	if (rule !== undefined) {
+		return d.timestampMicros
+			? d.timestampMicros(column, rule)
+			: d.naiveMicros(d.cast(column, "text"), rule);
 	}
 	return d.textMicros(column);
 }

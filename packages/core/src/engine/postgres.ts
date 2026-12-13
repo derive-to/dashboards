@@ -4,6 +4,7 @@ import { foldingPairs } from "../value/casefold";
 import type { Dialect, SqlType } from "./dialect";
 import { compilePostgres, type Fragment, keyword, sql } from "./sql";
 import {
+	calendarDates,
 	fieldsValid,
 	offsetValid,
 	resolveNaive,
@@ -112,6 +113,10 @@ export const postgres: Dialect = {
 	naiveMicros: (text, rule) =>
 		sql`CASE WHEN ${text} ~ ${SHAPE_NAIVE} THEN CASE WHEN ${fieldsValid(text)}
 			THEN ${micros(resolveNaive(sql`CAST(${toMicros(text)} AS timestamp)`, rule))} END END`,
+	timestampMicros: (column, rule) => {
+		const wall = sql`CASE WHEN ${calendarDates(column, column)} THEN ${column} END`;
+		return micros(resolveNaive(wall, rule));
+	},
 	timestamptzMicros: micros,
 	dateMicros: (value, zone) => micros(sql`(CAST(${value} AS timestamp) AT TIME ZONE ${zone})`),
 	dateEpochDay: (value) => sql`(${value} - ${EPOCH_DATE})`,

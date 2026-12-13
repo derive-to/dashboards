@@ -6,12 +6,13 @@ import type { ReadSession } from "../types/source";
 import { wholeNumber } from "../value/stored";
 import type { Build } from "./build";
 import type { Dialect } from "./dialect";
-import { instantSql } from "./members";
+import { instantSql, timestampRule } from "./members";
 import { postgres } from "./postgres";
 import { read } from "./read";
 import { type Fragment, ident, sql } from "./sql";
 import { type SqlSelection, sqlSelection } from "./sql-reader";
 import { factTime, type TimeDim } from "./time";
+import { calendarDates } from "./time-sql";
 
 type Request = SqlSelection & { dimension: string };
 
@@ -25,16 +26,13 @@ function extrema(b: Build, dim: TimeDim, rows: Fragment): Fragment {
 		sql`SELECT ${dialect.cast(lo, "text")}, ${dialect.cast(hi, "text")}`;
 	if (dim.storage === "date") {
 		return sql`${pair(dialect.dateEpochDay(first), dialect.dateEpochDay(last))} ${from}
-			HAVING ${first} IS NULL OR (${first} >= DATE '0001-01-01' AND ${last} < DATE '10000-01-01')`;
+			HAVING ${first} IS NULL OR ${calendarDates(first, last)}`;
 	}
 	if (dim.storage === "timestamptz") {
 		return sql`${pair(dialect.timestamptzMicros(first), dialect.timestamptzMicros(last))} ${from}
 			HAVING ${first} IS NULL OR (${first} >= CAST(${INSTANTS.fromText} AS timestamptz) AND ${last} < CAST(${INSTANTS.toText} AS timestamptz))`;
 	}
-	const raw =
-		typeof dim.storage === "object" && "timestamp" in dim.storage
-			? sql`DISTINCT ${column}`
-			: column;
+	const raw = timestampRule(dim.storage) === undefined ? column : sql`DISTINCT ${column}`;
 	const instant = instantSql(b, "v", dim);
 	return sql`${pair(sql`min(tick)`, sql`max(tick)`)} FROM (
 		SELECT ${instant} AS tick FROM (SELECT ${raw} ${from}) v OFFSET 0

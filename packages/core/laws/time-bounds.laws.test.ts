@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { session } from "../conformance/pglite";
+import { zoneModel } from "../conformance/zone-fixture";
 import { sqlTimeBounds } from "../src/engine/index";
 import { defineModel, type NaiveRule, type TimeStorage } from "../src/index";
 import { at, calendarIn } from "./time-setup";
@@ -137,4 +138,21 @@ it("rechecks the visible population in one statement each time", async () => {
 	await db.exec("UPDATE events SET owner='other' WHERE id=10");
 	expect(await sqlTimeBounds(query, watch)).toBeUndefined();
 	expect(calls).toHaveLength(3);
+});
+
+it("a native wall clock follows its repeated-hour rule under any database date style", async () => {
+	await db.exec(`SET DateStyle = German;
+ CREATE TABLE event (id int PRIMARY KEY, org_id text, wall timestamp);
+ INSERT INTO event VALUES (1,'one','2026-11-01 01:30:00.000001')`);
+	try {
+		const bounds = (dimension: string) =>
+			sqlTimeBounds({ ...request("wall"), model: zoneModel, source: "event", dimension }, read);
+		const earlier = at("2026-11-01T05:30:00.000001Z");
+		const later = at("2026-11-01T06:30:00.000001Z");
+		expect(await bounds("event.wallEarlier")).toEqual({ first: earlier, last: earlier });
+		expect(await bounds("event.wallLater")).toEqual({ first: later, last: later });
+		await expect(bounds("event.wallExclude")).rejects.toMatchObject({ code: "RANGE_INVALID" });
+	} finally {
+		await db.exec("RESET DateStyle");
+	}
 });
