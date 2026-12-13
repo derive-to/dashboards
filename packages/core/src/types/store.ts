@@ -154,6 +154,8 @@ export type Preview = {
 		commandId: CommandId;
 		widget: { id: string; title: string };
 		parts: readonly OverlapPart[];
+		/** Edits that can no longer be replayed if this widget keeps the published version. */
+		dropWith?: readonly { commandId: CommandId; parts: readonly WidgetPart[] }[];
 	}[];
 	/** Who published the current version and when, when it is not the draft's own base. */
 	publishedBy?: { author?: Author; at: string };

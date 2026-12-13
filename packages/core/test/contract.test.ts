@@ -25,6 +25,7 @@ function fingerprint(): string {
 	const queryDrill = answerSchemas["/query/run"].shape.drill.unwrap();
 	const summary = answerSchemas["/dashboards/drill"].shape.summary.unwrap();
 	const field = summary.shape.offered.element;
+	const overlap = answerSchemas["/dashboards/draft/preview"].shape.overlaps.unwrap().element;
 	const source = answerSchemas["/meta"].shape.sources.element;
 	const member = source.shape.measures.element;
 	// These additions are optional on the precise loose object that an older reader parses.
@@ -39,6 +40,7 @@ function fingerprint(): string {
 			}
 			if (zodSchema === summary) delete fields.followingRange;
 			if (zodSchema === field) delete fields.single;
+			if (zodSchema === overlap) delete fields.dropWith;
 			if (zodSchema === member) delete fields.quantity;
 			if (zodSchema === source) {
 				delete fields.description;
@@ -89,6 +91,19 @@ describe("the contract fingerprint", () => {
 		expect(meta.safeParse({ sources: [{ ...task, defaultTime: 5 }] }).success).toBe(false);
 		const previousSource = meta.shape.sources.element.omit({ defaultTime: true });
 		expect(previousSource.safeParse(dated).success).toBe(true);
+	});
+
+	it("accepts a preview with linked edits on both versions and validates every command", () => {
+		const overlap = answerSchemas["/dashboards/draft/preview"].shape.overlaps.unwrap().element;
+		const old = overlap.omit({ dropWith: true });
+		const first = { commandId: "replace", widget: { id: "w1", title: "Tasks" }, parts: ["query"] };
+		const linked = { ...first, dropWith: [{ commandId: "pick", parts: ["display"] }] };
+		expect(old.safeParse(linked).success).toBe(true);
+		expect(overlap.safeParse(first).success).toBe(true);
+		expect(overlap.safeParse(linked).success).toBe(true);
+		expect(overlap.safeParse({ ...linked, dropWith: [{ parts: ["display"] }] }).success).toBe(
+			false,
+		);
 	});
 
 	it("is the hash of the compatible answer schemas", () => {

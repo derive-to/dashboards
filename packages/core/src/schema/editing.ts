@@ -107,6 +107,15 @@ const preview = z.looseObject({
 				commandId: z.string(),
 				widget: z.looseObject({ id: z.string(), title: z.string() }),
 				parts: z.array(z.enum([...WIDGET_PARTS, "place", "removed"])).readonly(),
+				dropWith: z
+					.array(
+						z.looseObject({
+							commandId: z.string(),
+							parts: z.array(z.enum(WIDGET_PARTS)).readonly(),
+						}),
+					)
+					.readonly()
+					.exactOptional(),
 			}),
 		)
 		.readonly(),

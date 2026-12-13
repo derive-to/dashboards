@@ -42,10 +42,18 @@ function usePreview(dashboardId: string) {
 type Over = { preview: Preview; dropped: readonly string[] };
 
 function overThen(loaded: Preview | undefined, over: Over | undefined): Preview | undefined {
-	if (loaded === undefined || over === undefined || loaded.head !== over.preview.head)
+	if (
+		loaded === undefined ||
+		over === undefined ||
+		loaded.head !== over.preview.head ||
+		loaded.generation !== over.preview.generation ||
+		loaded.head !== loaded.base
+	)
 		return loaded;
-	const overlaps = over.preview.overlaps.filter((o) => !over.dropped.includes(o.commandId));
-	if (loaded.head !== loaded.base) return { ...loaded, overlaps };
+	const overlaps =
+		loaded.generation === undefined
+			? over.preview.overlaps.filter((o) => !over.dropped.includes(o.commandId))
+			: loaded.overlaps;
 	const { base, since, publishedBy } = over.preview;
 	return {
 		...loaded,

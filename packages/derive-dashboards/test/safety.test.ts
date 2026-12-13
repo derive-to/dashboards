@@ -445,6 +445,7 @@ describe("a change over someone else's", () => {
 			},
 		});
 		await edit("agent", dashboardId, [
+			{ type: "widget.update", id: "w1", commandId: "note", description: "My note" },
 			replace("m2"),
 			{ type: "widget.update", id: "w1", display: { value: "m2" }, commandId: "select" },
 		]);
@@ -454,7 +455,13 @@ describe("a change over someone else's", () => {
 		const keepTheirs = (...drop: string[]) =>
 			ask("/dashboards/draft/rebase", "agent", { ...options, drop });
 		expect(codeOf(await keepTheirs("replace"))).toEqual([409, "REPLAY_REFUSED"]);
-		expect((await keepTheirs("replace", "select")).status).toBe(200);
+		const preview = await ask("/dashboards/draft/preview", "agent", { dashboardId });
+		expect(preview.body.overlaps).toMatchObject([
+			{ commandId: "replace", dropWith: [{ commandId: "select", parts: ["display"] }] },
+		]);
+		const kept = await keepTheirs("replace", "select");
+		expect(kept.status).toBe(200);
+		expect(kept.body.doc?.widgets.w1?.description).toBe("My note");
 	});
 
 	it("reports competing changes to a tile's description", async () => {

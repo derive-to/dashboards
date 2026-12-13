@@ -113,6 +113,40 @@ function checkedReplay(
 	return { doc: current, outcomes };
 }
 
+/** Show edits that depend on the overlapping choice before an editor agrees to drop it. */
+function linkedChoices(
+	head: Doc,
+	edits: Edits,
+	merged: ReturnType<typeof replay>,
+	overlaps: Preview["overlaps"],
+) {
+	if (overlaps.length === 0 || merged.outcomes.some((o) => !o.applied)) return overlaps;
+	const drop = overlaps.map((o) => o.commandId);
+	if (!edits.commands.some((k) => selectionOf(k) !== null && !drop.includes(k.commandId)))
+		return overlaps;
+	const refused = new Set(
+		checkedReplay(head, { ...edits, drop })
+			.outcomes.filter((o) => !o.applied)
+			.map((o) => o.commandId),
+	);
+	if (refused.size === 0) return overlaps;
+	const linked = merged.outcomes.flatMap((o) =>
+		o.applied && refused.has(o.commandId)
+			? (o.changes ?? []).flatMap((c) =>
+					c.kind === "widget.edited"
+						? [{ widget: c.widget, commandId: o.commandId, parts: c.parts }]
+						: [],
+				)
+			: [],
+	);
+	return overlaps.map((o) => {
+		const dropWith = linked
+			.filter((c) => c.widget === o.widget.id)
+			.map(({ commandId, parts }) => ({ commandId, parts }));
+		return dropWith.length > 0 ? { ...o, dropWith } : o;
+	});
+}
+
 export function replayForReview(
 	head: Doc,
 	edits: Edits,
@@ -133,5 +167,5 @@ export function replayForReview(
 			return [{ commandId: outcome.commandId, widget: { id, title }, parts }];
 		});
 	});
-	return { ...merged, overlaps };
+	return { ...merged, overlaps: linkedChoices(head, edits, merged, overlaps) };
 }

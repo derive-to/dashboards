@@ -36,6 +36,7 @@ export type ReviewMessages = {
 	bothTitles: (theirs: string, yours: string) => string;
 	/** Drops the person's changes to the widget, so the newer version's stand. */
 	keepTheirs: (removed: boolean) => string;
+	alsoDrops: (parts: readonly WidgetPart[]) => string;
 	putBack: string;
 	decideFirst: string;
 	/** Under Publish, for a new dashboard with no widgets. */
@@ -213,6 +214,8 @@ export const ENGLISH_REVIEW: ReviewMessages = {
 	},
 	bothTitles: (theirs, yours) => `Theirs: “${theirs}”. Yours: “${yours}”.`,
 	keepTheirs: (removed) => (removed ? "Keep it" : "Keep theirs"),
+	alsoDrops: (parts) =>
+		`Keeping theirs also drops your changes to the ${list(parts.map((part) => PARTS[part]))}.`,
 	putBack: "Put the widget back",
 	decideFirst: "Decide each change that no longer applies, then publish.",
 	addWidgetFirst: "Add a widget to publish this dashboard.",

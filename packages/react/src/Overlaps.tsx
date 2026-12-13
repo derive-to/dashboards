@@ -20,6 +20,9 @@ function Overlapped(props: {
 	const parts = [...new Set(overlaps.flatMap((o) => o.parts))];
 	const yours = preview.doc.widgets[first.widget.id]?.title;
 	const removed = parts.includes("removed");
+	const linked = overlaps.flatMap((o) => o.dropWith ?? []);
+	const drop = () =>
+		props.review.drop(...new Set([...overlaps, ...linked].map((o) => o.commandId)));
 	return (
 		<li className="dd-refused">
 			<p>
@@ -29,12 +32,15 @@ function Overlapped(props: {
 			{parts.includes("title") && yours !== undefined ? (
 				<p className="dd-tile-note">{messages.bothTitles(first.widget.title, yours)}</p>
 			) : null}
+			{linked.length > 0 ? (
+				<p>{messages.alsoDrops([...new Set(linked.flatMap((o) => o.parts))])}</p>
+			) : null}
 			<div className="dd-row">
 				<ConfirmButton
 					label={messages.keepTheirs(removed)}
 					confirm={messages.dropForGood}
 					busy={props.busy}
-					onConfirm={() => void props.review.drop(...overlaps.map((o) => o.commandId))}
+					onConfirm={() => void drop()}
 				/>
 			</div>
 		</li>
