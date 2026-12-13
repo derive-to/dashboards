@@ -2,7 +2,8 @@ import { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { session } from "../conformance/pglite";
-import { EngineError, foldFunctionSql, runQuery } from "../src/engine/index";
+import { EngineError, foldFunctionSql, postgres, runQuery, sqlRows } from "../src/engine/index";
+import { sql } from "../src/engine/sql";
 import { defineModel, type Principal, type WireQuery } from "../src/index";
 import { evaluate, OracleError, type OracleInput } from "../src/oracle/index";
 
@@ -175,6 +176,40 @@ async function engine(db: PGlite, input: OracleInput) {
 	}
 }
 
+async function selectedIds(db: PGlite, principal: Principal) {
+	const read = session(db);
+	const range = { from: "2026-11-02T00:00:00Z", to: "2026-11-09T00:00:00Z" };
+	const selected = await sqlRows(
+		{
+			model,
+			principal,
+			now: NOW,
+			calendar,
+			source: "item",
+			filters: { member: "item.kind", op: "equals", values: ["a"] },
+			time: { dimension: "item.at", range },
+		},
+		read,
+	);
+	const { rows } = await read.run(
+		postgres.compile(sql`SELECT id FROM (${selected.rows}) t ORDER BY id`),
+	);
+	return rows.map((row) => row[0]);
+}
+
+function eligibleItems(lines: Line[], items: Item[], tenant: string) {
+	const visible = new Set(
+		lines.filter((l) => l.org === tenant && l.owner === "u1").map((l) => l.id),
+	);
+	return items
+		.filter(
+			(i) =>
+				visible.has(i.line_id) && i.kind === "a" && i.at >= "2026-11-02" && i.at < "2026-11-09",
+		)
+		.map((i) => i.id)
+		.toSorted();
+}
+
 describe.each(Object.entries(COLUMNS))("A %s tenant column", (_name, column) => {
 	let db: PGlite;
 	beforeAll(async () => {
@@ -245,6 +280,7 @@ describe.each(Object.entries(COLUMNS))("A %s tenant column", (_name, column) => 
 					const data = { line: lines, item: items };
 					const input = { model, data, query, principal, now: NOW, calendar };
 					expect(await engine(db, input)).toEqual(oracle(input));
+					expect(await selectedIds(db, principal)).toEqual(eligibleItems(lines, items, tenant));
 				},
 			),
 			{ numRuns: 60 },

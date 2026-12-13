@@ -1,3 +1,4 @@
+import { answerInvalid } from "../error/refusal";
 import { readColumns } from "../model/storage";
 import type { WireQuery } from "../query/types";
 import { INSTANTS } from "../time/instant";
@@ -10,6 +11,13 @@ import { read } from "./read";
 import { type Fragment, ident, join, sql } from "./sql";
 import type { SqlBase } from "./sql-pass";
 import { queryTime } from "./time";
+
+function countAt(rows: readonly (readonly unknown[])[], width: number, at: number): number {
+	const value = rows[0]?.[at];
+	if (rows.length !== 1 || rows[0]?.length !== width || !/^\d+$/u.test(String(value)))
+		throw answerInvalid("unread", "Expected one unread count per checked column.");
+	return Number(value);
+}
 
 /** Whether the database's own type reads a storage: then every stored value is an instant. */
 const typed = (storage: unknown) => storage === "timestamptz" || storage === "date";
@@ -33,8 +41,7 @@ async function timeUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 	const rows = factRows(base.b, query);
 	const test = unreadSql(ident("f", time.column), instantSql(base.b, "f", time));
 	const body = sql`SELECT count(*) FROM ${rows.from} WHERE ${rows.where} AND ${test}`;
-	const [row] = await read(base, body);
-	const count = Number(row?.[0] ?? 0);
+	const count = countAt(await read(base, body), 1, 0);
 	return count === 0 ? [] : [{ source: query.source, column: time.column, count }];
 }
 
@@ -52,9 +59,12 @@ async function exactUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 		const units = minorUnits(base.b, column, c.numeric);
 		return sql`count(*) FILTER (WHERE ${column} IS NOT NULL AND ${units} IS NULL)`;
 	});
-	const [row] = await read(base, sql`SELECT ${join(counts)} FROM ${rows.from} WHERE ${rows.where}`);
+	const result = await read(
+		base,
+		sql`SELECT ${join(counts)} FROM ${rows.from} WHERE ${rows.where}`,
+	);
 	return columns.flatMap((c, i) => {
-		const count = Number(row?.[i] ?? 0);
+		const count = countAt(result, columns.length, i);
 		return count === 0 ? [] : [{ source: query.source, column: c.column, count }];
 	});
 }

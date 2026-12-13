@@ -7,13 +7,17 @@ import type { EngineInput } from "./types";
 /** One request: checked, its access bound for every source, and its store opened. */
 export type Base = { input: EngineInput; plan: AccessPlan; store: Store; concurrent: boolean };
 
-/** Checks the request, binds access for every source, and opens the reader's store. */
-export function startBase(input: EngineInput, reader: Reader): Base {
+export function accessOf(input: EngineInput): AccessPlan {
 	check(input);
 	const locks = input.locks ?? [];
 	const required = input.required ?? [];
 	const access = { model: input.model, principal: input.principal, locks, required };
-	const plan = planAccess(access, input.query.source);
+	return planAccess(access, input.query.source);
+}
+
+/** Checks the request, binds access for every source, and opens the reader's store. */
+export function startBase(input: EngineInput, reader: Reader): Base {
+	const plan = accessOf(input);
 	return { input, plan, store: reader.open(input, plan), concurrent: reader.concurrent === true };
 }
 

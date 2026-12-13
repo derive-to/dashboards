@@ -8,14 +8,18 @@ import { type Fragment, sql } from "./sql";
 import type { SqlBase, SqlPass } from "./sql-pass";
 import { levelSql, type Prepared } from "./statement";
 
-/** Checks the plan for every relation the statement reads, then runs it. */
+/** Every composable statement carries the same plan checks as a direct read. */
+export function statement(pass: SqlBase, body: Fragment): Fragment {
+	const { b } = pass;
+	assertPlan(b.plan, pass.input.model, pass.ctx, [...b.relations.keys()]);
+	return sql`${withClause(b)}${body}`;
+}
+
 export async function read(
 	pass: SqlBase,
 	body: Fragment,
 ): Promise<readonly (readonly unknown[])[]> {
-	const { b } = pass;
-	assertPlan(b.plan, pass.input.model, pass.ctx, [...b.relations.keys()]);
-	return (await pass.session.run(b.dialect.compile(sql`${withClause(b)}${body}`))).rows;
+	return (await pass.session.run(pass.b.dialect.compile(statement(pass, body)))).rows;
 }
 
 /**

@@ -60,5 +60,5 @@ export type { Reader } from "./reader";
 export { type RecordPage, type RecordShape, readRecords } from "./records";
 export type { Answer, EngineInput, Ran } from "./run";
 export { readQuery, runQuery } from "./segmented";
-export { sqlReader } from "./sql-reader";
+export { sqlReader, sqlRows } from "./sql-reader";
 export { ENGINE_VERSION } from "./version";

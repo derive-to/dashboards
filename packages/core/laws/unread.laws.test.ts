@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureDatabase, session } from "../conformance/pglite";
-import { runQuery } from "../src/engine/index";
+import { runQuery, sqlRows } from "../src/engine/index";
 import { defineModel, formatTextTime, type WireQuery } from "../src/index";
 import type { DataRow } from "../src/oracle/index";
 import { unreadWarnings } from "../src/result/index";
@@ -169,6 +169,32 @@ describe("the SQL engine on the same texts", () => {
 		["9999-01-01T00:00:00Z", INSTANTS.toText],
 		["2026-11-20T00:00:00Z", "2026-11-21T00:00:00Z"],
 	];
+
+	it("a missing count is never evidence of complete coverage", async () => {
+		const time = { dimension: "ev.at", range: { from: "2026-11-01", to: "2026-12-01" } };
+		await expect(
+			sqlRows(
+				{ model, principal, now: NOW, calendar, source: "ev", time },
+				{ run: () => Promise.resolve({ rows: [] }) },
+			),
+		).rejects.toMatchObject({ code: "ANSWER_INVALID" });
+	});
+	it.each(ranges)("selecting [%s, %s) preserves every unread warning", async (from, to) => {
+		const time = { dimension: "ev.at", range: { from, to } };
+		const query: WireQuery = {
+			source: "ev",
+			kind: "aggregate",
+			time,
+			measures: [{ id: "m1", measure: "ev.count" }],
+		};
+		const selection = await sqlRows(
+			{ model, principal, now: NOW, calendar, source: "ev", time },
+			session(db),
+		);
+		const oracle = oracleAnswer(inputOf(data, query));
+		if ("error" in oracle) throw new Error(oracle.error);
+		expect(selection.unread).toEqual(oracle.unread ?? []);
+	});
 
 	it.each(ranges)(
 		"answers [%s, %s) as the oracle does, its unread values counted",
