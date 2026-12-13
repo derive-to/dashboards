@@ -8,13 +8,6 @@ import { defineModel, type WireQuery } from "../src/index";
 import { type DataRow, evaluate } from "../src/oracle/index";
 import { wholeMicros } from "../src/time/instant";
 
-/**
- * How many reads a query asks of a custom source, and how many it has in flight at once: the
- * NaN count rides on the first level that reads every row, and independent levels (totals and
- * groups, the kept rows and Other's) are asked together. A query that reads an exact or time
- * column also asks, after its answer, one count of the values that do not read (`customUnread`).
- * Answers are checked by the laws.
- */
 const model = defineModel({
 	version: 1,
 	tenant: { keys: ["org"] },
@@ -95,7 +88,7 @@ const q = (measures: string[], more: Partial<WireQuery> = {}): WireQuery => ({
 });
 
 describe("the reads a query asks of a custom source", () => {
-	it("counts NaN in the first level that reads every row, not a read of its own", async () => {
+	it("counts NaN with missing operands, without making a third read", async () => {
 		expect(await reads(q(["line.amount"]))).toEqual({ reads: 2, most: 1 });
 	});
 
@@ -122,7 +115,7 @@ describe("the reads a query asks of a custom source", () => {
 			other: true,
 			total: true,
 		});
-		// The totals (counting NaN) and the groups beside them; Other is the total less the kept.
+		// The totals and the groups beside them; Other is the total less the kept.
 		expect(await reads(query)).toEqual({ reads: 3, most: 2 });
 	});
 

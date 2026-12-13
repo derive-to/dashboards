@@ -1,11 +1,13 @@
 import { answerInvalid } from "../error/refusal";
 import { readColumns } from "../model/storage";
+import { hasSegments } from "../query/segments";
 import type { WireQuery } from "../query/types";
 import { INSTANTS } from "../time/instant";
 import type { Unread } from "../value/stored";
 import { answerSpans } from "./checks";
 import { instantSql } from "./members";
-import { operand } from "./numbers";
+import { checkStored } from "./nan";
+import { operand, storedPart } from "./numbers";
 import { factRows } from "./prepare";
 import { read } from "./read";
 import { type Fragment, ident, join, sql } from "./sql";
@@ -47,23 +49,27 @@ async function timeUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 
 /**
  * The exact values that are set but are no operand (`operand` gives none: past the scale or
- * the operand bound), over the rows the query aggregates, in one statement. Only when a read
- * noted one (`storedPart`): an answer whose values all read runs no statement for this.
+ * the operand bound). A rank cut can skip prior-only groups. Check both spans before claiming
+ * full coverage even when every ranked group passed the storage check.
  */
 async function exactUnread(base: SqlBase, query: WireQuery): Promise<Unread[]> {
 	const columns = readColumns(base.b.model, query).flatMap((c) => (c.kind === "exact" ? [c] : []));
-	if (columns.length === 0 || !base.seen.unread) return [];
+	const cut = query.time?.compare !== undefined && hasSegments(query);
+	if (columns.length === 0 || !(base.seen.unread || cut)) return [];
 	const rows = factRows(base.b, query, ...answerSpans(base.input, query));
 	const counts = columns.map((c) => {
 		const column = ident("f", c.column);
 		return sql`count(*) FILTER (WHERE ${operand(base.b, column, c.numeric).unread})`;
 	});
+	const check = cut ? storedPart(base.b, query, "f") : undefined;
+	if (check) counts.push(check.agg);
 	const result = await read(
 		base,
 		sql`SELECT ${join(counts)} FROM ${rows.from} WHERE ${rows.where}`,
 	);
+	if (check) checkStored(result[0]?.[columns.length], base.seen);
 	return columns.flatMap((c, i) => {
-		const count = countAt(result, columns.length, i);
+		const count = countAt(result, counts.length, i);
 		return count === 0 ? [] : [{ source: query.source, column: c.column, count }];
 	});
 }

@@ -924,10 +924,10 @@ with no websites yet, `attributes.sites: []`) is access to nothing yet: the quer
 no rows, and answers as an empty customer would (zeros, empty tables), not as a refusal.
 
 A Postgres `numeric` column can hold NaN, which is not an exact number. Every statement that
-aggregates the query's filtered rows also counts NaN in the decimal columns the measures read,
-as a window over every group (before any LIMIT), so no statement of its own is needed; any
-refuses the query with `NUMERIC_STORAGE`, wherever the NaN falls. A NaN in a row the viewer
-cannot reach is never seen.
+aggregates rows checks the decimal columns across groups before applying a limit. A comparison
+with a limit on a dimension also checks both periods together, since a prior group may be
+absent from the current ranking. A NaN anywhere in this population refuses the query with
+`NUMERIC_STORAGE`. Rows the viewer cannot reach are never checked.
 
 A filter on a time dimension compares its text form. For a `date`, `timestamptz` or naive
 `timestamp` column, equality with a literal in the form Postgres writes that type (`2026-11-05`,

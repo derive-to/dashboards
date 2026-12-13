@@ -485,6 +485,35 @@ describe("comparison coverage", () => {
 		db = await fixtureDatabase(amounts, data);
 	});
 	afterAll(() => db.close());
+	it("refuses a decimal NaN in a prior-only group even when only the top current group is shown", async () => {
+		const amountRows = {
+			pay: [
+				{ id: "8", at: "2020-07-14", cost: Number.NaN, team: "A" },
+				{ id: "9", at: "2020-08-22", cost: "25", team: "B" },
+			],
+		};
+		const request = {
+			...inputOf(amountRows, {
+				kind: "aggregate",
+				source: "pay",
+				measures: [{ id: "m1", measure: "pay.cost" }],
+				dimensions: [{ id: "d1", member: "pay.team", limit: 1 }],
+				time: {
+					dimension: "pay.at",
+					range: { from: "2020-08-01", to: "2020-09-01" },
+					compare: { back: 1, unit: "month" },
+				},
+			}),
+			model: amounts,
+		};
+		const refusal = { error: "NUMERIC_STORAGE" };
+		expect.soft(oracleAnswer(request)).toEqual(refusal);
+		expect.soft(await customAnswer(request)).toEqual(refusal);
+		await db.exec(
+			"insert into pay (id,at,cost,team) values ('8','2020-07-14','NaN','A'),('9','2020-08-22',25,'B')",
+		);
+		await expect(runQuery(request, session(db))).rejects.toMatchObject({ code: refusal.error });
+	});
 	it.each([
 		{ from: "2020-02-01", to: "2020-03-01", back: 1, count: 1 },
 		{ from: "2020-03-01", to: "2020-05-01", back: 1, count: 1 },
@@ -501,6 +530,8 @@ describe("comparison coverage", () => {
 				compare: { back, unit: "month" },
 			} as const;
 			const cases = [
+				{ measure: "cost", dimensions: [{ id: "d1", member: "pay.team", limit: 1 }] },
+				{ measure: "cost", dimensions: [{ id: "d1", member: "pay.team", limit: 1, other: true }] },
 				{ measure: "cost", dimensions: [] },
 				{ measure: "cents", dimensions: [{ id: "d1", member: "pay.team" }] },
 			] as const;

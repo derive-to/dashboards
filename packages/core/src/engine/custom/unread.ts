@@ -3,6 +3,7 @@ import type { WireQuery } from "../../query/types";
 import { INSTANTS } from "../../time/instant";
 import type { Unread } from "../../value/stored";
 import { answerSpans } from "../checks";
+import { nanRefusal } from "../nan";
 import { type Asking, answer, tenantOf } from "./ask";
 import { intOf } from "./cells";
 import { sourceOf } from "./fields";
@@ -23,10 +24,16 @@ function countsOf(c: ReadColumn, ranged: ReadFilter): ReadMeasure[] {
 	}
 	const where = { all: [ranged, set(c.column)] };
 	const of = { terms: [{ column: c.column, coefficient: 1 }] };
-	return [
+	const counts: ReadMeasure[] = [
 		{ kind: "count", where },
 		{ kind: "count", of, numeric: c.numeric, where },
 	];
+	if (c.numeric.stored === "decimal")
+		counts.push({
+			kind: "count",
+			where: { all: [ranged, { column: c.column, op: "equals", values: ["NaN"] }] },
+		});
+	return counts;
 }
 
 /**
@@ -55,7 +62,8 @@ export async function customUnread(ask: Asking, query: WireQuery): Promise<Unrea
 	let at = 0;
 	return columns.flatMap((c, i) => {
 		const cells = (counts[i] ?? []).map(() => intOf(row[at++]));
-		const [first = 0n, second = 0n] = cells;
+		const [first = 0n, second = 0n, nan = 0n] = cells;
+		if (nan > 0n) throw nanRefusal();
 		const count = Number(c.kind === "time" ? first : first - second);
 		return count === 0 ? [] : [{ source: query.source, column: c.column, count }];
 	});

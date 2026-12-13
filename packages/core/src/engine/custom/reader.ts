@@ -1,48 +1,21 @@
-import { decimalColumns } from "../../model/storage";
-import { refuseNaN } from "../nan";
-import type { Level, LevelRead, Reader, Reads, Store } from "../reader";
+import { readColumns } from "../../model/storage";
+import type { Reader, Reads, Store } from "../reader";
 import type { Asking } from "./ask";
-import { checkNaN, lessKept, levelOf } from "./level";
+import { lessKept, levelOf } from "./level";
 import { queryOf } from "./query";
 import { customRecords } from "./records";
 import type { CustomSource, ReadContext } from "./request";
 import { binding } from "./seen";
 import { customUnread } from "./unread";
 
-/** Whether a level reads every row the query reads: no group left out, none cut. */
-const everyRow = (l: Level) => l.restrict === undefined && l.take === undefined;
-
-/**
- * One query's reads. A decimal column's NaN in any row the query reads is refused by every
- * level: counted by the first level when it reads every row, else by a read of its own.
- */
 type ReadsOf = Parameters<Store["reads"]>;
 
 function customReads(ask: Asking, query: ReadsOf[0], span: ReadsOf[1]): Reads {
+	readColumns(ask.input.model, query);
 	const q = queryOf(ask, query, span);
-	const decimals = decimalColumns(ask.input.model, query);
-	let checking: Promise<void> | undefined;
-	const level = async (l: Level): Promise<LevelRead> => {
-		if (decimals.length === 0) return levelOf(ask, q, l);
-		if (checking === undefined && everyRow(l)) {
-			const read = levelOf(ask, q, l, decimals);
-			const check = (async () => {
-				refuseNaN((await read).nan);
-			})();
-			// Every later level awaits it; this one throws what it throws.
-			check.catch(() => null);
-			checking = check;
-			const { nan: _nan, ...rows } = await read;
-			await check;
-			return rows;
-		}
-		checking ??= checkNaN(ask, q, decimals);
-		const [, read] = await Promise.all([checking, levelOf(ask, q, l)]);
-		return read;
-	};
 	const less = lessKept(q);
 	return {
-		level,
+		level: (l) => levelOf(ask, q, l),
 		ranks: (index) => q.measures[index]?.ranks === true,
 		windowTotals: false,
 		...(less === undefined ? {} : { lessKept: less }),
