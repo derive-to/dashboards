@@ -165,34 +165,22 @@ export function TileActions(props: {
 export const placeFor = (tab: Tab, widget: Widget) =>
 	freeSpot(tab.layout, widget.kind === "number" ? { w: 3, h: 2 } : { w: 6, h: 4 });
 
-/**
- * The edits that write a built widget over one a dashboard has: its title, description, kind
- * and display, and each query it changed. A description left out is said as empty, which
- * removes one the widget had; so are display options left out where the widget had some, or an
- * option of the kind it was (a bar's, on what is now a table) would stay on it.
- */
+/** Keep theirs drops whole commands. Give each changed field its own command in one save. */
 export function updateCommands(before: Widget, widget: Widget, widgetId: string): CommandBody[] {
+	const commands: CommandBody[] = [];
+	const update = { type: "widget.update", id: widgetId } as const;
+	if (before.title !== widget.title) commands.push({ ...update, title: widget.title });
+	const description = widget.description ?? "";
+	if ((before.description ?? "") !== description) commands.push({ ...update, description });
+	if (before.kind !== widget.kind) commands.push({ ...update, kind: widget.kind });
+	const display = widget.display ?? {};
+	if (canonical(before.display ?? {}) !== canonical(display)) commands.push({ ...update, display });
 	const changed = Object.entries(widget.queries).filter(
 		([name, query]) => canonical(before.queries[name] ?? null) !== canonical(query),
 	);
-	return [
-		{
-			type: "widget.update",
-			id: widgetId,
-			title: widget.title,
-			description: widget.description ?? "",
-			kind: widget.kind,
-			...(widget.display === undefined && before.display === undefined
-				? {}
-				: { display: widget.display ?? {} }),
-		},
-		...changed.map(([name, query]) => ({
-			type: "widget.setQuery" as const,
-			id: widgetId,
-			name,
-			query,
-		})),
-	];
+	for (const [name, query] of changed)
+		commands.push({ type: "widget.setQuery", id: widgetId, name, query });
+	return commands;
 }
 
 /** The edits that save a built widget: add it to the tab, or change the one being edited. */
@@ -271,9 +259,12 @@ export function BuildPage({
 			{...(edit.error === undefined ? {} : { error: edit.error })}
 			onCancel={cancel}
 			onSave={(widget) => {
-				void edit.apply(saveCommands(doc, tab, widget, id), () => {
+				const commands = saveCommands(doc, tab, widget, id);
+				const done = () => {
 					onDone(id);
-				});
+				};
+				if (commands.length === 0) done();
+				else void edit.apply(commands, done);
 			}}
 		/>
 	);
